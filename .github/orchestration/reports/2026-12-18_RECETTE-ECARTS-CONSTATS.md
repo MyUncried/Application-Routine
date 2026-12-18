@@ -1,0 +1,81 @@
+# 2026-12-18 — RECETTE-ECARTS-CONSTATS
+
+## Identifiant et objectif
+Mission `RECETTE-ECARTS-CONSTATS`. Demande de Hermann (18/12/2026) : « les tests sont réalisés, tu peux corriger les écarts du cahier de test et mettre à jour toutes les autres remarques. »
+
+## Branche et commit de départ
+`programmes/lot-5-paliers-20261214`, départ `afa9cc0a9` (code au commit `299496fea`).
+
+## Périmètre demandé
+- KO du cahier « Recette Programmes lot 2 » : points 145 (`par-phase-phase-supprimee`), 147 (`d708-reference-seances`), 153 (`d703-suppression-fin-fixe`).
+- Note « Changements issus des tests de Hermann (18/12/2026) », constats a) à j) (registre D-705, D-709, D-710, branche de documentation, commit 9295b5a30).
+
+## Périmètre réellement traité
+Tous les points ci-dessus. Pour le point 153, aucun défaut de code : c'est le script du cahier qui est faux, l'étape 4 est réécrite.
+
+## Constats et corrections
+| Point | Cause | Correction | Classe |
+|---|---|---|---|
+| 147 | La référence comptait les séances depuis le début de la routine. Les séances faites avant ce début n'étaient jamais comptées, donc le palier était sans cesse repoussé. | Les séances de la référence se comptent depuis l'enregistrement des paliers (`referenceCountFrom`). | B |
+| 145 / j | L'écran Paliers lisait les phases du programme enregistré. | Il utilise les versions du brouillon du programme (relais `versions`). | A |
+| 153 | Après l'étape 3 il ne reste que 2 phases. En supprimer une laisse une phase unique, qui ne se supprime pas. | Étape 4 du cahier réécrite (programme neuf à 3 phases). | — |
+| a (D-710) | — | Ligne « Palier X sur Y » et action retirées de la carte de routine. Dans la synthèse de séance, dernière ligne « Passer au palier N » : interrupteur natif éteint par défaut, changements en gris, passage appliqué à l'enregistrement. | A |
+| b | — | Précédent / Suivant du clavier de l'écran Paliers : parcours par colonne, sans fermer le clavier. | B |
+| c | — | Noms de phase en double : message « Une phase porte déjà ce nom. » et enregistrement bloqué. | B |
+| d | — | Frise au jour : pendant la saisie du nom de la phase, le plan suit le clavier. | B |
+| e | — | À l'ouverture, l'écran Paliers défile jusqu'au palier actif. | B |
+| f (D-709) | — | Paliers passés et palier actif : déclenchement figé, affiché dans son mode d'origine, grisé. Le mode choisi ne vaut que pour les paliers à venir ; s'il n'y en a aucun, le choix est grisé. | A |
+| g | — | Paliers ouverts depuis la planification : ils utilisent la routine en cours de modification. | B |
+| h | — | Paliers créables dès la création de la routine ; enregistrés avec la routine. | B |
+| i | — | Palier sans phase attribuable : « Non atteint », grisé, coche active. | B |
+
+Les classes de synchronisation sont détaillées dans `_bmad-output/programmes-dynamique-phases-d703-d704/spec-d703.md`. Les annotations D-709 et D-710 existent déjà dans le registre (branche de documentation). Les autres annotations sont **préparées, non appliquées** (source normative absente de la branche).
+
+## PRESERVE / CHANGE / FORBIDDEN
+- **PRESERVE (vérifié par les tests existants)** :
+  - valeurs des paramètres : paliers passés figés, palier actif modifiable ;
+  - libellés du choix du mode ;
+  - modale Planifier ;
+  - écran de fin de séance hors nouvelle ligne : ressenti, douleur, commentaire, photo, répétitions, distances (tests d578 verts) ;
+  - plan figé hors saisie du nom de phase.
+- **CHANGE** : uniquement les points du tableau.
+- **FORBIDDEN, respecté** : aucune migration, aucune fusion, aucun changement de format non demandé.
+
+## Preuves et tests (ciblés)
+- `RoutineLevelsSheet.test.tsx` : 31/31.
+- `routineLevels.test.ts` + persistance : 49/49 ; persistance + levelMatrix : 35/35.
+- `phaseMutations` + feuille : 44/44.
+- `PlanningScreen.integration` : 52/52.
+- `manualLevelPass`, `endSession.d578`, `JournalScreen.integration` : 36/36.
+- `stickyScroll` : 3/3.
+- `ProgramScreens` (`-t "fig|phase"`) : 39/39 ; suite complète verte après le premier lot.
+- `tsc --noEmit` propre.
+- eslint propre sur les fichiers touchés, sauf 4 erreurs `react-hooks` d'ExecutionScreen, déjà présentes avant (vérifié sur l'état antérieur).
+- Migrations : aucune ; aucun test de migration en échec.
+
+## Hypothèses non démontrées / interprétations
+- D-710 : au plus deux paramètres affichés sous « Passer au palier N ». Ligne offerte seulement pour une séance rattachée à la routine.
+- h : les paliers créés pendant la création de la routine sont abandonnés si la création est annulée.
+- d : la courbe d'animation du clavier est approchée (bézier) ; la synchronisation exacte est à vérifier sur iPhone.
+
+## Non corrigé / hors périmètre
+- KO resté sur `constat-l-ordre-repos` (« Mettre la ligne fréquence avant la ligne date ») : question posée à Hermann.
+- Chevauchement visuel « 2 séances3 séances » dans les cellules Déclenchement (vu sur une capture) : non demandé, non modifié.
+
+## À vérifier sur iPhone
+Points du cahier mis à jour : 145, 147 et 153 (nouvelles versions), puis 162 et suivants (constats a à j).
+
+## Fichiers modifiés
+- `src/domain/planning/routineLevels.ts`
+- Dans `src/features/programs/` : `RoutineLevelService.ts`, `RoutineLevelsSheet.tsx`, `levelMatrixPresentation.ts`, `levelMatrixDraft.ts`, `phaseMutations.ts`, `ProgramPhases.tsx`, `ProgramSheetScreen.tsx`, `programSheetRelay.ts`, `stickyScroll.ts`, `manualLevelPass.ts` (nouveau)
+- `src/features/planning/PlanningScreen.tsx`, `src/features/planning/JournalScreen.tsx`
+- `src/features/execution/EndSessionScreen.tsx`, `src/features/execution/ExecutionScreen.tsx`
+- i18n fr/en
+- Tests associés
+- `spec-d703.md`
+
+## Commits
+`19133b3bc`, `61867ca4a`, `590c17e6a`, `a63b3efeb`, `3ef7ab874`, puis le commit de ce rapport.
+
+## État Git
+Branche `programmes/lot-5-paliers-20261214`, propre après commit, poussée vers `origin`.
