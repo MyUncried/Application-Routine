@@ -370,6 +370,8 @@ export function RoutineLevelsSheet({
   // D-705, Par phase (point « Mode Par phase ») : phases de la routine (identifiants), phase de chaque palier ; « Non atteint » :
   // palier sans phase dans la routine. [Durée du palier en phases (`levelPhaseSpans`) — remplacé.]
   const byPhase = draft.nature === "PHASE_TRANSITION";
+  // D-709 : tous les paliers déjà commencés (aucun à venir) — choix du mode grisé.
+  const noUpcoming = draft.levels.length > 0 && draft.levels.every((level) => draft.pastIds.has(level.id) || level.id === draft.activeId);
   const routinePhaseIds = editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined);
   const phaseNameOf = (position: number) => editor.phaseNames[editor.routinePhases[position] ?? -1] ?? t.none_value;
   const unreached = byPhase ? unreachedMessage(draft.levels, routinePhaseIds) : null;
@@ -519,12 +521,16 @@ export function RoutineLevelsSheet({
     const isRef = column === "REF";
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
-    const valueStyle = past ? styles.valuePast : styles.valueEditable;
-    const passUnit = isRef ? null : passUnitOf(draft.nature, column);
+    // D-709 (Hermann, 18/12/2026) : palier passé ou actif — déclenchement figé, affiché dans le mode qui l'a déclenché, grisé ; le mode
+    // choisi ne vaut que pour les paliers à venir. [Tous les paliers affichés dans le mode choisi ; actif en bleu — remplacé.]
+    const started = past || active;
+    const nature = !isRef && started ? (editor.levelTriggerNature?.get(column.id) ?? draft.nature) : draft.nature;
+    const valueStyle = started ? styles.valuePast : styles.valueEditable;
+    const passUnit = isRef ? null : passUnitOf(nature, column);
     const passEditable = !isRef && !past && !active && passUnit !== null;
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
-    if (byPhase) {
+    if (nature === "PHASE_TRANSITION") {
       // Par phase (D-705, point « Mode Par phase », Hermann, 17/12/2026) : chaque palier, P1 et le dernier compris, porte la phase au
       // début de laquelle il commence, en petit ; toucher la cellule ouvre la roulette des phases après celle du palier précédent
       // [et avant celle du suivant — remplacé le 18/12/2026]. Palier dont la phase n'est plus dans la routine : « Non atteint », grisé. Palier passé ou actif : déjà commencé, non
@@ -551,7 +557,7 @@ export function RoutineLevelsSheet({
             }}
             testID={testID}
           >
-            <Text style={[styles.phaseName, past || unreachedColumn ? styles.valuePast : null]} numberOfLines={2}>
+            <Text style={[styles.phaseName, started || unreachedColumn ? styles.valuePast : null]} numberOfLines={2}>
               {text}
             </Text>
           </Pressable>
@@ -601,14 +607,14 @@ export function RoutineLevelsSheet({
           }}
           testID={testID}
         >
-          {!isRef && draft.nature === "MANUAL" ? (
+          {!isRef && nature === "MANUAL" ? (
             // D-708 : « Manuel », non modifiable — en petit sur deux lignes, comme le nom de la phase (présentation de « Jusqu’au passage »).
-            <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
-              {formatPassValue(draft.nature, column)}
+            <Text style={[styles.phaseName, started ? styles.valuePast : null]} numberOfLines={2}>
+              {formatPassValue(nature, column)}
             </Text>
           ) : (
             <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
-              {isRef ? t.none_value : formatPassValue(draft.nature, column)}
+              {isRef ? t.none_value : formatPassValue(nature, column)}
             </Text>
           )}
         </Pressable>
@@ -864,7 +870,13 @@ export function RoutineLevelsSheet({
             <View style={styles.card} testID="routine-levels-pass-card">
               <View style={styles.natureRow} testID="routine-levels-nature-row">
                 <Text style={styles.natureText}>{t.passNext}</Text>
-                {Platform.OS === "ios" ? (
+                {noUpcoming ? (
+                  // D-709 : aucun palier à venir — le choix est grisé.
+                  <View style={styles.chip} accessible accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel={`${t.passNext}, ${t.natureChoices[draft.nature]}`} testID="routine-levels-nature-disabled">
+                    <Text style={[styles.chipText, styles.chipTextDisabled]}>{t.natureChoices[draft.nature]}</Text>
+                    <KodjoIcon name="control-chevron-down" size={12} tintColor={SECONDARY} />
+                  </View>
+                ) : Platform.OS === "ios" ? (
                   <View
                     collapsable={false}
                     onLayout={(event) => {
@@ -1077,6 +1089,7 @@ const styles = StyleSheet.create({
   cardText: { fontFamily: "Inter", fontSize: 15, color: colors.textPrimary },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: ACTIVE_BACKGROUND, borderRadius: 8, paddingLeft: 10, paddingRight: 8, paddingVertical: 4 },
   chipText: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.primary },
+  chipTextDisabled: { color: SECONDARY },
   matrix: {},
   matrixColumns: { flexDirection: "row" },
   labels: { flex: 1, minWidth: LABEL_WIDTH },

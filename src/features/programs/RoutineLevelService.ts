@@ -90,6 +90,11 @@ export type RoutineLevelEditor = {
    * la routine (ou du programme). La roulette de la durée liste celles qui restent ; un palier au-delà de la dernière est « Non atteint ».
    */
   readonly routinePhases: readonly number[];
+  /**
+   * D-709 (Hermann, 18/12/2026 : « les valeurs des paliers passés et actif [sont] figées, et […] seul le critère des paliers à venir
+   * [peut] être changé ») : mode qui a déclenché chaque palier commencé (celui en vigueur le jour de son passage).
+   */
+  readonly levelTriggerNature?: ReadonlyMap<string, LevelNature>;
 };
 
 export type RoutineLevelView = {
@@ -344,6 +349,9 @@ export class RoutineLevelService {
       const index = day === undefined ? -1 : phaseIndexOf(day.phaseId);
       return index < 0 ? null : index;
     };
+    const hasPhases = calendar !== null && calendar.phases.length > 0;
+    const levelTriggerNature = new Map<string, LevelNature>();
+    for (const passage of passages) if (passage.effectiveOn <= today) levelTriggerNature.set(passage.levelId, natureOn(view.state.natures, passage.effectiveOn, hasPhases));
     const levelPhaseIndex = new Map<string, number>();
     for (const passage of passages) {
       const index = phaseIndexAt(passage.effectiveOn);
@@ -364,7 +372,8 @@ export class RoutineLevelService {
       levelPhaseIndex,
       todayPhaseIndex: phaseIndexAt(today),
       routinePhases,
-      hasPhases: calendar !== null && calendar.phases.length > 0,
+      levelTriggerNature,
+      hasPhases,
       view,
       activeSince: passages.find((passage) => passage.levelId === activeId)?.effectiveOn ?? null,
       sessions,

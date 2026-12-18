@@ -696,3 +696,30 @@ describe("constats g et h (18/12/2026) — écran Paliers ouvert depuis la plani
     expect(routineLevelsDraft(ROUTINE)?.pending?.levels).toHaveLength(4);
   });
 });
+
+describe("D-709 / constat f (18/12/2026) — déclenchement figé des paliers passés et actif", () => {
+  const changed = (levels?: RoutineLevel[]) => (): RoutineLevelEditor => {
+    const base = editor();
+    const shown = levels ?? base.view.state.levels.map((item) => (item.id === "L3" ? { ...item, passValue: 2, passUnit: "WEEK" as const } : item));
+    return {
+      ...base,
+      levelTriggerNature: new Map([["L1", "SESSIONS"], ["L2", "SESSIONS"]]),
+      view: { ...base.view, nature: "DURATION", state: { ...base.view.state, levels: shown, natures: [{ effectiveFrom: "2030-10-01", nature: "SESSIONS" }, { effectiveFrom: "2030-10-08", nature: "DURATION" }] } },
+    };
+  };
+
+  it("paliers passé et actif affichés dans le mode qui les a déclenchés, grisés ; palier à venir dans le mode choisi", async () => {
+    await renderSheet(changed());
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0 séance", "8 séances", "2 sem."]);
+    const color = (testID: string) => StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(text(testID)).props.style).color;
+    expect(color("levels-pass-2")).toBe(color("levels-pass-1"));
+    expect(color("levels-pass-3")).not.toBe(color("levels-pass-2"));
+    expect(screen.queryByTestId("routine-levels-nature-disabled")).toBeNull();
+  });
+
+  it("aucun palier à venir : le choix du mode est grisé", async () => {
+    const base = editor();
+    await renderSheet(changed(base.view.state.levels.slice(0, 2)));
+    expect(screen.getByTestId("routine-levels-nature-disabled").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
