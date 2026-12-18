@@ -315,7 +315,7 @@ describe("Planifier (CE-UI-12)", () => {
     fireEvent.press(screen.getByTestId("planning-weekday-1"));
     expect(validateEnabled()).toBe(true);
     fireEvent.press(screen.getByTestId("planning-weekday-4"));
-    expect(synthesis()).toMatch(/ toutes les semaines, les lundis et jeudis, à 8h, jusqu’au 2 septembre 2030$/);
+    expect(synthesis()).toMatch(/ toutes les semaines, les lundis et jeudis, à 8h, jusqu’au 1 septembre 2030$/);
     turnWheel("planning-every-wheel", 2);
     expect(rowText("planning-repetition-row", "Toutes les 2 semaines")).toBeTruthy();
     expect(wheelLabels("planning-unit-wheel")).toEqual(["jours", "semaines"]);
@@ -335,7 +335,7 @@ describe("Planifier (CE-UI-12)", () => {
     turnWheel("planning-every-wheel", 1);
     expect(rowText("planning-repetition-row", "Tous les jours")).toBeTruthy();
     expect(screen.queryByText("Mois")).toBeNull();
-    expect(synthesis()).toMatch(/ tous les jours, à 8h, jusqu’au 2 septembre 2030$/);
+    expect(synthesis()).toMatch(/ tous les jours, à 8h, jusqu’au 1 septembre 2030$/);
     // « Aucune » masque de nouveau Fin et Jours ; « Toutes les » / « Tous les » les rend.
     chooseRepetition("NONE");
     expect(rowText("planning-repetition-row", "Aucune")).toBeTruthy();
@@ -344,7 +344,7 @@ describe("Planifier (CE-UI-12)", () => {
     turnWheel("planning-every-wheel", 3);
     await save();
     const [routine] = await planning.listRoutines();
-    expect(routine?.repetition).toEqual({ unit: "DAY", every: 3, weekdays: [], end: { kind: "UNTIL", date: "2030-09-02" } });
+    expect(routine?.repetition).toEqual({ unit: "DAY", every: 3, weekdays: [], end: { kind: "UNTIL", date: "2030-09-01" } });
   });
 
   it("D-697 : une seule ligne dépliée à la fois ; roulettes natives SwiftUI dans la ligne, sans popover ni stepper (REWORK06)", async () => {
@@ -896,19 +896,20 @@ describe("Planifier (CE-UI-12)", () => {
     await renderPlanning({ sessionId: created.id, date: START });
     enableRepetition();
     fireEvent.press(screen.getByTestId("planning-weekday-1"));
-    // Ni ligne « Fin » ni segmenté ; « Pendant » puis « Jusqu'au », valeurs affichées (lundi 5 août → 2 septembre 2030 : 5 semaines).
+    // Ni ligne « Fin » ni segmenté ; « Pendant » puis « Jusqu'au », valeurs affichées (Hermann, 18/12/2026 : défaut 4 semaines de
+    // 7 jours, lundi 5 août → 1er septembre 2030). [2 septembre, 5 semaines civiles — remplacé.]
     expect(screen.queryByTestId("planning-end-row")).toBeNull();
     expect(screen.queryByTestId("planning-end-kind-segmented")).toBeNull();
     expect(within(screen.getByTestId("planning-for-row")).getByText("Pendant")).toBeTruthy();
     expect(within(screen.getByTestId("planning-until-row")).getByText("Jusqu’au")).toBeTruthy();
-    expect(rowText("planning-for-row", "5 semaines")).toBeTruthy();
-    expect(rowText("planning-until-row", /^2 sept\.? 2030$/)).toBeTruthy();
-    expect(synthesis()).toContain("jusqu’au 2 septembre 2030");
+    expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
+    expect(rowText("planning-until-row", /^1 sept\.? 2030$/)).toBeTruthy();
+    expect(synthesis()).toContain("jusqu’au 1 septembre 2030");
     // « Pendant » : roulette native, dépliée sous la ligne — recette du 14/12/2026, 15 h 45 : nombre (1 à 52 en semaines) et unité
     // (jours, semaines, mois). [Nombre seul, sans unité — remplacé.]
     fireEvent.press(screen.getByTestId("planning-for-row"));
     expect(expanded("planning-for-row")).toBe(true);
-    expect(screen.getByTestId("planning-end-count-wheel").props.selection).toBe(5);
+    expect(screen.getByTestId("planning-end-count-wheel").props.selection).toBe(4);
     expect(wheelLabels("planning-end-count-wheel")).toEqual(Array.from({ length: 52 }, (_, index) => String(index + 1)));
     expect(wheelLabels("planning-end-unit-wheel")).toEqual(["jours", "semaines", "mois"]);
     expect(screen.getByTestId("planning-end-unit-wheel").props.selection).toBe(1);
@@ -925,14 +926,16 @@ describe("Planifier (CE-UI-12)", () => {
     expect(expanded("planning-for-row")).toBe(false);
     expect(screen.getByTestId("planning-end-calendar")).toBeTruthy();
     expect(screen.queryByTestId("planning-end-count-wheel")).toBeNull();
-    // Jeudi 22 août : semaines civiles qui la contiennent (3) ; la date reste celle choisie.
+    // Jeudi 22 août : durée exacte, 18 jours (Hermann, 18/12/2026) ; la date reste celle choisie. [3 semaines civiles — remplacé.]
     pickUntilDate(new Date(2030, 7, 22, 12, 0));
     expect(expanded("planning-until-row")).toBe(true);
-    expect(rowText("planning-for-row", "3 semaines")).toBeTruthy();
+    expect(rowText("planning-for-row", "18 jours")).toBeTruthy();
     expect(rowText("planning-until-row", /^22 août 2030$/)).toBeTruthy();
     expect(synthesis()).toContain("jusqu’au 22 août 2030");
+    pickUntilDate(new Date(2030, 7, 25, 12, 0));
+    expect(rowText("planning-for-row", "3 semaines")).toBeTruthy();
     pickUntilDate(new Date(2030, 7, 26, 12, 0));
-    expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
+    expect(rowText("planning-for-row", "22 jours")).toBeTruthy();
     await save();
     const [routine] = await planning.listRoutines();
     expect(routine?.repetition).toMatchObject({ unit: "WEEK", end: { kind: "UNTIL", date: "2030-08-26" } });
@@ -948,13 +951,13 @@ describe("Planifier (CE-UI-12)", () => {
     turnWheel("planning-unit-wheel", 0);
     expect(rowText("planning-repetition-row", "Tous les jours")).toBeTruthy();
     // L'unité de la répétition ne change pas la borne.
-    expect(rowText("planning-until-row", /^2 sept\.? 2030$/)).toBeTruthy();
-    expect(rowText("planning-for-row", "5 semaines")).toBeTruthy();
+    expect(rowText("planning-until-row", /^1 sept\.? 2030$/)).toBeTruthy();
+    expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-for-row"));
-    // Mois : « Jusqu'au » gardé (2 septembre), nombre recompté (août, septembre) ; 18 valeurs.
+    // Mois : « Jusqu'au » gardé (1er septembre), nombre recompté (août, septembre) ; 18 valeurs.
     turnWheel("planning-end-unit-wheel", 2);
     expect(rowText("planning-for-row", "2 mois")).toBeTruthy();
-    expect(rowText("planning-until-row", /^2 sept\.? 2030$/)).toBeTruthy();
+    expect(rowText("planning-until-row", /^1 sept\.? 2030$/)).toBeTruthy();
     expect(wheelLabels("planning-end-count-wheel")).toHaveLength(18);
     turnWheel("planning-end-count-wheel", 1);
     expect(rowText("planning-until-row", /^31 août 2030$/)).toBeTruthy();
@@ -1086,17 +1089,17 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     await flush();
     // Défaut « jusqu'au + 4 semaines » ramené à la fin du programme.
     expect(synthesis()).toMatch(/jusqu’au 31 août 2030$/);
-    // PLANIF-PENDANT-JUSQUAU : 31 août (samedi) dans la 4e semaine civile depuis celle du début ; la roulette ne dépasse pas la fin
-    // du programme. [Bascule « pendant » ramenée à 3 semaines — remplacé.]
-    expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
+    // Hermann, 18/12/2026 : durée exacte, 10 → 31 août = 22 jours ; la roulette ne dépasse pas la fin du programme. [4 semaines
+    // civiles — remplacé.]
+    expect(rowText("planning-for-row", "22 jours")).toBeTruthy();
     // D-698 : fin par défaut « À une échéance, Fin du programme ». Recette du 15/12/2026 : Pendant reste modifiable ; le tourner fait
     // passer la fin « À une date », à la date exacte.
     expect(rowText("planning-until-row", "Fin du programme")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-for-row"));
-    expect(wheelLabels("planning-end-count-wheel")).toEqual(["1", "2", "3", "4"]);
-    turnWheel("planning-end-count-wheel", 2);
+    expect(wheelLabels("planning-end-count-wheel")).toEqual(Array.from({ length: 22 }, (_, index) => String(index + 1)));
+    turnWheel("planning-end-count-wheel", 9);
     expect(synthesis()).toMatch(/jusqu’au 18 août 2030$/);
-    turnWheel("planning-end-count-wheel", 4);
+    turnWheel("planning-end-count-wheel", 22);
     expect(synthesis()).toMatch(/jusqu’au 31 août 2030$/);
     await save();
     const [routine] = await planning.listRoutines();
@@ -1162,7 +1165,7 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     expect(order).toEqual(["planning-program", "planning-start-date", "planning-repetition-row", "planning-for-row", "planning-until-row"]);
     expect(within(screen.getByTestId("planning-slot")).getByTestId("planning-until-row")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-for-row"));
-    turnWheel("planning-end-count-wheel", 2);
+    turnWheel("planning-end-count-wheel", 9);
     expect(rowText("planning-until-row", /^18 août 2030$/)).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-until-row"));
     expect(boundPicker("planning-until-drawer").props.selection).toBe("DATE");

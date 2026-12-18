@@ -533,3 +533,11 @@ Code :
 - i18n `triggerRow`, `triggerManual`, `durationSessionNone`.
 
 Normes de la branche docs, signalé, non appliqué : annoter « [Remplacé le 18/12/2026 par D-708] » dans la réconciliation (ligne 96, « Valeur par palier ») et dans le registre ch. 07 (puce « Dernier palier : Jusqu'à la fin » de D-705, ligne 4063).
+
+## Planifier — « Pendant » en durée exacte (18/12/2026)
+
+- Demande (recopiée) : « Pourquoi est ce que la modale affiche deux semaines, et pas dans ce cas le nombre de jours exactes ? À corriger. » Arbitrage : « Toujours » ; « Au-delà de 31 jours, si la durée ne fait pas un nombre entier de semaines : afficher « N semaines et J jours » (ex. « 6 semaines et 3 jours »), comme la ligne d'information de la carte du programme. La roulette s'ouvre alors en semaines sur N ; la tourner donne un nombre entier de semaines. Jusqu'à 31 jours : le nombre de jours. Pas de semaines civiles. »
+- Classe **B** : RM-047a annoté (chap. 10, cette branche). D-331 (chap. 07) n'a pas de formulation contraire. Branche de documentation : la même annotation de RM-047a est à reporter (signalé, non appliqué).
+- Code : `exactDuring`, `weeksUntil` en semaines de 7 jours, `endDateForCount` (semaines depuis « Début le »), `duringValueLabel` « N semaines et J jours » ; migration 069 (version 69).
+- [Interprétation, à confirmer] Durée par défaut d'une nouvelle planification : 4 semaines exactes (« Début le » + 27 jours), au lieu de « Début le » + 28 jours, qui s'afficherait « 29 jours ».
+- [Interprétation, à confirmer] Routines enregistrées en « pendant N semaines » qui ne commencent pas un lundi : passées en « jusqu'au » leur date de fin actuelle, pour ne changer aucun créneau.

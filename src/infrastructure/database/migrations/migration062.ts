@@ -1,4 +1,4 @@
-import { endDateForCount, type RoutineEndUnit } from "@/domain/planning/Routine";
+import { addDays, endDateForCount, mondayOf, type RoutineEndUnit } from "@/domain/planning/Routine";
 
 import type { Database } from "../Database";
 
@@ -35,6 +35,8 @@ function lastDay(row: Row): string | null {
   if (row.end_kind === "FOR" && row.end_count !== null) {
     const raw = row.end_count_unit ?? row.end_unit;
     const unit: RoutineEndUnit = raw === "DAY" || raw === "WEEK" || raw === "MONTH" ? raw : row.repeat_unit === "DAY" ? "DAY" : "WEEK";
+    // Semaines civiles, comme à la version 62 (le domaine compte des semaines de 7 jours depuis le 18/12/2026, migration 069).
+    if (unit === "WEEK") return addDays(mondayOf(row.start_date), row.end_count * 7 - 1);
     return endDateForCount(unit, row.start_date, row.end_count);
   }
   return row.end_date ?? row.start_date;

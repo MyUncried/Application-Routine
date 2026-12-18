@@ -27,7 +27,7 @@ const base: Routine = {
 
 describe("migration 058 — routines.end_unit", () => {
   it("version 58 ; routine existante sans unité : unité de la répétition ; idempotente", async () => {
-    expect(DATABASE_VERSION).toBe(68);
+    expect(DATABASE_VERSION).toBe(69);
     const database = NodeSqliteDatabase.openInMemory();
     await migrateDatabase(database, () => "2026-12-14T00:00:00.000Z", 57);
     await database.runAsync(

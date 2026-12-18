@@ -6,7 +6,6 @@ import {
   endDateForCount,
   EVERY_TIME,
   forEndUnit,
-  mondayOf,
   monthsCovered,
   type LocalDate,
   type LocalTime,
@@ -107,7 +106,27 @@ export const END_COUNT_UNIT_MAX: Readonly<Record<EndUnit, number>> = { DAY: 31, 
 
 /** Nombre de semaines civiles, depuis celle de « Début le », couvertes jusqu'à `endDate` incluse. */
 export function weeksUntil(startDate: LocalDate, endDate: LocalDate): number {
-  return Math.max(END_COUNT_MIN, Math.min(END_COUNT_MAX, Math.floor(daysBetween(mondayOf(startDate), endDate) / 7) + 1));
+  // Hermann, 18/12/2026 : semaines entières de 7 jours depuis « Début le ». [Semaines civiles qui contiennent la date (D-331) — remplacé.]
+  return Math.max(END_COUNT_MIN, Math.min(END_COUNT_MAX, Math.floor((daysBetween(startDate, endDate) + 1) / 7)));
+}
+
+/**
+ * Durée exacte de « Début le » à la fin incluse (Hermann, 18/12/2026 : « Pourquoi est-ce que la modale affiche deux semaines, et pas
+ * […] le nombre de jours exact ? » ; « Toujours » ; « Jusqu'à 31 jours : le nombre de jours. Pas de semaines civiles ») : « N semaines »
+ * pour N × 7 jours ; sinon les jours jusqu'à 31 ; au-delà, N semaines et J jours (roulette en semaines sur N).
+ */
+export function exactDuring(startDate: LocalDate, endDate: LocalDate): { readonly unit: "DAY" | "WEEK"; readonly count: number; readonly extraDays: number } {
+  const days = Math.max(1, daysBetween(startDate, endDate) + 1);
+  if (days % 7 === 0) return { unit: "WEEK", count: days / 7, extraDays: 0 };
+  if (days <= END_COUNT_UNIT_MAX.DAY) return { unit: "DAY", count: days, extraDays: 0 };
+  return { unit: "WEEK", count: Math.floor(days / 7), extraDays: days % 7 };
+}
+
+/** Fin à une date ou à une échéance : « pendant » prend la durée exacte (`exactDuring`) ; les mois gardent leur unité. */
+function withExactDuring(form: FormDraft): FormDraft {
+  if (form.endKind !== "UNTIL" || form.endUnit === "MONTH") return form;
+  const during = exactDuring(form.startDate, form.endDate);
+  return { ...form, endUnit: during.unit, endCount: Math.min(END_COUNT_MAX, during.count) };
 }
 
 /** Date de fin équivalente à « pendant N semaines » (semaines civiles comptées depuis celle de « Début le »). */
@@ -147,8 +166,9 @@ export function initialDraft(date: LocalDate, entries: readonly RoutineEntry[], 
     // Recette du 14/12/2026 (constat d) : aucun jour coché par défaut. [`[weekdayOf(date)]` — remplacé.]
     weekdays: [],
     endKind: "UNTIL",
-    endDate: addDays(date, DEFAULT_END_WEEKS * 7),
-    endCount: weeksUntil(date, addDays(date, DEFAULT_END_WEEKS * 7)),
+    // Hermann, 18/12/2026 (semaines de 7 jours) : 4 semaines exactes, « Début le » compris. [`addDays(date, 28)` — remplacé.]
+    endDate: addDays(date, DEFAULT_END_WEEKS * 7 - 1),
+    endCount: DEFAULT_END_WEEKS,
     endUnit: "WEEK",
     reminderMinutes,
     startMilestone: null,
@@ -195,8 +215,8 @@ export function draftFromRoutine(
     endMilestone: repetition === null ? null : (routine.endMilestone ?? null),
   };
   // Recette du 14/12/2026, 15 h 45 : le « pendant » garde son unité enregistrée. [PLANIF-PENDANT-JUSQUAU : recompté dans l'unité
-  // de la répétition — remplacé.]
-  return draft;
+  // de la répétition — remplacé.] Fin à une date ou une échéance : durée exacte (Hermann, 18/12/2026).
+  return withExactDuring(draft);
 }
 
 /**
@@ -316,8 +336,13 @@ export function withEndUnit(form: FormDraft, unit: EndUnit): FormDraft {
 /**
  * Libellé de la ligne « Pendant » (PLANIF-PENDANT-JUSQUAU) : « 2 semaines », « 10 jours » — unité de la répétition (RM-257).
  */
-export function duringValueLabel(form: Pick<FormDraft, "endCount" | "endUnit">): string {
-  return `${form.endCount} ${unitLabel(form.endUnit, form.endCount)}`;
+export function duringValueLabel(form: Pick<FormDraft, "endCount" | "endUnit"> & Partial<Pick<FormDraft, "endKind" | "startDate" | "endDate">>): string {
+  const label = `${form.endCount} ${unitLabel(form.endUnit, form.endCount)}`;
+  // Hermann, 18/12/2026 : au-delà de 31 jours, « 6 semaines et 3 jours ».
+  if (form.endKind !== "UNTIL" || form.endUnit !== "WEEK" || form.startDate === undefined || form.endDate === undefined) return label;
+  const extra = daysBetween(form.startDate, form.endDate) + 1 - form.endCount * 7;
+  if (extra <= 0) return label;
+  return strings.planning.form.duringWeeksAndDays.replace("{weeks}", label).replace("{days}", `${extra} ${unitLabel("DAY", extra)}`);
 }
 
 /** Bascule « jusqu'au » ↔ « pendant » : la valeur de l'autre forme est recalculée (recette du 17/11/2026, d4). */
@@ -343,14 +368,14 @@ export function withEndCount(form: FormDraft, endCount: number): FormDraft {
  * compris. PLANIF-PENDANT-JUSQUAU : la borne enregistrée devient « jusqu'au ».
  */
 export function withEndDate(form: FormDraft, endDate: LocalDate): FormDraft {
-  return { ...form, endKind: "UNTIL", endDate, endCount: countUntil(form.endUnit, form.startDate, endDate) };
+  return withExactDuring({ ...form, endKind: "UNTIL", endDate, endCount: countUntil(form.endUnit, form.startDate, endDate) });
 }
 
 /** « Début le » changé : « pendant » garde son nombre d'unités ; « jusqu'au » garde sa date si elle reste après. */
 export function withStartDate(form: FormDraft, startDate: LocalDate): FormDraft {
   if (form.endKind === "FOR") return { ...form, startDate, endDate: endDateForCount(form.endUnit, startDate, form.endCount) };
   const endDate = form.endDate < startDate ? startDate : form.endDate;
-  return { ...form, startDate, endDate, endCount: countUntil(form.endUnit, startDate, endDate) };
+  return withExactDuring({ ...form, startDate, endDate, endCount: countUntil(form.endUnit, startDate, endDate) });
 }
 
 /**

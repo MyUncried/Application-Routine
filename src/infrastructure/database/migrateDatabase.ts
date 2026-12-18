@@ -68,6 +68,7 @@ import { applyMigration064 } from "./migrations/migration064";
 import { applyMigration065 } from "./migrations/migration065";
 import { applyMigration067 } from "./migrations/migration067";
 import { applyMigration068 } from "./migrations/migration068";
+import { applyMigration069 } from "./migrations/migration069";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -630,6 +631,13 @@ export async function migrateDatabase(
     if (pending(67)) {
       await applyMigration068(transaction);
       version = 68;
+    }
+
+    // « Pendant N semaines » en semaines de 7 jours (Hermann, 18/12/2026) : routines en semaines civiles hors lundi passées en
+    // « jusqu’au » leur date de fin actuelle. Un échec laisse `user_version` à 68.
+    if (pending(68)) {
+      await applyMigration069(transaction);
+      version = 69;
     }
 
     if (version !== targetVersion) {

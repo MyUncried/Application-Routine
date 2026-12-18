@@ -270,6 +270,7 @@ export const planning: Widen<typeof frPlanning> = {
     duringOption: "For",
     endUntilValue: "Until {date}",
     endDuringValue: "For {count} {unit}",
+    duringWeeksAndDays: "{weeks} and {days}",
     endKindSegmented: "End",
   },
   collisions: {

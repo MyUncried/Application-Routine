@@ -111,8 +111,10 @@ describe("fenêtre du programme dans la planification (Hermann, 21/11/2026, poin
     expect(bounded.startDate).toBe("2030-08-10");
     expect(bounded.endDate <= "2030-08-31").toBe(true);
     expect(withinWindow(bounded, window, "2030-08-01")).toBe(bounded);
-    const during = withinWindow({ ...withEndKind(bounded), endCount: 10 }, window, "2030-08-01");
-    expect(during.endCount).toBe(3);
+    // Hermann, 18/12/2026 : durée exacte — le brouillon (19 jours) est en jours ; 40 jours ramenés aux 22 jours de la fenêtre.
+    // [10 semaines civiles ramenées à 3 — remplacé.]
+    const during = withinWindow({ ...withEndKind(bounded), endCount: 40 }, window, "2030-08-01");
+    expect([during.endUnit, during.endCount]).toEqual(["DAY", 22]);
   });
 
   it("B21, recette du lot 2 (11/12/2026) : « Modifier les dates » — début du programme ou lendemain, fin du programme", () => {

@@ -357,6 +357,8 @@ export const planning = {
     duringOption: "Pendant",
     endUntilValue: "Jusqu’au {date}",
     endDuringValue: "Pendant {count} {unit}",
+    /** Hermann, 18/12/2026 : au-delà de 31 jours, durée qui n'est pas un nombre entier de semaines — « 6 semaines et 3 jours ». */
+    duringWeeksAndDays: "{weeks} et {days}",
     endKindSegmented: "Borne de fin",
   },
   // Recette du 23/11/2026 (d3 — Hermann : « il faut un message snackbar après confirmation pour informer du nombre de créneaux

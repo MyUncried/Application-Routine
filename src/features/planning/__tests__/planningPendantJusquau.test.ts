@@ -26,21 +26,26 @@ const weekly = (): FormDraft => ({ ...initialDraft("2026-09-29", entries, now), 
 const daily = (): FormDraft => withEndUnit(weekly(), "DAY");
 
 describe("PLANIF-PENDANT-JUSQUAU — semaines", () => {
-  it("Pendant → Jusqu'au : N semaines civiles depuis celle du début, date = dimanche de la N-ième", () => {
+  // Hermann, 18/12/2026 : semaines de 7 jours depuis « Début le », plus de semaines civiles. [Dimanche de la N-ième semaine civile — remplacé.]
+  it("Pendant → Jusqu'au : N × 7 jours depuis le début compris", () => {
     const form = withEndCount(weekly(), 2);
-    expect([form.endKind, form.endCount, form.endDate]).toEqual(["FOR", 2, "2026-10-11"]);
+    expect([form.endKind, form.endCount, form.endDate]).toEqual(["FOR", 2, "2026-10-12"]);
     expect(duringValueLabel(form)).toBe("2 semaines");
-    expect(withEndCount(weekly(), 1).endDate).toBe("2026-10-04");
+    expect(withEndCount(weekly(), 1).endDate).toBe("2026-10-05");
     expect(duringValueLabel(withEndCount(weekly(), 1))).toBe("1 semaine");
   });
 
-  it("Jusqu'au → Pendant : une date en cours de semaine donne les semaines civiles qui la contiennent ; la date est gardée", () => {
+  it("Jusqu'au → Pendant : durée exacte — N semaines pour N × 7 jours, sinon les jours jusqu'à 31, au-delà N semaines et J jours ; la date est gardée", () => {
     const thursday = withEndDate(withEndCount(weekly(), 5), "2026-10-08");
-    expect([thursday.endKind, thursday.endCount, thursday.endDate]).toEqual(["UNTIL", 2, "2026-10-08"]);
-    expect(withEndDate(weekly(), "2026-10-11").endCount).toBe(2);
-    expect(withEndDate(weekly(), "2026-10-12").endCount).toBe(3);
-    // Début de semaine (le jour même) : 1 semaine.
-    expect(withEndDate(weekly(), "2026-09-29").endCount).toBe(1);
+    expect([thursday.endKind, thursday.endUnit, thursday.endCount, thursday.endDate]).toEqual(["UNTIL", "DAY", 10, "2026-10-08"]);
+    expect(duringValueLabel(thursday)).toBe("10 jours");
+    expect(duringValueLabel(withEndDate(weekly(), "2026-10-12"))).toBe("2 semaines");
+    expect(duringValueLabel(withEndDate(weekly(), "2026-09-29"))).toBe("1 jour");
+    // Au-delà de 31 jours : roulette en semaines sur N.
+    const far = withEndDate(weekly(), "2026-11-15");
+    expect([far.endUnit, far.endCount]).toEqual(["WEEK", 6]);
+    expect(duringValueLabel(far)).toBe("6 semaines et 6 jours");
+    expect(withEndCount(far, 6).endDate).toBe("2026-11-09");
   });
 
   it("borne enregistrée : celle de la dernière ligne modifiée", () => {
@@ -76,7 +81,7 @@ describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/
   it("changer l'unité de la répétition ne change pas la borne", () => {
     const form = withEndCount(weekly(), 2);
     const inDays = withUnit(form, "DAY");
-    expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "WEEK", 2, "2026-10-11"]);
+    expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "WEEK", 2, "2026-10-12"]);
   });
 
   it("unité du « pendant » changée : « jusqu'au » garde sa date, le nombre est recompté", () => {
@@ -89,8 +94,8 @@ describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/
 
   it("« pendant » recompté dans la nouvelle unité ; sa date suit le nouveau nombre ; enregistré avec son unité", () => {
     const inDays = withEndUnit(withEndCount(weekly(), 2), "DAY");
-    expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "DAY", 13, "2026-10-11"]);
-    expect(toRoutineDraft(inDays, "x").repetition?.end).toEqual({ kind: "FOR", count: 13, unit: "DAY" });
+    expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "DAY", 14, "2026-10-12"]);
+    expect(toRoutineDraft(inDays, "x").repetition?.end).toEqual({ kind: "FOR", count: 14, unit: "DAY" });
   });
 
   it("nombre recompté au-delà du maximum de l'unité : ramené au maximum, les deux lignes suivent", () => {
@@ -125,7 +130,7 @@ describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/
 describe("PLANIF-PENDANT-JUSQUAU — phrase de synthèse", () => {
   it("affiche la date de fin à jour, aussi pour une borne « pendant »", () => {
     const draft = toRoutineDraft(withEndCount(weekly(), 2), "x");
-    expect(formatPlanningSynthesis(draft, "")).toContain("jusqu’au 11 octobre 2026");
+    expect(formatPlanningSynthesis(draft, "")).toContain("jusqu’au 12 octobre 2026");
     const days = toRoutineDraft(withEndCount(daily(), 10), "x");
     expect(formatPlanningSynthesis(days, "")).toContain("jusqu’au 8 octobre 2026");
   });

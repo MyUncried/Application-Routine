@@ -86,9 +86,14 @@ export type RoutineRepetition =
  * unité Jour, N jours depuis « Début le » compris. [Hypothèse technique, 19/11/2026 : décompte des jours depuis « Début
  * le » inclus, par analogie avec les semaines comptées depuis la semaine d'ancrage.]
  */
+/**
+ * Fin de « pendant N » : jours depuis « Début le » compris ; semaines de 7 jours depuis « Début le » (Hermann, 18/12/2026 : « Pas de
+ * semaines civiles » ; [semaines civiles comptées depuis la semaine d'ancrage, D-331 — remplacé ; routines enregistrées reprises par la
+ * migration 069]) ; mois civils.
+ */
 export function endDateForCount(unit: RoutineEndUnit, startDate: LocalDate, count: number): LocalDate {
   if (unit === "MONTH") return lastDayOfMonthAfter(startDate, count);
-  return unit === "DAY" ? addDays(startDate, count - 1) : addDays(mondayOf(startDate), count * 7 - 1);
+  return unit === "DAY" ? addDays(startDate, count - 1) : addDays(startDate, count * 7 - 1);
 }
 
 /**

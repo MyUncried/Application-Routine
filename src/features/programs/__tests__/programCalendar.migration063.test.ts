@@ -29,8 +29,8 @@ describe("migration 063 — plusieurs repos", () => {
     await insert("b", { ...base, rest: null, restMode: "INTEGRATED" });
     const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: parseCalendarSetting(JSON.stringify({ ...base, rest, restMode: "INSERTED" })) }]);
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(68);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 68 });
+    expect(DATABASE_VERSION).toBe(69);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 69 });
     const raw = async (id: string) => JSON.parse((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ?", [id]))!.setting_json) as Record<string, unknown>;
     const a = await raw("a");
     expect(a.rests).toEqual([{ ...rest, id: "rest-1", mode: "INSERTED" }]);
