@@ -212,3 +212,4 @@ Communiqués dans le compte rendu de livraison.
 - 17/12/2026 — Paliers dépliés dans la carte de la routine, sans modale (PROG 18b 14954:27142 ; classe B, registre 07).
 - 17/12/2026 — D-707 : palier appliqué à la date du créneau (rattrapage compris) ; annotations contre-revue, conception, réconciliation (classe B).
 - 18/12/2026 — D-708 : ligne « Déclenchement », référence par défaut, P1 dès le début avec 0 (classe B, registre 07 ; D-705 annoté).
+- 18/12/2026 — D-703 : suppression d’une phase (fin libre : le programme raccourcit ; fin fixe : confirmation, allonger la précédente / la suivante / avancer la fin) (classe B).

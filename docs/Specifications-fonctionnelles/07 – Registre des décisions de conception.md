@@ -4015,11 +4015,13 @@ Demandes de Hermann du 15/12/2026 (recette iPhone : impossible de créer 5 phase
   - à la création, seule la date de début est saisie ; « Pendant » et « Fin » de la carte des dates sont calculés, en gris, non modifiables — sauf avec une seule phase, où « Pendant » règle la durée de cette phase ;
   - « + » ajoute une phase à la fin, de même durée que la précédente (modifiable dans sa carte) ; le programme s'allonge ;
   - modifier la durée d'une phase décale les phases suivantes et la fin ; « Terminer la phase » avance la fin ;
-  - aucune question, aucun blocage.
+  - aucune question, aucun blocage ;
+  - supprimer une phase raccourcit le programme d'autant : les phases suivantes avancent, la fin avance ; aucune autre phase ne s'étend (décision de Hermann du 18/12/2026 : « une phase supprimée devrait raccourcir la durée du programme »).
 - **Fin fixe** (interrupteur « Date de fin fixe » ; activé, il fige la fin à sa valeur calculée) :
   - allonger une phase prend uniquement sur la phase qui suit ; raccourcir une phase allonge la phase qui suit ; « Terminer la phase » allonge la phase qui suit ;
   - si la phase qui suit ne dure qu'une période (ou s'il n'y en a pas : dernière phase, ajout d'une phase à la fin), une confirmation propose de reporter la date de fin malgré la date fixée ; sans confirmation, rien ne change ;
   - raccourcir la dernière phase : confirmation pour avancer la date de fin.
+  - supprimer une phase : confirmation (feuille d'actions native, titre « Supprimer la phase <nom> ? ») avec le choix « Allonger <phase précédente> », « Allonger <phase suivante> » ou « Avancer la fin du programme » ; un choix sans objet n'apparaît pas (pas de phase précédente pour la première, pas de suivante pour la dernière) ; toucher en dehors annule (décision de Hermann du 18/12/2026 : « demander confirmation de suppression et le choix entre étendre la durée de la phase qui précède ou qui suit, ou la réduction de la durée du programme »).
 - **Semaine partielle** (période hebdomadaire, D-701) : au début ou à la fin du programme, elle compte comme une semaine et peut faire une phase à elle seule. La fin d'un programme hebdomadaire tombe un dimanche. La frise affiche la durée dans la même unité que la carte de phase.
 - **Échéance ferme** (D-669 A01) : inchangée.
 - « Découper en N » : abandonné (inutile, rien n'est à répartir).
