@@ -213,6 +213,8 @@ export const programs: Widen<typeof frPrograms> = {
     terminate: "End phase",
     addBefore: "Add a phase before",
     addAfter: "Add a phase after",
+    deleteTitle: "Delete phase {name}?",
+    extendPhase: "Extend {name}",
     endLaterTitle: "Move the end date later?",
     endEarlierTitle: "Move the end date earlier?",
     endMoveMessage: "The end date is fixed. It will become {date}.",

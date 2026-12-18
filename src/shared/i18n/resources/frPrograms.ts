@@ -447,6 +447,9 @@ export const programs = {
     addBefore: "Ajouter une phase avant",
     addAfter: "Ajouter une phase après",
     /** D-703 : fin fixe, confirmation de déplacer la date de fin. */
+    /** D-703 (Hermann, 18/12/2026) : fin fixe, suppression d'une phase — feuille d'actions native. */
+    deleteTitle: "Supprimer la phase {name} ?",
+    extendPhase: "Allonger {name}",
     endLaterTitle: "Reporter la date de fin ?",
     endEarlierTitle: "Avancer la date de fin ?",
     endMoveMessage: "La date de fin est fixée. Elle passera au {date}.",

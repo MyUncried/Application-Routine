@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,7 +15,7 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
-import { addPhase, changePeriodMode, currentPeriods, insertPhase, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addPhase, changePeriodMode, currentPeriods, insertPhase, removalCarries, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -1062,10 +1062,33 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     else if (item.time === "CURRENT" && stored !== null && terminates(id)) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
     return options;
   };
-  // M3 : supprimer une phase à venir, à l'enregistrement (P6) ; deux phases : la restante couvre tout le programme (P-5).
+  /**
+   * M3 : supprimer une phase à venir, à l'enregistrement. D-703 (Hermann, 18/12/2026) : fin libre, le programme raccourcit, sans
+   * question ; fin fixe, feuille d'actions native « Supprimer la phase <nom> ? » — « Allonger <phase précédente> », « Allonger <phase
+   * suivante> », « Avancer la fin du programme » (un choix sans objet n'apparaît pas) ; toucher en dehors annule (iOS 26 : l'action
+   * d'annulation n'est pas affichée et répond au toucher en dehors, comme les autres menus de l'écran). [Durée rendue à la précédente
+   * (P6), deux phases : la restante couvre tout le programme (P-5) — remplacés.]
+   */
   const deletePhase = (id: string) => {
     if (context === null) return;
-    applyPhaseResult(removePhase(current, id, context), null);
+    if (draft.endFixed !== true) {
+      applyPhaseResult(removePhase(current, id, context, "END"), null);
+      return;
+    }
+    const index = phaseItems.findIndex((phase) => phase.id === id);
+    if (index < 0) return;
+    const options = removalCarries(current, id).map((carry) => ({
+      label: carry === "END" ? tph.advanceEnd : fillTemplate(tph.extendPhase, { name: phaseItems[carry === "PREVIOUS" ? index - 1 : index + 1]!.name }),
+      run: () => applyPhaseResult(removePhase(current, id, context, carry), null),
+    }));
+    const title = fillTemplate(tph.deleteTitle, { name: phaseItems[index]!.name });
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions({ title, options: [...options.map((option) => option.label), tph.cancel], cancelButtonIndex: options.length }, (choice) =>
+        options[choice]?.run(),
+      );
+      return;
+    }
+    Alert.alert(title, undefined, [...options.map((option) => ({ text: option.label, onPress: option.run })), { text: tph.cancel, style: "cancel" as const }]);
   };
   const openPhaseDuration = (id: string, periods: number) => {
     phaseDurationRef.current?.measureInWindow((x, y, width, height) => setPhaseWheel({ anchor: { x, y, width, height }, id, periods }));

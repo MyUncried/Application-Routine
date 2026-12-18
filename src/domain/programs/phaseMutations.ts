@@ -142,25 +142,40 @@ function withoutHidden(setting: CalendarSetting): CalendarSetting {
 }
 
 /**
- * M3, M4, M5 : supprimer une phase future. Trois phases ou plus : sa durée est rendue à la précédente, ou à la suivante si c'est la
- * première (P6). Deux phases : la restante couvre tout le programme et garde son nom (P-5, 12/12/2026 ; le passage des paliers en
- * Manuel relève du lot 5) [retour à « Sans phase » (M4) — remplacé]. La phase unique ne se supprime pas. Une phase passée ou en cours
- * ne se supprime pas (M5).
+ * D-703 (Hermann, 18/12/2026) : report de la durée d'une phase supprimée — `END` : le programme raccourcit d'autant (fin libre, ou
+ * « Avancer la fin du programme ») ; `PREVIOUS` / `NEXT` : « Allonger <phase précédente> » / « Allonger <phase suivante> » (fin fixe).
  */
-export function removePhase(setting: CalendarSetting, phaseId: string, context: MutationContext): MutationResult {
+export type PhaseCarry = "PREVIOUS" | "NEXT" | "END";
+
+/** D-703, fin fixe : choix proposés à la suppression ; un choix sans objet n'apparaît pas (pas de précédente, pas de suivante). */
+export function removalCarries(setting: CalendarSetting, phaseId: string): readonly PhaseCarry[] {
+  const index = setting.phases.findIndex((phase) => phase.id === phaseId);
+  if (index < 0) return [];
+  return [...(index > 0 ? (["PREVIOUS"] as const) : []), ...(index < setting.phases.length - 1 ? (["NEXT"] as const) : []), "END"];
+}
+
+/**
+ * M3, M5 : supprimer une phase future. D-703 (Hermann, 18/12/2026 : « Lorsqu'une phase est supprimée, la phase précédente s'étend
+ * d'autant. Il ne faut pas : une phase supprimée devrait raccourcir la durée du programme. ») : fin libre (`END`), les phases suivantes
+ * avancent et la fin avance, aucune autre phase ne s'étend ; fin fixe, le choix de l'utilisateur (`carry`) : allonger la précédente ou
+ * la suivante de la durée supprimée, ou avancer la fin. Les échéances des repos sont recalées sur la phase qui reçoit la durée (la
+ * précédente, ou la suivante pour la première, avec `END`). La phase unique ne se supprime pas ; une phase passée ou en cours non plus
+ * (M5). [Durée rendue à la précédente, ou à la suivante pour la première (P6) ; deux phases : la restante couvre tout le programme
+ * (P-5) — remplacés.]
+ */
+export function removePhase(setting: CalendarSetting, phaseId: string, context: MutationContext, carry: PhaseCarry = "END"): MutationResult {
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
   if (index < 0) return refused("PHASE_NOT_FOUND");
   if (phaseTime(context.calendar, phaseId, context.today) !== "FUTURE") return refused("PHASE_PAST_OR_CURRENT");
-  // P-5 : à deux phases, la restante couvre tout le programme et garde son nom (règle générale ; dernière phase jusqu'à la fin).
   if (setting.phases.length === 1) return refused("PHASE_NOT_FOUND");
   const removed = setting.phases[index]!;
-  const heir = index === 0 ? 1 : index - 1;
-  const receiver = setting.phases[heir]!;
-  const phases = replacePhase(setting.phases, heir, { ...receiver, periods: receiver.periods + removed.periods, adjustDays: receiver.adjustDays + removed.adjustDays });
-  return {
-    status: "OK",
-    setting: { ...setting, phases: phases.filter((_, position) => position !== index), rests: snappedRests(setting.rests, removed.id, receiver.id, context.calendar) },
-  };
+  const heir = carry === "NEXT" ? index + 1 : carry === "PREVIOUS" ? index - 1 : index === 0 ? 1 : index - 1;
+  const receiver = setting.phases[heir];
+  if (receiver === undefined) return refused("PHASE_NOT_FOUND");
+  const phases =
+    carry === "END" ? setting.phases : replacePhase(setting.phases, heir, { ...receiver, periods: receiver.periods + removed.periods, adjustDays: receiver.adjustDays + removed.adjustDays });
+  const rests = snappedRests(setting.rests, removed.id, receiver.id, context.calendar);
+  return totalled({ ...setting, rests }, phases.filter((_, position) => position !== index), context);
 }
 
 /**

@@ -2,8 +2,9 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, changePeriodMode, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, changePeriodMode, removalCarries, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
+import { milestoneDate } from "../programMilestones";
 import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
 
 /** Lot 1 des programmes — mutations M1 à M8 (calendrier § 4, D-669 A01 et A05, P6, P7) ; D-703 (15/12/2026) : voir aussi phaseDynamics.d703.test.ts. */
@@ -58,29 +59,52 @@ describe("M1 et M2 (P5, A05)", () => {
 });
 
 describe("M3 à M5 (P6, A10)", () => {
-  it("M3 : une phase future rend sa durée à la précédente, ou à la suivante si c'est la première", () => {
-    const setting = phased([2, 2, 2]);
-    expect(ok(removePhase(setting, "P3", context(setting, 1))).phases.map((phase) => [phase.id, phase.periods])).toEqual([
-      ["P1", 2],
-      ["P2", 4],
-    ]);
-    const future = { ...setting, phases: setting.phases };
-    // Avant le démarrage (aujourd'hui avant J1), P1 est future.
-    const before = { calendar: computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting: future }]), today: addDays(J(1), -1), endFixed: false };
-    expect(ok(removePhase(future, "P1", before)).phases.map((phase) => [phase.id, phase.periods])).toEqual([
-      ["P2", 4],
-      ["P3", 2],
-    ]);
+  // D-703 (Hermann, 18/12/2026 : « une phase supprimée devrait raccourcir la durée du programme »). [M3 : durée rendue à la précédente,
+  // ou à la suivante pour la première (P6) ; P-5 : à deux phases, la restante couvre tout le programme — remplacés.]
+  const before = (setting: CalendarSetting, endFixed = false): MutationContext => ({
+    calendar: computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting }]),
+    today: addDays(J(1), -1),
+    endFixed,
+    anchorDate: J(1),
+  });
+  const periodsOf = (setting: CalendarSetting) => setting.phases.map((phase) => [phase.id, phase.periods]);
+
+  it("D-703, fin libre : phase du milieu, première, dernière — le programme raccourcit d'autant, aucune autre phase ne s'étend", () => {
+    const setting = phased([1, 2, 3]);
+    const middle = ok(removePhase(setting, "P2", before(setting)));
+    expect([periodsOf(middle), middle.prescribedDays]).toEqual([[["P1", 1], ["P3", 3]], 28]);
+    const shortened = computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting: middle }]);
+    expect(shortened.end).toBe(J(28));
+    // Conséquences conservées : une échéance de routine sur la phase supprimée se replie sur le programme raccourci (D-698).
+    expect(milestoneDate({ kind: "PHASE_END", phaseId: "P2" }, shortened)).toBe(J(28));
+    expect(milestoneDate({ kind: "PHASE_START", phaseId: "P2" }, shortened)).toBe(J(1));
+    const first = ok(removePhase(setting, "P1", before(setting)));
+    expect([periodsOf(first), first.prescribedDays]).toEqual([[["P2", 2], ["P3", 3]], 35]);
+    const last = ok(removePhase(setting, "P3", before(setting)));
+    expect([periodsOf(last), last.prescribedDays]).toEqual([[["P1", 1], ["P2", 2]], 21]);
+    // Deux phases : la restante garde sa durée et son nom ; la phase unique ne se supprime pas.
+    const two = { ...phased([2, 2]), phases: [{ id: "P1", name: "Force", periods: 2, adjustDays: 0 }, { id: "P2", periods: 2, adjustDays: 0 }] };
+    const remaining = ok(removePhase(two, "P2", before(two)));
+    expect([remaining.phases, remaining.prescribedDays]).toEqual([[{ id: "P1", name: "Force", periods: 2, adjustDays: 0 }], 14]);
+    expect(removePhase(remaining, "P1", before(remaining)).status).toBe("REFUSED");
   });
 
-  it("P-5 : deux phases — la restante couvre tout le programme et garde son nom ; la phase unique ne se supprime pas", () => {
-    const setting = { ...phased([2, 2]), phases: [{ id: "P1", name: "Force", periods: 2, adjustDays: 0 }, { id: "P2", periods: 2, adjustDays: 0 }] };
-    const remaining = ok(removePhase(setting, "P2", context(setting, 3)));
-    expect(remaining.phases).toEqual([{ id: "P1", name: "Force", periods: 4, adjustDays: 0 }]);
-    expect(computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting: remaining }]).days.every((day) => day.phaseId === "P1")).toBe(true);
-    const before = { calendar: computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting }]), today: addDays(J(1), -1), endFixed: false };
-    expect(ok(removePhase(setting, "P1", before)).phases).toEqual([{ id: "P2", periods: 4, adjustDays: 0 }]);
-    expect(removePhase(remaining, "P1", before).status).toBe("REFUSED");
+  it("D-703, fin fixe : allonger la précédente, allonger la suivante, avancer la fin", () => {
+    const setting = phased([1, 2, 3]);
+    const previous = ok(removePhase(setting, "P2", before(setting, true), "PREVIOUS"));
+    expect([periodsOf(previous), previous.prescribedDays]).toEqual([[["P1", 3], ["P3", 3]], 42]);
+    const next = ok(removePhase(setting, "P2", before(setting, true), "NEXT"));
+    expect([periodsOf(next), next.prescribedDays]).toEqual([[["P1", 1], ["P3", 5]], 42]);
+    const end = ok(removePhase(setting, "P2", before(setting, true), "END"));
+    expect([periodsOf(end), end.prescribedDays]).toEqual([[["P1", 1], ["P3", 3]], 28]);
+  });
+
+  it("D-703, fin fixe : un choix sans objet n'est pas proposé (première : pas de précédente ; dernière : pas de suivante)", () => {
+    const setting = phased([1, 2, 3]);
+    expect(removalCarries(setting, "P1")).toEqual(["NEXT", "END"]);
+    expect(removalCarries(setting, "P2")).toEqual(["PREVIOUS", "NEXT", "END"]);
+    expect(removalCarries(setting, "P3")).toEqual(["PREVIOUS", "END"]);
+    expect(removePhase(setting, "P1", before(setting, true), "PREVIOUS").status).toBe("REFUSED");
   });
 
   it("M5 : une phase passée ou en cours ne se supprime pas", () => {

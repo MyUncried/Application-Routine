@@ -541,3 +541,10 @@ Normes de la branche docs, signalé, non appliqué : annoter « [Remplacé le 18
 - Code : `exactDuring`, `weeksUntil` en semaines de 7 jours, `endDateForCount` (semaines depuis « Début le »), `duringValueLabel` « N semaines et J jours » ; migration 069 (version 69).
 - [Interprétation, à confirmer] Durée par défaut d'une nouvelle planification : 4 semaines exactes (« Début le » + 27 jours), au lieu de « Début le » + 28 jours, qui s'afficherait « 29 jours ».
 - [Interprétation, à confirmer] Routines enregistrées en « pendant N semaines » qui ne commencent pas un lundi : passées en « jusqu'au » leur date de fin actuelle, pour ne changer aucun créneau.
+
+## D-703 — suppression d'une phase (18/12/2026)
+
+- Source : registre ch. 07, branche de documentation, commit `d18a4e449` (« Fin libre » / « Fin fixe »). Décision de Hermann : « Lorsqu'une phase est supprimée, la phase précédente s'étend d'autant. Il ne faut pas : une phase supprimée devrait raccourcir la durée du programme. »
+- Classe **A** : le code rejoint la règle écrite. Aucune formulation contraire dans `docs/` de cette branche ni de la branche de documentation. Les artefacts BMAD clos qui citent P-5 / P6 ne sont pas rouverts.
+- Code : `removePhase(…, carry)` (`END` / `PREVIOUS` / `NEXT`), `removalCarries` ; écran : fin libre sans question, fin fixe par la feuille d'actions native « Supprimer la phase <nom> ? ».
+- Toucher en dehors annule : sur iOS 26, la feuille d'actions n'affiche pas l'action d'annulation et y répond au toucher en dehors. Le mécanisme est le même que les autres menus de l'écran ; sans action d'annulation, le toucher en dehors ne fermerait pas la feuille sur iPhone.
