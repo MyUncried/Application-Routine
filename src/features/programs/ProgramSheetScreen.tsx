@@ -156,6 +156,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const levelSnapshotRef = useRef<RoutineLevelsSnapshot | null>(null);
   const [levelsChanged, setLevelsChanged] = useState(false);
   const levelsChangedRef = useRef(false);
+  // Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — même mécanisme que les paliers (routines prises
+  // à l'ouverture, rétablies par la croix confirmée). [Enregistrée par la planification, non annulable (23/11/2026, l) — remplacé.]
+  const routineSnapshotRef = useRef<readonly Routine[] | null>(null);
+  const [routinesChanged, setRoutinesChanged] = useState(false);
+  const routinesChangedRef = useRef<readonly Routine[]>([]);
   const programsRef = useRef(programs);
   useEffect(() => {
     programsRef.current = programs;
@@ -167,6 +172,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       const levels = programsRef.current.routineLevels;
       if (levelsChangedRef.current && snapshot !== null && levels !== null)
         levels.restore(snapshot).catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
+      if (routinesChangedRef.current.length > 0)
+        programsRef.current.restoreRoutines(routinesChangedRef.current).catch((error: unknown) => console.error("Les routines n'ont pas pu être rétablies.", error));
       const routinesToDelete = [...createdRoutinesRef.current];
       const programToDelete = createdProgramRef.current;
       if (routinesToDelete.length === 0 && programToDelete === null) return;
@@ -398,18 +405,21 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           knownRoutinesRef.current = null;
         }
         setRoutines(list);
-        const levels = programs.routineLevels;
-        if (levels === null) return;
-        const taken = levelSnapshotRef.current;
-        if (taken === null) {
-          levels.snapshot(list.map((routine) => routine.id)).then(
-            (snapshot) => {
-              if (levelSnapshotRef.current === null) levelSnapshotRef.current = snapshot;
-            },
-            () => undefined,
-          );
-          return;
+        // Hermann, 18/12/2026 : les instantanés sont pris au chargement du programme (effet ci-dessous), plus au premier retour sur
+        // l'écran — pris après une modification, ils la rendaient indétectable et la croix ne rétablissait rien.
+        const before = routineSnapshotRef.current;
+        if (before !== null) {
+          const now = new Map(list.map((routine) => [routine.id, routine]));
+          const modified = before.filter((routine) => {
+            const current = now.get(routine.id);
+            return current !== undefined && routineKey(current) !== routineKey(routine);
+          });
+          routinesChangedRef.current = modified;
+          setRoutinesChanged(modified.length > 0);
         }
+        const levels = programs.routineLevels;
+        const taken = levelSnapshotRef.current;
+        if (levels === null || taken === null) return;
         levels.snapshot(taken.routineIds).then(
           (current) => {
             const differs = current !== null && JSON.stringify(current.tables) !== JSON.stringify(taken.tables);
@@ -445,6 +455,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       () => undefined,
     );
   }, [programs]);
+  // Instantanés des routines et de leurs paliers, pris une fois au chargement du programme (Hermann, 18/12/2026).
+  useEffect(() => {
+    if (storedId === null || routineSnapshotRef.current !== null) return;
+    let live = true;
+    programs.routinesOf(storedId).then(
+      async (list) => {
+        if (!live || routineSnapshotRef.current !== null) return;
+        routineSnapshotRef.current = list;
+        const levels = programs.routineLevels;
+        if (levels === null || levelSnapshotRef.current !== null) return;
+        const snapshot = await levels.snapshot(list.map((routine) => routine.id));
+        if (live && levelSnapshotRef.current === null) levelSnapshotRef.current = snapshot;
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programs, storedId]);
   // Retour de la planification ou de « Rattacher… » : la liste est relue.
   useFocusEffect(
     useCallback(() => {
@@ -541,6 +570,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     detaching.size > 0 ||
     plannedHere ||
     levelsChanged ||
+    routinesChanged ||
     !sameDraft(draft, draftFromProgram(stored)) ||
     (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
   const canSave = issues.length === 0 && !saving && changed;
@@ -1154,6 +1184,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         const last = loaded[loaded.length - 1]?.setting ?? next;
         setSetting(last);
         setStoredSetting(last);
+        // Réglage enregistré : nouveaux instantanés (l'écran reste ouvert sur le programme enregistré).
+        routineSnapshotRef.current = await programs.routinesOf(result.program.id);
+        const levels = programs.routineLevels;
+        if (levels !== null) levelSnapshotRef.current = await levels.snapshot(routineSnapshotRef.current.map((routine) => routine.id));
         loadRoutines();
       })
       .then(
@@ -1443,11 +1477,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       <NativeSheetTop
         title={title}
         onClose={() => {
-          if (!levelsChanged) {
+          if (!levelsChanged && !routinesChanged) {
             router.back();
             return;
           }
-          Alert.alert(t.discardTitle, t.discardMessage, [
+          Alert.alert(t.discardTitle, routinesChanged ? t.discardRoutinesMessage : t.discardMessage, [
             { text: t.discardKeep, style: "cancel" },
             { text: t.discardConfirm, style: "destructive", onPress: () => router.back() },
           ]);
@@ -2119,6 +2153,26 @@ function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly c
       {children}
     </Reanimated.View>
   );
+}
+
+/**
+ * Routine comparée à son instantané sur ce que règle la planification (nom, début, heure, répétition, séances et fréquences, rappel,
+ * échéances, retraits) : une coche sans changement réécrit la routine (identifiants des séances, créneaux passés figés, D-536) sans
+ * la modifier.
+ */
+function routineKey(routine: Routine): string {
+  return JSON.stringify([
+    routine.name,
+    routine.nameGenerated === true,
+    routine.startDate,
+    routine.time,
+    routine.repetition,
+    routine.entries.map((entry) => [entry.sessionId, entry.frequency]),
+    routine.exclusions,
+    routine.reminderMinutes,
+    routine.startMilestone ?? null,
+    routine.endMilestone ?? null,
+  ]);
 }
 
 /** Passée, en cours ou à venir (même lecture que le domaine, `phaseMutations`). */

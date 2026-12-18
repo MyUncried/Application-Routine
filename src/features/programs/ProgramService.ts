@@ -494,6 +494,15 @@ export class ProgramService {
     if ((await this.deps.repository.executionCount(createdProgramId)) === 0) await this.deps.repository.delete(createdProgramId);
   }
 
+  /**
+   * Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — la croix du programme la rétablit telle qu'elle
+   * était à l'ouverture (même mécanisme que les paliers, 17/12/2026). [Modification enregistrée par la planification, non annulable
+   * depuis le programme (contre-recette du 23/11/2026, l) — remplacé.]
+   */
+  async restoreRoutines(routines: readonly Routine[]): Promise<void> {
+    for (const routine of routines) await this.deps.planning.restoreRoutine(routine);
+  }
+
   /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */
   async detachRoutine(routineId: string): Promise<void> {
     // Lot 5 : passages consolidés avant le détachement (À la transition de phase devient Manuel, A10).

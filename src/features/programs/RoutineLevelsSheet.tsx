@@ -60,6 +60,7 @@ import {
   valueEntryMode,
 } from "./levelMatrixPresentation";
 import { formatDayMonth } from "./programPresentation";
+import { programDraftStructure } from "./programSheetRelay";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
 
 /**
@@ -177,6 +178,25 @@ function applyEdit(draft: LevelMatrixDraft, cell: CellEdit): LevelMatrixDraft {
   return number === null ? draft : setLevelValue(draft, cell.levelId, cell.parameterId, storedValue(cell.eligible, number));
 }
 
+/**
+ * Hermann, 18/12/2026 (« quand je change le nom d'une phase […] la roulette des paliers n'est pas mise à jour ») : feuille ouverte
+ * depuis le programme en cours de modification — noms des phases du brouillon (structure déposée par l'écran du programme, point 101),
+ * plus ceux enregistrés. Un nom vidé reprend le nom du programme, comme à la lecture.
+ */
+function withDraftPhaseNames(editor: RoutineLevelEditor): RoutineLevelEditor {
+  const draft = programDraftStructure(editor.programId);
+  if (draft === null) return editor;
+  const names = new Map(draft.phases.map((phase) => [phase.id, phase.name]));
+  return {
+    ...editor,
+    phaseNames: editor.phaseIds.map((id, index) => {
+      if (!names.has(id)) return editor.phaseNames[index] ?? "";
+      const name = names.get(id);
+      return name === undefined || name.trim() === "" ? (editor.programName ?? "") : name;
+    }),
+  };
+}
+
 type ActionOption = { readonly label: string; readonly destructive?: boolean; readonly onPress: () => void };
 
 /** Feuille d'actions native (iOS) ; alerte native ailleurs. */
@@ -254,7 +274,7 @@ export function RoutineLevelsSheet({
     let alive = true;
     void service.editor(routineId, today).then((loaded) => {
       if (!alive || loaded === null) return;
-      setEditor(loaded);
+      setEditor(withDraftPhaseNames(loaded));
       // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent
       // sans phase (Hermann, 18/12/2026). [Phase attribuée d'office à chaque palier — remplacé.]
       const draft = draftOf(loaded, today);

@@ -179,6 +179,8 @@ export const programs = {
     /** Recette du 17/12/2026 (autres remarques, a) : croix après une modification des paliers depuis le programme. */
     discardTitle: "Annuler les modifications ?",
     discardMessage: "Les paliers modifiés depuis le programme reviendront à leur état d’avant.",
+    /** Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme, annulée par la croix [libellé, interprétation]. */
+    discardRoutinesMessage: "Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant.",
     discardKeep: "Continuer",
     discardConfirm: "Annuler les modifications",
     /** CE-PROG-02-C, état vide. */

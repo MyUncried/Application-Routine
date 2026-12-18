@@ -9,6 +9,7 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
 import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
+import { releaseProgramDraftStructure, shareProgramDraftStructure, type ProgramDraftStructure } from "@/features/programs/programSheetRelay";
 import { RoutineLevelsSheet } from "../RoutineLevelsSheet";
 import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
@@ -597,6 +598,27 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     act(() => wheel().onDismiss());
     expect([text("levels-pass-3"), text("levels-pass-4")]).toEqual(["Retour", "—"]);
     expect(validate()).toMatchObject({ disabled: true });
+  });
+
+  it("Hermann, 18/12/2026 : ouverte depuis le programme en cours de modification, la roulette prend les noms des phases du brouillon", async () => {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+    });
+    shareProgramDraftStructure({
+      programId: "prog",
+      period: { start: "2030-08-01", end: "2030-09-30" },
+      calendar: { start: "2030-08-01", end: "2030-09-30", phases: [] } as unknown as ProgramDraftStructure["calendar"],
+      phases: [
+        { id: "m", name: "Mobilité", periods: 1, adjustDays: 0 },
+        { id: "k", name: "Marche rapide", periods: 1, adjustDays: 0 },
+        { id: "c", name: "Course", periods: 1, adjustDays: 0 },
+        { id: "r", name: "Retour", periods: 1, adjustDays: 0 },
+      ],
+    });
+    const phased = withNature("PHASE_TRANSITION", { programId: "prog", hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Retour"], phaseIds: ["m", "k", "c", "r"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] });
+    await renderSheet(phased);
+    expect(text("levels-pass-2")).toBe("Marche rapide");
+    releaseProgramDraftStructure("prog");
   });
 
   it("D-705 Par phase : phase supprimée ensuite, colonne « Non atteint » et message sous la matrice ; aucun ajout après un palier non atteint", async () => {

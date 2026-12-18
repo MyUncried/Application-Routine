@@ -126,6 +126,7 @@ export const programs: Widen<typeof frPrograms> = {
     saveLabel: "Save",
     discardTitle: "Discard changes?",
     discardMessage: "Levels changed from the program will go back to how they were.",
+    discardRoutinesMessage: "Routines changed from the program, levels included, will go back to how they were.",
     discardKeep: "Keep editing",
     discardConfirm: "Discard changes",
     addPhase: "Add a phase",

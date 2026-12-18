@@ -79,6 +79,8 @@ export type RoutineLevelEditor = {
    * remplacé par D-705, la durée du palier se compte depuis sa phase de départ.]
    */
   readonly phaseNames: readonly string[];
+  /** Programme de la routine (noms des phases du brouillon ouvert, Hermann, 18/12/2026). */
+  readonly programId?: string | null;
   /** Identifiants des phases, dans l'ordre de `phaseNames` (D-705 : phase de départ d'un palier). */
   readonly phaseIds: readonly string[];
   readonly levelPhaseIndex: ReadonlyMap<string, number>;
@@ -343,6 +345,7 @@ export class RoutineLevelService {
       routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
       programName,
       phaseNames,
+      programId: routine.programId ?? null,
       phaseIds: settingPhases.map((phase) => phase.id),
       levelPhaseIndex,
       todayPhaseIndex: phaseIndexAt(today),

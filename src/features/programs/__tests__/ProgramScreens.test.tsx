@@ -494,7 +494,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await levels.saveMatrix(routineId, { levels: [level(1)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T10:00:00.000Z");
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    await runFocus();
+    // Hermann, 18/12/2026 : instantané pris au chargement du programme, sans attendre un retour sur l'écran (sur iPhone, le premier
+    // retour suivait déjà la modification).
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     // Programme > routine > paliers : un palier ajouté, enregistré par la feuille des paliers ; retour au programme.
     await levels.saveMatrix(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T11:00:00.000Z");
@@ -512,6 +513,45 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     expect((await levels.summary(routineId, "2030-08-10"))?.count).toBe(1);
     alertSpy.mockRestore();
+  });
+
+  it("Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — « Enregistrer » présent ; la croix confirme puis la rétablit", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const program = await createProgram();
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const routineId = created.routine.id;
+    const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    // Programme > routine > Planifier : heure changée, coche de la planification ; retour au programme.
+    const updated = await planning.updateRoutine(routineId, { ...routineDraft(), programId: program.id, time: "18:30" });
+    if (updated.status !== "SAVED") throw new Error(updated.status);
+    await runFocus();
+    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    expect(mockBack).not.toHaveBeenCalled();
+    const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
+    expect([title, message]).toEqual(["Annuler les modifications ?", "Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant."]);
+    act(() => buttons[1]!.onPress?.());
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    view.unmount();
+    await flush();
+    expect((await planning.getRoutine(routineId))?.time).toBe(created.routine.time);
+    alertSpy.mockRestore();
+  });
+
+  it("Hermann, 18/12/2026 : une coche de la planification sans changement ne fait pas apparaître « Enregistrer »", async () => {
+    const program = await createProgram();
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await planning.updateRoutine(created.routine.id, { ...routineDraft(), programId: program.id });
+    await runFocus();
+    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("p4-rattacher : plusieurs routines rendues par la feuille, écrites à l'enregistrement ; « Ajuster les dates » retire les créneaux hors période (lot 2, D-635)", async () => {

@@ -742,6 +742,15 @@ export class PlanningService {
     return { history: occurrences.some((occurrence) => occurrence.started), count: occurrences.filter((occurrence) => !occurrence.started).length };
   }
 
+  /**
+   * Hermann, 18/12/2026 (croix du programme) : une routine modifiée depuis le programme est rétablie telle qu'elle était à l'ouverture
+   * du programme (instantané pris par l'écran), rappels compris.
+   */
+  async restoreRoutine(routine: Routine): Promise<void> {
+    await this.deps.repository.save(routine);
+    await this.refreshReminders();
+  }
+
   getRoutine(routineId: string): Promise<Routine | null> {
     return this.deps.repository.get(routineId);
   }
