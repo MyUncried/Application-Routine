@@ -213,3 +213,4 @@ Communiqués dans le compte rendu de livraison.
 - 17/12/2026 — D-707 : palier appliqué à la date du créneau (rattrapage compris) ; annotations contre-revue, conception, réconciliation (classe B).
 - 18/12/2026 — D-708 : ligne « Déclenchement », référence par défaut, P1 dès le début avec 0 (classe B, registre 07 ; D-705 annoté).
 - 18/12/2026 — D-703 : suppression d’une phase (fin libre : le programme raccourcit ; fin fixe : confirmation, allonger la précédente / la suivante / avancer la fin) (classe B).
+- 18/12/2026 — D-701 : « Période » devient « Rythme des phases », explications « Chaque phase dure un multiple de… » ; Figma PROG 13c, 13e, 13g, 13i, 13j (classe B).
