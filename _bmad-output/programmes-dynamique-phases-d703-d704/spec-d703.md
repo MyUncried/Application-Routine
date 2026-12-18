@@ -576,3 +576,14 @@ Normes de la branche docs, signalé, non appliqué : annoter « [Remplacé le 18
 
 - Constat et décision (recopiés) : « L'affichage du palier dans la frise est je pense décalé d'une séance dans ce scénario » ; « oui, car la frise est incorrecte ».
 - Classe **A** : la frise suit l'agenda (D-708, palier d'un créneau = celui en vigueur avant lui) ; l'étiquette se pose sur la première séance du palier. Diagnostic : `2026-12-18_FRISE-PALIER-SEANCES-DECALAGE.md`.
+
+## Recette du 18/12/2026 — écarts du cahier et constats a) à j), premier lot
+
+- **Point 147** (recopié) : « le palier est sans cesse repoussé, la référence est la seule séance exécutée. » Classe **B** : les séances de la référence comptent depuis l'enregistrement des paliers, même faites avant le début de la routine (`referenceCountFrom`). [Interprétation D-708 « depuis le début de la référence : le jour d'enregistrement, ou le début de la routine s'il est postérieur » — remplacée.]
+- **Point 145 et constat j** (recopié) : « après avoir créé ou modifié des phases dans l'écran du Programme, la modale des phases n'est pas mise à jour dans l'écran Palier. » Classe **A** (D-705 : « Non atteint » pour un palier sans phase dans la routine) : l'écran Paliers ouvert depuis le programme lit le calendrier du brouillon.
+- **Constat i** (recopié) : « quand des paliers n'ont plus de phase attribuable, la coche reste inactive sans explication. Attendu : leur colonne est grisée avec « Non atteint » (règle et message existants de D-705), et la coche reste active. » Classe **B**.
+- **Constat b** (recopié) : « « Précédent » et « Suivant » […] passent d'une ligne à l'autre dans la colonne d'un palier, puis de la dernière ligne d'un palier à la première du palier suivant (et inversement), sans fermer le clavier. » Classe **B** (ordre par colonne ; ligne du déclenchement en dernier dans chaque colonne [interprétation]).
+- **Constat c** (recopié) : « deux phases ne peuvent pas porter le même nom (comparaison sans tenir compte des majuscules ni des espaces en trop). Nom en double : message sous le champ Nom, « Une phase porte déjà ce nom. », et enregistrement impossible tant qu'il n'est pas corrigé. » Classe **B**.
+- **Constat e** (recopié) : « le tableau défile pour que la colonne du palier actif soit visible […] » Classe **B**.
+- **Point 153** : aucun défaut de code. Le cahier faisait supprimer la première puis la dernière de deux phases restantes ; la phase unique ne se supprime pas (règle existante). Étape réécrite.
+- Sources normatives (registre ch. 07) sur la branche de documentation non fusionnée : annotations des constats b, c, e, i et du point 147 **préparées, non appliquées** : « [18/12/2026, Hermann : voir spec-d703, section « Recette du 18/12/2026 — écarts du cahier et constats ».] »

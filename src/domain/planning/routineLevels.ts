@@ -84,6 +84,12 @@ export type LevelDerivationInput = {
    * dérivation part de la référence et déclenche P1 selon sa valeur. Absent ou `null` : aucune référence en cours.
    */
   readonly referenceStart?: LocalDate | null;
+  /**
+   * Recette du 18/12/2026, point 147 (« le palier est sans cesse repoussé, la référence est la seule séance exécutée ») : premier jour
+   * dont les séances complétées comptent pour la référence, le jour d'enregistrement des paliers. Une séance faite en avance, avant le
+   * début de la routine, compte. Absent : `referenceStart`. [Séances comptées depuis `referenceStart` seulement — remplacé.]
+   */
+  readonly referenceCountFrom?: LocalDate | null;
 };
 
 export type LevelDerivation = {
@@ -172,7 +178,8 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
       // Valeur lue comme l'écran l'affiche, quelle que soit l'unité enregistrée (17/12/2026, même cause que `durationDays`).
       const sessionsNeeded = trigger.passValue !== null && trigger.passValue >= 1 ? trigger.passValue : null;
       const current = index < 0 ? null : levels[index]!.id;
-      return sessionsNeeded !== null && completionsAt(input.completions, current, date, current === null ? start : null) >= sessionsNeeded;
+      const since = input.referenceCountFrom != null && input.referenceCountFrom < start ? input.referenceCountFrom : start;
+      return sessionsNeeded !== null && completionsAt(input.completions, current, date, current === null ? since : null) >= sessionsNeeded;
     }
     if (nature === "PHASE_TRANSITION") {
       // Par phase (D-705, 17/12/2026) : le palier suivant commence au premier jour de sa phase, repos intégré compris ; une phase

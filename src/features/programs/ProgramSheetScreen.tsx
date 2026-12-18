@@ -15,7 +15,7 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
-import { addPhase, changePeriodMode, currentPeriods, insertPhase, removalCarries, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalCarries, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -576,7 +576,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     routinesChanged ||
     !sameDraft(draft, draftFromProgram(stored)) ||
     (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
-  const canSave = issues.length === 0 && !saving && changed;
+  // Recette du 18/12/2026, constat c : deux phases d'un même programme ne portent pas le même nom (sans tenir compte des majuscules ni des
+  // espaces en trop) ; enregistrement impossible tant qu'un nom est en double. Un nom vide n'est pas comparé.
+  const duplicatePhaseIds = duplicatePhaseNames(setting?.phases ?? []);
+  const canSave = issues.length === 0 && duplicatePhaseIds.size === 0 && !saving && changed;
   const update = (patch: Partial<ProgramDraft>) => {
     setHint(false);
     setDraft((current) => (current === null ? current : { ...current, ...patch }));
@@ -773,14 +776,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * seulement dans la nouvelle période. Les repos suivent déjà : leurs échéances se résolvent dans la marche du calendrier.
    */
   const draftSetting = setting ?? initialCalendarSetting(1);
-  const draftCalendar =
+  const draftVersions =
     draft.startDate === null || draftSetting.prescribedDays < 1
       ? null
-      : computeProgramCalendar(
-          versions.length === 0
-            ? [{ effectiveFrom: draft.startDate, anchorDate: draft.startDate, setting: draftSetting }]
-            : withNewVersion(versions, draftSetting, draft.startDate, programs.today()),
-        );
+      : versions.length === 0
+        ? [{ effectiveFrom: draft.startDate, anchorDate: draft.startDate, setting: draftSetting }]
+        : withNewVersion(versions, draftSetting, draft.startDate, programs.today());
+  const draftCalendar = draftVersions === null ? null : computeProgramCalendar(draftVersions);
   // Écart du 17/12/2026 : échéances bornées au début du programme (`programMilestoneCalendar`).
   const milestoneCalendar = draftCalendar === null || draft.startDate === null ? null : programMilestoneCalendar(draftCalendar, draft.startDate);
   // D-706 : une routine commencée (première séance réalisée) ne suit plus son échéance de début.
@@ -792,7 +794,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const sharedStructure =
     storedId === null || draftCalendar === null || draft.startDate === null || draft.endDate === null
       ? null
-      : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: milestoneCalendar ?? draftCalendar, phases: draftSetting.phases };
+      : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: milestoneCalendar ?? draftCalendar, phases: draftSetting.phases, versions: draftVersions ?? undefined };
   // Dépôt pendant le rendu : simple affectation, sans effet sur l'affichage (lue seulement par la planification ouverte ensuite).
   if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
   // Points 101 et 104 (16/12/2026) : routines dont les dates affichées diffèrent de celles enregistrées (plan du programme).
@@ -1730,6 +1732,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               sole={current.phases.length === 1}
               namePlaceholder={phaseName(undefined, current.phases.findIndex((phase) => phase.id === selectedPhase.id))}
               placeholderMuted={phasesShown}
+              duplicateName={duplicatePhaseIds.has(selectedPhase.id)}
               volumeText={phaseVolume(selectedPhase.id)}
               periodsText={periodsText(selectedPeriods, current.periodDays)}
               onRename={(name) => renamePhase(selectedPhase.id, name)}

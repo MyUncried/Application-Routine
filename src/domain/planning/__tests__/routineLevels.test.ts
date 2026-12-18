@@ -335,4 +335,23 @@ describe("D-708 — chaque palier porte ce qui le déclenche (Hermann, 18/12/202
     const second = insertLevel(empty, { id: "L2", routineId: "r", afterLevelId: null, reference: new Map() });
     expect(second.levels[1]!.passValue).toBe(1);
   });
+
+  it("recette du 18/12/2026, point 147 : séances faites avant le début de la routine, après l'enregistrement des paliers — elles comptent pour la référence", () => {
+    const base = {
+      levels: [level(1, 2, "SESSION"), level(2, 3, "SESSION")],
+      natures: [{ effectiveFrom: "2026-12-18", nature: "SESSIONS" as const }],
+      passages: [],
+      referenceStart: "2026-12-26",
+      completions: [{ date: "2026-12-18", levelId: null }, { date: "2026-12-18", levelId: null }, { date: "2026-12-17", levelId: null }],
+    };
+    // Sans date d'enregistrement : rien ne compte avant le 26 (le palier recule à chaque séance faite).
+    expect(deriveLevelPassages(input({ ...base, today: "2026-12-26" })).activeLevelId).toBeNull();
+    // Paliers enregistrés le 18 : les deux séances du 18 comptent (pas celle du 17) ; P1 commence au début de la routine.
+    const counted = deriveLevelPassages(input({ ...base, referenceCountFrom: "2026-12-18", today: "2026-12-26" }));
+    expect([counted.activeLevelId, counted.passages]).toEqual(["L1", [{ levelId: "L1", effectiveOn: "2026-12-26", origin: "RULE" }]]);
+    expect(deriveLevelPassages(input({ ...base, referenceCountFrom: "2026-12-18", today: "2026-12-20" })).activeLevelId).toBeNull();
+    // Agenda : premier créneau du 26 en P1.
+    const slots = ["2026-12-26", "2026-12-27"].map((date, index) => ({ key: `k${index}`, date, started: false }));
+    expect([...projectSlotLevels(input({ ...base, referenceCountFrom: "2026-12-18", today: "2026-12-18" }), slots)]).toEqual([["k0", "L1"], ["k1", "L1"]]);
+  });
 });

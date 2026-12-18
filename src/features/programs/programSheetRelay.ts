@@ -1,6 +1,6 @@
 import type { LocalDate, Routine } from "@/domain/planning/Routine";
 import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
-import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
+import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
 
 /**
  * Relais des feuilles posées sur la modale d'un programme (même patron que `planningSheetRelay`) : la modale dépose la
@@ -38,6 +38,8 @@ export type ProgramDraftStructure = {
   readonly period: { readonly start: LocalDate; readonly end: LocalDate };
   readonly calendar: MilestoneCalendar;
   readonly phases: readonly PhaseSetting[];
+  /** Versions du calendrier du brouillon (point 145, 18/12/2026 : l'écran Paliers lit les phases du brouillon). */
+  readonly versions?: readonly CalendarVersion[];
 };
 
 let draftStructure: ProgramDraftStructure | null = null;

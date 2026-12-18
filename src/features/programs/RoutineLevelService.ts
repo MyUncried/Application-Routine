@@ -175,31 +175,32 @@ function withPhaseStart(state: RoutineLevelState, days: readonly { readonly date
  * référence, et la dérivation déclenche P1 selon sa valeur. P1 à 0 : actif dès le passage `START`, comme avant. Lecture seule : le
  * passage enregistré n'est pas réécrit.
  */
-function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhases: boolean): { readonly state: RoutineLevelState; readonly referenceStart: LocalDate | null } {
+function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhases: boolean): { readonly state: RoutineLevelState; readonly referenceStart: LocalDate | null; readonly referenceCountFrom: LocalDate | null } {
   const first = state.passages[0];
   const nature = natureOn(state.natures, today, hasPhases);
   const p1 = [...state.levels].sort((a, b) => a.position - b.position)[0];
   if (first === undefined || first.origin !== "START" || (nature !== "SESSIONS" && nature !== "DURATION") || p1 === undefined || p1.passValue === null || p1.passValue < 1) {
-    return { state, referenceStart: null };
+    return { state, referenceStart: null, referenceCountFrom: null };
   }
   const passages = state.passages.slice(1);
-  return { state: { ...state, passages }, referenceStart: passages.length === 0 ? first.effectiveOn : null };
+  // Point 147 (18/12/2026) : les séances de la référence comptent depuis l'enregistrement des paliers, même avant le début de la routine.
+  return { state: { ...state, passages }, referenceStart: passages.length === 0 ? first.effectiveOn : null, referenceCountFrom: passages.length === 0 ? localDateOf(first.notedAt) : null };
 }
 
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
-  private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[]) {
+  private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[], draftVersions?: readonly CalendarVersion[] | null) {
     const stored = await levels.load(routine.id);
-    const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
+    const calendar = routine.programId != null ? computeProgramCalendar(draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
     // Par phase : début de P1 à sa phase ; sinon Q5-7 A (début actuel de la routine).
     const phased = withPhaseStart(stored, calendar?.days ?? [], routine.startDate, today, hasPhases);
     // D-708 : P1 déclenché après N séances ou une durée — la référence commence au passage `START`.
-    const { state, referenceStart } = phased !== null ? { state: { ...stored, passages: phased }, referenceStart: null } : withReferenceStart(withCurrentStart(stored, routine.startDate, today), today, hasPhases);
+    const { state, referenceStart, referenceCountFrom } = phased !== null ? { state: { ...stored, passages: phased }, referenceStart: null, referenceCountFrom: null } : withReferenceStart(withCurrentStart(stored, routine.startDate, today), today, hasPhases);
     const passages = state.passages;
     const input: LevelDerivationInput = {
       levels: state.levels,
@@ -211,15 +212,16 @@ export class RoutineLevelService {
       completions,
       today,
       referenceStart,
+      referenceCountFrom,
     };
     return { state, hasPhases, input };
   }
 
   /** État, palier actif et passages dérivés (lecture sans écriture). */
-  async view(routineId: string, today: LocalDate, levels: RoutineLevelRepository = this.dependencies.levels): Promise<RoutineLevelView | null> {
+  async view(routineId: string, today: LocalDate, levels: RoutineLevelRepository = this.dependencies.levels, draftVersions?: readonly CalendarVersion[] | null): Promise<RoutineLevelView | null> {
     const routine = await this.dependencies.routine(routineId);
     if (routine === null) return null;
-    const { state, hasPhases, input } = await this.derivationInput(routine, today, levels, await this.dependencies.occurrenceExecutions());
+    const { state, hasPhases, input } = await this.derivationInput(routine, today, levels, await this.dependencies.occurrenceExecutions(), draftVersions);
     const derivation = deriveLevelPassages(input);
     const activeLevel = state.levels.find((level) => level.id === derivation.activeLevelId) ?? null;
     return { state, derivation, activeLevel, nature: natureOn(state.natures, today, hasPhases), pastIds: pastLevelIds(state.levels, derivation.activeLevelId) };
@@ -304,10 +306,16 @@ export class RoutineLevelService {
     return result;
   }
 
-  /** Données de la matrice (lecture sans écriture). */
-  async editor(routineId: string, today: LocalDate): Promise<RoutineLevelEditor | null> {
+  /**
+   * Données de la matrice (lecture sans écriture). Recette du 18/12/2026 (point 145, constats i et j : « après avoir créé ou modifié des
+   * phases dans l'écran du Programme, la modale des phases n'est pas mise à jour dans l'écran Palier ») : `draftVersionsOf` donne le
+   * calendrier du programme en cours de modification ; phases, « Non atteint » et dérivation le lisent à la place du calendrier
+   * enregistré.
+   */
+  async editor(routineId: string, today: LocalDate, draftVersionsOf?: (programId: string) => readonly CalendarVersion[] | null): Promise<RoutineLevelEditor | null> {
     const routine = await this.dependencies.routine(routineId);
-    const view = await this.view(routineId, today);
+    const draftVersions = routine?.programId != null ? (draftVersionsOf?.(routine.programId) ?? null) : null;
+    const view = await this.view(routineId, today, this.dependencies.levels, draftVersions);
     if (routine === null || view === null) return null;
     const sessions: { sessionId: string; name: string; parameters: EligibleParameter[] }[] = [];
     const names = new Map<string, string>();
@@ -317,7 +325,7 @@ export class RoutineLevelService {
       names.set(sessionId, session.name);
       sessions.push({ sessionId, name: session.name, parameters: await this.withMovementLevels(eligibleParameters(session)) });
     }
-    const versions = routine.programId != null ? await this.dependencies.calendarVersions(routine.programId) : [];
+    const versions = routine.programId != null ? (draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : [];
     const calendar = routine.programId != null ? computeProgramCalendar(versions) : null;
     const activeId = view.activeLevel?.id ?? null;
     const passages = [...view.state.passages, ...view.derivation.passages];

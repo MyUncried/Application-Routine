@@ -10,7 +10,7 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
 import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
 import { releaseProgramDraftStructure, shareProgramDraftStructure, type ProgramDraftStructure } from "@/features/programs/programSheetRelay";
-import { RoutineLevelsSheet } from "../RoutineLevelsSheet";
+import { activeLevelOffset, RoutineLevelsSheet } from "../RoutineLevelsSheet";
 import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
 
@@ -502,18 +502,27 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-focus-frame").props.style)).toMatchObject({ borderWidth: fieldFocusTokens.frameWidth, borderColor: fieldFocusTokens.frameColor });
   });
 
-  it("16/12/2026 : Précédent / Suivant dans l'ordre du tableau — paliers modifiables de la ligne, puis la ligne suivante, puis le passage ; la saisie s'applique en passant", async () => {
+  it("constat b (18/12/2026) : Précédent / Suivant dans la colonne d'un palier, puis la colonne suivante ; le champ quitté reste monté jusqu'à sa perte de focus (clavier ouvert) ; la saisie s'applique en passant", async () => {
     await renderSheet();
     open("levels-cell-p1-2", "levels-input-p1-2");
     typeKeys("levels-input-p1-2", "15");
+    // P2 (actif) : sa seule ligne modifiable est le paramètre ; Suivant passe à la première ligne de P3.
     fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
-    expect(text("levels-cell-p1-2")).toBe("15 ▲");
     expect(screen.getByTestId("levels-input-p1-3")).toBeTruthy();
+    // Champ quitté encore monté (focus) jusqu'à ce que le suivant prenne le focus ; démonté à sa perte de focus.
+    expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
     // Le nouveau champ prend le focus à son ouverture (Jest n'en émet pas l'événement : envoyé ici).
     fireEvent(screen.getByTestId("levels-input-p1-3-input"), "focus");
+    fireEvent(screen.getByTestId("levels-input-p1-2-input"), "blur");
+    expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
+    expect(text("levels-cell-p1-2")).toBe("15 ▲");
+    // Dernière ligne de P3 : le déclenchement.
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
+    expect(screen.getByTestId("levels-pass-input-3")).toBeTruthy();
+    fireEvent(screen.getByTestId("levels-pass-input-3-input"), "focus");
+    fireEvent(screen.getByTestId("levels-input-p1-3-input"), "blur");
     fireEvent.press(screen.getByTestId("execution-sheet-keyboard-previous"));
-    expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
-    expect(screen.queryByTestId("levels-input-p1-3")).toBeNull();
+    expect(screen.getByTestId("levels-input-p1-3")).toBeTruthy();
   });
 
   it("16/12/2026 : passage en durée — roue nombre puis « jours | sem. », comme avant le 14/12 ; appliquée à la fermeture", async () => {
@@ -596,8 +605,19 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(column().values.map((value) => column().format(value))).toEqual(["Course", "Retour"]);
     act(() => column().onChange(3));
     act(() => wheel().onDismiss());
-    expect([text("levels-pass-3"), text("levels-pass-4")]).toEqual(["Retour", "—"]);
-    expect(validate()).toMatchObject({ disabled: true });
+    // Constat i (18/12/2026) : P4 n'a plus de phase attribuable — « Non atteint », grisé, message de D-705, coche active.
+    // [« — », coche grisée — remplacé.]
+    expect([text("levels-pass-3"), text("levels-pass-4")]).toEqual(["Retour", "Non atteint"]);
+    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P4 : supprime un palier ou prolonge la routine.");
+  });
+
+  it("constat i (18/12/2026) : palier sans phase attribuable — « Non atteint », grisé, message, coche active", async () => {
+    // La routine traverse Mobilité et Marche seulement ; P2 (actif) en Marche ; P3 sans phase et sans phase restante.
+    const phased = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course"], phaseIds: ["m", "k", "c"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1] });
+    await renderSheet(phased);
+    expect(text("levels-pass-3")).toBe("Non atteint");
+    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
   });
 
   it("Hermann, 18/12/2026 : ouverte depuis le programme en cours de modification, la roulette prend les noms des phases du brouillon", async () => {
@@ -628,5 +648,18 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(text("levels-pass-3")).toBe("Non atteint");
     expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
     expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe("constat e (18/12/2026) — tableau défilé vers le palier actif à l'ouverture", () => {
+  // Colonnes de 80, trois visibles (240) ; six paliers : décalage maximal 240.
+  const ids = ["L1", "L2", "L3", "L4", "L5", "L6"];
+  it("aucun palier après : dernière colonne ; un après : avant-dernière ; deux ou plus : première à droite de Réf", () => {
+    expect(activeLevelOffset(ids, "L6", 80, 240, 240)).toBe(240);
+    expect(activeLevelOffset(ids, "L5", 80, 240, 240)).toBe(240);
+    expect(activeLevelOffset(ids, "L3", 80, 240, 240)).toBe(160);
+    expect(activeLevelOffset(ids, "L1", 80, 240, 240)).toBe(0);
+    expect(activeLevelOffset(["L1", "L2", "L3", "L4"], "L3", 80, 240, 80)).toBe(80);
+    expect(activeLevelOffset(ids, null, 80, 240, 240)).toBe(0);
   });
 });

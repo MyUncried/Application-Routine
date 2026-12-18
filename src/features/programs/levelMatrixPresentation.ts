@@ -320,9 +320,18 @@ export function levelUnreached(level: Pick<RoutineLevel, "startPhaseId">, routin
   return level.startPhaseId != null && !routinePhaseIds.includes(level.startPhaseId);
 }
 
+/**
+ * Recette du 18/12/2026, constat i (« quand des paliers n'ont plus de phase attribuable, la coche reste inactive sans explication ») :
+ * palier non atteint — sa phase n'est plus dans la routine, ou il n'a pas de phase et aucune ne reste après celle du palier précédent
+ * (règle et message de D-705).
+ */
+export function levelOutOfPhases(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], level: Pick<RoutineLevel, "id" | "startPhaseId">, routinePhaseIds: readonly string[]): boolean {
+  return levelUnreached(level, routinePhaseIds) || (level.startPhaseId == null && levelPhaseChoices(levels, level.id, routinePhaseIds).length === 0);
+}
+
 /** Message sous la matrice (D-705) : « La routine se termine avant P3 : … » pour le premier palier non atteint ; `null` sinon. */
 export function unreachedMessage(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], routinePhaseIds: readonly string[]): string | null {
-  const first = [...levels].sort((x, y) => x.position - y.position).find((level) => levelUnreached(level, routinePhaseIds));
+  const first = [...levels].sort((x, y) => x.position - y.position).find((level) => levelOutOfPhases(levels, level, routinePhaseIds));
   return first === undefined ? null : fillTemplate(t.unreached, { rank: String(first.position) });
 }
 

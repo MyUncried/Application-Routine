@@ -208,6 +208,7 @@ export const programs: Widen<typeof frPrograms> = {
     defaultName: "Phase {n}",
     name: "Name",
     nameAccessibility: "Phase name",
+    duplicateName: "Another phase already has this name.",
     duration: "Duration",
     volume: "Volume",
     durationAccessibility: "Phase duration, {value}",

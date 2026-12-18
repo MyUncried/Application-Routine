@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
+import { FadeText } from "@/shared/ui/Fade";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
 /**
@@ -121,7 +122,10 @@ export function PhaseCard({
   sole = false,
   namePlaceholder,
   placeholderMuted = false,
+  duplicateName = false,
 }: {
+  /** Recette du 18/12/2026, constat c : une autre phase du programme porte déjà ce nom (message sous le champ Nom). */
+  readonly duplicateName?: boolean;
   /** D-703 : libellé gris « Phase N » d'une phase sans nom (phases affichées). [Nom du programme en bleu (P-2) — remplacé pour ce cas.] */
   readonly placeholderMuted?: boolean;
   /**
@@ -159,6 +163,11 @@ export function PhaseCard({
           testID="program-phase-name"
         />
       </View>
+      {duplicateName ? (
+        <FadeText style={styles.nameError} accessibilityLiveRegion="polite" testID="program-phase-name-duplicate">
+          {t.duplicateName}
+        </FadeText>
+      ) : null}
       <View style={styles.separator} />
       <Pressable
         ref={durationAnchor}
@@ -228,6 +237,7 @@ const styles = StyleSheet.create({
   cardValueReadOnly: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   volume: { ...type.supporting, fontSize: 14, color: colors.textSecondary, flexShrink: 1, textAlign: "right" },
   destructive: { ...type.body, fontSize: 15, color: colors.danger },
+  nameError: { ...type.supporting, color: colors.danger, paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
   action: { ...type.body, fontSize: 15, color: colors.primary },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
 });

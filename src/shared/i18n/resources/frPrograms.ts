@@ -444,6 +444,7 @@ export const programs = {
     defaultName: "Phase {n}",
     name: "Nom",
     nameAccessibility: "Nom de la phase",
+    duplicateName: "Une phase porte déjà ce nom.",
     duration: "Durée",
     volume: "Volume",
     durationAccessibility: "Durée de la phase, {value}",

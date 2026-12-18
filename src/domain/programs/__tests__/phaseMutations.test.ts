@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, changePeriodMode, removalCarries, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, duplicatePhaseNames, changePeriodMode, removalCarries, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
 import { milestoneDate } from "../programMilestones";
 import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
@@ -175,5 +175,13 @@ describe("M8 et repos", () => {
       issues: ["REST_INSERTED_WITH_FIXED_END"],
     });
     expect(setRests(initialCalendarSetting(30), [{ id: "rest-1", mode: "INTEGRATED", durationDays: 2, cadenceDays: 7 }], true).status).toBe("OK");
+  });
+});
+
+describe("constat c (18/12/2026) — noms de phase en double", () => {
+  it("compare sans tenir compte des majuscules ni des espaces en trop ; un nom vide n'est pas comparé", () => {
+    const phases = [{ id: "a", name: "Marche" }, { id: "b", name: "  marche " }, { id: "c", name: "Course" }, { id: "d", name: "" }, { id: "e" }, { id: "f", name: "Retour  au calme" }, { id: "g", name: "retour au calme" }];
+    expect([...duplicatePhaseNames(phases)].sort()).toEqual(["a", "b", "f", "g"]);
+    expect(duplicatePhaseNames([{ id: "a", name: "Marche" }, { id: "c", name: "Course" }]).size).toBe(0);
   });
 });

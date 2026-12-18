@@ -341,3 +341,11 @@ export function restWithFirstDate<T extends Pick<RestSetting, "durationDays" | "
   if (changed && next.firstDate === previousFirst && previousFirst === defaultFirstRest(previous, start)) return { ...next, firstDate: defaultFirstRest(next, start) };
   return next;
 }
+
+/** Constat c (18/12/2026) : phases dont le nom, normalisé (majuscules, espaces en trop), est porté par une autre phase. */
+export function duplicatePhaseNames(phases: readonly { readonly id: string; readonly name?: string }[]): ReadonlySet<string> {
+  const key = (name: string | undefined) => (name ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+  const counts = new Map<string, number>();
+  for (const phase of phases) if (key(phase.name) !== "") counts.set(key(phase.name), (counts.get(key(phase.name)) ?? 0) + 1);
+  return new Set(phases.filter((phase) => key(phase.name) !== "" && (counts.get(key(phase.name)) ?? 0) > 1).map((phase) => phase.id));
+}

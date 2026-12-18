@@ -109,8 +109,9 @@ export function withStartedLevelPhases(draft: LevelMatrixDraft, activatedPhase: 
 }
 
 /** Par phase : la coche reste grisée tant qu'un palier à venir n'a pas de phase (Hermann, 18/12/2026). */
-export function missingLevelPhase(draft: LevelMatrixDraft): boolean {
-  return draft.nature === "PHASE_TRANSITION" && draft.levels.some((level) => level.startPhaseId == null && !draft.pastIds.has(level.id) && level.id !== draft.activeId);
+export function missingLevelPhase(draft: LevelMatrixDraft, unreached: (level: RoutineLevel) => boolean = () => false): boolean {
+  // Constat i (18/12/2026) : un palier non atteint (aucune phase ne lui reste) ne bloque pas l'enregistrement.
+  return draft.nature === "PHASE_TRANSITION" && draft.levels.some((level) => level.startPhaseId == null && !draft.pastIds.has(level.id) && level.id !== draft.activeId && !unreached(level));
 }
 
 /** Supprime un palier (refusé pour l'actif et les passés : `LevelMatrixError`). */

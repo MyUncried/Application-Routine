@@ -46,7 +46,7 @@ import {
   canAddLevelAfter,
   levelPhaseChoices,
   levelPhasePosition,
-  levelUnreached,
+  levelOutOfPhases,
   natureChoices,
   parameterLabel,
   parameterName,
@@ -156,6 +156,19 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
  * Valeur de passage en cours de saisie au clavier (Hermann, 14/12/2026 : « Tu peux passer Passage après au clavier aussi »).
  * [Remplace la roue en popover du passage (5C).]
  */
+/**
+ * Recette du 18/12/2026, constat e : décalage initial du tableau pour que la colonne du palier actif soit visible — aucun palier après
+ * lui : dernière colonne affichée ; un palier après lui : avant-dernière ; deux ou plus : première colonne à droite de Réf. Borné à la
+ * zone défilante ; sans palier actif : 0.
+ */
+export function activeLevelOffset(levelIds: readonly string[], activeId: string | null, columnWidth: number, scrollWidth: number, max: number): number {
+  const index = activeId === null ? -1 : levelIds.indexOf(activeId);
+  if (index < 0) return 0;
+  const after = levelIds.length - 1 - index;
+  const offset = after >= 2 ? index * columnWidth : (index + 1 + after) * columnWidth - scrollWidth;
+  return Math.max(0, Math.min(max, offset));
+}
+
 type PassEdit = { readonly levelId: string; readonly unit: "DAY" | "WEEK" | "SESSION"; readonly text: string };
 
 /** D-708 : minimum du déclenchement — 0 pour P1 (dès le début), 1 pour les paliers suivants. */
@@ -239,6 +252,9 @@ export function RoutineLevelsSheet({
   const [saving, setSaving] = useState(false);
   const [passEdit, setPassEdit] = useState<PassEdit | null>(null);
   const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
+  // Recette du 18/12/2026, constat b (« Précédent » et « Suivant » ferment le clavier) : champ quitté par Précédent / Suivant, gardé
+  // monté jusqu'à ce que le suivant ait pris le focus ; le retirer avant ferme le clavier. Démonté à sa perte de focus.
+  const [handoff, setHandoff] = useState<{ readonly key: string; readonly text: string } | null>(null);
   /** Taille de la puce « Paliers déclenchés » : zone touchable du menu natif posé par-dessus. */
   const [chipSize, setChipSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   /*
@@ -259,6 +275,8 @@ export function RoutineLevelsSheet({
    * décalage ramené dans les bornes quand la largeur des paliers change. [Animated.event avec `useNativeDriver: true` — remplacé.]
    */
   const levelsScroll = useRef<ScrollView>(null);
+  // Constat e (18/12/2026) : défilement initial vers le palier actif, une fois.
+  const activeRevealed = useRef(false);
   // [Recette du 15/12/2026, constat j : texte sélectionné au focus (`setSelection`) — remplacé le 16/12/2026 par le champ clavier de
   // KODJO (`LevelEntryCell`) : la première frappe remplace la valeur, sans sélection native.]
   const levelsOffset = useRef(0);
@@ -272,7 +290,7 @@ export function RoutineLevelsSheet({
 
   useEffect(() => {
     let alive = true;
-    void service.editor(routineId, today).then((loaded) => {
+    void service.editor(routineId, today, (programId) => programDraftStructure(programId)?.versions ?? null).then((loaded) => {
       if (!alive || loaded === null) return;
       setEditor(withDraftPhaseNames(loaded));
       // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent
@@ -407,7 +425,7 @@ export function RoutineLevelsSheet({
     const isRef = column === "REF";
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
-    const notReached = !isRef && byPhase && levelUnreached(column, routinePhaseIds);
+    const notReached = !isRef && byPhase && levelOutOfPhases(draft.levels, column, routinePhaseIds);
     const valueStyle = isRef ? styles.valueReference : past || notReached ? styles.valuePast : styles.valueEditable;
     return (
       <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
@@ -430,15 +448,19 @@ export function RoutineLevelsSheet({
           const editable = !isRef && !past && eligible !== undefined;
           const key = `${row.parameter.id}|${isRef ? "ref" : column.id}`;
           const cellTestID = `levels-cell-${row.parameter.id}-${isRef ? "ref" : column.position}`;
-          if (cellEdit?.key === key && eligible !== undefined && !isRef) {
+          const editing = cellEdit?.key === key ? cellEdit : handoff?.key === key ? handoff : null;
+          if (editing !== null && eligible !== undefined && !isRef) {
             return (
               <View key={key} style={styles.valueCell} testID={cellTestID}>
                 <EditableCell
                   mode={valueEntryMode(eligible)}
                   displayValue={formatLevelValue(eligible, value)}
-                  editText={cellEdit.text}
+                  editText={editing.text}
                   onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
-                  onDone={() => commitEdit(key)}
+                  onDone={() => {
+                    setHandoff((current) => (current?.key === key ? null : current));
+                    commitEdit(key);
+                  }}
                   accessibilityLabel={fillTemplate(t.wheel, { label: parameterLabel(eligible), value: formatLevelValue(eligible, value) })}
                   autoFocus
                   testID={`levels-input-${row.parameter.id}-${column.position}`}
@@ -502,7 +524,7 @@ export function RoutineLevelsSheet({
       // modifiable [interprétation]. [Durée en phases (« Marche → Course »), dernier palier « Jusqu’à la fin » — remplacés.]
       // Hermann, 18/12/2026 : palier sans phase : « — », à choisir ; roulette jusqu'à la dernière phase de la routine.
       const position = isRef ? null : levelPhasePosition(column, routinePhaseIds);
-      const unreachedColumn = !isRef && levelUnreached(column, routinePhaseIds);
+      const unreachedColumn = !isRef && levelOutOfPhases(draft.levels, column, routinePhaseIds);
       const choices = isRef ? [] : levelPhaseChoices(draft.levels, column.id, routinePhaseIds);
       const phaseEditable = !isRef && !past && !active && !unreachedColumn && choices.length > 0;
       const text = isRef || (position === null && !unreachedColumn) ? t.none_value : position === null ? t.durationUnreached : phaseNameOf(position);
@@ -529,16 +551,21 @@ export function RoutineLevelsSheet({
         </View>
       );
     }
-    if (!isRef && passEdit?.levelId === column.id) {
+    const passKey = isRef ? null : `pass|${column.id}`;
+    const passEditing = isRef ? null : passEdit?.levelId === column.id ? passEdit : handoff !== null && handoff.key === passKey ? handoff : null;
+    if (!isRef && passEditing !== null) {
       return (
         <View key={column.id} style={frame}>
           <View style={styles.passCell} testID={testID}>
             <EditableCell
               mode="cellInteger"
               displayValue={formatPassValue(draft.nature, column)}
-              editText={passEdit.text}
+              editText={passEditing.text}
               onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
-              onDone={() => commitPassEdit(column.id)}
+              onDone={() => {
+                setHandoff((current) => (current?.key === passKey ? null : current));
+                commitPassEdit(column.id);
+              }}
               accessibilityLabel={passRowLabel()}
               autoFocus
               testID={`levels-pass-input-${column.position}`}
@@ -645,14 +672,18 @@ export function RoutineLevelsSheet({
    * Champ éditable standard (recette du 16/12/2026) : Précédent / Suivant dans l'ordre du tableau — chaque ligne de paramètre, paliers
    * modifiables de gauche à droite (niveau du mouvement exclu : feuille d'actions), puis la ligne du passage.
    */
+  // Constat b (18/12/2026) : d'une ligne à l'autre dans la colonne d'un palier (ligne du déclenchement en dernier), puis de la dernière
+  // ligne d'un palier à la première du suivant. [Ligne par ligne, tous les paliers de chaque paramètre, puis le passage — remplacé.]
   type FieldRef = { readonly id: string; readonly row: ParameterRow | null; readonly level: RoutineLevel };
   const fields: FieldRef[] = [];
-  for (const row of rows) {
-    if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
-    for (const level of draft.levels) if (!draft.pastIds.has(level.id)) fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
+  for (const level of draft.levels) {
+    if (draft.pastIds.has(level.id)) continue;
+    for (const row of rows) {
+      if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
+      fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
+    }
+    if (level.id !== draft.activeId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
   }
-  for (const level of draft.levels)
-    if (!draft.pastIds.has(level.id) && level.id !== draft.activeId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
   const activeField = cellEdit?.key ?? (passEdit === null ? null : `pass|${passEdit.levelId}`);
   const neighbours = fieldSequence(
     fields.map((field) => field.id),
@@ -661,10 +692,14 @@ export function RoutineLevelsSheet({
   const openField = (id: string | null) => {
     const field = fields.find((item) => item.id === id);
     if (field === undefined) return;
+    // Constat b : le champ quitté reste monté (focus) jusqu'à ce que le suivant prenne le focus.
+    if (cellEdit !== null) setHandoff({ key: cellEdit.key, text: cellEdit.text });
+    else if (passEdit !== null) setHandoff({ key: `pass|${passEdit.levelId}`, text: passEdit.text });
     if (field.row === null) openPass(field.level);
     else openCell(field.row, field.level);
   };
   const closeFields = () => {
+    setHandoff(null);
     if (cellEdit !== null) commitEdit(cellEdit.key);
     if (passEdit !== null) commitPassEdit(passEdit.levelId);
     Keyboard.dismiss();
@@ -732,7 +767,7 @@ export function RoutineLevelsSheet({
         title={t.title}
         onClose={onClose}
         closeAccessibilityLabel={t.cancel}
-        validate={{ onPress: () => void save(), enabled: !saving && !missingLevelPhase(draft), accessibilityLabel: t.save }}
+        validate={{ onPress: () => void save(), enabled: !saving && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save }}
         headerBackground={palette.background}
         bandColor={palette.context}
         band={
@@ -788,6 +823,16 @@ export function RoutineLevelsSheet({
                   onContentSizeChange={(contentWidth: number) => {
                     // Paliers retirés ou zone élargie : le décalage ne dépasse jamais la fin ; tableau et passage recalés ensemble.
                     const max = Math.max(0, contentWidth - scrollWidth);
+                    if (!activeRevealed.current) {
+                      activeRevealed.current = true;
+                      const target = activeLevelOffset(draft.levels.map((level) => level.id), draft.activeId, columnWidth, scrollWidth, max);
+                      if (target > 0) {
+                        levelsOffset.current = target;
+                        scrollX.setValue(target);
+                        levelsScroll.current?.scrollTo({ x: target, animated: false });
+                        return;
+                      }
+                    }
                     if (levelsOffset.current <= max) return;
                     levelsOffset.current = max;
                     scrollX.setValue(max);
