@@ -60,7 +60,7 @@ import {
   valueEntryMode,
 } from "./levelMatrixPresentation";
 import { formatDayMonth } from "./programPresentation";
-import { programDraftStructure } from "./programSheetRelay";
+import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels } from "./programSheetRelay";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
 
 /**
@@ -252,6 +252,8 @@ export function RoutineLevelsSheet({
   const [saving, setSaving] = useState(false);
   const [passEdit, setPassEdit] = useState<PassEdit | null>(null);
   const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
+  // Constats g et h (18/12/2026) : routine réglée dans la planification ouverte (même non validée) ; nouvelle routine : paliers en attente.
+  const [planningDraft] = useState(() => routineLevelsDraft(routineId));
   // Recette du 18/12/2026, constat b (« Précédent » et « Suivant » ferment le clavier) : champ quitté par Précédent / Suivant, gardé
   // monté jusqu'à ce que le suivant ait pris le focus ; le retirer avant ferme le clavier. Démonté à sa perte de focus.
   const [handoff, setHandoff] = useState<{ readonly key: string; readonly text: string } | null>(null);
@@ -290,12 +292,15 @@ export function RoutineLevelsSheet({
 
   useEffect(() => {
     let alive = true;
-    void service.editor(routineId, today, (programId) => programDraftStructure(programId)?.versions ?? null).then((loaded) => {
+    void service.editor(routineId, today, (programId) => programDraftStructure(programId)?.versions ?? null, planningDraft?.routine ?? null).then((loaded) => {
       if (!alive || loaded === null) return;
       setEditor(withDraftPhaseNames(loaded));
       // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent
       // sans phase (Hermann, 18/12/2026). [Phase attribuée d'office à chaque palier — remplacé.]
-      const draft = draftOf(loaded, today);
+      const loadedDraft = draftOf(loaded, today);
+      // Constat h : nouvelle routine, paliers déjà validés et en attente de sa création.
+      const pendingMatrix = planningDraft?.isNew === true ? planningDraft.pending : null;
+      const draft = pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature };
       const activated = (levelId: string) => {
         const index = loaded.levelPhaseIndex.get(levelId);
         return index === undefined ? undefined : loaded.phaseIds[index];
@@ -305,7 +310,7 @@ export function RoutineLevelsSheet({
     return () => {
       alive = false;
     };
-  }, [service, routineId, today]);
+  }, [service, routineId, today, planningDraft]);
 
   const references = useMemo(() => (editor === null || draft === null ? new Map<string, unknown>() : referenceValues(editor, draft.parameters)), [editor, draft]);
 
@@ -319,13 +324,15 @@ export function RoutineLevelsSheet({
     setPassEdit(null);
     setDraft(final);
     try {
-      await service.saveMatrix(routineId, matrixInput(final), now());
+      // Constat h : routine pas encore créée — paliers gardés, enregistrés à la validation de la planification.
+      if (planningDraft?.isNew === true) setPendingRoutineLevels(routineId, matrixInput(final));
+      else await service.saveMatrix(routineId, matrixInput(final), now());
       onClose();
     } catch {
       setSaving(false);
       Alert.alert(t.saveFailed);
     }
-  }, [draft, cellEdit, passEdit, saving, service, routineId, now, onClose]);
+  }, [draft, cellEdit, passEdit, saving, service, routineId, now, onClose, planningDraft]);
 
   const update = (change: (current: LevelMatrixDraft) => LevelMatrixDraft) => setDraft((current) => (current === null ? current : change(current)));
 

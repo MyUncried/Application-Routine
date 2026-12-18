@@ -1,4 +1,5 @@
 import type { LocalDate, Routine } from "@/domain/planning/Routine";
+import type { LevelMatrixInput } from "./RoutineLevelService";
 import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
 
@@ -55,6 +56,31 @@ export function programDraftStructure(programId: string | null | undefined): Pro
 
 export function releaseProgramDraftStructure(programId: string): void {
   if (draftStructure?.programId === programId) draftStructure = null;
+}
+
+/**
+ * Recette du 18/12/2026, constats g et h : la planification ouverte dépose la routine telle qu'elle est réglée, même non validée ;
+ * l'écran Paliers ouvert depuis elle s'en sert (échéances, dates). Nouvelle routine (`isNew`) : les paliers validés restent en
+ * attente (`pending`) et sont enregistrés à la création de la routine. Rien n'est persisté ici.
+ */
+export type RoutineLevelsDraft = { readonly routine: Routine; readonly isNew: boolean; readonly pending: LevelMatrixInput | null };
+
+let levelsDraft: RoutineLevelsDraft | null = null;
+
+export function shareRoutineLevelsDraft(routine: Routine, isNew: boolean): void {
+  levelsDraft = { routine, isNew, pending: levelsDraft !== null && levelsDraft.routine.id === routine.id ? levelsDraft.pending : null };
+}
+
+export function routineLevelsDraft(routineId: string): RoutineLevelsDraft | null {
+  return levelsDraft !== null && levelsDraft.routine.id === routineId ? levelsDraft : null;
+}
+
+export function setPendingRoutineLevels(routineId: string, matrix: LevelMatrixInput): void {
+  if (levelsDraft !== null && levelsDraft.routine.id === routineId) levelsDraft = { ...levelsDraft, pending: matrix };
+}
+
+export function releaseRoutineLevelsDraft(): void {
+  levelsDraft = null;
 }
 
 let pending: ProgramSheetRequest | null = null;

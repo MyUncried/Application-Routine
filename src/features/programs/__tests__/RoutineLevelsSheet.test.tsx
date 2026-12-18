@@ -9,7 +9,7 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
 import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
-import { releaseProgramDraftStructure, shareProgramDraftStructure, type ProgramDraftStructure } from "@/features/programs/programSheetRelay";
+import { releaseProgramDraftStructure, releaseRoutineLevelsDraft, routineLevelsDraft, shareProgramDraftStructure, shareRoutineLevelsDraft, type ProgramDraftStructure } from "@/features/programs/programSheetRelay";
 import { activeLevelOffset, RoutineLevelsSheet } from "../RoutineLevelsSheet";
 import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
@@ -661,5 +661,38 @@ describe("constat e (18/12/2026) — tableau défilé vers le palier actif à l'
     expect(activeLevelOffset(ids, "L1", 80, 240, 240)).toBe(0);
     expect(activeLevelOffset(["L1", "L2", "L3", "L4"], "L3", 80, 240, 80)).toBe(80);
     expect(activeLevelOffset(ids, null, 80, 240, 240)).toBe(0);
+  });
+});
+
+describe("constats g et h (18/12/2026) — écran Paliers ouvert depuis la planification", () => {
+  const routine = { id: ROUTINE, name: "Genou", startDate: "2030-10-20", time: "08:00", repetition: null, entries: [], exclusions: [], reminderMinutes: null, programId: "prog", createdAt: "", updatedAt: "" };
+  afterEach(() => releaseRoutineLevelsDraft());
+
+  it("g : la routine réglée dans la planification, même non validée, est transmise au service", async () => {
+    shareRoutineLevelsDraft(routine, false);
+    const editorSpy = jest.fn(async () => editor());
+    const service = { editor: editorSpy, saveMatrix: jest.fn() } as unknown as RoutineLevelService;
+    render(
+      <TestSafeAreaProvider>
+        <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={jest.fn()} />
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect((editorSpy.mock.calls[0] as unknown[])[3]).toEqual(routine);
+  });
+
+  it("h : nouvelle routine — la coche garde les paliers en attente, sans écriture", async () => {
+    shareRoutineLevelsDraft(routine, true);
+    const { saveMatrix, onClose } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(routineLevelsDraft(ROUTINE)?.pending?.levels).toHaveLength(4);
   });
 });

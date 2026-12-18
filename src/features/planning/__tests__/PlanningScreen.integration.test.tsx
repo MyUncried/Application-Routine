@@ -15,7 +15,7 @@ import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { ProgramService } from "@/features/programs/ProgramService";
-import { releaseProgramDraftStructure, shareProgramDraftStructure } from "@/features/programs/programSheetRelay";
+import { releaseProgramDraftStructure, routineLevelsDraft, shareProgramDraftStructure } from "@/features/programs/programSheetRelay";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
@@ -1682,7 +1682,7 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
 
 /** Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine rattachée ; la toucher ouvre la matrice. */
 describe("Lot 5 — ligne Paliers de la planification", () => {
-  async function setup(attached: boolean) {
+  async function setup(attached: boolean, creation = false) {
     let ids = 0;
     const summary = jest.fn(async () => ({ count: 4, activeRank: 2, nature: "MANUAL" as const }));
     const programs = new ProgramService({
@@ -1712,7 +1712,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
           <ReferentialServiceContext.Provider value={referentials}>
             <PlanningServiceContext.Provider value={planning}>
               <ProgramServiceContext.Provider value={programs}>
-                <PlanningScreen params={{ routineId: routine.routine.id }} />
+                <PlanningScreen params={creation ? { programId: saved.program.id, sessionId: created.id } : { routineId: routine.routine.id }} />
               </ProgramServiceContext.Provider>
             </PlanningServiceContext.Provider>
           </ReferentialServiceContext.Provider>
@@ -1729,6 +1729,17 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     expect(screen.getByTestId("planning-levels")).toHaveTextContent("Paliers4 paliers définis · P2 actif · Manuellement"); // Constat f (15/12/2026) ; critère de déclenchement (17/12/2026). [« Palier 2 sur 4 » — remplacé.]
     fireEvent.press(screen.getByTestId("planning-levels"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId } });
+    // Constat g (18/12/2026) : la routine telle que réglée dans la planification est transmise à l'écran Paliers.
+    expect([routineLevelsDraft(routineId)?.isNew, routineLevelsDraft(routineId)?.routine.startDate]).toEqual([false, START]);
+  });
+
+  it("constat h (18/12/2026) : nouvelle routine d'un programme — ligne « Paliers » dès la création, écran Paliers sur la routine en cours", async () => {
+    mockPush.mockClear();
+    await setup(true, true);
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent("PaliersAucun");
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId: "planning-new-routine" } });
+    expect(routineLevelsDraft("planning-new-routine")?.isNew).toBe(true);
   });
 
   it("routine sans programme : aucune ligne Paliers", async () => {

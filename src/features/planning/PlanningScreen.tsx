@@ -82,7 +82,7 @@ import { postPlanningNotice } from "@/features/planning/planningNotice";
 import type { CollisionView } from "@/features/planning/PlanningService";
 
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
-import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
+import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit, releaseRoutineLevelsDraft, routineLevelsDraft, shareRoutineLevelsDraft } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { levelsSummaryText } from "@/features/programs/levelMatrixPresentation";
@@ -244,6 +244,9 @@ export function slotDurationLabel(
   const exact = known.every((projection) => projection.forTimeBound === undefined && projection.duration.kind === "exact");
   return exact ? formatPhraseDuration(seconds) : `${strings.shared.durationNature.lowerBoundPrefix}${formatPhraseDuration(seconds)}`;
 }
+
+/** Constat h (18/12/2026) : identifiant provisoire de la routine en création, pour l'écran Paliers (rien n'est enregistré sous ce nom). */
+const NEW_ROUTINE_LEVELS_ID = "planning-new-routine";
 
 export function PlanningScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
@@ -514,6 +517,15 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   }, [levelsRoutineId, programs]);
   useEffect(loadLevels, [loadLevels]);
   useFocusEffect(loadLevels);
+  // Constat h (18/12/2026) : paliers d'une routine pas encore créée, validés dans l'écran Paliers et enregistrés à sa création.
+  const [pendingLevelsSummary, setPendingLevelsSummary] = useState<RoutineLevelSummary | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const pendingMatrix = routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null;
+      setPendingLevelsSummary(pendingMatrix === null ? null : { count: pendingMatrix.levels.length, activeRank: null, nature: pendingMatrix.nature });
+    }, []),
+  );
+  useEffect(() => releaseRoutineLevelsDraft, []);
   const [programList, setProgramList] = useState<readonly Program[]>([]);
   const programChoosable = programs !== null && params.programId === undefined && params.occurrenceKey === undefined && params.addTo === undefined;
   useEffect(() => {
@@ -565,6 +577,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // que la création depuis un programme, PROG-CAT-01 — dates bornées par sa période].
   const creationProgramId: string | null = params.programId ?? (mode?.kind === "create" && typeof chosenProgramId === "string" ? chosenProgramId : null);
   const boundCreation = creationProgramId !== null && mode?.kind === "create";
+  // Constat h (18/12/2026) : nouvelle routine d'un programme — ligne « Paliers » dès la création, avant de valider.
+  const newLevelsProgramId = mode?.kind === "create" && params.occurrenceKey === undefined && params.addTo === undefined ? creationProgramId : null;
   const creationWindow: ProgramWindow | null =
     params.programId !== undefined ? programWindow : selectedProgram === null ? null : periodOf(selectedProgram);
   // D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : calendrier du programme (dates des phases) pour les échéances du
@@ -865,6 +879,20 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     const request = saved.then(async (result) => {
       if (result.status !== "SAVED") return result;
       const created = (result as { readonly routine?: { readonly id: string } }).routine?.id;
+      // Constat h : paliers validés avant la création de la routine, enregistrés maintenant.
+      const pendingMatrix = mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : null;
+      const levelService = programs?.routineLevels ?? null;
+      if (pendingMatrix !== null && created !== undefined && levelService !== null && programs !== null) {
+        await levelService.saveMatrix(
+          created,
+          {
+            ...pendingMatrix,
+            levels: pendingMatrix.levels.map((level) => ({ ...level, routineId: created })),
+            parameters: pendingMatrix.parameters.map((parameter) => ({ ...parameter, routineId: created })),
+          },
+          programs.currentStamp(),
+        );
+      }
       await planning.acceptCollisions(kept, created);
       if (overlap !== null) postPlanningNotice(overlap, Date.now(), OVERLAP_NOTICE_MS);
       return result;
@@ -1693,17 +1721,26 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 Autre — remplacée.] */}
             <View style={styles.section} testID="planning-reminder">
               {/* D-697 : « Ordre : … ; Paliers, Rappel » ; « Paliers : ouvre la matrice existante » (lot 5, étape 5D). */}
-              {levelsRoutineId !== null && programs?.routineLevels != null && (chosenProgramId === undefined || chosenProgramId === routineProgramId) ? (
+              {programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevelsProgramId !== null) ? (
                 <>
                   <Pressable
-                    onPress={() => router.push({ pathname: "/routine-levels", params: { routineId: levelsRoutineId } })}
+                    onPress={() => {
+                      // Constats g et h (18/12/2026) : l'écran Paliers lit la routine telle que réglée ici, même non validée.
+                      const id = levelsRoutineId ?? NEW_ROUTINE_LEVELS_ID;
+                      const stamp = programs.currentStamp();
+                      shareRoutineLevelsDraft(
+                        { ...draft, id, programId: levelsRoutineId !== null ? routineProgramId : newLevelsProgramId, exclusions: draft.exclusions ?? [], reminderMinutes: draft.reminderMinutes ?? null, createdAt: stamp, updatedAt: stamp },
+                        levelsRoutineId === null,
+                      );
+                      router.push({ pathname: "/routine-levels", params: { routineId: id } });
+                    }}
                     accessibilityRole="button"
-                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsSummary) })}
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? levelsSummary : pendingLevelsSummary) })}
                     style={styles.row}
                     testID="planning-levels"
                   >
                     <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
-                    {rowValue(levelsSummaryText(levelsSummary), false)}
+                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? levelsSummary : pendingLevelsSummary), false)}
                   </Pressable>
                   {separator}
                 </>

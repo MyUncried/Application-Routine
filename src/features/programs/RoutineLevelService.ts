@@ -218,8 +218,8 @@ export class RoutineLevelService {
   }
 
   /** État, palier actif et passages dérivés (lecture sans écriture). */
-  async view(routineId: string, today: LocalDate, levels: RoutineLevelRepository = this.dependencies.levels, draftVersions?: readonly CalendarVersion[] | null): Promise<RoutineLevelView | null> {
-    const routine = await this.dependencies.routine(routineId);
+  async view(routineId: string, today: LocalDate, levels: RoutineLevelRepository = this.dependencies.levels, draftVersions?: readonly CalendarVersion[] | null, draftRoutine?: Routine | null): Promise<RoutineLevelView | null> {
+    const routine = draftRoutine ?? (await this.dependencies.routine(routineId));
     if (routine === null) return null;
     const { state, hasPhases, input } = await this.derivationInput(routine, today, levels, await this.dependencies.occurrenceExecutions(), draftVersions);
     const derivation = deriveLevelPassages(input);
@@ -312,10 +312,13 @@ export class RoutineLevelService {
    * calendrier du programme en cours de modification ; phases, « Non atteint » et dérivation le lisent à la place du calendrier
    * enregistré.
    */
-  async editor(routineId: string, today: LocalDate, draftVersionsOf?: (programId: string) => readonly CalendarVersion[] | null): Promise<RoutineLevelEditor | null> {
-    const routine = await this.dependencies.routine(routineId);
+  async editor(routineId: string, today: LocalDate, draftVersionsOf?: (programId: string) => readonly CalendarVersion[] | null, draftRoutine?: Routine | null): Promise<RoutineLevelEditor | null> {
+    // Constats g et h (18/12/2026) : routine telle que réglée dans la planification ouverte, même non validée.
+    const stored = await this.dependencies.routine(routineId);
+    // Routine enregistrée : ses créneaux modifiés (`overrides`) restent ; le reste vient de la planification.
+    const routine = draftRoutine == null ? stored : { ...draftRoutine, overrides: draftRoutine.overrides ?? stored?.overrides };
     const draftVersions = routine?.programId != null ? (draftVersionsOf?.(routine.programId) ?? null) : null;
-    const view = await this.view(routineId, today, this.dependencies.levels, draftVersions);
+    const view = await this.view(routineId, today, this.dependencies.levels, draftVersions, draftRoutine == null ? null : routine);
     if (routine === null || view === null) return null;
     const sessions: { sessionId: string; name: string; parameters: EligibleParameter[] }[] = [];
     const names = new Map<string, string>();
