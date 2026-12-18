@@ -42,6 +42,8 @@ import {
   DURATION_MAX,
   DURATION_MIN,
   durationCovering,
+  durationEnd,
+  periodDayCount,
   unitLabel,
   type DurationUnit,
   type PeriodDuration,
@@ -108,7 +110,10 @@ const DURATION_COUNTS = Array.from({ length: DURATION_MAX - DURATION_MIN + 1 }, 
 const DEFAULT_DURATION: PeriodDuration = { unit: "DAY", count: DURATION_MIN };
 const tp = strings.programs.period;
 /** Roue de la durée, seconde colonne : 0 = jours, 1 = semaines (D-633). */
-const WHEEL_UNITS = [0, 1];
+// Hermann, 18/12/2026 (« Veux-tu ajouter l'unité « mois » à la roulette de la durée du programme ? » — « Oui ») : jours | semaines |
+// mois. [Jours | semaines — remplacé.]
+const WHEEL_UNIT_ORDER: readonly DurationUnit[] = ["DAY", "WEEK", "MONTH"];
+const WHEEL_UNITS = [0, 1, 2];
 /**
  * Lot 3 (A-E1 : « en création, actif dès qu'il y a un nom ») : période par défaut d'un nouveau programme — à partir d'aujourd'hui,
  * 4 semaines. [Choix fait pendant le développement (C8), à confirmer : CE-PROG-02-C prévoit une période par défaut sans la
@@ -899,7 +904,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   /** Roue de la durée, dans la carte (une durée suppose un début). */
   const openWheel = () => {
     if (draft.startDate === null) return;
-    setWheelUnit(duration.unit === "WEEK" ? "WEEK" : "DAY");
+    // Mois gardés à la réouverture tant que la période fait un nombre exact de mois.
+    const exactMonths =
+      wheelUnit === "MONTH" && draft.endDate !== null && durationEnd(draft.startDate, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), "MONTH")) === boundedEnd(draft.startDate, draft.endDate);
+    setWheelUnit(exactMonths ? "MONTH" : duration.unit === "WEEK" ? "WEEK" : "DAY");
     setSelectedRow("DURATION");
   };
   /**
@@ -993,9 +1001,21 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setSelectedPhaseId(sole.id);
   };
   const prescribed = draft.startDate !== null && draft.endDate !== null ? Math.max(1, current.prescribedDays) : duration.count;
-  const wheelCount = wheelUnit === "WEEK" ? Math.ceil(prescribed / 7) : prescribed;
+  const wheelCount =
+    wheelUnit === "MONTH"
+      ? draft.startDate !== null && draft.endDate !== null
+        ? durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), "MONTH").count
+        : duration.count
+      : wheelUnit === "WEEK"
+        ? Math.ceil(prescribed / 7)
+        : prescribed;
   const changeWheel = (unit: DurationUnit, count: number) => {
     if (draft.startDate === null) return;
+    // Mois : fin au même quantième du mois d'arrivée moins un jour (D-543) ; la phase unique dure ces jours.
+    if (unit === "MONTH") {
+      setPeriod(draft.startDate, settingForDuration(current, draft.startDate, periodDayCount(draft.startDate, durationEnd(draft.startDate, { unit, count }))));
+      return;
+    }
     // D-703 : « Pendant » règle la phase unique. Affichée, en semaines : N semaines du calendrier, semaine partielle comprise.
     const days = count * (unit === "WEEK" ? 7 : 1);
     const prescribed = current.phasesHidden !== true && unit === "WEEK" ? days - partialWeekGap(current, draft.startDate) : days;
@@ -1931,10 +1951,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                       },
                       {
                         values: WHEEL_UNITS,
-                        selected: wheelUnit === "WEEK" ? 1 : 0,
-                        format: (value) => unitLabel(value === 1 ? "WEEK" : "DAY", wheelCount),
+                        selected: WHEEL_UNIT_ORDER.indexOf(wheelUnit),
+                        format: (value) => unitLabel(WHEEL_UNIT_ORDER[value] ?? "DAY", wheelCount),
                         onChange: (value) => {
-                          const unit: DurationUnit = value === 1 ? "WEEK" : "DAY";
+                          const unit: DurationUnit = WHEEL_UNIT_ORDER[value] ?? "DAY";
                           setWheelUnit(unit);
                           if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
                         },

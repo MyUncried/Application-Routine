@@ -792,7 +792,8 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     const wheel = durationWheel();
     expect(wheel.props.columns).toHaveLength(2);
     expect(wheel.props.columns[0].selected).toBe(92);
-    expect(wheel.props.columns[1].values).toEqual([0, 1]);
+    // Hermann, 18/12/2026 : jours | semaines | mois.
+    expect(wheel.props.columns[1].values).toEqual([0, 1, 2]);
     act(() => wheel.props.columns[1].onChange(1));
     // 92 jours → 14 semaines (plus petite durée qui couvre la période).
     expect(within(screen.getByTestId("program-duration")).getByText("14 semaines")).toBeTruthy();
@@ -803,6 +804,21 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     fireEvent.press(saveButton());
     await flush();
     expect((await programs.getProgram(program.id))?.endDate).toBe("2030-12-14");
+  });
+
+  it("Durée en mois (Hermann, 18/12/2026) : l'unité convertit la valeur ; fin au même quantième moins un jour", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-15" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-duration");
+    act(() => durationWheel().props.columns[1].onChange(2));
+    // 15/09 → 15/12 : 4 mois couvrent la période (3 mois finissent le 14/12).
+    expect(durationWheel().props.columns[1].selected).toBe(2);
+    expect(durationWheel().props.columns[0].selected).toBe(4);
+    expect(within(screen.getByTestId("program-end-date")).getByText("14 janv. 2031")).toBeTruthy();
+    act(() => durationWheel().props.columns[0].onChange(3));
+    expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
+    expect(durationWheel().props.columns[0].selected).toBe(3);
   });
 
   it("D-543 : raccourcir la période demande « N créneaux seront supprimés » ; Annuler n'enregistre rien, Confirmer enregistre et supprime", async () => {
@@ -1024,6 +1040,9 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await addRest();
     expect(textOf(structureRow("date"))).toContain("15 sept. 2030");
     expect(textOf(structureRow("rest_length"))).toContain("1 jour");
+    // Hermann, 18/12/2026 : repos unique aussi — Fréquence, Date, Durée, Placement.
+    const onceRows = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(date|rest_length|cadence|placement)$/.test(node.props.testID) && typeof node.type !== "string");
+    expect([...new Set(onceRows.map((node) => node.props.testID as string))]).toEqual(["cadence", "date", "rest_length", "placement"].map((key) => `program-structure-${key}`));
     expect(textOf(structureRow("cadence"))).toContain("Une fois");
     expect(textOf(structureRow("placement"))).toContain("Intégrés");
     expect(restDetail("rest-1")).toBe("Une fois");
@@ -1256,9 +1275,9 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await flush();
     openStructure();
     await enableRest();
-    // Hermann, 16/12/2026 (choix B) : Date (premier repos), Durée, Fréquence, Dernier repos, Placement. [Durée, Fréquence, Premier
-    // repos, Dernier repos, Placement — remplacé.]
-    const order = ["first", "rest_length", "cadence", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
+    // Hermann, 18/12/2026 (« Mettre la ligne fréquence avant la ligne date » ; « Les deux ») : Fréquence, Date (premier repos), Durée,
+    // Dernier repos, Placement. [Choix B du 16/12/2026 : Date, Durée, Fréquence… — remplacé.]
+    const order = ["cadence", "first", "rest_length", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
     const all = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(first|rest_length|cadence|last|placement)$/.test(node.props.testID) && typeof node.type !== "string");
     expect(textOf(structureRow("first"))).toMatch(/^Date/);
     const seen = [...new Set(all.map((node) => node.props.testID as string))];

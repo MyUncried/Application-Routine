@@ -433,71 +433,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     return (
       <View testID={`program-structure-rest-${rest.id}-rows`}>
         {separator}
-        {/* Recette du 15/12/2026, constat l (Hermann : « Modale Repos : ordre des lignes Date, Durée, Fréquence, Placement ») : la
-            ligne « Date » du repos unique passe en tête. [Après la Fréquence — remplacé.] */}
-        {once ? (
-          <>
-            {/* D-702 : repos unique — ligne « Date », librement choisie (la fin découle de la durée), sauf sur un autre repos. */}
-            {row("DATE", t.date, rest.firstDate === undefined ? strings.programs.sheet.chooseDate : formatDayMonthYear(rest.firstDate))}
-            <PeriodDrawer open={selected === "DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-date-drawer">
-              {calendar(rest.firstDate ?? start ?? today, start ?? undefined, end ?? undefined, (date) => withRest("DATE", { ...rest, firstDate: date }), "program-structure-date-calendar")}
-            </PeriodDrawer>
-            {separator}
-          </>
-        ) : (
-          <>
-            {/*
-              Hermann, 16/12/2026 : « mettre Premier repos avant Fréquence, le nommer Date », choix B (en tête, comme la ligne « Date »
-              du repos unique) : ordre Date, Durée, Fréquence, Dernier repos, Placement. [« Premier repos » après la Fréquence —
-              remplacé.]
-            */}
-            {/*
-              Premier repos : tous les rythmes (recette du 16/12/2026). Sans tiroir propre : toujours affiché, il grandissait après les
-              autres lignes à l'ouverture du repos et faisait sauter la modale (vidéo de Hermann, 16/12/2026). [En personnalisé
-              seulement (RP-3), en tiroir ; puis tiroir toujours ouvert — remplacé.]
-            */}
-                  {row("FIRST", t.date, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
-                  <PeriodDrawer
-                    open={selected === "FIRST"}
-                    height={SEGMENT_ZONE + (firstMilestone === null ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
-                    separator={separator}
-                    testID="program-structure-first-drawer"
-                  >
-                    {boundSegmented(
-                      firstMilestone === null ? "DATE" : "MILESTONE",
-                      (value) => withRest("FIRST", value === "DATE" ? firstAsDate() : withFirstMilestone(firstChoices[0]?.milestone ?? PROGRAM_START)),
-                      "program-structure-first-bound",
-                    )}
-                    {firstMilestone === null
-                      ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", withFirstDate(date)), "program-structure-first-calendar")
-                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
-                  </PeriodDrawer>
-                  {separator}
-          </>
-        )}
-        {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}
-        {row("REST_LENGTH", t.restLength, daysText(rest.durationDays, durationUnit))}
-        <PeriodDrawer open={selected === "REST_LENGTH"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-rest-length-drawer">
-          {wheel(
-            countAndUnit(
-              "rest",
-              rest.durationDays,
-              durationUnit,
-              // Durée < récurrence en personnalisé (D-669 A02), < durée de la période en rythme de période (RP-4).
-              (unit) => (unit === "WEEK" ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7))) : range(1, Math.max(1, restLimit - 1))),
-              (days, unit) =>
-                withRest("REST_LENGTH", {
-                  ...rest,
-                  durationDays: days,
-                  durationUnit: unit,
-                  // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
-                  ...(!once && days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
-                }),
-            ),
-          )}
-        </PeriodDrawer>
-        {separator}
-
+        {/* Recette du 18/12/2026 (constat-l-ordre-repos, Hermann : « Mettre la ligne fréquence avant la ligne date » ; « Les deux ») :
+            ordre Fréquence, Date, Durée, Dernier repos, Placement, repos unique et périodique. [Date en tête, Fréquence après la Durée —
+            remplacé.] */}
         {/*
           Fréquence (D-690 mis à jour, Figma PROG 13d `14502:1506`) : segmenté Début de période | Personnalisé | Fin de période,
           roulette dessous — « Toutes les [N] période(s) » ou « Tous les [nombre] [jours | semaines] ». D-702 : « Une fois » en
@@ -571,6 +509,72 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
           </FadeView>}
         </PeriodDrawer>
         {separator}
+
+        {/* Recette du 15/12/2026, constat l (Hermann : « Modale Repos : ordre des lignes Date, Durée, Fréquence, Placement ») : la
+            ligne « Date » du repos unique passe en tête. [Après la Fréquence — remplacé.] */}
+        {once ? (
+          <>
+            {/* D-702 : repos unique — ligne « Date », librement choisie (la fin découle de la durée), sauf sur un autre repos. */}
+            {row("DATE", t.date, rest.firstDate === undefined ? strings.programs.sheet.chooseDate : formatDayMonthYear(rest.firstDate))}
+            <PeriodDrawer open={selected === "DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-date-drawer">
+              {calendar(rest.firstDate ?? start ?? today, start ?? undefined, end ?? undefined, (date) => withRest("DATE", { ...rest, firstDate: date }), "program-structure-date-calendar")}
+            </PeriodDrawer>
+            {separator}
+          </>
+        ) : (
+          <>
+            {/*
+              Hermann, 16/12/2026 : « mettre Premier repos avant Fréquence, le nommer Date », choix B (en tête, comme la ligne « Date »
+              du repos unique) : ordre Date, Durée, Fréquence, Dernier repos, Placement. [« Premier repos » après la Fréquence —
+              remplacé.]
+            */}
+            {/*
+              Premier repos : tous les rythmes (recette du 16/12/2026). Sans tiroir propre : toujours affiché, il grandissait après les
+              autres lignes à l'ouverture du repos et faisait sauter la modale (vidéo de Hermann, 16/12/2026). [En personnalisé
+              seulement (RP-3), en tiroir ; puis tiroir toujours ouvert — remplacé.]
+            */}
+                  {row("FIRST", t.date, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
+                  <PeriodDrawer
+                    open={selected === "FIRST"}
+                    height={SEGMENT_ZONE + (firstMilestone === null ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
+                    separator={separator}
+                    testID="program-structure-first-drawer"
+                  >
+                    {boundSegmented(
+                      firstMilestone === null ? "DATE" : "MILESTONE",
+                      (value) => withRest("FIRST", value === "DATE" ? firstAsDate() : withFirstMilestone(firstChoices[0]?.milestone ?? PROGRAM_START)),
+                      "program-structure-first-bound",
+                    )}
+                    {firstMilestone === null
+                      ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", withFirstDate(date)), "program-structure-first-calendar")
+                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
+                  </PeriodDrawer>
+                  {separator}
+          </>
+        )}
+        {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}
+        {row("REST_LENGTH", t.restLength, daysText(rest.durationDays, durationUnit))}
+        <PeriodDrawer open={selected === "REST_LENGTH"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-rest-length-drawer">
+          {wheel(
+            countAndUnit(
+              "rest",
+              rest.durationDays,
+              durationUnit,
+              // Durée < récurrence en personnalisé (D-669 A02), < durée de la période en rythme de période (RP-4).
+              (unit) => (unit === "WEEK" ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7))) : range(1, Math.max(1, restLimit - 1))),
+              (days, unit) =>
+                withRest("REST_LENGTH", {
+                  ...rest,
+                  durationDays: days,
+                  durationUnit: unit,
+                  // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
+                  ...(!once && days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
+                }),
+            ),
+          )}
+        </PeriodDrawer>
+        {separator}
+
 
         {/* Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : la ligne « Dernier repos » s'ouvre et se ferme en tiroir quand la
             fréquence change ; posée ouverte, sans mouvement, quand le repos se déplie. [Montée et démontée brusquement — remplacé.] */}
