@@ -86,3 +86,12 @@ Cahier « Recette Programmes lot 2 » mis à jour (version 1797619337-bdbf) :
 - nouveaux points 162 à 168 (constats a, f, g, h, i).
 
 Les constats b, c, d et e sont observables immédiatement à l'écran ; ils ne sont pas dans le cahier (règle de Hermann). Aucun point de migration.
+
+## Complément du 19/12/2026 — constat b sans point de recette
+Hermann a demandé pourquoi le constat b n'était « pas corrigé » et pourquoi il n'avait aucun cas de test.
+- **Code.** Le constat b est implémenté dans `19133b3bc`, dans `RoutineLevelsSheet.tsx` :
+  - le parcours se fait par colonne ;
+  - le champ quitté reste monté jusqu'à ce que le suivant prenne le focus, pour que le clavier ne se ferme pas ;
+  - c'est vérifié par Jest seulement, pas sur iPhone.
+- **Cause de l'absence de point.** J'ai écarté b, c, d et e du cahier en les jugeant « observables immédiatement ». C'est une interprétation de ma part : la demande disait bien « points à vérifier sur iPhone ».
+- **Correction.** Point 169 `paliers-precedent-suivant` ajouté au cahier (version 1797637990-7568). Je n'ai ajouté aucun point pour c, d et e sans l'accord de Hermann.
