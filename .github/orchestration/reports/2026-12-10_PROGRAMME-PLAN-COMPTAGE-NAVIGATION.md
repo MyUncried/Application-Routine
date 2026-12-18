@@ -215,3 +215,4 @@ Communiqués dans le compte rendu de livraison.
 - 18/12/2026 — D-703 : suppression d’une phase (fin libre : le programme raccourcit ; fin fixe : confirmation, allonger la précédente / la suivante / avancer la fin) (classe B).
 - 18/12/2026 — D-701 : « Période » devient « Rythme des phases », explications « Chaque phase dure un multiple de… » ; Figma PROG 13c, 13e, 13g, 13i, 13j (classe B).
 - 18/12/2026 — D-709 : déclenchement figé pour les paliers passés et actif ; mode pour les seuls paliers à venir (classe B).
+- 18/12/2026 — D-710 : passage manuel au palier suivant depuis la synthèse de séance ; retrait de la carte de routine (classe B).

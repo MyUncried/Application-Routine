@@ -4128,3 +4128,15 @@ Demande de Hermann du 18/12/2026 : « Il faudrait que les valeurs des paliers pa
 - Remplace, dans D-705, l'exclusion du « mode mixte » pour l'historique : un seul mode reste choisi à la fois pour les paliers à venir.
 
 Classe B.
+
+### D-710 — Passage manuel au palier suivant depuis la synthèse de séance
+
+Décisions de Hermann du 18/12/2026 : retirer de la carte de routine « Palier X sur Y » et « Passer au palier suivant » ; « après les commentaires alors non ? » ; « ok, très bien, intègre ça dans la liste des modifications ».
+
+- Écran Routines, carte de routine dépliée : la ligne « Palier X sur Y » et l'action « Passer au palier suivant » sont retirées.
+- Synthèse de séance : dernière ligne de la carte, après « Des commentaires ? » et un séparateur, affichée seulement si la routine est en mode « Manuellement » et qu'un palier suit le palier actif : titre « Passer au palier N » (N = palier suivant), interrupteur à droite, éteint par défaut ; dessous, en gris, ce qui change (un ou deux paramètres, par exemple « Pont fessier : 18 → 20 rép. »).
+- Le passage est appliqué à l'enregistrement de la synthèse (« Enregistrer ») et vaut dès la séance suivante ; sans enregistrement, rien ne change. Aucune modale ni confirmation.
+- Autres accès (vue Plan, écran Routines avec un vrai bouton d'action) : non définis à ce jour.
+- Figma : « P-Synthèse de séance — Terminée — Passage manuel au palier suivant » (14964:27204).
+
+Classe B.
