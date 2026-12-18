@@ -41,4 +41,4 @@ Voir le cahier (points 133 v3 et 146).
 
 ## Commit final / état Git
 
-Voir le message de fin de mission.
+Commit de code : `3c40b6323`. Cahier mis à jour : version `1797587500-6f25` (point 133 v3, nouveau point 146, en-tête `3c40b6323`). Branche poussée, propre.
