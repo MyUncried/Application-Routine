@@ -79,3 +79,10 @@ Points du cahier mis à jour : 145, 147 et 153 (nouvelles versions), puis 162 et
 
 ## État Git
 Branche `programmes/lot-5-paliers-20261214`, propre après commit, poussée vers `origin`.
+
+## Cahier de recette
+Cahier « Recette Programmes lot 2 » mis à jour (version 1797619337-bdbf) :
+- nouvelles versions des points 145, 147 et 153 ;
+- nouveaux points 162 à 168 (constats a, f, g, h, i).
+
+Les constats b, c, d et e sont observables immédiatement à l'écran ; ils ne sont pas dans le cahier (règle de Hermann). Aucun point de migration.
