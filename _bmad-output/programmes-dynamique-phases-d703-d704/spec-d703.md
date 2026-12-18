@@ -571,3 +571,8 @@ Normes de la branche docs, signalé, non appliqué : annoter « [Remplacé le 18
 - Arbitrages : « La ligne "Rythme des Phases" EST la ligne "Période" actuelle, ce n'est qu'un changement de nom : Utiliser Rythme des phases lorsqu'il y a des phases, utiliser "Période" lorsqu'il n'y en n'a pas » ; sous-titre en personnalisée : « « 30 jours » » ; vue d'ouverture : « Frise au jour, toujours ». Segmenté : « Je n'ai pas demandé à changer le titre du contrôle segmenté » → « Hebdomadaire | Personnalisée » inchangé.
 - Classe **B** pour chaque point. Les règles remplacées sont dans le registre (chapitre 07) de la branche de documentation non fusionnée : D-673 (un toucher en dehors ferme la modale, 12/12), D-701 (ligne « Période » juste avant le thème), D-703 (interrupteur « Phases » ; « Pendant » règle la phase unique ; P-3 durée de la phase unique en lecture seule ; cadre en périodes), D-692 (vue d'ouverture). Annotations **préparées, non appliquées**, à ajouter à chacune : « [18/12/2026, Hermann : remplacé — voir la demande recopiée dans spec-d703, section « Création d'un programme — modale des dates ».] »
 - Sans phases, les phrases grises de « Période » restent celles d'avant (aucun changement demandé).
+
+## Frise : palier « Après N séances » sur sa première séance (18/12/2026)
+
+- Constat et décision (recopiés) : « L'affichage du palier dans la frise est je pense décalé d'une séance dans ce scénario » ; « oui, car la frise est incorrecte ».
+- Classe **A** : la frise suit l'agenda (D-708, palier d'un créneau = celui en vigueur avant lui) ; l'étiquette se pose sur la première séance du palier. Diagnostic : `2026-12-18_FRISE-PALIER-SEANCES-DECALAGE.md`.

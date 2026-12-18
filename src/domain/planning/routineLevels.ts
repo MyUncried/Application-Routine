@@ -288,7 +288,20 @@ export function projectLevelStarts(input: LevelDerivationInput, slots: readonly 
   }
   const horizon = until < input.today ? input.today : until;
   const derived = deriveLevelPassages({ ...input, today: horizon, completions: [...input.completions, ...planned] });
-  return [...input.passages, ...derived.passages];
+  // Hermann, 18/12/2026 (« la frise est incorrecte », décalée d'une séance) : « Après N séances », le palier commence à sa première
+  // séance, comme dans l'agenda (`projectSlotLevels`) ; sans séance d'ici `until`, il n'apparaît pas. [Jour de la N-ième séance —
+  // remplacé.] Durée, par phase : inchangés.
+  const firstSlot = new Map<string, LocalDate>();
+  for (const slot of [...slots].sort((a, b) => a.date.localeCompare(b.date))) {
+    const levelId = projected.get(slot.key);
+    if (levelId !== undefined && !firstSlot.has(levelId)) firstSlot.set(levelId, slot.date);
+  }
+  const shown = derived.passages.flatMap((passage) => {
+    if (natureOn(input.natures, passage.effectiveOn, input.hasPhases) !== "SESSIONS") return [passage];
+    const date = firstSlot.get(passage.levelId);
+    return date === undefined || date < passage.effectiveOn ? [] : [{ ...passage, effectiveOn: date }];
+  });
+  return [...input.passages, ...shown];
 }
 
 /** Palier actif aujourd'hui, passages dérivés compris (lecture sans écriture). */
