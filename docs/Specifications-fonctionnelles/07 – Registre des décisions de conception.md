@@ -4055,7 +4055,7 @@ Classe B. Première étape de l'orientation du 13/12/2026 sur les formats de pro
 
 Constat de Hermann du 17/12/2026 sur l'écran développé « Paliers » (« Comment se lisent les paliers dans la configuration ? ») : la ligne de passage se lisait en fin de palier pour « Après N séances » et « Après une durée définie », en début de palier pour « Au début de chaque phase », et le dernier palier affichait une valeur inutile. Proposition validée par Hermann le 17/12/2026 (« Je valide »).
 
-- La ligne sous « Paliers déclenchés » s'intitule **« Durée du palier »** pour tous les modes ; chaque cellule dit combien de temps dure ce palier :
+- [Remplacé le 18/12/2026 par D-708 : ligne « Déclenchement », chaque palier porte ce qui le déclenche ; plus de « Jusqu'à la fin ».] La ligne sous « Paliers déclenchés » s'intitule **« Durée du palier »** pour tous les modes ; chaque cellule dit combien de temps dure ce palier :
   - *Après N séances* : « 1 séance », « 2 séances »… (séances complétées dans ce palier ; partielles, arrêtées, manquées et supprimées ne comptent pas) ;
   - *Après une durée définie* : « 1 sem. », « 10 j »… (comptée depuis l'entrée dans le palier) ;
   - *Par phase* (anciennement « Au début de chaque phase ») : ligne « Phase », voir ci-dessous ;
@@ -4093,5 +4093,22 @@ Décision de Hermann du 17/12/2026 : « Un palier passé devrait conserver ses p
 - Le contenu reste résolu puis figé au lancement ; seule la date de référence du palier change.
 - Un rattrapage compte comme une séance réalisée pour le passage au palier suivant, comme les autres séances.
 - Mode « Par séances » : aucun écart pratique, une séance manquée ne faisant pas avancer le palier. Modes par durée et « Par phase » : un rattrapage garde les valeurs de son palier, même si le calendrier est passé au suivant.
+
+Classe B.
+
+### D-708 — Paliers : chaque palier porte ce qui le déclenche
+
+Décision de Hermann du 18/12/2026 : « Ce doit être simple et cohérent : référence exécutée par défaut ; critère : ce qui déclenche ce palier […] S'il n'y a pas d'autre palier après, il s'exécute jusqu'à la fin. Du coup pas besoin d'information à renseigner dans référence, ni de « jusqu'à la fin ». »
+
+- La référence s'exécute par défaut, jusqu'au déclenchement de P1.
+- La ligne sous « Paliers déclenchés » s'intitule « Déclenchement » ; chaque palier y porte ce qui le déclenche :
+  - *Après N séances* : N séances exécutées dans le palier précédent (la référence pour P1) ;
+  - *Après une durée définie* : temps passé dans le palier précédent (la référence pour P1) ;
+  - *Par phase* : début de la phase désignée ;
+  - *Manuellement* : passage déclenché à la main (« Manuel »).
+- Un palier s'exécute jusqu'au déclenchement du suivant ; le dernier, jusqu'à la fin de la routine.
+- La colonne Réf. n'a rien à renseigner (« — ») ; plus de « Jusqu'à la fin » dans la matrice.
+- P1 dès le début : 0 séance ; durée 0 ; Par phase, la première phase proposée (celle où commence la routine, qui démarre alors avec elle) ; Manuellement, déclenchement dès la première séance. Valeur par défaut d'un P1 créé : 0 (P1 dès le début). Minimum 0 pour P1, 1 pour les paliers suivants.
+- Remplace dans D-705 la lecture « Durée du palier » (durée de chaque palier, « Jusqu'à la fin » au dernier) et « P1 actif dès la première séance de la routine dans les modes séances, durée et manuel ». Le mode Par phase de D-705 est inchangé, sauf l'intitulé de la ligne. D-700 (minimum 1) ne vaut plus pour P1.
 
 Classe B.
