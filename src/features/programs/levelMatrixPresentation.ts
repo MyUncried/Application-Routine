@@ -2,7 +2,6 @@ import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { formatDistance, MICROMETRES_PER_UNIT, isDistanceUnit } from "@/domain/activities/distance";
 import { formatLoadKg } from "@/domain/activities/exerciseLoad";
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
-import { selectablePhaseIndexes } from "@/domain/planning/levelPhases";
 import type { LevelNature, RoutineLevel } from "@/domain/planning/routineLevels";
 import { mmssDigitsOf } from "@/features/activities/cellEntry";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -275,28 +274,55 @@ export function levelPhasePosition(level: Pick<RoutineLevel, "startPhaseId">, ro
   return position < 0 ? null : position;
 }
 
-/** Phases proposées à la roulette d'un palier (positions) : après celle du palier précédent, avant celle du suivant. */
-export function levelPhaseChoices(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], levelId: string, routinePhaseIds: readonly string[]): number[] {
-  const ordered = [...levels].sort((a, b) => a.position - b.position);
-  const at = ordered.findIndex((level) => level.id === levelId);
-  return selectablePhaseIndexes(routinePhaseIds, at <= 0 ? undefined : (ordered[at - 1]!.startPhaseId ?? null), ordered[at + 1]?.startPhaseId);
+/**
+ * Plancher de chaque palier (positions, dans l'ordre des paliers) : sa phase si elle est choisie, sinon la position qui suit le plancher
+ * du palier précédent (la plus tôt possible) ; `Infinity` : palier non atteint (phase hors de la routine) et paliers suivants.
+ */
+function levelPhaseFloors(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], routinePhaseIds: readonly string[]): Map<string, number> {
+  const floors = new Map<string, number>();
+  let previous = -1;
+  for (const level of [...levels].sort((x, y) => x.position - y.position)) {
+    const position = level.startPhaseId == null ? previous + 1 : routinePhaseIds.indexOf(level.startPhaseId);
+    previous = previous === Number.POSITIVE_INFINITY || position < 0 ? Number.POSITIVE_INFINITY : position;
+    floors.set(level.id, previous);
+  }
+  return floors;
 }
 
 /**
- * Phase d'un palier ajouté après `afterLevelId` (`null` : en fin) : la première phase après celle du palier précédent (et avant celle
- * du suivant) ; `null` : plus de phase disponible avant la fin de la routine (« + Ajouter un palier » grisé).
+ * Phases proposées à la roulette d'un palier (positions) : toutes les phases de la routine après celle du palier précédent, jusqu'à la
+ * dernière (P1 : depuis la première). Hermann, 18/12/2026 : « Premier palier il peut choisir parmi toutes les phases […]. Chaque palier
+ * suivant peut choisir les phases qui suivent celle qui a été choisie » ; « il faut à chaque fois filtrer les phases qui traversent la
+ * routine » ; pas de limite avant la phase du palier suivant. [Bornée avant la phase du palier suivant — remplacé.]
  */
-export function newLevelPhase(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], afterLevelId: string | null, routinePhaseIds: readonly string[]): string | null {
-  const ordered = [...levels].sort((a, b) => a.position - b.position);
-  const at = afterLevelId === null ? ordered.length - 1 : ordered.findIndex((level) => level.id === afterLevelId);
-  const previous = ordered[at];
-  const choices = selectablePhaseIndexes(routinePhaseIds, previous === undefined ? undefined : (previous.startPhaseId ?? null), ordered[at + 1]?.startPhaseId);
-  return choices.length === 0 ? null : routinePhaseIds[choices[0]!]!;
+export function levelPhaseChoices(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], levelId: string, routinePhaseIds: readonly string[]): number[] {
+  const ordered = [...levels].sort((x, y) => x.position - y.position);
+  const at = ordered.findIndex((level) => level.id === levelId);
+  const floor = at <= 0 ? -1 : (levelPhaseFloors(ordered, routinePhaseIds).get(ordered[at - 1]!.id) ?? Number.POSITIVE_INFINITY);
+  const choices: number[] = [];
+  for (let index = floor + 1; index < routinePhaseIds.length; index += 1) choices.push(index);
+  return choices;
+}
+
+/**
+ * Un palier peut-il être ajouté après `afterLevelId` (`null` : en fin) : il reste une phase après le plancher de ce palier. Le nouveau
+ * palier n'a pas de phase (Hermann, 18/12/2026 : « aucune phase pré renseignée »). [Phase suivante attribuée d'office — remplacé.]
+ */
+export function canAddLevelAfter(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], afterLevelId: string | null, routinePhaseIds: readonly string[]): boolean {
+  const ordered = [...levels].sort((x, y) => x.position - y.position);
+  const previous = afterLevelId === null ? ordered[ordered.length - 1] : ordered.find((level) => level.id === afterLevelId);
+  const floor = previous === undefined ? -1 : (levelPhaseFloors(ordered, routinePhaseIds).get(previous.id) ?? Number.POSITIVE_INFINITY);
+  return floor + 1 < routinePhaseIds.length;
+}
+
+/** Palier non atteint (D-705) : sa phase est choisie mais n'est plus dans la routine. Un palier sans phase n'est pas « non atteint ». */
+export function levelUnreached(level: Pick<RoutineLevel, "startPhaseId">, routinePhaseIds: readonly string[]): boolean {
+  return level.startPhaseId != null && !routinePhaseIds.includes(level.startPhaseId);
 }
 
 /** Message sous la matrice (D-705) : « La routine se termine avant P3 : … » pour le premier palier non atteint ; `null` sinon. */
 export function unreachedMessage(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], routinePhaseIds: readonly string[]): string | null {
-  const first = [...levels].sort((a, b) => a.position - b.position).find((level) => levelPhasePosition(level, routinePhaseIds) === null);
+  const first = [...levels].sort((x, y) => x.position - y.position).find((level) => levelUnreached(level, routinePhaseIds));
   return first === undefined ? null : fillTemplate(t.unreached, { rank: String(first.position) });
 }
 

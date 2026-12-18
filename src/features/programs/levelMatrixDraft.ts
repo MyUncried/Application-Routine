@@ -1,7 +1,6 @@
 import type { EligibleParameter, LevelParameterKey } from "@/domain/planning/levelApplication";
 import type { LocalDate } from "@/domain/planning/Routine";
 import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
-import { levelPhasesInOrder } from "@/domain/planning/levelPhases";
 import { addTrackedParameter, insertLevel, protectedLevelIds, removeLevel, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 
 import type { LevelMatrixInput, RoutineLevelEditor } from "./RoutineLevelService";
@@ -73,23 +72,45 @@ export function addLevel(draft: LevelMatrixDraft, id: string, afterLevelId: stri
   return { ...draft, levels, values: matrix.values };
 }
 
-/** Par phase (D-705) : phase de départ d'un palier ; sans effet sur un palier passé. */
-export function setLevelPhase(draft: LevelMatrixDraft, levelId: string, startPhaseId: string): LevelMatrixDraft {
+/**
+ * Par phase (D-705) : phase de départ d'un palier ; sans effet sur un palier passé. Hermann, 18/12/2026 (roulette jusqu'à la dernière
+ * phase) : les paliers suivants dont la phase ne vient plus après celle-ci perdent leur phase (« — », à choisir de nouveau).
+ */
+export function setLevelPhase(draft: LevelMatrixDraft, levelId: string, startPhaseId: string, routinePhaseIds: readonly string[]): LevelMatrixDraft {
   if (draft.pastIds.has(levelId)) return draft;
-  return { ...draft, levels: draft.levels.map((level) => (level.id === levelId ? { ...level, startPhaseId } : level)) };
+  const target = draft.levels.find((level) => level.id === levelId);
+  if (target === undefined) return draft;
+  const chosen = routinePhaseIds.indexOf(startPhaseId);
+  return {
+    ...draft,
+    levels: draft.levels.map((level) => {
+      if (level.id === levelId) return { ...level, startPhaseId };
+      if (level.position < target.position || draft.pastIds.has(level.id) || level.startPhaseId == null) return level;
+      const at = routinePhaseIds.indexOf(level.startPhaseId);
+      return at >= 0 && at <= chosen ? { ...level, startPhaseId: null } : level;
+    }),
+  };
 }
 
 /**
- * Passage en Par phase (D-705) : chaque palier sans phase reçoit la sienne, dans l'ordre — la phase connue (passage déjà effectué)
- * si elle suit celle du palier précédent, sinon la suivante ; P1 : la phase où commence la routine ; plus de phase : « Non atteint ».
+ * Par phase (D-705) : un palier déjà commencé (passé ou actif) sans phase enregistrée prend la phase où il a commencé ; les paliers à
+ * venir restent sans phase, à choisir par l'utilisateur (Hermann, 18/12/2026 : « aucune phase pré renseignée, l'utilisateur renseigne
+ * un palier par phase lui-même »). [Phase attribuée d'office à chaque palier, dans l'ordre — remplacé.]
  */
-export function withLevelPhases(draft: LevelMatrixDraft, routinePhaseIds: readonly string[], activatedPhase: (levelId: string) => string | undefined): LevelMatrixDraft {
-  if (draft.levels.every((level) => level.startPhaseId != null)) return draft;
-  const phases = levelPhasesInOrder(draft.levels, routinePhaseIds, (levelId) => {
-    const level = draft.levels.find((candidate) => candidate.id === levelId);
-    return level?.startPhaseId ?? activatedPhase(levelId);
-  });
-  return { ...draft, levels: draft.levels.map((level) => (level.startPhaseId != null ? level : { ...level, startPhaseId: phases.get(level.id) ?? null })) };
+export function withStartedLevelPhases(draft: LevelMatrixDraft, activatedPhase: (levelId: string) => string | undefined): LevelMatrixDraft {
+  return {
+    ...draft,
+    levels: draft.levels.map((level) => {
+      if (level.startPhaseId != null) return level;
+      const started = draft.pastIds.has(level.id) || level.id === draft.activeId;
+      return { ...level, startPhaseId: (started ? activatedPhase(level.id) : undefined) ?? null };
+    }),
+  };
+}
+
+/** Par phase : la coche reste grisée tant qu'un palier à venir n'a pas de phase (Hermann, 18/12/2026). */
+export function missingLevelPhase(draft: LevelMatrixDraft): boolean {
+  return draft.nature === "PHASE_TRANSITION" && draft.levels.some((level) => level.startPhaseId == null && !draft.pastIds.has(level.id) && level.id !== draft.activeId);
 }
 
 /** Supprime un palier (refusé pour l'actif et les passés : `LevelMatrixError`). */

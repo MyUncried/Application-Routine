@@ -511,7 +511,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 3, passUnit: "WEEK" });
   });
 
-  it("D-705 Par phase : ligne « Phase », une phase par palier à la roulette (après le palier précédent) ; « Non atteint » ; ajout grisé faute de phase", async () => {
+  it("D-705 Par phase (18/12/2026) : paliers à venir sans phase, coche grisée ; roulette jusqu'à la dernière phase ; suivants vidés ; ajout grisé faute de phase", async () => {
     jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
       (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
     });
@@ -519,9 +519,11 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     const phased = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Retour"], phaseIds: ["m", "k", "c", "r"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] });
     const { saveMatrix } = await renderSheet(phased);
     expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Phase")).toBeTruthy();
-    // Phases par défaut dans l'ordre ; dernier palier compris.
-    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3"), text("levels-pass-ref")]).toEqual(["Mobilité", "Marche", "Course", "—"]);
+    // Paliers commencés : la phase où ils ont commencé ; palier à venir : aucune phase pré-renseignée, coche grisée.
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3"), text("levels-pass-ref")]).toEqual(["Mobilité", "Marche", "—", "—"]);
     expect(StyleSheet.flatten(screen.getByText("Marche").props.style).fontSize).toBe(10);
+    const validate = () => screen.getByTestId("screen-header-validate").props.accessibilityState;
+    expect(validate()).toMatchObject({ disabled: true });
     // Palier actif : déjà commencé, sans roulette.
     fireEvent.press(screen.getByTestId("levels-pass-2"));
     expect(screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)).toHaveLength(0);
@@ -534,6 +536,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     act(() => column().onChange(3));
     act(() => wheel().onDismiss());
     expect(text("levels-pass-3")).toBe("Retour");
+    expect(validate()).toMatchObject({ disabled: false });
     // Plus de phase après Retour : « + Ajouter un palier » grisé et message.
     expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: true });
     expect(text("routine-levels-no-phase")).toBe("Plus de phase disponible avant la fin de la routine");
@@ -543,6 +546,24 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
       await Promise.resolve();
     });
     expect(saveMatrix.mock.calls.at(-1)?.[1].levels.map((item) => [item.id, item.startPhaseId])).toEqual([["L1", "m"], ["L2", "k"], ["L3", "r"]]);
+    // P3 sur Course : ajout possible ; P4 ajouté sans phase (coche grisée), roulette : Retour.
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    act(() => column().onChange(2));
+    act(() => wheel().onDismiss());
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-pass-4")).toBe("—");
+    expect(validate()).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByTestId("levels-pass-4"));
+    expect(column().values.map((value) => column().format(value))).toEqual(["Retour"]);
+    act(() => wheel().onDismiss());
+    expect(text("levels-pass-4")).toBe("Retour");
+    // P3 repassé sur Retour (au-delà de P4) : P4 perd sa phase.
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    expect(column().values.map((value) => column().format(value))).toEqual(["Course", "Retour"]);
+    act(() => column().onChange(3));
+    act(() => wheel().onDismiss());
+    expect([text("levels-pass-3"), text("levels-pass-4")]).toEqual(["Retour", "—"]);
+    expect(validate()).toMatchObject({ disabled: true });
   });
 
   it("D-705 Par phase : phase supprimée ensuite, colonne « Non atteint » et message sous la matrice ; aucun ajout après un palier non atteint", async () => {

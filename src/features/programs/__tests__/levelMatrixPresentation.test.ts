@@ -13,7 +13,7 @@ import {
   parameterWheel,
   parseEditText,
   storedValue,
-  valueEntryMode, levelPhaseChoices, levelPhasePosition, newLevelPhase, parsePassText, passRowLabel, unreachedMessage } from "../levelMatrixPresentation";
+  valueEntryMode, canAddLevelAfter, levelPhaseChoices, levelPhasePosition, levelUnreached, parsePassText, passRowLabel, unreachedMessage } from "../levelMatrixPresentation";
 
 /** Lot 5, étape 5C — matrice des paliers (Figma PROG 14) : libellés, valeurs, ▲ ▼ « modifié », passage, roues. */
 describe("présentation de la matrice des paliers", () => {
@@ -137,19 +137,24 @@ describe("ligne du passage (Hermann, 14/12/2026)", () => {
     expect(parsePassText("4", "SESSION")).toEqual({ value: 4, unit: "SESSION" });
     expect([parsePassText("0", "DAY"), parsePassText("", "DAY"), parsePassText("2,5", "DAY"), parsePassText("3 j", "SESSION")]).toEqual([null, null, null, null]);
   });
-  it("D-705 Par phase : une phase par palier ; roulette après le palier précédent ; « Non atteint » ; ajout grisé faute de phase", () => {
+  it("D-705 Par phase (18/12/2026) : roulette de toutes les phases après le palier précédent, jusqu'à la dernière ; palier sans phase ; ajout grisé faute de phase", () => {
     const level = (id: string, position: number, startPhaseId: string | null) => ({ id, position, startPhaseId });
     const phases = ["marche", "course", "p5"];
-    // P1 sur une phase ultérieure (Course) : la référence s'applique avant ; P2 sur la suivante.
-    const levels = [level("a", 1, "course"), level("b", 2, "p5")];
-    expect(levels.map((candidate) => levelPhasePosition(candidate, phases))).toEqual([1, 2]);
-    expect(levelPhaseChoices(levels, "a", phases)).toEqual([0, 1]);
-    expect(levelPhaseChoices(levels, "b", phases)).toEqual([2]);
-    // Plus de phase après P2 : ajout grisé (aucune phase) ; insertion entre P1 et P2 impossible.
-    expect(newLevelPhase(levels, null, phases)).toBeNull();
-    expect(newLevelPhase(levels, "a", phases)).toBeNull();
-    expect(newLevelPhase([level("a", 1, "marche"), level("b", 2, "p5")], "a", phases)).toBe("course");
-    expect(newLevelPhase([], null, phases)).toBe("marche");
+    // P1 : toutes les phases de la routine ; P2 : celles après la phase de P1, sans limite avant celle de P3.
+    const levels = [level("a", 1, "marche"), level("b", 2, "course"), level("c", 3, "p5")];
+    expect(levels.map((candidate) => levelPhasePosition(candidate, phases))).toEqual([0, 1, 2]);
+    expect(levelPhaseChoices(levels, "a", phases)).toEqual([0, 1, 2]);
+    expect(levelPhaseChoices(levels, "b", phases)).toEqual([1, 2]);
+    // Plus de phase après P3 : ajout grisé ; insertion après P1 possible (Course reste après Marche).
+    expect(canAddLevelAfter(levels, null, phases)).toBe(false);
+    expect(canAddLevelAfter(levels, "a", phases)).toBe(true);
+    expect(canAddLevelAfter([], null, phases)).toBe(true);
+    // Paliers sans phase : au plus tôt une phase après le précédent ; deux paliers vides : ajout encore possible, pas un troisième.
+    const empty = [level("a", 1, null), level("b", 2, null)];
+    expect(levelPhaseChoices(empty, "b", phases)).toEqual([1, 2]);
+    expect(canAddLevelAfter(empty, null, phases)).toBe(true);
+    expect(canAddLevelAfter([...empty, level("c", 3, null)], null, phases)).toBe(false);
+    expect(levelUnreached(empty[0]!, phases)).toBe(false);
     expect(unreachedMessage(levels, phases)).toBeNull();
     // Phase supprimée ensuite : « Non atteint » et message pour le premier palier concerné.
     const removed = [level("a", 1, "marche"), level("b", 2, "course"), level("c", 3, "supprimée")];
