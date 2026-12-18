@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -262,6 +262,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const planViewChanged = useRef(false);
   // Éléments figés du plan (Hermann, 13/12/2026) : défilement de la page, suivi nativement, et haut du plan dans la page.
   const [pageScrollY] = useState(() => new Animated.Value(0));
+  // Recette du 18/12/2026 (constat d, Hermann) : frise au jour, phase touchée, clavier ouvert — la carte et le plan montent et descendent
+  // avec le clavier, dans le même mouvement, pour que le champ reste visible. Pendant la saisie du nom de la phase, le point où le plan se
+  // fige recule de la hauteur du clavier, dans l'animation du clavier : le plan défile avec la carte au lieu de la recouvrir.
+  const [keyboardLift] = useState(() => new Animated.Value(0));
+  const [stickyScrollY] = useState(() => Animated.subtract(pageScrollY, keyboardLift));
+  const phaseNameFocused = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return undefined;
+    const move = (toValue: number, duration: number) =>
+      Animated.timing(keyboardLift, { toValue, duration: duration > 0 ? duration : 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77), useNativeDriver: true }).start();
+    const shown = Keyboard.addListener("keyboardWillShow", (event) => {
+      if (phaseNameFocused.current) move(event.endCoordinates.height, event.duration);
+    });
+    const hidden = Keyboard.addListener("keyboardWillHide", (event) => move(0, event.duration));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, [keyboardLift]);
   // Position et dimensions de la page. Changement de vue après un défilement figé (Hermann, 13/12/2026 : « problème d'affichage du
   // calendrier ... dès qu'on arrive sur la vue calendrier à partir d'une vue qui a défilé avec une zone figée ») : la page raccourcit
   // sans événement de défilement, la position mémorisée du figé reste celle de l'ancienne vue. La position est ramenée dans la page, et
@@ -1673,7 +1692,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           {planModel !== null && effectiveWindow !== null ? (
             <View onLayout={onPlanLayout} collapsable={false} style={styles.planLayer} testID="program-plan-layer">
             <ProgramPlan
-              sticky={planTop === null ? undefined : { scrollY: pageScrollY, start: planTop - topHeight, cover: topHeight }}
+              sticky={planTop === null ? undefined : { scrollY: stickyScrollY, start: planTop - topHeight, cover: topHeight }}
               descriptive={descriptivePlan}
               onAnchor={(y) => scrollToPlan(y, topHeight)}
               onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}
@@ -1741,6 +1760,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onDelete={() => deletePhase(selectedPhase.id)}
               onTerminate={() => terminate(selectedPhase.id)}
               terminable={terminates(selectedPhase.id)}
+              onNameFocus={() => {
+                phaseNameFocused.current = effectiveWindow?.view === "DAY";
+              }}
+              onNameBlur={() => {
+                phaseNameFocused.current = false;
+              }}
             />
             </FadeView>
           )}

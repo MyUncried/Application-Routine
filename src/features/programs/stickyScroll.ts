@@ -15,7 +15,7 @@ import type { Animated } from "react-native";
  * Défilement de la page (ScrollView animée) et défilement auquel le haut du plan atteint le bas de la zone de contexte ; `cover` :
  * hauteur au-dessus du point de blocage (zone de contexte), couverte par le fond de la page une fois figé (Hermann, 13/12/2026).
  */
-export type StickyScroll = { readonly scrollY: Animated.Value; readonly start: number; readonly cover?: number };
+export type StickyScroll = { readonly scrollY: Animated.Value | Animated.AnimatedInterpolation<number>; readonly start: number; readonly cover?: number };
 
 /**
  * Marge figée sous la ligne de vue (liste, tableau) et sous le plan (frise au jour, calendrier), sur le fond de la page : le contenu

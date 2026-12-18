@@ -119,6 +119,8 @@ export function PhaseCard({
   onDelete,
   onTerminate,
   terminable = true,
+  onNameFocus,
+  onNameBlur,
   sole = false,
   namePlaceholder,
   placeholderMuted = false,
@@ -147,6 +149,9 @@ export function PhaseCard({
   readonly onTerminate: () => void;
   /** Recette du 15/12/2026, point 95 : « Terminer la phase » sans effet (la phase finit déjà cette semaine) : ligne masquée. */
   readonly terminable?: boolean;
+  /** Constat d (18/12/2026) : saisie du nom commencée / finie (le plan figé suit le clavier). */
+  readonly onNameFocus?: () => void;
+  readonly onNameBlur?: () => void;
 }) {
   return (
     <View style={styles.card} testID="program-phase-card">
@@ -160,6 +165,8 @@ export function PhaseCard({
           accessibilityLabel={t.nameAccessibility}
           style={styles.cardInput}
           returnKeyType="done"
+          onFocus={onNameFocus}
+          onBlur={onNameBlur}
           testID="program-phase-name"
         />
       </View>
