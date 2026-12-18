@@ -814,6 +814,9 @@ function DayPhaseFrames({
  * correctement lorsqu'on fait défiler les phases (il se détache du bord droit de la carte de la phase) ») : le « + » de la dernière
  * phase suit toujours le bord droit de sa carte pendant le défilement, et sort de la vue avec lui. [Dernière phase : « + » retenu au
  * bord droit de la vue quand le bord de la carte en sort — remplacé ; inchangé pour les autres phases.]
+ * Recette du 17/12/2026 (Hermann : « Le bouton + se décroche du bord de sa phase », choix A) : le « + » de toute phase sélectionnée suit
+ * le bord droit de sa carte pendant le défilement, et sort de la vue avec lui. [Phases autres que la dernière : « + » retenu au bord
+ * droit de la vue (constat o) — remplacé.]
  */
 function DayPhaseAdd({
   model,
@@ -841,13 +844,7 @@ function DayPhaseAdd({
   if (selectedFrame === null) return null;
   const half = PHASE_ADD_SIZE / 2;
   const edge = selectedFrame.x + selectedFrame.width;
-  const lastEdge = frames.reduce((end, frame) => (known.has(frame.phaseId) ? Math.max(end, frame.x + frame.width) : end), 0);
-  // Bord de la vue : la dernière phase (bord au bout du tableau) s'y centre ; les autres restent dans la vue.
-  const limit = edge >= columns * dayWidth - 0.5 ? view : view - half - DS.phaseInset;
-  const shift =
-    edge >= lastEdge - 0.5
-      ? Animated.multiply(scrollX, -1)
-      : scrollX.interpolate({ inputRange: [edge - limit, edge - limit + 1], outputRange: [limit - edge, limit - edge - 1], extrapolateLeft: "clamp", extrapolateRight: "extend" });
+  const shift = Animated.multiply(scrollX, -1);
   return (
     <View style={[styles.dayPhaseAddLayer, { width: view + half, height }]} pointerEvents="box-none" testID="program-phases-add-layer">
       <Animated.View style={[styles.dayPhaseAddAfter, { left: edge - half, transform: [{ translateX: shift }] }]} testID="program-phases-add-slot">

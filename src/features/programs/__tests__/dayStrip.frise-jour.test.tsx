@@ -278,6 +278,41 @@ describe("rendu : cadres dans le tableau", () => {
     expect(edge).toBeGreaterThan(W);
     expect(transform[0]!.translateX).toBeCloseTo(0);
   });
+
+  it("recette du 17/12/2026 (choix A) : le « + » d'une phase du milieu suit le bord droit de sa carte, même hors de la vue", () => {
+    const phases = [
+      { id: "A", periods: 2, adjustDays: 0 },
+      { id: "B", periods: 5, adjustDays: 0 },
+      { id: "C", periods: 2, adjustDays: 0 },
+    ];
+    const m = model(setting({ phases, prescribedDays: 63 }));
+    const items = ["A", "B", "C"].map((id) => ({ id, name: `Phase ${id}`, storedName: "", durationText: "2 semaines", time: "FUTURE" as const }));
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={{ ...m, routines: [] }}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          dayPhases={{ items, selectedId: "B", onSelect: () => {}, onAddAfter: () => {}, addAfterAvailable: true }}
+        />
+      </GestureHandlerRootView>,
+    );
+    // Bord droit de B hors de la vue au défilement 0 : décalage = −défilement, pas de retenue au bord de la vue. [Constat o — remplacé.]
+    const b = StyleSheet.flatten(screen.getByTestId("program-phase-B").props.style);
+    const edge = b.left + b.width + 2;
+    const slot = StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style);
+    expect(slot.left).toBeCloseTo(edge - 12);
+    expect(edge).toBeGreaterThan(W);
+    expect((slot.transform as { translateX: number }[])[0]!.translateX).toBeCloseTo(0);
+  });
 });
 
 describe("défilement : semaines franchies (Hermann, 13/12/2026)", () => {
