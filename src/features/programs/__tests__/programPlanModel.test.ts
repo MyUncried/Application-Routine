@@ -269,10 +269,10 @@ describe("jours du plan (D-633)", () => {
 // [Frise à la semaine (D-672), test de `weekCell` — retiré le 13/12/2026 avec la vue (D-692, essai).]
 
 describe("navigation (D-633, D-672)", () => {
-  it("vue par défaut (D-692) : frise au jour jusqu'à 6 semaines, liste au-delà, calendrier une fois commencé", () => {
+  it("vue par défaut (Hermann, 18/12/2026 : « Frise au jour, toujours ») [jusqu'à 6 semaines, liste au-delà, calendrier une fois commencé (D-692) — remplacé]", () => {
     expect(defaultPlanView("2026-12-01", "2027-01-11", TODAY)).toBe("DAY");
-    expect(defaultPlanView("2026-12-01", "2027-01-12", TODAY)).toBe("LIST");
-    expect(defaultPlanView(START, END, TODAY)).toBe("MONTH");
+    expect(defaultPlanView("2026-12-01", "2027-01-12", TODAY)).toBe("DAY");
+    expect(defaultPlanView(START, END, TODAY)).toBe("DAY");
   });
 
   it("plage à l'ouverture : celle qui contient aujourd'hui (en cours), sinon le début ; pas d'une semaine ; arrêt aux bornes", () => {

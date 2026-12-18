@@ -355,7 +355,8 @@ const saveButton = () => screen.getByLabelText("Enregistrer le programme", { inc
 const durationWheel = () =>
   screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && (node.props.columns as { testID?: string }[])[0]?.testID === "program-period-count-wheel")[0]!;
 /** Recette du 12/12/2026 : la carte de la période est une modale ; un toucher sur le fond grisé la ferme. */
-const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
+// Hermann, 18/12/2026 : la modale des dates se ferme par la coche (un toucher en dehors ne fait rien). [Fond grisé — remplacé.]
+const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-validate"));
 /**
  * Recette du 15/12/2026 (Hermann) : la modale de la période s'ouvre lignes repliées ; la ligne touchée se déplie une fois la modale
  * affichée (`Modal.onShow`, simulé ici).
@@ -688,7 +689,8 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(within(screen.getByTestId("program-duration")).getByText("13 semaines")).toBeTruthy();
     openPeriod("program-start-date");
     expect(screen.getByTestId("program-period")).toBeTruthy();
-    expect(screen.getByText("Pendant")).toBeTruthy();
+    // Hermann, 18/12/2026 : « Pendant » devient « Durée ». [« Pendant » — remplacé.]
+    expect(within(screen.getByTestId("program-period-duration")).getByText("Durée")).toBeTruthy();
     expect(screen.getByText("Date de fin fixe")).toBeTruthy();
     // Recette du 12/12/2026 : un calendrier par tiroir (Début, Fin), créés à l'ouverture de la modale et seulement découverts ; seul
     // celui de la ligne choisie est ouvert (les autres, fermés, sont masqués à VoiceOver et ne reçoivent pas les touchers).
@@ -734,12 +736,12 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     // Recette du 12/12/2026 : « Enregistrer » ne change pas tant que la modale est ouverte ; à sa fermeture, il devient actif ; rouverte,
     // elle montre les choix faits.
     expect(saveButton()).toBeDisabled();
-    fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
+    closePeriod();
     expect(saveButton()).toBeEnabled();
     openPeriod("program-start-date");
     expect(screen.getByTestId("program-end-fixed-switch").props.value).toBe(true);
     expect(within(screen.getByTestId("program-period-start")).getByText("1er oct. 2030")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
+    closePeriod();
     fireEvent.press(saveButton());
     await flush();
     expect(await programs.getProgram(program.id)).toMatchObject({ startDate: "2030-10-01", endDate: "2030-12-14", endFixed: true });
@@ -1473,20 +1475,48 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(saved).not.toHaveProperty("firstDate");
   });
 
-  it("D-701 : ligne « Période » de la carte des dates, après « Date de fin fixe » et avant « Thème de couleurs » ; Hebdomadaire | Personnalisée, roulette « N jours »", async () => {
+  it("Hermann, 18/12/2026 : modale des dates — titre « Programme », croix et coche ; un toucher en dehors ne fait rien ; la croix rétablit", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    expect(textOf(screen.getByTestId("program-period-title"))).toBe("Programme");
+    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
+    expect(screen.getByTestId("program-period")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-period-cancel"));
+    expect(screen.queryByTestId("program-period")).toBeNull();
+    expect(screen.queryByTestId("program-end-fixed-lock")).toBeNull();
+    expect(saveButton()).toBeDisabled();
+    openPeriod("program-start-date");
+    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    closePeriod();
+    expect(screen.getByTestId("program-end-fixed-lock")).toBeTruthy();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("D-701 : ligne « Période » de la carte des dates, sous « Structuré par phases » (Hermann, 18/12/2026) ; « Rythme des phases » avec des phases ; Hebdomadaire | Personnalisée, roulette « N jours »", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openPeriod("program-start-date");
     const ids = screen.UNSAFE_root
-      .findAll((node) => typeof node.props.testID === "string" && ["program-end-fixed-switch", "program-period-period", "program-period-theme"].includes(node.props.testID) && typeof node.type !== "string")
+      .findAll((node) => typeof node.props.testID === "string" && ["program-phases-switch", "program-period-period", "program-period-duration", "program-end-fixed-switch", "program-period-theme"].includes(node.props.testID) && typeof node.type !== "string")
       .map((node) => node.props.testID as string);
-    expect([...new Set(ids)]).toEqual(["program-end-fixed-switch", "program-period-period", "program-period-theme"]);
-    // Programme existant en 7 jours glissants : « Personnalisée », 7 jours.
+    expect([...new Set(ids)]).toEqual(["program-phases-switch", "program-period-period", "program-period-duration", "program-end-fixed-switch", "program-period-theme"]);
+    expect(textOf(screen.getByTestId("program-phases-label"))).toBe("Structuré par phases");
+    // Sans phases : « Période », phrases d'avant. Programme existant en 7 jours glissants : 7 jours.
+    expect(textOf(screen.getByTestId("program-period-period-label"))).toBe("Période");
     expect(periodValue()).toBe("7 jours");
     expect(periodHint()).toBe("Comptées à partir du début du programme.");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    expect(textOf(screen.getByTestId("program-period-period-label"))).toBe("Rythme des phases");
+    expect(periodHint()).toBe("Chaque phase dure un multiple de 7 jours.");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", false);
     fireEvent.press(screen.getByTestId("program-period-period"));
     expect(periodSegmented().props.selection).toBe("ROLLING");
+    // Segmenté inchangé : « Hebdomadaire | Personnalisée ».
+    expect(screen.UNSAFE_root.findAll((node) => node.props.children === "Personnalisée").length).toBeGreaterThan(0);
     expect(JSON.stringify(periodSegmented().props.modifiers)).toContain("segmented");
     act(() => structureWheel("program-period-days-wheel")[0]!.onChange(10));
     expect(periodValue()).toBe("10 jours");
@@ -1494,6 +1524,9 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
     expect(periodValue()).toBe("Hebdomadaire");
     expect(periodHint()).toBe("Du lundi au dimanche, selon le calendrier.");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    expect(periodHint()).toBe("Chaque phase dure un multiple d’une semaine, du lundi au dimanche.");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", false);
     expect(screen.queryByTestId("program-period-days-wheel-zone")).toBeNull();
     expect(phrase()).toBe("Par semaines calendaires, sans repos programmé.");
     closePeriod();
@@ -1542,18 +1575,19 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
     closePeriod();
     expect(screen.getByTestId("program-phases")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Phase 1, 13 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 1, 91 jours/ })).toBeTruthy();
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
     expect(screen.getByTestId("program-phase-name").props.value).toBe("");
     expect(screen.getByTestId("program-phase-name").props.placeholder).toBe("Phase 1");
     expect(screen.getByTestId("program-phase-name").props.placeholderTextColor).not.toBe("#0508E5");
-    expect(screen.getByTestId("program-phase-duration").props.accessibilityState).toEqual({ disabled: true });
+    // Hermann, 18/12/2026 : la durée de la phase unique se règle dans sa carte ; Durée et Fin de la modale grisées. [Durée de la carte
+    // grisée, « Pendant » qui la règle (P-3) — remplacé.]
+    expect(screen.getByTestId("program-phase-duration").props.accessibilityState).toEqual({ disabled: false });
     expect(textOf(screen.getByTestId("program-phase-duration"))).toBe("Durée13 semaines");
     expect(screen.queryByTestId("program-phase-delete")).toBeNull();
     expect(screen.queryByTestId("program-phase-terminate")).toBeNull();
-    // Une seule phase : « Pendant » reste modifiable (il règle la phase) ; Fin est calculée, grisée.
     openPeriod("program-start-date");
-    expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId("program-period-end").props.accessibilityState).toMatchObject({ disabled: true });
     closePeriod();
     fireEvent.changeText(screen.getByTestId("program-phase-name"), "Remise en route");
@@ -1576,7 +1610,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
     closePeriod();
     fireEvent.press(screen.getByTestId("program-phases-add"));
-    expect(screen.getByRole("button", { name: /^Phase 2, 13 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 91 jours/ })).toBeTruthy();
     expect(screen.getByTestId("program-phase-name").props.placeholder).toBe("Phase 2");
     expect(screen.getByTestId("program-phase-delete")).toBeTruthy();
     openPeriod("program-start-date");
@@ -1586,7 +1620,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     closePeriod();
     fireEvent.changeText(screen.getByTestId("program-phase-name"), "Mobilité");
     fireEvent.press(screen.getByTestId("program-phases-add"));
-    expect(screen.getByRole("button", { name: /^Phase 3, 13 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 3, 91 jours/ })).toBeTruthy();
     fireEvent.press(saveButton());
     await flush();
     const versions = await programs.calendarVersions(program.id);
@@ -1912,7 +1946,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     act(() => dialog.buttons[1]!.onPress!());
     // D-703 (PROG 19c) : « + » de la phase sélectionnée (la dernière), fin fixe : une période, report confirmé. [Durée de la
     // précédente (cadre « + » au bout de la ligne) — remplacé.]
-    expect(screen.getByRole("button", { name: /^Phase 2, 1 semaine/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 7 jours/ })).toBeTruthy();
     const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
     const calls = alertSpy.mock.calls.length;
     const resize = (name: RegExp | null, periods: number) => {
@@ -1923,16 +1957,16 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     };
     // Raccourcir la 1re : la suivante s'allonge ; puis allonger la 1re : pris sur la suivante. Sans question.
     resize(/^Phase 1,/, 11);
-    expect(screen.getByRole("button", { name: /^Phase 2, 3 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 21 jours/ })).toBeTruthy();
     // Phase 1 déjà sélectionnée : la toucher à nouveau la désélectionnerait (D-703).
     resize(null, 12);
     expect(alertSpy.mock.calls.length).toBe(calls);
-    expect(screen.getByRole("button", { name: /^Phase 2, 2 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 14 jours/ })).toBeTruthy();
     resize(/^Phase 2,/, 1);
     dialog = lastAlert(alertSpy);
     expect(dialog.title).toBe("Avancer la date de fin ?");
     act(() => dialog.buttons[1]!.onPress!());
-    expect(screen.getByRole("button", { name: /^Phase 2, 1 semaine/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 7 jours/ })).toBeTruthy();
     fireEvent.press(saveButton());
     await flush();
     const versions = await programs.calendarVersions(program.id);
@@ -2052,7 +2086,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     closePeriod();
     expect(screen.getByTestId("program-phases-add").props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByTestId("program-phases-add"));
-    expect(screen.getByRole("button", { name: /^Phase 2, 2 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 14 jours/ })).toBeTruthy();
     expect(screen.queryByTestId("program-phase-notice")).toBeNull();
   });
 
@@ -2145,12 +2179,11 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(screen.queryByTestId("program-plan-next")).toBeNull();
   });
 
-  it("au-delà de 6 semaines : liste (D-692) ; frise au jour : pas d'une semaine par glissement, arrêt à la fin", async () => {
+  it("au-delà de 6 semaines : frise au jour (Hermann, 18/12/2026) [liste (D-692) — remplacé] ; frise au jour : pas d'une semaine par glissement, arrêt à la fin", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    expect(view("LIST").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId("program-plan-list")).toBeTruthy();
+    expect(view("DAY").props.accessibilityState).toEqual({ selected: true });
     first.unmount();
     // Frise au jour mémorisée : glissement depuis la plage d'ouverture.
     await programs.setPlanView(program.id, "DAY");
@@ -2197,8 +2230,9 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
   });
 
   it("programme commencé : calendrier du mois en cours ; jour touché : carte du jour ; changement de vue sur la période du jour sélectionné", async () => {
-    // 1er août – 30 sept. ; aujourd'hui 10 août.
+    // 1er août – 30 sept. ; aujourd'hui 10 août. Hermann, 18/12/2026 : ouverture sur la frise au jour ; calendrier mémorisé ici.
     const program = await createProgram({});
+    await programs.setPlanView(program.id, "MONTH");
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(view("MONTH").props.accessibilityState).toEqual({ selected: true });
@@ -2297,6 +2331,8 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
+    // Hermann, 18/12/2026 : ouverture sur la frise au jour ; liste mémorisée ici.
+    await programs.setPlanView(program.id, "LIST");
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
@@ -2366,6 +2402,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
 
   it("figés après le suivi de la douleur (Hermann, 13/12/2026) : frise au jour et calendrier, tout le plan ; liste, ligne de vue et intertitres ; tableau, ligne de vue seule", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    await programs.setPlanView(program.id, "LIST");
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     const transformOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style)?.transform;

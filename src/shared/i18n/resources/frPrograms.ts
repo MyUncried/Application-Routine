@@ -158,7 +158,10 @@ export const programs = {
     /** D-673 : interrupteur en dernier dans la carte unique. */
     endFixed: "Date de fin fixe",
     /** D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » ». */
-    phases: "Phases",
+    /** Hermann, 18/12/2026 : « remplacer […] "Phases" par "Structuré par phases" ». [« Phases » (D-703) — remplacé.] */
+    phases: "Structuré par phases",
+    /** Hermann, 18/12/2026 : modale des dates — titre « Programme », croix et valider. */
+    periodCardTitle: "Programme",
     /** [Choix du lot 3, C16] raison de l'interrupteur indisponible (D-673 : des repos insérés reportent la fin). */
     endFixedUnavailable: "Des repos insérés reportent la fin : passez-les en intégrés pour fixer la date de fin.",
     /**
@@ -172,6 +175,10 @@ export const programs = {
     periodCustom: "Personnalisée",
     periodWeeklyHint: "Du lundi au dimanche, selon le calendrier.",
     periodCustomHint: "Comptées à partir du début du programme.",
+    /** Hermann, 18/12/2026 : avec des phases, la ligne « Période » s'appelle « Rythme des phases » ; phrases grises de ce cas. */
+    phaseRhythm: "Rythme des phases",
+    phaseRhythmWeeklyHint: "Chaque phase dure un multiple d’une semaine, du lundi au dimanche.",
+    phaseRhythmCustomHint: "Chaque phase dure un multiple de {days} jours.",
     periodDays: "jours",
     periodDaysAccessibility: "Durée de la période, {value} jours",
     /** D-633 : « Enregistrer » pleine largeur en bas. */

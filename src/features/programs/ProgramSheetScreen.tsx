@@ -19,6 +19,7 @@ import { addPhase, changePeriodMode, currentPeriods, insertPhase, removalCarries
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
@@ -202,6 +203,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * ouverte. Les choix s'appliquent au brouillon dès qu'ils sont faits (la modale rouverte les montre).
    */
   const [canSaveAtOpen, setCanSaveAtOpen] = useState(false);
+  /** Modale des dates : brouillon et réglage à son ouverture, rétablis par la croix (Hermann, 18/12/2026). */
+  const cardSnapshotRef = useRef<{ draft: ProgramDraft | null; setting: CalendarSetting | null; selectedPhaseId: string | null; selectedRoutineId: string | null } | null>(null);
   // D-690 : sélecteur de structure ouvert (carte centrée, comme la carte de la période).
   const [structureOpen, setStructureOpen] = useState(false);
   const [wheelUnit, setWheelUnit] = useState<DurationUnit>("WEEK");
@@ -886,6 +889,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    */
   const toggleCard = (row: PeriodRow) => {
     if (!cardOpen) {
+      cardSnapshotRef.current = { draft, setting, selectedPhaseId, selectedRoutineId };
       setCanSaveAtOpen(canSave);
       setSelectedRow(null);
       pendingRowRef.current = row;
@@ -913,6 +917,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setCardOpen(false);
     setSelectedRow(null);
   };
+  /**
+   * Hermann, 18/12/2026 : « mettre un bouton croix et valider, mettre le titre "Programme", appuyer en dehors de la modale ne fait
+   * rien ». Comme la carte des repos (16/12/2026) : la croix rétablit les dates et le réglage de l'ouverture, la coche les garde.
+   * [Un toucher en dehors fermait en gardant les changements — remplacé.]
+   */
+  const cancelCard = () => {
+    const snapshot = cardSnapshotRef.current;
+    cardSnapshotRef.current = null;
+    if (snapshot !== null) {
+      setDraft(snapshot.draft);
+      setSetting(snapshot.setting);
+      setSelectedPhaseId(snapshot.selectedPhaseId);
+      setSelectedRoutineId(snapshot.selectedRoutineId);
+    }
+    closeCard();
+  };
+  const validateCard = () => {
+    cardSnapshotRef.current = null;
+    closeCard();
+  };
   const selectRow = (row: PeriodRow) => {
     if (rowLocked(row)) return;
     if (row === "DURATION" && selectedRow !== "DURATION") {
@@ -925,7 +949,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * D-703 (Hermann, 15/12/2026) : « Pendant » et « Fin » calculés, en gris, non modifiables quand les phases font la durée — sauf avec une
    * seule phase, où « Pendant » règle sa durée. Sans phases (phase unique masquée), Pendant et Fin se saisissent comme avant.
    */
-  const rowLocked = (key: PeriodRow) => (key === "DURATION" ? current.phases.length > 1 : key === "END" ? phasesDriveDuration(current) : false);
+  // Hermann, 18/12/2026 : « Phases activées : le champ Durée […] doit être grisé, non modifiable ». [Phase unique : « Pendant » règle sa
+  // durée (D-703) — remplacé ; elle se règle dans sa carte, sur l'écran du programme.]
+  const rowLocked = (key: PeriodRow) => (key === "DURATION" ? phasesDriveDuration(current) : key === "END" ? phasesDriveDuration(current) : false);
   /**
    * D-703 : interrupteur « Phases ». Activé à la création : la phase 1 dure une période ; activé plus tard : elle garde la durée du
    * programme. La phase 1 est alors sélectionnée, sa carte ouverte. Désactivé : la phase unique reste dans les données, sans cadre.
@@ -999,8 +1025,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     id: phase.id,
     name: phaseName(phase.name, index),
     storedName: phase.name ?? "",
-    // D-703 : « Cadre de la frise et carte de phase affichent la même unité » (périodes). [Jours de la bande — remplacé.]
-    durationText: periodsText(currentPeriods(current, null, phase.id), current.periodDays),
+    // Hermann, 18/12/2026 : « la durée de la première phase doit refléter sa durée réelle […] Ecrire X semaine et Y jours si besoin » ;
+    // période personnalisée : « Retirer "N périodes" du sous titre des phases » → « 30 jours ». [Périodes (D-703) — remplacé.]
+    durationText: realPhaseText(context?.calendar ?? null, phase.id, current) ?? periodsText(currentPeriods(current, null, phase.id), current.periodDays),
     time: phaseTimeOf(context?.calendar ?? null, phase.id, today),
   }));
   const selectedPhase = phaseItems.find((phase) => phase.id === selectedPhaseId) ?? null;
@@ -1375,6 +1402,79 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
   const fixedUnavailable = !(draft.endFixed === true) && hasInsertedRest(current);
   const durationText = draft.startDate === null || draft.endDate === null ? t.chooseDate : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
+  // Hermann, 18/12/2026 : ligne « Période » sous « Structuré par phases » ; « Rythme des phases » quand il y a des phases.
+  const periodLabel = phasesShown ? t.phaseRhythm : t.period;
+  const periodHint = phasesShown
+    ? periodWeekly
+      ? t.phaseRhythmWeeklyHint
+      : fillTemplate(t.phaseRhythmCustomHint, { days: String(current.periodDays) })
+    : periodWeekly
+      ? t.periodWeeklyHint
+      : t.periodCustomHint;
+  const periodLine = (
+    <>
+        {/* Hermann, 18/12/2026 : « mettre la ligne "Période" sous la ligne Phases, remplacer "Période" par "Rythme des phases" » (avec des
+            phases ; sans phases : « Période »). [Juste avant le thème (D-701) — remplacé.] D-701 : ligne « Période » (Figma PROG 13c `14409:25937`, PROG 13g `14827:26928`) — valeur à droite
+            (« Hebdomadaire » ou « N jours »), explication grise dessous ; déployée : segmenté natif « Hebdomadaire | Personnalisée »,
+            puis, en personnalisée, roulette native « N jours ». */}
+        <Pressable
+          onPress={() => {
+            setPeriodReason(null);
+            selectRow("PERIOD");
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${periodLabel}, ${periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}`}
+          accessibilityState={{ selected: selectedRow === "PERIOD" }}
+          testID="program-period-period"
+        >
+          <View style={styles.periodRow}>
+            <Text style={styles.periodRowLabel} testID="program-period-period-label">
+              {periodLabel}
+            </Text>
+            <View style={[styles.periodRowValue, selectedRow === "PERIOD" ? styles.periodRowValueSelected : null]}>
+              <Text style={styles.periodRowValueText} testID="program-period-period-value">
+                {periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.periodHint} testID="program-period-period-hint">
+            {periodReason ?? periodHint}
+          </Text>
+        </Pressable>
+        <PeriodDrawer open={selectedRow === "PERIOD"} height={SEGMENT_ZONE + (periodWeekly ? 0 : WHEEL_HEIGHT)} separator={<View style={styles.separator} />} testID="program-period-period-drawer">
+          <View style={styles.periodSegmentZone}>
+            <Segmented
+              options={[
+                { value: "CALENDAR", label: t.periodWeekly, available: periodWeekly || !periodModeLocked },
+                { value: "ROLLING", label: t.periodCustom, available: !periodWeekly || !periodModeLocked },
+              ]}
+              value={current.periodMode}
+              onChange={(mode) => (mode === current.periodMode ? undefined : changePeriod(mode as PeriodMode, mode === "CALENDAR" ? 7 : current.periodDays))}
+              testID="program-period-mode-segmented"
+            />
+          </View>
+          {periodWeekly ? null : (
+            // Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : la roulette apparaît et disparaît en fondu.
+            <FadeView style={styles.wheel} testID="program-period-days-wheel-zone">
+              <PlanningWheel
+                height={WHEEL_HEIGHT}
+                columns={[
+                  {
+                    values: PERIOD_DAY_VALUES,
+                    selected: current.periodDays,
+                    unit: t.periodDays,
+                    onChange: (days) => changePeriod("ROLLING", days),
+                    accessibilityLabel: fillTemplate(t.periodDaysAccessibility, { value: String(current.periodDays) }),
+                    testID: "program-period-days-wheel",
+                  },
+                ]}
+                android={null}
+              />
+            </FadeView>
+          )}
+        </PeriodDrawer>
+    </>
+  );
   const startText = draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate);
   const endText = draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate);
   const endFixed = draft.endFixed === true;
@@ -1728,7 +1828,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         anchor={cardOpen ? { x: 0, y: insets.top + dimensions.header.contentHeight, width: 0, height: dimensions.contextBand.height - CONTEXT_BAND_FADE_HEIGHT } : null}
         // Pleine largeur dans les marges de l'écran (le panneau est borné par `PlanningPopover`).
         width={Number.POSITIVE_INFINITY}
-        onDismiss={closeCard}
+        onDismiss={cancelCard}
+        dismissOnOutsidePress={false}
         onShow={showPendingRow}
         // D-690 (Hermann, 12/12/2026 : « Carte de période existante : la centrer verticalement et réduire ses lignes à 44 points,
         // comme PROG 13c. ») [Posée sous la partie pleine de la zone de contexte — remplacé.]
@@ -1737,6 +1838,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       >
         {cardOpen ? (
             <View style={[styles.card, styles.periodCard]} testID="program-period">
+              <ModalHeader
+                title={t.periodCardTitle}
+                titleNumberOfLines={1}
+                onCancel={cancelCard}
+                cancelLabel={strings.programs.setting.cancel}
+                onValidate={validateCard}
+                validateEnabled
+                validateLabel={strings.programs.setting.validate}
+                testIDPrefix="program-period"
+              />
+              <View style={styles.separator} />
               {/* Recette du 12/12/2026 (Hermann : « le calendrier doit s'ouvrir sous la date qui est sélectionnée, en mode tiroir, et se
                   fermer de la même manière » ; « C'est pénible de ne pas pouvoir stabiliser de simples marges. Vérifie, fais une analyse
                   tellement approfondie et corrige ») : un tiroir sous chaque ligne, séparateur conservé sous la ligne. Contenu de hauteur
@@ -1773,7 +1885,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 />
               </View>
               <View style={styles.separator} />
-              {row("DURATION", tp.during, durationText, "program-period-duration")}
+              {periodLine}
+              <View style={styles.separator} />
+              {/* Hermann, 18/12/2026 : « remplacer le texte "Pendant" par "Durée" ». [« Pendant » — remplacé.] */}
+              {row("DURATION", t.duration, durationText, "program-period-duration")}
               <PeriodDrawer open={selectedRow === "DURATION"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-duration-drawer">
                 <View style={styles.wheel} testID="program-period-wheel">
                     <PlanningWheel
@@ -1853,65 +1968,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {t.endFixedUnavailable}
                 </Text>
               ) : null}
-              {/* D-701 (Hermann, 15/12/2026 : « La ligne Période doit être intégrée à la modale de date du programme, juste avant le
-                  choix du thème ») : ligne « Période » (Figma PROG 13c `14409:25937`, PROG 13g `14827:26928`) — valeur à droite
-                  (« Hebdomadaire » ou « N jours »), explication grise dessous ; déployée : segmenté natif « Hebdomadaire | Personnalisée »,
-                  puis, en personnalisée, roulette native « N jours ». */}
-              <View style={styles.separator} />
-              <Pressable
-                onPress={() => {
-                  setPeriodReason(null);
-                  selectRow("PERIOD");
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.period}, ${periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}`}
-                accessibilityState={{ selected: selectedRow === "PERIOD" }}
-                testID="program-period-period"
-              >
-                <View style={styles.periodRow}>
-                  <Text style={styles.periodRowLabel}>{t.period}</Text>
-                  <View style={[styles.periodRowValue, selectedRow === "PERIOD" ? styles.periodRowValueSelected : null]}>
-                    <Text style={styles.periodRowValueText} testID="program-period-period-value">
-                      {periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.periodHint} testID="program-period-period-hint">
-                  {periodReason ?? (periodWeekly ? t.periodWeeklyHint : t.periodCustomHint)}
-                </Text>
-              </Pressable>
-              <PeriodDrawer open={selectedRow === "PERIOD"} height={SEGMENT_ZONE + (periodWeekly ? 0 : WHEEL_HEIGHT)} separator={null} testID="program-period-period-drawer">
-                <View style={styles.periodSegmentZone}>
-                  <Segmented
-                    options={[
-                      { value: "CALENDAR", label: t.periodWeekly, available: periodWeekly || !periodModeLocked },
-                      { value: "ROLLING", label: t.periodCustom, available: !periodWeekly || !periodModeLocked },
-                    ]}
-                    value={current.periodMode}
-                    onChange={(mode) => (mode === current.periodMode ? undefined : changePeriod(mode as PeriodMode, mode === "CALENDAR" ? 7 : current.periodDays))}
-                    testID="program-period-mode-segmented"
-                  />
-                </View>
-                {periodWeekly ? null : (
-                  // Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : la roulette apparaît et disparaît en fondu.
-                  <FadeView style={styles.wheel} testID="program-period-days-wheel-zone">
-                    <PlanningWheel
-                      height={WHEEL_HEIGHT}
-                      columns={[
-                        {
-                          values: PERIOD_DAY_VALUES,
-                          selected: current.periodDays,
-                          unit: t.periodDays,
-                          onChange: (days) => changePeriod("ROLLING", days),
-                          accessibilityLabel: fillTemplate(t.periodDaysAccessibility, { value: String(current.periodDays) }),
-                          testID: "program-period-days-wheel",
-                        },
-                      ]}
-                      android={null}
-                    />
-                  </FadeView>
-                )}
-              </PeriodDrawer>
               {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :
                   « Thème de couleurs » en dernière ligne, six pastilles du thème ; déployée comme les autres lignes, la liste des thèmes ;
                   toucher un thème l'applique (PROG 13e). */}
@@ -2186,6 +2242,19 @@ function phaseTimeOf(calendar: ProgramCalendar | null, id: string, today: LocalD
 /** Identifiant d'une phase créée à l'écran (horodatage + rang ; hors rendu, appelé par les actions seulement). */
 function freshPhaseId(sequence: number): string {
   return `phase-${Date.now().toString(36)}-${sequence}`;
+}
+
+/** Durée réelle d'une phase (jours de sa bande) : hebdomadaire, « N semaines », « N jours » ou « X semaines et Y jours » ; personnalisée, « N jours ». */
+function realPhaseText(calendar: ProgramCalendar | null, phaseId: string, setting: CalendarSetting): string | null {
+  if (calendar === null) return null;
+  const days = calendar.days.filter((day) => day.phaseId === phaseId).length;
+  if (days === 0) return null;
+  const inDays = `${days} ${unitLabel("DAY", days)}`;
+  if (setting.periodMode !== "CALENDAR" || days < 7) return inDays;
+  const weeks = Math.floor(days / 7);
+  const extra = days % 7;
+  const inWeeks = `${weeks} ${unitLabel("WEEK", weeks)}`;
+  return extra === 0 ? inWeeks : fillTemplate(strings.planning.form.duringWeeksAndDays, { weeks: inWeeks, days: `${extra} ${unitLabel("DAY", extra)}` });
 }
 
 function periodsText(periods: number, periodDays: number): string {

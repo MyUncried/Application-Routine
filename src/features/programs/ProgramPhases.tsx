@@ -125,8 +125,9 @@ export function PhaseCard({
   /** D-703 : libellé gris « Phase N » d'une phase sans nom (phases affichées). [Nom du programme en bleu (P-2) — remplacé pour ce cas.] */
   readonly placeholderMuted?: boolean;
   /**
-   * Phase unique (P-3, Hermann, 12/12/2026 : « Nom […], Durée (celle du programme, lecture seule, grisée), Volume. Ni Supprimer ni
-   * Terminer la phase. ») : `periodsText` est alors la durée du programme.
+   * Phase unique (P-3, Hermann, 12/12/2026 : « Nom […], Durée […], Volume. Ni Supprimer ni Terminer la phase. »). Hermann, 18/12/2026 :
+   * « on doit pouvoir modifier la durée de la première phase (quand elle est seule) sur l'écran programme ». [Durée « celle du
+   * programme, lecture seule, grisée » — remplacé.]
    */
   readonly sole?: boolean;
   /** Nom affiché quand le nom de la phase est vide : celui du programme (P-2). */
@@ -162,15 +163,15 @@ export function PhaseCard({
       <Pressable
         ref={durationAnchor}
         collapsable={false}
-        onPress={sole || phase.time === "PAST" ? undefined : onOpenDuration}
+        onPress={phase.time === "PAST" ? undefined : onOpenDuration}
         accessibilityRole="button"
         accessibilityLabel={fillTemplate(t.durationAccessibility, { value: periodsText })}
-        accessibilityState={{ disabled: sole || phase.time === "PAST" }}
+        accessibilityState={{ disabled: phase.time === "PAST" }}
         style={styles.cardRow}
         testID="program-phase-duration"
       >
         <Text style={styles.cardLabel}>{t.duration}</Text>
-        <Text style={sole || phase.time === "PAST" ? styles.cardValueReadOnly : styles.cardValue}>{periodsText}</Text>
+        <Text style={phase.time === "PAST" ? styles.cardValueReadOnly : styles.cardValue}>{periodsText}</Text>
       </Pressable>
       {volumeText === null ? null : (
         <>

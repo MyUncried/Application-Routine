@@ -296,12 +296,12 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
 export const DAY_VIEW_DAYS = 42;
 
 /**
- * Vue à l'ouverture sans vue mémorisée : calendrier une fois commencé ; sinon frise au jour jusqu'à 6 semaines, liste au-delà (D-692,
- * essai). [Frise à la semaine au-delà de 6 semaines — remplacé le 13/12/2026.]
+ * Vue à l'ouverture sans vue mémorisée : frise au jour (Hermann, 18/12/2026 : « le premier écran est la vue Plan, pas la vue
+ * calendrier » ; « Frise au jour, toujours »). [Calendrier une fois commencé ; sinon frise au jour jusqu'à 6 semaines, liste au-delà
+ * (D-692) — remplacé.]
  */
-export function defaultPlanView(start: LocalDate, end: LocalDate, today: LocalDate): ProgramPlanView {
-  if (today >= start) return "MONTH";
-  return daysBetween(start, end) + 1 <= DAY_VIEW_DAYS ? "DAY" : "LIST";
+export function defaultPlanView(_start: LocalDate, _end: LocalDate, _today: LocalDate): ProgramPlanView {
+  return "DAY";
 }
 
 /**
