@@ -63,3 +63,7 @@ Voir le commit (code : RoutineLevelsSheet, Routine, programWindow, PlanningScree
 ## Commit final et état Git
 
 Commit de livraison contenant ce rapport ; état Git propre et poussé (voir message final).
+
+## Complément 1 — cahier de recette
+
+Points 173 à 175 ajoutés au cahier « Recette Programmes lot 2 » ; point 176 « Paliers sans paramètre suivi » (constat a) ajouté à la demande de Hermann (« Je ne vois pas de cas de test pour a) »). Aucun fichier applicatif modifié ; aucun test applicable.
