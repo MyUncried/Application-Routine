@@ -682,8 +682,13 @@ export const programs = {
     durationSessionNone: "0 séance",
     durationSessionOne: "1 séance",
     durationSessions: "{count} séances",
-    durationDays: "{count} j",
-    durationWeeks: "{count} sem.",
+    // Hermann, 19/12/2026 : « Semaines en entiers, jours aussi, les deux sur deux lignes ». [« {count} j », « {count} sem. » — remplacés.]
+    durationDayNone: "0 jour",
+    durationDayOne: "1 jour",
+    durationDays: "{count} jours",
+    durationWeekNone: "0 semaine",
+    durationWeekOne: "1 semaine",
+    durationWeeks: "{count} semaines",
     durationManual: "Jusqu’au passage",
     /** D-705 : dernier palier, sans passage (D-668), dans tous les modes. */
     durationLast: "Jusqu’à la fin",

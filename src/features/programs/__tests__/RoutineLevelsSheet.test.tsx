@@ -397,7 +397,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(screen.queryByTestId("levels-pass-input-2")).toBeNull();
     screen.unmount();
     await renderSheet(withNature("DURATION"));
-    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0 j", "8 j", "8 j"]);
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0\njour", "8\njours", "8\njours"]);
     screen.unmount();
     await renderSheet(withNature("MANUAL"));
     expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Déclenchement")).toBeTruthy();
@@ -717,7 +717,7 @@ describe("D-709 / constat f (18/12/2026) — déclenchement figé des paliers pa
 
   it("paliers passé et actif affichés dans le mode qui les a déclenchés, grisés ; palier à venir dans le mode choisi", async () => {
     await renderSheet(changed());
-    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0\nséance", "8\nséances", "2 sem."]);
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0\nséance", "8\nséances", "2\nsemaines"]);
     const color = (testID: string) => StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(text(testID)).props.style).color;
     expect(color("levels-pass-2")).toBe(color("levels-pass-1"));
     expect(color("levels-pass-3")).not.toBe(color("levels-pass-2"));

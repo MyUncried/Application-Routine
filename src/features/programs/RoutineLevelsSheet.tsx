@@ -590,10 +590,11 @@ export function RoutineLevelsSheet({
         </View>
       );
     }
-    // Hermann, 19/12/2026 : « Mets 3 séances sur deux lignes, le chiffre sur la première ». [« 3 séances » sur une ligne — remplacé.]
+    // Hermann, 19/12/2026 : « Mets 3 séances sur deux lignes, le chiffre sur la première » ; « Semaines en entiers, jours aussi, les
+    // deux sur deux lignes ». [« 3 séances » sur une ligne ; jours et semaines sur une ligne — remplacés.]
     const passText = (level: RoutineLevel) => {
       const text = formatPassValue(nature, level);
-      return passUnitOf(nature, level) === "SESSION" ? text.replace(" ", "\n") : text;
+      return passUnitOf(nature, level) !== null && level.passValue !== null ? text.replace(" ", "\n") : text;
     };
     const passKey = isRef ? null : `pass|${column.id}`;
     const passEditing = isRef ? null : passEdit?.levelId === column.id ? passEdit : null;

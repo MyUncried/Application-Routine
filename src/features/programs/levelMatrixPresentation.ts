@@ -347,7 +347,8 @@ export function formatPassValue(nature: LevelNature, level: Pick<RoutineLevel, "
   if (unit === null || level.passValue === null) return t.none_value;
   const count = String(level.passValue);
   if (unit === "SESSION") return level.passValue === 0 ? t.durationSessionNone : level.passValue === 1 ? t.durationSessionOne : fillTemplate(t.durationSessions, { count });
-  return fillTemplate(unit === "DAY" ? t.durationDays : t.durationWeeks, { count });
+  if (unit === "DAY") return level.passValue === 0 ? t.durationDayNone : level.passValue === 1 ? t.durationDayOne : fillTemplate(t.durationDays, { count });
+  return level.passValue === 0 ? t.durationWeekNone : level.passValue === 1 ? t.durationWeekOne : fillTemplate(t.durationWeeks, { count });
 }
 
 /** Natures proposées : la transition de phase seulement si le programme a des phases (A10). */

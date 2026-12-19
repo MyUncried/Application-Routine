@@ -49,9 +49,9 @@ describe("présentation de la matrice des paliers", () => {
     expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" })).toBe("8 séances");
     expect(formatPassValue("SESSIONS", { passValue: 1, passUnit: "SESSION" })).toBe("1 séance");
     expect(formatPassValue("SESSIONS", { passValue: 0, passUnit: "SESSION" })).toBe("0 séance");
-    expect(formatPassValue("DURATION", { passValue: 2, passUnit: "WEEK" })).toBe("2 sem.");
-    expect(formatPassValue("DURATION", { passValue: 10, passUnit: "DAY" })).toBe("10 j");
-    expect(formatPassValue("DURATION", { passValue: 0, passUnit: "WEEK" })).toBe("0 sem.");
+    expect(formatPassValue("DURATION", { passValue: 2, passUnit: "WEEK" })).toBe("2 semaines");
+    expect(formatPassValue("DURATION", { passValue: 10, passUnit: "DAY" })).toBe("10 jours");
+    expect(formatPassValue("DURATION", { passValue: 0, passUnit: "WEEK" })).toBe("0 semaine");
     expect(formatPassValue("MANUAL", { passValue: null, passUnit: "SESSION" })).toBe("Manuel");
   });
 
