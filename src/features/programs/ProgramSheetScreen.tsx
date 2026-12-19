@@ -2408,7 +2408,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     </ScreenShell>
     </ScreenFade>
       {/* Recette du 20/12/2026 (constat : « Le bouton flottant a changé ») : bouton « + » et menu Créer hors de l'écran en fondu —
-          le verre natif ne se rend pas sous une opacité animée ; le bouton suit l'apparition de l'écran par son propre fondu. */}
+          le verre natif ne se rend pas sous une opacité animée ; le bouton apparaît avec l'écran (`revealed` : verre animé nativement). */}
       {/* Bouton flottant « + » : ajouter une routine existante, planifier une séance. D-703 (Hermann, 15/12/2026) : « Le bouton flottant
           est réservé aux routines et aux séances ». [« Ajouter une phase » (D-633) — remplacé : cadre « + » et menu des phases.] */}
       <FloatingCreateButton
@@ -2417,7 +2417,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         onPress={() => setMenuOpen(true)}
         bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
         hidden={menuOpen}
-        faded={!screenShown}
+        revealed={screenShown}
         onAnchorChange={setFloatingAnchor}
         testID="program-floating-create"
       />

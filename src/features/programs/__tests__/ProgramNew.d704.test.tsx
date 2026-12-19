@@ -145,8 +145,10 @@ describe("D-704 — carte de création", () => {
     // Verre natif du bouton « + » : jamais sous l'opacité animée de l'écran.
     expect(screen.getByTestId("program-floating-create", { includeHiddenElements: true })).toBeTruthy();
     expect(within(screen.getByTestId("program-screen-fade")).queryByTestId("program-floating-create", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("program-floating-create-face-reveal", { includeHiddenElements: true })).toHaveStyle({ opacity: 0 });
     fireEvent.press(screen.getByTestId("program-format-header-validate"));
     await waitFor(() => expect(screen.getByTestId("program-screen-fade")).toHaveStyle({ opacity: 1 }));
+    await waitFor(() => expect(screen.getByTestId("program-floating-create-face-reveal")).toHaveStyle({ opacity: 1 }));
   });
 
   it("recette du 20/12/2026 : carte rouverte depuis l'écran du programme, croix : retour au programme, pas aux formats", async () => {
