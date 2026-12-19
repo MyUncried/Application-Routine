@@ -819,6 +819,11 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     act(() => durationWheel().props.columns[0].onChange(3));
     expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
     expect(durationWheel().props.columns[0].selected).toBe(3);
+    // Hermann, 19/12/2026 : choix en mois et période d'un nombre exact de mois → « 3 mois » dans la ligne Durée.
+    expect(within(screen.getByTestId("program-duration")).getByText("3 mois")).toBeTruthy();
+    // Choix en semaines : durée réelle (13 semaines et 1 jour → en jours).
+    act(() => durationWheel().props.columns[1].onChange(1));
+    expect(within(screen.getByTestId("program-duration")).queryByText("3 mois")).toBeNull();
   });
 
   it("D-543 : raccourcir la période demande « N créneaux seront supprimés » ; Annuler n'enregistre rien, Confirmer enregistre et supprime", async () => {
@@ -1628,6 +1633,11 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const container = StyleSheet.flatten(screen.getByTestId("program-form").props.contentContainerStyle) as { minHeight: number; paddingTop: number };
     // Point où le plan se fige : haut du plan moins la zone fixe du haut (paddingTop = zone fixe + 8).
     expect(container.minHeight).toBe(874 + 300 - (container.paddingTop - 8));
+    // « quand tout tient on n'a pas besoin de ce rebond » : contenu à sa hauteur minimale → aucun rebond ; plus haut → rebond.
+    fireEvent(screen.getByTestId("program-form"), "contentSizeChange", 390, container.minHeight);
+    expect(screen.getByTestId("program-form").props.bounces).toBe(false);
+    fireEvent(screen.getByTestId("program-form"), "contentSizeChange", 390, container.minHeight + 200);
+    expect(screen.getByTestId("program-form").props.bounces).toBe(true);
   });
 
   it("D-703 : interrupteur « Phases » — sans phases, aucun cadre ; activé plus tard, la phase 1 garde la durée du programme, sélectionnée, carte ouverte (Nom vide, libellé gris « Phase 1 », Durée grisée : « Pendant » la règle, P-3)", async () => {

@@ -318,6 +318,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Hermann, 19/12/2026 (« Tu as bloqué le défilement vertical jusqu'au contrôle segmenté ») : hauteur visible de la page, pour que le
   // défilement atteigne toujours le point où le plan se fige (ligne du contrôle segmenté en haut), même quand le contenu tient à l'écran.
   const [pageViewport, setPageViewport] = useState(0);
+  // Hermann, 19/12/2026 (vidéo : « quand tout tient on n'a pas besoin de ce rebond ») : contenu réduit à sa hauteur minimale (tout tient
+  // sous le plan figé) → aucun rebond de la page.
+  const pageMinHeight = useRef<number | null>(null);
+  const [pageFits, setPageFits] = useState(false);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
@@ -1456,7 +1460,22 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
   const fixedUnavailable = !(draft.endFixed === true) && hasInsertedRest(current);
-  const durationText = draft.startDate === null || draft.endDate === null ? t.chooseDate : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
+  // Hermann, 19/12/2026 (« Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui ») : durée choisie en mois
+  // dans la roue et période d'un nombre exact de mois → « 3 mois ». [Durée réelle en semaines ou en jours dans tous les cas — remplacé.]
+  const exactMonths =
+    wheelUnit === "MONTH" && draft.startDate !== null && draft.endDate !== null
+      ? durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), "MONTH")
+      : null;
+  const monthsShown =
+    exactMonths !== null && draft.startDate !== null && draft.endDate !== null && durationEnd(draft.startDate, exactMonths) === boundedEnd(draft.startDate, draft.endDate)
+      ? exactMonths.count
+      : null;
+  const durationText =
+    draft.startDate === null || draft.endDate === null
+      ? t.chooseDate
+      : monthsShown !== null
+        ? `${monthsShown} ${unitLabel("MONTH", monthsShown)}`
+        : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
   // Hermann, 18/12/2026 : ligne « Période » sous « Structuré par phases » ; « Rythme des phases » quand il y a des phases.
   const periodLabel = phasesShown ? t.phaseRhythm : t.period;
   const periodHint = phasesShown
@@ -1677,6 +1696,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: pageScrollY } } }], { useNativeDriver: true, listener: onPageScroll })}
           onContentSizeChange={(_, height) => {
             pageMetrics.current.content = height;
+            setPageFits(pageMinHeight.current !== null && height <= pageMinHeight.current + 0.5);
             clampPageScroll();
           }}
           onLayout={(event) => {
@@ -1688,12 +1708,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           style={styles.scroll}
+          bounces={!pageFits}
           contentContainerStyle={[
             styles.content,
             { paddingTop: topHeight + spacing[8], paddingBottom: bottomReserve },
             // Défilement minimal jusqu'au plan figé (contrôle segmenté en haut) ; au-delà, le cadre ne glisse sous le plan que s'il
             // chevauche « Enregistrer » ou le bas de l'écran (réserve basse ci-dessus).
-            planTop !== null && pageViewport > 0 ? { minHeight: pageViewport + Math.max(0, planTop - topHeight) } : null,
+            planTop !== null && pageViewport > 0 ? { minHeight: (pageMinHeight.current = pageViewport + Math.max(0, planTop - topHeight)) } : null,
           ]}
           keyboardShouldPersistTaps="handled"
           // Hermann, 13/12/2026 (« quand on appuie sur la valeur du champ Nom, le champ doit monter en même temps, de manière
