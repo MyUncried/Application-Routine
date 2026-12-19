@@ -108,6 +108,19 @@ export function withStartedLevelPhases(draft: LevelMatrixDraft, activatedPhase: 
   };
 }
 
+/**
+ * Hermann, 19/12/2026 (« ok pour A ») : un palier rattaché à une phase qui n'existe plus dans le programme (phase supprimée, même si une
+ * autre a été créée à sa place) est traité comme un palier sans phase : « — », phase à choisir. Une phase encore dans le programme mais
+ * hors de la routine (routine raccourcie) reste « Non atteint » (D-705). [Phase supprimée : « Non atteint » — remplacé.]
+ */
+export function withoutVanishedPhases(draft: LevelMatrixDraft, programPhaseIds: readonly string[]): LevelMatrixDraft {
+  if (!draft.levels.some((level) => level.startPhaseId != null && !programPhaseIds.includes(level.startPhaseId))) return draft;
+  return {
+    ...draft,
+    levels: draft.levels.map((level) => (level.startPhaseId != null && !programPhaseIds.includes(level.startPhaseId) ? { ...level, startPhaseId: null } : level)),
+  };
+}
+
 /** Par phase : la coche reste grisée tant qu'un palier à venir n'a pas de phase (Hermann, 18/12/2026). */
 export function missingLevelPhase(draft: LevelMatrixDraft, unreached: (level: RoutineLevel) => boolean = () => false): boolean {
   // Constat i (18/12/2026) : un palier non atteint (aucune phase ne lui reste) ne bloque pas l'enregistrement.

@@ -32,6 +32,7 @@ import {
   setPassValue,
   missingLevelPhase,
   withStartedLevelPhases,
+  withoutVanishedPhases,
   setTracked,
   trackedKey,
   type LevelMatrixDraft,
@@ -325,7 +326,10 @@ export function RoutineLevelsSheet({
       const loadedDraft = draftOf(loaded, today);
       // Constat h : nouvelle routine, paliers déjà validés et en attente de sa création.
       const pendingMatrix = planningDraft?.isNew === true ? planningDraft.pending : null;
-      const draft = pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature };
+      const draft = withoutVanishedPhases(
+        pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature },
+        loaded.phaseIds,
+      );
       const activated = (levelId: string) => {
         const index = loaded.levelPhaseIndex.get(levelId);
         return index === undefined ? undefined : loaded.phaseIds[index];

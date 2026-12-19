@@ -664,13 +664,16 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     releaseProgramDraftStructure("prog");
   });
 
-  it("D-705 Par phase : phase supprimée ensuite, colonne « Non atteint » et message sous la matrice ; aucun ajout après un palier non atteint", async () => {
-    const base = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course"], phaseIds: ["m", "k", "c"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2] })();
+  // [D-705 : phase supprimée ensuite, colonne « Non atteint » et aucun ajout — remplacé le 19/12/2026 (Hermann : « ok pour A »).]
+  it("Hermann, 19/12/2026 (« ok pour A ») : phase supprimée du programme, palier sans phase (« — », à choisir) ; ajout possible", async () => {
+    const base = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Phase 4"], phaseIds: ["m", "k", "c", "nouvelle"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] })();
     const levels = base.view.state.levels.map((item, index) => ({ ...item, startPhaseId: ["m", "k", "supprimée"][index]! }));
     await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, levels } } }));
-    expect(text("levels-pass-3")).toBe("Non atteint");
-    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
-    expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(text("levels-pass-3")).toBe("—");
+    expect(screen.queryByTestId("routine-levels-unreached")).toBeNull();
+    expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: false });
+    // Palier à venir sans phase : la coche reste grisée tant que sa phase n'est pas choisie (règle du 18/12/2026).
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
 

@@ -204,3 +204,12 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - Classe B (spec-d703 complétée).
 - Hors périmètre, en diagnostic : P4 « Non atteint » alors que la routine couvre Phase 4 (phase enregistrée de P4 absente de la routine, hypothèse à confirmer par trace).
 - À vérifier sur iPhone : 4 paliers ou plus, triangle à droite ; au bout, triangle à gauche, pointant vers la gauche.
+
+## Complément du 19/12/2026 (10) — palier rattaché à une phase supprimée
+
+- Constat (Hermann, captures 13:56–14:37) : ajout de palier impossible en mode Par phase ; P4 « Non atteint » alors que la routine couvre Phase 4.
+- Diagnostic (trace provisoire, retirée) : P4 → `phase-mxl1ca7b-3`, absente du programme ; phases du programme : `phase-1`, `phase-mxl1787d-1`, `phase-mxl18v35-2`, `phase-mxtn1uvy-1` (Phase 4 recréée). Attribution démontrée : D-705 classait « Non atteint » un palier dont la phase a disparu, ce qui bloque aussi l'ajout ; aucune régression de code.
+- Décision : « ok pour A ». `withoutVanishedPhases` (levelMatrixDraft) appliqué au chargement de l'écran Paliers : phase disparue → palier sans phase. Réenregistré sans phase (ou avec la phase choisie) à l'enregistrement des paliers.
+- Tests : `RoutineLevelsSheet.test.tsx` 32/32 (test « phase supprimée » remplacé) ; tsc et eslint sans erreur.
+- Non traité : nettoyage à l'enregistrement du programme (option B), non demandé.
+- À vérifier sur iPhone : P4 affiche « — », choisir Phase 4, « + Ajouter un palier » actif.
