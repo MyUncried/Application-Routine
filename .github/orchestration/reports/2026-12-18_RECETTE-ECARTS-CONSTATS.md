@@ -139,3 +139,20 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 **Limite.** Les comportements natifs (clavier, focus, défilement) ne sont vérifiés que par Jest, qui ne reproduit pas l'ordre réel des événements iOS. b, d et e restent donc non démontrés tant qu'ils n'ont pas été testés sur iPhone.
 
 **Cahier.** Version 1797638904-89ec.
+
+## Complément du 19/12/2026 (4) — constat b résolu sur iPhone, diagnostic par traces
+- **Méthode.** Traces temporaires `[diag-clavier]` (non commitées, retirées de l'écran Paliers) lues dans le journal Metro pendant les essais de Hermann.
+- **Incident.** Première version des traces : un `useEffect` placé après un retour anticipé du composant faisait planter l'écran Paliers à l'ouverture (« Rendered more hooks… »). Le code poussé n'a jamais été touché. La trace a été déplacée.
+- **Analyse historique.**
+  - Le défaut est présent depuis l'introduction de la barre du clavier dans l'écran Paliers (point `paliers-focus-roue-menu-frequence`, KO le 16/12 : « Les touches suivant et précédent ferment systématiquement le clavier »).
+  - Les corrections `19133b3bc` et `49f95cde5` visaient l'ordre du focus. Elles ont été validées par Jest seulement, qui ne reproduit pas la cause : attribution démontrée par les traces.
+- **Causes démontrées, puis corrections.**
+  1. La bande horizontale des paliers captait le toucher de « Suivant » (`keyboardShouldPersistTaps` par défaut) : la trace ne montre aucun appel de « Suivant », seulement la fermeture du clavier. Corrigé par `51c39a651` (« handled », comme le tableau des Formats).
+  2. Le champ suivant était créé ou reconstruit au passage : la trace montre le focus donné, puis la fermeture et la réouverture du clavier. Une correction partielle (`8c2b45214`) restait KO sur iPhone (vidéo de 10:04).
+  3. Correction finale (`699bc23c2`), demandée par Hermann (« On utilise déjà un clavier avec le focus par ligne puis colonne dans les paramètres d'exécution ») : chaque champ modifiable reste monté en permanence, comme dans les Formats, avec une structure identique au repos et en saisie.
+- **Taille du focus.** Gabarit de la cellule des Formats (24, rayon 10, sur une ligne, débord de la colonne), dans le même commit `699bc23c2`. Référence : vidéo de 10:06.
+- **Déclenchement.** Valeur en séances sur deux lignes, le nombre sur la première (`18478d239`), demande de Hermann.
+- **Validation iPhone.** Hermann : « Là c'est correct » (19/12/2026).
+- **Tests.** `RoutineLevelsSheet.test.tsx` 31/31. Cinq attentes ajustées : champ toujours monté, gabarit du focus, texte du déclenchement sur deux lignes. `tsc` et eslint : aucune erreur.
+- **Classe.** B, consignée dans `spec-d703.md`.
+- **Reste ouvert.** Constat d (Nom de la phase sous le plan figé). D'après la trace du 19/12, la page monte de 328 pt, mais Hermann n'a pas encore décrit ce qu'il voit avec cette version. Les traces de `ProgramSheetScreen.tsx` restent actives et non commitées pour ce diagnostic.
