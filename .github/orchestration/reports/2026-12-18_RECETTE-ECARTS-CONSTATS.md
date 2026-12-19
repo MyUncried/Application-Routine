@@ -95,3 +95,22 @@ Hermann a demandé pourquoi le constat b n'était « pas corrigé » et pourquoi
   - c'est vérifié par Jest seulement, pas sur iPhone.
 - **Cause de l'absence de point.** J'ai écarté b, c, d et e du cahier en les jugeant « observables immédiatement ». C'est une interprétation de ma part : la demande disait bien « points à vérifier sur iPhone ».
 - **Correction.** Point 169 `paliers-precedent-suivant` ajouté au cahier (version 1797637990-7568). Je n'ai ajouté aucun point pour c, d et e sans l'accord de Hermann.
+
+## Complément du 19/12/2026 (2) — constat b KO sur iPhone
+- **Preuve.** Vidéo de Hermann (00:56, 7 s), lue image par image :
+  - « Suivant » sur Séries de P2 ;
+  - le clavier se ferme et aucun champ n'est en saisie pendant environ 1 s ;
+  - Objectif de P2 s'ouvre ensuite avec le clavier, puis le même cycle recommence.
+- **Historique.**
+  - Le parcours par colonne et le « champ quitté maintenu » (`19133b3bc`) n'étaient vérifiés que par Jest. Jest ne simule pas le focus natif, ce qui explique que le défaut soit passé.
+  - Le mécanisme d'origine (champ monté après le toucher, focus dans un effet) date de la recette du 16/12. Introduction du défaut : ce montage différé. Détection : recette du 19/12.
+  - Attribution : **plausible**. Elle est cohérente avec la vidéo et avec le mécanisme des tableaux des Formats, qui fonctionne sur iPhone et focalise un champ déjà monté dans le toucher même.
+- **Correction (`49f95cde5`).**
+  - Le champ précédent et le champ suivant sont préparés, montés invisibles. « Suivant » ou « Précédent » leur donne le focus dans le toucher même.
+  - Le champ quitté reste monté.
+  - `EditableCell` expose son entrée native (`inputRef`).
+  - Aucun changement visuel.
+- **Tests.**
+  - `RoutineLevelsSheet.test.tsx` : 31/31. Le test vérifie que le champ suivant est déjà monté, que le focus est appelé pendant le toucher et qu'il n'y a pas de remontage.
+  - `tsc` et eslint : aucune erreur.
+- **À vérifier sur iPhone.** Point 169, version 2.
