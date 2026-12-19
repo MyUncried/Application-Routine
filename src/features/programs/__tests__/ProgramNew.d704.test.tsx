@@ -138,6 +138,14 @@ describe("D-704 — carte de création", () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
+  it("recette du 20/12/2026 : carte posée sur la page des formats, écran du programme invisible jusqu'à la coche", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
+    await flush();
+    expect(screen.getByTestId("program-screen-fade")).toHaveStyle({ opacity: 0 });
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await waitFor(() => expect(screen.getByTestId("program-screen-fade")).toHaveStyle({ opacity: 1 }));
+  });
+
   it("croix de la carte : retour à la page des formats", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();

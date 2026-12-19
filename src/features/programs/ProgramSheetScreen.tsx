@@ -222,6 +222,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-704 : format choisi sur la page « Nouveau programme » (création seulement) ; la carte de création s'ouvre aussitôt.
   const creationFormat: ProgramFormat | null = params.programId === undefined ? (params.format ?? null) : null;
   const [cardOpen, setCardOpen] = useState(creationFormat !== null);
+  // Recette du 20/12/2026 : depuis un format, l'écran du programme reste invisible (la carte est posée sur la page des formats)
+  // jusqu'à la validation de la carte, puis apparaît en fondu.
+  const [screenShown, setScreenShown] = useState(creationFormat === null);
   const [deloadShape, setDeloadShape] = useState({ cycles: DELOAD_DEFAULT_CYCLES, load: DELOAD_DEFAULT_LOAD_PERIODS });
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
   /**
@@ -1049,6 +1052,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   const validateCard = () => {
     cardSnapshotRef.current = null;
+    setScreenShown(true);
     closeCard();
   };
   /**
@@ -1723,6 +1727,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   );
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
+    <ScreenFade shown={screenShown}>
     <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>
       {/* Lot 3 (D-633, CE-PROG-02-C) : plein écran au gabarit de la composition — en-tête fixe (croix, titre), pas de coche. */}
       {/* Recette du 12/12/2026 (Hermann : « mettre la zone de contexte au bon format standard (courbure, sous le bouton d'action,
@@ -2440,6 +2445,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       ) : null}
       <PainConsentDialog visible={consentAsked} onCancel={() => answerConsent(false)} onAllow={() => answerConsent(true)} />
     </ScreenShell>
+    </ScreenFade>
     </GestureHandlerRootView>
   );
 }
@@ -2491,6 +2497,20 @@ const PHASE_PERIODS = Array.from({ length: 104 }, (_, index) => index + 1);
  * désactivé, il apparaît en fondu lent quand il s'active et disparaît de même ; à l'ouverture, aucun fondu. Sa place reste réservée
  * (bouton flottant et réserve de défilement inchangés). [Bouton grisé visible — remplacé.]
  */
+/** Recette du 20/12/2026 : écran du programme invisible sous la carte d'un format, puis en fondu (`MOTION_FADE_MS`) ; à l'ouverture, aucun fondu. */
+function ScreenFade({ shown, children }: { readonly shown: boolean; readonly children: ReactNode }) {
+  const opacity = useSharedValue(shown ? 1 : 0);
+  useEffect(() => {
+    opacity.set(withTiming(shown ? 1 : 0, { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System }));
+  }, [shown, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return (
+    // Pas de blocage des touchers : la carte (modale) couvre l'écran tant qu'il est invisible.
+    <Reanimated.View style={[styles.gestureRoot, style]} testID="program-screen-fade">
+      {children}
+    </Reanimated.View>
+  );
+}
 function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly children: ReactNode }) {
   const opacity = useSharedValue(enabled ? 1 : 0);
   useEffect(() => {

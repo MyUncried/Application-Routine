@@ -225,7 +225,17 @@ export default function RootLayout() {
               {/* D-704 : page « Nouveau programme » et liste « Partir d’un de mes programmes », plein écran sous l’écran du programme. */}
               <Stack.Screen name="program-new" options={{ presentation: "fullScreenModal" }} />
               <Stack.Screen name="program-copy-source" options={{ presentation: "fullScreenModal" }} />
-              <Stack.Screen name="program-sheet" options={{ presentation: "fullScreenModal" }} />
+              {/* Recette du 20/12/2026 (Hermann : « Il faut ouvrir la modale sur l'écran du choix du format, puis basculer sur l'écran
+                  du programme formaté. ») : depuis un format, écran transparent en fondu par-dessus la page des formats ; l'écran du
+                  programme y apparaît en fondu à la validation de la carte. [Plein écran ouvert d'abord, puis la carte — remplacé.] */}
+              <Stack.Screen
+                name="program-sheet"
+                options={({ route }) =>
+                  (route.params as { format?: string } | undefined)?.format !== undefined
+                    ? { presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }
+                    : { presentation: "fullScreenModal" }
+                }
+              />
               <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
               {/* Lot 5 des programmes : paliers d'une routine (PROG 14, PROG 14b). */}
               <Stack.Screen name="routine-levels" options={NATIVE_SHEET_OPTIONS} />
