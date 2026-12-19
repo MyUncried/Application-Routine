@@ -213,3 +213,11 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - Tests : `RoutineLevelsSheet.test.tsx` 32/32 (test « phase supprimée » remplacé) ; tsc et eslint sans erreur.
 - Non traité : nettoyage à l'enregistrement du programme (option B), non demandé.
 - À vérifier sur iPhone : P4 affiche « — », choisir Phase 4, « + Ajouter un palier » actif.
+
+## Complément du 19/12/2026 (11) — nettoyage des phases disparues à l'enregistrement du programme (option B)
+
+- Décision (Hermann, 19/12/2026) : « oui » à l'option B, après « est ce que des phases "mortes" restent encore en base ? ».
+- Modification : `RoutineLevelRepository.clearVanishedPhases` (interface et SQLite) ; `ProgramService.commitEdit` l'appelle dans la transaction d'édition pour les routines du programme, avec les phases de la dernière version du calendrier. Paliers à venir (sans passage) seulement ; paliers commencés intacts.
+- Tests : `routineLevels.persistence.test.ts` 24/24 (nouveau test : phase disparue vidée, palier commencé et phase existante intacts) ; `ProgramScreens` et `ProgramService*` 105/105 ; tsc et eslint sans erreur.
+- Données existantes : nettoyées au prochain enregistrement de chaque programme (aucune migration).
+- À vérifier sur iPhone : enregistrer « Rééducation de mon genou », ouvrir les paliers de « Test » : P4 « — ».

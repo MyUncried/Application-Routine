@@ -151,6 +151,18 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
     return rows.map((row) => row.routine_id);
   }
 
+  async clearVanishedPhases(routineIds: readonly string[], phaseIds: readonly string[]): Promise<number> {
+    if (routineIds.length === 0) return 0;
+    const routines = routineIds.map(() => "?").join(", ");
+    const kept = phaseIds.length === 0 ? "" : ` AND phase_id NOT IN (${phaseIds.map(() => "?").join(", ")})`;
+    const result = await this.database.runAsync(
+      `UPDATE routine_levels SET phase_id = NULL WHERE phase_id IS NOT NULL AND routine_id IN (${routines})${kept}
+         AND id NOT IN (SELECT level_id FROM routine_level_passages WHERE routine_id IN (${routines}))`,
+      [...routineIds, ...phaseIds, ...routineIds],
+    );
+    return result.changes;
+  }
+
   async saveMatrix(
     routineId: string,
     matrix: { readonly levels: readonly RoutineLevel[]; readonly parameters: readonly TrackedParameter[]; readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>> },

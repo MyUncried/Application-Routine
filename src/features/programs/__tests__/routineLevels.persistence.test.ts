@@ -234,6 +234,27 @@ describe("paliers en base réelle", () => {
     ]);
   });
 
+  it("Hermann, 19/12/2026 (option B) : enregistrement du programme — phase disparue vidée sur les paliers à venir ; palier commencé et phase existante intacts", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const routine = await services.planning.getRoutine(routineId);
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 0, "DAY"), level(2, 30, "DAY"), level(3, 30, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    const versions = await services.programs.calendarVersions(routine!.programId!);
+    const existing = versions.at(-1)!.setting.phases[0]!.id;
+    await database.runAsync("UPDATE routine_levels SET phase_id = 'supprimée' WHERE id IN ('L1', 'L2')");
+    await database.runAsync("UPDATE routine_levels SET phase_id = ? WHERE id = 'L3'", [existing]);
+    expect((await services.programs.updateProgram(routine!.programId!, programDraft({}))).status).toBe("SAVED");
+    expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([
+      { id: "L1", phase_id: "supprimée" },
+      { id: "L2", phase_id: null },
+      { id: "L3", phase_id: existing },
+    ]);
+  });
+
   it("palier figé d'un créneau conservé à l'enregistrement de la routine ; palier appliqué à l'exécution lu", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);

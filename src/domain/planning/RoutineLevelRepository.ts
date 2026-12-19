@@ -48,6 +48,11 @@ export interface RoutineLevelRepository {
   load(routineId: string): Promise<RoutineLevelState>;
   /** Routines qui ont au moins un palier. */
   routinesWithLevels(): Promise<readonly string[]>;
+  /**
+   * Hermann, 19/12/2026 (option B) : paliers à venir (sans passage) de ces routines dont la phase n'est plus dans `phaseIds` — phase
+   * vidée. Retourne le nombre de paliers modifiés.
+   */
+  clearVanishedPhases(routineIds: readonly string[], phaseIds: readonly string[]): Promise<number>;
   /** Remplace paliers, paramètres suivis et valeurs ; passages, natures et événements ne sont pas touchés. */
   saveMatrix(
     routineId: string,

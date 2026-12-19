@@ -325,6 +325,12 @@ export class ProgramService {
         // explicite fait suivre le programme. [D-635, bornes liées par égalité de dates, période étendue seulement — remplacé le 15/12/2026.]
         // Écart du 17/12/2026 : échéances bornées au début du programme.
         const calendar = programMilestoneCalendar(computeProgramCalendar(nextVersions), program.startDate);
+        // Hermann, 19/12/2026 (option B, « oui ») : paliers à venir rattachés à une phase qui n'existe plus dans le programme — phase
+        // vidée, dans la même transaction (palier sans phase, à choisir ; même règle que l'écran Paliers).
+        await levels?.clearVanishedPhases(
+          members.map((routine) => routine.id),
+          last.phases.map((phase) => phase.id),
+        );
         for (const routine of members) {
           if (!attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before ?? after, after, calendar);
           if (edit.adjust) removed += await planning.removeOutsidePeriod(routine.id, after.start, after.end);
