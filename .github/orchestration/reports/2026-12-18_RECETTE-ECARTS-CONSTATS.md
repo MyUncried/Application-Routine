@@ -168,3 +168,10 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - **Traces de diagnostic.** Toutes retirées, jamais commitées.
 - **Question ouverte.** Le bouton flottant « + » n'est plus compté dans la réserve basse de l'écran du programme ; question posée à Hermann.
 - **Question close (19/12/2026).** Hermann : « On ne considère pas le bouton +, il est flottant par nature. » Aucun changement de code ; registre D-634 et spec-d703 complétés.
+
+## Complément du 19/12/2026 (6) — régression du défilement introduite par `e19e8c8d1`
+- **Constat de Hermann.** « Tu as bloqué le défilement vertical jusqu'au contrôle segmenté... »
+- **Analyse historique.** Le défaut a été introduit par `e19e8c8d1` (attribution démontrée). La réserve basse D-634 rendait jusque-là le contenu toujours plus haut que l'écran, ce qui permettait de défiler jusqu'au plan figé. Une fois cette réserve réduite, un contenu qui tient à l'écran ne défile plus. Mon test vérifiait seulement la réserve, pas l'amplitude du défilement.
+- **Correction.** Hauteur minimale du contenu : zone visible + point où le plan se fige. La page défile donc toujours jusqu'au plan figé ; au-delà, la règle du 19/12 s'applique.
+- **Tests.** ProgramScreens 82/82, le test de la règle vérifie maintenant aussi la hauteur minimale ; `tsc` et eslint : aucune erreur.
+- **À vérifier sur iPhone.** Défilement jusqu'au plan figé, et retour collé sous le plan à la fermeture du clavier.

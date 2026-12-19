@@ -1621,6 +1621,13 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     closePeriod();
     // Changement : « Enregistrer » affiché, réserve jusqu'à son haut (zone d'action moins sa marge haute).
     expect(reserve()).toBeGreaterThan(0);
+    // « Tu as bloqué le défilement vertical jusqu'au contrôle segmenté » : la page défile toujours au moins jusqu'au plan figé.
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    fireEvent(screen.getByTestId("program-form"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 874 } } });
+    fireEvent(screen.getByTestId("program-plan-layer"), "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 390, height: 400 } } });
+    const container = StyleSheet.flatten(screen.getByTestId("program-form").props.contentContainerStyle) as { minHeight: number; paddingTop: number };
+    // Point où le plan se fige : haut du plan moins la zone fixe du haut (paddingTop = zone fixe + 8).
+    expect(container.minHeight).toBe(874 + 300 - (container.paddingTop - 8));
   });
 
   it("D-703 : interrupteur « Phases » — sans phases, aucun cadre ; activé plus tard, la phase 1 garde la durée du programme, sélectionnée, carte ouverte (Nom vide, libellé gris « Phase 1 », Durée grisée : « Pendant » la règle, P-3)", async () => {

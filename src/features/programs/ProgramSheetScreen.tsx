@@ -315,6 +315,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     formRef.current?.scrollTo({ y: max, animated: false });
   };
   const [planTop, setPlanTop] = useState<number | null>(null);
+  // Hermann, 19/12/2026 (« Tu as bloqué le défilement vertical jusqu'au contrôle segmenté ») : hauteur visible de la page, pour que le
+  // défilement atteigne toujours le point où le plan se fige (ligne du contrôle segmenté en haut), même quand le contenu tient à l'écran.
+  const [pageViewport, setPageViewport] = useState(0);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
@@ -1678,13 +1681,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           }}
           onLayout={(event) => {
             pageMetrics.current.viewport = event.nativeEvent.layout.height;
+            setPageViewport(event.nativeEvent.layout.height);
             clampPageScroll();
           }}
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: bottomReserve }]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: topHeight + spacing[8], paddingBottom: bottomReserve },
+            // Défilement minimal jusqu'au plan figé (contrôle segmenté en haut) ; au-delà, le cadre ne glisse sous le plan que s'il
+            // chevauche « Enregistrer » ou le bas de l'écran (réserve basse ci-dessus).
+            planTop !== null && pageViewport > 0 ? { minHeight: pageViewport + Math.max(0, planTop - topHeight) } : null,
+          ]}
           keyboardShouldPersistTaps="handled"
           // Hermann, 13/12/2026 (« quand on appuie sur la valeur du champ Nom, le champ doit monter en même temps, de manière
           // parfaitement synchronisée, et rester au dessus du clavier ») : primitive iOS — la vue défilante ajuste sa réserve au clavier
