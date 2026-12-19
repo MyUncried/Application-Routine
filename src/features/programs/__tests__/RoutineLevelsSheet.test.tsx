@@ -194,7 +194,7 @@ describe("feuille des paliers (PROG 14)", () => {
     expect(screen.getByTestId("levels-cell-p1-2").props.accessibilityState?.disabled).not.toBe(true);
     expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
     // Déclenchement (D-708) : Réf. « — », P1 « 0 séance », le dernier palier porte aussi le sien. [« Jusqu’à la fin » — remplacé.]
-    expect([text("levels-pass-ref"), text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["—", "0 séance", "8 séances", "8 séances"]);
+    expect([text("levels-pass-ref"), text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["—", "0\nséance", "8\nséances", "8\nséances"]);
     // Puce dessinée sous le menu natif, masquée à l'accessibilité (le menu porte le nom accessible).
     expect(screen.getByText("Après N séances", { includeHiddenElements: true })).toBeTruthy();
   });
@@ -415,15 +415,15 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     open("levels-pass-1", "levels-pass-input-1");
     typeKeys("levels-pass-input-1", "8");
     leave("levels-pass-input-1");
-    expect(text("levels-pass-1")).toBe("8 séances");
+    expect(text("levels-pass-1")).toBe("8\nséances");
     open("levels-pass-1", "levels-pass-input-1");
     typeKeys("levels-pass-input-1", "0");
     leave("levels-pass-input-1");
-    expect(text("levels-pass-1")).toBe("0 séance");
+    expect(text("levels-pass-1")).toBe("0\nséance");
     open("levels-pass-3", "levels-pass-input-3");
     typeKeys("levels-pass-input-3", "0");
     leave("levels-pass-input-3");
-    expect(text("levels-pass-3")).toBe("8 séances");
+    expect(text("levels-pass-3")).toBe("8\nséances");
     await act(async () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
       await Promise.resolve();
@@ -436,7 +436,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     };
     await renderSheet(empty);
     fireEvent.press(screen.getByTestId("routine-levels-add-level"));
-    expect(text("levels-pass-1")).toBe("0 séance");
+    expect(text("levels-pass-1")).toBe("0\nséance");
   });
 
   it("16/12/2026 : « Paliers déclenchés » en menu déroulant natif sous la puce (sans Annuler, fermé en touchant ailleurs) ; coche sur le choix actuel", async () => {
@@ -463,7 +463,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(input.props.value).toBe("8");
     typeKeys("levels-pass-input-3", "12");
     leave("levels-pass-input-3");
-    expect(text("levels-pass-3")).toBe("12 séances");
+    expect(text("levels-pass-3")).toBe("12\nséances");
     open("levels-pass-3", "levels-pass-input-3");
     typeKeys("levels-pass-input-3", "0");
     await act(async () => {
@@ -717,7 +717,7 @@ describe("D-709 / constat f (18/12/2026) — déclenchement figé des paliers pa
 
   it("paliers passé et actif affichés dans le mode qui les a déclenchés, grisés ; palier à venir dans le mode choisi", async () => {
     await renderSheet(changed());
-    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0 séance", "8 séances", "2 sem."]);
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0\nséance", "8\nséances", "2 sem."]);
     const color = (testID: string) => StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(text(testID)).props.style).color;
     expect(color("levels-pass-2")).toBe(color("levels-pass-1"));
     expect(color("levels-pass-3")).not.toBe(color("levels-pass-2"));

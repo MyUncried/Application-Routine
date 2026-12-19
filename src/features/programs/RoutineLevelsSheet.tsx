@@ -590,6 +590,11 @@ export function RoutineLevelsSheet({
         </View>
       );
     }
+    // Hermann, 19/12/2026 : « Mets 3 séances sur deux lignes, le chiffre sur la première ». [« 3 séances » sur une ligne — remplacé.]
+    const passText = (level: RoutineLevel) => {
+      const text = formatPassValue(nature, level);
+      return passUnitOf(nature, level) === "SESSION" ? text.replace(" ", "\n") : text;
+    };
     const passKey = isRef ? null : `pass|${column.id}`;
     const passEditing = isRef ? null : passEdit?.levelId === column.id ? passEdit : null;
     // Constat b : champ du déclenchement préparé, invisible, quand il précède ou suit le champ en saisie.
@@ -604,8 +609,8 @@ export function RoutineLevelsSheet({
               onPress={() => openField(passKey)}
               testID={passStandby ? testID : undefined}
             >
-              <Text style={[styles.value, valueStyle]} numberOfLines={1}>
-                {formatPassValue(nature, column)}
+              <Text style={[styles.value, valueStyle]} numberOfLines={2}>
+                {passText(column)}
               </Text>
             </Pressable>
             <View collapsable={false} style={[styles.fieldOverflow, { opacity: passStandby ? 0 : 1 }]} pointerEvents={passStandby ? "none" : "auto"}>
@@ -654,8 +659,8 @@ export function RoutineLevelsSheet({
               {formatPassValue(nature, column)}
             </Text>
           ) : (
-            <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
-              {isRef ? t.none_value : formatPassValue(nature, column)}
+            <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={2}>
+              {isRef ? t.none_value : passText(column)}
             </Text>
           )}
         </Pressable>
