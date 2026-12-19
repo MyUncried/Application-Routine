@@ -854,6 +854,10 @@ export function RoutineLevelsSheet({
                 {matrixColumn("REF", 0)}
                 <Animated.ScrollView
                   horizontal
+                  // Constat b (traces iPhone du 19/12/2026 : « Suivant » ne reçoit jamais le toucher — clavier fermé puis perte du focus) :
+                  // sans cette règle, la bande horizontale (keyboardShouldPersistTaps « never » par défaut) capte tout toucher, barre du
+                  // clavier comprise, et ferme le clavier. Même règle que le tableau des Formats. [Valeur par défaut — remplacé.]
+                  keyboardShouldPersistTaps="handled"
                   style={{ width: scrollWidth, flexGrow: 0 }}
                   showsHorizontalScrollIndicator={false}
                   bounces={draft.levels.length > VISIBLE_LEVELS}

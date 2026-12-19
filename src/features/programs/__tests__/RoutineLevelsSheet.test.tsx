@@ -504,6 +504,8 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
 
   it("constat b (18 et 19/12/2026) : Précédent / Suivant dans la colonne d'un palier, puis la colonne suivante ; champ suivant préparé et focalisé dans le toucher même (clavier ouvert) ; la saisie s'applique en passant", async () => {
     await renderSheet();
+    // Traces iPhone du 19/12/2026 : la bande horizontale des paliers ne doit pas capter les touchers de la barre du clavier.
+    expect(screen.getByTestId("routine-levels-columns").props.keyboardShouldPersistTaps).toBe("handled");
     open("levels-cell-p1-2", "levels-input-p1-2");
     typeKeys("levels-input-p1-2", "15");
     // P2 (actif) : sa seule ligne modifiable est le paramètre ; le champ suivant (première ligne de P3) est déjà monté, invisible.
