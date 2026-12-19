@@ -173,6 +173,18 @@ describe("D-704 — carte de création", () => {
     expect(valueOf("program-period-duration")).toContain("10 semaines");
   });
 
+  it("Cycles avec décharge, rythme Personnalisée de 10 jours : « Suivie d'une période de décharge. », durée = 3 × 4 périodes", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-period-period"));
+    const pickers = () => within(screen.getByTestId("program-period-period-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker);
+    act(() => pickers()[0]!.props.onSelectionChange("ROLLING"));
+    act(() => pickers()[1]!.props.onSelectionChange(10));
+    expect(screen.getByText("Suivie d’une période de décharge.")).toBeTruthy();
+    expect(valueOf("program-format-load")).toContain("3");
+    expect(valueOf("program-period-duration")).toContain("120 jours");
+  });
+
   it("Cycles avec décharge enregistré : phases Charge N / Décharge N ; retour au catalogue", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();
