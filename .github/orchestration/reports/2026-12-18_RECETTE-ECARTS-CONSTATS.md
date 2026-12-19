@@ -175,3 +175,9 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - **Correction.** Hauteur minimale du contenu : zone visible + point où le plan se fige. La page défile donc toujours jusqu'au plan figé ; au-delà, la règle du 19/12 s'applique.
 - **Tests.** ProgramScreens 82/82, le test de la règle vérifie maintenant aussi la hauteur minimale ; `tsc` et eslint : aucune erreur.
 - **À vérifier sur iPhone.** Défilement jusqu'au plan figé, et retour collé sous le plan à la fermeture du clavier.
+
+## Complément du 19/12/2026 (7) — durée en mois, rebond
+- **Validation.** Vidéo de 11:06, Hermann : « Tout est ok » (défilement jusqu'au plan figé, cadre collé sous le plan).
+- **Rebond.** « quand tout tient on n'a pas besoin de ce rebond » : rebond iOS désactivé quand le contenu est à sa hauteur minimale ; conservé sinon (`c62b0f339`).
+- **Durée.** « Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui » : « N mois » dans la ligne Durée quand l'unité choisie est le mois et que la période tombe juste (`c62b0f339`). L'unité choisie n'est pas enregistrée avec le programme : question posée à Hermann.
+- **Tests.** ProgramScreens 82/82 (assertions ajoutées pour « 3 mois » et le rebond) ; `tsc` et eslint : aucune erreur.
