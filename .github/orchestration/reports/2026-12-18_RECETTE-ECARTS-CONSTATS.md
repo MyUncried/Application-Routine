@@ -114,3 +114,28 @@ Hermann a demandé pourquoi le constat b n'était « pas corrigé » et pourquoi
   - `RoutineLevelsSheet.test.tsx` : 31/31. Le test vérifie que le champ suivant est déjà monté, que le focus est appelé pendant le toucher et qu'il n'y a pas de remontage.
   - `tsc` et eslint : aucune erreur.
 - **À vérifier sur iPhone.** Point 169, version 2.
+
+## Complément du 19/12/2026 (3) — contrôle point par point demandé par Hermann
+Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, champ Nom touché. La page monte d'environ 60 pt, puis le plan se fige et recouvre le champ Nom ; seule la ligne Durée de la carte reste visible au-dessus du clavier. **Constat d KO sur iPhone.**
+
+- **Cause de d.** Le recul était déclenché à l'événement « focus », qui arrive en JS après l'annonce du clavier : il n'était jamais appliqué. Jest l'a laissé passer parce que le test émettait les événements dans l'ordre inverse. Attribution : **démontrée** par l'ordre des événements, compatible avec la vidéo.
+- **Correction de d (`73f60d6ba`).** Le recul est décidé au toucher du champ, avant l'annonce du clavier, et rattrapé si le focus arrive après. Test ciblé : l'annonce du clavier seule ne fait rien ; toucher puis annonce provoque le recul ; la fermeture fait redescendre. Résultat 1/1.
+- **Constat b.** La vidéo de 00:56 a été prise avant la correction `49f95cde5` (commit à 01:04, heure de Paris). L'iPhone n'a donc pas encore testé cette correction.
+
+| Point | Code | Preuve automatique | iPhone |
+|---|---|---|---|
+| 147 | `19133b3bc` | routineLevels 49/49 | à retester (v2) |
+| 145 / j | `19133b3bc` | sheet 31/31 | à retester (v2) |
+| 153 | aucun défaut de code (script) | — | à retester (v2) |
+| a D-710 | `a63b3efeb` | 36/36 | 162-163 |
+| b | `19133b3bc` puis `49f95cde5` | 31/31 (focus dans le toucher) | KO avant `49f95cde5` ; 169 v2 |
+| c | `19133b3bc` | phaseMutations | 170 (ajouté) |
+| d | `3ef7ab874` puis `73f60d6ba` | 1/1 | KO avant `73f60d6ba` ; 171 (ajouté) |
+| e | `19133b3bc` | sheet | 172 (ajouté) |
+| f D-709 | `590c17e6a` | 31/31 | 164-165 |
+| g, h | `61867ca4a` | 52/52 | 166-167 |
+| i | `19133b3bc` | sheet | 168 |
+
+**Limite.** Les comportements natifs (clavier, focus, défilement) ne sont vérifiés que par Jest, qui ne reproduit pas l'ordre réel des événements iOS. b, d et e restent donc non démontrés tant qu'ils n'ont pas été testés sur iPhone.
+
+**Cahier.** Version 1797638904-89ec.
