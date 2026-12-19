@@ -29,7 +29,7 @@ import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { strings } from "@/shared/i18n";
 import { finalActionContentPadding } from "@/shared/ui/finalAction";
 import { FloatingCreateButton, type FloatingCreateAnchor } from "@/shared/ui/FloatingCreateButton";
-import { FLOATING_BOTTOM_GAP, FLOATING_BUTTON_SIZE } from "@/shared/ui/floatingCreatePosition";
+import { FLOATING_BOTTOM_GAP } from "@/shared/ui/floatingCreatePosition";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { CONTEXT_BAND_FADE_HEIGHT, ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
@@ -1535,8 +1535,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Contre-recette du 23/11/2026 (m) : « Créer un programme » (création, copie) ; « Modifier le programme » (programme ouvert
   // depuis le catalogue). Un nouveau programme enregistré pour planifier reste en création.
   const title = params.programId === undefined ? t.titleNew : t.titleEdit;
-  // D-634 (C21) : le dernier élément défile au-dessus de « Enregistrer » et du bouton « + » superposés.
-  const bottomReserve = actionZone.scrollReserve + FLOATING_BUTTON_SIZE + FLOATING_BOTTOM_GAP + spacing[12];
+  // Hermann, 19/12/2026 (vidéo : à la disparition du clavier, le nom de la phase reste derrière le plan) : « le glissement du cadre des
+  // informations de la phase, ou de la routine, ne glisse sous le plan que s'il chevauche le bouton enregistrer lorsqu'il existe, ou le
+  // bas du cadre quand il n'existe pas. Dans le cas contraire il reste "figé" au plan sans glisser dessous. » — réserve basse jusqu'au
+  // haut d'« Enregistrer » affiché, sinon nulle (bas de l'écran). [D-634 (C21) : au-dessus d'« Enregistrer » et du bouton « + »
+  // superposés, plus l'espacement standard — remplacé sur cet écran.]
+  const saveShown = cardOpen || structureOpen ? canSaveAtOpen : canSave;
+  const bottomReserve = saveShown ? actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top : 0;
 
   const summary = (label: string, value: string, row: PeriodRow, testID: string, trailing?: ReactNode, ref?: RefObject<View | null>) => (
     <Pressable

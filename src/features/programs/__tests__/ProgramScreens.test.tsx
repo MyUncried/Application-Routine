@@ -1609,6 +1609,20 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(lifts().at(-1)).toBe(0);
   });
 
+  it("Hermann, 19/12/2026 : le cadre de la phase ne glisse sous le plan que s'il chevauche « Enregistrer » affiché, sinon le bas de l'écran (réserve basse)", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    const reserve = () => (StyleSheet.flatten(screen.getByTestId("program-form").props.contentContainerStyle) as { paddingBottom: number }).paddingBottom;
+    // Aucun changement : « Enregistrer » absent, réserve nulle (bas de l'écran). [D-634 : bouton « + » et espacement compris — remplacé.]
+    expect(reserve()).toBe(0);
+    openPeriod("program-start-date");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    closePeriod();
+    // Changement : « Enregistrer » affiché, réserve jusqu'à son haut (zone d'action moins sa marge haute).
+    expect(reserve()).toBeGreaterThan(0);
+  });
+
   it("D-703 : interrupteur « Phases » — sans phases, aucun cadre ; activé plus tard, la phase 1 garde la durée du programme, sélectionnée, carte ouverte (Nom vide, libellé gris « Phase 1 », Durée grisée : « Pendant » la règle, P-3)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
