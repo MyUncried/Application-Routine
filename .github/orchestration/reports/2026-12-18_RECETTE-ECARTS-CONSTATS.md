@@ -156,3 +156,14 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - **Tests.** `RoutineLevelsSheet.test.tsx` 31/31. Cinq attentes ajustées : champ toujours monté, gabarit du focus, texte du déclenchement sur deux lignes. `tsc` et eslint : aucune erreur.
 - **Classe.** B, consignée dans `spec-d703.md`.
 - **Reste ouvert.** Constat d (Nom de la phase sous le plan figé). D'après la trace du 19/12, la page monte de 328 pt, mais Hermann n'a pas encore décrit ce qu'il voit avec cette version. Les traces de `ProgramSheetScreen.tsx` restent actives et non commitées pour ce diagnostic.
+
+## Complément du 19/12/2026 (5) — constat d résolu sur iPhone ; présentation du déclenchement
+- **Constat d.**
+  - Vidéo de 10:33 : clavier ouvert, le Nom reste visible (`73f60d6ba`) ; mais à la disparition du clavier, il reste derrière le plan.
+  - Cause démontrée par la trace : contenu de 1070 pt pour une zone visible de 874 pt. La réserve basse D-634 (« Enregistrer » + bouton « + » + espacement) laissait environ 200 pt de défilement ; iOS ramenait la page à ce maximum, pas à 0.
+  - Correction `e19e8c8d1`, sur décision de Hermann : réserve jusqu'au haut d'« Enregistrer » affiché, sinon nulle. Exception à D-634 inscrite dans le registre et dans la DSF du bouton flottant.
+  - Validation iPhone : « fermeture du clavier : oui » (19/12/2026).
+- **Déclenchement.** Jours et semaines en toutes lettres, sur deux lignes (`1c88adc00`), demande de Hermann.
+- **Tests.** ProgramScreens 82/82 (dont 1 nouveau), RoutineLevelsSheet 31/31, levelMatrixPresentation 12/12 ; `tsc` et eslint : aucune erreur.
+- **Traces de diagnostic.** Toutes retirées, jamais commitées.
+- **Question ouverte.** Le bouton flottant « + » n'est plus compté dans la réserve basse de l'écran du programme ; question posée à Hermann.
