@@ -858,15 +858,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const inlineSelectionRoleRef = useRef<{ readonly role: SectionRole; readonly replacing: boolean } | null>(null);
   useFocusEffect(
     useCallback(() => {
-      const handed = takeMovementsHandedToFormat();
       // D-645 (03/12/2026) : déplié en place, les mouvements choisis dans la modale de sélection existante s'ajoutent à la section
       // qui l'a ouverte (le buy-out passe par la même sélection multiple que la boucle).
       // Recette du 04/12/2026 (cf2-modifier-mvts) : ouverte par « + Modifier », la sélection remplace celle de la section (comme le
       // catalogue du format en modification, D-572) — un mouvement désélectionné en sort.
+      // Recette iPhone du 19/12/2026 (Hermann, EMOM : « aucun n'apparaît lorsque je valide la sélection » ; « Le problème apparaît lorsqu'il
+      // y a beaucoup de format déjà déployés sur l'écran ») : seul le format déplié qui a ouvert la sélection reprend les mouvements remis.
+      // [Reprise par chaque format déplié au retour — le premier, qui n'avait rien ouvert, les perdait — remplacé.]
       if (inline !== undefined) {
         const opened = inlineSelectionRoleRef.current;
+        if (opened === null) return;
         inlineSelectionRoleRef.current = null;
-        if (handed === null || opened === null) return;
+        const handed = takeMovementsHandedToFormat();
+        if (handed === null) return;
         if (opened.replacing) {
           replaceSectionMovements(opened.role, keptInSection(opened.role, new Set(handed.movements.map((movement) => movement.id))), handed.movements);
           return;
@@ -874,6 +878,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         addMovements(handed.movements, opened.role);
         return;
       }
+      const handed = takeMovementsHandedToFormat();
       if (handed !== null) addMovements(handed.movements, handed.role);
     }, [addMovements, inline, keptInSection, replaceSectionMovements]),
   );
