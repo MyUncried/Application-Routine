@@ -88,6 +88,7 @@ export function EditableCell({
   autoFocus = false,
   invalid = false,
   hitSlop,
+  inputRef,
   testID,
 }: {
   readonly mode: "cellDuration" | "cellInteger" | "cellDecimal";
@@ -100,6 +101,8 @@ export function EditableCell({
   readonly autoFocus?: boolean;
   readonly invalid?: boolean;
   readonly hitSlop?: Insets;
+  /** Entrée native (focus donné par l'appelant, Précédent / Suivant d'un champ préparé). */
+  readonly inputRef?: (node: TextInput | null) => void;
   readonly testID: string;
 }) {
   const input = useRef<TextInput | null>(null);
@@ -123,6 +126,7 @@ export function EditableCell({
       onChangeText={onChangeText}
       inputRef={(node) => {
         input.current = node;
+        inputRef?.(node);
       }}
       accessibilityLabel={accessibilityLabel}
       invalid={invalid}

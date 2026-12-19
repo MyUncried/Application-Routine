@@ -1,7 +1,7 @@
 import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -256,7 +256,8 @@ export function RoutineLevelsSheet({
   const [planningDraft] = useState(() => routineLevelsDraft(routineId));
   // Recette du 18/12/2026, constat b (« Précédent » et « Suivant » ferment le clavier) : champ quitté par Précédent / Suivant, gardé
   // monté jusqu'à ce que le suivant ait pris le focus ; le retirer avant ferme le clavier. Démonté à sa perte de focus.
-  const [handoff, setHandoff] = useState<{ readonly key: string; readonly text: string } | null>(null);
+  // Constat b : entrées natives des champs montés (en saisie ou préparés), pour Précédent / Suivant.
+  const fieldInputs = useRef(new Map<string, TextInput>());
   /** Taille de la puce « Paliers déclenchés » : zone touchable du menu natif posé par-dessus. */
   const [chipSize, setChipSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   /*
@@ -457,23 +458,39 @@ export function RoutineLevelsSheet({
           const editable = !isRef && !past && eligible !== undefined;
           const key = `${row.parameter.id}|${isRef ? "ref" : column.id}`;
           const cellTestID = `levels-cell-${row.parameter.id}-${isRef ? "ref" : column.position}`;
-          const editing = cellEdit?.key === key ? cellEdit : handoff?.key === key ? handoff : null;
-          if (editing !== null && eligible !== undefined && !isRef) {
+          const editing = cellEdit?.key === key ? cellEdit : null;
+          // Constat b (recette du 19/12/2026, vidéo de Hermann : le clavier se referme à chaque « Suivant ») : le champ précédent et le
+          // suivant du champ en saisie sont préparés, invisibles, pour recevoir le focus dans le toucher même (comme les tableaux des
+          // Formats) ; le champ quitté n'est plus démonté avant que le suivant ait le focus. [Champ monté après le toucher, focus différé — remplacé.]
+          const standby = editing === null && editable && eligible !== undefined && eligible.parameterKey !== "MOVEMENT" && (neighbours.previous === key || neighbours.next === key);
+          if ((editing !== null || standby) && eligible !== undefined && !isRef) {
             return (
-              <View key={key} style={styles.valueCell} testID={cellTestID}>
-                <EditableCell
-                  mode={valueEntryMode(eligible)}
-                  displayValue={formatLevelValue(eligible, value)}
-                  editText={editing.text}
-                  onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
-                  onDone={() => {
-                    setHandoff((current) => (current?.key === key ? null : current));
-                    commitEdit(key);
-                  }}
-                  accessibilityLabel={fillTemplate(t.wheel, { label: parameterLabel(eligible), value: formatLevelValue(eligible, value) })}
-                  autoFocus
-                  testID={`levels-input-${row.parameter.id}-${column.position}`}
-                />
+              <View key={key} style={styles.valueCell} testID={editing !== null ? cellTestID : undefined}>
+                {standby ? (
+                  <Pressable style={styles.standbyDisplay} onPress={() => openField(key)} testID={cellTestID}>
+                    <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+                      {formatLevelValue(eligible, value)}
+                      {trend === "UP" || trend === "DOWN" ? <Text style={styles.trend}>{trend === "UP" ? " ▲" : " ▼"}</Text> : null}
+                    </Text>
+                    {trend === "CHANGED" ? <Text style={styles.modified}>{t.modified}</Text> : null}
+                  </Pressable>
+                ) : null}
+                <View style={standby ? styles.standbyField : undefined} pointerEvents={standby ? "none" : "auto"}>
+                  <EditableCell
+                    mode={valueEntryMode(eligible)}
+                    displayValue={formatLevelValue(eligible, value)}
+                    editText={editing !== null ? editing.text : editText(eligible, value ?? references.get(row.parameter.id))}
+                    onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
+                    onDone={() => commitEdit(key)}
+                    accessibilityLabel={fillTemplate(t.wheel, { label: parameterLabel(eligible), value: formatLevelValue(eligible, value) })}
+                    autoFocus={editing !== null}
+                    inputRef={(node) => {
+                      if (node === null) fieldInputs.current.delete(key);
+                      else fieldInputs.current.set(key, node);
+                    }}
+                    testID={`levels-input-${row.parameter.id}-${column.position}`}
+                  />
+                </View>
               </View>
             );
           }
@@ -565,24 +582,36 @@ export function RoutineLevelsSheet({
       );
     }
     const passKey = isRef ? null : `pass|${column.id}`;
-    const passEditing = isRef ? null : passEdit?.levelId === column.id ? passEdit : handoff !== null && handoff.key === passKey ? handoff : null;
-    if (!isRef && passEditing !== null) {
+    const passEditing = isRef ? null : passEdit?.levelId === column.id ? passEdit : null;
+    // Constat b : champ du déclenchement préparé, invisible, quand il précède ou suit le champ en saisie.
+    const passStandby = !isRef && passEditing === null && passEditable && passUnit === "SESSION" && passKey !== null && (neighbours.previous === passKey || neighbours.next === passKey);
+    if (!isRef && passKey !== null && (passEditing !== null || passStandby)) {
       return (
         <View key={column.id} style={frame}>
-          <View style={styles.passCell} testID={testID}>
-            <EditableCell
-              mode="cellInteger"
-              displayValue={formatPassValue(draft.nature, column)}
-              editText={passEditing.text}
-              onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
-              onDone={() => {
-                setHandoff((current) => (current?.key === passKey ? null : current));
-                commitPassEdit(column.id);
-              }}
-              accessibilityLabel={passRowLabel()}
-              autoFocus
-              testID={`levels-pass-input-${column.position}`}
-            />
+          <View style={styles.passCell} testID={passEditing !== null ? testID : undefined}>
+            {passStandby ? (
+              <Pressable style={styles.standbyDisplay} onPress={() => openField(passKey)} testID={testID}>
+                <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+                  {formatPassValue(nature, column)}
+                </Text>
+              </Pressable>
+            ) : null}
+            <View style={passStandby ? styles.standbyField : undefined} pointerEvents={passStandby ? "none" : "auto"}>
+              <EditableCell
+                mode="cellInteger"
+                displayValue={formatPassValue(draft.nature, column)}
+                editText={passEditing !== null ? passEditing.text : passEditText(column)}
+                onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
+                onDone={() => commitPassEdit(column.id)}
+                accessibilityLabel={passRowLabel()}
+                autoFocus={passEditing !== null}
+                inputRef={(node) => {
+                  if (node === null) fieldInputs.current.delete(passKey);
+                  else fieldInputs.current.set(passKey, node);
+                }}
+                testID={`levels-pass-input-${column.position}`}
+              />
+            </View>
           </View>
         </View>
       );
@@ -705,14 +734,12 @@ export function RoutineLevelsSheet({
   const openField = (id: string | null) => {
     const field = fields.find((item) => item.id === id);
     if (field === undefined) return;
-    // Constat b : le champ quitté reste monté (focus) jusqu'à ce que le suivant prenne le focus.
-    if (cellEdit !== null) setHandoff({ key: cellEdit.key, text: cellEdit.text });
-    else if (passEdit !== null) setHandoff({ key: `pass|${passEdit.levelId}`, text: passEdit.text });
     if (field.row === null) openPass(field.level);
     else openCell(field.row, field.level);
+    // Constat b : focus donné dans le toucher même au champ préparé (déjà monté) — le clavier reste ouvert.
+    fieldInputs.current.get(field.id)?.focus();
   };
   const closeFields = () => {
-    setHandoff(null);
     if (cellEdit !== null) commitEdit(cellEdit.key);
     if (passEdit !== null) commitPassEdit(passEdit.levelId);
     Keyboard.dismiss();
@@ -1114,6 +1141,8 @@ const styles = StyleSheet.create({
   columnHeader: { height: HEADER_HEIGHT, alignItems: "center", justifyContent: "center", backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
   headerText: { fontFamily: "Inter", fontSize: 13, color: "#4A4A52" },
   headerActive: { fontWeight: "600", color: colors.primary },
+  standbyDisplay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
+  standbyField: { opacity: 0 },
   valueCell: { height: ROW_HEIGHT, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: RULE },
   value: { fontFamily: "Inter", fontSize: 12, textAlign: "center" },
   valueReference: { color: colors.textPrimary },

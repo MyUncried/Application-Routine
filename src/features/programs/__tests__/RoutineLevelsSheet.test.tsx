@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { Button as SwiftUIButton, Image as SwiftUIImage, Menu } from "@expo/ui/swift-ui";
-import { ActionSheetIOS, Alert, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, Alert, StyleSheet, TextInput, View } from "react-native";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
@@ -502,19 +502,21 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-focus-frame").props.style)).toMatchObject({ borderWidth: fieldFocusTokens.frameWidth, borderColor: fieldFocusTokens.frameColor });
   });
 
-  it("constat b (18/12/2026) : Précédent / Suivant dans la colonne d'un palier, puis la colonne suivante ; le champ quitté reste monté jusqu'à sa perte de focus (clavier ouvert) ; la saisie s'applique en passant", async () => {
+  it("constat b (18 et 19/12/2026) : Précédent / Suivant dans la colonne d'un palier, puis la colonne suivante ; champ suivant préparé et focalisé dans le toucher même (clavier ouvert) ; la saisie s'applique en passant", async () => {
     await renderSheet();
     open("levels-cell-p1-2", "levels-input-p1-2");
     typeKeys("levels-input-p1-2", "15");
-    // P2 (actif) : sa seule ligne modifiable est le paramètre ; Suivant passe à la première ligne de P3.
+    // P2 (actif) : sa seule ligne modifiable est le paramètre ; le champ suivant (première ligne de P3) est déjà monté, invisible.
+    const prepared = screen.getByTestId("levels-input-p1-3-input");
+    const instance = screen.UNSAFE_getAllByType(TextInput).find((node) => node.props.testID === "levels-input-p1-3-input")!.instance as { focus: () => void };
+    const focus = jest.spyOn(instance, "focus");
     fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
-    expect(screen.getByTestId("levels-input-p1-3")).toBeTruthy();
-    // Champ quitté encore monté (focus) jusqu'à ce que le suivant prenne le focus ; démonté à sa perte de focus.
+    // Focus donné dans le toucher même, au même champ (pas de remontage) ; le champ quitté reste monté (préparé pour Précédent).
+    expect(focus).toHaveBeenCalled();
+    expect(screen.getByTestId("levels-input-p1-3-input")).toBe(prepared);
     expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
-    // Le nouveau champ prend le focus à son ouverture (Jest n'en émet pas l'événement : envoyé ici).
     fireEvent(screen.getByTestId("levels-input-p1-3-input"), "focus");
     fireEvent(screen.getByTestId("levels-input-p1-2-input"), "blur");
-    expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
     expect(text("levels-cell-p1-2")).toBe("15 ▲");
     // Dernière ligne de P3 : le déclenchement.
     fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
