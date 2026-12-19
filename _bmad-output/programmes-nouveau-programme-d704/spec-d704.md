@@ -50,6 +50,10 @@
 
 Fait : depuis un format, `program-sheet` est présenté en modale transparente avec fondu (`app/_layout.tsx`, options selon le paramètre `format`) ; l'écran du programme est à l'opacité 0 sous la carte, puis apparaît en fondu (`MOTION_FADE_MS`) à la coche (`ScreenFade`). Croix : retour aux formats, inchangé. Ouverture depuis le catalogue (programme existant) : inchangée. Classe B ; annotation ajoutée au patch préparé de D-704 (préparé, non appliqué). Test : `ProgramNew.d704` « recette du 20/12/2026 ». Point de recette 185.
 
+Suite (20/12/2026), recopiée : « Format > renseignement de la modale > création d'un programme libre > ouverture de la modale date > Annuler : on revient sur l'écran des formats. Quand on annule  la modale de date à partir de l'écran du Programme on doit retourner sur le programme, pas sur le format. »
+
+Fait : croix de l'en-tête du format = retour aux formats seulement avant la première coche ; ensuite, `cancelCard` (fermeture et annulation des changements de la carte, comme la carte des dates d'origine). En-tête et lignes de la carte inchangés. Classe B ; patch D-704 complété. Point de recette 187.
+
 ## Synchronisation code / documentation
 
 - **A — Conformité à D-704** (registre, branche de documentation) : page, cartes de format, photos selon la silhouette, carte de création coiffée de la photo, lignes de Cycles avec décharge, « Structure créée », « Partir d'un de mes programmes » (D-696). Programme libre : carte des dates inchangée (D-673, D-701, D-703).

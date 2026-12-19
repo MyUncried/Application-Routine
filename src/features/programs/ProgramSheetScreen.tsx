@@ -1985,7 +1985,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         {cardOpen ? (
             <View style={[styles.card, styles.periodCard]} testID="program-period">
               {creationFormat !== null ? (
-                <ProgramFormatHeader format={creationFormat} onCancel={() => router.back()} onValidate={validateCard} />
+                // Recette du 20/12/2026 (Hermann : « Quand on annule la modale de date à partir de l'écran du Programme on doit retourner sur
+                // le programme, pas sur le format. ») : croix vers les formats seulement à la première ouverture, sur la page des formats.
+                <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} />
               ) : (
                 <ModalHeader
                   title={t.periodCardTitle}
