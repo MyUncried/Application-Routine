@@ -202,6 +202,7 @@ describe("Journal des routines (D-535)", () => {
       endFixed: false,
       painTracking: false,
       phaseTheme,
+      durationUnit: null,
       terminatedAt: null,
       createdAt: "2026-10-01T08:00:00.000Z",
       updatedAt: "2026-10-01T08:00:00.000Z",
@@ -573,7 +574,7 @@ describe("Journal des routines (D-535)", () => {
 describe("D-710 (18/12/2026) — palier retiré de la carte du Journal", () => {
   it("routine rattachée qui a des paliers : ni « Palier X sur Y » ni « Passer au palier suivant » dans le déplié", async () => {
     const a = await sessions.createStructured(input("Alpha"));
-    await new SqliteProgramRepository(database).save({ id: "p-1", name: "Genou", objective: null, startDate: "2030-08-01", endDate: "2030-10-31", endFixed: false, painTracking: false, phaseTheme: "OCEAN", terminatedAt: null, createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" } as Program);
+    await new SqliteProgramRepository(database).save({ id: "p-1", name: "Genou", objective: null, startDate: "2030-08-01", endDate: "2030-10-31", endFixed: false, painTracking: false, phaseTheme: "OCEAN", durationUnit: null, terminatedAt: null, createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" } as Program);
     const routine = await plan({ name: "Avec paliers", startDate: "2030-08-05", programId: "p-1", entries: [entry(a.id, "g1")] });
     const programs = {
       listPrograms: async () => [],

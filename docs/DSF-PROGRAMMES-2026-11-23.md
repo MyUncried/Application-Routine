@@ -16,7 +16,7 @@ Décisions de Hermann du 23/11/2026 (D-577 à D-579, registre, chapitre 07 ; num
 
 Règles :
 - La fin est comprise dans la période : durée en jours ou semaines = début + N − 1 jour (une semaine = 7 jours) ; durée en mois = du même quantième du mois suivant moins un jour (du 15 septembre pendant 3 mois : fin le 14 décembre) ; si le quantième n'existe pas, dernier jour du mois (31 janvier + 1 mois : 28 février).
-- Affichage de la durée (Hermann, 19/12/2026 : « Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui ») : durée choisie en mois et période d'un nombre exact de mois → « 3 mois » ; sinon durée réelle en semaines ou en jours. Le choix de l'unité vaut pendant l'édition (non enregistré avec le programme).
+- Affichage de la durée (Hermann, 19/12/2026 : « Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui ») : durée choisie en mois et période d'un nombre exact de mois → « 3 mois » ; sinon durée réelle en semaines ou en jours. Le choix de l'unité est enregistré avec le programme (Hermann, 19/12/2026 : « Oui ») et retrouvé à la réouverture ; programmes existants : aucun choix, durée réelle. [Choix valable pendant l'édition seulement — remplacé le 19/12/2026.]
 - Changement de mode : la période est conservée. De dates vers durée, elle s'exprime en jours, ou en semaines si le nombre de jours est un multiple de 7.
 - Bornes : la fin ne précède pas le début ; la durée est d'au moins 1.
 - Raccourcir la période : si des créneaux d'une planification dépassent la nouvelle fin, une confirmation indique « N créneaux seront supprimés ».

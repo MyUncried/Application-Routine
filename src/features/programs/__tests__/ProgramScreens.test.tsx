@@ -826,6 +826,24 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(within(screen.getByTestId("program-duration")).queryByText("3 mois")).toBeNull();
   });
 
+  it("Hermann, 19/12/2026 (« Oui ») : l'unité choisie en mois est enregistrée avec le programme — « 3 mois » retrouvé à la réouverture", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-15" });
+    const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-duration");
+    act(() => durationWheel().props.columns[1].onChange(2));
+    act(() => durationWheel().props.columns[0].onChange(3));
+    closePeriod();
+    await flush();
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await programs.getProgram(program.id))?.durationUnit).toBe("MONTH");
+    view.unmount();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(within(screen.getByTestId("program-duration")).getByText("3 mois")).toBeTruthy();
+  });
+
   it("D-543 : raccourcir la période demande « N créneaux seront supprimés » ; Annuler n'enregistre rien, Confirmer enregistre et supprime", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-09-30" });
     const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });

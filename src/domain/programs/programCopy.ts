@@ -140,6 +140,7 @@ export function copyProgram(input: {
     endFixed: source.endFixed,
     painTracking: source.painTracking,
     phaseTheme: draft.phaseTheme,
+    durationUnit: source.durationUnit,
     terminatedAt: null,
     createdAt: at,
     updatedAt: at,

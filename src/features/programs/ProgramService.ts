@@ -287,6 +287,7 @@ export class ProgramService {
           endFixed: false,
           painTracking: false,
           phaseTheme: DEFAULT_PHASE_THEME,
+          durationUnit: null,
           terminatedAt: null,
           createdAt: at,
           updatedAt: at,
@@ -306,6 +307,7 @@ export class ProgramService {
           painTracking: draft.painTracking,
           endFixed: draft.endFixed ?? base.endFixed,
           phaseTheme: draft.phaseTheme ?? base.phaseTheme,
+          durationUnit: draft.durationUnit !== undefined ? draft.durationUnit : base.durationUnit,
           updatedAt: at,
         };
         if (stored !== null) await this.consolidateLevels((await this.routinesOf(stored.id)).map((routine) => routine.id), levels, at);

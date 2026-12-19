@@ -27,6 +27,7 @@ const program = (patch: Partial<Program> = {}): Program => ({
   endFixed: false,
   painTracking: false,
   phaseTheme: "DOUX",
+  durationUnit: null,
   terminatedAt: null,
   createdAt: "t",
   updatedAt: "t",

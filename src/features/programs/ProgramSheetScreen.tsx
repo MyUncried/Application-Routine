@@ -924,7 +924,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (draft.startDate === null) return;
     // Mois gardés à la réouverture tant que la période fait un nombre exact de mois.
     const exactMonths =
-      wheelUnit === "MONTH" && draft.endDate !== null && durationEnd(draft.startDate, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), "MONTH")) === boundedEnd(draft.startDate, draft.endDate);
+      draft.durationUnit === "MONTH" && draft.endDate !== null && durationEnd(draft.startDate, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), "MONTH")) === boundedEnd(draft.startDate, draft.endDate);
     setWheelUnit(exactMonths ? "MONTH" : duration.unit === "WEEK" ? "WEEK" : "DAY");
     setSelectedRow("DURATION");
   };
@@ -1462,8 +1462,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const fixedUnavailable = !(draft.endFixed === true) && hasInsertedRest(current);
   // Hermann, 19/12/2026 (« Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui ») : durée choisie en mois
   // dans la roue et période d'un nombre exact de mois → « 3 mois ». [Durée réelle en semaines ou en jours dans tous les cas — remplacé.]
+  // Unité enregistrée avec le programme (migration 070, « Oui » du 19/12/2026) : retrouvée à la réouverture.
   const exactMonths =
-    wheelUnit === "MONTH" && draft.startDate !== null && draft.endDate !== null
+    draft.durationUnit === "MONTH" && draft.startDate !== null && draft.endDate !== null
       ? durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), "MONTH")
       : null;
   const monthsShown =
@@ -2007,6 +2008,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                         onChange: (value) => {
                           const unit: DurationUnit = WHEEL_UNIT_ORDER[value] ?? "DAY";
                           setWheelUnit(unit);
+                          // Unité enregistrée avec le programme (migration 070, Hermann, 19/12/2026).
+                          update({ durationUnit: unit });
                           if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
                         },
                         accessibilityLabel: fillTemplate(tp.unitAccessibility, { value: unitLabel(wheelUnit, wheelCount) }),
@@ -2394,7 +2397,8 @@ function sameDraft(a: ProgramDraft, b: ProgramDraft): boolean {
     a.endDate === b.endDate &&
     a.painTracking === b.painTracking &&
     (a.endFixed ?? false) === (b.endFixed ?? false) &&
-    (a.phaseTheme ?? DEFAULT_PHASE_THEME) === (b.phaseTheme ?? DEFAULT_PHASE_THEME)
+    (a.phaseTheme ?? DEFAULT_PHASE_THEME) === (b.phaseTheme ?? DEFAULT_PHASE_THEME) &&
+    (a.durationUnit ?? null) === (b.durationUnit ?? null)
   );
 }
 

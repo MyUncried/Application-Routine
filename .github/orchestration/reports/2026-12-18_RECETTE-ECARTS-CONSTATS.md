@@ -181,3 +181,17 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - **Rebond.** « quand tout tient on n'a pas besoin de ce rebond » : rebond iOS désactivé quand le contenu est à sa hauteur minimale ; conservé sinon (`c62b0f339`).
 - **Durée.** « Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui » : « N mois » dans la ligne Durée quand l'unité choisie est le mois et que la période tombe juste (`c62b0f339`). L'unité choisie n'est pas enregistrée avec le programme : question posée à Hermann.
 - **Tests.** ProgramScreens 82/82 (assertions ajoutées pour « 3 mois » et le rebond) ; `tsc` et eslint : aucune erreur.
+
+## Complément du 19/12/2026 (8) — unité de la durée enregistrée avec le programme
+- **Demande.** « Oui » de Hermann : enregistrer l'unité choisie dans la roue de la durée, pour retrouver « 3 mois » à la réouverture.
+- **Modifications.**
+  - Migration 070 : `programs.duration_unit` (`DAY`, `WEEK`, `MONTH` ou `NULL`), idempotente ; `DATABASE_VERSION` passe à 70.
+  - Modèle `Program.durationUnit` et `ProgramDraft.durationUnit`, dépôt SQLite, service (absent = valeur conservée), copie de programme (unité reprise).
+  - Écran : changer d'unité dans la roue met à jour le brouillon et active « Enregistrer » ; l'affichage « N mois » lit l'unité enregistrée.
+  - Documentation : DSF-PROGRAMMES (formulation « pendant l'édition » remplacée) et spec-d703 (classe B).
+- **Données existantes.** `NULL`, donc durée réelle affichée comme avant. Migration couverte par Jest (`migration070.durationUnit.test.ts`), aucun échec.
+- **Tests.** 67 fichiers : migrations, programmes, copie, journal, écran.
+  - 547 tests : 540 réussis au premier passage. Les échecs dus à la migration ont été corrigés : numéro de version attendu, fixture sans unité. Vérification ciblée ensuite : 18/18.
+  - Tests ajoutés : écran (unité enregistrée, « 3 mois » à la réouverture) et migration 070.
+  - `tsc` et eslint : aucune erreur.
+- **Préexistant, hors périmètre.** `ExecutionScreen.suppressionSynthese.test.tsx` : 5 échecs (« end-session-COMPLETED » introuvable). Ils sont reproduits avant cette session : avec ExecutionScreen et EndSessionScreen remis à leur état antérieur à `a63b3efeb`, les 5 tests échouent toujours. Non corrigé, signalé.

@@ -120,8 +120,8 @@ describe("migration 061", () => {
        SELECT 'r', id, 'Genou', '2030-08-05', '08:00', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 't', 'u' FROM users`,
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(69);
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(69);
+    expect(DATABASE_VERSION).toBe(70);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(70);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_levels")).toEqual({ count: 0 });
     expect((await db.getAllAsync<{ name: string }>("PRAGMA table_info(executions)")).some((column) => column.name === "level_id")).toBe(true);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_occurrence_levels")).toEqual({ count: 0 });
@@ -561,7 +561,7 @@ describe("D-705 — mode Par phase : une phase de départ par palier", () => {
     await database.runAsync("UPDATE routine_levels SET phase_id = NULL");
     await database.execAsync("PRAGMA user_version = 66");
     await migrateDatabase(database);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(69);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(70);
     expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "a" }, { id: "L2", phase_id: "b" }, { id: "L3", phase_id: null }]);
     await database.execAsync("PRAGMA user_version = 66");
     await migrateDatabase(database);
@@ -609,7 +609,7 @@ describe("D-708 — chaque palier porte ce qui le déclenche (Hermann, 18/12/202
     await database.runAsync("UPDATE routine_levels SET pass_value = 4, pass_unit = 'DAY' WHERE id = 'L3'");
     await database.execAsync("PRAGMA user_version = 67");
     await migrateDatabase(database);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(69);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(70);
     expect(await database.getAllAsync("SELECT id, pass_value, pass_unit FROM routine_levels ORDER BY position")).toEqual([
       { id: "L1", pass_value: null, pass_unit: "DAY" },
       { id: "L2", pass_value: 5, pass_unit: "DAY" },

@@ -144,6 +144,7 @@ describe("Journal — tri et carte", () => {
       endFixed: false,
       painTracking: false,
       phaseTheme: "OCEAN",
+      durationUnit: null,
       terminatedAt: null,
       createdAt,
       updatedAt: createdAt,

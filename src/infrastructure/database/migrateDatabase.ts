@@ -69,6 +69,7 @@ import { applyMigration065 } from "./migrations/migration065";
 import { applyMigration067 } from "./migrations/migration067";
 import { applyMigration068 } from "./migrations/migration068";
 import { applyMigration069 } from "./migrations/migration069";
+import { applyMigration070 } from "./migrations/migration070";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -638,6 +639,12 @@ export async function migrateDatabase(
     if (pending(68)) {
       await applyMigration069(transaction);
       version = 69;
+    }
+
+    // Unité de la durée d'un programme (Hermann, 19/12/2026) : colonne `programs.duration_unit`. Un échec laisse `user_version` à 69.
+    if (pending(69)) {
+      await applyMigration070(transaction);
+      version = 70;
     }
 
     if (version !== targetVersion) {
