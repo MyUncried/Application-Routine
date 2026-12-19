@@ -1953,47 +1953,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen || structureOpen ? canSaveAtOpen : canSave)} testID="program-save" />
         </SaveFade>
       </PrimaryActionZone>
-      {/* Bouton flottant « + » : ajouter une routine existante, planifier une séance. D-703 (Hermann, 15/12/2026) : « Le bouton flottant
-          est réservé aux routines et aux séances ». [« Ajouter une phase » (D-633) — remplacé : cadre « + » et menu des phases.] */}
-      <FloatingCreateButton
-        variant="plus"
-        accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
-        onPress={() => setMenuOpen(true)}
-        bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
-        hidden={menuOpen}
-        onAnchorChange={setFloatingAnchor}
-        testID="program-floating-create"
-      />
-      {menuOpen ? (
-        <CreateMenu
-          anchor={floatingAnchor}
-          options={[
-            {
-              key: "attach",
-              label: t.attach,
-              icon: "cycle",
-              onPress: () => {
-                setMenuOpen(false);
-                attach();
-              },
-              testID: "program-attach",
-            },
-            {
-              key: "plan",
-              label: t.planSession,
-              icon: "session",
-              onPress: () => {
-                setMenuOpen(false);
-                plan();
-              },
-              testID: "program-plan",
-            },
-          ]}
-          onCancel={() => setMenuOpen(false)}
-          cancelLabel={strings.shared.floatingCreate.closeCreateMenu}
-          cancelTestID="program-create-menu-cancel"
-        />
-      ) : null}
       {/* Durée : roue native à deux colonnes, nombre et unité (jours | semaines) — D-633 ; `@expo/ui`, comme « pendant N » de la
           planification (REWORK06 : primitive native). */}
       {/* Carte unique de la période (D-673, PROG 13c) : Début, Pendant, Fin ; calendrier ou roue sous la ligne choisie ; « Date de
@@ -2446,6 +2405,50 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       <PainConsentDialog visible={consentAsked} onCancel={() => answerConsent(false)} onAllow={() => answerConsent(true)} />
     </ScreenShell>
     </ScreenFade>
+      {/* Recette du 20/12/2026 (constat : « Le bouton flottant a changé ») : bouton « + » et menu Créer hors de l'écran en fondu —
+          le verre natif ne se rend pas sous une opacité animée ; le bouton suit l'apparition de l'écran par son propre fondu. */}
+      {/* Bouton flottant « + » : ajouter une routine existante, planifier une séance. D-703 (Hermann, 15/12/2026) : « Le bouton flottant
+          est réservé aux routines et aux séances ». [« Ajouter une phase » (D-633) — remplacé : cadre « + » et menu des phases.] */}
+      <FloatingCreateButton
+        variant="plus"
+        accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
+        onPress={() => setMenuOpen(true)}
+        bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
+        hidden={menuOpen}
+        faded={!screenShown}
+        onAnchorChange={setFloatingAnchor}
+        testID="program-floating-create"
+      />
+      {menuOpen ? (
+        <CreateMenu
+          anchor={floatingAnchor}
+          options={[
+            {
+              key: "attach",
+              label: t.attach,
+              icon: "cycle",
+              onPress: () => {
+                setMenuOpen(false);
+                attach();
+              },
+              testID: "program-attach",
+            },
+            {
+              key: "plan",
+              label: t.planSession,
+              icon: "session",
+              onPress: () => {
+                setMenuOpen(false);
+                plan();
+              },
+              testID: "program-plan",
+            },
+          ]}
+          onCancel={() => setMenuOpen(false)}
+          cancelLabel={strings.shared.floatingCreate.closeCreateMenu}
+          cancelTestID="program-create-menu-cancel"
+        />
+      ) : null}
     </GestureHandlerRootView>
   );
 }

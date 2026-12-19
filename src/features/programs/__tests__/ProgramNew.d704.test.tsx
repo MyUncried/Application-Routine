@@ -142,6 +142,9 @@ describe("D-704 — carte de création", () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();
     expect(screen.getByTestId("program-screen-fade")).toHaveStyle({ opacity: 0 });
+    // Verre natif du bouton « + » : jamais sous l'opacité animée de l'écran.
+    expect(screen.getByTestId("program-floating-create", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(screen.getByTestId("program-screen-fade")).queryByTestId("program-floating-create", { includeHiddenElements: true })).toBeNull();
     fireEvent.press(screen.getByTestId("program-format-header-validate"));
     await waitFor(() => expect(screen.getByTestId("program-screen-fade")).toHaveStyle({ opacity: 1 }));
   });
