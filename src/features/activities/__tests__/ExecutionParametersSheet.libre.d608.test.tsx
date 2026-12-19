@@ -147,7 +147,7 @@ describe("D-608 (D-573 point 5) — modale de l'exercice libre", () => {
   it("option sélectionnée à droite dans chaque segmenté (Mode, Condition d'arrêt, Séries, Charge, De chaque côté, Cadence)", () => {
     renderFree(params());
     expect(optionOrder("execution-sheet-mode-control")).toEqual(["DURATION", "REPETITIONS"]);
-    expect(optionOrder("execution-sheet-stop-condition-control")).toEqual(["FAILURE", "TARGET"]);
+    // [Condition d'arrêt — ligne retirée le 14/12/2026, D-688 (D-688 provisoire de la branche documentaire).]
     expect(optionOrder("execution-sheet-series-type-control")).toEqual(["VARIABLE", "UNIFORM"]);
     expect(optionOrder("execution-sheet-load-control")).toEqual(["WITH", "WITHOUT"]);
     expect(optionOrder("execution-sheet-side-control")).toEqual(["WITH", "WITHOUT"]);

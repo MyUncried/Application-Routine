@@ -207,4 +207,26 @@ describe("cf2-modifier-mvts (recette du 04/12/2026) — « + Modifier » du form
     await refocus();
     expect(sourceMovementsOf(placed.id)).toEqual(["x"]);
   });
+
+  // Recette iPhone du 19/12/2026 (Hermann, EMOM : « je peux sélectionner des exercices, mais aucun n'apparaît lorsque je valide la
+  // sélection » ; « Le problème apparaît lorsqu'il y a beaucoup de format déjà déployés sur l'écran ») : chaque format déplié reprenait les
+  // mouvements remis ; le premier, qui n'avait pas ouvert la sélection, les perdait.
+  it("plusieurs formats dépliés : les mouvements choisis vont au format qui a ouvert la sélection", async () => {
+    await renderComposition(tabataDraft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    handFormatToComposition("EMOM");
+    await refocus();
+    const placed = structureCircuits(latestDraft!.structure!).at(-1)!;
+    expect(placed.originModel).toBe("EMOM");
+    await act(async () => {
+      fireEvent.press(screen.getAllByTestId("format-movements-link", hidden).at(-1)!);
+    });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/movement-selection", params: { purpose: "format-loop" } });
+    handMovementsToFormat([movement("x", "Burpees"), movement("y", "Squat")], "LOOP");
+    await refocus();
+    expect(sourceMovementsOf(placed.id)).toEqual(["x", "y"]);
+    expect(sourceMovementsOf("ct")).toEqual(["t1", "t2"]);
+  });
 });

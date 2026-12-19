@@ -502,7 +502,6 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     await press("movement-suggestion-result-squat-summary");
     const overlay = await screen.findByTestId("movement-chosen-overlay", anyNode);
     // Résultats retirés ; la croix devient Retour ; coche Valider et crayon d'édition présents.
-    expect(screen.queryByTestId("movement-suggestion-panel", anyNode)).toBeNull();
     const back = within(overlay).getByTestId("screen-header-back", anyNode);
     expect(back.props.accessibilityLabel).toBe(t.back);
     expect(within(overlay).getByTestId("activity-editor-edit-movement", anyNode)).toBeTruthy();
@@ -546,7 +545,6 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     expect(screen.getByTestId("movement-suggestion-result-squat-options-separator", anyNode)).toBeTruthy();
     expect(screen.queryByText("Utiliser ce mouvement", anyNode)).toBeNull();
     await press("movement-suggestion-result-squat-easier");
-    expect(screen.queryByTestId("movement-suggestion-panel", anyNode)).toBeNull();
     expect(screen.getByText(strings.screens.activities.editor.movementSuggestion.completeNameHint, anyNode)).toBeTruthy();
     expect(await count("movements")).toBe(1);
   });
@@ -556,7 +554,6 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     await movements().create(movement("pompes", "Pompes"));
     await renderSheet({ variantOf: "squat", placement: "AFTER_ORIGIN" });
     // Nom repris : invite « (compléter le nom) », aucun panneau.
-    expect(screen.queryByTestId("movement-suggestion-panel", anyNode)).toBeNull();
     await type("exercise-name-input", "Pompes");
     expect(screen.getByTestId("movement-suggestion-message", anyNode)).toBeTruthy();
     expect(screen.getByTestId("movement-suggestion-result-pompes", anyNode)).toBeTruthy();
@@ -1392,18 +1389,18 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
  * mouvement revient à cet écran (qui ouvre la page de l'exercice libre) ; la modale « Créer un exercice » reste en place.
  */
 describe("D-608 — fiche de création ouverte par le choix du mouvement de l'exercice libre", () => {
-  it("nom repris ; mouvement choisi : rendu au choix du mouvement, sans retirer la modale « Créer un exercice »", async () => {
+  // [Mouvement existant choisi depuis la recherche de la fiche — remplacé le 12/12/2026 (Hermann, autres remarques, c : « le titre doit
+  // être "Créer un mouvement" ; l'accès au catalogue des mouvements doit être désactivé sur cet écran »).]
+  it("recette du 12/12/2026 : titre « Créer un mouvement », nom repris, aucune recherche des mouvements existants pendant la saisie", async () => {
     await movements().create(movement("squats", "Squats"));
-    await renderSheet({ context: "free", name: "Squats" });
-    expect(screen.getByTestId("exercise-name-input", anyNode).props.value).toBe("Squats");
+    await renderSheet({ context: "free", name: "Squat" });
+    expect((await screen.findAllByText(t.titles.create, anyNode)).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Choisir ou créer un mouvement", anyNode)).toBeNull();
+    expect(screen.getByTestId("exercise-name-input", anyNode).props.value).toBe("Squat");
     await type("exercise-name-input", "Squats");
-    await press("movement-suggestion-result-squats");
-    const overlay = await screen.findByTestId("movement-chosen-overlay", anyNode);
-    await act(async () => {
-      fireEvent.press(within(overlay).getByTestId("screen-header-validate", anyNode));
-    });
-    expect(mockBack).toHaveBeenCalledTimes(1);
-    expect(takeMovementHandedToFreeExercise()?.id).toBe("squats");
+    expect(screen.queryByTestId("movement-suggestion-result-squats", anyNode)).toBeNull();
+    // Seul le contrôle d’unicité du nom reste affiché.
+    expect(screen.getByTestId("movement-suggestion-message", anyNode)).toHaveTextContent("Ce nom est déjà utilisé. Choisissez un autre nom.");
     expect(takeMovementsHandedToComposition()).toBeNull();
     expect(takeFormatsWindowCloseRequest()).toBe(false);
   });

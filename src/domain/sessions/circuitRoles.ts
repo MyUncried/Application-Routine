@@ -118,6 +118,14 @@ export function isLastAmrapRepetitionsMember(draft: Pick<SessionDraft, "exercise
 export function forTimeDurationRefused(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): boolean {
   const exercise = exerciseById(draft, exerciseId);
   if (exercise === undefined) return false;
+  // Recette du 12/12/2026 (r1212-duree-refusee-sans-message KO, Hermann : « Un seul mouvement : La durée n'est pas grisée ») : For time
+  // ou AMRAP à un seul mouvement (hors Circuit) — ce mouvement est toute la boucle ; en Répétitions (ou en Distance en For time), la
+  // Durée lui est refusée. Un buy-in seul (écran du Format, recette du 15/11/2026) reste libre. [Exercice hors Circuit non concerné —
+  // remplacé.]
+  const key = exercise.format?.key;
+  if ((key === "FOR_TIME" || key === "AMRAP") && circuitOf(layout, exerciseId) === undefined) {
+    return circuitRoleOf(exercise.format, 0) === "TOUR" && fixedLoopMode(key, exercise.executionParameters.mode ?? "REPETITIONS");
+  }
   // AMRAP — réponse de Hermann du 02/12/2026 (« Oui, dans la modale de la composition aussi ») : la Durée est refusée au dernier
   // Exercice de la boucle encore en Répétitions. Pas de signalement d’un AMRAP déjà enregistré tout en Durée (réponse « Non »), donc
   // seul un Exercice encore en Répétitions est concerné.
@@ -137,9 +145,17 @@ export function forTimeDurationRefused(draft: Pick<SessionDraft, "exercises">, l
   const roles = memberRoles(draft, circuit);
   const index = circuit.exercises.indexOf(exerciseId);
   if (roles[index] !== "TOUR") return false;
+  // Recette du 12/12/2026 (r1212-duree-refusee-sans-message KO, Hermann : « Deux mouvements (un en durée, un en distance) : […] un
+  // exercice en distance doit être accepté aussi ») : membre fixe de la boucle For time — Répétitions ou Distance (Hermann, 10/12/2026,
+  // comme `lastRepetitionsLocked`). [Répétitions seules — remplacé.]
   return circuit.exercises.every(
-    (id, at) => id === exerciseId || roles[at] !== "TOUR" || (exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS") !== "REPETITIONS",
+    (id, at) => id === exerciseId || roles[at] !== "TOUR" || !fixedLoopMode("FOR_TIME", exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS"),
   );
+}
+
+/** Membre fixe de la boucle (la longueur du tour ne se calcule pas d'avance) : Répétitions ; en For time, Distance aussi. */
+function fixedLoopMode(key: "FOR_TIME" | "AMRAP", mode: string): boolean {
+  return mode === "REPETITIONS" || (key === "FOR_TIME" && mode === "DISTANCE");
 }
 
 /**

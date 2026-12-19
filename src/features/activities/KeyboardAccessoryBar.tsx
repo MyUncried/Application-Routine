@@ -1,7 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
@@ -57,6 +58,17 @@ const BAR_HEIGHT = 52;
 const BAR_BACKGROUND = "#E1E4E8";
 const BAR_TEXT_COLOR = "#5C4DFF";
 const BAR_FONT_SIZE = 14;
+/** Recette iPhone du 12/12/2026 (iOS 26) : capsules des boutons — fond, contour, fond appuyé (valeurs d'intégration). */
+// Recette du 12/12/2026 (second retour) : liseré blanc du verre.
+const BAR_GLASS_RIM = "rgba(255, 255, 255, 0.85)";
+// Captures iPhone du 12/12/2026 (02:28) : verre parfois non dessiné (« m », « km » sans capsule) — voile translucide sous le verre,
+// pour que la capsule reste visible quand iOS ne dessine pas le verre. « Fermer » : voile bleu KODJO (texte blanc toujours lisible).
+// [0,45 sous le verre — porté à 0,6 le 12/12/2026 (vidéo 02:33), verre retiré : le voile fait seul la capsule translucide.]
+// Hermann, 12/12/2026 : « Fond d'un bouton 75% ; l'ombre à 30% », puis « A. Avec fond du bouton à […] 80% ». [0,6 puis 0,75 — remplacés.]
+const BAR_GLASS_VEIL = "rgba(255, 255, 255, 0.8)";
+const BAR_GLASS_VEIL_PRESSED = "rgba(205, 210, 220, 0.85)";
+const BAR_GLASS_VEIL_TINT_ALPHA = "E6";
+const BAR_GLASS_VEIL_TINT_PRESSED_ALPHA = "A6";
 /**
  * PRE-7 B.3 (B9) : marges latérales de la barre et écart entre deux emplacements — valeurs
  * d'intégration (non tirées de Figma), choisies pour que « ← Précédent » (85,4 en Regular 14)
@@ -65,6 +77,13 @@ const BAR_FONT_SIZE = 14;
  */
 const BAR_SIDE_INSET = 8;
 const BAR_SLOT_GAP = 6;
+// Figma 14479:25882 (« Cadre — Distance ») : zone du libellé ~70 pt, marge de 4 pt autour et entre les cadres d'unité.
+const DISTANCE_LABEL_WIDTH = 70;
+const DISTANCE_UNIT_MARGIN = 4;
+const DISTANCE_UNIT_IDLE_FILL = "rgba(92, 77, 255, 0.08)";
+const DISTANCE_UNIT_IDLE_BORDER = "rgba(92, 77, 255, 0.35)";
+// Cadre d'unité plus bas qu'un bouton (36 − 2 × 4 = 28 pt) : zone de toucher étendue jusqu'au bord de la barre.
+const DISTANCE_UNIT_HIT_SLOP = { top: 12, bottom: 12, left: 2, right: 2 } as const;
 /** PRE-7 B.3 (B9) : nombre d'emplacements de la barre (D-434 : À l'échec, Précédent, Suivant, Fermer). */
 const BAR_SLOT_COUNT = 4;
 /** PRE-7 B.3 (B9) : marge verticale de la barre ; recette du 29/10/2026 : 8, boutons de 36 dans la ligne de 52. */
@@ -140,6 +159,81 @@ export const KeyboardAccessoryContext = createContext<KeyboardAccessorySource | 
 const KeyboardBarCopyContext = createContext(false);
 
 /**
+ * Essai A′ du 11/12/2026 (Hermann : « une barre qui se fond totalement dans le clavier » ; « faisons un test avec A' ») — sous iOS 26,
+ * le clavier est un panneau de verre arrondi, décollé des bords : la bande grise opaque de toute la largeur laissait deux vides à ses
+ * coins et n'en avait pas le rendu. Barre RATTACHÉE (`InputAccessoryView`) seulement : fond transparent, chaque bouton posé sur le verre
+ * natif d'iOS (`GlassView` d'`expo-glass-effect`, déjà dans la build), en capsule ; « Fermer » en verre teinté bleu KODJO. Mécanisme,
+ * emplacements, appuis courts et longs, animations et accessibilité inchangés. Sans Liquid Glass (iOS < 26, module absent) : barre
+ * grise inchangée. À juger sur iPhone (iOS peut garder un fond plein derrière une barre transparente).
+ *
+ * Recette iPhone du 12/12/2026 (Hermann : « quand on appui sur un bouton quelqu'un soit, tous les autres boutons flashent, or seul le
+ * bouton appuyé devrait flasher » ; « "km" n'a pas de cadre » ; « sur fond clair on ne voit que difficilement les boutons, est-il possible
+ * de marquer un peu plus les contours des boutons, ou le fond ? » ; « il manque la petite coche sur le bouton de l'unité de distance ») :
+ * le verre natif est retiré des boutons. Cause établie par lecture des sources natives : React Native recharge la barre rattachée
+ * (`reloadInputViews`) à chaque mise à jour du champ en saisie (`RCTTextInputComponentView`, `setDefaultInputAccessoryView`), et
+ * `GlassView` réinitialise son effet à chaque retour dans la fenêtre (`expo-glass-effect`, `didMoveToWindow` / `layoutSubviews`) : tous
+ * les boutons se redessinaient, certains sans leur verre. Boutons en capsule claire, contour marqué et ombre légère ; seul le bouton
+ * appuyé s'assombrit ; « Fermer » bleu KODJO ; triangle de l'appui long ramené dans la capsule (il était rogné par son arrondi). Barre
+ * toujours transparente, rattachée. [Verre natif `GlassView` par bouton (essai A′ du 11/12/2026) — remplacé.]
+ *
+ * [Capsules claires opaques remplacées le 12/12/2026 (second retour de Hermann : « Ca manque un peu d'élégance car il n'y a à la fois
+ * plus aucun effet glass / aucune transparence, et des bords trop marqués. Reviens sur le format initial, avec liseré blanc je crois,
+ * mais avec une légère ombre ») : retour au verre natif `GlassView` par bouton (« Fermer » teinté bleu KODJO), bordé d'un liseré blanc
+ * fin et d'une ombre légère ; le liseré garde un cadre visible à chaque bouton même pendant un redessin du verre. Le triangle de
+ * l'appui long reste dans la capsule. Le redessin du verre au rechargement de la barre (cause ci-dessus) n'est pas supprimé.]
+ * Captures iPhone du 12/12/2026 (02:28, liste des unités) : « m » et « km » sans capsule, leur verre non dessiné (seule l'ombre
+ * visible, liseré blanc invisible sur fond clair) — voile translucide sous le verre (blanc ; bleu KODJO pour « Fermer ») et ombre un
+ * peu plus nette : la capsule reste visible, que le verre soit dessiné ou non.
+ */
+function keyboardGlassAvailable(): boolean {
+  if (Platform.OS !== "ios") return false;
+  try {
+    return isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Bouton de la barre quand `glass` (iOS 26) : capsule translucide (voile blanc semi-transparent), liseré blanc fin, ombre légère ; sinon
+ * inchangé. `tint` : capsule de cette couleur, légèrement translucide (« Fermer »). Seul le bouton appuyé change d'aspect.
+ *
+ * Vidéo iPhone de Hermann du 12/12/2026, 02:33 (« Cette vidéo montrer un défaut, c'est flash dans tous les sens... ») : à chaque
+ * changement de la barre (liste des unités, choix, appui long, retour), tous les boutons en verre natif passent au gris foncé puis se
+ * redessinent. Deux causes : React Native recharge la barre rattachée à chaque mise à jour du champ (`reloadInputViews`) et `GlassView`
+ * réinitialise alors son effet ; les fondus de la barre (règle des fondus, 06/12/2026) posent une opacité intermédiaire sur les parents
+ * du verre, qu'Apple déconseille (UIVisualEffectView). Le verre natif est retiré des boutons : capsule translucide dessinée par React
+ * Native, stable pendant rechargements et fondus. [Verre natif `GlassView` par bouton, liseré blanc et ombre (12/12/2026) — remplacé.]
+ *
+ * Question de Hermann du 12/12/2026 (« Pourquoi les boutons m et km disparaissent complètement ? Mais pourtant Répétition et Durée se
+ * voient bien ») : bouton désactivé — la capsule reste entière, seul son contenu est atténué.
+ */
+function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
+  if (!glass) return <Pressable {...rest} style={style}>{children}</Pressable>;
+  const { opacity, ...capsuleStyle } = StyleSheet.flatten(style as StyleProp<ViewStyle>) ?? {};
+  const dimmed = typeof opacity === "number" && opacity > 0 && opacity < 1;
+  return (
+    <Pressable
+      {...rest}
+      style={({ pressed }) => [
+        dimmed ? capsuleStyle : (style as object),
+        styles.buttonGlass,
+        tint !== undefined ? { backgroundColor: `${tint}${pressed ? BAR_GLASS_VEIL_TINT_PRESSED_ALPHA : BAR_GLASS_VEIL_TINT_ALPHA}` } : pressed ? styles.buttonGlassPressed : null,
+      ]}
+    >
+      <View pointerEvents="none" style={styles.glassRim} />
+      {dimmed ? (
+        <View pointerEvents="none" style={[styles.glassContent, { opacity }]}>
+          {children}
+        </View>
+      ) : (
+        children
+      )}
+    </Pressable>
+  );
+}
+
+/**
  * Identifiant `inputAccessoryViewID` à poser sur le `TextInput` du champ et barre native à rendre JUSTE APRÈS lui (même parent).
  * Hors iOS, hors hôte (`KeyboardAccessoryContext` absent) ou champ texte sans `withText` : rien (`undefined`, `null`).
  */
@@ -150,7 +244,7 @@ export function useAttachedKeyboardBar(active: boolean, text = false): { readonl
   return {
     id,
     accessory: (
-      <InputAccessoryView key={id} nativeID={id} backgroundColor={BAR_BACKGROUND}>
+      <InputAccessoryView key={id} nativeID={id} backgroundColor={keyboardGlassAvailable() ? "transparent" : BAR_BACKGROUND}>
         <View accessibilityElementsHidden={!active} importantForAccessibility={active ? "auto" : "no-hide-descendants"}>
           <KeyboardBarCopyContext.Provider value={!active}>{source.bar}</KeyboardBarCopyContext.Provider>
         </View>
@@ -194,6 +288,7 @@ export function KeyboardAccessoryBar({
   sign = null,
   option = null,
   distanceUnit = null,
+  unitMenu = null,
   animated = false,
   attached = false,
 }: {
@@ -222,6 +317,21 @@ export function KeyboardAccessoryBar({
      * choix du système, avec retour haptique ; petit triangle dans le coin inférieur droit du bouton. [Menu de toutes les unités (m, km,
      * ft, yd, mi) — remplacé.]
      */
+    readonly systems?: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly onSelect: () => void }[];
+  } | null;
+  /**
+   * Recette du 11/12/2026 (Hermann, autres remarques, b) — barre de saisie des objectifs (formats et exercice libre) : « 1. L'unité ;
+   * 2. "à l'échec" : seulement si c'est permis pour le format ; 3. Les flèches ; 4. Le bouton "Fermer" ». Un appui court sur le bouton
+   * d'unité affiche la liste des unités sur 4 boutons de même taille (m / km, ou yd / mi, puis Répétitions et Durée) ; flèches, « Fermer »
+   * et « à l'échec » masqués ; l'unité courante sélectionnée ; un appui change l'unité, referme la liste et rétablit la barre. Appui long
+   * (Distance sélectionnée) : choix du système, inchangé (`systems`). [Toucher : bascule m ↔ km ; barre Répétitions | Durée — remplacés.]
+   */
+  unitMenu?: {
+    /** Liste ouverte d'emblée (ligne sans unité). */
+    readonly open?: boolean;
+    readonly label: string;
+    readonly accessibilityLabel: string;
+    readonly choices: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly enabled: boolean; readonly onPick: () => void }[];
     readonly systems?: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly onSelect: () => void }[];
   } | null;
   /** Barre des tableaux de Formats : quatre emplacements fixes, apparitions, disparitions et déplacements en fondu lent. */
@@ -257,6 +367,8 @@ export function KeyboardAccessoryBar({
   // Copie d'un champ inactif (barre rattachée) : aucun identifiant de test.
   const copy = useContext(KeyboardBarCopyContext);
   const tid = (id: string) => (copy ? undefined : id);
+  // Essai A′ (11/12/2026), recette du 12/12/2026 : barre rattachée sous iOS 26 — transparente, boutons en capsule.
+  const [glass] = useState(() => attached && keyboardGlassAvailable());
   const frameDuration = keyboardFrame?.duration ?? 0;
   const lift = attached || keyboardFrame === undefined ? 0 : keyboardBarLift(keyboardFrame, containerBottom ?? 0);
   // Première montée : la barre part de sous le bas de sa zone, comme une barre native.
@@ -279,7 +391,11 @@ export function KeyboardAccessoryBar({
   const [barWidth, setBarWidth] = useState(0);
   // Recette du 08/12/2026 : choix du système de distance ouvert par un appui long sur le bouton d'unité.
   const [systemPicking, setSystemPicking] = useState(false);
-  if (systemPicking && distanceUnit?.systems === undefined) setSystemPicking(false);
+  const systemSource = unitMenu?.systems ?? distanceUnit?.systems;
+  if (systemPicking && systemSource === undefined) setSystemPicking(false);
+  // Recette du 11/12/2026 (autres remarques, b) : liste des unités ouverte par un appui court sur le bouton d'unité.
+  const [unitListOpen, setUnitListOpen] = useState(false);
+  if (unitListOpen && unitMenu === null) setUnitListOpen(false);
 
   // Barre des tableaux de Formats (`animated`) — Hermann, 04/11/2026 : « Appuyer sur Suivant / Précédent fait apparaître ou
   // disparaître l'unité choisie, active / désactive le bouton Précédent / Suivant. Toutes ces apparitions / disparitions,
@@ -341,20 +457,22 @@ export function KeyboardAccessoryBar({
     testID: string,
     options: { readonly selected?: boolean; readonly primary?: boolean } = {},
   ) => (
-    <Pressable
+    <BarPressable
+        glass={glass}
       onPress={onPress}
       disabled={!enabled}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityState={options.selected === undefined ? { disabled: !enabled } : { disabled: !enabled, selected: options.selected }}
       hitSlop={BAR_BUTTON_HIT_SLOP}
+      tint={glass && options.primary ? colors.primary : undefined}
       style={[styles.slot, styles.button, options.primary ? styles.buttonPrimary : null, enabled ? null : styles.disabled]}
       testID={tid(testID)}
     >
       <Text style={[styles.label, options.selected ? styles.labelSelected : null, options.primary ? styles.labelPrimary : null]}>
         {label}
       </Text>
-    </Pressable>
+    </BarPressable>
   );
   /*
    * Décision de Hermann du 07/12/2026 (lot 1 Distance / GPS) : « remplacer « ← Précédent » et « Suivant → » par les deux chevrons d'iOS,
@@ -364,7 +482,8 @@ export function KeyboardAccessoryBar({
    */
   const chevronWidth = Math.max(0, (slotWidth - BAR_CHEVRON_GAP) / 2);
   const chevron = (direction: "up" | "down", enabled: boolean, onPress: () => void, testID: string, spoken: string, animatedLayout: boolean) => (
-    <Pressable
+    <BarPressable
+        glass={glass}
       onPress={onPress}
       disabled={!enabled}
       accessibilityRole="button"
@@ -375,7 +494,7 @@ export function KeyboardAccessoryBar({
       testID={tid(testID)}
     >
       <KodjoIcon name={direction === "up" ? "control-chevron-up" : "control-chevron-down"} tintColor={BAR_TEXT_COLOR} />
-    </Pressable>
+    </BarPressable>
   );
   /*
    * Bouton d'unité de la distance (changement validé par Hermann le 08/12/2026) : toucher → bascule entre les deux unités du Profil ;
@@ -384,10 +503,10 @@ export function KeyboardAccessoryBar({
    * (vue SwiftUI dans l'`InputAccessoryView`) ; repli sur la feuille d'actions native (`ActionSheetIOS`), comme AD-17 pour les Médias.]
    */
   // Choix du système : panneau posé sur la barre (dans l'`InputAccessoryView`, sans nouvelle fenêtre : le clavier reste affiché).
-  const systemChoices = distanceUnit?.systems;
+  const systemChoices = systemSource;
   const systemPanel =
     systemPicking && systemChoices !== undefined ? (
-      <Fade style={styles.systemPanel} testID={tid("keyboard-distance-systems")}>
+      <Fade style={[styles.systemPanel, glass ? styles.barGlass : null]} testID={tid("keyboard-distance-systems")}>
         {systemChoices.map((choice) =>
           button(choice.label, choice.label, true, () => {
             setSystemPicking(false);
@@ -407,7 +526,8 @@ export function KeyboardAccessoryBar({
           }
         : undefined;
     return (
-      <Pressable
+      <BarPressable
+        glass={glass}
         onPress={distanceUnit.onPress}
         onLongPress={openMenu}
         accessibilityRole="button"
@@ -418,10 +538,101 @@ export function KeyboardAccessoryBar({
         testID={tid("keyboard-distance-unit")}
       >
         <Text style={[styles.label, styles.labelSelected]}>{distanceUnit.label}</Text>
-        {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
-      </Pressable>
+        {menu !== undefined ? <View pointerEvents="none" style={[styles.menuTriangle, glass ? styles.menuTriangleCapsule : null]} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+      </BarPressable>
     );
   };
+  const unitMenuControl = (fill: boolean) => {
+    if (unitMenu === null) return null;
+    const menu = unitMenu.systems;
+    return (
+      <BarPressable
+        glass={glass}
+        onPress={() => setUnitListOpen(true)}
+        onLongPress={
+          menu !== undefined
+            ? () => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setSystemPicking(true);
+              }
+            : undefined
+        }
+        accessibilityRole="button"
+        accessibilityLabel={unitMenu.accessibilityLabel}
+        accessibilityState={{ selected: true }}
+        hitSlop={BAR_BUTTON_HIT_SLOP}
+        style={[fill ? styles.unitButton : styles.slot, styles.button]}
+        testID={tid("keyboard-unit")}
+      >
+        <Text style={[styles.label, styles.labelSelected]} numberOfLines={1} adjustsFontSizeToFit>
+          {unitMenu.label}
+        </Text>
+        {menu !== undefined ? <View pointerEvents="none" style={[styles.menuTriangle, glass ? styles.menuTriangleCapsule : null]} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+      </BarPressable>
+    );
+  };
+  /*
+   * Figma 14479:25882 (« Distance : clavier numérique, liste des unités », cadre « Cadre — Distance ») — demande de Hermann du 12/12/2026 :
+   * « Le bouton « Distance » est un cadre unique en glass flottant (même style que « Répétitions » et « Durée »), de la largeur de deux de
+   * ces boutons, y compris l'écart entre eux, et de leur hauteur » ; libellé « Distance » (~70 pt) puis les deux unités du système
+   * courant, cadres arrondis de même taille, marge de 4 pt en haut, en bas, à droite et entre eux ; sélectionnée : fond blanc, texte en
+   * gras ; non sélectionnée : fond bleu à 8 %, fin contour bleu à 35 %, toujours visible. Appui sur une unité : la choisit ; appui sur le
+   * libellé : rien. Les unités proposées sont celles fournies par l'écran (système courant), inchangées. [Deux boutons « m » et « km »
+   * de la largeur des autres — remplacés.]
+   */
+  const distanceChoices = unitMenu?.choices.filter((choice) => choice.key !== "REPETITIONS" && choice.key !== "DURATION") ?? [];
+  const pickUnit = (choice: { readonly onPick: () => void }) => () => {
+    setUnitListOpen(false);
+    choice.onPick();
+  };
+  /*
+   * Hermann, 12/12/2026 : « En terme de proportion, Répétition et Durée doivent prendre la place d'un bouton chacun, Distance doit prendre
+   * la place de deux boutons. Tu as mal proportionné les boutons » — trois emplacements sans rembourrage (base flexible respectée) :
+   * Répétitions et Durée, base 0 et une part chacun ; Distance, base d'un écart et deux parts, soit exactement deux emplacements et
+   * leur écart, sans mesure. [Largeurs tirées de la largeur mesurée de la barre (12/12/2026) — remplacées : vidéo iPhone de 03:18, liste
+   * écrasée à gauche, la mesure de la barre rattachée au clavier étant fausse ; base flexible posée sur des boutons à rembourrage — remplacée.]
+   */
+  const unitList =
+    (unitListOpen || unitMenu?.open === true) && unitMenu !== null ? (
+      <Fade style={styles.unitList} testID={tid("keyboard-unit-list")}>
+        {distanceChoices.length > 0 ? (
+          <View style={styles.distanceCell} testID={tid("keyboard-unit-cell-distance")}>
+          <View style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame]} testID={tid("keyboard-unit-distance")}>
+            {glass ? <View pointerEvents="none" style={styles.glassRim} /> : null}
+            <View style={styles.distanceLabelZone} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit testID={tid("keyboard-unit-distance-label")}>
+                {labels.distance}
+              </Text>
+            </View>
+            {distanceChoices.map((choice) => (
+              <Pressable
+                key={choice.key}
+                onPress={pickUnit(choice)}
+                disabled={!choice.enabled}
+                accessibilityRole="button"
+                accessibilityLabel={`${labels.distance}, ${choice.label}`}
+                accessibilityState={{ disabled: !choice.enabled, selected: choice.selected }}
+                hitSlop={DISTANCE_UNIT_HIT_SLOP}
+                style={[styles.distanceUnit, choice.selected ? styles.distanceUnitSelected : styles.distanceUnitIdle]}
+                testID={tid(`keyboard-unit-choice-${choice.key}`)}
+              >
+                <Text style={[styles.label, choice.selected ? styles.labelSelected : null, choice.enabled ? null : styles.disabled]} numberOfLines={1}>
+                  {choice.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          </View>
+        ) : null}
+        {unitMenu.choices
+          .filter((choice) => choice.key === "REPETITIONS" || choice.key === "DURATION")
+          .map((choice) => (
+            <View key={choice.key} style={styles.unitListCell} testID={tid(`keyboard-unit-cell-${choice.key}`)}>
+              {button(choice.label, choice.label, choice.enabled, pickUnit(choice), `keyboard-unit-choice-${choice.key}`, { selected: choice.selected })}
+            </View>
+          ))}
+      </Fade>
+    ) : null;
   const emptySlot = (testID: string) => (
     <View style={styles.slot} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={tid(testID)} />
   );
@@ -433,17 +644,43 @@ export function KeyboardAccessoryBar({
       testID={tid("execution-sheet-keyboard-bar-host")}
     >
       <View
-        style={styles.bar}
+        style={[styles.bar, glass ? styles.barGlass : null]}
         onLayout={(event) => {
           const { width } = event.nativeEvent.layout;
           setBarWidth((current) => (current === width ? current : width));
         }}
         testID={tid("execution-sheet-keyboard-bar")}
       >
+        {unitList}
+        {/* Liste ouverte : la barre habituelle reste montée (animations natives), masquée. */}
+        <View
+          style={[styles.barContent, unitList !== null || (glass && systemPanel !== null) ? styles.barContentHidden : null]}
+          accessibilityElementsHidden={unitList !== null}
+          importantForAccessibility={unitList !== null ? "no-hide-descendants" : "auto"}
+          testID={tid("keyboard-bar-content")}
+        >
+        {/*
+          Hermann, 12/12/2026 : « Il faut que l'emplacement des flèches soit toujours aligné à gauche, puis les autres boutons dans
+          l'ordre actuels » — flèches dans le 1er emplacement, puis unité, « À l'échec » (ou emplacements réservés) et « Fermer », dans
+          l'ordre précédent. [Flèches au 3e emplacement (D-684 (1), 07/12/2026) — remplacé.]
+        */}
+        {animated ? null : (
+          <View style={[styles.slot, styles.chevronPair]}>
+            {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, false)}
+            {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, false)}
+          </View>
+        )}
         {animated ? (
           // Quatre emplacements fixes ; unités, ± et flèches apparaissent, disparaissent et se déplacent en fondu lent.
           <View style={styles.unitsRow} testID={tid("keyboard-units")}>
-            <Animated.View pointerEvents={hasUnits ? "box-none" : "none"} style={[styles.layer, { opacity: anim.units }]} accessibilityElementsHidden={!hasUnits} importantForAccessibility={hasUnits ? "auto" : "no-hide-descendants"}>
+            {/* Flèches en tête, aussi dans l'ordre de lecture (VoiceOver) : 1er emplacement. */}
+            <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 0, opacity: anim.previous }]}>
+              {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, true)}
+            </Animated.View>
+            <Animated.View pointerEvents={canNext && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: chevronWidth + BAR_CHEVRON_GAP, opacity: anim.next }]}>
+              {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, true)}
+            </Animated.View>
+            <Animated.View pointerEvents={hasUnits ? "box-none" : "none"} style={[styles.layer, { left: step, opacity: anim.units }]} accessibilityElementsHidden={!hasUnits} importantForAccessibility={hasUnits ? "auto" : "no-hide-descendants"}>
               {(["REPETITIONS", "DURATION"] as const).map((mode) => {
                 const isCurrent = shownCurrent === mode;
                 const picking = units?.picking ?? false;
@@ -459,7 +696,8 @@ export function KeyboardAccessoryBar({
                       { width: slotWidth, zIndex: isCurrent ? 2 : 1, opacity: anim[mode].opacity, transform: [{ translateX: Animated.multiply(anim[mode].x, step) }] },
                     ]}
                   >
-                    <Pressable
+                    <BarPressable
+        glass={glass}
                       onPress={() => {
                         if (units === null) return;
                         if (isCurrent && !units.picking) units.onReopen();
@@ -474,13 +712,14 @@ export function KeyboardAccessoryBar({
                       testID={tid(mode === "DURATION" ? "keyboard-unit-duration" : "keyboard-unit-repetitions")}
                     >
                       <Text style={[styles.label, isCurrent ? styles.labelSelected : null]}>{label}</Text>
-                    </Pressable>
+                    </BarPressable>
                   </Animated.View>
                 );
               })}
             </Animated.View>
-            <Animated.View pointerEvents={hasSign ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, opacity: anim.sign }]} accessibilityElementsHidden={!hasSign} importantForAccessibility={hasSign ? "auto" : "no-hide-descendants"}>
-              <Pressable
+            <Animated.View pointerEvents={hasSign ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, left: step, opacity: anim.sign }]} accessibilityElementsHidden={!hasSign} importantForAccessibility={hasSign ? "auto" : "no-hide-descendants"}>
+              <BarPressable
+        glass={glass}
                 onPress={() => sign?.onPress()}
                 disabled={!hasSign}
                 accessibilityRole="button"
@@ -500,28 +739,25 @@ export function KeyboardAccessoryBar({
                   </View>
                   <View style={[styles.signMinus, shownNegative ? null : styles.signPartOff]} testID="keyboard-sign-minus" />
                 </View>
-              </Pressable>
+              </BarPressable>
             </Animated.View>
+            {unitMenu !== null ? <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>{unitMenuControl(true)}</View> : null}
             {option !== null && !hasUnits && !hasSign ? (
-              <View style={[styles.unitSlot, { width: slotWidth }]}>
+              <View style={[styles.unitSlot, { width: slotWidth, left: unitMenu !== null ? 2 * step : step }]}>
                 {button(option.label, option.label, true, option.onPress, option.testID, { selected: option.selected })}
               </View>
             ) : null}
-            {distanceUnit !== null && !hasUnits ? (
-              <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>
+            {distanceUnit !== null && !hasUnits && unitMenu === null ? (
+              <View style={[styles.unitSlot, { width: slotWidth, left: 2 * step }]}>
                 {distanceUnitControl(true)}
               </View>
             ) : null}
-            <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step, opacity: anim.previous }]}>
-              {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, true)}
-            </Animated.View>
-            <Animated.View pointerEvents={canNext && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step + chevronWidth + BAR_CHEVRON_GAP, opacity: anim.next }]}>
-              {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, true)}
-            </Animated.View>
             <View style={[styles.unitSlot, { width: slotWidth, left: 3 * step }]}>
               {button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
             </View>
           </View>
+        ) : unitMenu !== null ? (
+          unitMenuControl(false)
         ) : failure === null ? (
           // B9 (arbitrage A4) : emplacement réservé, vide et non accessible.
           <View
@@ -539,16 +775,15 @@ export function KeyboardAccessoryBar({
         )}
         {animated
           ? null
-          : distanceUnit !== null
-            ? distanceUnitControl(false)
-            : emptySlot("execution-sheet-keyboard-unit-slot")}
-        {animated ? null : (
-          <View style={[styles.slot, styles.chevronPair]}>
-            {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, false)}
-            {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, false)}
-          </View>
-        )}
+          : unitMenu !== null
+            ? failure === null
+              ? emptySlot("execution-sheet-keyboard-failure-slot")
+              : button(labels.failure, labels.failure, true, failure.onPress, "execution-sheet-keyboard-failure", { selected: failure.selected })
+            : distanceUnit !== null
+              ? distanceUnitControl(false)
+              : emptySlot("execution-sheet-keyboard-unit-slot")}
         {animated ? null : button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
+        </View>
         {systemPanel}
       </View>
     </Animated.View>
@@ -589,6 +824,48 @@ const styles = StyleSheet.create({
     borderRadius: BAR_BUTTON_RADIUS,
     backgroundColor: colors.background,
   },
+  // Essai A′ : barre et panneau transparents (iOS 26).
+  barGlass: {
+    backgroundColor: "transparent",
+  },
+  // Vidéo du 12/12/2026 (02:33) : capsule translucide sans verre natif, liseré blanc, ombre légère (pas d'overflow : ombre non rognée).
+  buttonGlass: {
+    backgroundColor: BAR_GLASS_VEIL,
+    borderRadius: BAR_BUTTON_HEIGHT / 2,
+    shadowColor: "#000000",
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  buttonGlassPressed: {
+    backgroundColor: BAR_GLASS_VEIL_PRESSED,
+  },
+  // Contenu d'un bouton atténué (désactivé), sur toute la capsule : seul le contenu porte l'atténuation, pas le verre.
+  glassContent: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Liseré blanc fin, au-dessus du verre.
+  glassRim: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: BAR_BUTTON_HEIGHT / 2,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: BAR_GLASS_RIM,
+  },
+  // Triangle de l'appui long dans une capsule : ramené à l'intérieur de son arrondi.
+  menuTriangleCapsule: {
+    right: BAR_BUTTON_HEIGHT / 4,
+    bottom: 5,
+  },
   // B9 : Fermer bleu KODJO, texte blanc.
   buttonPrimary: {
     backgroundColor: colors.primary,
@@ -623,6 +900,75 @@ const styles = StyleSheet.create({
     paddingHorizontal: BAR_SIDE_INSET,
     paddingVertical: BAR_VERTICAL_INSET,
     backgroundColor: BAR_BACKGROUND,
+  },
+  // Contenu habituel de la barre (mêmes règles que la barre elle-même).
+  barContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: BAR_SLOT_GAP,
+  },
+  barContentHidden: {
+    display: "none",
+  },
+  // Recette du 11/12/2026 (autres remarques, b) : liste des unités, 4 boutons de même taille sur toute la largeur de la barre.
+  unitList: {
+    flex: 1,
+    flexDirection: "row",
+    gap: BAR_SLOT_GAP,
+  },
+  // Figma 14479:25882 : cadre « Distance » de la largeur de deux emplacements et de l'écart entre eux (base = un écart, croissance 2).
+  // Emplacement du cadre « Distance » : base d'un écart, deux parts (deux emplacements et leur écart) ; aucun rembourrage.
+  distanceCell: {
+    flexGrow: 2,
+    flexShrink: 1,
+    flexBasis: BAR_SLOT_GAP,
+    flexDirection: "row",
+  },
+  distanceFrame: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minHeight: BAR_BUTTON_HEIGHT,
+    flexDirection: "row",
+    alignItems: "stretch",
+    justifyContent: "flex-start",
+    paddingHorizontal: 0,
+    paddingVertical: DISTANCE_UNIT_MARGIN,
+    paddingRight: DISTANCE_UNIT_MARGIN,
+    gap: DISTANCE_UNIT_MARGIN,
+  },
+  // Emplacement de Répétitions / Durée dans la liste : un emplacement de la barre (le bouton le remplit).
+  unitListCell: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    flexDirection: "row",
+  },
+  distanceLabelZone: {
+    width: DISTANCE_LABEL_WIDTH,
+    flexShrink: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  distanceUnit: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: (BAR_BUTTON_HEIGHT - 2 * DISTANCE_UNIT_MARGIN) / 2,
+    borderWidth: 1,
+  },
+  // Sélectionnée : fond blanc (texte en gras par `labelSelected`).
+  distanceUnitSelected: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#FFFFFF",
+  },
+  // Non sélectionnée : fond bleu à 8 %, contour bleu à 35 % — visible sur tout fond, blanc compris.
+  distanceUnitIdle: {
+    backgroundColor: DISTANCE_UNIT_IDLE_FILL,
+    borderColor: DISTANCE_UNIT_IDLE_BORDER,
   },
   // Triangle indicateur du menu (coin inférieur droit du bouton d'unité), 5 × 5.
   menuTriangle: {

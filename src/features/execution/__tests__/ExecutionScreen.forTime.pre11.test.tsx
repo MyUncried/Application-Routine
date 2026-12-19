@@ -180,7 +180,8 @@ describe("PRE-11 T1 — For time à l'écran", () => {
  * Cas de Hermann : For time d'un exercice, deux séries, une pause entre les séries.
  */
 describe("PRE-11 — For time, corrections 3 et 4", () => {
-  const twoSeries = () => repetitionParameters(10, 2, 20);
+  // [Pause de 20 s entre les deux séries — passée à 0 le 10/12/2026 : la « Pause entre les séries » est de nouveau jouée en For time.]
+  const twoSeries = () => repetitionParameters(10, 2, 0);
   async function started(parameters = twoSeries(), capSeconds: number | null = null) {
     const context = await setup(parameters, capSeconds);
     await act(async () => {
@@ -322,7 +323,7 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
   // Seconde recette du 17/11/2026 : plus de pause dans un For time — l'anneau reste d'une couleur. [Portion orange de la pause — remplacé ;
   // le calcul des portions reste couvert par le test suivant.]
   it("(4a) sans pause : l'anneau reste bleu d'une série à l'autre ; minute révolue : tout au gris", async () => {
-    const { at, service } = await started(repetitionParameters(10, 2, 30));
+    const { at, service } = await started(repetitionParameters(10, 2, 0));
     const segments = () => {
       const projection = service.project()!;
       const timer = projection.timer as { elapsedMs: number };

@@ -185,7 +185,9 @@ describe("Récupération entre les blocs (07/12/2026) — format déplié en pla
     await openInComposition(draft, cardId);
     const rows = parameterRowIds();
     expect(rows.at(-1)).toBe("format-row-blockRecoverySeconds");
-    expect(within(screen.getByTestId("format-row-blockRecoverySeconds", hidden)).getByText(t.rows.blockRecovery, hidden)).toBeTruthy();
+    // [« Récupération » pour tous — remplacé le 10/12/2026 (D-674, Hermann : Figma) : Tabata, 30/30, HIIT dépliés, « Récupération après l’exercice ».]
+    const label = key === "TABATA" || key === "INTERVALS_30_30" || key === "HIIT" ? t.rows.recoveryAfterExercise : t.rows.blockRecovery;
+    expect(within(screen.getByTestId("format-row-blockRecoverySeconds", hidden)).getByText(label, hidden)).toBeTruthy();
     const cell = screen.getByTestId("format-blockRecoverySeconds", hidden);
     // Pastille sans valeur : « — » affiché comme une valeur (comme « Sans limite »), sans réglage enregistré.
     expect(cell.props.value).toBe(t.dash);

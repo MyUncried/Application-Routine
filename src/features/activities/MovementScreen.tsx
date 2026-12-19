@@ -201,6 +201,7 @@ export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean
         inSheet={inSheet}
         initialName={params.name ?? ""}
         closesFormatsWindow={false}
+        catalogueAccess={false}
         onMovementChosen={handMovementToFreeExercise}
       />
     );
@@ -246,7 +247,17 @@ export function MovementSheet({
   returnDepth = 1,
   initialName = "",
   closesFormatsWindow = true,
+  catalogueAccess = true,
 }: {
+  /**
+   * Recette du 12/12/2026 (Hermann, autres remarques, c : « appuyer sur Entrer quand le nom n'existe pour aucun mouvement ouvre
+   * actuellement la modale de création des mouvements : le titre doit être "Créer un mouvement" ; l'accès au catalogue des mouvements
+   * doit être désactivé sur cet écran (on vient déjà d'y accéder et on a appuyé sur Entrer pour créer un nouveau mouvement) ») :
+   * `false` — titre « Créer un mouvement », sans recherche des mouvements existants pendant la saisie du nom (interprétation de
+   * « l'accès au catalogue ») ; l'unicité du nom reste contrôlée. [« Choisir ou créer un mouvement » et recherche — remplacés dans ce
+   * contexte.]
+   */
+  readonly catalogueAccess?: boolean;
   /** D-608 (D-573 point 5) : nom de départ de la création (nom inexistant validé sur le choix du mouvement de l'exercice libre). */
   readonly initialName?: string;
   /**
@@ -482,7 +493,7 @@ export function MovementSheet({
   const originChoice = useMovementOriginChoice({
     service,
     name: draft.name,
-    available: mode === "create" && !nameHintVisible && loadState === "ready" && onlyNameEntered,
+    available: catalogueAccess && mode === "create" && !nameHintVisible && loadState === "ready" && onlyNameEntered,
     uniqueness: {
       excludedMovementId: mode === "edit" ? (origin?.id ?? null) : null,
       suspended: mode === "consult",
@@ -659,7 +670,7 @@ export function MovementSheet({
   // r-creer (Q2 du 06/11) : « Choisir ou créer un mouvement » pour la fiche ouverte par Exercice libre. [Ordre du 01/11/2026 :
   // « Créer un exercice » — remplacé.]
   const title =
-    mode === "create" ? (isSessionContext ? t.titles.sessionChooseOrCreate : t.titles.create) : mode === "edit" ? t.titles.edit : t.titles.consult;
+    mode === "create" ? (isSessionContext && catalogueAccess ? t.titles.sessionChooseOrCreate : t.titles.create) : mode === "edit" ? t.titles.edit : t.titles.consult;
   const formValue: ActivityEditorFormValue = {
     name: draft.name,
     instructionSteps: draft.instructionSteps,

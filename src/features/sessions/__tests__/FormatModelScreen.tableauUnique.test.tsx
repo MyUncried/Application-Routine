@@ -266,10 +266,8 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(screen.queryByTestId("format-line-0-charge")).toBeNull();
     expect(parametersLine(0)).not.toHaveTextContent(/kg/);
     // Death by : la modale ne se valide qu'avec un Départ (même règle que dans la Composition) ; il est saisi dans le tableau.
-    if (model === "DEATH_BY") {
-      typeValue("death-by-start-0", "3");
-      typeValue("death-by-increment-0", "1");
-    }
+    // D-689 : unité à choisir d'abord (Départ 3, Incrément 1 saisis dans la modale).
+    if (model === "DEATH_BY") await chooseUnit(0, "REPETITIONS", 3);
     // Décision de Hermann du 16/11/2026 : « Avec » dans la modale — champ « — » sur fond rouge, ✓ indisponible jusqu'à la saisie
     // (plus de 0,25 kg posé).
     await inSheet(0, () => {
@@ -332,8 +330,10 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(screen.queryByTestId("format-movements-more", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("unité à choisir (validée à la recette du 16/11/2026) : la constante couvre exactement Progression, EMOM, Superset et AMRAP", () => {
-    expect([...UNIT_CHOICE_AT_ADD].sort()).toEqual(["AMRAP", "EMOM", "PROGRESSION", "SUPERSET"]);
+  // D-689 (Hermann, 14/12/2026 : « aucun mode ne doit être sélectionné par défaut à la création d'un exercice ») : aussi Death by,
+  // Renforcement et À l'échec. [Progression, EMOM, Superset et AMRAP seulement — remplacé.]
+  it("unité à choisir (validée à la recette du 16/11/2026 ; D-689) : la constante couvre tous les formats sauf Tabata, 30/30, HIIT (For time à part)", () => {
+    expect([...UNIT_CHOICE_AT_ADD].sort()).toEqual(["AMRAP", "DEATH_BY", "EMOM", "PROGRESSION", "STRENGTH", "SUPERSET", "UNTIL_FAILURE"]);
   });
 
   it.each(["PROGRESSION", "EMOM", "SUPERSET"] as const)("%s : « Paramètres à compléter » en rouge à l'ajout, cases désactivées, coche grise ; la zone du nom ouvre la modale, l'unité y est choisie (« rép. » en bleu) ; « · bilatéral » si activé (16/11/2026)", async (model) => {
@@ -390,10 +390,10 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     // Recette du 16/11/2026 (Autres constats c) : « Paramètres à compléter » en rouge tant que Départ ou Incrément manque.
     expect(parametersLine(0)).toHaveTextContent(t.table.parametersToComplete);
     expect(color(parametersLine(0)).color).toBe(colors.danger);
-    typeValue("death-by-start-0", "3");
-    expect(parametersLine(0)).toHaveTextContent(t.table.parametersToComplete);
-    // Recette du 16/11/2026 (mp-charge) : dans la modale, Incrément « — » en rouge, ✓ indisponible, puis saisi.
+    // D-689 : unité choisie dans la modale, avec le Départ (3).
     await inSheet(0, () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
+      enterExecutionSheetValue("execution-sheet-target", 3, "integer");
       const increment = screen.getByTestId("execution-sheet-format-increment", { includeHiddenElements: true });
       expect(within(increment).getByText("—")).toBeTruthy();
       expect(StyleSheet.flatten(increment.props.style).backgroundColor).toBe("#FFD6D3");
@@ -477,10 +477,12 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(shown("blockCount")).toBe("1");
     expect(screen.queryByTestId("format-row-restBetweenBlocksSeconds")).toBeNull();
     expect(screen.getByTestId("format-row-loopRestSeconds")).toHaveTextContent(new RegExp(`^${t.rows.loopRestSeconds}`));
-    expect(shown("loopRestSeconds")).toBe("0″");
+    // D-675 (Hermann, 10/12/2026) : pas de valeur par défaut pour les repos. [« 0″ » — remplacé.]
+    expect(shown("loopRestSeconds")).toBe("—");
     expect(screen.getByTestId("format-timeline-title")).toHaveTextContent(new RegExp(`^${t.timeline}$`));
     typeValue("blockCount", "3");
     expect(screen.getByTestId("format-row-restBetweenBlocksSeconds")).toHaveTextContent(new RegExp(`^${t.rows.restBetweenBlocksSeconds}`));
+    expect(shown("restBetweenBlocksSeconds")).toBe("—");
     // Constat h du 16/11/2026 : « Déroulé (3 fois) ».
     expect(screen.getByTestId("format-timeline-title")).toHaveTextContent(`${t.timeline} (3 fois)`);
     // Un seul mouvement, trois AMRAP : un Circuit de trois tours (Formats d'entraînement §3).
@@ -500,6 +502,9 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
   it("À l'échec : unité Répétitions ou Durée ; « À l'échec » sur une ligne, plus petit (recette du 29/11/2026)", async () => {
     await open("UNTIL_FAILURE");
     await pick("Squ", "mv-squats");
+    // D-689 : aucune unité à l'ajout ; Répétitions choisie dans la modale.
+    expect(parametersLine(0)).toHaveTextContent(t.table.parametersToComplete);
+    await chooseUnit(0, "REPETITIONS");
     expect(parametersLine(0)).toHaveTextContent(`(${t.table.repetitionsUnitShort})`); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
     expect(screen.getByTestId("format-objective-0").props.numberOfLines).toBe(1);
     await chooseUnit(0, "DURATION");
@@ -518,6 +523,9 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     const draftRef = await open("UNTIL_FAILURE");
     await pick("Squ", "mv-squats");
     await inSheet(0, () => {
+      // D-689 : unité choisie (aucune par défaut).
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
+      fillTargets(10);
       fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH"));
       enterExecutionSheetValue("execution-sheet-load-input", 12, "integer");
     });
@@ -543,6 +551,9 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await open("STRENGTH");
     await pick("Squ", "mv-squats");
     await inSheet(0, () => {
+      // D-689 : unité choisie (aucune par défaut).
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
+      fillTargets(10);
       fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH"));
       enterExecutionSheetValue("execution-sheet-load-input", 12, "integer");
     });
@@ -622,6 +633,9 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await open("DEATH_BY");
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
+    // D-689 : unités choisies d'abord.
+    await chooseUnit(0, "REPETITIONS", 3);
+    await chooseUnit(1, "REPETITIONS", 3);
     typeValue("death-by-increment-1", "2");
     fireEvent(screen.getByTestId("format-death-by-increment-1"), "focus");
     showKeyboard();
@@ -688,6 +702,9 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     const draftRef = await open("STRENGTH");
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
+    // D-689 : unités choisies d'abord.
+    await chooseUnit(0, "REPETITIONS");
+    await chooseUnit(1, "REPETITIONS");
     expect(screen.queryByTestId("format-row-seriesCount")).toBeNull();
     // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : `slice(-2)` sans "format-row-blockRecoverySeconds".]
     // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements ») : ligne « Récupération entre les mouvements » après Exécution en « À la suite ». [Avant : sans "format-row-recoveryBetweenSeconds".]

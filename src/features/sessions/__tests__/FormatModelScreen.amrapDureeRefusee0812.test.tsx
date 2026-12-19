@@ -114,17 +114,59 @@ const selected = (mode: "REPETITIONS" | "DURATION") =>
   (screen.getByTestId(`execution-sheet-mode-control-${mode}`, hidden).props.accessibilityState as { readonly selected?: boolean }).selected === true;
 
 describe("AMRAP d'un seul mouvement déplié en place — Durée refusée (recette du 08/12/2026, f)", () => {
-  it("Répétitions déjà choisi : le message est annoncé, la Durée n'est pas sélectionnée, Répétitions reste sélectionné", async () => {
+  // Recette du 12/12/2026 (r1212-duree-refusee-sans-message KO, « Un seul mouvement : La durée n'est pas grisée ») : la Durée est grisée
+  // dès l'ouverture (indisponible, sans message). [Durée touchable, refusée par une alerte — remplacé.]
+  it("Répétitions déjà choisi : la Durée est grisée et ne se sélectionne pas, Répétitions reste sélectionné", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const { draft, cardId } = singleAmrapCard("REPETITIONS");
     await openMovement(draft, cardId);
     expect(selected("REPETITIONS")).toBe(true);
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DURATION", hidden));
-    });
-    expect(alert).toHaveBeenCalledWith(t.lastRepetitionsLocked);
-    expect(selected("DURATION")).toBe(false);
+    expect(screen.queryByTestId("execution-sheet-mode-control-DURATION", hidden)).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
+    expect(alert).not.toHaveBeenCalledWith(t.lastRepetitionsLocked);
     expect(selected("REPETITIONS")).toBe(true);
     alert.mockRestore();
+  });
+});
+
+// D-692 (Hermann, 14/12/2026 : « Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition »).
+describe("D-692 — AMRAP : Mode Distance", () => {
+  it("la ligne Mode propose Distance ; choisie, elle est appliquée au mouvement, la Durée reste refusée", async () => {
+    const { draft, cardId } = singleAmrapCard("REPETITIONS");
+    await openMovement(draft, cardId);
+    expect(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden));
+    });
+    expect((screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden).props.accessibilityState as { readonly selected?: boolean }).selected).toBe(true);
+    expect(screen.queryByTestId("execution-sheet-mode-control-DURATION", hidden)).toBeNull();
+    expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
+  });
+});
+
+// D-693 (Hermann, 15/12/2026, « À tous ») : Distance proposée dans le Mode des autres formats qui l'admettent.
+function singleCard(key: "EMOM" | "STRENGTH" | "DEATH_BY"): { readonly draft: SessionDraft; readonly cardId: string } {
+  let n = 0;
+  const newId = () => `g${++n}`;
+  const answers = initialAnswers(key);
+  const exercise: SessionDraftExercise = { ...createExerciseDraft("m1", 0), name: "Mvt m1", sourceMovementId: "movement-m1", structuralPosition: "BEFORE_TOUR" };
+  const values: MovementValues = { ...initialMovementValues(key, answers, exercise), mode: "REPETITIONS" };
+  const built = buildModelElements(key, answers, [{ exercise, values }], newId).map((element) =>
+    element.kind === "EXERCISE" ? { kind: "CIRCUIT" as const, circuit: { id: newId(), repeatCount: 1, nature: "SERIES" as const, originModel: key, exercises: [element.exercise] } } : element,
+  );
+  const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, built, newId);
+  return { draft, cardId: structureCircuits(draft.structure!)[0]!.id };
+}
+
+describe("D-693 — Mode Distance des autres formats", () => {
+  it.each(["EMOM", "STRENGTH", "DEATH_BY"] as const)("%s : la ligne Mode propose Distance, sans « Autre résultat mesuré »", async (key) => {
+    const { draft, cardId } = singleCard(key);
+    await openMovement(draft, cardId);
+    expect(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden));
+    });
+    expect((screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden).props.accessibilityState as { readonly selected?: boolean }).selected).toBe(true);
+    expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
   });
 });

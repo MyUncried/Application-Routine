@@ -156,10 +156,20 @@ export function seriesWordingOf(draft: SessionDraft, exerciseId: string): "round
   // et « En alternance » (Circuit à séries alternées de membres EMOM), modale « X tours identiques / variables ». « À la suite » :
   // séries, inchangé.
   if (circuit !== undefined && circuit.exercises.length > 1 && emomRoundsCircuit(draft, circuit.nature, circuit.format?.key, exerciseId)) return "rounds";
+  // Hermann, 11/12/2026 (For time, « modifier les intitulés (nombre de séries) et les titres de colonnes : Buy In / Buy Out : un mouvement : séries ; plusieurs mouvements : tour (les mouvements sont exécutés par tour et pas par serie) ; en boucle : tours ») : en boucle, tours ; buy-in ou buy-out à plusieurs mouvements, tours ; à un seul mouvement, séries.
+  // [For time « À la suite » et buy-in / buy-out en séries — remplacés.]
+  // For time à un seul mouvement (exercice formaté seul, sans circuit porteur) : en boucle, tours.
+  const own = draft.exercises.find((candidate) => candidate.id === exerciseId);
+  if (circuit === undefined && own?.format?.key === "FOR_TIME") return circuitRoleOf(own.format, 0) === "TOUR" ? "rounds" : "series";
+  if (circuit?.format?.key === "FOR_TIME") {
+    const roleOf = (id: string) => circuitRoleOf(draft.exercises.find((candidate) => candidate.id === id)?.format, circuit.exercises.indexOf(id));
+    const role = roleOf(exerciseId);
+    return role === "TOUR" || circuit.exercises.filter((id) => roleOf(id) === role).length > 1 ? "rounds" : "series";
+  }
   if (circuit === undefined || circuit.nature !== "SERIES") return "series";
   if (circuit.originModel === "SUPERSET") return "rounds";
   const key = circuit.format?.key;
-  if (key !== "FOR_TIME" && key !== "AMRAP") return "series";
+  if (key !== "AMRAP") return "series";
   const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
   return exercise !== undefined && circuitRoleOf(exercise.format, circuit.exercises.indexOf(exerciseId)) === "TOUR" ? "rounds" : "series";
 }

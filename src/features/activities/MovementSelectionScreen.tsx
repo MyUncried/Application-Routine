@@ -72,13 +72,17 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
   /**
    * PRE-9 C.3 (référence Formats du 02/11/2026 §7.1 à §7.3) : modale du Catalogue ouverte par un
    * questionnaire ou un récapitulatif de Format (`purpose`) — sélection multiple des mouvements de la
-   * boucle, ou unique pour le buy-in (« Mouvement du buy-in ») ; le champ Rechercher reprend le texte
+   * boucle et du buy-in (« Mouvement du buy-in » ; [unique pour le buy-in — remplacé le 08/11/2026]) ; le champ Rechercher reprend le texte
    * déjà saisi (`query`). [C.2 du 01/11 : carte « Exercice » de « Créer » (`single`, `then`) — retirée
    * le 02/11/2026 avec la grille.]
    */
   const params = useLocalSearchParams<{ purpose?: string; query?: string }>();
   const purpose = params.purpose === "format-loop" ? "LOOP" : params.purpose === "format-buy-in" ? "BUY_IN" : null;
-  const single = purpose === "BUY_IN";
+  // Recette du 11/12/2026 (Hermann : « Il n'est plus possible d'ajouter plusieurs exercices en Buy-In sur un For Time (vérifier avec
+  // les autres formats concernés) ») : sélection multiple aussi pour le buy-in (For time, AMRAP), conformément à la recette du
+  // 08/11/2026 (« Il faut retirer la limite d'un exercice […] ») et au registre ch07. [Choix unique du buy-in (02/11/2026) — remplacé
+  // le 08/11/2026, resté ici et visible depuis D-645 (03/12/2026).]
+  const single = false;
   const actionZone = usePrimaryActionZone();
   const service = useActivityDefinitionService();
   const catalogue = useMemo(() => service.movementCatalogue, [service]);

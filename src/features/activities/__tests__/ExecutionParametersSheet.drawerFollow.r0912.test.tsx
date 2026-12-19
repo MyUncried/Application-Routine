@@ -51,7 +51,7 @@ describe("r0912 — suivi des ancêtres du tiroir avancé", () => {
     expect(body().props.followDrawer).toBe(guard);
     expect(guard.value).toBe(false);
     expect(body().props.transition).toBe(true);
-    fireEvent.press(screen.getByRole("button", { name: "Afficher les paramètres avancés" }));
+    fireEvent.press(screen.getByRole("button", { name: "Afficher les autres paramètres" }));
     expect(guard.value).toBe(true);
     expect(surface().props.followDrawer).toBe(guard);
     expect(body().props.followDrawer).toBe(guard);
@@ -76,14 +76,16 @@ describe("r0912 — suivi des ancêtres du tiroir avancé", () => {
     expect(surface().props.followDrawer).toBeUndefined();
     expect(body().props.followDrawer).toBeUndefined();
     expect(body().props.transition).toBe(true);
-    expect(screen.queryByRole("button", { name: "Afficher les paramètres avancés" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Afficher les autres paramètres" })).toBeNull();
   });
 
-  it("paramètres inline d'un format : aucun garde ajouté et politique du diagnostic conservée", () => {
+  // [« aucun garde ajouté », sans « Paramètres avancés » — remplacé le 10/12/2026 (Hermann : « Tu peux déjà aligner tous les formats avec
+  // les changements suivants : Lignes, Paramètres avancés, Tiroirs, Clavier ») : même tiroir et même suivi que l'exercice libre déplié.]
+  it("paramètres inline d'un format : « Paramètres avancés » en tiroir, avec le même garde que l'exercice libre", () => {
     renderSheet({ quickFormatName: "AMRAP" });
-    expect(surface().props.followDrawer).toBeUndefined();
-    expect(body().props.followDrawer).toBeUndefined();
-    expect(body().props.transition).toBe(false);
-    expect(screen.queryByRole("button", { name: "Afficher les paramètres avancés" })).toBeNull();
+    expect(surface().props.followDrawer).toBeDefined();
+    expect(body().props.followDrawer).toBeDefined();
+    expect(body().props.transition).toBe(true);
+    expect(screen.queryByRole("button", { name: "Afficher les autres paramètres" })).not.toBeNull();
   });
 });

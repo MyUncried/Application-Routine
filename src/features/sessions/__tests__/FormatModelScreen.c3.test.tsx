@@ -600,9 +600,18 @@ describe("FormatModelScreen", () => {
     await openedFormat();
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
+    // D-675 (Hermann, 10/12/2026) : pas de valeur par défaut pour les repos — « — », 8′00″ ; 1′00″ saisie : 8′50″.
+    expect(shown("recoveryBetweenSeconds")).toBe("—");
+    expect(screen.getByTestId("format-total")).toHaveTextContent("8′00″");
+    typeValue("recoveryBetweenSeconds", "100");
+    expect(shown("recoveryBetweenSeconds")).toBe("1′00″");
     expect(screen.getByTestId("format-total")).toHaveTextContent("8′50″");
     expect(screen.getByTestId("format-timeline-end")).toHaveTextContent("8′50″");
-    expect(shown("recoveryBetweenSeconds")).toBe("1′00″");
+    // Case vidée : retour à « — ».
+    fireEvent(screen.getByTestId("format-recoveryBetweenSeconds"), "focus");
+    fireEvent.changeText(screen.getByTestId("format-recoveryBetweenSeconds"), "");
+    fireEvent(screen.getByTestId("format-recoveryBetweenSeconds"), "blur");
+    expect(shown("recoveryBetweenSeconds")).toBe("—");
   });
 
   // [Remplacé le 15/11/2026 — décision de Hermann, registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) » :
@@ -1045,8 +1054,10 @@ describe("FormatModelScreen", () => {
       // alerte au ✓ — remplacé.]
       fireEvent.press(screen.getByTestId("format-for-time-1-name-open"));
       await screen.findByTestId("execution-sheet");
-      expect(screen.getByTestId("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
-      expect(screen.getByTestId("execution-sheet-duration-refused")).toHaveTextContent(t.lastRepetitionsLocked);
+      expect(screen.queryByTestId("execution-sheet-mode-control-DURATION")).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
+      // Recette du 12/12/2026 : plus de message sous les cadres, l'option reste grisée. [Message `lastRepetitionsLocked` — remplacé.]
+      expect(screen.queryByTestId("execution-sheet-duration-refused")).toBeNull();
+      expect(screen.queryByText(t.lastRepetitionsLocked)).toBeNull();
       await act(async () => {
         fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
       });
@@ -1148,9 +1159,10 @@ describe("FormatModelScreen", () => {
         fireEvent.press(screen.getByTestId("format-execution-SEQUENCE"));
       });
       expect(screen.getByTestId("format-row-execution")).toHaveTextContent(t.executions.SEQUENCE, { exact: false });
-      expect(screen.getByTestId("format-row-roundCount")).toHaveTextContent(t.rows.seriesCount, { exact: false });
+      // Hermann, 11/12/2026 (For time, « en boucle : tours ») : « Nombre de tours » et colonnes « Tour n », aussi « À la suite ». [« Nombre de séries », S1… — remplacés.]
+      expect(screen.getByTestId("format-row-roundCount")).toHaveTextContent(t.rows.roundCount, { exact: false });
       expect(screen.queryByTestId("format-row-restBetweenRoundsSeconds")).toBeNull();
-      expect(screen.getByTestId("format-loop-head-0")).toHaveTextContent("S1");
+      expect(screen.getByTestId("format-loop-head-0")).toHaveTextContent("Tour 1");
       await fillForTime(0, ["21", "15", "9"]);
       await fillForTime(1, ["21", "15", "9"]);
       await act(async () => {
@@ -1369,7 +1381,8 @@ describe("FormatModelScreen", () => {
     expect(screen.queryByTestId("format-death-by-table")).toBeNull();
   });
 
-  it("recette du 06/11 (n-deathby) : Death by à deux mouvements — « Récupération entre les mouvements » avant « Condition d'arrêt »", async () => {
+  // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : plus de ligne « Condition d'arrêt » — la Récupération termine le cadre. [« … avant « Condition d'arrêt » » — remplacé.]
+  it("recette du 06/11 (n-deathby) : Death by à deux mouvements — « Récupération entre les mouvements », plus de ligne « Condition d'arrêt »", async () => {
     mockModel = "DEATH_BY";
     render(<Harness draftRef={{ current: createEmptyDraft() }} />);
     await openedFormat();
@@ -1379,7 +1392,7 @@ describe("FormatModelScreen", () => {
       .map((node) => node.props.testID as string)
       .filter((id, at, all) => all.indexOf(id) === at);
     expect(order.indexOf("format-row-recoveryBetweenSeconds")).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf("format-row-recoveryBetweenSeconds")).toBeLessThan(order.indexOf("format-row-stop"));
+    expect(order.indexOf("format-row-stop")).toBe(-1);
   });
 
   // [Remplacé le 15/11/2026 — décision de Hermann, registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) » :

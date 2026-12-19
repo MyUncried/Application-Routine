@@ -397,14 +397,16 @@ export function ExecutionScreen({
     return () => screenAwake.keepAwake(false);
   }, [running, screenAwake]);
 
+  // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : sur l'écran de synthèse aussi, le retour système est sans effet (seules sorties : Enregistrer, Supprimer).
+  const holdBack = active !== null;
   useEffect(() => {
-    if (!running) return;
+    if (!holdBack) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => true,
     );
     return () => subscription.remove();
-  }, [running]);
+  }, [holdBack]);
 
   const live = active === null ? null : service.project();
   // Recette du 17/11/2026 (ftr2-modale-borne, Hermann : « Lorsqu'on laisse le temps filer pendant que la modale d'arrêt défile : il faut
@@ -562,6 +564,22 @@ export function ExecutionScreen({
    * [À CLARIFIER (D-534) : après un arrêt volontaire, la suite doit être proposée (« Passer à la suivante » ou
    * « Terminer ») ; formulation et dessin à définir — en attendant, l'arrêt termine la chaîne.]
    */
+  // D-683 (recette du 11/12/2026) : après « Supprimer », retour à l'écran d'où la séance a été lancée (Catalogue ou Agenda).
+  // Recette du 12/12/2026 (r1112-synthese-suppression v2 KO, Hermann : « Un écran blanc s'affiche d'abord entre les deux écrans […]
+  // qu'on transite directement vers le catalogue, ou l'agenda ») : cet écran était le cadre d'attente de l'écran d'exécution (Retour et
+  // nom de la séance), rendu dès la libération de l'Exécution, pendant la fermeture de la modale. L'Exécution n'est donc libérée qu'au
+  // démontage de l'écran ; la synthèse reste affichée pendant la fermeture. [`release()` avant `router.back()` — remplacé.]
+  const leave = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }, [router]);
+  useEffect(
+    () => () => {
+      // Seule une Exécution terminée encore affichée (synthèse après « Supprimer ») est libérée ; une séance en cours reste reprenable.
+      if (service.current()?.state.status === "FINISHED") service.release();
+    },
+    [service],
+  );
   const close = useCallback(() => {
     const finishedNormally = service.current()?.state.finish?.reason === "COMPLETED";
     const startedAtMs = service.current()?.state.startedAtMs ?? null;
@@ -808,6 +826,16 @@ export function ExecutionScreen({
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;
             fadeOut(close);
+          }}
+          onDelete={async () => {
+            // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : rien n'est enregistré, la Séance reste « à faire ».
+            // Recette du 11/12/2026 (r1112-synthese-suppression KO, Hermann : « revenir directement soit au catalogue de séance, soit à
+            // l'agenda en fonction de l'écran à partir duquel on a lancé la séance ») : retour à l'écran de départ, sans écran
+            // intermédiaire. [Même sortie qu'après Enregistrer (Agenda au jour de l'exécution pour une séance du Catalogue) — remplacé.]
+            await service.discardFinished();
+            // Recette du 12/12/2026 (v2 KO) : sortie directe ; la fermeture en fondu de la modale (route `execution`, `animation: "fade"`)
+            // retire la synthèse et découvre l'écran de départ. [Fondu de la synthèse puis sortie (écran vide pendant la fermeture) — remplacé.]
+            leave();
           }}
         />
           )}

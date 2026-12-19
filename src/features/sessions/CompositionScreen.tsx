@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useRouter } from "expo-router";
-import { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -240,7 +240,6 @@ import { circuitRoleOf, isSinglePassage, singlePassageLabel, type CircuitRole } 
 import {
   durationEntryResult,
   InlineDurationField,
-  InlineDurationKeyboardBar,
   useDurationKeyboardFrame,
   type DurationEntry,
 } from "@/features/sessions/CarrierDurationSheet";
@@ -470,14 +469,27 @@ const INLINE_FORMAT_BAR_RESERVE = 52;
  * D-642 (03/12/2026) : calque plein écran, sans toucher propre, où le format déplié en place pose sa barre du clavier et ses cartes
  * d'arrondi (au niveau de l'écran, comme dans la page du format). Composant distinct : sa mise à jour ne rend pas de nouveau la liste.
  */
-function InlineOverlaySlot({ register }: { readonly register: (set: (node: React.ReactNode | null) => void) => void }) {
-  const [node, setNode] = useState<React.ReactNode | null>(null);
+function InlineOverlaySlot({ register }: { readonly register: (set: (key: string, node: React.ReactNode | null) => void) => void }) {
+  // Recette du 10/12/2026 (plusieurs formats dépliés à la fois) : un calque par format déplié, sous sa clé.
+  const [nodes, setNodes] = useState<Readonly<Record<string, React.ReactNode>>>({});
   useLayoutEffect(() => {
-    register(setNode);
+    register((key, node) =>
+      setNodes((current) => {
+        if (node === null) {
+          if (!(key in current)) return current;
+          const { [key]: _removed, ...rest } = current;
+          return rest;
+        }
+        return { ...current, [key]: node };
+      }),
+    );
   }, [register]);
-  return node === null ? null : (
+  const entries = Object.entries(nodes);
+  return entries.length === 0 ? null : (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="composition-inline-format-overlay">
-      {node}
+      {entries.map(([key, node]) => (
+        <Fragment key={key}>{node}</Fragment>
+      ))}
     </View>
   );
 }
@@ -1688,7 +1700,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    */
   // Recette iPhone du 08/12/2026 (constat a, Hermann : « ajout d'un circuit : les cartes de formats et d'exercices doivent se replier
   // lors du choix de l'option "Ajout d'un circuit" et "Ajout d'un cycle" ») : repli de la carte dépliée en place (exercice ou format),
-  // fourni plus bas (`inlineExercise`, `inlineFormat`).
+  // fourni plus bas (`inlineExercises`, `inlineFormats`).
   const collapseInlineRef = useRef<() => void>(() => undefined);
   const enterEnvelope = useCallback(
     (container: EnvelopeContainer) => {
@@ -2765,7 +2777,6 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   /** Valeur refusée par le contrôle EMOM : pas de seconde alerte pour la même valeur (Fermer puis perte du focus). */
   const refusedDurationRef = useRef<number | null | undefined>(undefined);
   const durationKeyboard = useDurationKeyboardFrame(durationEntry !== null);
-  const [durationBarHeight, setDurationBarHeight] = useState(0);
   const commitDurationEntry = useCallback(
     (override?: { readonly value: number | null }) => {
       const current = durationEntryRef.current;
@@ -2864,25 +2875,35 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte d'Exercice dépliée en place (une seule à la fois) et
    * ligne de base de son ouverture (AD-13, comme la feuille) ; cadre du clavier de sa saisie (réserve sous la liste).
    */
-  const [inlineExercise, setInlineExercise] = useState<{ readonly id: string; readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null } | null>(null);
+  /*
+   * Recette du 10/12/2026 (Hermann : « Lorsqu'on ouvre une carte d'exercice ou de format, si une autre carte était ouverte, elle se ferme.
+   * Arrêter ce comportement. Ouverture et fermeture doivent se faire manuellement. ») : plusieurs cartes dépliées à la fois, chacune
+   * repliée par son propre toucher. [Une seule carte dépliée à la fois (D-642) — remplacé.]
+   */
+  const [inlineExercises, setInlineExercises] = useState<readonly { readonly id: string; readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null }[]>([]);
   // Recette du 04/12/2026 (remarque k) : carte dépliée — la mention « Paramètres à vérifier » disparaît aussitôt.
-  const unfoldedExerciseId = inlineExercise?.id ?? null;
+  const unfoldedExerciseIds = inlineExercises.map((entry) => entry.id).join("|");
+  const acknowledgedUnfoldedRef = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (unfoldedExerciseId !== null) acknowledgeToVerify(unfoldedExerciseId);
+    const ids = new Set(inlineExercises.map((entry) => entry.id));
+    for (const id of ids) if (!acknowledgedUnfoldedRef.current.has(id)) acknowledgeToVerify(id);
+    acknowledgedUnfoldedRef.current = ids;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois par dépliage.
-  }, [unfoldedExerciseId]);
+  }, [unfoldedExerciseIds]);
   freeExercisePlacedRef.current = (exercise) => {
-    setInlineFormat(null);
-    setInlineExercise({ id: exercise.id, parameters: cloneExecutionParameters(exercise.executionParameters), baseline: null });
+    setInlineExercises((current) => [
+      ...current.filter((entry) => entry.id !== exercise.id),
+      { id: exercise.id, parameters: cloneExecutionParameters(exercise.executionParameters), baseline: null },
+    ]);
   };
   // Clavier d'une saisie de la carte dépliée (réserve sous la liste ; la case saisie est ramenée au-dessus du clavier et de sa barre).
-  const inlineKeyboard = useDurationKeyboardFrame(inlineExercise !== null);
+  const inlineKeyboard = useDurationKeyboardFrame(inlineExercises.length > 0);
   /*
    * Recette iPhone du 09/12/2026, 17 h (autres remarques a, vidéo `17-26-32`, Récupération du Bird-dog) : la case est mesurée et le
    * défilement demandé dans l'annonce même du clavier, sans attendre le rendu de la Composition (cadre du clavier en état React, effet,
    * image suivante) qui le faisait partir après le clavier. [Effet sur `inlineKeyboard` + `requestAnimationFrame` — remplacés.]
    */
-  const inlineExerciseOpen = inlineExercise !== null;
+  const inlineExerciseOpen = inlineExercises.length > 0;
   useEffect(() => {
     if (!inlineExerciseOpen) return undefined;
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
@@ -2903,14 +2924,23 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * (un seul à la fois) — l'écran du format en mode « en place » (`FormatModelScreen` + `InlineFormatHost`), avec son propre brouillon
    * de modèle ; sa barre du clavier et ses cartes d'arrondi sont posées dans le calque de l'écran (`InlineOverlaySlot`).
    */
-  const [inlineFormat, setInlineFormat] = useState<string | null>(null);
+  const [inlineFormats, setInlineFormats] = useState<readonly string[]>([]);
   collapseInlineRef.current = () => {
-    setInlineExercise(null);
-    setInlineFormat(null);
+    setInlineExercises([]);
+    setInlineFormats([]);
   };
-  const inlineOverlayRef = useRef<((node: React.ReactNode | null) => void) | null>(null);
-  const setInlineOverlay = useCallback((node: React.ReactNode | null) => inlineOverlayRef.current?.(node), []);
-  const formatKeyboard = useDurationKeyboardFrame(inlineFormat !== null);
+  const inlineOverlayRef = useRef<((key: string, node: React.ReactNode | null) => void) | null>(null);
+  // Calque propre à chaque format déplié (fonction stable par format : son retrait au démontage ne vide pas celui des autres).
+  const inlineOverlaySetters = useRef(new Map<string, (node: React.ReactNode | null) => void>());
+  const inlineOverlayFor = (circuitId: string) => {
+    let setter = inlineOverlaySetters.current.get(circuitId);
+    if (setter === undefined) {
+      setter = (node) => inlineOverlayRef.current?.(circuitId, node);
+      inlineOverlaySetters.current.set(circuitId, setter);
+    }
+    return setter;
+  };
+  const formatKeyboard = useDurationKeyboardFrame(inlineFormats.length > 0);
   /**
    * Recette iPhone du 08/12/2026 (Hermann, autres remarques, d : « Ouverture du clavier : lorsqu'il se ferme le contenu de l'écran saute
    * à sa position initiale au lieu de glisser de manière synchronisée avec le clavier ») — cause : la place réservée au clavier, sous la
@@ -2921,9 +2951,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     bodyScrollRef,
     bodyOffsetRef,
     (renameKeyboard?.height ?? 0) +
-      (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) +
+      // Essai A′ du 11/12/2026 : barres de la durée en place et du format déplié rattachées au clavier — comprises dans son cadre.
+      (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY : 0) +
       (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) +
-      (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0),
+      (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY : 0),
   );
   // D-645 (ex-D-628, Hermann, 03/12/2026 : « à la pose, le format est déplié ») : format choisi dans la modale de création — posé à la fin
   // de la Composition, vide, et déplié en place (réglages globaux, puis choix des mouvements, puis leurs paramètres).
@@ -2933,16 +2964,14 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       if (model === null) return;
       const circuitId = Crypto.randomUUID();
       updateDraft((current) => placeEmptyFormatCircuit(current, model, circuitId, () => Crypto.randomUUID()));
-      setInlineExercise(null);
-      setInlineFormat(circuitId);
+      setInlineFormats((current) => [...current.filter((id) => id !== circuitId), circuitId]);
     }, [updateDraft]),
   );
   const toggleInlineFormat = useCallback((circuitId: string) => {
-    setInlineExercise(null);
-    setInlineFormat((current) => (current === circuitId ? null : circuitId));
+    setInlineFormats((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
   }, []);
   const inlineFormatFor = (circuitId: string): React.ReactNode | undefined => {
-    if (inlineFormat !== circuitId) return undefined;
+    if (!inlineFormats.includes(circuitId)) return undefined;
     // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
     const circuit = withNestedFormatCircuits(structureCircuits(currentDraftLayout(draft, () => "layout"))).find((item) => item.id === circuitId);
     const model = circuit?.originModel ?? null;
@@ -2955,7 +2984,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             circuitId,
             model,
             scrollBy: durationScrollBy,
-            setOverlay: setInlineOverlay,
+            setOverlay: inlineOverlayFor(circuitId),
             // [Remarque e du 04/12/2026 — sortie d'un mouvement par une ligne du tableau portée au-delà du format (`onMovementOut`) : retirée
             // le 06/12/2026 (lot 51, r0412-sortir-format, Hermann : « Je ne veux pas de la fonction de sortir un exercice d'un format. »).]
           }}
@@ -2964,7 +2993,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     );
   };
   const inlineEditorFor = (exerciseId: string): React.ReactNode | undefined => {
-    if (inlineExercise === null || inlineExercise.id !== exerciseId) return undefined;
+    const inlineExercise = inlineExercises.find((entry) => entry.id === exerciseId);
+    if (inlineExercise === undefined) return undefined;
     const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
     if (exercise === undefined) return undefined;
     // D-642 (Figma `13531:24738`) : contenu complet de la feuille « Paramètres d'exécution », rendu en place dans la carte.
@@ -2982,8 +3012,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           if (current !== null) setDurationEntry({ ...current, value });
         }}
         onBlur={() => commitDurationEntry()}
+        onNone={() => commitDurationEntry({ value: null })}
+        onClose={() => commitDurationEntry()}
         keyboardTop={durationKeyboard?.screenY ?? null}
-        barHeight={durationBarHeight}
         scrollBy={durationScrollBy}
       />
     ) : undefined;
@@ -5140,18 +5171,17 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       }
       if (touched !== undefined && inlineEditable(draft, touched)) {
         // Carte « Paramètres à compléter » : aucune ligne de base (comportement du 29/10), comme la feuille.
-        setInlineExercise((current) =>
-          current?.id === activityId
-            ? null
+        setInlineExercises((current) =>
+          current.some((entry) => entry.id === activityId)
+            ? current.filter((entry) => entry.id !== activityId)
             : (() => {
                 const parameters = cloneExecutionParameters(touched.executionParameters);
-                return { id: activityId, parameters, baseline: isExerciseParametersIncomplete(touched) ? null : parameters };
+                return [...current, { id: activityId, parameters, baseline: isExerciseParametersIncomplete(touched) ? null : parameters }];
               })(),
         );
         return;
       }
-      setInlineExercise(null);
-      setInlineFormat(null);
+      // Recette du 10/12/2026 (« Ouverture et fermeture doivent se faire manuellement ») : les cartes dépliées restent dépliées.
       // [D-606 (25/11/2026) : la carte d'un Exercice issu d'un format ouvrait la page unique du format — remplacé le 26/11/2026 par
       // D-608 (D-573 point 1, Hermann ; Formats § 9.10) : la carte ouvre de nouveau la modale « Paramètres d'exécution » allégée ;
       // la page du format s'ouvre par la ligne « N tours · alternées / groupées » de l'en-tête du Circuit (`onOpenFormat`).]
@@ -6105,6 +6135,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
               modal && sessionId !== null
                 ? {
                     // Figma `13204:26037` : cercle bleu de 48 à liseré blanc, icône Démarrer en relief de 40 (D-599).
+                    // Recette du 12/12/2026 (Hermann, autres remarques, b : « alors que le bouton "Enregistrer" est gris, le bouton
+                    // Démarrer est toujours bleu (mais inactif), il doit être gris aussi ») : indisponible, cercle gris comme Enregistrer.
                     trailing: (
                       <Pressable
                         onPress={handleStart}
@@ -6112,10 +6144,12 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
                         accessibilityRole="button"
                         accessibilityLabel={composition.startAccessibilityLabel}
                         accessibilityState={{ disabled: !isCompositionValid || saveState === "saving" }}
-                        style={styles.startInSave}
+                        style={[styles.startInSave, !isCompositionValid || saveState === "saving" ? styles.startInSaveDisabled : null]}
                         testID="composition-start-action"
                       >
-                        {({ pressed }) => <AgendaPlayIcon pressed={pressed} size={40} testID="composition-start-icon" />}
+                        {({ pressed }) => (
+                          <AgendaPlayIcon pressed={pressed} size={40} disabled={!isCompositionValid || saveState === "saving"} testID="composition-start-icon" />
+                        )}
                       </Pressable>
                     ),
                   }
@@ -6143,17 +6177,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * case vidée : valeur précédente gardée. [Roulettes `NumberWheelPicker` dans `WheelPickerOverlay` (PRE-6 story 7.8, T01-S09
        * point D) — remplacées.]
        */}
-      {/* [08/11/2026 : carte flottante remplacée par la saisie en place (a-bornes-clavier) ; barre du clavier ci-dessous.] */}
-      {durationEntry !== null ? (
-        <InlineDurationKeyboardBar
-          keyboardFrame={durationKeyboard}
-          allowsNone={durationEntry.allowsNone}
-          noneSelected={durationEntry.allowsNone && durationEntry.value === null}
-          onNone={() => commitDurationEntry({ value: null })}
-          onClose={() => commitDurationEntry()}
-          onHeight={setDurationBarHeight}
-        />
-      ) : null}
+      {/* [08/11/2026 : carte flottante remplacée par la saisie en place (a-bornes-clavier). Barre du clavier posée ici
+          (`InlineDurationKeyboardBar`, RC-1) — rattachée à la case depuis l'essai A′ du 11/12/2026 (`InlineDurationField`).] */}
 
       {/* PRE-6 story 7.2 (D-442) : choix « Début de tour / Fin de tour » (dialogue natif). */}
       {pendingTourChoice !== null ? (
@@ -12056,6 +12081,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Recette du 12/12/2026 (autres remarques, b) : même gris qu'« Enregistrer » indisponible (`PrimaryActionButton`).
+  startInSaveDisabled: { backgroundColor: colors.disabled },
   // Recette du 26/11/2026 (après-midi) : racine des gestes natifs (glisser-pour-options).
   gestureRoot: {
     flex: 1,

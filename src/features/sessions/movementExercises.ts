@@ -134,17 +134,26 @@ export type FreeExerciseHandoff = {
   readonly recoverySeconds: number | null;
 };
 
-let handedFreeExercise: FreeExerciseHandoff | null = null;
+let handedFreeExercises: readonly FreeExerciseHandoff[] | null = null;
 
 /** D-608 : remet à la Composition l'exercice libre réglé sur sa page (même canal à usage unique que les Mouvements). */
 export function handFreeExerciseToComposition(handoff: FreeExerciseHandoff): void {
-  handedFreeExercise = handoff;
+  handedFreeExercises = [handoff];
 }
 
-/** Reprend (une seule fois) l'exercice libre remis ; `null` : aucun. */
-export function takeFreeExerciseHandedToComposition(): FreeExerciseHandoff | null {
-  const taken = handedFreeExercise;
-  handedFreeExercise = null;
+/**
+ * Recette du 11/12/2026 (Hermann : « Il faut pouvoir apposer plusieurs cartes d'exercice en une fois sur une séance, donc sélectionner
+ * plusieurs exercices de la page du catalogue, et que toutes les cartes soient posées sur la séance. ») : plusieurs exercices libres
+ * remis en une fois, dans l'ordre de la sélection. [Un seul exercice libre remis — remplacé le 11/12/2026.]
+ */
+export function handFreeExercisesToComposition(handoffs: readonly FreeExerciseHandoff[]): void {
+  handedFreeExercises = handoffs.length > 0 ? [...handoffs] : null;
+}
+
+/** Reprend (une seule fois) les exercices libres remis ; `null` : aucun. */
+export function takeFreeExercisesHandedToComposition(): readonly FreeExerciseHandoff[] | null {
+  const taken = handedFreeExercises;
+  handedFreeExercises = null;
   return taken;
 }
 

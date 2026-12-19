@@ -7,7 +7,7 @@ import { failureTarget, numberTarget, type ExecutionParametersInput } from "@/do
 import type { CircuitRole, FormatSettings } from "@/domain/sessions/formats";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import type { FormatSheetContext, FormatSheetRow } from "@/features/activities/FormatSettingsFrame";
-import { enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
+import { enterExecutionSheetValue, stopFailureAvailable } from "@/features/activities/testing/executionSheetActions";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
@@ -68,6 +68,22 @@ function renderSheet(
 
 const validate = () => fireEvent.press(get("execution-sheet-validate"));
 const value = (testID: string) => String(get(`${testID}-value`).props.children);
+
+// D-688 (D-637 (2a), Hermann, 14/12/2026) : « À l'échec » des cases Cible des séries variables — même règle que la Cible commune.
+describe("D-688 (2a) — bouton « À l'échec » des cases Cible des séries variables, selon le format", () => {
+  const variableParent = () =>
+    params({ series: { kind: "VARIABLE", rows: [{ target: numberTarget(10), pauseSeconds: 0, loadKg: 0 }, { target: numberTarget(8), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } });
+  it.each([
+    ["For time seul", "FOR_TIME", ["timeCap", "stopTarget"], false],
+    ["For time en boucle", "FOR_TIME", ["role", "inheritedCap", "stopTarget"], false],
+    ["EMOM", "EMOM", ["stopTarget", "interval", "durationReadOnly"], false],
+    ["Death by", "DEATH_BY", ["seriesUntilFailure", "interval", "increment", "stopImposed"], false],
+    ["AMRAP, boucle de plusieurs mouvements (D-607 point 7)", "AMRAP", ["role", "increment"], true],
+  ] as [string, FormatSheetContext["key"], FormatSheetRow[], boolean][])("%s : bouton %s", (_label, key, rows, expected) => {
+    renderSheet(key, rows, {}, {}, variableParent());
+    expect(stopFailureAvailable("execution-sheet-table-row-1-target")).toBe(expected);
+  });
+});
 
 describe("Recette du 07/11/2026 — réglages de Format dans les cadres existants des Paramètres d'exécution", () => {
   it("aucun cadre séparé au nom du Format ; nom du Format dans le titre de la feuille", () => {
@@ -147,8 +163,9 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
   });
 
   describe("EMOM — décisions de Hermann du 07/11/2026 (A2, A3, A5, A8, B, B9 ; Figma `8795:14588`, `8598:30515`)", () => {
-    const failure = () => screen.getByLabelText(strings.executionParameters.sheet.stopConditions.FAILURE);
-    const target = () => screen.getByLabelText(strings.executionParameters.sheet.stopConditions.TARGET);
+    // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : plus de ligne « Condition d'arrêt » ; « À l'objectif » imposé reste porté par la donnée (Cible numérique) et
+    // le bouton « À l'échec » est absent de la barre. [Options « À l'échec » grisée / « À l'objectif » sélectionnée — remplacées.]
+    const noStopRow = () => expect(query("execution-sheet-row-stop-condition")).toBeNull();
     const withRecovery = { recovery: { seconds: 30, onApply: jest.fn() } };
 
     function renderEmom(rows: readonly FormatSheetRow[], parent = params()) {
@@ -173,8 +190,10 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
         series: { kind: "UNIFORM", count: 3, target: failureTarget(), pauseSeconds: 20, loadKg: 0, workPhases: [] },
       });
       const { onRecovery } = renderEmom(["stopTarget", "interval", "durationReadOnly"], parent);
-      expect(failure().props.accessibilityState).toMatchObject({ disabled: true });
-      expect(target().props.accessibilityState).toMatchObject({ selected: true });
+      noStopRow();
+      expect(value("execution-sheet-target")).not.toBe("à l’échec");
+      // D-688 (D-637 (3), 14/12/2026) : EMOM — bouton « À l'échec » absent de la barre.
+      expect(stopFailureAvailable()).toBe(false);
       expect(query("execution-sheet-row-pause")).toBeNull();
       expect(query("execution-sheet-row-total")).toBeNull();
       // D-604 (Hermann, 25/11/2026 ; Figma `8795:14588`) : Mode, Condition d'arrêt, Nombre de répétitions, Intervalle, Charge, De chaque côté.
@@ -206,7 +225,7 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
       expect(query("execution-sheet-row-total")).toBeNull();
       expect(query("execution-sheet-row-pause")).toBeNull();
       expect(query("execution-sheet-frame-recovery")).toBeNull();
-      expect(failure().props.accessibilityState).toMatchObject({ disabled: true });
+      noStopRow();
     });
   });
 
@@ -216,12 +235,14 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
     expect(within(series).getByText(f.incrementPerInterval, hidden)).toBeTruthy();
     expect(within(series).getByText(f.interval, hidden)).toBeTruthy();
     expect(query("execution-sheet-format-stop-row")).toBeNull();
-    expect(screen.getByLabelText(strings.executionParameters.sheet.stopConditions.TARGET).props.accessibilityState).toMatchObject({ disabled: true });
+    // D-688 (14/12/2026) : plus de ligne « Condition d'arrêt ». [« À l'objectif » grisé — remplacé.]
+    expect(query("execution-sheet-row-stop-condition")).toBeNull();
   });
 
   it("Death by autonome (Figma `8598:31210`) : À l'échec imposé dès l'ouverture, Séries « Jusqu'à l'échec », Nombre de répétitions, ni Pause ni Durée de l'exercice", () => {
     renderSheet("DEATH_BY", ["seriesUntilFailure", "interval", "increment", "stopImposed"], { intervalSeconds: 60, incrementPerRound: 1 });
-    expect(screen.getByLabelText(strings.executionParameters.sheet.stopConditions.FAILURE).props.accessibilityState).toMatchObject({ selected: true });
+    // D-688 (14/12/2026) : plus de ligne « Condition d'arrêt » (« À l'échec » imposé, donnée inchangée). [« À l'échec » sélectionné — remplacé.]
+    expect(query("execution-sheet-row-stop-condition")).toBeNull();
     // D-604 (Hermann, 25/11/2026 ; Figma `8598:31210`) : plus de ligne Séries « Jusqu'à l'échec ». [Recette du 07/11/2026 — remplacé.]
     expect(query("execution-sheet-row-series-type")).toBeNull();
     expect(query("execution-sheet-row-target")).not.toBeNull();
@@ -345,6 +366,36 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
     expect(query("execution-sheet-row-pause")).toBeNull();
   });
 
+  // Recette du 12/12/2026 (Hermann, autres remarques, a : « For Time, Buy In / Buy out : ajouter dans les paramètres du mouvement, sous
+  // Mode, une ligne "Nombre de séries / tours" »).
+  it.each<[CircuitRole, "series" | "rounds", string]>([
+    ["BUY_IN", "series", "Nombre de séries"],
+    ["BUY_OUT", "rounds", "Nombre de tours"],
+  ])("For time %s : ligne « Nombre de séries / tours » sous Mode (%s) ; absente en Tour", (role, wording, label) => {
+    const forTime = (current: CircuitRole) => ({
+      role: { current, admitted: ["BUY_IN", "TOUR", "BUY_OUT"] as CircuitRole[], available: ["BUY_IN", "TOUR", "BUY_OUT"] as CircuitRole[] },
+      inheritedCapText: f.noLimit,
+    });
+    render(
+      <TestSafeAreaProvider>
+        <ExecutionParametersSheet
+          parent={params({ series: { kind: "UNIFORM", count: 1, target: numberTarget(10), pauseSeconds: 0, loadKg: 0, workPhases: [] } } as never)}
+          profileSideRecoverySecondsDefault={0}
+          format={{ key: "FOR_TIME", settings: {}, onApply: jest.fn(), rows: ["role", "inheritedCap"], ...forTime(role) }}
+          seriesWording={wording}
+          onApply={jest.fn()}
+          onCancel={jest.fn()}
+        />
+      </TestSafeAreaProvider>,
+    );
+    const row = query("execution-sheet-row-block-count");
+    expect(row).not.toBeNull();
+    expect(row).toHaveTextContent(new RegExp(`${label}.*1`));
+    screen.unmount();
+    renderWithRecovery("FOR_TIME", ["role", "inheritedCap"], forTime("TOUR"));
+    expect(query("execution-sheet-row-block-count")).toBeNull();
+  });
+
   /*
    * Recette du 17/11/2026 (Hermann : « Temps de repos supprimés en For time : • Pause après chaque série. • Pause de changement de
    * côté. […] • Récupération après un exercice. […] Les valeurs déjà saisies sont ignorées, sans être effacées ni modifiées »).
@@ -450,7 +501,8 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
     renderSheet("DEATH_BY", deathBy, { intervalSeconds: 60, incrementPerRound: 1 }, {}, params({
       series: { kind: "UNIFORM", count: 1, target: numberTarget(5), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     }));
-    expect(screen.getByLabelText(strings.executionParameters.sheet.stopConditions.FAILURE).props.accessibilityState).toMatchObject({ selected: true });
+    expect(query("execution-sheet-row-stop-condition")).toBeNull(); // D-688 (14/12/2026). [« À l'échec » sélectionné — remplacé.]
+    expect(stopFailureAvailable()).toBe(false); // D-688 (D-637 (3)) : « À l'échec » imposé, pas de bouton.
     expect(value("execution-sheet-target")).toBe(`5 ${strings.executionParameters.sheet.repetitionsUnit}`);
     screen.unmount();
     renderSheet("DEATH_BY", deathBy, { intervalSeconds: 60, incrementPerRound: 1 }, {}, params({
@@ -512,10 +564,12 @@ describe("Recette du 08/11/2026 — message du dépassement EMOM sous le cadre S
 // Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les
 // paramètres dans la composition de séance »).
 describe("For time — Durée refusée au dernier exercice de la boucle en Répétitions", () => {
-  it("Durée grisée et message court sous le cadre Exécution ; sans refus, Durée disponible et aucun message", () => {
+  // [Message court sous le cadre — remplacé le 12/12/2026 (Hermann : supprimer « au moins un exercice reste en répétition… », tous formats).]
+  it("Durée grisée, sans message (recette du 12/12/2026) ; sans refus, Durée disponible", () => {
     renderSheet("FOR_TIME", ["role", "stopTarget"], {}, { durationRefused: true });
-    expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(get("execution-sheet-duration-refused")).toHaveTextContent("Au moins un exercice reste en répétitions : la durée n’est pas disponible pour celui-ci.");
+    expect(query("execution-sheet-mode-control-DURATION")).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
+    expect(query("execution-sheet-duration-refused")).toBeNull();
+    expect(screen.queryByText(/Au moins un exercice reste en répétitions/)).toBeNull();
     screen.unmount();
     renderSheet("FOR_TIME", ["role", "stopTarget"], {});
     expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: false });
@@ -528,7 +582,7 @@ describe("For time — Durée refusée au dernier exercice de la boucle en Rép�
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(get("execution-sheet-mode-control-REPETITIONS"));
     expect(query("execution-sheet-loop-without-repetitions")).toBeNull();
-    expect(get("execution-sheet-duration-refused")).toBeTruthy();
-    expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(query("execution-sheet-duration-refused")).toBeNull();
+    expect(query("execution-sheet-mode-control-DURATION")).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
   });
 });

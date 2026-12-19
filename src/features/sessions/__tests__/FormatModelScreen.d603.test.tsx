@@ -148,6 +148,8 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
     ["SUPERSET", strings.screens.sessionModels.cards.SUPERSET.title, true],
   ] as [FormatModelKey, string, boolean][])("%s : Charge et De chaque côté (Mode si l'unité est libre : %s) ; titre : nom du mouvement (D-608)", async (model, name, unitOpen) => {
     await sheetOf(model);
+    // D-689 (Hermann, 14/12/2026) : Renforcement sans Mode à l'ajout — Répétitions choisi pour lire sa valeur de série.
+    if (model === "STRENGTH") fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS", hidden));
     // [Nom du format dans le titre (D-604) — remplacé le 26/11/2026 par D-608 (D-573 point 2) : nom du mouvement.]
     expect(screen.getByTestId("execution-sheet-title", hidden)).toHaveTextContent("Squats sautés");
     void name;
@@ -163,8 +165,14 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
     else expect(screen.queryByTestId("execution-sheet-row-beep", hidden)).toBeNull();
     // Recette du 26/11/2026 (soir) : la barre native du clavier (`InputAccessoryView`) est rendue dans le champ sous Jest
     // (sur iPhone, au-dessus du clavier) — seule la valeur affichée est comparée. [`toHaveTextContent("—")` exact — remplacé.]
-    if (goal) expect(screen.getByTestId("execution-sheet-repetitions-goal", hidden)).toHaveTextContent(/^—/);
-    else expect(screen.queryByTestId("execution-sheet-row-repetitions-goal", hidden)).toBeNull();
+    // D-676 (Hermann, 10/12/2026 ; Figma « Mesure du résultat ») : Tabata, 30/30, HIIT — « Résultat mesuré » (« Aucun » par défaut)
+    // remplace « Objectif de répétitions », dans le cadre de la Charge. [`execution-sheet-repetitions-goal` « — » — remplacé.]
+    expect(screen.queryByTestId("execution-sheet-row-repetitions-goal", hidden)).toBeNull();
+    if (goal) {
+      const measure = screen.getByTestId("execution-sheet-row-result-measure", hidden);
+      expect(measure).toHaveTextContent(new RegExp(`^${strings.executionParameters.sheet.distance.resultMeasure}`));
+      expect(measure).toHaveTextContent(new RegExp(strings.executionParameters.sheet.distance.resultMeasures.NONE));
+    } else expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
     // Recette iPhone du 26/11/2026 (après-midi, Hermann) : Renforcement en trois cadres — Mode ; Nombre de répétitions, Nombre de
     // séries, Pause, Charge ; De chaque côté, Cadence.
     const strength = model === "STRENGTH";

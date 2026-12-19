@@ -32,7 +32,7 @@ import {
   inheritsCircuitSeriesCount,
   isExerciseParametersIncomplete,
   isPersistedMovementOccurrence,
-  takeFreeExerciseHandedToComposition,
+  takeFreeExercisesHandedToComposition,
   takeMovementsHandedToComposition,
   withMovementExercises,
 } from "@/features/sessions/movementExercises";
@@ -178,19 +178,19 @@ export function useMovementExerciseIntake(
     useCallback(() => {
       const handed = takeMovementsHandedToComposition();
       // D-608 (D-573 point 5) : exercice libre réglé sur sa page de création — inséré avec ses paramètres, sans feuille.
-      const free = takeFreeExerciseHandedToComposition();
-      if (handed === null && free === null) return;
-      const movements = [...(handed ?? []), ...(free !== null ? [free.movement] : [])];
+      // Recette du 11/12/2026 : plusieurs exercices libres remis en une fois — tous posés, dans l'ordre de la sélection, chacun déplié.
+      const free = takeFreeExercisesHandedToComposition() ?? [];
+      if (handed === null && free.length === 0) return;
+      const movements = [...(handed ?? []), ...free.map((handoff) => handoff.movement)];
       void readProfile().then((profile) => {
         if (!mountedRef.current) return;
-        const exercises = [
-          ...(handed ?? []).map((movement) => exerciseOfMovement(movement, Crypto.randomUUID(), profile, true)),
-          ...(free !== null ? [exerciseOfFreePage(free, Crypto.randomUUID(), profile)] : []),
-        ];
+        const handedExercises = (handed ?? []).map((movement) => exerciseOfMovement(movement, Crypto.randomUUID(), profile, true));
+        const freeExercises = free.map((handoff) => exerciseOfFreePage(handoff, Crypto.randomUUID(), profile));
+        const exercises = [...handedExercises, ...freeExercises];
         exercises.forEach((exercise, index) => nextPhaseIdsRef.current.set(exercise.id, movements[index]!.nextPhaseId));
         setDefaults(profile);
         updateDraft((current) => withMovementExercises(current, exercises));
-        if (free !== null) onFreeExercisePlaced?.(exercises[exercises.length - 1]!);
+        freeExercises.forEach((exercise) => onFreeExercisePlaced?.(exercise));
       });
     }, [onFreeExercisePlaced, readProfile, updateDraft]),
   );

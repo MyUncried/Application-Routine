@@ -140,6 +140,11 @@ const MINUTE = 60;
 const ROLE: FormatParameter = { id: "circuitRole", unit: "ROLE", min: 1, optional: true, sources: ["§3", "§6", "MAJ 04/11 §6 bis 2"] };
 const LEGACY_PASSAGE: FormatParameter = { id: "passageOnce", unit: "FLAG", min: 0, optional: true, sources: ["§2", "§3", "§11"] };
 /**
+ * For time — Hermann, 11/12/2026 (« Oui » : séries Identiques conservées à la réouverture d'un mouvement en tour) : choix Identiques du
+ * mouvement en tour, 1 = Identiques. Les séries restent enregistrées tour par tour (FT-5), dernière série sans pause (D-681).
+ */
+const IDENTICAL_SERIES: FormatParameter = { id: "identicalSeries", unit: "FLAG", min: 1, optional: true, sources: ["D-681"] };
+/**
  * Incrément par tour : dans l'unité de l'objectif (« + 2 rép. », « + 5 s »), mise à jour du 04/11/2026 §6 bis 2. Complément du 5 novembre 2026 (Hermann), §8 :
  * incrément signé (échelle descendante « − 1 rép. », « − 5 s ») ; objectif calculé borné à 1 (`amrapRoundTarget`). [≥ 0 — remplacé.]
  */
@@ -197,7 +202,7 @@ export const FORMAT_REGISTRY: Readonly<Record<ElementFormatKey, FormatDescriptor
         { id: "restBetweenRoundsSeconds", unit: "SECONDS", min: 0, initial: 0, sources: ["§11"] },
       ],
     },
-    member: { SERIES: [ROLE, LEGACY_PASSAGE], TOURS: [ROLE, LEGACY_PASSAGE] },
+    member: { SERIES: [ROLE, LEGACY_PASSAGE, IDENTICAL_SERIES], TOURS: [ROLE, LEGACY_PASSAGE, IDENTICAL_SERIES] },
     openRounds: false,
     inStandardCircuit: {
       TOURS: { status: "ADMITTED", sources: ["§6.1", "A5"] },
