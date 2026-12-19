@@ -462,22 +462,29 @@ export function RoutineLevelsSheet({
           // Constat b (recette du 19/12/2026, vidéo de Hermann : le clavier se referme à chaque « Suivant ») : le champ précédent et le
           // suivant du champ en saisie sont préparés, invisibles, pour recevoir le focus dans le toucher même (comme les tableaux des
           // Formats) ; le champ quitté n'est plus démonté avant que le suivant ait le focus. [Champ monté après le toucher, focus différé — remplacé.]
-          const standby = editing === null && editable && eligible !== undefined && eligible.parameterKey !== "MOVEMENT" && (neighbours.previous === key || neighbours.next === key);
+          // Recette du 19/12/2026 (vidéos de Hermann : clavier refermé puis rouvert à chaque passage ; « On utilise déjà un clavier avec le
+          // focus par ligne puis colonne dans les paramètres d'exécution ») : comme les tableaux des Formats, chaque champ modifiable reste
+          // monté en permanence, structure identique au repos et en saisie (seules l'opacité et la réception des touchers changent).
+          // [Seuls le précédent et le suivant du champ en saisie préparés — remplacé.]
+          const standby = editing === null && editable && eligible !== undefined && eligible.parameterKey !== "MOVEMENT";
           if ((editing !== null || standby) && eligible !== undefined && !isRef) {
             return (
               <View key={key} style={styles.valueCell} testID={editing !== null ? cellTestID : undefined}>
-                {standby ? (
-                  <Pressable style={styles.standbyDisplay} onPress={() => openField(key)} testID={cellTestID}>
-                    <Text style={[styles.value, valueStyle]} numberOfLines={1}>
-                      {formatLevelValue(eligible, value)}
-                      {trend === "UP" || trend === "DOWN" ? <Text style={styles.trend}>{trend === "UP" ? " ▲" : " ▼"}</Text> : null}
-                    </Text>
-                    {trend === "CHANGED" ? <Text style={styles.modified}>{t.modified}</Text> : null}
-                  </Pressable>
-                ) : null}
+                <Pressable
+                  style={[styles.standbyDisplay, { opacity: standby ? 1 : 0 }]}
+                  pointerEvents={standby ? "auto" : "none"}
+                  onPress={() => openField(key)}
+                  testID={standby ? cellTestID : undefined}
+                >
+                  <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+                    {formatLevelValue(eligible, value)}
+                    {trend === "UP" || trend === "DOWN" ? <Text style={styles.trend}>{trend === "UP" ? " ▲" : " ▼"}</Text> : null}
+                  </Text>
+                  {trend === "CHANGED" ? <Text style={styles.modified}>{t.modified}</Text> : null}
+                </Pressable>
                 {/* Traces iPhone du 19/12/2026 (clavier fermé puis rouvert à chaque passage) : enveloppe native stable (jamais aplatie),
                     seule son opacité change — sinon le champ natif est recréé en passant de préparé à en saisie et perd le clavier. */}
-                <View collapsable={false} style={{ opacity: standby ? 0 : 1 }} pointerEvents={standby ? "none" : "auto"}>
+                <View collapsable={false} style={[styles.fieldOverflow, { opacity: standby ? 0 : 1 }]} pointerEvents={standby ? "none" : "auto"}>
                   <EditableCell
                     mode={valueEntryMode(eligible)}
                     displayValue={formatLevelValue(eligible, value)}
@@ -586,19 +593,22 @@ export function RoutineLevelsSheet({
     const passKey = isRef ? null : `pass|${column.id}`;
     const passEditing = isRef ? null : passEdit?.levelId === column.id ? passEdit : null;
     // Constat b : champ du déclenchement préparé, invisible, quand il précède ou suit le champ en saisie.
-    const passStandby = !isRef && passEditing === null && passEditable && passUnit === "SESSION" && passKey !== null && (neighbours.previous === passKey || neighbours.next === passKey);
+    const passStandby = !isRef && passEditing === null && passEditable && passUnit === "SESSION" && passKey !== null;
     if (!isRef && passKey !== null && (passEditing !== null || passStandby)) {
       return (
         <View key={column.id} style={frame}>
           <View style={styles.passCell} testID={passEditing !== null ? testID : undefined}>
-            {passStandby ? (
-              <Pressable style={styles.standbyDisplay} onPress={() => openField(passKey)} testID={testID}>
-                <Text style={[styles.value, valueStyle]} numberOfLines={1}>
-                  {formatPassValue(nature, column)}
-                </Text>
-              </Pressable>
-            ) : null}
-            <View collapsable={false} style={{ opacity: passStandby ? 0 : 1 }} pointerEvents={passStandby ? "none" : "auto"}>
+            <Pressable
+              style={[styles.standbyDisplay, { opacity: passStandby ? 1 : 0 }]}
+              pointerEvents={passStandby ? "auto" : "none"}
+              onPress={() => openField(passKey)}
+              testID={passStandby ? testID : undefined}
+            >
+              <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+                {formatPassValue(nature, column)}
+              </Text>
+            </Pressable>
+            <View collapsable={false} style={[styles.fieldOverflow, { opacity: passStandby ? 0 : 1 }]} pointerEvents={passStandby ? "none" : "auto"}>
               <EditableCell
                 mode="cellInteger"
                 displayValue={formatPassValue(draft.nature, column)}
@@ -1147,6 +1157,9 @@ const styles = StyleSheet.create({
   columnHeader: { height: HEADER_HEIGHT, alignItems: "center", justifyContent: "center", backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
   headerText: { fontFamily: "Inter", fontSize: 13, color: "#4A4A52" },
   headerActive: { fontWeight: "600", color: colors.primary },
+  // Recette du 19/12/2026 (Hermann : « la taille du focus n'est pas conforme ») : le champ en saisie peut déborder de sa colonne
+  // (comme la cellule des Formats), sa valeur tient sur une ligne.
+  fieldOverflow: { marginHorizontal: -12, alignItems: "center" },
   standbyDisplay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
   valueCell: { height: ROW_HEIGHT, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: RULE },
   value: { fontFamily: "Inter", fontSize: 12, textAlign: "center" },

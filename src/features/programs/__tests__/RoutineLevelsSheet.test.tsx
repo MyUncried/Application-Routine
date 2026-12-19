@@ -13,6 +13,7 @@ import { releaseProgramDraftStructure, releaseRoutineLevelsDraft, routineLevelsD
 import { activeLevelOffset, RoutineLevelsSheet } from "../RoutineLevelsSheet";
 import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
+import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS } from "@/shared/ui/valueField";
 
 /**
  * Lot 5, étape 5C — matrice des paliers (Figma PROG 14) et paramètres suivis (PROG 14b) : opérations (ajout, insertion,
@@ -189,7 +190,9 @@ describe("feuille des paliers (PROG 14)", () => {
     expect(text("levels-cell-p1-3")).toBe("14 ▲");
     expect(screen.getByTestId("levels-cell-p1-ref").props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId("levels-cell-p1-1").props.accessibilityState?.disabled).toBe(true);
-    expect(screen.getByTestId("levels-cell-p1-2").props.accessibilityState?.disabled).toBe(false);
+    // Recette du 19/12/2026 : cellule modifiable = champ clavier toujours monté, valeur affichée au repos par-dessus.
+    expect(screen.getByTestId("levels-cell-p1-2").props.accessibilityState?.disabled).not.toBe(true);
+    expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
     // Déclenchement (D-708) : Réf. « — », P1 « 0 séance », le dernier palier porte aussi le sien. [« Jusqu’à la fin » — remplacé.]
     expect([text("levels-pass-ref"), text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["—", "0 séance", "8 séances", "8 séances"]);
     // Puce dessinée sous le menu natif, masquée à l'accessibilité (le menu porte le nom accessible).
@@ -319,7 +322,7 @@ describe("feuille des paliers — saisie au clavier (Hermann, 14/12/2026)", () =
     expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
     typeKeys("levels-input-p1-2", "16");
     leave("levels-input-p1-2");
-    expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
+    expect(screen.getByTestId("levels-input-p1-2").props.accessibilityState?.selected).toBe(false);
     expect(text("levels-cell-p1-2")).toBe("16 ▲");
     expect(text("levels-cell-p1-3")).toBe("16");
     open("levels-cell-p1-3", "levels-input-p1-3");
@@ -485,7 +488,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("9");
     // « Fermer » applique la saisie et ferme le champ.
     fireEvent.press(screen.getByTestId("execution-sheet-keyboard-close"));
-    expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
+    // Champ toujours monté (19/12/2026) : la cellule revient au repos (valeur affichée par-dessus, identifiant de la cellule).
     expect(text("levels-cell-p1-2")).toBe("9 ▼");
   });
 
@@ -494,9 +497,9 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     open("levels-cell-p1-2", "levels-input-p1-2");
     const field = screen.getByTestId("levels-input-p1-2");
     const style = StyleSheet.flatten(field.props.style);
-    // Gabarit des cellules clavier de la modale (`tableCellStyle` + `keyboardCell` : largeur ajustée, retrait de 12).
-    const cell = StyleSheet.flatten(tableCellStyle);
-    expect(style).toMatchObject({ minHeight: cell.minHeight, borderRadius: cell.borderRadius, width: "auto", paddingHorizontal: 12, backgroundColor: fieldFocusTokens.surface });
+    // Recette du 19/12/2026 (Hermann : « la taille du focus n'est pas conforme ») : gabarit de la cellule des tableaux des Formats
+    // (hauteur 24, rayon 10, largeur ajustée, retrait de 12), valeur sur une ligne. [Gabarit des tableaux de la modale — remplacé.]
+    expect(style).toMatchObject({ minHeight: VALUE_FIELD_HEIGHT, borderRadius: VALUE_FIELD_RADIUS, width: "auto", paddingHorizontal: 12, flexShrink: 0, backgroundColor: fieldFocusTokens.surface });
     expect(style.transform).toBeDefined();
     expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-value").props.style)).toMatchObject(StyleSheet.flatten(tableCellValueStyle));
     expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-focus-frame").props.style)).toMatchObject({ borderWidth: fieldFocusTokens.frameWidth, borderColor: fieldFocusTokens.frameColor });

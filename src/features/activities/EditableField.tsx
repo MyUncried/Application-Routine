@@ -5,6 +5,7 @@ import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessoryS
 import { KeyboardField, KeyboardFieldGrowContext } from "@/features/activities/KeyboardField";
 import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
 import { spacing } from "@/shared/ui/tokens";
+import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS } from "@/shared/ui/valueField";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 /**
@@ -140,9 +141,15 @@ export function EditableCell({
 
 const styles = StyleSheet.create({
   // Gabarit des cellules clavier de la modale « Paramètres d'exécution » (`keyboardCell`) : largeur ajustée à la valeur.
+  // Recette du 19/12/2026 (Hermann : « la taille du focus n'est pas conforme », vidéo du tableau des Formats en référence) : gabarit
+  // de la cellule des tableaux des Formats (hauteur 24, rayon 10 des champs de valeur), valeur sur une ligne. [Gabarit des tableaux de
+  // la modale (hauteur du champ, rayon 8) — remplacé.]
   cell: {
     width: "auto",
     alignSelf: "center",
+    minHeight: VALUE_FIELD_HEIGHT,
+    borderRadius: VALUE_FIELD_RADIUS,
     paddingHorizontal: spacing[12],
+    flexShrink: 0,
   },
 });
