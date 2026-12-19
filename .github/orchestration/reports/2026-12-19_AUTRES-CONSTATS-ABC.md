@@ -67,3 +67,7 @@ Commit de livraison contenant ce rapport ; état Git propre et poussé (voir mes
 ## Complément 1 — cahier de recette
 
 Points 173 à 175 ajoutés au cahier « Recette Programmes lot 2 » ; point 176 « Paliers sans paramètre suivi » (constat a) ajouté à la demande de Hermann (« Je ne vois pas de cas de test pour a) »). Aucun fichier applicatif modifié ; aucun test applicable.
+
+## Complément 2 — résultats de recette et point 174
+
+Recette iPhone (19/12) : 173, 175, 176 OK. 174 KO (« je ne peux sélectionner que le chiffre 1 pour l'unité mois »). Diagnostic : bornage existant de la roulette par la fin du programme (`maxEndCount`, mois entiers depuis le début, sans l'arrondi au rythme) ; programme de test se terminant avant début + 2 mois. Cause confirmée par Hermann (« en effet, c'était bien ça »). Décision : « On garde A » — règle actuelle conservée, aucun changement de code ; Hermann change lui-même le statut du point. Aucun test applicable.
