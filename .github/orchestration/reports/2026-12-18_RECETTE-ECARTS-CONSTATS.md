@@ -195,3 +195,12 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
   - Tests ajoutés : écran (unité enregistrée, « 3 mois » à la réouverture) et migration 070.
   - `tsc` et eslint : aucune erreur.
 - **Préexistant, hors périmètre.** `ExecutionScreen.suppressionSynthese.test.tsx` : 5 échecs (« end-session-COMPLETED » introuvable). Ils sont reproduits avant cette session : avec ExecutionScreen et EndSessionScreen remis à leur état antérieur à `a63b3efeb`, les 5 tests échouent toujours. Non corrigé, signalé.
+
+## Complément du 19/12/2026 (9) — triangle de défilement des paliers
+
+- Demande (Hermann, 19/12/2026) : « je ne voyais pas sur le tableau qu'il y avait une colonne P4… il faut un petit triangle vers la droite, comme dans le tableau des formats ».
+- Modification : `RoutineLevelsSheet.tsx` — triangle des tableaux des Formats (`ForTimeBlocks`) dans l'en-tête de la matrice, à droite tant qu'un palier est caché ; au bout du défilement, inversé avant la première colonne visible ; apparition et disparition en fondu (`FadeView`). Largeur de colonne extraite (`levelColumnWidth`), sans changement de valeur.
+- Tests : `RoutineLevelsSheet.test.tsx` 32/32 (nouveau test du triangle) ; tsc et eslint sans erreur.
+- Classe B (spec-d703 complétée).
+- Hors périmètre, en diagnostic : P4 « Non atteint » alors que la routine couvre Phase 4 (phase enregistrée de P4 absente de la routine, hypothèse à confirmer par trace).
+- À vérifier sur iPhone : 4 paliers ou plus, triangle à droite ; au bout, triangle à gauche, pointant vers la gauche.

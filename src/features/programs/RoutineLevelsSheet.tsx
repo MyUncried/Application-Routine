@@ -16,6 +16,7 @@ import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
+import { FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
 
 import {
@@ -88,6 +89,10 @@ const t = strings.programs.levels;
 const LABEL_WIDTH = 128;
 const VISIBLE_LEVELS = 3;
 const MIN_COLUMN_WIDTH = 46;
+/** Largeur d'une colonne de palier : la référence et trois paliers se partagent la largeur à droite des libellés. */
+function levelColumnWidth(matrixWidth: number): number {
+  return matrixWidth === 0 ? 60 : Math.max(MIN_COLUMN_WIDTH, Math.floor((matrixWidth - LABEL_WIDTH) / (VISIBLE_LEVELS + 1)));
+}
 const REF_BACKGROUND = "#EEF0F4";
 const ROW_HEIGHT = 34;
 const GROUP_HEIGHT = 42;
@@ -283,13 +288,32 @@ export function RoutineLevelsSheet({
   // [Recette du 15/12/2026, constat j : texte sélectionné au focus (`setSelection`) — remplacé le 16/12/2026 par le champ clavier de
   // KODJO (`LevelEntryCell`) : la première frappe remplace la valeur, sans sélection native.]
   const levelsOffset = useRef(0);
+  /*
+   * Hermann, 19/12/2026 : « je ne voyais pas sur le tableau qu'il y avait une colonne P4… il faut un petit triangle vers la droite, comme
+   * dans le tableau des formats » : même triangle que les tableaux des Formats (ForTimeBlocks), à droite des colonnes tant qu'il reste des
+   * paliers cachés ; à la dernière colonne, inversé avant la première colonne visible ; apparition et disparition en fondu.
+   */
+  const [levelsAtEnd, setLevelsAtEnd] = useState(false);
+  const levelsSpan = useRef({ content: 0, visible: 0 });
+  const updateLevelsEnd = useCallback((x: number) => {
+    const { content, visible } = levelsSpan.current;
+    const next = content > visible + 1 && x + visible >= content - 1;
+    setLevelsAtEnd((current) => (current === next ? current : next));
+  }, []);
   const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false }), [scrollX]);
   useEffect(() => {
     const id = scrollX.addListener(({ value }) => {
       levelsOffset.current = value;
+      updateLevelsEnd(value);
     });
     return () => scrollX.removeListener(id);
-  }, [scrollX]);
+  }, [scrollX, updateLevelsEnd]);
+  const levelCount = draft?.levels.length ?? 0;
+  useEffect(() => {
+    const width = levelColumnWidth(matrixWidth);
+    levelsSpan.current = { content: levelCount * width, visible: Math.min(levelCount, VISIBLE_LEVELS) * width };
+    updateLevelsEnd(levelsOffset.current);
+  }, [levelCount, matrixWidth, updateLevelsEnd]);
 
   useEffect(() => {
     let alive = true;
@@ -377,8 +401,9 @@ export function RoutineLevelsSheet({
   const phaseNameOf = (position: number) => editor.phaseNames[editor.routinePhases[position] ?? -1] ?? t.none_value;
   const unreached = byPhase ? unreachedMessage(draft.levels, routinePhaseIds) : null;
   const canAdd = !byPhase || canAddLevelAfter(draft.levels, null, routinePhaseIds);
-  const columnWidth = matrixWidth === 0 ? 60 : Math.max(MIN_COLUMN_WIDTH, Math.floor((matrixWidth - LABEL_WIDTH) / (VISIBLE_LEVELS + 1)));
+  const columnWidth = levelColumnWidth(matrixWidth);
   const scrollWidth = Math.min(draft.levels.length, VISIBLE_LEVELS) * columnWidth;
+  const levelsHidden = draft.levels.length > VISIBLE_LEVELS;
   // Lignes des exercices, pleine largeur, posées par-dessus les colonnes.
   const rowTops: number[] = [];
   let rowTop = HEADER_HEIGHT;
@@ -883,6 +908,7 @@ export function RoutineLevelsSheet({
                   scrollEventThrottle={16}
                   ref={levelsScroll}
                   onContentSizeChange={(contentWidth: number) => {
+                    updateLevelsEnd(levelsOffset.current);
                     // Paliers retirés ou zone élargie : le décalage ne dépasse jamais la fin ; tableau et passage recalés ensemble.
                     const max = Math.max(0, contentWidth - scrollWidth);
                     if (!activeRevealed.current) {
@@ -905,6 +931,12 @@ export function RoutineLevelsSheet({
                   <View style={styles.columns}>{draft.levels.map((level, index) => matrixColumn(level, index + 1))}</View>
                 </Animated.ScrollView>
               </View>
+              {levelsHidden && !levelsAtEnd ? (
+                <FadeView style={styles.moreLevels} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
+              ) : null}
+              {levelsHidden && levelsAtEnd ? (
+                <FadeView style={[styles.moreLevelsBefore, { left: LABEL_WIDTH + columnWidth + 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more-before" />
+              ) : null}
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
                   <View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }]} pointerEvents="none" testID={`levels-group-${row.key}`}>
@@ -1162,6 +1194,32 @@ const styles = StyleSheet.create({
   columnActive: { backgroundColor: ACTIVE_BACKGROUND },
   columnHeader: { height: HEADER_HEIGHT, alignItems: "center", justifyContent: "center", backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
   headerText: { fontFamily: "Inter", fontSize: 13, color: "#4A4A52" },
+  // Triangle de défilement des paliers : celui des tableaux des Formats (8 × 13, ton #AEB4C6), centré sur l'en-tête des colonnes.
+  moreLevels: {
+    position: "absolute",
+    top: (HEADER_HEIGHT - 13) / 2,
+    right: 2,
+    width: 0,
+    height: 0,
+    borderTopWidth: 6.5,
+    borderBottomWidth: 6.5,
+    borderLeftWidth: 8,
+    borderTopColor: "transparent",
+    borderBottomColor: "transparent",
+    borderLeftColor: "#AEB4C6",
+  },
+  moreLevelsBefore: {
+    position: "absolute",
+    top: (HEADER_HEIGHT - 13) / 2,
+    width: 0,
+    height: 0,
+    borderTopWidth: 6.5,
+    borderBottomWidth: 6.5,
+    borderRightWidth: 8,
+    borderTopColor: "transparent",
+    borderBottomColor: "transparent",
+    borderRightColor: "#AEB4C6",
+  },
   headerActive: { fontWeight: "600", color: colors.primary },
   // Recette du 19/12/2026 (Hermann : « la taille du focus n'est pas conforme ») : le champ en saisie peut déborder de sa colonne
   // (comme la cellule des Formats), sa valeur tient sur une ligne.

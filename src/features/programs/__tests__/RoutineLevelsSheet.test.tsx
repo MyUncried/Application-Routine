@@ -275,6 +275,22 @@ describe("feuille des paliers — passage synchronisé avec les colonnes (recett
     fireEvent(screen.getByTestId("routine-levels-columns"), "contentSizeChange", 240, 100);
     expect(followX()).toBe(-60);
   });
+
+  it("Hermann, 19/12/2026 : triangle vers la droite tant qu'un palier est caché, inversé avant la première colonne visible à la fin", async () => {
+    await renderSheet();
+    const hidden = { includeHiddenElements: true };
+    expect(screen.queryByTestId("routine-levels-more", hidden)).toBeNull();
+    expect(screen.queryByTestId("routine-levels-more-before", hidden)).toBeNull();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(screen.getByTestId("routine-levels-more", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("routine-levels-more-before", hidden)).toBeNull();
+    // 4 paliers de 60, 3 visibles : au bout du défilement (60), le triangle passe à gauche, inversé.
+    act(() => scrollTo(60));
+    expect(screen.queryByTestId("routine-levels-more", hidden)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("routine-levels-more-before", hidden).props.style).borderRightWidth).toBe(8);
+    act(() => scrollTo(0));
+    expect(screen.getByTestId("routine-levels-more", hidden)).toBeTruthy();
+  });
 });
 
 describe("feuille des paliers — recette du 14/12", () => {
