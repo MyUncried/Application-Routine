@@ -48,3 +48,13 @@ Constat de Hermann : « Le bouton flottant a changé » (capture : bouton « + �
 - Classe A (retour au rendu déjà validé).
 - Tests : `ProgramNew.d704` 10/10, avec une assertion indiquant que le bouton est hors de la couche en fondu ; `ProgramScreens` + `ProgramNew.d704` 94/94 avant cette assertion ; tsc et eslint OK.
 - Recette : point 186.
+
+## Complément — croix de la carte rouverte (recette du 20/12/2026)
+Constat de Hermann : la carte des dates rouverte depuis l'écran du programme, puis annulée, ramenait aux formats. Règle : « Quand on annule la modale de date à partir de l'écran du Programme on doit retourner sur le programme, pas sur le format. »
+
+- Cause : la croix de l'en-tête du format appelait toujours `router.back()`.
+- Correction `c771bafe5` : après la première coche, la croix appelle `cancelCard` ; elle ferme la carte et annule ses changements, comme la carte des dates d'origine. En-tête et lignes de la carte sont inchangés.
+- Classe B : spec et patch D-704 complétés (préparé, non appliqué, `git apply --check` OK).
+- Tests : `ProgramNew.d704` + `ProgramScreens` 95/95 ; tsc et eslint OK.
+- Recette : point 187.
+- En attente : bouton « + » (verre natif) ; la correction sur le composant partagé est proposée et attend la réponse de Hermann.
