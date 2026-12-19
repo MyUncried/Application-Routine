@@ -39,3 +39,12 @@ app/_layout.tsx ; src/features/programs/ProgramSheetScreen.tsx ; src/features/pr
 
 ## Commit final
 Code `92a5f00a2` ; rapport : commit suivant.
+
+## Complément — bouton flottant (constat du 20/12/2026)
+Constat de Hermann : « Le bouton flottant a changé » (capture : bouton « + » réduit à un contour transparent, sans verre ni voile).
+
+- Cause : régression introduite par `92a5f00a2`. Le verre natif (`GlassView`) du bouton « + » ne se rend plus quand une vue qui le contient a une opacité animée (`ScreenFade`). Il ne se rétablissait pas une fois l'écran revenu à l'opacité 1. Attribution démontrée par la capture et par le code ; le rétablissement sera confirmé sur iPhone.
+- Correction `7a79c1d54` : le bouton « + » et le menu Créer sont sortis de `ScreenFade`. L'empilement ne change pas, car toutes les fenêtres qui suivent sont des modales natives. Le bouton reste effacé (`faded`) tant que l'écran est caché, puis réapparaît par son propre fondu.
+- Classe A (retour au rendu déjà validé).
+- Tests : `ProgramNew.d704` 10/10, avec une assertion indiquant que le bouton est hors de la couche en fondu ; `ProgramScreens` + `ProgramNew.d704` 94/94 avant cette assertion ; tsc et eslint OK.
+- Recette : point 186.
