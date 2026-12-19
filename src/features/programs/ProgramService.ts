@@ -511,6 +511,14 @@ export class ProgramService {
     for (const routine of routines) await this.deps.planning.restoreRoutine(routine);
   }
 
+  /**
+   * Hermann, 19/12/2026 (autres constats, c) : « Supprimer » sur la carte de la routine de l'écran du programme — règle de suppression
+   * du Journal (D-537 / D-540) : créneaux à venir supprimés, séances réalisées conservées. Appliquée aussitôt, après la confirmation.
+   */
+  async deleteRoutine(routineId: string): Promise<boolean> {
+    return this.deps.planning.deleteRoutine(routineId);
+  }
+
   /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */
   async detachRoutine(routineId: string): Promise<void> {
     // Lot 5 : passages consolidés avant le détachement (À la transition de phase devient Manuel, A10).

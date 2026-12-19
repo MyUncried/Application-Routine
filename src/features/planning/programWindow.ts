@@ -1,4 +1,4 @@
-import { addDays, endDateForCount, type LocalDate } from "@/domain/planning/Routine";
+import { addDays, daysBetween, endDateForCount, type LocalDate } from "@/domain/planning/Routine";
 
 import { END_COUNT_MAX, END_COUNT_MIN, withEndCount, withEndDate, withStartDate, type EndUnit, type FormDraft } from "./planningDraft";
 
@@ -9,6 +9,17 @@ import { END_COUNT_MAX, END_COUNT_MIN, withEndCount, withEndDate, withStartDate,
  * message). Module pur.
  */
 export type ProgramWindow = { readonly start: LocalDate; readonly end: LocalDate };
+
+/**
+ * Hermann, 19/12/2026 (autres constats, b) : « Pendant » en mois dans un programme — la fin est ramenée au multiple du rythme des
+ * phases le plus proche (7 jours en hebdomadaire, N jours en personnalisé) ; en cas d'égalité, le plus long ; au moins un rythme.
+ * Ex. depuis le 19/12, rythme 7 : 1 mois (31 j) → 28 j, fin le 15/01 ; 2 mois (62 j) → 63 j, fin le 19/02.
+ */
+export function endOnRhythm(startDate: LocalDate, endDate: LocalDate, rhythmDays: number): LocalDate {
+  const days = daysBetween(startDate, endDate) + 1;
+  const rhythms = Math.max(1, Math.floor(days / rhythmDays + 0.5));
+  return addDays(startDate, rhythms * rhythmDays - 1);
+}
 
 /** Plus petite date de « Début le » : aujourd'hui ou le début du programme, sans dépasser sa fin. */
 export function windowStartMinimum(window: ProgramWindow, today: LocalDate): LocalDate {

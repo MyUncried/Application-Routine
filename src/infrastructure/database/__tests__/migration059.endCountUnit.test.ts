@@ -53,10 +53,11 @@ describe("migration 059 — routines.end_count_unit", () => {
     database.close();
   });
 
-  it("pendant 2 mois depuis le 14 août : créneaux jusqu'au 30 septembre ; unité valide", () => {
+  // Hermann, 19/12/2026 : mois comptés depuis le début (14 août + 2 mois → 13 octobre). [Mois civils : 30 septembre — remplacé.]
+  it("pendant 2 mois depuis le 14 août : créneaux jusqu'au 13 octobre (dernier le mercredi 9) ; unité valide", () => {
     const dates = occurrencesBetween(base, "2030-08-01", "2030-12-31").map((o) => o.date);
     expect(dates[0]).toBe("2030-08-14");
-    expect(dates.at(-1)).toBe("2030-09-30");
+    expect(dates.at(-1)).toBe("2030-10-09");
     const draft = { name: "x", startDate: base.startDate, time: base.time, entries: base.entries, reminderMinutes: null };
     expect(validateRoutineDraft({ ...draft, repetition: base.repetition })).not.toContain("INVALID_END");
   });

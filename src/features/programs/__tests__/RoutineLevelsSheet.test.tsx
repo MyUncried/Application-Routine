@@ -749,3 +749,16 @@ describe("D-709 / constat f (18/12/2026) — déclenchement figé des paliers pa
     expect(screen.getByTestId("routine-levels-nature-disabled").props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
+
+describe("Hermann, 19/12/2026 (autres constats, a) — paliers sans paramètre suivi", () => {
+  it("au moins un palier, aucun paramètre : coche grisée et phrase sous le tableau ; sans palier : enregistrement possible", async () => {
+    const base = editor();
+    const values = new Map([...base.view.state.values].map(([levelId]) => [levelId, new Map<string, unknown>()]));
+    await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, parameters: [], values } } }));
+    expect(text("routine-levels-no-parameter")).toBe("Ajoute un paramètre pour enregistrer les paliers.");
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: true });
+    await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, levels: [], parameters: [], values: new Map() } } }));
+    expect(screen.queryByTestId("routine-levels-no-parameter")).toBeNull();
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
+  });
+});

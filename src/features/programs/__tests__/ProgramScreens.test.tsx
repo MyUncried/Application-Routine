@@ -453,6 +453,39 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect((await planning.getRoutine(created.routine.id))?.programId).toBeUndefined();
   });
 
+  it("Hermann, 19/12/2026 (autres constats, c) : glisser la carte de la routine — « Supprimer » rouge après « Retirer » ; confirmation native ; suppression aussitôt", async () => {
+    const program = await createProgram();
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openRoutineCard(created.routine.id);
+    const actions = screen.UNSAFE_root.findAll((node) => node.props.testID === "program-routine-card-swipe" && Array.isArray(node.props.actions))[0]!.props.actions as { key: string; label: string; backgroundColor: string }[];
+    expect(actions.map((action) => [action.key, action.label])).toEqual([["detach", "Retirer"], ["delete", "Supprimer"]]);
+    expect(actions[1]!.backgroundColor).toBe(colors.danger);
+    let answer = 1;
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_options, callback) => callback(answer));
+    // Toucher en dehors (annulation de la feuille) : rien n'est supprimé.
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    await flush();
+    expect(sheet.mock.calls[0]![0]).toMatchObject({
+      title: "Supprimer la routine Routine du soir ?",
+      message: "Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées.",
+      options: ["Supprimer", "Annuler"],
+      destructiveButtonIndex: 0,
+      cancelButtonIndex: 1,
+    });
+    expect(await planning.getRoutine(created.routine.id)).not.toBeNull();
+    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
+    answer = 0;
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    await flush();
+    expect(await planning.getRoutine(created.routine.id)).toBeNull();
+    expect(screen.queryByTestId("program-routine-card")).toBeNull();
+    sheet.mockRestore();
+  });
+
   it("p4-croix : la croix annule tout — retrait non écrit, routine planifiée depuis l'écran supprimée", async () => {
     const program = await createProgram();
     const kept = await planning.createRoutine({ ...routineDraft(), programId: program.id });

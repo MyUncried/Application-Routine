@@ -331,7 +331,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Unité de la durée d'un programme (version 70, `migration070`, 19/12/2026)** : `programs.duration_unit`, unité choisie dans la roue
  * de la durée (« 3 mois » affiché quand le choix est en mois et tombe juste) ; `NULL` pour les programmes existants. 001..069 inchangées.
  */
-export const DATABASE_VERSION = 70;
+/**
+ * **Pendant en mois comptés depuis le début (version 71, `migration071`, 19/12/2026)** : les routines « pendant N mois » enregistrées en
+ * mois civils passent en « jusqu'au » leur date de fin actuelle (fin inchangée). 001..070 inchangées.
+ */
+export const DATABASE_VERSION = 71;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

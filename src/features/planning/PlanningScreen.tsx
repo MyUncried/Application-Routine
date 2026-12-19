@@ -75,7 +75,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { programStatus, type Program } from "@/domain/programs/Program";
-import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
+import { endOnRhythm, maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
 import type { CollisionPair } from "@/domain/planning/collisions";
 import { CollisionDialog, overlapNotice } from "@/features/planning/CollisionDialog";
 import { postPlanningNotice } from "@/features/planning/planningNotice";
@@ -588,6 +588,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     readonly programId: string;
     readonly calendar: MilestoneCalendar | null;
     readonly phases: readonly PhaseSetting[];
+    readonly periodDays?: number;
   } | null>(null);
   useEffect(() => {
     if (programs === null || structureProgramId === null) return undefined;
@@ -600,7 +601,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           return;
         }
         const last = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)!;
-        setProgramStructure({ programId: structureProgramId, calendar: computeProgramCalendar(versions), phases: last.setting.phases });
+        setProgramStructure({ programId: structureProgramId, calendar: computeProgramCalendar(versions), phases: last.setting.phases, periodDays: last.setting.periodDays });
       },
       () => {
         if (!cancelled) setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
@@ -1011,19 +1012,33 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * PLANIF-PENDANT-JUSQUAU : roulette « Pendant » tournée — la date « jusqu'au » suit (RM-047a). Au-delà de la fin du programme
    * (semaine entamée par la fin du programme), la borne devient « jusqu'à la fin du programme », qui ne peut être dépassée.
    */
+  // Hermann, 19/12/2026 (autres constats, b) : rythme des phases du programme de la routine (brouillon du programme s'il est ouvert).
+  const rhythmDays: number | null =
+    shownProgram === null
+      ? null
+      : (draftStructure?.versions?.at(-1)?.setting.periodDays ?? (programStructure?.programId === shownProgram.id ? programStructure.periodDays : undefined) ?? null);
+  /**
+   * Hermann, 19/12/2026 (autres constats, b) : « Pendant » en mois dans un programme — fin ramenée au multiple du rythme des phases
+   * le plus proche, enregistrée « jusqu'au » cette date ; la roulette garde les mois choisis, la ligne « Pendant » affiche la durée
+   * réelle (`duringShown`). Hors programme : décompte des mois seul.
+   */
+  const onRhythm = (next: FormDraft): FormDraft =>
+    rhythmDays === null || rhythmDays < 1 || next.endUnit !== "MONTH" ? next : { ...next, endKind: "UNTIL", endDate: endOnRhythm(next.startDate, next.endDate, rhythmDays) };
+  const duringShown = (shownForm: FormDraft): string =>
+    rhythmDays !== null && shownForm.endUnit === "MONTH" && shownForm.endKind === "UNTIL" ? duringValueLabel(withEndDate({ ...shownForm, endUnit: "DAY" }, shownForm.endDate)) : duringValueLabel(shownForm);
   const changeEndCount = (count: number) =>
     setForm((current) => {
       if (current === null) return current;
       // Recette du 15/12/2026 (Hermann : « Si une échéance est sélectionnée pour la fin, le Pendant […] doit rester actif. Si on change
       // pendant, Fin est recalculé avec la date exacte ») : la fin passe « À une date ».
-      const next = withEndCount({ ...current, endMilestone: null }, count);
+      const next = onRhythm(withEndCount({ ...current, endMilestone: null }, count));
       return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
     });
   /** Recette du 14/12/2026, 15 h 45 (Hermann … : unité du « pendant » tournée ; bornée par le programme comme le nombre. */
   const changeEndUnit = (unit: EndUnit) =>
     setForm((current) => {
       if (current === null) return current;
-      const next = withEndUnit({ ...current, endMilestone: null }, unit);
+      const next = onRhythm(withEndUnit({ ...current, endMilestone: null }, unit));
       return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
     });
   const showEndAndDays = editing === null && form.repetitionOn;
@@ -1608,7 +1623,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date
                         exacte ») : Pendant, puis Fin ; Pendant toujours modifiable — le tourner fait passer la fin « À une date », à la date
                         exacte. [Fin avant Pendant ; Pendant grisé et calculé à une échéance — remplacé.] */}
-                    {row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
+                    {row("FOR", t.duringOption, duringShown(form), "planning-for-row", true)}
                     <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
                       <View style={styles.wheel}>
                         <PlanningWheel

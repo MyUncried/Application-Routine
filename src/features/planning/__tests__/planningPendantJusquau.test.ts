@@ -89,7 +89,7 @@ describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/
     const inDays = withEndUnit(until, "DAY");
     expect([inDays.endKind, inDays.endUnit, inDays.endDate, inDays.endCount]).toEqual(["UNTIL", "DAY", "2026-10-08", 10]);
     const inMonths = withEndUnit(until, "MONTH");
-    expect([inMonths.endUnit, inMonths.endDate, inMonths.endCount]).toEqual(["MONTH", "2026-10-08", 2]);
+    expect([inMonths.endUnit, inMonths.endDate, inMonths.endCount]).toEqual(["MONTH", "2026-10-08", 1]);
   });
 
   it("« pendant » recompté dans la nouvelle unité ; sa date suit le nouveau nombre ; enregistré avec son unité", () => {
@@ -104,16 +104,21 @@ describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/
     expect([inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["DAY", 31, "2026-10-29"]);
   });
 
-  it("mois civils depuis celui du début : 1 mois = fin du mois du début ; 18 mois au plus", () => {
-    // Une semaine depuis le mardi 29 sept. finit le dimanche 4 oct. : deux mois civils.
-    expect(withEndUnit(withEndCount(weekly(), 1), "MONTH").endCount).toBe(2);
+  // Hermann, 19/12/2026 : « un mois se compte à partir de la date de début (19/12 + 1 mois → 18/01), jamais jusqu'à la fin du mois
+  // calendaire ». [Mois civils depuis celui du début : 1 mois = fin du mois du début — remplacé.]
+  it("mois comptés depuis le début : même quantième moins un jour ; 18 mois au plus", () => {
+    // Une semaine depuis le mardi 29 sept. finit le lundi 5 oct. : un mois la couvre.
+    expect(withEndUnit(withEndCount(weekly(), 1), "MONTH").endCount).toBe(1);
     const months = withEndCount(withEndUnit(weekly(), "MONTH"), 1);
-    expect([months.endUnit, months.endCount, months.endDate]).toEqual(["MONTH", 1, "2026-09-30"]);
+    expect([months.endUnit, months.endCount, months.endDate]).toEqual(["MONTH", 1, "2026-10-28"]);
     const three = withEndCount(months, 3);
-    expect([three.endCount, three.endDate]).toEqual([3, "2026-11-30"]);
+    expect([three.endCount, three.endDate]).toEqual([3, "2026-12-28"]);
     expect(duringValueLabel(three)).toBe("3 mois");
-    expect(withEndCount(months, 18).endDate).toBe("2028-02-29");
-    expect(withEndDate(months, "2027-01-15").endCount).toBe(5);
+    expect(withEndCount(months, 18).endDate).toBe("2028-03-28");
+    expect(withEndDate(months, "2027-01-15").endCount).toBe(4);
+    expect(withEndCount({ ...months, startDate: "2026-12-19" }, 1).endDate).toBe("2027-01-18");
+    // Quantième absent du mois d'arrivée : dernier jour de ce mois.
+    expect(withEndCount({ ...months, startDate: "2027-01-31" }, 1).endDate).toBe("2027-02-28");
   });
 
   it("relu : un « pendant » enregistré dans une autre unité garde cette unité", () => {
@@ -123,7 +128,7 @@ describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/
       time: "08:00",
       repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 4, unit: "MONTH" } },
     });
-    expect([reread.endKind, reread.endUnit, reread.endCount, reread.endDate]).toEqual(["FOR", "MONTH", 4, "2026-12-31"]);
+    expect([reread.endKind, reread.endUnit, reread.endCount, reread.endDate]).toEqual(["FOR", "MONTH", 4, "2027-01-28"]);
   });
 });
 

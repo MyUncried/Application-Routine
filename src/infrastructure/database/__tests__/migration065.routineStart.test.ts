@@ -38,8 +38,8 @@ describe("migration 065 — début des routines commencées", () => {
     await routine("idle", "2030-08-20", '{"kind":"PROGRAM_START"}');
 
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(70);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 70 });
+    expect(DATABASE_VERSION).toBe(71);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 71 });
     const rows = await db.getAllAsync<{ id: string; start_date: string; start_milestone: string | null }>("SELECT id, start_date, start_milestone FROM routines ORDER BY id");
     expect(rows).toEqual([
       { id: "idle", start_date: "2030-08-20", start_milestone: '{"kind":"PROGRAM_START"}' },
@@ -67,7 +67,7 @@ describe("migration 065 — début des routines commencées", () => {
     );
     await db.runAsync("INSERT INTO occurrence_executions (execution_id, routine_id, occurrence_key, session_rank) VALUES ('e', 'r', '2030-08-13T08:00', 1)");
     await migrateDatabase(db);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 70 });
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 71 });
     expect(await db.getFirstAsync("SELECT start_date, start_milestone FROM routines WHERE id = 'r'")).toEqual({ start_date: "2030-08-13", start_milestone: null });
     db.close();
   });

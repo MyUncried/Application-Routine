@@ -954,16 +954,17 @@ describe("Planifier (CE-UI-12)", () => {
     expect(rowText("planning-until-row", /^1 sept\.? 2030$/)).toBeTruthy();
     expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-for-row"));
-    // Mois : « Jusqu'au » gardé (1er septembre), nombre recompté (août, septembre) ; 18 valeurs.
+    // Mois : « Jusqu'au » gardé (1er septembre), nombre recompté depuis le début (1 mois du 5 août : jusqu'au 4 septembre) ; 18
+    // valeurs. Hermann, 19/12/2026 : mois comptés depuis le début. [Mois civils (août, septembre : 2 mois ; 1 mois → 31 août) — remplacé.]
     turnWheel("planning-end-unit-wheel", 2);
-    expect(rowText("planning-for-row", "2 mois")).toBeTruthy();
+    expect(rowText("planning-for-row", "1 mois")).toBeTruthy();
     expect(rowText("planning-until-row", /^1 sept\.? 2030$/)).toBeTruthy();
     expect(wheelLabels("planning-end-count-wheel")).toHaveLength(18);
     turnWheel("planning-end-count-wheel", 1);
-    expect(rowText("planning-until-row", /^31 août 2030$/)).toBeTruthy();
-    // Jours : 31 valeurs ; 5 août → 31 août, début compris.
+    expect(rowText("planning-until-row", /^4 sept\.? 2030$/)).toBeTruthy();
+    // Jours : 31 valeurs ; 5 août → 4 septembre, début compris.
     turnWheel("planning-end-unit-wheel", 0);
-    expect(rowText("planning-for-row", "27 jours")).toBeTruthy();
+    expect(rowText("planning-for-row", "31 jours")).toBeTruthy();
     expect(wheelLabels("planning-end-count-wheel")).toHaveLength(31);
     turnWheel("planning-end-count-wheel", 10);
     // 10 jours depuis le 5 août compris : 14 août.
@@ -1251,6 +1252,47 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     turnWheel("planning-end-milestone-wheel", 0);
     expect(rowText("planning-until-row", "Fin de Renforcement")).toBeTruthy();
     expect(validateEnabled()).toBe(true);
+  });
+
+  it("Hermann, 19/12/2026 (autres constats, b) : Pendant en mois dans un programme — fin au rythme des phases, puis durée réelle", async () => {
+    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => "prog-1", now: () => new Date(2030, 0, 1) });
+    const saved = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-05", endDate: "2030-12-29", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    jest.spyOn(programs, "calendarVersions").mockImplementation(async () => [
+      { effectiveFrom: "2030-08-05", anchorDate: "2030-08-05", setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 147, rests: [], phases: [{ id: "a", periods: 21, adjustDays: 0, name: "Mobilité" }] } },
+    ]);
+    const created = await sessions.createStructured(input("Gainage"));
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ sessionId: created.id, date: START, programId: "prog-1" }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await flush();
+    enableRepetition();
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
+    fireEvent.press(screen.getByTestId("planning-for-row"));
+    turnWheel("planning-end-unit-wheel", 2);
+    // 1 mois depuis le 5 août (31 jours, jusqu'au 4 septembre) → 4 semaines, jusqu'au 1er septembre.
+    turnWheel("planning-end-count-wheel", 1);
+    expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
+    expect(rowText("planning-until-row", /^1 sept\.? 2030$/)).toBeTruthy();
+    // La roulette reste en mois : 2 mois (61 jours, jusqu'au 4 octobre) → 9 semaines (63 jours), jusqu'au 6 octobre.
+    expect(screen.getByTestId("planning-end-unit-wheel").props.selection).toBe(2);
+    turnWheel("planning-end-count-wheel", 2);
+    expect(rowText("planning-for-row", "9 semaines")).toBeTruthy();
+    expect(rowText("planning-until-row", /^6 oct\.? 2030$/)).toBeTruthy();
+    await save();
+    const [routine] = await planning.listRoutines();
+    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-10-06" });
   });
 
   /**

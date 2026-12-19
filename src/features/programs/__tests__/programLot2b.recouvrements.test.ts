@@ -185,8 +185,8 @@ describe("période du programme étendue (B09, B12 : contrôle de recouvrement)"
 
 describe("migration 051", () => {
   it("version 51 ; paires gardées relues", async () => {
-    expect(DATABASE_VERSION).toBe(70);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 70 });
+    expect(DATABASE_VERSION).toBe(71);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 71 });
     const store = new SqliteCollisionAcceptanceRepository(database);
     const pair = { sessionId: "s", date: "2030-08-12", own: { routineId: "r2", key: "k2" }, other: { routineId: "r1", key: "k1" } };
     await store.accept([pair, pair], "2030-08-10T10:00:00.000Z");

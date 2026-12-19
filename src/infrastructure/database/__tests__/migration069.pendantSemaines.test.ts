@@ -22,13 +22,13 @@ describe("migration 069 — pendant en semaines de 7 jours", () => {
     await insert("lundi", "2030-08-12", 2, null);
     await insert("jours", "2030-08-14", 10, "DAY");
     await insert("mois", "2030-08-14", 2, "MONTH");
-    await migrateDatabase(database);
+    await migrateDatabase(database, () => "2026-12-18T00:00:00.000Z", 69);
     const routines = new SqliteRoutineRepository(database);
     expect((await routines.get("mercredi"))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-25" });
     expect((await routines.get("lundi"))?.repetition?.end).toEqual({ kind: "FOR", count: 2 });
     expect((await routines.get("jours"))?.repetition?.end).toEqual({ kind: "FOR", count: 10, unit: "DAY" });
     expect((await routines.get("mois"))?.repetition?.end).toEqual({ kind: "FOR", count: 2, unit: "MONTH" });
-    await migrateDatabase(database);
+    await migrateDatabase(database, () => "2026-12-18T00:00:00.000Z", 69);
     expect((await routines.get("mercredi"))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-25" });
     database.close();
   });

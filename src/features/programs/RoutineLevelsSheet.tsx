@@ -16,7 +16,7 @@ import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
-import { FadeView } from "@/shared/ui/Fade";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
 
 import {
@@ -399,6 +399,9 @@ export function RoutineLevelsSheet({
   // D-705, Par phase (point « Mode Par phase ») : phases de la routine (identifiants), phase de chaque palier ; « Non atteint » :
   // palier sans phase dans la routine. [Durée du palier en phases (`levelPhaseSpans`) — remplacé.]
   const byPhase = draft.nature === "PHASE_TRANSITION";
+  // Hermann, 19/12/2026 (autres constats, a) : au moins un palier et aucun paramètre suivi — coche grisée, phrase grise sous le tableau ;
+  // sans palier, l'enregistrement reste possible.
+  const noTrackedParameter = draft.levels.length > 0 && draft.parameters.length === 0;
   // D-709 : tous les paliers déjà commencés (aucun à venir) — choix du mode grisé.
   const noUpcoming = draft.levels.length > 0 && draft.levels.every((level) => draft.pastIds.has(level.id) || level.id === draft.activeId);
   const routinePhaseIds = editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined);
@@ -854,7 +857,7 @@ export function RoutineLevelsSheet({
         title={t.title}
         onClose={onClose}
         closeAccessibilityLabel={t.cancel}
-        validate={{ onPress: () => void save(), enabled: !saving && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save }}
+        validate={{ onPress: () => void save(), enabled: !saving && !noTrackedParameter && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save }}
         headerBackground={palette.background}
         bandColor={palette.context}
         band={
@@ -952,6 +955,11 @@ export function RoutineLevelsSheet({
                 ) : null,
               )}
             </View>
+            {noTrackedParameter ? (
+              <FadeText style={styles.unreached} testID="routine-levels-no-parameter">
+                {t.noParameter}
+              </FadeText>
+            ) : null}
             <View style={styles.card} testID="routine-levels-pass-card">
               <View style={styles.natureRow} testID="routine-levels-nature-row">
                 <Text style={styles.natureText}>{t.passNext}</Text>

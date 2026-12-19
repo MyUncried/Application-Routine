@@ -70,6 +70,7 @@ import { applyMigration067 } from "./migrations/migration067";
 import { applyMigration068 } from "./migrations/migration068";
 import { applyMigration069 } from "./migrations/migration069";
 import { applyMigration070 } from "./migrations/migration070";
+import { applyMigration071 } from "./migrations/migration071";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -645,6 +646,13 @@ export async function migrateDatabase(
     if (pending(69)) {
       await applyMigration070(transaction);
       version = 70;
+    }
+
+    // « Pendant N mois » compté depuis le début (Hermann, 19/12/2026) : routines en mois civils passées en « jusqu’au » leur date de
+    // fin actuelle. Un échec laisse `user_version` à 70.
+    if (pending(70)) {
+      await applyMigration071(transaction);
+      version = 71;
     }
 
     if (version !== targetVersion) {

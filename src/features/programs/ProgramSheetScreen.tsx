@@ -810,6 +810,36 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setRevealed(null);
     setDetachAsked({ id: routine.id, name: routine.name });
   };
+  /**
+   * Hermann, 19/12/2026 (autres constats, c) : « Supprimer » (rouge) à côté de « Retirer » ; confirmation native « Supprimer la
+   * routine <nom> ? », « Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées. », bouton « Supprimer »
+   * destructif ; toucher en dehors annule (bouton d'annulation de la feuille iOS, comme la suppression d'une phase). Suppression
+   * appliquée aussitôt [interprétation : comme dans le Journal, D-537] ; la croix du programme ne la rétablit pas.
+   */
+  const askDelete = (routine: Pick<Routine, "id" | "name">) => {
+    setRevealed(null);
+    const title = fillTemplate(t.deleteRoutineTitle, { name: routine.name });
+    const run = () => {
+      void programs.deleteRoutine(routine.id).then(() => {
+        createdRoutinesRef.current.delete(routine.id);
+        if (routineSnapshotRef.current !== null) routineSnapshotRef.current = routineSnapshotRef.current.filter((item) => item.id !== routine.id);
+        setAttaching((current) => current.filter((item) => item.routine.id !== routine.id));
+        setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
+        setSelectedRoutineId((current) => (current === routine.id ? null : current));
+        loadRoutines();
+      });
+    };
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title, message: t.deleteRoutineMessage, options: [t.deleteRoutine, t.detachCancel], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+        (choice) => {
+          if (choice === 0) run();
+        },
+      );
+      return;
+    }
+    Alert.alert(title, t.deleteRoutineMessage, [{ text: t.detachCancel, style: "cancel" }, { text: t.deleteRoutine, style: "destructive", onPress: run }], { cancelable: true });
+  };
   const preview = followed !== null && followed.source === routines && followed.key === `${draft.startDate}|${draft.endDate}` ? followed.map : null;
   /*
    * Recette du 15/12/2026 (Hermann : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas
@@ -1791,14 +1821,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           {selectedRoutine === null || effectiveWindow?.view !== "DAY" ? null : (
             <View style={styles.routineCardShell}>
               <SwipeActionsRow
-                actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(selectedRoutine) }]}
+                actions={[
+                  { key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(selectedRoutine) },
+                  { key: "delete", label: t.deleteRoutine, backgroundColor: colors.danger, onPress: () => askDelete(selectedRoutine) },
+                ]}
                 revealed={revealed === selectedRoutine.id}
                 onReveal={() => setRevealed(selectedRoutine.id)}
                 onHide={() => setRevealed((current) => (current === selectedRoutine.id ? null : current))}
                 onPress={() => edit(selectedRoutine.id)}
                 accessibilityLabel={selectedRoutine.name}
                 accessibilityHint={t.routineEditAccessibility}
-                extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: selectedRoutine.name }), onAction: () => askDetach(selectedRoutine) }]}
+                extraAccessibilityActions={[
+                  { name: "detach", label: fillTemplate(t.detachAccessibility, { name: selectedRoutine.name }), onAction: () => askDetach(selectedRoutine) },
+                  { name: "delete", label: fillTemplate(t.deleteRoutineTitle, { name: selectedRoutine.name }), onAction: () => askDelete(selectedRoutine) },
+                ]}
                 actionWidth={ROW_ACTION_WIDTH}
                 nativeGesture
                 testID="program-routine-card-swipe"

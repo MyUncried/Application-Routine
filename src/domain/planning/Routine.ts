@@ -89,19 +89,32 @@ export type RoutineRepetition =
 /**
  * Fin de « pendant N » : jours depuis « Début le » compris ; semaines de 7 jours depuis « Début le » (Hermann, 18/12/2026 : « Pas de
  * semaines civiles » ; [semaines civiles comptées depuis la semaine d'ancrage, D-331 — remplacé ; routines enregistrées reprises par la
- * migration 069]) ; mois civils.
+ * migration 069]) ; mois comptés depuis « Début le » (Hermann, 19/12/2026 ; [mois civils — remplacé, routines reprises par la
+ * migration 071]).
  */
 export function endDateForCount(unit: RoutineEndUnit, startDate: LocalDate, count: number): LocalDate {
-  if (unit === "MONTH") return lastDayOfMonthAfter(startDate, count);
+  if (unit === "MONTH") return monthsEnd(startDate, count);
   return unit === "DAY" ? addDays(startDate, count - 1) : addDays(startDate, count * 7 - 1);
 }
 
 /**
- * Unité Mois (recette du 14/12/2026, 15 h 45) : N mois civils depuis celui de « Début le », jusqu'au dernier jour du N-ième
- * [interprétation de Claude, par analogie avec les semaines civiles de D-331 : « pendant 1 mois » depuis le 10 janvier va
- * jusqu'au 31 janvier].
+ * Hermann, 19/12/2026 : « un mois se compte à partir de la date de début (19/12 + 1 mois → 18/01), jamais jusqu'à la fin du mois
+ * calendaire » — même quantième N mois plus tard moins un jour ; quantième absent du mois d'arrivée : dernier jour de ce mois (même
+ * règle que la durée du programme, D-543 : 31 janvier + 1 mois → 28 février). [Unité Mois (recette du 14/12/2026) : N mois civils
+ * depuis celui de « Début le », jusqu'au dernier jour du N-ième, interprétation de Claude — remplacé.]
  */
-function lastDayOfMonthAfter(startDate: LocalDate, count: number): LocalDate {
+export function monthsEnd(startDate: LocalDate, count: number): LocalDate {
+  const [year, month, day] = startDate.split("-").map(Number) as [number, number, number];
+  const index = year * 12 + (month - 1) + count;
+  const endYear = Math.floor(index / 12);
+  const endMonth = (index % 12) + 1;
+  const last = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+  const target = `${String(endYear).padStart(4, "0")}-${String(endMonth).padStart(2, "0")}-`;
+  return day > last ? (`${target}${String(last).padStart(2, "0")}` as LocalDate) : addDays(`${target}${String(day).padStart(2, "0")}` as LocalDate, -1);
+}
+
+/** Ancienne fin de « pendant N mois » (mois civils, avant le 19/12/2026) : lue seulement par la migration 071. */
+export function lastDayOfMonthAfter(startDate: LocalDate, count: number): LocalDate {
   const [year, month] = startDate.split("-").map(Number) as [number, number];
   const index = year * 12 + (month - 1) + count - 1;
   const endYear = Math.floor(index / 12);
@@ -110,11 +123,11 @@ function lastDayOfMonthAfter(startDate: LocalDate, count: number): LocalDate {
   return `${String(endYear).padStart(4, "0")}-${String(endMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` as LocalDate;
 }
 
-/** Nombre de mois civils, depuis celui de « Début le », couverts jusqu'à `endDate` incluse (unité Mois du « pendant »). */
+/** Plus petit nombre de mois, comptés depuis « Début le », qui couvre jusqu'à `endDate` incluse (unité Mois du « pendant »). */
 export function monthsCovered(startDate: LocalDate, endDate: LocalDate): number {
-  const [startYear, startMonth] = startDate.split("-").map(Number) as [number, number];
-  const [endYear, endMonth] = endDate.split("-").map(Number) as [number, number];
-  return endYear * 12 + endMonth - (startYear * 12 + startMonth) + 1;
+  let count = 1;
+  while (count < 1200 && monthsEnd(startDate, count) < endDate) count += 1;
+  return count;
 }
 
 /**

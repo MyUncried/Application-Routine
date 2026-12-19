@@ -30,8 +30,8 @@ describe("migration 062 — échéances des routines", () => {
     await insert("once", "p", "2030-08-01", null, null, null, null);
     await insert("free", null, "2030-08-01", "DAY", "UNTIL", "2030-08-31", null);
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(70);
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(70);
+    expect(DATABASE_VERSION).toBe(71);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(71);
     const rows = await db.getAllAsync<{ id: string; start_milestone: string | null; end_milestone: string | null; start_date: string; end_date: string | null }>(
       "SELECT id, start_milestone, end_milestone, start_date, end_date FROM routines ORDER BY id",
     );

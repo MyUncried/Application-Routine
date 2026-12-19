@@ -135,6 +135,10 @@ export const programs = {
      * Journal. » — retiré le 12/12/2026 (Hermann : « retirer le sous-titre »).] */
     detachTitle: "Retirer « {name} » du programme ?",
     detachCancel: "Annuler",
+    /** Hermann, 19/12/2026 (autres constats, c) : supprimer la routine depuis l'écran du programme. */
+    deleteRoutine: "Supprimer",
+    deleteRoutineTitle: "Supprimer la routine {name} ?",
+    deleteRoutineMessage: "Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées.",
     /** [Interprétation : créneau unique → « le 18 nov., 14 h ».] */
     onDate: "le {date}",
     /** Répétition en tête de ligne, minuscule initiale (« tous les jours, 14 h »). */
@@ -703,6 +707,8 @@ export const programs = {
     addLevel: "+ Ajouter un palier",
     /** D-705, Par phase : ajout grisé faute de phase. */
     noPhaseLeft: "Plus de phase disponible avant la fin de la routine",
+    /** Hermann, 19/12/2026 : paliers sans paramètre suivi, enregistrement impossible. */
+    noParameter: "Ajoute un paramètre pour enregistrer les paliers.",
     modified: "modifié",
     none_value: "—",
     noLoad: "Sans",
