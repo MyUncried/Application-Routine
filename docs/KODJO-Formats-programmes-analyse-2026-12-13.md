@@ -73,7 +73,7 @@ Principe commun :
 | Format | Questions | Phases (type de séance attendu) | Routines | Paliers et franchissement |
 |---|---|---|---|---|
 | Cycles avec décharge | Nombre de cycles (3), semaines de charge (3), séances par semaine, séance | Charge 1, Décharge 1, Charge 2… (3 sem. / 1 sem.) | 1 routine transversale | 1 palier par phase, à la transition de phase ; la décharge est le palier allégé |
-| Blocs | Durée d'un bloc (3 sem.), séances par semaine, une séance par bloc | Accumulation, Intensification, Réalisation | 1 routine par phase | Facultatifs |
+| Blocs | Durée d'un bloc (3 sem.), séances par semaine, une séance par bloc | Accumulation, Intensification, Réalisation | 1 routine par phase | Facultatifs | [19/12/2026, D-704 : réglage unique « Pendant », phases réparties environ 45 / 35 / 20 %, Réalisation 1 à 2 périodes.]
 | Objectif date | Date de l'échéance, durée totale, séances par semaine, séance | Base (50 %), Développement (35 %), Affûtage (15 %, 1 à 2 sem.), calculées à partir de la fin | 1 routine transversale | 1 palier par phase, à la transition de phase |
 | Marche-course | Durée (9 sem.), séances par semaine (3), séance (course) | Alterner, Allonger, Courir (3 sem. chacune) | 1 routine, un jour de repos entre deux séances | 1 palier par semaine, après 3 séances : une semaine incomplète se refait d'elle-même |
 | Reprise | Durée prévue, séances par semaine, séance | Étapes 1 à 4 | 1 routine | 1 palier par étape, franchissement manuel ; suivi de la douleur activé |
