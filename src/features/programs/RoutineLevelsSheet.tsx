@@ -475,7 +475,9 @@ export function RoutineLevelsSheet({
                     {trend === "CHANGED" ? <Text style={styles.modified}>{t.modified}</Text> : null}
                   </Pressable>
                 ) : null}
-                <View style={standby ? styles.standbyField : undefined} pointerEvents={standby ? "none" : "auto"}>
+                {/* Traces iPhone du 19/12/2026 (clavier fermé puis rouvert à chaque passage) : enveloppe native stable (jamais aplatie),
+                    seule son opacité change — sinon le champ natif est recréé en passant de préparé à en saisie et perd le clavier. */}
+                <View collapsable={false} style={{ opacity: standby ? 0 : 1 }} pointerEvents={standby ? "none" : "auto"}>
                   <EditableCell
                     mode={valueEntryMode(eligible)}
                     displayValue={formatLevelValue(eligible, value)}
@@ -596,7 +598,7 @@ export function RoutineLevelsSheet({
                 </Text>
               </Pressable>
             ) : null}
-            <View style={passStandby ? styles.standbyField : undefined} pointerEvents={passStandby ? "none" : "auto"}>
+            <View collapsable={false} style={{ opacity: passStandby ? 0 : 1 }} pointerEvents={passStandby ? "none" : "auto"}>
               <EditableCell
                 mode="cellInteger"
                 displayValue={formatPassValue(draft.nature, column)}
@@ -1146,7 +1148,6 @@ const styles = StyleSheet.create({
   headerText: { fontFamily: "Inter", fontSize: 13, color: "#4A4A52" },
   headerActive: { fontWeight: "600", color: colors.primary },
   standbyDisplay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
-  standbyField: { opacity: 0 },
   valueCell: { height: ROW_HEIGHT, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: RULE },
   value: { fontFamily: "Inter", fontSize: 12, textAlign: "center" },
   valueReference: { color: colors.textPrimary },
