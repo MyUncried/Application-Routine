@@ -58,3 +58,16 @@ Constat de Hermann : la carte des dates rouverte depuis l'écran du programme, p
 - Tests : `ProgramNew.d704` + `ProgramScreens` 95/95 ; tsc et eslint OK.
 - Recette : point 187.
 - En attente : bouton « + » (verre natif) ; la correction sur le composant partagé est proposée et attend la réponse de Hermann.
+
+## Complément — bouton flottant, seconde correction
+Réponses de Hermann : défaut vu sur un nouveau programme créé depuis un format ; le rond à engrenage est un outil de développement Expo (hors périmètre).
+
+- Pourquoi `7a79c1d54` ne suffisait pas : le verre était encore créé sous une opacité nulle. En cause, le calque `faded` du bouton (démarré à 0) et le fondu natif de la route transparente.
+- Correction `f0a02094e` dans `FloatingCreateButton` : nouvelle prop facultative `revealed`. Quand elle est absente, le rendu reste le même sur tous les autres écrans.
+  - `false` : verre « none », voile et symbole à 0, aucun toucher ni VoiceOver.
+  - `true` : le verre passe à « clear » par l'animation native d'`expo-glass-effect` (durée `FLOATING_FADE_MS`) ; voile et symbole apparaissent en fondu ; aucune opacité au-dessus du verre.
+  - `ProgramSheetScreen` passe `revealed={screenShown}` au lieu de `faded`.
+- Classe A (retour au rendu validé) ; choix technique.
+- Tests : tests du bouton flottant + `ProgramNew.d704` 47/47 ; `ProgramScreens` 84/84 ; tsc et eslint OK.
+- Hypothèse à confirmer sur iPhone : le verre créé en « none » sous le fondu de la route puis animé vers « clear » s'affiche normalement.
+- Recette : point 186, version 2.
