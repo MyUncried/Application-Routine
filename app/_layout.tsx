@@ -222,6 +222,9 @@ export default function RootLayout() {
                   13b », D-551), feuille ajustée à son contenu, fermée par le geste comme par « Annuler ». */}
               {/* Lot 3 des programmes (D-633 : « la modale ne prend pas tout l’écran, il me semble qu’elle devrait ») : plein écran,
                   gabarit de la composition. [Feuille native avec poignée — remplacée.] */}
+              {/* D-704 : page « Nouveau programme » et liste « Partir d’un de mes programmes », plein écran sous l’écran du programme. */}
+              <Stack.Screen name="program-new" options={{ presentation: "fullScreenModal" }} />
+              <Stack.Screen name="program-copy-source" options={{ presentation: "fullScreenModal" }} />
               <Stack.Screen name="program-sheet" options={{ presentation: "fullScreenModal" }} />
               <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
               {/* Lot 5 des programmes : paliers d'une routine (PROG 14, PROG 14b). */}

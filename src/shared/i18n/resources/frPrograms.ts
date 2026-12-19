@@ -792,4 +792,47 @@ export const programs = {
     cardSecondOfTwo: "nd",
     cardRest: " palier sur {count}",
   },
+  /**
+   * D-704 (Hermann, 15/12/2026) : page « Nouveau programme » (Figma PROG 12 `14841:27036`) et carte de création (PROG 13i, 13j).
+   * Hermann, 19/12/2026 : Blocs et Objectif date affichés, inactifs, jusqu'à leur spécification.
+   */
+  newProgram: {
+    title: "Nouveau programme",
+    close: "Fermer sans créer de programme",
+    free: "Programme libre",
+    freeUsage: "Des phases à composer librement",
+    freePhase: "Phase 1",
+    blocks: "Blocs",
+    blocksUsage: "Enchaîner volume, intensité et pic de forme",
+    blocksPhases: ["Accumul.", "Intensif.", "Réalis."],
+    deload: "Cycles avec décharge",
+    deloadUsage: "3 semaines de charge, 1 semaine allégée, répétées",
+    deloadLoad: "Charge",
+    deloadShort: "D",
+    targetDate: "Objectif date",
+    targetDateUsage: "Être prêt le jour J, phases calculées à rebours",
+    targetDatePhases: ["Base", "Dévelop."],
+    targetDateDay: "Jour J",
+    unavailable: "{name}, bientôt disponible",
+    startFrom: "Ou partir de",
+    template: "Utiliser un modèle",
+    templateUsage: "Séances et volumes fournis par Kodjo",
+    copy: "Partir d’un de mes programmes",
+    copyUsage: "Dupliquer un programme existant",
+    /** [Interprétation] Écran de la liste des programmes à dupliquer : titre, liste vide, échec. */
+    copyTitle: "Partir d’un programme",
+    copyEmpty: "Aucun programme à dupliquer.",
+    copyFailed: "Les programmes n’ont pas pu être chargés.",
+    /** Carte de création (PROG 13j). */
+    cardCancel: "Revenir aux formats",
+    cardValidate: "Valider",
+    name: "Nom",
+    cycles: "Nombre de cycles",
+    load: "Charge",
+    loadHintWeek: "Suivie d’une semaine de décharge.",
+    loadHintPeriod: "Suivie d’une période de décharge.",
+    structure: "Structure créée",
+    loadPhase: "Charge {n}",
+    deloadPhase: "Décharge {n}",
+  },
 } as const;

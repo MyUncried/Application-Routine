@@ -49,7 +49,7 @@ import {
   type PeriodDuration,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
-import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
+import { DEFAULT_PHASE_THEME, phaseColorMap, phaseDarkColor } from "@/domain/programs/phaseThemes";
 import { PHASE_THEME_LIST_HEIGHT, PhaseThemeDots, PhaseThemeList, themeName } from "./PhaseThemePicker";
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
@@ -78,6 +78,17 @@ import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import {
+  DELOAD_CYCLES_MAX,
+  DELOAD_CYCLES_MIN,
+  DELOAD_DEFAULT_CYCLES,
+  DELOAD_DEFAULT_LOAD_PERIODS,
+  DELOAD_LOAD_MAX,
+  DELOAD_LOAD_MIN,
+  deloadSetting,
+  type ProgramFormat,
+} from "@/domain/programs/programFormats";
+import { ProgramFormatHeader } from "./ProgramFormatHeader";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
@@ -121,6 +132,11 @@ const WHEEL_UNITS = [0, 1, 2];
  */
 const DEFAULT_WEEKS = 4;
 
+/** D-704, Cycles avec décharge : structure de départ (PROG 13j : 3 cycles, charge de 3 périodes suivie d'une période de décharge). */
+function deloadCreationSetting(start: LocalDate): CalendarSetting {
+  return balancedSetting(deloadSetting(newProgramSetting(DEFAULT_WEEKS * 7), DELOAD_DEFAULT_CYCLES, DELOAD_DEFAULT_LOAD_PERIODS, deloadNames, freshPhaseId), start);
+}
+
 function creationDraft(today: LocalDate): ProgramDraft {
   return { ...emptyProgramDraft(), startDate: today, endDate: addDays(today, DEFAULT_WEEKS * 7 - 1) };
 }
@@ -132,17 +148,29 @@ function creationDraft(today: LocalDate): ProgramDraft {
 type Shortening = { readonly count: number; readonly shortened: boolean };
 
 /** D-696 (13/12/2026) : la copie a sa propre feuille (`ProgramCopySheet`). [`duplicateOf` : copie ouverte ici — remplacé.] */
-type Params = { readonly programId?: string };
-type PeriodRow = "START" | "DURATION" | "END" | "PERIOD" | "THEME";
+/** D-704 : `format` — création ouverte depuis la page « Nouveau programme » (carte de création du format). */
+type Params = { readonly programId?: string; readonly format?: ProgramFormat };
+type PeriodRow = "START" | "DURATION" | "END" | "PERIOD" | "THEME" | "CYCLES" | "LOAD";
+/** D-704, Cycles avec décharge : valeurs des roulettes (interprétation, 19/12/2026). */
+const DELOAD_CYCLE_VALUES = Array.from({ length: DELOAD_CYCLES_MAX - DELOAD_CYCLES_MIN + 1 }, (_, index) => DELOAD_CYCLES_MIN + index);
+const DELOAD_LOAD_VALUES = Array.from({ length: DELOAD_LOAD_MAX - DELOAD_LOAD_MIN + 1 }, (_, index) => DELOAD_LOAD_MIN + index);
+const tn = strings.programs.newProgram;
+const deloadNames = { load: (n: number) => fillTemplate(tn.loadPhase, { n: String(n) }), deload: (n: number) => fillTemplate(tn.deloadPhase, { n: String(n) }) };
 /** D-701 : durée d'une période personnalisée, de 1 à 60 jours (roulette « N jours »). */
 const PERIOD_DAY_VALUES = Array.from({ length: 60 }, (_, index) => index + 1);
 
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const programs = useProgramService();
-  const [draft, setDraft] = useState<ProgramDraft | null>(() =>
-    params.programId === undefined ? creationDraft(programs.today()) : null,
-  );
+  const [draft, setDraft] = useState<ProgramDraft | null>(() => {
+    if (params.programId !== undefined) return null;
+    const base = creationDraft(programs.today());
+    if (params.format !== "DELOAD" || base.startDate === null) return base;
+    // D-704 : Cycles avec décharge — fin calculée par la structure de départ (3 cycles de 3 périodes et 1 de décharge).
+    const start = base.startDate;
+    const initial = deloadCreationSetting(start);
+    return { ...base, endDate: computeProgramCalendar([{ effectiveFrom: start, anchorDate: start, setting: initial }]).end };
+  });
   // Programme enregistré (configuration, ou nouveau programme enregistré avant de planifier) ; `null` : création.
   const [stored, setStored] = useState<Program | null>(null);
   // Routines rattachées enregistrées ; retraits et rattachements de la modale, écrits à la coche (p4-croix).
@@ -191,7 +219,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   );
   // Lot 3 (D-673) : carte unique de la période, ouverte depuis la zone de contexte ; ligne dont le calendrier (ou la roue) est
   // affiché. Recette du 12/12/2026 : la carte est présentée en modale (voir `PlanningPopover` plus bas).
-  const [cardOpen, setCardOpen] = useState(false);
+  // D-704 : format choisi sur la page « Nouveau programme » (création seulement) ; la carte de création s'ouvre aussitôt.
+  const creationFormat: ProgramFormat | null = params.programId === undefined ? (params.format ?? null) : null;
+  const [cardOpen, setCardOpen] = useState(creationFormat !== null);
+  const [deloadShape, setDeloadShape] = useState({ cycles: DELOAD_DEFAULT_CYCLES, load: DELOAD_DEFAULT_LOAD_PERIODS });
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
   /**
    * Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle
@@ -219,7 +250,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * calendrier du domaine (intégré : début + L − 1 ; inséré : L-ième jour d'entraînement). `null` : pas encore chargé.
    */
   const [setting, setSetting] = useState<CalendarSetting | null>(() =>
-    params.programId === undefined ? newProgramSetting(DEFAULT_WEEKS * 7) : null,
+    params.programId === undefined
+      ? params.format === "DELOAD"
+        ? deloadCreationSetting(programs.today())
+        : newProgramSetting(DEFAULT_WEEKS * 7)
+      : null,
   );
   const [storedSetting, setStoredSetting] = useState<CalendarSetting | null>(null);
   const [versions, setVersions] = useState<readonly CalendarVersion[]>([]);
@@ -723,7 +758,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         setSaving(false);
         if (program !== null) {
           committedRef.current = true;
-          router.back();
+          // D-704 : créé depuis un format, l'écran et la page « Nouveau programme » se ferment (retour au catalogue).
+          if (creationFormat !== null) router.dismiss(2);
+          else router.back();
         } else setSaveFailed(true);
       },
       (error: unknown) => {
@@ -1013,6 +1050,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const validateCard = () => {
     cardSnapshotRef.current = null;
     closeCard();
+  };
+  /**
+   * D-704, Cycles avec décharge : « Nombre de cycles », « Charge (3 périodes, suivie d'une période de décharge) » ; Charge 1,
+   * Décharge 1, Charge 2… ; Pendant et Fin calculés (`setPeriod`, comme toute structure de phases).
+   */
+  const changeDeload = (cycles: number, load: number) => {
+    setDeloadShape({ cycles, load });
+    if (draft.startDate === null) return;
+    setPeriod(draft.startDate, deloadSetting(current, cycles, load, deloadNames, (index) => freshPhaseId(index)));
   };
   const selectRow = (row: PeriodRow) => {
     if (rowLocked(row)) return;
@@ -1974,16 +2020,39 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       >
         {cardOpen ? (
             <View style={[styles.card, styles.periodCard]} testID="program-period">
-              <ModalHeader
-                title={t.periodCardTitle}
-                titleNumberOfLines={1}
-                onCancel={cancelCard}
-                cancelLabel={strings.programs.setting.cancel}
-                onValidate={validateCard}
-                validateEnabled
-                validateLabel={strings.programs.setting.validate}
-                testIDPrefix="program-period"
-              />
+              {creationFormat !== null ? (
+                <ProgramFormatHeader format={creationFormat} onCancel={() => router.back()} onValidate={validateCard} />
+              ) : (
+                <ModalHeader
+                  title={t.periodCardTitle}
+                  titleNumberOfLines={1}
+                  onCancel={cancelCard}
+                  cancelLabel={strings.programs.setting.cancel}
+                  onValidate={validateCard}
+                  validateEnabled
+                  validateLabel={strings.programs.setting.validate}
+                  testIDPrefix="program-period"
+                />
+              )}
+              {/* D-704 : « Lignes : Nom (devient le titre de l'écran du programme), Début, puis les lignes du format… » (carte ouverte depuis un format). */}
+              {creationFormat !== null ? (
+                <>
+                  <View style={styles.periodRow}>
+                    <Text style={styles.periodRowLabel}>{tn.name}</Text>
+                    <TextInput
+                      value={draft.name}
+                      onChangeText={(name) => update({ name })}
+                      placeholder={t.namePlaceholder}
+                      placeholderTextColor="#9E9EA6"
+                      accessibilityLabel={t.nameAccessibility}
+                      style={styles.formatNameInput}
+                      returnKeyType="done"
+                      testID="program-format-name"
+                    />
+                  </View>
+                  <View style={styles.separator} />
+                </>
+              ) : null}
               <View style={styles.separator} />
               {/* Recette du 12/12/2026 (Hermann : « le calendrier doit s'ouvrir sous la date qui est sélectionnée, en mode tiroir, et se
                   fermer de la même manière » ; « C'est pénible de ne pas pouvoir stabiliser de simples marges. Vérifie, fais une analyse
@@ -2003,87 +2072,148 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   />
                 </View>
               </PeriodDrawer>
-              {/* D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » » — après Début, à la place
-                  des lignes du format (D-704) ; interrupteur natif, comme « Date de fin fixe ». */}
-              <View style={styles.separator} />
-              <View style={styles.switchRow}>
-                <Text style={styles.periodRowLabel} testID="program-phases-label">
-                  {t.phases}
-                </Text>
-                <Switch
-                  {...switchOffColors}
-                  style={switchNudge}
-                  value={phasesShown}
-                  onValueChange={togglePhases}
-                  disabled={current.phases.length > 1}
-                  accessibilityLabel={t.phases}
-                  testID="program-phases-switch"
-                />
-              </View>
-              <View style={styles.separator} />
-              {periodLine}
-              <View style={styles.separator} />
-              {/* Hermann, 18/12/2026 : « remplacer le texte "Pendant" par "Durée" ». [« Pendant » — remplacé.] */}
-              {row("DURATION", t.duration, durationText, "program-period-duration")}
-              <PeriodDrawer open={selectedRow === "DURATION"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-duration-drawer">
-                <View style={styles.wheel} testID="program-period-wheel">
-                    <PlanningWheel
-                    height={WHEEL_HEIGHT}
-                    columns={[
-                      {
-                        values: DURATION_COUNTS,
-                        selected: wheelCount,
-                        onChange: (count) => changeWheel(wheelUnit, count),
-                        accessibilityLabel: fillTemplate(tp.countAccessibility, { value: String(wheelCount) }),
-                        testID: "program-period-count-wheel",
-                      },
-                      {
-                        values: WHEEL_UNITS,
-                        selected: WHEEL_UNIT_ORDER.indexOf(wheelUnit),
-                        format: (value) => unitLabel(WHEEL_UNIT_ORDER[value] ?? "DAY", wheelCount),
-                        onChange: (value) => {
-                          const unit: DurationUnit = WHEEL_UNIT_ORDER[value] ?? "DAY";
-                          setWheelUnit(unit);
-                          // Unité enregistrée avec le programme (migration 070, Hermann, 19/12/2026).
-                          update({ durationUnit: unit });
-                          if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
-                        },
-                        accessibilityLabel: fillTemplate(tp.unitAccessibility, { value: unitLabel(wheelUnit, wheelCount) }),
-                        testID: "program-period-unit-wheel",
-                        width: UNIT_WHEEL_WIDTH,
-                      },
-                    ]}
-                    android={
-                      <NumberWheelPicker
-                        value={wheelCount}
-                        accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(wheelCount) })}
-                        onCancel={() => setSelectedRow(null)}
-                        onValidate={(count) => {
-                          setSelectedRow(null);
-                          changeWheel(wheelUnit, Math.max(DURATION_MIN, Math.min(DURATION_MAX, count)));
-                        }}
-                        cancelAccessibilityLabel={tp.shortenedCancel}
-                        validateAccessibilityLabel={tp.validate}
+              {creationFormat === "DELOAD" ? (
+                <>
+                  {/* D-704, Cycles avec décharge (PROG 13j) : Nombre de cycles, Charge, Durée et Fin calculées (gris). */}
+                  <View style={styles.separator} />
+                  {row("CYCLES", tn.cycles, String(deloadShape.cycles), "program-format-cycles")}
+                  <PeriodDrawer open={selectedRow === "CYCLES"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-format-cycles-drawer">
+                    <View style={styles.wheel}>
+                      <PlanningWheel
+                        height={WHEEL_HEIGHT}
+                        columns={[{ values: DELOAD_CYCLE_VALUES, selected: deloadShape.cycles, onChange: (cycles) => changeDeload(cycles, deloadShape.load), accessibilityLabel: tn.cycles, testID: "program-format-cycles-wheel" }]}
+                        android={
+                          <NumberWheelPicker
+                            value={deloadShape.cycles}
+                            accessibilityLabel={tn.cycles}
+                            onCancel={() => setSelectedRow(null)}
+                            onValidate={(cycles) => {
+                              setSelectedRow(null);
+                              changeDeload(Math.max(DELOAD_CYCLES_MIN, Math.min(DELOAD_CYCLES_MAX, cycles)), deloadShape.load);
+                            }}
+                            cancelAccessibilityLabel={tp.shortenedCancel}
+                            validateAccessibilityLabel={tp.validate}
+                          />
+                        }
                       />
-                    }
-                    />
-                </View>
-              </PeriodDrawer>
-              <View style={styles.separator} />
-              {row("END", t.end, endText, "program-period-end")}
-              <PeriodDrawer open={selectedRow === "END"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-end-drawer">
-                <View style={styles.periodCalendar}>
-                  <DateCalendar
-                    value={draft.endDate ?? draft.startDate ?? formatLocalDate(new Date())}
-                    {...(draft.startDate !== null ? { minimum: draft.startDate } : {})}
-                    width={calendarWidth}
-                    height={CALENDAR_HEIGHT}
-                    compact
-                    onChange={changeEnd}
-                    testID="program-date-panel"
+                    </View>
+                  </PeriodDrawer>
+                  <View style={styles.separator} />
+                  {row("LOAD", tn.load, periodsText(deloadShape.load, current.periodDays), "program-format-load")}
+                  <Text style={styles.periodHint} testID="program-format-load-hint">
+                    {periodWeekly ? tn.loadHintWeek : tn.loadHintPeriod}
+                  </Text>
+                  <PeriodDrawer open={selectedRow === "LOAD"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-format-load-drawer">
+                    <View style={styles.wheel}>
+                      <PlanningWheel
+                        height={WHEEL_HEIGHT}
+                        columns={[{ values: DELOAD_LOAD_VALUES, selected: deloadShape.load, format: (value) => periodsText(value, current.periodDays), onChange: (load) => changeDeload(deloadShape.cycles, load), accessibilityLabel: tn.load, testID: "program-format-load-wheel", width: UNIT_WHEEL_WIDTH * 2 }]}
+                        android={
+                          <NumberWheelPicker
+                            value={deloadShape.load}
+                            accessibilityLabel={tn.load}
+                            onCancel={() => setSelectedRow(null)}
+                            onValidate={(load) => {
+                              setSelectedRow(null);
+                              changeDeload(deloadShape.cycles, Math.max(DELOAD_LOAD_MIN, Math.min(DELOAD_LOAD_MAX, load)));
+                            }}
+                            cancelAccessibilityLabel={tp.shortenedCancel}
+                            validateAccessibilityLabel={tp.validate}
+                          />
+                        }
+                      />
+                    </View>
+                  </PeriodDrawer>
+                  <View style={styles.separator} />
+                  {row("DURATION", t.duration, durationText, "program-period-duration")}
+                  <View style={styles.separator} />
+                  {row("END", t.end, endText, "program-period-end")}
+                </>
+              ) : (
+                <>
+                {/* D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » » — après Début, à la place
+                    des lignes du format (D-704) ; interrupteur natif, comme « Date de fin fixe ». */}
+                <View style={styles.separator} />
+                <View style={styles.switchRow}>
+                  <Text style={styles.periodRowLabel} testID="program-phases-label">
+                    {t.phases}
+                  </Text>
+                  <Switch
+                    {...switchOffColors}
+                    style={switchNudge}
+                    value={phasesShown}
+                    onValueChange={togglePhases}
+                    disabled={current.phases.length > 1}
+                    accessibilityLabel={t.phases}
+                    testID="program-phases-switch"
                   />
                 </View>
-              </PeriodDrawer>
+                <View style={styles.separator} />
+                {periodLine}
+                <View style={styles.separator} />
+                {/* Hermann, 18/12/2026 : « remplacer le texte "Pendant" par "Durée" ». [« Pendant » — remplacé.] */}
+                {row("DURATION", t.duration, durationText, "program-period-duration")}
+                <PeriodDrawer open={selectedRow === "DURATION"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-duration-drawer">
+                  <View style={styles.wheel} testID="program-period-wheel">
+                      <PlanningWheel
+                      height={WHEEL_HEIGHT}
+                      columns={[
+                        {
+                          values: DURATION_COUNTS,
+                          selected: wheelCount,
+                          onChange: (count) => changeWheel(wheelUnit, count),
+                          accessibilityLabel: fillTemplate(tp.countAccessibility, { value: String(wheelCount) }),
+                          testID: "program-period-count-wheel",
+                        },
+                        {
+                          values: WHEEL_UNITS,
+                          selected: WHEEL_UNIT_ORDER.indexOf(wheelUnit),
+                          format: (value) => unitLabel(WHEEL_UNIT_ORDER[value] ?? "DAY", wheelCount),
+                          onChange: (value) => {
+                            const unit: DurationUnit = WHEEL_UNIT_ORDER[value] ?? "DAY";
+                            setWheelUnit(unit);
+                            // Unité enregistrée avec le programme (migration 070, Hermann, 19/12/2026).
+                            update({ durationUnit: unit });
+                            if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
+                          },
+                          accessibilityLabel: fillTemplate(tp.unitAccessibility, { value: unitLabel(wheelUnit, wheelCount) }),
+                          testID: "program-period-unit-wheel",
+                          width: UNIT_WHEEL_WIDTH,
+                        },
+                      ]}
+                      android={
+                        <NumberWheelPicker
+                          value={wheelCount}
+                          accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(wheelCount) })}
+                          onCancel={() => setSelectedRow(null)}
+                          onValidate={(count) => {
+                            setSelectedRow(null);
+                            changeWheel(wheelUnit, Math.max(DURATION_MIN, Math.min(DURATION_MAX, count)));
+                          }}
+                          cancelAccessibilityLabel={tp.shortenedCancel}
+                          validateAccessibilityLabel={tp.validate}
+                        />
+                      }
+                      />
+                  </View>
+                </PeriodDrawer>
+                <View style={styles.separator} />
+                {row("END", t.end, endText, "program-period-end")}
+                <PeriodDrawer open={selectedRow === "END"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-end-drawer">
+                  <View style={styles.periodCalendar}>
+                    <DateCalendar
+                      value={draft.endDate ?? draft.startDate ?? formatLocalDate(new Date())}
+                      {...(draft.startDate !== null ? { minimum: draft.startDate } : {})}
+                      width={calendarWidth}
+                      height={CALENDAR_HEIGHT}
+                      compact
+                      onChange={changeEnd}
+                      testID="program-date-panel"
+                    />
+                  </View>
+                </PeriodDrawer>
+                </>
+              )}
               <View style={styles.separator} />
               <View style={styles.switchRow}>
                 {/* Recette du 13/12/2026 (Hermann : « La police et la couleur du texte de la dernière ligne ne semble pas la même que pour
@@ -2106,6 +2236,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {t.endFixedUnavailable}
                 </Text>
               ) : null}
+              {creationFormat === "DELOAD" ? (
+                <>
+                  <View style={styles.separator} />
+                  {periodLine}
+                </>
+              ) : null}
               {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :
                   « Thème de couleurs » en dernière ligne, six pastilles du thème ; déployée comme les autres lignes, la liste des thèmes ;
                   toucher un thème l'applique (PROG 13e). */}
@@ -2126,6 +2262,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
                 <PhaseThemeList value={phaseTheme} onChange={(theme) => update({ phaseTheme: theme })} />
               </PeriodDrawer>
+              {creationFormat === "DELOAD" ? (
+                <>
+                  {/* D-704 : « Les formats à phases affichent dessous la « Structure créée » (frise). » Couleurs des phases selon le thème. */}
+                  <View style={styles.separator} />
+                  <Text style={styles.structureLabel}>{tn.structure}</Text>
+                  <View style={styles.structureFrieze} testID="program-format-structure">
+                    {current.phases.map((phase, index) => {
+                      const background = phaseColorMap(phaseTheme, current.phases.map((item) => item.id)).get(phase.id) ?? colors.border;
+                      return (
+                        <View key={phase.id} style={[styles.structureChip, { flex: phase.periods, backgroundColor: background }]} testID={`program-format-structure-${index}`}>
+                          <Text style={[styles.structureChipText, { color: phaseDarkColor(background) }]} numberOfLines={1}>
+                            {index % 2 === 1 ? tn.deloadShort : phase.name}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
             </View>
         ) : null}
       </PlanningPopover>
@@ -2485,6 +2640,11 @@ const styles = StyleSheet.create({
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.
   routineCardShell: { borderRadius: 12, overflow: "hidden" },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
+  formatNameInput: { flex: 1, marginLeft: spacing[16], textAlign: "right", fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textPrimary, paddingVertical: 0 },
+  structureLabel: { ...type.supporting, fontSize: 12, color: colors.textSecondary, paddingHorizontal: spacing[16], paddingTop: spacing[12], paddingBottom: spacing[8] },
+  structureFrieze: { flexDirection: "row", gap: 3, paddingHorizontal: spacing[16], paddingBottom: spacing[16] },
+  structureChip: { height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, minWidth: 14 },
+  structureChipText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10 },
   // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
   // Frise au jour, 12/12/2026 (Hermann : « 6 points de plus avant le séparateur au-dessus de "Suivi de la douleur" et après le
   // séparateur au-dessous ») : 12 et 9. [6 et 3 — remplacé.]

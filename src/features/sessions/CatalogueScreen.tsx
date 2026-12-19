@@ -358,7 +358,11 @@ export function CatalogueScreen() {
       return;
     }
     if (activeSegment === "programs") {
-      openProgram({});
+      // D-704 (Hermann, 15/12/2026) : « Créer un programme » ouvre la page « Nouveau programme » (choix du format). [Écran du programme
+      // en création, directement — remplacé.]
+      if (isOpeningEditorRef.current) return;
+      isOpeningEditorRef.current = true;
+      router.push("/program-new");
       return;
     }
     if (isOpeningEditorRef.current) {

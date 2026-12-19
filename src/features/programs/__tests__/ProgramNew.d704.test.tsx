@@ -1,0 +1,214 @@
+/**
+ * D-704 (Hermann, 15/12/2026 ; 19/12/2026 : « on peut développer ce qui existe (libre et décharge), et laisser désactiver le reste ») :
+ * page « Nouveau programme », carte de création ouverte depuis un format, « Partir d'un de mes programmes ».
+ */
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
+
+import { createDefaultProfile } from "@/domain/preferences/Profile";
+import { PlanningService } from "@/features/planning/PlanningService";
+import type { ProfileService } from "@/features/preferences/ProfileService";
+import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
+import { ProgramCopySourceScreen } from "@/features/programs/ProgramCopySourceScreen";
+import { ProgramNewScreen } from "@/features/programs/ProgramNewScreen";
+import { ProgramService } from "@/features/programs/ProgramService";
+import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
+import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+const mockDismiss = jest.fn();
+jest.mock("@/shared/ui/useReduceMotion", () => ({ useReduceMotion: () => true }));
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+jest.mock("expo-router", () => {
+  const actual = jest.requireActual("expo-router") as object;
+  return {
+    ...actual,
+    useFocusEffect: () => undefined,
+    useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss, navigate: jest.fn(), canGoBack: () => true }),
+  };
+});
+
+let database: NodeSqliteDatabase;
+let programs: ProgramService;
+let ids = 0;
+const NOW = new Date(2030, 7, 10, 12, 0);
+let silhouette: "homme" | "femme" | null = null;
+const profiles = {
+  getProfile: jest.fn(async () => ({ ...createDefaultProfile("profile-1", NOW.toISOString()), silhouette })),
+} as unknown as ProfileService;
+
+beforeEach(async () => {
+  mockPush.mockClear();
+  mockBack.mockClear();
+  mockDismiss.mockClear();
+  silhouette = null;
+  database = NodeSqliteDatabase.openInMemory();
+  await migrateDatabase(database);
+  const planning = new PlanningService({ repository: new SqliteRoutineRepository(database), newId: () => `r-${++ids}`, now: () => NOW, occurrenceExecutions: async () => [] });
+  programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, transaction: sqliteProgramTransaction(database), newId: () => `p-${++ids}`, now: () => NOW });
+});
+afterEach(() => database.close());
+
+const wrap = (children: React.ReactNode) => (
+  <TestSafeAreaProvider>
+    <ProfileServiceContext.Provider value={profiles}>
+      <ProgramServiceContext.Provider value={programs}>{children}</ProgramServiceContext.Provider>
+    </ProfileServiceContext.Provider>
+  </TestSafeAreaProvider>
+);
+
+async function flush() {
+  await act(async () => {
+    for (let index = 0; index < 8; index += 1) await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+const valueOf = (testID: string) => JSON.stringify(screen.getByTestId(testID).props.accessibilityLabel);
+
+describe("D-704 — page « Nouveau programme »", () => {
+  it("Programme libre et Cycles avec décharge actifs ; Blocs, Objectif date et « Utiliser un modèle » grisés et inactifs", async () => {
+    render(wrap(<ProgramNewScreen />));
+    await flush();
+    expect(screen.getByText("Nouveau programme")).toBeTruthy();
+    for (const format of ["BLOCKS", "TARGET_DATE"]) {
+      const card = screen.getByTestId(`program-new-format-${format}`);
+      expect(card.props.accessibilityState).toMatchObject({ disabled: true });
+      fireEvent.press(card);
+    }
+    expect(screen.getByTestId("program-new-template").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId("program-new-format-DELOAD"));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/program-sheet", params: { format: "DELOAD" } });
+    fireEvent.press(screen.getByLabelText("Fermer sans créer de programme"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("« Partir d'un de mes programmes » ouvre la liste des programmes ; un double toucher n'ouvre qu'une fois", async () => {
+    render(wrap(<ProgramNewScreen />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-new-copy"));
+    fireEvent.press(screen.getByTestId("program-new-format-FREE"));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith("/program-copy-source");
+  });
+
+  it("photos : jeu femme avec la silhouette femme, jeu homme sans préférence", async () => {
+    silhouette = "femme";
+    const view = render(wrap(<ProgramNewScreen />));
+    await flush();
+    const femme = screen.getByTestId("program-new-format-FREE-photo").props.source;
+    view.unmount();
+    silhouette = null;
+    render(wrap(<ProgramNewScreen />));
+    await flush();
+    const homme = screen.getByTestId("program-new-format-FREE-photo").props.source;
+    expect(JSON.stringify(femme)).toContain("femme-libre");
+    expect(JSON.stringify(homme)).toContain("homme-libre");
+  });
+});
+
+describe("D-704 — carte de création", () => {
+  it("Programme libre : carte des dates ouverte, coiffée de la photo, ligne Nom ; mêmes lignes et règles que la carte actuelle", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    expect(within(screen.getByTestId("program-format-header")).getByText("Programme libre")).toBeTruthy();
+    expect(screen.queryByTestId("program-period-header")).toBeNull();
+    // Carte actuelle : Début, Phases, Durée, Fin, Date de fin fixe, Thème — réglage par défaut (aujourd'hui, 4 semaines).
+    expect(valueOf("program-period-start")).toContain("10 août 2030");
+    expect(screen.getByTestId("program-phases-label")).toBeTruthy();
+    expect(valueOf("program-period-duration")).toContain("4 semaines");
+    expect(valueOf("program-period-end")).toContain("6 sept. 2030");
+    expect(screen.queryByTestId("program-format-cycles")).toBeNull();
+    expect(screen.queryByTestId("program-format-structure")).toBeNull();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
+    // Coche : la carte se ferme, l'écran du programme reste en création, nommé.
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    expect(screen.queryByTestId("program-period")).toBeNull();
+    expect(screen.getByTestId("program-name").props.value).toBe("Genou");
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it("croix de la carte : retour à la page des formats", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-format-header-cancel"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cycles avec décharge : 3 cycles de 3 semaines de charge et 1 de décharge ; Durée et Fin calculées ; structure créée", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
+    await flush();
+    expect(within(screen.getByTestId("program-format-header")).getByText("Cycles avec décharge")).toBeTruthy();
+    expect(valueOf("program-format-cycles")).toContain("3");
+    expect(valueOf("program-format-load")).toContain("3 semaines");
+    expect(screen.getByText("Suivie d’une semaine de décharge.")).toBeTruthy();
+    expect(valueOf("program-period-duration")).toContain("12 semaines");
+    expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId("program-period-end").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByTestId("program-phases-label")).toBeNull();
+    const chips = () => within(screen.getByTestId("program-format-structure")).getAllByText(/Charge|D/);
+    expect(chips().map((node) => node.props.children)).toEqual(["Charge 1", "D", "Charge 2", "D", "Charge 3", "D"]);
+    // Nombre de cycles : 2 → 2 cycles, 8 semaines.
+    fireEvent.press(screen.getByTestId("program-format-cycles"));
+    await act(async () => {
+      within(screen.getByTestId("program-format-cycles-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker)[0]!.props.onSelectionChange(2);
+    });
+    expect(valueOf("program-period-duration")).toContain("8 semaines");
+    expect(chips()).toHaveLength(4);
+    // Charge : 4 semaines → 2 × (4 + 1) = 10 semaines.
+    fireEvent.press(screen.getByTestId("program-format-load"));
+    await act(async () => {
+      within(screen.getByTestId("program-format-load-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker)[0]!.props.onSelectionChange(4);
+    });
+    expect(valueOf("program-period-duration")).toContain("10 semaines");
+  });
+
+  it("Cycles avec décharge enregistré : phases Charge N / Décharge N ; retour au catalogue", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
+    await flush();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Force");
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
+    await flush();
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+    const [summary] = await programs.listSummaries();
+    const versions = await programs.calendarVersions(summary!.program.id);
+    expect(versions[0]!.setting.phases.map((phase) => `${phase.name}:${phase.periods}`)).toEqual([
+      "Charge 1:3",
+      "Décharge 1:1",
+      "Charge 2:3",
+      "Décharge 2:1",
+      "Charge 3:3",
+      "Décharge 3:1",
+    ]);
+    expect(summary!.program.name).toBe("Force");
+  });
+});
+
+describe("D-704 — « Partir d'un de mes programmes »", () => {
+  it("liste au format du catalogue ; une carte ouvre « Dupliquer le programme » ; la copie faite, retour au catalogue", async () => {
+    const created = await programs.createProgram({ name: "Rééducation genou", objective: "", startDate: "2030-08-01", endDate: "2030-09-30", painTracking: false });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(wrap(<ProgramCopySourceScreen />));
+    await flush();
+    expect(screen.getByTestId(`program-card-${created.program.id}`)).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`program-copy-source-${created.program.id}`));
+    await flush();
+    expect(screen.getByTestId("program-copy-sheet")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("Dupliquer le programme"));
+    await flush();
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+    expect(await programs.listSummaries()).toHaveLength(2);
+  });
+});
