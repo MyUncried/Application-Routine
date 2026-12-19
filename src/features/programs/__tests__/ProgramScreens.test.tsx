@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Dimensions, ScrollView, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Dimensions, Keyboard, ScrollView, StyleSheet, View } from "react-native";
 
 import { addDays, EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
@@ -1581,6 +1581,33 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   });
   afterEach(() => alertSpy.mockRestore());
+
+  it("constat d (19/12/2026) : frise au jour, toucher du champ Nom de la phase — le plan suit le clavier (décidé au toucher, avant l'annonce du clavier) et redescend avec lui", async () => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    jest.spyOn(Keyboard, "addListener").mockImplementation(((name: string, listener: (event: unknown) => void) => {
+      listeners.set(name, listener);
+      return { remove: () => listeners.delete(name) };
+    }) as unknown as typeof Keyboard.addListener);
+    const timing = jest.spyOn(Animated, "timing");
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    openPeriod("program-start-date");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    closePeriod();
+    const lifts = () => timing.mock.calls.filter((call) => (call[1] as { easing?: unknown }).easing !== undefined && typeof (call[1] as { toValue: unknown }).toValue === "number").map((call) => (call[1] as { toValue: number }).toValue);
+    // Annonce du clavier sans toucher du champ Nom : rien ne bouge.
+    act(() => listeners.get("keyboardWillShow")?.({ endCoordinates: { height: 336, screenY: 500 }, duration: 250 }));
+    expect(lifts()).not.toContain(336);
+    act(() => listeners.get("keyboardWillHide")?.({ endCoordinates: { height: 0, screenY: 874 }, duration: 250 }));
+    // Toucher du champ, puis annonce du clavier (avant l'événement « focus »).
+    fireEvent(screen.getByTestId("program-phase-name"), "pressIn");
+    act(() => listeners.get("keyboardWillShow")?.({ endCoordinates: { height: 336, screenY: 500 }, duration: 250 }));
+    expect(lifts()).toContain(336);
+    act(() => listeners.get("keyboardWillHide")?.({ endCoordinates: { height: 0, screenY: 874 }, duration: 250 }));
+    expect(lifts().at(-1)).toBe(0);
+  });
 
   it("D-703 : interrupteur « Phases » — sans phases, aucun cadre ; activé plus tard, la phase 1 garde la durée du programme, sélectionnée, carte ouverte (Nom vide, libellé gris « Phase 1 », Durée grisée : « Pendant » la règle, P-3)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });

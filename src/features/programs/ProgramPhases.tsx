@@ -121,6 +121,7 @@ export function PhaseCard({
   terminable = true,
   onNameFocus,
   onNameBlur,
+  onNamePressIn,
   sole = false,
   namePlaceholder,
   placeholderMuted = false,
@@ -152,6 +153,8 @@ export function PhaseCard({
   /** Constat d (18/12/2026) : saisie du nom commencée / finie (le plan figé suit le clavier). */
   readonly onNameFocus?: () => void;
   readonly onNameBlur?: () => void;
+  /** Toucher du champ Nom, avant l'ouverture du clavier. */
+  readonly onNamePressIn?: () => void;
 }) {
   return (
     <View style={styles.card} testID="program-phase-card">
@@ -166,6 +169,7 @@ export function PhaseCard({
           style={styles.cardInput}
           returnKeyType="done"
           onFocus={onNameFocus}
+          onPressIn={onNamePressIn}
           onBlur={onNameBlur}
           testID="program-phase-name"
         />

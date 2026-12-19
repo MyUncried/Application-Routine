@@ -273,14 +273,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [keyboardLift] = useState(() => new Animated.Value(0));
   const [stickyScrollY] = useState(() => Animated.subtract(pageScrollY, keyboardLift));
   const phaseNameFocused = useRef(false);
+  // Recette du 19/12/2026 (vidéo de Hermann, 01:00 : le champ Nom passe encore sous le plan) : l'événement « focus » arrive en JS après
+  // l'annonce du clavier, le recul n'était jamais déclenché. Le toucher du champ (avant le clavier) le décide ; un focus tardif le
+  // rattrape. [Décision au seul focus — remplacé.]
+  const phaseNameTouchedAt = useRef(0);
+  const keyboardShown = useRef<number | null>(null);
+  const liftKeyboard = useRef<(toValue: number, duration: number) => void>(() => undefined);
   useEffect(() => {
     if (Platform.OS !== "ios") return undefined;
     const move = (toValue: number, duration: number) =>
       Animated.timing(keyboardLift, { toValue, duration: duration > 0 ? duration : 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77), useNativeDriver: true }).start();
+    liftKeyboard.current = move;
     const shown = Keyboard.addListener("keyboardWillShow", (event) => {
-      if (phaseNameFocused.current) move(event.endCoordinates.height, event.duration);
+      keyboardShown.current = event.endCoordinates.height;
+      if (phaseNameFocused.current || Date.now() - phaseNameTouchedAt.current < 1500) move(event.endCoordinates.height, event.duration);
     });
-    const hidden = Keyboard.addListener("keyboardWillHide", (event) => move(0, event.duration));
+    const hidden = Keyboard.addListener("keyboardWillHide", (event) => {
+      keyboardShown.current = null;
+      move(0, event.duration);
+    });
     return () => {
       shown.remove();
       hidden.remove();
@@ -1780,8 +1791,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onDelete={() => deletePhase(selectedPhase.id)}
               onTerminate={() => terminate(selectedPhase.id)}
               terminable={terminates(selectedPhase.id)}
+              onNamePressIn={() => {
+                phaseNameTouchedAt.current = effectiveWindow?.view === "DAY" ? Date.now() : 0;
+              }}
               onNameFocus={() => {
                 phaseNameFocused.current = effectiveWindow?.view === "DAY";
+                if (phaseNameFocused.current && keyboardShown.current !== null) liftKeyboard.current(keyboardShown.current, 250);
               }}
               onNameBlur={() => {
                 phaseNameFocused.current = false;
