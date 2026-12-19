@@ -4050,7 +4050,7 @@ Demandes de Hermann du 15/12/2026 : écran d'accueil par intention, configuratio
   - Durées des formats en périodes (semaines en hebdomadaire).
 - **Après validation**, l'écran du programme s'ouvre, aucune phase sélectionnée (sauf programme libre avec phases : phase 1 ouverte) ; noms de phase proposés et modifiables ; tout reste ajustable (D-703) ; aucun lien gardé avec le format ou le modèle.
 - **Plus tard** : questionnaires complets (routines, paliers, choix guidé des séances) ; Marche-course, Reprise et Défi quotidien avec les modèles Kodjo.
-- Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036, titre « Nouveau programme ») retenue pour l'instant (liste) ; variante carrousel PROG 12b (14852:27122) conservée pour mémoire ; « PROG 12 — Jeux de photos selon la silhouette du profil » (14856:27076) ; « PROG 13i Nouveau programme — Programme libre » (14870:27072) ; « PROG 13j Nouveau programme — Cycles avec décharge » (14870:27337).
+- Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036, titre « Nouveau programme ») retenue pour l'instant (liste) ; variante carrousel PROG 12b (14852:27122) conservée pour mémoire ; « PROG 12 — Jeux de photos selon la silhouette du profil » (14856:27076) ; « PROG 13i Nouveau programme — Programme libre » (14870:27072) ; « PROG 13j Nouveau programme — Cycles avec décharge » (14870:27337) ; « PROG 13k Nouveau programme — Blocs » (15300:27717) ; « PROG 13l Nouveau programme — Objectif date » (15300:27930 ; date de fin fixe activée, grisée).
 
 Classe B. Première étape de l'orientation du 13/12/2026 sur les formats de programme.
 
