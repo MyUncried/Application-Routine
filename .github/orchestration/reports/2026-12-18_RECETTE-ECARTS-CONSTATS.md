@@ -167,3 +167,4 @@ Vidéo de 01:00 (3,7 s), lue image par image. Frise au jour, Phase 4 touchée, c
 - **Tests.** ProgramScreens 82/82 (dont 1 nouveau), RoutineLevelsSheet 31/31, levelMatrixPresentation 12/12 ; `tsc` et eslint : aucune erreur.
 - **Traces de diagnostic.** Toutes retirées, jamais commitées.
 - **Question ouverte.** Le bouton flottant « + » n'est plus compté dans la réserve basse de l'écran du programme ; question posée à Hermann.
+- **Question close (19/12/2026).** Hermann : « On ne considère pas le bouton +, il est flottant par nature. » Aucun changement de code ; registre D-634 et spec-d703 complétés.
