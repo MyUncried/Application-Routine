@@ -164,6 +164,7 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     expect(routine.startMilestone).toEqual({ kind: "PHASE_START", phaseId: setting.phases[0]!.id });
     expect(routine.endMilestone).toEqual({ kind: "PROGRAM_END" });
     expect(routine.deload).toEqual([{ from: expect.any(String), mode: "PAUSE" }]);
-    expect(createCycleLevels).toHaveBeenCalledWith(routine.id, expect.any(String));
+    // Recette du 20/12/2026 : le brouillon du programme est transmis (programme en création enregistré sans ses phases).
+    expect(createCycleLevels).toHaveBeenCalledWith(routine.id, expect.any(String), expect.any(Function));
   });
 });

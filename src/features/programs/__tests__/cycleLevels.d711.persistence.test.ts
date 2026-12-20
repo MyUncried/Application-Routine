@@ -138,6 +138,40 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     expect((await services.repository.load(created.routine.id)).levels.map((level) => level.startPhaseId)).toEqual([setting.phases[2]!.id, setting.phases[4]!.id]);
   });
 
+  // Recette du 20/12/2026 (Hermann : « les paliers sont créés lors de la création d'une routine dans le programme, mais ne sont pas
+  // sauvegardés : aucun palier n'apparaît sur le plan, et quand on ouvre la routine après l'avoir enregistrée, les paliers n'existent
+  // plus ») : programme en création enregistré sans ses phases au premier « Planifier une séance » ; ses charges ne sont que dans le
+  // brouillon, transmis à la création d'office.
+  it("programme en création (phases seulement dans le brouillon) : paliers créés sur les charges du brouillon, enregistrés, sur la frise après la coche", async () => {
+    const services = build();
+    const created = await services.programs.createProgram({ name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const program = created.program;
+    const routine = await services.planning.createRoutine(draft(program.id, START));
+    if (routine.status !== "SAVED") throw new Error("routine");
+    const routineId = routine.routine.id;
+    // Sans le brouillon : le calendrier enregistré n'a pas de cycles, rien n'est créé (constat de Hermann).
+    await services.levels.createCycleLevels(routineId, clock.toISOString());
+    expect((await services.repository.load(routineId)).levels).toHaveLength(0);
+    const draftVersions = [{ effectiveFrom: START, anchorDate: START, setting }];
+    await services.levels.createCycleLevels(routineId, clock.toISOString(), (id) => (id === program.id ? draftVersions : null));
+    const state = await services.repository.load(routineId);
+    expect(state.levels.map((level) => level.startPhaseId)).toEqual([setting.phases[0]!.id, setting.phases[2]!.id, setting.phases[4]!.id]);
+    // Coche du programme : réglage enregistré ; paliers conservés et présents sur la frise (P1, P2, P3).
+    const saved = await services.programs.commitEdit({
+      programId: program.id,
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
+      detach: [],
+      attach: [],
+      adjust: false,
+      fingerprint: null,
+      setting,
+    });
+    expect(saved.status).toBe("SAVED");
+    expect((await services.repository.load(routineId)).levels).toHaveLength(3);
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03"))?.map((start) => start.rank)).toEqual([1, 2, 3]);
+  });
+
   it("cycle ajouté : palier copié du précédent ; cycle supprimé : son palier sans phase (« Non atteint »)", async () => {
     const services = build();
     const program = await cycleProgram(services);

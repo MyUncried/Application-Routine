@@ -919,7 +919,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       const pendingMatrix = mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : null;
       const levelService = programs?.routineLevels ?? null;
       // D-711 : programme en cycles, aucun palier validé avant la création — paliers créés d'office (un par phase de charge).
-      if (pendingMatrix === null && cycleRoutine && created !== undefined && levelService !== null && programs !== null) await levelService.createCycleLevels(created, programs.currentStamp());
+      if (pendingMatrix === null && cycleRoutine && created !== undefined && levelService !== null && programs !== null) await levelService.createCycleLevels(created, programs.currentStamp(), (programId) => programDraftStructure(programId)?.versions ?? null);
       if (pendingMatrix !== null && created !== undefined && levelService !== null && programs !== null) {
         await levelService.saveMatrix(
           created,

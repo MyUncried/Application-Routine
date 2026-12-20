@@ -465,13 +465,17 @@ export class RoutineLevelService {
   /**
    * D-711 : paliers créés d'office à la création d'une routine d'un programme en cycles (aucun palier enregistré) — un par phase de charge
    * que la routine traverse. Sans effet hors programme en cycles ou si la routine a déjà des paliers.
+   * Recette du 20/12/2026 (Hermann : « les paliers sont créés lors de la création d'une routine dans le programme, mais ne sont pas
+   * sauvegardés ») : `draftVersionsOf` donne le calendrier du programme en cours de modification — un programme en création est
+   * enregistré sans ses phases au premier « Planifier une séance » ; ses charges n'existent que dans le brouillon. [Calendrier enregistré
+   * seul — aucun palier créé.]
    */
-  async createCycleLevels(routineId: string, now: string): Promise<void> {
+  async createCycleLevels(routineId: string, now: string, draftVersionsOf?: (programId: string) => readonly CalendarVersion[] | null): Promise<void> {
     const today = localDateOf(now);
     const routine = await this.dependencies.routine(routineId);
     if (routine === null || routine.programId == null) return;
     if ((await this.dependencies.levels.load(routineId)).levels.length > 0) return;
-    const editor = await this.editor(routineId, today);
+    const editor = await this.editor(routineId, today, draftVersionsOf);
     if (editor === null || editor.deloadMode === undefined) return;
     const loadIds = editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined);
     if (loadIds.length === 0) return;
