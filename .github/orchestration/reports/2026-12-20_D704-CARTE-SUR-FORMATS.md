@@ -84,3 +84,14 @@ Demande de Hermann (20/12/2026) : « Retire le texte "structure cree" Réduit un
 - Classe B : spec et patch D-704 complétés ; dérogations à D-690 (44 points) et à RP-6 annotées pour cette carte (préparé, non appliqué, `git apply --check` OK).
 - Tests : `ProgramNew.d704` + `ProgramScreens` 95/95 ; tsc et eslint OK.
 - Recette : point 188.
+
+## Complément — en-tête fixe de la carte de création
+Demandes de Hermann (20/12/2026) : « Sur la modale, la photo avec les boutons ne dois jamais disparaître » ; « Les textes glissent dessous ».
+
+- Correction `e5de0543d` :
+  - `PlanningPopover` : nouvelle prop facultative `fixedHeader`, posée au-dessus de la zone qui défile de la carte centrée. Les autres usages sont inchangés.
+  - Carte d'un format : la photo, la croix et la coche sont dans cet en-tête ; les lignes défilent dessous et sont coupées net. Rayons ajustés pour garder l'aspect d'une seule carte.
+- Classe B ; `spec-d704.md` complétée.
+- Tests : `ProgramNew.d704` + `ProgramScreens` 95/95 ; tsc et eslint OK.
+- Recette : point 189.
+- Interprétation : « Les textes glissent dessous » est lu comme le défilement des lignes avec la photo ; à confirmer sur iPhone.
