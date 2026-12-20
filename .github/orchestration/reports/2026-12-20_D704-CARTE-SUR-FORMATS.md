@@ -71,3 +71,16 @@ Réponses de Hermann : défaut vu sur un nouveau programme créé depuis un form
 - Tests : tests du bouton flottant + `ProgramNew.d704` 47/47 ; `ProgramScreens` 84/84 ; tsc et eslint OK.
 - Hypothèse à confirmer sur iPhone : le verre créé en « none » sous le fondu de la route puis animé vers « clear » s'affiche normalement.
 - Recette : point 186, version 2.
+
+## Complément — carte de création : libellé, lignes, hauteur
+Demande de Hermann (20/12/2026) : « Retire le texte "structure cree" Réduit un peu la hauteur des lignes et Revois la taille de la modale pour que tout tienne ldàs la modale ».
+
+- Correction `12d008947`, appliquée seulement à la carte d'un format ; la carte des dates d'un programme existant est inchangée.
+  - Libellé « Structure créée » retiré, frise conservée. Les clés i18n et le style devenus inutiles sont supprimés.
+  - Lignes : 44 → 40 points.
+  - `PlanningPopover` : nouvelle prop facultative `headerClearance` (défaut : RP-6 inchangé). À `false` pour cette carte, la hauteur maximale devient l'écran moins la zone sûre et la gouttière.
+- Estimation (iPhone de 874 points) : contenu de Cycles avec décharge ≈ 581 points pour ≈ 810 disponibles. Non mesuré sur appareil.
+- Interprétation : « le texte » désigne le libellé seul, la frise reste.
+- Classe B : spec et patch D-704 complétés ; dérogations à D-690 (44 points) et à RP-6 annotées pour cette carte (préparé, non appliqué, `git apply --check` OK).
+- Tests : `ProgramNew.d704` + `ProgramScreens` 95/95 ; tsc et eslint OK.
+- Recette : point 188.
