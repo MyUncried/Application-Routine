@@ -219,3 +219,4 @@ Communiqués dans le compte rendu de livraison.
 - 19/12/2026 — D-704 : Blocs par « Pendant » et répartition 45/35/20 % ; libellé Rythme des phases dans la carte de création (classe B).
 - 19/12/2026 — Figma : cartes de création Blocs (PROG 13k) et Objectif date (PROG 13l) ; D-704 complété.
 - 20/12/2026 — D-704 après revue externe : format Reprise (PROG 13m), Cycles avec allègement, Blocs Volume/Intensité/Pic de forme plafonné à 12, Objectif date à Début réglable et Durée calculée, « Durée » dans les cartes ; Figma PROG 12, 13i à 13m, jeu de photos (classe B).
+- 20/12/2026 — D-701 / D-704 : début un lundi en rythme hebdomadaire, plus de semaine partielle ; Figma PROG 13i à 13m (débuts « lun. 21 déc. 2026 », fins recalculées) (classe B).
