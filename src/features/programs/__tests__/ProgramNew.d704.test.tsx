@@ -140,6 +140,18 @@ describe("D-704 — page « Nouveau programme »", () => {
 });
 
 describe("D-704 — carte de création", () => {
+  // Hermann, 20/12/2026 : « Les boutons annuler et valider des modales de programme ne sont pas standards. »
+  it("croix et coche standard sur la photo : pictogrammes partagés, coche sur cercle bleu de 38", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    expect(screen.getByTestId("program-format-header-cancel-icon")).toBeTruthy();
+    const validate = StyleSheet.flatten(screen.getByTestId("program-format-header-validate").props.style);
+    expect(validate).toMatchObject({ width: 38, height: 38, backgroundColor: colors.wheelActionValidateBackground, position: "absolute", top: 12, right: 12 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-format-header-cancel").props.style)).toMatchObject({ position: "absolute", top: 12, left: 12 });
+    expect(within(screen.getByTestId("program-format-header")).queryByText("✕")).toBeNull();
+    expect(within(screen.getByTestId("program-format-header")).queryByText("✓")).toBeNull();
+  });
+
   it("Programme libre : carte des dates ouverte, coiffée de la photo, ligne Nom ; mêmes lignes et règles que la carte actuelle", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();

@@ -1,9 +1,10 @@
 import { Image } from "expo-image";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import type { ProgramFormat } from "@/domain/programs/programFormats";
 import { strings } from "@/shared/i18n";
+import { ModalCancelAction, ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 
 import { formatName, formatPhoto, useProfileSilhouette } from "./ProgramNewScreen";
 
@@ -13,7 +14,9 @@ const HEIGHT = 150;
 /**
  * D-704 : carte de création « coiffée de la photo du format avec son nom en blanc, croix à gauche et coche à droite sur la photo »
  * (Figma PROG 13i `14870:27072`, 13j `14870:27337`) : photo de 150 points, dégradé vers le noir (55 %), titre Inter Bold 22 blanc,
- * cercles blancs de 34 points. Hermann, 19/12/2026 : la croix revient aux formats.
+ * [cercles blancs de 34 points — remplacés]. Hermann, 19/12/2026 : la croix revient aux formats.
+ * Hermann, 20/12/2026 (« Les boutons annuler et valider des modales de programme ne sont pas standards ») : croix et coche
+ * standard (`ModalCancelAction`, `ModalValidateAction`), à la même place sur la photo.
  */
 export function ProgramFormatHeader({ format, onCancel, onValidate }: { readonly format: ProgramFormat; readonly onCancel: () => void; readonly onValidate: () => void }) {
   const silhouette = useProfileSilhouette();
@@ -32,12 +35,8 @@ export function ProgramFormatHeader({ format, onCancel, onValidate }: { readonly
       <Text style={styles.title} numberOfLines={1} accessibilityRole="header" testID="program-format-header-title">
         {formatName(format)}
       </Text>
-      <Pressable onPress={onCancel} hitSlop={5} accessibilityRole="button" accessibilityLabel={t.cardCancel} style={[styles.circle, styles.left]} testID="program-format-header-cancel">
-        <Text style={styles.cancelGlyph}>✕</Text>
-      </Pressable>
-      <Pressable onPress={onValidate} hitSlop={5} accessibilityRole="button" accessibilityLabel={t.cardValidate} style={[styles.circle, styles.right]} testID="program-format-header-validate">
-        <Text style={styles.validateGlyph}>✓</Text>
-      </Pressable>
+      <ModalCancelAction onPress={onCancel} accessibilityLabel={t.cardCancel} style={[styles.action, styles.left]} testID="program-format-header-cancel" />
+      <ModalValidateAction onPress={onValidate} enabled accessibilityLabel={t.cardValidate} style={[styles.action, styles.right]} testID="program-format-header-validate" />
     </View>
   );
 }
@@ -45,22 +44,7 @@ export function ProgramFormatHeader({ format, onCancel, onValidate }: { readonly
 const styles = StyleSheet.create({
   header: { height: HEIGHT, overflow: "hidden" },
   title: { position: "absolute", left: 20, right: 20, bottom: 16, fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: 22, color: "#FFFFFF" },
-  circle: {
-    position: "absolute",
-    top: 12,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
+  action: { position: "absolute", top: 12 },
   left: { left: 12 },
   right: { right: 12 },
-  cancelGlyph: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: "#141414" },
-  validateGlyph: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: "#0508E5" },
 });
