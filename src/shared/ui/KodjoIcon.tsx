@@ -58,6 +58,9 @@ const sources = {
   "body-zone-femme-plein": require("../../../assets/icons/body-zone-femme-plein.svg"),
   "wheel-action-cancel": require("../../../assets/icons/wheel-action-cancel.svg"),
   "wheel-action-validate": require("../../../assets/icons/wheel-action-validate.svg"),
+  // Suivi de la douleur (20/12/2026) : composant DSF `icon/suivi-douleur` (`15429:3470`), export SVG de l'outil MCP Figma en lecture
+  // seule, attributs racine preserveAspectRatio/overflow/style retirés ; tracé inchangé.
+  "pain-tracking": require("../../../assets/icons/icon-suivi-douleur.svg"),
   "select-field-chevron": require("../../../assets/icons/select-field-chevron.svg"),
   // Guidage sonore (DSF / Actions / Guidage sonore `12145:2108`, Phosphor « faders » light / fill ; chevron « Aller »
   // de la liste Sons et vibrations `12093:25010`) : exports SVG exacts.
@@ -291,6 +294,7 @@ const sizes = {
   // taille d'affichage (même patron que `control-back`).
   "wheel-action-cancel": [24, 24],
   "wheel-action-validate": [24, 24],
+  "pain-tracking": [24, 24],
   // REWORK09 (mission directe utilisateur, 2026-09-04) : chevron interne
   // de `Forms / Select Field — Source exact` (`2537:1095`), consommé par
   // les contrôles `Durée`/`Pause`/`Séries`/`Répétitions` de `Activity /

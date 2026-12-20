@@ -10,6 +10,7 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
+import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { formatDayMonthYear, usedByLine } from "./programPresentation";
 import type { PainTrackingState } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
@@ -78,9 +79,13 @@ export function PrivacyScreen() {
         showsVerticalScrollIndicator={false}
         testID="privacy-body"
       >
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          {t.painTitle}
-        </Text>
+        {/* Hermann, 20/12/2026 : symbole du suivi de la douleur juste après le titre (Figma « Profil — Confidentialité », 22, à 10). */}
+        <View style={styles.painTitleRow} testID="privacy-pain-title">
+          <Text style={[styles.sectionTitle, styles.painTitle]} accessibilityRole="header">
+            {t.painTitle}
+          </Text>
+          <PainTrackingSymbol size={22} testID="privacy-pain-symbol" />
+        </View>
         {state === null ? null : state.kind === "NONE" ? (
           <FadeView style={styles.card} testID="privacy-pain-none">
             <View style={styles.row}>
@@ -192,6 +197,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   content: { paddingHorizontal: layout.screenGutter, paddingTop: spacing[16] },
   // Figma : titres Inter Semi Bold 16 #141414 ; carte 32 sous le titre (titre compris).
+  painTitleRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: spacing[12] },
+  painTitle: { marginBottom: 0, flexShrink: 1 },
   sectionTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: colors.textPrimary, marginBottom: spacing[12] },
   secondSection: { marginTop: spacing[24] },
   card: {

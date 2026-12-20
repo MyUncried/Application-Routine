@@ -2634,6 +2634,25 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
 });
 
 describe("D-633 — écran du programme : suivi de la douleur et date de fin (Hermann, 20/12/2026)", () => {
+  it("symbole : jamais sur l'écran du programme ; liste des programmes : après le nom (22, à 6) seulement si le suivi est activé, annoncé par VoiceOver", async () => {
+    await programs.grantPainConsent();
+    const followed = await createProgram({ painTracking: true });
+    const plain = await createProgram({ name: "Dos" });
+    render(withService(<CatalogueHarness />));
+    await flush();
+    const symbol = screen.getByTestId(`program-card-${followed.id}-pain`);
+    expect(symbol.props.accessibilityLabel).toBe("Suivi de la douleur activé");
+    expect(StyleSheet.flatten(screen.getByTestId(`program-card-${followed.id}-pain-icon`).props.style)).toMatchObject({ width: 22, height: 22 });
+    expect(StyleSheet.flatten(screen.getByTestId(`program-card-${followed.id}-name-row`).props.style)).toMatchObject({ flexDirection: "row", gap: 6 });
+    expect(screen.queryByTestId(`program-card-${plain.id}-pain`)).toBeNull();
+    expect(screen.getByTestId(`program-item-${followed.id}-swipe`).props.accessibilityLabel ?? screen.getByTestId(`program-item-${followed.id}-swipe-card`).props.accessibilityLabel).toContain("Suivi de la douleur activé");
+    screen.unmount();
+    render(withService(<ProgramSheetScreen params={{ programId: followed.id }} />));
+    await flush();
+    expect(screen.queryAllByTestId(/pain(-symbol)?-icon$/, { includeHiddenElements: true })).toHaveLength(0);
+    expect(phrase()).toMatch(/avec suivi de la douleur\.$/);
+  });
+
   it("suivi activé : la phrase se termine par « avec suivi de la douleur » (valeur bleue) qui ouvre la modale des dates ; désactivé dans la modale, la mention disparaît", async () => {
     await programs.grantPainConsent();
     const program = await createProgram({ painTracking: true });
@@ -2676,6 +2695,17 @@ describe("D-633 — écran du programme : suivi de la douleur et date de fin (He
 });
 
 describe("CE-PRF-01 — Profil › Confidentialité", () => {
+  it("symbole du suivi de la douleur juste après le titre de section (22, à 10, décoratif)", async () => {
+    render(withService(<PrivacyScreen />));
+    await runFocus();
+    const symbol = screen.getByTestId("privacy-pain-symbol", { includeHiddenElements: true });
+    expect(symbol.props.accessible).toBe(false);
+    expect(StyleSheet.flatten(screen.getByTestId("privacy-pain-symbol-icon", { includeHiddenElements: true }).props.style)).toMatchObject({ width: 22, height: 22 });
+    const row = screen.getByTestId("privacy-pain-title");
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: "row", gap: 10 });
+    expect(within(row).getByText("Suivi de la douleur")).toBeTruthy();
+  });
+
   it("sans accord : « Non utilisé », sans réglage ; Partage communautaire grisé avec la mention", async () => {
     render(withService(<PrivacyScreen />));
     await runFocus();

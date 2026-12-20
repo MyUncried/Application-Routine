@@ -606,6 +606,8 @@ export const programs = {
    * Figma « PROG — 13b » (`12848:47353`). Contre-recette du 23/11/2026 (a) : fenêtre de confirmation centrée sur un voile gris,
    * la modale du programme restant ouverte. [Feuille native posée sur la modale — remplacée.]
    */
+  // Symbole du suivi de la douleur (20/12/2026) : libellé VoiceOver sur les cartes et en-têtes.
+  painSymbol: { active: "Suivi de la douleur activé" },
   consent: {
     title: "Suivi de la douleur",
     /**

@@ -275,6 +275,28 @@ describe("Journal des routines (D-535)", () => {
     expect(screen.queryByTestId("journal-group-no-program")).toBeNull();
   });
 
+  it("suivi de la douleur (Hermann, 20/12/2026) : symbole après le nom du programme dans l'en-tête de groupe (20, à 8), seulement si suivi ; dates toujours à droite", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const programs = new SqliteProgramRepository(database);
+    const base = { objective: null, endFixed: false, phaseTheme: "OCEAN" as const, durationUnit: null, terminatedAt: null, createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" };
+    await programs.save({ ...base, id: "p-pain", name: "Genou", startDate: "2030-08-01", endDate: "2030-10-31", painTracking: true } as Program);
+    await programs.save({ ...base, id: "p-free", name: "Dos", startDate: "2030-07-01", endDate: "2030-09-30", painTracking: false } as Program);
+    await plan({ name: "R1", startDate: "2030-08-05", programId: "p-pain", entries: [entry(a.id, "g1")] });
+    await plan({ name: "R2", startDate: "2030-08-06", programId: "p-pain", entries: [entry(a.id, "g2")] });
+    await plan({ name: "R3", startDate: "2030-08-07", programId: "p-free", entries: [entry(a.id, "g3")] });
+    await renderJournal({ listPrograms: () => programs.list() } as unknown as ProgramService);
+    const symbol = screen.getByTestId("journal-group-p-pain-pain");
+    expect(symbol.props.accessibilityLabel).toBe("Suivi de la douleur activé");
+    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-pain-pain-icon").props.style)).toMatchObject({ width: 20, height: 20 });
+    expect(screen.getAllByTestId(/-pain-icon$/)).toHaveLength(1);
+    expect(screen.queryByTestId("journal-group-p-free-pain")).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-pain").props.style)).toMatchObject({ flexDirection: "row", justifyContent: "space-between" });
+    const program = screen.getByTestId("journal-group-p-pain-program");
+    expect(StyleSheet.flatten(program.props.style)).toMatchObject({ flexDirection: "row", gap: 8 });
+    expect(within(program).getByTestId("journal-group-p-pain-pain")).toBeTruthy();
+    expect(within(program).queryByTestId("journal-group-p-pain-dates")).toBeNull();
+  });
+
   it("D-695 : barre d'avancement — vide sans créneau complété ; créneau complété (Exécution liée) → remplie", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const routine = await plan({

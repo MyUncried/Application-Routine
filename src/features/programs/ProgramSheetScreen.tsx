@@ -100,6 +100,7 @@ import {
   targetDateSetting,
   type ProgramFormat,
 } from "@/domain/programs/programFormats";
+import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { ProgramFormatHeader } from "./ProgramFormatHeader";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
@@ -2437,7 +2438,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   dates ; consentement inchangé (D-551 : feuille à la première activation). */}
               <View style={styles.separator} />
               <View style={[styles.switchRow, cardRow]} testID="program-pain">
-                <Text style={styles.periodRowLabel}>{t.painTracking}</Text>
+                {/* Hermann, 20/12/2026 : symbole juste après le libellé (Figma PROG 13i à 13m, 20, à 6), décoratif. */}
+                <View style={styles.painLabelRow} testID="program-pain-label">
+                  <Text style={styles.periodRowLabel}>{t.painTracking}</Text>
+                  <PainTrackingSymbol size={20} testID="program-pain-symbol" />
+                </View>
                 <Switch
                   {...switchOffColors}
                   style={switchNudge}
@@ -2935,6 +2940,7 @@ const styles = StyleSheet.create({
   // séparation » ; « L'espace après le calendrier est trop grand aussi ») : aucune marge ajoutée, ni dessus ni dessous (seules les
   // marges internes du calendrier natif restent).
   periodCalendar: { flex: 1, alignItems: "center" },
+  painLabelRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   switchRow: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   label: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.textPrimary },
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.

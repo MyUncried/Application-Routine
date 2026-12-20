@@ -30,6 +30,7 @@ import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeAc
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { AccentBar, GradientFill, SILVER_BAND_STOPS } from "@/features/planning/silverGlass";
+import { PainTrackingSymbol } from "@/features/programs/PainTrackingSymbol";
 import { formatPeriod } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
@@ -394,8 +395,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 {program === null ? <GradientFill stops={SILVER_BAND_STOPS} direction="vertical" testID={`journal-group-${key}-silver`} /> : null}
                 <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={styles.groupBar} testID={`journal-group-${key}-bar-left`} />
                 <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={[styles.groupBar, styles.groupBarRight]} testID={`journal-group-${key}-bar-right`} />
-                <View style={styles.groupProgram}>
+                <View style={styles.groupProgram} testID={`journal-group-${key}-program`}>
                   <SmallCapsTitle text={program === null ? strings.planning.plan.noProgram : program.name} testID={`journal-group-${key}-name`} />
+                  {/* Hermann, 20/12/2026 : symbole du suivi de la douleur après le nom, une fois par programme (Figma « Calendrier — Journal — MVP », 20, à 8). */}
+                  {program?.painTracking ? <PainTrackingSymbol size={20} announced testID={`journal-group-${key}-pain`} /> : null}
                 </View>
                 {program === null ? null : (
                   <Text style={styles.groupDates} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-dates`}>
@@ -677,7 +680,7 @@ const styles = StyleSheet.create({
   },
   groupBar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 6 },
   groupBarRight: { left: undefined, right: 0 },
-  groupProgram: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
+  groupProgram: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: spacing[8] },
   // Petites capitales imitées : Inter Semi Bold #141414 ; majuscules réduites en 12, initiales en 15 (`groupInitial`), +6 %.
   groupName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, letterSpacing: 12 * 0.06, color: colors.textPrimary, flexShrink: 1 },
   groupInitial: { fontSize: 15, letterSpacing: 15 * 0.06 },

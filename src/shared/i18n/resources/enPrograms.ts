@@ -441,6 +441,7 @@ export const programs: Widen<typeof frPrograms> = {
     noneTitle: "No session of this routine falls within the program",
     noneEdit: "Edit the dates",
   },
+  painSymbol: { active: "Pain tracking on" },
   consent: {
     title: "Pain tracking",
     body: "You’ll be asked for a pain level and the affected area before and after each workout done in this program",

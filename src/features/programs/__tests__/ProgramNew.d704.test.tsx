@@ -374,6 +374,21 @@ describe("D-704 — « Partir d'un de mes programmes »", () => {
 });
 
 describe("D-633 — carte des dates : suivi de la douleur et date de fin (Hermann, 20/12/2026)", () => {
+  it("symbole du suivi de la douleur juste après le libellé (20, à 6, décoratif) ; interrupteur toujours à droite", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    const symbol = screen.getByTestId("program-pain-symbol", { includeHiddenElements: true });
+    expect(symbol.props.accessible).toBe(false);
+    expect(symbol.props.accessibilityElementsHidden).toBe(true);
+    expect(symbol.props.pointerEvents).toBe("none");
+    expect(StyleSheet.flatten(screen.getByTestId("program-pain-symbol-icon", { includeHiddenElements: true }).props.style)).toMatchObject({ width: 20, height: 20 });
+    const labelRow = screen.getByTestId("program-pain-label");
+    expect(StyleSheet.flatten(labelRow.props.style)).toMatchObject({ flexDirection: "row", gap: 6 });
+    expect(within(labelRow).getByText("Suivi de la douleur")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("program-pain").props.style)).toMatchObject({ justifyContent: "space-between" });
+    expect(within(labelRow).queryByTestId("program-pain-switch")).toBeNull();
+  });
+
   it("carte de création : « Suivi de la douleur » juste avant « Thème de couleurs » ; consentement à la première activation ; enregistré", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();

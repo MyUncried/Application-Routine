@@ -13,6 +13,7 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 
 import type { ProgramCopyDraft } from "@/domain/programs/programCopy";
 
+import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { ProgramCardFrieze } from "./ProgramCardFrieze";
 import { ProgramCopySheet, type ProgramCopySource } from "./ProgramCopySheet";
 import { cardStatusLine, type ProgramCounts } from "./programPresentation";
@@ -147,9 +148,13 @@ export function ProgramCard({
   return (
     <View style={[styles.card, accessory !== undefined ? styles.cardWithAccessory : null]} testID={`program-card-${summary.program.id}`}>
       {accessory !== undefined ? <View style={styles.cardAccessory} pointerEvents="none">{accessory}</View> : null}
-      <Text style={styles.cardName} numberOfLines={1} testID={`program-card-${summary.program.id}-name`}>
-        {summary.program.name}
-      </Text>
+      {/* Hermann, 20/12/2026 : symbole du suivi de la douleur juste après le nom (Figma PROG 7, 22, à 6). */}
+      <View style={styles.cardNameRow} testID={`program-card-${summary.program.id}-name-row`}>
+        <Text style={[styles.cardName, styles.cardNameText]} numberOfLines={1} testID={`program-card-${summary.program.id}-name`}>
+          {summary.program.name}
+        </Text>
+        {summary.program.painTracking ? <PainTrackingSymbol size={22} announced testID={`program-card-${summary.program.id}-pain`} /> : null}
+      </View>
       <Text style={styles.cardLine} numberOfLines={1} testID={`program-card-${summary.program.id}-status`}>
         {cardStatusLine(summary.program, today)}
       </Text>
@@ -347,7 +352,7 @@ export function ProgramCatalogueBody({
                   onPress={() => {
                     if (revealed !== id) onOpen(id);
                   }}
-                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}`}
+                  accessibilityLabel={`${summary.program.name}, ${summary.program.painTracking ? `${strings.programs.painSymbol.active}, ` : ""}${cardStatusLine(summary.program, today)}`}
                   accessibilityHint={t.openAccessibility}
                   actionWidth={PROGRAM_ACTION_WIDTH}
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
@@ -461,6 +466,8 @@ const styles = StyleSheet.create({
   // D-545 : radio de 20 à 16 du bord droit, texte arrêté à 12 de lui.
   cardWithAccessory: { paddingRight: spacing[16] + PROGRAM_RADIO_SIZE + spacing[12] },
   cardAccessory: { position: "absolute", right: spacing[16], top: 0, bottom: 0, justifyContent: "center" },
+  cardNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  cardNameText: { flexShrink: 1 },
   cardName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: colors.textPrimary },
   cardLine: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: CARD_MUTED, marginTop: 5 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing[16] },
