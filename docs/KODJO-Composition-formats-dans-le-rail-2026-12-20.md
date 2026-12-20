@@ -1,0 +1,79 @@
+# Composition — présentation des formats dans le rail (D-713)
+
+Décision de Hermann du 20/12/2026, complétée jusqu'au 21/12/2026, classe B : amélioration de l'ergonomie de la composition d'une séance. **Aucune règle fonctionnelle ne change** : les règles de chaque format restent applicables (le buy-in garde son nombre de tours propre, la récupération entre les mouvements reste celle de l'Exercice, etc.). Ce document décrit la présentation cible ; il ne prouve pas sa réalisation.
+
+Figma : fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » (`510:101`), rangée des écrans listés au §10. Les noms d'écran sont les références.
+
+## 1. Principes
+
+- Aucune modale : les paramètres se règlent dans un tiroir déployé sur place. Un seul tiroir est ouvert à la fois dans la carte d'un format.
+- Aucun geste caché : toute ouverture ou fermeture passe par un contrôle visible. L'appui sur la carte la déplie ou la replie, rien d'autre.
+- Une information ne s'affiche qu'une fois : une valeur propre à un mouvement est renvoyée au mouvement.
+- Dans les contrôles segmentés, l'option sélectionnée est à droite ; le bleu est réservé aux textes modifiables.
+- Un cadre garde la même place d'un écran de format à l'autre.
+- Termes : « Mouvements exécutés » (ex-« Exécution »), « Récupération entre les mouvements » (À la suite, pas « Pause »), « Pause entre les séries », « Récupération après le tour » (Superset), « Résultat mesuré ».
+
+## 2. Carte d'un format
+
+- **En-tête** : illustration (sans liseré) et nom ; pastilles sous le nom (séries ou tours, intervalle et pause, pause…) ; à droite, la durée en noir, gras, sur une surface de la couleur du format qui porte le signe Réglages (carré 24 × 24 de la couleur de l'en-tête) ; durée sur deux lignes, plus petite, pour « Sans limite » et « À l'échec ». Aucun chevron devant le nom.
+- La surface Réglages ouvre et ferme le tiroir global ; carte repliée, elle déplie et ouvre. (Option « pastille » abandonnée.)
+- **Déroulé (frise)** : commandé par « Liste / Déroulé » ; dans le tiroir il suit le choix de « Mouvements exécutés ». Légende : un élément par mouvement, plus « Pause » (ou « Récupération » au Superset).
+- **Rail** : mouvements en cartes miroir ; boucle avec son propre rail et son retour ; libellé de zone = bouton d'ajout (« + En boucle · À la suite », « + En boucle · En alternance » au Superset, « 1× · + Buy-in · 3 tours », « + Dans chaque intervalle »…). Aucune ligne « Ajouter un mouvement » distincte.
+- Couleur du format : aplat et pastilles (For time vert, Tabata rouge, Death by et À l'échec rose, Renforcement lilas, Progression doré, Superset turquoise…).
+
+## 3. Paramètres globaux : tiroir (4 cadres au plus, 173 × 76)
+
+Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18 gras saisissable ; **un stepper à deux valeurs** (Intervalle · Pause) donne d'abord le focus à une valeur sans clavier (− et + agissent dessus), un second appui ouvre le clavier, dont la flèche passe d'une valeur à l'autre. Un paramètre marqué * est aussi local : le stepper global affiche « Égaliser » quand les mouvements diffèrent.
+
+| Format | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Tabata, 30/30, HIIT | Nombre de séries · Intervalle · Pause | Mouvements exécutés (En alternance \| À la suite) · Récupération entre les mouvements |
+| Death by | Intervalle · Récupération entre les mouvements | Mouvements exécutés (En alternance \| Dans chaque intervalle \| À la suite), pleine largeur |
+| Superset | Nombre de tours · Récupération après le tour | — |
+| Progression | Nombre de séries* · Pause entre les séries* | Mouvements exécutés · Récupération entre les mouvements |
+| Renforcement | Nombre de séries* · Objectifs* | Mouvements exécutés · Récupération entre les mouvements |
+| À l'échec | Nombre de séries* · Pause entre les séries* | Mouvements exécutés · Récupération entre les mouvements |
+| For time, AMRAP, EMOM | paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun », Mouvements exécutés) dans le même gabarit | |
+
+La « Pause entre les séries » du Renforcement n'existe qu'au niveau du mouvement. La « Récupération entre les mouvements » n'a d'effet qu'en « À la suite ».
+
+## 4. Paramètres d'un mouvement : tiroir
+
+Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-dessus des cadres, sauf Tabata, 30/30 et HIIT (durée imposée). Cadres de 152 × 76 sur deux colonnes ; **rangée Charge | Par côté commune à tous les formats, Cadence toujours en bas à droite.**
+
+| Format | Rangée 1 | Rangée 2 | Rangée 3 |
+|---|---|---|---|
+| Tabata, 30/30, HIIT | Charge · Par côté | Intervalle · Pause (Global \| Personnaliser) · Cadence | Résultat mesuré, pleine largeur |
+| Death by | Départ · ± / tour | Charge · Par côté | — · Cadence |
+| Superset | Objectif · « + Personnaliser chaque tour » | Charge · Par côté | Pause · Cadence |
+| Renforcement | Séries · Objectif | Charge · Par côté | Pause entre les séries · Cadence |
+| Progression, À l'échec | Séries · Pause entre les séries | Charge · Par côté | — · Cadence |
+| For time | existant : Charge · Par côté ; Pause · Cadence | | |
+
+- **Résultat mesuré** (Durée) : sélecteur « Aucune | Nombre de répétitions | Distance parcourue » et bouton GPS ; sur Tabata, 30/30 et HIIT il porte l'objectif de répétitions facultatif et le résultat saisi après l'exécution.
+- **Superset, tours variables** : le lien « + Personnaliser chaque tour » ouvre un tableau Tour | Objectif | Charge | Pause (valeurs par tour, « Égaliser » dans les cadres) ; « Regrouper les tours » revient aux valeurs identiques.
+- Valeurs identiques en cadres, différentes en tableau ; option activée gris foncé, texte bleu ; fond du tableau blanc.
+
+## 5. Récupération
+
+La récupération après un exercice, un format ou un circuit quitte les paramètres de l'exercice et du format ; elle sera réintégrée dans le bouton « + » de la composition (second lot). Les valeurs enregistrées et leur effet à l'exécution sont conservés. « Récupération entre les mouvements » (À la suite) et « Récupération après le tour » restent affichées dans les tiroirs ci-dessus.
+
+## 6. À clarifier
+
+- Affichage de « Récupération entre les mouvements » quand « Mouvements exécutés » n'est pas « À la suite » : grisée ou masquée.
+
+## 7. Hors périmètre
+
+Récupération dans le « + » ; variantes dessinées uniquement par leur format de référence (30/30, HIIT = Tabata ; EMOM, AMRAP = For time) ; calcul des durées, exécution, schéma de données.
+
+## 8. Base de développement
+
+Branche `feat/composition-formats-rail-20261221`, issue de `integration/fortime-programmes-20261211` (formats et programmes en test) : tout l'existant est conservé, la présentation du rail s'y applique en delta.
+
+## 9. Documents liés
+
+Registre D-713 ; document des formats (§9.10, navigation de D-608 remplacée pour les formats du rail) ; prompt `PROMPT-CLAUDE-CODE-COMPOSITION-FORMATS-RAIL-2026-12-20.md`.
+
+## 10. Écrans Figma
+
+« P-Formats — Choix du format, deux colonnes » ; « Exercice, format et circuit repliés (déroulé affiché) » ; « Exercice libre et format AMRAP — exercices dans le rail » (deux) ; « For time — paramètres globaux du format, option B (bouton Réglages) » ; « … dans un cycle — rails imbriqués » ; « For time — paramètres du mouvement déployé (tiroir) » ; « Exercice libre — paramètres du mouvement déployé (tiroir) » et « … séries variables (tiroir) » ; « Exercice libre et format EMOM — exercices dans le rail » ; « Format Death by », « Format Tabata », « Format Superset » (identiques et tours variables), « Format Renforcement », « Format Progression », « Format À l'échec » — « paramètres globaux et locaux (tiroir) » ; « Format 30/30 » et « Format HIIT — exercices dans le rail ».
