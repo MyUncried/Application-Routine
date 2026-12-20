@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
-import { isProgramFormatAvailable, type ProgramFormat } from "@/domain/programs/programFormats";
+import { isProgramFormatAvailable, PROGRAM_FORMATS, type ProgramFormat } from "@/domain/programs/programFormats";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
@@ -21,12 +21,14 @@ const t = strings.programs.newProgram;
 const PHOTOS: Readonly<Record<Silhouette, Readonly<Record<ProgramFormat, ImageSourcePropType>>>> = {
   femme: {
     FREE: require("../../../assets/programmes-formats/femme-libre.jpg"),
+    RECOVERY: require("../../../assets/programmes-formats/femme-reprise.jpg"),
     BLOCKS: require("../../../assets/programmes-formats/femme-blocs.jpg"),
     DELOAD: require("../../../assets/programmes-formats/femme-decharge.jpg"),
     TARGET_DATE: require("../../../assets/programmes-formats/femme-objectif-date.jpg"),
   },
   homme: {
     FREE: require("../../../assets/programmes-formats/homme-libre.jpg"),
+    RECOVERY: require("../../../assets/programmes-formats/homme-reprise.jpg"),
     BLOCKS: require("../../../assets/programmes-formats/homme-blocs.jpg"),
     DELOAD: require("../../../assets/programmes-formats/homme-decharge.jpg"),
     TARGET_DATE: require("../../../assets/programmes-formats/homme-objectif-date.jpg"),
@@ -59,6 +61,7 @@ export function useProfileSilhouette(): Silhouette | null {
 const WHITE_DIAGONAL = require("../../../assets/programmes-formats/diagonale-blanche.svg");
 const DIAGONALS: Readonly<Record<ProgramFormat, ImageSourcePropType>> = {
   FREE: require("../../../assets/programmes-formats/diagonale-violette.svg"),
+  RECOVERY: require("../../../assets/programmes-formats/diagonale-verte.svg"),
   BLOCKS: require("../../../assets/programmes-formats/diagonale-verte.svg"),
   DELOAD: require("../../../assets/programmes-formats/diagonale-violette.svg"),
   TARGET_DATE: require("../../../assets/programmes-formats/diagonale-bleue.svg"),
@@ -73,6 +76,12 @@ const MINT = { color: "#D5F0E3", text: "#6A7884" };
 const PEACH = { color: "#FCE3D3", text: "#7E717A" };
 const FRIEZES: Readonly<Record<ProgramFormat, readonly Chip[]>> = {
   FREE: [{ label: t.freePhase, width: 70, ...LAVENDER }, { label: "+", width: 70, dashed: true }, { label: "+", width: 70, dashed: true }],
+  // D-704 (20/12/2026, PROG 12) : Mobilité / Renfo. / Retour, à parts égales.
+  RECOVERY: [
+    { label: t.recoveryPhases[0]!, width: 70.667, ...LAVENDER },
+    { label: t.recoveryPhases[1]!, width: 70.667, ...MINT },
+    { label: t.recoveryPhases[2]!, width: 70.667, ...PEACH },
+  ],
   BLOCKS: [
     { label: t.blocksPhases[0]!, width: 70.667, ...LAVENDER },
     { label: t.blocksPhases[1]!, width: 70.667, ...MINT },
@@ -90,11 +99,12 @@ const FRIEZES: Readonly<Record<ProgramFormat, readonly Chip[]>> = {
 };
 const NAMES: Readonly<Record<ProgramFormat, { readonly name: string; readonly usage: string }>> = {
   FREE: { name: t.free, usage: t.freeUsage },
+  RECOVERY: { name: t.recovery, usage: t.recoveryUsage },
   BLOCKS: { name: t.blocks, usage: t.blocksUsage },
   DELOAD: { name: t.deload, usage: t.deloadUsage },
   TARGET_DATE: { name: t.targetDate, usage: t.targetDateUsage },
 };
-const ORDER: readonly ProgramFormat[] = ["FREE", "BLOCKS", "DELOAD", "TARGET_DATE"];
+const ORDER: readonly ProgramFormat[] = PROGRAM_FORMATS;
 /** Opacité d'une entrée inactive (Figma, « Utiliser un modèle » : 45 %). */
 const DISABLED_OPACITY = 0.45;
 

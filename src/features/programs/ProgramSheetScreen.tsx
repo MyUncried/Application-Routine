@@ -72,7 +72,7 @@ import type { CatalogueCategoryRef, SessionCatalogueProjection } from "@/feature
 import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
-import { formatDayMonthYear } from "./programPresentation";
+import { formatDayMonthYear, formatWeekdayDayMonthYear } from "./programPresentation";
 import { releaseProgramDraftStructure, requestProgramSheet, shareProgramDraftStructure, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
@@ -85,7 +85,18 @@ import {
   DELOAD_DEFAULT_LOAD_PERIODS,
   DELOAD_LOAD_MAX,
   DELOAD_LOAD_MIN,
+  BLOCKS_DEFAULT_PERIODS,
+  BLOCKS_MAX_PERIODS,
+  BLOCKS_MIN_PERIODS,
+  blocksSetting,
   deloadSetting,
+  mondayOnOrAfter,
+  RECOVERY_DEFAULT_PERIODS,
+  RECOVERY_MAX_PERIODS,
+  RECOVERY_MIN_PERIODS,
+  recoverySetting,
+  TARGET_DATE_DEFAULT_WEEKS,
+  targetDateSetting,
   type ProgramFormat,
 } from "@/domain/programs/programFormats";
 import { ProgramFormatHeader } from "./ProgramFormatHeader";
@@ -132,13 +143,40 @@ const WHEEL_UNITS = [0, 1, 2];
  */
 const DEFAULT_WEEKS = 4;
 
-/** D-704, Cycles avec décharge : structure de départ (PROG 13j : 3 cycles, charge de 3 périodes suivie d'une période de décharge). */
+/** D-704, Cycles avec allègement : structure de départ (PROG 13j : 3 cycles, charge de 3 périodes suivie d'une période allégée). */
 function deloadCreationSetting(start: LocalDate): CalendarSetting {
   return balancedSetting(deloadSetting(newProgramSetting(DEFAULT_WEEKS * 7), DELOAD_DEFAULT_CYCLES, DELOAD_DEFAULT_LOAD_PERIODS, deloadNames, freshPhaseId), start);
 }
 
+/** D-704 (20/12/2026) : Objectif date — échéance par défaut, 16 semaines après le début (PROG 13l) [interprétation]. */
+function defaultDeadline(start: LocalDate): LocalDate {
+  return addDays(start, TARGET_DATE_DEFAULT_WEEKS * 7 - 1);
+}
+
+/** D-704 (20/12/2026) : structure de départ d'un format (Reprise : 6 périodes ; Blocs : 9 ; Objectif date : échéance par défaut). */
+function formatCreationSetting(format: ProgramFormat | undefined, start: LocalDate): CalendarSetting {
+  const base = newProgramSetting(DEFAULT_WEEKS * 7);
+  switch (format) {
+    case "DELOAD":
+      return deloadCreationSetting(start);
+    case "RECOVERY":
+      return balancedSetting(recoverySetting(base, RECOVERY_DEFAULT_PERIODS, recoveryNames, freshPhaseId), start);
+    case "BLOCKS":
+      return balancedSetting(blocksSetting(base, BLOCKS_DEFAULT_PERIODS, blocksNames, freshPhaseId), start);
+    case "TARGET_DATE":
+      return targetDateSetting(base, start, defaultDeadline(start), tn.targetDateNames, freshPhaseId);
+    default:
+      return base;
+  }
+}
+
+/**
+ * D-701 (20/12/2026, Hermann : « par défaut aujourd'hui si c'est un lundi, sinon le lundi suivant ») : en hebdomadaire (défaut), le
+ * programme créé commence un lundi. [Aujourd'hui — remplacé.]
+ */
 function creationDraft(today: LocalDate): ProgramDraft {
-  return { ...emptyProgramDraft(), startDate: today, endDate: addDays(today, DEFAULT_WEEKS * 7 - 1) };
+  const start = mondayOnOrAfter(today);
+  return { ...emptyProgramDraft(), startDate: start, endDate: addDays(start, DEFAULT_WEEKS * 7 - 1) };
 }
 
 /**
@@ -150,12 +188,20 @@ type Shortening = { readonly count: number; readonly shortened: boolean };
 /** D-696 (13/12/2026) : la copie a sa propre feuille (`ProgramCopySheet`). [`duplicateOf` : copie ouverte ici — remplacé.] */
 /** D-704 : `format` — création ouverte depuis la page « Nouveau programme » (carte de création du format). */
 type Params = { readonly programId?: string; readonly format?: ProgramFormat };
-type PeriodRow = "START" | "DURATION" | "END" | "PERIOD" | "THEME" | "CYCLES" | "LOAD";
+type PeriodRow = "START" | "DURATION" | "END" | "PERIOD" | "THEME" | "CYCLES" | "LOAD" | "SPAN";
 /** D-704, Cycles avec décharge : valeurs des roulettes (interprétation, 19/12/2026). */
 const DELOAD_CYCLE_VALUES = Array.from({ length: DELOAD_CYCLES_MAX - DELOAD_CYCLES_MIN + 1 }, (_, index) => DELOAD_CYCLES_MIN + index);
 const DELOAD_LOAD_VALUES = Array.from({ length: DELOAD_LOAD_MAX - DELOAD_LOAD_MIN + 1 }, (_, index) => DELOAD_LOAD_MIN + index);
 const tn = strings.programs.newProgram;
 const deloadNames = { load: (n: number) => fillTemplate(tn.loadPhase, { n: String(n) }), deload: (n: number) => fillTemplate(tn.deloadPhase, { n: String(n) }) };
+const recoveryNames = [tn.recoveryNames[0], tn.recoveryNames[1], tn.recoveryNames[2]] as const;
+const blocksNames = [tn.blocksNames[0], tn.blocksNames[1], tn.blocksNames[2]] as const;
+/** D-704 (20/12/2026) : roulette « Durée » de Reprise et de Blocs, en périodes. */
+const RECOVERY_SPAN_VALUES = Array.from({ length: RECOVERY_MAX_PERIODS - RECOVERY_MIN_PERIODS + 1 }, (_, index) => RECOVERY_MIN_PERIODS + index);
+const BLOCKS_SPAN_VALUES = Array.from({ length: BLOCKS_MAX_PERIODS - BLOCKS_MIN_PERIODS + 1 }, (_, index) => BLOCKS_MIN_PERIODS + index);
+/** D-701 : roulette des lundis du Début, 52 semaines avant et 104 après la référence [interprétation]. */
+const MONDAYS_BEFORE = 52;
+const MONDAYS_AFTER = 104;
 /** D-701 : durée d'une période personnalisée, de 1 à 60 jours (roulette « N jours »). */
 const PERIOD_DAY_VALUES = Array.from({ length: 60 }, (_, index) => index + 1);
 
@@ -165,11 +211,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [draft, setDraft] = useState<ProgramDraft | null>(() => {
     if (params.programId !== undefined) return null;
     const base = creationDraft(programs.today());
-    if (params.format !== "DELOAD" || base.startDate === null) return base;
-    // D-704 : Cycles avec décharge — fin calculée par la structure de départ (3 cycles de 3 périodes et 1 de décharge).
+    if (params.format === undefined || params.format === "FREE" || base.startDate === null) return base;
+    // D-704 : formats à phases — fin calculée par la structure de départ ; Objectif date : fin fixe (l'échéance), non désactivable.
     const start = base.startDate;
-    const initial = deloadCreationSetting(start);
-    return { ...base, endDate: computeProgramCalendar([{ effectiveFrom: start, anchorDate: start, setting: initial }]).end };
+    const initial = formatCreationSetting(params.format, start);
+    return {
+      ...base,
+      endDate: computeProgramCalendar([{ effectiveFrom: start, anchorDate: start, setting: initial }]).end,
+      ...(params.format === "TARGET_DATE" ? { endFixed: true } : {}),
+    };
   });
   // Programme enregistré (configuration, ou nouveau programme enregistré avant de planifier) ; `null` : création.
   const [stored, setStored] = useState<Program | null>(null);
@@ -227,6 +277,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [screenShown, setScreenShown] = useState(creationFormat === null);
   const cardRow = creationFormat !== null ? styles.formatCardRow : null;
   const [deloadShape, setDeloadShape] = useState({ cycles: DELOAD_DEFAULT_CYCLES, load: DELOAD_DEFAULT_LOAD_PERIODS });
+  // D-704 (20/12/2026) : « Durée » de Reprise et de Blocs, en périodes.
+  const [formatSpan, setFormatSpan] = useState(creationFormat === "BLOCKS" ? BLOCKS_DEFAULT_PERIODS : RECOVERY_DEFAULT_PERIODS);
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
   /**
    * Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle
@@ -254,11 +306,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * calendrier du domaine (intégré : début + L − 1 ; inséré : L-ième jour d'entraînement). `null` : pas encore chargé.
    */
   const [setting, setSetting] = useState<CalendarSetting | null>(() =>
-    params.programId === undefined
-      ? params.format === "DELOAD"
-        ? deloadCreationSetting(programs.today())
-        : newProgramSetting(DEFAULT_WEEKS * 7)
-      : null,
+    params.programId === undefined ? formatCreationSetting(params.format, mondayOnOrAfter(programs.today())) : null,
   );
   const [storedSetting, setStoredSetting] = useState<CalendarSetting | null>(null);
   const [versions, setVersions] = useState<readonly CalendarVersion[]>([]);
@@ -969,9 +1017,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     update({ startDate: start, endDate: computeProgramCalendar(previewVersions(start, next)).end });
   };
-  const changeStart = (value: LocalDate) => {
+  /** D-704, Objectif date : phases recalculées à rebours depuis l'échéance (nouveau début, nouvelle échéance, nouveau rythme). */
+  const retarget = (start: LocalDate, deadline: LocalDate, base: CalendarSetting) =>
+    setPeriod(start, targetDateSetting(base, start, deadline < start ? start : deadline, tn.targetDateNames, (index) => freshPhaseId(index)));
+  const changeStart = (picked: LocalDate) => {
+    // D-701 (20/12/2026) : en hebdomadaire, le début est un lundi.
+    const value = periodWeekly ? mondayOnOrAfter(picked) : picked;
     if (draft.endDate === null) {
       update({ startDate: value });
+      return;
+    }
+    if (creationFormat === "TARGET_DATE") {
+      retarget(value, draft.endDate, current);
       return;
     }
     // D-673 : avec une fin fixe, la fin reste (ramenée au début si elle le précède) et la durée devient la variable.
@@ -982,6 +1039,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const changeEnd = (value: LocalDate) => {
     if (draft.startDate === null) {
       update({ endDate: value });
+      return;
+    }
+    if (creationFormat === "TARGET_DATE") {
+      retarget(draft.startDate, value, current);
       return;
     }
     setPeriod(draft.startDate, settingForNewEnd(current, draft.startDate, value));
@@ -1060,6 +1121,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * D-704, Cycles avec décharge : « Nombre de cycles », « Charge (3 périodes, suivie d'une période de décharge) » ; Charge 1,
    * Décharge 1, Charge 2… ; Pendant et Fin calculés (`setPeriod`, comme toute structure de phases).
    */
+  /** D-704 (20/12/2026) : « Durée » de Reprise ou de Blocs — phases recalculées. */
+  const changeSpan = (periods: number) => {
+    setFormatSpan(periods);
+    if (draft.startDate === null) return;
+    const next = creationFormat === "BLOCKS" ? blocksSetting(current, periods, blocksNames, (index) => freshPhaseId(index)) : recoverySetting(current, periods, recoveryNames, (index) => freshPhaseId(index));
+    setPeriod(draft.startDate, next);
+  };
   const changeDeload = (cycles: number, load: number) => {
     setDeloadShape({ cycles, load });
     if (draft.startDate === null) return;
@@ -1079,7 +1147,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    */
   // Hermann, 18/12/2026 : « Phases activées : le champ Durée […] doit être grisé, non modifiable ». [Phase unique : « Pendant » règle sa
   // durée (D-703) — remplacé ; elle se règle dans sa carte, sur l'écran du programme.]
-  const rowLocked = (key: PeriodRow) => (key === "DURATION" ? phasesDriveDuration(current) : key === "END" ? phasesDriveDuration(current) : false);
+  // D-704 (20/12/2026) : Objectif date — la Fin est l'échéance, réglable ; la Durée est calculée.
+  const rowLocked = (key: PeriodRow) => (key === "DURATION" ? phasesDriveDuration(current) : key === "END" ? creationFormat !== "TARGET_DATE" && phasesDriveDuration(current) : false);
   /**
    * D-703 : interrupteur « Phases ». Activé à la création : la phase 1 dure une période ; activé plus tard : elle garde la durée du
    * programme. La phase 1 est alors sélectionnée, sa carte ouverte. Désactivé : la phase unique reste dans les données, sans cadre.
@@ -1132,6 +1201,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const result = changePeriodMode({ ...current, periodDays: days, periodUnit: "DAY" }, mode, mode !== current.periodMode && periodModeLocked, draft.endFixed === true);
     if (result.status === "OK") {
       setPeriodReason(null);
+      // D-701 (20/12/2026) : « Passer de Personnalisé à Hebdomadaire recale le Début sur le lundi suivant (le jour même s'il est un
+      // lundi), sans toast. »
+      const oldStart = draft.startDate;
+      const newStart = mode === "CALENDAR" && oldStart !== null ? mondayOnOrAfter(oldStart) : oldStart;
+      if (creationFormat === "TARGET_DATE" && newStart !== null && draft.endDate !== null) {
+        retarget(newStart, draft.endDate, result.setting);
+        return;
+      }
+      if (newStart !== null && oldStart !== null && newStart !== oldStart && draft.endDate !== null) {
+        const end = draft.endDate < newStart ? newStart : draft.endDate;
+        setPeriod(newStart, settingForNewStart(result.setting, newStart, end, draft.endFixed === true, oldStart));
+        return;
+      }
       // D-703, fin fixe : la fin reste ; la dernière phase absorbe l'écart [interprétation].
       if (draft.endFixed === true && draft.startDate !== null && draft.endDate !== null && phasesDriveDuration(result.setting))
         setPeriod(draft.startDate, settingForNewEnd(result.setting, draft.startDate, draft.endDate));
@@ -1151,6 +1233,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   // ——— Phases (lot 3 ; D-633, D-670, A07 ; mutations du domaine M1 à M7) ———
   const today = programs.today();
+  // D-701 (20/12/2026) : lundis proposés par la roulette du Début [plage : interprétation] ; Objectif date : jamais avant aujourd'hui.
+  const firstMonday = creationFormat === "TARGET_DATE" ? mondayOnOrAfter(today) : addDays(mondayOnOrAfter(today), -7 * MONDAYS_BEFORE);
+  const startMonday = draft.startDate !== null && creationFormat !== "TARGET_DATE" && mondayOnOrAfter(draft.startDate) < firstMonday ? mondayOnOrAfter(draft.startDate) : firstMonday;
+  const mondays = Array.from({ length: MONDAYS_BEFORE + MONDAYS_AFTER + 1 }, (_, index) => addDays(startMonday, 7 * index));
   const contextFor = (start: LocalDate | null, base: CalendarSetting): MutationContext | null =>
     // Structure appliquée immédiatement (Hermann, 13/12/2026) : phases, plan et mutations lisent la structure, pas les versions des séances.
     start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramStructure(previewVersions(start, base)), today, endFixed: draft.endFixed === true, anchorDate: start };
@@ -2035,19 +2121,46 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   tellement approfondie et corrige ») : un tiroir sous chaque ligne, séparateur conservé sous la ligne. Contenu de hauteur
                   fixe, créé une fois à l'ouverture de la modale et seulement découvert (`PeriodDrawer` : le calendrier natif fige
                   l'espacement de ses semaines à sa création). [Tiroir `DrawerReveal`, contenu recréé à chaque ouverture — remplacé.] */}
-              {row("START", t.start, startText, "program-period-start")}
-              <PeriodDrawer open={selectedRow === "START"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-start-drawer">
-                <View style={styles.periodCalendar}>
-                  <DateCalendar
-                    value={draft.startDate ?? formatLocalDate(new Date())}
-                    width={calendarWidth}
-                    height={CALENDAR_HEIGHT}
-                    compact
-                    onChange={changeStart}
-                    testID="program-date-panel"
-                  />
-                </View>
-              </PeriodDrawer>
+              {/* D-701 (20/12/2026) : en hebdomadaire, « la roulette du Début ne propose que des lundis, affichés avec le jour ». */}
+              {row("START", t.start, periodWeekly && draft.startDate !== null ? formatWeekdayDayMonthYear(draft.startDate) : startText, "program-period-start")}
+              {periodWeekly && Platform.OS === "ios" ? (
+                <PeriodDrawer open={selectedRow === "START"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-start-drawer">
+                  <View style={styles.wheel}>
+                    <PlanningWheel
+                      height={WHEEL_HEIGHT}
+                      columns={[
+                        {
+                          values: mondays.map((_, index) => index),
+                          selected: Math.max(0, mondays.indexOf(mondayOnOrAfter(draft.startDate ?? today))),
+                          format: (index) => formatWeekdayDayMonthYear(mondays[index] ?? today),
+                          onChange: (index) => {
+                            const monday = mondays[index];
+                            if (monday !== undefined) changeStart(monday);
+                          },
+                          accessibilityLabel: t.start,
+                          testID: "program-period-start-wheel",
+                          width: UNIT_WHEEL_WIDTH * 3,
+                        },
+                      ]}
+                      android={null}
+                    />
+                  </View>
+                </PeriodDrawer>
+              ) : (
+                <PeriodDrawer open={selectedRow === "START"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-start-drawer">
+                  <View style={styles.periodCalendar}>
+                    <DateCalendar
+                      value={draft.startDate ?? formatLocalDate(new Date())}
+                      {...(creationFormat === "TARGET_DATE" ? { minimum: today } : {})}
+                      width={calendarWidth}
+                      height={CALENDAR_HEIGHT}
+                      compact
+                      onChange={changeStart}
+                      testID="program-date-panel"
+                    />
+                  </View>
+                </PeriodDrawer>
+              )}
               {creationFormat === "DELOAD" ? (
                 <>
                   {/* D-704, Cycles avec décharge (PROG 13j) : Nombre de cycles, Charge, Durée et Fin calculées (gris). */}
@@ -2104,6 +2217,70 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {row("DURATION", t.duration, durationText, "program-period-duration")}
                   <View style={styles.separator} />
                   {row("END", t.end, endText, "program-period-end")}
+                </>
+              ) : creationFormat === "RECOVERY" || creationFormat === "BLOCKS" ? (
+                <>
+                  {/* D-704 (20/12/2026) : Reprise et Blocs — « seul réglage « Durée » » ; Fin calculée (gris). */}
+                  <View style={styles.separator} />
+                  {row("SPAN", t.duration, periodsText(formatSpan, current.periodDays), "program-format-span")}
+                  <PeriodDrawer open={selectedRow === "SPAN"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-format-span-drawer">
+                    <View style={styles.wheel}>
+                      <PlanningWheel
+                        height={WHEEL_HEIGHT}
+                        columns={[
+                          {
+                            values: creationFormat === "BLOCKS" ? BLOCKS_SPAN_VALUES : RECOVERY_SPAN_VALUES,
+                            selected: formatSpan,
+                            format: (value) => periodsText(value, current.periodDays),
+                            onChange: changeSpan,
+                            accessibilityLabel: t.duration,
+                            testID: "program-format-span-wheel",
+                            width: UNIT_WHEEL_WIDTH * 2,
+                          },
+                        ]}
+                        android={
+                          <NumberWheelPicker
+                            value={formatSpan}
+                            accessibilityLabel={t.duration}
+                            onCancel={() => setSelectedRow(null)}
+                            onValidate={(periods) => {
+                              setSelectedRow(null);
+                              const [min, max] = creationFormat === "BLOCKS" ? [BLOCKS_MIN_PERIODS, BLOCKS_MAX_PERIODS] : [RECOVERY_MIN_PERIODS, RECOVERY_MAX_PERIODS];
+                              changeSpan(Math.max(min, Math.min(max, periods)));
+                            }}
+                            cancelAccessibilityLabel={tp.shortenedCancel}
+                            validateAccessibilityLabel={tp.validate}
+                          />
+                        }
+                      />
+                    </View>
+                  </PeriodDrawer>
+                  <View style={styles.separator} />
+                  {row("END", t.end, endText, "program-period-end")}
+                </>
+              ) : creationFormat === "TARGET_DATE" ? (
+                <>
+                  {/* D-704 (20/12/2026) : Objectif date — Durée calculée (gris) ; Fin = l'échéance, au calendrier, jamais avant le début. */}
+                  <View style={styles.separator} />
+                  {row("DURATION", t.duration, durationText, "program-period-duration")}
+                  <View style={styles.separator} />
+                  {row("END", t.end, endText, "program-period-end")}
+                  <Text style={styles.periodHint} testID="program-format-target-hint">
+                    {tn.targetDateHint}
+                  </Text>
+                  <PeriodDrawer open={selectedRow === "END"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-end-drawer">
+                    <View style={styles.periodCalendar}>
+                      <DateCalendar
+                        value={draft.endDate ?? draft.startDate ?? today}
+                        {...(draft.startDate !== null ? { minimum: draft.startDate } : {})}
+                        width={calendarWidth}
+                        height={CALENDAR_HEIGHT}
+                        compact
+                        onChange={changeEnd}
+                        testID="program-date-panel"
+                      />
+                    </View>
+                  </PeriodDrawer>
                 </>
               ) : (
                 <>
@@ -2202,7 +2379,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   style={switchNudge}
                   value={endFixed}
                   onValueChange={(value) => update({ endFixed: value })}
-                  disabled={fixedUnavailable}
+                  // D-704 : Objectif date — « date de fin fixe activée et non désactivable ».
+                  disabled={fixedUnavailable || creationFormat === "TARGET_DATE"}
                   accessibilityLabel={t.endFixed}
                   testID="program-end-fixed-switch"
                 />
@@ -2212,7 +2390,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {t.endFixedUnavailable}
                 </Text>
               ) : null}
-              {creationFormat === "DELOAD" ? (
+              {creationFormat !== null && creationFormat !== "FREE" ? (
                 <>
                   <View style={styles.separator} />
                   {periodLine}
@@ -2238,7 +2416,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
                 <PhaseThemeList value={phaseTheme} onChange={(theme) => update({ phaseTheme: theme })} />
               </PeriodDrawer>
-              {creationFormat === "DELOAD" ? (
+              {creationFormat !== null && creationFormat !== "FREE" ? (
                 <>
                   {/* D-704 : « Les formats à phases affichent dessous la « Structure créée » (frise). » Couleurs des phases selon le thème. */}
                   {/* Recette du 20/12/2026 (Hermann : « Retire le texte "structure crée" ») : frise seule. [Libellé « Structure créée » — retiré.] */}
@@ -2249,7 +2427,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                       return (
                         <View key={phase.id} style={[styles.structureChip, { flex: phase.periods, backgroundColor: background }]} testID={`program-format-structure-${index}`}>
                           <Text style={[styles.structureChipText, { color: phaseDarkColor(background) }]} numberOfLines={1}>
-                            {index % 2 === 1 ? tn.deloadShort : phase.name}
+                            {creationFormat === "DELOAD" && index % 2 === 1 ? tn.deloadShort : phase.name}
                           </Text>
                         </View>
                       );

@@ -1,5 +1,5 @@
 import { routineOccurrences } from "@/domain/planning/occurrences";
-import { daysBetween, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, parseLocalDate, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { programPhase, programStatus, type Program, type ProgramStatus } from "@/domain/programs/Program";
 import { routineLastDate } from "@/features/planning/journal";
@@ -38,6 +38,11 @@ export function formatDayMonth(date: LocalDate): string {
 export function formatDayMonthYear(date: LocalDate): string {
   const { day, month, year } = parts(date);
   return fillTemplate(d.dayMonthYear, { day: dayOfMonthLabel(day), month, year });
+}
+
+/** D-701 (20/12/2026) : date avec le jour, « lun. 21 déc. 2026 » (Début en hebdomadaire). */
+export function formatWeekdayDayMonthYear(date: LocalDate): string {
+  return `${parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short" })} ${formatDayMonthYear(date)}`;
 }
 
 /** Période de la carte : « 15 sept. – 15 déc. ». */

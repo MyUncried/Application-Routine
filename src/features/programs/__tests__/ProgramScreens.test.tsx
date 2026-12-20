@@ -374,14 +374,14 @@ function openPeriod(testID: "program-start-date" | "program-end-date" | "program
 }
 
 describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
-  it("création : plein écran, « Créer un programme », période par défaut (aujourd'hui, 4 semaines) ; « Enregistrer » actif dès qu'il y a un nom (A-E1)", async () => {
+  it("création : plein écran, « Créer un programme », période par défaut (D-701 : lundi suivant aujourd’hui, 4 semaines) ; « Enregistrer » actif dès qu'il y a un nom (A-E1)", async () => {
     render(withService(<ProgramSheetScreen params={{}} />));
     await runFocus();
     expect(screen.getByText("Créer un programme")).toBeTruthy();
     expect(screen.getByTestId("screen-header")).toBeTruthy();
-    expect(within(screen.getByTestId("program-start-date")).getByText("10 août 2030")).toBeTruthy();
+    expect(within(screen.getByTestId("program-start-date")).getByText("12 août 2030")).toBeTruthy();
     expect(within(screen.getByTestId("program-duration")).getByText("4 semaines")).toBeTruthy();
-    expect(within(screen.getByTestId("program-end-date")).getByText("6 sept. 2030")).toBeTruthy();
+    expect(within(screen.getByTestId("program-end-date")).getByText("8 sept. 2030")).toBeTruthy();
     // L'objectif n'est plus affiché ni saisi (D-633) ; état vide (CE-PROG-02-C).
     expect(screen.queryByTestId("program-objective")).toBeNull();
     // Recette du 12/12/2026 : aucune invitation sous le plan vide.
@@ -401,7 +401,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     fireEvent.press(saveButton());
     await flush();
     const [saved] = await programs.listPrograms();
-    expect(saved).toMatchObject({ name: "Genou", startDate: "2030-08-10", endDate: "2030-09-06", endFixed: false });
+    expect(saved).toMatchObject({ name: "Genou", startDate: "2030-08-12", endDate: "2030-09-08", endFixed: false });
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
@@ -1857,7 +1857,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
    */
   it.each([
     ["7 jours glissants, début un lundi", "2030-09-16", "2030-09-29", false, [14, 7, 21, 28]],
-    ["Hebdomadaire, début un mardi", "2030-09-17", "2030-09-29", true, [13, 6, 20, 27]],
+    ["Hebdomadaire, début un lundi (D-701 : plus de début un mardi)", "2030-09-16", "2030-09-29", true, [14, 7, 21, 28]],
   ] as [string, string, string, boolean, number[]][])("D-703 : la routine liée à la phase B suit chaque changement de durée de la phase A (%s), dans le plan puis à l'enregistrement", async (_label, startDate, endDate, weekly, days) => {
     const program = await createProgram({ startDate, endDate });
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -1923,7 +1923,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
 
   it.each([
     ["7 jours glissants", "2030-09-16", false],
-    ["Hebdomadaire, début un mardi", "2030-09-17", true],
+    ["Hebdomadaire, début un lundi (D-701)", "2030-09-16", true],
   ] as [string, string, boolean][])("points 101 et 104 (recette du 16/12/2026, %s) : routine planifiée depuis la modale ouverte, liée au début et à la fin de B ; allonger B puis A la déplace avant enregistrement", async (_label, startDate, weekly) => {
     const program = await createProgram({ startDate, endDate: "2030-09-29" });
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));

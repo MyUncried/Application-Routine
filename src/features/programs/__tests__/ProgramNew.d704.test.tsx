@@ -75,15 +75,15 @@ async function flush() {
 const valueOf = (testID: string) => JSON.stringify(screen.getByTestId(testID).props.accessibilityLabel);
 
 describe("D-704 — page « Nouveau programme »", () => {
-  it("Programme libre et Cycles avec décharge actifs ; Blocs, Objectif date et « Utiliser un modèle » grisés et inactifs", async () => {
+  it("20/12/2026 : tous les formats actifs, Reprise juste sous Programme libre ; « Utiliser un modèle » grisé et inactif", async () => {
     render(wrap(<ProgramNewScreen />));
     await flush();
     expect(screen.getByText("Nouveau programme")).toBeTruthy();
-    for (const format of ["BLOCKS", "TARGET_DATE"]) {
-      const card = screen.getByTestId(`program-new-format-${format}`);
-      expect(card.props.accessibilityState).toMatchObject({ disabled: true });
-      fireEvent.press(card);
-    }
+    const order = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-new-format-[A-Z_]+$/.test(node.props.testID) && node.props.accessibilityState !== undefined).map((node) => node.props.testID);
+    expect([...new Set(order)]).toEqual(["program-new-format-FREE", "program-new-format-RECOVERY", "program-new-format-BLOCKS", "program-new-format-DELOAD", "program-new-format-TARGET_DATE"]);
+    expect(screen.getByText("Reprise")).toBeTruthy();
+    expect(screen.getByText("Revenir après une blessure, étape par étape")).toBeTruthy();
+    expect(screen.getByText("Cycles avec allègement")).toBeTruthy();
     expect(screen.getByTestId("program-new-template").props.accessibilityState).toMatchObject({ disabled: true });
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId("program-new-format-DELOAD"));
@@ -113,6 +113,7 @@ describe("D-704 — page « Nouveau programme »", () => {
     const homme = screen.getByTestId("program-new-format-FREE-photo").props.source;
     expect(JSON.stringify(femme)).toContain("femme-libre");
     expect(JSON.stringify(homme)).toContain("homme-libre");
+    expect(JSON.stringify(screen.getByTestId("program-new-format-RECOVERY-photo").props.source)).toContain("homme-reprise");
   });
 });
 
@@ -122,11 +123,11 @@ describe("D-704 — carte de création", () => {
     await flush();
     expect(within(screen.getByTestId("program-format-header")).getByText("Programme libre")).toBeTruthy();
     expect(screen.queryByTestId("program-period-header")).toBeNull();
-    // Carte actuelle : Début, Phases, Durée, Fin, Date de fin fixe, Thème — réglage par défaut (aujourd'hui, 4 semaines).
-    expect(valueOf("program-period-start")).toContain("10 août 2030");
+    // Carte actuelle : Début, Phases, Durée, Fin, Date de fin fixe, Thème — réglage par défaut (D-701 : lundi suivant, 4 semaines).
+    expect(valueOf("program-period-start")).toContain("lun. 12 août 2030");
     expect(screen.getByTestId("program-phases-label")).toBeTruthy();
     expect(valueOf("program-period-duration")).toContain("4 semaines");
-    expect(valueOf("program-period-end")).toContain("6 sept. 2030");
+    expect(valueOf("program-period-end")).toContain("8 sept. 2030");
     expect(screen.queryByTestId("program-format-cycles")).toBeNull();
     expect(screen.queryByTestId("program-format-structure")).toBeNull();
     fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
@@ -172,22 +173,22 @@ describe("D-704 — carte de création", () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it("Cycles avec décharge : 3 cycles de 3 semaines de charge et 1 de décharge ; Durée et Fin calculées ; structure créée", async () => {
+  it("Cycles avec allègement : 3 cycles de 3 semaines de charge et 1 allégée ; Durée et Fin calculées ; structure créée", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();
-    expect(within(screen.getByTestId("program-format-header")).getByText("Cycles avec décharge")).toBeTruthy();
+    expect(within(screen.getByTestId("program-format-header")).getByText("Cycles avec allègement")).toBeTruthy();
     expect(valueOf("program-format-cycles")).toContain("3");
     expect(valueOf("program-format-load")).toContain("3 semaines");
-    expect(screen.getByText("Suivie d’une semaine de décharge.")).toBeTruthy();
+    expect(screen.getByText("Suivie d’une semaine allégée.")).toBeTruthy();
     expect(valueOf("program-period-duration")).toContain("12 semaines");
     expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId("program-period-end").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId("program-phases-label")).toBeNull();
-    const chips = () => within(screen.getByTestId("program-format-structure")).getAllByText(/Charge|D/);
+    const chips = () => within(screen.getByTestId("program-format-structure")).getAllByText(/^(Charge \d|A)$/);
     // Recette du 20/12/2026 : frise sans libellé « Structure créée » ; lignes de la carte d'un format à 40.
     expect(screen.queryByText("Structure créée")).toBeNull();
     expect(screen.getByTestId("program-format-cycles")).toHaveStyle({ height: 40 });
-    expect(chips().map((node) => node.props.children)).toEqual(["Charge 1", "D", "Charge 2", "D", "Charge 3", "D"]);
+    expect(chips().map((node) => node.props.children)).toEqual(["Charge 1", "A", "Charge 2", "A", "Charge 3", "A"]);
     // Nombre de cycles : 2 → 2 cycles, 8 semaines.
     fireEvent.press(screen.getByTestId("program-format-cycles"));
     await act(async () => {
@@ -203,19 +204,19 @@ describe("D-704 — carte de création", () => {
     expect(valueOf("program-period-duration")).toContain("10 semaines");
   });
 
-  it("Cycles avec décharge, rythme Personnalisée de 10 jours : « Suivie d'une période de décharge. », durée = 3 × 4 périodes", async () => {
+  it("Cycles avec allègement, rythme Personnalisée de 10 jours : « Suivie d'une période allégée. », durée = 3 × 4 périodes", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();
     fireEvent.press(screen.getByTestId("program-period-period"));
     const pickers = () => within(screen.getByTestId("program-period-period-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker);
     act(() => pickers()[0]!.props.onSelectionChange("ROLLING"));
     act(() => pickers()[1]!.props.onSelectionChange(10));
-    expect(screen.getByText("Suivie d’une période de décharge.")).toBeTruthy();
+    expect(screen.getByText("Suivie d’une période allégée.")).toBeTruthy();
     expect(valueOf("program-format-load")).toContain("3");
     expect(valueOf("program-period-duration")).toContain("120 jours");
   });
 
-  it("Cycles avec décharge enregistré : phases Charge N / Décharge N ; retour au catalogue", async () => {
+  it("Cycles avec allègement enregistré : phases Charge N / Allégée N ; retour au catalogue", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();
     fireEvent.changeText(screen.getByTestId("program-format-name"), "Force");
@@ -228,13 +229,92 @@ describe("D-704 — carte de création", () => {
     const versions = await programs.calendarVersions(summary!.program.id);
     expect(versions[0]!.setting.phases.map((phase) => `${phase.name}:${phase.periods}`)).toEqual([
       "Charge 1:3",
-      "Décharge 1:1",
+      "Allégée 1:1",
       "Charge 2:3",
-      "Décharge 2:1",
+      "Allégée 2:1",
       "Charge 3:3",
-      "Décharge 3:1",
+      "Allégée 3:1",
     ]);
     expect(summary!.program.name).toBe("Force");
+  });
+});
+
+const picker = (drawer: string) => within(screen.getByTestId(drawer, { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker)[0]!;
+const chipNames = () => screen.getAllByTestId(/^program-format-structure-\d+$/).map((node) => within(node).getByText(/./).props.children as string);
+/** Libellés d'une roulette native (`SwiftUIText` de chaque valeur). */
+const wheelLabels = (wheel: ReturnType<typeof picker>) => (wheel.props.children as { props: { children: string } }[]).map((item) => item.props.children);
+
+describe("D-701 — début un lundi en hebdomadaire", () => {
+  it("la roulette du Début ne propose que des lundis, affichés avec le jour ; un lundi choisi devient le début", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    const wheel = picker("program-period-start-drawer");
+    const labels = wheelLabels(wheel);
+    expect(labels.length).toBeGreaterThan(100);
+    expect(labels.every((label) => label.startsWith("lun. "))).toBe(true);
+    expect(labels[wheel.props.selection as number]).toBe("lun. 12 août 2030");
+    act(() => wheel.props.onSelectionChange((wheel.props.selection as number) + 2));
+    expect(valueOf("program-period-start")).toContain("lun. 26 août 2030");
+  });
+
+  it("Personnalisé → Hebdomadaire recale le Début sur le lundi suivant (mercredi → lundi), sans message", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-period-period"));
+    const pickers = () => within(screen.getByTestId("program-period-period-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker);
+    act(() => pickers()[0]!.props.onSelectionChange("ROLLING"));
+    const calendar = screen.UNSAFE_root.findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function")[0]!;
+    act(() => calendar.props.onChange("2030-08-14"));
+    expect(valueOf("program-period-start")).toContain("14 août 2030");
+    act(() => pickers()[0]!.props.onSelectionChange("CALENDAR"));
+    expect(valueOf("program-period-start")).toContain("lun. 19 août 2030");
+  });
+});
+
+describe("D-704 — Reprise, Blocs, Objectif date (20/12/2026)", () => {
+  it("Reprise : Durée 6 semaines par défaut ; Mobilité, Renforcement, Retour au sport ; 7 → 2/2/3 ; Fin calculée", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "RECOVERY" }} />));
+    await flush();
+    expect(within(screen.getByTestId("program-format-header")).getByText("Reprise")).toBeTruthy();
+    expect(valueOf("program-format-span")).toContain("6 semaines");
+    expect(valueOf("program-period-end")).toContain("22 sept. 2030");
+    expect(screen.getByTestId("program-period-end").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(chipNames()).toEqual(["Mobilité", "Renforcement", "Retour au sport"]);
+    fireEvent.press(screen.getByTestId("program-format-span"));
+    await act(async () => picker("program-format-span-drawer").props.onSelectionChange(7));
+    expect(valueOf("program-format-span")).toContain("7 semaines");
+    expect(valueOf("program-period-end")).toContain("29 sept. 2030");
+  });
+
+  it("Blocs : Durée 9 semaines par défaut (12 au plus) ; Volume, Intensité, Pic de forme ; 4 semaines", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "BLOCKS" }} />));
+    await flush();
+    expect(valueOf("program-format-span")).toContain("9 semaines");
+    expect(chipNames()).toEqual(["Volume", "Intensité", "Pic de forme"]);
+    const values = wheelLabels(picker("program-format-span-drawer"));
+    expect(values[values.length - 1]).toBe("12 semaines");
+    fireEvent.press(screen.getByTestId("program-format-span"));
+    await act(async () => picker("program-format-span-drawer").props.onSelectionChange(4));
+    expect(valueOf("program-format-span")).toContain("4 semaines");
+    expect(valueOf("program-period-end")).toContain("8 sept. 2030");
+  });
+
+  it("Objectif date : Durée calculée en gris ; fin fixe activée non désactivable ; échéance un samedi ; moins de 4 périodes : « Préparation »", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "TARGET_DATE" }} />));
+    await flush();
+    expect(valueOf("program-period-duration")).toContain("16 semaines");
+    expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(valueOf("program-period-end")).toContain("1er déc. 2030");
+    expect(screen.getByText("Jour J : les phases sont calculées à rebours.")).toBeTruthy();
+    expect(screen.getByTestId("program-end-fixed-switch").props.value).toBe(true);
+    expect(screen.getByTestId("program-end-fixed-switch").props.disabled).toBe(true);
+    expect(chipNames()).toEqual(["Base", "Développement", "Affûtage"]);
+    fireEvent.press(screen.getByTestId("program-period-end"));
+    const endCalendar = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function" && node.props.minimum === "2030-08-12")[0]!;
+    act(() => endCalendar().props.onChange("2030-11-30"));
+    expect(valueOf("program-period-end")).toContain("30 nov. 2030");
+    act(() => endCalendar().props.onChange("2030-08-31"));
+    expect(chipNames()).toEqual(["Préparation"]);
   });
 });
 
