@@ -1,9 +1,10 @@
 import { dayNumber } from "@/domain/planning/dayNumber";
-import { addDays, daysBetween, endDateForCount, forEndUnit, mondayOf, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, daysBetween, deloadModeOn, type DeloadMode, endDateForCount, forEndUnit, mondayOf, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import { hasInsertedRest, type CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { deloadDays, deloadPhaseIds } from "@/domain/programs/deloadCycles";
 import { unitsBefore, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { buildAgendaGroups } from "@/features/planning/agendaCards";
 import type { AgendaStatus } from "@/features/planning/RoutineAgendaCard";
@@ -60,6 +61,11 @@ export type PlanRoutine = {
   readonly start: LocalDate;
   readonly end: LocalDate;
   readonly marks: readonly PlanMark[];
+  /**
+   * D-711 : jours des phases allégées couverts par la barre (programme « Cycles avec allègement »), avec le réglage de la routine ce
+   * jour-là : pourcentage de réduction des séries, ou `"PAUSE"` (barre coupée). Absent : aucun.
+   */
+  readonly deload?: ReadonlyMap<LocalDate, DeloadMode>;
 };
 
 export type PlanCount = {
@@ -252,6 +258,8 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
     }
   }
 
+  // D-711 : jours des phases allégées du programme (calendrier affiché, brouillon compris).
+  const lightDays = deloadDays(input.calendar, deloadPhaseIds(input.versions));
   const routines: PlanRoutine[] = input.routines.map((routine) => {
     const own = routineEnd(routine);
     // Recette du 16/12/2026, points 101 et 104 (vidéos de Hermann : routine liée au début et à la fin de B, A allongée en fin fixe — la
@@ -268,7 +276,14 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
       if (mark.day < barStart) barStart = mark.day;
       if (mark.day > barEnd) barEnd = mark.day;
     }
-    return { routineId: routine.id, name: input.displayName(routine), start: barStart, end: barEnd, marks };
+    const deload = new Map<LocalDate, DeloadMode>();
+    if (routine.deload !== undefined && routine.deload.length > 0)
+      for (const day of lightDays) {
+        if (day < barStart || day > barEnd) continue;
+        const mode = deloadModeOn(routine.deload, day);
+        if (mode !== null) deload.set(day, mode);
+      }
+    return { routineId: routine.id, name: input.displayName(routine), start: barStart, end: barEnd, marks, ...(deload.size > 0 ? { deload } : {}) };
   });
 
   const count = (from: LocalDate, to: LocalDate, routineId?: string): PlanCount => {

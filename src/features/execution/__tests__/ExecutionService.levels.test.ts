@@ -63,6 +63,20 @@ describe("ExecutionService — palier appliqué au lancement", () => {
     expect(JSON.stringify(plain.stored)).not.toBe(JSON.stringify(prepared.stored));
   });
 
+  it("D-711 : semaine allégée — séries du palier de charge réduites (4 → 2 à −50 %), après le palier ; empreinte du contexte distincte", async () => {
+    const levelled = (value: number) => ({ levelId: "L2", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT" as const, value }] });
+    const light = await service().prepare("session-1", { link: null, level: levelled(4), deloadPercent: 50 });
+    const two = await service().prepare("session-1", { link: null, level: levelled(2) });
+    if (light.status !== "ready" || two.status !== "ready") throw new Error("not ready");
+    expect(JSON.stringify(light.stored)).toBe(JSON.stringify(two.stored));
+    // Sans palier : valeurs de la routine réduites (3 → 2).
+    const plain = await service().prepare("session-1", { link: null, level: null, deloadPercent: 50 });
+    if (plain.status !== "ready") throw new Error("not ready");
+    expect(JSON.stringify(plain.stored)).toBe(JSON.stringify(two.stored));
+    expect(launchContextKey({ link: null, level: levelled(4), deloadPercent: 50 } as Parameters<typeof launchContextKey>[0])).not.toBe(launchContextKey({ link: null, level: levelled(4) }));
+    expect(referenceValue(reference, { elementId: "A", parameterKey: "SERIES_COUNT" })).toBe(3);
+  });
+
   it("P5A-11 : paramètre inapplicable écarté et porté par la séance préparée", async () => {
     const prepared = await service().prepare("session-1", {
       link: null,

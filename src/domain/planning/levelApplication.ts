@@ -250,3 +250,50 @@ export function applyLevel(session: StructuredSession, assignments: readonly Lev
   const dropped = assignments.filter((assignment) => !applied.has(assignment)).map(({ elementId, parameterKey }) => ({ elementId, parameterKey }));
   return { session: { ...session, structure: { ...session.structure, elements } }, dropped };
 }
+
+/**
+ * D-711 (registre ch. 07 ; Hermann, 20/12/2026) : séance d'une semaine allégée — « séries réduites, arrondies au supérieur, au moins
+ * 1 ; autres valeurs inchangées ». « La réduction porte sur tout ce qui fait le volume : nombre de séries identiques ; tableau de séries
+ * variables, dont on garde les premières lignes en nombre réduit (4 lignes → 2) ; nombre de tours des circuits et des cycles de la
+ * séance. » Appliquée après le palier de charge en cours (ou sur la séance de la routine sans palier).
+ */
+export function reducedCount(count: number, percent: number): number {
+  return Math.max(1, Math.ceil((count * (100 - percent)) / 100 - 1e-9));
+}
+
+function reducedActivity(activity: Activity, percent: number): Activity {
+  if (activity.type === "RECOVERY") return activity;
+  const parameters = activity.executionParameters;
+  const series = parameters.series;
+  if (series.kind === "UNIFORM") return { ...activity, executionParameters: { ...parameters, series: { ...series, count: reducedCount(series.count, percent) } } };
+  return { ...activity, executionParameters: { ...parameters, series: { ...series, rows: series.rows.slice(0, reducedCount(series.rows.length, percent)) } } };
+}
+
+function reducedCircuit(circuit: StructureCircuit<Activity>, percent: number): StructureCircuit<Activity> {
+  return {
+    ...circuit,
+    repeatCount: reducedCount(circuit.repeatCount, percent),
+    exercises: circuit.exercises.map((exercise) => reducedActivity(exercise, percent)),
+    ...(circuit.formats !== undefined
+      ? { formats: circuit.formats.map((format) => ({ ...format, exercises: (format.exercises as readonly Activity[]).map((exercise) => reducedActivity(exercise, percent)) })) }
+      : {}),
+  };
+}
+
+export function reduceVolume<S extends Pick<StructuredSession, "structure">>(session: S, percent: number): S {
+  const elements = session.structure.elements.map((element): StructureElement<Activity> => {
+    if (element.kind === "EXERCISE") return { kind: "EXERCISE", exercise: reducedActivity(element.exercise, percent) };
+    if (element.kind === "CIRCUIT") return { kind: "CIRCUIT", circuit: reducedCircuit(element.circuit, percent) };
+    return {
+      kind: "CYCLE",
+      cycle: {
+        ...element.cycle,
+        repeatCount: reducedCount(element.cycle.repeatCount, percent),
+        members: element.cycle.members.map((member) =>
+          member.kind === "EXERCISE" ? { kind: "EXERCISE", exercise: reducedActivity(member.exercise, percent) } : { kind: "CIRCUIT", circuit: reducedCircuit(member.circuit, percent) },
+        ),
+      },
+    };
+  });
+  return { ...session, structure: { ...session.structure, elements } };
+}

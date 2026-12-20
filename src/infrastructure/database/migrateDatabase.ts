@@ -71,6 +71,7 @@ import { applyMigration068 } from "./migrations/migration068";
 import { applyMigration069 } from "./migrations/migration069";
 import { applyMigration070 } from "./migrations/migration070";
 import { applyMigration071 } from "./migrations/migration071";
+import { applyMigration072 } from "./migrations/migration072";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -653,6 +654,12 @@ export async function migrateDatabase(
     if (pending(70)) {
       await applyMigration071(transaction);
       version = 71;
+    }
+
+    // D-711 (Hermann, 20/12/2026) : semaines allégées des routines, colonne `routines.deload_json`. Un échec laisse `user_version` à 71.
+    if (pending(71)) {
+      await applyMigration072(transaction);
+      version = 72;
     }
 
     if (version !== targetVersion) {

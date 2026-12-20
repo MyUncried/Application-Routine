@@ -26,7 +26,7 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming 
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { formatLocalDate } from "@/domain/planning/Routine";
+import { deloadPercentOn, formatLocalDate } from "@/domain/planning/Routine";
 import { formatSkippable, type Frame } from "@/domain/execution/kernel";
 import type { EmomScopeConfig } from "@/domain/execution/plan";
 import { executionEnv } from "@/domain/execution/policies";
@@ -289,7 +289,10 @@ export function ExecutionScreen({
           : null;
     const levels = programService?.routineLevels ?? null;
     const level = levels === null ? null : await levels.launchLevel(link, sessionId, at.toISOString()).catch(() => null);
-    return { link, level };
+    // D-711 : créneau d'une phase allégée — réduction du volume selon le réglage de la routine à la date du créneau.
+    const routine = link === null || planning === null ? null : await planning.getRoutine(link.routineId).catch(() => null);
+    const deloadPercent = link === null || routine == null ? null : deloadPercentOn(routine, link.expectedDate ?? link.occurrenceKey.slice(0, 10));
+    return { link, level, ...(deloadPercent !== null ? { deloadPercent } : {}) };
   }, [sessionId, service, originRoutine, originKey, originRank, originDate, chainSessionRank, hasChain, planning, programService]);
   useEffect(() => {
     if (active !== null || sessionId === null) return;

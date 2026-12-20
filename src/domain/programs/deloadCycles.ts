@@ -1,0 +1,138 @@
+import type { LocalDate } from "@/domain/planning/Routine";
+
+import { phaseTime, removePhases, totalled, withoutHidden, type InsertSide, type MutationContext, type MutationResult, type PhaseCarry } from "./phaseMutations";
+import type { ProgramCalendar } from "./programCalendar";
+import { DELOAD_PERIODS } from "./programFormats";
+import type { CalendarSetting, CalendarVersion, PhaseSetting } from "./ProgramStructure";
+
+/**
+ * D-711 (registre ch. 07 ; Hermann, 20/12/2026) — programme « Cycles avec allègement ». Fonctions pures.
+ *
+ * - Programme en cycles : ses phases portent leur rôle (charge ou allégée, `PhaseSetting.cycle`), posé à la création.
+ * - « Dans ce format, le « + » d'une phase (et l'appui long « Ajouter avant / après ») ajoute un cycle entier, Charge N puis Allégée N ;
+ *   supprimer une charge supprime aussi son Allégée (règles de fin libre / fin fixe de D-703 appliquées à la durée du cycle). »
+ * - Jours allégés : jours des phases allégées, pour les semaines allégées des routines.
+ */
+
+export function isCycleSetting(setting: Pick<CalendarSetting, "phases">): boolean {
+  return setting.phases.some((phase) => phase.cycle !== undefined);
+}
+
+export const isLoadPhase = (phase: Pick<PhaseSetting, "cycle">) => phase.cycle === "LOAD";
+export const isDeloadPhase = (phase: Pick<PhaseSetting, "cycle">) => phase.cycle === "DELOAD";
+
+/** Phases du cycle d'une phase : la charge et l'allégée qui la suit ; une allégée : elle et la charge qui la précède. */
+export function cyclePhaseIds(setting: Pick<CalendarSetting, "phases">, phaseId: string): readonly string[] {
+  const phases = setting.phases;
+  const index = phases.findIndex((phase) => phase.id === phaseId);
+  if (index < 0) return [];
+  const phase = phases[index]!;
+  if (isDeloadPhase(phase)) {
+    const load = phases[index - 1];
+    return load !== undefined && isLoadPhase(load) ? [load.id, phase.id] : [phase.id];
+  }
+  const deload = phases[index + 1];
+  return deload !== undefined && isDeloadPhase(deload) ? [phase.id, deload.id] : [phase.id];
+}
+
+/** Noms par défaut des phases : « Charge N », « Allégée N ». */
+export type CycleNames = { readonly load: (n: number) => string; readonly deload: (n: number) => string };
+
+/**
+ * Numérotation suivie après un cycle ajouté ou supprimé : une phase qui porte le nom par défaut de son ancien rang prend celui du
+ * nouveau ; un nom changé par l'utilisateur est gardé. [Interprétation technique.]
+ */
+function renumbered(before: readonly PhaseSetting[], after: readonly PhaseSetting[], names: CycleNames): PhaseSetting[] {
+  const rank = (phases: readonly PhaseSetting[], id: string) => {
+    let load = 0;
+    let deload = 0;
+    for (const phase of phases) {
+      if (isLoadPhase(phase)) load += 1;
+      if (isDeloadPhase(phase)) deload += 1;
+      if (phase.id === id) return isLoadPhase(phase) ? load : deload;
+    }
+    return 0;
+  };
+  const nameAt = (phase: PhaseSetting, n: number) => (isLoadPhase(phase) ? names.load(n) : names.deload(n));
+  return after.map((phase) => {
+    if (phase.cycle === undefined) return phase;
+    const old = before.find((item) => item.id === phase.id);
+    const target = nameAt(phase, rank(after, phase.id));
+    if (old === undefined) return { ...phase, name: target };
+    return old.name === nameAt(old, rank(before, old.id)) && old.name !== target ? { ...phase, name: target } : phase;
+  });
+}
+
+function withNames(result: MutationResult, before: readonly PhaseSetting[], names: CycleNames): MutationResult {
+  if (result.status === "REFUSED") return result;
+  return { ...result, setting: { ...result.setting, phases: renumbered(before, result.setting.phases, names) } };
+}
+
+/** Durée de charge d'un cycle : celle de la charge du cycle donné, à défaut de la dernière charge. */
+function loadPeriodsOf(setting: CalendarSetting, phaseId: string | null): number {
+  const ids = phaseId === null ? [] : cyclePhaseIds(setting, phaseId);
+  const load = setting.phases.find((phase) => ids.includes(phase.id) && isLoadPhase(phase)) ?? [...setting.phases].reverse().find(isLoadPhase);
+  return load === undefined ? 1 : Math.max(1, Math.ceil((load.periods * setting.periodDays + load.adjustDays) / setting.periodDays));
+}
+
+/** « + » : un cycle ajouté à la fin, charge de même durée que la précédente. Fin libre : le programme s'allonge ; fin fixe : confirmation. */
+export function addCycle(setting: CalendarSetting, ids: readonly [string, string], names: CycleNames, context: MutationContext): MutationResult {
+  if (setting.phases.length === 0) return { status: "REFUSED", reason: "NO_PHASES" };
+  const phases: PhaseSetting[] = [...setting.phases, { id: ids[0], periods: loadPeriodsOf(setting, null), adjustDays: 0, cycle: "LOAD" }, { id: ids[1], periods: DELOAD_PERIODS, adjustDays: 0, cycle: "DELOAD" }];
+  return withNames(totalled(withoutHidden(setting), phases, context, context.endFixed ? "LATER" : null), setting.phases, names);
+}
+
+/**
+ * « Ajouter avant / après » : un cycle entier avant ou après le cycle de la phase touchée. Fin libre : charge de la durée de celle du
+ * cycle touché, le programme s'allonge. Fin fixe (D-703 appliqué à la durée du cycle) : le cycle le plus court (une période de charge et
+ * l'allégée) est pris sur la phase qui le suit si elle garde au moins une période, sinon confirmation pour reporter la fin.
+ * [Durée du cycle inséré en fin fixe : interprétation.]
+ */
+export function insertCycle(setting: CalendarSetting, ids: readonly [string, string], targetId: string, side: InsertSide, names: CycleNames, context: MutationContext): MutationResult {
+  const cycle = cyclePhaseIds(setting, targetId);
+  if (cycle.length === 0) return { status: "REFUSED", reason: "PHASE_NOT_FOUND" };
+  const first = setting.phases.findIndex((phase) => phase.id === cycle[0]);
+  const position = side === "BEFORE" ? first : first + cycle.length;
+  const follower = setting.phases[position];
+  if (follower !== undefined && phaseTime(context.calendar, follower.id, context.today) !== "FUTURE") return { status: "REFUSED", reason: "PHASE_PAST_OR_CURRENT" };
+  const insert = (load: number, phases: readonly PhaseSetting[]): PhaseSetting[] => [
+    ...phases.slice(0, position),
+    { id: ids[0], periods: load, adjustDays: 0, cycle: "LOAD" },
+    { id: ids[1], periods: DELOAD_PERIODS, adjustDays: 0, cycle: "DELOAD" },
+    ...phases.slice(position),
+  ];
+  const base = withoutHidden(setting);
+  if (!context.endFixed) return withNames(totalled(base, insert(loadPeriodsOf(setting, targetId), setting.phases), context), setting.phases, names);
+  const taken = 1 + DELOAD_PERIODS;
+  if (follower !== undefined && follower.periods > taken) {
+    const shortened = setting.phases.map((phase, index) => (index === position ? { ...follower, periods: follower.periods - taken } : phase));
+    return withNames(totalled(base, insert(1, shortened), context), setting.phases, names);
+  }
+  return withNames(totalled(base, insert(1, setting.phases), context, "LATER"), setting.phases, names);
+}
+
+/** Supprimer une charge (ou son allégée) : le cycle entier, report D-703 de sa durée (`carry`). */
+export function removeCycle(setting: CalendarSetting, phaseId: string, names: CycleNames, context: MutationContext, carry: PhaseCarry = "END"): MutationResult {
+  return withNames(removePhases(setting, cyclePhaseIds(setting, phaseId), context, carry), setting.phases, names);
+}
+
+/** D-703, fin fixe : choix de report proposés pour le cycle (une phase avant, une après, ou avancer la fin). */
+export function cycleRemovalCarries(setting: CalendarSetting, phaseId: string): readonly PhaseCarry[] {
+  const ids = cyclePhaseIds(setting, phaseId);
+  if (ids.length === 0) return [];
+  const first = setting.phases.findIndex((phase) => phase.id === ids[0]);
+  const last = first + ids.length - 1;
+  return [...(first > 0 ? (["PREVIOUS"] as const) : []), ...(last < setting.phases.length - 1 ? (["NEXT"] as const) : []), "END"];
+}
+
+/** Phases allégées connues de toutes les versions du programme (une phase garde son identité d'une version à l'autre). */
+export function deloadPhaseIds(versions: readonly Pick<CalendarVersion, "setting">[]): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const version of versions) for (const phase of version.setting.phases) if (isDeloadPhase(phase)) ids.add(phase.id);
+  return ids;
+}
+
+/** Jours des phases allégées du calendrier, dans l'ordre. */
+export function deloadDays(calendar: Pick<ProgramCalendar, "days">, deloadIds: ReadonlySet<string>): LocalDate[] {
+  return calendar.days.filter((day) => day.phaseId !== null && deloadIds.has(day.phaseId)).map((day) => day.date);
+}

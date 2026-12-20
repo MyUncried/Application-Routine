@@ -50,8 +50,9 @@ export function deloadSetting(
   const load = Math.max(DELOAD_LOAD_MIN, Math.min(DELOAD_LOAD_MAX, Math.trunc(loadPeriods)));
   const phases: PhaseSetting[] = [];
   for (let cycle = 1; cycle <= count; cycle += 1) {
-    phases.push({ id: phases.length === 0 ? (base.phases[0]?.id ?? FIRST_PHASE_ID) : newId(phases.length), periods: load, adjustDays: 0, name: names.load(cycle) });
-    phases.push({ id: newId(phases.length), periods: DELOAD_PERIODS, adjustDays: 0, name: names.deload(cycle) });
+    // D-711 : rôle des phases (charge, allégée), qui fait du programme un programme en cycles.
+    phases.push({ id: phases.length === 0 ? (base.phases[0]?.id ?? FIRST_PHASE_ID) : newId(phases.length), periods: load, adjustDays: 0, name: names.load(cycle), cycle: "LOAD" });
+    phases.push({ id: newId(phases.length), periods: DELOAD_PERIODS, adjustDays: 0, name: names.deload(cycle), cycle: "DELOAD" });
   }
   const { phasesHidden: _hidden, ...shown } = base;
   return { ...shown, phases, prescribedDays: count * (load + DELOAD_PERIODS) * base.periodDays };

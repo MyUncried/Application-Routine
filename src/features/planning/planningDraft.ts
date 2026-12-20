@@ -1,5 +1,6 @@
 import type { ProgramMilestone } from "@/domain/programs/programMilestones";
 import {
+  type DeloadMode,
   generatedRoutineName,
   addDays,
   daysBetween,
@@ -88,6 +89,8 @@ export type FormDraft = {
    */
   readonly startMilestone: ProgramMilestone | null;
   readonly endMilestone: ProgramMilestone | null;
+  /** D-711 : « Semaines allégées » choisi (programme en cycles) ; `null` : aucun réglage (hors programme en cycles). */
+  readonly deloadMode: DeloadMode | null;
 };
 
 export const DEFAULT_END_WEEKS = 4;
@@ -173,11 +176,12 @@ export function initialDraft(date: LocalDate, entries: readonly RoutineEntry[], 
     reminderMinutes,
     startMilestone: null,
     endMilestone: null,
+    deloadMode: null,
   };
 }
 
 export function draftFromRoutine(
-  routine: Pick<Routine, "entries" | "startDate" | "time" | "repetition" | "startMilestone" | "endMilestone"> & {
+  routine: Pick<Routine, "entries" | "startDate" | "time" | "repetition" | "startMilestone" | "endMilestone" | "deload"> & {
     readonly name?: string;
     readonly nameGenerated?: boolean;
     readonly reminderMinutes?: number | null;
@@ -213,6 +217,8 @@ export function draftFromRoutine(
     reminderMinutes: routine.reminderMinutes ?? null,
     startMilestone: routine.startMilestone ?? null,
     endMilestone: repetition === null ? null : (routine.endMilestone ?? null),
+    // D-711 : réglage en vigueur (le dernier daté ; un changement ne vaut qu'à partir de sa date, jamais dans le futur).
+    deloadMode: routine.deload === undefined || routine.deload.length === 0 ? null : [...routine.deload].sort((a, b) => a.from.localeCompare(b.from)).at(-1)!.mode,
   };
   // Recette du 14/12/2026, 15 h 45 : le « pendant » garde son unité enregistrée. [PLANIF-PENDANT-JUSQUAU : recompté dans l'unité
   // de la répétition — remplacé.] Fin à une date ou une échéance : durée exacte (Hermann, 18/12/2026).

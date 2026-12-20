@@ -223,9 +223,56 @@ export type Routine = {
    * enregistré. Absent : aucun repos (routine sans programme, ou programme sans repos) — occurrences inchangées.
    */
   readonly programRestDays?: ProgramRestDays;
+  /**
+   * D-711 (Hermann, 20/12/2026) : « Semaines allégées » d'une routine d'un programme en cycles — réglage daté, « modifiable à tout
+   * moment pour les semaines à venir » : chaque changement vaut à partir de sa date (`from`). Absent ou vide : hors programme en cycles.
+   */
+  readonly deload?: readonly DeloadChange[];
+  /**
+   * D-711 : jours des phases allégées du programme rattaché. Rempli au seul chargement des routines (`SqliteRoutineRepository`), jamais
+   * enregistré, comme `programRestDays`. Absent : aucun jour allégé.
+   */
+  readonly programDeloadDays?: readonly LocalDate[];
   readonly createdAt: string;
   readonly updatedAt: string;
 };
+
+/**
+ * D-711 : réglage « Semaines allégées » — séries réduites de 30, 40, 50 (par défaut) ou 60 %, ou Pause (aucun créneau pendant les
+ * phases allégées).
+ */
+export type DeloadMode = 30 | 40 | 50 | 60 | "PAUSE";
+export const DELOAD_MODES: readonly DeloadMode[] = [30, 40, 50, 60, "PAUSE"];
+export const DEFAULT_DELOAD_MODE: DeloadMode = 50;
+export type DeloadChange = { readonly from: LocalDate; readonly mode: DeloadMode };
+
+/** D-711 : réglage en vigueur un jour donné (le premier réglage avant sa date) ; `null` : aucun. */
+export function deloadModeOn(changes: readonly DeloadChange[] | undefined, date: LocalDate): DeloadMode | null {
+  if (changes === undefined || changes.length === 0) return null;
+  const sorted = [...changes].sort((a, b) => a.from.localeCompare(b.from));
+  let mode = sorted[0]!.mode;
+  for (const change of sorted) if (change.from <= date) mode = change.mode;
+  return mode;
+}
+
+/** D-711 : réglage à partir de `from` (les jours passés gardent le leur) ; un réglage déjà daté du même jour est remplacé. */
+export function withDeloadMode(changes: readonly DeloadChange[] | undefined, mode: DeloadMode, from: LocalDate): DeloadChange[] {
+  const kept = (changes ?? []).filter((change) => change.from < from);
+  if (deloadModeOn(kept, from) === mode && kept.length > 0) return kept;
+  return [...kept, { from, mode }];
+}
+
+/** D-711 : jour d'une phase allégée où la routine réduit ses séries (pourcentage), `null` sinon (hors phase allégée, ou Pause). */
+export function deloadPercentOn(routine: Pick<Routine, "deload" | "programDeloadDays">, date: LocalDate): 30 | 40 | 50 | 60 | null {
+  if (routine.programDeloadDays === undefined || !routine.programDeloadDays.includes(date)) return null;
+  const mode = deloadModeOn(routine.deload, date);
+  return mode === null || mode === "PAUSE" ? null : mode;
+}
+
+/** D-711 : jour d'une phase allégée où la routine est en pause (aucun créneau). */
+export function deloadPausedOn(routine: Pick<Routine, "deload" | "programDeloadDays">, date: LocalDate): boolean {
+  return routine.programDeloadDays !== undefined && routine.programDeloadDays.includes(date) && deloadModeOn(routine.deload, date) === "PAUSE";
+}
 
 /** Jours de repos d'un programme, par mode (D-633 ; D-674). */
 export type ProgramRestDays = { readonly integrated: readonly LocalDate[]; readonly inserted: readonly LocalDate[] };

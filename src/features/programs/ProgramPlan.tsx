@@ -5,7 +5,7 @@ import { contentShape, shapes } from "@expo/ui/swift-ui/modifiers";
 import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
+import Svg, { Circle, ClipPath, Defs, G, Line, Path, Pattern, Rect } from "react-native-svg";
 
 import { addDays, daysBetween, parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
@@ -16,7 +16,7 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, programEndIndex, restRuns, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
+import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, programEndIndex, deloadRuns, restRuns, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
 import type { LevelStart } from "./RoutineLevelService";
@@ -586,14 +586,72 @@ function DayGrid({ model, first, columns, dayWidth, height }: { readonly model: 
   );
 }
 
-/** Barre d'une routine (24, contour gris foncé) ; coupures de repos grises à bords pointillés, à la hauteur de la barre. */
-function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; readonly dayWidth: number; readonly rests: readonly { readonly start: number; readonly days: number }[]; readonly selected: boolean }) {
+type DayRun = { readonly start: number; readonly days: number };
+/**
+ * Barre d'une routine (24, contour gris foncé) ; coupures de repos grises à bords pointillés, à la hauteur de la barre.
+ * D-711 (PROG 18c / 18d) : semaines allégées — séries réduites : fond en trame de points fins (1 px tous les 3 px, couleur de la barre
+ * à 40 %), bords haut et bas en pointillé ; pause : barre coupée, morceaux reliés par un trait pointillé à mi-hauteur.
+ */
+function DayBar({
+  width,
+  dayWidth,
+  rests,
+  selected,
+  lights = [],
+  pauses = [],
+  patternId = "dots",
+}: {
+  readonly width: number;
+  readonly dayWidth: number;
+  readonly rests: readonly DayRun[];
+  readonly selected: boolean;
+  readonly lights?: readonly DayRun[];
+  readonly pauses?: readonly DayRun[];
+  readonly patternId?: string;
+}) {
   const h = DS.barHeight;
   const r = 7;
   const stroke = selected ? colors.primary : DS_BAR;
   const strokeWidth = selected ? 1.5 : 1;
   const half = strokeWidth / 2;
+  if (pauses.length > 0) {
+    // Morceaux hors pause, chacun une barre entière ; pointillé à mi-hauteur dans les coupures.
+    const pieces = barPieces(width, dayWidth, pauses);
+    return (
+      <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+        {pauses.map((run) => {
+          const x0 = run.start * dayWidth;
+          const x1 = Math.min(width, (run.start + run.days) * dayWidth);
+          return <Line key={`p${run.start}`} x1={x0} y1={h / 2} x2={x1} y2={h / 2} stroke={stroke} strokeWidth={strokeWidth} strokeDasharray="3 2" />;
+        })}
+        {pieces.map((piece) => (
+          <Rect key={`m${piece.x0}`} x={piece.x0 + half} y={half} width={Math.max(0, piece.x1 - piece.x0 - strokeWidth)} height={h - strokeWidth} rx={r - half} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+        ))}
+      </Svg>
+    );
+  }
   const cuts = [];
+  const dashed = (key: string, x0: number, x1: number) => {
+    const atStart = x0 <= 0.01;
+    const atEnd = x1 >= width - 0.01;
+    const lineFrom = atStart ? r : x0;
+    const lineTo = atEnd ? width - r : x1;
+    if (lineTo > lineFrom) {
+      cuts.push(<Line key={`t${key}`} x1={lineFrom} y1={half} x2={lineTo} y2={half} stroke={stroke} strokeWidth={strokeWidth} strokeDasharray="3 2" />);
+      cuts.push(<Line key={`b${key}`} x1={lineFrom} y1={h - half} x2={lineTo} y2={h - half} stroke={stroke} strokeWidth={strokeWidth} strokeDasharray="3 2" />);
+    }
+    if (atStart)
+      cuts.push(<Path key={`l${key}`} d={`M ${r} ${half} A ${r - half} ${r - half} 0 0 0 ${half} ${r} L ${half} ${h - r} A ${r - half} ${r - half} 0 0 0 ${r} ${h - half}`} fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeDasharray="3 2" />);
+    if (atEnd)
+      cuts.push(<Path key={`e${key}`} d={`M ${width - r} ${half} A ${r - half} ${r - half} 0 0 1 ${width - half} ${r} L ${width - half} ${h - r} A ${r - half} ${r - half} 0 0 1 ${width - r} ${h - half}`} fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeDasharray="3 2" />);
+  };
+  for (const run of lights) {
+    const x0 = run.start * dayWidth;
+    const x1 = Math.min(width, (run.start + run.days) * dayWidth);
+    cuts.push(<Rect key={`w${run.start}`} x={x0} y={0} width={x1 - x0} height={h} fill="#FFFFFF" clipPath={`url(#${patternId}-clip)`} />);
+    cuts.push(<Rect key={`d${run.start}`} x={x0} y={0} width={x1 - x0} height={h} fill={`url(#${patternId})`} clipPath={`url(#${patternId}-clip)`} testID={`${patternId}-light-${run.start}`} />);
+    dashed(`d${run.start}`, x0, x1);
+  }
   for (const run of rests) {
     const x0 = run.start * dayWidth;
     const x1 = Math.min(width, (run.start + run.days) * dayWidth);
@@ -613,10 +671,33 @@ function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; 
   }
   return (
     <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+      {lights.length > 0 ? (
+        <Defs>
+          <Pattern id={patternId} x={0} y={0} width={3} height={3} patternUnits="userSpaceOnUse">
+            <Rect x={1} y={1} width={1} height={1} fill={stroke} fillOpacity={0.4} />
+          </Pattern>
+          <ClipPath id={`${patternId}-clip`}>
+            <Rect x={0} y={0} width={width} height={h} rx={r} />
+          </ClipPath>
+        </Defs>
+      ) : null}
       <Rect x={half} y={half} width={Math.max(0, width - strokeWidth)} height={h - strokeWidth} rx={r - half} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
       {cuts}
     </Svg>
   );
+}
+
+/** D-711 : morceaux d'une barre coupée par les semaines allégées en pause, en points. */
+function barPieces(width: number, dayWidth: number, pauses: readonly DayRun[]): readonly { readonly x0: number; readonly x1: number }[] {
+  const pieces: { x0: number; x1: number }[] = [];
+  let cursor = 0;
+  for (const run of pauses) {
+    const x0 = run.start * dayWidth;
+    if (x0 > cursor) pieces.push({ x0: cursor, x1: x0 });
+    cursor = Math.min(width, (run.start + run.days) * dayWidth);
+  }
+  if (cursor < width) pieces.push({ x0: cursor, x1: width });
+  return pieces;
 }
 
 /**
@@ -954,7 +1035,13 @@ const DayStripContent = memo(function DayStripContent({
         const left = daysBetween(first, from) * dayWidth;
         const length = daysBetween(from, to) + 1;
         const barWidth = length * dayWidth;
-        const rests = restRuns(model.dayOf, from, to, length);
+        const runs = deloadRuns(routine.deload, from, to, length);
+        const pauses = runs.filter((run) => run.mode === "PAUSE");
+        const lights = runs.filter((run) => run.mode !== "PAUSE");
+        // D-711 : jours en pause hors des coupures de repos (la barre y est coupée).
+        const paused = new Set(pauses.flatMap((run) => Array.from({ length: run.days }, (_, offset) => run.start + offset)));
+        const rests = restRuns(model.dayOf, from, to, length).filter((run) => !paused.has(run.start));
+        const pieces = pauses.length === 0 ? null : barPieces(barWidth, dayWidth, pauses);
         const selected = routine.routineId === selectedRoutineId;
         const rowTop = DS.routinesTop + row * DS.rowPitch;
         const titleWidth = Math.max(0, barWidth - 12);
@@ -972,16 +1059,44 @@ const DayStripContent = memo(function DayStripContent({
             testID={`program-plan-routine-${routine.routineId}`}
           >
             <View style={{ position: "absolute", left, top: 0, width: barWidth, height: DS.barHeight, overflow: "hidden" }} pointerEvents="none" testID={`program-plan-bar-${routine.routineId}`}>
-              <DayBar width={barWidth} dayWidth={dayWidth} rests={rests} selected={selected} />
+              <DayBar width={barWidth} dayWidth={dayWidth} rests={rests} selected={selected} lights={lights} pauses={pauses} patternId={`light-${routine.routineId}`} />
               {/* Titre dans la barre, à 6 du bord, tronqué par « … » (nom complet dans la carte) ; aucune marque de séance (PROG 19b). */}
-              <Animated.Text
-                style={[styles.dayRoutineName, { width: titleWidth, transform: [{ translateX: shift }] }]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                testID={`program-plan-routine-name-${routine.routineId}`}
-              >
-                {routine.name}
-              </Animated.Text>
+              {pieces === null ? (
+                <Animated.Text
+                  style={[styles.dayRoutineName, { width: titleWidth, transform: [{ translateX: shift }] }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  testID={`program-plan-routine-name-${routine.routineId}`}
+                >
+                  {routine.name}
+                </Animated.Text>
+              ) : (
+                // D-711 (PROG 18d) : nom repris sur chaque morceau.
+                pieces.map((piece, index) => (
+                  <Text
+                    key={piece.x0}
+                    style={[styles.dayRoutineName, { left: piece.x0 + 6, width: Math.max(0, piece.x1 - piece.x0 - 12) }]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    testID={index === 0 ? `program-plan-routine-name-${routine.routineId}` : `program-plan-routine-name-${routine.routineId}-${index}`}
+                  >
+                    {routine.name}
+                  </Text>
+                ))
+              )}
+              {/* D-711 (PROG 18c) : badge « −50 % » sur fond blanc, texte de la couleur de la barre, au milieu de la semaine allégée. */}
+              {lights.map((run) => {
+                const text = fillTemplate(strings.programs.plan.routineCard.deloadBadge, { n: String(run.mode) });
+                const badgeWidth = estimateTextWidth(text, 8) + 6;
+                const center = (run.start + run.days / 2) * dayWidth;
+                return (
+                  <View key={`badge${run.start}`} style={[styles.deloadBadge, { left: center - badgeWidth / 2, width: badgeWidth }]} testID={`program-plan-deload-${routine.routineId}-${run.start}`}>
+                    <Text style={[styles.deloadBadgeText, { color: selected ? colors.primary : DS_BAR }]} numberOfLines={1}>
+                      {text}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           </Pressable>
           <DayOccurrenceDots routine={routine} model={model} first={first} from={from} to={to} dayWidth={dayWidth} top={rowTop + DS.barHeight} />
@@ -1346,6 +1461,8 @@ const styles = StyleSheet.create({
   // Figma 19b : Inter Medium 10,5, à 6 du bord gauche de la barre, haut 4,5, hauteur 13.
   dayRoutineName: { position: "absolute", left: 6, top: 5.5, height: 13, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
   rowBox: { position: "absolute", left: 0, right: 0 },
+  deloadBadge: { position: "absolute", top: 6, height: 12, borderRadius: 3, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  deloadBadgeText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 8, lineHeight: 10 },
   levelTags: { position: "absolute", left: 0, right: 0, height: DS.levelTag },
   levelTrait: { position: "absolute", top: 0, height: DS.levelTag },
   occurrenceDot: { position: "absolute", top: (DS.levelTag - OCCURRENCE_DOT) / 2, width: OCCURRENCE_DOT, height: OCCURRENCE_DOT, borderRadius: OCCURRENCE_DOT / 2, backgroundColor: OCCURRENCE_DOT_FILL },

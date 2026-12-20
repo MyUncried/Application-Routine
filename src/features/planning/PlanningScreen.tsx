@@ -1,13 +1,19 @@
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
+import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import {
   CYCLE_MAX,
+  DEFAULT_DELOAD_MODE,
+  DELOAD_MODES,
+  withDeloadMode,
+  type DeloadMode,
   DAY_MULTIPLIER_MAX,
   DAY_MULTIPLIER_MIN,
   formatLocalDate,
@@ -25,6 +31,7 @@ import {
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
@@ -321,6 +328,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Recette du 21/11/2026 (Journal, Hermann : « Si la routine n'a pas été modifiée, valider n'affiche pas le message de
   // confirmation de modification ») : brouillon lu à l'ouverture d'une modification depuis le Journal.
   const loadedForm = useRef<FormDraft | null>(openedForm);
+  // D-711 : réglage daté des semaines allégées de la routine ouverte (les jours passés gardent le leur).
+  const [storedDeload, setStoredDeload] = useState(() => opening?.routine.deload);
   // D-706 : date de la première séance réalisée de la routine modifiée (`null` : pas commencée ; `undefined` : pas encore lue).
   const [startedOn, setStartedOn] = useState<LocalDate | null | undefined>(() => (opening !== null ? opening.startedOn : null));
   useEffect(() => {
@@ -445,6 +454,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setStartedOn(started);
         const loaded = started === null ? draftFromRoutine(routine) : { ...draftFromRoutine(routine), startMilestone: null };
         loadedForm.current = loaded;
+        setStoredDeload(routine.deload);
         // B21 : dates ramenées dans la période dès l'ouverture (D-706 : début d'une routine commencée inchangé).
         setForm(boundedEdit === null ? loaded : keptStart(reframedInWindow(loaded, boundedEdit.period, todayLocal()), started === null ? null : loaded.startDate));
       }, () => routerRef.current.back());
@@ -625,12 +635,32 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-698 : une nouvelle routine rattachée finit par défaut « À une échéance, Fin du programme » (une seule fois par programme
   // choisi ; une routine dupliquée garde les siennes).
   const [milestoneDefaultFor, setMilestoneDefaultFor] = useState<string | null>(null);
+  /*
+   * D-711 (registre ch. 07 ; Hermann, 20/12/2026 ; Figma « P-Planifier une séance — Format en lignes, Semaines allégées ») : programme
+   * « Cycles avec allègement » — « La planification s'ouvre préréglée : Programme fixé ; Début « Début de Charge 1 », grisé, non
+   * modifiable (l'heure reste modifiable) ; Pendant et Jusqu'au « Fin du programme », grisés, non modifiables » ; « Routine créée en cours
+   * de programme : Début = aujourd'hui, verrouillé » ; « Semaines allégées » : Séries −50 % par défaut.
+   */
+  const cycleProgram = selectedProgram !== null && milestoneContext !== null && isCycleSetting({ phases: milestoneContext.phases });
+  const [cycleDefaultFor, setCycleDefaultFor] = useState<string | null>(null);
+  const [deloadSize, setDeloadSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   // Ajustement pendant le rendu (état dérivé du programme lu) : `withinWindow` rend le même objet une fois dans la fenêtre.
   if (boundCreation && creationWindow !== null && form !== null) {
     let next = withinWindow(form, creationWindow, todayLocal());
     if (params.duplicateOf === undefined && creationProgramId !== milestoneDefaultFor) {
       setMilestoneDefaultFor(creationProgramId);
       next = { ...withEndDate(next, creationWindow.end), startMilestone: null, endMilestone: PROGRAM_END };
+    }
+    if (cycleProgram && milestoneContext !== null && creationProgramId !== cycleDefaultFor) {
+      setCycleDefaultFor(creationProgramId);
+      const firstLoad = milestoneContext.phases.find(isLoadPhase);
+      const loadMilestone: ProgramMilestone | null = firstLoad === undefined ? null : { kind: "PHASE_START", phaseId: firstLoad.id };
+      const loadStart = loadMilestone === null ? null : milestoneDate(loadMilestone, milestoneContext.calendar);
+      const startsLater = loadStart !== null && loadStart >= todayLocal();
+      next = withEndDate(
+        { ...next, startDate: startsLater ? loadStart : todayLocal(), startMilestone: startsLater ? loadMilestone : null, endMilestone: PROGRAM_END, deloadMode: next.deloadMode ?? DEFAULT_DELOAD_MODE, repetitionOn: true },
+        milestoneContext.calendar.end,
+      );
     }
     if (next !== form) setForm(next);
   }
@@ -687,7 +717,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // dupliquée garde le nom de l'originale. [D-563 nom (23/11/2026) : nom par défaut pris remplacé par le premier nom libre
   // (« Tabata (2) ») ; nom saisi pris signalé « Ce nom est déjà utilisé » et bloquant — remplacé.]
   const name = effectiveName(shown, nameOf);
-  const draft = toRoutineDraft(shown, name);
+  // D-711 : réglage des semaines allégées, à partir d'aujourd'hui (« modifiable à tout moment pour les semaines à venir »).
+  const cycleRoutine = cycleProgram && mode.kind !== "occurrence";
+  const draft = {
+    ...toRoutineDraft(shown, name),
+    ...(cycleRoutine ? { deload: withDeloadMode(storedDeload, shown.deloadMode ?? DEFAULT_DELOAD_MODE, todayLocal()) } : {}),
+  };
   // Occurrence seule : le nom reste celui de la routine (ni saisie ni contrôle) ; au moins une séance active dans le créneau.
   const editing = mode.kind === "occurrence" ? mode.editing : null;
   // KO « Format » (14/12/2026) : « Nom obligatoire » seulement après une saisie qui vide le nom. [Dès que le nom effectif est vide,
@@ -719,7 +754,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Routine modifiée (au-delà du seul programme) : recette du 21/11/2026, sans changement rien n'est enregistré.
   const routineChanged = () => {
     const before = loadedForm.current;
-    return before === null || JSON.stringify(toRoutineDraft(before, before.name)) !== JSON.stringify(toRoutineDraft(form, form.name));
+    return before === null || JSON.stringify(toRoutineDraft(before, before.name)) !== JSON.stringify(toRoutineDraft(form, form.name)) || (cycleRoutine && before.deloadMode !== form.deloadMode);
   };
   const routineIdOf = (current: Mode) =>
     current.kind === "edit" ? current.routineId : current.kind === "occurrence" && current.editing.adding !== true ? current.editing.routineId : null;
@@ -883,6 +918,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       // Constat h : paliers validés avant la création de la routine, enregistrés maintenant.
       const pendingMatrix = mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : null;
       const levelService = programs?.routineLevels ?? null;
+      // D-711 : programme en cycles, aucun palier validé avant la création — paliers créés d'office (un par phase de charge).
+      if (pendingMatrix === null && cycleRoutine && created !== undefined && levelService !== null && programs !== null) await levelService.createCycleLevels(created, programs.currentStamp());
       if (pendingMatrix !== null && created !== undefined && levelService !== null && programs !== null) {
         await levelService.saveMatrix(
           created,
@@ -1042,8 +1079,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
     });
   const showEndAndDays = editing === null && form.repetitionOn;
-  const fullSynthesis = formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections));
-  const synthesis = overflowing === fullSynthesis ? formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections), true) : fullSynthesis;
+  const synthesisInput = { ...draft, deloadMode: cycleRoutine ? (shown.deloadMode ?? DEFAULT_DELOAD_MODE) : null };
+  const fullSynthesis = formatPlanningSynthesis(synthesisInput, slotDurationLabel(shown.entries, shown.grid, projections));
+  const synthesis = overflowing === fullSynthesis ? formatPlanningSynthesis(synthesisInput, slotDurationLabel(shown.entries, shown.grid, projections), true) : fullSynthesis;
   // Constats b et k (14/12/2026) : fondus à la durée de la règle des mouvements ; « Réduire les animations » : immédiat.
   const fadeMs = reduceMotion ? 0 : MOTION_FADE_MS;
   // KO « Format » : programmes du tiroir — « Aucun », puis les programmes non terminés (D-545) ; le programme affiché reste proposé.
@@ -1057,8 +1095,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * modifiables pour la fin. Hors programme et occurrence seule : rien ne change.
    */
   const milestonesShown = editing === null && shownProgram !== null && milestoneContext !== null;
+  // D-711 : routine d'un programme en cycles — Début, Pendant et Jusqu'au verrouillés, à la création comme après.
+  const cycleMode = milestonesShown && cycleProgram;
   // D-706 : début verrouillé (modification d'une routine commencée).
-  const startLocked = mode.kind === "edit" && startedOn != null;
+  const startLocked = (mode.kind === "edit" && startedOn != null) || cycleMode;
   const startFollows = milestonesShown && !startLocked && form.startMilestone !== null;
   const endFollows = milestonesShown && form.repetitionOn && form.endMilestone !== null;
   const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? []);
@@ -1138,7 +1178,15 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const changeStartBound = (value: "DATE" | "MILESTONE") =>
     chooseStartMilestone(value === "DATE" ? null : (form.startMilestone ?? startChoices[0]?.milestone ?? null));
   /** Première valeur de la ligne Début : la date, ou le nom de l'échéance (D-698). */
-  const startValue = startFollows ? milestoneLabel(form.startMilestone!) : formatShortDate(form.startDate);
+  // D-711 : routine d'un programme en cycles — « Début de Charge 1 » grisé (ou la date, routine créée en cours de programme).
+  // D-711 demande « Début de Charge 1 » même pour la première phase (la règle du 17/12/2026, « Début du programme », reste ailleurs).
+  const cycleStartPhase = cycleMode && form.startMilestone?.kind === "PHASE_START" ? milestoneContext?.phases.find((phase) => phase.id === (form.startMilestone as { readonly phaseId: string }).phaseId) : undefined;
+  const startValue =
+    cycleStartPhase !== undefined && (cycleStartPhase.name ?? "").trim() !== ""
+      ? fillTemplate(t.milestonePhaseStart, { name: cycleStartPhase.name! })
+      : startFollows || (cycleMode && form.startMilestone !== null)
+        ? milestoneLabel(form.startMilestone!)
+        : formatShortDate(form.startDate);
   /** Segmenté du tiroir de la ligne Fin : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
   const changeEndBound = (value: "DATE" | "MILESTONE") => chooseEndMilestone(value === "DATE" ? null : (form.endMilestone ?? PROGRAM_END));
   /** Valeur de la ligne Fin (routine rattachée) : la date, ou le nom de l'échéance (D-698). */
@@ -1192,6 +1240,88 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     </Pressable>
   );
   const separator = <View style={styles.separator} />;
+  // D-711 : ligne grisée, non modifiable (Pendant, Jusqu'au d'une routine d'un programme en cycles).
+  const lockedRow = (label: string, text: string, testID: string) => (
+    <View style={styles.row} accessible accessibilityLabel={`${label}, ${text}`} accessibilityState={{ disabled: true }} testID={testID}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowValue}>
+        <Text style={[styles.rowValueText, styles.rowValueLocked]} numberOfLines={1}>
+          {text}
+        </Text>
+      </View>
+    </View>
+  );
+  /*
+   * D-711 : « Ligne « Semaines allégées » — dans le cadre Répétition, après « Jusqu'au ». Menu natif : Séries −30 %, −40 %, −50 % (par
+   * défaut), −60 %, Pause. » iOS : `Menu` SwiftUI posé sur la valeur (même procédé que le choix du mode des paliers) ; Android : liste du
+   * système.
+   */
+  const deloadValue: DeloadMode = form.deloadMode ?? DEFAULT_DELOAD_MODE;
+  const chooseDeload = (value: DeloadMode) => update({ deloadMode: value });
+  const deloadLabel = `${t.deloadRow}, ${t.deloadChoices[deloadValue]}`;
+  const deloadRow = (
+    <View style={styles.row} testID="planning-deload-row">
+      <Text style={styles.rowLabel}>{t.deloadRow}</Text>
+      {Platform.OS === "ios" ? (
+        <View
+          collapsable={false}
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setDeloadSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+          }}
+        >
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {rowValue(t.deloadChoices[deloadValue], false, true)}
+          </View>
+          <Host key={String(deloadValue)} style={StyleSheet.absoluteFill} testID="planning-deload">
+            <Menu
+              label={
+                <SwiftUIText modifiers={[...(deloadSize === null ? [] : [swiftUIFrame({ width: deloadSize.width, height: deloadSize.height })]), swiftUIContentShape(swiftUIShapes.rectangle())]}>
+                  {" "}
+                </SwiftUIText>
+              }
+              modifiers={[swiftUIAccessibilityLabel(deloadLabel)]}
+            >
+              {DELOAD_MODES.map((value) => (
+                <SwiftUIButton key={String(value)} onPress={() => chooseDeload(value)} testID={`planning-deload-${value}`}>
+                  {value === deloadValue
+                    ? [<SwiftUIText key="title">{t.deloadChoices[value]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
+                    : [<SwiftUIText key="title">{t.deloadChoices[value]}</SwiftUIText>]}
+                </SwiftUIButton>
+              ))}
+            </Menu>
+          </Host>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() =>
+            Alert.alert(t.deloadRow, undefined, [
+              ...DELOAD_MODES.map((value) => ({ text: t.deloadChoices[value], onPress: () => chooseDeload(value) })),
+              { text: tReminder.cancel, style: "cancel" as const },
+            ])
+          }
+          accessibilityRole="button"
+          accessibilityLabel={deloadLabel}
+          testID="planning-deload"
+        >
+          {rowValue(t.deloadChoices[deloadValue], false, true)}
+        </Pressable>
+      )}
+    </View>
+  );
+  // D-711 : nouvelle routine d'un programme en cycles — « Paliers » annoncés avant la création (un par phase de charge traversée).
+  const cycleLevelsPreview: RoutineLevelSummary | null =
+    cycleMode && mode.kind === "create" && milestoneContext !== null
+      ? {
+          count: milestoneContext.phases.filter((phase) => {
+            if (!isLoadPhase(phase)) return false;
+            const span = milestoneContext.calendar.phases.find((candidate) => candidate.id === phase.id);
+            return span === undefined || span.bandEnd === null || span.bandEnd >= form.startDate;
+          }).length,
+          activeRank: null,
+          nature: "PHASE_TRANSITION",
+        }
+      : null;
   const calendar = (value: LocalDate, minimum: LocalDate, maximum: LocalDate | undefined, onPick: (date: LocalDate) => void, testID: string) => (
     <View style={styles.calendar}>
       <DateCalendar
@@ -1478,7 +1608,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </Pressable>
                 </View>
               </View>
-              {startLocked ? (
+              {startLocked && startedOn != null ? (
                 <Text style={[styles.notice, styles.startedNotice]} testID="planning-start-locked-notice">
                   {fillTemplate(t.startedOn, { date: formatShortDate(startedOn!) })}
                 </Text>
@@ -1623,7 +1753,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date
                         exacte ») : Pendant, puis Fin ; Pendant toujours modifiable — le tourner fait passer la fin « À une date », à la date
                         exacte. [Fin avant Pendant ; Pendant grisé et calculé à une échéance — remplacé.] */}
-                    {row("FOR", t.duringOption, duringShown(form), "planning-for-row", true)}
+                    {cycleMode ? lockedRow(t.duringOption, duringShown(form), "planning-for-row") : row("FOR", t.duringOption, duringShown(form), "planning-for-row", true)}
                     <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
                       <View style={styles.wheel}>
                         <PlanningWheel
@@ -1646,7 +1776,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       </View>
                     </PeriodDrawer>
                     {separator}
-                    {milestonesShown ? (
+                    {cycleMode ? (
+                      <>
+                        {lockedRow(t.end, milestoneLabel(PROGRAM_END), "planning-until-row")}
+                        {separator}
+                        {deloadRow}
+                      </>
+                    ) : milestonesShown ? (
                       <>
                         {row("UNTIL", t.end, endValue, "planning-until-row", true)}
                         <PeriodDrawer
@@ -1690,6 +1826,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             )}
             </View>
 
+            {cycleMode ? (
+              <Text style={styles.cycleNotice} testID="planning-cycle-notice">
+                {t.cycleNotice}
+              </Text>
+            ) : null}
             {/* Carte 3 (D-519, RM-253 à RM-256) : Séance par créneau. Recette du 14/12/2026 (Hermann, constat j : « Écran Planifier un
                 parcours : mettre « Séances par créneau » et non pas « Séance par créneau » ») : pluriel pour un parcours (plusieurs
                 séances), singulier pour une séance seule. */}
@@ -1750,12 +1891,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       router.push({ pathname: "/routine-levels", params: { routineId: id } });
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? levelsSummary : pendingLevelsSummary) })}
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? levelsSummary : (pendingLevelsSummary ?? cycleLevelsPreview)) })}
                     style={styles.row}
                     testID="planning-levels"
                   >
                     <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
-                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? levelsSummary : pendingLevelsSummary), false)}
+                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? levelsSummary : (pendingLevelsSummary ?? cycleLevelsPreview)), false)}
                   </Pressable>
                   {separator}
                 </>
@@ -2061,6 +2202,8 @@ const styles = StyleSheet.create({
   rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
   // D-706 : date de début verrouillée, grisée (gris des valeurs non modifiables de la feuille de copie).
   rowValueLocked: { color: "#9E9EA6" },
+  // D-711 (Figma, planification « Semaines allégées ») : phrase grise sous le cadre Répétition.
+  cycleNotice: { ...type.caption, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], marginBottom: spacing[8] },
   startedNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
   // KO « Format » (14/12/2026) : lignes du tiroir Programme — nom à gauche, coche à droite pour le programme affiché.
   programOption: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },

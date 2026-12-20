@@ -1,5 +1,6 @@
-import type { ContentFrequency, OccurrenceOverride, OccurrenceSession, ProgramRestDays, Routine, RoutineRepetition, Weekday } from "@/domain/planning/Routine";
+import { DELOAD_MODES, type ContentFrequency, type DeloadChange, type LocalDate, type OccurrenceOverride, type OccurrenceSession, type ProgramRestDays, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
+import { deloadDays, deloadPhaseIds } from "@/domain/programs/deloadCycles";
 import { computeProgramCalendar, programRestDays } from "@/domain/programs/programCalendar";
 import { parseMilestone, serializeMilestone } from "@/domain/programs/programMilestones";
 import { parseCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
@@ -27,6 +28,8 @@ type RoutineRow = {
   archived_at: string | null;
   program_id: string | null;
   start_milestone: string | null;
+  /** Migration 072 (D-711) : semaines allégées, liste datée en JSON ; `null` : aucun réglage. */
+  deload_json: string | null;
   end_milestone: string | null;
   created_at: string;
   updated_at: string;
@@ -64,7 +67,7 @@ type OccurrenceRow = {
 type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
 
 const ROUTINE_COLUMNS =
-  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, created_at, updated_at";
+  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, created_at, updated_at";
 
 function parseSessions(value: string | null): OccurrenceSession[] | null {
   if (value === null) return null;
@@ -108,8 +111,11 @@ function toOverride(row: OccurrenceRow): OccurrenceOverride {
  * Lot 1 des programmes (plan directeur, T2) : jours de repos des programmes, calculés par version (T1) au seul chargement des
  * routines. Programme sans repos : absent (occurrences inchangées).
  */
-async function restDaysByProgram(database: Database, programIds: readonly string[]): Promise<Map<string, ProgramRestDays>> {
-  const result = new Map<string, ProgramRestDays>();
+type ProgramDays = { readonly rests?: ProgramRestDays; readonly deload?: readonly LocalDate[] };
+
+/** Jours de repos (T2) et jours des phases allégées (D-711) des programmes, calculés une fois par programme. */
+async function restDaysByProgram(database: Database, programIds: readonly string[]): Promise<Map<string, ProgramDays>> {
+  const result = new Map<string, ProgramDays>();
   if (programIds.length === 0) return result;
   const rows = await database.getAllAsync<CalendarVersionRow>(
     `SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id IN (${programIds.map(() => "?").join(", ")})
@@ -123,11 +129,34 @@ async function restDaysByProgram(database: Database, programIds: readonly string
     byProgram.set(row.program_id, versions);
   }
   for (const [programId, versions] of byProgram) {
-    if (!versions.some((version) => version.setting.rests.length > 0)) continue;
-    const rests = programRestDays(computeProgramCalendar(versions));
-    if (rests.integrated.length > 0 || rests.inserted.length > 0) result.set(programId, rests);
+    const deloadIds = deloadPhaseIds(versions);
+    const hasRests = versions.some((version) => version.setting.rests.length > 0);
+    if (!hasRests && deloadIds.size === 0) continue;
+    const calendar = computeProgramCalendar(versions);
+    const rests = hasRests ? programRestDays(calendar) : null;
+    const deload = deloadIds.size > 0 ? deloadDays(calendar, deloadIds) : [];
+    result.set(programId, {
+      ...(rests !== null && (rests.integrated.length > 0 || rests.inserted.length > 0) ? { rests } : {}),
+      ...(deload.length > 0 ? { deload } : {}),
+    });
   }
   return result;
+}
+
+/** Migration 072 (D-711) : réglage daté des semaines allégées ; une entrée illisible est ignorée. */
+function parseDeload(value: string | null): DeloadChange[] {
+  if (value === null || value.trim() === "") return [];
+  try {
+    const raw: unknown = JSON.parse(value);
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((item: unknown) => {
+      const change = item as { from?: unknown; mode?: unknown };
+      const mode = DELOAD_MODES.find((candidate) => candidate === change.mode);
+      return typeof change.from === "string" && mode !== undefined ? [{ from: change.from, mode }] : [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 function parseNumberList(value: string | null): number[] {
@@ -229,9 +258,11 @@ export class SqliteRoutineRepository implements RoutineRepository {
     entries: readonly EntryRow[],
     exclusions: readonly ExclusionRow[],
     occurrences: readonly OccurrenceRow[],
-    rests: ReadonlyMap<string, ProgramRestDays>,
+    rests: ReadonlyMap<string, ProgramDays>,
   ): Routine {
-    const programRest = row.program_id === null ? undefined : rests.get(row.program_id);
+    const programDays = row.program_id === null ? undefined : rests.get(row.program_id);
+    const programRest = programDays?.rests;
+    const deload = parseDeload(row.deload_json);
     return {
       id: row.id,
       name: row.name,
@@ -248,6 +279,8 @@ export class SqliteRoutineRepository implements RoutineRepository {
       // Champs absents tant que la Routine n'a ni occurrence enregistrée ni archivage (forme antérieure inchangée).
       ...this.extras(row, occurrences),
       ...(programRest !== undefined ? { programRestDays: programRest } : {}),
+      ...(deload.length > 0 && row.program_id !== null ? { deload } : {}),
+      ...(programDays?.deload !== undefined ? { programDeloadDays: programDays.deload } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -296,19 +329,20 @@ export class SqliteRoutineRepository implements RoutineRepository {
       // D-698 : une échéance n'existe que pour une routine rattachée (détachée : dates seules).
       routine.programId == null ? null : serializeMilestone(routine.startMilestone),
       routine.programId == null || repetition === null ? null : serializeMilestone(routine.endMilestone),
+      routine.programId == null || routine.deload === undefined || routine.deload.length === 0 ? null : JSON.stringify(routine.deload),
       routine.updatedAt,
     ];
     const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
     if (existing === null) {
       await transaction.runAsync(
-        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, updated_at, id, owner_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, updated_at, id, owner_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...parameters, routine.id, owner, routine.createdAt],
       );
     } else {
       await transaction.runAsync(
         `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
-         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, start_milestone = ?, end_milestone = ?, updated_at = ? WHERE id = ?`,
+         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, start_milestone = ?, end_milestone = ?, deload_json = ?, updated_at = ? WHERE id = ?`,
         [...parameters, routine.id],
       );
       await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);

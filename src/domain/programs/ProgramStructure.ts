@@ -96,7 +96,16 @@ export type PhaseSetting = {
   readonly adjustDays: number;
   /** Nom de la phase (plan directeur, migration du lot 1 : « phases (identifiant stable, position, nom, …) ») ; lot 3. */
   readonly name?: string;
+  /**
+   * D-711 (Hermann, 20/12/2026) : rôle de la phase dans un programme « Cycles avec allègement » — charge ou allégée, posé à la création
+   * (`deloadSetting`) et gardé quand la phase est renommée. Absent : programme d'un autre format. [Choix technique : marque dans le
+   * réglage, aucune colonne.]
+   */
+  readonly cycle?: PhaseCycleRole;
 };
+
+/** D-711 : phase de charge ou phase allégée d'un programme en cycles. */
+export type PhaseCycleRole = "LOAD" | "DELOAD";
 
 export type CalendarSetting = {
   readonly periodMode: PeriodMode;
@@ -303,6 +312,7 @@ export function parseCalendarSetting(value: string): CalendarSetting {
         periods: Number(phase.periods),
         adjustDays: Number(phase.adjustDays ?? 0),
         ...(typeof phase.name === "string" ? { name: phase.name } : {}),
+        ...(phase.cycle === "LOAD" || phase.cycle === "DELOAD" ? { cycle: phase.cycle } : {}),
       };
     }),
     ...(raw.phasesHidden === true ? { phasesHidden: true as const } : {}),

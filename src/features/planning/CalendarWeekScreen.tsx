@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 
-import { addDays, formatLocalDate, mondayOf, parseLocalDate, weekdayOf, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, deloadPercentOn, formatLocalDate, mondayOf, parseLocalDate, weekdayOf, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
@@ -27,7 +27,7 @@ import { executionParams } from "@/features/execution/executionChain";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
 import { projectSessionTree, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { applyLevelToStructure } from "@/domain/planning/levelApplication";
+import { applyLevelToStructure, reduceVolume } from "@/domain/planning/levelApplication";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
@@ -309,11 +309,17 @@ export function CalendarWeekScreen({
         const trees = new Map<string, readonly CatalogueTreeLine[]>();
         for (const [routineId, byKey] of entries) {
           if (byKey === null) continue;
-          for (const [key, bySession] of byKey)
+          const routine = attached.find((candidate) => candidate.id === routineId);
+          for (const [key, bySession] of byKey) {
+            // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
+            const percent = routine === undefined ? null : deloadPercentOn(routine, key.slice(0, 10));
             for (const [sessionId, assignments] of bySession) {
               const record = structures.get(sessionId);
-              if (record !== undefined) trees.set(`${routineId}|${key}|${sessionId}`, projectSessionTree({ structure: applyLevelToStructure(record, assignments) }));
+              if (record === undefined) continue;
+              const levelled = { structure: applyLevelToStructure(record, assignments) };
+              trees.set(`${routineId}|${key}|${sessionId}`, projectSessionTree(percent === null ? levelled : reduceVolume(levelled, percent)));
             }
+          }
         }
         setLevelTrees(trees);
       },

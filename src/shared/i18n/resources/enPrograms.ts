@@ -171,6 +171,9 @@ export const programs: Widen<typeof frPrograms> = {
       everyDays: "{sessions} every {n} days",
       phaseTotal: "{count} in the {name} phase",
       separator: " · ",
+      deloadSeries: "lighter weeks: sets −{n}%",
+      deloadPause: "paused during the Lighter phases",
+      deloadBadge: "−{n}%",
     },
     descriptive: {
       titleList: "Planned weeks",
@@ -515,6 +518,8 @@ export const programs: Widen<typeof frPrograms> = {
     durationUnreached: "Not reached",
     unreached: "The routine ends before L{rank}: delete a level or extend the routine.",
     legend: "* Active level     ▲ harder     ▼ easier     Greyed level: passed",
+    deloadSeries: "Lighter weeks: sets −{n}% of the current level.",
+    deloadPause: "Lighter weeks: paused.",
     activeMark: " *",
     addLevel: "+ Add a level",
     noPhaseLeft: "No phase left before the routine ends",

@@ -1,5 +1,6 @@
 import {
   addDays,
+  deloadPausedOn,
   endDateForCount,
   forEndUnit,
   mondayOf,
@@ -250,6 +251,7 @@ function collectOccurrences(routine: Routine, isStarted: IsOccurrenceStarted, tr
   for (const saved of routine.overrides ?? []) if (saved.added !== true) savedByDay.set(saved.key.slice(0, 10), saved);
   const excluded = new Set(routine.exclusions);
   const rests = restContext(routine);
+  const paused = routine.programDeloadDays !== undefined && (routine.deload ?? []).some((change) => change.mode === "PAUSE") ? new Set(routine.programDeloadDays) : null;
   const lastDay = dayNumber(lastPossibleDate(routine));
   const result: Occurrence[] = [];
   const matched = new Set<LocalDate>();
@@ -282,6 +284,9 @@ function collectOccurrences(routine: Routine, isStarted: IsOccurrenceStarted, tr
     const occurrence = effectiveOccurrence(routine, key, origin, index, saved, isStarted, traces);
     if (occurrence === null) continue;
     if (rests !== null && !keeps && (dayNumber(effective) > lastDay || rests.integrated.has(occurrence.date))) continue;
+    // D-711 : semaines allégées en Pause — aucun créneau généré pendant une phase allégée (filtre, comme un repos intégré ; une
+    // occurrence commencée ou placée à la main garde sa date).
+    if (paused !== null && !keepsItsDate(saved, started) && paused.has(occurrence.date) && deloadPausedOn(routine, occurrence.date)) continue;
     result.push(occurrence);
   }
   for (const [day, saved] of savedByDay) {

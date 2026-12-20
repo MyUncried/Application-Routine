@@ -68,7 +68,7 @@ function anchorOf(context: Pick<MutationContext, "calendar" | "anchorDate">): Lo
 }
 
 /** D-703 : phases modifiées, durée du programme = leur somme ; `move` : confirmation de déplacement de la fin (fin fixe). */
-function totalled(setting: CalendarSetting, phases: readonly PhaseSetting[], context: MutationContext, move: EndMove | null = null): MutationResult {
+export function totalled(setting: CalendarSetting, phases: readonly PhaseSetting[], context: MutationContext, move: EndMove | null = null): MutationResult {
   const next = { ...setting, phases, prescribedDays: phasesTotal({ ...setting, phases }, anchorOf(context)) };
   const result = checked(next, context.endFixed);
   if (result.status !== "OK" || move === null || next.prescribedDays === setting.prescribedDays) return result;
@@ -93,7 +93,7 @@ export function currentPeriods(setting: CalendarSetting, _calendar: ProgramCalen
 
 type PhaseTime = "PAST" | "CURRENT" | "FUTURE";
 
-function phaseTime(calendar: ProgramCalendar, phaseId: string, today: LocalDate): PhaseTime {
+export function phaseTime(calendar: ProgramCalendar, phaseId: string, today: LocalDate): PhaseTime {
   const span = calendar.phases.find((phase) => phase.id === phaseId);
   if (span === undefined || span.bandStart === null || span.bandStart > today) return "FUTURE";
   return span.bandEnd !== null && span.bandEnd < today ? "PAST" : "CURRENT";
@@ -135,7 +135,7 @@ export function insertPhase(setting: CalendarSetting, id: string, targetId: stri
 }
 
 /** Une phase ajoutée rend les phases visibles (interrupteur « Phases », D-703). */
-function withoutHidden(setting: CalendarSetting): CalendarSetting {
+export function withoutHidden(setting: CalendarSetting): CalendarSetting {
   if (setting.phasesHidden !== true) return setting;
   const { phasesHidden: _hidden, ...kept } = setting;
   return kept;
@@ -176,6 +176,30 @@ export function removePhase(setting: CalendarSetting, phaseId: string, context: 
     carry === "END" ? setting.phases : replacePhase(setting.phases, heir, { ...receiver, periods: receiver.periods + removed.periods, adjustDays: receiver.adjustDays + removed.adjustDays });
   const rests = snappedRests(setting.rests, removed.id, receiver.id, context.calendar);
   return totalled({ ...setting, rests }, phases.filter((_, position) => position !== index), context);
+}
+
+/**
+ * D-711 : suppression de plusieurs phases futures consécutives d'un coup (un cycle : la charge et son allégée), même report que
+ * `removePhase` (D-703) appliqué à leur durée totale ; les repos à une échéance se recalent sur la phase qui reçoit la durée.
+ */
+export function removePhases(setting: CalendarSetting, phaseIds: readonly string[], context: MutationContext, carry: PhaseCarry = "END"): MutationResult {
+  const indexes = phaseIds.map((id) => setting.phases.findIndex((phase) => phase.id === id)).sort((a, b) => a - b);
+  if (indexes.length === 0 || indexes.some((index) => index < 0)) return refused("PHASE_NOT_FOUND");
+  if (indexes.some((index, position) => position > 0 && index !== indexes[position - 1]! + 1)) return refused("PHASE_NOT_FOUND");
+  if (phaseIds.some((id) => phaseTime(context.calendar, id, context.today) !== "FUTURE")) return refused("PHASE_PAST_OR_CURRENT");
+  if (setting.phases.length === indexes.length) return refused("PHASE_NOT_FOUND");
+  const first = indexes[0]!;
+  const last = indexes[indexes.length - 1]!;
+  const removed = indexes.map((index) => setting.phases[index]!);
+  const heir = carry === "NEXT" ? last + 1 : carry === "PREVIOUS" ? first - 1 : first === 0 ? last + 1 : first - 1;
+  const receiver = setting.phases[heir];
+  if (receiver === undefined) return refused("PHASE_NOT_FOUND");
+  const periods = removed.reduce((total, phase) => total + phase.periods, 0);
+  const adjustDays = removed.reduce((total, phase) => total + phase.adjustDays, 0);
+  const phases = carry === "END" ? setting.phases : replacePhase(setting.phases, heir, { ...receiver, periods: receiver.periods + periods, adjustDays: receiver.adjustDays + adjustDays });
+  let rests = setting.rests;
+  for (const phase of removed) rests = snappedRests(rests, phase.id, receiver.id, context.calendar);
+  return totalled({ ...setting, rests }, phases.filter((_, position) => !indexes.includes(position)), context);
 }
 
 /**

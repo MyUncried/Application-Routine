@@ -24,7 +24,7 @@
 
 import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import type { ExecutionRepository } from "@/domain/execution/ExecutionRepository";
-import { applyLevel, type LevelAssignment, type LevelParameterRef } from "@/domain/planning/levelApplication";
+import { applyLevel, reduceVolume, type LevelAssignment, type LevelParameterRef } from "@/domain/planning/levelApplication";
 import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
   createInitialState,
@@ -145,13 +145,18 @@ export type LaunchContext = {
   readonly level: LaunchLevel | null;
   /** Paramètres suivis inapplicables à la séance actuelle (A-P3) : confirmation « Lancer sans ce paramètre », tracée. */
   readonly dropped: readonly LevelParameterRef[];
+  /**
+   * D-711 : créneau d'une phase allégée d'un programme en cycles — réduction des séries, tableaux et tours (30 à 60 %), appliquée après
+   * le palier. Absent ou `null` : aucune.
+   */
+  readonly deloadPercent?: number | null;
 };
 
 /** Empreinte d'un contexte (P5A-5) : lien et palier ; un écart au départ impose une nouvelle préparation. */
 export function launchContextKey(context: Pick<LaunchContext, "link" | "level"> | undefined): string {
   if (context === undefined) return "";
   const link = context.link === null ? null : [context.link.routineId, context.link.occurrenceKey, context.link.rank];
-  return JSON.stringify([link, context.level?.levelId ?? null, context.level?.assignments ?? []]);
+  return JSON.stringify([link, context.level?.levelId ?? null, context.level?.assignments ?? [], (context as { readonly deloadPercent?: number | null }).deloadPercent ?? null]);
 }
 
 export type RecoveryCandidate = { readonly executionId: string; readonly sessionName: string; readonly continuity: boolean };
@@ -251,7 +256,9 @@ export class ExecutionService {
     // Lot 5 (§ 2.3) : les valeurs du palier remplacent celles de la référence pour les seuls paramètres suivis, avant le figement ; la
     // séance de référence n'est pas modifiée.
     const application = context?.level != null ? applyLevel(loaded, context.level.assignments) : null;
-    const session = application?.session ?? loaded;
+    // D-711 : semaine allégée — « séries réduites du pourcentage, arrondies au supérieur, au moins 1 » (après le palier de charge en cours).
+    const levelled = application?.session ?? loaded;
+    const session = context?.deloadPercent != null ? reduceVolume(levelled, context.deloadPercent) : levelled;
     const launch: LaunchContext | undefined = context === undefined ? undefined : { ...context, dropped: application?.dropped ?? [] };
     const distanceUnitSystem = (await this.deps.loadDistanceUnitSystem?.()) ?? null;
     const snapshot = createSessionSnapshot(session, distanceUnitSystem);

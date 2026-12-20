@@ -781,6 +781,8 @@ export class PlanningService {
       // PROG-CAT-01 (D-549) : « + Planifier une séance » depuis un programme crée une routine rattachée.
       ...(draft.programId !== undefined && draft.programId !== null ? { programId: draft.programId } : {}),
       ...withoutNull(draftMilestones(null, draft)),
+      // D-711 : semaines allégées d'une routine d'un programme en cycles.
+      ...(draft.programId != null && draft.deload !== undefined && draft.deload.length > 0 ? { deload: draft.deload } : {}),
       createdAt: at,
       updatedAt: at,
     };
@@ -837,6 +839,8 @@ export class PlanningService {
       exclusions: existing.exclusions,
       reminderMinutes: draft.reminderMinutes ?? null,
       ...withoutNull(draftMilestones(existing, startedOn === null ? draft : { ...draft, startMilestone: null })),
+      // D-711 : réglage des semaines allégées porté par le brouillon (daté par le formulaire) ; absent : celui de la routine.
+      ...(draft.deload !== undefined ? { deload: draft.deload } : {}),
       updatedAt: this.deps.now().toISOString(),
     };
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la

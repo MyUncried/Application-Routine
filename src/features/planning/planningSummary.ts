@@ -1,4 +1,4 @@
-import { endDateForCount, forEndUnit, parseLocalDate, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
+import { endDateForCount, forEndUnit, parseLocalDate, type DeloadMode, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { clockTime } from "@/shared/i18n/format";
@@ -46,7 +46,10 @@ export function formatCompactTime(time: LocalTime): string {
     : clockTime(hours!, String(minutes).padStart(2, "0"), t.time.compact(hours!, String(minutes).padStart(2, "0")));
 }
 
-export type SynthesisInput = Pick<RoutineDraft, "startDate" | "time" | "repetition">;
+export type SynthesisInput = Pick<RoutineDraft, "startDate" | "time" | "repetition"> & {
+  /** D-711 : semaines allégées choisies (programme en cycles) ; absent ou `null` : rien. */
+  readonly deloadMode?: DeloadMode | null;
+};
 
 /**
  * RM-259 : synthèse. `duration` : libellé de durée du premier créneau (vide : omis) ; `compactDays` : jours remplacés
@@ -82,6 +85,8 @@ export function formatPlanningSynthesis(draft: SynthesisInput, duration: string,
     segments.push(fillTemplate(t.summary.until, { date: formatLongDate(endDate) }));
     parts.push(segments.join(", "));
   }
+  // D-711 : « … ; semaines allégées : séries −50 % » (Figma, planification d'une routine d'un programme en cycles).
+  if (draft.deloadMode != null) parts.push(draft.deloadMode === "PAUSE" ? t.synthesis.deloadPause : fillTemplate(t.synthesis.deloadSeries, { n: String(draft.deloadMode) }));
   return duration === "" ? parts.join("") : `${duration} ${parts.join("")}`;
 }
 

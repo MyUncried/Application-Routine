@@ -5,7 +5,7 @@ import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable,
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, deloadModeOn, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelsSnapshot } from "@/domain/planning/RoutineLevelRepository";
 import {
   draftFromProgram,
@@ -15,7 +15,8 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
-import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalCarries, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalCarries, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult, type PhaseCarry } from "@/domain/programs/phaseMutations";
+import { addCycle, cyclePhaseIds, cycleRemovalCarries, insertCycle, isCycleSetting, removeCycle } from "@/domain/programs/deloadCycles";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -1257,10 +1258,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     time: phaseTimeOf(context?.calendar ?? null, phase.id, today),
   }));
   const selectedPhase = phaseItems.find((phase) => phase.id === selectedPhaseId) ?? null;
-  const addResult = context === null ? null : addPhase(current, "c", context);
+  // D-711 : programme « Cycles avec allègement » — « le « + » d'une phase (et l'appui long « Ajouter avant / après ») ajoute un cycle
+  // entier, Charge N puis Allégée N ; supprimer une charge supprime aussi son Allégée ».
+  const cyclic = isCycleSetting(current);
+  const addResult = context === null ? null : cyclic ? addCycle(current, ["c", "d"], deloadNames, context) : addPhase(current, "c", context);
   const addAvailable = addResult !== null && addResult.status !== "REFUSED";
   // D-703 (PROG 19c) : « + » de la phase sélectionnée, insertion juste après elle (même règle que « Ajouter une phase après »).
-  const addAfterAvailable = context !== null && selectedPhaseId !== null && insertPhase(current, "plus", selectedPhaseId, "AFTER", context).status !== "REFUSED";
+  const insertion = (id: string, targetId: string, side: InsertSide, ctx: MutationContext): MutationResult =>
+    cyclic ? insertCycle(current, [id, `${id}-d`], targetId, side, deloadNames, ctx) : insertPhase(current, id, targetId, side, ctx);
+  const addAfterAvailable = context !== null && selectedPhaseId !== null && insertion("plus", selectedPhaseId, "AFTER", context).status !== "REFUSED";
   const newPhaseId = () => {
     phaseSeqRef.current += 1;
     return freshPhaseId(phaseSeqRef.current);
@@ -1303,12 +1309,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const addPhaseAction = () => {
     if (context === null) return;
     const id = newPhaseId();
+    if (cyclic) {
+      applyPhaseResult(addCycle(current, [id, newPhaseId()], deloadNames, context), id, id);
+      return;
+    }
     applyPhaseResult(addPhase(current, id, context), id, id);
   };
   // D-703 : « Ajouter une phase avant / après » (menu contextuel) ; la phase insérée est sélectionnée.
   const insertPhaseAction = (targetId: string, side: InsertSide) => {
     if (context === null) return;
     const id = newPhaseId();
+    if (cyclic) {
+      applyPhaseResult(insertCycle(current, [id, newPhaseId()], targetId, side, deloadNames, context), id, id);
+      return;
+    }
     applyPhaseResult(insertPhase(current, id, targetId, side, context), id, id);
   };
   const renamePhase = (id: string, name: string) =>
@@ -1339,9 +1353,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const item = phaseItems.find((phase) => phase.id === id);
     if (item === undefined) return [];
     const options: PhaseMenuOption[] = [];
-    if (insertPhase(current, "menu", id, "BEFORE", context).status !== "REFUSED") options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
-    if (insertPhase(current, "menu", id, "AFTER", context).status !== "REFUSED") options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
-    if (item.time === "FUTURE" && current.phases.length > 1) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
+    if (insertion("menu", id, "BEFORE", context).status !== "REFUSED") options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
+    if (insertion("menu", id, "AFTER", context).status !== "REFUSED") options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
+    // D-711 : en cycles, la suppression retire le cycle entier ; proposée seulement si le cycle peut l'être (aucune de ses phases commencée).
+    const deletable = cyclic ? item.time === "FUTURE" && removeCycle(current, id, deloadNames, context, "END").status !== "REFUSED" : item.time === "FUTURE" && current.phases.length > 1;
+    if (deletable) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
     else if (item.time === "CURRENT" && stored !== null && terminates(id)) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
     return options;
   };
@@ -1354,15 +1370,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    */
   const deletePhase = (id: string) => {
     if (context === null) return;
+    // D-711 : cycle entier (la charge et son allégée), mêmes reports D-703 appliqués à sa durée.
+    const remove = (carry: PhaseCarry) => (cyclic ? removeCycle(current, id, deloadNames, context, carry) : removePhase(current, id, context, carry));
     if (draft.endFixed !== true) {
-      applyPhaseResult(removePhase(current, id, context, "END"), null);
+      applyPhaseResult(remove("END"), null);
       return;
     }
+    const cycleIds = cyclic ? cyclePhaseIds(current, id) : [id];
+    const first = phaseItems.findIndex((phase) => phase.id === cycleIds[0]);
+    const last = first + cycleIds.length - 1;
     const index = phaseItems.findIndex((phase) => phase.id === id);
-    if (index < 0) return;
-    const options = removalCarries(current, id).map((carry) => ({
-      label: carry === "END" ? tph.advanceEnd : fillTemplate(tph.extendPhase, { name: phaseItems[carry === "PREVIOUS" ? index - 1 : index + 1]!.name }),
-      run: () => applyPhaseResult(removePhase(current, id, context, carry), null),
+    if (index < 0 || first < 0) return;
+    const options = (cyclic ? cycleRemovalCarries(current, id) : removalCarries(current, id)).map((carry) => ({
+      label: carry === "END" ? tph.advanceEnd : fillTemplate(tph.extendPhase, { name: phaseItems[carry === "PREVIOUS" ? first - 1 : last + 1]!.name }),
+      run: () => applyPhaseResult(remove(carry), null),
     }));
     const title = fillTemplate(tph.deleteTitle, { name: phaseItems[index]!.name });
     if (Platform.OS === "ios") {
@@ -1622,7 +1643,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             : fillTemplate(card.everyDays, { sessions: sessions(perOccurrence), n: String(repetition.every) });
     const phaseTotal = planModel === null || planCalendar === null ? null : routinePhaseTotal(planModel, planCalendar.phases, routine.id, today);
     const total = phaseTotal === null ? null : fillTemplate(card.phaseTotal, { count: String(phaseTotal.count), name: phaseNames.get(phaseTotal.phaseId) ?? "" });
-    return [sessionsDurationLabel(own), rhythm, total].filter((part): part is string => part !== null && part !== "").join(card.separator);
+    // D-711 : « la synthèse mentionne « semaines allégées : séries −50 % » ou « en pause pendant les phases Allégée » ».
+    const deloadNow = deloadModeOn(routine.deload, today);
+    const deload = deloadNow === null ? null : deloadNow === "PAUSE" ? card.deloadPause : fillTemplate(card.deloadSeries, { n: String(deloadNow) });
+    return [sessionsDurationLabel(own), rhythm, total, deload].filter((part): part is string => part !== null && part !== "").join(card.separator);
   };
 
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.

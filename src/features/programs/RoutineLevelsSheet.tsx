@@ -1027,6 +1027,13 @@ export function RoutineLevelsSheet({
               </Text>
             ) : null}
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
+            {/* D-711 : « Sous le tableau, rappel gris en lecture seule : « Semaines allégées : séries −50 % du palier en cours. » (valeur
+                choisie) ou « Semaines allégées : en pause. » » (programme en cycles). */}
+            {editor.deloadMode !== undefined ? (
+              <Text style={styles.legend} testID="routine-levels-deload">
+                {editor.deloadMode === "PAUSE" ? t.deloadPause : fillTemplate(t.deloadSeries, { n: String(editor.deloadMode ?? 50) })}
+              </Text>
+            ) : null}
             <Text style={styles.legend}>{t.legend}</Text>
             {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : bouton grisé et message. */}
             <Pressable

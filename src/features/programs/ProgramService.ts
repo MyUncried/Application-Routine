@@ -10,6 +10,7 @@ import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, with
 import { programMilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
 import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
+import { isCycleSetting } from "@/domain/programs/deloadCycles";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
   hasInsertedRest,
@@ -335,11 +336,16 @@ export class ProgramService {
           if (!attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before ?? after, after, calendar);
           if (edit.adjust) removed += await planning.removeOutsidePeriod(routine.id, after.start, after.end);
         }
-        return { program, removed };
+        return { program, removed, cycles: isCycleSetting(last) };
       });
       if (result === null) return { status: "NOT_FOUND" };
+      // D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente » (programme en cycles).
+      if (result.cycles) {
+        const memberIds = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
+        if (memberIds.length > 0) await this.routineLevels?.extendCycleLevels(memberIds, this.stamp());
+      }
       await this.deps.planning.refreshReminders();
-      return { status: "SAVED", ...result };
+      return { status: "SAVED", program: result.program, removed: result.removed };
     } catch (error) {
       if (error instanceof ProgramEditConflictError) return { status: "CONFLICT" };
       throw error;

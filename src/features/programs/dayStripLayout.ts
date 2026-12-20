@@ -1,4 +1,4 @@
-import { addDays, daysBetween, type LocalDate } from "@/domain/planning/Routine";
+import { addDays, daysBetween, type DeloadMode, type LocalDate } from "@/domain/planning/Routine";
 
 import type { PlanDay } from "./programPlanModel";
 
@@ -143,6 +143,21 @@ export function restRuns(dayOf: DayLookup, from: LocalDate, to: LocalDate, lengt
     const last = runs[runs.length - 1];
     if (last !== undefined && last.start + last.days === offset) last.days += 1;
     else runs.push({ start: offset, days: 1 });
+  }
+  return runs;
+}
+
+/** D-711 : suites de jours allégés d'une barre `[from, to]` de même réglage, en indices relatifs au début de la barre. */
+export function deloadRuns(deload: ReadonlyMap<LocalDate, DeloadMode> | undefined, from: LocalDate, to: LocalDate, length: number): readonly { readonly start: number; readonly days: number; readonly mode: DeloadMode }[] {
+  const runs: { start: number; days: number; mode: DeloadMode }[] = [];
+  if (deload === undefined) return runs;
+  for (let offset = 0; offset < length; offset += 1) {
+    const date = addDays(from, offset);
+    const mode = date > to ? undefined : deload.get(date);
+    if (mode === undefined) continue;
+    const last = runs[runs.length - 1];
+    if (last !== undefined && last.start + last.days === offset && last.mode === mode) last.days += 1;
+    else runs.push({ start: offset, days: 1, mode });
   }
   return runs;
 }
