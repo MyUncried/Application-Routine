@@ -305,11 +305,16 @@ export class RoutineLevelService {
    * Frise au jour (D-703, « Paliers sur la frise ») : rang et date de début de chaque palier jusqu'à `until`, par ordre de date ;
    * `null` sans palier. Lecture sans écriture (`projectLevelStarts`).
    */
-  async levelStarts(routineId: string, today: LocalDate, until: LocalDate): Promise<readonly LevelStart[] | null> {
+  /**
+   * Recette du 20/12/2026 (Hermann : « Le premier palier s'affiche, pas les deux autres. Sur le plan. ») : `draftVersions` = calendrier
+   * du programme ouvert dans sa modale (phases du brouillon, pas encore enregistrées), comme la fenêtre Paliers. [Calendrier enregistré
+   * seul — P2 et suivants absents tant que les phases ne sont pas enregistrées.]
+   */
+  async levelStarts(routineId: string, today: LocalDate, until: LocalDate, draftVersions?: readonly CalendarVersion[] | null): Promise<readonly LevelStart[] | null> {
     const routine = await this.dependencies.routine(routineId);
     if (routine === null) return null;
     const executions = await this.dependencies.occurrenceExecutions();
-    const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions);
+    const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions, draftVersions);
     if (state.levels.length === 0) return null;
     // Hermann, 18/12/2026 : « Manuellement : par définition on ne sait pas quand le palier sera déclenché, il ne faut donc pas en
     // afficher sur le plan » — aucun palier sur la frise en mode Manuel. [P1 affiché à son début — remplacé.]

@@ -157,6 +157,10 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     await services.levels.createCycleLevels(routineId, clock.toISOString(), (id) => (id === program.id ? draftVersions : null));
     const state = await services.repository.load(routineId);
     expect(state.levels.map((level) => level.startPhaseId)).toEqual([setting.phases[0]!.id, setting.phases[2]!.id, setting.phases[4]!.id]);
+    // Frise avant la coche (Hermann : « Le premier palier s'affiche, pas les deux autres. Sur le plan. ») : sans le brouillon, P1 seul ;
+    // avec les phases du brouillon, P1, P2 et P3.
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03"))?.map((start) => start.rank)).toEqual([1]);
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03", draftVersions))?.map((start) => start.rank)).toEqual([1, 2, 3]);
     // Coche du programme : réglage enregistré ; paliers conservés et présents sur la frise (P1, P2, P3).
     const saved = await services.programs.commitEdit({
       programId: program.id,

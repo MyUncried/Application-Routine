@@ -74,7 +74,7 @@ import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear, formatWeekdayDayMonthYear } from "./programPresentation";
-import { releaseProgramDraftStructure, requestProgramSheet, shareProgramDraftStructure, type AttachedRoutine } from "./programSheetRelay";
+import { programDraftStructure, releaseProgramDraftStructure, requestProgramSheet, shareProgramDraftStructure, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
@@ -688,7 +688,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (service === null || planEnd === null || levelRoutineIds === "") return undefined;
     let live = true;
     const ids = levelRoutineIds.split(",");
-    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd).then((starts) => [id, starts ?? []] as const))).then(
+    // Recette du 20/12/2026 : phases du brouillon (déposées pendant le rendu), pas seulement celles enregistrées.
+    const draftVersions = programDraftStructure(storedId)?.versions ?? null;
+    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions).then((starts) => [id, starts ?? []] as const))).then(
       (entries) => {
         if (live) setLevelStarts(new Map(entries));
       },
@@ -697,7 +699,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     return () => {
       live = false;
     };
-  }, [programs, levelRoutineIds, planEnd, planReload]);
+  }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate]);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
