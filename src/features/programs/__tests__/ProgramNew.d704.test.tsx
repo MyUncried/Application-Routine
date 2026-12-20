@@ -401,6 +401,11 @@ describe("D-633 — carte des dates : suivi de la douleur et date de fin (Herman
     const lock = () => screen.getByTestId("program-end-lock");
     expect(lock().props.accessibilityLabel).toBe("Date de fin libre");
     expect(lockTint("program-end-lock-open")).toBe(colors.primary);
+    // Recette du 20/12/2026 : ouvert, l'anse touche le socle (décalée à droite, non relevée) ; 10 entre le cadenas et la date.
+    const shackle = screen.getByTestId("program-end-lock-open").children[0];
+    expect(typeof shackle === "string" ? null : StyleSheet.flatten(shackle!.props.style).transform).toEqual([{ translateX: 4.5 }]);
+    const gaps = screen.getByTestId("program-period-end").findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.gap !== undefined);
+    expect(gaps.map((node) => StyleSheet.flatten(node.props.style).gap)).toEqual([10]);
     fireEvent.press(lock());
     expect(lock().props.accessibilityLabel).toBe("Date de fin fixe");
     expect(lockTint("program-end-lock-closed")).toBe(colors.primary);

@@ -2900,9 +2900,13 @@ const styles = StyleSheet.create({
   lock: { width: 10, height: 12, alignItems: "center" },
   lockShackle: { width: 7, height: 6, borderWidth: 1.5, borderBottomWidth: 0, borderColor: colors.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   lockBody: { width: 10, height: 6, borderRadius: 1.5, backgroundColor: colors.primary },
-  lockShackleOpen: { transform: [{ translateX: 3 }, { translateY: -2 }] },
+  // Recette du 20/12/2026 (Hermann : « lorsqu'il est ouvert le loquet doit toujours toucher le socle, là il est décollé », puis « petit
+  // souci de placement du loquet ») : anse non relevée, basculée à droite — pied gauche posé sur la moitié droite du socle, pied droit
+  // au-delà du bord. [translateX 3 et translateY -2, puis translateX 1.5 — remplacés.]
+  lockShackleOpen: { transform: [{ translateX: 4.5 }] },
   endLock: { justifyContent: "center", alignItems: "center" },
-  periodRowValueLeading: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // Recette du 20/12/2026 (Hermann : « Décaler un peu le cadenas vers la gauche ») : 10 entre le cadenas et la date. [6 — remplacé.]
+  periodRowValueLeading: { flexDirection: "row", alignItems: "center", gap: 10 },
   scroll: { flex: 1 },
   // Plan au-dessus du contenu qui suit : ses éléments figés le recouvrent pendant le défilement (Hermann, 13/12/2026).
   planLayer: { zIndex: 1 },
