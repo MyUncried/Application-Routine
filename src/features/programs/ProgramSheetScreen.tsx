@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { Host, Image as SwiftUIImage } from "@expo/ui/swift-ui";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -2701,8 +2700,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 
 
 /**
- * Cadenas de « Date de fin » dans la carte (D-633, 20/12/2026) : symboles iOS `lock.open` (fin libre) et `lock` (fin fixe), bleus ; grisé
- * et non touchable quand la bascule est impossible. Repli Android : cadenas dessiné, anse relevée quand il est ouvert.
+ * Cadenas de « Date de fin » dans la carte (D-633, 20/12/2026) : fermé = fin fixe, ouvert = fin libre (anse relevée), bleu ; grisé et non
+ * touchable quand la bascule est impossible. Hermann, 20/12/2026 : « Réutilise le cadenas qu'il y a sur l'écran du programme » —
+ * `LockGlyph`. [Symboles iOS `lock.open` / `lock` — remplacés.]
  */
 function EndLock({ fixed, disabled, onToggle }: { readonly fixed: boolean; readonly disabled: boolean; readonly onToggle: () => void }) {
   const tint = disabled ? colors.textSecondary : colors.primary;
@@ -2718,27 +2718,18 @@ function EndLock({ fixed, disabled, onToggle }: { readonly fixed: boolean; reado
       testID="program-end-lock"
     >
       <View pointerEvents="none">
-        {Platform.OS === "ios" ? (
-          <Host matchContents>
-            <SwiftUIImage systemName={fixed ? "lock" : "lock.open"} size={14} color={tint} testID={fixed ? "program-end-lock-closed" : "program-end-lock-open"} />
-          </Host>
-        ) : (
-          <View style={styles.lock} testID={fixed ? "program-end-lock-closed" : "program-end-lock-open"}>
-            <View style={[styles.lockShackle, { borderColor: tint }, fixed ? null : styles.lockShackleOpen]} />
-            <View style={[styles.lockBody, { backgroundColor: tint }]} />
-          </View>
-        )}
+        <LockGlyph open={!fixed} color={tint} testID={fixed ? "program-end-lock-closed" : "program-end-lock-open"} />
       </View>
     </Pressable>
   );
 }
 
 /** Cadenas de la fin fixe (D-673, PROG 13c) : anse et corps bleus, 10 × 12, à droite de la date de fin. */
-function LockGlyph({ testID }: { readonly testID: string }) {
+function LockGlyph({ testID, open = false, color }: { readonly testID: string; readonly open?: boolean; readonly color?: string }) {
   return (
     <View style={styles.lock} accessibilityLabel={t.endFixed} testID={testID}>
-      <View style={styles.lockShackle} />
-      <View style={styles.lockBody} />
+      <View style={[styles.lockShackle, color !== undefined ? { borderColor: color } : null, open ? styles.lockShackleOpen : null]} />
+      <View style={[styles.lockBody, color !== undefined ? { backgroundColor: color } : null]} />
     </View>
   );
 }

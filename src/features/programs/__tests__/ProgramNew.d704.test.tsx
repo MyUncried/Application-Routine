@@ -3,6 +3,7 @@
  * page « Nouveau programme », carte de création ouverte depuis un format, « Partir d'un de mes programmes ».
  */
 import { colors } from "@/shared/ui/tokens";
+import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
@@ -72,6 +73,12 @@ async function flush() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
+
+/** D-633 : couleur du cadenas de « Date de fin » (corps du `LockGlyph` de l'écran du programme, réutilisé). */
+const lockTint = (testID: string): unknown => {
+  const body = screen.getByTestId(testID).children[1];
+  return typeof body === "string" ? undefined : (StyleSheet.flatten(body?.props.style) as { backgroundColor?: unknown } | undefined)?.backgroundColor;
+};
 
 const valueOf = (testID: string) => JSON.stringify(screen.getByTestId(testID).props.accessibilityLabel);
 function textOf(node: { props: { children?: unknown } }): string {
@@ -324,7 +331,7 @@ describe("D-704 — Reprise, Blocs, Objectif date (20/12/2026)", () => {
     // D-633, 20/12/2026 : cadenas fermé, grisé, non modifiable.
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
     expect(screen.getByTestId("program-end-lock").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-closed" }).props.color).toBe(colors.textSecondary);
+    expect(lockTint("program-end-lock-closed")).toBe(colors.textSecondary);
     fireEvent.press(screen.getByTestId("program-end-lock"));
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
     expect(chipNames()).toEqual(["Base", "Développement", "Affûtage"]);
@@ -393,10 +400,10 @@ describe("D-633 — carte des dates : suivi de la douleur et date de fin (Herman
     expect(screen.queryByText("Date de fin fixe")).toBeNull();
     const lock = () => screen.getByTestId("program-end-lock");
     expect(lock().props.accessibilityLabel).toBe("Date de fin libre");
-    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-open" }).props).toMatchObject({ systemName: "lock.open", color: colors.primary });
+    expect(lockTint("program-end-lock-open")).toBe(colors.primary);
     fireEvent.press(lock());
     expect(lock().props.accessibilityLabel).toBe("Date de fin fixe");
-    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-closed" }).props).toMatchObject({ systemName: "lock", color: colors.primary });
+    expect(lockTint("program-end-lock-closed")).toBe(colors.primary);
     fireEvent.press(lock());
     expect(lock().props.accessibilityLabel).toBe("Date de fin libre");
     fireEvent.press(screen.getByTestId("program-period-end"));

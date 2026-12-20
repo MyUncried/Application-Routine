@@ -362,6 +362,12 @@ const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-val
  * affichée (`Modal.onShow`, simulé ici).
  */
 /** D-633, 20/12/2026 : cadenas de « Date de fin » dans la carte — ouvert = fin libre, fermé = fin fixe ; le toucher bascule. */
+/** D-633 : couleur du cadenas de « Date de fin » (corps du `LockGlyph` de l'écran du programme, réutilisé). */
+const lockTint = (testID: string): unknown => {
+  const body = screen.getByTestId(testID).children[1];
+  return typeof body === "string" ? undefined : (StyleSheet.flatten(body?.props.style) as { backgroundColor?: unknown } | undefined)?.backgroundColor;
+};
+
 function setEndFixed(fixed: boolean): void {
   const lock = screen.getByTestId("program-end-lock");
   if ((lock.props.accessibilityLabel === "Date de fin fixe") !== fixed) fireEvent.press(lock);
@@ -772,10 +778,10 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(saveButton()).toBeDisabled();
     // D-633, 20/12/2026 : cadenas bleu devant la date — ouvert (fin libre), le toucher le ferme (fin fixe).
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin libre");
-    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-open" }).props.systemName).toBe("lock.open");
+    expect(screen.getByTestId("program-end-lock-open")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-end-lock"));
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
-    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-closed" }).props.systemName).toBe("lock");
+    expect(screen.getByTestId("program-end-lock-closed")).toBeTruthy();
     expect(screen.getByTestId("program-end-fixed-lock")).toBeTruthy();
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 9, 1, 12, 0)));
     expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
@@ -2662,7 +2668,7 @@ describe("D-633 — écran du programme : suivi de la douleur et date de fin (He
     const lock = screen.getByTestId("program-end-lock");
     expect(lock.props.accessibilityLabel).toBe("Date de fin libre");
     expect(lock.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-open" }).props.color).toBe(colors.textSecondary);
+    expect(lockTint("program-end-lock-open")).toBe(colors.textSecondary);
     fireEvent.press(lock);
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin libre");
     expect(screen.getByTestId("program-end-fixed-reason")).toBeTruthy();
