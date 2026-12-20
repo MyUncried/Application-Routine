@@ -361,6 +361,12 @@ const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-val
  * Recette du 15/12/2026 (Hermann) : la modale de la période s'ouvre lignes repliées ; la ligne touchée se déplie une fois la modale
  * affichée (`Modal.onShow`, simulé ici).
  */
+/** D-633, 20/12/2026 : cadenas de « Date de fin » dans la carte — ouvert = fin libre, fermé = fin fixe ; le toucher bascule. */
+function setEndFixed(fixed: boolean): void {
+  const lock = screen.getByTestId("program-end-lock");
+  if ((lock.props.accessibilityLabel === "Date de fin fixe") !== fixed) fireEvent.press(lock);
+}
+
 function openPeriod(testID: "program-start-date" | "program-end-date" | "program-duration"): void {
   const opening = screen.queryByTestId("program-period-popover", { includeHiddenElements: true }) === null;
   fireEvent.press(screen.getByTestId(testID));
@@ -386,13 +392,13 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(screen.queryByTestId("program-objective")).toBeNull();
     // Recette du 12/12/2026 : aucune invitation sous le plan vide.
     expect(screen.queryByText("Ajoute une routine ou planifie une séance avec +")).toBeNull();
-    expect(screen.getByTestId("program-pain-switch").props.value).toBe(false);
+    // D-633, 20/12/2026 : plus de ligne « Suivi de la douleur » sur l'écran du programme ; désactivé, la phrase n'en dit rien.
+    expect(screen.queryByTestId("program-pain")).toBeNull();
+    expect(screen.queryByTestId("program-setting-pain")).toBeNull();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     // Hermann, 13/12/2026 : désactivé, le bouton est invisible et hors de VoiceOver ; il apparaît (fondu lent) une fois activé.
     expect(screen.getByTestId("program-save-fade", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
     expect(screen.queryByLabelText("Enregistrer le programme")).toBeNull();
-    // Suivi de la douleur : même taille (15) que la phrase de réglage et la ligne de titre du plan.
-    expect(StyleSheet.flatten(within(screen.getByTestId("program-pain")).getByText("Suivi de la douleur").props.style)).toMatchObject({ fontSize: 15, fontFamily: "Inter_400Regular" });
     // Champ Nom de la phase au-dessus du clavier, avec lui : réserve du clavier ajustée par iOS.
     expect(screen.getByTestId("program-form").props.automaticallyAdjustKeyboardInsets).toBe(true);
     fireEvent.changeText(screen.getByTestId("program-name"), "Genou");
@@ -650,6 +656,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const program = await createProgram();
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    // D-633, 20/12/2026 : la ligne est dans la modale des dates.
+    openPeriod("program-start-date");
     fireEvent(screen.getByTestId("program-pain-switch"), "valueChange", true);
     await flush();
     expect(mockPush).not.toHaveBeenCalled();
@@ -724,7 +732,9 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(screen.getByTestId("program-period")).toBeTruthy();
     // Hermann, 18/12/2026 : « Pendant » devient « Durée ». [« Pendant » — remplacé.]
     expect(within(screen.getByTestId("program-period-duration")).getByText("Durée")).toBeTruthy();
-    expect(screen.getByText("Date de fin fixe")).toBeTruthy();
+    // D-633, 20/12/2026 : « Fin » devient « Date de fin » ; plus de ligne « Date de fin fixe ».
+    expect(within(screen.getByTestId("program-period-end")).getByText("Date de fin")).toBeTruthy();
+    expect(screen.queryByText("Date de fin fixe")).toBeNull();
     // Recette du 12/12/2026 : un calendrier par tiroir (Début, Fin), créés à l'ouverture de la modale et seulement découverts ; seul
     // celui de la ligne choisie est ouvert (les autres, fermés, sont masqués à VoiceOver et ne reçoivent pas les touchers).
     expect(screen.UNSAFE_getAllByType(DateCalendar)).toHaveLength(2);
@@ -758,10 +768,12 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     openPeriod("program-start-date");
     expect(screen.queryByTestId("program-end-fixed-lock")).toBeNull();
     expect(saveButton()).toBeDisabled();
-    // Recette du 13/12/2026 : « Date de fin fixe » dans le même texte que les autres lignes de la carte.
-    const rowLabel = within(screen.getByTestId("program-period-end")).getByText("Fin");
-    expect(StyleSheet.flatten(screen.getByTestId("program-end-fixed-label").props.style)).toEqual(StyleSheet.flatten(rowLabel.props.style));
-    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    // D-633, 20/12/2026 : cadenas bleu devant la date — ouvert (fin libre), le toucher le ferme (fin fixe).
+    expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin libre");
+    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-open" }).props.systemName).toBe("lock.open");
+    fireEvent.press(screen.getByTestId("program-end-lock"));
+    expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
+    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-closed" }).props.systemName).toBe("lock");
     expect(screen.getByTestId("program-end-fixed-lock")).toBeTruthy();
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 9, 1, 12, 0)));
     expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
@@ -772,7 +784,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     closePeriod();
     expect(saveButton()).toBeEnabled();
     openPeriod("program-start-date");
-    expect(screen.getByTestId("program-end-fixed-switch").props.value).toBe(true);
+    expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
     expect(within(screen.getByTestId("program-period-start")).getByText("1er oct. 2030")).toBeTruthy();
     closePeriod();
     fireEvent.press(saveButton());
@@ -964,6 +976,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     const program = await createProgram();
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    openPeriod("program-start-date");
     fireEvent(screen.getByTestId("program-pain-switch"), "valueChange", true);
     await flush();
     const title = screen.getAllByText("Suivi de la douleur").find((node) => node.props.accessibilityRole === "header")!;
@@ -1259,7 +1272,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openPeriod("program-start-date");
-    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    setEndFixed(true);
     closePeriod();
     openStructure();
     await enableRest();
@@ -1268,7 +1281,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(phrase()).toContain("intégrés aux périodes.");
     closeStructure();
     openPeriod("program-start-date");
-    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", false);
+    setEndFixed(false);
     // D-701 : « Hebdomadaire » dans la carte des dates.
     fireEvent.press(screen.getByTestId("program-period-period"));
     act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
@@ -1556,7 +1569,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await flush();
     openPeriod("program-start-date");
     expect(textOf(screen.getByTestId("program-period-title"))).toBe("Programme");
-    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    setEndFixed(true);
     fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
     expect(screen.getByTestId("program-period")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-period-cancel"));
@@ -1564,7 +1577,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(screen.queryByTestId("program-end-fixed-lock")).toBeNull();
     expect(saveButton()).toBeDisabled();
     openPeriod("program-start-date");
-    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    setEndFixed(true);
     closePeriod();
     expect(screen.getByTestId("program-end-fixed-lock")).toBeTruthy();
     expect(saveButton()).toBeEnabled();
@@ -1576,9 +1589,10 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await flush();
     openPeriod("program-start-date");
     const ids = screen.UNSAFE_root
-      .findAll((node) => typeof node.props.testID === "string" && ["program-phases-switch", "program-period-period", "program-period-duration", "program-end-fixed-switch", "program-period-theme"].includes(node.props.testID) && typeof node.type !== "string")
+      .findAll((node) => typeof node.props.testID === "string" && ["program-phases-switch", "program-period-period", "program-period-duration", "program-end-lock", "program-pain-switch", "program-period-theme"].includes(node.props.testID) && typeof node.type !== "string")
       .map((node) => node.props.testID as string);
-    expect([...new Set(ids)]).toEqual(["program-phases-switch", "program-period-period", "program-period-duration", "program-end-fixed-switch", "program-period-theme"]);
+    // D-633, 20/12/2026 : cadenas dans « Date de fin » ; « Suivi de la douleur » juste avant « Thème de couleurs ».
+    expect([...new Set(ids)]).toEqual(["program-phases-switch", "program-period-period", "program-period-duration", "program-end-lock", "program-pain-switch", "program-period-theme"]);
     expect(textOf(screen.getByTestId("program-phases-label"))).toBe("Structuré par phases");
     // Sans phases : « Période », phrases d'avant. Programme existant en 7 jours glissants : 7 jours.
     expect(textOf(screen.getByTestId("program-period-period-label"))).toBe("Période");
@@ -2062,7 +2076,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
     closePeriod();
     openPeriod("program-end-date");
-    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    setEndFixed(true);
     closePeriod();
     fireEvent.press(screen.getByTestId("program-phases-add"));
     let dialog = lastAlert(alertSpy);
@@ -2153,7 +2167,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
       fireEvent.press(screen.getByTestId("program-phases-add"));
       fireEvent.press(screen.getByTestId("program-phases-add"));
       openPeriod("program-end-date");
-      fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+      setEndFixed(true);
       closePeriod();
     };
     const remove = (name: RegExp) => {
@@ -2608,6 +2622,48 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     }
     expect(scrollTo).not.toHaveBeenCalled();
     scrollTo.mockRestore();
+  });
+});
+
+describe("D-633 — écran du programme : suivi de la douleur et date de fin (Hermann, 20/12/2026)", () => {
+  it("suivi activé : la phrase se termine par « avec suivi de la douleur » (valeur bleue) qui ouvre la modale des dates ; désactivé dans la modale, la mention disparaît", async () => {
+    await programs.grantPainConsent();
+    const program = await createProgram({ painTracking: true });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(screen.queryByTestId("program-pain")).toBeNull();
+    expect(phrase()).toMatch(/, avec suivi de la douleur\.$/);
+    const mention = screen.getByTestId("program-setting-pain");
+    expect(StyleSheet.flatten(mention.props.style)).toMatchObject({ color: colors.primary });
+    fireEvent.press(mention);
+    expect(screen.getByTestId("program-period")).toBeTruthy();
+    expect(screen.queryByTestId("program-structure-validate")).toBeNull();
+    expect(screen.getByTestId("program-pain-switch").props.value).toBe(true);
+    fireEvent(screen.getByTestId("program-pain-switch"), "valueChange", false);
+    closePeriod();
+    expect(screen.queryByTestId("program-setting-pain")).toBeNull();
+    expect(phrase()).not.toContain("douleur");
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await programs.getProgram(program.id))?.painTracking).toBe(false);
+  });
+
+  it("des repos insérés reportent la fin : cadenas ouvert, grisé, non touchable, message inchangé", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await enableRest();
+    act(() => segmented("placement").props.onSelectionChange("INSERTED"));
+    closeStructure();
+    openPeriod("program-start-date");
+    const lock = screen.getByTestId("program-end-lock");
+    expect(lock.props.accessibilityLabel).toBe("Date de fin libre");
+    expect(lock.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-open" }).props.color).toBe(colors.textSecondary);
+    fireEvent.press(lock);
+    expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin libre");
+    expect(screen.getByTestId("program-end-fixed-reason")).toBeTruthy();
   });
 });
 

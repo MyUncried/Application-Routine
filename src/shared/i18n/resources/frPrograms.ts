@@ -161,6 +161,13 @@ export const programs = {
     end: "Fin",
     /** D-673 : interrupteur en dernier dans la carte unique. */
     endFixed: "Date de fin fixe",
+    /**
+     * D-633, 20/12/2026 (Hermann : « au lieu d'avoir une ligne dédiée […] juste après le titre Fin, qu'on pourrait renommer Date de fin »,
+     * « uniquement le cadenas barré ou pas », « Oui ») : ligne « Date de fin » de la carte, cadenas devant la date. [Ligne « Fin » et
+     * interrupteur « Date de fin fixe » — remplacés.]
+     */
+    endDate: "Date de fin",
+    endFree: "Date de fin libre",
     /** D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » ». */
     /** Hermann, 18/12/2026 : « remplacer […] "Phases" par "Structuré par phases" ». [« Phases » (D-703) — remplacé.] */
     phases: "Structuré par phases",
@@ -214,6 +221,9 @@ export const programs = {
     with: "avec",
     without: "sans",
     noRest: " repos programmé.",
+    /** D-633, 20/12/2026 : suivi de la douleur activé, la phrase se termine par « avec suivi de la douleur » (valeur bleue). */
+    painTrackingLead: ", ",
+    painTracking: "avec suivi de la douleur",
     restDayOne: " jour de repos ",
     restDayMany: " jours de repos ",
     everyDays: "tous les ",

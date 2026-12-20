@@ -27,13 +27,19 @@ const t = strings.programs.setting;
 export type SettingPhraseProps = {
   readonly setting: CalendarSetting;
   readonly onOpen: () => void;
+  /**
+   * D-633, 20/12/2026 (Hermann : « avec peut-être seulement un rappel dans la phrase de synthèse ? », « Ok ») : suivi activé, la phrase
+   * se termine par « avec suivi de la douleur », valeur bleue qui ouvre la modale des dates ; désactivé, rien.
+   */
+  readonly painTracking?: boolean;
+  readonly onOpenDates?: () => void;
 };
 
 function plural(count: number, one: string, many: string): string {
   return fillTemplate(count === 1 ? one : many, { count: String(count) });
 }
 
-export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
+export function ProgramSettingPhrase({ setting, onOpen, painTracking = false, onOpenDates }: SettingPhraseProps) {
   const weekly = isWeeklyPeriod(setting);
   const rest = setting.rests.length === 1 ? setting.rests[0]! : null;
   const many = setting.rests.length > 1;
@@ -67,10 +73,9 @@ export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
         {many ? (
           <>
             {value(fillTemplate(t.restCount, { count: String(setting.rests.length) }), "program-setting-rest-count")}
-            {"."}
           </>
         ) : rest === null ? (
-          t.noRest
+          t.noRest.replace(/\.$/, "")
         ) : (
           <>
             {" "}
@@ -107,9 +112,17 @@ export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
               rest.mode === "INTEGRATED" ? (weekly ? t.integratedWeeks : t.integrated) : weekly ? t.insertedWeeks : t.inserted,
               "program-setting-rest-mode",
             )}
-            {"."}
           </>
         )}
+        {painTracking ? (
+          <>
+            {t.painTrackingLead}
+            <Text style={styles.value} onPress={onOpenDates} accessibilityRole="button" testID="program-setting-pain">
+              {t.painTracking}
+            </Text>
+          </>
+        ) : null}
+        {"."}
       </Text>
     </Pressable>
   );

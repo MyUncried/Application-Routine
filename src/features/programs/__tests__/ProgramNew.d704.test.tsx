@@ -2,6 +2,7 @@
  * D-704 (Hermann, 15/12/2026 ; 19/12/2026 : « on peut développer ce qui existe (libre et décharge), et laisser désactiver le reste ») :
  * page « Nouveau programme », carte de création ouverte depuis un format, « Partir d'un de mes programmes ».
  */
+import { colors } from "@/shared/ui/tokens";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
@@ -73,6 +74,20 @@ async function flush() {
 }
 
 const valueOf = (testID: string) => JSON.stringify(screen.getByTestId(testID).props.accessibilityLabel);
+function textOf(node: { props: { children?: unknown } }): string {
+  const walk = (value: unknown): string => {
+    if (value === null || value === undefined || typeof value === "boolean") return "";
+    if (typeof value === "string" || typeof value === "number") return String(value);
+    if (Array.isArray(value)) return value.map(walk).join("");
+    if (typeof value === "object" && "props" in (value as object)) {
+      const props = (value as { props: { children?: unknown; label?: unknown } }).props;
+      // « Valeur modifiable » de la phrase : son libellé.
+      return typeof props.label === "string" ? props.label : walk(props.children);
+    }
+    return "";
+  };
+  return walk(node.props.children);
+}
 
 describe("D-704 — page « Nouveau programme »", () => {
   it("20/12/2026 : tous les formats actifs, Reprise juste sous Programme libre ; « Utiliser un modèle » grisé et inactif", async () => {
@@ -123,7 +138,7 @@ describe("D-704 — carte de création", () => {
     await flush();
     expect(within(screen.getByTestId("program-format-header")).getByText("Programme libre")).toBeTruthy();
     expect(screen.queryByTestId("program-period-header")).toBeNull();
-    // Carte actuelle : Début, Phases, Durée, Fin, Date de fin fixe, Thème — réglage par défaut (D-701 : lundi suivant, 4 semaines).
+    // Carte actuelle : Début, Phases, Durée, Date de fin (cadenas, D-633 du 20/12/2026), Suivi de la douleur, Thème — réglage par défaut (D-701 : lundi suivant, 4 semaines).
     expect(valueOf("program-period-start")).toContain("lun. 12 août 2030");
     expect(screen.getByTestId("program-phases-label")).toBeTruthy();
     expect(valueOf("program-period-duration")).toContain("4 semaines");
@@ -306,8 +321,12 @@ describe("D-704 — Reprise, Blocs, Objectif date (20/12/2026)", () => {
     expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: true });
     expect(valueOf("program-period-end")).toContain("1er déc. 2030");
     expect(screen.getByText("Jour J : les phases sont calculées à rebours.")).toBeTruthy();
-    expect(screen.getByTestId("program-end-fixed-switch").props.value).toBe(true);
-    expect(screen.getByTestId("program-end-fixed-switch").props.disabled).toBe(true);
+    // D-633, 20/12/2026 : cadenas fermé, grisé, non modifiable.
+    expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
+    expect(screen.getByTestId("program-end-lock").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-closed" }).props.color).toBe(colors.textSecondary);
+    fireEvent.press(screen.getByTestId("program-end-lock"));
+    expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
     expect(chipNames()).toEqual(["Base", "Développement", "Affûtage"]);
     fireEvent.press(screen.getByTestId("program-period-end"));
     const endCalendar = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function" && node.props.minimum === "2030-08-12")[0]!;
@@ -332,5 +351,62 @@ describe("D-704 — « Partir d'un de mes programmes »", () => {
     await flush();
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
     expect(await programs.listSummaries()).toHaveLength(2);
+  });
+});
+
+describe("D-633 — carte des dates : suivi de la douleur et date de fin (Hermann, 20/12/2026)", () => {
+  it("carte de création : « Suivi de la douleur » juste avant « Thème de couleurs » ; consentement à la première activation ; enregistré", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
+    await flush();
+    const order = screen.UNSAFE_root
+      .findAll((node) => typeof node.props.testID === "string" && ["program-period-end", "program-pain", "program-period-theme"].includes(node.props.testID) && typeof node.type !== "string")
+      .map((node) => node.props.testID as string);
+    expect([...new Set(order)]).toEqual(["program-period-end", "program-pain", "program-period-theme"]);
+    expect(within(screen.getByTestId("program-pain")).getByText("Suivi de la douleur")).toBeTruthy();
+    expect(screen.getByTestId("program-pain-switch").props.value).toBe(false);
+    fireEvent(screen.getByTestId("program-pain-switch"), "valueChange", true);
+    await flush();
+    expect(screen.getByTestId("pain-consent")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("pain-consent-allow"));
+    await flush();
+    expect(screen.getByTestId("program-pain-switch").props.value).toBe(true);
+    expect(await programs.painConsentAt()).toBe(NOW.toISOString());
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    // Écran du programme : pas de ligne ; la phrase se termine par « avec suivi de la douleur ».
+    expect(screen.queryByTestId("program-pain")).toBeNull();
+    expect(textOf(screen.getByTestId("program-setting-phrase"))).toMatch(/, avec suivi de la douleur\.$/);
+    fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
+    await flush();
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+    const [summary] = await programs.listSummaries();
+    expect(summary!.program.painTracking).toBe(true);
+  });
+
+  it("carte de création : « Date de fin », cadenas ouvert (fin libre) devant la date ; le toucher le ferme (fin fixe) ; la date reste modifiable ; plus de ligne « Date de fin fixe »", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    expect(within(screen.getByTestId("program-period-end")).getByText("Date de fin")).toBeTruthy();
+    expect(screen.queryByText("Date de fin fixe")).toBeNull();
+    const lock = () => screen.getByTestId("program-end-lock");
+    expect(lock().props.accessibilityLabel).toBe("Date de fin libre");
+    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-open" }).props).toMatchObject({ systemName: "lock.open", color: colors.primary });
+    fireEvent.press(lock());
+    expect(lock().props.accessibilityLabel).toBe("Date de fin fixe");
+    expect(screen.UNSAFE_getByProps({ testID: "program-end-lock-closed" }).props).toMatchObject({ systemName: "lock", color: colors.primary });
+    fireEvent.press(lock());
+    expect(lock().props.accessibilityLabel).toBe("Date de fin libre");
+    fireEvent.press(screen.getByTestId("program-period-end"));
+    expect(screen.getByTestId("program-period-end-drawer").props.accessibilityElementsHidden).toBe(false);
+    fireEvent.press(lock());
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
+    await flush();
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+    const [summary] = await programs.listSummaries();
+    expect(summary!.program.endFixed).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { Host, Image as SwiftUIImage } from "@expo/ui/swift-ui";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1081,7 +1082,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * iOS, par dessus l'écran, fond grisé, cliquer en dehors la ferme ») : la carte s'ouvre en modale ; seul le fond grisé la
    * ferme. [Carte dans la liste, refermée par un nouveau toucher du bloc ; Durée en roue séparée — remplacé.]
    */
-  const toggleCard = (row: PeriodRow) => {
+  const toggleCard = (row: PeriodRow | null) => {
+    if (row === null) {
+      // D-633, 20/12/2026 : « avec suivi de la douleur » ouvre la modale des dates, sans ligne dépliée.
+      if (!cardOpen) {
+        cardSnapshotRef.current = { draft, setting, selectedPhaseId, selectedRoutineId };
+        setCanSaveAtOpen(canSave);
+        setSelectedRow(null);
+        pendingRowRef.current = null;
+        setCardOpen(true);
+      }
+      return;
+    }
     if (!cardOpen) {
       cardSnapshotRef.current = { draft, setting, selectedPhaseId, selectedRoutineId };
       setCanSaveAtOpen(canSave);
@@ -1791,7 +1803,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       </View>
     </Pressable>
   );
-  const row = (key: PeriodRow, label: string, value: string, testID: string, ref?: RefObject<View | null>) => (
+  const row = (key: PeriodRow, label: string, value: string, testID: string, ref?: RefObject<View | null>, leading?: ReactNode) => (
     <Pressable
       ref={ref}
       collapsable={false}
@@ -1803,11 +1815,29 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       testID={testID}
     >
       <Text style={styles.periodRowLabel}>{label}</Text>
-      <View style={[styles.periodRowValue, selectedRow === key ? styles.periodRowValueSelected : null]}>
+      <View style={[styles.periodRowValue, selectedRow === key ? styles.periodRowValueSelected : null, leading !== undefined ? styles.periodRowValueLeading : null]}>
+        {leading}
         <Text style={[styles.periodRowValueText, rowLocked(key) ? styles.periodRowValueComputed : null]}>{value}</Text>
       </View>
     </Pressable>
   );
+  /**
+   * D-633, 20/12/2026 (Hermann : « uniquement le cadenas barré ou pas », « Oui ») : « Date de fin », cadenas bleu touchable devant la date —
+   * ouvert = fin libre, fermé = fin fixe ; toucher le cadenas bascule, toucher la date la modifie. Objectif date : fermé, grisé, non
+   * modifiable (D-704). [Interprétation C1 : fin fixe indisponible (repos insérés) → grisé, non touchable, message inchangé.] Règles de fin
+   * libre / fixe inchangées. [Ligne « Fin » et interrupteur « Date de fin fixe » — remplacés.]
+   */
+  const endRow = () => {
+    const lockDisabled = fixedUnavailable || creationFormat === "TARGET_DATE";
+    return row(
+      "END",
+      t.endDate,
+      endText,
+      "program-period-end",
+      undefined,
+      <EndLock fixed={endFixed} disabled={lockDisabled} onToggle={() => update({ endFixed: !endFixed })} />,
+    );
+  };
 
   // Phases (D-633, PROG 16 et 17) : « Sans phase » avec « + », ou en-tête des phases, et leurs messages.
   const selectPhase = (id: string) => {
@@ -1939,26 +1969,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               if (!structureOpen) setCanSaveAtOpen(canSave);
               setStructureOpen(true);
             }}
+            painTracking={draft.painTracking}
+            onOpenDates={() => toggleCard(null)}
           />
 
-          {/* Suivi de la douleur (D-551) : interrupteur, consentement inchangé. Recette du 12/12/2026 (Hermann : « Suivi de la douleur,
-              vérifie Figma : pas de cadre, lignes de séparation avant et après ») : PROG 13 et 19 — ligne de 42 sans carte, pleine largeur,
-              séparateur de 1 au-dessus et au-dessous, 6 sous la phrase. [Carte blanche — remplacé.] */}
-          <View style={styles.painGroup}>
-            <View style={styles.rule} />
-            <View style={styles.painRow} testID="program-pain">
-              <Text style={styles.painLabel}>{t.painTracking}</Text>
-              <Switch
-                {...switchOffColors}
-                style={switchNudge}
-                value={draft.painTracking}
-                onValueChange={togglePain}
-                accessibilityLabel={t.painTracking}
-                testID="program-pain-switch"
-              />
-            </View>
-            <View style={styles.rule} />
-          </View>
+          {/* D-633, 20/12/2026 (Hermann : « Ne devrais-je pas avoir l'option sur la douleur sur la première modale, et sur la modale de
+              date, plutôt que sur l'écran de la vue planification », « Ok ») : la ligne « Suivi de la douleur » quitte l'écran, le plan
+              remonte. [Ligne pleine largeur sous la phrase (recette du 12/12/2026) — remplacée.] */}
 
           {/* Plan du programme (lot 4 ; D-633, D-672 ; PROG 19 à 21). Recette du 12/12/2026 (Hermann : « Mettre la ligne de sélection
               de la vue au dessus des phases (voir Figma) ») : PROG 13 et 19 — ligne de titre, puis phases, puis frise ou calendrier.
@@ -2254,7 +2271,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   <View style={styles.separator} />
                   {row("DURATION", t.duration, durationText, "program-period-duration")}
                   <View style={styles.separator} />
-                  {row("END", t.end, endText, "program-period-end")}
+                  {endRow()}
                 </>
               ) : creationFormat === "RECOVERY" || creationFormat === "BLOCKS" ? (
                 <>
@@ -2294,7 +2311,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                     </View>
                   </PeriodDrawer>
                   <View style={styles.separator} />
-                  {row("END", t.end, endText, "program-period-end")}
+                  {endRow()}
                 </>
               ) : creationFormat === "TARGET_DATE" ? (
                 <>
@@ -2302,7 +2319,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   <View style={styles.separator} />
                   {row("DURATION", t.duration, durationText, "program-period-duration")}
                   <View style={styles.separator} />
-                  {row("END", t.end, endText, "program-period-end")}
+                  {endRow()}
                   <Text style={styles.periodHint} testID="program-format-target-hint">
                     {tn.targetDateHint}
                   </Text>
@@ -2389,7 +2406,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   </View>
                 </PeriodDrawer>
                 <View style={styles.separator} />
-                {row("END", t.end, endText, "program-period-end")}
+                {endRow()}
                 <PeriodDrawer open={selectedRow === "END"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-end-drawer">
                   <View style={styles.periodCalendar}>
                     <DateCalendar
@@ -2405,24 +2422,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 </PeriodDrawer>
                 </>
               )}
-              <View style={styles.separator} />
-              <View style={[styles.switchRow, cardRow]}>
-                {/* Recette du 13/12/2026 (Hermann : « La police et la couleur du texte de la dernière ligne ne semble pas la même que pour
-                    les autres lignes ») : même texte que Début, Pendant et Fin. [styles.label, Inter Medium 14 — remplacé.] */}
-                <Text style={styles.periodRowLabel} testID="program-end-fixed-label">
-                  {t.endFixed}
-                </Text>
-                <Switch
-                  {...switchOffColors}
-                  style={switchNudge}
-                  value={endFixed}
-                  onValueChange={(value) => update({ endFixed: value })}
-                  // D-704 : Objectif date — « date de fin fixe activée et non désactivable ».
-                  disabled={fixedUnavailable || creationFormat === "TARGET_DATE"}
-                  accessibilityLabel={t.endFixed}
-                  testID="program-end-fixed-switch"
-                />
-              </View>
+              {/* D-633, 20/12/2026 : ligne « Date de fin fixe » supprimée, remplacée par le cadenas de « Date de fin ». */}
               {fixedUnavailable ? (
                 <Text style={[styles.notice, styles.cardNotice]} testID="program-end-fixed-reason">
                   {t.endFixedUnavailable}
@@ -2434,6 +2434,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {periodLine}
                 </>
               ) : null}
+              {/* D-633, 20/12/2026 : « Suivi de la douleur » juste avant « Thème de couleurs », dans la carte de création et la modale des
+                  dates ; consentement inchangé (D-551 : feuille à la première activation). */}
+              <View style={styles.separator} />
+              <View style={[styles.switchRow, cardRow]} testID="program-pain">
+                <Text style={styles.periodRowLabel}>{t.painTracking}</Text>
+                <Switch
+                  {...switchOffColors}
+                  style={switchNudge}
+                  value={draft.painTracking}
+                  onValueChange={togglePain}
+                  accessibilityLabel={t.painTracking}
+                  testID="program-pain-switch"
+                />
+              </View>
               {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :
                   « Thème de couleurs » en dernière ligne, six pastilles du thème ; déployée comme les autres lignes, la liste des thèmes ;
                   toucher un thème l'applique (PROG 13e). */}
@@ -2682,6 +2696,39 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 }
 
 
+/**
+ * Cadenas de « Date de fin » dans la carte (D-633, 20/12/2026) : symboles iOS `lock.open` (fin libre) et `lock` (fin fixe), bleus ; grisé
+ * et non touchable quand la bascule est impossible. Repli Android : cadenas dessiné, anse relevée quand il est ouvert.
+ */
+function EndLock({ fixed, disabled, onToggle }: { readonly fixed: boolean; readonly disabled: boolean; readonly onToggle: () => void }) {
+  const tint = disabled ? colors.textSecondary : colors.primary;
+  return (
+    <Pressable
+      onPress={disabled ? undefined : onToggle}
+      disabled={disabled}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel={fixed ? t.endFixed : t.endFree}
+      accessibilityState={{ disabled }}
+      style={styles.endLock}
+      testID="program-end-lock"
+    >
+      <View pointerEvents="none">
+        {Platform.OS === "ios" ? (
+          <Host matchContents>
+            <SwiftUIImage systemName={fixed ? "lock" : "lock.open"} size={14} color={tint} testID={fixed ? "program-end-lock-closed" : "program-end-lock-open"} />
+          </Host>
+        ) : (
+          <View style={styles.lock} testID={fixed ? "program-end-lock-closed" : "program-end-lock-open"}>
+            <View style={[styles.lockShackle, { borderColor: tint }, fixed ? null : styles.lockShackleOpen]} />
+            <View style={[styles.lockBody, { backgroundColor: tint }]} />
+          </View>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 /** Cadenas de la fin fixe (D-673, PROG 13c) : anse et corps bleus, 10 × 12, à droite de la date de fin. */
 function LockGlyph({ testID }: { readonly testID: string }) {
   return (
@@ -2858,6 +2905,9 @@ const styles = StyleSheet.create({
   lock: { width: 10, height: 12, alignItems: "center" },
   lockShackle: { width: 7, height: 6, borderWidth: 1.5, borderBottomWidth: 0, borderColor: colors.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   lockBody: { width: 10, height: 6, borderRadius: 1.5, backgroundColor: colors.primary },
+  lockShackleOpen: { transform: [{ translateX: 3 }, { translateY: -2 }] },
+  endLock: { justifyContent: "center", alignItems: "center" },
+  periodRowValueLeading: { flexDirection: "row", alignItems: "center", gap: 6 },
   scroll: { flex: 1 },
   // Plan au-dessus du contenu qui suit : ses éléments figés le recouvrent pendant le défilement (Hermann, 13/12/2026).
   planLayer: { zIndex: 1 },
@@ -2900,17 +2950,8 @@ const styles = StyleSheet.create({
   formatCardBody: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   structureChip: { height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, minWidth: 14 },
   structureChipText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10 },
-  // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
-  // Frise au jour, 12/12/2026 (Hermann : « 6 points de plus avant le séparateur au-dessus de "Suivi de la douleur" et après le
-  // séparateur au-dessous ») : 12 et 9. [6 et 3 — remplacé.]
-  painGroup: { marginTop: 12 - spacing[12], marginBottom: 9 - spacing[12] },
+  // [Groupe « Suivi de la douleur » sous la phrase (PROG 13 / 19 ; marges 12 et 9 du 12/12/2026) — retiré le 20/12/2026 (D-633).]
   phaseCardGap: { marginTop: 10 },
-  rule: { height: 1, backgroundColor: colors.border },
-  // Hermann, 13/12/2026 : « Suivi de la douleur : de la même taille que le texte de synthèse de la structure du plan et que le texte
-  // de la ligne du dessous » (15). [14 — remplacé.] Recette suivante (« je ne crois pas que le texte soit identique en taille ou police
-  // au texte de dessus ») : même police que la phrase de réglage, Inter Regular 15. [Inter Medium — remplacé.]
-  painLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
-  painRow: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8] },
   notice: { ...type.supporting, color: colors.textSecondary },
   error: { ...type.supporting, color: colors.danger },
   cardNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
