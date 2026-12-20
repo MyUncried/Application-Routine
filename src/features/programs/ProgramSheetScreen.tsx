@@ -531,11 +531,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     programs.routinesOf(storedId).then(
       (list) => {
         // Retour de « + Planifier une séance » : la routine créée est notée, pour être supprimée si la modale est annulée.
+        // Recette du 20/12/2026 (création abandonnée) : au premier « Planifier une séance » d'un nouveau programme, l'enregistrement du
+        // programme change `storedId` et relance cette lecture avant que la routine existe ; la liste de référence n'est donc levée
+        // qu'une fois la routine planifiée lue. [Levée à la première lecture — la routine n'était pas notée, la croix la détachait
+        // sans la supprimer.]
         const known = knownRoutinesRef.current;
         if (known !== null) {
-          for (const routine of list) if (!known.has(routine.id)) createdRoutinesRef.current.add(routine.id);
+          const added = list.filter((routine) => !known.has(routine.id));
+          for (const routine of added) createdRoutinesRef.current.add(routine.id);
           setPlannedHere(createdRoutinesRef.current.size > 0);
-          knownRoutinesRef.current = null;
+          if (added.length > 0) knownRoutinesRef.current = null;
         }
         setRoutines(list);
         // Hermann, 18/12/2026 : les instantanés sont pris au chargement du programme (effet ci-dessous), plus au premier retour sur
@@ -848,6 +853,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     );
   };
 
+  /**
+   * Hermann, 20/12/2026 : « en quittant l'écran du programme, retour à l'écran d'origine (liste des programmes), jamais à la page de
+   * choix du format ». Créé depuis un format, la croix ferme aussi la page « Nouveau programme », comme l'enregistrement (D-704).
+   * [Croix : retour à la page des formats — remplacé.]
+   */
+  const leave = () => {
+    if (creationFormat !== null) router.dismiss(2);
+    else router.back();
+  };
   const plan = () =>
     withStoredProgram((program) => {
       knownRoutinesRef.current = new Set(routines.map((routine) => routine.id));
@@ -1850,12 +1864,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         title={title}
         onClose={() => {
           if (!levelsChanged && !routinesChanged) {
-            router.back();
+            leave();
             return;
           }
           Alert.alert(t.discardTitle, routinesChanged ? t.discardRoutinesMessage : t.discardMessage, [
             { text: t.discardKeep, style: "cancel" },
-            { text: t.discardConfirm, style: "destructive", onPress: () => router.back() },
+            { text: t.discardConfirm, style: "destructive", onPress: leave },
           ]);
         }}
         closeAccessibilityLabel={t.cancel}
