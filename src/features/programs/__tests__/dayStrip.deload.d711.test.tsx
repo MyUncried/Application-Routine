@@ -95,7 +95,11 @@ describe("D-711 — frise des semaines allégées", () => {
     const badge = screen.getByTestId("program-plan-deload-r1-21", { includeHiddenElements: true });
     expect(badge).toHaveTextContent("−50 %");
     expect(StyleSheet.flatten(badge.props.style)).toMatchObject({ backgroundColor: "#FFFFFF" });
-    expect(screen.queryByTestId("program-plan-routine-name-r1-1", { includeHiddenElements: true })).toBeNull();
+    // Hermann, 20/12/2026 : pas de nom sur la semaine allégée — repris sur chaque charge, de part et d'autre. [Nom continu — remplacé.]
+    const first = StyleSheet.flatten(screen.getByTestId("program-plan-routine-name-r1", { includeHiddenElements: true }).props.style);
+    expect(first).toMatchObject({ left: 6, width: 21 * DW - 12 });
+    expect(screen.getByTestId("program-plan-routine-name-r1-1", { includeHiddenElements: true })).toHaveTextContent("Force");
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-name-r1-1", { includeHiddenElements: true }).props.style)).toMatchObject({ left: 28 * DW + 6 });
   });
 
   it("Pause : barre coupée sur la semaine allégée, pointillé à mi-hauteur, nom repris sur chaque morceau, aucun badge", () => {

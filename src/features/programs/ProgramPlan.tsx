@@ -1043,7 +1043,10 @@ const DayStripContent = memo(function DayStripContent({
         // D-711 : jours en pause hors des coupures de repos (la barre y est coupée).
         const paused = new Set(pauses.flatMap((run) => Array.from({ length: run.days }, (_, offset) => run.start + offset)));
         const rests = restRuns(model.dayOf, from, to, length).filter((run) => !paused.has(run.start));
-        const pieces = pauses.length === 0 ? null : barPieces(barWidth, dayWidth, pauses);
+        // Hermann, 20/12/2026 (« sur les phases allégées, le nom de la routine ne doit pas apparaître, sinon on ne voit plus la séparation ») :
+        // le nom n'est posé que sur les morceaux de charge — semaines en pause et semaines allégées exclues. [Pauses seules — remplacé.]
+        const gaps = [...pauses, ...lights].sort((a, b) => a.start - b.start);
+        const pieces = gaps.length === 0 ? null : barPieces(barWidth, dayWidth, gaps);
         const selected = routine.routineId === selectedRoutineId;
         const rowTop = DS.routinesTop + row * DS.rowPitch;
         const titleWidth = Math.max(0, barWidth - 12);
@@ -1073,7 +1076,7 @@ const DayStripContent = memo(function DayStripContent({
                   {routine.name}
                 </Animated.Text>
               ) : (
-                // D-711 (PROG 18d) : nom repris sur chaque morceau.
+                // D-711 (PROG 18d) : nom repris sur chaque morceau de charge.
                 pieces.map((piece, index) => (
                   <Text
                     key={piece.x0}
