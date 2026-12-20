@@ -313,6 +313,7 @@ export const programs: Widen<typeof frPrograms> = {
     onceOn: "on {date}",
   },
   structure: {
+    offCycle: "No longer follows the cycles",
     periodLength: "Period length",
     periodType: "Period type",
     rolling: "Rolling",

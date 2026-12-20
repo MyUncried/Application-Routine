@@ -271,6 +271,8 @@ export const programs = {
    * D-690 (12/12/2026, PROG 13d) : sélecteur de structure. Libellés et explications : textes de D-690.
    */
   structure: {
+    // D-711, repos cycliques : récurrence qui n'est plus un multiple du rythme des phases.
+    offCycle: "Ne suit plus les cycles",
     periodLength: "Durée de la période",
     periodType: "Type de période",
     rolling: "Glissante",

@@ -136,3 +136,28 @@ export function deloadPhaseIds(versions: readonly Pick<CalendarVersion, "setting
 export function deloadDays(calendar: Pick<ProgramCalendar, "days">, deloadIds: ReadonlySet<string>): LocalDate[] {
   return calendar.days.filter((day) => day.phaseId !== null && deloadIds.has(day.phaseId)).map((day) => day.date);
 }
+
+/**
+ * D-711, repos cycliques (registre ch. 07, point « Repos » ; Hermann, 20/12/2026 : « où doivent se mettre les jours de repos ? […] ce
+ * devrait être cyclique aussi » ; « Ok ») : dans un programme en cycles, la récurrence d'un repos est un multiple du rythme des phases
+ * (`periodDays`), pour qu'il tombe au même endroit dans chaque cycle. Les rythmes « début / fin de période » le sont par construction
+ * (toutes les N périodes) ; le repos ponctuel reste libre ; seule la récurrence « Autre » (tous les X jours | semaines) est bornée.
+ */
+export type CadenceUnit = "DAY" | "WEEK";
+
+/** Récurrence « Autre » qui suit le rythme des phases (toujours vrai pour les autres rythmes et le repos ponctuel). */
+export function cadenceFollowsCycle(cadenceDays: number, periodDays: number): boolean {
+  return periodDays > 0 && cadenceDays % periodDays === 0;
+}
+
+/** Valeurs proposées par la roulette « Autre » en cycles : jours multiples du rythme ; semaines dont la durée en est un multiple. */
+export function cycleCadenceCounts(unit: CadenceUnit, periodDays: number, counts: readonly number[]): number[] {
+  return counts.filter((count) => cadenceFollowsCycle(unit === "WEEK" ? count * 7 : count, periodDays));
+}
+
+/** Récurrence ramenée à la plus proche valeur autorisée, au-dessus (au-dessous si aucune) : jours, dans l'unité demandée. */
+export function snapCycleCadence(days: number, unit: CadenceUnit, periodDays: number, counts: readonly number[]): number {
+  const allowed = cycleCadenceCounts(unit, periodDays, counts).map((count) => (unit === "WEEK" ? count * 7 : count));
+  if (allowed.length === 0) return days;
+  return allowed.find((value) => value >= days) ?? allowed[allowed.length - 1]!;
+}

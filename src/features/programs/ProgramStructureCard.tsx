@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { addDays, formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
+import { cadenceFollowsCycle, cycleCadenceCounts, isCycleSetting, snapCycleCadence } from "@/domain/programs/deloadCycles";
 import { newRestId, restFreeDay, restWithFirstDate, setRests, type SettingResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, defaultFirstRest, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, PROGRAM_START, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
@@ -177,6 +178,19 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   }
   const calendarWidth = usePeriodCalendarWidth();
   const weekly = isWeeklyPeriod(setting);
+  // D-711, repos cycliques (Hermann, 20/12/2026) : en cycles, récurrence « Autre » limitée aux multiples du rythme des phases.
+  const cyclic = isCycleSetting(setting);
+  const cadenceRange = (unit: Unit) => (unit === "WEEK" ? range(1, 52) : range(2, 365));
+  const cadenceCounts = (unit: Unit) => (cyclic ? cycleCadenceCounts(unit, setting.periodDays, cadenceRange(unit)) : cadenceRange(unit));
+  /** Repos dont la récurrence « Autre » n'est plus un multiple du rythme (rythme changé après coup) : signalé, jamais modifié d'office. */
+  const offCycle = (rest: RestSetting) => cyclic && rest.once !== true && restRhythm(rest) === "CUSTOM" && !cadenceFollowsCycle(rest.cadenceDays, setting.periodDays);
+  /** Passage à « Autre » en cycles : récurrence ramenée à une valeur autorisée. */
+  const onCycle = (rest: RestSetting): Partial<RestSetting> => {
+    if (!cyclic || cadenceFollowsCycle(rest.cadenceDays, setting.periodDays)) return {};
+    const unit: Unit = rest.cadenceUnit === "WEEK" && cycleCadenceCounts("WEEK", setting.periodDays, cadenceRange("WEEK")).length > 0 ? "WEEK" : "DAY";
+    const days = snapCycleCadence(rest.cadenceDays, unit, setting.periodDays, cadenceRange(unit));
+    return { cadenceDays: days, cadenceUnit: unit, ...(rest.durationDays >= days ? { durationDays: days - 1, durationUnit: "DAY" as const } : {}) };
+  };
   const today = formatLocalDate(new Date());
   const structureCalendar = calendarOf(setting, start);
   const label = (milestone: ProgramMilestone) => milestoneLabel(milestone, setting.phases);
@@ -298,6 +312,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     counts: (unit: Unit) => number[],
     change: (days: number, unit: Unit) => void,
     prefixed = false,
+    /** D-711 : conversion d'unité ramenée aux valeurs autorisées (cycles). Absente : conversion inchangée. */
+    convert?: (days: number, unit: Unit) => number,
   ): WheelColumn[] => {
     const count = unit === "WEEK" ? days / 7 : days;
     return [
@@ -319,7 +335,11 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
         // Recette du 15/12/2026, constat m (Hermann : « sur l'option "Personnalisé" les unités ne s'affichent pas ») : unité toujours
         // affichée. [Masquée sur « Une fois » — remplacé.]
         // L'unité convertit la valeur (comme la durée de la carte de la période) : semaines arrondies au-dessus.
-        onChange: (value) => change(value === 1 ? Math.max(1, Math.ceil(days / 7)) * 7 : days, value === 1 ? "WEEK" : "DAY"),
+        onChange: (value) => {
+          const next: Unit = value === 1 ? "WEEK" : "DAY";
+          const converted = value === 1 ? Math.max(1, Math.ceil(days / 7)) * 7 : days;
+          change(convert === undefined ? converted : convert(converted, next), next);
+        },
         accessibilityLabel: fillTemplate(t.unitAccessibility, { value: unitLabel(unit, count) }),
         testID: `program-structure-${key}-unit-wheel`,
       },
@@ -467,7 +487,11 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               ]}
               value={once ? "ONCE" : rhythm}
               onChange={(next) =>
-                next === "ONCE" ? chooseOnce() : once ? periodicFrom({ rhythm: next, everyPeriods }) : withRest("CADENCE", { ...rest, rhythm: next, everyPeriods })
+                next === "ONCE"
+                  ? chooseOnce()
+                  : once
+                    ? periodicFrom({ rhythm: next, everyPeriods, ...(next === "CUSTOM" ? onCycle(rest) : {}) })
+                    : withRest("CADENCE", { ...rest, rhythm: next, everyPeriods, ...(next === "CUSTOM" ? onCycle(rest) : {}) })
               }
               testID="program-structure-rhythm-segmented"
             />
@@ -481,7 +505,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     "cadence",
                     rest.cadenceDays,
                     cadenceUnit,
-                    (unit) => (unit === "WEEK" ? range(1, 52) : range(2, 365)),
+                    cadenceCounts,
                     (days, unit) =>
                       withRest("CADENCE", {
                         ...rest,
@@ -491,6 +515,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                         ...(rest.durationDays >= days ? { durationDays: days - 1, durationUnit: "DAY" as const } : {}),
                       }),
                     true,
+                    cyclic ? (days, unit) => snapCycleCadence(days, unit, setting.periodDays, cadenceRange(unit)) : undefined,
                   ),
                 )
               : wheel([
@@ -648,7 +673,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                   onReveal={() => setRevealed(rest.id)}
                   onHide={() => setRevealed((current) => (current === rest.id ? null : current))}
                   onPress={() => toggleRest(rest.id)}
-                  accessibilityLabel={`${summary.title}, ${summary.detail}`}
+                  accessibilityLabel={`${summary.title}, ${summary.detail}${offCycle(rest) ? `, ${t.offCycle}` : ""}`}
                   accessibilityHint={t.expandRest}
                   accessibilityState={{ expanded: isExpanded }}
                   testID={`program-structure-rest-${rest.id}-swipe`}
@@ -661,6 +686,12 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       <Text style={styles.summaryDetail} numberOfLines={1} testID={`program-structure-rest-${rest.id}-detail`}>
                         {summary.detail}
                       </Text>
+                      {/* D-711 (Hermann, 20/12/2026) : rythme des phases changé après coup — récurrence signalée, conservée telle quelle. */}
+                      {offCycle(rest) ? (
+                        <Text style={styles.summaryDetail} numberOfLines={1} testID={`program-structure-rest-${rest.id}-off-cycle`}>
+                          {t.offCycle}
+                        </Text>
+                      ) : null}
                     </View>
                     {/* Chevron à droite, tourné vers le bas quand le repos est déplié. */}
                     <Text style={[styles.chevron, isExpanded ? styles.chevronExpanded : null]} testID={`program-structure-rest-${rest.id}-chevron`}>
