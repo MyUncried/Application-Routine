@@ -96,6 +96,7 @@ export function PlanningPopover({
   testID,
   centered = false,
   headerClearance = true,
+  fixedHeader,
   fixedTop = false,
   onShow,
   dismissOnOutsidePress = true,
@@ -116,6 +117,11 @@ export function PlanningPopover({
    * modale ») : `false` — carte centrée sans réserve pour l'en-tête de l'écran (zone sûre et gouttière seules). Défaut : RP-6.
    */
   readonly headerClearance?: boolean;
+  /**
+   * Recette du 20/12/2026 (Hermann : « Sur la modale, la photo avec les boutons ne dois jamais disparaître ») : en-tête fixe de la
+   * carte centrée, posé au-dessus de la zone qui défile.
+   */
+  readonly fixedHeader?: ReactNode;
   /**
    * Carte centrée à l'ouverture, puis haut fixe (recette du 12/12/2026, Hermann : « Lorsqu'on change d'option, il ne faut pas que le
    * haut de la fenêtre change de position ») : la carte grandit et rétrécit par le bas, dans la même limite basse ; au-delà, elle
@@ -187,6 +193,7 @@ export function PlanningPopover({
             style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: pinned ? Math.max(0, window.height - pinnedTop - clearance) : centeredMaxHeight }]}
             testID={`${testID}-panel`}
           >
+            {fixedHeader}
             <ScrollView
               style={styles.centeredScroll}
               bounces={false}

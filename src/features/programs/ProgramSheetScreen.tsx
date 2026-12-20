@@ -1983,15 +1983,22 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         centered
         // Recette du 20/12/2026 : carte d'un format, toute la hauteur utile (sans réserve pour l'en-tête).
         headerClearance={creationFormat === null}
+        // Recette du 20/12/2026 (Hermann : « la photo avec les boutons ne dois jamais disparaître ») : en-tête du format fixe, hors
+        // de la zone qui défile.
+        fixedHeader={
+          cardOpen && creationFormat !== null ? (
+            <View style={[styles.card, styles.formatCardTop]}>
+              {/* Recette du 20/12/2026 (Hermann : « Quand on annule la modale de date à partir de l'écran du Programme on doit retourner
+                  sur le programme, pas sur le format. ») : croix vers les formats seulement à la première ouverture. */}
+              <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} />
+            </View>
+          ) : undefined
+        }
         testID="program-period-popover"
       >
         {cardOpen ? (
-            <View style={[styles.card, styles.periodCard]} testID="program-period">
-              {creationFormat !== null ? (
-                // Recette du 20/12/2026 (Hermann : « Quand on annule la modale de date à partir de l'écran du Programme on doit retourner sur
-                // le programme, pas sur le format. ») : croix vers les formats seulement à la première ouverture, sur la page des formats.
-                <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} />
-              ) : (
+            <View style={[styles.card, styles.periodCard, creationFormat !== null ? styles.formatCardBody : null]} testID="program-period">
+              {creationFormat !== null ? null : (
                 <ModalHeader
                   title={t.periodCardTitle}
                   titleNumberOfLines={1}
@@ -2672,6 +2679,9 @@ const styles = StyleSheet.create({
   structureFrieze: { flexDirection: "row", gap: 3, paddingHorizontal: spacing[16], paddingTop: spacing[12], paddingBottom: spacing[16] },
   // Recette du 20/12/2026 (Hermann : « Réduis un peu la hauteur des lignes ») : lignes de la carte d'un format à 40. [44 (D-690) — remplacé sur cette carte.]
   formatCardRow: { height: 40 },
+  // En-tête fixe (photo, croix, coche) et corps défilant de la carte d'un format : une seule carte à l'œil.
+  formatCardTop: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  formatCardBody: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   structureChip: { height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, minWidth: 14 },
   structureChipText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10 },
   // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
