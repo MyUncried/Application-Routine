@@ -620,7 +620,6 @@ export const programs: Widen<typeof frPrograms> = {
     load: "Load",
     loadHintWeek: "Followed by a deload week.",
     loadHintPeriod: "Followed by a deload period.",
-    structure: "Structure created",
     loadPhase: "Load {n}",
     deloadPhase: "Deload {n}",
   },

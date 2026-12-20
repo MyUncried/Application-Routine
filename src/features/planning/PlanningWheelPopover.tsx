@@ -95,6 +95,7 @@ export function PlanningPopover({
   children,
   testID,
   centered = false,
+  headerClearance = true,
   fixedTop = false,
   onShow,
   dismissOnOutsidePress = true,
@@ -110,6 +111,11 @@ export function PlanningPopover({
    * ne ferme pas.
    */
   readonly centered?: boolean;
+  /**
+   * Recette du 20/12/2026 (Hermann, carte de création d'un format : « Revois la taille de la modale pour que tout tienne dans la
+   * modale ») : `false` — carte centrée sans réserve pour l'en-tête de l'écran (zone sûre et gouttière seules). Défaut : RP-6.
+   */
+  readonly headerClearance?: boolean;
   /**
    * Carte centrée à l'ouverture, puis haut fixe (recette du 12/12/2026, Hermann : « Lorsqu'on change d'option, il ne faut pas que le
    * haut de la fenêtre change de position ») : la carte grandit et rétrécit par le bas, dans la même limite basse ; au-delà, elle
@@ -153,7 +159,7 @@ export function PlanningPopover({
    * est plus haut. ») : hauteur maximale explicite, symétrique pour garder le centrage — écran moins, en haut comme en bas, la marge
    * sûre, l'en-tête et la gouttière. [`maxHeight: "100%"` du panneau — insuffisant : la carte dépassait sous « Enregistrer ».]
    */
-  const clearance = Math.max(insets.top, insets.bottom) + dimensions.header.contentHeight + layout.screenGutter;
+  const clearance = Math.max(insets.top, insets.bottom) + (headerClearance ? dimensions.header.contentHeight : 0) + layout.screenGutter;
   const centeredMaxHeight = Math.max(0, window.height - 2 * clearance);
   const pinned = fixedTop && fixedY !== null;
   /**

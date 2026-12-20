@@ -54,6 +54,10 @@ Suite (20/12/2026), recopiée : « Format > renseignement de la modale > créati
 
 Fait : croix de l'en-tête du format = retour aux formats seulement avant la première coche ; ensuite, `cancelCard` (fermeture et annulation des changements de la carte, comme la carte des dates d'origine). En-tête et lignes de la carte inchangés. Classe B ; patch D-704 complété. Point de recette 187.
 
+Suite (20/12/2026), recopiée : « Retire le texte "structure cree" Réduit un peu la hauteur des lignes et Revois la taille de la modale pour que tout tienne ldàs la modale »
+
+Fait (carte de création d'un format seulement ; carte des dates d'un programme existant inchangée) : libellé « Structure créée » retiré, frise conservée (interprétation : « le texte » = le libellé) ; lignes 44 → 40 ; `PlanningPopover` : prop `headerClearance` (défaut : RP-6 inchangé), à `false` pour cette carte — hauteur maximale = écran moins zone sûre et gouttière. Estimation sur un iPhone de 874 points : contenu Cycles avec décharge ≈ 581 pour une hauteur disponible ≈ 810. Classe B ; patch D-704 complété. Point de recette 188.
+
 ## Synchronisation code / documentation
 
 - **A — Conformité à D-704** (registre, branche de documentation) : page, cartes de format, photos selon la silhouette, carte de création coiffée de la photo, lignes de Cycles avec décharge, « Structure créée », « Partir d'un de mes programmes » (D-696). Programme libre : carte des dates inchangée (D-673, D-701, D-703).

@@ -184,6 +184,9 @@ describe("D-704 — carte de création", () => {
     expect(screen.getByTestId("program-period-end").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId("program-phases-label")).toBeNull();
     const chips = () => within(screen.getByTestId("program-format-structure")).getAllByText(/Charge|D/);
+    // Recette du 20/12/2026 : frise sans libellé « Structure créée » ; lignes de la carte d'un format à 40.
+    expect(screen.queryByText("Structure créée")).toBeNull();
+    expect(screen.getByTestId("program-format-cycles")).toHaveStyle({ height: 40 });
     expect(chips().map((node) => node.props.children)).toEqual(["Charge 1", "D", "Charge 2", "D", "Charge 3", "D"]);
     // Nombre de cycles : 2 → 2 cycles, 8 semaines.
     fireEvent.press(screen.getByTestId("program-format-cycles"));

@@ -831,7 +831,6 @@ export const programs = {
     load: "Charge",
     loadHintWeek: "Suivie d’une semaine de décharge.",
     loadHintPeriod: "Suivie d’une période de décharge.",
-    structure: "Structure créée",
     loadPhase: "Charge {n}",
     deloadPhase: "Décharge {n}",
   },

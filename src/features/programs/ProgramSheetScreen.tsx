@@ -225,6 +225,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Recette du 20/12/2026 : depuis un format, l'écran du programme reste invisible (la carte est posée sur la page des formats)
   // jusqu'à la validation de la carte, puis apparaît en fondu.
   const [screenShown, setScreenShown] = useState(creationFormat === null);
+  const cardRow = creationFormat !== null ? styles.formatCardRow : null;
   const [deloadShape, setDeloadShape] = useState({ cycles: DELOAD_DEFAULT_CYCLES, load: DELOAD_DEFAULT_LOAD_PERIODS });
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
   /**
@@ -1582,7 +1583,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           accessibilityState={{ selected: selectedRow === "PERIOD" }}
           testID="program-period-period"
         >
-          <View style={styles.periodRow}>
+          <View style={[styles.periodRow, cardRow]}>
             <Text style={styles.periodRowLabel} testID="program-period-period-label">
               {periodLabel}
             </Text>
@@ -1674,7 +1675,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${value}`}
       accessibilityState={{ selected: selectedRow === key, disabled: rowLocked(key) }}
-      style={styles.periodRow}
+      style={[styles.periodRow, cardRow]}
       testID={testID}
     >
       <Text style={styles.periodRowLabel}>{label}</Text>
@@ -1980,6 +1981,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         // D-690 (Hermann, 12/12/2026 : « Carte de période existante : la centrer verticalement et réduire ses lignes à 44 points,
         // comme PROG 13c. ») [Posée sous la partie pleine de la zone de contexte — remplacé.]
         centered
+        // Recette du 20/12/2026 : carte d'un format, toute la hauteur utile (sans réserve pour l'en-tête).
+        headerClearance={creationFormat === null}
         testID="program-period-popover"
       >
         {cardOpen ? (
@@ -2003,7 +2006,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               {/* D-704 : « Lignes : Nom (devient le titre de l'écran du programme), Début, puis les lignes du format… » (carte ouverte depuis un format). */}
               {creationFormat !== null ? (
                 <>
-                  <View style={styles.periodRow}>
+                  <View style={[styles.periodRow, cardRow]}>
                     <Text style={styles.periodRowLabel}>{tn.name}</Text>
                     <TextInput
                       value={draft.name}
@@ -2100,7 +2103,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 {/* D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » » — après Début, à la place
                     des lignes du format (D-704) ; interrupteur natif, comme « Date de fin fixe ». */}
                 <View style={styles.separator} />
-                <View style={styles.switchRow}>
+                <View style={[styles.switchRow, cardRow]}>
                   <Text style={styles.periodRowLabel} testID="program-phases-label">
                     {t.phases}
                   </Text>
@@ -2181,7 +2184,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 </>
               )}
               <View style={styles.separator} />
-              <View style={styles.switchRow}>
+              <View style={[styles.switchRow, cardRow]}>
                 {/* Recette du 13/12/2026 (Hermann : « La police et la couleur du texte de la dernière ligne ne semble pas la même que pour
                     les autres lignes ») : même texte que Début, Pendant et Fin. [styles.label, Inter Medium 14 — remplacé.] */}
                 <Text style={styles.periodRowLabel} testID="program-end-fixed-label">
@@ -2217,7 +2220,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${strings.programs.phaseThemes.label}, ${themeName(phaseTheme)}`}
                 accessibilityState={{ selected: selectedRow === "THEME" }}
-                style={styles.periodRow}
+                style={[styles.periodRow, cardRow]}
                 testID="program-period-theme"
               >
                 <Text style={styles.periodRowLabel}>{strings.programs.phaseThemes.label}</Text>
@@ -2231,8 +2234,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               {creationFormat === "DELOAD" ? (
                 <>
                   {/* D-704 : « Les formats à phases affichent dessous la « Structure créée » (frise). » Couleurs des phases selon le thème. */}
+                  {/* Recette du 20/12/2026 (Hermann : « Retire le texte "structure crée" ») : frise seule. [Libellé « Structure créée » — retiré.] */}
                   <View style={styles.separator} />
-                  <Text style={styles.structureLabel}>{tn.structure}</Text>
                   <View style={styles.structureFrieze} testID="program-format-structure">
                     {current.phases.map((phase, index) => {
                       const background = phaseColorMap(phaseTheme, current.phases.map((item) => item.id)).get(phase.id) ?? colors.border;
@@ -2666,8 +2669,9 @@ const styles = StyleSheet.create({
   routineCardShell: { borderRadius: 12, overflow: "hidden" },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   formatNameInput: { flex: 1, marginLeft: spacing[16], textAlign: "right", fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textPrimary, paddingVertical: 0 },
-  structureLabel: { ...type.supporting, fontSize: 12, color: colors.textSecondary, paddingHorizontal: spacing[16], paddingTop: spacing[12], paddingBottom: spacing[8] },
-  structureFrieze: { flexDirection: "row", gap: 3, paddingHorizontal: spacing[16], paddingBottom: spacing[16] },
+  structureFrieze: { flexDirection: "row", gap: 3, paddingHorizontal: spacing[16], paddingTop: spacing[12], paddingBottom: spacing[16] },
+  // Recette du 20/12/2026 (Hermann : « Réduis un peu la hauteur des lignes ») : lignes de la carte d'un format à 40. [44 (D-690) — remplacé sur cette carte.]
+  formatCardRow: { height: 40 },
   structureChip: { height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, minWidth: 14 },
   structureChipText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10 },
   // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
