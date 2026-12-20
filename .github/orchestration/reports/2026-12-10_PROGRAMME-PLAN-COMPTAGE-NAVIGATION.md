@@ -224,3 +224,4 @@ Communiqués dans le compte rendu de livraison.
 - 20/12/2026 — D-711 : parcours de création de bout en bout (routine verrouillée sur le programme en cycles) ; Figma planification mise à jour (classe B).
 - 20/12/2026 — Suivi de la douleur dans la carte de création et la modale des dates (retiré de la vue Plan) ; « Date de fin » avec Libre | Fixe et cadenas ; Figma PROG 13i à 13m, 16 à 21d, 18b à 18e (classe B).
 - 20/12/2026 — Composant DSF icon/suivi-douleur (15429:3470) et instances (profil, cartes de création, liste des programmes, vue Routines) ; DSF-PROGRAMMES complété (classe B).
+- 20/12/2026 — D-711 : repos en Cycles avec allègement, récurrence limitée aux multiples du rythme, repos ponctuel libre (classe B).
