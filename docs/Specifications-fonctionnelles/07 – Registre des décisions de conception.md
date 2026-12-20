@@ -4143,3 +4143,16 @@ Décisions de Hermann du 18/12/2026 : retirer de la carte de routine « Palier X
 - Figma : « P-Synthèse de séance — Terminée — Passage manuel au palier suivant » (14964:27204).
 
 Classe B.
+
+### D-711 — Cycles avec allègement : une routine sur tout le programme, semaines allégées calculées
+
+Décisions de Hermann du 20/12/2026 : « d'une phase de charge à l'autre, seuls des paliers changent » ; « Je suis d'accord sur les paliers, c'est bien le principe » ; « Il faut que visuellement on n'ait pas l'impression que la routine soit continue » (cas de la pause) ; « Le pourcentage peut-il être variable » ; « Ne peut-on pas avoir un palier de cycle de charge et un palier de cycle de décharge qui se répète automatiquement » ; « Oui ».
+
+- Routine planifiée dans un programme *Cycles avec allègement* (depuis n'importe quelle phase) : Début accroché à « Début du programme », Fin à « Fin du programme » par défaut ; une seule routine, pas de copie par cycle.
+- Paliers : mode « Par phase », un palier par phase de charge (P1 Charge 1, P2 Charge 2…), créés d'office ; chaque palier reprend les valeurs du précédent, à compléter par la progression. La roulette des phases ne propose que les phases de charge. Sans progression voulue : un seul palier, ou aucun.
+- Semaines allégées : ligne « Semaines allégées » dans la planification de la routine (cadre Répétition, après « Jusqu'au »), affichée seulement dans ce format ; menu natif : Séries −30 %, −40 %, −50 % (par défaut), −60 %, Pause. Les valeurs de la semaine allégée sont calculées depuis le palier de charge en cours (ou les valeurs de la routine sans palier) : séries réduites, arrondies au supérieur, au moins 1 ; autres valeurs inchangées. Aucun palier « Allégée » à créer : la règle se répète à chaque cycle.
+- Écran Paliers : colonnes des seuls paliers de charge ; sous le tableau, rappel gris « Semaines allégées : séries −50 % du palier en cours. » (valeur choisie, ou « en pause »).
+- Frise : séries réduites → barre continue, hachurée sur la semaine allégée, badge « −50 % », points de créneaux présents ; Pause → barre coupée sur la semaine allégée, morceaux reliés par un pointillé à mi-hauteur, aucun point ; nom repris sur chaque morceau, étiquette du palier au début de son morceau.
+- Figma : « PROG 18c Programme — Cycles avec allègement, séries réduites en semaine allégée » (15353:27979) ; « PROG 18d … semaines allégées en pause » (15358:28077) ; « PROG 18e … paliers dépliés » (15358:28412) ; « P-Planifier une séance — Format en lignes, Semaines allégées » (15353:28310).
+
+Classe B.
