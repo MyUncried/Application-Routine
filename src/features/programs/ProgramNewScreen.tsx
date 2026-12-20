@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
@@ -10,6 +11,7 @@ import { useProfileService } from "@/features/preferences/ProfileServiceContext"
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors } from "@/shared/ui/tokens";
 
 const t = strings.programs.newProgram;
@@ -124,9 +126,17 @@ export function ProgramNewScreen() {
   const silhouette = useProfileSilhouette();
   // Double toucher : une seule ouverture, réarmée au retour sur la page.
   const opening = useRef(false);
-  const open = (target: Parameters<typeof router.push>[0]) => {
+  // Hermann, 20/12/2026 : carte du format grossie avec une ombre à l'appui, jusqu'à l'apparition de la modale ; remise au retour.
+  const [openedFormat, setOpenedFormat] = useState<ProgramFormat | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      setOpenedFormat(null);
+    }, []),
+  );
+  const open = (target: Parameters<typeof router.push>[0], format?: ProgramFormat) => {
     if (opening.current) return;
     opening.current = true;
+    if (format !== undefined) setOpenedFormat(format);
     router.push(target);
     setTimeout(() => {
       opening.current = false;
@@ -140,9 +150,12 @@ export function ProgramNewScreen() {
           const available = isProgramFormatAvailable(format);
           const { name, usage } = NAMES[format];
           return (
+            <FormatPress key={format} held={openedFormat === format} testID={`program-new-format-${format}-press`}>
+            {(pressIn, pressOut) => (
             <Pressable
-              key={format}
-              onPress={available ? () => open({ pathname: "/program-sheet", params: { format } }) : undefined}
+              onPressIn={available ? pressIn : undefined}
+              onPressOut={available ? pressOut : undefined}
+              onPress={available ? () => open({ pathname: "/program-sheet", params: { format } }, format) : undefined}
               disabled={!available}
               accessibilityRole="button"
               accessibilityLabel={available ? `${name}, ${usage}` : fillTemplate(t.unavailable, { name })}
@@ -174,6 +187,8 @@ export function ProgramNewScreen() {
                 ) : null}
               </View>
             </Pressable>
+            )}
+            </FormatPress>
           );
         })}
         <Text style={styles.section}>{t.startFrom.toUpperCase()}</Text>
@@ -215,7 +230,46 @@ export function ProgramNewScreen() {
 
 const CARD_HEIGHT = 124;
 const PHOTO_WIDTH = 104;
+/**
+ * Hermann, 20/12/2026 (« on ne sait pas qu'on a appuyé, il faudrait une animation sur la carte, qu'elle grossisse avec un effet ombre » ;
+ * réponse : « ×1,03 + ombre ») ; recette du 20/12/2026 (« il faut que la carte grossisse et revienne à sa taille juste après, et garde son
+ * ombre jusqu'à l'apparition de la modale ») : au contact du doigt, la carte grossit (×1,03) puis revient aussitôt à sa taille, chaque
+ * mouvement en `MOTION_MOVE_MS` ; son ombre apparaît et reste tant que la modale s'ouvre (`held`), et s'efface si on relâche sans
+ * ouvrir. [Carte gardée grossie jusqu'à la modale — remplacé.] Ombre portée par un cadre extérieur (la carte rogne son contenu).
+ */
+function FormatPress({ held, testID, children }: { readonly held: boolean; readonly testID: string; readonly children: (pressIn: () => void, pressOut: () => void) => ReactNode }) {
+  const grown = useSharedValue(0);
+  const shadow = useSharedValue(0);
+  const timing = { duration: MOTION_MOVE_MS, reduceMotion: ReduceMotion.System };
+  const shadowTo = (value: number) => {
+    shadow.value = withTiming(value, timing);
+  };
+  useEffect(() => {
+    shadowTo(held ? 1 : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + 0.03 * grown.value }],
+    shadowOpacity: 0.18 * shadow.value,
+  }));
+  return (
+    <Animated.View style={[styles.lift, style]} testID={testID}>
+      {children(
+        () => {
+          grown.value = withSequence(withTiming(1, timing), withTiming(0, timing));
+          shadowTo(1);
+        },
+        () => {
+          if (!held) shadowTo(0);
+        },
+      )}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Sans fond propre : les cartes grisées gardent leur transparence sur le fond de la page.
+  lift: { borderRadius: 16, shadowColor: "#000000", shadowOffset: { width: 0, height: 6 }, shadowRadius: 12, shadowOpacity: 0 },
   content: { paddingHorizontal: 24, paddingTop: 16, gap: 10 },
   card: { height: CARD_HEIGHT, borderRadius: 16, backgroundColor: "#FFFFFF", overflow: "hidden" },
   disabled: { opacity: DISABLED_OPACITY },

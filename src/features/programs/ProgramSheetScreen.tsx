@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
@@ -209,6 +209,7 @@ const PERIOD_DAY_VALUES = Array.from({ length: 60 }, (_, index) => index + 1);
 
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
+  const navigation = useNavigation();
   const programs = useProgramService();
   const [draft, setDraft] = useState<ProgramDraft | null>(() => {
     if (params.programId !== undefined) return null;
@@ -1111,6 +1112,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   /** Modale de la période affichée : la ligne touchée se déplie (Durée : sa roue). */
   const showPendingRow = () => {
+    // Hermann, 20/12/2026 (« il se passe presque une seconde entre l'appui et l'affichage de la modale ») : depuis un format, l'écran
+    // transparent s'ouvre sans fondu (`app/_layout.tsx`) — il est invisible, seule la carte apparaît, avec son propre fondu. Carte
+    // affichée : le fondu de l'écran est rétabli, toutes les fermetures restent en fondu comme avant.
+    if (creationFormat !== null) navigation.setOptions({ animation: "fade" });
     const row = pendingRowRef.current;
     pendingRowRef.current = null;
     if (row === null || rowLocked(row)) return;
@@ -2131,7 +2136,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             <View style={[styles.card, styles.formatCardTop]}>
               {/* Recette du 20/12/2026 (Hermann : « Quand on annule la modale de date à partir de l'écran du Programme on doit retourner
                   sur le programme, pas sur le format. ») : croix vers les formats seulement à la première ouverture. */}
-              <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} />
+              <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} canValidate={draft.name.trim().length > 0} />
             </View>
           ) : undefined
         }
@@ -2470,7 +2475,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 </View>
               </Pressable>
               <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
-                <PhaseThemeList value={phaseTheme} onChange={(theme) => update({ phaseTheme: theme })} />
+                {/* Hermann, 20/12/2026 : « appuyer sur un thème de couleur doit directement refermer la liste des couleurs ». */}
+                <PhaseThemeList
+                  value={phaseTheme}
+                  onChange={(theme) => {
+                    update({ phaseTheme: theme });
+                    setSelectedRow(null);
+                  }}
+                />
               </PeriodDrawer>
               {creationFormat !== null && creationFormat !== "FREE" ? (
                 <>
@@ -2946,7 +2958,8 @@ const styles = StyleSheet.create({
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.
   routineCardShell: { borderRadius: 12, overflow: "hidden" },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
-  formatNameInput: { flex: 1, marginLeft: spacing[16], textAlign: "right", fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textPrimary, paddingVertical: 0 },
+  // Hermann, 20/12/2026 : « le nom écrit doit être en gras et en noir ». [Inter Regular — remplacé.]
+  formatNameInput: { flex: 1, marginLeft: spacing[16], textAlign: "right", fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: 15, color: colors.textPrimary, paddingVertical: 0 },
   structureFrieze: { flexDirection: "row", gap: 3, paddingHorizontal: spacing[16], paddingTop: spacing[12], paddingBottom: spacing[16] },
   // Recette du 20/12/2026 (Hermann : « Réduis un peu la hauteur des lignes ») : lignes de la carte d'un format à 40. [44 (D-690) — remplacé sur cette carte.]
   formatCardRow: { height: 40 },

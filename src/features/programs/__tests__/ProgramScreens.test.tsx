@@ -52,6 +52,7 @@ jest.mock("expo-router", () => {
     useFocusEffect: (effect: () => (() => void) | void) => {
       focusEffects.push(effect);
     },
+    useNavigation: () => ({ setOptions: jest.fn() }),
     useRouter: () => ({ push: mockPush, back: mockBack, navigate: mockNavigate, canGoBack: () => true }),
   };
 });
@@ -822,10 +823,12 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(screen.getByTestId("program-period-theme-DOUX-check")).toBeTruthy();
     expect(screen.queryByTestId("program-period-theme-OCEAN-check")).toBeNull();
     fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
+    // Hermann, 20/12/2026 : le choix d'un thème referme directement la liste des couleurs.
+    expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
     // Appliqué tout de suite : coche et pastilles du nouveau thème.
-    expect(screen.getByTestId("program-period-theme-OCEAN-check")).toBeTruthy();
-    expect(screen.queryByTestId("program-period-theme-DOUX-check")).toBeNull();
-    expect(StyleSheet.flatten(within(list).getByText("Océan").props.style).color).toBe(colors.primary);
+    expect(screen.getByTestId("program-period-theme-OCEAN-check", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("program-period-theme-DOUX-check", { includeHiddenElements: true })).toBeNull();
+    expect(StyleSheet.flatten(within(list).getByText("Océan", { includeHiddenElements: true }).props.style).color).toBe(colors.primary);
     expect(dot(0)).toBe("#D3E6F5");
     closePeriod();
     expect(saveButton()).toBeEnabled();

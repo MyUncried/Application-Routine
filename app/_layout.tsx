@@ -232,7 +232,9 @@ export default function RootLayout() {
                 name="program-sheet"
                 options={({ route }) =>
                   (route.params as { format?: string } | undefined)?.format !== undefined
-                    ? { presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }
+                    ? // Hermann, 20/12/2026 (délai avant la carte) : ouverture sans fondu d'écran (écran invisible, la carte garde son fondu) ;
+                      // fondu rétabli par l'écran une fois la carte affichée, pour les fermetures. [animation « fade » à l'ouverture — remplacé.]
+                      { presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }
                     : { presentation: "fullScreenModal" }
                 }
               />

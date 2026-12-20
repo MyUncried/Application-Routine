@@ -27,6 +27,7 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismiss = jest.fn();
+const mockSetOptions = jest.fn();
 jest.mock("@/shared/ui/useReduceMotion", () => ({ useReduceMotion: () => true }));
 jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
 jest.mock("expo-router", () => {
@@ -34,6 +35,7 @@ jest.mock("expo-router", () => {
   return {
     ...actual,
     useFocusEffect: () => undefined,
+    useNavigation: () => ({ setOptions: mockSetOptions }),
     useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss, navigate: jest.fn(), canGoBack: () => true }),
   };
 });
@@ -97,6 +99,20 @@ function textOf(node: { props: { children?: unknown } }): string {
 }
 
 describe("D-704 — page « Nouveau programme »", () => {
+  // Hermann, 20/12/2026 : « on ne sait pas qu'on a appuyé, il faudrait une animation sur la carte, qu'elle grossisse avec un effet ombre ».
+  it("appui sur un format : cadre d'ombre autour de la carte, appui branché (grossit puis revient, ombre gardée jusqu'à la modale)", async () => {
+    render(wrap(<ProgramNewScreen />));
+    await flush();
+    // Le simulacre Reanimated recrée les valeurs animées à chaque rendu : la pulsation et l'ombre sont vérifiées sur iPhone (recette).
+    expect(StyleSheet.flatten(screen.getByTestId("program-new-format-FREE-press").props.style)).toMatchObject({ borderRadius: 16, shadowColor: "#000000", shadowRadius: 12, shadowOffset: { width: 0, height: 6 } });
+    expect(StyleSheet.flatten(screen.getByTestId("program-new-format-FREE-press").props.style).backgroundColor).toBeUndefined();
+    const card = screen.getByTestId("program-new-format-FREE");
+    fireEvent(card, "pressIn");
+    fireEvent(card, "pressOut");
+    fireEvent.press(card);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/program-sheet", params: { format: "FREE" } });
+  });
+
   it("20/12/2026 : tous les formats actifs, Reprise juste sous Programme libre ; « Utiliser un modèle » grisé et inactif", async () => {
     render(wrap(<ProgramNewScreen />));
     await flush();
@@ -140,11 +156,46 @@ describe("D-704 — page « Nouveau programme »", () => {
 });
 
 describe("D-704 — carte de création", () => {
+  // Hermann, 20/12/2026 (délai avant la carte) : écran transparent ouvert sans fondu ; fondu rétabli une fois la carte affichée.
+  it("carte affichée : le fondu de l'écran est rétabli pour les fermetures", async () => {
+    mockSetOptions.mockClear();
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    expect(mockSetOptions).not.toHaveBeenCalled();
+    fireEvent(screen.getByTestId("program-period-popover"), "show");
+    expect(mockSetOptions).toHaveBeenCalledWith({ animation: "fade" });
+  });
+
+  // Hermann, 20/12/2026 : « la coche doit être grisée tant qu'on n'a pas donné un nom au programme ».
+  it("nom écrit en gras et en noir (Hermann, 20/12/2026)", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    expect(StyleSheet.flatten(screen.getByTestId("program-format-name").props.style)).toMatchObject({ fontFamily: "Inter_700Bold", fontWeight: "700", color: colors.textPrimary });
+  });
+
+  it("coche grisée et sans effet tant que le nom est vide (espaces compris) ; bleue dès qu'un nom est saisi", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    const check = () => screen.getByTestId("program-format-header-validate");
+    expect(StyleSheet.flatten(check().props.style).backgroundColor).toBe(colors.disabled);
+    expect(check().props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(check());
+    expect(screen.getByTestId("program-period")).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "   ");
+    expect(check().props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
+    expect(StyleSheet.flatten(check().props.style).backgroundColor).toBe(colors.wheelActionValidateBackground);
+    expect(check().props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "");
+    expect(check().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
   // Hermann, 20/12/2026 : « Les boutons annuler et valider des modales de programme ne sont pas standards. »
   it("croix et coche standard sur la photo : pictogrammes partagés, coche sur cercle bleu de 38", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();
     expect(screen.getByTestId("program-format-header-cancel-icon")).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
     const validate = StyleSheet.flatten(screen.getByTestId("program-format-header-validate").props.style);
     expect(validate).toMatchObject({ width: 38, height: 38, backgroundColor: colors.wheelActionValidateBackground, position: "absolute", top: 12, right: 12 });
     expect(StyleSheet.flatten(screen.getByTestId("program-format-header-cancel").props.style)).toMatchObject({ position: "absolute", top: 12, left: 12 });
@@ -181,6 +232,7 @@ describe("D-704 — carte de création", () => {
     expect(screen.getByTestId("program-floating-create", { includeHiddenElements: true })).toBeTruthy();
     expect(within(screen.getByTestId("program-screen-fade")).queryByTestId("program-floating-create", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("program-floating-create-face-reveal", { includeHiddenElements: true })).toHaveStyle({ opacity: 0 });
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Force");
     fireEvent.press(screen.getByTestId("program-format-header-validate"));
     await waitFor(() => expect(screen.getByTestId("program-screen-fade")).toHaveStyle({ opacity: 1 }));
     await waitFor(() => expect(screen.getByTestId("program-floating-create-face-reveal")).toHaveStyle({ opacity: 1 }));
@@ -189,6 +241,7 @@ describe("D-704 — carte de création", () => {
   it("recette du 20/12/2026 : carte rouverte depuis l'écran du programme, croix : retour au programme, pas aux formats", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
     fireEvent.press(screen.getByTestId("program-format-header-validate"));
     await flush();
     fireEvent.press(screen.getByTestId("program-start-date"));

@@ -428,10 +428,12 @@ const DS = {
   weekdayTop: 37,
   weekdayRow: 9,
   dayRowEnd: 46,
-  phaseTop: 47,
+  // Hermann, 20/12/2026 : « laisser un peu plus d'espace entre la ligne des jours et le cadre des phases » — cadres et barres descendus
+  // de 3 (4 sous les initiales des jours au lieu de 1). [phaseTop 47, routinesTop 108 — remplacés.]
+  phaseTop: 50,
   phaseHeight: 50,
-  /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
-  routinesTop: 108,
+  /** Haut de la première barre : 11 sous les phases (Figma 19b : 452 − 347). */
+  routinesTop: 111,
   barHeight: 24,
   /**
    * Pas des routines : 36 (D-703, « Paliers sur la frise », Hermann, 17/12/2026 ; Figma PROG 19d : 470, 506, 542), le même avec ou sans

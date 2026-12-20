@@ -153,6 +153,7 @@ async function openNewProgram(name: string) {
   await flush();
   fireEvent.press(screen.getByTestId("program-new-format-FREE"));
   await flush();
+  fireEvent.changeText(screen.getByTestId("program-format-name"), name);
   fireEvent.press(screen.getByTestId("program-format-header-validate"));
   await flush();
   fireEvent.changeText(screen.getByTestId("program-name"), name);

@@ -18,7 +18,8 @@ const HEIGHT = 150;
  * Hermann, 20/12/2026 (« Les boutons annuler et valider des modales de programme ne sont pas standards ») : croix et coche
  * standard (`ModalCancelAction`, `ModalValidateAction`), à la même place sur la photo.
  */
-export function ProgramFormatHeader({ format, onCancel, onValidate }: { readonly format: ProgramFormat; readonly onCancel: () => void; readonly onValidate: () => void }) {
+/** `canValidate` : Hermann, 20/12/2026 (« la coche doit être grisée tant qu'on n'a pas donné un nom au programme »). */
+export function ProgramFormatHeader({ format, onCancel, onValidate, canValidate }: { readonly format: ProgramFormat; readonly onCancel: () => void; readonly onValidate: () => void; readonly canValidate: boolean }) {
   const silhouette = useProfileSilhouette();
   return (
     <View style={styles.header} testID="program-format-header">
@@ -36,7 +37,7 @@ export function ProgramFormatHeader({ format, onCancel, onValidate }: { readonly
         {formatName(format)}
       </Text>
       <ModalCancelAction onPress={onCancel} accessibilityLabel={t.cardCancel} style={[styles.action, styles.left]} testID="program-format-header-cancel" />
-      <ModalValidateAction onPress={onValidate} enabled accessibilityLabel={t.cardValidate} style={[styles.action, styles.right]} testID="program-format-header-validate" />
+      <ModalValidateAction onPress={onValidate} enabled={canValidate} accessibilityLabel={t.cardValidate} style={[styles.action, styles.right]} testID="program-format-header-validate" />
     </View>
   );
 }
