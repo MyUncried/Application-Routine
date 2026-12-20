@@ -41,3 +41,8 @@ Source normative : `docs/programmes-paliers-reconciliation-20261210` @ `34956eef
 - Règles de fin fixe : D-673 (nouveau début : la fin reste) et compensation / placement des repos, inchangées. Seul le contrôle des tests passe de l'interrupteur au cadenas.
 - Consentement : suites existantes (Annuler / Autoriser / pas de seconde demande, titre de la fenêtre), exécutées depuis la modale des dates.
 - Cadenas et libellé « Fin » de l'écran du programme : tests D-673 / annulation de la modale, inchangés.
+
+## Correction de recette (20/12/2026) — fenêtre de consentement absente
+Hermann : « Le message de consentement lors de l'activation du suivi de la douleur n'apparaît pas ».
+- Cause : la modale des dates est une `Modal` native (`PlanningPopover`). La fenêtre de consentement (`PainConsentDialog`, autre `Modal` native) était rendue à la racine de l'écran : iOS ne la présente pas tant que la modale des dates est ouverte. Le défaut a été introduit par `d0355f654`, qui a déplacé l'interrupteur dans la modale. Jest ne présente pas les modales natives, d'où l'absence de détection.
+- Correction : la fenêtre est rendue dans la modale des dates. Classe A (D-551, consentement inchangé).

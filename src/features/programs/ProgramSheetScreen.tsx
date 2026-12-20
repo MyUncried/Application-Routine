@@ -2489,6 +2489,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               ) : null}
             </View>
         ) : null}
+        {/* Recette du 20/12/2026 (Hermann : « Le message de consentement lors de l'activation du suivi de la douleur n'apparaît pas ») :
+            l'interrupteur est dans la modale des dates (D-633), une `Modal` native ; une seconde `Modal` rendue à la racine de l'écran
+            n'est pas présentée par iOS tant que la première est ouverte. La fenêtre de consentement est donc rendue dans la modale des
+            dates, qui la présente. [Fenêtre rendue à la racine de l'écran — remplacé.] */}
+        {cardOpen ? <PainConsentDialog visible={consentAsked} onCancel={() => answerConsent(false)} onAllow={() => answerConsent(true)} /> : null}
       </PlanningPopover>
       {/* Durée d'une phase : roue native du nombre de périodes ; appliquée à la fermeture (D-670). */}
       <PlanningWheelPopover
@@ -2644,7 +2649,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           testIDPrefix="program-detach"
         />
       ) : null}
-      <PainConsentDialog visible={consentAsked} onCancel={() => answerConsent(false)} onAllow={() => answerConsent(true)} />
     </ScreenShell>
     </ScreenFade>
       {/* Recette du 20/12/2026 (constat : « Le bouton flottant a changé ») : bouton « + » et menu Créer hors de l'écran en fondu —

@@ -664,6 +664,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(mockBack).not.toHaveBeenCalled();
     expect(screen.getByTestId("wheel-picker-overlay")).toBeTruthy();
     expect(screen.getByTestId("pain-consent")).toBeTruthy();
+    // Recette du 20/12/2026 : fenêtre présentée par la modale des dates (une seconde `Modal` à la racine n'apparaît pas sur iOS).
+    expect(within(screen.getByTestId("program-period-popover")).getByTestId("pain-consent")).toBeTruthy();
     fireEvent.press(screen.getByTestId("pain-consent-cancel"));
     await flush();
     expect(screen.queryByTestId("pain-consent")).toBeNull();

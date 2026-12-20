@@ -367,6 +367,8 @@ describe("D-633 — carte des dates : suivi de la douleur et date de fin (Herman
     fireEvent(screen.getByTestId("program-pain-switch"), "valueChange", true);
     await flush();
     expect(screen.getByTestId("pain-consent")).toBeTruthy();
+    // Recette du 20/12/2026 : fenêtre présentée par la modale des dates (une seconde `Modal` à la racine n'apparaît pas sur iOS).
+    expect(within(screen.getByTestId("program-period-popover")).getByTestId("pain-consent")).toBeTruthy();
     fireEvent.press(screen.getByTestId("pain-consent-allow"));
     await flush();
     expect(screen.getByTestId("program-pain-switch").props.value).toBe(true);
