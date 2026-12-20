@@ -53,3 +53,10 @@ D-633 : écran du programme conçu (Figma PROG 13 et PROG 16 à 21), en plein é
 D-635 : bornage strict des routines d'un programme : aucune occurrence future hors période ; rattachement d'une routine qui déborde par « Ajuster » ou « Annuler », sans segmentation ; bornes de routine liées à celles du programme ; détection des recouvrements ; passé protégé. Scénarios B01 à B24 et points ouverts : [bornage des routines](KODJO-Programme-bornage-routines-2026-12-10.md).
 
 D-668 : « À la transition de phase » fait passer au palier suivant à chaque transition, sans nombre de transitions ; un palier identique au précédent permet d'en franchir une sans changement ; le dernier palier atteint est conservé jusqu'à la fin de la routine.
+
+## Complément — suivi de la douleur et date de fin (20/12/2026)
+
+- **Symbole `icon/suivi-douleur`** (composant DSF, planche « DSF V2 / Icônes — navigation et catégorie ») : pansement à traits fins (0,5 px) dans un cercle gris translucide (#8E8E96 à 16 %) sans contour ; non touchable ; tailles d'usage 20 et 22 pt. Placé juste après le libellé « Suivi de la douleur » (titre de la section du profil, ligne de la carte de création et de la modale des dates) et juste après le nom d'un programme qui suit la douleur (carte de la liste des programmes, en-tête de groupe de la vue Routines), sans déplacer les éléments alignés. Absent de l'écran du programme, où la phrase de synthèse dit « avec suivi de la douleur ».
+- **Ligne « Suivi de la douleur »** : dans la carte de création et la modale des dates, juste avant « Thème de couleurs » ; retirée de l'écran du programme.
+- **Date de fin** : ligne « Date de fin » ; devant la date, cadenas bleu touchable (ouvert = libre, fermé = fixe), gris et non modifiable en Objectif date ; plus de ligne « Date de fin fixe ».
+- Registre : chapitre 07, points « Suivi de la douleur » et « Date de fin libre ou fixe ».
