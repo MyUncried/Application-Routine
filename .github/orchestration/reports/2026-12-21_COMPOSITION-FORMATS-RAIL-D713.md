@@ -89,10 +89,68 @@ Chacune ne bloque que le contrôle concerné.
    - (3) tiroir du mouvement, formats puis exercice libre, Superset en tableau ;
    - (4) retrait de la récupération.
 
+## Étape 1 — carte du format (21/12/2026)
+
+Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-713 était déjà pris) ; les références du code suivent.
+
+### Réalisé
+
+- **En-tête** (`FormatCard.tsx`) : pastilles sous le nom (`formatCardChips`) — séries ou tours, « 20″ / 10″ » (Tabata, 30/30, HIIT),
+  « 15 rép. » (Renforcement), « Toutes les 1′00″ » (Death by), aucune à l'AMRAP ; le résumé texte ne sert plus qu'à VoiceOver.
+- **Surface Réglages** : durée en noir gras sur la teinte du format (`tint`), signe « faders » dans un carré de 24 (`params`) ;
+  « Sans limite » et « À l'échec » sur deux lignes (Figma `15453:28342`).
+- **Tiroir global** : la surface ouvre et ferme les paramètres globaux ; carte repliée, elle déplie et ouvre. L'appui sur la carte
+  la déplie ou la replie seulement (tiroir fermé). Format posé depuis la fenêtre Formats : tiroir ouvert.
+- **Réglage de durée du porteur** (Temps limite, Durée de chaque bloc, Durée de chaque tour) : retiré de la carte, en tête du tiroir
+  global, même saisie en place (`FormatCarrierSettingRow`). Présentation en ligne provisoire : cadres de 173 × 76 à l'étape 2.
+- **Libellés de zone = bouton d'ajout** (`ZoneLabelContext`, `ForTimeBlocks.tsx`) : « 1× · + Buy-in · N tours » (For time, nombre de
+  tours propre du bloc), « + En boucle · <mode d'exécution> », AMRAP « + En boucle · Jusqu'à la fin des <durée> ». Aucune autre ligne d'ajout.
+- **Cartes miroir** : chaque mouvement sur une carte arrondie au fond argenté (Figma `15399:28306`, `experimental_backgroundImage`
+  natif de React Native), traits du tableau retirés, cadre du bloc sans liseré. Cases et gestes inchangés (cartes posées sous les lignes).
+- **Rail du bloc en boucle** : axe à gauche, flèche vers le bas, retour qui remonte sous la dernière carte (marge de 22).
+
+### Preuve PRESERVE (étape 1)
+
+- Données, schéma, calculs, exécution : aucun fichier de `src/domain` modifié (`git diff 4a16256de -- src/domain` vide).
+- Valeurs par défaut et bornes : aucune modification des tables de bornes ni des valeurs initiales.
+- Buy-in / buy-out : nombre de tours propre seulement lu (`forTimeBlockSeries`) pour le libellé.
+- Relais de sélection des mouvements : le libellé de zone appelle le même `onAdd` que l'ancien lien « + Mouvements ».
+- Déroulé (frise) : inchangé, toujours commandé par Liste / Déroulé.
+- Primitives natives : aucune remplacée ; la saisie de durée reste la case en place existante.
+
+### Écarts et points ouverts
+
+- AMRAP : le buy-in s'affiche « 1× · + Buy-in », sans le nombre de tours dessiné par Figma (« 3 tours ») : ce nombre n'est pas porté
+  par les réponses du format (il vient des séries de chaque mouvement). Non inventé ; à reprendre si Hermann le demande.
+- Symbole de boucle devant « + En boucle » (Figma) : non dessiné ; l'axe du rail part sous le libellé.
+- Le rail et les cartes miroir gardent la géométrie des lignes existantes (48, For time variable) ; les hauteurs Figma (54) relèvent
+  du tiroir du mouvement (étape 3), qui remplace le contenu déployé sous la carte.
+
 ## Tests
 
-Aucun test applicable à ce stade : aucun code modifié.
+- `npx tsc --noEmit` : aucune erreur.
+- Nouveaux : `FormatCard.d713.test.tsx` (en-tête, surface, appuis distincts, pastilles), `CompositionScreen.formatsRail0720.test.tsx`
+  (dépliage sans tiroir, ouverture / fermeture par la surface, libellés de zone, cartes miroir, rail de boucle) : 10/10.
+- Ajustés au comportement voulu : `CompositionScreen.arbitrages0312`, `auditFigma0712`, `mouvementsFormats0612`,
+  `FormatModelScreen.blocRecup0712` (paramètres globaux ouverts par la surface ; pastilles à la place du résumé ; réglage de durée
+  dans le tiroir).
+- Suite `src/features/sessions` (`--maxWorkers=2`) : 2 216 réussis, 19 en échec, 40 ignorés. Les 19 échecs sont **identiques** sur le
+  commit de départ `4a16256de` (même liste exacte, worktree temporaire retiré ensuite) : antérieurs, hors périmètre.
+
+## Vérifications sur iPhone (Routine BMAD)
+
+- Appui sur la carte : déplie / replie seulement ; surface Réglages : ouvre / ferme les paramètres globaux, déplie une carte repliée.
+- Temps limite et durées de bloc / de tour réglés dans le tiroir global.
+- Libellés de zone : un appui ouvre la sélection des mouvements de la zone.
+- Rendu des pastilles, de la surface, des cartes miroir et du rail (contrôle visuel de Hermann).
 
 ## Fichiers modifiés
 
-Ce rapport seulement.
+- `src/features/sessions/FormatCard.tsx`, `CompositionScreen.tsx`, `FormatModelScreen.tsx`, `ForTimeBlocks.tsx`.
+- `src/shared/i18n/resources/fr.ts`, `enScreensComposition.ts`, `enScreensActivities.ts`.
+- Tests listés ci-dessus ; ce rapport.
+
+## Synchronisation code / documentation
+
+Classe B (D-720, spec §2) : la spécification décrit déjà le comportement livré ; aucun document à modifier pour l'étape 1. Écart AMRAP
+(buy-in sans nombre de tours) consigné ci-dessus, non promu en règle.

@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
@@ -103,6 +103,18 @@ const HEAD = "#595E66";
 const ROW_SEPARATOR = "#DEE3E5";
 /** Fond de la ligne portée par l'appui long, sur toute sa largeur. */
 const LIFTED = "#ECEEF4";
+/** D-720 (Figma `15399:28306`) : carte miroir d'un mouvement du format déplié en place. */
+const MIRROR_CARD_COLOR = "#F7F8FA";
+const MIRROR_CARD_GRADIENT = "linear-gradient(157.7deg, rgb(243, 244, 247) 0%, rgb(251, 251, 252) 37.5%, rgb(247, 248, 250) 50%, rgb(241, 243, 246) 83.333%)";
+const MIRROR_CARD_INSET = 6;
+const MIRROR_CARD_GAP = 4;
+/** D-720 (Figma `15399:28305`…) : rail du bloc en boucle — marge gauche, axe, montant du retour (sous la dernière carte). */
+const LOOP_RAIL_INSET = 22;
+const LOOP_AXIS_X = 14;
+const LOOP_STEM_X = 36;
+const LOOP_RETURN_HEIGHT = 14;
+const LOOP_RAIL_WIDTH = 1.5;
+const LOOP_RAIL_COLOR = "#7A7A80";
 
 export type ForTimeRole = "BUY_IN" | "TOUR" | "BUY_OUT";
 
@@ -379,6 +391,84 @@ export function ForTimeBlocks({
 }
 
 /**
+ * D-720 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2 ; Figma `15399:28322`, `14969:27214`, `15316:28139`) :
+ * libellé de zone du format déplié en place = bouton d'ajout (« 1× · + Buy-in · 3 tours », « + En boucle · À la suite »,
+ * « + En boucle · Jusqu'à la fin des 12′00″ »). Fourni par l'écran du format pour chaque bloc (clé : identifiant de test du bloc) ;
+ * seul le texte « + <titre> » (et le mode d'exécution) est le lien, le reste est gris. Aucune autre ligne d'ajout.
+ */
+export type ZoneLabel = {
+  readonly prefix?: string;
+  readonly title: string;
+  readonly suffix?: string;
+  readonly suffixLink?: boolean;
+  /** D-720 §2 (« boucle avec son propre rail et son retour ») : bloc des mouvements en boucle — rail et retour dessinés à gauche. */
+  readonly loop?: boolean;
+};
+export const ZoneLabelContext = createContext<((blockTestID: string) => ZoneLabel | null) | null>(null);
+
+/** Libellé de zone du bloc `testID` dans le format déplié en place (`null` hors place ou sans libellé). */
+function useZoneLabel(testID: string): ZoneLabel | null {
+  const inlineTable = useContext(InlineTableContext);
+  const zoneOf = useContext(ZoneLabelContext);
+  return inlineTable !== null ? (zoneOf?.(testID) ?? null) : null;
+}
+
+/**
+ * D-720 (spec §2 « boucle avec son propre rail et son retour » ; Figma « Rail — boucle (axe…) », « Flèche — rail de gauche (bas) »,
+ * « Rail — retour de boucle », « Flèche — rail de retour (haut) », `15399:28305`…`15399:28387`) : rail du bloc en boucle, dans la marge
+ * gauche du cadre — axe du libellé jusqu'au bas des cartes, flèche vers le bas, puis retour qui remonte sous la dernière carte (flèche
+ * vers le haut). Trait du rail de la Composition (1,5, #7A7A80). Dessin seul, sans toucher.
+ */
+function LoopRail({ testID }: { readonly testID: string }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-rail`}>
+      <View style={styles.loopAxis} />
+      <View style={[styles.loopArrow, styles.loopArrowDown]} />
+      <View style={styles.loopReturn} />
+      <View style={[styles.loopArrow, styles.loopArrowUp]} />
+    </View>
+  );
+}
+
+/**
+ * D-720 (spec §2 « Rail : mouvements en cartes miroir » ; Figma « Fond argenté — … » `15399:28306`) : format déplié en place — chaque
+ * mouvement sur une carte arrondie (12) au fond argenté, à 6 des bords du cadre et séparée de la suivante ; les traits de séparation
+ * du tableau disparaissent. Fond posé sous la ligne (noms et colonnes), sans changer la place du contenu ni les cases modifiables.
+ * Ligne ouverte (réglages déployés dessous) : fond blanc existant (`OpenedRowFill`). Hors format déplié en place : rien.
+ */
+function MirrorCardFills({
+  inlineTable,
+  top,
+  heights,
+  skipLast,
+  hidden,
+  left = 0,
+  testID,
+}: {
+  readonly inlineTable: string | null;
+  /** Retrait gauche supplémentaire (bloc en boucle : marge du rail). */
+  readonly left?: number;
+  readonly top: number;
+  readonly heights: readonly number[];
+  readonly skipLast: boolean;
+  readonly hidden: boolean;
+  readonly testID: string;
+}) {
+  if (inlineTable === null || hidden) return null;
+  let y = top;
+  return (
+    <>
+      {heights.map((height, at) => {
+        const rowTop = y;
+        y += height;
+        if (skipLast && at === heights.length - 1) return null;
+        return <View key={at} pointerEvents="none" style={[styles.mirrorCard, { left: MIRROR_CARD_INSET + left, top: rowTop + MIRROR_CARD_GAP / 2, height: height - MIRROR_CARD_GAP }]} testID={`${testID}-mirror-${at}`} />;
+      })}
+    </>
+  );
+}
+
+/**
  * Hermann, 03/12/2026 : « Dans les paramètres chaque type de mouvement doit avoir son cadre autour de son tableau : Buy-In, +En boucle,
  * +Buy-out (actuellement il y a un cadre pour les deux ou les trois) » — format déplié en place : un cadre à liseré par bloc (retrait de 6,
  * fond du tableau), contenu ramené à sa place. Hors place : aucun cadre (rendu inchangé).
@@ -386,7 +476,8 @@ export function ForTimeBlocks({
 function InlineBlockFrame({ color, children }: { readonly color: string | null; readonly children: React.ReactNode }) {
   if (color === null) return <>{children}</>;
   return (
-    <View style={[INLINE_TABLE_FRAME, { marginHorizontal: INLINE_TABLE_INSET, backgroundColor: color }]}>
+    // D-720 (Figma « Cadre — mouvements en boucle » `15399:28305`) : cadre arrondi teinté, sans liseré (les cartes miroir le structurent).
+    <View style={[INLINE_TABLE_FRAME, { marginHorizontal: INLINE_TABLE_INSET, backgroundColor: color, borderWidth: 0 }]}>
       <View style={{ marginHorizontal: -(INLINE_TABLE_INSET + 1) }}>{children}</View>
     </View>
   );
@@ -461,6 +552,35 @@ function BlockHeader({
   const inlineTable = useContext(InlineTableContext);
   // Hermann, 03/12/2026 : « remplace dans les tableaux "Mouvements   + Modifier" par "+ Mouvements" qui lance l'action, même chose
   // pour le buy in et le buy out » — format déplié en place (tous formats) : un seul lien « + <titre> », à la place du titre.
+  const zone = useZoneLabel(testID);
+  if (zone !== null) {
+    return (
+      <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
+        <View style={[styles.zoneLine, { top: 8 + tableHead.delta }]}>
+          {zone.prefix !== undefined ? (
+            <Text style={styles.zoneMuted} testID={`${testID}-zone-prefix`}>{`${zone.prefix} · `}</Text>
+          ) : null}
+          <Pressable
+            onPress={addDisabled ? undefined : onAdd}
+            disabled={addDisabled}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`+ ${zone.title}`}
+            accessibilityState={{ disabled: addDisabled }}
+            testID={`${testID}-link`}
+          >
+            <Text style={[styles.zoneLink, addDisabled ? styles.addDisabled : null]} testID={`${testID}-title`}>
+              {`+ ${zone.title}${zone.suffix !== undefined && zone.suffixLink === true ? ` · ${zone.suffix}` : ""}`}
+            </Text>
+          </Pressable>
+          {zone.suffix !== undefined && zone.suffixLink !== true ? (
+            <Text style={styles.zoneMuted} numberOfLines={1} testID={`${testID}-zone-suffix`}>{` · ${zone.suffix}`}</Text>
+          ) : null}
+        </View>
+        {children}
+      </View>
+    );
+  }
   if (inlineTable !== null) {
     return (
       <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
@@ -540,6 +660,8 @@ export function SeriesBlock({
   const inlineTable = useContext(InlineTableContext);
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
+  // D-720 : bloc en boucle du format déplié en place — marge gauche du rail, rail et retour.
+  const loopInset = useZoneLabel(testID)?.loop === true ? LOOP_RAIL_INSET : 0;
   const columns = Array.from({ length: count }, (_, at) => at);
   const width = TABLE_LAYOUT.columnWidth;
   const step = width + TABLE_LAYOUT.columnGap;
@@ -590,7 +712,8 @@ export function SeriesBlock({
   const heightOf = (item: ModelMovement) => geometryOf(item)?.height ?? BLOCK.rowHeight;
   return (
     <InlineBlockFrame color={inlineTable}>
-    <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
+    <View style={[styles.block, inlineTable ? styles.blockInline : null, loopInset > 0 ? styles.blockLoop : null]} testID={testID}>
+      {loopInset > 0 ? <LoopRail testID={testID} /> : null}
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
@@ -600,8 +723,17 @@ export function SeriesBlock({
           top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item), 0)}
           height={segment.rows.length > 0 ? heightOf(segment.rows[segment.rows.length - 1]!.item) : BLOCK.rowHeight}
         />
+        <MirrorCardFills
+          inlineTable={inlineTable}
+          top={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0}
+          heights={segment.rows.map(({ item }) => heightOf(item))}
+          skipLast={segment.after !== null}
+          hidden={dragging}
+          left={loopInset}
+          testID={`${testID}-${s}`}
+        />
         {/* Noms : en-tête (titre, « + Ajouter ») puis photo, nom et ligne des paramètres de chaque ligne. */}
-        <View style={styles.names}>
+        <View style={[styles.names, loopInset > 0 ? { paddingLeft: loopInset } : null]}>
           {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
@@ -641,7 +773,7 @@ export function SeriesBlock({
                 ) : null}
                 {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
                   <View key={item.exercise.id} style={[styles.valueLine, { height: heightOf(item) }, moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
-                    <View style={styles.separator} pointerEvents="none" />
+                    {inlineTable === null ? <View style={styles.separator} pointerEvents="none" /> : null}
                     <PauseRule geometry={geometryOf(item)} />
                     {columns.map((at) => (
                       <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1 && local === rows.length - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
@@ -663,7 +795,7 @@ export function SeriesBlock({
               ) : null}
               {segment.rows.map(({ item }, at) => (
                 <View key={item.exercise.id} style={[styles.gutterLine, { height: heightOf(item) }, moved(segment.from + at)]}>
-                  <View style={styles.separator} pointerEvents="none" />
+                  {inlineTable === null ? <View style={styles.separator} pointerEvents="none" /> : null}
                   <PauseRule geometry={geometryOf(item)} />
                 </View>
               ))}
@@ -718,10 +850,13 @@ export function DimensionBlock({
   const inlineTable = useContext(InlineTableContext);
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
+  // D-720 : bloc en boucle du format déplié en place — marge gauche du rail, rail et retour.
+  const loopInset = useZoneLabel(testID)?.loop === true ? LOOP_RAIL_INSET : 0;
   const segments = rowSegments(rows, kit);
   return (
     <InlineBlockFrame color={inlineTable}>
-    <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
+    <View style={[styles.block, inlineTable ? styles.blockInline : null, loopInset > 0 ? styles.blockLoop : null]} testID={testID}>
+      {loopInset > 0 ? <LoopRail testID={testID} /> : null}
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
@@ -730,7 +865,16 @@ export function DimensionBlock({
           opened={segment.after !== null && segment.rows.length > 0}
           top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight}
         />
-        <View style={styles.names}>
+        <MirrorCardFills
+          inlineTable={inlineTable}
+          top={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0}
+          heights={segment.rows.map(() => BLOCK.rowHeight)}
+          skipLast={segment.after !== null}
+          hidden={dragging}
+          left={loopInset}
+          testID={`${testID}-${s}`}
+        />
+        <View style={[styles.names, loopInset > 0 ? { paddingLeft: loopInset } : null]}>
           {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
@@ -755,7 +899,7 @@ export function DimensionBlock({
             ) : null}
             {segment.rows.map((row, at) => { const local = segment.from + at; return (
               <View key={row.item.exercise.id} style={[styles.valueLine, moved(local, styles.liftedWide)]} testID={`${kit.rowTestID(row.index)}-values`}>
-                <View style={[styles.separator, styles.separatorWide]} pointerEvents="none" />
+                {inlineTable === null ? <View style={[styles.separator, styles.separatorWide]} pointerEvents="none" /> : null}
                 {columns(row).map((node, at) => (
                   <View key={at} style={styles.column} pointerEvents="box-none">
                     {node}
@@ -882,7 +1026,10 @@ function NameRow({
         nativeGesture
         testID={`format-movement-${index}`}
       >
-        <View style={[styles.nameContent, geometry !== null ? { height: geometry.height } : null, inlineTable !== null ? { backgroundColor: inlineTable } : null, inlineTable !== null && opened ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
+        {/* D-720 : format déplié en place — fond du nom transparent, la carte miroir (`MirrorCardFills`) passe dessous ; un fond argenté
+            propre, à la même place que la carte, masque les actions du glissement. [Fond du tableau (`inlineTable`) — remplacé.] */}
+        <View style={[styles.nameContent, geometry !== null ? { height: geometry.height } : null, inlineTable !== null ? styles.nameContentInline : null, inlineTable !== null && opened ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
+          {inlineTable !== null && !opened && !lifted ? <View pointerEvents="none" style={styles.mirrorCardName} /> : null}
           <Pressable
             onPress={movement === null ? undefined : () => kit.onOpenSheet(movement)}
             accessibilityRole="button"
@@ -933,7 +1080,7 @@ function NameRow({
       </SwipeActionsRow>
       {/* Recette iPhone du 16/11/2026 (Hermann, fmt-entree : « les lignes horizontales de séparation doivent faire toute la largeur ») :
           le trait est posé au-dessus du contenu de la ligne (fond opaque, qui le masquait côté nom). */}
-      <View style={styles.separator} pointerEvents="none" testID={`${testID}-separator`} />
+      {inlineTable === null ? <View style={styles.separator} pointerEvents="none" testID={`${testID}-separator`} /> : null}
       {/* [Popover d'unité et « (+ kg) » / « (− kg) » posés au-dessus de la ligne (recettes des 15 et 16/11/2026) — remplacés le 16/11/2026 :
           l'unité, le côté et la charge se règlent dans la modale des paramètres d'exécution.] */}
     </View>
@@ -1146,6 +1293,50 @@ const styles = StyleSheet.create({
   // D-681 (Figma `13685:1528`) : titre « Pause », 10 Regular bleu, aligné sur le nom, à la hauteur des pauses (ligne de 13).
   pauseTitle: { position: "absolute", left: BLOCK.nameLeft, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 13, color: valueFieldColors.editable },
   nameContent: { height: BLOCK.rowHeight, flexDirection: "row", backgroundColor: PANEL },
+  nameContentInline: { backgroundColor: "transparent" },
+  // D-720 : bloc en boucle — place du retour sous la dernière carte.
+  blockLoop: { paddingBottom: LOOP_RETURN_HEIGHT },
+  loopAxis: { position: "absolute", left: LOOP_AXIS_X, top: 22, bottom: LOOP_RETURN_HEIGHT / 2 + 6, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
+  loopReturn: {
+    position: "absolute",
+    left: LOOP_AXIS_X,
+    width: LOOP_STEM_X - LOOP_AXIS_X + LOOP_RAIL_WIDTH,
+    bottom: LOOP_RETURN_HEIGHT / 2 - 2,
+    height: LOOP_RETURN_HEIGHT / 2 + 6,
+    borderLeftWidth: LOOP_RAIL_WIDTH,
+    borderBottomWidth: LOOP_RAIL_WIDTH,
+    borderRightWidth: LOOP_RAIL_WIDTH,
+    borderColor: LOOP_RAIL_COLOR,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
+    borderTopWidth: 0,
+  },
+  loopArrow: { position: "absolute", width: 6, height: 6, borderColor: LOOP_RAIL_COLOR, borderRightWidth: LOOP_RAIL_WIDTH, borderBottomWidth: LOOP_RAIL_WIDTH },
+  loopArrowDown: { left: LOOP_AXIS_X - 2.25, bottom: LOOP_RETURN_HEIGHT / 2 + 6, transform: [{ rotate: "45deg" }] },
+  loopArrowUp: { left: LOOP_STEM_X - 2.25, bottom: LOOP_RETURN_HEIGHT - 2, transform: [{ rotate: "-135deg" }] },
+  // D-720 (Figma `15399:28306`) : carte miroir — rayon 12, dégradé argenté (fond uni de repli), à 6 des bords du cadre.
+  mirrorCard: {
+    position: "absolute",
+    left: MIRROR_CARD_INSET,
+    right: MIRROR_CARD_INSET,
+    borderRadius: 12,
+    backgroundColor: MIRROR_CARD_COLOR,
+    experimental_backgroundImage: MIRROR_CARD_GRADIENT,
+  },
+  mirrorCardName: {
+    position: "absolute",
+    top: MIRROR_CARD_GAP / 2,
+    bottom: MIRROR_CARD_GAP / 2,
+    left: MIRROR_CARD_INSET,
+    right: 0,
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+    backgroundColor: MIRROR_CARD_COLOR,
+  },
+  // D-720 (Figma `15399:28322`) : libellé de zone, Inter Medium 11 ; lien bleu, reste gris.
+  zoneLine: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "center" },
+  zoneLink: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, lineHeight: 15, color: valueFieldColors.editable },
+  zoneMuted: { flexShrink: 1, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, lineHeight: 15, color: HEAD },
   photo: { position: "absolute", top: 4, left: BLOCK.photoLeft, width: BLOCK.photo, height: BLOCK.photo, borderRadius: 8, overflow: "hidden" },
   photoFill: { width: BLOCK.photo, height: BLOCK.photo, borderRadius: 8 },
   photoEmpty: { backgroundColor: "#E6E8EE" },

@@ -133,7 +133,7 @@ import {
 } from "@/features/sessions/FormatTables";
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
-import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
+import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, ZoneLabelContext, type BlockRow, type RowKit, type SeriesAccess, type ZoneLabel } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
@@ -2453,6 +2453,36 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     );
   };
 
+  /**
+   * D-720 (spec « Composition — formats dans le rail » §2 ; Figma `15399:28322`, `14969:27214`, `15316:28139`) : libellé de zone de
+   * chaque bloc du format déplié en place, qui est le bouton d'ajout — « 1× · + Buy-in · 3 tours » (For time : nombre de tours propre du
+   * bloc), « + En boucle · <mode d'exécution> », AMRAP « + En boucle · Jusqu'à la fin des <durée> ». [« + Mouvements », « + Buy-in » —
+   * remplacés.] AMRAP : buy-in sans nombre de tours (non porté par les réponses du format).
+   */
+  const zoneLabelOf = (blockTestID: string): ZoneLabel | null => {
+    const tables = t().forTimeTable;
+    const roundsForms = strings.screens.composition.formatCard.rounds;
+    const rounds = (count: number) => (count === 1 ? roundsForms.one : roundsForms.other).replace("{count}", String(count));
+    switch (blockTestID) {
+      case "format-buy-in":
+      case "format-buy-out": {
+        const role = blockTestID === "format-buy-in" ? "BUY_IN" : "BUY_OUT";
+        return {
+          prefix: tables.zoneOnce,
+          title: role === "BUY_IN" ? tables.buyIn : tables.buyOut,
+          ...(model === "FOR_TIME" ? { suffix: rounds(forTimeBlockSeries(answers, role)) } : {}),
+        };
+      }
+      case "format-loop":
+      case "format-movements":
+        if (model === "AMRAP") {
+          return answers.durationSeconds !== undefined ? { title: tables.loop, loop: true, suffix: tables.zoneUntilEnd.replace("{duration}", formatPrimeDuration(answers.durationSeconds)) } : { title: tables.loop, loop: true };
+        }
+        return { title: tables.loop, loop: true, ...(showExecution ? { suffix: t().executions[execution], suffixLink: true } : {}) };
+      default:
+        return null;
+    }
+  };
   // D-720 : cadre des paramètres globaux (rendu inchangé), posé dans le tiroir global du format déplié en place.
   const globalPanel = parametersEmpty ? null : (
         // Hermann, 03/12/2026 (affichage) : « La couleur de fond de la zone des paramètres globaux du format doit être celle du format »
@@ -2609,7 +2639,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         <InlineOverlayPublisher setOverlay={inline.setOverlay} node={roundingCard} />
         {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
         <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
-          <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
+          <InlineFormatTintContext.Provider value={formatModelTint(model)}>
+            <ZoneLabelContext.Provider value={zoneLabelOf}>{summaryTables}</ZoneLabelContext.Provider>
+          </InlineFormatTintContext.Provider>
         </KeyboardAccessoryContext.Provider>
       </View>
     );

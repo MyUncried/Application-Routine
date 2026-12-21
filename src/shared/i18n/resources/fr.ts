@@ -788,6 +788,9 @@ export const fr = {
         buyIn: "Buy-in",
         loop: "En boucle",
         buyOut: "Buy-out",
+        // D-720 (Figma 14969:27214, 15316:28139) : libellé de zone du format déplié en place.
+        zoneOnce: "1×",
+        zoneUntilEnd: "Jusqu’à la fin des {duration}",
         add: "+ Ajouter",
         addSeries: "Ajouter une série",
         removeSeries: "Retirer une série",
