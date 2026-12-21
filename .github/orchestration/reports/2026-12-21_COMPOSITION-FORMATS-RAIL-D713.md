@@ -108,6 +108,10 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
 - **Cartes miroir** : chaque mouvement sur une carte arrondie au fond argenté (Figma `15399:28306`, `experimental_backgroundImage`
   natif de React Native), traits du tableau retirés, cadre du bloc sans liseré. Cases et gestes inchangés (cartes posées sous les lignes).
 - **Rail du bloc en boucle** : axe à gauche, flèche vers le bas, retour qui remonte sous la dernière carte (marge de 22).
+  Recette du 21/12 (Hermann : « Le rail n'est pas bien positionné », « Les flèches non plus et il manque l'espace de discontinuité
+  juste après les flèches ») : axe dans le prolongement du rail de la séance, retour à 33 de l'axe qui passe sous les cartes, U 4 sous
+  la dernière carte, flèches dans l'intervalle qui précède la dernière carte (pointes au haut de celle-ci), coupure du trait de 3 après
+  chaque pointe (Figma `15399:28303`). Classe A.
 
 ### Preuve PRESERVE (étape 1)
 

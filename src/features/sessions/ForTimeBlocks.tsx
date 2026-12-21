@@ -109,10 +109,17 @@ const MIRROR_CARD_GRADIENT = "linear-gradient(157.7deg, rgb(243, 244, 247) 0%, r
 const MIRROR_CARD_INSET = 6;
 const MIRROR_CARD_GAP = 4;
 /** D-720 (Figma `15399:28305`…) : rail du bloc en boucle — marge gauche, axe, montant du retour (sous la dernière carte). */
-const LOOP_RAIL_INSET = 22;
-const LOOP_AXIS_X = 14;
-const LOOP_STEM_X = 36;
+// Figma `15399:28303` : axe dans le prolongement du rail de la séance (x 27 de la carte, soit 21 dans le cadre du bloc), cartes à 4 de
+// l'axe, retour à 33 de l'axe, qui remonte sous les cartes.
+const LOOP_RAIL_INSET = 20;
+const LOOP_AXIS_X = 21;
+const LOOP_STEM_X = 54;
 const LOOP_RETURN_HEIGHT = 14;
+/** Bas du retour (U) au-dessus du bas du bloc : 4 sous la dernière carte (Figma : 3,5). */
+const LOOP_U_BOTTOM = 11;
+const LOOP_U_HEIGHT = 12;
+/** Coupure du trait juste après la pointe de chaque flèche (Figma « Masque — rail de retour (flèche) », axe repris 2 après la flèche). */
+const LOOP_ARROW_GAP = 3;
 const LOOP_RAIL_WIDTH = 1.5;
 const LOOP_RAIL_COLOR = "#7A7A80";
 
@@ -419,13 +426,33 @@ function useZoneLabel(testID: string): ZoneLabel | null {
  * gauche du cadre — axe du libellé jusqu'au bas des cartes, flèche vers le bas, puis retour qui remonte sous la dernière carte (flèche
  * vers le haut). Trait du rail de la Composition (1,5, #7A7A80). Dessin seul, sans toucher.
  */
-function LoopRail({ testID }: { readonly testID: string }) {
+function LoopRail({ testID, top }: { readonly testID: string; readonly top: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-rail`}>
-      <View style={styles.loopAxis} />
-      <View style={[styles.loopArrow, styles.loopArrowDown]} />
+      <View style={[styles.loopAxis, { top: top - 4 }]} testID={`${testID}-loop-axis`} />
+      {/* Retour : remonte sous les cartes (visible entre elles et sous le libellé). */}
+      <View style={[styles.loopStem, { top: top - 4 }]} />
       <View style={styles.loopReturn} />
-      <View style={[styles.loopArrow, styles.loopArrowUp]} />
+    </View>
+  );
+}
+
+/**
+ * D-720 (Figma « Flèche — rail de gauche (bas) » `15399:28382`, « Flèche — rail de retour (haut) » `15399:28385`, « Masque — rail de
+ * retour (flèche) » `15399:28384`) : flèches posées dans l'intervalle qui précède la dernière carte — vers le bas sur l'axe, vers le
+ * haut sur le retour, pointes au haut de la dernière carte —, puis coupure du trait juste après chaque pointe. Au-dessus des cartes.
+ */
+function LoopArrows({ color, boundary, testID }: { readonly color: string; readonly boundary: number; readonly testID: string }) {
+  const tip = boundary + 1;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-arrows`}>
+      {/* Axe : coupure sous la pointe, flèche vers le bas. */}
+      <View style={[styles.loopMask, { left: LOOP_AXIS_X - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />
+      <View style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5 }]} testID={`${testID}-loop-arrow-down`} />
+      {/* Retour : coupure au-dessus de la pointe (trait masqué dans l'intervalle), flèche vers le haut et sa tige jusqu'à la photo. */}
+      <View style={[styles.loopMask, { left: LOOP_STEM_X - 1, top: boundary - MIRROR_CARD_GAP / 2, height: tip - (boundary - MIRROR_CARD_GAP / 2) - 0.5, backgroundColor: color }]} testID={`${testID}-loop-gap-return`} />
+      <View style={[styles.loopTip, { top: tip + 1 }]} />
+      <View style={[styles.loopArrow, styles.loopArrowUp, { top: tip + 0.5 }]} testID={`${testID}-loop-arrow-up`} />
     </View>
   );
 }
@@ -713,7 +740,7 @@ export function SeriesBlock({
   return (
     <InlineBlockFrame color={inlineTable}>
     <View style={[styles.block, inlineTable ? styles.blockInline : null, loopInset > 0 ? styles.blockLoop : null]} testID={testID}>
-      {loopInset > 0 ? <LoopRail testID={testID} /> : null}
+      {loopInset > 0 ? <LoopRail testID={testID} top={BLOCK.headerHeight + 2 * tableHead.delta} /> : null}
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
@@ -802,6 +829,9 @@ export function SeriesBlock({
             </View>
           </>
         )}
+        {loopInset > 0 && inlineTable !== null && s === segments.length - 1 && segment.rows.length > 0 && !dragging ? (
+          <LoopArrows color={inlineTable} boundary={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item), 0)} testID={testID} />
+        ) : null}
       </View>
       <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
       </Fragment>
@@ -856,7 +886,7 @@ export function DimensionBlock({
   return (
     <InlineBlockFrame color={inlineTable}>
     <View style={[styles.block, inlineTable ? styles.blockInline : null, loopInset > 0 ? styles.blockLoop : null]} testID={testID}>
-      {loopInset > 0 ? <LoopRail testID={testID} /> : null}
+      {loopInset > 0 ? <LoopRail testID={testID} top={BLOCK.headerHeight + 2 * tableHead.delta} /> : null}
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
@@ -909,6 +939,9 @@ export function DimensionBlock({
             ); })}
           </View>
         )}
+        {loopInset > 0 && inlineTable !== null && s === segments.length - 1 && segment.rows.length > 0 && !dragging ? (
+          <LoopArrows color={inlineTable} boundary={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight} testID={testID} />
+        ) : null}
       </View>
       <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
       </Fragment>
@@ -1296,24 +1329,27 @@ const styles = StyleSheet.create({
   nameContentInline: { backgroundColor: "transparent" },
   // D-720 : bloc en boucle — place du retour sous la dernière carte.
   blockLoop: { paddingBottom: LOOP_RETURN_HEIGHT },
-  loopAxis: { position: "absolute", left: LOOP_AXIS_X, top: 22, bottom: LOOP_RETURN_HEIGHT / 2 + 6, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
+  loopAxis: { position: "absolute", left: LOOP_AXIS_X, bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
+  loopStem: { position: "absolute", left: LOOP_STEM_X, bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
   loopReturn: {
     position: "absolute",
     left: LOOP_AXIS_X,
     width: LOOP_STEM_X - LOOP_AXIS_X + LOOP_RAIL_WIDTH,
-    bottom: LOOP_RETURN_HEIGHT / 2 - 2,
-    height: LOOP_RETURN_HEIGHT / 2 + 6,
+    bottom: LOOP_U_BOTTOM,
+    height: LOOP_U_HEIGHT,
     borderLeftWidth: LOOP_RAIL_WIDTH,
     borderBottomWidth: LOOP_RAIL_WIDTH,
     borderRightWidth: LOOP_RAIL_WIDTH,
     borderColor: LOOP_RAIL_COLOR,
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
     borderTopWidth: 0,
   },
+  loopMask: { position: "absolute", width: LOOP_RAIL_WIDTH + 2 },
+  loopTip: { position: "absolute", left: LOOP_STEM_X, height: 3, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
   loopArrow: { position: "absolute", width: 6, height: 6, borderColor: LOOP_RAIL_COLOR, borderRightWidth: LOOP_RAIL_WIDTH, borderBottomWidth: LOOP_RAIL_WIDTH },
-  loopArrowDown: { left: LOOP_AXIS_X - 2.25, bottom: LOOP_RETURN_HEIGHT / 2 + 6, transform: [{ rotate: "45deg" }] },
-  loopArrowUp: { left: LOOP_STEM_X - 2.25, bottom: LOOP_RETURN_HEIGHT - 2, transform: [{ rotate: "-135deg" }] },
+  loopArrowDown: { left: LOOP_AXIS_X + LOOP_RAIL_WIDTH / 2 - 3, transform: [{ rotate: "45deg" }] },
+  loopArrowUp: { left: LOOP_STEM_X + LOOP_RAIL_WIDTH / 2 - 3, transform: [{ rotate: "-135deg" }] },
   // D-720 (Figma `15399:28306`) : carte miroir — rayon 12, dégradé argenté (fond uni de repli), à 6 des bords du cadre.
   mirrorCard: {
     position: "absolute",
