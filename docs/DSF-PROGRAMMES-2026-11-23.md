@@ -60,3 +60,11 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque 
 - **Ligne « Suivi de la douleur »** : dans la carte de création et la modale des dates, juste avant « Thème de couleurs » ; retirée de l'écran du programme.
 - **Date de fin** : ligne « Date de fin » ; devant la date, cadenas bleu touchable (ouvert = libre, fermé = fixe), gris et non modifiable en Objectif date ; plus de ligne « Date de fin fixe ».
 - Registre : chapitre 07, points « Suivi de la douleur » et « Date de fin libre ou fixe ».
+
+## Complément — répétition et jours par palier (21/12/2026, D-713)
+
+- Fenêtre Paliers : section « Planification » (Répétition, Jours) en tête du tableau ; case Répétition → clavier numérique avec bouton d'unité (jours, semaines) ; case Jours → ligne de pastilles L M M J V S D sous le tableau.
+- Jours dans la case : lettres collées (Ma, Me) → plages « L-MeV » → nombre « 4 j » ; « Tous » pour sept jours.
+- « Paliers déclenchés » et « Déclenchement » dans un cadre séparé sous le tableau.
+- Accès direct depuis la ligne « Paliers » de la carte de la routine (PROG 18) ; pas de tiroir.
+- Figma : PROG 14 (13973:25338), PROG 14c Cycles avec allègement (15491:28371).
