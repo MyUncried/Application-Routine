@@ -33,11 +33,22 @@ export const TEXT_TERTIARY = "#7A7A80";
 export const RAIL_WIDTH = Math.max(1, Math.floor(1.5 * PixelRatio.get())) / PixelRatio.get();
 export const RAIL_COLOR = TEXT_TERTIARY;
 /**
- * D-720 (Hermann, 21/12 : « Les rails ne sont pas alignés l'épaisseur n'est pas la même ») : centre du rail de la séance mesuré depuis
- * le bord INTÉRIEUR de la carte de format qui l'héberge (28 du bord extérieur, moins le liseré de la carte). Le rail qui traverse la
- * carte et celui de la boucle se placent ainsi au même point que le rail de la séance — même abscisse exacte, donc même rendu du trait.
+ * Position ramenée sur la grille des pixels de l'écran, arrondie comme la mise en page (moitié vers le haut). La mise en page arrondit
+ * la position de chaque vue par rapport à son parent : un décalage d'une fraction de pixel (liseré de 0,5 d'une carte) se reporte ainsi
+ * sur tout ce qu'elle contient. Hermann, 21/12 : « le rail vertical est décalé » (1 px de plus dans la carte de format que dehors).
  */
-export const CardRailXContext = createContext(28);
+export function snapToPixel(value: number): number {
+  const scale = PixelRatio.get();
+  return Math.round(value * scale) / scale;
+}
+/** Bord gauche du rail de la séance, depuis le bord extérieur de la carte : centre à 28 (illustration de 48 à 4 du bord). */
+export const RAIL_LEFT_IN_CARD = snapToPixel(28 - RAIL_WIDTH / 2);
+/**
+ * D-720 (Hermann, 21/12 : « Les rails ne sont pas alignés l'épaisseur n'est pas la même », puis « le rail vertical est décalé ») : bord
+ * gauche du rail de la séance mesuré depuis le bord INTÉRIEUR de la carte de format qui l'héberge (liseré déduit tel que la mise en page
+ * l'arrondit). Le rail qui traverse la carte et l'axe de la boucle s'y placent : mêmes pixels que le rail de la séance.
+ */
+export const CardRailXContext = createContext(RAIL_LEFT_IN_CARD);
 
 /**
  * Anneau (Figma `9819:19909`, `9819:20017`, `9819:20052`) : cercle de 10 à fond blanc, contour

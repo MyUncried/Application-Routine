@@ -613,7 +613,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-720 §2 : tiroir global du format déplié en place (même tiroir que la carte, `useCircuitCardsReveal`).
   const globalDrawerOpen = inline === undefined || inline.globalOpen !== false;
   const globalDrawer = useCircuitCardsReveal(!globalDrawerOpen, 0, 0, true, undefined, true);
-  // D-720 : centre du rail de la séance depuis le bord intérieur de la carte (le contenu déplié en part).
+  // D-720 : bord gauche du rail de la séance depuis le bord intérieur de la carte (le contenu déplié en part).
   const inlineRailX = useContext(CardRailXContext);
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
@@ -2642,7 +2642,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         <InlineOverlayPublisher setOverlay={inline.setOverlay} node={roundingCard} />
         {/* Hermann, 21/12 (D-720) : rail de la séance prolongé depuis l'illustration jusqu'au bas de la carte, sous les cadres (visible
             entre eux) ; la boucle pose son propre axe dessus, au même alignement. */}
-        <View pointerEvents="none" style={[styles.inlineRail, { left: inlineRailX - RAIL_WIDTH / 2 }]} testID="format-inline-rail" />
+        <View pointerEvents="none" style={[styles.inlineRail, { left: inlineRailX }]} testID="format-inline-rail" />
         {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
         <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
           <InlineFormatTintContext.Provider value={formatModelTint(model)}>
