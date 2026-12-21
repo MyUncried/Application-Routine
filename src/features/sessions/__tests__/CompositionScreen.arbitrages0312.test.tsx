@@ -326,7 +326,7 @@ describe("D-642 — formats dépliés en place (Hermann, 03/12/2026 : « Non fai
     const card = screen.getByTestId("composition-layout-circuit-ct-format-card", hidden);
     expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-thumbnail", hidden)).toBeTruthy();
     expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-title", hidden).props.children).toBe("Tabata");
-    // D-713 (20/12/2026) : pastilles sous le nom. [Résumé « 8 tours · … · 2 mouvements » — remplacé.]
+    // D-720 (20/12/2026) : pastilles sous le nom. [Résumé « 8 tours · … · 2 mouvements » — remplacé.]
     expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-chips", hidden)).toBeTruthy();
     expect(screen.queryByTestId("composition-exercise-row-t1", hidden)).toBeNull();
     expect(screen.queryByTestId("composition-layout-circuit-ct-header-counter-nature-line", hidden)).toBeNull();
@@ -435,9 +435,9 @@ describe("Écart 3 (03/12/2026, Figma 13531:24738) — barre de déroulé d'un e
   });
 });
 
-// D-713 (Hermann, 20/12/2026) : la durée s'affiche en noir sur la surface Réglages ; le réglage s'édite en tête du tiroir global.
+// D-720 (Hermann, 20/12/2026) : la durée s'affiche en noir sur la surface Réglages ; le réglage s'édite en tête du tiroir global.
 // [Écart 4 du 03/12/2026 — durée en bleu modifiable sur la carte — remplacé.]
-describe("D-713 — durée du format sur la surface Réglages, réglage dans le tiroir global", () => {
+describe("D-720 — durée du format sur la surface Réglages, réglage dans le tiroir global", () => {
   it("AMRAP : la surface déplie la carte et ouvre le tiroir global ; la durée s'y règle par la saisie en place existante", async () => {
     await renderComposition(
       draftOf(

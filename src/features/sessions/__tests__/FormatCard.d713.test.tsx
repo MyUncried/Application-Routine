@@ -8,7 +8,7 @@ import { FormatCard, formatCardChips } from "@/features/sessions/FormatCard";
 import { formatModelTint } from "@/features/sessions/FormatsWindow";
 
 /**
- * D-713 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) — en-tête de la carte de format : pastilles sous le nom,
+ * D-720 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) — en-tête de la carte de format : pastilles sous le nom,
  * durée en noir sur la surface Réglages (teinte du format, signe dans un carré de 24) ; l'appui sur la carte la déplie ou la replie,
  * rien d'autre ; la surface ouvre et ferme le tiroir global (repliée : déplie et ouvre, logique portée par la Composition).
  */
@@ -23,7 +23,7 @@ const base = {
   testID: "card",
 };
 
-describe("FormatCard — en-tête D-713", () => {
+describe("FormatCard — en-tête D-720", () => {
   it("pastilles sous le nom, sans résumé texte", () => {
     render(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} />);
     expect(screen.queryByTestId("card-summary")).toBeNull();
@@ -69,7 +69,7 @@ describe("FormatCard — en-tête D-713", () => {
 const circuit = (overrides: Partial<StructureCircuit<SessionDraftExercise>>): StructureCircuit<SessionDraftExercise> =>
   ({ id: "c", repeatCount: 1, nature: "TOURS", exercises: [], ...overrides }) as StructureCircuit<SessionDraftExercise>;
 
-describe("formatCardChips — D-713 §2", () => {
+describe("formatCardChips — D-720 §2", () => {
   it("AMRAP : aucune pastille (Figma 14969:27214)", () => {
     expect(formatCardChips("AMRAP", circuit({ repeatCount: 1 }))).toEqual([]);
   });

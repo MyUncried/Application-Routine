@@ -936,7 +936,7 @@ export const fr = {
         buyIn: "Buy-in {prescription} + {movements}",
         expandHint: "Déplie le format dans la liste",
         collapseHint: "Replie le format",
-        // D-713 (Hermann, 20/12/2026 ; Figma 15399:28277, 15470:28336, 15464:28331) : pastilles et surface Réglages de la carte.
+        // D-720 (Hermann, 20/12/2026 ; Figma 15399:28277, 15470:28336, 15464:28331) : pastilles et surface Réglages de la carte.
         intervalPause: "{work} / {pause}",
         repetitions: "{count} rép.",
         every: "Toutes les {interval}",

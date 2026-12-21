@@ -155,7 +155,7 @@ async function openInComposition(draft: SessionDraft, cardId: string) {
     </TestSafeAreaProvider>,
   );
   await act(async () => undefined);
-  // D-713 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+  // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
   await act(async () => undefined);
 }

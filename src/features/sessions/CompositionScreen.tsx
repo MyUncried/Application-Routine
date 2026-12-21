@@ -2970,7 +2970,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     }, [updateDraft]),
   );
   /**
-   * D-713 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) : tiroir des paramètres globaux de chaque format déplié,
+   * D-720 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) : tiroir des paramètres globaux de chaque format déplié,
    * ouvert et fermé par la surface Réglages ; « carte repliée, elle déplie et ouvre ». L'appui sur la carte la déplie ou la replie, rien
    * d'autre (dépliée par la carte : tiroir global fermé). Un format posé depuis la fenêtre Formats s'ouvre avec son tiroir global.
    */
@@ -3015,7 +3015,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     );
   };
   /**
-   * D-713 §3 (« For time, AMRAP, EMOM : paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun »…) ») : le
+   * D-720 §3 (« For time, AMRAP, EMOM : paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun »…) ») : le
    * réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour), qui s'éditait sur la carte, s'édite
    * en tête du tiroir global — même réglage, même case de saisie en place. [Valeur bleue sur la carte (écart 4 du 03/12/2026) — remplacé.]
    */
@@ -9176,9 +9176,9 @@ type LayoutRenderContext = {
   readonly circuitRecoveryEditor: (circuitId: string) => React.ReactNode | undefined;
   /** D-642 (Hermann, 03/12/2026) : déplie / replie en place le format du Circuit `circuitId` (Circuit issu d'un format). */
   readonly onToggleFormat: (circuitId: string) => void;
-  /** D-713 §2 : surface Réglages de la carte de format — ouvre / ferme son tiroir global (repliée : déplie et ouvre). */
+  /** D-720 §2 : surface Réglages de la carte de format — ouvre / ferme son tiroir global (repliée : déplie et ouvre). */
   readonly onToggleFormatSettings: (circuitId: string) => void;
-  /** D-713 : tiroir global du format `circuitId` ouvert. */
+  /** D-720 : tiroir global du format `circuitId` ouvert. */
   readonly formatSettingsOpen: (circuitId: string) => boolean;
   /** D-642 : format déplié en place du Circuit `circuitId`, s'il l'est (`undefined` sinon). */
   readonly inlineFormatFor: (circuitId: string) => React.ReactNode | undefined;

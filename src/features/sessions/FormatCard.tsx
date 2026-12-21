@@ -58,7 +58,7 @@ export function formatCardSummary(model: FormatModelKey, circuit: StructureCircu
 }
 
 /**
- * D-713 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2 ; Figma « Format Tabata — paramètres globaux (tiroir) »
+ * D-720 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2 ; Figma « Format Tabata — paramètres globaux (tiroir) »
  * `15399:28277`, « For time — paramètres globaux » `15316:28139`, « Format Renforcement » `15470:28336`, « Death by » `15464:28331`,
  * « Superset » `15470:28070`) — pastilles sous le nom : séries ou tours, intervalle et pause (« 20″ / 10″ »), objectif du Renforcement
  * (« 15 rép. »), intervalle du Death by (« Toutes les 1′00″ »). Lues dans l'état reconstruit par « Modifier le format » ; aucune pastille
@@ -102,7 +102,7 @@ export function formatCardChips(model: FormatModelKey, circuit: StructureCircuit
   }
 }
 
-/** D-713 §2 : durée sur deux lignes, plus petite, pour « Sans limite » et « À l'échec ». */
+/** D-720 §2 : durée sur deux lignes, plus petite, pour « Sans limite » et « À l'échec ». */
 function twoLineDuration(text: string): boolean {
   return text === strings.screens.composition.carrier.noLimit || /[ée]chec|failure/i.test(text);
 }
@@ -135,10 +135,10 @@ export function FormatCard({
    * existante (`editor`), branchée sur le même réglage que la carte dépliée. Absente : durée calculée, en noir.
    */
   readonly setting?: { readonly text: string; readonly onPress: () => void; readonly editor?: ReactNode; readonly accessibilityLabel?: string };
-  /** D-713 §2 : pastilles sous le nom (`formatCardChips`) ; le résumé texte ne sert plus qu'à VoiceOver. */
+  /** D-720 §2 : pastilles sous le nom (`formatCardChips`) ; le résumé texte ne sert plus qu'à VoiceOver. */
   readonly chips?: readonly string[];
   /**
-   * D-713 §2 (« La surface Réglages ouvre et ferme le tiroir global ; carte repliée, elle déplie et ouvre ») : surface de la couleur du
+   * D-720 §2 (« La surface Réglages ouvre et ferme le tiroir global ; carte repliée, elle déplie et ouvre ») : surface de la couleur du
    * format derrière la durée, portant le signe Réglages. Présente : la durée (ou la valeur du réglage de durée, `setting.text`) s'y
    * affiche en noir et la valeur ne s'édite plus sur la carte (elle s'édite dans le tiroir global). [Durée réglable en bleu sur la
    * carte, case de saisie en place (écart 4 du 03/12/2026) — remplacé.]
@@ -289,7 +289,7 @@ export function FormatCard({
 }
 
 /**
- * D-713 §2 (Figma « Bouton — Réglages du format (surface derrière la durée) » `15453:28342`) : surface arrondie (12) de la teinte du
+ * D-720 §2 (Figma « Bouton — Réglages du format (surface derrière la durée) » `15453:28342`) : surface arrondie (12) de la teinte du
  * format (`tint`), signe Réglages dans un carré de 24 (rayon 8, jeton `params`, icône « faders » de 16 déjà utilisée par le guidage
  * sonore), durée en noir gras ; « Sans limite » et « À l'échec » sur deux lignes, plus petites. Bouton propre : son appui ne remonte pas
  * à la carte (appui de la carte = déplier / replier, rien d'autre).
@@ -334,7 +334,7 @@ function SettingsSurface({
 }
 
 /**
- * D-713 §3 : réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour) en tête du tiroir global —
+ * D-720 §3 : réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour) en tête du tiroir global —
  * libellé à gauche, valeur bleue modifiable à droite par la case de saisie en place existante (`editor`) ; dépassement EMOM en rouge.
  * Présentation provisoire en ligne : le gabarit en cadres de 173 × 76 relève du tiroir global (étape 2).
  */
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   noLimit: {
     textAlign: "right",
   },
-  // D-713 (Figma `15399:28323`) : pastille — fond #E3E8EC, rayon 10, marges 8 × 2, Inter 11 #3F434F ; écart de 6 entre pastilles.
+  // D-720 (Figma `15399:28323`) : pastille — fond #E3E8EC, rayon 10, marges 8 × 2, Inter 11 #3F434F ; écart de 6 entre pastilles.
   chips: {
     flexDirection: "row",
     gap: 6,
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     color: "#3F434F",
   },
-  // D-713 (Figma `15453:28342`) : surface Réglages, hauteur 32, rayon 12, signe à 4 du bord, durée à 8 du signe et 10 du bord droit.
+  // D-720 (Figma `15453:28342`) : surface Réglages, hauteur 32, rayon 12, signe à 4 du bord, durée à 8 du signe et 10 du bord droit.
   settingsSurface: {
     flexDirection: "row",
     alignItems: "center",

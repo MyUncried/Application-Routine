@@ -133,7 +133,7 @@ async function openFormat(key: FormatModelKey): Promise<string> {
     </TestSafeAreaProvider>,
   );
   await act(async () => undefined);
-  // D-713 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+  // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
   await act(async () => undefined);
   return cardId;
@@ -183,7 +183,7 @@ describe("Écran 14 — Format Superset déplié (13705:25289)", () => {
 describe("Écran 15 — Format Progression déplié, séries variables / identiques (13844:24930 / 13844:25132)", () => {
   it("carte : « 3 séries · 2 mouvements » ; tableau Variables : « Série » | Répétitions | Charge | Pause, lignes « Série n » sans poignée", async () => {
     const cardId = await openFormat("PROGRESSION");
-    // D-713 (20/12/2026) : pastilles sous le nom. [Résumé « 3 séries · 2 mouvements » — remplacé.]
+    // D-720 (20/12/2026) : pastilles sous le nom. [Résumé « 3 séries · 2 mouvements » — remplacé.]
     expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-chip-0`, hidden).props.children.props.children).toBe("3 séries");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
@@ -217,9 +217,9 @@ describe("Écran 11 — Format For time déplié (13677:24309)", () => {
       </TestSafeAreaProvider>,
     );
     await act(async () => undefined);
-    // D-713 (20/12/2026, Figma For time 15316:28139) : pastille « 3 tours ». [Résumé « Buy-in · 3 tours · 2 mouvements » — remplacé.]
+    // D-720 (20/12/2026, Figma For time 15316:28139) : pastille « 3 tours ». [Résumé « Buy-in · 3 tours · 2 mouvements » — remplacé.]
     expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-chip-0`, hidden).props.children.props.children).toBe("3 tours");
-    // D-713 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+    // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
     await act(async () => undefined);
     expect(textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text)).toContain("Temps limite (optionnel)");
