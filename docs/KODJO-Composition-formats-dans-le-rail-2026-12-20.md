@@ -39,7 +39,7 @@ La « Pause entre les séries » du Renforcement n'existe qu'au niveau du mouvem
 
 ## 4. Paramètres d'un mouvement : tiroir
 
-Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-dessus des cadres, sauf Tabata, 30/30 et HIIT (durée imposée). Cadres de 152 × 76 sur deux colonnes ; **rangée Charge | Par côté commune à tous les formats, Cadence toujours en bas à droite.**
+Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-dessus des cadres, sauf Tabata, 30/30 et HIIT (durée imposée). Ordre fixe : les segments ne sont pas réordonnés selon l'option choisie (Hermann, 21/12/2026 : « Non » à la question « réordonner pour que l'option choisie soit toujours à droite ? ») ; l'ordre « Distance | Répétitions | Durée » de l'écran Figma de l'exercice libre n'est pas suivi. Cadres de 152 × 76 sur deux colonnes ; **rangée Charge | Par côté commune à tous les formats, Cadence toujours en bas à droite.**
 
 | Format | Rangée 1 | Rangée 2 | Rangée 3 |
 |---|---|---|---|
@@ -52,6 +52,7 @@ Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-de
 
 - **Résultat mesuré** (Durée) : sélecteur « Aucune | Nombre de répétitions | Distance parcourue » et bouton GPS ; sur Tabata, 30/30 et HIIT il porte l'objectif de répétitions facultatif et le résultat saisi après l'exécution.
 - **Superset, tours variables** : le lien « + Personnaliser chaque tour » ouvre un tableau Tour | Objectif | Charge | Pause (valeurs par tour, « Égaliser » dans les cadres) ; « Regrouper les tours » revient aux valeurs identiques.
+- **Pause entre les côtés** (oubli signalé par Hermann le 21/12/2026 : « On a oublié le champ « pause entre les côtés » ») : le champ existant est repris dans le tiroir du mouvement, avec sa condition d'affichage actuelle (mouvement de chaque côté ; absent au For time et à l'EMOM en Répétitions, valeur conservée). Emplacement : À clarifier (proposition : cadre sous la rangée Charge | Par côté, à gauche).
 - Valeurs identiques en cadres, différentes en tableau ; option activée gris foncé, texte bleu ; fond du tableau blanc.
 
 ## 5. Récupération
@@ -60,7 +61,8 @@ La récupération après un exercice, un format ou un circuit quitte les paramè
 
 ## 6. À clarifier
 
-- Affichage de « Récupération entre les mouvements » quand « Mouvements exécutés » n'est pas « À la suite » : grisée ou masquée.
+- [Affichage de « Récupération entre les mouvements » quand « Mouvements exécutés » n'est pas « À la suite » : grisée ou masquée — tranché le 21/12/2026, Hermann : « Cette récupération n'est valable que dans l'option « à la suite », sinon elle est grisée » : **grisée**.]
+- Emplacement de « Pause entre les côtés » dans le tiroir du mouvement (§4).
 
 ## 7. Hors périmètre
 

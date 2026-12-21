@@ -4152,5 +4152,6 @@ Demande de Hermann du 20/12/2026, complétée jusqu'au 21/12/2026 : améliorer l
 - Termes : « Mouvements exécutés », « Récupération entre les mouvements » (À la suite), « Pause entre les séries », « Récupération après le tour » (Superset), « Résultat mesuré ».
 - Superset : tours identiques ou variables (tableau Tour | Objectif | Charge | Pause).
 - La récupération après un exercice, un format ou un circuit quitte les paramètres ; elle sera réintégrée dans le « + » de la composition. Les valeurs enregistrées et leur effet sont conservés d'ici là.
+- Compléments du 21/12/2026 (Hermann) : choix du mode à ordre fixe, Répétitions à droite (« Non » au réordonnancement) ; « Récupération entre les mouvements » grisée hors « À la suite » (« Cette récupération n'est valable que dans l'option « à la suite », sinon elle est grisée ») ; « Pause entre les côtés » reprise dans le tiroir du mouvement (« On a oublié le champ « pause entre les côtés » »), condition d'affichage existante, emplacement à clarifier.
 
 Classe B, cible de conception. Pas de modification du code.
