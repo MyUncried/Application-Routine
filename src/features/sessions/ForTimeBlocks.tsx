@@ -110,6 +110,8 @@ const MIRROR_CARD_COLOR = "#F7F8FA";
 const MIRROR_CARD_GRADIENT = "linear-gradient(157.7deg, rgb(243, 244, 247) 0%, rgb(251, 251, 252) 37.5%, rgb(247, 248, 250) 50%, rgb(241, 243, 246) 83.333%)";
 const MIRROR_CARD_INSET = 6;
 const MIRROR_CARD_GAP = 4;
+/** Hermann, 21/12 : « Éloigne de 4px les deux cartes de la boucle » — espace ajouté entre deux lignes du bloc en boucle déplié en place. */
+const LOOP_CARD_SPACING = 4;
 /** D-720 (Figma `15399:28305`…) : rail du bloc en boucle — marge gauche, axe, montant du retour (sous la dernière carte). */
 // Figma `15399:28303` ; Hermann, 21/12 : « Le rail de la boucle n'est pas aligné avec celui qui part du compte à rebours, ce sont les
 // mêmes, même alignement, même couleur, même épaisseur » — axe sur l'axe du rail de la séance (centre de l'illustration du format, 28 du
@@ -231,7 +233,8 @@ const ROW_LONG_PRESS_MS = 500;
  * comme les anciennes cartes de mouvement) : la ligne portée suit le doigt, les lignes franchies se décalent d'une hauteur de ligne ;
  * au relâchement, la ligne prend sa nouvelle place dans son bloc (sans en sortir).
  */
-function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string) {
+function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string, spacing = 0) {
+  const rowStep = BLOCK.rowHeight + spacing;
   const [drag, setDrag] = useState<{ readonly from: number; readonly dy: number } | null>(null);
   // Valeur courante du geste, lue par les rappels du geste natif (jamais pendant le rendu).
   const dragRef = useRef<{ readonly from: number; readonly dy: number } | null>(null);
@@ -240,7 +243,7 @@ function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string) {
     setDrag(next);
   };
   const targetOf = (current: { readonly from: number; readonly dy: number }) =>
-    Math.max(0, Math.min(rows.length - 1, current.from + Math.round(current.dy / BLOCK.rowHeight)));
+    Math.max(0, Math.min(rows.length - 1, current.from + Math.round(current.dy / rowStep)));
   const enabled = kit.onReorder !== undefined && rows.length > 1;
   const gesture = (local: number) =>
     Gesture.Pan()
@@ -273,8 +276,8 @@ function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string) {
     if (drag === null) return 0;
     if (local === drag.from) return drag.dy;
     const to = targetOf(drag);
-    if (local > drag.from && local <= to) return -BLOCK.rowHeight;
-    if (local < drag.from && local >= to) return BLOCK.rowHeight;
+    if (local > drag.from && local <= to) return -rowStep;
+    if (local < drag.from && local >= to) return rowStep;
     return 0;
   };
   /**
@@ -485,6 +488,9 @@ function LoopRail({ testID, top }: { readonly testID: string; readonly top: numb
       </View>
       <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: symbolTop + LOOP_SYMBOL + LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis`} />
       <View style={[styles.loopReturn, { left: LOOP_AXIS_X + dx, width: LOOP_STEM_X - LOOP_AXIS_X - dx + LOOP_RAIL_WIDTH }]} testID={`${testID}-loop-return`} />
+      {/* Hermann, 21/12 : « Le rail en dehors de la boucle doit remonter sur l'autre rail, en respectant l'espace de séparation à la
+          jointure » — rail de la séance repris sous le U, à 3 de son bas (Figma « Rail — format (bas) »), jusqu'au bas du cadre. */}
+      <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: undefined, bottom: 0, height: LOOP_U_BOTTOM - LOOP_ARROW_GAP }]} testID={`${testID}-loop-rail-out`} />
     </View>
   );
 }
@@ -503,9 +509,12 @@ function LoopArrows({
   heights,
   last,
   openedAfter,
+  spacing,
   testID,
 }: {
   readonly color: string;
+  /** Espace entre deux lignes. */
+  readonly spacing: number;
   /** Hauteur de l'en-tête (première tranche du bloc) ; `null` pour une tranche suivante. */
   readonly header: number | null;
   readonly heights: readonly number[];
@@ -517,7 +526,7 @@ function LoopArrows({
 }) {
   const dx = useLoopAxisShift();
   const tops: number[] = [];
-  heights.reduce((y, height) => (tops.push(y), y + height), header ?? 0);
+  heights.reduce((y, height) => (tops.push(y), y + height + spacing), header ?? 0);
   const n = heights.length;
   // Hermann, 21/12 : « le rail doit toucher le gabarit des photos » — bords des photos sur la grille des pixels, comme la mise en page.
   const photoTop = (at: number) => snapToPixel(tops[at]! + 4);
@@ -581,9 +590,12 @@ function MirrorCardFills({
   skipLast,
   hidden,
   left = 0,
+  spacing = 0,
   testID,
 }: {
   readonly inlineTable: string | null;
+  /** Espace entre deux lignes (bloc en boucle). */
+  readonly spacing?: number;
   /** Retrait gauche supplémentaire (bloc en boucle : marge du rail). */
   readonly left?: number;
   readonly top: number;
@@ -598,7 +610,7 @@ function MirrorCardFills({
     <>
       {heights.map((height, at) => {
         const rowTop = y;
-        y += height;
+        y += height + spacing;
         if (skipLast && at === heights.length - 1) return null;
         return <View key={at} pointerEvents="none" style={[styles.mirrorCard, { left: MIRROR_CARD_INSET + left, top: rowTop + MIRROR_CARD_GAP / 2, height: height - MIRROR_CARD_GAP }]} testID={`${testID}-mirror-${at}`} />;
       })}
@@ -708,7 +720,9 @@ function BlockHeader({
             testID={`${testID}-link`}
           >
             <Text style={[styles.zoneLink, addDisabled ? styles.addDisabled : null]} testID={`${testID}-title`}>
-              {`+ ${zone.title}${zone.suffix !== undefined && zone.suffixLink === true ? ` · ${zone.suffix}` : ""}`}
+              {`+ ${zone.title}`}
+              {/* Hermann, 21/12 : « Écrit le texte "A la suite" de la boucle de la couleur des titres de colonne » — reste dans le lien. */}
+              {zone.suffix !== undefined && zone.suffixLink === true ? <Text style={styles.zoneHeadColor}>{` · ${zone.suffix}`}</Text> : null}
             </Text>
           </Pressable>
           {zone.suffix !== undefined && zone.suffixLink !== true ? (
@@ -797,9 +811,11 @@ export function SeriesBlock({
   const tableHead = useTableHeader();
   const inlineTable = useContext(InlineTableContext);
   const empty = rows.length === 0;
-  const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   // D-720 : bloc en boucle du format déplié en place — marge gauche du rail, rail et retour.
   const loopInset = useZoneLabel(testID)?.loop === true ? LOOP_RAIL_INSET : 0;
+  const cardSpacing = loopInset > 0 && inlineTable !== null ? LOOP_CARD_SPACING : 0;
+  const spaced = (at: number) => (at > 0 && cardSpacing > 0 ? { marginTop: cardSpacing } : null);
+  const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID, cardSpacing);
   const columns = Array.from({ length: count }, (_, at) => at);
   const width = TABLE_LAYOUT.columnWidth;
   const step = width + TABLE_LAYOUT.columnGap;
@@ -858,7 +874,7 @@ export function SeriesBlock({
         <OpenedRowFill
           inlineTable={inlineTable}
           opened={segment.after !== null && segment.rows.length > 0}
-          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item), 0)}
+          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item) + cardSpacing, 0)}
           height={segment.rows.length > 0 ? heightOf(segment.rows[segment.rows.length - 1]!.item) : BLOCK.rowHeight}
         />
         <MirrorCardFills
@@ -868,6 +884,7 @@ export function SeriesBlock({
           skipLast={segment.after !== null}
           hidden={dragging}
           left={loopInset}
+          spacing={cardSpacing}
           testID={`${testID}-${s}`}
         />
         {/* Noms : en-tête (titre, « + Ajouter ») puis photo, nom et ligne des paramètres de chaque ligne. */}
@@ -875,7 +892,7 @@ export function SeriesBlock({
           {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
-              <View style={moved(local)}>
+              <View style={[spaced(at), moved(local)]}>
                 <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} opened={segment.after !== null && at === segment.rows.length - 1} geometry={geometryOf(item)} pauseShown={access.pause?.shown(item.values) === true && kit.mode(item) !== undefined} />
               </View>
             </GestureDetector>
@@ -910,7 +927,7 @@ export function SeriesBlock({
                 </View>
                 ) : null}
                 {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
-                  <View key={item.exercise.id} style={[styles.valueLine, { height: heightOf(item) }, moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
+                  <View key={item.exercise.id} style={[styles.valueLine, { height: heightOf(item) }, spaced(at), moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
                     {inlineTable === null ? <View style={styles.separator} pointerEvents="none" /> : null}
                     <PauseRule geometry={geometryOf(item)} />
                     {columns.map((at) => (
@@ -932,7 +949,7 @@ export function SeriesBlock({
               </View>
               ) : null}
               {segment.rows.map(({ item }, at) => (
-                <View key={item.exercise.id} style={[styles.gutterLine, { height: heightOf(item) }, moved(segment.from + at)]}>
+                <View key={item.exercise.id} style={[styles.gutterLine, { height: heightOf(item) }, spaced(at), moved(segment.from + at)]}>
                   {inlineTable === null ? <View style={styles.separator} pointerEvents="none" /> : null}
                   <PauseRule geometry={geometryOf(item)} />
                 </View>
@@ -941,7 +958,7 @@ export function SeriesBlock({
           </>
         )}
         {loopInset > 0 && inlineTable !== null && segment.rows.length > 0 && !dragging ? (
-          <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(({ item }) => heightOf(item))} last={s === segments.length - 1} openedAfter={segment.after !== null} testID={testID} />
+          <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(({ item }) => heightOf(item))} last={s === segments.length - 1} openedAfter={segment.after !== null} spacing={cardSpacing} testID={testID} />
         ) : null}
       </View>
       <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
@@ -990,9 +1007,11 @@ export function DimensionBlock({
   const tableHead = useTableHeader();
   const inlineTable = useContext(InlineTableContext);
   const empty = rows.length === 0;
-  const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   // D-720 : bloc en boucle du format déplié en place — marge gauche du rail, rail et retour.
   const loopInset = useZoneLabel(testID)?.loop === true ? LOOP_RAIL_INSET : 0;
+  const cardSpacing = loopInset > 0 && inlineTable !== null ? LOOP_CARD_SPACING : 0;
+  const spaced = (at: number) => (at > 0 && cardSpacing > 0 ? { marginTop: cardSpacing } : null);
+  const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID, cardSpacing);
   const segments = rowSegments(rows, kit);
   return (
     <InlineBlockFrame color={inlineTable}>
@@ -1004,7 +1023,7 @@ export function DimensionBlock({
         <OpenedRowFill
           inlineTable={inlineTable}
           opened={segment.after !== null && segment.rows.length > 0}
-          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight}
+          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * (BLOCK.rowHeight + cardSpacing)}
         />
         <MirrorCardFills
           inlineTable={inlineTable}
@@ -1013,13 +1032,14 @@ export function DimensionBlock({
           skipLast={segment.after !== null}
           hidden={dragging}
           left={loopInset}
+          spacing={cardSpacing}
           testID={`${testID}-${s}`}
         />
         <View style={[styles.names, loopInset > 0 ? { paddingLeft: loopInset } : null]}>
           {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
-              <View style={moved(local)}>
+              <View style={[spaced(at), moved(local)]}>
                 <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} opened={segment.after !== null && at === segment.rows.length - 1} />
               </View>
             </GestureDetector>
@@ -1039,7 +1059,7 @@ export function DimensionBlock({
             </View>
             ) : null}
             {segment.rows.map((row, at) => { const local = segment.from + at; return (
-              <View key={row.item.exercise.id} style={[styles.valueLine, moved(local, styles.liftedWide)]} testID={`${kit.rowTestID(row.index)}-values`}>
+              <View key={row.item.exercise.id} style={[styles.valueLine, spaced(at), moved(local, styles.liftedWide)]} testID={`${kit.rowTestID(row.index)}-values`}>
                 {inlineTable === null ? <View style={[styles.separator, styles.separatorWide]} pointerEvents="none" /> : null}
                 {columns(row).map((node, at) => (
                   <View key={at} style={styles.column} pointerEvents="box-none">
@@ -1051,7 +1071,7 @@ export function DimensionBlock({
           </View>
         )}
         {loopInset > 0 && inlineTable !== null && segment.rows.length > 0 && !dragging ? (
-          <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(() => BLOCK.rowHeight)} last={s === segments.length - 1} openedAfter={segment.after !== null} testID={testID} />
+          <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(() => BLOCK.rowHeight)} last={s === segments.length - 1} openedAfter={segment.after !== null} spacing={cardSpacing} testID={testID} />
         ) : null}
       </View>
       <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
@@ -1480,8 +1500,11 @@ const styles = StyleSheet.create({
   },
   // D-720 (Figma `15399:28322`) : libellé de zone, Inter Medium 11 ; lien bleu, reste gris.
   zoneLine: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "center" },
-  zoneLink: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, lineHeight: 15, color: valueFieldColors.editable },
-  zoneMuted: { flexShrink: 1, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, lineHeight: 15, color: HEAD },
+  // Hermann, 21/12 : « Homogénéise la taille du texte de la première ligne de la boucle ou du buy In / out (égale à celle du titre des
+  // colonnes) » — 12, comme `headText`. [11 — remplacé le 21/12/2026.]
+  zoneLink: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: valueFieldColors.editable },
+  zoneMuted: { flexShrink: 1, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: HEAD },
+  zoneHeadColor: { color: HEAD },
   photo: { position: "absolute", top: 4, left: BLOCK.photoLeft, width: BLOCK.photo, height: BLOCK.photo, borderRadius: 8, overflow: "hidden" },
   photoFill: { width: BLOCK.photo, height: BLOCK.photo, borderRadius: 8 },
   photoEmpty: { backgroundColor: "#E6E8EE" },
