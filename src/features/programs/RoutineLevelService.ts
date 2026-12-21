@@ -14,7 +14,7 @@ import { occurrencesBetween } from "@/domain/planning/occurrences";
 import { levelPhasesInOrder, phaseStartDate, routineLastDay, routinePhaseIds } from "@/domain/planning/levelPhases";
 import { mergeLevelSchedule, scheduleSegment, weekdayOf } from "@/domain/planning/levelPlanning";
 import { routineDisplayName, type DeloadMode, type LevelScheduleSegment, type LocalDate, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
-import type { RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import type { PlanningTracked, RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
   firstLevelActivation,
@@ -148,6 +148,8 @@ export type LevelMatrixInput = {
   readonly parameters: readonly TrackedParameter[];
   readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
   readonly nature: LevelNature;
+  /** Paramètres de Planification suivis (Hermann, 21/12/2026) ; absent : inchangés. */
+  readonly planningTracked?: PlanningTracked;
 };
 
 /** Date locale de l'appareil d'un instant ISO. */

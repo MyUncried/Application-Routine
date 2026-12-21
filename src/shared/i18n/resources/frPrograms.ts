@@ -684,6 +684,8 @@ export const programs = {
       unitWeeks: "semaines",
       unitSpoken: "Unité : {unit}",
       selectedDays: "Jours du palier {rank}",
+      // Hermann, 21/12/2026 (Figma PROG 14b) : paramètres de Planification dans « Paramètres suivis ».
+      grid: "Grille des séances",
     },
     cancel: "Annuler",
     save: "Enregistrer les paliers",

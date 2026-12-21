@@ -1,6 +1,7 @@
 import type {
   LevelEvent,
   LevelEventKind,
+  PlanningTracked,
   RoutineLevelRepository,
   RoutineLevelsSnapshot,
   RoutineLevelState,
@@ -68,6 +69,15 @@ export function parseLevelSchedule(value: string | null): LevelScheduleSegment[]
 const NATURES: readonly LevelNature[] = ["MANUAL", "DURATION", "SESSIONS", "PHASE_TRANSITION"];
 const ORIGINS: readonly LevelPassageOrigin[] = ["START", "RULE", "MANUAL"];
 const KINDS: readonly LevelEventKind[] = ["ACTIVE_EDITED", "ALIGNED", "PARAMETER_DROPPED"];
+
+/**
+ * Hermann, 21/12/2026 (recette, point 4) : paramètres de Planification suivis, enregistrés comme des paramètres suivis sans séance
+ * (séance vide, élément « PLANNING ») ; jamais rendus parmi les paramètres des éléments. Choix technique : aucune migration.
+ */
+const PLANNING_SESSION = "";
+const PLANNING_ELEMENT = "PLANNING";
+const PLANNING_KEYS = { repetition: "REPETITION", weekdays: "WEEKDAYS" } as const;
+const isPlanningRow = (row: { readonly session_id: string; readonly element_id: string }) => row.session_id === PLANNING_SESSION && row.element_id === PLANNING_ELEMENT;
 
 /** Paliers des routines (migration 061). Les écritures se font dans la transaction de l'appelant lorsqu'il en ouvre une (T3). */
 /**
@@ -147,7 +157,10 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       "SELECT effective_from, nature FROM routine_level_natures WHERE routine_id = ? ORDER BY effective_from",
       [routineId],
     );
-    const parameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
+    const allParameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
+    const parameters = allParameters.filter((row) => !isPlanningRow(row));
+    const planningKeys = new Set(allParameters.filter(isPlanningRow).map((row) => row.parameter_key));
+    const planningTracked: PlanningTracked = { repetition: planningKeys.has(PLANNING_KEYS.repetition), weekdays: planningKeys.has(PLANNING_KEYS.weekdays) };
     const values = await this.database.getAllAsync<{ level_id: string; parameter_id: string; value_json: string }>(
       "SELECT v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id = ?",
       [routineId],
@@ -201,6 +214,7 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           reference: parse(row.reference_json),
         }),
       ),
+      ...(planningTracked.repetition || planningTracked.weekdays ? { planningTracked } : {}),
     };
   }
 
@@ -223,15 +237,26 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
 
   async saveMatrix(
     routineId: string,
-    matrix: { readonly levels: readonly RoutineLevel[]; readonly parameters: readonly TrackedParameter[]; readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>> },
+    matrix: {
+      readonly levels: readonly RoutineLevel[];
+      readonly parameters: readonly TrackedParameter[];
+      readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
+      readonly planningTracked?: PlanningTracked;
+    },
     createdAt: string,
   ): Promise<void> {
     const keepLevels = new Set(matrix.levels.map((level) => level.id));
     const keepParameters = new Set(matrix.parameters.map((parameter) => parameter.id));
     const existingLevels = await this.database.getAllAsync<{ id: string }>("SELECT id FROM routine_levels WHERE routine_id = ?", [routineId]);
     for (const row of existingLevels) if (!keepLevels.has(row.id)) await this.database.runAsync("DELETE FROM routine_levels WHERE id = ?", [row.id]);
-    const existingParameters = await this.database.getAllAsync<{ id: string }>("SELECT id FROM routine_tracked_parameters WHERE routine_id = ?", [routineId]);
-    for (const row of existingParameters) if (!keepParameters.has(row.id)) await this.database.runAsync("DELETE FROM routine_tracked_parameters WHERE id = ?", [row.id]);
+    const existingParameters = await this.database.getAllAsync<{ id: string; session_id: string; element_id: string }>(
+      "SELECT id, session_id, element_id FROM routine_tracked_parameters WHERE routine_id = ?",
+      [routineId],
+    );
+    for (const row of existingParameters) {
+      // Paramètres de Planification : remplacés seulement lorsque la matrice les donne.
+      if (isPlanningRow(row) ? matrix.planningTracked !== undefined : !keepParameters.has(row.id)) await this.database.runAsync("DELETE FROM routine_tracked_parameters WHERE id = ?", [row.id]);
+    }
     for (const level of matrix.levels) {
       await this.database.runAsync(
         `INSERT INTO routine_levels (id, routine_id, position, name, pass_value, pass_unit, phase_id, repetition_json, weekdays_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -266,6 +291,13 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           parameter.lastReference === null || parameter.lastReference === undefined ? null : JSON.stringify(parameter.lastReference),
           parameter.position,
         ],
+      );
+    }
+    for (const kind of ["repetition", "weekdays"] as const) {
+      if (matrix.planningTracked?.[kind] !== true) continue;
+      await this.database.runAsync(
+        `INSERT INTO routine_tracked_parameters (id, routine_id, session_id, element_id, parameter_key, added_on, last_reference_json, position) VALUES (?, ?, ?, ?, ?, ?, NULL, 0)`,
+        [`${routineId}|${PLANNING_ELEMENT}|${PLANNING_KEYS[kind]}`, routineId, PLANNING_SESSION, PLANNING_ELEMENT, PLANNING_KEYS[kind], createdAt.slice(0, 10)],
       );
     }
     await this.database.runAsync("DELETE FROM routine_level_values WHERE level_id IN (SELECT id FROM routine_levels WHERE routine_id = ?)", [routineId]);

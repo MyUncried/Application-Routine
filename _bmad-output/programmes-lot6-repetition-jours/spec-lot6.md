@@ -75,3 +75,33 @@ séances, remplacement de routine ou heure par palier.
 ## Synchronisation
 Classe A pour chaque comportement (règles écrites : D-713 et complément DSF du 21/12 ; D-709 pour le grisé ; D-520 pour Jours en
 jours) ; points À CLARIFIER ci-dessus non promus en règle ; choix techniques classe D. Aucun document modifié.
+
+## Corrections de recette du 21/12/2026 (Figma PROG 14, 14b, 14c)
+
+Demande de Hermann (verbatim, point 4) : « Les paramètres de Planification (Répétition, Grille des séances) sont proposés dans
+« + Paramètre » (Paramètres suivis, PROG 14b), comme les autres paramètres. La section « Planification » du tableau Paliers n'est
+affichée que si au moins un de ces paramètres est suivi, et seules les lignes suivies apparaissent. Elle n'est plus systématique. »
+
+1. Titre « Planification » : taille 15, comme le nom d'un élément (graisse 600, couleur du texte inchangées) — classe A (Figma).
+2. Ligne de titre « Planification » : sans le fond de la colonne Réf. (fond conservé sur les autres lignes) — classe A (Figma).
+3. Circuit et cycle : aucun gabarit photo devant le nom, sans vide à gauche, dans le tableau et dans « Paramètres suivis » — classe A.
+4. Paramètres de Planification suivis — classe B :
+   - « Paramètres suivis » : section « Planification » en tête, carte « Répétition » et « Grille des séances » (PROG 14b), coche bleue ;
+   - tableau : section affichée seulement si l'un des deux est suivi ; lignes suivies seulement ; Répétition retirée de l'ordre des
+     champs du clavier quand elle n'est pas suivie ; pastilles des jours refermées quand Jours n'est plus suivi.
+   - Choix techniques (classe D) : enregistrés dans `routine_tracked_parameters` comme paramètres sans séance (séance vide, élément
+     `PLANNING`, clés `REPETITION` / `WEEKDAYS`), filtrés au chargement — aucune migration ; une matrice qui ne les donne pas (création
+     d'office des cycles, phases renumérotées) les laisse inchangés. Paliers saisis avant ce choix : une valeur propre d'un palier non
+     franchi garde la ligne affichée.
+   - Documentation : registre ch. 07 (D-713, complément daté et annotation de la section), DSF-PROGRAMMES (complément D-713) et
+     contrats d'écran ch. 13 (PROG 14b) — sources sur `docs/programmes-paliers-reconciliation-20261210` @ `93a12b618`, absente de la
+     branche : correction **préparée, non appliquée** dans `integration-documentaire-planification-suivie.patch` (`git apply --check`
+     sur un index temporaire : OK).
+
+### À CLARIFIER (recette du 21/12/2026)
+6. Libellés : « Grille des séances » dans « Paramètres suivis » (PROG 14b), « Jours » dans le tableau (PROG 14) — même paramètre.
+7. Paramètre de Planification décoché : comme un paramètre retiré (Q5-5), il quitte les paliers — valeurs propres des paliers non
+   franchis effacées, Réf. s'applique ; paliers franchis inchangés.
+8. Seule la Planification suivie (aucun paramètre d'élément) : enregistrement possible (elle compte comme paramètre suivi pour le
+   constat a du 19/12/2026).
+9. Routine sans répétition : Répétition et Grille des séances restent proposées (PROG 14b) ; les lignes suivies affichent « — ».

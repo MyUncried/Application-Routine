@@ -1,6 +1,6 @@
 import type { EligibleParameter, LevelParameterKey } from "@/domain/planning/levelApplication";
 import type { LocalDate } from "@/domain/planning/Routine";
-import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import type { PlanningTracked, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { addTrackedParameter, insertLevel, protectedLevelIds, removeLevel, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 
 import type { LevelMatrixInput, RoutineLevelEditor } from "./RoutineLevelService";
@@ -23,6 +23,8 @@ export type LevelMatrixDraft = {
   /** Paliers passés : valeurs en lecture seule, grisés. */
   readonly pastIds: ReadonlySet<string>;
   readonly activeId: string | null;
+  /** Paramètres de Planification suivis (« + Paramètre ») : lignes de la section « Planification ». */
+  readonly planningTracked: PlanningTracked;
 };
 
 export type TrackedChoice = { readonly sessionId: string; readonly elementId: string; readonly parameterKey: LevelParameterKey };
@@ -40,7 +42,35 @@ export function draftOf(editor: RoutineLevelEditor, today: LocalDate): LevelMatr
     protectedIds: protectedLevelIds(view.state.passages, view.derivation.passages, today),
     pastIds: view.pastIds,
     activeId: view.activeLevel?.id ?? null,
+    planningTracked: planningTrackedOf(view.state.planningTracked, view.state.levels, view.pastIds),
   };
+}
+
+/**
+ * Hermann, 21/12/2026 (recette, point 4) : paramètres de Planification suivis — enregistrés, ou valeur propre d'un palier non passé
+ * (paliers saisis avant ce choix : la ligne reste affichée tant qu'elle a un effet).
+ */
+export function planningTrackedOf(stored: PlanningTracked | undefined, levels: readonly RoutineLevel[], pastIds: ReadonlySet<string>): PlanningTracked {
+  const upcoming = levels.filter((level) => !pastIds.has(level.id));
+  return {
+    repetition: stored?.repetition === true || upcoming.some((level) => level.repetition != null),
+    weekdays: stored?.weekdays === true || upcoming.some((level) => level.weekdays != null && level.weekdays.length > 0),
+  };
+}
+
+/**
+ * Paramètres de Planification suivis (« + Paramètre », PROG 14b). Retiré : comme un paramètre retiré, il quitte les paliers — valeurs
+ * propres des paliers non passés effacées (Réf. s'applique) ; paliers passés figés (D-709).
+ */
+export function setPlanningTracked(draft: LevelMatrixDraft, tracked: PlanningTracked): LevelMatrixDraft {
+  const levels = draft.levels.map((level) => {
+    if (draft.pastIds.has(level.id)) return level;
+    let next = level;
+    if (!tracked.repetition && next.repetition != null) next = { ...next, repetition: null };
+    if (!tracked.weekdays && next.weekdays != null) next = { ...next, weekdays: null };
+    return next;
+  });
+  return { ...draft, levels, planningTracked: tracked };
 }
 
 /** Valeur de référence actuelle de chaque paramètre suivi (séance de référence). */
@@ -202,5 +232,5 @@ export function setTracked(
 }
 
 export function matrixInput(draft: LevelMatrixDraft): LevelMatrixInput {
-  return { levels: draft.levels, parameters: draft.parameters, values: draft.values, nature: draft.nature };
+  return { levels: draft.levels, parameters: draft.parameters, values: draft.values, nature: draft.nature, planningTracked: draft.planningTracked };
 }

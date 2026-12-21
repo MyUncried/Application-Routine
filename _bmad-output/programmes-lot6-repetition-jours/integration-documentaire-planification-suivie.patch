@@ -1,0 +1,51 @@
+diff --git a/docs/DSF-PROGRAMMES-2026-11-23.md b/docs/DSF-PROGRAMMES-2026-11-23.md
+index 92e17ed6d..e94d21b3a 100644
+--- a/docs/DSF-PROGRAMMES-2026-11-23.md
++++ b/docs/DSF-PROGRAMMES-2026-11-23.md
+@@ -63,9 +63,10 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque
+ 
+ ## Complément — répétition et jours par palier (21/12/2026, D-713)
+ 
+-- Fenêtre Paliers : section « Planification » (Répétition, Jours) en tête du tableau ; case Répétition → clavier numérique avec bouton d'unité (jours, semaines) ; case Jours → ligne de pastilles L M M J V S D sous le tableau.
++- Fenêtre Paliers : section « Planification » (Répétition, Jours) en tête du tableau [remplacé le 21/12/2026 : seulement si Répétition ou Grille des séances est suivie, lignes suivies seulement — voir ci-dessous] ; case Répétition → clavier numérique avec bouton d'unité (jours, semaines) ; case Jours → ligne de pastilles L M M J V S D sous le tableau.
+ - Jours dans la case : lettres collées (Ma, Me) → plages « L-MeV » → nombre « 4 j » ; « Tous » pour sept jours.
+ - « Paliers déclenchés » et « Déclenchement » dans un cadre séparé sous le tableau.
+ - Accès direct depuis la ligne « Paliers » de la carte de la routine (PROG 18) : hors lot 6, après la revue de la présentation de la routine ; pas de tiroir.
+ - Créneaux : planification du palier en vigueur à leur date ; recalcul au passage quand la date du passage n'est pas connue d'avance.
+ - Figma : PROG 14 (13973:25338), PROG 14c Cycles avec allègement (15491:28371).
++- Paramètres de Planification suivis (Hermann, 21/12/2026, D-713 complément) : « Les paramètres de Planification (Répétition, Grille des séances) sont proposés dans « + Paramètre » (Paramètres suivis, PROG 14b), comme les autres paramètres. La section « Planification » du tableau Paliers n'est affichée que si au moins un de ces paramètres est suivi, et seules les lignes suivies apparaissent. Elle n'est plus systématique. » Figma : PROG 14b (13993:25406).
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 29e4af957..f36f493f3 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4180,7 +4180,7 @@ Classe B.
+ 
+ Décisions de Hermann du 21/12/2026 : « lot 6 réduit avec la fréquence et le jour » (la grille de séances par palier et le remplacement de routine sont abandonnés : couverts par les phases et le niveau du mouvement) ; « je pense qu'il faut conserver la modale et permettre de l'ouvrir directement sans passer par la planification » ; « ok » (avis tiroir / modale) ; règle d'écriture des jours : « Sans espace », « on peut combiner », puis le nombre de jours.
+ 
+-- Fenêtre Paliers (« PROG 14 Paliers d'une routine — Matrice ») : section « Planification » en tête du tableau, avant les éléments de la séance, avec deux lignes par palier :
++- Fenêtre Paliers (« PROG 14 Paliers d'une routine — Matrice ») : section « Planification » en tête du tableau, avant les éléments de la séance, avec deux lignes par palier : [Remplacé le 21/12/2026 (complément ci-dessous) : la section n'est affichée que si Répétition ou Grille des séances est suivie, avec ses seules lignes suivies.]
+   - « Répétition » : toucher la case ouvre le clavier numérique avec le bouton d'unité existant (modèle « Distance : clavier numérique, liste des unités ») ; unités jours et semaines ; valeur « Toutes les N jours / semaines », abrégée dans la case (« 1 sem. », « 10 j »).
+   - « Jours » : toucher la case l'encadre et fait apparaître, sous le tableau, la ligne de sélection des jours (pastilles L M M J V S D de la planification) pour ce palier.
+   - L'heure reste commune à toute la routine (référentiel des paramètres de la PR #464, voir D-671). Paliers franchis et palier actif : règles de D-709. Ce lot réalise le « P1 — Planification par palier » retenu pour un second lot, réduit à la répétition et aux jours.
+@@ -4194,3 +4194,10 @@ Décisions de Hermann du 21/12/2026 : « lot 6 réduit avec la fréquence et le
+ - Figma : « PROG 14 Paliers d'une routine — Matrice » (13973:25338, case Jours de P3 sélectionnée) ; « PROG 14c Paliers d'une routine — Cycles avec allègement » (15491:28371) ; PROG 18b, 18e et 18f supprimés.
+ 
+ Classe B.
++
++**Complément du 21/12/2026 (recette du lot 6) — paramètres de Planification suivis.** Décision de Hermann du 21/12/2026 : « Les paramètres de Planification (Répétition, Grille des séances) sont proposés dans « + Paramètre » (Paramètres suivis, PROG 14b), comme les autres paramètres. La section « Planification » du tableau Paliers n'est affichée que si au moins un de ces paramètres est suivi, et seules les lignes suivies apparaissent. Elle n'est plus systématique. »
++
++- « Paramètres suivis » (PROG 14b) : section « Planification » en tête, carte avec « Répétition » et « Grille des séances » (ligne « Jours » du tableau), coche bleue à droite pour un paramètre suivi.
++- Tableau Paliers : section « Planification » (titre, puis les lignes suivies parmi Répétition et Jours) seulement si au moins l'un des deux est suivi.
++
++Classe B.
+diff --git "a/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md" "b/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"
+index 13c163425..58562680d 100644
+--- "a/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"	
++++ "b/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"	
+@@ -6541,5 +6541,5 @@ D-668 : dans la matrice « Paliers », le choix « À la transition de phase »
+   - palier actif sur fond lavande avec la mention « actif » ; paliers passés grisés ;
+   - écarts signalés par ▲ ▼, sans fond coloré, « modifié » si non qualifiable (D-654 de la PR #464, retenu par D-671).
+ - **Actions :** « + Paramètre » en en-tête ; « + Ajouter un palier » sous la matrice. Au-delà de 4 paliers, défilement horizontal, libellés fixes.
+-- **Paramètres suivis (PROG 14b) :** même feuille (✕ titre ✓) ; chaque séance, puis chaque élément en carte repliable (photo, nom, réglages suivis listés en gris sous le nom, chevron) ; seuls les réglages éligibles, dans l'ordre du référentiel (niveau du mouvement, séries, objectif, charge, pause) ; « Objectif (répétitions | durée | distance) » selon le mode ; coche bleue à droite pour un réglage suivi. La section Planification (répétition, grille des séances) relève du second lot (D-669 P1).
++- **Paramètres suivis (PROG 14b) :** même feuille (✕ titre ✓) ; chaque séance, puis chaque élément en carte repliable (photo, nom, réglages suivis listés en gris sous le nom, chevron) ; seuls les réglages éligibles, dans l'ordre du référentiel (niveau du mouvement, séries, objectif, charge, pause) ; « Objectif (répétitions | durée | distance) » selon le mode ; coche bleue à droite pour un réglage suivi. La section Planification (répétition, grille des séances) relève du second lot (D-669 P1). [Remplacé le 21/12/2026 (D-713, complément) : section « Planification » en tête, carte « Répétition » et « Grille des séances », coche bleue pour un paramètre suivi ; la section « Planification » de la matrice n'apparaît que si l'un d'eux est suivi, avec ses seules lignes suivies.]
+ - **Recette :** aucune couleur verte ou rouge pour les écarts ; « franchi », jamais « validé ».

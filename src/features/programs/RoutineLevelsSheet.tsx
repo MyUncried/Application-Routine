@@ -18,7 +18,7 @@ import {
 import { DAY_MULTIPLIER_MAX, DAY_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX, WEEK_MULTIPLIER_MIN, type LocalDate } from "@/domain/planning/Routine";
 import { formatWeekdaysPhrase } from "@/features/planning/planningSummary";
 import { WeekdayPills } from "@/features/planning/WeekdayPills";
-import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import type { PlanningTracked, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { EditableCell, EditableFieldScope, fieldSequence } from "@/features/activities/EditableField";
@@ -39,6 +39,7 @@ import {
   matrixInput,
   referenceValues,
   setLevelPlanning,
+  setPlanningTracked,
   setLevelValue,
   setLevelPhase,
   setNature,
@@ -123,7 +124,12 @@ const SECONDARY = "#595E66";
 const PHOTO = "#EEF0F6";
 
 type ParameterRow = { readonly kind: "PARAMETER"; readonly key: string; readonly parameter: TrackedParameter; readonly eligible: EligibleParameter | undefined };
-type MatrixRow = { readonly kind: "GROUP"; readonly key: string; readonly name: string; readonly photo: EligibleParameter["photo"] } | ParameterRow;
+type MatrixRow =
+  | { readonly kind: "GROUP"; readonly key: string; readonly name: string; readonly photo: EligibleParameter["photo"]; readonly elementKind: EligibleParameter["elementKind"] | null }
+  | ParameterRow;
+
+/** Recette du 21/12/2026 (point 3) : un circuit ou un cycle n'a pas de photo — ni gabarit, ni vide devant son nom. */
+const hasPhoto = (elementKind: EligibleParameter["elementKind"] | null | undefined) => elementKind !== "CIRCUIT" && elementKind !== "CYCLE";
 
 /** Photo de l'exercice dans le gabarit (premier média, comme le plan du programme) ; gabarit vide sans média. */
 function ElementPhoto({ photo, testID }: { readonly photo: EligibleParameter["photo"]; readonly testID: string }) {
@@ -167,7 +173,7 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
     const groupKey = `${parameter.sessionId}|${parameter.elementId}`;
     if (groupKey !== group) {
       group = groupKey;
-      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible), photo: eligible?.photo ?? null });
+      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible), photo: eligible?.photo ?? null, elementKind: eligible?.elementKind ?? null });
     }
     rows.push({ kind: "PARAMETER", key: parameter.id, parameter, eligible });
   }
@@ -375,7 +381,7 @@ export function RoutineLevelsSheet({
       // Constat h : nouvelle routine, paliers déjà validés et en attente de sa création.
       const pendingMatrix = planningDraft?.isNew === true ? planningDraft.pending : null;
       const draft = withoutVanishedPhases(
-        pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature },
+        pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature, planningTracked: pendingMatrix.planningTracked ?? loadedDraft.planningTracked },
         loaded.phaseIds,
       );
       const activated = (levelId: string) => {
@@ -429,8 +435,9 @@ export function RoutineLevelsSheet({
         editor={editor}
         draft={draft}
         onCancel={() => setPage("MATRIX")}
-        onConfirm={(selection) => {
-          update((current) => setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }));
+        onConfirm={(selection, planning) => {
+          update((current) => setPlanningTracked(setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }), planning));
+          if (!planning.weekdays) setDaysLevelId(null);
           setPage("MATRIX");
         }}
       />
@@ -451,7 +458,10 @@ export function RoutineLevelsSheet({
   const byPhase = draft.nature === "PHASE_TRANSITION";
   // Hermann, 19/12/2026 (autres constats, a) : au moins un palier et aucun paramètre suivi — coche grisée, phrase grise sous le tableau ;
   // sans palier, l'enregistrement reste possible.
-  const noTrackedParameter = draft.levels.length > 0 && draft.parameters.length === 0;
+  // Hermann, 21/12/2026 (point 4) : un paramètre de Planification suivi compte comme les autres.
+  const tracked = draft.planningTracked;
+  const planningShown = tracked.repetition || tracked.weekdays;
+  const noTrackedParameter = draft.levels.length > 0 && draft.parameters.length === 0 && !planningShown;
   // D-709 : tous les paliers déjà commencés (aucun à venir) — choix du mode grisé.
   const noUpcoming = draft.levels.length > 0 && draft.levels.every((level) => draft.pastIds.has(level.id) || level.id === draft.activeId);
   const routinePhaseIds = editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined);
@@ -463,8 +473,10 @@ export function RoutineLevelsSheet({
   const levelsHidden = draft.levels.length > VISIBLE_LEVELS;
   // Lignes des exercices, pleine largeur, posées par-dessus les colonnes.
   const rowTops: number[] = [];
-  // D-713 : section « Planification » (titre, Répétition, Jours) avant les éléments de la séance.
-  let rowTop = HEADER_HEIGHT + 3 * ROW_HEIGHT;
+  // D-713 : section « Planification » (titre, Répétition, Jours) avant les éléments de la séance. Hermann, 21/12/2026 (point 4) :
+  // affichée seulement si un paramètre de Planification est suivi, avec ses seules lignes suivies. [Toujours affichée — remplacé.]
+  const planningRowCount = planningShown ? 1 + (tracked.repetition ? 1 : 0) + (tracked.weekdays ? 1 : 0) : 0;
+  let rowTop = HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
   for (const row of rows) {
     rowTops.push(rowTop);
     rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
@@ -632,10 +644,10 @@ export function RoutineLevelsSheet({
             {active ? <Text testID="levels-active-mark">{t.activeMark}</Text> : null}
           </Text>
         </Pressable>
-        {/* D-713 : section « Planification » — titre, Répétition, Jours. */}
-        <View style={styles.planningSpacer} />
-        {repetitionCell(column, index, valueStyle)}
-        {daysCell(column, index, valueStyle)}
+        {/* D-713 : section « Planification » — titre, Répétition, Jours (lignes suivies seulement, point 4). */}
+        {planningShown ? <View style={[styles.planningSpacer, isRef ? styles.planningSpacerPlain : null]} testID={isRef ? "levels-planning-spacer-ref" : undefined} /> : null}
+        {tracked.repetition ? repetitionCell(column, index, valueStyle) : null}
+        {tracked.weekdays ? daysCell(column, index, valueStyle) : null}
         {rows.map((row) => {
           if (row.kind === "GROUP") return <View key={row.key} style={styles.groupSpacer} />;
           const eligible = row.eligible;
@@ -963,7 +975,7 @@ export function RoutineLevelsSheet({
   const fields: FieldRef[] = [];
   for (const level of draft.levels) {
     if (draft.pastIds.has(level.id)) continue;
-    if (planningReference !== null) fields.push({ id: `repetition|${level.id}`, row: null, level, repetition: true });
+    if (planningReference !== null && tracked.repetition) fields.push({ id: `repetition|${level.id}`, row: null, level, repetition: true });
     for (const row of rows) {
       if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
       fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
@@ -1005,7 +1017,7 @@ export function RoutineLevelsSheet({
         };
   const daysLevel = draft.levels.find((level) => level.id === daysLevelId);
   const daysPlanning = daysLevel === undefined ? null : planningOf(daysLevel);
-  const daysOpen = daysLevel !== undefined && !draft.pastIds.has(daysLevel.id) && daysPlanning !== null && daysPlanning.unit === "WEEK";
+  const daysOpen = tracked.weekdays && daysLevel !== undefined && !draft.pastIds.has(daysLevel.id) && daysPlanning !== null && daysPlanning.unit === "WEEK";
   // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670). D-708 : de 0
   // à 52 pour P1 (0 : dès le début).
   const passWheelColumns = (): WheelColumn[] =>
@@ -1103,21 +1115,27 @@ export function RoutineLevelsSheet({
                     <Text style={styles.addParameter}>{t.addParameter}</Text>
                   </Pressable>
                   {/* D-713 : section « Planification » avant les éléments de la séance. */}
-                  <View style={styles.planningTitleCell} testID="levels-planning-section">
-                    <Text style={styles.planningTitle} numberOfLines={1}>
-                      {tp.section}
-                    </Text>
-                  </View>
-                  <View style={styles.labelCell}>
-                    <Text style={styles.label} numberOfLines={1}>
-                      {tp.repetition}
-                    </Text>
-                  </View>
-                  <View style={styles.labelCell}>
-                    <Text style={styles.label} numberOfLines={1}>
-                      {tp.weekdays}
-                    </Text>
-                  </View>
+                  {planningShown ? (
+                    <View style={styles.planningTitleCell} testID="levels-planning-section">
+                      <Text style={styles.planningTitle} numberOfLines={1}>
+                        {tp.section}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {tracked.repetition ? (
+                    <View style={styles.labelCell} testID="levels-planning-repetition-label">
+                      <Text style={styles.label} numberOfLines={1}>
+                        {tp.repetition}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {tracked.weekdays ? (
+                    <View style={styles.labelCell} testID="levels-planning-weekdays-label">
+                      <Text style={styles.label} numberOfLines={1}>
+                        {tp.weekdays}
+                      </Text>
+                    </View>
+                  ) : null}
                   {rows.map((row) =>
                     row.kind === "GROUP" ? (
                       <View key={row.key} style={styles.groupSpacer} />
@@ -1192,7 +1210,7 @@ export function RoutineLevelsSheet({
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
                   <View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }]} pointerEvents="none" testID={`levels-group-${row.key}`}>
-                    <ElementPhoto photo={row.photo} testID={`levels-photo-${row.key}`} />
+                    {hasPhoto(row.elementKind) ? <ElementPhoto photo={row.photo} testID={`levels-photo-${row.key}`} /> : null}
                     <Text style={styles.groupName} numberOfLines={1}>
                       {row.name}
                     </Text>
@@ -1315,12 +1333,14 @@ function TrackedParametersPage({
   readonly editor: RoutineLevelEditor;
   readonly draft: LevelMatrixDraft;
   readonly onCancel: () => void;
-  readonly onConfirm: (selection: readonly TrackedChoice[]) => void;
+  readonly onConfirm: (selection: readonly TrackedChoice[], planning: PlanningTracked) => void;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(draft.parameters.map(choiceOf)));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // Hermann, 21/12/2026 (point 4 ; PROG 14b) : Répétition et Grille des séances proposées comme les autres paramètres.
+  const [planning, setPlanning] = useState<PlanningTracked>(draft.planningTracked);
   const flip = (set: ReadonlySet<string>, key: string) => {
     const next = new Set(set);
     if (next.has(key)) next.delete(key);
@@ -1345,7 +1365,7 @@ function TrackedParametersPage({
         if (selected.has(keyOf(session.sessionId, parameter))) selection.push({ sessionId: session.sessionId, elementId: parameter.elementId, parameterKey: parameter.parameterKey });
       }
     }
-    onConfirm(selection);
+    onConfirm(selection, planning);
   };
   return (
     <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-tracked">
@@ -1366,6 +1386,27 @@ function TrackedParametersPage({
         }
         renderScroll={(topHeight) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}>
+            <View style={styles.trackedSection} testID="tracked-planning">
+              <Text style={styles.sessionName}>{tp.section}</Text>
+              <View style={styles.card}>
+                {(["repetition", "weekdays"] as const).map((kind, index) => {
+                  const checked = planning[kind];
+                  return (
+                    <Pressable
+                      key={kind}
+                      style={[styles.planningParameterRow, index > 0 ? styles.parameterRule : null]}
+                      onPress={() => setPlanning((current) => ({ ...current, [kind]: !current[kind] }))}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      testID={`tracked-planning-${kind}`}
+                    >
+                      <Text style={styles.parameterName}>{kind === "repetition" ? tp.repetition : tp.grid}</Text>
+                      {checked ? <Text style={styles.check}>✓</Text> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
             {sessions.map((session) => (
               <View key={session.sessionId} style={styles.trackedSection}>
                 <Text style={styles.sessionName}>{session.name}</Text>
@@ -1381,7 +1422,7 @@ function TrackedParametersPage({
                         accessibilityState={{ expanded }}
                         testID={`tracked-element-${element.key}`}
                       >
-                        <ElementPhoto photo={element.parameters[0]?.photo ?? null} testID={`tracked-photo-${element.key}`} />
+                        {hasPhoto(element.parameters[0]?.elementKind) ? <ElementPhoto photo={element.parameters[0]?.photo ?? null} testID={`tracked-photo-${element.key}`} /> : null}
                         <View style={styles.elementText}>
                           <Text style={styles.elementName} numberOfLines={1}>
                             {element.name}
@@ -1441,8 +1482,11 @@ const styles = StyleSheet.create({
   groupSpacer: { height: GROUP_HEIGHT },
   // D-713 : section « Planification » (Figma PROG 14).
   planningSpacer: { height: ROW_HEIGHT, borderTopWidth: 1, borderTopColor: RULE },
+  /** Recette du 21/12/2026 (point 2) : ligne de titre « Planification » sans le fond de la colonne Réf. */
+  planningSpacerPlain: { backgroundColor: "white" },
   planningTitleCell: { height: ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
-  planningTitle: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
+  // Recette du 21/12/2026 (point 1) : même taille, graisse et couleur que le nom d'un élément (groupName). [13 — remplacé.]
+  planningTitle: { fontFamily: "Inter", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   daysValue: { paddingHorizontal: 5, paddingVertical: 3, justifyContent: "center" },
   daysFrame: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderWidth: 1.5, borderColor: colors.primary, borderRadius: 6 },
   tableRule: { height: 1, backgroundColor: RULE },
@@ -1518,6 +1562,7 @@ const styles = StyleSheet.create({
   elementSummary: { fontFamily: "Inter", fontSize: 12, color: SECONDARY },
   parameterRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginLeft: 40 },
   parameterRule: { borderTopWidth: 1, borderTopColor: RULE },
+  planningParameterRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 12 },
   parameterName: { fontFamily: "Inter", fontSize: 15, color: colors.textPrimary },
   check: { fontSize: 18, color: colors.primary },
 });

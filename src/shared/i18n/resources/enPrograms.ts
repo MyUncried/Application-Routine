@@ -497,6 +497,7 @@ export const programs: Widen<typeof frPrograms> = {
       unitWeeks: "weeks",
       unitSpoken: "Unit: {unit}",
       selectedDays: "Days of level {rank}",
+      grid: "Session grid",
     },
     title: "Levels",
     cancel: "Cancel",

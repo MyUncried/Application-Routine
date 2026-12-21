@@ -20,6 +20,12 @@ export type TrackedParameter = {
   readonly position: number;
 };
 
+/**
+ * Hermann, 21/12/2026 (recette, point 4) : paramètres de Planification suivis — proposés dans « + Paramètre » comme les autres ; la
+ * section « Planification » du tableau n'affiche que les lignes suivies. [Section systématique (D-713) — remplacé.]
+ */
+export type PlanningTracked = { readonly repetition: boolean; readonly weekdays: boolean };
+
 /** Passage enregistré : date de constat et référence d'époque relevée à l'activation (§ 2.4). */
 export type StoredLevelPassage = LevelPassage & { readonly notedAt: string; readonly reference: unknown };
 
@@ -41,6 +47,8 @@ export type RoutineLevelState = {
   /** Valeurs par palier puis par paramètre ; clé absente = « — ». */
   readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
   readonly passages: readonly StoredLevelPassage[];
+  /** Paramètres de Planification suivis enregistrés ; absent : aucun. */
+  readonly planningTracked?: PlanningTracked;
 };
 
 export interface RoutineLevelRepository {
@@ -60,7 +68,13 @@ export interface RoutineLevelRepository {
   /** Remplace paliers, paramètres suivis et valeurs ; passages, natures et événements ne sont pas touchés. */
   saveMatrix(
     routineId: string,
-    matrix: { readonly levels: readonly RoutineLevel[]; readonly parameters: readonly TrackedParameter[]; readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>> },
+    matrix: {
+      readonly levels: readonly RoutineLevel[];
+      readonly parameters: readonly TrackedParameter[];
+      readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
+      /** Absent : paramètres de Planification suivis inchangés. */
+      readonly planningTracked?: PlanningTracked;
+    },
     createdAt: string,
   ): Promise<void>;
   /** Nature en vigueur à partir d'une date (remplace une nature déjà datée du même jour). */

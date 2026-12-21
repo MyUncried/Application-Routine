@@ -73,6 +73,12 @@ function editor(): RoutineLevelEditor {
   };
 }
 
+/** Hermann, 21/12/2026 (point 4) : Répétition et Jours suivis (« + Paramètre »). */
+function planned(tracked = { repetition: true, weekdays: true }): RoutineLevelEditor {
+  const base = editor();
+  return { ...base, view: { ...base.view, state: { ...base.view.state, planningTracked: tracked } } };
+}
+
 let ids = 0;
 const newId = () => `new-${(ids += 1)}`;
 
@@ -778,7 +784,7 @@ describe("D-713 — répétition et jours par palier", () => {
   };
 
   it("section avant les éléments ; Réf. = planification de la routine ; paliers sans valeur propre : Réf. ; palier passé non modifiable", async () => {
-    await renderSheet();
+    await renderSheet(planned);
     expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
     expect(text("levels-repetition-ref")).toBe("1 sem.");
     expect(text("levels-days-ref")).toBe("LMeV");
@@ -793,7 +799,7 @@ describe("D-713 — répétition et jours par palier", () => {
   });
 
   it("case Jours touchée : encadrée, pastilles du palier ; jour ajouté reporté à droite (▲) ; autre case : autre palier ; même case : refermée ; enregistré", async () => {
-    const { saveMatrix } = await renderSheet();
+    const { saveMatrix } = await renderSheet(planned);
     fireEvent.press(screen.getByTestId("levels-days-2"));
     expect(screen.getByTestId("levels-days-frame-2")).toBeTruthy();
     expect(screen.getByTestId("routine-levels-days-drawer").props.accessibilityElementsHidden).toBe(false);
@@ -814,7 +820,7 @@ describe("D-713 — répétition et jours par palier", () => {
   });
 
   it("répétition au clavier numérique, reportée à droite ; période plus longue : ▼", async () => {
-    await renderSheet();
+    await renderSheet(planned);
     open("levels-repetition-2", "levels-repetition-input-2");
     const field = screen.getByTestId("levels-repetition-input-2-input");
     expect(field.props.keyboardType).toBe("number-pad");
@@ -837,9 +843,114 @@ describe("D-713 — répétition et jours par palier", () => {
   });
 
   it("routine sans répétition : « — », non modifiable", async () => {
-    await renderSheet(() => ({ ...editor(), planningReference: null }));
+    await renderSheet(() => ({ ...planned(), planningReference: null }));
     expect(text("levels-repetition-ref")).toBe("—");
     expect(text("levels-repetition-2")).toBe("—");
     expect(text("levels-days-2")).toBe("—");
+  });
+});
+
+/**
+ * Recette du 21/12/2026 (Figma PROG 14, 14b, 14c) : titre « Planification » à la taille du nom d'un élément ; ligne de titre sans fond
+ * Réf. ; circuit et cycle sans photo ; paramètres de Planification dans « + Paramètre », section affichée seulement s'ils sont suivis
+ * (Hermann, 21/12/2026, point 4).
+ */
+describe("recette du 21/12/2026 — feuille Paliers", () => {
+  it("rien de suivi : aucune section « Planification », ni Répétition, ni Jours", async () => {
+    await renderSheet();
+    expect(screen.queryByTestId("levels-planning-section")).toBeNull();
+    expect(screen.queryByTestId("levels-repetition-ref")).toBeNull();
+    expect(screen.queryByTestId("levels-days-2")).toBeNull();
+  });
+
+  it("« + Paramètre » : carte Planification (Répétition, Grille des séances) ; Répétition cochée : seule sa ligne apparaît ; enregistrée", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(within(screen.getByTestId("tracked-planning")).getByText("Planification")).toBeTruthy();
+    expect(screen.getByText("Grille des séances")).toBeTruthy();
+    expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(false);
+    fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
+    expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
+    expect(text("levels-repetition-2")).toBe("1 sem.");
+    expect(screen.queryByTestId("levels-planning-weekdays-label")).toBeNull();
+    expect(screen.queryByTestId("levels-days-2")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    expect(saveMatrix.mock.calls[0]![1].planningTracked).toEqual({ repetition: true, weekdays: false });
+  });
+
+  it("Jours seuls suivis : ligne Jours sans Répétition ; décochés : valeurs propres des paliers non passés retirées, palier passé inchangé", async () => {
+    const own = (): RoutineLevelEditor => {
+      const base = planned({ repetition: false, weekdays: true });
+      const levels = base.view.state.levels.map((level) => ({ ...level, weekdays: [2, 4] as const }));
+      return { ...base, view: { ...base.view, state: { ...base.view.state, levels }, activeLevel: levels[1]! } };
+    };
+    const { saveMatrix } = await renderSheet(own);
+    expect(screen.getByTestId("levels-planning-weekdays-label")).toBeTruthy();
+    expect(screen.queryByTestId("levels-planning-repetition-label")).toBeNull();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.queryByTestId("levels-planning-section")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    const input = saveMatrix.mock.calls[0]![1];
+    expect(input.planningTracked).toEqual({ repetition: false, weekdays: false });
+    expect(input.levels.map((l) => l.weekdays ?? null)).toEqual([[2, 4], null, null]);
+  });
+
+  it("valeur propre d'un palier à venir saisie avant ce choix : la ligne reste affichée", async () => {
+    const legacy = (): RoutineLevelEditor => {
+      const base = editor();
+      const levels = base.view.state.levels.map((level) => (level.position === 3 ? { ...level, repetition: { unit: "WEEK" as const, every: 2 } } : level));
+      return { ...base, view: { ...base.view, state: { ...base.view.state, levels }, activeLevel: levels[1]! } };
+    };
+    await renderSheet(legacy);
+    expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
+    expect(screen.queryByTestId("levels-planning-weekdays-label")).toBeNull();
+  });
+
+  it("seule la Planification suivie : enregistrement possible", async () => {
+    const onlyPlanning = (): RoutineLevelEditor => {
+      const base = planned({ repetition: true, weekdays: false });
+      return { ...base, view: { ...base.view, state: { ...base.view.state, parameters: [], values: new Map() } } };
+    };
+    await renderSheet(onlyPlanning);
+    expect(screen.queryByTestId("routine-levels-no-parameter")).toBeNull();
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("titre « Planification » à la taille du nom d'un élément ; ligne de titre sans fond Réf., fond conservé sur les autres lignes", async () => {
+    await renderSheet(planned);
+    const title = StyleSheet.flatten(within(screen.getByTestId("levels-planning-section")).getByText("Planification").props.style);
+    const group = StyleSheet.flatten(screen.getByText("Squats sautés").props.style);
+    expect({ fontSize: title.fontSize, fontWeight: title.fontWeight, color: title.color }).toEqual({ fontSize: group.fontSize, fontWeight: group.fontWeight, color: group.color });
+    expect(StyleSheet.flatten(screen.getByTestId("levels-planning-spacer-ref").props.style).backgroundColor).toBe("white");
+    expect(StyleSheet.flatten(screen.getByTestId("levels-column-ref").props.style).backgroundColor).toBe("#EEF0F4");
+  });
+
+  it("circuit et cycle : pas de photo devant le nom, au tableau comme dans « + Paramètre » ; l'exercice garde la sienne", async () => {
+    const withCircuit = (): RoutineLevelEditor => {
+      const base = editor();
+      const rounds: EligibleParameter = { elementId: "circ", elementKind: "CIRCUIT", elementName: "Gainage", parameterKey: "ROUNDS", reference: 3 } as EligibleParameter;
+      const parameters = [...base.view.state.parameters, { id: "p2", routineId: ROUTINE, sessionId: "s-1", elementId: "circ", parameterKey: "ROUNDS", addedOn: "2030-10-01", lastReference: 3, position: 2 }];
+      return {
+        ...base,
+        sessions: base.sessions.map((session) => ({ ...session, parameters: [...session.parameters, rounds] })),
+        view: { ...base.view, state: { ...base.view.state, parameters } },
+      };
+    };
+    await renderSheet(withCircuit);
+    expect(screen.getByTestId("levels-group-s-1|circ")).toBeTruthy();
+    expect(screen.queryByTestId("levels-photo-s-1|circ-empty")).toBeNull();
+    expect(screen.getByTestId("levels-photo-s-1|squat-empty")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.queryByTestId("tracked-photo-s-1|circ-empty")).toBeNull();
+    expect(screen.getByTestId("tracked-photo-s-1|squat-empty")).toBeTruthy();
   });
 });
