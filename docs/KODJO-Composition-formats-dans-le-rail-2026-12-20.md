@@ -50,10 +50,9 @@ Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-de
 | Progression, À l'échec | Séries · Pause entre les séries | Charge · Par côté | Pause entre les côtés · Cadence |
 | For time | existant : Charge · Par côté ; Pause · Cadence | | |
 
-- **Pause entre les côtés** : carte stepper (0 à 300 s, 10 s par défaut, initialisée depuis le Profil), affichée seulement quand « Par côté » vaut Oui (bilatéral) ; toujours juste sous la rangée Charge | Par côté, à gauche (dans la case libre de la rangée suivante quand il y en a une, sinon dans une rangée ajoutée). Règle existante, inchangée.
 - **Résultat mesuré** (Durée) : sélecteur « Aucune | Nombre de répétitions | Distance parcourue » et bouton GPS ; sur Tabata, 30/30 et HIIT il porte l'objectif de répétitions facultatif et le résultat saisi après l'exécution.
 - **Superset, tours variables** : le lien « + Personnaliser chaque tour » ouvre un tableau Tour | Objectif | Charge | Pause (valeurs par tour, « Égaliser » dans les cadres) ; « Regrouper les tours » revient aux valeurs identiques.
-- **Pause entre les côtés** (oubli signalé par Hermann le 21/12/2026 : « On a oublié le champ « pause entre les côtés » ») : le champ existant est repris dans le tiroir du mouvement, avec sa condition d'affichage actuelle (mouvement de chaque côté ; absent au For time et à l'EMOM en Répétitions, valeur conservée). Emplacement : À clarifier (proposition : cadre sous la rangée Charge | Par côté, à gauche).
+- **Pause entre les côtés** (oubli signalé par Hermann le 21/12/2026 : « On a oublié le champ « pause entre les côtés » ») : le champ existant est repris dans le tiroir du mouvement, avec sa condition d'affichage actuelle (mouvement de chaque côté ; absent au For time et à l'EMOM en Répétitions, valeur conservée). Emplacement dessiné (Figma, 21/12/2026) : carte stepper (0 à 300 s, 10 s par défaut, initialisée depuis le Profil) toujours juste sous la rangée Charge | Par côté, à gauche ; dans la case libre de la rangée suivante quand il y en a une (Death by, Progression, À l'échec), sinon dans une rangée ajoutée (Tabata, Superset, Renforcement).
 - Valeurs identiques en cadres, différentes en tableau ; option activée gris foncé, texte bleu ; fond du tableau blanc.
 
 ## 5. Récupération
@@ -63,7 +62,6 @@ La récupération après un exercice, un format ou un circuit quitte les paramè
 ## 6. À clarifier
 
 - [Affichage de « Récupération entre les mouvements » quand « Mouvements exécutés » n'est pas « À la suite » : grisée ou masquée — tranché le 21/12/2026, Hermann : « Cette récupération n'est valable que dans l'option « à la suite », sinon elle est grisée » : **grisée**.]
-- Emplacement de « Pause entre les côtés » dans le tiroir du mouvement (§4).
 
 ## 7. Hors périmètre
 
