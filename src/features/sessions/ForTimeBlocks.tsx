@@ -8,7 +8,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { forTimeBlockSeries, movementRole, type ModelAnswers, type ModelMovement, type MovementValues } from "@/domain/sessions/formatModels";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 import { ChargeValue, INLINE_TABLE_FRAME, INLINE_TABLE_INSET, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, formatSeconds, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
@@ -118,6 +118,15 @@ const LOOP_RAIL_INSET = 26;
 const LOOP_RAIL_WIDTH = RAIL_WIDTH;
 const LOOP_RAIL_COLOR = RAIL_COLOR;
 const LOOP_AXIS_X = 28 - RAIL_WIDTH / 2;
+/**
+ * Bloc déplié en place : son bord gauche est 1 avant le bord intérieur de la carte (cadre extérieur à 6 + liseré 1, contenu ramené de 7).
+ * Axe de la boucle = centre du rail de la séance (`CardRailXContext`) ramené dans le repère du bloc ; écart à l'axe par défaut.
+ */
+const BLOCK_ORIGIN_IN_CARD = -1;
+function useLoopAxisShift(): number {
+  const railX = useContext(CardRailXContext);
+  return railX - BLOCK_ORIGIN_IN_CARD - RAIL_WIDTH / 2 - LOOP_AXIS_X;
+}
 /** Retour : au centre des photos des cartes (photo de 40 à 12 du nom, marge du rail comprise) — Hermann, 21/12 : « Le rail doit
  *  remonter jusqu'à la photo et repartir de la photo ». */
 const LOOP_STEM_X = LOOP_RAIL_INSET + 12 + 20 - RAIL_WIDTH / 2;
@@ -438,18 +447,19 @@ function useZoneLabel(testID: string): ZoneLabel | null {
 function LoopRail({ testID, top }: { readonly testID: string; readonly top: number }) {
   // Libellé de zone : ligne de 15 à 8 (+ delta) du haut de l'en-tête (`zoneLine`) ; le symbole est centré sur elle.
   const symbolTop = 8 + (top - BLOCK.headerHeight) / 2 + (15 - LOOP_SYMBOL) / 2;
+  const dx = useLoopAxisShift();
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-rail`}>
       {/* Axe : du haut du cadre au symbole, symbole, puis du symbole au U. */}
-      <View style={[styles.loopAxis, { top: 0, bottom: undefined, height: symbolTop - LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis-top`} />
-      <View style={[styles.loopSymbol, { top: symbolTop }]} testID={`${testID}-loop-symbol`}>
+      <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: 0, bottom: undefined, height: symbolTop - LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis-top`} />
+      <View style={[styles.loopSymbol, { top: symbolTop, transform: [{ translateX: dx }] }]} testID={`${testID}-loop-symbol`}>
         <Svg width={LOOP_SYMBOL} height={LOOP_SYMBOL} viewBox="0 0 14 14" fill="none">
           <Path d="M9.99833 3.42417C10.8391 4.12918 11.4045 5.10788 11.5953 6.18838C11.7862 7.26888 11.5902 8.38206 11.0418 9.33241C10.4934 10.2828 9.62768 11.0095 8.5967 11.3849C7.56572 11.7604 6.43542 11.7606 5.40432 11.3855C4.37322 11.0103 3.50727 10.2839 2.95857 9.33371C2.40987 8.38354 2.21352 7.27042 2.40399 6.18986C2.59447 5.1093 3.1596 4.13041 4.00012 3.42513C4.84063 2.71985 5.90278 2.33329 7 2.33333" stroke={LOOP_SYMBOL_COLOR} strokeWidth={1.05} strokeLinecap="round" />
           <Path d="M5.08667 0.9975L7 2.33333L5.08667 3.66917" stroke={LOOP_SYMBOL_COLOR} strokeWidth={1.05} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </View>
-      <View style={[styles.loopAxis, { top: symbolTop + LOOP_SYMBOL + LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis`} />
-      <View style={styles.loopReturn} />
+      <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: symbolTop + LOOP_SYMBOL + LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis`} />
+      <View style={[styles.loopReturn, { left: LOOP_AXIS_X + dx, width: LOOP_STEM_X - LOOP_AXIS_X - dx + LOOP_RAIL_WIDTH }]} />
     </View>
   );
 }
@@ -480,6 +490,7 @@ function LoopArrows({
   readonly openedAfter: boolean;
   readonly testID: string;
 }) {
+  const dx = useLoopAxisShift();
   const tops: number[] = [];
   heights.reduce((y, height) => (tops.push(y), y + height), header ?? 0);
   const n = heights.length;
@@ -510,8 +521,8 @@ function LoopArrows({
     // Du U (bas du bloc) à la photo de la dernière carte.
     if (!openedAfter) pieces.push(<View key="u" style={[styles.loopStem, { top: photoBottom(n - 1), bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1 - LOOP_RETURN_HEIGHT }]} />);
     const tip = tops[n - 1]! + 1;
-    pieces.push(<View key="gap-axis" style={[styles.loopMask, { left: LOOP_AXIS_X - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />);
-    pieces.push(<View key="arrow-down" style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5 }]} testID={`${testID}-loop-arrow-down`} />);
+    pieces.push(<View key="gap-axis" style={[styles.loopMask, { left: LOOP_AXIS_X + dx - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />);
+    pieces.push(<View key="arrow-down" style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5, left: LOOP_AXIS_X + dx + LOOP_RAIL_WIDTH / 2 - 3 }]} testID={`${testID}-loop-arrow-down`} />);
   }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-arrows-${last ? "last" : "part"}`}>
