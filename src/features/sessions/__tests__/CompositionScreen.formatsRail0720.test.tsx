@@ -14,6 +14,7 @@ import { ReferentialServiceContext } from "@/features/reference-data/Referential
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 
 /**
  * D-720 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) — format déplié en place : l'appui sur la carte la déplie
@@ -168,6 +169,25 @@ describe("D-720 — carte dépliée, tiroir global et rail", () => {
     // Symbole de boucle sur l’axe ; rail de la séance relié au carré de l’illustration (Hermann, 21/12).
     expect(screen.getByTestId("format-movements-loop-symbol", hidden)).toBeTruthy();
     expect(screen.getByTestId("format-inline-rail", hidden)).toBeTruthy();
+    // Hermann, 21/12 : « l'épaisseur du trait n'est pas identique sur toute la boucle » — tous les traits droits du rail (séance, carte,
+    // format déplié, axe et retour de la boucle, U) ont la même épaisseur, un nombre entier de pixels.
+    const thickness = (id: string) => {
+      const style = StyleSheet.flatten(screen.getByTestId(id, hidden).props.style) as { width?: number; borderLeftWidth?: number; borderRightWidth?: number; borderBottomWidth?: number };
+      return style.borderLeftWidth !== undefined ? [style.borderLeftWidth, style.borderRightWidth, style.borderBottomWidth] : [style.width];
+    };
+    const sessionRail = screen.getAllByTestId(/^composition-rail-(tail|link)-/, hidden)[0]!.props.testID as string;
+    const strokes = [
+      sessionRail,
+      "format-inline-rail",
+      "format-movements-loop-axis-top",
+      "format-movements-loop-axis",
+      "format-movements-loop-return",
+      "format-movements-loop-stem-u",
+      "format-movements-loop-stem-label",
+      ...screen.getAllByTestId(/-rail-(in|out)$/, hidden).map((node) => node.props.testID as string),
+    ].flatMap(thickness);
+    expect(new Set(strokes)).toEqual(new Set([RAIL_WIDTH]));
+    expect(Number.isInteger(Math.round(RAIL_WIDTH * 3 * 1000) / 1000) || Number.isInteger(RAIL_WIDTH * 2)).toBe(true);
   });
 
   it("For time : « 1× · + Buy-in · 1 tour » (nombre de tours propre du bloc) et « + En boucle »", async () => {

@@ -119,6 +119,12 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
   `15399:28379` sur l'axe devant « + En boucle » ; rail de la séance jusqu'au haut de l'illustration et depuis son bas, prolongé sous
   les cadres du format déplié ; axe de la boucle au centre de l'illustration, trait du rail de la séance (constantes partagées).
   Classe B : spec §2 complétée, règle du 03/12 annotée « remplacé » pour la carte de format.
+  Recette du 21/12, 14h15 et suite (« l'épaisseur du trait n'est pas identique sur toute la boucle ») — mesure pixel par pixel de la
+  capture (3×) : rail de la séance 4 px ; rail dans la carte, axe, retour et U de la boucle 5 px ; diagonales (flèches) 7 px, normal pour
+  un trait à 45°. Cause : 1,5 pt = 4,5 px, chaque bord arrondi au pixel selon la position. Corrections : (1) abscisse commune
+  (`CardRailXContext`, liseré de la carte compris) ; (2) épaisseur du rail ramenée à un nombre entier de pixels (`RAIL_WIDTH` : 4 px
+  sur 3×, 3 px sur 2×), pour tous les rails de la Composition ; test : tous les traits droits (séance, carte, format déplié, axe,
+  retour, U) ont la même épaisseur. Classe D (rendu, aucune règle).
 
 ### Preuve PRESERVE (étape 1)
 
