@@ -344,6 +344,18 @@ describe("D-701 — début un lundi en hebdomadaire", () => {
     expect(valueOf("program-period-start")).toContain("lun. 26 août 2030");
   });
 
+  it("recette du 21/12/2026 (plantage au défilement) : les libellés de la roulette du Début ne sont pas recréés à chaque cran", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    const before = picker("program-period-start-drawer").props.children as unknown[];
+    const selection = picker("program-period-start-drawer").props.selection as number;
+    act(() => picker("program-period-start-drawer").props.onSelectionChange(selection + 1));
+    act(() => picker("program-period-start-drawer").props.onSelectionChange(selection + 2));
+    const after = picker("program-period-start-drawer").props.children as unknown[];
+    expect(picker("program-period-start-drawer").props.selection).toBe(selection + 2);
+    expect(after).toBe(before);
+  });
+
   it("Personnalisé → Hebdomadaire recale le Début sur le lundi suivant (mercredi → lundi), sans message", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();

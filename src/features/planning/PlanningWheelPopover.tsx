@@ -12,7 +12,7 @@ import {
   pickerStyle,
   tag,
 } from "@expo/ui/swift-ui/modifiers";
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -264,6 +264,36 @@ export function PlanningWheel({
         <Host matchContents colorScheme="light">
           <HStack spacing={0} alignment="center">
             {columns.map((column) => (
+              <PlanningWheelColumn key={column.testID} column={column} height={height} fadeMs={fadeMs} />
+            ))}
+          </HStack>
+        </Host>
+  ) : (
+    <>{android}</>
+  );
+}
+
+/**
+ * Une colonne de `PlanningWheel` (iOS). Recette du 21/12/2026 (Hermann : « Nouveau programme > programme libre, hebdomadaire :
+ * lorsqu'on fait défiler les dates, l'application plante » ; « L'écran se ferme ») : les libellés de la roue (157 lundis du Début)
+ * étaient recréés à chaque cran, avec de nouveaux modificateurs, et renvoyés au natif pendant le défilement. Ils ne sont recréés
+ * que si les valeurs ou les libellés changent.
+ */
+function PlanningWheelColumn({ column, height, fadeMs }: { readonly column: WheelColumn; readonly height: number | undefined; readonly fadeMs: number }) {
+  const labels = column.values.map((value) => (column.format ? column.format(value) : String(value)));
+  const optionsKey = `${column.values.join(",")}\u0000${labels.join("\u0000")}`;
+  const options = useMemo(
+    () =>
+      column.values.map((value, index) => (
+        <SwiftUIText key={value} modifiers={[tag(value), foregroundStyle(colors.textPrimary)]}>
+          {labels[index]}
+        </SwiftUIText>
+      )),
+    // Clé de contenu : valeurs et libellés (les tableaux et `format` sont recréés à chaque rendu de l'écran).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [optionsKey],
+  );
+  return (
               <HStack
                 key={column.testID}
                 spacing={0}
@@ -290,11 +320,7 @@ export function PlanningWheel({
                   ]}
                   testID={column.testID}
                 >
-                  {column.values.map((value) => (
-                    <SwiftUIText key={value} modifiers={[tag(value), foregroundStyle(colors.textPrimary)]}>
-                      {column.format ? column.format(value) : String(value)}
-                    </SwiftUIText>
-                  ))}
+                  {options}
                 </SwiftUIPicker>
                 {column.unit === undefined ? null : (
                   <SwiftUIText modifiers={[frame({ width: UNIT_WIDTH, alignment: "leading" }), foregroundStyle(colors.textPrimary)]} testID={`${column.testID}-unit`}>
@@ -302,11 +328,6 @@ export function PlanningWheel({
                   </SwiftUIText>
                 )}
               </HStack>
-            ))}
-          </HStack>
-        </Host>
-  ) : (
-    <>{android}</>
   );
 }
 
