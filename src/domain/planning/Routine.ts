@@ -233,6 +233,13 @@ export type Routine = {
    * enregistré, comme `programRestDays`. Absent : aucun jour allégé.
    */
   readonly programDeloadDays?: readonly LocalDate[];
+  /**
+   * D-713 (Hermann, 21/12/2026) : planification datée de la routine par ses paliers — « les créneaux à venir suivent la planification
+   * du palier en vigueur à leur date ». Chaque tranche vaut à partir de `from` ; un champ absent reprend la planification de la routine
+   * (Réf.). Avant la première tranche : planification de la routine. Remplie au seul chargement (`routine_level_schedules`, écrite par
+   * les paliers), jamais enregistrée avec la routine. Absente ou vide : créneaux inchangés.
+   */
+  readonly levelSchedule?: readonly LevelScheduleSegment[];
   readonly createdAt: string;
   readonly updatedAt: string;
 };
@@ -245,6 +252,14 @@ export type DeloadMode = 30 | 40 | 50 | 60 | "PAUSE";
 export const DELOAD_MODES: readonly DeloadMode[] = [30, 40, 50, 60, "PAUSE"];
 export const DEFAULT_DELOAD_MODE: DeloadMode = 50;
 export type DeloadChange = { readonly from: LocalDate; readonly mode: DeloadMode };
+
+/** D-713 : tranche de la planification datée ; champ absent = planification de la routine (Réf.). */
+export type LevelScheduleSegment = {
+  readonly from: LocalDate;
+  readonly unit?: "DAY" | "WEEK";
+  readonly every?: number;
+  readonly weekdays?: readonly Weekday[];
+};
 
 /** D-711 : réglage en vigueur un jour donné (le premier réglage avant sa date) ; `null` : aucun. */
 export function deloadModeOn(changes: readonly DeloadChange[] | undefined, date: LocalDate): DeloadMode | null {

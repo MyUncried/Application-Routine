@@ -1,4 +1,4 @@
-import type { LocalDate } from "./Routine";
+import type { LevelScheduleSegment, LocalDate } from "./Routine";
 import type { LevelNatureChange, LevelPassage, RoutineLevel } from "./routineLevels";
 
 /**
@@ -53,6 +53,10 @@ export interface RoutineLevelRepository {
    * vidée. Retourne le nombre de paliers modifiés.
    */
   clearVanishedPhases(routineIds: readonly string[], phaseIds: readonly string[]): Promise<number>;
+  /** D-713 : planification datée de la routine (créneaux par palier) ; vide : aucune. */
+  schedule(routineId: string): Promise<readonly LevelScheduleSegment[]>;
+  /** D-713 : remplace la planification datée ; liste vide : supprimée (créneaux de la routine). */
+  setSchedule(routineId: string, segments: readonly LevelScheduleSegment[]): Promise<void>;
   /** Remplace paliers, paramètres suivis et valeurs ; passages, natures et événements ne sont pas touchés. */
   saveMatrix(
     routineId: string,

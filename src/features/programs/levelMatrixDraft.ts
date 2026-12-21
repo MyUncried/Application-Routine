@@ -147,6 +147,17 @@ export function setLevelValue(draft: LevelMatrixDraft, levelId: string, paramete
   return { ...draft, values };
 }
 
+/**
+ * D-713 : répétition ou jours propres d'un palier, et des paliers suivants (règle du tableau, recette du 14/12/2026 : « lorsqu'on change
+ * une valeur, toutes les valeurs à sa droite changent ») ; sans effet sur un palier passé (D-709).
+ */
+export function setLevelPlanning(draft: LevelMatrixDraft, levelId: string, patch: Pick<RoutineLevel, "repetition"> | Pick<RoutineLevel, "weekdays">): LevelMatrixDraft {
+  if (draft.pastIds.has(levelId)) return draft;
+  const position = draft.levels.find((level) => level.id === levelId)?.position;
+  if (position === undefined) return draft;
+  return { ...draft, levels: draft.levels.map((level) => (level.position < position || draft.pastIds.has(level.id) ? level : { ...level, ...patch })) };
+}
+
 /** Valeur de passage d'un palier ; sans effet sur un palier passé. */
 export function setPassValue(draft: LevelMatrixDraft, levelId: string, passValue: number, passUnit: RoutineLevel["passUnit"]): LevelMatrixDraft {
   if (draft.pastIds.has(levelId)) return draft;

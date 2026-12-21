@@ -40,6 +40,9 @@ function editor(): RoutineLevelEditor {
     routineName: "Routine du soir",
     programName: "Rééducation genou",
     hasPhases: false,
+    // D-713 : planification de la routine (Réf.) — chaque semaine, lundi, mercredi, vendredi.
+    planningReference: { unit: "WEEK", every: 1, weekdays: [1, 3, 5], end: { kind: "UNTIL", date: "2031-03-01" } },
+    planningFallback: 1,
     phaseNames: [],
     phaseIds: [],
     levelPhaseIndex: new Map(),
@@ -760,5 +763,83 @@ describe("Hermann, 19/12/2026 (autres constats, a) — paliers sans paramètre s
     await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, levels: [], parameters: [], values: new Map() } } }));
     expect(screen.queryByTestId("routine-levels-no-parameter")).toBeNull();
     expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
+  });
+});
+
+/**
+ * D-713 (Hermann, 21/12/2026 ; Figma PROG 14) : section « Planification » en tête du tableau — Répétition et Jours par palier ; Réf. =
+ * planification de la routine ; palier sans valeur propre : Réf. ; palier passé figé et grisé ; pastilles sous le tableau.
+ */
+describe("D-713 — répétition et jours par palier", () => {
+  const withLevels = (patch: (level: RoutineLevel) => RoutineLevel) => () => {
+    const base = editor();
+    const levels = base.view.state.levels.map(patch);
+    return { ...base, view: { ...base.view, state: { ...base.view.state, levels }, activeLevel: levels[1]! } };
+  };
+
+  it("section avant les éléments ; Réf. = planification de la routine ; paliers sans valeur propre : Réf. ; palier passé non modifiable", async () => {
+    await renderSheet();
+    expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
+    expect(text("levels-repetition-ref")).toBe("1 sem.");
+    expect(text("levels-days-ref")).toBe("LMeV");
+    for (const rank of [1, 2, 3]) {
+      expect(text(`levels-repetition-${rank}`)).toBe("1 sem.");
+      expect(text(`levels-days-${rank}`)).toBe("LMeV");
+    }
+    expect(screen.getByTestId("levels-days-1").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    expect(screen.getByTestId("levels-repetition-1").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    fireEvent.press(screen.getByTestId("levels-days-1"));
+    expect(screen.queryByTestId("levels-days-frame-1")).toBeNull();
+  });
+
+  it("case Jours touchée : encadrée, pastilles du palier ; jour ajouté reporté à droite (▲) ; autre case : autre palier ; même case : refermée ; enregistré", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("levels-days-2"));
+    expect(screen.getByTestId("levels-days-frame-2")).toBeTruthy();
+    expect(screen.getByTestId("routine-levels-days-drawer").props.accessibilityElementsHidden).toBe(false);
+    fireEvent.press(screen.getByTestId("routine-levels-weekday-2"));
+    expect(text("levels-days-2")).toBe("L-MeV ▲");
+    expect(text("levels-days-3")).toBe("L-MeV");
+    expect(text("levels-days-1")).toBe("LMeV");
+    fireEvent.press(screen.getByTestId("levels-days-3"));
+    expect(screen.queryByTestId("levels-days-frame-2")).toBeNull();
+    expect(screen.getByTestId("levels-days-frame-3")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("levels-days-3"));
+    expect(screen.queryByTestId("levels-days-frame-3")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    const input = saveMatrix.mock.calls[0]![1];
+    expect(input.levels.map((l) => l.weekdays ?? null)).toEqual([null, [1, 2, 3, 5], [1, 2, 3, 5]]);
+  });
+
+  it("répétition au clavier numérique, reportée à droite ; période plus longue : ▼", async () => {
+    await renderSheet();
+    open("levels-repetition-2", "levels-repetition-input-2");
+    const field = screen.getByTestId("levels-repetition-input-2-input");
+    expect(field.props.keyboardType).toBe("number-pad");
+    typeKeys("levels-repetition-input-2", "2");
+    leave("levels-repetition-input-2");
+    expect(text("levels-repetition-2")).toBe("2 sem. ▼");
+    expect(text("levels-repetition-3")).toBe("2 sem.");
+  });
+
+  it("écriture des jours : sept jours « Tous » ; répétition en jours : « — », case inactive", async () => {
+    await renderSheet(
+      withLevels((level) =>
+        level.position === 2 ? { ...level, weekdays: [1, 2, 3, 4, 5, 6, 7] } : level.position === 3 ? { ...level, repetition: { unit: "DAY", every: 10 }, weekdays: [1] } : level,
+      ),
+    );
+    expect(text("levels-days-2")).toBe("Tous ▲");
+    expect(text("levels-repetition-3")).toBe("10 j ▼");
+    expect(text("levels-days-3")).toBe("—");
+    expect(screen.getByTestId("levels-days-3").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  });
+
+  it("routine sans répétition : « — », non modifiable", async () => {
+    await renderSheet(() => ({ ...editor(), planningReference: null }));
+    expect(text("levels-repetition-ref")).toBe("—");
+    expect(text("levels-repetition-2")).toBe("—");
+    expect(text("levels-days-2")).toBe("—");
   });
 });

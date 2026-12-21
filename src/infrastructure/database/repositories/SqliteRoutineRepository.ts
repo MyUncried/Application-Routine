@@ -7,6 +7,7 @@ import { parseCalendarSetting, type CalendarVersion } from "@/domain/programs/Pr
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
 import type { Database } from "../Database";
+import { parseLevelSchedule } from "./SqliteRoutineLevelRepository";
 
 type RoutineRow = {
   id: string;
@@ -30,6 +31,8 @@ type RoutineRow = {
   start_milestone: string | null;
   /** Migration 072 (D-711) : semaines allégées, liste datée en JSON ; `null` : aucun réglage. */
   deload_json: string | null;
+  /** D-713 : planification datée (`routine_level_schedules`, migration 073) ; `NULL` : aucune. */
+  level_schedule_json?: string | null;
   end_milestone: string | null;
   created_at: string;
   updated_at: string;
@@ -67,7 +70,7 @@ type OccurrenceRow = {
 type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
 
 const ROUTINE_COLUMNS =
-  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, created_at, updated_at";
+  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, created_at, updated_at, (SELECT segments_json FROM routine_level_schedules WHERE routine_level_schedules.routine_id = routines.id) AS level_schedule_json";
 
 function parseSessions(value: string | null): OccurrenceSession[] | null {
   if (value === null) return null;
@@ -263,6 +266,7 @@ export class SqliteRoutineRepository implements RoutineRepository {
     const programDays = row.program_id === null ? undefined : rests.get(row.program_id);
     const programRest = programDays?.rests;
     const deload = parseDeload(row.deload_json);
+    const levelSchedule = parseLevelSchedule(row.level_schedule_json ?? null);
     return {
       id: row.id,
       name: row.name,
@@ -281,6 +285,8 @@ export class SqliteRoutineRepository implements RoutineRepository {
       ...(programRest !== undefined ? { programRestDays: programRest } : {}),
       ...(deload.length > 0 && row.program_id !== null ? { deload } : {}),
       ...(programDays?.deload !== undefined ? { programDeloadDays: programDays.deload } : {}),
+      // D-713 : créneaux par palier (planification datée, écrite par les paliers ; jamais réécrite par `save`).
+      ...(levelSchedule.length > 0 ? { levelSchedule } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };

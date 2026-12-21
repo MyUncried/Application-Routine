@@ -72,6 +72,7 @@ import { applyMigration069 } from "./migrations/migration069";
 import { applyMigration070 } from "./migrations/migration070";
 import { applyMigration071 } from "./migrations/migration071";
 import { applyMigration072 } from "./migrations/migration072";
+import { applyMigration073 } from "./migrations/migration073";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -660,6 +661,12 @@ export async function migrateDatabase(
     if (pending(71)) {
       await applyMigration072(transaction);
       version = 72;
+    }
+
+    // D-713 (Hermann, 21/12/2026) : répétition et jours par palier, planification datée des routines. Un échec laisse `user_version` à 72.
+    if (pending(72)) {
+      await applyMigration073(transaction);
+      version = 73;
     }
 
     if (version !== targetVersion) {

@@ -12,7 +12,8 @@ import {
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import { occurrencesBetween } from "@/domain/planning/occurrences";
 import { levelPhasesInOrder, phaseStartDate, routineLastDay, routinePhaseIds } from "@/domain/planning/levelPhases";
-import { routineDisplayName, type DeloadMode, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { mergeLevelSchedule, scheduleSegment, weekdayOf } from "@/domain/planning/levelPlanning";
+import { routineDisplayName, type DeloadMode, type LevelScheduleSegment, type LocalDate, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
@@ -69,6 +70,10 @@ export type RoutineLevelEditor = {
   readonly routineName: string;
   readonly programName: string | null;
   readonly hasPhases: boolean;
+  /** D-713 : planification de la routine (colonne Réf. de la section « Planification ») ; `null` : routine sans répétition. */
+  readonly planningReference: RoutineRepetition | null;
+  /** D-713 : jour de la semaine du début de la routine (palier passé en semaines sans jour, Réf. en jours). */
+  readonly planningFallback: Weekday;
   readonly view: RoutineLevelView;
   /** Passage du palier actif (date d'effet), `null` sans palier. */
   readonly activeSince: LocalDate | null;
@@ -413,6 +418,8 @@ export class RoutineLevelService {
     return {
       routineId,
       routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
+      planningReference: routine.repetition,
+      planningFallback: weekdayOf(routine.startDate),
       programName,
       phaseNames,
       programId: routine.programId ?? null,
@@ -440,7 +447,54 @@ export class RoutineLevelService {
         view.derivation.passages.map((passage): StoredLevelPassage => ({ ...passage, notedAt: now, reference })),
       );
     }
+    await this.refreshScheduleIn(levels, routineId, localDateOf(now));
     return view.activeLevel;
+  }
+
+  /**
+   * D-713 (Hermann, 21/12/2026) : planification datée de la routine recalculée à partir d'aujourd'hui — « Les créneaux à venir suivent la
+   * planification du palier en vigueur à leur date. Quand la date de passage est connue (modes temps passé et début de phase), les créneaux
+   * de chaque palier sont posés d'avance ; quand elle ne l'est pas (N séances, Manuel), les créneaux à venir suivent le palier actif et
+   * sont recalculés au passage. Les créneaux passés et les séances réalisées ne changent pas. » Appelée à chaque point d'écriture des
+   * paliers (consolidation : départ et fin de séance, passage manuel, programme ; enregistrement de la matrice).
+   */
+  async refreshScheduleIn(levels: RoutineLevelRepository, routineId: string, today: LocalDate): Promise<void> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return;
+    const stored = await levels.schedule(routineId);
+    const state = await levels.load(routineId);
+    if (routine.repetition === null || state.levels.length === 0) {
+      if (stored.length > 0) await levels.setSchedule(routineId, mergeLevelSchedule(stored, [{ from: today }], today));
+      return;
+    }
+    const executions = await this.dependencies.occurrenceExecutions();
+    const { input } = await this.derivationInput(routine, today, levels, executions);
+    const levelOf = (levelId: string | null) => (levelId === null ? undefined : input.levels.find((level) => level.id === levelId));
+    const active = levelOf(deriveLevelPassages(input).activeLevelId);
+    const desired: LevelScheduleSegment[] = [active === undefined ? { from: today } : scheduleSegment(today, active)];
+    const horizon = input.lastDay ?? routineLastDay(routine);
+    if (horizon !== null && horizon > today) {
+      for (const passage of deriveLevelPassages({ ...input, today: horizon }).passages) {
+        if (passage.effectiveOn <= today) continue;
+        const nature = natureOn(input.natures, passage.effectiveOn, input.hasPhases);
+        if (nature !== "DURATION" && nature !== "PHASE_TRANSITION") continue;
+        const level = levelOf(passage.levelId);
+        if (level !== undefined) desired.push(scheduleSegment(passage.effectiveOn, level));
+      }
+    }
+    await levels.setSchedule(routineId, mergeLevelSchedule(stored, desired, today));
+  }
+
+  /** D-713 : planification datée de ces routines recalculée (programme enregistré : calendrier et dates changés). */
+  async refreshSchedules(routineIds: readonly string[], now: string): Promise<void> {
+    const today = localDateOf(now);
+    for (const routineId of routineIds) await this.dependencies.transaction((levels) => this.refreshScheduleIn(levels, routineId, today));
+  }
+
+  /** D-713 : fin de séance — passages consolidés (N séances : recalcul des créneaux au passage). */
+  async consolidateAfterExecution(executionId: string, now: string): Promise<void> {
+    const routineId = await this.routineOfExecution(executionId);
+    if (routineId !== null) await this.consolidate(routineId, now);
   }
 
   async consolidate(routineId: string, now: string): Promise<RoutineLevel | null> {
@@ -558,6 +612,8 @@ export class RoutineLevelService {
           });
         }
       }
+      // D-713 : palier actif modifié — ses créneaux à venir à partir d'aujourd'hui ; paliers à venir posés d'avance s'ils sont datés.
+      await this.refreshScheduleIn(levels, routineId, today);
     });
   }
 
@@ -732,6 +788,8 @@ export class RoutineLevelService {
       if (next === undefined) return active;
       const reference = await this.reference(routineId, state.parameters);
       await levels.recordPassages(routineId, [{ levelId: next.id, effectiveOn: localDateOf(now), origin: "MANUAL", notedAt: now, reference }]);
+      // D-713 : passage manuel (D-710) — créneaux recalculés selon le nouveau palier à partir d'aujourd'hui.
+      await this.refreshScheduleIn(levels, routineId, localDateOf(now));
       return next;
     });
   }

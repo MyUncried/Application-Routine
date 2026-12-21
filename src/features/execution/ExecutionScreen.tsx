@@ -918,6 +918,8 @@ export function ExecutionScreen({
             // D-710 : passage au palier suivant appliqué à l'enregistrement ; il vaut dès la séance suivante.
             if (passLevel === true && levelPassOffer !== null && programService?.routineLevels != null)
               await programService.routineLevels.passManually(levelPassOffer.routineId, programService.currentStamp());
+            // D-713 : séance terminée — passage « Après N séances » consolidé, créneaux à venir recalculés au passage.
+            else if (programService?.routineLevels != null) await programService.routineLevels.consolidateAfterExecution(executionId, programService.currentStamp());
             if (photoUri !== null && photoUri !== photoPath) deleteSessionPhoto(photoUri);
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;

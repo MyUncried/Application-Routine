@@ -671,6 +671,20 @@ export const programs = {
    */
   levels: {
     title: "Paliers",
+    // D-713 (Hermann, 21/12/2026 ; Figma PROG 14) : section « Planification » en tête du tableau.
+    planning: {
+      section: "Planification",
+      repetition: "Répétition",
+      weekdays: "Jours",
+      weeksShort: "{n} sem.",
+      daysShort: "{n} j",
+      daysCount: "{n} j",
+      allDays: "Tous",
+      unitDays: "jours",
+      unitWeeks: "semaines",
+      unitSpoken: "Unité : {unit}",
+      selectedDays: "Jours du palier {rank}",
+    },
     cancel: "Annuler",
     save: "Enregistrer les paliers",
     activeSince: "{program} · palier {rank} actif depuis le {date}",

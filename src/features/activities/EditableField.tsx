@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { StyleSheet, type Insets, type TextInput } from "react-native";
 
 import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
@@ -42,6 +42,7 @@ export function EditableFieldScope({
   onNext,
   onClose,
   option = null,
+  unitMenu = null,
   children,
 }: {
   readonly canPrevious: boolean;
@@ -51,6 +52,8 @@ export function EditableFieldScope({
   /** « Fermer » : applique la saisie et ferme le clavier. */
   readonly onClose: () => void;
   readonly option?: EditableFieldOption | null;
+  /** D-713 : bouton d'unité de la barre (liste des unités, modèle « Distance : clavier numérique »), pour le champ en saisie. */
+  readonly unitMenu?: ComponentProps<typeof KeyboardAccessoryBar>["unitMenu"];
   readonly children: ReactNode;
 }) {
   const reduceMotion = useReduceMotion();
@@ -67,6 +70,7 @@ export function EditableFieldScope({
         onNext={onNext}
         onClose={onClose}
         option={option}
+        unitMenu={unitMenu}
         animated
       />
     ),

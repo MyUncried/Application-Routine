@@ -344,6 +344,9 @@ export class ProgramService {
         const memberIds = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
         if (memberIds.length > 0) await this.routineLevels?.extendCycleLevels(memberIds, this.stamp());
       }
+      // D-713 : créneaux par palier recalculés dans le calendrier enregistré (Par phase : dates de passage connues).
+      const members = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
+      if (members.length > 0) await this.routineLevels?.refreshSchedules(members, this.stamp());
       await this.deps.planning.refreshReminders();
       return { status: "SAVED", program: result.program, removed: result.removed };
     } catch (error) {
