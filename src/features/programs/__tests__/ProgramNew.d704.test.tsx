@@ -344,16 +344,20 @@ describe("D-701 — début un lundi en hebdomadaire", () => {
     expect(valueOf("program-period-start")).toContain("lun. 26 août 2030");
   });
 
-  it("recette du 21/12/2026 (plantage au défilement) : les libellés de la roulette du Début ne sont pas recréés à chaque cran", async () => {
+  it("recette du 21/12/2026 (plantage au défilement du Début) : calendrier de Fin replié sans borne basse ; ouvert, borne au Début", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();
-    const before = picker("program-period-start-drawer").props.children as unknown[];
+    const endCalendar = () =>
+      screen.getByTestId("program-period-end-drawer", { includeHiddenElements: true }).findAll(
+        (node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function",
+      )[0]!;
+    fireEvent.press(screen.getByTestId("program-period-start"));
     const selection = picker("program-period-start-drawer").props.selection as number;
-    act(() => picker("program-period-start-drawer").props.onSelectionChange(selection + 1));
-    act(() => picker("program-period-start-drawer").props.onSelectionChange(selection + 2));
-    const after = picker("program-period-start-drawer").props.children as unknown[];
-    expect(picker("program-period-start-drawer").props.selection).toBe(selection + 2);
-    expect(after).toBe(before);
+    act(() => picker("program-period-start-drawer").props.onSelectionChange(selection + 6));
+    expect(valueOf("program-period-start")).toContain("lun. 23 sept. 2030");
+    expect(endCalendar().props.minimum).toBeUndefined();
+    fireEvent.press(screen.getByTestId("program-period-end"));
+    expect(endCalendar().props.minimum).toBe("2030-09-23");
   });
 
   it("Personnalisé → Hebdomadaire recale le Début sur le lundi suivant (mercredi → lundi), sans message", async () => {
@@ -413,7 +417,7 @@ describe("D-704 — Reprise, Blocs, Objectif date (20/12/2026)", () => {
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
     expect(chipNames()).toEqual(["Base", "Développement", "Affûtage"]);
     fireEvent.press(screen.getByTestId("program-period-end"));
-    const endCalendar = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function" && node.props.minimum === "2030-08-12")[0]!;
+    const endCalendar = () => screen.getByTestId("program-period-end-drawer", { includeHiddenElements: true }).findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function")[0]!;
     act(() => endCalendar().props.onChange("2030-11-30"));
     expect(valueOf("program-period-end")).toContain("30 nov. 2030");
     act(() => endCalendar().props.onChange("2030-08-31"));

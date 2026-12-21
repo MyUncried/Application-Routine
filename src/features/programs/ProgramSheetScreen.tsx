@@ -2334,7 +2334,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                     <View style={styles.periodCalendar}>
                       <DateCalendar
                         value={draft.endDate ?? draft.startDate ?? today}
-                        {...(draft.startDate !== null ? { minimum: draft.startDate } : {})}
+                        {...(draft.startDate !== null && selectedRow === "END" ? { minimum: draft.startDate } : {})}
                         width={calendarWidth}
                         height={CALENDAR_HEIGHT}
                         compact
@@ -2416,9 +2416,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 {endRow()}
                 <PeriodDrawer open={selectedRow === "END"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-end-drawer">
                   <View style={styles.periodCalendar}>
+                    {/* Recette du 21/12/2026 (Hermann : « programme libre, hebdomadaire : lorsqu'on fait défiler les dates, l'application plante » ; rapports de plantage : assertion de UICalendarView dans setMinimumDate) : la borne basse suivait chaque cran de la roulette du Début alors que ce calendrier, replié, restait monté. Elle n'est posée que tiroir de Fin ouvert. */}
                     <DateCalendar
                       value={draft.endDate ?? draft.startDate ?? formatLocalDate(new Date())}
-                      {...(draft.startDate !== null ? { minimum: draft.startDate } : {})}
+                      {...(draft.startDate !== null && selectedRow === "END" ? { minimum: draft.startDate } : {})}
                       width={calendarWidth}
                       height={CALENDAR_HEIGHT}
                       compact

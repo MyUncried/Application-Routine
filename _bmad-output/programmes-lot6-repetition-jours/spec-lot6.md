@@ -111,10 +111,13 @@ affichée que si au moins un de ces paramètres est suivi, et seules les lignes 
 
 Constat de Hermann (verbatim) : « Nouveau programme > programme libre, hebdomadaire : lorsqu'on fait défiler les dates, l'application
 plante » ; « Ça plante sans arriver au bout » ; « L'écran se ferme » (vidéo : fermeture de l'appli, puis « the development build crashed »).
-- Classe D (technique) : `PlanningWheel` recréait à chaque cran les libellés de la roue (157 lundis du Début, D-701), avec de nouveaux
-  modificateurs, renvoyés au natif pendant le défilement. Ils ne sont recréés que si les valeurs ou les libellés changent. Aucun
-  changement de comportement ni de documentation.
-- Cause attribuée (plausible, non démontrée sur iPhone) : la vidéo montre aussi un retard du JavaScript (« Début » ne suit pas la roue).
+- [Première correction (6ab9e9c2a, libellés de la roue mémorisés) — retirée : plantage reproduit par Hermann (« Ça a planté de nouveau
+  sur le programme libre, même roulette »).]
+- Cause démontrée par les rapports de plantage iOS (22/12/2026, 00:46 et 00:47) : assertion de `UICalendarView`
+  (`_updateCollectionViewContentInsets`) dans `UIDatePicker setMinimumDate`. Le calendrier de la Fin, replié mais monté, recevait comme
+  borne basse le Début, qui change à chaque cran de la roulette.
+- Classe D (technique) : la borne basse des calendriers de Fin (programme libre, Objectif date) n'est posée que tiroir de Fin ouvert.
+  Règle inchangée : la Fin ne se choisit pas avant le Début. Aucune documentation touchée.
 
 ### À CLARIFIER (recette du 21/12/2026)
 6. Libellés : « Grille des séances » dans « Paramètres suivis » (PROG 14b), « Jours » dans le tableau (PROG 14) — même paramètre.
