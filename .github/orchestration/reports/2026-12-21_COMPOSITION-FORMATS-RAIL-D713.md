@@ -38,10 +38,11 @@
   - Les paramètres d'un mouvement se déploient sous sa ligne : `ExecutionParametersSheet` en mode `inline`, présentation en lignes.
 - **Liste / Déroulé** : le Déroulé affiche déjà la frise des formats (`CircuitFormatTimeline`, vue `TIMELINE`).
 - **Données** :
-  - Tabata, 30/30 et HIIT : aucune valeur propre au mouvement (`initialMovementValues` renvoie `{}`). Intervalle et pause sont globaux.
-  - Renforcement : nombre de séries et objectif globaux uniquement (`seriesCount`, `repetitions`).
-  - Progression et À l'échec : nombre de séries global ; la Progression a des cellules par série.
-  - Superset : cellules par tour (`cells`). Le tableau par tour existe donc déjà dans les données.
+  - [Constat initial — remplacé le 21/12/2026 après la remarque de Hermann, capture du Tabata : « Tabata, 30/30, HIIT : aucune valeur propre au mouvement », « Renforcement : séries et objectif globaux uniquement ». C'était une erreur : il avait été déduit des seules valeurs créées à l'ajout d'un mouvement (`initialMovementValues`), pas de ce que le tableau enregistre.]
+  - Tabata, 30/30 et HIIT : intervalle et pause **propres à chaque mouvement**. Ce sont les colonnes Intervalle et Pause du tableau. La valeur globale (`answers.workSeconds`, `pauseSeconds`) sert à défaut.
+  - Renforcement et À l'échec : séries, objectif et pause **propres à chaque mouvement** (colonnes Séries, Objectif et Pause). Les valeurs globales servent à défaut.
+  - Progression : cellules par série, pour chaque mouvement.
+  - Superset : cellules par tour (`cells`).
 - **Taille des fichiers concernés** :
   - `CompositionScreen.tsx` : 12 719 lignes ;
   - `ExecutionParametersSheet.tsx` : 7 137 lignes ;
@@ -78,8 +79,8 @@
 
 Chacune ne bloque que le contrôle concerné.
 
-1. **Tabata, 30/30, HIIT, tiroir du mouvement, « Intervalle · Pause (Global | Personnaliser) »** : un intervalle et une pause propres à un mouvement n'existent pas dans les données. « Personnaliser » serait une nouvelle règle, alors que la spécification dit qu'aucune règle fonctionnelle ne change. Proposition : afficher le cadre en « Global » seul, et noter « Personnaliser » À clarifier.
-2. **Renforcement, Progression, À l'échec, paramètres marqués « * »** (Nombre de séries, Objectifs, Pause entre les séries), globaux et locaux avec « Égaliser » : une valeur propre à chaque mouvement n'existe pas aujourd'hui, sauf les cellules de la Progression. Même question : rester global seul (cadre local absent ou en lecture), ou ouvrir la valeur locale, ce qui serait une nouvelle donnée.
+1. [Retiré le 21/12/2026 : « Intervalle · Pause (Global | Personnaliser) » s'appuie sur les valeurs par mouvement existantes. Il n'y a pas d'ambiguïté.]
+2. [Retiré le 21/12/2026 : les paramètres marqués « * » ont déjà leur valeur par mouvement. « Égaliser » remet la valeur commune. Il n'y a pas d'ambiguïté.]
 3. **Ordre du choix de mode** : le Figma du For time montre « Durée | Distance | Répétitions » (Répétitions choisi, à droite). Celui de l'exercice libre montre « Distance | Répétitions | Durée » (Durée choisie, à droite). Faut-il réordonner les segments pour que l'option choisie soit toujours à droite, ou garder un ordre fixe avec Répétitions à droite (§4) ?
 4. **« Récupération entre les mouvements » hors « À la suite »** : la spécification la note À clarifier (§6) ; le Figma du For time la montre grisée. Proposition : grisée, comme Figma, en attendant ta décision.
 5. **Ampleur** : la mission touche presque toute la présentation de la Composition des formats. Découpage proposé, livré et recetté dans l'ordre :
