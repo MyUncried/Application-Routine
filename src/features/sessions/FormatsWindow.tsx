@@ -317,7 +317,10 @@ const FORMAT_TINTS: Readonly<Record<FormatTintKey, FormatTint>> = {
   TABATA: { light: "#FEF6F6", params: "#FDEEEE", tint: "#F8C6C6", dark: "#B03636" },
   INTERVALS_30_30: { light: "#F7FCFA", params: "#F0F9F5", tint: "#CDEBDF", dark: "#4F9679" },
   STRENGTH: { light: "#FBF8FD", params: "#F8F2FC", tint: "#E7D4F5", dark: "#77479E" },
-  UNTIL_FAILURE: { light: "#FDF7FB", params: "#FBF1F7", tint: "#F2CFE4", dark: "#A73E7C" },
+  // Hermann, 21/12/2026 : « À l'échec : le cadre du settings n'est pas de la bonne couleur, il est rose au lieu d'orange » — teinte
+  // (= bande de la carte, comme les autres formats), fond du signe et signe dans l'orange du format. [params #FBF1F7, tint #F2CFE4,
+  // dark #A73E7C (teintes du Death by) — remplacé.]
+  UNTIL_FAILURE: { light: "#FDF7FB", params: "#FDF3EC", tint: "#F9DCC8", dark: "#B3622E" },
   PROGRESSION: { light: "#FEFBF6", params: "#FCF7EE", tint: "#F6E6C8", dark: "#A9843D" },
   SUPERSET: { light: "#F6FBFC", params: "#EFF8FA", tint: "#C9E9ED", dark: "#4E8D97" },
   HIIT: { light: "#FAFCF5", params: "#F6F9ED", tint: "#E1ECC2", dark: "#89A442" },
