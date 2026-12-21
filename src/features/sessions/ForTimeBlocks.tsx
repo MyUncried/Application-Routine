@@ -142,6 +142,8 @@ const LOOP_U_BOTTOM = 11;
 const LOOP_U_HEIGHT = 12;
 /** Arrondi du U : son montant droit reste droit jusqu'au bas des cartes miroir (2 au-dessus de la fin de la ligne, U 3 en dessous). */
 const LOOP_U_RADIUS = 5;
+/** Hauteur du bord extérieur du U, dans l'axe du rail, au-dessus du bas du U (arrondi de rayon `LOOP_U_RADIUS`). */
+const LOOP_U_CORNER_RISE = LOOP_U_RADIUS - Math.sqrt(LOOP_U_RADIUS ** 2 - (LOOP_U_RADIUS - RAIL_WIDTH / 2) ** 2);
 /**
  * Flèches (Figma « Flèche — rail de gauche (bas) » / « (haut) » : chevron de 8 × 5). Hermann, 21/12 : « le bout de la flèche qui descend
  * n'est pas pointu » — chevron dessiné en tracé, angle vif (raccord en onglet) ; le trait qu'il prolonge s'arrête dans la pointe.
@@ -489,8 +491,9 @@ function LoopRail({ testID, top }: { readonly testID: string; readonly top: numb
       <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: symbolTop + LOOP_SYMBOL + LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis`} />
       <View style={[styles.loopReturn, { left: LOOP_AXIS_X + dx, width: LOOP_STEM_X - LOOP_AXIS_X - dx + LOOP_RAIL_WIDTH }]} testID={`${testID}-loop-return`} />
       {/* Hermann, 21/12 : « Le rail en dehors de la boucle doit remonter sur l'autre rail, en respectant l'espace de séparation à la
-          jointure » — rail de la séance repris sous le U, à 3 de son bas (Figma « Rail — format (bas) »), jusqu'au bas du cadre. */}
-      <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: undefined, bottom: 0, height: LOOP_U_BOTTOM - LOOP_ARROW_GAP }]} testID={`${testID}-loop-rail-out`} />
+          jointure » — rail de la séance repris sous le U jusqu'au bas du cadre. Hermann, 21/12 : « qu'il soit égal à celui entre le bout de
+          la flèche et la suite du rail » — 3 sous le trait du U mesuré dans l'axe (l'arrondi le remonte là). [À 3 du bas du U — remplacé.] */}
+      <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: undefined, bottom: 0, height: snapToPixel(LOOP_U_BOTTOM - LOOP_U_CORNER_RISE - LOOP_ARROW_GAP) }]} testID={`${testID}-loop-rail-out`} />
     </View>
   );
 }
