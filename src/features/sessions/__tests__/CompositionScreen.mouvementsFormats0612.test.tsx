@@ -131,7 +131,8 @@ async function openFormat(key: FormatModelKey, rounds?: number): Promise<string>
     </TestSafeAreaProvider>,
   );
   await act(async () => undefined);
-  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+  // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
   await act(async () => undefined);
   return cardId;
 }

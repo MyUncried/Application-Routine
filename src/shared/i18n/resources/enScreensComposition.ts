@@ -82,6 +82,12 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       forTimeBuyIn: "Buy-in · {rounds} · {movements}",
       expandHint: "Expands the format in the list",
       collapseHint: "Collapses the format",
+      intervalPause: "{work} / {pause}",
+      repetitions: "{count} reps",
+      every: "Every {interval}",
+      settings: "Format settings",
+      settingsOpenHint: "Opens the format's global parameters",
+      settingsCloseHint: "Closes the format's global parameters",
     },
     // D-642 (Hermann, 03/12/2026): exercise card expanded in place.
     inlineParameters: {

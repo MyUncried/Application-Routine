@@ -1,0 +1,156 @@
+# 2026-12-21 — Composition : formats dans le rail (D-720) — état avant code
+
+## Mission
+
+- **Identifiant** : COMPOSITION-FORMATS-RAIL-D713.
+- **Objectif** : appliquer D-720 et la spécification `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md` en delta sur l'existant en test.
+- **Branche** : `feat/composition-formats-rail-20261221`, au commit de départ `5cf313c73`. Ce commit contient `integration/fortime-programmes-20261211` @ `81b90523d`.
+- **Worktree** : `C:\Dev\KODJO-FORMATS-RAIL`, créé pour cette mission. La branche existante est suivie, sans aucun changement de branche dans un autre worktree.
+- **État** : analyse faite, **aucun fichier applicatif modifié**. Ce rapport consigne l'analyse et les ambiguïtés bloquantes, signalées avant le code comme le demande la mission.
+
+## Sources lues
+
+- La spécification (§1 à §10).
+- Le prompt de mission.
+- Le registre : D-720 et l'annotation de D-608.
+- Figma (`G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP »), en captures :
+  - « Exercice, format et circuit repliés (déroulé affiché) » ;
+  - « Exercice libre et format AMRAP — exercices dans le rail — buy-in en tours » ;
+  - « For time — paramètres globaux du format, option B (bouton Réglages) » ;
+  - « For time — paramètres du mouvement déployé (tiroir) » ;
+  - « Format Tabata — paramètres globaux (tiroir) » ;
+  - « Format Superset — paramètres globaux et locaux (tiroir) » ;
+  - « Format Renforcement — paramètres globaux et locaux (tiroir) » ;
+  - « Exercice libre — paramètres du mouvement déployé (tiroir) ».
+- Écrans restant à lire en détail au moment de leur lot :
+  - Death by, Progression, À l'échec ;
+  - Superset en tours variables ;
+  - 30/30 et HIIT ;
+  - EMOM ;
+  - rails imbriqués ;
+  - séries variables de l'exercice libre.
+
+## Constats sur l'existant (baseline gelée)
+
+- **Formats dépliés** : ils le sont déjà en place dans la Composition (D-642, D-645), avec `FormatModelScreen` en mode `inline`.
+  - Les paramètres globaux s'y affichent toujours en lignes (`parameterRows`, 31 + 2 + 2).
+  - Les mouvements s'affichent en tableaux : `DimensionBlock` et `SeriesBlock` de `ForTimeBlocks.tsx`.
+  - Les paramètres d'un mouvement se déploient sous sa ligne : `ExecutionParametersSheet` en mode `inline`, présentation en lignes.
+- **Liste / Déroulé** : le Déroulé affiche déjà la frise des formats (`CircuitFormatTimeline`, vue `TIMELINE`).
+- **Données** :
+  - [Constat initial — remplacé le 21/12/2026 après la remarque de Hermann, capture du Tabata : « Tabata, 30/30, HIIT : aucune valeur propre au mouvement », « Renforcement : séries et objectif globaux uniquement ». C'était une erreur : il avait été déduit des seules valeurs créées à l'ajout d'un mouvement (`initialMovementValues`), pas de ce que le tableau enregistre.]
+  - Tabata, 30/30 et HIIT : intervalle et pause **propres à chaque mouvement**. Ce sont les colonnes Intervalle et Pause du tableau. La valeur globale (`answers.workSeconds`, `pauseSeconds`) sert à défaut.
+  - Renforcement et À l'échec : séries, objectif et pause **propres à chaque mouvement** (colonnes Séries, Objectif et Pause). Les valeurs globales servent à défaut.
+  - Progression : cellules par série, pour chaque mouvement.
+  - Superset : cellules par tour (`cells`).
+- **Taille des fichiers concernés** :
+  - `CompositionScreen.tsx` : 12 719 lignes ;
+  - `ExecutionParametersSheet.tsx` : 7 137 lignes ;
+  - `FormatModelScreen.tsx` : 3 919 lignes ;
+  - `ForTimeBlocks.tsx` : 1 160 lignes.
+
+## PRESERVE / CHANGE / FORBIDDEN
+
+- **PRESERVE**
+  - Données et schéma : `SessionDraft`, structure, `formatModels`, réédition `applyModelReedit`.
+  - Calcul des durées et exécution.
+  - Valeurs par défaut et bornes de chaque champ.
+  - Le nombre de tours propre du buy-in et du buy-out (For time, AMRAP).
+  - Le relais de sélection des mouvements (modale de sélection existante, `handMovementsToFormat`).
+  - La vue Déroulé et sa frise.
+  - L'exercice hors format et les circuits, hors présentation de la récupération.
+  - Les primitives natives : roulettes, contrôles segmentés natifs, clavier.
+- **CHANGE**
+  - Présentation de la carte d'un format dans la Composition :
+    - en-tête : illustration, nom, pastilles, durée sur la surface Réglages ;
+    - rail et cartes miroir ;
+    - libellés de zone servant de bouton d'ajout ;
+    - tiroir global en cadres de 173 × 76 ;
+    - tiroir du mouvement en cadres de 152 × 76.
+  - Exercice libre : tiroir du mouvement.
+  - Retrait de la récupération après l'exercice, le format ou le circuit des paramètres affichés.
+- **FORBIDDEN**
+  - Toute nouvelle donnée ou règle de calcul.
+  - Toute migration.
+  - Tout remplacement de primitive native.
+  - Toute modification hors de la présentation de la Composition : exécution, synthèse, catalogue, programmes.
+
+## Ambiguïtés bloquantes (avant code)
+
+Chacune ne bloque que le contrôle concerné.
+
+1. [Retiré le 21/12/2026 : « Intervalle · Pause (Global | Personnaliser) » s'appuie sur les valeurs par mouvement existantes. Il n'y a pas d'ambiguïté.]
+2. [Retiré le 21/12/2026 : les paramètres marqués « * » ont déjà leur valeur par mouvement. « Égaliser » remet la valeur commune. Il n'y a pas d'ambiguïté.]
+3. **Ordre du choix de mode** : le Figma du For time montre « Durée | Distance | Répétitions » (Répétitions choisi, à droite). Celui de l'exercice libre montre « Distance | Répétitions | Durée » (Durée choisie, à droite). Faut-il réordonner les segments pour que l'option choisie soit toujours à droite, ou garder un ordre fixe avec Répétitions à droite (§4) ?
+4. **« Récupération entre les mouvements » hors « À la suite »** : la spécification la note À clarifier (§6) ; le Figma du For time la montre grisée. Proposition : grisée, comme Figma, en attendant ta décision.
+5. **Ampleur** : la mission touche presque toute la présentation de la Composition des formats. Découpage proposé, livré et recetté dans l'ordre :
+   - (1) carte : en-tête, surface Réglages, rail, zones-boutons ;
+   - (2) tiroir global, avec les steppers ;
+   - (3) tiroir du mouvement, formats puis exercice libre, Superset en tableau ;
+   - (4) retrait de la récupération.
+
+## Étape 1 — carte du format (21/12/2026)
+
+Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-713 était déjà pris) ; les références du code suivent.
+
+### Réalisé
+
+- **En-tête** (`FormatCard.tsx`) : pastilles sous le nom (`formatCardChips`) — séries ou tours, « 20″ / 10″ » (Tabata, 30/30, HIIT),
+  « 15 rép. » (Renforcement), « Toutes les 1′00″ » (Death by), aucune à l'AMRAP ; le résumé texte ne sert plus qu'à VoiceOver.
+- **Surface Réglages** : durée en noir gras sur la teinte du format (`tint`), signe « faders » dans un carré de 24 (`params`) ;
+  « Sans limite » et « À l'échec » sur deux lignes (Figma `15453:28342`).
+- **Tiroir global** : la surface ouvre et ferme les paramètres globaux ; carte repliée, elle déplie et ouvre. L'appui sur la carte
+  la déplie ou la replie seulement (tiroir fermé). Format posé depuis la fenêtre Formats : tiroir ouvert.
+- **Réglage de durée du porteur** (Temps limite, Durée de chaque bloc, Durée de chaque tour) : retiré de la carte, en tête du tiroir
+  global, même saisie en place (`FormatCarrierSettingRow`). Présentation en ligne provisoire : cadres de 173 × 76 à l'étape 2.
+- **Libellés de zone = bouton d'ajout** (`ZoneLabelContext`, `ForTimeBlocks.tsx`) : « 1× · + Buy-in · N tours » (For time, nombre de
+  tours propre du bloc), « + En boucle · <mode d'exécution> », AMRAP « + En boucle · Jusqu'à la fin des <durée> ». Aucune autre ligne d'ajout.
+- **Cartes miroir** : chaque mouvement sur une carte arrondie au fond argenté (Figma `15399:28306`, `experimental_backgroundImage`
+  natif de React Native), traits du tableau retirés, cadre du bloc sans liseré. Cases et gestes inchangés (cartes posées sous les lignes).
+- **Rail du bloc en boucle** : axe à gauche, flèche vers le bas, retour qui remonte sous la dernière carte (marge de 22).
+
+### Preuve PRESERVE (étape 1)
+
+- Données, schéma, calculs, exécution : aucun fichier de `src/domain` modifié (`git diff 4a16256de -- src/domain` vide).
+- Valeurs par défaut et bornes : aucune modification des tables de bornes ni des valeurs initiales.
+- Buy-in / buy-out : nombre de tours propre seulement lu (`forTimeBlockSeries`) pour le libellé.
+- Relais de sélection des mouvements : le libellé de zone appelle le même `onAdd` que l'ancien lien « + Mouvements ».
+- Déroulé (frise) : inchangé, toujours commandé par Liste / Déroulé.
+- Primitives natives : aucune remplacée ; la saisie de durée reste la case en place existante.
+
+### Écarts et points ouverts
+
+- AMRAP : le buy-in s'affiche « 1× · + Buy-in », sans le nombre de tours dessiné par Figma (« 3 tours ») : ce nombre n'est pas porté
+  par les réponses du format (il vient des séries de chaque mouvement). Non inventé ; à reprendre si Hermann le demande.
+- Symbole de boucle devant « + En boucle » (Figma) : non dessiné ; l'axe du rail part sous le libellé.
+- Le rail et les cartes miroir gardent la géométrie des lignes existantes (48, For time variable) ; les hauteurs Figma (54) relèvent
+  du tiroir du mouvement (étape 3), qui remplace le contenu déployé sous la carte.
+
+## Tests
+
+- `npx tsc --noEmit` : aucune erreur.
+- Nouveaux : `FormatCard.d713.test.tsx` (en-tête, surface, appuis distincts, pastilles), `CompositionScreen.formatsRail0720.test.tsx`
+  (dépliage sans tiroir, ouverture / fermeture par la surface, libellés de zone, cartes miroir, rail de boucle) : 10/10.
+- Ajustés au comportement voulu : `CompositionScreen.arbitrages0312`, `auditFigma0712`, `mouvementsFormats0612`,
+  `FormatModelScreen.blocRecup0712` (paramètres globaux ouverts par la surface ; pastilles à la place du résumé ; réglage de durée
+  dans le tiroir).
+- Suite `src/features/sessions` (`--maxWorkers=2`) : 2 216 réussis, 19 en échec, 40 ignorés. Les 19 échecs sont **identiques** sur le
+  commit de départ `4a16256de` (même liste exacte, worktree temporaire retiré ensuite) : antérieurs, hors périmètre.
+
+## Vérifications sur iPhone (Routine BMAD)
+
+- Appui sur la carte : déplie / replie seulement ; surface Réglages : ouvre / ferme les paramètres globaux, déplie une carte repliée.
+- Temps limite et durées de bloc / de tour réglés dans le tiroir global.
+- Libellés de zone : un appui ouvre la sélection des mouvements de la zone.
+- Rendu des pastilles, de la surface, des cartes miroir et du rail (contrôle visuel de Hermann).
+
+## Fichiers modifiés
+
+- `src/features/sessions/FormatCard.tsx`, `CompositionScreen.tsx`, `FormatModelScreen.tsx`, `ForTimeBlocks.tsx`.
+- `src/shared/i18n/resources/fr.ts`, `enScreensComposition.ts`, `enScreensActivities.ts`.
+- Tests listés ci-dessus ; ce rapport.
+
+## Synchronisation code / documentation
+
+Classe B (D-720, spec §2) : la spécification décrit déjà le comportement livré ; aucun document à modifier pour l'étape 1. Écart AMRAP
+(buy-in sans nombre de tours) consigné ci-dessus, non promu en règle.

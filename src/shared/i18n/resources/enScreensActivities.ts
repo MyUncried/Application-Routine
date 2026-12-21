@@ -438,6 +438,8 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       buyIn: "Buy-in",
       loop: "Loop",
       buyOut: "Buy-out",
+      zoneOnce: "1×",
+      zoneUntilEnd: "Until the end of {duration}",
       add: "+ Add",
       addSeries: "Add a set",
       removeSeries: "Remove a set",
