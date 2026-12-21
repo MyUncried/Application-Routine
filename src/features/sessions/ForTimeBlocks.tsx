@@ -459,7 +459,7 @@ function LoopRail({ testID, top }: { readonly testID: string; readonly top: numb
         </Svg>
       </View>
       <View style={[styles.loopAxis, { left: LOOP_AXIS_X + dx, top: symbolTop + LOOP_SYMBOL + LOOP_SYMBOL_GAP }]} testID={`${testID}-loop-axis`} />
-      <View style={[styles.loopReturn, { left: LOOP_AXIS_X + dx, width: LOOP_STEM_X - LOOP_AXIS_X - dx + LOOP_RAIL_WIDTH }]} />
+      <View style={[styles.loopReturn, { left: LOOP_AXIS_X + dx, width: LOOP_STEM_X - LOOP_AXIS_X - dx + LOOP_RAIL_WIDTH }]} testID={`${testID}-loop-return`} />
     </View>
   );
 }
@@ -498,7 +498,7 @@ function LoopArrows({
   const photoBottom = (at: number) => tops[at]! + 4 + BLOCK.photo;
   const pieces: React.ReactNode[] = [];
   const line = (key: string, from: number, to: number) => {
-    if (to - from > 0.5) pieces.push(<View key={key} style={[styles.loopStem, { top: from, height: to - from }]} />);
+    if (to - from > 0.5) pieces.push(<View key={key} style={[styles.loopStem, { top: from, height: to - from }]} testID={`${testID}-loop-stem-${key}`} />);
   };
   // Flèche vers le haut au centre de [from, to], trait repris sous la pointe, coupure au-dessus.
   const arrowUp = (from: number, to: number) => {
@@ -519,7 +519,7 @@ function LoopArrows({
   }
   if (last && n > 0) {
     // Du U (bas du bloc) à la photo de la dernière carte.
-    if (!openedAfter) pieces.push(<View key="u" style={[styles.loopStem, { top: photoBottom(n - 1), bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1 - LOOP_RETURN_HEIGHT }]} />);
+    if (!openedAfter) pieces.push(<View key="u" style={[styles.loopStem, { top: photoBottom(n - 1), bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1 - LOOP_RETURN_HEIGHT }]} testID={`${testID}-loop-stem-u`} />);
     const tip = tops[n - 1]! + 1;
     pieces.push(<View key="gap-axis" style={[styles.loopMask, { left: LOOP_AXIS_X + dx - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />);
     pieces.push(<View key="arrow-down" style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5, left: LOOP_AXIS_X + dx + LOOP_RAIL_WIDTH / 2 - 3 }]} testID={`${testID}-loop-arrow-down`} />);

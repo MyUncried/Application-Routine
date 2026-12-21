@@ -1,5 +1,5 @@
 import { createContext, useMemo, type ReactNode, type Ref } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, PixelRatio, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
@@ -24,7 +24,13 @@ import { valueFieldColors } from "@/shared/ui/valueField";
 export const TEXT_TERTIARY = "#7A7A80";
 
 /** Rail (Figma `9819:20056` à `9819:20061`) : segments de 1,5, `#7A7A80`. */
-export const RAIL_WIDTH = 1.5;
+/**
+ * Épaisseur du rail : 1,5 pt (Figma) ramenée à un nombre entier de pixels de l'écran (4 px sur un iPhone 3×, 3 px sur un 2×). Hermann,
+ * 21/12 : « l'épaisseur du trait n'est pas identique sur toute la boucle » — avec 1,5 pt (4,5 px), chaque bord du trait est arrondi au
+ * pixel le plus proche selon sa position : le même trait tombait sur 4 ou 5 px. Une largeur entière en pixels donne la même épaisseur
+ * partout, quelle que soit la position (rail de la séance, carte de format, boucle et son retour).
+ */
+export const RAIL_WIDTH = Math.max(1, Math.floor(1.5 * PixelRatio.get())) / PixelRatio.get();
 export const RAIL_COLOR = TEXT_TERTIARY;
 /**
  * D-720 (Hermann, 21/12 : « Les rails ne sont pas alignés l'épaisseur n'est pas la même ») : centre du rail de la séance mesuré depuis
