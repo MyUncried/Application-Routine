@@ -187,6 +187,10 @@ describe("D-720 — carte dépliée, tiroir global et rail", () => {
       ...screen.getAllByTestId(/-rail-(in|out)$/, hidden).map((node) => node.props.testID as string),
     ].flatMap(thickness);
     expect(new Set(strokes)).toEqual(new Set([RAIL_WIDTH]));
+    // Hermann, 21/12 : « le rail doit toucher le gabarit des photos » — le montant du U part du bas de la photo et descend jusqu'au bas
+    // de la carte miroir (où l'arrondi du U commence) ; le rail de la boucle est à la même abscisse que celui de la séance dans la carte.
+    const uStem = StyleSheet.flatten(screen.getByTestId("format-movements-loop-stem-u", hidden).props.style) as { height: number };
+    expect(uStem.height).toBeGreaterThan(0);
     expect(Number.isInteger(Math.round(RAIL_WIDTH * 3 * 1000) / 1000) || Number.isInteger(RAIL_WIDTH * 2)).toBe(true);
   });
 

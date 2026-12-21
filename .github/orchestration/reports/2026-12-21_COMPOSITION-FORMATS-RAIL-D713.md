@@ -125,6 +125,12 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
   (`CardRailXContext`, liseré de la carte compris) ; (2) épaisseur du rail ramenée à un nombre entier de pixels (`RAIL_WIDTH` : 4 px
   sur 3×, 3 px sur 2×), pour tous les rails de la Composition ; test : tous les traits droits (séance, carte, format déplié, axe,
   retour, U) ont la même épaisseur. Classe D (rendu, aucune règle).
+  Recette suivante (capture recadrée, mesure au pixel) : rail dans la carte et axe de la boucle 1 px à droite du rail de la séance
+  (la mise en page arrondit la position de chaque vue par rapport à son parent : liseré de 0,5 = 1,5 px arrondi à 2) ; montant du U
+  absent entre la photo et le bas de la carte miroir (caché par la carte, 7 px de vide) ; pointe de la flèche émoussée (chevron fait
+  de deux bordures). Corrections : positions ramenées sur la grille des pixels (`snapToPixel`, bord gauche commun `RAIL_LEFT_IN_CARD`) ;
+  chevrons en tracé SVG à angle vif (Figma 8 × 5), axe coupé dès la pointe ; montant du U dessiné au-dessus de la carte, de la photo
+  au bas de la carte, arrondi du U ramené à 5 pour qu'il commence là. Classe D.
 
 ### Preuve PRESERVE (étape 1)
 

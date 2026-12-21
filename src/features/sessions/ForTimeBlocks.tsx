@@ -8,7 +8,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { forTimeBlockSeries, movementRole, type ModelAnswers, type ModelMovement, type MovementValues } from "@/domain/sessions/formatModels";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { CardRailXContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, RAIL_COLOR, RAIL_LEFT_IN_CARD, RAIL_WIDTH, snapToPixel } from "@/features/sessions/CompositionSequence";
 import { ChargeValue, INLINE_TABLE_FRAME, INLINE_TABLE_INSET, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, formatSeconds, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
@@ -117,19 +117,19 @@ const MIRROR_CARD_GAP = 4;
 const LOOP_RAIL_INSET = 26;
 const LOOP_RAIL_WIDTH = RAIL_WIDTH;
 const LOOP_RAIL_COLOR = RAIL_COLOR;
-const LOOP_AXIS_X = 28 - RAIL_WIDTH / 2;
+const LOOP_AXIS_X = RAIL_LEFT_IN_CARD;
 /**
  * Bloc déplié en place : son bord gauche est 1 avant le bord intérieur de la carte (cadre extérieur à 6 + liseré 1, contenu ramené de 7).
- * Axe de la boucle = centre du rail de la séance (`CardRailXContext`) ramené dans le repère du bloc ; écart à l'axe par défaut.
+ * Axe de la boucle = bord gauche du rail de la séance (`CardRailXContext`) ramené dans le repère du bloc ; écart à l'axe par défaut.
  */
 const BLOCK_ORIGIN_IN_CARD = -1;
 function useLoopAxisShift(): number {
   const railX = useContext(CardRailXContext);
-  return railX - BLOCK_ORIGIN_IN_CARD - RAIL_WIDTH / 2 - LOOP_AXIS_X;
+  return railX - BLOCK_ORIGIN_IN_CARD - LOOP_AXIS_X;
 }
 /** Retour : au centre des photos des cartes (photo de 40 à 12 du nom, marge du rail comprise) — Hermann, 21/12 : « Le rail doit
  *  remonter jusqu'à la photo et repartir de la photo ». */
-const LOOP_STEM_X = LOOP_RAIL_INSET + 12 + 20 - RAIL_WIDTH / 2;
+const LOOP_STEM_X = snapToPixel(LOOP_RAIL_INSET + 12 + 20 - RAIL_WIDTH / 2);
 /** Symbole de boucle (Figma « Symbole — boucle » `15399:28379`, 14 × 14) posé sur l'axe, centré sur le libellé « + En boucle ». */
 const LOOP_SYMBOL = 14;
 const LOOP_SYMBOL_GAP = 2;
@@ -138,6 +138,31 @@ const LOOP_RETURN_HEIGHT = 14;
 /** Bas du retour (U) au-dessus du bas du bloc : 4 sous la dernière carte (Figma : 3,5). */
 const LOOP_U_BOTTOM = 11;
 const LOOP_U_HEIGHT = 12;
+/** Arrondi du U : son montant droit reste droit jusqu'au bas des cartes miroir (2 au-dessus de la fin de la ligne, U 3 en dessous). */
+const LOOP_U_RADIUS = 5;
+/**
+ * Flèches (Figma « Flèche — rail de gauche (bas) » / « (haut) » : chevron de 8 × 5). Hermann, 21/12 : « le bout de la flèche qui descend
+ * n'est pas pointu » — chevron dessiné en tracé, angle vif (raccord en onglet) ; le trait qu'il prolonge s'arrête dans la pointe.
+ */
+const LOOP_ARROW_HALF = 4;
+const LOOP_ARROW_DEPTH = 5;
+/** Dépassement de la pointe vive au-delà du sommet du tracé : (épaisseur / 2) / sin(demi-angle). */
+const LOOP_ARROW_MITER = RAIL_WIDTH / 2 / Math.sin(Math.atan(LOOP_ARROW_HALF / LOOP_ARROW_DEPTH));
+function LoopChevron({ centerX, tip, up, testID }: { readonly centerX: number; readonly tip: number; readonly up: boolean; readonly testID: string }) {
+  const width = 2 * LOOP_ARROW_HALF + 2;
+  const height = LOOP_ARROW_DEPTH + 4;
+  // Sommet du tracé à (largeur / 2, 2) vers le haut, (largeur / 2, hauteur - 2) vers le bas.
+  const apex = up ? 2 : height - 2;
+  const base = up ? apex + LOOP_ARROW_DEPTH : apex - LOOP_ARROW_DEPTH;
+  const mid = width / 2;
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: centerX - mid, top: tip - apex, width, height }} testID={testID}>
+      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} fill="none">
+        <Path d={`M${mid - LOOP_ARROW_HALF} ${base} L${mid} ${apex} L${mid + LOOP_ARROW_HALF} ${base}`} stroke={LOOP_RAIL_COLOR} strokeWidth={RAIL_WIDTH} strokeLinejoin="miter" strokeMiterlimit={10} strokeLinecap="butt" />
+      </Svg>
+    </View>
+  );
+}
 /** Coupure du trait juste après la pointe de chaque flèche (Figma « Masque — rail de retour (flèche) », axe repris 2 après la flèche). */
 const LOOP_ARROW_GAP = 3;
 
@@ -494,19 +519,24 @@ function LoopArrows({
   const tops: number[] = [];
   heights.reduce((y, height) => (tops.push(y), y + height), header ?? 0);
   const n = heights.length;
-  const photoTop = (at: number) => tops[at]! + 4;
-  const photoBottom = (at: number) => tops[at]! + 4 + BLOCK.photo;
+  // Hermann, 21/12 : « le rail doit toucher le gabarit des photos » — bords des photos sur la grille des pixels, comme la mise en page.
+  const photoTop = (at: number) => snapToPixel(tops[at]! + 4);
+  const photoBottom = (at: number) => snapToPixel(tops[at]! + 4 + BLOCK.photo);
+  const stemCenter = LOOP_STEM_X + RAIL_WIDTH / 2;
+  const axisCenter = LOOP_AXIS_X + dx + RAIL_WIDTH / 2;
   const pieces: React.ReactNode[] = [];
   const line = (key: string, from: number, to: number) => {
     if (to - from > 0.5) pieces.push(<View key={key} style={[styles.loopStem, { top: from, height: to - from }]} testID={`${testID}-loop-stem-${key}`} />);
   };
   // Flèche vers le haut au centre de [from, to], trait repris sous la pointe, coupure au-dessus.
   const arrowUp = (from: number, to: number) => {
-    const tip = (from + to) / 2 - 1.5;
-    line("arrow-below", tip + 0.5, to);
-    pieces.push(<View key="arrow-up" style={[styles.loopArrow, styles.loopArrowUp, { top: tip + 0.5 }]} testID={`${testID}-loop-arrow-up`} />);
-    pieces.push(<View key="gap-return" style={[styles.loopGap, { top: tip - LOOP_ARROW_GAP, height: LOOP_ARROW_GAP }]} testID={`${testID}-loop-gap-return`} />);
-    line("arrow-above", from, tip - LOOP_ARROW_GAP);
+    // Chevron centré sur [from, to] ; le trait du dessous s'arrête au sommet du tracé, dans la pointe.
+    const tip = snapToPixel((from + to) / 2 - LOOP_ARROW_DEPTH / 2);
+    line("arrow-below", tip, to);
+    pieces.push(<LoopChevron key="arrow-up" centerX={stemCenter} tip={tip} up testID={`${testID}-loop-arrow-up`} />);
+    const gapTop = tip - LOOP_ARROW_MITER - LOOP_ARROW_GAP;
+    pieces.push(<View key="gap-return" style={[styles.loopGap, { top: gapTop, height: LOOP_ARROW_GAP }]} testID={`${testID}-loop-gap-return`} />);
+    line("arrow-above", from, gapTop);
   };
   const labelBottom = header === null ? null : header - 4;
   if (labelBottom !== null && n > 0) {
@@ -519,10 +549,17 @@ function LoopArrows({
   }
   if (last && n > 0) {
     // Du U (bas du bloc) à la photo de la dernière carte.
-    if (!openedAfter) pieces.push(<View key="u" style={[styles.loopStem, { top: photoBottom(n - 1), bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1 - LOOP_RETURN_HEIGHT }]} testID={`${testID}-loop-stem-u`} />);
-    const tip = tops[n - 1]! + 1;
-    pieces.push(<View key="gap-axis" style={[styles.loopMask, { left: LOOP_AXIS_X + dx - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />);
-    pieces.push(<View key="arrow-down" style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5, left: LOOP_AXIS_X + dx + LOOP_RAIL_WIDTH / 2 - 3 }]} testID={`${testID}-loop-arrow-down`} />);
+    // Montant droit du U, au-dessus de la carte miroir : de la photo au bas de la carte, où l'arrondi du U commence.
+    const rowsBottom = tops[n - 1]! + heights[n - 1]!;
+    if (!openedAfter) {
+      const uTop = photoBottom(n - 1);
+      const uBottom = snapToPixel(rowsBottom - MIRROR_CARD_GAP / 2);
+      pieces.push(<View key="u" style={[styles.loopStem, { top: uTop, height: Math.max(0, uBottom - uTop) }]} testID={`${testID}-loop-stem-u`} />);
+    }
+    // Flèche vers le bas sur l'axe, au haut de la dernière carte ; l'axe est coupé dès le sommet du tracé (pointe vive), puis sur 3.
+    const tip = snapToPixel(tops[n - 1]! + 1);
+    pieces.push(<View key="gap-axis" style={[styles.loopMask, { left: LOOP_AXIS_X + dx - 1, top: tip, height: LOOP_ARROW_MITER + LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />);
+    pieces.push(<LoopChevron key="arrow-down" centerX={axisCenter} tip={tip} up={false} testID={`${testID}-loop-arrow-down`} />);
   }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-arrows-${last ? "last" : "part"}`}>
@@ -1416,15 +1453,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: LOOP_RAIL_WIDTH,
     borderRightWidth: LOOP_RAIL_WIDTH,
     borderColor: LOOP_RAIL_COLOR,
-    borderBottomLeftRadius: 8,
-    borderBottomRightRadius: 8,
+    borderBottomLeftRadius: LOOP_U_RADIUS,
+    borderBottomRightRadius: LOOP_U_RADIUS,
     borderTopWidth: 0,
   },
   loopMask: { position: "absolute", width: LOOP_RAIL_WIDTH + 2 },
   loopSymbol: { position: "absolute", left: LOOP_AXIS_X + LOOP_RAIL_WIDTH / 2 - LOOP_SYMBOL / 2, width: LOOP_SYMBOL, height: LOOP_SYMBOL },
-  loopArrow: { position: "absolute", width: 6, height: 6, borderColor: LOOP_RAIL_COLOR, borderRightWidth: LOOP_RAIL_WIDTH, borderBottomWidth: LOOP_RAIL_WIDTH },
-  loopArrowDown: { left: LOOP_AXIS_X + LOOP_RAIL_WIDTH / 2 - 3, transform: [{ rotate: "45deg" }] },
-  loopArrowUp: { left: LOOP_STEM_X + LOOP_RAIL_WIDTH / 2 - 3, transform: [{ rotate: "-135deg" }] },
   // D-720 (Figma `15399:28306`) : carte miroir — rayon 12, dégradé argenté (fond uni de repli), à 6 des bords du cadre.
   mirrorCard: {
     position: "absolute",
