@@ -112,6 +112,9 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
   juste après les flèches ») : axe dans le prolongement du rail de la séance, retour à 33 de l'axe qui passe sous les cartes, U 4 sous
   la dernière carte, flèches dans l'intervalle qui précède la dernière carte (pointes au haut de celle-ci), coupure du trait de 3 après
   chaque pointe (Figma `15399:28303`). Classe A.
+  Recette du 21/12, 13h11 (Hermann : « Le rail doit remonter jusqu'a la photo et repartir de la photo. La flèche qui remonte doit
+  être centrée entre les deux photos ») : retour au centre des photos, du U à la photo de la dernière carte, puis de photo en photo
+  jusqu'au libellé ; flèche vers le haut centrée entre les deux dernières photos, coupure au-dessus de sa pointe. Classe A.
 
 ### Preuve PRESERVE (étape 1)
 

@@ -113,7 +113,9 @@ const MIRROR_CARD_GAP = 4;
 // l'axe, retour à 33 de l'axe, qui remonte sous les cartes.
 const LOOP_RAIL_INSET = 20;
 const LOOP_AXIS_X = 21;
-const LOOP_STEM_X = 54;
+/** Retour : au centre des photos des cartes (photo de 40 à 12 du nom, marge du rail comprise) — Hermann, 21/12 : « Le rail doit
+ *  remonter jusqu'à la photo et repartir de la photo ». */
+const LOOP_STEM_X = 20 + 12 + 20 - 0.75;
 const LOOP_RETURN_HEIGHT = 14;
 /** Bas du retour (U) au-dessus du bas du bloc : 4 sous la dernière carte (Figma : 3,5). */
 const LOOP_U_BOTTOM = 11;
@@ -430,8 +432,6 @@ function LoopRail({ testID, top }: { readonly testID: string; readonly top: numb
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-rail`}>
       <View style={[styles.loopAxis, { top: top - 4 }]} testID={`${testID}-loop-axis`} />
-      {/* Retour : remonte sous les cartes (visible entre elles et sous le libellé). */}
-      <View style={[styles.loopStem, { top: top - 4 }]} />
       <View style={styles.loopReturn} />
     </View>
   );
@@ -439,20 +439,66 @@ function LoopRail({ testID, top }: { readonly testID: string; readonly top: numb
 
 /**
  * D-720 (Figma « Flèche — rail de gauche (bas) » `15399:28382`, « Flèche — rail de retour (haut) » `15399:28385`, « Masque — rail de
- * retour (flèche) » `15399:28384`) : flèches posées dans l'intervalle qui précède la dernière carte — vers le bas sur l'axe, vers le
- * haut sur le retour, pointes au haut de la dernière carte —, puis coupure du trait juste après chaque pointe. Au-dessus des cartes.
+ * retour (flèche) » `15399:28384` ; recette de Hermann du 21/12 : « Le rail doit remonter jusqu'à la photo et repartir de la photo. La
+ * flèche qui remonte doit être centrée entre les deux photos ») : retour au centre des photos, qui relie le bas du U à la photo de la
+ * dernière carte, puis chaque photo à la précédente, et la première au libellé — comme le rail de la séance relie les photos. Flèche
+ * vers le haut centrée entre les deux dernières photos (entre le libellé et la photo s'il n'y a qu'un mouvement), flèche vers le bas
+ * sur l'axe au haut de la dernière carte ; coupure du trait juste après chaque pointe. Au-dessus des cartes, sans toucher.
  */
-function LoopArrows({ color, boundary, testID }: { readonly color: string; readonly boundary: number; readonly testID: string }) {
-  const tip = boundary + 1;
+function LoopArrows({
+  color,
+  header,
+  heights,
+  last,
+  openedAfter,
+  testID,
+}: {
+  readonly color: string;
+  /** Hauteur de l'en-tête (première tranche du bloc) ; `null` pour une tranche suivante. */
+  readonly header: number | null;
+  readonly heights: readonly number[];
+  /** Tranche qui contient la dernière ligne du bloc. */
+  readonly last: boolean;
+  /** Réglages déployés sous la dernière ligne de la tranche. */
+  readonly openedAfter: boolean;
+  readonly testID: string;
+}) {
+  const tops: number[] = [];
+  heights.reduce((y, height) => (tops.push(y), y + height), header ?? 0);
+  const n = heights.length;
+  const photoTop = (at: number) => tops[at]! + 4;
+  const photoBottom = (at: number) => tops[at]! + 4 + BLOCK.photo;
+  const pieces: React.ReactNode[] = [];
+  const line = (key: string, from: number, to: number) => {
+    if (to - from > 0.5) pieces.push(<View key={key} style={[styles.loopStem, { top: from, height: to - from }]} />);
+  };
+  // Flèche vers le haut au centre de [from, to], trait repris sous la pointe, coupure au-dessus.
+  const arrowUp = (from: number, to: number) => {
+    const tip = (from + to) / 2 - 1.5;
+    line("arrow-below", tip + 0.5, to);
+    pieces.push(<View key="arrow-up" style={[styles.loopArrow, styles.loopArrowUp, { top: tip + 0.5 }]} testID={`${testID}-loop-arrow-up`} />);
+    pieces.push(<View key="gap-return" style={[styles.loopGap, { top: tip - LOOP_ARROW_GAP, height: LOOP_ARROW_GAP }]} testID={`${testID}-loop-gap-return`} />);
+    line("arrow-above", from, tip - LOOP_ARROW_GAP);
+  };
+  const labelBottom = header === null ? null : header - 4;
+  if (labelBottom !== null && n > 0) {
+    if (last && n === 1) arrowUp(labelBottom, photoTop(0));
+    else line("label", labelBottom, photoTop(0));
+  }
+  for (let at = 0; at < n - 1; at++) {
+    if (last && at === n - 2) arrowUp(photoBottom(at), photoTop(at + 1));
+    else line(`between-${at}`, photoBottom(at), photoTop(at + 1));
+  }
+  if (last && n > 0) {
+    // Du U (bas du bloc) à la photo de la dernière carte.
+    if (!openedAfter) pieces.push(<View key="u" style={[styles.loopStem, { top: photoBottom(n - 1), bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1 - LOOP_RETURN_HEIGHT }]} />);
+    const tip = tops[n - 1]! + 1;
+    pieces.push(<View key="gap-axis" style={[styles.loopMask, { left: LOOP_AXIS_X - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />);
+    pieces.push(<View key="arrow-down" style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5 }]} testID={`${testID}-loop-arrow-down`} />);
+  }
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-arrows`}>
-      {/* Axe : coupure sous la pointe, flèche vers le bas. */}
-      <View style={[styles.loopMask, { left: LOOP_AXIS_X - 1, top: tip + 0.5, height: LOOP_ARROW_GAP, backgroundColor: color }]} testID={`${testID}-loop-gap-axis`} />
-      <View style={[styles.loopArrow, styles.loopArrowDown, { top: tip - 6.5 }]} testID={`${testID}-loop-arrow-down`} />
-      {/* Retour : coupure au-dessus de la pointe (trait masqué dans l'intervalle), flèche vers le haut et sa tige jusqu'à la photo. */}
-      <View style={[styles.loopMask, { left: LOOP_STEM_X - 1, top: boundary - MIRROR_CARD_GAP / 2, height: tip - (boundary - MIRROR_CARD_GAP / 2) - 0.5, backgroundColor: color }]} testID={`${testID}-loop-gap-return`} />
-      <View style={[styles.loopTip, { top: tip + 1 }]} />
-      <View style={[styles.loopArrow, styles.loopArrowUp, { top: tip + 0.5 }]} testID={`${testID}-loop-arrow-up`} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-loop-arrows-${last ? "last" : "part"}`}>
+      {pieces}
     </View>
   );
 }
@@ -829,8 +875,8 @@ export function SeriesBlock({
             </View>
           </>
         )}
-        {loopInset > 0 && inlineTable !== null && s === segments.length - 1 && segment.rows.length > 0 && !dragging ? (
-          <LoopArrows color={inlineTable} boundary={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item), 0)} testID={testID} />
+        {loopInset > 0 && inlineTable !== null && segment.rows.length > 0 && !dragging ? (
+          <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(({ item }) => heightOf(item))} last={s === segments.length - 1} openedAfter={segment.after !== null} testID={testID} />
         ) : null}
       </View>
       <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
@@ -939,8 +985,8 @@ export function DimensionBlock({
             ); })}
           </View>
         )}
-        {loopInset > 0 && inlineTable !== null && s === segments.length - 1 && segment.rows.length > 0 && !dragging ? (
-          <LoopArrows color={inlineTable} boundary={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight} testID={testID} />
+        {loopInset > 0 && inlineTable !== null && segment.rows.length > 0 && !dragging ? (
+          <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(() => BLOCK.rowHeight)} last={s === segments.length - 1} openedAfter={segment.after !== null} testID={testID} />
         ) : null}
       </View>
       <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
@@ -1330,7 +1376,8 @@ const styles = StyleSheet.create({
   // D-720 : bloc en boucle — place du retour sous la dernière carte.
   blockLoop: { paddingBottom: LOOP_RETURN_HEIGHT },
   loopAxis: { position: "absolute", left: LOOP_AXIS_X, bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
-  loopStem: { position: "absolute", left: LOOP_STEM_X, bottom: LOOP_U_BOTTOM + LOOP_U_HEIGHT - 1, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
+  loopStem: { position: "absolute", left: LOOP_STEM_X, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
+  loopGap: { position: "absolute", left: LOOP_STEM_X, width: LOOP_RAIL_WIDTH },
   loopReturn: {
     position: "absolute",
     left: LOOP_AXIS_X,
@@ -1346,7 +1393,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 0,
   },
   loopMask: { position: "absolute", width: LOOP_RAIL_WIDTH + 2 },
-  loopTip: { position: "absolute", left: LOOP_STEM_X, height: 3, width: LOOP_RAIL_WIDTH, backgroundColor: LOOP_RAIL_COLOR },
   loopArrow: { position: "absolute", width: 6, height: 6, borderColor: LOOP_RAIL_COLOR, borderRightWidth: LOOP_RAIL_WIDTH, borderBottomWidth: LOOP_RAIL_WIDTH },
   loopArrowDown: { left: LOOP_AXIS_X + LOOP_RAIL_WIDTH / 2 - 3, transform: [{ rotate: "45deg" }] },
   loopArrowUp: { left: LOOP_STEM_X + LOOP_RAIL_WIDTH / 2 - 3, transform: [{ rotate: "-135deg" }] },
