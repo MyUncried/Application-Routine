@@ -1,10 +1,10 @@
 # Mission DOC-COMPOSITION-FORMATS-RAIL — 20/12/2026
 
-- **Identifiant et objectif** : DOC-COMPOSITION-FORMATS-RAIL ; reporter dans la documentation les décisions de présentation des formats dans le rail (D-713) et rédiger le prompt Claude Code. Type : documentation, aucun fichier applicatif.
+- **Identifiant et objectif** : DOC-COMPOSITION-FORMATS-RAIL ; reporter dans la documentation les décisions de présentation des formats dans le rail (D-720) et rédiger le prompt Claude Code. Type : documentation, aucun fichier applicatif.
 - **Branche et commit de départ** : `feat/composition-formats-rail-20261221`, créée depuis `origin/integration/fortime-programmes-20261211` (HEAD `81b90523d`) ; documentation d'abord rédigée sur `docs/composition-formats-rail-20261220` (commit `541eab6`), reportée par cherry-pick.
 - **Périmètre demandé** : reporter les décisions dans la documentation, valables pour tous les formats ; préparer le développement.
-- **Périmètre traité** : spécification de la présentation, entrée D-713 au registre, annotation de la navigation de D-608 (document des formats et registre), entrée d'index, prompt Claude Code.
-- **Constats** : le numéro D-673 était déjà pris sur la branche d'intégration, la décision est renumérotée D-713 ;  la présentation en rail n'était documentée nulle part sur `main` ; la navigation de D-608 (page globale, modale) est remplacée pour ces formats ; le prompt du 25/11/2026 reste un historique de mission livrée, non modifié.
+- **Périmètre traité** : spécification de la présentation, entrée D-720 au registre, annotation de la navigation de D-608 (document des formats et registre), entrée d'index, prompt Claude Code.
+- **Constats** : le numéro D-673 était déjà pris sur la branche d'intégration, la décision est renumérotée D-720 ;  la présentation en rail n'était documentée nulle part sur `main` ; la navigation de D-608 (page globale, modale) est remplacée pour ces formats ; le prompt du 25/11/2026 reste un historique de mission livrée, non modifié.
 - **Preuves et tests** : sans objet (documentation). Contrôle de présentation des fichiers Markdown et des liens relatifs effectué.
 - **Hypothèses non démontrées** : (1) l'ancien prompt du 25/11/2026 n'est pas retouché ; (2) les paramètres globaux des formats autres que le For time ne sont pas détaillés, la spécification renvoie à leurs paramètres existants ; (3) la conservation de la valeur de récupération et de son effet découle de la demande de ne rien changer aux règles, la réintégration étant un second lot.
 - **Modifications réalisées** : voir « Fichiers modifiés ». Classe B (évolution validée) au sens de la règle de synchronisation code / documentation.

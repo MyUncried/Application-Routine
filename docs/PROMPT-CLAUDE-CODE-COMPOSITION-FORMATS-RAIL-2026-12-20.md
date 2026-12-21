@@ -1,8 +1,8 @@
-# Claude Code — Composition : formats dans le rail, tiroirs sans modale (D-713)
+# Claude Code — Composition : formats dans le rail, tiroirs sans modale (D-720)
 
 **Branche de travail** : `feat/composition-formats-rail-20261221`, issue de `integration/fortime-programmes-20261211` (formats et programmes en cours de test). Ne rien refaire : l'existant (écrans de composition, formats, tiroirs, données) est la baseline gelée ; la présentation du rail s'y applique en **delta**. L'état antérieur de la composition reste intact sur la branche d'intégration.
 
-Mission : appliquer D-713 (registre, ch07) et la spécification `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md`, qui fait foi (§3 paramètres globaux, §4 paramètres d'un mouvement, tableaux par format). Figma : fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » ; écrans cités par leur nom (spec §10). **Aucune règle fonctionnelle ne change** (calculs, exécution, données, nombre de tours du buy-in).
+Mission : appliquer D-720 (registre, ch07) et la spécification `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md`, qui fait foi (§3 paramètres globaux, §4 paramètres d'un mouvement, tableaux par format). Figma : fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » ; écrans cités par leur nom (spec §10). **Aucune règle fonctionnelle ne change** (calculs, exécution, données, nombre de tours du buy-in).
 
 Périmètre : formats AMRAP, For time, EMOM « dans chaque intervalle », Tabata, 30/30, HIIT, Death by, Superset, Renforcement, Progression, À l'échec et exercice libre, dans la Composition (séance, circuit, cycle, rails imbriqués).
 

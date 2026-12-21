@@ -1,9 +1,9 @@
-# 2026-12-21 — Composition : formats dans le rail (D-713) — état avant code
+# 2026-12-21 — Composition : formats dans le rail (D-720) — état avant code
 
 ## Mission
 
 - **Identifiant** : COMPOSITION-FORMATS-RAIL-D713.
-- **Objectif** : appliquer D-713 et la spécification `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md` en delta sur l'existant en test.
+- **Objectif** : appliquer D-720 et la spécification `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md` en delta sur l'existant en test.
 - **Branche** : `feat/composition-formats-rail-20261221`, au commit de départ `5cf313c73`. Ce commit contient `integration/fortime-programmes-20261211` @ `81b90523d`.
 - **Worktree** : `C:\Dev\KODJO-FORMATS-RAIL`, créé pour cette mission. La branche existante est suivie, sans aucun changement de branche dans un autre worktree.
 - **État** : analyse faite, **aucun fichier applicatif modifié**. Ce rapport consigne l'analyse et les ambiguïtés bloquantes, signalées avant le code comme le demande la mission.
@@ -12,7 +12,7 @@
 
 - La spécification (§1 à §10).
 - Le prompt de mission.
-- Le registre : D-713 et l'annotation de D-608.
+- Le registre : D-720 et l'annotation de D-608.
 - Figma (`G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP »), en captures :
   - « Exercice, format et circuit repliés (déroulé affiché) » ;
   - « Exercice libre et format AMRAP — exercices dans le rail — buy-in en tours » ;
