@@ -403,10 +403,12 @@ const styles = StyleSheet.create({
     padding: spacing[4],
     paddingRight: spacing[12],
   },
-  thumbnailRail: { alignSelf: "stretch", alignItems: "center" },
-  railPiece: { flex: 1, width: RAIL_WIDTH, backgroundColor: RAIL_COLOR },
-  railPieceTop: { marginTop: -spacing[4] },
-  railPieceBottom: { marginBottom: -spacing[4] },
+  // Morceaux du rail hors du flux : la carte garde ses marges autour de l'illustration ; ils s'arrêtent aux bords de la carte
+  // (`overflow: hidden`) ou sous la zone qui suit (déroulé, zone dépliée, peints après).
+  thumbnailRail: { position: "relative" },
+  railPiece: { position: "absolute", left: 24 - RAIL_WIDTH / 2, width: RAIL_WIDTH, height: 1000, backgroundColor: RAIL_COLOR },
+  railPieceTop: { bottom: "100%" },
+  railPieceBottom: { top: "100%" },
   rowCollapsed: {
     backgroundColor: colors.background,
   },
