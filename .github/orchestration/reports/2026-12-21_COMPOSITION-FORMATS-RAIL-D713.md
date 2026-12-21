@@ -131,6 +131,11 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
   de deux bordures). Corrections : positions ramenées sur la grille des pixels (`snapToPixel`, bord gauche commun `RAIL_LEFT_IN_CARD`) ;
   chevrons en tracé SVG à angle vif (Figma 8 × 5), axe coupé dès la pointe ; montant du U dessiné au-dessus de la carte, de la photo
   au bas de la carte, arrondi du U ramené à 5 pour qu'il commence là. Classe D.
+  Recette suivante (21/12) : « Éloigne de 4px les deux cartes de la boucle » (espace de 4 ajouté entre deux lignes du bloc en boucle
+  déplié en place, cartes, flèches et glisser compris) ; « Écrit le texte "A la suite" de la boucle de la couleur des titres de
+  colonne » ; « Homogénéise la taille du texte de la première ligne de la boucle ou du buy In / out (égale à celle du titre des
+  colonnes) » (11 → 12) ; « Le rail en dehors de la boucle doit remonter sur l'autre rail, en respectant l'espace de séparation à la
+  jointure » (rail repris sous le U, à 3 de son bas). Rendu demandé explicitement, sans règle métier : classe D.
 
 ### Preuve PRESERVE (étape 1)
 
