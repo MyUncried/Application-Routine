@@ -1,4 +1,4 @@
-# Composition — présentation des formats dans le rail (D-713)
+# Composition — présentation des formats dans le rail (D-720)
 
 Décision de Hermann du 20/12/2026, complétée jusqu'au 21/12/2026, classe B : amélioration de l'ergonomie de la composition d'une séance. **Aucune règle fonctionnelle ne change** : les règles de chaque format restent applicables (le buy-in garde son nombre de tours propre, la récupération entre les mouvements reste celle de l'Exercice, etc.). Ce document décrit la présentation cible ; il ne prouve pas sa réalisation.
 
@@ -73,7 +73,7 @@ Branche `feat/composition-formats-rail-20261221`, issue de `integration/fortime-
 
 ## 9. Documents liés
 
-Registre D-713 ; document des formats (§9.10, navigation de D-608 remplacée pour les formats du rail) ; prompt `PROMPT-CLAUDE-CODE-COMPOSITION-FORMATS-RAIL-2026-12-20.md`.
+Registre D-720 ; document des formats (§9.10, navigation de D-608 remplacée pour les formats du rail) ; prompt `PROMPT-CLAUDE-CODE-COMPOSITION-FORMATS-RAIL-2026-12-20.md`.
 
 ## 10. Écrans Figma
 

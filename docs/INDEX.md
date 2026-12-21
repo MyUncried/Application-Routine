@@ -209,4 +209,4 @@ D-670 (10/12/2026) : propositions P1 à P9 du calendrier validées ; changer la 
 
 [Paliers : réconciliation de la PR #464](KODJO-Paliers-reconciliation-2026-12-10.md) (10/12/2026, D-671) : contenu des paliers retenu (matrice, paramètres éligibles, référence, affichage), franchissement adapté, éléments remplacés ou reportés ; conception et contre-revue du 04/12/2026 importées comme historiques.
 
-[Composition — formats dans le rail](KODJO-Composition-formats-dans-le-rail-2026-12-20.md) (20/12/2026, D-713) : présentation des formats AMRAP, For time, EMOM, Tabata, 30/30 et HIIT sur un rail, boutons « + » d'ajout dans chaque zone, tiroirs de paramètres sans modale, paramètres globaux du format ; règles fonctionnelles inchangées ; récupération reportée à un second temps.
+[Composition — formats dans le rail](KODJO-Composition-formats-dans-le-rail-2026-12-20.md) (20/12/2026, D-720) : présentation des formats AMRAP, For time, EMOM, Tabata, 30/30 et HIIT sur un rail, boutons « + » d'ajout dans chaque zone, tiroirs de paramètres sans modale, paramètres globaux du format ; règles fonctionnelles inchangées ; récupération reportée à un second temps.
