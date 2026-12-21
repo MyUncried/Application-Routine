@@ -66,5 +66,6 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque 
 - Fenêtre Paliers : section « Planification » (Répétition, Jours) en tête du tableau ; case Répétition → clavier numérique avec bouton d'unité (jours, semaines) ; case Jours → ligne de pastilles L M M J V S D sous le tableau.
 - Jours dans la case : lettres collées (Ma, Me) → plages « L-MeV » → nombre « 4 j » ; « Tous » pour sept jours.
 - « Paliers déclenchés » et « Déclenchement » dans un cadre séparé sous le tableau.
-- Accès direct depuis la ligne « Paliers » de la carte de la routine (PROG 18) ; pas de tiroir.
+- Accès direct depuis la ligne « Paliers » de la carte de la routine (PROG 18) : hors lot 6, après la revue de la présentation de la routine ; pas de tiroir.
+- Créneaux : planification du palier en vigueur à leur date ; recalcul au passage quand la date du passage n'est pas connue d'avance.
 - Figma : PROG 14 (13973:25338), PROG 14c Cycles avec allègement (15491:28371).

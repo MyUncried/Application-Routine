@@ -226,3 +226,4 @@ Communiqués dans le compte rendu de livraison.
 - 20/12/2026 — Composant DSF icon/suivi-douleur (15429:3470) et instances (profil, cartes de création, liste des programmes, vue Routines) ; DSF-PROGRAMMES complété (classe B).
 - 20/12/2026 — D-711 : repos en Cycles avec allègement, récurrence limitée aux multiples du rythme, repos ponctuel libre (classe B).
 - 21/12/2026 — D-713 : lot 6 réduit (répétition et jours par palier), fenêtre Paliers conservée avec accès direct depuis le programme ; PROG 14 mis à jour, PROG 14c créé, PROG 18b/18e/18f supprimés ; D-703 et D-711 annotés (classe B).
+- 21/12/2026 — D-713 complété : accès direct hors lot 6, tiroir jamais développé, règle des créneaux par palier, dépendance Répétition / Jours (classe B).
