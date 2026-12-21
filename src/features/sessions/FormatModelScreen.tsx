@@ -132,6 +132,7 @@ import {
   type CellBinding,
 } from "@/features/sessions/FormatTables";
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
+import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
@@ -541,6 +542,13 @@ export type InlineFormatHost = {
   readonly scrollBy: (delta: number) => void;
   /** Calque posé par la Composition au niveau de l'écran : barre du clavier existante et carte d'arrondi. */
   readonly setOverlay: (node: React.ReactNode | null) => void;
+  /**
+   * D-713 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2 et §3) : tiroir des paramètres globaux ouvert par la
+   * surface Réglages de la carte. Fermé : seuls le rail et ses mouvements restent affichés. Absent : ouvert (rendu antérieur).
+   */
+  readonly globalOpen?: boolean;
+  /** D-713 §3 : réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour), en tête du tiroir global. */
+  readonly globalHead?: React.ReactNode;
   // [`onOpenPage` (« + Ajouter » / « + Modifier » vers la page du format) — remplacé le 03/12/2026 par D-645 (ex-D-628, Hermann : « Le
   // choix des mouvements depuis la carte de format ouvre la modale de sélection existante, strictement inchangée ; à la sélection, elle se
   // ferme et le ou les tableaux de mouvements du format sont mis à jour dans la composition »), voir `openInlineSelection`.]
@@ -601,6 +609,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     input.focus();
   });
   void loadFocusRequest;
+  // D-713 §2 : tiroir global du format déplié en place (même tiroir que la carte, `useCircuitCardsReveal`).
+  const globalDrawerOpen = inline === undefined || inline.globalOpen !== false;
+  const globalDrawer = useCircuitCardsReveal(!globalDrawerOpen, 0, 0, true, undefined, true);
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
@@ -2442,22 +2453,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     );
   };
 
-  // D-642 (03/12/2026) : paramètres, tableaux et messages du format — rendus tels quels par l'écran du format et par le format déplié
-  // en place dans la Composition (même arbre, mêmes identifiants de test).
-  const summaryTables = (
-    <>
-        {/* Hermann, 03/12/2026 (affichage) : « Carte de format dépliée : retire le texte « paramètres d'exécution » et l'espace qu'il y a
-            entre la première ligne du tableau et le déroulé » — titre (et ses marges) absent du format déplié en place. */}
-        {parametersEmpty || inline !== undefined ? null : (
-        <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
-          {t().parameters}
-        </Text>
-        )}
-        {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
-            d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
-        {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
-            de 7 px) ») : même cadre que le For time. */}
-        {parametersEmpty ? null : (
+  // D-713 : cadre des paramètres globaux (rendu inchangé), posé dans le tiroir global du format déplié en place.
+  const globalPanel = parametersEmpty ? null : (
         // Hermann, 03/12/2026 (affichage) : « La couleur de fond de la zone des paramètres globaux du format doit être celle du format »
         // — format déplié en place : fond `formatModelColors(model).background` (page du format inchangée).
         <InlineRowsContext.Provider value={inline !== undefined}>
@@ -2475,6 +2472,36 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           {blockRecoveryRow}
         </Panel>
         </InlineRowsContext.Provider>
+  );
+  // D-642 (03/12/2026) : paramètres, tableaux et messages du format — rendus tels quels par l'écran du format et par le format déplié
+  // en place dans la Composition (même arbre, mêmes identifiants de test).
+  const summaryTables = (
+    <>
+        {/* Hermann, 03/12/2026 (affichage) : « Carte de format dépliée : retire le texte « paramètres d'exécution » et l'espace qu'il y a
+            entre la première ligne du tableau et le déroulé » — titre (et ses marges) absent du format déplié en place. */}
+        {parametersEmpty || inline !== undefined ? null : (
+        <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
+          {t().parameters}
+        </Text>
+        )}
+        {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
+            d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
+        {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
+            de 7 px) ») : même cadre que le For time. */}
+        {inline !== undefined ? (
+          // D-713 §2 et §3 : paramètres globaux du format déplié en place dans le tiroir ouvert par la surface Réglages de la carte.
+          globalDrawer.mounted ? (
+            <Reanimated.View style={globalDrawer.style} onLayout={globalDrawer.onLayout}>
+              <Reanimated.View onLayout={globalDrawer.onContentLayout} style={[globalDrawer.contentStyle, globalDrawer.contentAnimatedStyle]}>
+                <View style={{ backgroundColor: formatModelTint(model).params }} testID={globalDrawerOpen ? "format-inline-global" : undefined}>
+                  {inline.globalHead ?? null}
+                  {globalPanel}
+                </View>
+              </Reanimated.View>
+            </Reanimated.View>
+          ) : null
+        ) : (
+          globalPanel
         )}
         {/* Hermann, 03/12/2026 (affichage, capture du Figma) : « Le cadre du tableau des mouvements doit avoir un liseré, sans changer le
             positionnement du contenu du tableau des mouvements, les bords gauche et droit du tableau sont entre les bords du cadre du

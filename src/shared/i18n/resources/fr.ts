@@ -936,6 +936,13 @@ export const fr = {
         buyIn: "Buy-in {prescription} + {movements}",
         expandHint: "Déplie le format dans la liste",
         collapseHint: "Replie le format",
+        // D-713 (Hermann, 20/12/2026 ; Figma 15399:28277, 15470:28336, 15464:28331) : pastilles et surface Réglages de la carte.
+        intervalPause: "{work} / {pause}",
+        repetitions: "{count} rép.",
+        every: "Toutes les {interval}",
+        settings: "Réglages du format",
+        settingsOpenHint: "Ouvre les paramètres globaux du format",
+        settingsCloseHint: "Ferme les paramètres globaux du format",
       },
       // D-642 (DSF §5 ; Hermann, 03/12/2026, « Oui, dépliage en place ») : carte d'exercice dépliée dans la liste.
       inlineParameters: {

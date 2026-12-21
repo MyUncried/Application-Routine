@@ -272,7 +272,7 @@ import {
 import { CompositionChronology } from "@/features/sessions/CompositionChronology";
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
 import { CircuitFormatTimeline, movementShade } from "@/features/sessions/FormatTimelineFrame";
-import { FormatCard, formatCardSummary } from "@/features/sessions/FormatCard";
+import { FormatCard, FormatCarrierSettingRow, formatCardChips, formatCardSummary } from "@/features/sessions/FormatCard";
 import { ExerciseSeriesStrip } from "@/features/sessions/ExerciseSeriesStrip";
 import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { FormatModelDraftProvider } from "@/features/sessions/FormatModelDraftContext";
@@ -2838,7 +2838,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       durationMax: SESSION_BOUNDARY_WHEEL_BOUNDS.max,
     });
   };
-  const handleEditCarrierDuration = (circuit: StructureCircuit<SessionDraftExercise>) => {
+  const handleEditCarrierDuration = (circuit: Pick<StructureCircuit<unknown>, "id" | "nature" | "format">) => {
     const format = circuit.format ?? null;
     if (format === null) return;
     const setting = carrierDurationSetting(format, circuit.nature);
@@ -2928,6 +2928,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   collapseInlineRef.current = () => {
     setInlineExercises([]);
     setInlineFormats([]);
+    setInlineFormatSettings([]);
   };
   const inlineOverlayRef = useRef<((key: string, node: React.ReactNode | null) => void) | null>(null);
   // Calque propre à chaque format déplié (fonction stable par format : son retrait au démontage ne vide pas celui des autres).
@@ -2965,11 +2966,30 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       const circuitId = Crypto.randomUUID();
       updateDraft((current) => placeEmptyFormatCircuit(current, model, circuitId, () => Crypto.randomUUID()));
       setInlineFormats((current) => [...current.filter((id) => id !== circuitId), circuitId]);
+      setInlineFormatSettings((current) => [...current.filter((id) => id !== circuitId), circuitId]);
     }, [updateDraft]),
   );
+  /**
+   * D-713 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) : tiroir des paramètres globaux de chaque format déplié,
+   * ouvert et fermé par la surface Réglages ; « carte repliée, elle déplie et ouvre ». L'appui sur la carte la déplie ou la replie, rien
+   * d'autre (dépliée par la carte : tiroir global fermé). Un format posé depuis la fenêtre Formats s'ouvre avec son tiroir global.
+   */
+  const [inlineFormatSettings, setInlineFormatSettings] = useState<readonly string[]>([]);
   const toggleInlineFormat = useCallback((circuitId: string) => {
     setInlineFormats((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
+    setInlineFormatSettings((current) => current.filter((id) => id !== circuitId));
   }, []);
+  const toggleInlineFormatSettings = useCallback(
+    (circuitId: string) => {
+      if (!inlineFormats.includes(circuitId)) {
+        setInlineFormats((current) => [...current, circuitId]);
+        setInlineFormatSettings((current) => [...current.filter((id) => id !== circuitId), circuitId]);
+        return;
+      }
+      setInlineFormatSettings((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
+    },
+    [inlineFormats],
+  );
   const inlineFormatFor = (circuitId: string): React.ReactNode | undefined => {
     if (!inlineFormats.includes(circuitId)) return undefined;
     // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
@@ -2985,11 +3005,35 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             model,
             scrollBy: durationScrollBy,
             setOverlay: inlineOverlayFor(circuitId),
+            globalOpen: inlineFormatSettings.includes(circuitId),
+            globalHead: inlineCarrierSettingFor(circuit),
             // [Remarque e du 04/12/2026 — sortie d'un mouvement par une ligne du tableau portée au-delà du format (`onMovementOut`) : retirée
             // le 06/12/2026 (lot 51, r0412-sortir-format, Hermann : « Je ne veux pas de la fonction de sortir un exercice d'un format. »).]
           }}
         />
       </FormatModelDraftProvider>
+    );
+  };
+  /**
+   * D-713 §3 (« For time, AMRAP, EMOM : paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun »…) ») : le
+   * réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour), qui s'éditait sur la carte, s'édite
+   * en tête du tiroir global — même réglage, même case de saisie en place. [Valeur bleue sur la carte (écart 4 du 03/12/2026) — remplacé.]
+   */
+  const inlineCarrierSettingFor = (circuit: StructureCircuit<string>): React.ReactNode | null => {
+    const overflow = circuit.format?.key === "EMOM" && circuit.exercises.some((memberId) => emomOverflowIds.has(memberId));
+    const carrier = withCarrierEditor(carrierHeaderOf(circuit, () => handleEditCarrierDuration(circuit), overflow), durationEditorFor({ kind: "carrier", circuitId: circuit.id }));
+    const setting = circuit.format == null ? null : carrierDurationSetting(circuit.format, circuit.nature);
+    if (carrier?.duration == null || carrier.onPressDuration === undefined || setting === null) return null;
+    return (
+      <FormatCarrierSettingRow
+        label={strings.screens.composition.carrier.durationLabels[setting]}
+        text={carrier.duration.text}
+        overflow={carrier.duration.tone === "OVERFLOW"}
+        onPress={carrier.onPressDuration}
+        editor={carrier.editor}
+        {...(carrier.durationAccessibilityLabel !== undefined ? { accessibilityLabel: carrier.durationAccessibilityLabel } : {})}
+        testID={`composition-format-carrier-setting-${circuit.id}`}
+      />
     );
   };
   const inlineEditorFor = (exerciseId: string): React.ReactNode | undefined => {
@@ -5546,6 +5590,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             view={compositionView}
             circuitRecoveryEditor={(circuitId) => durationEditorFor({ kind: "circuitRecovery", circuitId })}
             onToggleFormat={toggleInlineFormat}
+            onToggleFormatSettings={toggleInlineFormatSettings}
+            formatSettingsOpen={(circuitId) => inlineFormatSettings.includes(circuitId)}
             inlineFormatFor={inlineFormatFor}
             emomOverflowIds={emomOverflowIds}
             circuitActions={circuitActions}
@@ -9130,6 +9176,10 @@ type LayoutRenderContext = {
   readonly circuitRecoveryEditor: (circuitId: string) => React.ReactNode | undefined;
   /** D-642 (Hermann, 03/12/2026) : déplie / replie en place le format du Circuit `circuitId` (Circuit issu d'un format). */
   readonly onToggleFormat: (circuitId: string) => void;
+  /** D-713 §2 : surface Réglages de la carte de format — ouvre / ferme son tiroir global (repliée : déplie et ouvre). */
+  readonly onToggleFormatSettings: (circuitId: string) => void;
+  /** D-713 : tiroir global du format `circuitId` ouvert. */
+  readonly formatSettingsOpen: (circuitId: string) => boolean;
   /** D-642 : format déplié en place du Circuit `circuitId`, s'il l'est (`undefined` sinon). */
   readonly inlineFormatFor: (circuitId: string) => React.ReactNode | undefined;
   /** Décisions de Hermann du 07/11/2026 (EMOM), C12 et réponse 2 : Exercices dont l'intervalle est dépassé (cartes, Circuit et durée de tour en rouge). */
@@ -10019,8 +10069,10 @@ function LayoutNestedFormatCard({
           model={model}
           title={card.name ?? circuitDisplayTitle(card) ?? formatModelName(model, card.exercises.length)}
           summary={formatCardSummary(model, card)}
+          chips={formatCardChips(model, card)}
           duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit: card }])}
           {...setting}
+          settings={{ open: context.formatSettingsOpen(card.id), onPress: () => context.onToggleFormatSettings(card.id) }}
           expanded={expanded !== undefined}
           onPress={() => {
             if (actions.revealedId === card.id) actions.onReveal(null);
@@ -10703,7 +10755,9 @@ function LayoutCircuitBlock({
             model={formatModel}
             title={circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length)}
             summary={formatCardSummary(formatModel, circuit)}
+            chips={formatCardChips(formatModel, circuit)}
             duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit }])}
+            settings={{ open: context.formatSettingsOpen(circuit.id), onPress: () => context.onToggleFormatSettings(circuit.id) }}
             // Écart 4 (03/12/2026, Figma `13531:24258`, `13677:24309`) : réglage de durée du format porteur, modifiable sur la carte
             // (même réglage et même case de saisie en place que l'en-tête de Circuit porteur).
             {...(() => {

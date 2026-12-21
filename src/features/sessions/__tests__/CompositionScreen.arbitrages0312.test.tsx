@@ -326,7 +326,8 @@ describe("D-642 — formats dépliés en place (Hermann, 03/12/2026 : « Non fai
     const card = screen.getByTestId("composition-layout-circuit-ct-format-card", hidden);
     expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-thumbnail", hidden)).toBeTruthy();
     expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-title", hidden).props.children).toBe("Tabata");
-    expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-summary", hidden).props.children).toMatch(/8 tours.*2 mouvements/);
+    // D-713 (20/12/2026) : pastilles sous le nom. [Résumé « 8 tours · … · 2 mouvements » — remplacé.]
+    expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-chips", hidden)).toBeTruthy();
     expect(screen.queryByTestId("composition-exercise-row-t1", hidden)).toBeNull();
     expect(screen.queryByTestId("composition-layout-circuit-ct-header-counter-nature-line", hidden)).toBeNull();
     expect(screen.getByTestId("composition-layout-circuit-cm-header", hidden)).toBeTruthy();
@@ -434,17 +435,23 @@ describe("Écart 3 (03/12/2026, Figma 13531:24738) — barre de déroulé d'un e
   });
 });
 
-describe("Écart 4 (03/12/2026) — durée réglable sur la carte de format", () => {
-  it("AMRAP : durée en bleu, modifiable sur la carte par la saisie en place (même réglage que la carte dépliée)", async () => {
+// D-713 (Hermann, 20/12/2026) : la durée s'affiche en noir sur la surface Réglages ; le réglage s'édite en tête du tiroir global.
+// [Écart 4 du 03/12/2026 — durée en bleu modifiable sur la carte — remplacé.]
+describe("D-713 — durée du format sur la surface Réglages, réglage dans le tiroir global", () => {
+  it("AMRAP : la surface déplie la carte et ouvre le tiroir global ; la durée s'y règle par la saisie en place existante", async () => {
     await renderComposition(
       draftOf(
         [{ id: "ca", repeatCount: 1, nature: "TOURS", exercises: ["a1"], originModel: "AMRAP", format: { key: "AMRAP", settings: { blockSeconds: 720 } } }],
         [{ ...exercise("a1"), executionParameters: repetitionParameters(10, 1) }],
       ),
     );
-    const setting = screen.getByTestId("composition-layout-circuit-ca-format-card-setting", hidden);
-    expect(within(setting).getByTestId("composition-layout-circuit-ca-format-card-duration", hidden).props.children).toMatch(/12/);
-    fireEvent.press(setting);
+    const surface = screen.getByTestId("composition-layout-circuit-ca-format-card-settings", hidden);
+    expect(within(surface).getByTestId("composition-layout-circuit-ca-format-card-duration", hidden).props.children).toMatch(/12/);
+    expect(screen.queryByTestId("format-inline", hidden)).toBeNull();
+    fireEvent.press(surface);
+    await act(async () => undefined);
+    expect(screen.getByTestId("format-inline-global", hidden)).toBeTruthy();
+    fireEvent.press(screen.getByTestId("composition-format-carrier-setting-ca-value", hidden));
     // Case de saisie en place existante, posée dans la carte à la place de la valeur, sur le réglage « Durée » du porteur (blockSeconds) —
     // même chemin que l'en-tête de Circuit porteur (application couverte par CircuitHeaderCarrier.c4 et CarrierDurationSheet).
     const card = screen.getByTestId("composition-layout-circuit-ca-format-card", hidden);

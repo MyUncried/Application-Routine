@@ -11,7 +11,9 @@ import { formatOccurrenceCardPrescription } from "@/features/sessions/compositio
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
 import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
+import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { strings } from "@/shared/i18n";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
 /**
@@ -55,12 +57,64 @@ export function formatCardSummary(model: FormatModelKey, circuit: StructureCircu
   return parts.join(" · ");
 }
 
+/**
+ * D-713 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2 ; Figma « Format Tabata — paramètres globaux (tiroir) »
+ * `15399:28277`, « For time — paramètres globaux » `15316:28139`, « Format Renforcement » `15470:28336`, « Death by » `15464:28331`,
+ * « Superset » `15470:28070`) — pastilles sous le nom : séries ou tours, intervalle et pause (« 20″ / 10″ »), objectif du Renforcement
+ * (« 15 rép. »), intervalle du Death by (« Toutes les 1′00″ »). Lues dans l'état reconstruit par « Modifier le format » ; aucune pastille
+ * quand la valeur manque (AMRAP : aucune, Figma `14969:27214`). [Résumé texte « 3 tours · à la suite · 2 mouvements » sous le nom — remplacé.]
+ */
+export function formatCardChips(model: FormatModelKey, circuit: StructureCircuit<SessionDraftExercise>): readonly string[] {
+  const t = strings.screens.composition.formatCard;
+  const plural = (forms: { readonly one: string; readonly other: string }, count: number) => (count === 1 ? forms.one : forms.other).replace("{count}", String(count));
+  let answers: ReturnType<typeof modelStateOfCircuit>["answers"] | null = null;
+  try {
+    answers = modelStateOfCircuit(model, circuit).answers;
+  } catch {
+    answers = null;
+  }
+  switch (model) {
+    case "TABATA":
+    case "INTERVALS_30_30":
+    case "HIIT": {
+      const chips: string[] = [];
+      if (answers?.seriesCount !== undefined) chips.push(plural(t.series, answers.seriesCount));
+      if (answers?.workSeconds !== undefined && answers.pauseSeconds !== undefined) {
+        chips.push(t.intervalPause.replace("{work}", formatPrimeDuration(answers.workSeconds)).replace("{pause}", formatPrimeDuration(answers.pauseSeconds)));
+      }
+      return chips;
+    }
+    case "STRENGTH": {
+      const chips: string[] = [];
+      if (answers?.seriesCount !== undefined) chips.push(plural(t.series, answers.seriesCount));
+      if (answers?.repetitions !== undefined) chips.push(t.repetitions.replace("{count}", String(answers.repetitions)));
+      return chips;
+    }
+    case "PROGRESSION":
+    case "UNTIL_FAILURE":
+      return answers?.seriesCount !== undefined ? [plural(t.series, answers.seriesCount)] : [];
+    case "DEATH_BY":
+      return answers?.intervalSeconds !== undefined ? [t.every.replace("{interval}", formatPrimeDuration(answers.intervalSeconds))] : [];
+    case "AMRAP":
+      return [];
+    default:
+      return circuit.repeatCount > 1 ? [plural(t.rounds, circuit.repeatCount)] : [];
+  }
+}
+
+/** D-713 §2 : durée sur deux lignes, plus petite, pour « Sans limite » et « À l'échec ». */
+function twoLineDuration(text: string): boolean {
+  return text === strings.screens.composition.carrier.noLimit || /[ée]chec|failure/i.test(text);
+}
+
 export function FormatCard({
   model,
   title,
   summary,
+  chips = [],
   duration,
   setting,
+  settings,
   expanded,
   onPress,
   onLongPress,
@@ -81,6 +135,15 @@ export function FormatCard({
    * existante (`editor`), branchée sur le même réglage que la carte dépliée. Absente : durée calculée, en noir.
    */
   readonly setting?: { readonly text: string; readonly onPress: () => void; readonly editor?: ReactNode; readonly accessibilityLabel?: string };
+  /** D-713 §2 : pastilles sous le nom (`formatCardChips`) ; le résumé texte ne sert plus qu'à VoiceOver. */
+  readonly chips?: readonly string[];
+  /**
+   * D-713 §2 (« La surface Réglages ouvre et ferme le tiroir global ; carte repliée, elle déplie et ouvre ») : surface de la couleur du
+   * format derrière la durée, portant le signe Réglages. Présente : la durée (ou la valeur du réglage de durée, `setting.text`) s'y
+   * affiche en noir et la valeur ne s'édite plus sur la carte (elle s'édite dans le tiroir global). [Durée réglable en bleu sur la
+   * carte, case de saisie en place (écart 4 du 03/12/2026) — remplacé.]
+   */
+  readonly settings?: { readonly open: boolean; readonly onPress: () => void };
   readonly expanded: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
@@ -152,11 +215,27 @@ export function FormatCard({
             {title}
           </Text>
         )}
-        <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
-          {summary}
-        </Text>
+        {settings !== undefined ? (
+          chips.length > 0 ? (
+            <View style={styles.chips} testID={`${testID}-chips`}>
+              {chips.map((chip, at) => (
+                <View key={at} style={styles.chip} testID={`${testID}-chip-${at}`}>
+                  <Text style={styles.chipText} numberOfLines={1}>
+                    {chip}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null
+        ) : (
+          <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
+            {summary}
+          </Text>
+        )}
       </View>
-      {setting === undefined ? (
+      {settings !== undefined ? (
+        <SettingsSurface model={model} text={setting?.text ?? duration} open={settings.open} expanded={expanded} onPress={settings.onPress} testID={testID} />
+      ) : setting === undefined ? (
         <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
           {duration}
         </Text>
@@ -205,6 +284,89 @@ export function FormatCard({
           </Reanimated.View>
         </Reanimated.View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * D-713 §2 (Figma « Bouton — Réglages du format (surface derrière la durée) » `15453:28342`) : surface arrondie (12) de la teinte du
+ * format (`tint`), signe Réglages dans un carré de 24 (rayon 8, jeton `params`, icône « faders » de 16 déjà utilisée par le guidage
+ * sonore), durée en noir gras ; « Sans limite » et « À l'échec » sur deux lignes, plus petites. Bouton propre : son appui ne remonte pas
+ * à la carte (appui de la carte = déplier / replier, rien d'autre).
+ */
+function SettingsSurface({
+  model,
+  text,
+  open,
+  expanded,
+  onPress,
+  testID,
+}: {
+  readonly model: FormatModelKey;
+  readonly text: string;
+  readonly open: boolean;
+  readonly expanded: boolean;
+  readonly onPress: () => void;
+  readonly testID: string;
+}) {
+  const t = strings.screens.composition.formatCard;
+  const tint = formatModelTint(model);
+  const twoLines = twoLineDuration(text);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={spacing[8]}
+      accessibilityRole="button"
+      accessibilityLabel={`${t.settings}, ${text}`}
+      accessibilityHint={expanded && open ? t.settingsCloseHint : t.settingsOpenHint}
+      accessibilityState={{ expanded: expanded && open }}
+      style={[styles.settingsSurface, { backgroundColor: tint.tint }]}
+      testID={`${testID}-settings`}
+    >
+      <View style={[styles.settingsSign, { backgroundColor: tint.params }]}>
+        <KodjoIcon name="guidance-sound-light" size={16} tintColor={tint.dark} testID={`${testID}-settings-sign`} />
+      </View>
+      <Text style={[styles.surfaceDuration, twoLines ? styles.surfaceDurationTwoLines : null]} numberOfLines={twoLines ? 2 : 1} testID={`${testID}-duration`}>
+        {twoLines ? text.replace(" ", "\n") : text}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * D-713 §3 : réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour) en tête du tiroir global —
+ * libellé à gauche, valeur bleue modifiable à droite par la case de saisie en place existante (`editor`) ; dépassement EMOM en rouge.
+ * Présentation provisoire en ligne : le gabarit en cadres de 173 × 76 relève du tiroir global (étape 2).
+ */
+export function FormatCarrierSettingRow({
+  label,
+  text,
+  overflow = false,
+  onPress,
+  editor,
+  accessibilityLabel,
+  testID,
+}: {
+  readonly label: string;
+  readonly text: string;
+  readonly overflow?: boolean;
+  readonly onPress: () => void;
+  readonly editor?: ReactNode;
+  readonly accessibilityLabel?: string;
+  readonly testID: string;
+}) {
+  return (
+    <View style={styles.carrierRow} testID={testID}>
+      <Text style={styles.carrierLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {editor ?? (
+        <Pressable onPress={onPress} accessibilityRole="button" {...(accessibilityLabel !== undefined ? { accessibilityLabel } : {})} hitSlop={spacing[8]} testID={`${testID}-value`}>
+          <Text style={[styles.carrierValue, overflow ? styles.carrierOverflow : null]} numberOfLines={1}>
+            {text}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -261,6 +423,78 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   noLimit: {
+    textAlign: "right",
+  },
+  // D-713 (Figma `15399:28323`) : pastille — fond #E3E8EC, rayon 10, marges 8 × 2, Inter 11 #3F434F ; écart de 6 entre pastilles.
+  chips: {
+    flexDirection: "row",
+    gap: 6,
+    overflow: "hidden",
+  },
+  chip: {
+    backgroundColor: "#E3E8EC",
+    borderRadius: 10,
+    paddingHorizontal: spacing[8],
+    paddingVertical: 2,
+  },
+  chipText: {
+    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
+    fontSize: 11,
+    lineHeight: 13,
+    color: "#3F434F",
+  },
+  // D-713 (Figma `15453:28342`) : surface Réglages, hauteur 32, rayon 12, signe à 4 du bord, durée à 8 du signe et 10 du bord droit.
+  settingsSurface: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 32,
+    borderRadius: 12,
+    padding: spacing[4],
+    paddingRight: 10,
+    gap: spacing[8],
+  },
+  settingsSign: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Figma `15399:28309` : Inter Bold 16,5, #141414.
+  surfaceDuration: {
+    fontFamily: "Inter_700Bold",
+    fontWeight: "700",
+    fontSize: 16.5,
+    lineHeight: 20,
+    color: "#141414",
+  },
+  carrierRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 44,
+    paddingHorizontal: spacing[12],
+    gap: spacing[12],
+  },
+  carrierLabel: {
+    flexShrink: 1,
+    fontFamily: "Inter_500Medium",
+    fontWeight: "500",
+    fontSize: 14,
+    lineHeight: 17,
+    color: colors.textPrimary,
+  },
+  carrierValue: {
+    ...type.compactCardTitle,
+    color: colors.primary,
+  },
+  carrierOverflow: {
+    color: colors.danger,
+  },
+  surfaceDurationTwoLines: {
+    fontSize: 13,
+    lineHeight: 15,
     textAlign: "right",
   },
 });
