@@ -11,10 +11,10 @@ import { formatOccurrenceCardPrescription } from "@/features/sessions/compositio
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
 import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
+import { SettingsSurface } from "@/features/sessions/SettingsSurface";
 import { CardRailXContext, RAIL_COLOR, RAIL_LEFT_IN_CARD, RAIL_WIDTH, snapToPixel } from "@/features/sessions/CompositionSequence";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { strings } from "@/shared/i18n";
-import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
 /**
@@ -101,11 +101,6 @@ export function formatCardChips(model: FormatModelKey, circuit: StructureCircuit
     default:
       return circuit.repeatCount > 1 ? [plural(t.rounds, circuit.repeatCount)] : [];
   }
-}
-
-/** D-720 §2 : durée sur deux lignes, plus petite, pour « Sans limite » et « À l'échec ». */
-function twoLineDuration(text: string): boolean {
-  return text === strings.screens.composition.carrier.noLimit || /[ée]chec|failure/i.test(text);
 }
 
 export function FormatCard({
@@ -304,51 +299,6 @@ export function FormatCard({
 }
 
 /**
- * D-720 §2 (Figma « Bouton — Réglages du format (surface derrière la durée) » `15453:28342`) : surface arrondie (12) de la teinte du
- * format (`tint`), signe Réglages dans un carré de 24 (rayon 8, jeton `params`, icône « faders » de 16 déjà utilisée par le guidage
- * sonore), durée en noir gras ; « Sans limite » et « À l'échec » sur deux lignes, plus petites. Bouton propre : son appui ne remonte pas
- * à la carte (appui de la carte = déplier / replier, rien d'autre).
- */
-function SettingsSurface({
-  model,
-  text,
-  open,
-  expanded,
-  onPress,
-  testID,
-}: {
-  readonly model: FormatModelKey;
-  readonly text: string;
-  readonly open: boolean;
-  readonly expanded: boolean;
-  readonly onPress: () => void;
-  readonly testID: string;
-}) {
-  const t = strings.screens.composition.formatCard;
-  const tint = formatModelTint(model);
-  const twoLines = twoLineDuration(text);
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={spacing[8]}
-      accessibilityRole="button"
-      accessibilityLabel={`${t.settings}, ${text}`}
-      accessibilityHint={expanded && open ? t.settingsCloseHint : t.settingsOpenHint}
-      accessibilityState={{ expanded: expanded && open }}
-      style={[styles.settingsSurface, { backgroundColor: tint.tint }]}
-      testID={`${testID}-settings`}
-    >
-      <View style={[styles.settingsSign, { backgroundColor: tint.params }]}>
-        <KodjoIcon name="guidance-sound-light" size={16} tintColor={tint.dark} testID={`${testID}-settings-sign`} />
-      </View>
-      <Text style={[styles.surfaceDuration, twoLines ? styles.surfaceDurationTwoLines : null]} numberOfLines={twoLines ? 2 : 1} testID={`${testID}-duration`}>
-        {twoLines ? text.replace(" ", "\n") : text}
-      </Text>
-    </Pressable>
-  );
-}
-
-/**
  * D-720 §3 : réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour) en tête du tiroir global —
  * libellé à gauche, valeur bleue modifiable à droite par la case de saisie en place existante (`editor`) ; dépassement EMOM en rouge.
  * Présentation provisoire en ligne : le gabarit en cadres de 173 × 76 relève du tiroir global (étape 2).
@@ -465,31 +415,6 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     color: "#3F434F",
   },
-  // D-720 (Figma `15453:28342`) : surface Réglages, hauteur 32, rayon 12, signe à 4 du bord, durée à 8 du signe et 10 du bord droit.
-  settingsSurface: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 32,
-    borderRadius: 12,
-    padding: spacing[4],
-    paddingRight: 10,
-    gap: spacing[8],
-  },
-  settingsSign: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Figma `15399:28309` : Inter Bold 16,5, #141414.
-  surfaceDuration: {
-    fontFamily: "Inter_700Bold",
-    fontWeight: "700",
-    fontSize: 16.5,
-    lineHeight: 20,
-    color: "#141414",
-  },
   carrierRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -512,10 +437,5 @@ const styles = StyleSheet.create({
   },
   carrierOverflow: {
     color: colors.danger,
-  },
-  surfaceDurationTwoLines: {
-    fontSize: 13,
-    lineHeight: 15,
-    textAlign: "right",
   },
 });
