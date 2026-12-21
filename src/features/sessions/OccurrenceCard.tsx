@@ -4,6 +4,7 @@ import { MediaPreview, type MediaPreviewSource, useMediaUriResolver } from "@/fe
 import { isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
 import { TEXT_TERTIARY } from "@/features/sessions/CompositionSequence";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
+import { SettingsSurface } from "@/features/sessions/SettingsSurface";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
@@ -286,11 +287,12 @@ export function OccurrenceCard({
         {/* Hermann, 03/12/2026 : « Carte d'exercice libre, la durée doit être alignée verticalement » — sans récupération affichée sur la
             ligne 2, la durée est centrée verticalement dans la carte, à droite, comme sur la carte de format. [À droite du nom — remplacé
             dans ce cas.] */}
+        {/* Hermann, 21/12/2026 : « Mettre le même bouton de Setting à l'exercice libre, avec le cadre qui l'entoure avec la durée de
+            l'exercice » — surface Réglages de la carte de format (`SettingsSurface`), aux jetons de l'exercice libre ; l'appui traverse
+            jusqu'à la carte (paramètres d'exécution). [Durée seule, en texte — remplacé le 21/12/2026.] */}
         {duration !== null && !hasRecovery ? (
           <View style={styles.durationCentered} pointerEvents="none">
-            <Text style={styles.durationText} numberOfLines={1} testID="composition-exercise-duration">
-              {duration}
-            </Text>
+            <SettingsSurface model="FREE_EXERCISE" text={duration} testID="composition-exercise" />
           </View>
         ) : null}
         <View style={[styles.line, styles.workLine]} testID="composition-exercise-work-row">
@@ -457,10 +459,8 @@ const styles = StyleSheet.create({
   },
   durationReserve: {
     opacity: 0,
-  },
-  durationText: {
-    ...type.compactCardTitle,
-    color: colors.textPrimary,
+    // Surface Réglages (21/12/2026) : signe de 24, marges 4 + 8 + 10 en plus du texte.
+    paddingLeft: 46,
   },
   // Durée puis sablier de 13 (D-582), centrés verticalement sur la ligne (recette du 01/12/2026, « d582-recuperation »).
   recovery: {
