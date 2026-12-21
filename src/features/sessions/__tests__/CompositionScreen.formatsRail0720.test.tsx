@@ -160,6 +160,11 @@ describe("D-720 — carte dépliée, tiroir global et rail", () => {
     expect(screen.getByTestId("format-movements-0-mirror-0", hidden)).toBeTruthy();
     expect(screen.getByTestId("format-movements-0-mirror-1", hidden)).toBeTruthy();
     expect(screen.getByTestId("format-movements-loop-rail", hidden)).toBeTruthy();
+    // Flèches dans l’intervalle qui précède la dernière carte, coupure du trait après chaque pointe.
+    expect(screen.getByTestId("format-movements-loop-arrow-down", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-movements-loop-arrow-up", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-movements-loop-gap-axis", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-movements-loop-gap-return", hidden)).toBeTruthy();
   });
 
   it("For time : « 1× · + Buy-in · 1 tour » (nombre de tours propre du bloc) et « + En boucle »", async () => {
