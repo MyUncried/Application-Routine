@@ -819,6 +819,15 @@ describe("D-713 — répétition et jours par palier", () => {
     expect(input.levels.map((l) => l.weekdays ?? null)).toEqual([null, [1, 2, 3, 5], [1, 2, 3, 5]]);
   });
 
+  it("recette du 21/12/2026 : ligne du choix des jours dans le tableau, juste sous la ligne Jours", async () => {
+    await renderSheet(planned);
+    fireEvent.press(screen.getByTestId("levels-days-2"));
+    const drawer = within(screen.getByTestId("routine-levels-matrix")).getByTestId("routine-levels-days-drawer");
+    // En-tête (32) + titre Planification, Répétition et Jours (3 × 34).
+    expect(StyleSheet.flatten(drawer.props.style).top).toBe(32 + 3 * 34);
+    expect(drawer.props.accessibilityElementsHidden).toBe(false);
+  });
+
   it("répétition au clavier numérique, reportée à droite ; période plus longue : ▼", async () => {
     await renderSheet(planned);
     open("levels-repetition-2", "levels-repetition-input-2");

@@ -98,6 +98,15 @@ affichée que si au moins un de ces paramètres est suivi, et seules les lignes 
      branche : correction **préparée, non appliquée** dans `integration-documentaire-planification-suivie.patch` (`git apply --check`
      sur un index temporaire : OK).
 
+5. Ligne du choix des jours — classe B. Demande de Hermann (verbatim) : « Faire apparaître / disparaître la ligne du choix des jours
+   juste au dessous de la ligne Jours ». [Remplace « pastilles … sous le tableau » (points 3 et 5 du lot, D-713).]
+   - La ligne s'ouvre dans le tableau, sous la ligne Jours, sur toute sa largeur, et repousse les lignes suivantes ; elle se referme de
+     même. Mouvement inchangé (durées et courbe du tiroir qu'elle remplace, `PeriodDrawer`).
+   - Choix technique (classe D) : un même avancement anime la ligne, un intervalle sous la case Jours de chaque colonne et le
+     décalage des lignes d'éléments.
+   - Documentation : registre ch. 07 (D-713, « Jours ») et DSF-PROGRAMMES (complément D-713) annotés dans le même patch préparé,
+     non appliqué (`git apply --check` : OK).
+
 ### À CLARIFIER (recette du 21/12/2026)
 6. Libellés : « Grille des séances » dans « Paramètres suivis » (PROG 14b), « Jours » dans le tableau (PROG 14) — même paramètre.
 7. Paramètre de Planification décoché : comme un paramètre retiré (Q5-5), il quitte les paliers — valeurs propres des paliers non

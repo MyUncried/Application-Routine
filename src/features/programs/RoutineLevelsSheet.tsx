@@ -2,6 +2,7 @@ import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as Swi
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -21,6 +22,7 @@ import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import type { PlanningTracked, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { EditableCell, EditableFieldScope, fieldSequence } from "@/features/activities/EditableField";
 import { PlanningWheelPopover, type PopoverAnchor, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -30,6 +32,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 import {
   addLevel,
@@ -75,7 +78,6 @@ import {
   storedValue,
   valueEntryMode,
 } from "./levelMatrixPresentation";
-import { PeriodDrawer } from "./PeriodDrawer";
 import { formatDayMonth } from "./programPresentation";
 import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels } from "./programSheetRelay";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
@@ -114,8 +116,9 @@ const ROW_HEIGHT = 34;
 const GROUP_HEIGHT = 42;
 const HEADER_HEIGHT = 32;
 const PASS_HEIGHT = 44;
-/** D-713 : ligne des pastilles des jours sous le tableau. */
+/** D-713 : ligne des pastilles des jours, juste sous la ligne Jours (recette du 21/12/2026). [Sous le tableau — remplacé.] */
 const DAYS_ROW_HEIGHT = 48;
+const DAYS_EASING = Easing.bezier(...CIRCUIT_REVEAL_BEZIER);
 const ACTIVE_BACKGROUND = "#EAEAFF";
 const HEADER_BAND = "#F5F7FA";
 const RULE = "#E3E6EE";
@@ -149,6 +152,16 @@ function ElementPhoto({ photo, testID }: { readonly photo: EligibleParameter["ph
       />
     </View>
   );
+}
+
+/** Ligne du choix des jours : même mouvement que le tiroir qu'elle remplace (PeriodDrawer : durées et courbe des tiroirs de la composition). */
+function DaysMotion({ open, progress }: { readonly open: boolean; readonly progress: SharedValue<number> }) {
+  const reduceMotion = useReduceMotion();
+  useEffect(() => {
+    const duration = reduceMotion ? 0 : open ? CIRCUIT_REVEAL_DURATION_MS : CIRCUIT_HIDE_DURATION_MS;
+    progress.set(withTiming(open ? 1 : 0, { duration, easing: DAYS_EASING }));
+  }, [open, progress, reduceMotion]);
+  return null;
 }
 
 function elementName(parameter: Pick<EligibleParameter, "elementKind" | "elementName">): string {
@@ -421,6 +434,11 @@ export function RoutineLevelsSheet({
 
   const update = (change: (current: LevelMatrixDraft) => LevelMatrixDraft) => setDraft((current) => (current === null ? current : change(current)));
 
+  // Ligne du choix des jours (recette du 21/12/2026) : avancement partagé par la ligne, les intervalles des colonnes et les lignes suivantes.
+  const daysProgress = useSharedValue(0);
+  const daysSpacerStyle = useAnimatedStyle(() => ({ height: daysProgress.value * DAYS_ROW_HEIGHT }));
+  const daysShiftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: daysProgress.value * DAYS_ROW_HEIGHT }] }));
+
   if (editor === null || draft === null) {
     return (
       <View style={[styles.loading, { backgroundColor: palette.background }]} testID="routine-levels-loading">
@@ -648,6 +666,7 @@ export function RoutineLevelsSheet({
         {planningShown ? <View style={[styles.planningSpacer, isRef ? styles.planningSpacerPlain : null]} testID={isRef ? "levels-planning-spacer-ref" : undefined} /> : null}
         {tracked.repetition ? repetitionCell(column, index, valueStyle) : null}
         {tracked.weekdays ? daysCell(column, index, valueStyle) : null}
+        {tracked.weekdays ? <Reanimated.View style={daysSpacerStyle} /> : null}
         {rows.map((row) => {
           if (row.kind === "GROUP") return <View key={row.key} style={styles.groupSpacer} />;
           const eligible = row.eligible;
@@ -1018,6 +1037,10 @@ export function RoutineLevelsSheet({
   const daysLevel = draft.levels.find((level) => level.id === daysLevelId);
   const daysPlanning = daysLevel === undefined ? null : planningOf(daysLevel);
   const daysOpen = tracked.weekdays && daysLevel !== undefined && !draft.pastIds.has(daysLevel.id) && daysPlanning !== null && daysPlanning.unit === "WEEK";
+  // Recette du 21/12/2026 (Hermann : « Faire apparaître / disparaître la ligne du choix des jours juste au dessous de la ligne Jours ») :
+  // la ligne s'ouvre dans le tableau, sous la ligne Jours, et repousse les lignes suivantes ; même mouvement que le tiroir qu'elle
+  // remplace (PeriodDrawer : durées et courbe des tiroirs de la composition). [Tiroir sous le tableau — remplacé.]
+  const daysTop = HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
   // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670). D-708 : de 0
   // à 52 pour P1 (0 : dès le début).
   const passWheelColumns = (): WheelColumn[] =>
@@ -1136,6 +1159,7 @@ export function RoutineLevelsSheet({
                       </Text>
                     </View>
                   ) : null}
+                  {tracked.weekdays ? <Reanimated.View style={daysSpacerStyle} /> : null}
                   {rows.map((row) =>
                     row.kind === "GROUP" ? (
                       <View key={row.key} style={styles.groupSpacer} />
@@ -1185,22 +1209,31 @@ export function RoutineLevelsSheet({
                   <View style={styles.columns}>{draft.levels.map((level, index) => matrixColumn(level, index + 1))}</View>
                 </Animated.ScrollView>
               </View>
-              {/* D-713 : case Jours touchée — filet sous le tableau et pastilles L M M J V S D du palier (composant de la planification). */}
-              <PeriodDrawer open={daysOpen} height={DAYS_ROW_HEIGHT} separator={<View style={styles.tableRule} />} testID="routine-levels-days-drawer">
-                <View style={styles.daysRow} testID="routine-levels-days-row">
-                  <Text style={styles.label} numberOfLines={1}>
-                    {tp.weekdays}
-                  </Text>
-                  <WeekdayPills
-                    selected={daysPlanning?.weekdays ?? []}
-                    onChange={(weekdays) => {
-                      if (daysLevel !== undefined) update((current) => setLevelPlanning(current, daysLevel.id, { weekdays }));
-                    }}
-                    testID="routine-levels-weekdays"
-                    dayTestID={(day) => `routine-levels-weekday-${day}`}
-                  />
-                </View>
-              </PeriodDrawer>
+              {/* D-713 : case Jours touchée — pastilles L M M J V S D du palier (composant de la planification), sous la ligne Jours. */}
+              <DaysMotion open={daysOpen} progress={daysProgress} />
+              {tracked.weekdays ? (
+                <Reanimated.View
+                  style={[styles.daysZone, { top: daysTop }, daysSpacerStyle]}
+                  pointerEvents={daysOpen ? "auto" : "none"}
+                  accessibilityElementsHidden={!daysOpen}
+                  importantForAccessibility={daysOpen ? "auto" : "no-hide-descendants"}
+                  testID="routine-levels-days-drawer"
+                >
+                  <View style={styles.daysRow} testID="routine-levels-days-row">
+                    <Text style={styles.label} numberOfLines={1}>
+                      {tp.weekdays}
+                    </Text>
+                    <WeekdayPills
+                      selected={daysPlanning?.weekdays ?? []}
+                      onChange={(weekdays) => {
+                        if (daysLevel !== undefined) update((current) => setLevelPlanning(current, daysLevel.id, { weekdays }));
+                      }}
+                      testID="routine-levels-weekdays"
+                      dayTestID={(day) => `routine-levels-weekday-${day}`}
+                    />
+                  </View>
+                </Reanimated.View>
+              ) : null}
               {levelsHidden && !levelsAtEnd ? (
                 <FadeView style={styles.moreLevels} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
               ) : null}
@@ -1209,12 +1242,12 @@ export function RoutineLevelsSheet({
               ) : null}
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
-                  <View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }]} pointerEvents="none" testID={`levels-group-${row.key}`}>
+                  <Reanimated.View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }, tracked.weekdays ? daysShiftStyle : null]} pointerEvents="none" testID={`levels-group-${row.key}`}>
                     {hasPhoto(row.elementKind) ? <ElementPhoto photo={row.photo} testID={`levels-photo-${row.key}`} /> : null}
                     <Text style={styles.groupName} numberOfLines={1}>
                       {row.name}
                     </Text>
-                  </View>
+                  </Reanimated.View>
                 ) : null,
               )}
             </View>
@@ -1489,8 +1522,9 @@ const styles = StyleSheet.create({
   planningTitle: { fontFamily: "Inter", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   daysValue: { paddingHorizontal: 5, paddingVertical: 3, justifyContent: "center" },
   daysFrame: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderWidth: 1.5, borderColor: colors.primary, borderRadius: 6 },
-  tableRule: { height: 1, backgroundColor: RULE },
-  daysRow: { height: DAYS_ROW_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
+  // Zone de la ligne des jours : couvre toute la largeur du tableau ; contenu calé sur le bas (il sort de sous la ligne Jours).
+  daysZone: { position: "absolute", left: 0, right: 0, overflow: "hidden", backgroundColor: "white" },
+  daysRow: { position: "absolute", left: 0, right: 0, bottom: 0, height: DAYS_ROW_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: RULE },
   groupRow: { position: "absolute", left: 0, right: 0, height: GROUP_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, backgroundColor: "white", borderTopWidth: 1, borderTopColor: RULE },
   natureRow: { height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6 },
   natureText: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
