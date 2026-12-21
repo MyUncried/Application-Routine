@@ -24,8 +24,8 @@ import { valueFieldColors } from "@/shared/ui/valueField";
 export const TEXT_TERTIARY = "#7A7A80";
 
 /** Rail (Figma `9819:20056` à `9819:20061`) : segments de 1,5, `#7A7A80`. */
-const RAIL_WIDTH = 1.5;
-const RAIL_COLOR = TEXT_TERTIARY;
+export const RAIL_WIDTH = 1.5;
+export const RAIL_COLOR = TEXT_TERTIARY;
 
 /**
  * Anneau (Figma `9819:19909`, `9819:20017`, `9819:20052`) : cercle de 10 à fond blanc, contour
