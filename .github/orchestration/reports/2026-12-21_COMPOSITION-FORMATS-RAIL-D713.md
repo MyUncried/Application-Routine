@@ -115,6 +115,10 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
   Recette du 21/12, 13h11 (Hermann : « Le rail doit remonter jusqu'a la photo et repartir de la photo. La flèche qui remonte doit
   être centrée entre les deux photos ») : retour au centre des photos, du U à la photo de la dernière carte, puis de photo en photo
   jusqu'au libellé ; flèche vers le haut centrée entre les deux dernières photos, coupure au-dessus de sa pointe. Classe A.
+  Recette du 21/12, suite (symbole de boucle, rail relié à l'illustration, axe de la boucle = rail de la séance) : symbole Figma
+  `15399:28379` sur l'axe devant « + En boucle » ; rail de la séance jusqu'au haut de l'illustration et depuis son bas, prolongé sous
+  les cadres du format déplié ; axe de la boucle au centre de l'illustration, trait du rail de la séance (constantes partagées).
+  Classe B : spec §2 complétée, règle du 03/12 annotée « remplacé » pour la carte de format.
 
 ### Preuve PRESERVE (étape 1)
 
@@ -129,7 +133,7 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
 
 - AMRAP : le buy-in s'affiche « 1× · + Buy-in », sans le nombre de tours dessiné par Figma (« 3 tours ») : ce nombre n'est pas porté
   par les réponses du format (il vient des séries de chaque mouvement). Non inventé ; à reprendre si Hermann le demande.
-- Symbole de boucle devant « + En boucle » (Figma) : non dessiné ; l'axe du rail part sous le libellé.
+- Symbole de boucle devant « + En boucle » : ajouté le 21/12 (voir ci-dessus).
 - Le rail et les cartes miroir gardent la géométrie des lignes existantes (48, For time variable) ; les hauteurs Figma (54) relèvent
   du tiroir du mouvement (étape 3), qui remplace le contenu déployé sous la carte.
 

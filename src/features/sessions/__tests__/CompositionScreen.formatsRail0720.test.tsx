@@ -165,6 +165,9 @@ describe("D-720 — carte dépliée, tiroir global et rail", () => {
     expect(screen.getByTestId("format-movements-loop-arrow-up", hidden)).toBeTruthy();
     expect(screen.getByTestId("format-movements-loop-gap-axis", hidden)).toBeTruthy();
     expect(screen.getByTestId("format-movements-loop-gap-return", hidden)).toBeTruthy();
+    // Symbole de boucle sur l’axe ; rail de la séance relié au carré de l’illustration (Hermann, 21/12).
+    expect(screen.getByTestId("format-movements-loop-symbol", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-inline-rail", hidden)).toBeTruthy();
   });
 
   it("For time : « 1× · + Buy-in · 1 tour » (nombre de tours propre du bloc) et « + En boucle »", async () => {

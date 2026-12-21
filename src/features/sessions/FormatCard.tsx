@@ -11,6 +11,7 @@ import { formatOccurrenceCardPrescription } from "@/features/sessions/compositio
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
 import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
+import { RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -206,7 +207,19 @@ export function FormatCard({
       }
       testID={`${testID}-row`}
     >
-      <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
+      {settings !== undefined ? (
+        // Hermann, 21/12 (D-720) : « Le rail doit relier le gabarit carré de l'illustration du for Time » — dans la Composition, le
+        // rail de la séance entre dans la carte jusqu'au haut de l'illustration et repart de son bas (comme il relie les photos des
+        // mouvements). [« le rail ne doit pas traverser la carte » (03/12/2026) : arrêt au bord haut de la carte — remplacé pour la carte
+        // de format.]
+        <View style={styles.thumbnailRail}>
+          <View style={[styles.railPiece, styles.railPieceTop]} testID={`${testID}-rail-in`} />
+          <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
+          <View style={[styles.railPiece, styles.railPieceBottom]} testID={`${testID}-rail-out`} />
+        </View>
+      ) : (
+        <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
+      )}
       <View style={styles.texts}>
         {rename !== undefined ? (
           <RenameField initial={rename.initial} onSubmit={rename.onSubmit} style={styles.renameSlot} testID={`${testID}-rename`} />
@@ -390,6 +403,10 @@ const styles = StyleSheet.create({
     padding: spacing[4],
     paddingRight: spacing[12],
   },
+  thumbnailRail: { alignSelf: "stretch", alignItems: "center" },
+  railPiece: { flex: 1, width: RAIL_WIDTH, backgroundColor: RAIL_COLOR },
+  railPieceTop: { marginTop: -spacing[4] },
+  railPieceBottom: { marginBottom: -spacing[4] },
   rowCollapsed: {
     backgroundColor: colors.background,
   },
