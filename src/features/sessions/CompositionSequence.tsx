@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode, type Ref } from "react";
+import { createContext, useMemo, type ReactNode, type Ref } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
@@ -26,6 +26,12 @@ export const TEXT_TERTIARY = "#7A7A80";
 /** Rail (Figma `9819:20056` à `9819:20061`) : segments de 1,5, `#7A7A80`. */
 export const RAIL_WIDTH = 1.5;
 export const RAIL_COLOR = TEXT_TERTIARY;
+/**
+ * D-720 (Hermann, 21/12 : « Les rails ne sont pas alignés l'épaisseur n'est pas la même ») : centre du rail de la séance mesuré depuis
+ * le bord INTÉRIEUR de la carte de format qui l'héberge (28 du bord extérieur, moins le liseré de la carte). Le rail qui traverse la
+ * carte et celui de la boucle se placent ainsi au même point que le rail de la séance — même abscisse exacte, donc même rendu du trait.
+ */
+export const CardRailXContext = createContext(28);
 
 /**
  * Anneau (Figma `9819:19909`, `9819:20017`, `9819:20052`) : cercle de 10 à fond blanc, contour

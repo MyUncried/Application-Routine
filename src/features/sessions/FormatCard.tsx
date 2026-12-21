@@ -11,7 +11,7 @@ import { formatOccurrenceCardPrescription } from "@/features/sessions/compositio
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
 import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
-import { RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -182,6 +182,8 @@ export function FormatCard({
   const lastChildrenRef = useRef<ReactNode>(children);
   if (open) lastChildrenRef.current = children;
   const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
+  // Centre du rail de la séance (28 du bord extérieur de la carte) depuis le bord intérieur : moins le liseré de la carte.
+  const railX = 28 - (incomplete ? occurrenceCardIncompleteSurface.borderWidth : occurrenceCardSurface.borderWidth);
   const rowElement = (
     <Pressable
       onPress={onPress}
@@ -213,9 +215,9 @@ export function FormatCard({
         // mouvements). [« le rail ne doit pas traverser la carte » (03/12/2026) : arrêt au bord haut de la carte — remplacé pour la carte
         // de format.]
         <View style={styles.thumbnailRail}>
-          <View style={[styles.railPiece, styles.railPieceTop]} testID={`${testID}-rail-in`} />
+          <View style={[styles.railPiece, styles.railPieceTop, { left: railX - spacing[4] - RAIL_WIDTH / 2 }]} testID={`${testID}-rail-in`} />
           <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
-          <View style={[styles.railPiece, styles.railPieceBottom]} testID={`${testID}-rail-out`} />
+          <View style={[styles.railPiece, styles.railPieceBottom, { left: railX - spacing[4] - RAIL_WIDTH / 2 }]} testID={`${testID}-rail-out`} />
         </View>
       ) : (
         <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
@@ -292,7 +294,7 @@ export function FormatCard({
         <Reanimated.View style={drawer.style} onLayout={drawer.onLayout}>
           <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
             <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={open ? `${testID}-expanded` : undefined}>
-              {open ? children : lastChildrenRef.current}
+              <CardRailXContext.Provider value={railX}>{open ? children : lastChildrenRef.current}</CardRailXContext.Provider>
             </View>
           </Reanimated.View>
         </Reanimated.View>
@@ -406,7 +408,7 @@ const styles = StyleSheet.create({
   // Morceaux du rail hors du flux : la carte garde ses marges autour de l'illustration ; ils s'arrêtent aux bords de la carte
   // (`overflow: hidden`) ou sous la zone qui suit (déroulé, zone dépliée, peints après).
   thumbnailRail: { position: "relative" },
-  railPiece: { position: "absolute", left: 24 - RAIL_WIDTH / 2, width: RAIL_WIDTH, height: 1000, backgroundColor: RAIL_COLOR },
+  railPiece: { position: "absolute", width: RAIL_WIDTH, height: 1000, backgroundColor: RAIL_COLOR },
   railPieceTop: { bottom: "100%" },
   railPieceBottom: { top: "100%" },
   rowCollapsed: {

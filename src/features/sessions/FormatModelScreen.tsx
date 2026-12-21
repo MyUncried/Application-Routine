@@ -133,7 +133,7 @@ import {
 } from "@/features/sessions/FormatTables";
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
-import { RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, ZoneLabelContext, type BlockRow, type RowKit, type SeriesAccess, type ZoneLabel } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
@@ -613,6 +613,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-720 §2 : tiroir global du format déplié en place (même tiroir que la carte, `useCircuitCardsReveal`).
   const globalDrawerOpen = inline === undefined || inline.globalOpen !== false;
   const globalDrawer = useCircuitCardsReveal(!globalDrawerOpen, 0, 0, true, undefined, true);
+  // D-720 : centre du rail de la séance depuis le bord intérieur de la carte (le contenu déplié en part).
+  const inlineRailX = useContext(CardRailXContext);
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
@@ -2640,7 +2642,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         <InlineOverlayPublisher setOverlay={inline.setOverlay} node={roundingCard} />
         {/* Hermann, 21/12 (D-720) : rail de la séance prolongé depuis l'illustration jusqu'au bas de la carte, sous les cadres (visible
             entre eux) ; la boucle pose son propre axe dessus, au même alignement. */}
-        <View pointerEvents="none" style={styles.inlineRail} testID="format-inline-rail" />
+        <View pointerEvents="none" style={[styles.inlineRail, { left: inlineRailX - RAIL_WIDTH / 2 }]} testID="format-inline-rail" />
         {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
         <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
           <InlineFormatTintContext.Provider value={formatModelTint(model)}>
@@ -3858,7 +3860,7 @@ const styles = StyleSheet.create({
   // D-642 (03/12/2026) : format déplié en place dans la Composition — contenu dans le flux de la liste, sans feuille.
   inlineRoot: { paddingBottom: 8 },
   // Axe du rail de la séance : centre de l'illustration de la carte (4 + 48 / 2 du bord intérieur).
-  inlineRail: { position: "absolute", top: 0, bottom: 0, left: 28 - RAIL_WIDTH / 2, width: RAIL_WIDTH, backgroundColor: RAIL_COLOR },
+  inlineRail: { position: "absolute", top: 0, bottom: 0, width: RAIL_WIDTH, backgroundColor: RAIL_COLOR },
   inlineTableFrame: { ...INLINE_TABLE_FRAME, marginHorizontal: INLINE_TABLE_INSET },
   inlineTableContent: { marginHorizontal: -(INLINE_TABLE_INSET + 1) },
   // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
