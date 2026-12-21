@@ -4145,6 +4145,16 @@ Décisions de Hermann du 18/12/2026 : retirer de la carte de routine « Palier X
 
 Classe B.
 
+### D-712 — Recette du 19/12/2026 : paliers sans paramètre, mois de la planification, suppression d'une routine du programme
+
+Constats de Hermann du 19/12/2026 (recette) : « ne pas pouvoir enregistrer un palier si aucun paramètre n'a été sélectionné (coche grisée) » ; « la date de fin devrait être calculée à la date la plus proche en fonction d'un multiple du rythme » ; « il faut aussi pouvoir supprimer une routine ».
+
+- Écran Paliers : s'il existe au moins un palier et qu'aucun paramètre n'est suivi, la coche est grisée et une phrase grise sous le tableau l'explique : « Ajoute un paramètre pour enregistrer les paliers. » Sans palier, l'enregistrement reste possible.
+- Planification, Pendant en mois : un mois se compte à partir de la date de début (19/12 + 1 mois → 18/01), jamais jusqu'à la fin du mois calendaire. Dans un programme, la fin est ensuite ramenée au multiple du rythme des phases le plus proche (le plus long en cas d'égalité) ; « Pendant » affiche la durée réelle. Hors programme : seule la correction du décompte des mois.
+- Écran du programme, routine glissée à gauche : l'action existante (retirer du programme, D-549) est conservée ; « Supprimer » (rouge) est ajouté, avec confirmation native « Supprimer la routine <nom> ? » — « Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées. » — bouton destructif ; toucher en dehors annule.
+
+Classe B.
+
 ### D-711 — Cycles avec allègement : une routine sur tout le programme, semaines allégées calculées
 
 Décisions de Hermann du 20/12/2026 : « d'une phase de charge à l'autre, seuls des paliers changent » ; « Je suis d'accord sur les paliers, c'est bien le principe » ; « Il faut que visuellement on n'ait pas l'impression que la routine soit continue » (cas de la pause) ; « Le pourcentage peut-il être variable » ; « Ne peut-on pas avoir un palier de cycle de charge et un palier de cycle de décharge qui se répète automatiquement » ; « Oui ».
