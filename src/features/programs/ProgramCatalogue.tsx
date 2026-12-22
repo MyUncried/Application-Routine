@@ -380,26 +380,34 @@ export function ProgramCatalogueBody({
           sans message ni « Annuler » ; « Avec ses routines » (rouge), « En gardant ses routines » (violet clair, seulement si des
           routines ont des créneaux à venir). Effets inchangés (D-547, D-574, D-592). [Titre, message `deletionMessage`, « Annuler » —
           remplacés.] */}
-      {deleteCandidate !== null ? (
-        <DecisionDialog
-          stacked
-          closeOnTop
-          title={strings.programs.deletion.title}
-          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
-          message=""
-          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
-          cancelLabel={strings.programs.deletion.cancel}
-          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
-          confirmLabel={strings.programs.deletion.withRoutines}
-          confirmLabelStyle={type.dialogDestructiveActionLabel}
-          confirmBordered={false}
-          secondaryAction={deleteCandidate.plan.canKeepRoutines ? { label: strings.programs.deletion.keepRoutines, onPress: () => remove("KEEP_ROUTINES") } : null}
-          onCancel={() => setDeleteCandidate(null)}
-          onConfirm={() => remove("WITH_ROUTINES")}
-          testIDPrefix="program-delete"
-        />
-      ) : null}
+      {deleteCandidate !== null ? <ProgramTerminationDialog plan={deleteCandidate.plan} onCancel={() => setDeleteCandidate(null)} onTerminate={remove} /> : null}
     </View>
+  );
+}
+
+/**
+ * Confirmation « Terminer ce programme ? » (PROG 7c), partagée par la liste des programmes et, depuis le 22/12/2026, par « Terminer le
+ * programme » de l'écran du programme (D-703 : dernière phase en fin fixe).
+ */
+export function ProgramTerminationDialog({ plan, onCancel, onTerminate }: { readonly plan: ProgramDeletionPlan; readonly onCancel: () => void; readonly onTerminate: (mode: ProgramDeletionMode) => void }) {
+  return (
+    <DecisionDialog
+      stacked
+      closeOnTop
+      title={strings.programs.deletion.title}
+      titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
+      message=""
+      messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+      cancelLabel={strings.programs.deletion.cancel}
+      cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+      confirmLabel={strings.programs.deletion.withRoutines}
+      confirmLabelStyle={type.dialogDestructiveActionLabel}
+      confirmBordered={false}
+      secondaryAction={plan.canKeepRoutines ? { label: strings.programs.deletion.keepRoutines, onPress: () => onTerminate("KEEP_ROUTINES") } : null}
+      onCancel={onCancel}
+      onConfirm={() => onTerminate("WITH_ROUTINES")}
+      testIDPrefix="program-delete"
+    />
   );
 }
 

@@ -2282,6 +2282,65 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(screen.queryByTestId("program-phase-notice")).toBeNull();
   });
 
+  // D-703 (Hermann, 22/12/2026, registre 50eefe8ea) : dernière phase en fin fixe, « Terminer le programme » (PROG 7c) ; les autres phases
+  // gardent « Terminer la phase ». [Entrée non proposée (blocage provisoire) — remplacé.]
+  it("D-703, fin fixe : dernière phase en cours — « Terminer le programme », confirmation de la liste des programmes ; aucune phase allongée, fin inchangée", async () => {
+    const program = await programWithPhases({ endFixed: true }, [
+      { id: "ph-a", periods: 1, name: "Mobilité" },
+      { id: "ph-b", periods: 7, name: "Force" },
+    ]);
+    const routine = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    // Historique : le programme est terminé, pas supprimé (D-547).
+    await new SqliteExecutionRepository(database).create(
+      {
+        id: "exec-fin",
+        origin: "SESSION",
+        sessionId: null,
+        snapshotJson: "{}",
+        snapshotVersion: 1,
+        planVersion: 1,
+        engineVersion: 1,
+        state: { status: "RUNNING" } as unknown as EngineState,
+        startedAt: "2030-08-05T14:00:00.000Z",
+        clockWallMs: 0,
+        occurrence: { routineId: routine.routine.id, occurrenceKey: "2030-08-05T14:00", rank: 1 },
+      },
+      [],
+    );
+    const versionsBefore = await programs.calendarVersions(program.id);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    fireEvent.press(screen.getByTestId("program-phase-ph-b"));
+    expect(within(screen.getByTestId("program-phase-terminate")).getByText("Terminer le programme")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-phase-terminate"));
+    await flush();
+    expect(within(screen.getByTestId("program-delete-header")).getByText("Terminer ce programme ?")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-delete-close"));
+    expect(screen.queryByTestId("program-delete-header")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-phase-terminate"));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-delete-confirm"));
+    await flush();
+    expect(mockBack).toHaveBeenCalled();
+    expect(await programs.getProgram(program.id)).toMatchObject({ endDate: program.endDate, endFixed: true });
+    expect((await programs.getProgram(program.id))?.terminatedAt).not.toBeNull();
+    expect(await programs.calendarVersions(program.id)).toEqual(versionsBefore);
+  });
+
+  it("D-703, fin fixe : phase en cours suivie d'une autre — « Terminer la phase », inchangé", async () => {
+    const program = await programWithPhases({ endFixed: true }, [
+      { id: "ph-a", periods: 4, name: "Mobilité" },
+      { id: "ph-b", periods: 4, name: "Force" },
+    ]);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    fireEvent.press(screen.getByTestId("program-phase-ph-a"));
+    expect(within(screen.getByTestId("program-phase-terminate")).getByText("Terminer la phase")).toBeTruthy();
+  });
+
   it("« Terminer la phase » en cours (P7) : choix dans la fenêtre, écrit aussitôt, l'écran reste ouvert ; la phase suivante commence demain", async () => {
     // 1er août – 30 sept. (61 jours, 8 périodes) ; aujourd'hui 10 août : la première phase est en cours.
     const program = await programWithPhases({}, [

@@ -474,6 +474,8 @@ export const programs = {
     periodsUnit: "× {days} jours",
     delete: "Supprimer la phase",
     terminate: "Terminer la phase",
+    /** D-703 (Hermann, 22/12/2026) : dernière phase en fin fixe. */
+    terminateProgram: "Terminer le programme",
     /** D-703 (Hermann, 15/12/2026) : menu contextuel d'une phase (appui long). */
     addBefore: "Ajouter une phase avant",
     addAfter: "Ajouter une phase après",

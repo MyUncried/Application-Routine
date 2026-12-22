@@ -119,6 +119,7 @@ export function PhaseCard({
   onDelete,
   onTerminate,
   terminable = true,
+  terminateLabel,
   onNameFocus,
   onNameBlur,
   onNamePressIn,
@@ -150,6 +151,8 @@ export function PhaseCard({
   readonly onTerminate: () => void;
   /** Recette du 15/12/2026, point 95 : « Terminer la phase » sans effet (la phase finit déjà cette semaine) : ligne masquée. */
   readonly terminable?: boolean;
+  /** D-703 (22/12/2026) : « Terminer le programme » sur la dernière phase en fin fixe ; par défaut « Terminer la phase ». */
+  readonly terminateLabel?: string;
   /** Constat d (18/12/2026) : saisie du nom commencée / finie (le plan figé suit le clavier). */
   readonly onNameFocus?: () => void;
   readonly onNameBlur?: () => void;
@@ -213,7 +216,7 @@ export function PhaseCard({
             </Pressable>
           ) : (
             <Pressable onPress={onTerminate} accessibilityRole="button" style={styles.cardRow} testID="program-phase-terminate">
-              <Text style={styles.action}>{t.terminate}</Text>
+              <Text style={styles.action}>{terminateLabel ?? t.terminate}</Text>
             </Pressable>
           )}
         </>

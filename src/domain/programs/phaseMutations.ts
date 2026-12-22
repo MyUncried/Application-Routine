@@ -311,9 +311,8 @@ export function resizePhase(setting: CalendarSetting, phaseId: string, periods: 
 /**
  * M7 : « Terminer la phase » en cours (D-633, D-669 A07, P7). Glissant : la phase se termine ce soir ; calendaire : à la fin de la
  * semaine en cours. D-703 : fin libre, la fin avance (les phases suivantes avec elle) ; fin fixe, la phase qui suit s'allonge, sans
- * feuille d'actions. Dernière phase en fin fixe : refus `NO_NEXT_PHASE` (« Terminer la phase » non proposé) — la règle du 22/12/2026
- * (« allonge […] la précédente pour la dernière ») déplacerait le début de la phase en cours : À CLARIFIER, seule cette opération est
- * bloquée. [Confirmation pour avancer la fin (15/12/2026) — remplacé. Choix « Avancer la fin » / « Allonger la phase suivante »
+ * feuille d'actions. Dernière phase en fin fixe : refus `NO_NEXT_PHASE` ; l'écran propose « Terminer le programme » à la place (Hermann,
+ * 22/12/2026, registre 50eefe8ea). [Blocage provisoire (À CLARIFIER) — remplacé. Confirmation pour avancer la fin (15/12/2026) — remplacé. Choix « Avancer la fin » / « Allonger la phase suivante »
  * (D-670) — remplacé.]
  */
 export function terminatePhase(setting: CalendarSetting, phaseId: string, context: MutationContext): SettingResult {

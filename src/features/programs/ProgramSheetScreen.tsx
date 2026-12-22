@@ -76,7 +76,8 @@ import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear, formatWeekdayDayMonthYear } from "./programPresentation";
 import { programDraftStructure, releaseProgramDraftStructure, requestProgramSheet, shareProgramDraftStructure, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
-import type { ProgramService } from "./ProgramService";
+import { ProgramTerminationDialog } from "./ProgramCatalogue";
+import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import {
@@ -700,6 +701,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       live = false;
     };
   }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate]);
+  // D-703 (22/12/2026) : « Terminer le programme » depuis la dernière phase en fin fixe (confirmation PROG 7c).
+  const [endingProgram, setEndingProgram] = useState<ProgramDeletionPlan | null>(null);
+  const endingRef = useRef(false);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
@@ -1406,6 +1410,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const result = terminatePhase(current, id, context);
     return result.status !== "REFUSED" && result.setting === current;
   };
+  const endsProgram = (id: string) =>
+    stored !== null && draft.endFixed === true && phaseItems[phaseItems.length - 1]?.id === id && phaseItems.find((phase) => phase.id === id)?.time === "CURRENT";
   const phaseMenu = (id: string): readonly PhaseMenuOption[] => {
     if (context === null) return [];
     const item = phaseItems.find((phase) => phase.id === id);
@@ -1416,6 +1422,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // D-711 : en cycles, la suppression retire le cycle entier ; proposée seulement si le cycle peut l'être (aucune de ses phases commencée).
     const deletable = cyclic ? item.time === "FUTURE" && removeCycle(current, id, deloadNames, context, "END").status !== "REFUSED" : item.time === "FUTURE" && current.phases.length > 1;
     if (deletable) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
+    // D-703 (Hermann, 22/12/2026, registre 50eefe8ea) : dernière phase en fin fixe, « Terminer le programme » à la place de « Terminer
+    // la phase » — action et confirmation de la liste des programmes (PROG 7c) ; aucune phase allongée, la fin planifiée ne bouge pas.
+    // [Entrée non proposée (blocage provisoire, À CLARIFIER) — remplacé.]
+    else if (endsProgram(id))
+      options.push({ key: "terminate-program", label: tph.terminateProgram, destructive: false, run: askEndProgram });
     else if (item.time === "CURRENT" && stored !== null && terminates(id)) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
     return options;
   };
@@ -1452,7 +1463,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   /**
    * M7 (D-633, A07, P7) : « Terminer la phase » en cours, confirmé par le dialogue natif (« Terminer » / « Annuler »). D-703 : fin
-   * libre, la fin avance ; fin fixe, la phase qui suit s'allonge (dernière phase : non proposé, À CLARIFIER, `terminatePhase`).
+   * libre, la fin avance ; fin fixe, la phase qui suit s'allonge (dernière phase : « Terminer le programme », D-703 du 22/12/2026).
    * [Dernière phase en fin fixe, message annonçant la nouvelle fin — remplacé le 22/12/2026.]
    * Écrit aussitôt ; si la fin avance et retire des créneaux, « N créneaux seront supprimés » est confirmé d'abord (D-543).
    * [Choix « Avancer la fin du programme » / « Allonger la phase suivante » (D-670) — remplacé.]
@@ -1520,6 +1531,27 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           setSaveFailed(true);
         },
       );
+  };
+  const askEndProgram = () => {
+    if (stored === null) return;
+    programs.deletionPlan(stored.id).then(
+      (plan) => {
+        if (plan !== null) setEndingProgram(plan);
+      },
+      (error: unknown) => console.error("Le programme n'a pas pu être terminé.", error),
+    );
+  };
+  const endProgram = (mode: ProgramDeletionMode) => {
+    if (stored === null || endingRef.current) return;
+    endingRef.current = true;
+    setEndingProgram(null);
+    programs.deleteProgram(stored.id, mode).then(
+      () => leave(),
+      (error: unknown) => {
+        endingRef.current = false;
+        console.error("Le programme n'a pas pu être terminé.", error);
+      },
+    );
   };
   const terminate = (id: string) => {
     if (stored === null) return;
@@ -2073,8 +2105,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onOpenDuration={() => openPhaseDuration(selectedPhase.id, selectedPeriods)}
               durationAnchor={phaseDurationRef}
               onDelete={() => deletePhase(selectedPhase.id)}
-              onTerminate={() => terminate(selectedPhase.id)}
-              terminable={terminates(selectedPhase.id)}
+              onTerminate={() => (endsProgram(selectedPhase.id) ? askEndProgram() : terminate(selectedPhase.id))}
+              terminable={endsProgram(selectedPhase.id) || terminates(selectedPhase.id)}
+              terminateLabel={endsProgram(selectedPhase.id) ? tph.terminateProgram : undefined}
               onNamePressIn={() => {
                 phaseNameTouchedAt.current = effectiveWindow?.view === "DAY" ? Date.now() : 0;
               }}
@@ -2596,6 +2629,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           testIDPrefix="program-outside"
         />
       ) : null}
+      {endingProgram !== null ? <ProgramTerminationDialog plan={endingProgram} onCancel={() => setEndingProgram(null)} onTerminate={endProgram} /> : null}
       {shortening !== null && shortening.shortened ? (
         <DecisionDialog
           title={shortening.count === 1 ? tp.shortenedOne : fillTemplate(tp.shortenedMany, { count: String(shortening.count) })}

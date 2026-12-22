@@ -225,6 +225,7 @@ export const programs: Widen<typeof frPrograms> = {
     periodsUnit: "× {days} days",
     delete: "Delete phase",
     terminate: "End phase",
+    terminateProgram: "End program",
     addBefore: "Add a phase before",
     addAfter: "Add a phase after",
     deleteTitle: "Delete phase {name}?",
