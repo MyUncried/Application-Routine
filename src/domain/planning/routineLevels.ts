@@ -1,5 +1,6 @@
 import { dayNumber, fromDayNumber } from "./dayNumber";
-import type { LocalDate } from "./Routine";
+import type { LevelRepetition } from "./levelPlanning";
+import type { LocalDate, Weekday } from "./Routine";
 
 /**
  * Paliers d'une routine — lot 5 des programmes, étape 5A (14/12/2026 ; plan directeur PR #475, lot 5 ; plan détaillé
@@ -41,6 +42,13 @@ export type RoutineLevel = {
    * phase au début de laquelle le palier commence ; `null` : aucune phase disponible (« Non atteint ») ; absent : hors Par phase.
    */
   readonly startPhaseId?: string | null;
+  /**
+   * D-713 (Hermann, 21/12/2026) : répétition propre du palier (« Toutes les N jours / semaines ») ; absente ou `null` : celle de la
+   * routine (Réf.).
+   */
+  readonly repetition?: LevelRepetition | null;
+  /** D-713 : jours propres du palier (pastilles L M M J V S D) ; absents ou `null` : ceux de la routine (Réf.). */
+  readonly weekdays?: readonly Weekday[] | null;
 };
 
 /** Nature de passage en vigueur à partir de `effectiveFrom` (A-P2 ; Q5-6 A : le jour de l'enregistrement). */
@@ -366,6 +374,9 @@ export function insertLevel(
     name: null,
     passValue: source === undefined ? 0 : source.passValue !== null && source.passValue < 1 ? 1 : source.passValue,
     passUnit: source?.passUnit ?? null,
+    // D-713 : nouveau palier = copie du précédent, répétition et jours compris.
+    ...(source?.repetition != null ? { repetition: source.repetition } : {}),
+    ...(source?.weekdays != null ? { weekdays: source.weekdays } : {}),
   };
   const next = [...levels.slice(0, at + 1), level, ...levels.slice(at + 1)];
   const values = new Map(matrix.values);

@@ -7,6 +7,7 @@ import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
+import { NavigationContext } from "expo-router/react-navigation";
 
 import { createDefaultProfile } from "@/domain/preferences/Profile";
 import { PlanningService } from "@/features/planning/PlanningService";
@@ -28,6 +29,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismiss = jest.fn();
 const mockSetOptions = jest.fn();
+const mockDispatch = jest.fn();
 jest.mock("@/shared/ui/useReduceMotion", () => ({ useReduceMotion: () => true }));
 jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
 jest.mock("expo-router", () => {
@@ -35,7 +37,7 @@ jest.mock("expo-router", () => {
   return {
     ...actual,
     useFocusEffect: () => undefined,
-    useNavigation: () => ({ setOptions: mockSetOptions }),
+    useNavigation: () => ({ setOptions: mockSetOptions, dispatch: mockDispatch, getState: () => ({ routes: [{ name: "program-new", key: "pn-1" }] }) }),
     useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss, navigate: jest.fn(), canGoBack: () => true }),
   };
 });
@@ -53,6 +55,7 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockBack.mockClear();
   mockDismiss.mockClear();
+  mockDispatch.mockClear();
   silhouette = null;
   database = NodeSqliteDatabase.openInMemory();
   await migrateDatabase(database);
@@ -303,6 +306,39 @@ describe("D-704 — carte de création", () => {
     expect(valueOf("program-period-duration")).toContain("120 jours");
   });
 
+  it("recette du 21/12/2026, points 208 et 209 : croix touchée pendant que la feuille se referme — l'écran ne se ferme qu'à la fin de la transition", async () => {
+    const listeners = new Map<string, Set<(event?: unknown) => void>>();
+    const navigation = {
+      addListener: (event: string, handler: (event?: unknown) => void) => {
+        const set = listeners.get(event) ?? new Set();
+        set.add(handler);
+        listeners.set(event, set);
+        return () => set.delete(handler);
+      },
+      getParent: () => undefined,
+    };
+    const emit = (event: string, data?: unknown) => listeners.get(event)?.forEach((handler) => handler(data === undefined ? undefined : { data }));
+    render(
+      wrap(
+        <NavigationContext.Provider value={navigation as never}>
+          <ProgramSheetScreen params={{ format: "FREE" }} />
+        </NavigationContext.Provider>,
+      ),
+    );
+    await flush();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Force");
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    // Feuille (Rattacher, Planifier) ouverte puis validée : retour sur l'écran, transition native en cours.
+    act(() => emit("blur"));
+    act(() => emit("focus"));
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    await flush();
+    expect(mockDismiss).not.toHaveBeenCalled();
+    act(() => emit("transitionEnd", { closing: false }));
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+  });
+
   it("Cycles avec allègement enregistré : phases Charge N / Allégée N ; retour au catalogue", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
     await flush();
@@ -312,6 +348,8 @@ describe("D-704 — carte de création", () => {
     fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
     await flush();
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+    // Recette du 22/12/2026 (choix A) : la page « Nouveau programme » se ferme en fondu avec l'écran.
+    expect(mockDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "SET_PARAMS", payload: { params: { closeFade: "1" } }, source: "pn-1" }));
     const [summary] = await programs.listSummaries();
     const versions = await programs.calendarVersions(summary!.program.id);
     expect(versions[0]!.setting.phases.map((phase) => `${phase.name}:${phase.periods}`)).toEqual([
@@ -342,6 +380,22 @@ describe("D-701 — début un lundi en hebdomadaire", () => {
     expect(labels[wheel.props.selection as number]).toBe("lun. 12 août 2030");
     act(() => wheel.props.onSelectionChange((wheel.props.selection as number) + 2));
     expect(valueOf("program-period-start")).toContain("lun. 26 août 2030");
+  });
+
+  it("recette du 21/12/2026 (plantage au défilement du Début) : calendrier de Fin replié sans borne basse ; ouvert, borne au Début", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
+    await flush();
+    const endCalendar = () =>
+      screen.getByTestId("program-period-end-drawer", { includeHiddenElements: true }).findAll(
+        (node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function",
+      )[0]!;
+    fireEvent.press(screen.getByTestId("program-period-start"));
+    const selection = picker("program-period-start-drawer").props.selection as number;
+    act(() => picker("program-period-start-drawer").props.onSelectionChange(selection + 6));
+    expect(valueOf("program-period-start")).toContain("lun. 23 sept. 2030");
+    expect(endCalendar().props.minimum).toBeUndefined();
+    fireEvent.press(screen.getByTestId("program-period-end"));
+    expect(endCalendar().props.minimum).toBe("2030-09-23");
   });
 
   it("Personnalisé → Hebdomadaire recale le Début sur le lundi suivant (mercredi → lundi), sans message", async () => {
@@ -401,7 +455,7 @@ describe("D-704 — Reprise, Blocs, Objectif date (20/12/2026)", () => {
     expect(screen.getByTestId("program-end-lock").props.accessibilityLabel).toBe("Date de fin fixe");
     expect(chipNames()).toEqual(["Base", "Développement", "Affûtage"]);
     fireEvent.press(screen.getByTestId("program-period-end"));
-    const endCalendar = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function" && node.props.minimum === "2030-08-12")[0]!;
+    const endCalendar = () => screen.getByTestId("program-period-end-drawer", { includeHiddenElements: true }).findAll((node) => node.props.testID === "program-date-panel" && typeof node.props.onChange === "function")[0]!;
     act(() => endCalendar().props.onChange("2030-11-30"));
     expect(valueOf("program-period-end")).toContain("30 nov. 2030");
     act(() => endCalendar().props.onChange("2030-08-31"));

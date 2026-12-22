@@ -10,7 +10,7 @@ import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, with
 import { programMilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
 import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
-import { isCycleSetting } from "@/domain/programs/deloadCycles";
+import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
   hasInsertedRest,
@@ -27,7 +27,7 @@ import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/feat
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
-import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import { glidedCycleLevels, type RoutineLevelService } from "@/features/programs/RoutineLevelService";
 
 /**
  * `ProgramService` (PROG-CAT-01, 21/11/2026) — catalogue, création, configuration et suppression des programmes (CE-PROG-01 à
@@ -326,6 +326,17 @@ export class ProgramService {
         // explicite fait suivre le programme. [D-635, bornes liées par égalité de dates, période étendue seulement — remplacé le 15/12/2026.]
         // Écart du 17/12/2026 : échéances bornées au début du programme.
         const calendar = programMilestoneCalendar(computeProgramCalendar(nextVersions), program.startDate);
+        // D-711 (Hermann, 22/12/2026) : cycle supprimé — les paliers à venir glissent d'une charge, valeurs gardées ; les derniers sans
+        // charge restent sans phase (« Non atteint », ci-dessous). Paliers franchis et actif (passage enregistré) inchangés.
+        if (stored !== null && levels !== undefined && isCycleSetting(last)) {
+          const oldLoadIds = (versions[versions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id);
+          const newLoadIds = last.phases.filter(isLoadPhase).map((phase) => phase.id);
+          for (const routine of members) {
+            const state = await levels.load(routine.id);
+            const glided = glidedCycleLevels(state, oldLoadIds, newLoadIds, new Set(state.passages.map((passage) => passage.levelId)));
+            if (glided !== null) await levels.saveMatrix(routine.id, { levels: glided, parameters: state.parameters, values: state.values }, at);
+          }
+        }
         // Hermann, 19/12/2026 (option B, « oui ») : paliers à venir rattachés à une phase qui n'existe plus dans le programme — phase
         // vidée, dans la même transaction (palier sans phase, à choisir ; même règle que l'écran Paliers).
         await levels?.clearVanishedPhases(
@@ -344,6 +355,9 @@ export class ProgramService {
         const memberIds = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
         if (memberIds.length > 0) await this.routineLevels?.extendCycleLevels(memberIds, this.stamp());
       }
+      // D-713 : créneaux par palier recalculés dans le calendrier enregistré (Par phase : dates de passage connues).
+      const members = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
+      if (members.length > 0) await this.routineLevels?.refreshSchedules(members, this.stamp());
       await this.deps.planning.refreshReminders();
       return { status: "SAVED", program: result.program, removed: result.removed };
     } catch (error) {

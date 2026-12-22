@@ -2,13 +2,27 @@ import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as Swi
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
-import type { LocalDate } from "@/domain/planning/Routine";
-import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import {
+  effectivePlanning,
+  formatCompactRepetition,
+  formatCompactWeekdays,
+  referencePlanning,
+  repetitionTrend,
+  weekdaysTrend,
+  type PlanningTrend,
+  type PlanningValues,
+} from "@/domain/planning/levelPlanning";
+import { DAY_MULTIPLIER_MAX, DAY_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX, WEEK_MULTIPLIER_MIN, type LocalDate } from "@/domain/planning/Routine";
+import { formatWeekdaysPhrase } from "@/features/planning/planningSummary";
+import { WeekdayPills } from "@/features/planning/WeekdayPills";
+import type { PlanningTracked, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { EditableCell, EditableFieldScope, fieldSequence } from "@/features/activities/EditableField";
 import { PlanningWheelPopover, type PopoverAnchor, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -18,6 +32,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 import {
   addLevel,
@@ -26,6 +41,8 @@ import {
   findEligible,
   matrixInput,
   referenceValues,
+  setLevelPlanning,
+  setPlanningTracked,
   setLevelValue,
   setLevelPhase,
   setNature,
@@ -99,6 +116,9 @@ const ROW_HEIGHT = 34;
 const GROUP_HEIGHT = 42;
 const HEADER_HEIGHT = 32;
 const PASS_HEIGHT = 44;
+/** D-713 : ligne des pastilles des jours, juste sous la ligne Jours (recette du 21/12/2026). [Sous le tableau — remplacé.] */
+const DAYS_ROW_HEIGHT = 48;
+const DAYS_EASING = Easing.bezier(...CIRCUIT_REVEAL_BEZIER);
 const ACTIVE_BACKGROUND = "#EAEAFF";
 const HEADER_BAND = "#F5F7FA";
 const RULE = "#E3E6EE";
@@ -107,7 +127,12 @@ const SECONDARY = "#595E66";
 const PHOTO = "#EEF0F6";
 
 type ParameterRow = { readonly kind: "PARAMETER"; readonly key: string; readonly parameter: TrackedParameter; readonly eligible: EligibleParameter | undefined };
-type MatrixRow = { readonly kind: "GROUP"; readonly key: string; readonly name: string; readonly photo: EligibleParameter["photo"] } | ParameterRow;
+type MatrixRow =
+  | { readonly kind: "GROUP"; readonly key: string; readonly name: string; readonly photo: EligibleParameter["photo"]; readonly elementKind: EligibleParameter["elementKind"] | null }
+  | ParameterRow;
+
+/** Recette du 21/12/2026 (point 3) : un circuit ou un cycle n'a pas de photo — ni gabarit, ni vide devant son nom. */
+const hasPhoto = (elementKind: EligibleParameter["elementKind"] | null | undefined) => elementKind !== "CIRCUIT" && elementKind !== "CYCLE";
 
 /** Photo de l'exercice dans le gabarit (premier média, comme le plan du programme) ; gabarit vide sans média. */
 function ElementPhoto({ photo, testID }: { readonly photo: EligibleParameter["photo"]; readonly testID: string }) {
@@ -127,6 +152,16 @@ function ElementPhoto({ photo, testID }: { readonly photo: EligibleParameter["ph
       />
     </View>
   );
+}
+
+/** Ligne du choix des jours : même mouvement que le tiroir qu'elle remplace (PeriodDrawer : durées et courbe des tiroirs de la composition). */
+function DaysMotion({ open, progress }: { readonly open: boolean; readonly progress: SharedValue<number> }) {
+  const reduceMotion = useReduceMotion();
+  useEffect(() => {
+    const duration = reduceMotion ? 0 : open ? CIRCUIT_REVEAL_DURATION_MS : CIRCUIT_HIDE_DURATION_MS;
+    progress.set(withTiming(open ? 1 : 0, { duration, easing: DAYS_EASING }));
+  }, [open, progress, reduceMotion]);
+  return null;
 }
 
 function elementName(parameter: Pick<EligibleParameter, "elementKind" | "elementName">): string {
@@ -151,7 +186,7 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
     const groupKey = `${parameter.sessionId}|${parameter.elementId}`;
     if (groupKey !== group) {
       group = groupKey;
-      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible), photo: eligible?.photo ?? null });
+      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible), photo: eligible?.photo ?? null, elementKind: eligible?.elementKind ?? null });
     }
     rows.push({ kind: "PARAMETER", key: parameter.id, parameter, eligible });
   }
@@ -191,6 +226,35 @@ function applyPassEdit(draft: LevelMatrixDraft, edit: PassEdit): LevelMatrixDraf
  * vide ou invalide laisse la valeur inchangée. [Remplace la roue en popover des valeurs (5C) ; la roue reste pour « Passage après ».]
  */
 type CellEdit = { readonly key: string; readonly levelId: string; readonly parameterId: string; readonly eligible: EligibleParameter; readonly text: string };
+
+/** D-713 : saisie de la répétition d'un palier — nombre au clavier, unité au bouton de la barre. */
+type RepetitionEdit = { readonly levelId: string; readonly unit: "DAY" | "WEEK"; readonly text: string };
+
+/** D-713 : répétition saisie appliquée au palier et aux suivants ; bornée comme la planification (semaines 1 à 12, jours 1 à 31). */
+function applyRepetitionEdit(draft: LevelMatrixDraft, edit: RepetitionEdit): LevelMatrixDraft {
+  const value = Number.parseInt(edit.text, 10);
+  if (!Number.isFinite(value)) return draft;
+  const [min, max] = edit.unit === "WEEK" ? [WEEK_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX] : [DAY_MULTIPLIER_MIN, DAY_MULTIPLIER_MAX];
+  return setLevelPlanning(draft, edit.levelId, { repetition: { unit: edit.unit, every: Math.max(min, Math.min(max, value)) } });
+}
+
+const tp = strings.programs.levels.planning;
+const planningLabels = {
+  weeks: (n: number) => fillTemplate(tp.weeksShort, { n: String(n) }),
+  days: (n: number) => fillTemplate(tp.daysShort, { n: String(n) }),
+};
+const weekdayLabels = { all: tp.allDays, count: (n: number) => fillTemplate(tp.daysCount, { n: String(n) }) };
+
+/** « Toutes les N jours / semaines » (libellés de la planification), lu par VoiceOver. */
+function repetitionSpoken(planning: PlanningValues): string {
+  const s = strings.planning.summary;
+  const d = strings.planning.synthesis;
+  if (planning.unit === "WEEK") return planning.every === 1 ? s.everyWeek : s.everyWeeks.replace("{count}", String(planning.every));
+  const days = planning.every === 1 ? d.everyDay : d.everyDays.replace("{count}", String(planning.every));
+  return days.charAt(0).toUpperCase() + days.slice(1);
+}
+
+const trendMark = (trend: PlanningTrend) => (trend === "UP" ? " ▲" : trend === "DOWN" ? " ▼" : "");
 
 function applyEdit(draft: LevelMatrixDraft, cell: CellEdit): LevelMatrixDraft {
   const number = parseEditText(cell.eligible, cell.text);
@@ -258,6 +322,9 @@ export function RoutineLevelsSheet({
   const [saving, setSaving] = useState(false);
   const [passEdit, setPassEdit] = useState<PassEdit | null>(null);
   const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
+  // D-713 : répétition en saisie ; case Jours encadrée (pastilles sous le tableau).
+  const [repetitionEdit, setRepetitionEdit] = useState<RepetitionEdit | null>(null);
+  const [daysLevelId, setDaysLevelId] = useState<string | null>(null);
   // Constats g et h (18/12/2026) : routine réglée dans la planification ouverte (même non validée) ; nouvelle routine : paliers en attente.
   const [planningDraft] = useState(() => routineLevelsDraft(routineId));
   // Recette du 18/12/2026, constat b (« Précédent » et « Suivant » ferment le clavier) : champ quitté par Précédent / Suivant, gardé
@@ -327,7 +394,7 @@ export function RoutineLevelsSheet({
       // Constat h : nouvelle routine, paliers déjà validés et en attente de sa création.
       const pendingMatrix = planningDraft?.isNew === true ? planningDraft.pending : null;
       const draft = withoutVanishedPhases(
-        pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature },
+        pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature, planningTracked: pendingMatrix.planningTracked ?? loadedDraft.planningTracked },
         loaded.phaseIds,
       );
       const activated = (levelId: string) => {
@@ -348,9 +415,11 @@ export function RoutineLevelsSheet({
     setSaving(true);
     // Saisie en cours : appliquée avant l'enregistrement (la coche peut être touchée clavier ouvert).
     const edited = cellEdit === null ? draft : applyEdit(draft, cellEdit);
-    const final = passEdit === null ? edited : applyPassEdit(edited, passEdit);
+    const passed = passEdit === null ? edited : applyPassEdit(edited, passEdit);
+    const final = repetitionEdit === null ? passed : applyRepetitionEdit(passed, repetitionEdit);
     setCellEdit(null);
     setPassEdit(null);
+    setRepetitionEdit(null);
     setDraft(final);
     try {
       // Constat h : routine pas encore créée — paliers gardés, enregistrés à la validation de la planification.
@@ -361,9 +430,14 @@ export function RoutineLevelsSheet({
       setSaving(false);
       Alert.alert(t.saveFailed);
     }
-  }, [draft, cellEdit, passEdit, saving, service, routineId, now, onClose, planningDraft]);
+  }, [draft, cellEdit, passEdit, repetitionEdit, saving, service, routineId, now, onClose, planningDraft]);
 
   const update = (change: (current: LevelMatrixDraft) => LevelMatrixDraft) => setDraft((current) => (current === null ? current : change(current)));
+
+  // Ligne du choix des jours (recette du 21/12/2026) : avancement partagé par la ligne, les intervalles des colonnes et les lignes suivantes.
+  const daysProgress = useSharedValue(0);
+  const daysSpacerStyle = useAnimatedStyle(() => ({ height: daysProgress.value * DAYS_ROW_HEIGHT }));
+  const daysShiftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: daysProgress.value * DAYS_ROW_HEIGHT }] }));
 
   if (editor === null || draft === null) {
     return (
@@ -379,8 +453,9 @@ export function RoutineLevelsSheet({
         editor={editor}
         draft={draft}
         onCancel={() => setPage("MATRIX")}
-        onConfirm={(selection) => {
-          update((current) => setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }));
+        onConfirm={(selection, planning) => {
+          update((current) => setPlanningTracked(setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }), planning));
+          if (!planning.weekdays) setDaysLevelId(null);
           setPage("MATRIX");
         }}
       />
@@ -401,7 +476,10 @@ export function RoutineLevelsSheet({
   const byPhase = draft.nature === "PHASE_TRANSITION";
   // Hermann, 19/12/2026 (autres constats, a) : au moins un palier et aucun paramètre suivi — coche grisée, phrase grise sous le tableau ;
   // sans palier, l'enregistrement reste possible.
-  const noTrackedParameter = draft.levels.length > 0 && draft.parameters.length === 0;
+  // Hermann, 21/12/2026 (point 4) : un paramètre de Planification suivi compte comme les autres.
+  const tracked = draft.planningTracked;
+  const planningShown = tracked.repetition || tracked.weekdays;
+  const noTrackedParameter = draft.levels.length > 0 && draft.parameters.length === 0 && !planningShown;
   // D-709 : tous les paliers déjà commencés (aucun à venir) — choix du mode grisé.
   const noUpcoming = draft.levels.length > 0 && draft.levels.every((level) => draft.pastIds.has(level.id) || level.id === draft.activeId);
   const routinePhaseIds = editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined);
@@ -413,7 +491,10 @@ export function RoutineLevelsSheet({
   const levelsHidden = draft.levels.length > VISIBLE_LEVELS;
   // Lignes des exercices, pleine largeur, posées par-dessus les colonnes.
   const rowTops: number[] = [];
-  let rowTop = HEADER_HEIGHT;
+  // D-713 : section « Planification » (titre, Répétition, Jours) avant les éléments de la séance. Hermann, 21/12/2026 (point 4) :
+  // affichée seulement si un paramètre de Planification est suivi, avec ses seules lignes suivies. [Toujours affichée — remplacé.]
+  const planningRowCount = planningShown ? 1 + (tracked.repetition ? 1 : 0) + (tracked.weekdays ? 1 : 0) : 0;
+  let rowTop = HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
   for (const row of rows) {
     rowTops.push(rowTop);
     rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
@@ -460,6 +541,105 @@ export function RoutineLevelsSheet({
   };
 
 
+  /*
+   * D-713 (Hermann, 21/12/2026 ; Figma PROG 14) : section « Planification » en tête du tableau — Répétition et Jours de chaque palier.
+   * Réf. = planification de la routine ; palier sans valeur propre = Réf. ; palier passé figé et grisé (D-709) ; flèches comme les
+   * valeurs [interprétation, À CLARIFIER : période plus courte ou plus de jours = ▲].
+   */
+  const planningReference = editor.planningReference;
+  const planningOf = (column: RoutineLevel | "REF"): PlanningValues | null =>
+    column === "REF" ? referencePlanning(planningReference) : effectivePlanning(column, planningReference, editor.planningFallback);
+
+  const repetitionCell = (column: RoutineLevel | "REF", index: number, valueStyle: object) => {
+    const isRef = column === "REF";
+    const planning = planningOf(column);
+    const past = !isRef && draft.pastIds.has(column.id);
+    const text = planning === null ? t.none_value : formatCompactRepetition(planning, planningLabels);
+    const trend = isRef ? null : repetitionTrend(planningOf(columns[index - 1]!), planning);
+    const cellTestID = `levels-repetition-${isRef ? "ref" : column.position}`;
+    const spoken = planning === null ? `${tp.repetition}, ${t.none_value}` : `${tp.repetition}, ${repetitionSpoken(planning)}`;
+    const shown = (
+      <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+        {text}
+        {trend !== null ? <Text style={styles.trend}>{trendMark(trend)}</Text> : null}
+      </Text>
+    );
+    if (isRef || past || planning === null) {
+      return (
+        <View key="repetition" style={styles.valueCell} accessible accessibilityLabel={spoken} accessibilityState={{ disabled: true }} testID={cellTestID}>
+          {shown}
+        </View>
+      );
+    }
+    // Champ KODJO toujours monté, comme les valeurs (Précédent / Suivant sans refermer le clavier).
+    const key = `repetition|${column.id}`;
+    const editing = repetitionEdit?.levelId === column.id ? repetitionEdit : null;
+    const standby = editing === null;
+    return (
+      <View key="repetition" style={styles.valueCell} testID={editing !== null ? cellTestID : undefined}>
+        <Pressable
+          style={[styles.standbyDisplay, { opacity: standby ? 1 : 0 }]}
+          pointerEvents={standby ? "auto" : "none"}
+          onPress={() => openField(key)}
+          accessibilityRole="button"
+          accessibilityLabel={spoken}
+          testID={standby ? cellTestID : undefined}
+        >
+          {shown}
+        </Pressable>
+        <View collapsable={false} style={[styles.fieldOverflow, { opacity: standby ? 0 : 1 }]} pointerEvents={standby ? "none" : "auto"}>
+          <EditableCell
+            mode="cellInteger"
+            displayValue={text}
+            editText={editing !== null ? editing.text : String(planning.every)}
+            onChangeText={(value) => setRepetitionEdit((current) => (current?.levelId === column.id ? { ...current, text: value } : current))}
+            onDone={() => commitRepetitionEdit(column.id)}
+            accessibilityLabel={spoken}
+            autoFocus={editing !== null}
+            inputRef={(node) => {
+              if (node === null) fieldInputs.current.delete(key);
+              else fieldInputs.current.set(key, node);
+            }}
+            testID={`levels-repetition-input-${column.position}`}
+          />
+        </View>
+      </View>
+    );
+  };
+
+  const daysCell = (column: RoutineLevel | "REF", index: number, valueStyle: object) => {
+    const isRef = column === "REF";
+    const planning = planningOf(column);
+    const past = !isRef && draft.pastIds.has(column.id);
+    // D-713 : « Répétition en jours : la ligne Jours suit la même dépendance que dans la planification de la routine » — « — ».
+    const weekly = planning !== null && planning.unit === "WEEK";
+    const editable = !isRef && !past && weekly;
+    const text = planning === null || !weekly ? t.none_value : formatCompactWeekdays(planning.weekdays, columnWidth - 12, weekdayLabels);
+    const trend = isRef ? null : weekdaysTrend(planningOf(columns[index - 1]!), planning);
+    const selected = !isRef && daysLevelId === column.id;
+    return (
+      <Pressable
+        key="days"
+        style={styles.valueCell}
+        disabled={!editable}
+        onPress={() => (isRef ? undefined : openDays(column))}
+        accessibilityRole={editable ? "button" : undefined}
+        accessibilityState={{ selected, disabled: !editable }}
+        accessibilityLabel={`${tp.weekdays}, ${weekly ? formatWeekdaysPhrase(planning.weekdays) : t.none_value}`}
+        testID={`levels-days-${isRef ? "ref" : column.position}`}
+      >
+        <View style={styles.daysValue}>
+          {/* Case encadrée en fondu (règle des transitions). */}
+          {selected ? <FadeView style={styles.daysFrame} pointerEvents="none" testID={`levels-days-frame-${isRef ? "ref" : column.position}`} /> : null}
+          <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+            {text}
+            {trend !== null ? <Text style={styles.trend}>{trendMark(trend)}</Text> : null}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  };
+
   const cellValue = (row: ParameterRow, column: RoutineLevel | "REF") =>
     column === "REF" ? references.get(row.parameter.id) : draft.values.get(column.id)?.get(row.parameter.id);
 
@@ -482,6 +662,11 @@ export function RoutineLevelsSheet({
             {active ? <Text testID="levels-active-mark">{t.activeMark}</Text> : null}
           </Text>
         </Pressable>
+        {/* D-713 : section « Planification » — titre, Répétition, Jours (lignes suivies seulement, point 4). */}
+        {planningShown ? <View style={[styles.planningSpacer, isRef ? styles.planningSpacerPlain : null]} testID={isRef ? "levels-planning-spacer-ref" : undefined} /> : null}
+        {tracked.repetition ? repetitionCell(column, index, valueStyle) : null}
+        {tracked.weekdays ? daysCell(column, index, valueStyle) : null}
+        {tracked.weekdays ? <Reanimated.View style={daysSpacerStyle} /> : null}
         {rows.map((row) => {
           if (row.kind === "GROUP") return <View key={row.key} style={styles.groupSpacer} />;
           const eligible = row.eligible;
@@ -726,6 +911,42 @@ export function RoutineLevelsSheet({
     });
   };
 
+  /** D-713 : fin de la saisie de la répétition : appliquée (palier et suivants), clavier refermé. */
+  const commitRepetitionEdit = (levelId: string) => {
+    setRepetitionEdit((current) => {
+      if (current === null || current.levelId !== levelId) return current;
+      update((base) => applyRepetitionEdit(base, current));
+      return null;
+    });
+  };
+
+  /** D-713 : saisie en cours (valeur, passage, répétition) appliquée avant d'en ouvrir une autre. */
+  const commitOpenEdits = () => {
+    if (cellEdit !== null) commitEdit(cellEdit.key);
+    if (passEdit !== null) commitPassEdit(passEdit.levelId);
+    if (repetitionEdit !== null) commitRepetitionEdit(repetitionEdit.levelId);
+  };
+
+  /** D-713 : ouvre la saisie de la répétition d'un palier (clavier numérique, unité au bouton de la barre). */
+  const openRepetition = (level: RoutineLevel) => {
+    const planning = planningOf(level);
+    if (planning === null) return;
+    if (cellEdit !== null) commitEdit(cellEdit.key);
+    if (passEdit !== null) commitPassEdit(passEdit.levelId);
+    reveal(level);
+    setRepetitionEdit((current) => {
+      if (current !== null) update((base) => applyRepetitionEdit(base, current));
+      return { levelId: level.id, unit: planning.unit, text: String(planning.every) };
+    });
+  };
+
+  /** D-713 : case Jours encadrée, pastilles du palier sous le tableau ; une autre case Jours change de palier ; la même la referme. */
+  const openDays = (level: RoutineLevel) => {
+    commitOpenEdits();
+    reveal(level);
+    setDaysLevelId((current) => (current === level.id ? null : level.id));
+  };
+
   /** Colonne du palier visible dans la bande défilante (Précédent / Suivant vers une colonne masquée). */
   const reveal = (level: RoutineLevel) => {
     const x = draft.levels.findIndex((item) => item.id === level.id) * columnWidth;
@@ -739,6 +960,7 @@ export function RoutineLevelsSheet({
     const eligible = row.eligible;
     if (eligible === undefined) return;
     if (passEdit !== null) commitPassEdit(passEdit.levelId);
+    if (repetitionEdit !== null) commitRepetitionEdit(repetitionEdit.levelId);
     reveal(level);
     const key = `${row.parameter.id}|${level.id}`;
     const value = cellValue(row, level);
@@ -753,6 +975,7 @@ export function RoutineLevelsSheet({
     const unit = passUnitOf(draft.nature, level);
     if (unit === null) return;
     if (cellEdit !== null) commitEdit(cellEdit.key);
+    if (repetitionEdit !== null) commitRepetitionEdit(repetitionEdit.levelId);
     reveal(level);
     setPassEdit((current) => {
       if (current !== null) update((base) => applyPassEdit(base, current));
@@ -766,17 +989,19 @@ export function RoutineLevelsSheet({
    */
   // Constat b (18/12/2026) : d'une ligne à l'autre dans la colonne d'un palier (ligne du déclenchement en dernier), puis de la dernière
   // ligne d'un palier à la première du suivant. [Ligne par ligne, tous les paliers de chaque paramètre, puis le passage — remplacé.]
-  type FieldRef = { readonly id: string; readonly row: ParameterRow | null; readonly level: RoutineLevel };
+  // D-713 : la répétition du palier en tête de sa colonne (section « Planification »).
+  type FieldRef = { readonly id: string; readonly row: ParameterRow | null; readonly level: RoutineLevel; readonly repetition?: true };
   const fields: FieldRef[] = [];
   for (const level of draft.levels) {
     if (draft.pastIds.has(level.id)) continue;
+    if (planningReference !== null && tracked.repetition) fields.push({ id: `repetition|${level.id}`, row: null, level, repetition: true });
     for (const row of rows) {
       if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
       fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
     }
     if (level.id !== draft.activeId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
   }
-  const activeField = cellEdit?.key ?? (passEdit === null ? null : `pass|${passEdit.levelId}`);
+  const activeField = cellEdit?.key ?? (passEdit !== null ? `pass|${passEdit.levelId}` : repetitionEdit !== null ? `repetition|${repetitionEdit.levelId}` : null);
   const neighbours = fieldSequence(
     fields.map((field) => field.id),
     activeField,
@@ -784,16 +1009,38 @@ export function RoutineLevelsSheet({
   const openField = (id: string | null) => {
     const field = fields.find((item) => item.id === id);
     if (field === undefined) return;
-    if (field.row === null) openPass(field.level);
+    if (field.repetition === true) openRepetition(field.level);
+    else if (field.row === null) openPass(field.level);
     else openCell(field.row, field.level);
     // Constat b : focus donné dans le toucher même au champ préparé (déjà monté) — le clavier reste ouvert.
     fieldInputs.current.get(field.id)?.focus();
   };
   const closeFields = () => {
-    if (cellEdit !== null) commitEdit(cellEdit.key);
-    if (passEdit !== null) commitPassEdit(passEdit.levelId);
+    commitOpenEdits();
     Keyboard.dismiss();
   };
+  // D-713 : bouton d'unité de la barre pendant la saisie de la répétition (liste « jours | semaines », modèle Distance).
+  const repetitionUnitMenu =
+    repetitionEdit === null
+      ? null
+      : {
+          label: repetitionEdit.unit === "WEEK" ? tp.unitWeeks : tp.unitDays,
+          accessibilityLabel: fillTemplate(tp.unitSpoken, { unit: repetitionEdit.unit === "WEEK" ? tp.unitWeeks : tp.unitDays }),
+          choices: (["DAY", "WEEK"] as const).map((unit) => ({
+            key: unit,
+            label: unit === "WEEK" ? tp.unitWeeks : tp.unitDays,
+            selected: repetitionEdit.unit === unit,
+            enabled: true,
+            onPick: () => setRepetitionEdit((current) => (current === null ? current : { ...current, unit })),
+          })),
+        };
+  const daysLevel = draft.levels.find((level) => level.id === daysLevelId);
+  const daysPlanning = daysLevel === undefined ? null : planningOf(daysLevel);
+  const daysOpen = tracked.weekdays && daysLevel !== undefined && !draft.pastIds.has(daysLevel.id) && daysPlanning !== null && daysPlanning.unit === "WEEK";
+  // Recette du 21/12/2026 (Hermann : « Faire apparaître / disparaître la ligne du choix des jours juste au dessous de la ligne Jours ») :
+  // la ligne s'ouvre dans le tableau, sous la ligne Jours, et repousse les lignes suivantes ; même mouvement que le tiroir qu'elle
+  // remplace (PeriodDrawer : durées et courbe des tiroirs de la composition). [Tiroir sous le tableau — remplacé.]
+  const daysTop = HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
   // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670). D-708 : de 0
   // à 52 pour P1 (0 : dès le début).
   const passWheelColumns = (): WheelColumn[] =>
@@ -851,6 +1098,7 @@ export function RoutineLevelsSheet({
       onPrevious={() => openField(neighbours.previous)}
       onNext={() => openField(neighbours.next)}
       onClose={closeFields}
+      unitMenu={repetitionUnitMenu}
     >
     <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-sheet">
       <NativeSheetTop
@@ -889,6 +1137,29 @@ export function RoutineLevelsSheet({
                   <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
                     <Text style={styles.addParameter}>{t.addParameter}</Text>
                   </Pressable>
+                  {/* D-713 : section « Planification » avant les éléments de la séance. */}
+                  {planningShown ? (
+                    <View style={styles.planningTitleCell} testID="levels-planning-section">
+                      <Text style={styles.planningTitle} numberOfLines={1}>
+                        {tp.section}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {tracked.repetition ? (
+                    <View style={styles.labelCell} testID="levels-planning-repetition-label">
+                      <Text style={styles.label} numberOfLines={1}>
+                        {tp.repetition}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {tracked.weekdays ? (
+                    <View style={styles.labelCell} testID="levels-planning-weekdays-label">
+                      <Text style={styles.label} numberOfLines={1}>
+                        {tp.weekdays}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {tracked.weekdays ? <Reanimated.View style={daysSpacerStyle} /> : null}
                   {rows.map((row) =>
                     row.kind === "GROUP" ? (
                       <View key={row.key} style={styles.groupSpacer} />
@@ -938,6 +1209,31 @@ export function RoutineLevelsSheet({
                   <View style={styles.columns}>{draft.levels.map((level, index) => matrixColumn(level, index + 1))}</View>
                 </Animated.ScrollView>
               </View>
+              {/* D-713 : case Jours touchée — pastilles L M M J V S D du palier (composant de la planification), sous la ligne Jours. */}
+              <DaysMotion open={daysOpen} progress={daysProgress} />
+              {tracked.weekdays ? (
+                <Reanimated.View
+                  style={[styles.daysZone, { top: daysTop }, daysSpacerStyle]}
+                  pointerEvents={daysOpen ? "auto" : "none"}
+                  accessibilityElementsHidden={!daysOpen}
+                  importantForAccessibility={daysOpen ? "auto" : "no-hide-descendants"}
+                  testID="routine-levels-days-drawer"
+                >
+                  <View style={styles.daysRow} testID="routine-levels-days-row">
+                    <Text style={styles.label} numberOfLines={1}>
+                      {tp.weekdays}
+                    </Text>
+                    <WeekdayPills
+                      selected={daysPlanning?.weekdays ?? []}
+                      onChange={(weekdays) => {
+                        if (daysLevel !== undefined) update((current) => setLevelPlanning(current, daysLevel.id, { weekdays }));
+                      }}
+                      testID="routine-levels-weekdays"
+                      dayTestID={(day) => `routine-levels-weekday-${day}`}
+                    />
+                  </View>
+                </Reanimated.View>
+              ) : null}
               {levelsHidden && !levelsAtEnd ? (
                 <FadeView style={styles.moreLevels} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
               ) : null}
@@ -946,12 +1242,12 @@ export function RoutineLevelsSheet({
               ) : null}
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
-                  <View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }]} pointerEvents="none" testID={`levels-group-${row.key}`}>
-                    <ElementPhoto photo={row.photo} testID={`levels-photo-${row.key}`} />
+                  <Reanimated.View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }, tracked.weekdays ? daysShiftStyle : null]} pointerEvents="none" testID={`levels-group-${row.key}`}>
+                    {hasPhoto(row.elementKind) ? <ElementPhoto photo={row.photo} testID={`levels-photo-${row.key}`} /> : null}
                     <Text style={styles.groupName} numberOfLines={1}>
                       {row.name}
                     </Text>
-                  </View>
+                  </Reanimated.View>
                 ) : null,
               )}
             </View>
@@ -1070,12 +1366,14 @@ function TrackedParametersPage({
   readonly editor: RoutineLevelEditor;
   readonly draft: LevelMatrixDraft;
   readonly onCancel: () => void;
-  readonly onConfirm: (selection: readonly TrackedChoice[]) => void;
+  readonly onConfirm: (selection: readonly TrackedChoice[], planning: PlanningTracked) => void;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(draft.parameters.map(choiceOf)));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // Hermann, 21/12/2026 (point 4 ; PROG 14b) : Répétition et Grille des séances proposées comme les autres paramètres.
+  const [planning, setPlanning] = useState<PlanningTracked>(draft.planningTracked);
   const flip = (set: ReadonlySet<string>, key: string) => {
     const next = new Set(set);
     if (next.has(key)) next.delete(key);
@@ -1100,7 +1398,7 @@ function TrackedParametersPage({
         if (selected.has(keyOf(session.sessionId, parameter))) selection.push({ sessionId: session.sessionId, elementId: parameter.elementId, parameterKey: parameter.parameterKey });
       }
     }
-    onConfirm(selection);
+    onConfirm(selection, planning);
   };
   return (
     <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-tracked">
@@ -1121,6 +1419,27 @@ function TrackedParametersPage({
         }
         renderScroll={(topHeight) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}>
+            <View style={styles.trackedSection} testID="tracked-planning">
+              <Text style={styles.sessionName}>{tp.section}</Text>
+              <View style={styles.card}>
+                {(["repetition", "weekdays"] as const).map((kind, index) => {
+                  const checked = planning[kind];
+                  return (
+                    <Pressable
+                      key={kind}
+                      style={[styles.planningParameterRow, index > 0 ? styles.parameterRule : null]}
+                      onPress={() => setPlanning((current) => ({ ...current, [kind]: !current[kind] }))}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      testID={`tracked-planning-${kind}`}
+                    >
+                      <Text style={styles.parameterName}>{kind === "repetition" ? tp.repetition : tp.grid}</Text>
+                      {checked ? <Text style={styles.check}>✓</Text> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
             {sessions.map((session) => (
               <View key={session.sessionId} style={styles.trackedSection}>
                 <Text style={styles.sessionName}>{session.name}</Text>
@@ -1136,7 +1455,7 @@ function TrackedParametersPage({
                         accessibilityState={{ expanded }}
                         testID={`tracked-element-${element.key}`}
                       >
-                        <ElementPhoto photo={element.parameters[0]?.photo ?? null} testID={`tracked-photo-${element.key}`} />
+                        {hasPhoto(element.parameters[0]?.elementKind) ? <ElementPhoto photo={element.parameters[0]?.photo ?? null} testID={`tracked-photo-${element.key}`} /> : null}
                         <View style={styles.elementText}>
                           <Text style={styles.elementName} numberOfLines={1}>
                             {element.name}
@@ -1194,6 +1513,18 @@ const styles = StyleSheet.create({
   matrixColumns: { flexDirection: "row" },
   labels: { flex: 1, minWidth: LABEL_WIDTH },
   groupSpacer: { height: GROUP_HEIGHT },
+  // D-713 : section « Planification » (Figma PROG 14).
+  planningSpacer: { height: ROW_HEIGHT, borderTopWidth: 1, borderTopColor: RULE },
+  /** Recette du 21/12/2026 (point 2) : ligne de titre « Planification » sans le fond de la colonne Réf. */
+  planningSpacerPlain: { backgroundColor: "white" },
+  planningTitleCell: { height: ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
+  // Recette du 21/12/2026 (point 1) : même taille, graisse et couleur que le nom d'un élément (groupName). [13 — remplacé.]
+  planningTitle: { fontFamily: "Inter", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
+  daysValue: { paddingHorizontal: 5, paddingVertical: 3, justifyContent: "center" },
+  daysFrame: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderWidth: 1.5, borderColor: colors.primary, borderRadius: 6 },
+  // Zone de la ligne des jours : couvre toute la largeur du tableau ; contenu calé sur le bas (il sort de sous la ligne Jours).
+  daysZone: { position: "absolute", left: 0, right: 0, overflow: "hidden", backgroundColor: "white" },
+  daysRow: { position: "absolute", left: 0, right: 0, bottom: 0, height: DAYS_ROW_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: RULE },
   groupRow: { position: "absolute", left: 0, right: 0, height: GROUP_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, backgroundColor: "white", borderTopWidth: 1, borderTopColor: RULE },
   natureRow: { height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6 },
   natureText: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
@@ -1265,6 +1596,7 @@ const styles = StyleSheet.create({
   elementSummary: { fontFamily: "Inter", fontSize: 12, color: SECONDARY },
   parameterRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginLeft: 40 },
   parameterRule: { borderTopWidth: 1, borderTopColor: RULE },
+  planningParameterRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 12 },
   parameterName: { fontFamily: "Inter", fontSize: 15, color: colors.textPrimary },
   check: { fontSize: 18, color: colors.primary },
 });

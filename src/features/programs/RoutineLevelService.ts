@@ -12,8 +12,9 @@ import {
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import { occurrencesBetween } from "@/domain/planning/occurrences";
 import { levelPhasesInOrder, phaseStartDate, routineLastDay, routinePhaseIds } from "@/domain/planning/levelPhases";
-import { routineDisplayName, type DeloadMode, type LocalDate, type Routine } from "@/domain/planning/Routine";
-import type { RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import { mergeLevelSchedule, scheduleSegment, weekdayOf } from "@/domain/planning/levelPlanning";
+import { routineDisplayName, type DeloadMode, type LevelScheduleSegment, type LocalDate, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
+import type { PlanningTracked, RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
   firstLevelActivation,
@@ -69,6 +70,10 @@ export type RoutineLevelEditor = {
   readonly routineName: string;
   readonly programName: string | null;
   readonly hasPhases: boolean;
+  /** D-713 : planification de la routine (colonne Réf. de la section « Planification ») ; `null` : routine sans répétition. */
+  readonly planningReference: RoutineRepetition | null;
+  /** D-713 : jour de la semaine du début de la routine (palier passé en semaines sans jour, Réf. en jours). */
+  readonly planningFallback: Weekday;
   readonly view: RoutineLevelView;
   /** Passage du palier actif (date d'effet), `null` sans palier. */
   readonly activeSince: LocalDate | null;
@@ -143,6 +148,8 @@ export type LevelMatrixInput = {
   readonly parameters: readonly TrackedParameter[];
   readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
   readonly nature: LevelNature;
+  /** Paramètres de Planification suivis (Hermann, 21/12/2026) ; absent : inchangés. */
+  readonly planningTracked?: PlanningTracked;
 };
 
 /** Date locale de l'appareil d'un instant ISO. */
@@ -224,13 +231,107 @@ function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhase
   return { state: { ...state, passages }, referenceStart: passages.length === 0 ? first.effectiveOn : null, referenceCountFrom: passages.length === 0 ? localDateOf(first.notedAt) : null };
 }
 
+/**
+ * D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente. » — paliers à ajouter pour
+ * les charges à venir sans palier (après le premier palier ; une charge passée ou d'avant P1 n'en reçoit pas), chacun inséré après le
+ * palier de la charge précédente et copié de lui. `null` : rien à ajouter. Partagé par l'enregistrement du programme
+ * (`extendCycleLevels`) et la lecture sur le brouillon (frise, fenêtre Paliers ; recette du 21/12/2026, point 203).
+ */
+function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "levels" | "values">, loadIds: readonly string[]): Pick<RoutineLevelState, "levels" | "values"> | null {
+  if (state.levels.length === 0) return null;
+  const sorted = [...state.levels].sort((a, b) => a.position - b.position);
+  const used = new Set(sorted.map((level) => level.startPhaseId).filter((id): id is string => id != null));
+  const firstUsed = loadIds.findIndex((id) => used.has(id));
+  if (firstUsed < 0) return null;
+  const allMissing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
+  if (allMissing.length === 0) return null;
+  // D-711 (Hermann, 22/12/2026) : « Cycle ajouté ensuite : un palier « Non atteint » faute de charge est réaffecté à la nouvelle charge
+  // avant toute copie du précédent. » Paliers sans charge, dans leur ordre, puis rangés à leur charge.
+  const orphans = sorted.filter((level) => level.startPhaseId == null);
+  const reassigned = new Map(orphans.slice(0, allMissing.length).map((level, index) => [level.id, allMissing[index]!] as const));
+  const rankOfPhase = (id: string | null | undefined) => (id == null ? Number.POSITIVE_INFINITY : loadIds.indexOf(id));
+  const ordered = sorted
+    .map((level) => (reassigned.has(level.id) ? { ...level, startPhaseId: reassigned.get(level.id)! } : level))
+    .map((level, index) => ({ level, index }))
+    .sort((a, b) => (a.level.startPhaseId == null || b.level.startPhaseId == null ? a.index - b.index : rankOfPhase(a.level.startPhaseId) - rankOfPhase(b.level.startPhaseId) || a.index - b.index))
+    .map(({ level }) => level);
+  const missing = allMissing.slice(reassigned.size);
+  const values = new Map(state.values);
+  const levels = [...ordered];
+  if (missing.length === 0) return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
+  for (const phaseId of missing) {
+    const rank = loadIds.indexOf(phaseId);
+    const previousIndex = levels.reduce((found, level, index) => (level.startPhaseId != null && loadIds.indexOf(level.startPhaseId) >= 0 && loadIds.indexOf(level.startPhaseId) < rank ? index : found), -1);
+    const previous = levels[previousIndex];
+    const level: RoutineLevel = { id: `${routineId}:cycle:${phaseId}`, routineId, position: 0, name: null, passValue: null, passUnit: null, startPhaseId: phaseId };
+    levels.splice(previousIndex + 1, 0, level);
+    values.set(level.id, new Map(previous === undefined ? [] : (values.get(previous.id) ?? new Map())));
+  }
+  return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
+}
+
+/**
+ * D-711 (Hermann, 22/12/2026 : « les paliers glissent, ils ne changent pas et sont réaffectés, les derniers paliers sans cycle sont non
+ * atteint ») : cycle supprimé — les paliers à venir gardent leurs valeurs et glissent d'une charge ; le ou les derniers qui se retrouvent
+ * sans charge passent en « Non atteint » (D-705). Les paliers franchis et le palier actif (`frozen` : passage enregistré) ne bougent pas
+ * (D-709). Jusqu'au premier palier dont la charge a disparu, les paliers gardent la leur ; à partir de lui, chacun prend la charge qui suit
+ * celle du palier précédent. `null` : rien à changer.
+ */
+export function glidedCycleLevels(
+  state: Pick<RoutineLevelState, "levels">,
+  oldLoadIds: readonly string[],
+  newLoadIds: readonly string[],
+  frozen: ReadonlySet<string>,
+): readonly RoutineLevel[] | null {
+  const ordered = [...state.levels].sort((a, b) => a.position - b.position);
+  const kept = new Set(newLoadIds);
+  if (!ordered.some((level) => !frozen.has(level.id) && level.startPhaseId != null && !kept.has(level.startPhaseId))) return null;
+  let gliding = false;
+  let previous: number | null = null;
+  const result = ordered.map((level) => {
+    const at = level.startPhaseId != null && kept.has(level.startPhaseId) ? newLoadIds.indexOf(level.startPhaseId) : null;
+    if (frozen.has(level.id) || (!gliding && (at !== null || level.startPhaseId == null))) {
+      if (at !== null) previous = at;
+      return level;
+    }
+    if (!gliding) {
+      gliding = true;
+      // Premier palier dont la charge a disparu : la charge suivante encore présente (ordre d'avant la suppression), au plus tôt après le
+      // palier précédent.
+      const oldRank = oldLoadIds.indexOf(level.startPhaseId!);
+      const next = newLoadIds.findIndex((id, rank) => oldLoadIds.indexOf(id) > oldRank && (previous === null || rank > previous));
+      previous = next < 0 ? newLoadIds.length : next;
+    } else previous = previous === null ? 0 : previous + 1;
+    return { ...level, startPhaseId: previous < newLoadIds.length ? newLoadIds[previous]! : null };
+  });
+  return result;
+}
+
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
   private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[], draftVersions?: readonly CalendarVersion[] | null) {
-    const stored = await levels.load(routine.id);
-    const calendar = routine.programId != null ? computeProgramCalendar(draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
+    const loaded = await levels.load(routine.id);
+    const versions = routine.programId != null ? (draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
+    const calendar = versions !== null ? computeProgramCalendar(versions) : null;
+    // Recette du 21/12/2026, point 203 (Hermann : « La nouvelle phase n'a pas son palier immédiatement, il faut enregistrer le programme pour
+    // que le palier apparaisse ») : sur le brouillon d'un programme en cycles, la charge ajoutée a déjà son palier (D-711), comme après la coche.
+    const settingPhases = versions?.[versions.length - 1]?.setting.phases ?? [];
+    const loadIds =
+      draftVersions != null && calendar !== null && isCycleSetting({ phases: settingPhases }) && natureOn(loaded.natures, today, calendar.phases.length > 0) === "PHASE_TRANSITION"
+        ? // Routine qui finit « Fin du programme » : elle suivra la fin du brouillon (D-698), nouvelle charge comprise.
+          routinePhaseIds(calendar.days, routine.startDate, routine.endMilestone?.kind === "PROGRAM_END" ? calendar.end : routineLastDay(routine)).filter((id) => settingPhases.some((phase) => phase.id === id && isLoadPhase(phase)))
+        : null;
+    // D-711 (22/12/2026) : cycle supprimé dans le brouillon — paliers à venir glissés, comme à l'enregistrement (`glidedCycleLevels`).
+    const savedVersions = loadIds === null || routine.programId == null ? null : await this.dependencies.calendarVersions(routine.programId);
+    const glided =
+      savedVersions === null || loadIds === null
+        ? null
+        : glidedCycleLevels(loaded, (savedVersions[savedVersions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id), settingPhases.filter(isLoadPhase).map((phase) => phase.id), new Set(loaded.passages.map((passage) => passage.levelId)));
+    const glidedState = glided === null ? loaded : { ...loaded, levels: glided };
+    const extended = loadIds === null ? null : extendedCycleLevels(routine.id, glidedState, loadIds);
+    const stored = extended === null ? glidedState : { ...glidedState, ...extended };
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
@@ -413,6 +514,8 @@ export class RoutineLevelService {
     return {
       routineId,
       routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
+      planningReference: routine.repetition,
+      planningFallback: weekdayOf(routine.startDate),
       programName,
       phaseNames,
       programId: routine.programId ?? null,
@@ -440,7 +543,54 @@ export class RoutineLevelService {
         view.derivation.passages.map((passage): StoredLevelPassage => ({ ...passage, notedAt: now, reference })),
       );
     }
+    await this.refreshScheduleIn(levels, routineId, localDateOf(now));
     return view.activeLevel;
+  }
+
+  /**
+   * D-713 (Hermann, 21/12/2026) : planification datée de la routine recalculée à partir d'aujourd'hui — « Les créneaux à venir suivent la
+   * planification du palier en vigueur à leur date. Quand la date de passage est connue (modes temps passé et début de phase), les créneaux
+   * de chaque palier sont posés d'avance ; quand elle ne l'est pas (N séances, Manuel), les créneaux à venir suivent le palier actif et
+   * sont recalculés au passage. Les créneaux passés et les séances réalisées ne changent pas. » Appelée à chaque point d'écriture des
+   * paliers (consolidation : départ et fin de séance, passage manuel, programme ; enregistrement de la matrice).
+   */
+  async refreshScheduleIn(levels: RoutineLevelRepository, routineId: string, today: LocalDate): Promise<void> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return;
+    const stored = await levels.schedule(routineId);
+    const state = await levels.load(routineId);
+    if (routine.repetition === null || state.levels.length === 0) {
+      if (stored.length > 0) await levels.setSchedule(routineId, mergeLevelSchedule(stored, [{ from: today }], today));
+      return;
+    }
+    const executions = await this.dependencies.occurrenceExecutions();
+    const { input } = await this.derivationInput(routine, today, levels, executions);
+    const levelOf = (levelId: string | null) => (levelId === null ? undefined : input.levels.find((level) => level.id === levelId));
+    const active = levelOf(deriveLevelPassages(input).activeLevelId);
+    const desired: LevelScheduleSegment[] = [active === undefined ? { from: today } : scheduleSegment(today, active)];
+    const horizon = input.lastDay ?? routineLastDay(routine);
+    if (horizon !== null && horizon > today) {
+      for (const passage of deriveLevelPassages({ ...input, today: horizon }).passages) {
+        if (passage.effectiveOn <= today) continue;
+        const nature = natureOn(input.natures, passage.effectiveOn, input.hasPhases);
+        if (nature !== "DURATION" && nature !== "PHASE_TRANSITION") continue;
+        const level = levelOf(passage.levelId);
+        if (level !== undefined) desired.push(scheduleSegment(passage.effectiveOn, level));
+      }
+    }
+    await levels.setSchedule(routineId, mergeLevelSchedule(stored, desired, today));
+  }
+
+  /** D-713 : planification datée de ces routines recalculée (programme enregistré : calendrier et dates changés). */
+  async refreshSchedules(routineIds: readonly string[], now: string): Promise<void> {
+    const today = localDateOf(now);
+    for (const routineId of routineIds) await this.dependencies.transaction((levels) => this.refreshScheduleIn(levels, routineId, today));
+  }
+
+  /** D-713 : fin de séance — passages consolidés (N séances : recalcul des créneaux au passage). */
+  async consolidateAfterExecution(executionId: string, now: string): Promise<void> {
+    const routineId = await this.routineOfExecution(executionId);
+    if (routineId !== null) await this.consolidate(routineId, now);
   }
 
   async consolidate(routineId: string, now: string): Promise<RoutineLevel | null> {
@@ -498,28 +648,9 @@ export class RoutineLevelService {
       const editor = await this.editor(routineId, today);
       if (editor === null || editor.deloadMode === undefined || editor.view.nature !== "PHASE_TRANSITION") continue;
       const state = editor.view.state;
-      if (state.levels.length === 0) continue;
-      const ordered = [...state.levels].sort((a, b) => a.position - b.position);
-      const loadIds = editor.routinePhases.map((index) => editor.phaseIds[index]!);
-      const used = new Set(ordered.map((level) => level.startPhaseId).filter((id): id is string => id != null));
-      // Charges à venir sans palier, après le premier palier (une charge passée ou d'avant P1 n'en reçoit pas).
-      const firstUsed = loadIds.findIndex((id) => used.has(id));
-      if (firstUsed < 0) continue;
-      const missing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
-      if (missing.length === 0) continue;
-      const values = new Map(state.values);
-      const levels = [...ordered];
-      for (const phaseId of missing) {
-        // Inséré après le palier de la charge précédente ; il en reprend les valeurs.
-        const rank = loadIds.indexOf(phaseId);
-        const previousIndex = levels.reduce((found, level, index) => (level.startPhaseId != null && loadIds.indexOf(level.startPhaseId) >= 0 && loadIds.indexOf(level.startPhaseId) < rank ? index : found), -1);
-        const previous = levels[previousIndex];
-        const level: RoutineLevel = { id: `${routineId}:cycle:${phaseId}`, routineId, position: 0, name: null, passValue: null, passUnit: null, startPhaseId: phaseId };
-        levels.splice(previousIndex + 1, 0, level);
-        values.set(level.id, new Map(previous === undefined ? [] : (values.get(previous.id) ?? new Map())));
-      }
-      const renumbered = levels.map((level, index) => ({ ...level, position: index + 1 }));
-      await this.saveMatrix(routineId, { levels: renumbered, parameters: state.parameters, values, nature: "PHASE_TRANSITION" }, now);
+      const extended = extendedCycleLevels(routineId, state, editor.routinePhases.map((index) => editor.phaseIds[index]!));
+      if (extended === null) continue;
+      await this.saveMatrix(routineId, { levels: extended.levels, parameters: state.parameters, values: extended.values, nature: "PHASE_TRANSITION" }, now);
     }
   }
 
@@ -558,6 +689,8 @@ export class RoutineLevelService {
           });
         }
       }
+      // D-713 : palier actif modifié — ses créneaux à venir à partir d'aujourd'hui ; paliers à venir posés d'avance s'ils sont datés.
+      await this.refreshScheduleIn(levels, routineId, today);
     });
   }
 
@@ -732,6 +865,8 @@ export class RoutineLevelService {
       if (next === undefined) return active;
       const reference = await this.reference(routineId, state.parameters);
       await levels.recordPassages(routineId, [{ levelId: next.id, effectiveOn: localDateOf(now), origin: "MANUAL", notedAt: now, reference }]);
+      // D-713 : passage manuel (D-710) — créneaux recalculés selon le nouveau palier à partir d'aujourd'hui.
+      await this.refreshScheduleIn(levels, routineId, localDateOf(now));
       return next;
     });
   }

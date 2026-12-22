@@ -1,17 +1,29 @@
 import type {
   LevelEvent,
   LevelEventKind,
+  PlanningTracked,
   RoutineLevelRepository,
   RoutineLevelsSnapshot,
   RoutineLevelState,
   StoredLevelPassage,
   TrackedParameter,
 } from "@/domain/planning/RoutineLevelRepository";
+import type { LevelScheduleSegment, Weekday } from "@/domain/planning/Routine";
 import type { LevelNature, LevelNatureChange, LevelPassageOrigin, LevelPassUnit, RoutineLevel } from "@/domain/planning/routineLevels";
 
 import type { Database } from "../Database";
 
-type LevelRow = { id: string; routine_id: string; position: number; name: string | null; pass_value: number | null; pass_unit: string | null; phase_id: string | null };
+type LevelRow = {
+  id: string;
+  routine_id: string;
+  position: number;
+  name: string | null;
+  pass_value: number | null;
+  pass_unit: string | null;
+  phase_id: string | null;
+  repetition_json?: string | null;
+  weekdays_json?: string | null;
+};
 type ParameterRow = {
   id: string;
   routine_id: string;
@@ -27,9 +39,45 @@ type EventRow = { id: string; routine_id: string; kind: string; execution_id: st
 
 const parse = (json: string | null): unknown => (json === null ? null : (JSON.parse(json) as unknown));
 const PASS_UNITS: readonly LevelPassUnit[] = ["DAY", "WEEK", "SESSION"];
+
+/** D-713 (migration 073) : répétition et jours propres d'un palier ; illisibles ou absents : Réf. */
+function levelPlanningOf(row: LevelRow): Pick<RoutineLevel, "repetition" | "weekdays"> {
+  const repetition = parse(row.repetition_json ?? null) as { unit?: unknown; every?: unknown } | null;
+  const weekdays = parse(row.weekdays_json ?? null);
+  return {
+    ...(repetition !== null && (repetition.unit === "DAY" || repetition.unit === "WEEK") && typeof repetition.every === "number" ? { repetition: { unit: repetition.unit, every: repetition.every } } : {}),
+    ...(Array.isArray(weekdays) && weekdays.length > 0 && weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7) ? { weekdays: weekdays as Weekday[] } : {}),
+  };
+}
+
+/** D-713 : planification datée lue (`routine_level_schedules`) ; illisible : aucune. */
+export function parseLevelSchedule(value: string | null): LevelScheduleSegment[] {
+  const parsed = parse(value);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.flatMap((item): LevelScheduleSegment[] => {
+    if (item === null || typeof item !== "object" || typeof (item as { from?: unknown }).from !== "string") return [];
+    const raw = item as { from: string; unit?: unknown; every?: unknown; weekdays?: unknown };
+    return [
+      {
+        from: raw.from,
+        ...((raw.unit === "DAY" || raw.unit === "WEEK") && typeof raw.every === "number" ? { unit: raw.unit, every: raw.every } : {}),
+        ...(Array.isArray(raw.weekdays) && raw.weekdays.length > 0 ? { weekdays: raw.weekdays as Weekday[] } : {}),
+      },
+    ];
+  });
+}
 const NATURES: readonly LevelNature[] = ["MANUAL", "DURATION", "SESSIONS", "PHASE_TRANSITION"];
 const ORIGINS: readonly LevelPassageOrigin[] = ["START", "RULE", "MANUAL"];
 const KINDS: readonly LevelEventKind[] = ["ACTIVE_EDITED", "ALIGNED", "PARAMETER_DROPPED"];
+
+/**
+ * Hermann, 21/12/2026 (recette, point 4) : paramètres de Planification suivis, enregistrés comme des paramètres suivis sans séance
+ * (séance vide, élément « PLANNING ») ; jamais rendus parmi les paramètres des éléments. Choix technique : aucune migration.
+ */
+const PLANNING_SESSION = "";
+const PLANNING_ELEMENT = "PLANNING";
+const PLANNING_KEYS = { repetition: "REPETITION", weekdays: "WEEKDAYS" } as const;
+const isPlanningRow = (row: { readonly session_id: string; readonly element_id: string }) => row.session_id === PLANNING_SESSION && row.element_id === PLANNING_ELEMENT;
 
 /** Paliers des routines (migration 061). Les écritures se font dans la transaction de l'appelant lorsqu'il en ouvre une (T3). */
 /**
@@ -43,6 +91,8 @@ const LEVEL_TABLES: readonly { readonly name: string; readonly key: readonly str
   { name: "routine_level_natures", key: ["routine_id", "effective_from"], where: (marks) => `routine_id IN (${marks})` },
   { name: "routine_level_passages", key: ["routine_id", "level_id"], where: (marks) => `routine_id IN (${marks})` },
   { name: "routine_level_events", key: ["id"], where: (marks) => `routine_id IN (${marks})` },
+  // D-713 : planification datée (créneaux par palier), annulée avec les paliers.
+  { name: "routine_level_schedules", key: ["routine_id"], where: (marks) => `routine_id IN (${marks})` },
 ];
 
 export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
@@ -85,13 +135,32 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
     }
   }
 
+  async schedule(routineId: string): Promise<readonly LevelScheduleSegment[]> {
+    const row = await this.database.getFirstAsync<{ segments_json: string }>("SELECT segments_json FROM routine_level_schedules WHERE routine_id = ?", [routineId]);
+    return parseLevelSchedule(row?.segments_json ?? null);
+  }
+
+  async setSchedule(routineId: string, segments: readonly LevelScheduleSegment[]): Promise<void> {
+    if (segments.length === 0) {
+      await this.database.runAsync("DELETE FROM routine_level_schedules WHERE routine_id = ?", [routineId]);
+      return;
+    }
+    await this.database.runAsync(
+      "INSERT INTO routine_level_schedules (routine_id, segments_json) VALUES (?, ?) ON CONFLICT(routine_id) DO UPDATE SET segments_json = excluded.segments_json",
+      [routineId, JSON.stringify(segments)],
+    );
+  }
+
   async load(routineId: string): Promise<RoutineLevelState> {
     const levels = await this.database.getAllAsync<LevelRow>("SELECT * FROM routine_levels WHERE routine_id = ? ORDER BY position", [routineId]);
     const natures = await this.database.getAllAsync<{ effective_from: string; nature: string }>(
       "SELECT effective_from, nature FROM routine_level_natures WHERE routine_id = ? ORDER BY effective_from",
       [routineId],
     );
-    const parameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
+    const allParameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
+    const parameters = allParameters.filter((row) => !isPlanningRow(row));
+    const planningKeys = new Set(allParameters.filter(isPlanningRow).map((row) => row.parameter_key));
+    const planningTracked: PlanningTracked = { repetition: planningKeys.has(PLANNING_KEYS.repetition), weekdays: planningKeys.has(PLANNING_KEYS.weekdays) };
     const values = await this.database.getAllAsync<{ level_id: string; parameter_id: string; value_json: string }>(
       "SELECT v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id = ?",
       [routineId],
@@ -118,6 +187,8 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
           // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
           startPhaseId: row.phase_id,
+          // D-713 (migration 073) : répétition et jours propres ; absents : Réf.
+          ...levelPlanningOf(row),
         }),
       ),
       natures: natures.map((row): LevelNatureChange => ({ effectiveFrom: row.effective_from, nature: NATURES.find((n) => n === row.nature) ?? "MANUAL" })),
@@ -143,6 +214,7 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           reference: parse(row.reference_json),
         }),
       ),
+      ...(planningTracked.repetition || planningTracked.weekdays ? { planningTracked } : {}),
     };
   }
 
@@ -165,20 +237,43 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
 
   async saveMatrix(
     routineId: string,
-    matrix: { readonly levels: readonly RoutineLevel[]; readonly parameters: readonly TrackedParameter[]; readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>> },
+    matrix: {
+      readonly levels: readonly RoutineLevel[];
+      readonly parameters: readonly TrackedParameter[];
+      readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
+      readonly planningTracked?: PlanningTracked;
+    },
     createdAt: string,
   ): Promise<void> {
     const keepLevels = new Set(matrix.levels.map((level) => level.id));
     const keepParameters = new Set(matrix.parameters.map((parameter) => parameter.id));
     const existingLevels = await this.database.getAllAsync<{ id: string }>("SELECT id FROM routine_levels WHERE routine_id = ?", [routineId]);
     for (const row of existingLevels) if (!keepLevels.has(row.id)) await this.database.runAsync("DELETE FROM routine_levels WHERE id = ?", [row.id]);
-    const existingParameters = await this.database.getAllAsync<{ id: string }>("SELECT id FROM routine_tracked_parameters WHERE routine_id = ?", [routineId]);
-    for (const row of existingParameters) if (!keepParameters.has(row.id)) await this.database.runAsync("DELETE FROM routine_tracked_parameters WHERE id = ?", [row.id]);
+    const existingParameters = await this.database.getAllAsync<{ id: string; session_id: string; element_id: string }>(
+      "SELECT id, session_id, element_id FROM routine_tracked_parameters WHERE routine_id = ?",
+      [routineId],
+    );
+    for (const row of existingParameters) {
+      // Paramètres de Planification : remplacés seulement lorsque la matrice les donne.
+      if (isPlanningRow(row) ? matrix.planningTracked !== undefined : !keepParameters.has(row.id)) await this.database.runAsync("DELETE FROM routine_tracked_parameters WHERE id = ?", [row.id]);
+    }
     for (const level of matrix.levels) {
       await this.database.runAsync(
-        `INSERT INTO routine_levels (id, routine_id, position, name, pass_value, pass_unit, phase_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET position = excluded.position, name = excluded.name, pass_value = excluded.pass_value, pass_unit = excluded.pass_unit, phase_id = excluded.phase_id`,
-        [level.id, routineId, level.position, level.name, level.passValue !== null && level.passValue < 1 ? null : level.passValue, level.passUnit, level.startPhaseId ?? null, createdAt],
+        `INSERT INTO routine_levels (id, routine_id, position, name, pass_value, pass_unit, phase_id, repetition_json, weekdays_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET position = excluded.position, name = excluded.name, pass_value = excluded.pass_value, pass_unit = excluded.pass_unit, phase_id = excluded.phase_id,
+         repetition_json = excluded.repetition_json, weekdays_json = excluded.weekdays_json`,
+        [
+          level.id,
+          routineId,
+          level.position,
+          level.name,
+          level.passValue !== null && level.passValue < 1 ? null : level.passValue,
+          level.passUnit,
+          level.startPhaseId ?? null,
+          level.repetition == null ? null : JSON.stringify({ unit: level.repetition.unit, every: level.repetition.every }),
+          level.weekdays == null || level.weekdays.length === 0 ? null : JSON.stringify([...level.weekdays].sort((a, b) => a - b)),
+          createdAt,
+        ],
       );
     }
     for (const parameter of matrix.parameters) {
@@ -196,6 +291,13 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           parameter.lastReference === null || parameter.lastReference === undefined ? null : JSON.stringify(parameter.lastReference),
           parameter.position,
         ],
+      );
+    }
+    for (const kind of ["repetition", "weekdays"] as const) {
+      if (matrix.planningTracked?.[kind] !== true) continue;
+      await this.database.runAsync(
+        `INSERT INTO routine_tracked_parameters (id, routine_id, session_id, element_id, parameter_key, added_on, last_reference_json, position) VALUES (?, ?, ?, ?, ?, ?, NULL, 0)`,
+        [`${routineId}|${PLANNING_ELEMENT}|${PLANNING_KEYS[kind]}`, routineId, PLANNING_SESSION, PLANNING_ELEMENT, PLANNING_KEYS[kind], createdAt.slice(0, 10)],
       );
     }
     await this.database.runAsync("DELETE FROM routine_level_values WHERE level_id IN (SELECT id FROM routine_levels WHERE routine_id = ?)", [routineId]);

@@ -22,11 +22,9 @@ import {
   validateRoutineDraft,
   WEEK_MULTIPLIER_MAX,
   WEEK_MULTIPLIER_MIN,
-  WEEKDAYS,
   type LocalDate,
   type LocalTime,
   type RoutineEntry,
-  type Weekday,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
@@ -36,6 +34,7 @@ import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameM
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
+import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import {
   applySelection,
@@ -49,7 +48,6 @@ import {
   initialDraft,
   reminderValueLabel,
   repetitionLabel,
-  toggleWeekday,
   toRoutineDraft,
   unitLabel,
   withEndCount,
@@ -1718,24 +1716,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                     <PeriodDrawer open={form.unit === "WEEK"} height={ROW_HEIGHT} separator={separator} testID="planning-weekdays-drawer">
                       <View style={styles.row} testID="planning-weekdays-row">
                         <Text style={styles.rowLabel}>{t.weekdays}</Text>
-                        <View style={styles.weekdays} testID="planning-weekdays">
-                          {WEEKDAYS.map((day: Weekday) => {
-                            const selected = form.weekdays.includes(day);
-                            return (
-                              <Pressable
-                                key={day}
-                                onPress={() => update({ weekdays: toggleWeekday(form.weekdays, day) })}
-                                accessibilityRole="checkbox"
-                                accessibilityLabel={strings.planning.weekdayNames[day - 1]}
-                                accessibilityState={{ checked: selected }}
-                                style={[styles.weekday, selected ? styles.weekdaySelected : null]}
-                                testID={`planning-weekday-${day}`}
-                              >
-                                <Text style={[styles.weekdayLabel, selected ? styles.weekdayLabelSelected : null]}>{strings.planning.weekdayLetters[day - 1]}</Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
+                        {/* D-713 : pastilles extraites (`WeekdayPills`), reprises par la ligne Jours des paliers ; rendu inchangé. */}
+                        <WeekdayPills selected={form.weekdays} onChange={(weekdays) => update({ weekdays })} testID="planning-weekdays" dayTestID={(day) => `planning-weekday-${day}`} />
                       </View>
                     </PeriodDrawer>
                     {separator}
@@ -2216,21 +2198,7 @@ const styles = StyleSheet.create({
   wheel: { height: WHEEL_HEIGHT, alignItems: "center", justifyContent: "center" },
   // Figma `12650:27854` : libellés 16 regular (titre « Séance par créneau »).
   label: { ...type.body, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
-  // D-697 : pastilles L M M J V S D dans la ligne Jours. [Rangée pleine largeur sous la phrase (D-520) — remplacée.]
-  weekdays: { flexDirection: "row", gap: spacing[4] },
-  weekday: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.border,
-    borderWidth: 1,
-    borderColor: colors.cardsBorder,
-  },
-  weekdaySelected: { backgroundColor: colors.selection, borderColor: colors.selection },
-  weekdayLabel: { ...type.label, color: colors.textSecondary },
-  weekdayLabelSelected: { color: colors.background },
+  // [Pastilles L M M J V S D (D-697) : styles déplacés dans `WeekdayPills` (D-713), inchangés.]
   gridHeader: { flexDirection: "row", alignItems: "center", minHeight: 32 },
   gridNames: { flex: 1, paddingRight: spacing[4] },
   gridColumn: { width: COLUMN_WIDTH, alignItems: "center", justifyContent: "center", minHeight: 32 },
