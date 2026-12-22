@@ -117,6 +117,15 @@ function range(min: number, max: number): number[] {
   return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
 }
 
+/**
+ * D-702 (Hermann, 22/12/2026 : « si on choisit insérer, alors il faut que les choix proposés dans la modale de la durée soient uniquement
+ * des multiples de la période ») : durées d'un repos inséré, en jours — 1 à N périodes, jusqu'à 8 semaines comme un repos ponctuel
+ * [borne : choix de Claude], au moins une période.
+ */
+function insertedCounts(periodDays: number): number[] {
+  return range(1, Math.max(1, Math.floor(ONCE_MAX_DAYS / periodDays))).map((count) => count * periodDays);
+}
+
 function daysText(days: number, unit: Unit): string {
   const count = unit === "WEEK" ? days / 7 : days;
   return `${count} ${unitLabel(unit, count)}`;
@@ -316,6 +325,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     prefixed = false,
     /** D-711 : conversion d'unité ramenée aux valeurs autorisées (cycles). Absente : conversion inchangée. */
     convert?: (days: number, unit: Unit) => number,
+    /** D-702 (22/12/2026) : unités proposées (repos inséré ou intégré : une seule). Absentes : jours et semaines. */
+    units: number[] = UNITS,
   ): WheelColumn[] => {
     const count = unit === "WEEK" ? days / 7 : days;
     return [
@@ -330,7 +341,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
         testID: `program-structure-${key}-count-wheel`,
       },
       {
-        values: UNITS,
+        values: units,
         selected: unit === "WEEK" ? 1 : 0,
         format: (value) => unitLabel(value === 1 ? "WEEK" : "DAY", count),
         width: UNIT_WHEEL_WIDTH,
@@ -390,10 +401,36 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     </View>
   );
 
+  /*
+   * D-702 (Hermann, 22/12/2026) : changement de Placement — la durée et la fréquence devenues invalides sont ramenées à la valeur valide
+   * la plus proche ; rien d'autre ne change. Inséré : durée multiple de la période (au moins une), fréquence en écart de périodes (une
+   * récurrence « Autre » devient l'écart le plus proche), repos après la N-ième période (Hermann : « Valeur par défaut de Premier repos
+   * pour un repos inséré : après la N-ième période »). Intégré : durée en jours, la période moins un jour au plus.
+   */
+  const forMode = (rest: RestSetting, mode: RestMode): RestSetting => {
+    const period = setting.periodDays;
+    if (mode === "INSERTED") {
+      const periods = Math.min(insertedCounts(period).length, Math.max(1, Math.round(rest.durationDays / period)));
+      const cadence =
+        rest.once === true
+          ? {}
+          : { rhythm: "PERIOD_END" as const, everyPeriods: Math.min(EVERY_PERIODS.length, restRhythm(rest) === "CUSTOM" ? Math.max(1, Math.round(rest.cadenceDays / period)) : (rest.everyPeriods ?? 1)) };
+      return { ...rest, mode, durationDays: periods * period, durationUnit: weekly ? "WEEK" : "DAY", ...cadence };
+    }
+    // Repos ponctuel intégré : durée inchangée (repos ponctuel géré comme avant, Hermann, 22/12/2026).
+    if (rest.once === true) return { ...rest, mode };
+    return { ...rest, mode, durationUnit: "DAY", ...(rest.durationDays >= period ? { durationDays: Math.max(1, period - 1) } : {}) };
+  };
+
   /** Lignes de réglage d'un repos (D-690, D-698), dépliées sous sa synthèse. */
   const restRows = (rest: RestSetting) => {
     const once = rest.once === true;
+    const inserted = rest.mode === "INSERTED";
+    /** D-702 (22/12/2026) : repos inséré périodique — fréquence par la seule roulette « Toutes les N périodes ». */
+    const insertedPeriodic = inserted && !once;
     const durationUnit: Unit = rest.durationUnit ?? "DAY";
+    /** D-702 (22/12/2026) : unité de la roulette de durée — inséré : semaines en hebdomadaire, jours sinon ; intégré : jours. */
+    const wheelUnit: Unit = inserted ? (weekly ? "WEEK" : "DAY") : once ? durationUnit : "DAY";
     const cadenceUnit: Unit = rest.cadenceUnit ?? "DAY";
     const rhythm: RestRhythm = restRhythm(rest);
     const everyPeriods = rest.everyPeriods ?? 1;
@@ -431,12 +468,19 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     /** Date affichée d'un repos à une échéance : celle de l'échéance dans le calendrier courant. */
     const lastRestDate = (milestone: ProgramMilestone) => (structureCalendar === null ? (end ?? today) : milestoneDate(milestone, structureCalendar));
     const chooseOnce = () => withRest("CADENCE", asOnce(rest, rest.firstDate ?? firstFreeDay(rest.durationDays, rest.id)));
-    const periodicFrom = (patch: Partial<RestSetting>) => withRest("CADENCE", asPeriodic({ ...rest, ...patch }));
+    // D-702 (22/12/2026) : repos ponctuel inséré devenu périodique — fréquence en écart de périodes.
+    const periodicFrom = (patch: Partial<RestSetting>) => withRest("CADENCE", inserted ? forMode(asPeriodic({ ...rest, ...patch }), "INSERTED") : asPeriodic({ ...rest, ...patch }));
     // D-701 : vocabulaire hebdomadaire (« semaine » pour « période »).
     const periodStartLabel = weekly ? t.periodStartWeek : t.periodStart;
     const periodEndLabel = weekly ? t.periodEndWeek : t.periodEnd;
     const cadenceValue = once
       ? t.once
+      : insertedPeriodic
+        ? everyPeriods === 1
+          ? weekly
+            ? t.wheelEachWeek
+            : t.wheelEachPeriod
+          : fillTemplate(weekly ? t.wheelEveryWeeks : t.wheelEveryPeriods, { count: String(everyPeriods) })
       : rhythm === "CUSTOM"
         ? null
         : everyPeriods > 1
@@ -449,15 +493,65 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               ? t.atWeekStart
               : t.atPeriodStart;
     const otherMode: RestMode = rest.mode === "INTEGRATED" ? "INSERTED" : "INTEGRATED";
-    const modeResult = setRests(setting, replaced({ ...rest, mode: otherMode }), endFixed, start);
+    const modeResult = setRests(setting, replaced(forMode(rest, otherMode)), endFixed, start);
     const integratedLabel = weekly ? t.integratedWeeks : t.integrated;
     const insertedLabel = weekly ? t.insertedWeeks : t.inserted;
     return (
       <View testID={`program-structure-rest-${rest.id}-rows`}>
         {separator}
-        {/* Recette du 18/12/2026 (constat-l-ordre-repos, Hermann : « Mettre la ligne fréquence avant la ligne date » ; « Les deux ») :
-            ordre Fréquence, Date, Durée, Dernier repos, Placement, repos unique et périodique. [Date en tête, Fréquence après la Durée —
-            remplacé.] */}
+        {/* D-702 (Hermann, 22/12/2026 : « la durée dépend du placement ») : ordre Placement, Durée du repos, Fréquence, Premier repos
+            (« Date »), Dernier repos. [Ordre Fréquence, Date, Durée, Dernier repos, Placement (recette du 18/12/2026) — remplacé.] */}
+        {/* Placement : segmenté ; Insérés grisé s'il est refusé (hebdomadaire hors semaines entières, D-632 ; fin fixe, D-673). */}
+        {row("PLACEMENT", t.placement, rest.mode === "INTEGRATED" ? integratedLabel : insertedLabel, { hint: rest.mode === "INTEGRATED" ? t.integratedHint : t.insertedHint })}
+        <PeriodDrawer open={selected === "PLACEMENT"} height={SEGMENT_ZONE} separator={separator} testID="program-structure-placement-drawer">
+          <Segmented
+            options={[
+              { value: "INTEGRATED", label: t.integratedShort, available: rest.mode === "INTEGRATED" || modeResult.status === "OK" },
+              { value: "INSERTED", label: t.insertedShort, available: rest.mode === "INSERTED" || modeResult.status === "OK" },
+            ]}
+            value={rest.mode}
+            onChange={(mode) => (mode === rest.mode ? undefined : withRest("PLACEMENT", forMode(rest, mode as RestMode)))}
+            testID="program-structure-placement-segmented"
+          />
+        </PeriodDrawer>
+        {separator}
+        {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}
+        {row("REST_LENGTH", t.restLength, daysText(rest.durationDays, durationUnit))}
+        <PeriodDrawer open={selected === "REST_LENGTH"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-rest-length-drawer">
+          {wheel(
+            countAndUnit(
+              "rest",
+              rest.durationDays,
+              wheelUnit,
+              /*
+               * Durée < récurrence en personnalisé (D-669 A02), < durée de la période en rythme de période (RP-4). D-702 (Hermann,
+               * 22/12/2026) : repos inséré — multiples de la période seulement ; repos intégré périodique — jours, inférieure à la période.
+               */
+              (unit) =>
+                inserted
+                  ? insertedCounts(setting.periodDays).map((days) => (unit === "WEEK" ? days / 7 : days))
+                  : !once
+                    ? range(1, Math.max(1, Math.min(restLimit, setting.periodDays) - 1))
+                    : unit === "WEEK"
+                      ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7)))
+                      : range(1, Math.max(1, restLimit - 1)),
+              (days, unit) =>
+                withRest("REST_LENGTH", {
+                  ...rest,
+                  durationDays: days,
+                  durationUnit: unit,
+                  // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
+                  ...(!once && days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
+                }),
+              false,
+              undefined,
+              inserted ? [weekly ? 1 : 0] : once ? UNITS : [0],
+            ),
+          )}
+        </PeriodDrawer>
+        {separator}
+
+
         {/*
           Fréquence (D-690 mis à jour, Figma PROG 13d `14502:1506`) : segmenté Début de période | Personnalisé | Fin de période,
           roulette dessous — « Toutes les [N] période(s) » ou « Tous les [nombre] [jours | semaines] ». D-702 : « Une fois » en
@@ -478,8 +572,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
           retiré des roulettes ; « Autre » remplace « Personnalisé »). Avec « Une fois », aucune roulette sous le segmenté.
           [Trois options Début | Fin | Personnalisé, « Une fois » en tête des roulettes — remplacé.]
         */}
-        <PeriodDrawer open={selected === "CADENCE"} height={once ? SEGMENT_ZONE : SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
-          <View style={styles.segmentZone}>
+        <PeriodDrawer open={selected === "CADENCE"} height={once ? SEGMENT_ZONE : insertedPeriodic ? WHEEL_HEIGHT : SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
+          {insertedPeriodic ? null : <View style={styles.segmentZone}>
             <RhythmSegmented<RestRhythm | "ONCE">
               options={[
                 { value: "PERIOD_START", label: periodStartLabel },
@@ -497,11 +591,11 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               }
               testID="program-structure-rhythm-segmented"
             />
-          </View>
+          </View>}
           {/* Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : roulettes en fondu, l'une remplace l'autre en fondu enchaîné. */}
           {once ? null : <FadeView style={styles.wheelZone}>
-            <FadeView key={rhythm === "CUSTOM" ? "custom" : "periods"} style={StyleSheet.absoluteFill}>
-            {rhythm === "CUSTOM"
+            <FadeView key={rhythm === "CUSTOM" && !insertedPeriodic ? "custom" : "periods"} style={StyleSheet.absoluteFill}>
+            {rhythm === "CUSTOM" && !insertedPeriodic
               ? wheel(
                   countAndUnit(
                     "cadence",
@@ -527,7 +621,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     // Recette du 15/12/2026, point 85 : texte entier par valeur (« Chaque période », « Toutes les 2 périodes »).
                     format: (value) => (value === 1 ? (weekly ? t.wheelEachWeek : t.wheelEachPeriod) : fillTemplate(weekly ? t.wheelEveryWeeks : t.wheelEveryPeriods, { count: String(value) })),
                     width: EVERY_WHEEL_WIDTH,
-                    onChange: (count) => withRest("CADENCE", { ...rest, everyPeriods: count }),
+                    onChange: (count) => withRest("CADENCE", { ...rest, everyPeriods: count, ...(insertedPeriodic && rhythm === "CUSTOM" ? { rhythm: "PERIOD_END" as const } : {}) }),
                     accessibilityLabel: fillTemplate(weekly ? t.everyWeeksAccessibility : t.everyPeriodsAccessibility, { value: String(everyPeriods) }),
                     testID: "program-structure-every-periods-wheel",
                   },
@@ -546,7 +640,6 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
             <PeriodDrawer open={selected === "DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-date-drawer">
               {calendar(rest.firstDate ?? start ?? today, start ?? undefined, end ?? undefined, (date) => withRest("DATE", { ...rest, firstDate: date }), "program-structure-date-calendar")}
             </PeriodDrawer>
-            {separator}
           </>
         ) : (
           <>
@@ -576,38 +669,13 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", withFirstDate(date)), "program-structure-first-calendar")
                       : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
                   </PeriodDrawer>
-                  {separator}
           </>
         )}
-        {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}
-        {row("REST_LENGTH", t.restLength, daysText(rest.durationDays, durationUnit))}
-        <PeriodDrawer open={selected === "REST_LENGTH"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-rest-length-drawer">
-          {wheel(
-            countAndUnit(
-              "rest",
-              rest.durationDays,
-              durationUnit,
-              // Durée < récurrence en personnalisé (D-669 A02), < durée de la période en rythme de période (RP-4).
-              (unit) => (unit === "WEEK" ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7))) : range(1, Math.max(1, restLimit - 1))),
-              (days, unit) =>
-                withRest("REST_LENGTH", {
-                  ...rest,
-                  durationDays: days,
-                  durationUnit: unit,
-                  // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
-                  ...(!once && days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
-                }),
-            ),
-          )}
-        </PeriodDrawer>
-        {separator}
-
-
         {/* Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : la ligne « Dernier repos » s'ouvre et se ferme en tiroir quand la
             fréquence change ; posée ouverte, sans mouvement, quand le repos se déplie. [Montée et démontée brusquement — remplacé.] */}
         <DrawerReveal open={!once} appearOpen testID="program-structure-last-reveal">
           <>
-
+            {separator}
             {/* Dernier repos : « Fin du programme » par défaut (D-698). */}
             {row("LAST", t.lastRest, lastMilestone !== null ? label(lastMilestone) : formatDayMonthYear(rest.lastDate ?? end ?? today))}
             <PeriodDrawer
@@ -626,23 +694,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                 ? calendar(rest.lastDate ?? end ?? first ?? start ?? today, first ?? start ?? undefined, end ?? undefined, (date) => withRest("LAST", { ...withoutLastDate(rest), lastDate: date }), "program-structure-last-calendar")
                 : milestoneWheel(lastChoices, lastMilestone, (milestone) => withRest("LAST", withLastMilestone(rest, milestone)), "program-structure-last-milestone-wheel")}
             </PeriodDrawer>
-            {separator}
           </>
         </DrawerReveal>
 
-        {/* Placement : segmenté ; Insérés grisé s'il est refusé (hebdomadaire hors semaines entières, D-632 ; fin fixe, D-673). */}
-        {row("PLACEMENT", t.placement, rest.mode === "INTEGRATED" ? integratedLabel : insertedLabel, { hint: rest.mode === "INTEGRATED" ? t.integratedHint : t.insertedHint })}
-        <PeriodDrawer open={selected === "PLACEMENT"} height={SEGMENT_ZONE} separator={null} testID="program-structure-placement-drawer">
-          <Segmented
-            options={[
-              { value: "INTEGRATED", label: t.integratedShort, available: rest.mode === "INTEGRATED" || modeResult.status === "OK" },
-              { value: "INSERTED", label: t.insertedShort, available: rest.mode === "INSERTED" || modeResult.status === "OK" },
-            ]}
-            value={rest.mode}
-            onChange={(mode) => (mode === rest.mode ? undefined : withRest("PLACEMENT", { ...rest, mode: mode as RestMode }))}
-            testID="program-structure-placement-segmented"
-          />
-        </PeriodDrawer>
       </View>
     );
   };
