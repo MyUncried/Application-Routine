@@ -229,6 +229,13 @@ export type SegmentedControlProps<T extends string> = {
    * entier à `UNSELECTED_OPACITY` (45 %), sélection violette, texte blanc.
    */
   readonly readOnly?: boolean;
+  /**
+   * Exercice libre (prompt du 23/12/2026, règle 2 ; spec §4 « Ordre fixe : les segments ne sont pas réordonnés selon l'option
+   * choisie ») : variante `inline`, options dans l'ordre donné. Absent : option sélectionnée à droite (essai du 04/11/2026), inchangé.
+   */
+  readonly fixedOrder?: boolean;
+  /** Exercice libre (règle 2) : écart entre les options de la variante `inline` ; absent : 2, inchangé. */
+  readonly inlineGap?: number;
 };
 
 /**
@@ -263,6 +270,8 @@ export function SegmentedControl<T extends string>({
   compact = false,
   readOnly = false,
   height,
+  fixedOrder = false,
+  inlineGap = INLINE_GAP,
 }: SegmentedControlProps<T>) {
   const parameters = variant === "parameters";
   const inline = variant === "inline";
@@ -270,7 +279,7 @@ export function SegmentedControl<T extends string>({
   // cadre n'est pas aligné à droite, il se déplace pour être aligné à droite et que l'option non sélectionnée soit à sa
   // gauche » ; « Peut-on tester la deuxième option ? ») : variante `inline` (feuille des Paramètres d'exécution), l'option
   // sélectionnée est toujours la dernière, à droite ; les autres gardent leur ordre, à sa gauche.
-  const options = inline && value !== null && givenOptions.some((option) => option.value === value)
+  const options = inline && !fixedOrder && value !== null && givenOptions.some((option) => option.value === value)
     ? [...givenOptions.filter((option) => option.value !== value), ...givenOptions.filter((option) => option.value === value)]
     : givenOptions;
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
@@ -284,12 +293,12 @@ export function SegmentedControl<T extends string>({
   const inlineFramePadding = inlineSize?.padding ?? INLINE_PADDING;
   const inlineWidths = options.map((option) => option.width ?? optionWidth);
   const inlineOffsets = inlineWidths.map((_, index) =>
-    inlineWidths.slice(0, index).reduce((sum, width) => sum + width + INLINE_GAP, 0),
+    inlineWidths.slice(0, index).reduce((sum, width) => sum + width + inlineGap, 0),
   );
   const inlineUniform = inlineWidths.every((width) => width === optionWidth);
   const inlineWidth =
     options.length > 0
-      ? inlineWidths.reduce((sum, width) => sum + width, 0) + INLINE_GAP * (options.length - 1) + inlineFramePadding * 2
+      ? inlineWidths.reduce((sum, width) => sum + width, 0) + inlineGap * (options.length - 1) + inlineFramePadding * 2
       : inlineFramePadding * 2;
   const containerWidth = inline ? inlineWidth : containerSize.width;
   const foundIndex = value === null ? -1 : options.findIndex((option) => option.value === value);
@@ -351,7 +360,7 @@ export function SegmentedControl<T extends string>({
   }
 
   const padding = inline ? (inlineSize?.padding ?? INLINE_PADDING) : dimensions.segmentedControl.padding;
-  const gap = inline ? INLINE_GAP : dimensions.segmentedControl.gap;
+  const gap = inline ? inlineGap : dimensions.segmentedControl.gap;
   const borderWidth = parameters ? PARAMETERS_BORDER_WIDTH : CONTAINER_BORDER_WIDTH;
   // Variante « Paramètres » : les cadres absolus suivent la hauteur RÉELLE du
   // conteneur (texte agrandi), au lieu de la hauteur fixe standard.
@@ -467,7 +476,7 @@ export function SegmentedControl<T extends string>({
       .join(", ");
     return (
       <View
-        style={[styles.inlineContainer, { width: inlineWidth, height: inlineHeight, padding }, readOnly ? styles.inlineReadOnly : null]}
+        style={[styles.inlineContainer, { width: inlineWidth, height: inlineHeight, padding, gap: inlineGap }, readOnly ? styles.inlineReadOnly : null]}
         // Lecture seule (FR-20) : un seul élément accessible, de rôle texte,
         // qui annonce le libellé et la valeur, sans action.
         accessible={readOnly ? true : undefined}

@@ -1,0 +1,180 @@
+import { describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+
+import { numberTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
+import { closeExecutionSheetField, openExecutionSheetField, showExecutionSheetKeyboard } from "@/features/activities/testing/executionSheetActions";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+/**
+ * Exercice libre — nouvelle présentation du tiroir du mouvement (prompt de Hermann du 23/12/2026 et compléments ; spec
+ * `KODJO-Composition-formats-dans-le-rail-2026-12-20.md` §4 ; Figma `15249:27521`, `15271:27562`). Exercice libre déplié dans la
+ * Composition (`presentation="inline"`, sans format). Jest ne juge ni les marges ni les tailles : elles se vérifient sur iPhone.
+ */
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+
+const hidden = { includeHiddenElements: true } as const;
+const get = (testID: string) => screen.getByTestId(testID, hidden);
+const query = (testID: string) => screen.queryByTestId(testID, hidden);
+const text = (testID: string) => String(get(testID).props.children);
+
+const uniform = (overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput => ({
+  version: 6,
+  mode: "DURATION",
+  series: { kind: "UNIFORM", count: 3, target: numberTarget(40), pauseSeconds: 45, loadKg: 0, workPhases: [] },
+  sideMode: "UNILATERAL",
+  sideOrder: "BY_SIDE",
+  sideRecoverySeconds: 10,
+  cadenceBeepIntervalSeconds: 0,
+  countdownSeconds: 10,
+  endSeconds: 5,
+  loadEnabled: false,
+  ...overrides,
+});
+
+function renderInline(parent: ExecutionParametersInput = uniform()) {
+  render(
+    <TestSafeAreaProvider>
+      <ExecutionParametersSheet
+        parent={parent}
+        profileSideRecoverySecondsDefault={10}
+        exerciseSignals="absent"
+        presentation="inline"
+        frameless
+        formatLook
+        distance={{ unitSystem: "METRIC" }}
+        onApply={jest.fn<(value: ExecutionParameters) => void>()}
+        onCancel={() => undefined}
+      />
+    </TestSafeAreaProvider>,
+  );
+}
+
+const ids = () =>
+  screen
+    .getByTestId("execution-sheet-free-drawer", hidden)
+    .findAll((node) => typeof node.props.testID === "string")
+    .map((node) => node.props.testID as string);
+const ordered = (wanted: readonly string[]) => {
+  const all = ids();
+  const positions = wanted.map((id) => all.indexOf(id));
+  expect(positions.every((position) => position >= 0)).toBe(true);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+};
+const step = (testID: string) => {
+  fireEvent(get(testID), "pressIn");
+  fireEvent(get(testID), "pressOut");
+};
+
+describe("Exercice libre — tiroir du mouvement, séries identiques (Figma 15249:27521)", () => {
+  it("ordre des blocs : Mode + Autre résultat mesuré, Séries | Durée, Charge | Pause et le lien, Exécution des deux côtés, Bip de cadence", () => {
+    renderInline();
+    ordered([
+      "execution-sheet-frame-execution",
+      "execution-sheet-row-mode",
+      "execution-sheet-row-result-measure",
+      "execution-sheet-free-series-row",
+      "execution-sheet-free-load-row",
+      "execution-sheet-customize-series",
+      "execution-sheet-frame-sides",
+      "execution-sheet-row-beep",
+    ]);
+    expect(query("execution-sheet-table")).toBeNull();
+    // Règle 3 : plus de segmenté Sans | Avec sur Charge.
+    expect(query("execution-sheet-load-control")).toBeNull();
+    expect(query("execution-sheet-load-stepper")).not.toBeNull();
+    expect(query("execution-sheet-pause-stepper")).not.toBeNull();
+  });
+
+  it("Mode : ordre fixe Distance | Répétitions | Durée, non réordonné au changement d'option", () => {
+    renderInline();
+    const order = () =>
+      get("execution-sheet-mode-control")
+        .findAll((node) => typeof node.props.testID === "string" && /^execution-sheet-mode-control-[A-Z]+$/u.test(node.props.testID))
+        .map((node) => node.props.testID as string)
+        .filter((id, index, all) => all.indexOf(id) === index);
+    const before = order();
+    expect(before).toEqual(["execution-sheet-mode-control-DISTANCE", "execution-sheet-mode-control-REPETITIONS", "execution-sheet-mode-control-DURATION"]);
+    fireEvent.press(get("execution-sheet-mode-control-REPETITIONS"));
+    expect(get("execution-sheet-mode-control-REPETITIONS").props.accessibilityState).toMatchObject({ selected: true });
+    expect(order()).toEqual(before);
+    // Le cadre de la cible suit le Mode (titre « Répétitions »).
+    expect(screen.getAllByText("Répétitions", hidden).length).toBeGreaterThan(1);
+  });
+
+  it("Charge : trait « — » sans charge ; + l'active (1 kg) ; − la ramène au trait ; valeurs du code", () => {
+    renderInline();
+    expect(query("execution-sheet-load-none")).not.toBeNull();
+    step("execution-sheet-load-stepper-increment");
+    expect(query("execution-sheet-load-none")).toBeNull();
+    expect(text("execution-sheet-load-input-value")).toMatch(/^1\s?kg$/u);
+    step("execution-sheet-load-stepper-increment");
+    expect(text("execution-sheet-load-input-value")).toMatch(/^2\s?kg$/u);
+    step("execution-sheet-load-stepper-decrement");
+    step("execution-sheet-load-stepper-decrement");
+    expect(query("execution-sheet-load-none")).not.toBeNull();
+  });
+
+  it("Pause : stepper sur la grille des pauses, bornes du code ; trait « — » à 0", () => {
+    renderInline();
+    expect(text("execution-sheet-pause-value")).toBe("45″");
+    step("execution-sheet-pause-stepper-increment");
+    expect(text("execution-sheet-pause-value")).toBe("50″");
+    step("execution-sheet-pause-stepper-decrement");
+    step("execution-sheet-pause-stepper-decrement");
+    expect(text("execution-sheet-pause-value")).toBe("40″");
+    screen.unmount();
+    renderInline(uniform({ series: { kind: "UNIFORM", count: 3, target: numberTarget(40), pauseSeconds: 0, loadKg: 0, workPhases: [] } }));
+    expect(text("execution-sheet-pause-value")).toBe("—");
+  });
+
+  it("clavier de la Pause : raccourcis « Sans », 15″, 30″, 45″, 1′ ; un raccourci applique sa valeur", async () => {
+    renderInline();
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-pause");
+    for (const seconds of [0, 15, 30, 45, 60]) expect(query(`execution-sheet-shortcut-pause-${seconds}`)).not.toBeNull();
+    await act(async () => {
+      fireEvent.press(get("execution-sheet-shortcut-pause-30"));
+    });
+    closeExecutionSheetField("execution-sheet-pause");
+    expect(text("execution-sheet-pause-value")).toBe("30″");
+  });
+});
+
+describe("Exercice libre — carte « Exécution des deux côtés ? » (règle 4, affichage conditionnel du code)", () => {
+  it("Sans : titre et bascule seuls ; Avec : « Pause entre les côtés » en stepper, valeur du Profil", () => {
+    renderInline(uniform({ series: { kind: "UNIFORM", count: 1, target: numberTarget(40), pauseSeconds: 45, loadKg: 0, workPhases: [] } }));
+    expect(screen.getAllByText("Exécution des deux côtés ?", hidden).length).toBe(1);
+    expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
+    fireEvent.press(get("execution-sheet-side-control-WITH"));
+    expect(query("execution-sheet-side-recovery-stepper")).not.toBeNull();
+    expect(text("execution-sheet-side-recovery-value")).toBe("10″");
+    step("execution-sheet-side-recovery-stepper-increment");
+    expect(text("execution-sheet-side-recovery-value")).toBe("15″");
+    fireEvent.press(get("execution-sheet-side-control-WITHOUT"));
+    expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
+  });
+});
+
+describe("Exercice libre — séries variables (Figma 15271:27562)", () => {
+  it("tableau dans un cadre ; ni Séries, ni Durée, ni Charge, ni Pause en cadres ; « + Ajouter une série » et « Regrouper les séries »", () => {
+    renderInline(
+      uniform({
+        series: {
+          kind: "VARIABLE",
+          rows: [
+            { target: numberTarget(30), pauseSeconds: 45, loadKg: 12 },
+            { target: numberTarget(40), pauseSeconds: 45, loadKg: 18 },
+          ],
+          workPhases: [],
+        },
+        loadEnabled: true,
+      }),
+    );
+    ordered(["execution-sheet-frame-execution", "execution-sheet-free-table", "execution-sheet-add-series", "execution-sheet-group-series", "execution-sheet-frame-sides", "execution-sheet-row-beep"]);
+    expect(query("execution-sheet-free-series-row")).toBeNull();
+    expect(query("execution-sheet-free-load-row")).toBeNull();
+    fireEvent.press(get("execution-sheet-add-series"));
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d+$/u, hidden)).toHaveLength(3);
+  });
+});

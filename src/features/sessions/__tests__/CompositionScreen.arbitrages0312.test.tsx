@@ -236,11 +236,12 @@ describe("D-642 — exercice déplié en place (Hermann, 03/12/2026 : « Oui, d�
     });
     const panel = screen.getByTestId("composition-inline-parameters-r1", hidden);
     expect(within(panel).getByTestId("execution-sheet-inline", hidden)).toBeTruthy();
-    // Écart 2 (03/12/2026, Figma 13547:24251) : séries identiques en tableau d'une ligne (Séries, Répétitions, Charge, Pause).
-    const table = within(panel).getByTestId("execution-sheet-uniform-table", hidden);
-    expect(within(table).getByText("Pause", hidden)).toBeTruthy();
-    expect(within(table).getByTestId("execution-sheet-uniform-count-input", hidden)).toBeTruthy();
-    expect(within(table).getByTestId("execution-sheet-target-input", hidden)).toBeTruthy();
+    // [Écart 2 (03/12/2026, Figma 13547:24251) : séries identiques en tableau d'une ligne — remplacé le 23/12/2026 (Figma 15249:27521) :]
+    // cadres Séries | Répétitions et Charge | Pause.
+    const seriesRow = within(panel).getByTestId("execution-sheet-free-series-row", hidden);
+    expect(within(seriesRow).getByTestId("execution-sheet-uniform-count-input", hidden)).toBeTruthy();
+    expect(within(seriesRow).getByTestId("execution-sheet-target-input", hidden)).toBeTruthy();
+    expect(within(within(panel).getByTestId("execution-sheet-free-load-row", hidden)).getByText("Pause", hidden)).toBeTruthy();
     expect(within(panel).queryByTestId("execution-sheet-row-target", hidden)).toBeNull();
     expect(screen.queryByTestId("execution-sheet-modal", hidden)).toBeNull();
     expect(screen.queryByTestId("execution-sheet-validate", hidden)).toBeNull();

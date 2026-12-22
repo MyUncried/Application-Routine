@@ -224,6 +224,12 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     advancedParameters: "Other settings",
     advancedSummarySides: "Each side",
     addSeries: "+ Add a set",
+    freeDrawer: {
+      sidesTitle: "Both sides?",
+      customizeSeries: "+ Customize each set",
+      groupSeries: "Group the sets",
+      beep: "Cadence beep",
+    },
     showAdvancedParameters: "Show other settings",
     hideAdvancedParameters: "Hide other settings",
     sideModeChoices: { WITH: "With", WITHOUT: "Without" },

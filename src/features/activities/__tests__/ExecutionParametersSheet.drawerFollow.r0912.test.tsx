@@ -44,19 +44,17 @@ describe("r0912 — suivi des ancêtres du tiroir avancé", () => {
     jest.useRealTimers();
   });
 
-  it("surface et corps partagent un garde stable, armé dès le clic et sans retirer leur transition", () => {
+  // [« Paramètres avancés » : garde armé dès le clic sur « Afficher les autres paramètres » — remplacé le 23/12/2026 : le tiroir de
+  // l'exercice libre (Figma 15249:27521) n'a plus de ligne repliable, la carte des deux côtés et le Bip de cadence sont toujours affichés.]
+  it("surface et corps partagent un garde stable, sans retirer leur transition", () => {
     renderSheet();
     const guard = surface().props.followDrawer;
     expect(guard).toBeDefined();
     expect(body().props.followDrawer).toBe(guard);
     expect(guard.value).toBe(false);
     expect(body().props.transition).toBe(true);
-    fireEvent.press(screen.getByRole("button", { name: "Afficher les autres paramètres" }));
-    expect(guard.value).toBe(true);
-    expect(surface().props.followDrawer).toBe(guard);
-    expect(body().props.followDrawer).toBe(guard);
-    expect(body().props.transition).toBe(true);
-    expect(screen.getByTestId("execution-sheet-advanced-drawer")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Afficher les autres paramètres" })).toBeNull();
+    expect(screen.getByTestId("execution-sheet-frame-sides")).toBeTruthy();
   });
 
   // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : ligne posée ouverte avec la carte, dans un tiroir sous un séparateur
