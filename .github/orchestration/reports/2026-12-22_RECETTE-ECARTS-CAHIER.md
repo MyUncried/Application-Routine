@@ -56,3 +56,17 @@ Points 203, 204, 208 et 209 en v2 dans le cahier.
 ## Commit final et état Git
 Correctifs `24e022ded` (203) et `4b7c04297` (204, 208, 209) ; rapport d'état `966c90205` ; rapport final : commit suivant.
 Branche poussée.
+
+## Complément du 22/12/2026 — analyse de la vidéo du point 209 (ScreenRecording 10:35:52, 37 s)
+Analyse seule, aucun fichier applicatif modifié.
+- Tentatives 1 (0–9 s) et 2 (15–22 s) : Rattacher validé, la feuille se referme, croix touchée aussitôt : retour au catalogue
+  Programmes, rien de figé. La page « Nouveau programme » réapparaît environ 2 s plus tard (réouverture par Hermann supposée, non
+  démontrée).
+- Tentative 3 (28–37 s) : la croix n'est pas touchée. Au premier toucher d'une case dans la feuille Rattacher (≈ 30,8 s), l'écran du
+  programme disparaît d'un coup derrière la feuille (en-tête « Nouveau programme » visible au-dessus). Après « Rattacher 3 routines »,
+  la feuille se ferme sur la page « Nouveau programme » avec le « + » de l'écran du programme : état figé du 209.
+- Disparition instantanée (pas de fondu de 600 ms) : compatible avec un écran du programme remonté (opacité initiale 0, carte non
+  présentable sous la feuille) ou retiré par iOS sous la feuille ; cause non démontrée.
+- Journal Metro : aucune erreur JavaScript.
+- Conclusion : le correctif de la croix (4b7c04297) se comporte comme attendu dans les deux cas filmés ; la tentative 3 est un autre
+  défaut, non corrigé. Questions posées à Hermann (réouverture de « Nouveau programme » ; autre toucher que les cases).
