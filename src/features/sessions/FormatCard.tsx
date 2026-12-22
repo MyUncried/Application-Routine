@@ -526,7 +526,8 @@ function CompactMovements({
           </View>
         ))}
       </View>
-      <Text style={styles.compactText} testID={`${testID}-names`}>
+      {/* Hermann, 22/12/2026 : « n'utiliser que trois lignes maximum pour les noms des mouvements ». [Lignes sans limite — remplacé.] */}
+      <Text style={styles.compactText} numberOfLines={3} testID={`${testID}-names`}>
         {compact.shown.map((movement) => movement.name).join(" • ")}
       </Text>
     </View>

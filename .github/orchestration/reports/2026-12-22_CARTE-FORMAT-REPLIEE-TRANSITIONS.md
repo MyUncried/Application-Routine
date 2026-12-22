@@ -50,6 +50,8 @@ Preuve PRESERVE : diff limité à `FormatCard.tsx`, `SettingsSurface.tsx`, `Comp
 - Classe B : spec §2 (« Carte compacte ») complétée ; Hermann l'ayant écrite en parallèle (`3588eab1a`, `b5bdfc07d`, `03df14101`), sa formulation est retenue à la fusion. Présentation : aucune ligne de cahier.
 - Tests : `FormatCard.d713` 22/22, `formatsRail0720` 7/7, `tsc` propre.
 
+- « n'utiliser que trois lignes maximum pour les noms des mouvements » : `numberOfLines={3}` (fin coupée par « … » au-delà) ; spec §2 complétée (classe B).
+
 ## Hypothèses non démontrées / vérifications sur iPhone (Routine BMAD)
 
 - Rendu des transitions (seconde partie qui remonte, puis mouvements qui descendent ; repli des deux puis réapparition) : non vu à l'écran.
