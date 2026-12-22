@@ -37,3 +37,4 @@
 - 22/12/2026 : For time, carte « Exécution des deux côtés ? » : sans pause (Alterné), les deux options occupent toute la largeur de la bande (Figma + spec §4).
 - 22/12/2026 : Cadence en ligne fine pleine largeur (38) en bas du tiroir, sur tous les formats ; Charge reste seul à gauche sur Death by, Progression et À l'échec (Figma + spec §4).
 - 22/12/2026 : « Bip de cadence » et Pause sans contrôle segmenté (trait ou valeur sur le stepper, raccourcis au clavier) ; pastilles de la Pause retirées du cadre (Figma + spec §4).
+- 22/12/2026 : Charge sans segmenté Sans | Avec (stepper seul, Égaliser en état de la valeur), aligné sur Pause et Pause entre les séries ; 10 écrans (Figma + spec §4).
