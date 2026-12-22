@@ -35,3 +35,4 @@
 - 22/12/2026 : carte « Exécution des deux côtés ? » (hauteur d'un cadre, 76) étendue à Tabata, Death by, Progression, À l'échec, Renforcement, Superset (×2), For time et Exercice libre (×2) ; anciens cadres Par côté et Pause entre les côtés retirés ; Cadence en bas à droite ; spec §4 réécrite (Figma + spec).
 - 22/12/2026 : carte « Exécution des deux côtés ? » : cadre de l'option sélectionnée à 76 de haut (hauteur d'un cadre Charge), carte de 114 ; reprise sur les 10 écrans (Figma + spec §4).
 - 22/12/2026 : For time, carte « Exécution des deux côtés ? » : sans pause (Alterné), les deux options occupent toute la largeur de la bande (Figma + spec §4).
+- 22/12/2026 : Cadence en ligne fine pleine largeur (38) en bas du tiroir, sur tous les formats ; Charge reste seul à gauche sur Death by, Progression et À l'échec (Figma + spec §4).

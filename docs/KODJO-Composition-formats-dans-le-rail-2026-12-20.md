@@ -31,13 +31,13 @@ Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18
 
 | Format | Ligne 1 | Ligne 2 |
 |---|---|---|
-| Tabata, 30/30, HIIT | Résultat mesuré pleine largeur (première ligne), puis Charge · Intervalle · Pause (Global \| Personnaliser) | Carte « Exécution des deux côtés ? » | Cadence (en bas à droite) |
-| Death by | Départ · ± / tour | Carte « Exécution des deux côtés ? » | Charge · Cadence |
-| Superset (tours identiques ou variables) | Objectif · « + Personnaliser chaque tour » (tours identiques) | Charge · Pause, puis carte « Exécution des deux côtés ? » | Cadence (en bas à droite) |
-| Renforcement | Séries · Objectif | Charge · Pause entre les séries, puis carte « Exécution des deux côtés ? » | Cadence (en bas à droite) |
-| Progression, À l'échec | Séries · Pause entre les séries | Carte « Exécution des deux côtés ? » | Charge · Cadence |
-| For time | Charge · Pause | Carte « Exécution des deux côtés ? » (sans pause entre les côtés) | Cadence (en bas à droite) |
-| Exercice libre (séries identiques ou variables) | Charge · Pause | Carte « Exécution des deux côtés ? » (pleine largeur du tiroir) | Cadence (en bas à droite) |
+| Tabata, 30/30, HIIT | Résultat mesuré pleine largeur (première ligne), puis Charge · Intervalle · Pause (Global \| Personnaliser) | Carte « Exécution des deux côtés ? » | Cadence (ligne en bas) |
+| Death by | Départ · ± / tour | Carte « Exécution des deux côtés ? » | Charge, puis Cadence (ligne en bas) |
+| Superset (tours identiques ou variables) | Objectif · « + Personnaliser chaque tour » (tours identiques) | Charge · Pause, puis carte « Exécution des deux côtés ? » | Cadence (ligne en bas) |
+| Renforcement | Séries · Objectif | Charge · Pause entre les séries, puis carte « Exécution des deux côtés ? » | Cadence (ligne en bas) |
+| Progression, À l'échec | Séries · Pause entre les séries | Carte « Exécution des deux côtés ? » | Charge, puis Cadence (ligne en bas) |
+| For time | Charge · Pause | Carte « Exécution des deux côtés ? » (sans pause entre les côtés) | Cadence (ligne en bas) |
+| Exercice libre (séries identiques ou variables) | Charge · Pause | Carte « Exécution des deux côtés ? » (pleine largeur du tiroir) | Cadence (ligne en bas) |
 
 **Carte « Mouvements exécutés »** (Hermann, 22/12/2026) : pleine largeur ; libellé au-dessus, aligné à gauche ; **une colonne par option**, côte à côte (deux, ou trois au Death by), l'option choisie à droite, chaque colonne avec un pictogramme de l'ordre d'exécution au-dessus du libellé (En alternance : A B A B ; À la suite : A A B B ; Dans chaque intervalle : deux colonnes A sur B). « Récupération entre les mouvements » n'a plus de cadre propre : sa ligne (libellé et valeur) apparaît dans la même carte, sous les options, seulement quand « À la suite » est choisi. Le Death by perd ainsi son cadre de récupération de la ligne 1 (case libre).
 
@@ -47,11 +47,11 @@ La « Pause entre les séries » du Renforcement n'existe qu'au niveau du mouvem
 
 ## 4. Paramètres d'un mouvement : tiroir
 
-Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-dessus des cadres, sauf Tabata, 30/30 et HIIT (durée imposée). Ordre fixe : les segments ne sont pas réordonnés selon l'option choisie (Hermann, 21/12/2026 : « Non » à la question « réordonner pour que l'option choisie soit toujours à droite ? ») ; l'ordre « Distance | Répétitions | Durée » de l'écran Figma de l'exercice libre n'est pas suivi. Cadres de 152 × 76 sur deux colonnes ; **la carte « Exécution des deux côtés ? » (pleine largeur ; le cadre de l'option sélectionnée a la hauteur d'un cadre Charge, 76) remplace les anciens cadres « Par côté » et « Pause entre les côtés » dans tous les formats ; Cadence toujours en bas à droite.**
+Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-dessus des cadres, sauf Tabata, 30/30 et HIIT (durée imposée). Ordre fixe : les segments ne sont pas réordonnés selon l'option choisie (Hermann, 21/12/2026 : « Non » à la question « réordonner pour que l'option choisie soit toujours à droite ? ») ; l'ordre « Distance | Répétitions | Durée » de l'écran Figma de l'exercice libre n'est pas suivi. Cadres de 152 × 76 sur deux colonnes ; **la carte « Exécution des deux côtés ? » (pleine largeur ; le cadre de l'option sélectionnée a la hauteur d'un cadre Charge, 76) remplace les anciens cadres « Par côté » et « Pause entre les côtés » dans tous les formats ; Cadence en ligne fine pleine largeur (cadre de 38 de haut : libellé, Sans | Bip, stepper), toujours tout en bas.**
 
 | Format | Rangée 1 | Rangée 2 | Rangée 3 |
 |---|---|---|---|
-| Tabata, 30/30, HIIT | Résultat mesuré pleine largeur (première ligne), puis Charge · Intervalle · Pause (Global \| Personnaliser) | Carte « Exécution des deux côtés ? » pleine largeur (Non \| Oui ; si Oui : Par côté \| Alterné, et Pause entre les côtés avec Par côté) | Cadence (en bas à droite) |
+| Tabata, 30/30, HIIT | Résultat mesuré pleine largeur (première ligne), puis Charge · Intervalle · Pause (Global \| Personnaliser) | Carte « Exécution des deux côtés ? » pleine largeur (Non \| Oui ; si Oui : Par côté \| Alterné, et Pause entre les côtés avec Par côté) | Cadence (ligne en bas) |
 | Death by | Départ · ± / tour | Charge · Par côté | Pause entre les côtés · Cadence |
 | Superset | Objectif · « + Personnaliser chaque tour » | Charge · Par côté | Pause entre les côtés, puis Pause · Cadence |
 | Renforcement | Séries · Objectif | Charge · Par côté | Pause entre les côtés, puis Pause entre les séries · Cadence |
