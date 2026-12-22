@@ -38,6 +38,8 @@ Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18
 | For time, AMRAP, EMOM | paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun », Mouvements exécutés) dans le même gabarit | |
 | AMRAP | Durée (imposée, saisie au clavier, même position que le Temps limite du For time) ; pas de nombre de tours : la case de gauche reste libre | Mouvements exécutés · Récupération entre les mouvements |
 
+**Carte « Mouvements exécutés »** (Hermann, 22/12/2026) : pleine largeur, libellé sur deux lignes aligné à gauche ; les options sont empilées en colonne (seule disposition qui tient à trois options), l'option choisie en bas, chacune avec un pictogramme de l'ordre d'exécution (En alternance : A B A B ; À la suite : A A B B ; Dans chaque intervalle : deux colonnes A sur B). « Récupération entre les mouvements » n'a plus de cadre propre : sa ligne (libellé et valeur) apparaît dans la même carte, sous les options, seulement quand « À la suite » est choisi. Le Death by perd ainsi son cadre de récupération de la ligne 1 (case libre).
+
 La « Pause entre les séries » du Renforcement n'existe qu'au niveau du mouvement. La « Récupération entre les mouvements » n'a d'effet qu'en « À la suite ».
 
 ## 4. Paramètres d'un mouvement : tiroir
@@ -64,7 +66,7 @@ La récupération après un exercice, un format ou un circuit quitte les paramè
 
 ## 6. À clarifier
 
-- [Affichage de « Récupération entre les mouvements » quand « Mouvements exécutés » n'est pas « À la suite » : grisée ou masquée — tranché le 21/12/2026, Hermann : « Cette récupération n'est valable que dans l'option « à la suite », sinon elle est grisée » : **grisée**.]
+- [Affichage de « Récupération entre les mouvements » quand « Mouvements exécutés » n'est pas « À la suite » : grisée ou masquée — tranché le 21/12/2026, Hermann : « Cette récupération n'est valable que dans l'option « à la suite », sinon elle est grisée » : **grisée**. [Remplacé le 22/12/2026 : la ligne n'apparaît que quand « À la suite » est choisi, dans la carte « Mouvements exécutés » (§3).]]
 
 ## 7. Hors périmètre
 
