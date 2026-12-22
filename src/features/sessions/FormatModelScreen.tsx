@@ -133,7 +133,7 @@ import {
 } from "@/features/sessions/FormatTables";
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
-import { CardRailXContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, FormatMovementsShownContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, ZoneLabelContext, type BlockRow, type RowKit, type SeriesAccess, type ZoneLabel } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
@@ -618,7 +618,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-720 §2 : tiroir global du format déplié en place (même tiroir que la carte, `useCircuitCardsReveal`).
   const globalDrawerOpen = inline === undefined || inline.globalOpen !== false;
   const globalDrawer = useCircuitCardsReveal(!globalDrawerOpen, 0, 0, true, undefined, true);
-  const movementsShown = inline === undefined || inline.movementsOpen !== false;
+  // Spec §2 révisée le 22/12/2026 : dans la carte de format, les mouvements suivent l'enchaînement de la carte (la seconde partie de la
+  // carte compacte se replie d'abord). [`inline.movementsOpen` seul — remplacé dans la carte.]
+  const cardMovementsShown = useContext(FormatMovementsShownContext);
+  const movementsShown = inline === undefined || (cardMovementsShown ?? inline.movementsOpen) !== false;
   const movementsDrawer = useCircuitCardsReveal(!movementsShown, 0, 0, true, undefined, true);
   // D-720 : bord gauche du rail de la séance depuis le bord intérieur de la carte (le contenu déplié en part).
   const inlineRailX = useContext(CardRailXContext);

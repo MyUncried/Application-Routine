@@ -88,9 +88,9 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       settings: "Format settings",
       settingsOpenHint: "Opens the format's global parameters",
       settingsCloseHint: "Closes the format's global parameters",
-      moreMovements: "+{count} movements",
-      moreMovementsOne: "+1 movement",
       morePhotos: "+{count}",
+      chipBuyIn: "Buy-in",
+      chipBuyOut: "Buy-out",
     },
     // D-642 (Hermann, 03/12/2026): exercise card expanded in place.
     inlineParameters: {

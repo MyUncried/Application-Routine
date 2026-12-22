@@ -17,3 +17,8 @@
 ## Mise à jour du 22/12/2026
 Écran Figma « Format AMRAP — paramètres globaux (tiroir) » dessiné ; écrans des formats réorganisés en trois rangées sans chevauchement (rail, For time, autres formats). Spec §3 et §10 mises à jour. Aucun test applicable (documentation et Figma). Vérification sur appareil : non applicable.
 - 22/12/2026 : gestes de la carte de format dissociés (appui sur la carte = mouvements ; bouton Réglages = tiroir global, état foncé ton sur ton) ; spec §2 et prompt mis à jour ; écrans Figma des tiroirs ouverts mis à jour. Aucun test applicable.
+- 22/12/2026 : carte « Mouvements exécutés » pleine largeur, options en colonne, récupération intégrée (For time, AMRAP, Death by, Tabata, Progression, Renforcement, À l’échec) ; spec §3 et §6, prompt. Aucun test applicable.
+- 22/12/2026 : modale des dates du programme, thème de couleurs (la ligne monte, la liste s'affiche entière, la ligne redescend à la sélection) : spec Programme-catalogue-creation-configuration + prompt Claude Code.
+- 22/12/2026 : carte compacte (bas coloré, photos 44 px à gauche), bouton Réglages actif sur le signe seul, transitions de pliage en tiroirs : Figma, spec §2, prompt Claude Code.
+- 22/12/2026 : carte compacte révisée (deux fonds, pastilles Buy-in/tours/Buy-out, 3 photos max avec +n en surimpression, boucle prioritaire) : Figma, spec §2, prompt.
+- 22/12/2026 : carte compacte, pastille du mode d'exécution quand la place le permet (AMRAP, Tabata) : Figma, spec §2, prompt.

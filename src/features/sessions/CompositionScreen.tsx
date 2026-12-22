@@ -272,7 +272,7 @@ import {
 import { CompositionChronology } from "@/features/sessions/CompositionChronology";
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
 import { CircuitFormatTimeline, movementShade } from "@/features/sessions/FormatTimelineFrame";
-import { FormatCard, FormatCarrierSettingRow, formatCardChips, formatCardSummary } from "@/features/sessions/FormatCard";
+import { FormatCard, FormatCarrierSettingRow, formatCardChips, formatCardCompact, formatCardExecutionChip, formatCardSummary } from "@/features/sessions/FormatCard";
 import { ExerciseSeriesStrip } from "@/features/sessions/ExerciseSeriesStrip";
 import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { FormatModelDraftProvider } from "@/features/sessions/FormatModelDraftContext";
@@ -2978,9 +2978,19 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * et ouvre » ; « dépliée par la carte : tiroir global fermé » — remplacés.]
    */
   const [inlineFormatSettings, setInlineFormatSettings] = useState<readonly string[]>([]);
-  const toggleInlineFormat = useCallback((circuitId: string) => {
-    setInlineFormats((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
-  }, []);
+  // Spec §2 révisée le 22/12/2026 (« Quand les paramètres globaux et les mouvements sont tous deux déployés, un appui sur la carte replie
+  // les deux simultanément en tiroir ») : mouvements et tiroir global ouverts, l'appui sur la carte replie les deux.
+  const toggleInlineFormat = useCallback(
+    (circuitId: string) => {
+      if (inlineFormats.includes(circuitId) && inlineFormatSettings.includes(circuitId)) {
+        setInlineFormats((current) => current.filter((id) => id !== circuitId));
+        setInlineFormatSettings((current) => current.filter((id) => id !== circuitId));
+        return;
+      }
+      setInlineFormats((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
+    },
+    [inlineFormats, inlineFormatSettings],
+  );
   /** Réponse A de Hermann (04/12/2026) : carte saisie pour un déplacement — repliée entièrement (mouvements et tiroir global). */
   const foldInlineFormat = useCallback((circuitId: string) => {
     setInlineFormats((current) => current.filter((id) => id !== circuitId));
@@ -10080,11 +10090,12 @@ function LayoutNestedFormatCard({
           title={card.name ?? circuitDisplayTitle(card) ?? formatModelName(model, card.exercises.length)}
           summary={formatCardSummary(model, card)}
           chips={formatCardChips(model, card)}
+          executionChip={formatCardExecutionChip(model, card)}
           duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit: card }])}
           {...setting}
           settings={{ open: context.formatSettingsOpen(card.id), onPress: () => context.onToggleFormatSettings(card.id) }}
           expanded={context.formatMovementsOpen(card.id)}
-          compact={card.exercises.map((exercise) => ({ name: exercise.name, media: firstMediaPreviewSource(exercise.media) }))}
+          compact={formatCardCompact(card)}
           onPress={() => {
             if (actions.revealedId === card.id) actions.onReveal(null);
             else context.onToggleFormat(card.id);
@@ -10767,6 +10778,7 @@ function LayoutCircuitBlock({
             title={circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length)}
             summary={formatCardSummary(formatModel, circuit)}
             chips={formatCardChips(formatModel, circuit)}
+            executionChip={formatCardExecutionChip(formatModel, circuit)}
             duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit }])}
             settings={{ open: context.formatSettingsOpen(circuit.id), onPress: () => context.onToggleFormatSettings(circuit.id) }}
             // Écart 4 (03/12/2026, Figma `13531:24258`, `13677:24309`) : réglage de durée du format porteur, modifiable sur la carte
@@ -10787,7 +10799,7 @@ function LayoutCircuitBlock({
               };
             })()}
             expanded={context.formatMovementsOpen(circuit.id)}
-            compact={circuit.exercises.map((exercise) => ({ name: exercise.name, media: firstMediaPreviewSource(exercise.media) }))}
+            compact={formatCardCompact(circuit)}
             onPress={() => {
               if (context.circuitActions.revealedId === circuit.id) context.circuitActions.onReveal(null);
               else context.onToggleFormat(circuit.id);

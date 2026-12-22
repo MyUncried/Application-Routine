@@ -20,6 +20,9 @@ function twoLineDuration(text: string): boolean {
  * Spec §2 du 22/12/2026 (« Deux gestes indépendants […] La surface Réglages a deux états : clair (tiroir fermé) et foncé, ton sur ton […]
  * quand le tiroir est ouvert. La durée n'est jamais en bleu ») : fond `settingsOpen` tiroir ouvert, que la carte soit dépliée ou non ;
  * durée noire dans les deux états. [`expanded && open` (tiroir compté ouvert seulement carte dépliée) — remplacé.]
+ * Spec §2 révisée le 22/12/2026 (« seul le signe Réglages (le petit cadre à gauche) passe en teinte plus foncée de la couleur du format,
+ * signe en blanc ; la surface autour du signe et de la durée reste claire ») : actif, le cadre du signe prend `settingsOpen` et le signe
+ * est blanc ; la surface garde `tint`. [Toute la surface en `settingsOpen` tiroir ouvert — remplacé.]
  */
 export function SettingsSurface({
   model,
@@ -39,8 +42,8 @@ export function SettingsSurface({
   const twoLines = twoLineDuration(text);
   const content = (
     <>
-      <View style={[styles.settingsSign, { backgroundColor: tint.params }]}>
-        <KodjoIcon name="guidance-sound-light" size={16} tintColor={tint.dark} testID={`${testID}-settings-sign`} />
+      <View style={[styles.settingsSign, { backgroundColor: open ? tint.settingsOpen : tint.params }]} testID={`${testID}-settings-frame`}>
+        <KodjoIcon name="guidance-sound-light" size={16} tintColor={open ? "#FFFFFF" : tint.dark} testID={`${testID}-settings-sign`} />
       </View>
       <Text style={[styles.surfaceDuration, twoLines ? styles.surfaceDurationTwoLines : null]} numberOfLines={twoLines ? 2 : 1} testID={`${testID}-duration`}>
         {twoLines ? text.replace(" ", "\n") : text}
@@ -62,7 +65,7 @@ export function SettingsSurface({
       accessibilityLabel={`${t.settings}, ${text}`}
       accessibilityHint={open ? t.settingsCloseHint : t.settingsOpenHint}
       accessibilityState={{ expanded: open }}
-      style={[styles.settingsSurface, { backgroundColor: open ? tint.settingsOpen : tint.tint }]}
+      style={[styles.settingsSurface, { backgroundColor: tint.tint }]}
       testID={`${testID}-settings`}
     >
       {content}

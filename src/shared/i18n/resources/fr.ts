@@ -946,10 +946,11 @@ export const fr = {
         settings: "Réglages du format",
         settingsOpenHint: "Ouvre les paramètres globaux du format",
         settingsCloseHint: "Ferme les paramètres globaux du format",
-        // Spec D-720 §2 (22/12/2026) : carte compacte (mouvements repliés) — liste des mouvements, « +n » au-delà de trois.
-        moreMovements: "+{count} mouvements",
-        moreMovementsOne: "+1 mouvement",
+        // Spec D-720 §2 (22/12/2026) : carte compacte (mouvements repliés) — « +n » sur la dernière photo au-delà de trois ; pastilles
+        // « Buy-in », « N tours », « Buy-out ». [« +n mouvements » dans la liste des noms — remplacé (spec §2, 22/12 après-midi).]
         morePhotos: "+{count}",
+        chipBuyIn: "Buy-in",
+        chipBuyOut: "Buy-out",
       },
       // D-642 (DSF §5 ; Hermann, 03/12/2026, « Oui, dépliage en place ») : carte d'exercice dépliée dans la liste.
       inlineParameters: {
