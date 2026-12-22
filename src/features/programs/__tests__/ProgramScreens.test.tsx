@@ -1549,6 +1549,14 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     // Contenu revenu court : le haut retrouve sa position.
     fireEvent(screen.getByTestId("program-structure-popover-scroll"), "contentSizeChange", 360, 300);
     expect(layer().paddingTop).toBe(210);
+    // Recette du 22/12/2026 : l'en-tête photo (fixe, hors défilement) compte — un contenu qui tient seul sous le haut, à 50 près, fait
+    // remonter la carte de la hauteur de l'en-tête moins 50 (80 − 50) ; elle s'agrandit au lieu de défiler.
+    // Limite basse lue sur la carte : hauteur maximale sous le haut fixe = écran − haut − marge.
+    const clearance = height - 210 - (StyleSheet.flatten(screen.getByTestId("program-structure-popover-panel").props.style) as { maxHeight: number }).maxHeight;
+    fireEvent(screen.getByTestId("program-structure-popover-scroll"), "contentSizeChange", 360, height - 210 - clearance - 16 - 50);
+    expect(layer().paddingTop).toBe(210);
+    fireEvent(screen.getByTestId("program-structure-popover-fixed-header"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 80 } } });
+    expect(layer().paddingTop).toBe(210 - 30);
   });
 
   it("D-702 : plusieurs repos — le second (ajouté) est un repos unique au premier jour libre ; un seul déplié ; phrase « avec 2 repos » ; supprimé d'un glisser, sans confirmation", async () => {
