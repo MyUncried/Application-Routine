@@ -69,3 +69,10 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque 
 - Accès direct depuis la ligne « Paliers » de la carte de la routine (PROG 18) : hors lot 6, après la revue de la présentation de la routine ; pas de tiroir.
 - Créneaux : planification du palier en vigueur à leur date ; recalcul au passage quand la date du passage n'est pas connue d'avance.
 - Figma : PROG 14 (13973:25338), PROG 14c Cycles avec allègement (15491:28371).
+
+## Complément — date de fin fixe (22/12/2026, D-703)
+
+- En fin fixe, aucun geste sur les phases ne déplace la date de fin ; pour la changer, désactiver « Date de fin fixe ».
+- Allonger ou ajouter une phase : « Raccourcir <phase suivante> » ou « Avancer le début du programme ». Raccourcir une phase : « Allonger <phase suivante> » (précédente pour la dernière) ou « Retarder le début du programme ». Supprimer : « Allonger <précédente> », « Allonger <suivante> » ou « Retarder le début du programme ».
+- Le début ne bouge que si le programme n'a pas commencé (début futur, aucune séance réalisée) ; en hebdomadaire, par semaines entières.
+- Un seul choix possible : appliqué sans feuille ; aucun : alerte « La date de fin est fixe. Désactivez « Date de fin fixe » pour allonger le programme. »
