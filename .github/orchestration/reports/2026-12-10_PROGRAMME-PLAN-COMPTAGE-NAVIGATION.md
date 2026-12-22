@@ -234,3 +234,4 @@ Communiqués dans le compte rendu de livraison.
 - 22/12/2026 — D-702 : repos inséré, durée en multiples de la période (classe B).
 - 22/12/2026 — D-702 : ordre des lignes de la modale Repos (Placement en premier) ; DSF complété (classe B).
 - 22/12/2026 — D-702 : Durée du programme repos insérés compris, ligne « dont N de repos » ; P1 du 11/12 annoté (classe B).
+- 22/12/2026 — D-702 : durée d'un repos liée à la fréquence (intégré) ou libre (inséré, semaine en hebdomadaire) ; D-690 annoté (classe B).
