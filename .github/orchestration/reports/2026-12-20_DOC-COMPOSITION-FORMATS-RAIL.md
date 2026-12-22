@@ -19,3 +19,4 @@
 - 22/12/2026 : gestes de la carte de format dissociés (appui sur la carte = mouvements ; bouton Réglages = tiroir global, état foncé ton sur ton) ; spec §2 et prompt mis à jour ; écrans Figma des tiroirs ouverts mis à jour. Aucun test applicable.
 - 22/12/2026 : carte « Mouvements exécutés » pleine largeur, options en colonne, récupération intégrée (For time, AMRAP, Death by, Tabata, Progression, Renforcement, À l’échec) ; spec §3 et §6, prompt. Aucun test applicable.
 - 22/12/2026 : modale des dates du programme, thème de couleurs (la ligne monte, la liste s'affiche entière, la ligne redescend à la sélection) : spec Programme-catalogue-creation-configuration + prompt Claude Code.
+- 22/12/2026 : carte compacte (bas coloré, photos 44 px à gauche), bouton Réglages actif sur le signe seul, transitions de pliage en tiroirs : Figma, spec §2, prompt Claude Code.
