@@ -47,3 +47,4 @@
 - 22/12/2026 : « Mouvements exécutés » rétablie à sa géométrie d'origine (8 écrans) ; règle de marges de 14 retirée de la spec §4.
 - 22/12/2026 : marges de 6 de chaque côté du contrôle Mode (Distance | Répétitions | Durée) dans le cadre Mode et Résultat mesuré, Exercice libre (2 écrans, Figma + spec §4).
 - 22/12/2026 : cadre « Pause entre les côtés » élargi et aligné à gauche sur le cadre de droite de la ligne au-dessus (9 écrans, Figma + spec §4).
+- 22/12/2026 : ligne « Phases du mouvement » placée dans un cadre blanc pleine largeur, Exercice libre (2 écrans, Figma + spec §4).
