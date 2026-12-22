@@ -837,6 +837,69 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect((await programs.getProgram(program.id))!.phaseTheme).toBe("OCEAN");
   });
 
+  // Hermann, 22/12/2026 (« Modale des dates — ligne Thème de couleurs », PROG 13e) : la ligne monte en haut de la carte, la liste entière
+  // dessous ; elle redescend à sa place à la sélection d'un thème ou à un nouvel appui. Une suite verte ne valide pas le rendu.
+  it("thème de couleurs : à l'ouverture, défilement animé jusqu'à la ligne ; retour à la position d'origine à la sélection et au nouvel appui", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    try {
+      const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+      render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+      await flush();
+      openPeriod("program-start-date");
+      // Carte plus haute que la zone visible (600) : contenu de 1100, défilé de 40 ; ligne du thème à 700 dans la carte, carte à 8.
+      const scroll = screen.getByTestId("program-period-popover-scroll");
+      fireEvent(scroll, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 600 } } });
+      fireEvent(scroll, "contentSizeChange", 360, 1100);
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 360, height: 1100 }, layoutMeasurement: { width: 360, height: 600 } } });
+      fireEvent(screen.getByTestId("program-period"), "layout", { nativeEvent: { layout: { x: 0, y: 8, width: 360, height: 1092 } } });
+      const row = screen.getByTestId("program-period-theme");
+      fireEvent(row, "layout", { nativeEvent: { layout: { x: 0, y: 700, width: 360, height: 44 } } });
+      scrollTo.mockClear();
+      jest.useFakeTimers();
+      // Ouverture : la ligne en haut (8 + 700), atteignable une fois la liste ouverte (1100 + liste − 600).
+      fireEvent.press(row);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 708, animated: true });
+      expect(screen.getByTestId("program-period-theme-drawer").props.accessibilityElementsHidden).toBe(false);
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
+      act(() => jest.runOnlyPendingTimers());
+      // Sélection d'un thème : la liste se referme, le contenu revient à sa position d'avant l'ouverture.
+      scrollTo.mockClear();
+      fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
+      expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 40, animated: true });
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 360, height: 1100 }, layoutMeasurement: { width: 360, height: 600 } } });
+      // Nouvel appui, liste ouverte : même fermeture.
+      fireEvent.press(row);
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
+      scrollTo.mockClear();
+      fireEvent.press(row);
+      expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 40, animated: true });
+    } finally {
+      scrollTo.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("thème de couleurs : carte entièrement visible — aucun défilement", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    try {
+      const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+      render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+      await flush();
+      openPeriod("program-start-date");
+      const scroll = screen.getByTestId("program-period-popover-scroll");
+      fireEvent(scroll, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 800 } } });
+      fireEvent(scroll, "contentSizeChange", 360, 380);
+      fireEvent(screen.getByTestId("program-period-theme"), "layout", { nativeEvent: { layout: { x: 0, y: 330, width: 360, height: 44 } } });
+      scrollTo.mockClear();
+      fireEvent.press(screen.getByTestId("program-period-theme"));
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
   it("Durée : roue native à deux colonnes, nombre et jours | semaines (D-633) ; l'unité convertit la valeur ; Fin recalculée", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-15" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
