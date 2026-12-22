@@ -46,7 +46,8 @@ Preuve PRESERVE : diff limité à `FormatCard.tsx`, `SettingsSurface.tsx`, `Comp
 - « décale les mini photos sur la gauche de manière à ce que la photo soit centrée sur le rail » : marge gauche de la seconde partie = axe du rail − 22 (arrondie au pixel) ; la première photo est centrée sur le rail.
 - « fait traverser la carte par le rail » : trait du rail (`RAIL_WIDTH`, `RAIL_COLOR`) de haut en bas de la seconde partie, à l'abscisse du rail qui sort de l'illustration, sous les photos.
 - « ajoute un trait horizontal qui relie les mini photos entre elles » : trait du rail du centre de la première photo au centre de la dernière, sous les photos (absent avec une seule photo).
-- Classe B : spec §2 (« Carte compacte ») complétée. Présentation : aucune ligne de cahier.
+- Espace entre les photos porté à 8 px (spec §2 de Hermann, `03df14101`).
+- Classe B : spec §2 (« Carte compacte ») complétée ; Hermann l'ayant écrite en parallèle (`3588eab1a`, `b5bdfc07d`, `03df14101`), sa formulation est retenue à la fusion. Présentation : aucune ligne de cahier.
 - Tests : `FormatCard.d713` 22/22, `formatsRail0720` 7/7, `tsc` propre.
 
 ## Hypothèses non démontrées / vérifications sur iPhone (Routine BMAD)

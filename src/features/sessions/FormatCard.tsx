@@ -638,7 +638,8 @@ const styles = StyleSheet.create({
     color: "#666B78",
   },
   compactRail: { position: "absolute", top: 0, bottom: 0, width: RAIL_WIDTH, backgroundColor: RAIL_COLOR },
-  compactPhotos: { flexDirection: "row", gap: spacing[4], alignSelf: "flex-start" },
+  // Spec §2 (Hermann, 22/12/2026) : « 8 px d'espace entre elles ». [Écart de 4 (Figma `15503:28285`) — remplacé.]
+  compactPhotos: { flexDirection: "row", gap: spacing[8], alignSelf: "flex-start" },
   compactLink: {
     position: "absolute",
     left: COMPACT_PHOTO / 2,
