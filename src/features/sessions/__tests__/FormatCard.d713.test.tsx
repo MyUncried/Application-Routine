@@ -7,7 +7,7 @@ import * as Reanimated from "react-native-reanimated";
 import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { FormatCard, formatCardChips, formatCardCompact, formatCardExecutionChip } from "@/features/sessions/FormatCard";
-import { FormatMovementsShownContext } from "@/features/sessions/CompositionSequence";
+import { FormatMovementsShownContext, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
 import { formatModelTint } from "@/features/sessions/FormatsWindow";
 
 /**
@@ -101,6 +101,25 @@ describe("FormatCard — carte compacte (spec D-720 §2 révisée le 22/12/2026)
     expect(formatCardCompact(circuit({ exercises })).hidden).toBe(2);
     const fewLoop = [movement("Buy-in", role(1)), movement("L1"), movement("L2"), movement("Buy-out", role(2))];
     expect(formatCardCompact(circuit({ exercises: fewLoop })).shown.map((item) => item.name)).toEqual(["Buy-in", "L1", "L2"]);
+  });
+
+  it("Hermann, 22/12 : première photo centrée sur le rail ; le rail traverse la seconde partie de haut en bas", () => {
+    render(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} compact={formatCardCompact(circuit({ exercises: [movement("A")] }))} />);
+    const rail = StyleSheet.flatten(screen.getByTestId("card-compact-rail").props.style) as { left: number; top: number; bottom: number; width: number };
+    expect([rail.top, rail.bottom, rail.width]).toEqual([0, 0, RAIL_WIDTH]);
+    // Même abscisse que le rail qui sort de l'illustration (`rail-out`, posé 4 plus loin dans la ligne).
+    const out = StyleSheet.flatten(screen.getByTestId("card-rail-out").props.style) as { left: number };
+    expect(rail.left).toBe(out.left + 4);
+    const zone = StyleSheet.flatten(screen.getByTestId("card-compact").props.style) as { paddingLeft: number };
+    expect(Math.abs(zone.paddingLeft + 22 - (rail.left + RAIL_WIDTH / 2))).toBeLessThanOrEqual(0.5);
+  });
+
+  it("Hermann, 22/12 : trait horizontal du rail reliant les photos (absent avec une seule photo)", () => {
+    const { rerender } = render(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} compact={formatCardCompact(circuit({ exercises: [movement("A")] }))} />);
+    expect(screen.queryByTestId("card-compact-link")).toBeNull();
+    rerender(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} compact={formatCardCompact(circuit({ exercises: [movement("A"), movement("B"), movement("C")] }))} />);
+    const link = StyleSheet.flatten(screen.getByTestId("card-compact-link").props.style) as { left: number; right: number; height: number };
+    expect([link.left, link.right, link.height]).toEqual([22, 22, RAIL_WIDTH]);
   });
 
   it("deux fonds : haut de la carte à la couleur du format, seconde partie plus claire (`params`)", () => {
