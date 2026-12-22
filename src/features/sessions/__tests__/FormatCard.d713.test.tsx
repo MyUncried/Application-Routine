@@ -7,7 +7,31 @@ import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { FormatCard, formatCardChips, formatCardCompact, formatCardExecutionChip } from "@/features/sessions/FormatCard";
 import { RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
-import { compactOverlapOpacity, compactZoneGeometry, revealOpacity } from "@/features/sessions/FormatCardMorph";
+import { advanceFor, compactOverlapOpacity, compactZoneGeometry, revealOpacity, zoneFactor } from "@/features/sessions/FormatCardMorph";
+
+// Le simulacre livré recrée chaque valeur partagée à chaque rendu ; la transition de la carte lit ses valeurs d'un rendu à l'autre (comme
+// sur l'appareil) : valeurs partagées persistantes pour ce fichier.
+jest.mock("react-native-reanimated", () => {
+  const actual = jest.requireActual<Record<string, unknown>>("react-native-reanimated/mock");
+  const { useRef } = jest.requireActual<typeof import("react")>("react");
+  return {
+    ...actual,
+    useSharedValue: (init: unknown) => {
+      const ref = useRef<{ value: unknown; get: () => unknown; set: (next: unknown) => void } | null>(null);
+      if (ref.current === null) {
+        const box = {
+          value: init,
+          get: () => box.value,
+          set: (next: unknown) => {
+            box.value = next;
+          },
+        };
+        ref.current = box;
+      }
+      return ref.current;
+    },
+  };
+});
 import { formatModelTint } from "@/features/sessions/FormatsWindow";
 
 /**
@@ -246,7 +270,7 @@ describe("FormatCard — transition de pliage, un seul mouvement (22/12/2026)", 
     expect(screen.getByTestId("card-compact-zone")).toBeTruthy();
     await release();
     expect(screen.queryByTestId("card-compact-zone")).toBeNull();
-    expect(flat("card-region-content").position).toBeUndefined();
+    expect(flat("card-region-content").position).toBe("relative");
     expect([flat("card-region").minHeight, flat("card-region").maxHeight]).toEqual([0, 100000]);
   });
 
@@ -279,6 +303,26 @@ describe("FormatCard — transition de pliage, un seul mouvement (22/12/2026)", 
     await release();
     expect(screen.queryByTestId("card-region")).toBeNull();
     expect(screen.getByTestId("card-compact")).toBeTruthy();
+  });
+
+  it("même courbe de sortie dans les deux sens, appliquée au temps ; fondus répartis sur le temps du mouvement", () => {
+    // Dépliage et repliement : après 10 % du temps, environ 30 % du chemin, dans les deux sens (sortie rapide puis douce).
+    expect(zoneFactor(0.1, 1, 0)).toBeCloseTo(0.304, 2);
+    expect(1 - zoneFactor(0.9, 0, 0)).toBeCloseTo(0.304, 2);
+    // Avancée linéaire dans le temps : la seconde partie s'estompe sur le premier tiers du DURÉE (100 ms sur 300), pas en 30 ms.
+    expect(compactOverlapOpacity(1 - 0.05)).toBeGreaterThan(0.8);
+    expect(compactOverlapOpacity(1 - 0.2)).toBeGreaterThan(0.35);
+    expect(compactOverlapOpacity(1 - 1 / 3)).toBeCloseTo(0);
+    // Repliement : la seconde partie apparaît sur le dernier tiers, symétrique.
+    expect(compactOverlapOpacity(2 / 3)).toBeCloseTo(0);
+    expect(compactOverlapOpacity(1)).toBe(1);
+  });
+
+  it("interruption sans saut : la reprise garde la hauteur courante dans le nouveau sens", () => {
+    for (const at of [0.1, 0.4, 0.8]) {
+      const shown = zoneFactor(at, 1, 0);
+      expect(zoneFactor(advanceFor(shown, 0, 0), 0, 0)).toBeCloseTo(shown, 4);
+    }
   });
 
   it("aucun saut de hauteur : la carte passe continûment de la hauteur compacte à celle de la liste", () => {
