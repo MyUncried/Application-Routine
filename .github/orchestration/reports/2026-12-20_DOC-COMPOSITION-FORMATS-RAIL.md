@@ -40,3 +40,4 @@
 - 22/12/2026 : Charge sans segmenté Sans | Avec (stepper seul, Égaliser en état de la valeur), aligné sur Pause et Pause entre les séries ; 10 écrans (Figma + spec §4).
 - 22/12/2026 : Exercice libre : lien « Personnaliser chaque série » sous Charge ; séries variables sans cadres Charge et Pause (Figma + spec §4).
 - 22/12/2026 : Exercice libre (×2) : Mode et Autre résultat mesuré sous un même cadre blanc, filet retiré (Figma + spec §4).
+- 22/12/2026 : liseré fin ton sur ton (1 px) sur tous les cadres blancs des 10 écrans de tiroir (Figma + spec §4).
