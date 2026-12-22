@@ -42,3 +42,4 @@
 - 22/12/2026 : Exercice libre (×2) : Mode et Autre résultat mesuré sous un même cadre blanc, filet retiré (Figma + spec §4).
 - 22/12/2026 : liseré fin ton sur ton (1 px) sur tous les cadres blancs des 10 écrans de tiroir (Figma + spec §4).
 - 22/12/2026 : marges de 14 à gauche et à droite autour des contrôles de « Mouvements exécutés » (8 écrans) et de « Exécution des deux côtés ? » (10 écrans) (Figma + spec §4).
+- 22/12/2026 : espacement de 14 entre les trois options de « Mouvements exécutés » (6 écrans, Figma + spec §4).
