@@ -265,8 +265,9 @@ describe("D-704 — carte de création", () => {
     await flush();
     expect(within(screen.getByTestId("program-format-header")).getByText("Cycles avec allègement")).toBeTruthy();
     expect(valueOf("program-format-cycles")).toContain("3");
-    expect(valueOf("program-format-load")).toContain("3 semaines");
-    expect(screen.getByText("Suivie d’une semaine allégée.")).toBeTruthy();
+    // 22/12/2026 : « Semaines de charge », nombre seul, « Puis 1 semaine allégée. ».
+    expect(valueOf("program-format-load")).toContain("Semaines de charge, 3");
+    expect(screen.getByText("Puis 1 semaine allégée.")).toBeTruthy();
     expect(valueOf("program-period-duration")).toContain("12 semaines");
     expect(screen.getByTestId("program-period-duration").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId("program-period-end").props.accessibilityState).toMatchObject({ disabled: true });
@@ -298,7 +299,7 @@ describe("D-704 — carte de création", () => {
     const pickers = () => within(screen.getByTestId("program-period-period-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker);
     act(() => pickers()[0]!.props.onSelectionChange("ROLLING"));
     act(() => pickers()[1]!.props.onSelectionChange(10));
-    expect(screen.getByText("Suivie d’une période allégée.")).toBeTruthy();
+    expect(screen.getByText("Puis 1 période allégée.")).toBeTruthy();
     expect(valueOf("program-format-load")).toContain("3");
     expect(valueOf("program-period-duration")).toContain("120 jours");
   });
@@ -473,10 +474,10 @@ describe("D-633 — carte des dates : suivi de la douleur et date de fin (Herman
     expect(summary!.program.painTracking).toBe(true);
   });
 
-  it("carte de création : « Date de fin », cadenas ouvert (fin libre) devant la date ; le toucher le ferme (fin fixe) ; la date reste modifiable ; plus de ligne « Date de fin fixe »", async () => {
+  it("carte de création : « Fin du programme » (22/12/2026), cadenas ouvert (fin libre) devant la date ; le toucher le ferme (fin fixe) ; la date reste modifiable ; plus de ligne « Date de fin fixe »", async () => {
     render(wrap(<ProgramSheetScreen params={{ format: "FREE" }} />));
     await flush();
-    expect(within(screen.getByTestId("program-period-end")).getByText("Date de fin")).toBeTruthy();
+    expect(within(screen.getByTestId("program-period-end")).getByText("Fin du programme")).toBeTruthy();
     expect(screen.queryByText("Date de fin fixe")).toBeNull();
     const lock = () => screen.getByTestId("program-end-lock");
     expect(lock().props.accessibilityLabel).toBe("Date de fin libre");
