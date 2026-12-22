@@ -54,3 +54,4 @@
 - 23/12/2026 : steppers harmonisés sur les 10 écrans de tiroir (boutons 28×28, signes centrés, écart 6, marges 14/10) ; cadres Séries et Durée d'Exercice libre portés à 76 de haut (Figma + spec §4).
 - 23/12/2026 : signes − et + remontés de ~2 pour être centrés dans leur bouton ; marge basse des steppers portée à 14 (= marges gauche et droite) dans les cadres de 76 (Figma + spec §4).
 - 23/12/2026 : titres des cadres de paramètres alignés à gauche (44 titres + Récupération entre les mouvements) ; Résultat mesuré, Autre résultat mesuré et Phases du mouvement passés en Semi Bold 12 (Figma + spec §4).
+- 23/12/2026 : bascule Non | Oui de « Exécution des deux côtés ? » à 5 au-dessus et 5 en dessous (10 écrans, Figma).
