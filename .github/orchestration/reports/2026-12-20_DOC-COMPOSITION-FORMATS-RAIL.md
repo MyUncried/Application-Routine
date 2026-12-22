@@ -39,3 +39,4 @@
 - 22/12/2026 : « Bip de cadence » et Pause sans contrôle segmenté (trait ou valeur sur le stepper, raccourcis au clavier) ; pastilles de la Pause retirées du cadre (Figma + spec §4).
 - 22/12/2026 : Charge sans segmenté Sans | Avec (stepper seul, Égaliser en état de la valeur), aligné sur Pause et Pause entre les séries ; 10 écrans (Figma + spec §4).
 - 22/12/2026 : Exercice libre : lien « Personnaliser chaque série » sous Charge ; séries variables sans cadres Charge et Pause (Figma + spec §4).
+- 22/12/2026 : Exercice libre (×2) : Mode et Autre résultat mesuré sous un même cadre blanc, filet retiré (Figma + spec §4).
