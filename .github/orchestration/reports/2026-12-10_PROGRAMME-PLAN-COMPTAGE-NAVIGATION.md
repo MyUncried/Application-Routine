@@ -235,3 +235,4 @@ Communiqués dans le compte rendu de livraison.
 - 22/12/2026 — D-702 : ordre des lignes de la modale Repos (Placement en premier) ; DSF complété (classe B).
 - 22/12/2026 — D-702 : Durée du programme repos insérés compris, ligne « dont N de repos » ; P1 du 11/12 annoté (classe B).
 - 22/12/2026 — D-702 : durée d'un repos liée à la fréquence (intégré) ou libre (inséré, semaine en hebdomadaire) ; D-690 annoté (classe B).
+- 22/12/2026 — D-704 : carte Cycles avec allègement (Période, Semaines de charge, ordre), « Durée du programme » dans toutes les cartes ; Figma PROG 13i, 13j, 13k, 13l, 13m (classe B).
