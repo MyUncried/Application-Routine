@@ -4,7 +4,7 @@ Référence : docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md (§2, «
 
 1. **Deux fonds** : la carte compacte a deux fonds de la couleur du format ; le haut (en-tête) plus soutenu, la seconde partie plus claire. Bords arrondis conservés.
 
-1bis. **Rail** : le rail traverse la carte compacte de haut en bas (visible sur les deux fonds, derrière l'illustration du format et les photos, qui sont centrées sur lui).
+1bis. **Rail** : le rail traverse la carte compacte de haut en bas (visible sur les deux fonds, derrière l'illustration du format et les photos, qui sont centrées sur lui). Un trait horizontal de la couleur du rail relie les mini photos entre elles par leur centre, derrière les photos (il part du rail et va jusqu'à la dernière photo).
 
 2. **Pastilles sous le nom** : dans l'ordre « Buy-in », « N tours », « Buy-out », seulement celles qui existent pour le format, puis le mode d'exécution choisi (« En alternance », « À la suite », « Dans chaque intervalle ») en dernière pastille. Les pastilles sont sur une seule ligne et ne doivent jamais toucher ni passer sous le bouton Réglages : le mode d'exécution est la première pastille omise quand la place manque (le For time avec Buy-in et Buy-out ne l'affiche pas), sans tronquer ni passer à la ligne.
 
