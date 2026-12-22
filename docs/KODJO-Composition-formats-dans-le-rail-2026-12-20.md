@@ -32,7 +32,7 @@ Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18
 | Format | Ligne 1 | Ligne 2 |
 |---|---|---|
 | Tabata, 30/30, HIIT | Nombre de séries · Intervalle · Pause | Mouvements exécutés (En alternance \| À la suite) · Récupération entre les mouvements |
-| Death by | Intervalle · Récupération entre les mouvements | Mouvements exécutés (En alternance \| Dans chaque intervalle \| À la suite), pleine largeur |
+| Death by | Intervalle (cadre pleine largeur, une ligne : libellé à gauche, stepper à droite) | Mouvements exécutés (En alternance \| Dans chaque intervalle \| À la suite), pleine largeur ; la récupération entre les mouvements est dans cette carte avec « À la suite » |
 | Superset | Nombre de tours · Récupération après le tour | — |
 | Progression | Nombre de séries* · Pause entre les séries* | Mouvements exécutés · Récupération entre les mouvements |
 | Renforcement | Nombre de séries* · Objectifs* | Mouvements exécutés · Récupération entre les mouvements |
