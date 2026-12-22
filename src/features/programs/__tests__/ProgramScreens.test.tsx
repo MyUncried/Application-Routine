@@ -1018,7 +1018,7 @@ const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
 /** D-690 : carte des repos (carte centrée). */
 const openStructure = () => fireEvent.press(screen.getByTestId("program-setting"));
 // Hermann, 16/12/2026 : la coche ferme en gardant les changements (un toucher en dehors ne ferme plus). [Fond grisé — remplacé.]
-const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-validate"));
+const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-header-validate"));
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 /**
  * D-702 : « Ajouter un repos » — le repos ajouté est déplié ; ses tiroirs (`DrawerReveal`) terminent leur ouverture avant la suite.
@@ -1094,12 +1094,17 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await flush();
     const before = phrase();
     openStructure();
-    expect(screen.getByTestId("program-structure-cancel")).toBeTruthy();
-    expect(textOf(screen.getByTestId("program-structure-title"))).toBe("Repos");
+    expect(screen.getByTestId("program-structure-header-cancel")).toBeTruthy();
+    expect(textOf(screen.getByTestId("program-structure-header-title"))).toBe("Repos");
+    // D-702 (Hermann, 22/12/2026) : en-tête de la carte de création — photo, titre en blanc, croix et coche sur la photo, hors de la zone
+    // qui défile ; plus de titre texte ni de séparateur au-dessus de la liste.
+    expect(screen.getByTestId("program-structure-header-photo")).toBeTruthy();
+    expect(within(screen.getByTestId("program-structure-popover-scroll")).queryByTestId("program-structure-header")).toBeNull();
+    expect(screen.queryByTestId("program-structure-header-header")).toBeNull();
     await enableRest();
     fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
     expect(screen.getByTestId("program-structure")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-structure-cancel"));
+    fireEvent.press(screen.getByTestId("program-structure-header-cancel"));
     await settle();
     expect(screen.queryByTestId("program-structure")).toBeNull();
     expect(phrase()).toBe(before);
@@ -1145,7 +1150,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await flush();
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, sans repos programmé.");
     openStructure();
-    expect(textOf(screen.getByTestId("program-structure-title"))).toBe("Repos");
+    expect(textOf(screen.getByTestId("program-structure-header-title"))).toBe("Repos");
     // D-701 : la période a quitté cette carte ; D-702 : plus d'interrupteur.
     for (const key of ["period", "mode", "rest-switch"]) expect(screen.queryByTestId(`program-structure-${key}`)).toBeNull();
     expect(screen.queryByTestId("program-structure-rest_length")).toBeNull();
@@ -2765,7 +2770,7 @@ describe("D-633 — écran du programme : suivi de la douleur et date de fin (He
     expect(StyleSheet.flatten(mention.props.style)).toMatchObject({ color: colors.primary });
     fireEvent.press(mention);
     expect(screen.getByTestId("program-period")).toBeTruthy();
-    expect(screen.queryByTestId("program-structure-validate")).toBeNull();
+    expect(screen.queryByTestId("program-structure-header-validate")).toBeNull();
     expect(screen.getByTestId("program-pain-switch").props.value).toBe(true);
     fireEvent(screen.getByTestId("program-pain-switch"), "valueChange", false);
     closePeriod();

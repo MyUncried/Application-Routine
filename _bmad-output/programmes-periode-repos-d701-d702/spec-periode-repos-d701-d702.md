@@ -66,3 +66,15 @@ Lu comme : texte (nom et durée) en bleu KODJO (`colors.primary`), liseré bleu 
 | Séparation des jours dans une bande sélectionnée : retrait égal au liseré de 2 | D | — |
 
 *Interprétation* : « le extérieur » est lu « le texte ». Le liseré épais est tracé à l'intérieur de la bande ; les hachures d'un repos peuvent le croiser.
+
+## D-702 — Présentation de la modale Repos (22/12/2026)
+
+- Source : registre ch. 07, D-702, « Présentation de la modale Repos » (branche `docs/programmes-paliers-reconciliation-20261210`, commit `1632e1ad4`). Demande de Hermann du 22/12/2026, recopiée : « une image sur la modale, dans le même format que la modale de date ». Figma : PROG 13h (14830:26981), 13d (14489:1425), 13f (14821:26963) ; modèle : PROG 13l (15300:27930) ; photo : « Photo — Repos » (15542:28347).
+- Classe **B** : la règle est déjà écrite sur la branche de documentation, rien à appliquer sur la branche de code.
+- Code :
+  - l'en-tête de la carte de création (`ProgramFormatHeader`) est réutilisé : photo, dégradé, titre « Repos » en blanc, croix à gauche et coche à droite sur la photo ;
+  - il est fixé hors de la zone qui défile, comme dans la carte de création, avec la même hauteur (150), les mêmes marges et les mêmes coins (12, carte en deux parties) ;
+  - le comportement de la croix et de la coche est inchangé ;
+  - [Le titre texte « Repos » centré (`ModalHeader`) et son séparateur sont remplacés.]
+- Composant : `ProgramFormatHeader` accepte aussi une photo et un titre fournis, avec des noms accessibles et des identifiants de test propres. La silhouette du profil n'est lue que pour un format. La carte de création est inchangée.
+- Photo : `assets/programmes-formats/repos.jpg`, en JPEG comme les photos des formats. *Interprétation* : la source Figma est en paysage (1792 × 768) et les photos des formats sont carrées (640 × 640). Un recadrage carré couperait le sujet dans l'en-tête. La photo est donc gardée en paysage, ramenée à 640 px de haut (1494 × 640).

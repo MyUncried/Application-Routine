@@ -1,4 +1,4 @@
-import { Image } from "expo-image";
+import { Image, type ImageProps } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
@@ -18,12 +18,35 @@ const HEIGHT = 150;
  * Hermann, 20/12/2026 (« Les boutons annuler et valider des modales de programme ne sont pas standards ») : croix et coche
  * standard (`ModalCancelAction`, `ModalValidateAction`), à la même place sur la photo.
  */
-/** `canValidate` : Hermann, 20/12/2026 (« la coche doit être grisée tant qu'on n'a pas donné un nom au programme »). */
-export function ProgramFormatHeader({ format, onCancel, onValidate, canValidate }: { readonly format: ProgramFormat; readonly onCancel: () => void; readonly onValidate: () => void; readonly canValidate: boolean }) {
+/**
+ * `canValidate` : Hermann, 20/12/2026 (« la coche doit être grisée tant qu'on n'a pas donné un nom au programme »).
+ * D-702 (Hermann, 22/12/2026, « Présentation de la modale Repos ») : même en-tête pour la modale Repos — photo et titre fournis
+ * (`photo`, `title`), noms accessibles et identifiants de test propres ; la carte de création est inchangée.
+ */
+type HeaderActions = {
+  readonly onCancel: () => void;
+  readonly onValidate: () => void;
+  readonly canValidate: boolean;
+  readonly cancelLabel?: string;
+  readonly validateLabel?: string;
+  readonly testIDPrefix?: string;
+};
+type HeaderContent = { readonly format: ProgramFormat } | { readonly format?: undefined; readonly title: string; readonly photo: ImageProps["source"] };
+export function ProgramFormatHeader(props: HeaderContent & HeaderActions) {
+  if (props.format === undefined) return <PhotoHeader {...props} />;
+  return <FormatPhotoHeader {...props} format={props.format} />;
+}
+
+/** Photo du format selon la silhouette du profil (D-704). */
+function FormatPhotoHeader({ format, ...actions }: { readonly format: ProgramFormat } & HeaderActions) {
   const silhouette = useProfileSilhouette();
+  return <PhotoHeader {...actions} title={formatName(format)} photo={formatPhoto(format, silhouette)} />;
+}
+
+function PhotoHeader({ title, photo, onCancel, onValidate, canValidate, cancelLabel = t.cardCancel, validateLabel = t.cardValidate, testIDPrefix = "program-format-header" }: { readonly title: string; readonly photo: ImageProps["source"] } & HeaderActions) {
   return (
-    <View style={styles.header} testID="program-format-header">
-      <Image source={formatPhoto(format, silhouette)} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID="program-format-header-photo" />
+    <View style={styles.header} testID={testIDPrefix}>
+      <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID={`${testIDPrefix}-photo`} />
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="program-format-shade" x1="0" y1="0" x2="0" y2="1">
@@ -33,11 +56,11 @@ export function ProgramFormatHeader({ format, onCancel, onValidate, canValidate 
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#program-format-shade)" />
       </Svg>
-      <Text style={styles.title} numberOfLines={1} accessibilityRole="header" testID="program-format-header-title">
-        {formatName(format)}
+      <Text style={styles.title} numberOfLines={1} accessibilityRole="header" testID={`${testIDPrefix}-title`}>
+        {title}
       </Text>
-      <ModalCancelAction onPress={onCancel} accessibilityLabel={t.cardCancel} style={[styles.action, styles.left]} testID="program-format-header-cancel" />
-      <ModalValidateAction onPress={onValidate} enabled={canValidate} accessibilityLabel={t.cardValidate} style={[styles.action, styles.right]} testID="program-format-header-validate" />
+      <ModalCancelAction onPress={onCancel} accessibilityLabel={cancelLabel} style={[styles.action, styles.left]} testID={`${testIDPrefix}-cancel`} />
+      <ModalValidateAction onPress={onValidate} enabled={canValidate} accessibilityLabel={validateLabel} style={[styles.action, styles.right]} testID={`${testIDPrefix}-validate`} />
     </View>
   );
 }
