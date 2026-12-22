@@ -155,7 +155,10 @@ async function openInComposition(draft: SessionDraft, cardId: string) {
     </TestSafeAreaProvider>,
   );
   await act(async () => undefined);
-  // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+  // Spec D-720 §2 du 22/12/2026 (gestes indépendants) : l'appui sur la carte affiche les mouvements, la surface Réglages ouvre le tiroir
+  // global. [« la surface Réglages déplie la carte et ouvre ses paramètres globaux » (20/12/2026) — remplacé.]
+  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+  await act(async () => undefined);
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
   await act(async () => undefined);
 }

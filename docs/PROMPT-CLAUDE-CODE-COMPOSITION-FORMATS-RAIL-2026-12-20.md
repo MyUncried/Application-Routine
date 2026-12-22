@@ -6,7 +6,7 @@ Mission : appliquer D-720 (registre, ch07) et la spécification `docs/KODJO-Comp
 
 Périmètre : formats AMRAP, For time, EMOM « dans chaque intervalle », Tabata, 30/30, HIIT, Death by, Superset, Renforcement, Progression, À l'échec et exercice libre, dans la Composition (séance, circuit, cycle, rails imbriqués).
 
-1. **Carte du format** : en-tête (illustration, nom, pastilles, durée à droite sur la surface Réglages), rail et cartes miroir, frise commandée par « Liste / Déroulé ». L'appui sur la carte la déplie ou la replie, rien d'autre.
+1. **Carte du format** : en-tête (illustration, nom, pastilles, durée à droite sur la surface Réglages), rail et cartes miroir, frise commandée par « Liste / Déroulé ». L'appui sur la carte ouvre ou ferme uniquement les mouvements ; la surface Réglages ouvre ou ferme uniquement le tiroir global (états indépendants), clair tiroir fermé, foncé ton sur ton tiroir ouvert ; la durée reste noire. Mouvements repliés : carte compacte (spec §2).
 2. **Zones** : le libellé de zone est le bouton d'ajout d'un mouvement ; aucune autre ligne d'ajout.
 3. **Tiroir global** (surface Réglages) : cadres et libellés du §3 de la spec, steppers (focus sans clavier sur un stepper à deux valeurs, clavier au second appui), « Mouvements exécutés », « Récupération entre les mouvements ».
 4. **Tiroir du mouvement** : choix du mode, cadres du §4, Cadence en bas à droite, « Résultat mesuré » (Tabata, 30/30, HIIT), tableau des tours du Superset. Remplace la modale « Paramètres d'exécution » pour ces formats : mêmes champs, valeurs par défaut et bornes.

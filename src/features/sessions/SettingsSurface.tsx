@@ -17,19 +17,20 @@ function twoLineDuration(text: string): boolean {
  * ne remonte pas à la carte). Hermann, 21/12 : « Mettre le même bouton de Setting à l'exercice libre, avec le cadre qui l'entoure avec la
  * durée de l'exercice » — carte d'exercice libre : même surface aux jetons de l'exercice libre, sans `onPress` (l'appui traverse jusqu'à
  * la carte, qui ouvre déjà ses paramètres d'exécution).
+ * Spec §2 du 22/12/2026 (« Deux gestes indépendants […] La surface Réglages a deux états : clair (tiroir fermé) et foncé, ton sur ton […]
+ * quand le tiroir est ouvert. La durée n'est jamais en bleu ») : fond `settingsOpen` tiroir ouvert, que la carte soit dépliée ou non ;
+ * durée noire dans les deux états. [`expanded && open` (tiroir compté ouvert seulement carte dépliée) — remplacé.]
  */
 export function SettingsSurface({
   model,
   text,
   open = false,
-  expanded = false,
   onPress,
   testID,
 }: {
   readonly model: FormatTintKey;
   readonly text: string;
   readonly open?: boolean;
-  readonly expanded?: boolean;
   readonly onPress?: () => void;
   readonly testID: string;
 }) {
@@ -59,9 +60,9 @@ export function SettingsSurface({
       hitSlop={spacing[8]}
       accessibilityRole="button"
       accessibilityLabel={`${t.settings}, ${text}`}
-      accessibilityHint={expanded && open ? t.settingsCloseHint : t.settingsOpenHint}
-      accessibilityState={{ expanded: expanded && open }}
-      style={[styles.settingsSurface, { backgroundColor: tint.tint }]}
+      accessibilityHint={open ? t.settingsCloseHint : t.settingsOpenHint}
+      accessibilityState={{ expanded: open }}
+      style={[styles.settingsSurface, { backgroundColor: open ? tint.settingsOpen : tint.tint }]}
       testID={`${testID}-settings`}
     >
       {content}

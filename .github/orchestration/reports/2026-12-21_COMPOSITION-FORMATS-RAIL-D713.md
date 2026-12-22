@@ -137,6 +137,24 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
   colonnes) » (11 → 12) ; « Le rail en dehors de la boucle doit remonter sur l'autre rail, en respectant l'espace de séparation à la
   jointure » (rail repris sous le U, à 3 de son bas). Rendu demandé explicitement, sans règle métier : classe D.
 
+### Mise à jour de la spec du 22/12/2026 (commits `4eefc3387`, `103587096`, `d593b7145` de la branche documentaire)
+
+Branche avancée en avance rapide (`git merge --ff-only`) sur ces trois commits de documentation, puis appliqués :
+
+- **Deux gestes indépendants** (spec §2 : « l'appui sur la carte ouvre et ferme uniquement les mouvements […] ; la surface Réglages
+  ouvre et ferme uniquement le tiroir global, sans agir sur la carte. Les deux états se combinent librement ») : `inlineFormats`
+  = mouvements affichés, `inlineFormatSettings` = tiroir global ouvert, chacun basculé par son seul geste ; contenu monté quand l'un ou
+  l'autre est ouvert ; mouvements en tiroir propre dans `FormatModelScreen` (`movementsOpen`). Saisie pour un déplacement : les deux se
+  ferment (réponse A du 04/12, inchangée). [« carte repliée, elle déplie et ouvre » ; « dépliée par la carte : tiroir global fermé »
+  — remplacés.] Classe B.
+- **Surface Réglages à deux états** : fond `settingsOpen` (teinte plus foncée, ton sur ton) tiroir ouvert, quelle que soit la carte ;
+  durée noire dans les deux états. Valeurs relevées sur les écrans Figma des tiroirs ouverts (For time `#B3DF9A`, AMRAP `#93A8E6`,
+  Tabata `#E69595`, Death by `#E9A2CD`, Superset `#95DDE6`, Renforcement `#C395E6`, Progression `#E6C995`) ; EMOM, 30/30, HIIT, exercice
+  libre (aucun écran tiroir ouvert) et À l'échec (écran Figma encore rose, orange demandé le 21/12) : même écart de teinte depuis `tint`.
+  Classe B.
+- **Carte compacte** (Figma `15497:28233`) : mouvements repliés, sous l'en-tête, noms en gris (trois puis « +n mouvements ») et photos
+  de 28 chevauchées (trois puis « +n ») en bas à droite ; affichage seul, l'appui ouvre les mouvements. Classe B.
+
 ### Preuve PRESERVE (étape 1)
 
 - Données, schéma, calculs, exécution : aucun fichier de `src/domain` modifié (`git diff 4a16256de -- src/domain` vide).
@@ -167,15 +185,23 @@ Décision renumérotée **D-720** le 21/12/2026 par la branche documentaire (D-7
 
 ## Vérifications sur iPhone (Routine BMAD)
 
-- Appui sur la carte : déplie / replie seulement ; surface Réglages : ouvre / ferme les paramètres globaux, déplie une carte repliée.
+- [Appui sur la carte : déplie / replie seulement ; surface Réglages : ouvre / ferme les paramètres globaux, déplie une carte repliée
+  — remplacé le 22/12/2026.] Appui sur la carte : mouvements seulement ; surface Réglages : tiroir global seulement, carte repliée
+  comprise ; les deux se combinent.
 - Temps limite et durées de bloc / de tour réglés dans le tiroir global.
 - Libellés de zone : un appui ouvre la sélection des mouvements de la zone.
 - Rendu des pastilles, de la surface, des cartes miroir et du rail (contrôle visuel de Hermann).
+
+- 22/12 : `formatsRail0720` +4 (gestes indépendants dans les deux sens, surface claire / foncée et durée noire, carte compacte),
+  `FormatCard.d713` +1 (« +n » au-delà de trois) ; aides de test de `auditFigma0712`, `mouvementsFormats0612`, `blocRecup0712` : appui
+  sur la carte puis sur la surface (gestes dissociés).
 
 ## Fichiers modifiés
 
 - `src/features/sessions/FormatCard.tsx`, `CompositionScreen.tsx`, `FormatModelScreen.tsx`, `ForTimeBlocks.tsx`.
 - `src/shared/i18n/resources/fr.ts`, `enScreensComposition.ts`, `enScreensActivities.ts`.
+- 22/12 : `SettingsSurface.tsx`, `FormatsWindow.tsx` (jeton `settingsOpen`), `FormatCard.tsx`, `CompositionScreen.tsx`,
+  `FormatModelScreen.tsx`, `fr.ts`, `enScreensComposition.ts`.
 - Tests listés ci-dessus ; ce rapport.
 
 ## Synchronisation code / documentation

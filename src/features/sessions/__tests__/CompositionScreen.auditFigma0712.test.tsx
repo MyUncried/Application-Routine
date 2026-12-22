@@ -133,7 +133,10 @@ async function openFormat(key: FormatModelKey): Promise<string> {
     </TestSafeAreaProvider>,
   );
   await act(async () => undefined);
-  // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+  // Spec D-720 §2 du 22/12/2026 (gestes indépendants) : l'appui sur la carte affiche les mouvements, la surface Réglages ouvre le tiroir
+  // global. [« la surface Réglages déplie la carte et ouvre ses paramètres globaux » (20/12/2026) — remplacé.]
+  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+  await act(async () => undefined);
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
   await act(async () => undefined);
   return cardId;
@@ -219,7 +222,7 @@ describe("Écran 11 — Format For time déplié (13677:24309)", () => {
     await act(async () => undefined);
     // D-720 (20/12/2026, Figma For time 15316:28139) : pastille « 3 tours ». [Résumé « Buy-in · 3 tours · 2 mouvements » — remplacé.]
     expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-chip-0`, hidden).props.children.props.children).toBe("3 tours");
-    // D-720 (20/12/2026) : la surface Réglages déplie la carte et ouvre ses paramètres globaux.
+    // Spec D-720 §2 du 22/12/2026 : la surface Réglages ouvre le seul tiroir global (Temps limite), carte repliée.
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
     await act(async () => undefined);
     expect(textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text)).toContain("Temps limite (optionnel)");

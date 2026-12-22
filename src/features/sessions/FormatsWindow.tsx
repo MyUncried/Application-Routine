@@ -308,25 +308,31 @@ export function formatModelColors(key: FormatModelKey): { readonly background: s
  * maquette (prompt « Formats — couleurs », 03/12/2026). Affichage seul.
  */
 export type FormatTintKey = FormatModelKey | "FREE_EXERCISE";
-export type FormatTint = { readonly light: string; readonly params: string; readonly tint: string; readonly dark: string };
+/**
+ * D-720 §2 (22/12/2026, « La surface Réglages a deux états : clair (tiroir fermé) et foncé, ton sur ton (une teinte plus foncée de la
+ * couleur du format) quand le tiroir est ouvert ») : `settingsOpen` = fond de la surface Réglages tiroir ouvert, relevé sur les écrans
+ * Figma des tiroirs ouverts (For time, AMRAP, Tabata, Death by, Superset, Renforcement, Progression). EMOM, 30/30, HIIT, À l'échec et
+ * exercice libre (sans écran tiroir ouvert, ou rose au lieu d'orange) : même écart de teinte (TSL 0,62 / 0,743) depuis `tint`.
+ */
+export type FormatTint = { readonly light: string; readonly params: string; readonly tint: string; readonly dark: string; readonly settingsOpen: string };
 const FORMAT_TINTS: Readonly<Record<FormatTintKey, FormatTint>> = {
-  AMRAP: { light: "#F7F9FE", params: "#F1F4FD", tint: "#D0DAF7", dark: "#4D5898" },
-  EMOM: { light: "#F8FBFE", params: "#F3F8FD", tint: "#D6E7F7", dark: "#347AB2" },
-  DEATH_BY: { light: "#FDF7FB", params: "#FBF1F7", tint: "#F2CFE4", dark: "#B13D84" },
-  FOR_TIME: { light: "#F9FCF7", params: "#F4FAF0", tint: "#D9EFCC", dark: "#66A343" },
-  TABATA: { light: "#FEF6F6", params: "#FDEEEE", tint: "#F8C6C6", dark: "#B03636" },
-  INTERVALS_30_30: { light: "#F7FCFA", params: "#F0F9F5", tint: "#CDEBDF", dark: "#4F9679" },
-  STRENGTH: { light: "#FBF8FD", params: "#F8F2FC", tint: "#E7D4F5", dark: "#77479E" },
+  AMRAP: { light: "#F7F9FE", params: "#F1F4FD", tint: "#D0DAF7", dark: "#4D5898", settingsOpen: "#93A8E6" },
+  EMOM: { light: "#F8FBFE", params: "#F3F8FD", tint: "#D6E7F7", dark: "#347AB2", settingsOpen: "#95BFE6" },
+  DEATH_BY: { light: "#FDF7FB", params: "#FBF1F7", tint: "#F2CFE4", dark: "#B13D84", settingsOpen: "#E9A2CD" },
+  FOR_TIME: { light: "#F9FCF7", params: "#F4FAF0", tint: "#D9EFCC", dark: "#66A343", settingsOpen: "#B3DF9A" },
+  TABATA: { light: "#FEF6F6", params: "#FDEEEE", tint: "#F8C6C6", dark: "#B03636", settingsOpen: "#E69595" },
+  INTERVALS_30_30: { light: "#F7FCFA", params: "#F0F9F5", tint: "#CDEBDF", dark: "#4F9679", settingsOpen: "#95E6C6" },
+  STRENGTH: { light: "#FBF8FD", params: "#F8F2FC", tint: "#E7D4F5", dark: "#77479E", settingsOpen: "#C395E6" },
   // Hermann, 21/12/2026 : « À l'échec : le cadre du settings n'est pas de la bonne couleur, il est rose au lieu d'orange » — teinte
   // (= bande de la carte, comme les autres formats), fond du signe et signe dans l'orange du format. [params #FBF1F7, tint #F2CFE4,
   // dark #A73E7C (teintes du Death by) — remplacé.]
-  UNTIL_FAILURE: { light: "#FDF7FB", params: "#FDF3EC", tint: "#F9DCC8", dark: "#B3622E" },
-  PROGRESSION: { light: "#FEFBF6", params: "#FCF7EE", tint: "#F6E6C8", dark: "#A9843D" },
-  SUPERSET: { light: "#F6FBFC", params: "#EFF8FA", tint: "#C9E9ED", dark: "#4E8D97" },
-  HIIT: { light: "#FAFCF5", params: "#F6F9ED", tint: "#E1ECC2", dark: "#89A442" },
+  UNTIL_FAILURE: { light: "#FDF7FB", params: "#FDF3EC", tint: "#F9DCC8", dark: "#B3622E", settingsOpen: "#E6B695" },
+  PROGRESSION: { light: "#FEFBF6", params: "#FCF7EE", tint: "#F6E6C8", dark: "#A9843D", settingsOpen: "#E6C995" },
+  SUPERSET: { light: "#F6FBFC", params: "#EFF8FA", tint: "#C9E9ED", dark: "#4E8D97", settingsOpen: "#95DDE6" },
+  HIIT: { light: "#FAFCF5", params: "#F6F9ED", tint: "#E1ECC2", dark: "#89A442", settingsOpen: "#D1E695" },
   // Hermann, 03/12/2026 : « Exercice libre, éventuellement dans les teintes marron ? » puis « oui » (brun-taupe). [D-629 : light
   // #F8F9FC, params #EEF0F5, tint #DDE4F8, dark #3B56AB — remplacé.]
-  FREE_EXERCISE: { light: "#FAF8F6", params: "#F4EFEA", tint: "#E3D8CC", dark: "#7A5C45" },
+  FREE_EXERCISE: { light: "#FAF8F6", params: "#F4EFEA", tint: "#E3D8CC", dark: "#7A5C45", settingsOpen: "#D2C0AE" },
 };
 
 /**

@@ -69,6 +69,17 @@ describe("FormatCard — en-tête D-720", () => {
 const circuit = (overrides: Partial<StructureCircuit<SessionDraftExercise>>): StructureCircuit<SessionDraftExercise> =>
   ({ id: "c", repeatCount: 1, nature: "TOURS", exercises: [], ...overrides }) as StructureCircuit<SessionDraftExercise>;
 
+describe("FormatCard — carte compacte (spec D-720 §2 du 22/12/2026)", () => {
+  it("au-delà de trois mouvements : trois noms puis « +n mouvements », trois photos puis le badge « +n »", () => {
+    const compact = ["A", "B", "C", "D", "E"].map((name) => ({ name, media: null }));
+    render(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} compact={compact} />);
+    expect(screen.getByTestId("card-compact-names").props.children).toBe("A • B • C • +2 mouvements");
+    expect(screen.getByTestId("card-compact-photo-2")).toBeTruthy();
+    expect(screen.queryByTestId("card-compact-photo-3")).toBeNull();
+    expect(screen.getByText("+2")).toBeTruthy();
+  });
+});
+
 describe("formatCardChips — D-720 §2", () => {
   it("AMRAP : aucune pastille (Figma 14969:27214)", () => {
     expect(formatCardChips("AMRAP", circuit({ repeatCount: 1 }))).toEqual([]);
