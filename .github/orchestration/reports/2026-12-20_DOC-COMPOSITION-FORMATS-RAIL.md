@@ -32,3 +32,4 @@
 - 22/12/2026 : Tabata, mouvement déployé, ligne « Résultat mesuré » remontée en première ligne (Figma + spec §4).
 - 22/12/2026 : Tabata, mouvement déployé : Intervalle · Pause à la place de Par côté, Par côté à droite de Pause entre les côtés (Figma + spec §4).
 - 22/12/2026 : Tabata, mouvement déployé : carte « Exécution des deux côtés ? » (Non | Oui ; si Oui : Par côté | Alterné) en bande avec Pause entre les côtés quand Par côté est sélectionné (Figma + spec §4).
+- 22/12/2026 : carte « Exécution des deux côtés ? » (hauteur d'un cadre, 76) étendue à Tabata, Death by, Progression, À l'échec, Renforcement, Superset (×2), For time et Exercice libre (×2) ; anciens cadres Par côté et Pause entre les côtés retirés ; Cadence en bas à droite ; spec §4 réécrite (Figma + spec).
