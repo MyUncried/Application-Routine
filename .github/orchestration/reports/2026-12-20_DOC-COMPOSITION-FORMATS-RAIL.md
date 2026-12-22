@@ -16,3 +16,4 @@
 
 ## Mise à jour du 22/12/2026
 Écran Figma « Format AMRAP — paramètres globaux (tiroir) » dessiné ; écrans des formats réorganisés en trois rangées sans chevauchement (rail, For time, autres formats). Spec §3 et §10 mises à jour. Aucun test applicable (documentation et Figma). Vérification sur appareil : non applicable.
+- 22/12/2026 : gestes de la carte de format dissociés (appui sur la carte = mouvements ; bouton Réglages = tiroir global, état foncé ton sur ton) ; spec §2 et prompt mis à jour ; écrans Figma des tiroirs ouverts mis à jour. Aucun test applicable.
