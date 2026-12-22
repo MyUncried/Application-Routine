@@ -31,4 +31,4 @@
 - 22/12/2026 : Exercice libre, ligne « Pause entre les côtés » ajoutée aux deux tiroirs (omission corrigée) : Figma + spec §4.
 - 22/12/2026 : Tabata, mouvement déployé, ligne « Résultat mesuré » remontée en première ligne (Figma + spec §4).
 - 22/12/2026 : Tabata, mouvement déployé : Intervalle · Pause à la place de Par côté, Par côté à droite de Pause entre les côtés (Figma + spec §4).
-- 22/12/2026 : Tabata, mouvement déployé : carte « Côtés » (Sans / Par côté / Alterné) en bande avec Pause entre les côtés quand Par côté est sélectionné (Figma + spec §4).
+- 22/12/2026 : Tabata, mouvement déployé : carte « Exécution des côtés » (Sans / Par côté / Alterné) en bande avec Pause entre les côtés quand Par côté est sélectionné (Figma + spec §4).
