@@ -70,3 +70,18 @@ Analyse seule, aucun fichier applicatif modifié.
 - Journal Metro : aucune erreur JavaScript.
 - Conclusion : le correctif de la croix (4b7c04297) se comporte comme attendu dans les deux cas filmés ; la tentative 3 est un autre
   défaut, non corrigé. Questions posées à Hermann (réouverture de « Nouveau programme » ; autre toucher que les cases).
+
+## Complément du 22/12/2026 (après-midi) — point 209 : traces de navigation sur iPhone
+Traces temporaires `[DIAG-209]` (pile de navigation, montage de l'écran du programme et de Rattacher, sortie demandée) ajoutées dans
+`app/_layout.tsx`, `app/program-attach.tsx`, `ProgramSheetScreen.tsx` : non committées, à retirer.
+- Côté JavaScript, tout est cohérent à chaque essai, blocages compris : pile juste, aucun remontage, sorties exécutées.
+- Au blocage : `program-sheet` toujours en haut de la pile, monté ; la croix n'atteint plus le gestionnaire (aucune « sortie demandée »).
+  Le défaut est natif (présentation iOS), après « Rattacher » posé sur l'écran du programme ouvert depuis un format (transparentModal).
+- La page « Nouveau programme » ne revenait pas seule : chaque retour correspond à un nouvel appui (nouvelle route `program-new`).
+  [Hypothèse « réapparition seule » du complément précédent — infirmée.]
+- Correctif de la croix différée (4b7c04297) : jamais sollicité dans ces essais (croix toujours touchée après la fin de transition).
+- Hypothèses infirmées : opacité du fondu réappliquée (correctif essayé puis retiré) ; nombre de tentatives ; délai depuis le lancement.
+- Sans Rattacher : 20 fermetures sans blocage. Avec Rattacher : blocage intermittent (2e à 4e tentative avec Rattacher dans trois
+  sessions ; aucun sur une douzaine dans une autre).
+- Cause non trouvée. Pistes : modale React Native de la carte présentée sur le même écran (interaction avec les modales de
+  react-native-screens 4.26.2) ; react-native-screens précompilé dans les versions EAS récentes.
