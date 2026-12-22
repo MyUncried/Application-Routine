@@ -50,3 +50,4 @@
 - 22/12/2026 : ligne « Phases du mouvement » placée dans un cadre blanc pleine largeur, Exercice libre (2 écrans, Figma + spec §4).
 - 22/12/2026 : libellé « Pause entre les côtés » écrit sur une seule ligne (9 écrans, Figma).
 - 22/12/2026 : espaces uniformisés à 8 sur les 2 écrans Exercice libre (Charge | Pause 4→8, Phases 6→8, Pause entre les côtés réalignée) ; autres formats à traiter après arbitrage (4 à l'horizontale, 8 à la verticale).
+- 22/12/2026 : marges intérieures des cadres blancs du mouvement alignées (14 G/D, 10 H/B, lignes de 38 centrées) sur les 10 écrans de tiroir ; puces Personnaliser | Global de Tabata et ligne Résultat mesuré ajustées (Figma + spec §4). Non traité : cadres du tiroir global (Nombre de séries, Mouvements exécutés).
