@@ -57,3 +57,4 @@
 - 23/12/2026 : bascule Non | Oui de « Exécution des deux côtés ? » à 5 au-dessus et 5 en dessous (10 écrans, Figma).
 - 23/12/2026 : « Autre résultat mesuré » aligné à gauche sur les autres titres (14 du bord du cadre), Exercice libre (2 écrans, Figma).
 - 23/12/2026 : cadre Mode et Résultat mesuré (Exercice libre) ramené de 82 à 74 de haut : 6 au-dessus du contrôle Mode, 6 entre Mode et la ligne Autre résultat mesuré, 6 en dessous (2 écrans, Figma).
+- 23/12/2026 : prompt Claude Code limité à l'Exercice libre (tiroir du mouvement) : docs/PROMPT-CLAUDE-CODE-EXERCICE-LIBRE-PRESENTATION-2026-12-23.md.
