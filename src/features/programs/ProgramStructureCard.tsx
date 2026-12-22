@@ -13,7 +13,6 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
-import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
@@ -25,6 +24,7 @@ import { unitLabel } from "./programPeriod";
 import { RhythmSegmented } from "./RhythmSegmented";
 import { formatDayMonthYear } from "./programPresentation";
 import { milestoneLabel } from "./milestoneLabel";
+import { ProgramFormatHeader } from "./ProgramFormatHeader";
 import { restSummary } from "./restSummary";
 
 /**
@@ -46,6 +46,8 @@ import { restSummary } from "./restSummary";
 
 const t = strings.programs.structure;
 const ts = strings.programs.setting;
+/** D-702 (22/12/2026) : photo de la modale Repos (Figma « Photo — Repos », PROG 13h). */
+const REST_PHOTO = require("../../../assets/programmes-formats/repos.jpg") as number;
 
 /**
  * Repos proposé à l'ajout : 2 jours, en fin de période, chaque période (RP-1, Hermann, 12/12/2026 : « Par défaut : Fin de
@@ -646,21 +648,27 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   };
 
   return (
-    <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={cancel} dismissOnOutsidePress={false} centered fixedTop testID="program-structure-popover">
+    <PlanningPopover
+      anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null}
+      width={Number.POSITIVE_INFINITY}
+      onDismiss={cancel}
+      dismissOnOutsidePress={false}
+      centered
+      fixedTop
+      // D-702 (Hermann, 22/12/2026, « Présentation de la modale Repos ») : en-tête de la carte de création — photo, titre « Repos » en
+      // blanc, croix et coche sur la photo —, fixe hors de la zone qui défile, comme la carte de création. [Titre texte « Repos » centré
+      // entre la croix et la coche (`ModalHeader`) et séparateur — remplacés.]
+      fixedHeader={
+        open ? (
+          <View style={[styles.card, styles.cardTop]}>
+            <ProgramFormatHeader title={t.title} photo={REST_PHOTO} onCancel={cancel} cancelLabel={ts.cancel} onValidate={close} canValidate validateLabel={ts.validate} testIDPrefix="program-structure-header" />
+          </View>
+        ) : undefined
+      }
+      testID="program-structure-popover"
+    >
       {open ? (
-        <View style={styles.card} testID="program-structure">
-          {/* D-702 (PROG 13h) : titre « Repos » centré en haut, entre la croix et la coche. */}
-          <ModalHeader
-            title={t.title}
-            titleNumberOfLines={1}
-            onCancel={cancel}
-            cancelLabel={ts.cancel}
-            onValidate={close}
-            validateEnabled
-            validateLabel={ts.validate}
-            testIDPrefix="program-structure"
-          />
-          {separator}
+        <View style={[styles.card, styles.cardBody]} testID="program-structure">
           {setting.rests.map((rest) => {
             const summary = restSummary(rest, setting, programName, structureCalendar?.restDays.get(rest.id)?.[0] ?? null);
             const isExpanded = expanded === rest.id;
@@ -768,6 +776,8 @@ export function Segmented({
 
 const styles = StyleSheet.create({
   card: { alignSelf: "stretch", backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
+  cardTop: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  cardBody: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   // PROG 13d (D-690) : lignes de 44 ; libellé à gauche, valeur bleue à droite, surlignée quand sa ligne est ouverte.
   row: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16] },
   label: { ...type.body, fontSize: 15, color: colors.textPrimary },
