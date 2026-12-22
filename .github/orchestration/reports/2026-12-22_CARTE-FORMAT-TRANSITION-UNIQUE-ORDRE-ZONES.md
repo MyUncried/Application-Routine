@@ -85,7 +85,7 @@
 - **Classe A** : la spec §2 a été écrite par Hermann (`b9d2a87a8`, `ae2916dee`).
 - `motion.ts` : la durée de 300 ms est documentée avec la demande de Hermann.
 - Aucun autre document touché.
-- Cahier de recette : comportement changé, une nouvelle version de la ligne « ordre des zones » est à prévoir (voir réponse de clôture). Les transitions relèvent du rendu et ne sont pas ajoutées.
+- Cahier de recette : `d720-surface@v3` (ordre des zones). Les transitions relèvent du rendu et ne sont pas ajoutées.
 
 ## Fichiers modifiés
 
@@ -100,4 +100,6 @@
 
 ## Commit final et état Git
 
-Donnés dans la réponse de clôture et dans le commit documentaire qui suit.
+- Commit de code : `f0275a667` (branche de mission, poussé), fusionné dans `integration/fortime-programmes-20261211` par `3a58f877e` (poussé ; Metro 8081 en rechargement automatique).
+- Cahier de recette : `d720-surface@v3` (lot 86) — tiroir global au-dessus des photos.
+- État Git après ce commit documentaire : arbre propre, branche à jour avec `origin`.
