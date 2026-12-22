@@ -45,3 +45,4 @@
 - 22/12/2026 : espacement de 14 entre les trois options de « Mouvements exécutés » (6 écrans, Figma + spec §4).
 - 22/12/2026 : carte « Exécution des deux côtés ? » rétablie à ses marges d'origine (10) ; les marges de 14 ne concernent que « Mouvements exécutés ».
 - 22/12/2026 : « Mouvements exécutés » rétablie à sa géométrie d'origine (8 écrans) ; règle de marges de 14 retirée de la spec §4.
+- 22/12/2026 : marges de 6 de chaque côté du contrôle Mode (Distance | Répétitions | Durée) dans le cadre Mode et Résultat mesuré, Exercice libre (2 écrans, Figma + spec §4).
