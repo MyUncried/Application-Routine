@@ -55,3 +55,4 @@
 - 23/12/2026 : signes − et + remontés de ~2 pour être centrés dans leur bouton ; marge basse des steppers portée à 14 (= marges gauche et droite) dans les cadres de 76 (Figma + spec §4).
 - 23/12/2026 : titres des cadres de paramètres alignés à gauche (44 titres + Récupération entre les mouvements) ; Résultat mesuré, Autre résultat mesuré et Phases du mouvement passés en Semi Bold 12 (Figma + spec §4).
 - 23/12/2026 : bascule Non | Oui de « Exécution des deux côtés ? » à 5 au-dessus et 5 en dessous (10 écrans, Figma).
+- 23/12/2026 : « Autre résultat mesuré » aligné à gauche sur les autres titres (14 du bord du cadre), Exercice libre (2 écrans, Figma).
