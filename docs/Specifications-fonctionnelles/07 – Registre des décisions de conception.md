@@ -3993,6 +3993,7 @@ Demande de Hermann du 15/12/2026 : « autoriser de définir plusieurs repos pour
 - **Phrase de réglage** : un seul repos, phrase inchangée ; plusieurs, « Par semaines calendaires, avec 2 repos. » (détail dans la carte).
 - **Phase supprimée** : un repos borné par son échéance se recale sur l'échéance restante la plus proche.
 - **Données existantes** : le repos actuel devient le premier de la liste.
+- Présentation de la modale Repos (demande de Hermann du 22/12/2026 : « une image sur la modale, dans le même format que la modale de date ») : comme la carte de création, la modale est coiffée d'une photo (repos après l'effort) avec le titre « Repos » en blanc, croix à gauche et coche à droite sur la photo ; le titre texte « Repos » et son séparateur disparaissent ; contenu inchangé. Figma : PROG 13h, 13d et 13f.
 - Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981).
 
 Classe B. Remplace, dans D-690, l'interrupteur « Repos » et le repos unique par programme.

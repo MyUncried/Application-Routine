@@ -229,3 +229,4 @@ Communiqués dans le compte rendu de livraison.
 - 21/12/2026 — D-713 complété : accès direct hors lot 6, tiroir jamais développé, règle des créneaux par palier, dépendance Répétition / Jours (classe B).
 - 22/12/2026 — D-711 : suppression d'un cycle, les paliers glissent, le dernier sans charge passe en « Non atteint » (classe B).
 - 22/12/2026 — D-703 : fin fixe immobile, allongement / raccourcissement / suppression par la phase voisine ou le début si le programme n'a pas commencé (classe B).
+- 22/12/2026 — D-702 : modale Repos coiffée d'une photo, format de la carte de création (PROG 13h, 13d, 13f) (classe B).
