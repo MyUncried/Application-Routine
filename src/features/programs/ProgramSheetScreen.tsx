@@ -23,7 +23,8 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor, type PopoverScrollMetrics } from "@/features/planning/PlanningWheelPopover";
+import { CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
@@ -704,6 +705,37 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-703 (22/12/2026) : « Terminer le programme » depuis la dernière phase en fin fixe (confirmation PROG 7c).
   const [endingProgram, setEndingProgram] = useState<ProgramDeletionPlan | null>(null);
   const endingRef = useRef(false);
+  /**
+   * Hermann, 22/12/2026 (« Modale des dates — ligne Thème de couleurs », PROG 13e) : à l'ouverture de la liste des thèmes, le contenu de
+   * la carte défile (animé) jusqu'à mettre la ligne en haut, la liste entière visible dessous ; à la fermeture (thème choisi, nouvel
+   * appui, autre ligne), il revient à sa position d'avant l'ouverture. Défilement borné à ce que la liste ouverte permet.
+   */
+  const periodScrollRef = useRef<ScrollView>(null);
+  const periodScroll = useRef<PopoverScrollMetrics>({ offset: 0, viewport: 0, content: 0 });
+  const periodCardY = useRef(0);
+  const themeRowY = useRef(0);
+  const themeOrigin = useRef<number | null>(null);
+  useEffect(() => {
+    const scroll = periodScrollRef.current;
+    if (selectedRow === "THEME" && themeOrigin.current === null) {
+      const metrics = periodScroll.current;
+      themeOrigin.current = metrics.offset;
+      // Contenu une fois la liste ouverte : la liste et son séparateur s'ajoutent.
+      const maxOffset = Math.max(0, metrics.content + PHASE_THEME_LIST_HEIGHT + StyleSheet.hairlineWidth - metrics.viewport);
+      const target = Math.min(periodCardY.current + themeRowY.current, maxOffset);
+      if (target <= metrics.offset) return;
+      scroll?.scrollTo({ y: target, animated: true });
+      // Le contenu grandit avec la liste : le défilement est confirmé à la fin de son ouverture.
+      const timer = setTimeout(() => periodScrollRef.current?.scrollTo({ y: target, animated: true }), CIRCUIT_REVEAL_DURATION_MS);
+      return () => clearTimeout(timer);
+    }
+    if (selectedRow !== "THEME" && themeOrigin.current !== null) {
+      const origin = themeOrigin.current;
+      themeOrigin.current = null;
+      if (origin !== periodScroll.current.offset) scroll?.scrollTo({ y: origin, animated: true });
+    }
+    return undefined;
+  }, [selectedRow]);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
@@ -2186,10 +2218,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             </View>
           ) : undefined
         }
+        scrollRef={periodScrollRef}
+        onScrollMetrics={(metrics) => {
+          periodScroll.current = { ...periodScroll.current, ...metrics };
+        }}
         testID="program-period-popover"
       >
         {cardOpen ? (
-            <View style={[styles.card, styles.periodCard, creationFormat !== null ? styles.formatCardBody : null]} testID="program-period">
+            <View
+              style={[styles.card, styles.periodCard, creationFormat !== null ? styles.formatCardBody : null]}
+              onLayout={(event) => {
+                periodCardY.current = event.nativeEvent.layout.y;
+              }}
+              testID="program-period"
+            >
               {creationFormat !== null ? null : (
                 <ModalHeader
                   title={t.periodCardTitle}
@@ -2513,6 +2555,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 accessibilityLabel={`${strings.programs.phaseThemes.label}, ${themeName(phaseTheme)}`}
                 accessibilityState={{ selected: selectedRow === "THEME" }}
                 style={[styles.periodRow, cardRow]}
+                onLayout={(event) => {
+                  themeRowY.current = event.nativeEvent.layout.y;
+                }}
                 testID="program-period-theme"
               >
                 <Text style={styles.periodRowLabel}>{strings.programs.phaseThemes.label}</Text>

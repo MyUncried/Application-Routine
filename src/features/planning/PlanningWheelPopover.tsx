@@ -12,7 +12,7 @@ import {
   pickerStyle,
   tag,
 } from "@expo/ui/swift-ui/modifiers";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -62,6 +62,8 @@ export type WheelColumn = {
 
 /** Rectangle du champ déclencheur, dans la fenêtre (`measureInWindow`). */
 export type PopoverAnchor = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+/** Mesures de la zone qui défile d'une carte centrée : décalage, hauteur visible, hauteur du contenu. */
+export type PopoverScrollMetrics = { offset: number; viewport: number; content: number };
 
 const COLUMN_WIDTH = 72;
 const UNIT_WIDTH = 76;
@@ -100,6 +102,8 @@ export function PlanningPopover({
   fixedTop = false,
   onShow,
   dismissOnOutsidePress = true,
+  scrollRef,
+  onScrollMetrics,
 }: {
   readonly anchor: PopoverAnchor | null;
   readonly width: number;
@@ -135,6 +139,12 @@ export function PlanningPopover({
    * (Hermann, 16/12/2026, modale des repos). Défaut : un toucher en dehors ferme.
    */
   readonly dismissOnOutsidePress?: boolean;
+  /**
+   * Hermann, 22/12/2026 (modale des dates, ligne « Thème de couleurs ») : accès à la zone qui défile de la carte centrée — sa référence
+   * pour un défilement animé, et ses mesures tenues à jour sans rendu. La primitive de défilement est inchangée.
+   */
+  readonly scrollRef?: Ref<ScrollView>;
+  readonly onScrollMetrics?: (metrics: Partial<PopoverScrollMetrics>) => void;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -199,7 +209,22 @@ export function PlanningPopover({
               bounces={false}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              onContentSizeChange={fixedTop ? (_width, contentSize) => setContentHeight(contentSize) : undefined}
+              ref={scrollRef}
+              onContentSizeChange={
+                fixedTop || onScrollMetrics !== undefined
+                  ? (_width, contentSize) => {
+                      onScrollMetrics?.({ content: contentSize });
+                      if (fixedTop) setContentHeight(contentSize);
+                    }
+                  : undefined
+              }
+              onLayout={
+onScrollMetrics === undefined ? undefined : (event) => onScrollMetrics({ viewport: event.nativeEvent.layout.height })
+              }
+              onScroll={
+onScrollMetrics === undefined ? undefined : (event) => onScrollMetrics({ offset: event.nativeEvent.contentOffset.y })
+              }
+              scrollEventThrottle={onScrollMetrics === undefined ? undefined : 16}
               testID={`${testID}-scroll`}
             >
               {/*
