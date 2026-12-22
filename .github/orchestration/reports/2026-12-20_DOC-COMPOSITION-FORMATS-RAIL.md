@@ -43,3 +43,4 @@
 - 22/12/2026 : liseré fin ton sur ton (1 px) sur tous les cadres blancs des 10 écrans de tiroir (Figma + spec §4).
 - 22/12/2026 : marges de 14 à gauche et à droite autour des contrôles de « Mouvements exécutés » (8 écrans) et de « Exécution des deux côtés ? » (10 écrans) (Figma + spec §4).
 - 22/12/2026 : espacement de 14 entre les trois options de « Mouvements exécutés » (6 écrans, Figma + spec §4).
+- 22/12/2026 : carte « Exécution des deux côtés ? » rétablie à ses marges d'origine (10) ; les marges de 14 ne concernent que « Mouvements exécutés ».
