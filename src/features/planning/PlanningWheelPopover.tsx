@@ -141,6 +141,8 @@ export function PlanningPopover({
   const [height, setHeight] = useState<number | null>(null);
   const [fixedY, setFixedY] = useState<number | null>(null);
   const [contentHeight, setContentHeight] = useState(0);
+  /** Hauteur de l'en-tête fixe (hors défilement), comptée avec le contenu pour le haut fixe (modale Repos, 22/12/2026). */
+  const [fixedHeaderHeight, setFixedHeaderHeight] = useState(0);
   // Haut repris à chaque ouverture (ajustement d'état pendant le rendu, à la fermeture).
   const [wasOpen, setWasOpen] = useState(anchor !== null);
   if (wasOpen !== (anchor !== null)) {
@@ -173,7 +175,12 @@ export function PlanningPopover({
    * atteindrait le bas de l'écran ») : haut fixe, remonté juste assez pour que la carte entière tienne au-dessus de la limite basse,
    * jamais plus haut que la limite haute ; elle ne défile qu'une fois toute la hauteur occupée.
    */
-  const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (contentHeight + 2 * PANEL_PADDING))) : 0;
+  /*
+   * Recette du 22/12/2026 (Hermann : « le cadre de la carte des repos n'est plus assez grand, je dois faire dérouler le contenu par
+   * défaut. Agrandir le cadre, et l'adapter quand on rajoute des repos ») : l'en-tête fixe (photo) compte dans la hauteur de la carte.
+   * [Contenu seul : la carte se croyait entière et défilait dès l'ouverture — remplacé.]
+   */
+  const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (fixedHeaderHeight + contentHeight + 2 * PANEL_PADDING))) : 0;
   if (centered)
     return (
       <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} onShow={onShow} testID={testID}>
@@ -193,7 +200,7 @@ export function PlanningPopover({
             style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: pinned ? Math.max(0, window.height - pinnedTop - clearance) : centeredMaxHeight }]}
             testID={`${testID}-panel`}
           >
-            {fixedHeader}
+            {fixedTop && fixedHeader !== undefined ? <View onLayout={(event) => setFixedHeaderHeight(event.nativeEvent.layout.height)} testID={`${testID}-fixed-header`}>{fixedHeader}</View> : fixedHeader}
             <ScrollView
               style={styles.centeredScroll}
               bounces={false}
