@@ -30,3 +30,4 @@
 - 22/12/2026 : carte Mouvements exécutés en bande étendue à Tabata, For time (À la suite), Renforcement, Progression, À l'échec ; cadres Intervalle (Death by) et Durée (AMRAP) pleine largeur sur une ligne : Figma + spec §3.
 - 22/12/2026 : Exercice libre, ligne « Pause entre les côtés » ajoutée aux deux tiroirs (omission corrigée) : Figma + spec §4.
 - 22/12/2026 : Tabata, mouvement déployé, ligne « Résultat mesuré » remontée en première ligne (Figma + spec §4).
+- 22/12/2026 : Tabata, mouvement déployé : Intervalle · Pause à la place de Par côté, Par côté à droite de Pause entre les côtés (Figma + spec §4).

@@ -52,7 +52,7 @@ Choix du mode (Durée | Distance | Répétitions, Répétitions à droite) au-de
 
 | Format | Rangée 1 | Rangée 2 | Rangée 3 |
 |---|---|---|---|
-| Tabata, 30/30, HIIT | Résultat mesuré pleine largeur (première ligne), puis Charge · Par côté | Pause entre les côtés | Intervalle · Pause (Global \| Personnaliser) · Cadence |
+| Tabata, 30/30, HIIT | Résultat mesuré pleine largeur (première ligne), puis Charge · Intervalle · Pause (Global \| Personnaliser) | Pause entre les côtés · Par côté | Cadence (en bas à droite) |
 | Death by | Départ · ± / tour | Charge · Par côté | Pause entre les côtés · Cadence |
 | Superset | Objectif · « + Personnaliser chaque tour » | Charge · Par côté | Pause entre les côtés, puis Pause · Cadence |
 | Renforcement | Séries · Objectif | Charge · Par côté | Pause entre les côtés, puis Pause entre les séries · Cadence |
