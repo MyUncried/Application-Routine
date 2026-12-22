@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, currentPeriods, insertPhase, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationResult } from "../phaseMutations";
+import { addPhase, currentPeriods, insertPhase, removalChoices, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationResult } from "../phaseMutations";
 import { settingAsPhaseSum } from "../phaseSumMigration";
 import { balancedSetting, computeProgramCalendar, phasesTotal, programRestDays, settingForDuration, withNewVersion } from "../programCalendar";
 import { milestoneDate } from "../programMilestones";
@@ -28,6 +28,7 @@ function contextOf(setting: CalendarSetting, today: string, endFixed = false, an
 
 function applied(result: MutationResult): CalendarSetting {
   if (result.status === "REFUSED") throw new Error(`Refusé : ${result.reason}`);
+  if (result.status === "CHOOSE") throw new Error("Choix attendu de l'utilisateur");
   return result.setting;
 }
 
@@ -116,41 +117,110 @@ describe("Règle 2 — fin libre", () => {
   });
 });
 
-describe("Règle 3 — fin fixe [question D-670 remplacée]", () => {
-  const setting = weekly([2, 2, 2]);
-  const fixed = (value: CalendarSetting, today = BEFORE_START) => contextOf(value, today, true);
+describe("Règle 3 — fin fixe : la fin ne bouge pas (D-703, Hermann, 22/12/2026) [confirmations de report ou d'avancement de la fin — remplacées]", () => {
+  const FUTURE = "2026-12-01"; // le programme commence le lundi 14/12
+  const setting = weekly([2, 2, 2], MONDAY);
+  const fixed = (value: CalendarSetting, today: string, movable: boolean): MutationContext => ({ ...contextOf(value, today, true, MONDAY), startMovable: movable });
+  const end = calendarOf(setting, MONDAY).end;
+  const choices = (result: MutationResult) => (result.status === "CHOOSE" ? result.options.map((option) => option.choice) : result.status);
+  const option = (result: MutationResult, choice: string) => {
+    if (result.status !== "CHOOSE") throw new Error(`Pas de choix : ${result.status}`);
+    const found = result.options.find((item) => item.choice === choice);
+    if (found === undefined) throw new Error(`Choix absent : ${choice}`);
+    return found;
+  };
+  const endOf = (picked: { readonly setting: CalendarSetting; readonly start: string }) => calendarOf(picked.setting, picked.start).end;
 
-  it("allonger prend uniquement sur la phase suivante ; la fin ne bouge pas", () => {
-    const next = applied(resizePhase(setting, "P1", 3, fixed(setting)));
-    expect(next.phases.map((phase) => phase.periods)).toEqual([3, 1, 2]);
-    expect(calendarOf(next).end).toBe(calendarOf(setting).end);
+  it("programme futur, allonger une phase du milieu : « Raccourcir <suivante> » ou « Avancer le début » ; la fin ne bouge pas", () => {
+    const result = resizePhase(setting, "P2", 3, fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["SHORTEN_NEXT", "ADVANCE_START"]);
+    const shortened = option(result, "SHORTEN_NEXT");
+    expect(shortened).toMatchObject({ start: MONDAY, phaseId: "P3" });
+    expect(shortened.setting.phases.map((phase) => phase.periods)).toEqual([2, 3, 1]);
+    expect(endOf(shortened)).toBe(end);
+    const advanced = option(result, "ADVANCE_START");
+    expect(advanced.start).toBe("2026-12-07"); // une semaine plus tôt, toujours un lundi
+    expect(advanced.setting.phases.map((phase) => phase.periods)).toEqual([2, 3, 2]);
+    expect(endOf(advanced)).toBe(end);
   });
 
-  it("phase suivante d'une seule période, ou aucune : confirmation pour reporter la fin ; sans accord, rien ne change", () => {
-    const thin = weekly([2, 1]);
-    const result = resizePhase(thin, "P1", 3, fixed(thin));
-    expect(result).toMatchObject({ status: "CONFIRM", move: "LATER" });
-    expect(resizePhase(setting, "P3", 3, fixed(setting))).toMatchObject({ status: "CONFIRM", move: "LATER" });
-    expect(thin.phases.map((phase) => phase.periods)).toEqual([2, 1]); // le réglage d'origine n'est pas touché
+  it("programme futur, allonger la dernière phase : un seul choix, « Avancer le début »", () => {
+    const result = resizePhase(setting, "P3", 3, fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["ADVANCE_START"]);
+    expect(option(result, "ADVANCE_START").start).toBe("2026-12-07");
+    expect(endOf(option(result, "ADVANCE_START"))).toBe(end);
   });
 
-  it("raccourcir allonge la phase suivante ; raccourcir la dernière demande d'avancer la fin", () => {
-    expect(applied(resizePhase(setting, "P1", 1, fixed(setting))).phases.map((phase) => phase.periods)).toEqual([1, 3, 2]);
-    expect(resizePhase(setting, "P3", 1, fixed(setting))).toMatchObject({ status: "CONFIRM", move: "EARLIER" });
+  it("début avancé jamais dans le passé", () => {
+    expect(choices(resizePhase(setting, "P3", 3, fixed(setting, "2026-12-10", true)))).toBe("REFUSED");
+    expect(choices(resizePhase(setting, "P2", 3, fixed(setting, "2026-12-10", true)))).toEqual(["SHORTEN_NEXT"]);
   });
 
-  it("« Terminer la phase » allonge la suivante ; sur la dernière, confirmation pour avancer la fin", () => {
-    const today = "2026-12-22";
-    const next = applied(terminatePhase(setting, "P1", fixed(setting, today)));
-    const calendar = computeProgramCalendar(withNewVersion([{ effectiveFrom: TUESDAY, anchorDate: TUESDAY, setting }], next, TUESDAY, today));
-    expect(calendar.phases[1]!.bandStart).toBe("2026-12-28");
-    expect(calendar.end).toBe(calendarOf(setting).end);
-    const last = weekly([1, 3]);
-    expect(terminatePhase(last, "P2", fixed(last, "2026-12-29"))).toMatchObject({ status: "CONFIRM", move: "EARLIER" });
+  it("programme commencé, phase suivante de plus d'une période : un seul choix, « Raccourcir <suivante> »", () => {
+    const result = resizePhase(setting, "P1", 3, fixed(setting, "2026-12-15", false));
+    expect(choices(result)).toEqual(["SHORTEN_NEXT"]);
+    expect(option(result, "SHORTEN_NEXT").setting.phases.map((phase) => phase.periods)).toEqual([3, 1, 2]);
   });
 
-  it("ajouter une phase en fin fixe : confirmation pour reporter la fin", () => {
-    expect(addPhase(setting, "P4", fixed(setting))).toMatchObject({ status: "CONFIRM", move: "LATER" });
+  it("programme commencé, phase suivante d'une seule période, ou dernière phase : aucun choix (alerte de la fin fixe)", () => {
+    const thin = weekly([2, 1, 2], MONDAY);
+    expect(resizePhase(thin, "P1", 3, fixed(thin, "2026-12-15", false))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
+    expect(resizePhase(setting, "P3", 3, fixed(setting, "2026-12-15", false))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
+    expect(thin.phases.map((phase) => phase.periods)).toEqual([2, 1, 2]); // rien ne change
+  });
+
+  it("programme futur, raccourcir une phase : « Allonger <suivante> » ou « Retarder le début »", () => {
+    const result = resizePhase(setting, "P2", 1, fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["EXTEND_NEXT", "DELAY_START"]);
+    expect(option(result, "EXTEND_NEXT").setting.phases.map((phase) => phase.periods)).toEqual([2, 1, 3]);
+    const delayed = option(result, "DELAY_START");
+    expect(delayed.start).toBe("2026-12-21");
+    expect(endOf(delayed)).toBe(end);
+  });
+
+  it("raccourcir la dernière phase : « Allonger <précédente> » ; dernière phase déjà commencée : sans objet", () => {
+    const result = resizePhase(setting, "P3", 1, fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["EXTEND_PREVIOUS", "DELAY_START"]);
+    expect(option(result, "EXTEND_PREVIOUS")).toMatchObject({ phaseId: "P2" });
+    expect(option(result, "EXTEND_PREVIOUS").setting.phases.map((phase) => phase.periods)).toEqual([2, 3, 1]);
+    expect(resizePhase(setting, "P3", 1, fixed(setting, "2027-01-12", false))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
+  });
+
+  it("supprimer une phase : « Allonger <précédente> », « Allonger <suivante> », « Retarder le début » ; plus d'« Avancer la fin »", () => {
+    const result = removalChoices(setting, ["P2"], fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["EXTEND_PREVIOUS", "EXTEND_NEXT", "DELAY_START"]);
+    expect(option(result, "DELAY_START").start).toBe("2026-12-28");
+    for (const choice of ["EXTEND_PREVIOUS", "EXTEND_NEXT", "DELAY_START"]) expect(endOf(option(result, choice))).toBe(end);
+    expect(choices(removalChoices(setting, ["P3"], fixed(setting, "2026-12-15", false)))).toEqual(["EXTEND_PREVIOUS"]);
+  });
+
+  it("ajouter une phase (une période) : à la fin, seul « Avancer le début » ; programme commencé : aucun choix", () => {
+    const result = addPhase(setting, "P4", fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["ADVANCE_START"]);
+    expect(option(result, "ADVANCE_START").setting.phases.map((phase) => [phase.id, phase.periods])).toEqual([["P1", 2], ["P2", 2], ["P3", 2], ["P4", 1]]);
+    expect(addPhase(setting, "P4", fixed(setting, "2026-12-15", false))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
+  });
+
+  it("insérer une phase : « Raccourcir <phase qui la suit> » ou « Avancer le début »", () => {
+    const result = insertPhase(setting, "N", "P1", "AFTER", fixed(setting, FUTURE, true));
+    expect(choices(result)).toEqual(["SHORTEN_NEXT", "ADVANCE_START"]);
+    expect(option(result, "SHORTEN_NEXT").setting.phases.map((phase) => [phase.id, phase.periods])).toEqual([["P1", 2], ["N", 1], ["P2", 1], ["P3", 2]]);
+    expect(endOf(option(result, "ADVANCE_START"))).toBe(end);
+  });
+
+  it("« Terminer la phase » allonge la suivante, sans choix ; dernière phase : non proposé (À CLARIFIER)", () => {
+    const today = "2026-12-15";
+    const next = applied(terminatePhase(setting, "P1", fixed(setting, today, false)));
+    const calendar = computeProgramCalendar(withNewVersion([{ effectiveFrom: MONDAY, anchorDate: MONDAY, setting }], next, MONDAY, today));
+    expect(calendar.phases[1]!.bandStart).toBe("2026-12-21");
+    expect(calendar.end).toBe(end);
+    expect(terminatePhase(setting, "P3", fixed(setting, "2027-01-12", false))).toEqual({ status: "REFUSED", reason: "NO_NEXT_PHASE" });
+  });
+
+  it("fin libre : allonger une phase allonge le programme, sans choix", () => {
+    const result = resizePhase(setting, "P2", 3, contextOf(setting, FUTURE, false, MONDAY));
+    expect(result.status).toBe("OK");
+    expect(calendarOf(applied(result), MONDAY).end).toBe("2027-01-31");
   });
 });
 
@@ -187,18 +257,6 @@ describe("Règle 5 — insérer, supprimer", () => {
     const after = applied(insertPhase(setting, "N", "P1", "AFTER", contextOf(setting, BEFORE_START)));
     expect(after.phases.map((phase) => phase.id)).toEqual(["P1", "N", "P2"]);
     expect(calendarOf(after).phases.map((phase) => phase.id)).toEqual(["P1", "N", "P2"]);
-  });
-
-  it("fin fixe : une période prise sur la phase qui suit ; si elle n'en a qu'une, confirmation de report", () => {
-    const fixed = applied(insertPhase(setting, "N", "P1", "AFTER", contextOf(setting, BEFORE_START, true)));
-    expect(fixed.phases.map((phase) => [phase.id, phase.periods])).toEqual([
-      ["P1", 2],
-      ["N", 1],
-      ["P2", 2],
-    ]);
-    expect(calendarOf(fixed).end).toBe(calendarOf(setting).end);
-    const thin = weekly([2, 1]);
-    expect(insertPhase(thin, "N", "P2", "BEFORE", contextOf(thin, BEFORE_START, true))).toMatchObject({ status: "CONFIRM", move: "LATER" });
   });
 
   it("pas d'insertion à une place passée ou en cours", () => {
