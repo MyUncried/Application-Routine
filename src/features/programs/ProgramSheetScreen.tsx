@@ -15,8 +15,8 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
-import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalCarries, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult, type PhaseCarry } from "@/domain/programs/phaseMutations";
-import { addCycle, cyclePhaseIds, cycleRemovalCarries, insertCycle, isCycleSetting, removeCycle } from "@/domain/programs/deloadCycles";
+import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalChoices, removePhase, resizePhase, terminatePhase, type FixedEndOption, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addCycle, cycleRemovalChoices, insertCycle, isCycleSetting, removeCycle } from "@/domain/programs/deloadCycles";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -1271,9 +1271,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const firstMonday = creationFormat === "TARGET_DATE" ? mondayOnOrAfter(today) : addDays(mondayOnOrAfter(today), -7 * MONDAYS_BEFORE);
   const startMonday = draft.startDate !== null && creationFormat !== "TARGET_DATE" && mondayOnOrAfter(draft.startDate) < firstMonday ? mondayOnOrAfter(draft.startDate) : firstMonday;
   const mondays = Array.from({ length: MONDAYS_BEFORE + MONDAYS_AFTER + 1 }, (_, index) => addDays(startMonday, 7 * index));
+  // D-703, fin fixe (22/12/2026) : « Le début peut bouger tant que le programme n'a pas commencé : nouveau début jamais dans le passé,
+  // aucune séance réalisée (D-706) ». Début d'aujourd'hui : programme commencé [interprétation].
+  const startMovable = (start: LocalDate | null) => start !== null && start > today && startedOn.size === 0;
   const contextFor = (start: LocalDate | null, base: CalendarSetting): MutationContext | null =>
     // Structure appliquée immédiatement (Hermann, 13/12/2026) : phases, plan et mutations lisent la structure, pas les versions des séances.
-    start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramStructure(previewVersions(start, base)), today, endFixed: draft.endFixed === true, anchorDate: start };
+    start === null || base.prescribedDays < 1
+      ? null
+      : { calendar: computeProgramStructure(previewVersions(start, base)), today, endFixed: draft.endFixed === true, anchorDate: start, startMovable: startMovable(start) };
   const context = contextFor(draft.startDate, current);
   // P-2 (Hermann, 12/12/2026) : nom propre à la phase, vide par défaut ; vide, la phase affiche le nom du programme et le suit.
   const programName = draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim();
@@ -1295,11 +1300,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // entier, Charge N puis Allégée N ; supprimer une charge supprime aussi son Allégée ».
   const cyclic = isCycleSetting(current);
   const addResult = context === null ? null : cyclic ? addCycle(current, ["c", "d"], deloadNames, context) : addPhase(current, "c", context);
-  const addAvailable = addResult !== null && addResult.status !== "REFUSED";
+  // D-703, fin fixe : sans choix possible, le geste reste proposé et affiche l'alerte de la fin fixe.
+  const offered = (result: MutationResult) => result.status !== "REFUSED" || result.reason === "FIXED_END";
+  const addAvailable = addResult !== null && offered(addResult);
   // D-703 (PROG 19c) : « + » de la phase sélectionnée, insertion juste après elle (même règle que « Ajouter une phase après »).
   const insertion = (id: string, targetId: string, side: InsertSide, ctx: MutationContext): MutationResult =>
     cyclic ? insertCycle(current, [id, `${id}-d`], targetId, side, deloadNames, ctx) : insertPhase(current, id, targetId, side, ctx);
-  const addAfterAvailable = context !== null && selectedPhaseId !== null && insertion("plus", selectedPhaseId, "AFTER", context).status !== "REFUSED";
+  const addAfterAvailable = context !== null && selectedPhaseId !== null && offered(insertion("plus", selectedPhaseId, "AFTER", context));
   const newPhaseId = () => {
     phaseSeqRef.current += 1;
     return freshPhaseId(phaseSeqRef.current);
@@ -1312,30 +1319,48 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     ...next,
     phases: next.phases.map((phase, index) => (phase.id === added && phase.name === undefined ? { ...phase, name: fillTemplate(tph.defaultName, { n: String(index + 1) }) } : phase)),
   });
-  const applyPhaseResult = (result: MutationResult, select?: string | null, added?: string) => {
+  const applyPhaseResult = (result: MutationResult, select?: string | null, added?: string, title?: string) => {
     if (result.status === "REFUSED") {
-      setPhaseNotice(phaseReason(result.reason));
+      if (result.reason === "FIXED_END") Alert.alert(tph.fixedEndAlert);
+      else setPhaseNotice(phaseReason(result.reason));
       return;
     }
-    const apply = () => {
+    // Un choix qui déplace le début (fin fixe) passe par le nouveau début ; la fin, recalculée, reste la même.
+    const apply = (next: CalendarSetting, start: LocalDate | null) => {
       setPhaseNotice(null);
-      changeSetting(named(result.setting, added));
+      if (start !== null && start !== draft.startDate) setPeriod(start, named(next, added));
+      else changeSetting(named(next, added));
       if (select !== undefined) setSelectedPhaseId(select);
     };
-    if (result.status === "CONFIRM") confirmEndMove(result.move, result.setting, apply);
-    else apply();
+    if (result.status === "OK") apply(result.setting, null);
+    else chooseFixedEnd(result.options, title, (option) => apply(option.setting, option.start));
   };
   /**
-   * D-703, fin fixe : « une confirmation propose de reporter la date de fin malgré la date fixée ; sans confirmation, rien ne change » ;
-   * « raccourcir la dernière phase : confirmation pour avancer la date de fin ». Dialogue natif, nouvelle fin dans le message.
+   * D-703, « Fin fixe — la fin ne bouge pas » (Hermann, 22/12/2026) : feuille d'actions native des choix restants ; un seul choix :
+   * appliqué sans feuille ; toucher en dehors annule (iOS 26 : l'action d'annulation répond au toucher en dehors). [Confirmations de
+   * report ou d'avancement de la fin — remplacées.]
    */
-  const confirmEndMove = (move: EndMove, next: CalendarSetting, apply: () => void) => {
-    if (draft.startDate === null) return;
-    const end = computeProgramCalendar(previewVersions(draft.startDate, next)).end;
-    Alert.alert(move === "LATER" ? tph.endLaterTitle : tph.endEarlierTitle, fillTemplate(tph.endMoveMessage, { date: formatDayMonthYear(end) }), [
-      { text: tph.cancel, style: "cancel" },
-      { text: move === "LATER" ? tph.endLaterConfirm : tph.endEarlierConfirm, onPress: apply },
-    ]);
+  const fixedEndLabel = (option: FixedEndOption) => {
+    const name = phaseItems.find((phase) => phase.id === option.phaseId)?.name ?? "";
+    if (option.choice === "SHORTEN_NEXT") return fillTemplate(tph.shortenPhase, { name });
+    if (option.choice === "ADVANCE_START") return tph.advanceStart;
+    if (option.choice === "DELAY_START") return tph.delayStart;
+    return fillTemplate(tph.extendPhase, { name });
+  };
+  const chooseFixedEnd = (options: readonly FixedEndOption[], title: string | undefined, run: (option: FixedEndOption) => void) => {
+    if (options.length === 1) {
+      run(options[0]!);
+      return;
+    }
+    const labels = options.map(fixedEndLabel);
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions({ ...(title === undefined ? {} : { title }), options: [...labels, tph.cancel], cancelButtonIndex: options.length }, (choice) => {
+        const option = options[choice];
+        if (option !== undefined) run(option);
+      });
+      return;
+    }
+    Alert.alert(title ?? "", undefined, [...options.map((option, index) => ({ text: labels[index], onPress: () => run(option) })), { text: tph.cancel, style: "cancel" as const }]);
   };
   // D-703 : « + » ajoute une phase à la fin, de même durée que la précédente ; elle est sélectionnée. [Moitié prise sur la précédente
   // (P5), premier « + » qui coupe la phase unique (P-4) — remplacés.]
@@ -1386,8 +1411,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const item = phaseItems.find((phase) => phase.id === id);
     if (item === undefined) return [];
     const options: PhaseMenuOption[] = [];
-    if (insertion("menu", id, "BEFORE", context).status !== "REFUSED") options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
-    if (insertion("menu", id, "AFTER", context).status !== "REFUSED") options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
+    if (offered(insertion("menu", id, "BEFORE", context))) options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
+    if (offered(insertion("menu", id, "AFTER", context))) options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
     // D-711 : en cycles, la suppression retire le cycle entier ; proposée seulement si le cycle peut l'être (aucune de ses phases commencée).
     const deletable = cyclic ? item.time === "FUTURE" && removeCycle(current, id, deloadNames, context, "END").status !== "REFUSED" : item.time === "FUTURE" && current.phases.length > 1;
     if (deletable) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
@@ -1397,43 +1422,29 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   /**
    * M3 : supprimer une phase à venir, à l'enregistrement. D-703 (Hermann, 18/12/2026) : fin libre, le programme raccourcit, sans
    * question ; fin fixe, feuille d'actions native « Supprimer la phase <nom> ? » — « Allonger <phase précédente> », « Allonger <phase
-   * suivante> », « Avancer la fin du programme » (un choix sans objet n'apparaît pas) ; toucher en dehors annule (iOS 26 : l'action
-   * d'annulation n'est pas affichée et répond au toucher en dehors, comme les autres menus de l'écran). [Durée rendue à la précédente
-   * (P6), deux phases : la restante couvre tout le programme (P-5) — remplacés.]
+   * suivante> », « Retarder le début du programme » (si le programme n'a pas commencé ; D-703 du 22/12/2026) ; un choix sans objet
+   * n'apparaît pas, un seul s'applique sans feuille (`chooseFixedEnd`). [« Avancer la fin du programme » — remplacé le 22/12/2026.
+   * Durée rendue à la précédente (P6), deux phases : la restante couvre tout le programme (P-5) — remplacés.]
    */
   const deletePhase = (id: string) => {
     if (context === null) return;
-    // D-711 : cycle entier (la charge et son allégée), mêmes reports D-703 appliqués à sa durée.
-    const remove = (carry: PhaseCarry) => (cyclic ? removeCycle(current, id, deloadNames, context, carry) : removePhase(current, id, context, carry));
     if (draft.endFixed !== true) {
-      applyPhaseResult(remove("END"), null);
+      // D-711 : cycle entier (la charge et son allégée), mêmes reports D-703 appliqués à sa durée.
+      applyPhaseResult(cyclic ? removeCycle(current, id, deloadNames, context, "END") : removePhase(current, id, context, "END"), null);
       return;
     }
-    const cycleIds = cyclic ? cyclePhaseIds(current, id) : [id];
-    const first = phaseItems.findIndex((phase) => phase.id === cycleIds[0]);
-    const last = first + cycleIds.length - 1;
     const index = phaseItems.findIndex((phase) => phase.id === id);
-    if (index < 0 || first < 0) return;
-    const options = (cyclic ? cycleRemovalCarries(current, id) : removalCarries(current, id)).map((carry) => ({
-      label: carry === "END" ? tph.advanceEnd : fillTemplate(tph.extendPhase, { name: phaseItems[carry === "PREVIOUS" ? first - 1 : last + 1]!.name }),
-      run: () => applyPhaseResult(remove(carry), null),
-    }));
-    const title = fillTemplate(tph.deleteTitle, { name: phaseItems[index]!.name });
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions({ title, options: [...options.map((option) => option.label), tph.cancel], cancelButtonIndex: options.length }, (choice) =>
-        options[choice]?.run(),
-      );
-      return;
-    }
-    Alert.alert(title, undefined, [...options.map((option) => ({ text: option.label, onPress: option.run })), { text: tph.cancel, style: "cancel" as const }]);
+    if (index < 0) return;
+    const result = cyclic ? cycleRemovalChoices(current, id, deloadNames, context) : removalChoices(current, [id], context);
+    applyPhaseResult(result, null, undefined, fillTemplate(tph.deleteTitle, { name: phaseItems[index]!.name }));
   };
   const openPhaseDuration = (id: string, periods: number) => {
     phaseDurationRef.current?.measureInWindow((x, y, width, height) => setPhaseWheel({ anchor: { x, y, width, height }, id, periods }));
   };
   /**
-   * D-703 (Hermann, 15/12/2026) : durée d'une phase. Fin libre : les suivantes et la fin se décalent, sans question. Fin fixe : la phase
-   * qui suit compense ; au-delà, confirmation de déplacer la fin (`confirmEndMove`). [M6, dialogue « Repousser le programme / Réduire
-   * la phase suivante » (D-670) — remplacé.]
+   * D-703 (Hermann, 15/12/2026) : durée d'une phase. Fin libre : les suivantes et la fin se décalent, sans question. Fin fixe (22/12/2026) :
+   * feuille d'actions des choix de `resizePhase` (`chooseFixedEnd`), la fin ne bouge pas. [Phase qui suit compensant d'office, puis
+   * confirmation de déplacer la fin — remplacé. M6, dialogue « Repousser le programme / Réduire la phase suivante » (D-670) — remplacé.]
    */
   const resizeFlow = (id: string, periods: number) => {
     if (context === null || periods === currentPeriods(current, context.calendar, id)) return;
@@ -1441,7 +1452,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   /**
    * M7 (D-633, A07, P7) : « Terminer la phase » en cours, confirmé par le dialogue natif (« Terminer » / « Annuler »). D-703 : fin
-   * libre, la fin avance ; fin fixe, la phase qui suit s'allonge ; dernière phase en fin fixe, le message annonce la nouvelle fin.
+   * libre, la fin avance ; fin fixe, la phase qui suit s'allonge (dernière phase : non proposé, À CLARIFIER, `terminatePhase`).
+   * [Dernière phase en fin fixe, message annonçant la nouvelle fin — remplacé le 22/12/2026.]
    * Écrit aussitôt ; si la fin avance et retire des créneaux, « N créneaux seront supprimés » est confirmé d'abord (D-543).
    * [Choix « Avancer la fin du programme » / « Allonger la phase suivante » (D-670) — remplacé.]
    */
@@ -1454,12 +1466,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const name = phaseName(base.phases[index]?.name, index);
     const lead = base.periodMode === "CALENDAR" ? tph.terminateWeek : tph.terminateTonight;
     const result = terminatePhase(base, id, baseContext);
-    if (result.status === "REFUSED") {
-      setPhaseNotice(phaseReason(result.reason));
+    if (result.status !== "OK") {
+      if (result.status === "REFUSED") setPhaseNotice(phaseReason(result.reason));
       return;
     }
-    const endLine = result.status === "CONFIRM" ? fillTemplate(tph.endMoveMessage, { date: formatDayMonthYear(computeProgramCalendar(previewVersions(stored.startDate, result.setting)).end) }) : null;
-    Alert.alert(fillTemplate(tph.terminateTitle, { name }), [lead, endLine].filter((line): line is string => line !== null).join("\n"), [
+    Alert.alert(fillTemplate(tph.terminateTitle, { name }), lead, [
       { text: tph.terminate, onPress: () => confirmTermination(result.setting) },
       { text: tph.cancel, style: "cancel" },
     ]);

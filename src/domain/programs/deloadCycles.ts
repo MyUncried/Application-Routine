@@ -1,6 +1,6 @@
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import { phaseTime, removePhases, totalled, withoutHidden, type InsertSide, type MutationContext, type MutationResult, type PhaseCarry } from "./phaseMutations";
+import { lengthened, phaseTime, removalChoices, removePhases, totalled, withoutHidden, type InsertSide, type MutationContext, type MutationResult, type PhaseCarry } from "./phaseMutations";
 import type { ProgramCalendar } from "./programCalendar";
 import { DELOAD_PERIODS } from "./programFormats";
 import type { CalendarSetting, CalendarVersion, PhaseSetting } from "./ProgramStructure";
@@ -65,6 +65,8 @@ function renumbered(before: readonly PhaseSetting[], after: readonly PhaseSettin
 
 function withNames(result: MutationResult, before: readonly PhaseSetting[], names: CycleNames): MutationResult {
   if (result.status === "REFUSED") return result;
+  if (result.status === "CHOOSE")
+    return { ...result, options: result.options.map((option) => ({ ...option, setting: { ...option.setting, phases: renumbered(before, option.setting.phases, names) } })) };
   return { ...result, setting: { ...result.setting, phases: renumbered(before, result.setting.phases, names) } };
 }
 
@@ -75,18 +77,23 @@ function loadPeriodsOf(setting: CalendarSetting, phaseId: string | null): number
   return load === undefined ? 1 : Math.max(1, Math.ceil((load.periods * setting.periodDays + load.adjustDays) / setting.periodDays));
 }
 
-/** « + » : un cycle ajouté à la fin, charge de même durée que la précédente. Fin libre : le programme s'allonge ; fin fixe : confirmation. */
+/**
+ * « + » : un cycle ajouté à la fin, charge de même durée que la précédente ; le programme s'allonge. Fin fixe (D-703 du 22/12/2026,
+ * appliqué à la durée d'un cycle) : le cycle le plus court (une période de charge et l'allégée), sans phase suivante — seul « Avancer le
+ * début du programme » est possible. [Confirmation de report de la fin — remplacé.]
+ */
 export function addCycle(setting: CalendarSetting, ids: readonly [string, string], names: CycleNames, context: MutationContext): MutationResult {
   if (setting.phases.length === 0) return { status: "REFUSED", reason: "NO_PHASES" };
-  const phases: PhaseSetting[] = [...setting.phases, { id: ids[0], periods: loadPeriodsOf(setting, null), adjustDays: 0, cycle: "LOAD" }, { id: ids[1], periods: DELOAD_PERIODS, adjustDays: 0, cycle: "DELOAD" }];
-  return withNames(totalled(withoutHidden(setting), phases, context, context.endFixed ? "LATER" : null), setting.phases, names);
+  const cycle = (load: number): PhaseSetting[] => [...setting.phases, { id: ids[0], periods: load, adjustDays: 0, cycle: "LOAD" }, { id: ids[1], periods: DELOAD_PERIODS, adjustDays: 0, cycle: "DELOAD" }];
+  if (context.endFixed) return withNames(lengthened(withoutHidden(setting), cycle(1), setting.phases.length + 2, 1 + DELOAD_PERIODS, context), setting.phases, names);
+  return withNames(totalled(withoutHidden(setting), cycle(loadPeriodsOf(setting, null)), context), setting.phases, names);
 }
 
 /**
  * « Ajouter avant / après » : un cycle entier avant ou après le cycle de la phase touchée. Fin libre : charge de la durée de celle du
- * cycle touché, le programme s'allonge. Fin fixe (D-703 appliqué à la durée du cycle) : le cycle le plus court (une période de charge et
- * l'allégée) est pris sur la phase qui le suit si elle garde au moins une période, sinon confirmation pour reporter la fin.
- * [Durée du cycle inséré en fin fixe : interprétation.]
+ * cycle touché, le programme s'allonge. Fin fixe (D-703 du 22/12/2026, appliqué à la durée du cycle) : le cycle le plus court (une
+ * période de charge et l'allégée) — « Raccourcir <phase qui le suit> » (si elle garde au moins une période) ou « Avancer le début du
+ * programme ». [Confirmation de report de la fin — remplacé. Durée du cycle inséré en fin fixe : interprétation.]
  */
 export function insertCycle(setting: CalendarSetting, ids: readonly [string, string], targetId: string, side: InsertSide, names: CycleNames, context: MutationContext): MutationResult {
   const cycle = cyclePhaseIds(setting, targetId);
@@ -103,12 +110,7 @@ export function insertCycle(setting: CalendarSetting, ids: readonly [string, str
   ];
   const base = withoutHidden(setting);
   if (!context.endFixed) return withNames(totalled(base, insert(loadPeriodsOf(setting, targetId), setting.phases), context), setting.phases, names);
-  const taken = 1 + DELOAD_PERIODS;
-  if (follower !== undefined && follower.periods > taken) {
-    const shortened = setting.phases.map((phase, index) => (index === position ? { ...follower, periods: follower.periods - taken } : phase));
-    return withNames(totalled(base, insert(1, shortened), context), setting.phases, names);
-  }
-  return withNames(totalled(base, insert(1, setting.phases), context, "LATER"), setting.phases, names);
+  return withNames(lengthened(base, insert(1, setting.phases), position + 2, 1 + DELOAD_PERIODS, context), setting.phases, names);
 }
 
 /** Supprimer une charge (ou son allégée) : le cycle entier, report D-703 de sa durée (`carry`). */
@@ -116,13 +118,9 @@ export function removeCycle(setting: CalendarSetting, phaseId: string, names: Cy
   return withNames(removePhases(setting, cyclePhaseIds(setting, phaseId), context, carry), setting.phases, names);
 }
 
-/** D-703, fin fixe : choix de report proposés pour le cycle (une phase avant, une après, ou avancer la fin). */
-export function cycleRemovalCarries(setting: CalendarSetting, phaseId: string): readonly PhaseCarry[] {
-  const ids = cyclePhaseIds(setting, phaseId);
-  if (ids.length === 0) return [];
-  const first = setting.phases.findIndex((phase) => phase.id === ids[0]);
-  const last = first + ids.length - 1;
-  return [...(first > 0 ? (["PREVIOUS"] as const) : []), ...(last < setting.phases.length - 1 ? (["NEXT"] as const) : []), "END"];
+/** D-703, fin fixe (22/12/2026) : choix proposés à la suppression d'un cycle (`removalChoices` appliqué au cycle entier). */
+export function cycleRemovalChoices(setting: CalendarSetting, phaseId: string, names: CycleNames, context: MutationContext): MutationResult {
+  return withNames(removalChoices(setting, cyclePhaseIds(setting, phaseId), context), setting.phases, names);
 }
 
 /** Phases allégées connues de toutes les versions du programme (une phase garde son identité d'une version à l'autre). */

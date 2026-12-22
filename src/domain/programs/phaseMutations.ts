@@ -1,7 +1,7 @@
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import { computeProgramCalendar, defaultFirstRest, partialWeekGap, phasesTotal, restConflicts, type ProgramCalendar } from "./programCalendar";
+import { computeProgramCalendar, computeProgramStructure, defaultFirstRest, partialWeekGap, phasesTotal, restConflicts, restForNewStart, type ProgramCalendar } from "./programCalendar";
 import { milestoneDate, PROGRAM_END, PROGRAM_START, type ProgramMilestone } from "./programMilestones";
 import { restRhythm, validateCalendarSetting, type CalendarSetting, type CalendarSettingIssue, type PeriodMode, type PhaseSetting, type RestSetting } from "./ProgramStructure";
 
@@ -30,26 +30,41 @@ export type MutationRefusal =
   | "INVALID";
 
 /**
- * D-703 (Hermann, 15/12/2026), fin fixe : « si la phase qui suit ne dure qu'une période (ou s'il n'y en a pas : dernière phase, ajout
- * d'une phase à la fin), une confirmation propose de reporter la date de fin malgré la date fixée ; sans confirmation, rien ne change ;
- * raccourcir la dernière phase : confirmation pour avancer la date de fin ». `CONFIRM` : réglage proposé, appliqué seulement si
- * l'utilisateur confirme.
+ * D-703, « Fin fixe — la fin ne bouge pas » (Hermann, 22/12/2026 : « on ne garde pas reculer la fin, car elle est fixe, d'ailleurs on
+ * ne peut pas l'avancer non plus. si l'utilisateur le souhaite il peut changer l'option date fixe ») : choix proposés par la feuille
+ * d'actions — « Raccourcir <phase suivante> », « Avancer le début du programme », « Allonger <phase suivante> », « Allonger <phase
+ * précédente> », « Retarder le début du programme ». [Confirmations de report ou d'avancement de la fin (`CONFIRM`, 15/12/2026) et
+ * « Avancer la fin du programme » (18/12/2026) — remplacés.]
  */
-export type EndMove = "LATER" | "EARLIER";
+export type FixedEndChoice = "SHORTEN_NEXT" | "ADVANCE_START" | "EXTEND_NEXT" | "EXTEND_PREVIOUS" | "DELAY_START";
 
+/** Un choix : réglage obtenu, début du programme (déplacé ou non ; la fin ne bouge jamais), phase allongée ou raccourcie (libellé). */
+export type FixedEndOption = { readonly choice: FixedEndChoice; readonly setting: CalendarSetting; readonly start: LocalDate; readonly phaseId: string | null };
+
+/**
+ * `CHOOSE` : au moins un choix, chacun sans objet absent ; un seul : appliqué sans feuille (D-703). Aucun choix : refus `FIXED_END`
+ * (alerte « La date de fin est fixe. Désactivez « Date de fin fixe » pour allonger le programme. »).
+ */
 export type MutationResult =
   | { readonly status: "OK"; readonly setting: CalendarSetting }
-  | { readonly status: "CONFIRM"; readonly move: EndMove; readonly setting: CalendarSetting }
+  | { readonly status: "CHOOSE"; readonly options: readonly FixedEndOption[] }
   | { readonly status: "REFUSED"; readonly reason: MutationRefusal; readonly issues?: readonly CalendarSettingIssue[] };
 
-/** Réglage sans confirmation possible (période, repos). */
-export type SettingResult = Exclude<MutationResult, { readonly status: "CONFIRM" }>;
+/** Réglage sans choix possible (période, repos). */
+export type SettingResult = Exclude<MutationResult, { readonly status: "CHOOSE" }>;
 
 /**
  * État du programme au moment de la mutation : calendrier calculé avec les versions en vigueur, aujourd'hui, échéance ferme, ancrage
- * du réglage (début du programme en vigueur), qui situe la semaine partielle (D-703).
+ * du réglage (début du programme en vigueur), qui situe la semaine partielle (D-703). `startMovable` (D-703, fin fixe) : le début peut
+ * bouger — le programme n'a pas commencé (début futur, aucune séance réalisée, D-706).
  */
-export type MutationContext = { readonly calendar: ProgramCalendar; readonly today: LocalDate; readonly endFixed: boolean; readonly anchorDate?: LocalDate };
+export type MutationContext = {
+  readonly calendar: ProgramCalendar;
+  readonly today: LocalDate;
+  readonly endFixed: boolean;
+  readonly anchorDate?: LocalDate;
+  readonly startMovable?: boolean;
+};
 
 /** Côté d'une insertion (menu contextuel d'une phase, D-703). */
 export type InsertSide = "BEFORE" | "AFTER";
@@ -67,12 +82,55 @@ function anchorOf(context: Pick<MutationContext, "calendar" | "anchorDate">): Lo
   return context.anchorDate ?? context.calendar.start;
 }
 
-/** D-703 : phases modifiées, durée du programme = leur somme ; `move` : confirmation de déplacement de la fin (fin fixe). */
-export function totalled(setting: CalendarSetting, phases: readonly PhaseSetting[], context: MutationContext, move: EndMove | null = null): MutationResult {
+/** D-703 : phases modifiées, durée du programme = leur somme. */
+export function totalled(setting: CalendarSetting, phases: readonly PhaseSetting[], context: MutationContext): SettingResult {
   const next = { ...setting, phases, prescribedDays: phasesTotal({ ...setting, phases }, anchorOf(context)) };
-  const result = checked(next, context.endFixed);
-  if (result.status !== "OK" || move === null || next.prescribedDays === setting.prescribedDays) return result;
-  return { status: "CONFIRM", move, setting: result.setting };
+  return checked(next, context.endFixed);
+}
+
+/** D-703, fin fixe : choix qui garde le début (la fin ne bouge pas : la durée totale est inchangée), `null` s'il est sans objet. */
+export function keptStart(choice: FixedEndChoice, setting: CalendarSetting, phases: readonly PhaseSetting[], context: MutationContext, phaseId: string): FixedEndOption | null {
+  const result = totalled(setting, phases, context);
+  if (result.status !== "OK" || result.setting.prescribedDays !== phasesTotal(setting, anchorOf(context))) return null;
+  return { choice, setting: result.setting, start: anchorOf(context), phaseId };
+}
+
+/**
+ * D-703, fin fixe : choix qui déplace le début de l'écart de durée (avancé si le programme s'allonge, retardé s'il raccourcit), la fin
+ * restant à sa place. Sans objet si le programme a commencé, si le nouveau début est dans le passé, ou, en hebdomadaire, si l'écart
+ * n'est pas fait de semaines entières (le début reste un lundi, D-701). Les repos suivent le nouveau début comme au choix du Début
+ * (D-690). `next` : réglage modifié (phases, repos), sa durée recalculée ici.
+ */
+export function movedStart(choice: FixedEndChoice, setting: CalendarSetting, next: CalendarSetting, context: MutationContext): FixedEndOption | null {
+  if (context.startMovable !== true) return null;
+  const start = anchorOf(context);
+  const shift = phasesTotal(setting, start) - phasesTotal(next, start);
+  if (shift === 0 || (setting.periodMode === "CALENDAR" && shift % 7 !== 0)) return null;
+  const newStart = fromDayNumber(dayNumber(start) + shift);
+  if (newStart < context.today) return null;
+  const rests = next.rests.map((rest) => restForNewStart(rest, start, newStart));
+  const result = checked({ ...next, rests, prescribedDays: phasesTotal(next, newStart) }, context.endFixed);
+  if (result.status !== "OK") return null;
+  const end = computeProgramStructure([{ effectiveFrom: newStart, anchorDate: newStart, setting: result.setting }]).end;
+  if (end !== context.calendar.end) return null;
+  return { choice, setting: result.setting, start: newStart, phaseId: null };
+}
+
+/** D-703, fin fixe : choix restants ; aucun : refus `FIXED_END`. */
+export function chosen(options: readonly (FixedEndOption | null)[]): MutationResult {
+  const kept = options.filter((option): option is FixedEndOption => option !== null);
+  return kept.length === 0 ? refused("FIXED_END") : { status: "CHOOSE", options: kept };
+}
+
+/**
+ * D-703, fin fixe : allonger une phase, ou ajouter une phase (une période) — « Raccourcir <phase suivante> » (si elle garde au moins une
+ * période) et « Avancer le début du programme » (si le programme n'a pas commencé). `phases` : phases avec l'ajout ou l'allongement ;
+ * `nextIndex` : place, dans `phases`, de la phase suivante à raccourcir de `taken` périodes.
+ */
+export function lengthened(setting: CalendarSetting, phases: readonly PhaseSetting[], nextIndex: number, taken: number, context: MutationContext): MutationResult {
+  const next = phases[nextIndex];
+  const shortened = next !== undefined && next.periods - taken >= 1 ? keptStart("SHORTEN_NEXT", setting, replacePhase(phases, nextIndex, { ...next, periods: next.periods - taken }), context, next.id) : null;
+  return chosen([shortened, movedStart("ADVANCE_START", setting, { ...setting, phases }, context)]);
 }
 
 /** Consommation d'une phase jusqu'à `until` inclus : jours de sa bande, hors repos insérés (D-702 : placement propre à chaque repos). */
@@ -105,21 +163,23 @@ function replacePhase(phases: readonly PhaseSetting[], index: number, phase: Pha
 
 /**
  * D-703 : « + » ajoute une phase à la fin, de même durée que la précédente (modifiable dans sa carte). Fin libre : le programme s'allonge.
- * Fin fixe : confirmation pour reporter la fin. [M2 : moitié prise sur la précédente (P5), premier « + » qui coupe la phase unique au
- * milieu (P-4) — remplacés.]
+ * Fin fixe (22/12/2026) : une période, sans phase suivante — seul « Avancer le début du programme » est possible. [Confirmation pour
+ * reporter la fin — remplacé. M2 : moitié prise sur la précédente (P5), premier « + » qui coupe la phase unique au milieu (P-4) —
+ * remplacés.]
  */
 export function addPhase(setting: CalendarSetting, id: string, context: MutationContext): MutationResult {
   const previous = setting.phases[setting.phases.length - 1];
   if (previous === undefined) return refused("NO_PHASES");
+  if (context.endFixed) return lengthened(withoutHidden(setting), [...setting.phases, { id, periods: 1, adjustDays: 0 }], setting.phases.length + 1, 1, context);
   const periods = currentPeriods(setting, null, previous.id);
-  return totalled(withoutHidden(setting), [...setting.phases, { id, periods, adjustDays: 0 }], context, context.endFixed ? "LATER" : null);
+  return totalled(withoutHidden(setting), [...setting.phases, { id, periods, adjustDays: 0 }], context);
 }
 
 /**
  * D-703 : « Ajouter une phase avant » / « après » (menu contextuel). Fin libre : la phase insérée prend la durée de sa voisine (la phase
- * touchée) et le programme s'allonge. Fin fixe : une période prise sur la phase qui la suit (confirmation de report si celle-ci ne dure
- * qu'une période, ou s'il n'y en a pas). La place de la nouvelle phase ne peut pas être passée ni en cours : la phase qui la suivra n'a
- * pas commencé.
+ * touchée) et le programme s'allonge. Fin fixe (22/12/2026) : une période, « Raccourcir <phase qui la suit> » ou « Avancer le début du
+ * programme » (`lengthened`). [Confirmation de report de la fin — remplacé.] La place de la nouvelle phase ne peut pas être passée ni en
+ * cours : la phase qui la suivra n'a pas commencé.
  */
 export function insertPhase(setting: CalendarSetting, id: string, targetId: string, side: InsertSide, context: MutationContext): MutationResult {
   const index = setting.phases.findIndex((phase) => phase.id === targetId);
@@ -129,9 +189,7 @@ export function insertPhase(setting: CalendarSetting, id: string, targetId: stri
   if (follower !== undefined && phaseTime(context.calendar, follower.id, context.today) !== "FUTURE") return refused("PHASE_PAST_OR_CURRENT");
   const insert = (periods: number, phases: readonly PhaseSetting[]) => [...phases.slice(0, position), { id, periods, adjustDays: 0 }, ...phases.slice(position)];
   if (!context.endFixed) return totalled(withoutHidden(setting), insert(currentPeriods(setting, null, targetId), setting.phases), context);
-  if (follower !== undefined && follower.periods > 1)
-    return totalled(withoutHidden(setting), insert(1, replacePhase(setting.phases, position, { ...follower, periods: follower.periods - 1 })), context);
-  return totalled(withoutHidden(setting), insert(1, setting.phases), context, "LATER");
+  return lengthened(withoutHidden(setting), insert(1, setting.phases), position + 1, 1, context);
 }
 
 /** Une phase ajoutée rend les phases visibles (interrupteur « Phases », D-703). */
@@ -142,28 +200,43 @@ export function withoutHidden(setting: CalendarSetting): CalendarSetting {
 }
 
 /**
- * D-703 (Hermann, 18/12/2026) : report de la durée d'une phase supprimée — `END` : le programme raccourcit d'autant (fin libre, ou
- * « Avancer la fin du programme ») ; `PREVIOUS` / `NEXT` : « Allonger <phase précédente> » / « Allonger <phase suivante> » (fin fixe).
+ * D-703 (Hermann, 18/12/2026) : report de la durée d'une phase supprimée — `END` : le programme raccourcit d'autant (fin libre) ;
+ * `PREVIOUS` / `NEXT` : « Allonger <phase précédente> » / « Allonger <phase suivante> » (fin fixe). [« Avancer la fin du programme »
+ * en fin fixe — remplacé le 22/12/2026.]
  */
 export type PhaseCarry = "PREVIOUS" | "NEXT" | "END";
 
-/** D-703, fin fixe : choix proposés à la suppression ; un choix sans objet n'apparaît pas (pas de précédente, pas de suivante). */
-export function removalCarries(setting: CalendarSetting, phaseId: string): readonly PhaseCarry[] {
-  const index = setting.phases.findIndex((phase) => phase.id === phaseId);
-  if (index < 0) return [];
-  return [...(index > 0 ? (["PREVIOUS"] as const) : []), ...(index < setting.phases.length - 1 ? (["NEXT"] as const) : []), "END"];
+/**
+ * D-703, fin fixe (22/12/2026) : suppression d'une ou plusieurs phases consécutives (un cycle, D-711) — « Allonger <phase précédente> »,
+ * « Allonger <phase suivante> », « Retarder le début du programme » (si le programme n'a pas commencé) ; un choix sans objet n'apparaît
+ * pas.
+ */
+export function removalChoices(setting: CalendarSetting, phaseIds: readonly string[], context: MutationContext): MutationResult {
+  const indexes = phaseIds.map((id) => setting.phases.findIndex((phase) => phase.id === id));
+  if (indexes.length === 0 || indexes.some((index) => index < 0)) return refused("PHASE_NOT_FOUND");
+  const first = Math.min(...indexes);
+  const last = Math.max(...indexes);
+  const carried = (carry: "PREVIOUS" | "NEXT"): FixedEndOption | null => {
+    const receiver = setting.phases[carry === "PREVIOUS" ? first - 1 : last + 1];
+    const result = removePhases(setting, phaseIds, context, carry);
+    return receiver === undefined || result.status !== "OK" ? null : { choice: carry === "PREVIOUS" ? "EXTEND_PREVIOUS" : "EXTEND_NEXT", setting: result.setting, start: anchorOf(context), phaseId: receiver.id };
+  };
+  const shortened = removePhases(setting, phaseIds, context, "END");
+  if (shortened.status === "REFUSED") return shortened;
+  const delayed = shortened.status === "OK" ? movedStart("DELAY_START", setting, shortened.setting, context) : null;
+  return chosen([carried("PREVIOUS"), carried("NEXT"), delayed]);
 }
 
 /**
  * M3, M5 : supprimer une phase future. D-703 (Hermann, 18/12/2026 : « Lorsqu'une phase est supprimée, la phase précédente s'étend
  * d'autant. Il ne faut pas : une phase supprimée devrait raccourcir la durée du programme. ») : fin libre (`END`), les phases suivantes
- * avancent et la fin avance, aucune autre phase ne s'étend ; fin fixe, le choix de l'utilisateur (`carry`) : allonger la précédente ou
- * la suivante de la durée supprimée, ou avancer la fin. Les échéances des repos sont recalées sur la phase qui reçoit la durée (la
+ * avancent et la fin avance, aucune autre phase ne s'étend ; fin fixe, le choix de l'utilisateur (`carry`, `removalChoices`) : allonger
+ * la précédente ou la suivante de la durée supprimée. Les échéances des repos sont recalées sur la phase qui reçoit la durée (la
  * précédente, ou la suivante pour la première, avec `END`). La phase unique ne se supprime pas ; une phase passée ou en cours non plus
  * (M5). [Durée rendue à la précédente, ou à la suivante pour la première (P6) ; deux phases : la restante couvre tout le programme
  * (P-5) — remplacés.]
  */
-export function removePhase(setting: CalendarSetting, phaseId: string, context: MutationContext, carry: PhaseCarry = "END"): MutationResult {
+export function removePhase(setting: CalendarSetting, phaseId: string, context: MutationContext, carry: PhaseCarry = "END"): SettingResult {
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
   if (index < 0) return refused("PHASE_NOT_FOUND");
   if (phaseTime(context.calendar, phaseId, context.today) !== "FUTURE") return refused("PHASE_PAST_OR_CURRENT");
@@ -182,7 +255,7 @@ export function removePhase(setting: CalendarSetting, phaseId: string, context: 
  * D-711 : suppression de plusieurs phases futures consécutives d'un coup (un cycle : la charge et son allégée), même report que
  * `removePhase` (D-703) appliqué à leur durée totale ; les repos à une échéance se recalent sur la phase qui reçoit la durée.
  */
-export function removePhases(setting: CalendarSetting, phaseIds: readonly string[], context: MutationContext, carry: PhaseCarry = "END"): MutationResult {
+export function removePhases(setting: CalendarSetting, phaseIds: readonly string[], context: MutationContext, carry: PhaseCarry = "END"): SettingResult {
   const indexes = phaseIds.map((id) => setting.phases.findIndex((phase) => phase.id === id)).sort((a, b) => a - b);
   if (indexes.length === 0 || indexes.some((index) => index < 0)) return refused("PHASE_NOT_FOUND");
   if (indexes.some((index, position) => position > 0 && index !== indexes[position - 1]! + 1)) return refused("PHASE_NOT_FOUND");
@@ -203,10 +276,14 @@ export function removePhases(setting: CalendarSetting, phaseIds: readonly string
 }
 
 /**
- * D-703 : durée d'une phase. Fin libre : les phases suivantes et la fin se décalent, sans question. Fin fixe : allonger prend uniquement
- * sur la phase qui suit, jusqu'à lui laisser une période ; au-delà (phase qui suit d'une période, ou dernière phase), confirmation pour
- * reporter la fin. Raccourcir allonge la phase qui suit ; la dernière phase : confirmation pour avancer la fin. Sous la consommation :
- * refus (M7, « Terminer la phase », en est le moyen). [M6, question « Repousser / Réduire » à chaque changement (D-670) — remplacé.]
+ * D-703 : durée d'une phase. Fin libre : les phases suivantes et la fin se décalent, sans question. Fin fixe (22/12/2026, la fin ne bouge
+ * pas) : allonger — « Raccourcir <phase suivante> » (si elle garde au moins une période) ou « Avancer le début du programme » ; raccourcir
+ * — « Allonger <phase suivante> » (dernière phase : « Allonger <phase précédente> ») ou « Retarder le début du programme ». Sous la
+ * consommation : refus (M7, « Terminer la phase », en est le moyen). [Allongement pris d'office sur la suivante, confirmations de report
+ * ou d'avancement de la fin (15/12/2026) — remplacés. M6, question « Repousser / Réduire » à chaque changement (D-670) — remplacé.]
+ *
+ * « Allonger <phase précédente> » n'est proposé que pour une dernière phase future : allonger la précédente déplacerait le début d'une
+ * dernière phase déjà commencée (choix sans objet) [interprétation].
  */
 export function resizePhase(setting: CalendarSetting, phaseId: string, periods: number, context: MutationContext): MutationResult {
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
@@ -219,22 +296,27 @@ export function resizePhase(setting: CalendarSetting, phaseId: string, periods: 
   if (periods * setting.periodDays - gap < consumed) return refused("BELOW_CONSUMED");
   const resized = replacePhase(setting.phases, index, { ...phase, periods, adjustDays: 0 });
   if (!context.endFixed) return totalled(setting, resized, context);
+  if (delta > 0) return lengthened(setting, resized, index + 1, delta, context);
   const next = setting.phases[index + 1];
-  if (delta < 0) {
-    if (next === undefined) return totalled(setting, resized, context, "EARLIER");
-    return totalled(setting, replacePhase(resized, index + 1, { ...next, periods: next.periods - delta }), context);
-  }
-  const taken = next === undefined ? 0 : Math.min(delta, next.periods - 1);
-  const phases = next === undefined || taken === 0 ? resized : replacePhase(resized, index + 1, { ...next, periods: next.periods - taken });
-  return totalled(setting, phases, context, taken < delta ? "LATER" : null);
+  const previous = setting.phases[index - 1];
+  const extended =
+    next !== undefined
+      ? keptStart("EXTEND_NEXT", setting, replacePhase(resized, index + 1, { ...next, periods: next.periods - delta }), context, next.id)
+      : previous !== undefined && phaseTime(context.calendar, phaseId, context.today) === "FUTURE"
+        ? keptStart("EXTEND_PREVIOUS", setting, replacePhase(resized, index - 1, { ...previous, periods: previous.periods - delta }), context, previous.id)
+        : null;
+  return chosen([extended, movedStart("DELAY_START", setting, { ...setting, phases: resized }, context)]);
 }
 
 /**
  * M7 : « Terminer la phase » en cours (D-633, D-669 A07, P7). Glissant : la phase se termine ce soir ; calendaire : à la fin de la
- * semaine en cours. D-703 : fin libre, la fin avance (les phases suivantes avec elle) ; fin fixe, la phase qui suit s'allonge ; dernière
- * phase en fin fixe : confirmation pour avancer la fin. [Choix « Avancer la fin » / « Allonger la phase suivante » (D-670) — remplacé.]
+ * semaine en cours. D-703 : fin libre, la fin avance (les phases suivantes avec elle) ; fin fixe, la phase qui suit s'allonge, sans
+ * feuille d'actions. Dernière phase en fin fixe : refus `NO_NEXT_PHASE` (« Terminer la phase » non proposé) — la règle du 22/12/2026
+ * (« allonge […] la précédente pour la dernière ») déplacerait le début de la phase en cours : À CLARIFIER, seule cette opération est
+ * bloquée. [Confirmation pour avancer la fin (15/12/2026) — remplacé. Choix « Avancer la fin » / « Allonger la phase suivante »
+ * (D-670) — remplacé.]
  */
-export function terminatePhase(setting: CalendarSetting, phaseId: string, context: MutationContext): MutationResult {
+export function terminatePhase(setting: CalendarSetting, phaseId: string, context: MutationContext): SettingResult {
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
   if (index < 0) return refused("PHASE_NOT_FOUND");
   if (phaseTime(context.calendar, phaseId, context.today) !== "CURRENT") return refused("NOT_CURRENT_PHASE");
@@ -249,7 +331,7 @@ export function terminatePhase(setting: CalendarSetting, phaseId: string, contex
   const terminated = replacePhase(setting.phases, index, { ...phase, adjustDays: phase.adjustDays - reduction });
   const next = setting.phases[index + 1];
   if (!context.endFixed) return totalled(setting, terminated, context);
-  if (next === undefined) return totalled(setting, terminated, context, "EARLIER");
+  if (next === undefined) return refused("NO_NEXT_PHASE");
   return totalled(setting, replacePhase(terminated, index + 1, { ...next, adjustDays: next.adjustDays + reduction }), context);
 }
 

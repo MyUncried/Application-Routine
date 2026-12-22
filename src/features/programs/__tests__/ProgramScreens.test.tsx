@@ -2075,7 +2075,12 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(opening?.routine.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-08" });
   });
 
-  it("D-703, fin fixe : ajout confirmé ou annulé ; allonger prend sur la suivante ; raccourcir la dernière demande d'avancer la fin [question D-670 — remplacée]", async () => {
+  it("D-703, fin fixe, programme futur (22/12/2026) : un seul choix appliqué sans feuille ; sinon feuille d'actions ; la fin ne bouge pas [confirmations de report ou d'avancement de la fin — remplacées]", async () => {
+    type Sheet = { title?: string; options: string[]; cancelButtonIndex?: number };
+    const shown: { options: Sheet; choose: (index: number) => void }[] = [];
+    const sheetSpy = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((options, callback) => {
+      shown.push({ options: options as Sheet, choose: (index) => act(() => callback(index)) });
+    });
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -2089,42 +2094,68 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     openPeriod("program-end-date");
     setEndFixed(true);
     closePeriod();
+    // « + » de la dernière phase : pas de phase suivante, seul « Avancer le début du programme » — appliqué sans feuille.
     fireEvent.press(screen.getByTestId("program-phases-add"));
-    let dialog = lastAlert(alertSpy);
-    expect(dialog.title).toBe("Reporter la date de fin ?");
-    expect(dialog.message).toContain("La date de fin est fixée. Elle passera au ");
-    expect(dialog.buttons.map((button) => button.text)).toEqual(["Annuler", "Reporter"]);
-    // Sans accord, rien ne change.
-    expect(screen.queryByRole("button", { name: /^Phase 2,/ })).toBeNull();
-    act(() => dialog.buttons[1]!.onPress!());
-    // D-703 (PROG 19c) : « + » de la phase sélectionnée (la dernière), fin fixe : une période, report confirmé. [Durée de la
-    // précédente (cadre « + » au bout de la ligne) — remplacé.]
+    expect(shown).toHaveLength(0);
     expect(screen.getByRole("button", { name: /^Phase 2, 7 jours/ })).toBeTruthy();
     const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
-    const calls = alertSpy.mock.calls.length;
     const resize = (name: RegExp | null, periods: number) => {
       if (name !== null) fireEvent.press(screen.getAllByRole("button", { name })[0]!);
       fireEvent.press(screen.getByTestId("program-phase-duration"));
       act(() => wheel().props.columns[0].onChange(periods));
       act(() => wheel().props.onDismiss());
+      return shown[shown.length - 1]!;
     };
-    // Raccourcir la 1re : la suivante s'allonge ; puis allonger la 1re : pris sur la suivante. Sans question.
-    resize(/^Phase 1,/, 11);
+    // Raccourcir la 1re : « Allonger Phase 2 » ou « Retarder le début du programme ».
+    let sheet = resize(/^Phase 1,/, 11);
+    expect(sheet.options.options).toEqual(["Allonger Phase 2", "Retarder le début du programme", "Annuler"]);
+    sheet.choose(0);
     expect(screen.getByRole("button", { name: /^Phase 2, 21 jours/ })).toBeTruthy();
-    // Phase 1 déjà sélectionnée : la toucher à nouveau la désélectionnerait (D-703).
-    resize(null, 12);
-    expect(alertSpy.mock.calls.length).toBe(calls);
+    // Allonger la 1re (déjà sélectionnée : la toucher à nouveau la désélectionnerait) : « Raccourcir Phase 2 » ou « Avancer le début ».
+    sheet = resize(null, 12);
+    expect(sheet.options.options).toEqual(["Raccourcir Phase 2", "Avancer le début du programme", "Annuler"]);
+    sheet.choose(0);
     expect(screen.getByRole("button", { name: /^Phase 2, 14 jours/ })).toBeTruthy();
-    resize(/^Phase 2,/, 1);
-    dialog = lastAlert(alertSpy);
-    expect(dialog.title).toBe("Avancer la date de fin ?");
-    act(() => dialog.buttons[1]!.onPress!());
+    // Raccourcir la dernière : « Allonger Phase 1 » ou « Retarder le début » ; toucher en dehors annule.
+    sheet = resize(/^Phase 2,/, 1);
+    expect(sheet.options.options).toEqual(["Allonger Phase 1", "Retarder le début du programme", "Annuler"]);
+    expect(sheet.options.cancelButtonIndex).toBe(2);
+    sheet.choose(2);
+    expect(screen.getByRole("button", { name: /^Phase 2, 14 jours/ })).toBeTruthy();
+    sheet = resize(null, 1);
+    sheet.choose(1);
     expect(screen.getByRole("button", { name: /^Phase 2, 7 jours/ })).toBeTruthy();
+    expect(alertSpy).not.toHaveBeenCalled();
     fireEvent.press(saveButton());
     await flush();
     const versions = await programs.calendarVersions(program.id);
     expect(versions[versions.length - 1]!.setting.phases.map((phase) => phase.periods)).toEqual([12, 1]);
-    expect(await programs.getProgram(program.id)).toMatchObject({ endFixed: true, endDate: addDays("2030-09-15", 13 * 7 - 1) });
+    // Début avancé d'une semaine par le « + », retardé d'une semaine à la fin : la fin n'a jamais bougé.
+    expect(await programs.getProgram(program.id)).toMatchObject({ endFixed: true, startDate: "2030-09-15", endDate: "2030-12-14" });
+    sheetSpy.mockRestore();
+  });
+
+  it("D-703, fin fixe, programme commencé : aucun choix possible — alerte native, rien ne change", async () => {
+    // Commencé le lundi 5 août (aujourd'hui samedi 10 août, dans A) : le début ne bouge plus ; « + » sans phase suivante.
+    const program = await programWithPhases({ startDate: "2030-08-05", endDate: "2030-09-29", endFixed: true }, [
+      { id: "ph-a", periods: 4, name: "Phase 1" },
+      { id: "ph-b", periods: 4, name: "Phase 2" },
+    ]);
+    const sheetSpy = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
+    });
+    const before = screen.getAllByRole("button", { name: /^Phase \d,/ }).map((node) => node.props.accessibilityLabel as string);
+    // « + » de la phase sélectionnée, la dernière (PROG 19c).
+    fireEvent.press(screen.getAllByRole("button", { name: /^Phase 2,/ })[0]!);
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    expect(sheetSpy).not.toHaveBeenCalled();
+    expect(lastAlert(alertSpy).title).toBe("La date de fin est fixe. Désactivez « Date de fin fixe » pour allonger le programme.");
+    expect(screen.getAllByRole("button", { name: /^Phase \d,/ }).map((node) => node.props.accessibilityLabel as string)).toEqual(before);
+    sheetSpy.mockRestore();
   });
 
   // D-703 (Hermann, 18/12/2026 : « une phase supprimée devrait raccourcir la durée du programme »). [P-5 : à deux phases, la restante
@@ -2156,7 +2187,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
   });
 
   /** D-703 (Hermann, 18/12/2026), fin fixe : feuille d'actions native ; un choix sans objet absent ; toucher en dehors annule. */
-  it("D-703, fin fixe : supprimer une phase — allonger la précédente, la suivante, ou avancer la fin", async () => {
+  it("D-703, fin fixe : supprimer une phase — allonger la précédente, la suivante, ou retarder le début (programme futur) [« Avancer la fin du programme » — remplacé le 22/12/2026]", async () => {
     type Sheet = { title?: string; options: string[]; cancelButtonIndex?: number };
     const shown: { options: Sheet; choose: (index: number) => void }[] = [];
     jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((options, callback) => {
@@ -2192,7 +2223,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     // Phase du milieu : les trois choix ; toucher en dehors (annulation) ne change rien.
     let sheet = remove(/^Phase 2,/);
     expect(sheet.options.title).toBe("Supprimer la phase Phase 2 ?");
-    expect(sheet.options.options).toEqual(["Allonger Phase 1", "Allonger Phase 3", "Avancer la fin du programme", "Annuler"]);
+    expect(sheet.options.options).toEqual(["Allonger Phase 1", "Allonger Phase 3", "Retarder le début du programme", "Annuler"]);
     expect(sheet.options.cancelButtonIndex).toBe(3);
     sheet.choose(3);
     expect(durations()).toEqual(before);
@@ -2210,15 +2241,21 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     // Première et dernière : le choix sans objet n'apparaît pas.
     await setup();
     sheet = remove(/^Phase 1,/);
-    expect(sheet.options.options).toEqual(["Allonger Phase 2", "Avancer la fin du programme", "Annuler"]);
+    expect(sheet.options.options).toEqual(["Allonger Phase 2", "Retarder le début du programme", "Annuler"]);
     sheet.choose(2);
     sheet = remove(/^Phase 3,/);
-    expect(sheet.options.options).toEqual(["Allonger Phase 2", "Avancer la fin du programme", "Annuler"]);
+    expect(sheet.options.options).toEqual(["Allonger Phase 2", "Retarder le début du programme", "Annuler"]);
     sheet.choose(2);
     screen.unmount();
-    // Avancer la fin : aucune autre phase ne s'étend ; enregistré, fin = somme des phases restantes.
+    // Retarder le début : aucune autre phase ne s'étend ; enregistré, la fin ne bouge pas.
     await setup();
+    openPeriod("program-end-date");
+    const endBefore = screen.getByTestId("program-period-end").props.accessibilityLabel as string;
+    closePeriod();
     remove(/^Phase 2,/).choose(2);
+    openPeriod("program-end-date");
+    expect(screen.getByTestId("program-period-end").props.accessibilityLabel).toBe(endBefore);
+    closePeriod();
     expect(durations()).toEqual([before[0], before[2]]);
     fireEvent.press(saveButton());
     await flush();
@@ -2226,7 +2263,9 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const saved = versions[versions.length - 1]!.setting;
     expect(saved.phases).toHaveLength(2);
     expect(saved.prescribedDays).toBe(saved.phases.reduce((total, phase) => total + phase.periods * 7 + phase.adjustDays, 0));
-    expect(await programs.getProgram(program.id)).toMatchObject({ endFixed: true });
+    const savedProgram = await programs.getProgram(program.id);
+    expect(savedProgram).toMatchObject({ endFixed: true });
+    expect(savedProgram!.startDate > "2030-09-15").toBe(true);
   });
 
   it("D-703 : programme court — « + » disponible, la nouvelle phase reprend la durée de la précédente", async () => {

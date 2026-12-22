@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { addCycle, cycleRemovalCarries, deloadDays, deloadPhaseIds, insertCycle, isCycleSetting, removeCycle } from "@/domain/programs/deloadCycles";
+import { addCycle, cycleRemovalChoices, deloadDays, deloadPhaseIds, insertCycle, isCycleSetting, removeCycle } from "@/domain/programs/deloadCycles";
 import type { MutationContext, MutationResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { deloadSetting } from "@/domain/programs/programFormats";
@@ -21,8 +21,10 @@ function context(setting: CalendarSetting, today = "2027-01-01", endFixed = fals
 }
 function ok(result: MutationResult): CalendarSetting {
   if (result.status === "REFUSED") throw new Error(`Refusé : ${result.reason}`);
+  if (result.status === "CHOOSE") throw new Error("Choix attendu de l'utilisateur");
   return result.setting;
 }
+const choices = (result: MutationResult) => (result.status === "CHOOSE" ? result.options.map((option) => option.choice) : result.status);
 const shape = (setting: CalendarSetting) => setting.phases.map((phase) => `${phase.name}:${phase.periods}:${phase.cycle}`);
 
 describe("D-711 — programme en cycles", () => {
@@ -42,9 +44,13 @@ describe("D-711 — programme en cycles", () => {
     expect(next.phases).toHaveLength(8);
   });
 
-  it("« + » en fin fixe : confirmation pour reporter la fin", () => {
-    const result = addCycle(base, ["n1", "n2"], names, context(base, "2027-01-01", true));
-    expect(result.status).toBe("CONFIRM");
+  it("« + » en fin fixe (D-703 du 22/12/2026, durée d'un cycle) : seul « Avancer le début » ; programme commencé : aucun choix", () => {
+    const result = addCycle(base, ["n1", "n2"], names, { ...context(base, "2026-12-01", true), startMovable: true });
+    expect(choices(result)).toEqual(["ADVANCE_START"]);
+    if (result.status !== "CHOOSE") throw new Error(result.status);
+    expect(result.options[0]!.start).toBe("2026-12-21"); // une charge d'une semaine et son allégée : deux semaines plus tôt, un lundi
+    expect(shape(result.options[0]!.setting).slice(-2)).toEqual(["Charge 4:1:LOAD", "Allégée 4:1:DELOAD"]);
+    expect(addCycle(base, ["n1", "n2"], names, context(base, "2027-01-05", true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
   });
 
   it("« Ajouter avant » une charge : cycle inséré avant son cycle, numérotation suivie", () => {
@@ -75,9 +81,10 @@ describe("D-711 — programme en cycles", () => {
     expect(ok(removeCycle(base, "p3", names, context(base))).phases).toHaveLength(4);
   });
 
-  it("fin fixe : reports D-703 proposés pour la durée du cycle", () => {
-    expect(cycleRemovalCarries(base, "p2")).toEqual(["PREVIOUS", "NEXT", "END"]);
-    expect(cycleRemovalCarries(base, base.phases[0]!.id)).toEqual(["NEXT", "END"]);
+  it("fin fixe : reports D-703 proposés pour la durée du cycle ; « Retarder le début » si le programme n'a pas commencé", () => {
+    expect(choices(cycleRemovalChoices(base, "p2", names, context(base, "2027-01-01", true)))).toEqual(["EXTEND_PREVIOUS", "EXTEND_NEXT"]);
+    expect(choices(cycleRemovalChoices(base, base.phases[0]!.id, names, context(base, "2027-01-01", true)))).toEqual(["EXTEND_NEXT"]);
+    expect(choices(cycleRemovalChoices(base, "p2", names, { ...context(base, "2027-01-01", true), startMovable: true }))).toEqual(["EXTEND_PREVIOUS", "EXTEND_NEXT", "DELAY_START"]);
     const next = ok(removeCycle(base, "p2", names, context(base, "2027-01-01", true), "PREVIOUS"));
     expect(next.phases.map((phase) => phase.periods + phase.adjustDays / 7).reduce((a, b) => a + b, 0)).toBe(12);
   });

@@ -187,7 +187,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     const current = versions[versions.length - 1]!.setting;
     const context = (value: CalendarSetting) => ({ calendar: computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: value }]), today: "2030-08-10", endFixed: false, anchorDate: START });
     const added = addCycle(current, ["n1", "n2"], names, context(current));
-    if (added.status === "REFUSED") throw new Error(added.reason);
+    if (added.status !== "OK") throw new Error(added.status);
     const commit = (value: CalendarSetting, endDate: string) =>
       services.programs.commitEdit({
         programId: program.id,
@@ -206,7 +206,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     const fourth = state.values.get(state.levels[3]!.id);
     expect(fourth === undefined ? null : [...fourth.values()]).toEqual(third === undefined ? null : [...third.values()]);
     const removed = removeCycle(added.setting, setting.phases[2]!.id, names, context(added.setting));
-    if (removed.status === "REFUSED") throw new Error(removed.reason);
+    if (removed.status !== "OK") throw new Error(removed.status);
     expect((await commit(removed.setting, "2030-11-03")).status).toBe("SAVED");
     const after = await services.repository.load(routineId);
     expect(after.levels.find((level) => level.position === 2)?.startPhaseId ?? null).toBeNull();

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, duplicatePhaseNames, changePeriodMode, removalCarries, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, duplicatePhaseNames, changePeriodMode, removalChoices, removePhase, resizePhase, setRests, terminatePhase, type MutationContext, type MutationResult } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
 import { milestoneDate } from "../programMilestones";
 import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
@@ -99,11 +99,12 @@ describe("M3 à M5 (P6, A10)", () => {
     expect([periodsOf(end), end.prescribedDays]).toEqual([[["P1", 1], ["P3", 3]], 28]);
   });
 
-  it("D-703, fin fixe : un choix sans objet n'est pas proposé (première : pas de précédente ; dernière : pas de suivante)", () => {
+  it("D-703, fin fixe : un choix sans objet n'est pas proposé (première : pas de précédente ; dernière : pas de suivante) ; plus d'« Avancer la fin »", () => {
     const setting = phased([1, 2, 3]);
-    expect(removalCarries(setting, "P1")).toEqual(["NEXT", "END"]);
-    expect(removalCarries(setting, "P2")).toEqual(["PREVIOUS", "NEXT", "END"]);
-    expect(removalCarries(setting, "P3")).toEqual(["PREVIOUS", "END"]);
+    const choices = (result: MutationResult) => (result.status === "CHOOSE" ? result.options.map((option) => option.choice) : result.status);
+    expect(choices(removalChoices(setting, ["P1"], before(setting, true)))).toEqual(["EXTEND_NEXT"]);
+    expect(choices(removalChoices(setting, ["P2"], before(setting, true)))).toEqual(["EXTEND_PREVIOUS", "EXTEND_NEXT"]);
+    expect(choices(removalChoices(setting, ["P3"], before(setting, true)))).toEqual(["EXTEND_PREVIOUS"]);
     expect(removePhase(setting, "P1", before(setting, true), "PREVIOUS").status).toBe("REFUSED");
   });
 
@@ -123,13 +124,12 @@ describe("M6 (D-703, D-669 A01) [question « Repousser / Réduire » (D-670) —
     expect(pushed.phases.map((phase) => phase.periods)).toEqual([3, 2, 2]);
   });
 
-  it("fin fixe : allonger prend sur la suivante ; au-delà, confirmation pour reporter la fin", () => {
-    const taken = ok(resizePhase(setting, "P1", 3, context(setting, 3, true)));
-    expect(taken.prescribedDays).toBe(42);
-    expect(taken.phases.map((phase) => phase.periods)).toEqual([3, 1, 2]);
-    const beyond = resizePhase(setting, "P1", 4, context(setting, 3, true));
-    expect(beyond).toMatchObject({ status: "CONFIRM", move: "LATER" });
-    expect(beyond.status === "CONFIRM" && beyond.setting.prescribedDays).toBe(49);
+  it("fin fixe, programme commencé : « Raccourcir <suivante> » seul choix ; au-delà, aucun choix (la fin ne bouge pas, D-703 du 22/12/2026)", () => {
+    const taken = resizePhase(setting, "P1", 3, context(setting, 3, true));
+    expect(taken.status === "CHOOSE" ? taken.options.map((option) => [option.choice, option.setting.prescribedDays, option.setting.phases.map((phase) => phase.periods)]) : taken).toEqual([
+      ["SHORTEN_NEXT", 42, [3, 1, 2]],
+    ]);
+    expect(resizePhase(setting, "P1", 4, context(setting, 3, true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
   });
 
   it("raccourcir sous la consommation est refusé", () => {

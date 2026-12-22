@@ -477,20 +477,22 @@ export const programs = {
     /** D-703 (Hermann, 15/12/2026) : menu contextuel d'une phase (appui long). */
     addBefore: "Ajouter une phase avant",
     addAfter: "Ajouter une phase après",
-    /** D-703 : fin fixe, confirmation de déplacer la date de fin. */
     /** D-703 (Hermann, 18/12/2026) : fin fixe, suppression d'une phase — feuille d'actions native. */
     deleteTitle: "Supprimer la phase {name} ?",
     extendPhase: "Allonger {name}",
-    endLaterTitle: "Reporter la date de fin ?",
-    endEarlierTitle: "Avancer la date de fin ?",
-    endMoveMessage: "La date de fin est fixée. Elle passera au {date}.",
-    endLaterConfirm: "Reporter",
-    endEarlierConfirm: "Avancer",
+    /**
+     * D-703, « Fin fixe — la fin ne bouge pas » (Hermann, 22/12/2026) : choix des feuilles d'actions et alerte quand aucun choix n'est
+     * possible. [Confirmations « Reporter la date de fin ? » / « Avancer la date de fin ? » et « Avancer la fin du programme » —
+     * remplacées.]
+     */
+    shortenPhase: "Raccourcir {name}",
+    advanceStart: "Avancer le début du programme",
+    delayStart: "Retarder le début du programme",
+    fixedEndAlert: "La date de fin est fixe. Désactivez « Date de fin fixe » pour allonger le programme.",
     lengthenTitle: "Allonger « {name} »",
     shortenTitle: "Raccourcir « {name} »",
     pushProgram: "Repousser le programme",
     reduceNext: "Réduire la phase suivante",
-    advanceEnd: "Avancer la fin du programme",
     extendNext: "Allonger la phase suivante",
     cancel: "Annuler",
     terminateTitle: "Terminer « {name} » ?",
