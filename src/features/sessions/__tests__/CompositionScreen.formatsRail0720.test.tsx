@@ -233,7 +233,10 @@ describe("D-720 (22/12) — gestes indépendants, surface Réglages à deux éta
     expect(screen.queryByTestId("format-inline-table-frame", hidden)).toBeNull();
   });
 
-  it("tiroir global ouvert : l'appui sur la carte affiche puis masque les mouvements, le tiroir reste ouvert", async () => {
+  // Spec §2 révisée le 22/12/2026 (« Quand les paramètres globaux et les mouvements sont tous deux déployés, un appui sur la carte replie
+  // les deux simultanément en tiroir ; la seconde partie de la carte compacte apparaît ensuite »). [Second appui : mouvements masqués,
+  // tiroir global gardé — remplacé.]
+  it("tiroir global ouvert : l'appui sur la carte affiche les mouvements ; les deux ouverts, l'appui replie les deux", async () => {
     const cardId = await mountFormat("TABATA");
     fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
     await act(async () => undefined);
@@ -244,17 +247,20 @@ describe("D-720 (22/12) — gestes indépendants, surface Réglages à deux éta
     fireEvent.press(screen.getByTestId(`${card(cardId)}-row`, hidden));
     await act(async () => undefined);
     expect(screen.queryByTestId("format-inline-table-frame", hidden)).toBeNull();
-    expect(screen.getByTestId("format-inline-global", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("format-inline-global", hidden)).toBeNull();
+    expect(screen.getByTestId(`${card(cardId)}-compact`, hidden)).toBeTruthy();
   });
 
-  it("surface Réglages : claire tiroir fermé, foncée ton sur ton tiroir ouvert ; durée noire dans les deux états", async () => {
+  // Spec §2 révisée le 22/12/2026 : seul le cadre du signe passe en teinte foncée. [Toute la surface foncée — remplacé.]
+  it("bouton Réglages : surface claire dans les deux états, cadre du signe foncé tiroir ouvert ; durée noire", async () => {
     const cardId = await mountFormat("TABATA");
     const duration = () => (StyleSheet.flatten(screen.getByTestId(`${card(cardId)}-duration`, hidden).props.style) as { color?: string }).color;
     expect(background(`${card(cardId)}-settings`)).toBe("#F8C6C6");
     expect(duration()).toBe("#141414");
     fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
     await act(async () => undefined);
-    expect(background(`${card(cardId)}-settings`)).toBe("#E69595");
+    expect(background(`${card(cardId)}-settings`)).toBe("#F8C6C6");
+    expect(background(`${card(cardId)}-settings-frame`)).toBe("#E69595");
     expect(duration()).toBe("#141414");
   });
 

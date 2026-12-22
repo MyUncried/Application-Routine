@@ -221,7 +221,9 @@ describe("Écran 11 — Format For time déplié (13677:24309)", () => {
     );
     await act(async () => undefined);
     // D-720 (20/12/2026, Figma For time 15316:28139) : pastille « 3 tours ». [Résumé « Buy-in · 3 tours · 2 mouvements » — remplacé.]
-    expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-chip-0`, hidden).props.children.props.children).toBe("3 tours");
+    // Spec §2 révisée le 22/12/2026 : pastilles « Buy-in », « N tours », « Buy-out » (celles qui existent). [« 3 tours » seule — remplacé.]
+    expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-chip-0`, hidden).props.children.props.children).toBe("Buy-in");
+    expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-chip-1`, hidden).props.children.props.children).toBe("3 tours");
     // Spec D-720 §2 du 22/12/2026 : la surface Réglages ouvre le seul tiroir global (Temps limite), carte repliée.
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
     await act(async () => undefined);

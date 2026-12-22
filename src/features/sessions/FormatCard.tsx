@@ -1,8 +1,8 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Reanimated from "react-native-reanimated";
 
-import { MediaPreview, useMediaUriResolver, type MediaPreviewSource } from "@/features/activities/MediaPreview";
+import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { showsExecution, type FormatModelKey } from "@/domain/sessions/formatModels";
 import { modelStateOfCircuit } from "@/domain/sessions/formatReedit";
@@ -10,10 +10,11 @@ import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
-import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_HIDE_DURATION_MS, RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { SettingsSurface } from "@/features/sessions/SettingsSurface";
-import { CardRailXContext, RAIL_COLOR, RAIL_LEFT_IN_CARD, RAIL_WIDTH, snapToPixel } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, FormatMovementsShownContext, RAIL_COLOR, RAIL_LEFT_IN_CARD, RAIL_WIDTH, snapToPixel } from "@/features/sessions/CompositionSequence";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
@@ -67,6 +68,31 @@ export function formatCardSummary(model: FormatModelKey, circuit: StructureCircu
  * quand la valeur manque (AMRAP : aucune, Figma `14969:27214`). [Résumé texte « 3 tours · à la suite · 2 mouvements » sous le nom — remplacé.]
  */
 export function formatCardChips(model: FormatModelKey, circuit: StructureCircuit<SessionDraftExercise>): readonly string[] {
+  // Spec §2 révisée le 22/12/2026 (« Sous le nom, les pastilles dans l'ordre « Buy-in », « N tours », « Buy-out » (seulement celles qui
+  // existent) ») : pastille « Buy-in » avant, « Buy-out » après les pastilles du format, quand le format en a un.
+  const t = strings.screens.composition.formatCard;
+  const roles = circuit.exercises.map((exercise, index) => circuitRoleOf(exercise.format, index));
+  const chips = formatOwnChips(model, circuit);
+  return [...(roles.includes("BUY_IN") ? [t.chipBuyIn] : []), ...chips, ...(roles.includes("BUY_OUT") ? [t.chipBuyOut] : [])];
+}
+
+/**
+ * Hermann, 22/12/2026 (correction du prompt, point 2 : « […] puis le mode d'exécution choisi (« En alternance », « À la suite », « Dans
+ * chaque intervalle ») en dernière pastille. Les pastilles sont sur une seule ligne et ne doivent jamais toucher ni passer sous le bouton
+ * Réglages : le mode d'exécution est la première pastille omise quand la place manque ») : mode d'exécution du format, quand il s'affiche
+ * (`showsExecution`) ; `null` sinon.
+ */
+export function formatCardExecutionChip(model: FormatModelKey, circuit: StructureCircuit<SessionDraftExercise>): string | null {
+  try {
+    const state = modelStateOfCircuit(model, circuit);
+    const execution = state.answers.execution;
+    return execution !== undefined && showsExecution(model, state.movements) ? strings.screens.formatModel.executions[execution] : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatOwnChips(model: FormatModelKey, circuit: StructureCircuit<SessionDraftExercise>): readonly string[] {
   const t = strings.screens.composition.formatCard;
   const plural = (forms: { readonly one: string; readonly other: string }, count: number) => (count === 1 ? forms.one : forms.other).replace("{count}", String(count));
   let answers: ReturnType<typeof modelStateOfCircuit>["answers"] | null = null;
@@ -104,11 +130,29 @@ export function formatCardChips(model: FormatModelKey, circuit: StructureCircuit
   }
 }
 
+/**
+ * Spec §2 révisée le 22/12/2026 (« au plus trois photos de mouvements […] ; quand il y a plus de trois mouvements, on privilégie ceux de
+ * la boucle, et le « +n » se superpose à la dernière photo […]. La liste des noms, qui correspond aux photos affichées ») : mouvements de
+ * la carte compacte — ceux de la boucle d'abord, complétés par le buy-in et le buy-out, trois au plus, dans l'ordre du format ;
+ * `hidden` = mouvements non montrés.
+ */
+export function formatCardCompact(circuit: StructureCircuit<SessionDraftExercise>): FormatCardCompact {
+  const indexed = circuit.exercises.map((exercise, index) => ({ exercise, index, loop: circuitRoleOf(exercise.format, index) === "TOUR" }));
+  const chosen = [...indexed.filter((item) => item.loop), ...indexed.filter((item) => !item.loop)].slice(0, COMPACT_MAX).sort((a, b) => a.index - b.index);
+  return {
+    shown: chosen.map(({ exercise }) => ({ name: exercise.name, media: firstMediaPreviewSource(exercise.media) })),
+    hidden: circuit.exercises.length - chosen.length,
+  };
+}
+
+export type FormatCardCompact = { readonly shown: readonly { readonly name: string; readonly media: MediaPreviewSource | null }[]; readonly hidden: number };
+
 export function FormatCard({
   model,
   title,
   summary,
   chips = [],
+  executionChip = null,
   duration,
   setting,
   settings,
@@ -135,6 +179,8 @@ export function FormatCard({
   readonly setting?: { readonly text: string; readonly onPress: () => void; readonly editor?: ReactNode; readonly accessibilityLabel?: string };
   /** D-720 §2 : pastilles sous le nom (`formatCardChips`) ; le résumé texte ne sert plus qu'à VoiceOver. */
   readonly chips?: readonly string[];
+  /** Hermann, 22/12/2026 : mode d'exécution en dernière pastille, omis quand la ligne manque de place (`formatCardExecutionChip`). */
+  readonly executionChip?: string | null;
   /**
    * D-720 §2 (« La surface Réglages ouvre et ferme le tiroir global ; carte repliée, elle déplie et ouvre ») : surface de la couleur du
    * format derrière la durée, portant le signe Réglages. Présente : la durée (ou la valeur du réglage de durée, `setting.text`) s'y
@@ -145,9 +191,9 @@ export function FormatCard({
   /**
    * Spec D-720 §2 (22/12/2026, « Carte compacte (mouvements repliés) : en-tête inchangé […] ; dessous, la liste des mouvements en texte
    * gris et de petites photos (28 px, chevauchées, « +n » au-delà de trois) en bas à droite » ; Figma « Formats repliés — carte compacte
-   * (proposition) » `15497:28233`) : mouvements du format, affichés sous l'en-tête quand la carte est repliée.
+   * (proposition) » `15497:28233`) : mouvements du format, affichés sous l'en-tête quand la carte est repliée (`formatCardCompact`).
    */
-  readonly compact?: readonly { readonly name: string; readonly media: MediaPreviewSource | null }[];
+  readonly compact?: FormatCardCompact;
   /**
    * Mouvements affichés (appui sur la carte). Spec §2 du 22/12/2026 : « l'appui sur la carte ouvre et ferme uniquement les mouvements ;
    * la surface Réglages ouvre et ferme uniquement le tiroir global, sans agir sur la carte. Les deux états se combinent librement. »
@@ -187,11 +233,47 @@ export function FormatCard({
   // contenu gardé pendant le repli.
   // Spec §2 du 22/12/2026 : zone sous l'en-tête ouverte quand les mouvements OU le tiroir global sont ouverts (gestes indépendants).
   // [`expanded && children` (tiroir global seulement carte dépliée) — remplacé.]
-  const open = children !== undefined && (expanded || settings?.open === true);
-  const compactShown = settings !== undefined && !expanded && compact !== undefined && compact.length > 0;
+  // Spec §2 révisée le 22/12/2026 (« Transitions de pliage (tiroirs) : au dépliage des mouvements, la seconde partie de la carte compacte
+  // se replie d'abord en tiroir vers le haut, puis les mouvements se déploient en tiroir vers le bas […]. Quand les paramètres globaux et
+  // les mouvements sont tous deux déployés, un appui sur la carte replie les deux simultanément en tiroir ; la seconde partie de la carte
+  // compacte apparaît ensuite, en tiroir, dans un second temps ») : `movementsShown` et `compactOpen` suivent `expanded` en séquence — à
+  // l'ouverture, la seconde partie se replie, puis les mouvements s'ouvrent ; à la fermeture, les mouvements (et le tiroir global) se
+  // replient, puis la seconde partie s'ouvre. Hors Composition (`settings` absent) : sans séquence.
+  const sequenced = settings !== undefined;
+  const reduceMotion = useReduceMotion();
+  const compactAvailable = sequenced && compact !== undefined && compact.shown.length > 0;
+  const [movementsShown, setMovementsShown] = useState(expanded);
+  const [compactOpen, setCompactOpen] = useState(!expanded);
+  if (expanded && compactOpen) setCompactOpen(false);
+  if (!expanded && movementsShown) setMovementsShown(false);
+  const shownMovements = sequenced ? movementsShown : expanded;
+  const open = children !== undefined && (shownMovements || settings?.open === true);
+  const compactShown = compactAvailable && compactOpen;
   const lastChildrenRef = useRef<ReactNode>(children);
-  if (open) lastChildrenRef.current = children;
+  const lastMovementsRef = useRef(shownMovements);
+  if (open) {
+    lastChildrenRef.current = children;
+    lastMovementsRef.current = shownMovements;
+  }
   const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
+  const compactDrawer = useCircuitCardsReveal(!compactShown, 0, 0, true, undefined, true);
+  const compactGone = !compactAvailable || !compactDrawer.mounted;
+  useEffect(() => {
+    if (expanded && !movementsShown && compactGone) setMovementsShown(true);
+  }, [compactGone, expanded, movementsShown]);
+  const drawerMounted = drawer.mounted;
+  useEffect(() => {
+    if (expanded || movementsShown || compactOpen) return undefined;
+    // Zone dépliée refermée (mouvements et tiroir global) : la seconde partie s'ouvre à la fin de son repli.
+    if (!open) {
+      if (!drawerMounted) setCompactOpen(true);
+      return undefined;
+    }
+    // Tiroir global resté ouvert : la seconde partie s'ouvre après le repli des seuls mouvements (même durée de tiroir).
+    const timer = setTimeout(() => setCompactOpen(true), reduceMotion ? 0 : CIRCUIT_HIDE_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [compactOpen, drawerMounted, expanded, movementsShown, open, reduceMotion]);
+  const compactBottom = compactAvailable && compactDrawer.mounted;
   // Bord gauche du rail de la séance depuis le bord intérieur de la carte : moins le liseré, arrondi comme la mise en page.
   const railX = RAIL_LEFT_IN_CARD - snapToPixel(incomplete ? occurrenceCardIncompleteSurface.borderWidth : occurrenceCardSurface.borderWidth);
   const rowElement = (
@@ -214,7 +296,7 @@ export function FormatCard({
           : [
               styles.row,
               { backgroundColor: tint, borderTopRightRadius: ROW_RADIUS },
-              timeline == null && !open && !compactShown ? { borderBottomRightRadius: ROW_RADIUS } : null,
+              timeline == null && !drawer.mounted && !compactBottom ? { borderBottomRightRadius: ROW_RADIUS } : null,
             ]
       }
       testID={`${testID}-row`}
@@ -241,16 +323,8 @@ export function FormatCard({
           </Text>
         )}
         {settings !== undefined ? (
-          chips.length > 0 ? (
-            <View style={styles.chips} testID={`${testID}-chips`}>
-              {chips.map((chip, at) => (
-                <View key={at} style={styles.chip} testID={`${testID}-chip-${at}`}>
-                  <Text style={styles.chipText} numberOfLines={1}>
-                    {chip}
-                  </Text>
-                </View>
-              ))}
-            </View>
+          chips.length > 0 || executionChip !== null ? (
+            <FormatChips chips={chips} executionChip={executionChip} testID={testID} />
           ) : null
         ) : (
           <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
@@ -295,7 +369,14 @@ export function FormatCard({
     // inchangé : la ligne couvre la carte). [Teinte sur la carte dans tous les cas — remplacé pour la ligne glissée.]
     <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null, incomplete ? styles.cardIncomplete : null]} testID={testID}>
       {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
-      {compactShown ? <CompactMovements movements={compact} testID={`${testID}-compact`} /> : null}
+      {compactBottom && compact !== undefined ? (
+        // Seconde partie de la carte compacte, en tiroir (repliée vers le haut, ouverte vers le bas).
+        <Reanimated.View style={compactDrawer.style} onLayout={compactDrawer.onLayout}>
+          <Reanimated.View onLayout={compactDrawer.onContentLayout} style={[compactDrawer.contentStyle, compactDrawer.contentAnimatedStyle]}>
+            <CompactMovements model={model} compact={compact} testID={`${testID}-compact`} shown={compactShown} />
+          </Reanimated.View>
+        </Reanimated.View>
+      ) : null}
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
@@ -305,7 +386,11 @@ export function FormatCard({
         <Reanimated.View style={drawer.style} onLayout={drawer.onLayout}>
           <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
             <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={open ? `${testID}-expanded` : undefined}>
-              <CardRailXContext.Provider value={railX}>{open ? children : lastChildrenRef.current}</CardRailXContext.Provider>
+              <CardRailXContext.Provider value={railX}>
+                <FormatMovementsShownContext.Provider value={sequenced ? (open ? shownMovements : lastMovementsRef.current) : null}>
+                  {open ? children : lastChildrenRef.current}
+                </FormatMovementsShownContext.Provider>
+              </CardRailXContext.Provider>
             </View>
           </Reanimated.View>
         </Reanimated.View>
@@ -353,38 +438,76 @@ export function FormatCarrierSettingRow({
 }
 
 /**
- * Spec D-720 §2 (22/12/2026) — carte compacte, Figma `15503:28271` : zone blanche sous l'en-tête ; noms des mouvements en Inter 13 #666B78
- * séparés par « • », trois au plus puis « +n mouvements », sur 230 de large ; photos de 28 (rayon 7, liseré blanc de 1,5) chevauchées
- * (pas de 20), trois au plus puis le badge « +n » (fond blanc, liseré #D1D4DE, Inter Semi Bold 11 #111322), à 13 du bord droit.
- * Affichage seul : l'appui traverse jusqu'à la carte (ouvre les mouvements).
+ * Hermann, 22/12/2026 (correction, point 2) : pastilles sur une seule ligne, dans la colonne du nom (elle s'arrête à 12 du bouton Réglages :
+ * jamais de contact ni de chevauchement) ; le mode d'exécution, dernière pastille, n'est affiché que si la ligne entière tient dans la
+ * largeur disponible (mesurée), sans tronquer ni passer à la ligne. Une copie invisible, hors du flux, donne sa largeur.
  */
-function CompactMovements({ movements, testID }: { readonly movements: readonly { readonly name: string; readonly media: MediaPreviewSource | null }[]; readonly testID: string }) {
-  const t = strings.screens.composition.formatCard;
-  const resolveUri = useMediaUriResolver();
-  const extra = movements.length - COMPACT_MAX;
-  const names = movements.slice(0, COMPACT_MAX).map((movement) => movement.name);
-  const text = extra > 0 ? [...names, extra === 1 ? t.moreMovementsOne : t.moreMovements.replace("{count}", String(extra))].join(" • ") : names.join(" • ");
-  return (
-    <View pointerEvents="none" style={styles.compact} testID={testID}>
-      <Text style={styles.compactText} numberOfLines={2} testID={`${testID}-names`}>
+function FormatChips({ chips, executionChip, testID }: { readonly chips: readonly string[]; readonly executionChip: string | null; readonly testID: string }) {
+  const [available, setAvailable] = useState(0);
+  const [ownWidth, setOwnWidth] = useState(0);
+  const [executionWidth, setExecutionWidth] = useState(0);
+  const fits = executionChip !== null && executionWidth > 0 && available > 0 && ownWidth + (chips.length > 0 ? CHIP_GAP : 0) + executionWidth <= available;
+  const chip = (text: string, id: string) => (
+    <View style={styles.chip} testID={id}>
+      <Text style={styles.chipText} numberOfLines={1}>
         {text}
       </Text>
+    </View>
+  );
+  return (
+    <View style={styles.chipsLine} onLayout={(event) => setAvailable(event.nativeEvent.layout.width)} testID={`${testID}-chips`}>
+      <View style={styles.chips}>
+        <View style={styles.chips} onLayout={(event) => setOwnWidth(chips.length > 0 ? event.nativeEvent.layout.width : 0)} testID={`${testID}-chips-own`}>
+          {chips.map((text, at) => (
+            <View key={at}>{chip(text, `${testID}-chip-${at}`)}</View>
+          ))}
+        </View>
+        {fits && executionChip !== null ? chip(executionChip, `${testID}-chip-execution`) : null}
+      </View>
+      {executionChip !== null ? (
+        <View pointerEvents="none" style={styles.chipMeasure} onLayout={(event) => setExecutionWidth(event.nativeEvent.layout.width)} testID={`${testID}-chip-execution-measure`}>
+          {chip(executionChip, `${testID}-chip-execution-copy`)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const CHIP_GAP = 6;
+
+/**
+ * Spec D-720 §2 révisée le 22/12/2026 — seconde partie de la carte compacte, Figma `15503:28271` : fond plus clair de la couleur du
+ * format (jeton `params`, « Fond — bas de la carte » #F4FAF0) ; au plus trois photos de 44 (rayon 8, liseré blanc de 1,5) à 13 du bord
+ * gauche, espacées de 4 ; « +n » superposé à la dernière (voile #00000073, Inter Semi Bold 15 blanc) ; à 10 des photos, les noms affichés
+ * (Inter 13 #666B78, séparés par « • ») sur toute la largeur restante, sur autant de lignes que nécessaire, centrés sur les photos.
+ * [Zone blanche, noms à gauche avec « +n mouvements », photos de 28 chevauchées et badge « +n » en bas à droite — remplacé.]
+ * Affichage seul : l'appui traverse jusqu'à la carte (ouvre les mouvements).
+ */
+function CompactMovements({ model, compact, shown, testID }: { readonly model: FormatModelKey; readonly compact: FormatCardCompact; readonly shown: boolean; readonly testID: string }) {
+  const t = strings.screens.composition.formatCard;
+  const resolveUri = useMediaUriResolver();
+  const last = compact.shown.length - 1;
+  return (
+    <View pointerEvents="none" style={[styles.compact, { backgroundColor: formatModelTint(model).params }]} testID={shown ? testID : `${testID}-closing`}>
       <View style={styles.compactPhotos}>
-        {movements.slice(0, COMPACT_MAX).map((movement, at) => (
-          <View key={at} style={[styles.compactPhoto, at > 0 ? styles.compactOverlap : null]} testID={`${testID}-photo-${at}`}>
+        {compact.shown.map((movement, at) => (
+          <View key={at} style={styles.compactPhoto} testID={`${testID}-photo-${at}`}>
             {movement.media !== null ? (
               <MediaPreview uri={resolveUri(movement.media.uri)} isVideo={movement.media.isVideo} imageStyle={styles.compactPhotoFill} fallbackStyle={styles.compactPhotoFill} imageTestID={`${testID}-photo-${at}-image`} fallbackTestID={`${testID}-photo-${at}-fallback`} />
             ) : (
               <View style={[styles.compactPhotoFill, styles.compactPhotoEmpty]} />
             )}
+            {at === last && compact.hidden > 0 ? (
+              <View style={styles.compactMore} testID={`${testID}-more`}>
+                <Text style={styles.compactMoreText}>{t.morePhotos.replace("{count}", String(compact.hidden))}</Text>
+              </View>
+            ) : null}
           </View>
         ))}
-        {extra > 0 ? (
-          <View style={[styles.compactPhoto, styles.compactOverlap, styles.compactMore]} testID={`${testID}-more`}>
-            <Text style={styles.compactMoreText}>{t.morePhotos.replace("{count}", String(extra))}</Text>
-          </View>
-        ) : null}
       </View>
+      <Text style={styles.compactText} testID={`${testID}-names`}>
+        {compact.shown.map((movement) => movement.name).join(" • ")}
+      </Text>
     </View>
   );
 }
@@ -454,9 +577,12 @@ const styles = StyleSheet.create({
   // D-720 (Figma `15399:28323`) : pastille — fond #E3E8EC, rayon 10, marges 8 × 2, Inter 11 #3F434F ; écart de 6 entre pastilles.
   chips: {
     flexDirection: "row",
-    gap: 6,
+    gap: CHIP_GAP,
     overflow: "hidden",
+    alignSelf: "flex-start",
   },
+  chipsLine: { alignSelf: "stretch", overflow: "hidden" },
+  chipMeasure: { position: "absolute", left: 0, top: 0, opacity: 0, flexDirection: "row" },
   chip: {
     backgroundColor: "#E3E8EC",
     borderRadius: 10,
@@ -470,54 +596,53 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     color: "#3F434F",
   },
-  // Carte compacte (Figma `15503:28271`) : zone de 50 sous l'en-tête de 58 ; texte à 13 du bord gauche et 9 du haut ; photos à 13 du bord.
+  // Carte compacte (Figma `15503:28271`) : seconde partie de 68 sous l'en-tête de 58 ; photos à 13 du bord gauche et du haut, 11 du bas ;
+  // noms à 10 des photos et 13 du bord droit.
   compact: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    backgroundColor: colors.background,
-    minHeight: 50,
+    alignItems: "center",
     paddingLeft: 13,
     paddingRight: 13,
-    paddingTop: 9,
-    paddingBottom: 9,
-    gap: spacing[12],
+    paddingTop: 13,
+    paddingBottom: 11,
+    gap: 10,
   },
   compactText: {
     flex: 1,
-    maxWidth: 230,
-    alignSelf: "flex-start",
+    minWidth: 0,
     fontFamily: "Inter_400Regular",
     fontWeight: "400",
     fontSize: 13,
     lineHeight: 16,
     color: "#666B78",
   },
-  compactPhotos: { flexDirection: "row" },
+  compactPhotos: { flexDirection: "row", gap: spacing[4], alignSelf: "flex-start" },
   compactPhoto: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
+    width: 44,
+    height: 44,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderColor: colors.background,
     overflow: "hidden",
   },
-  compactOverlap: { marginLeft: -8 },
   compactPhotoFill: { width: "100%", height: "100%" },
   compactPhotoEmpty: { backgroundColor: "#EEF0F6" },
   compactMore: {
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: "#D1D4DE",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#00000073",
     alignItems: "center",
     justifyContent: "center",
   },
   compactMoreText: {
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",
-    fontSize: 11,
-    lineHeight: 13,
-    color: "#111322",
+    fontSize: 15,
+    lineHeight: 18,
+    color: "#FFFFFF",
   },
   carrierRow: {
     flexDirection: "row",
