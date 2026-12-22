@@ -51,12 +51,6 @@ export const RAIL_LEFT_IN_CARD = snapToPixel(28 - RAIL_WIDTH / 2);
 export const CardRailXContext = createContext(RAIL_LEFT_IN_CARD);
 
 /**
- * Spec §2 révisée le 22/12/2026 (« Transitions de pliage (tiroirs) ») : mouvements affichés dans la zone dépliée d'une carte de format,
- * tels que la carte les enchaîne (après le repli de la seconde partie de la carte compacte) ; `null` hors carte de format.
- */
-export const FormatMovementsShownContext = createContext<boolean | null>(null);
-
-/**
  * Anneau (Figma `9819:19909`, `9819:20017`, `9819:20052`) : cercle de 10 à fond blanc, contour
  * EXTÉRIEUR de 1,5 `#7A7A80` (boîte de 13). Les segments s'arrêtent au bord du cercle de 10.
  */

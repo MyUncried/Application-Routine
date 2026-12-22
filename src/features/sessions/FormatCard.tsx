@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Reanimated from "react-native-reanimated";
 
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { circuitRoleOf } from "@/domain/sessions/formats";
@@ -10,11 +9,11 @@ import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
-import { CIRCUIT_HIDE_DURATION_MS, RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
+import { RenameField } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { SettingsSurface } from "@/features/sessions/SettingsSurface";
-import { CardRailXContext, FormatMovementsShownContext, RAIL_COLOR, RAIL_LEFT_IN_CARD, RAIL_WIDTH, snapToPixel } from "@/features/sessions/CompositionSequence";
-import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { CardRailXContext, RAIL_COLOR, RAIL_LEFT_IN_CARD, RAIL_WIDTH, snapToPixel } from "@/features/sessions/CompositionSequence";
+import { FormatMorphContext, MorphCompact, MorphRegion, useFormatCardMorph } from "@/features/sessions/FormatCardMorph";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
@@ -227,53 +226,20 @@ export function FormatCard({
 }) {
   const t = strings.screens.composition.formatCard;
   const tint = formatModelColors(model).background;
-  // Recette iPhone du 08/12/2026 (constat d, Hermann : « Ouverture et fermeture d'une carte ou d'un mouvement, tout format : le mouvement
-  // d'apparition (du haut en bas) et de disparition (de bas en haut) doit se faire lentement » ; « le mouvement replier / déplier sont
-  // comme pour un tiroir, le contenu apparaît et disparaît avec le tiroir ») : zone dépliée en tiroir (`useCircuitCardsReveal`), dernier
-  // contenu gardé pendant le repli.
-  // Spec §2 du 22/12/2026 : zone sous l'en-tête ouverte quand les mouvements OU le tiroir global sont ouverts (gestes indépendants).
-  // [`expanded && children` (tiroir global seulement carte dépliée) — remplacé.]
-  // Spec §2 révisée le 22/12/2026 (« Transitions de pliage (tiroirs) : au dépliage des mouvements, la seconde partie de la carte compacte
-  // se replie d'abord en tiroir vers le haut, puis les mouvements se déploient en tiroir vers le bas […]. Quand les paramètres globaux et
-  // les mouvements sont tous deux déployés, un appui sur la carte replie les deux simultanément en tiroir ; la seconde partie de la carte
-  // compacte apparaît ensuite, en tiroir, dans un second temps ») : `movementsShown` et `compactOpen` suivent `expanded` en séquence — à
-  // l'ouverture, la seconde partie se replie, puis les mouvements s'ouvrent ; à la fermeture, les mouvements (et le tiroir global) se
-  // replient, puis la seconde partie s'ouvre. Hors Composition (`settings` absent) : sans séquence.
+  // Recette iPhone du 08/12/2026 (constat d, Hermann : « le mouvement replier / déplier sont comme pour un tiroir, le contenu apparaît et
+  // disparaît avec le tiroir ») ; spec §2 du 22/12/2026 : zone dépliée ouverte quand les mouvements OU le tiroir global sont ouverts
+  // (gestes indépendants) ; dernier contenu gardé pendant le repli.
+  // Spec §2 (Hermann, 22/12/2026, « Transition de pliage (un seul mouvement fluide) ») : seconde partie compacte, zone dépliée et
+  // mouvements suivent des progressions animées ensemble par l'appui sur la carte (`FormatCardMorph`). [Deux tiroirs successifs
+  // (`useCircuitCardsReveal`, seconde partie repliée puis mouvements dépliés) — remplacé.]
   const sequenced = settings !== undefined;
-  const reduceMotion = useReduceMotion();
   const compactAvailable = sequenced && compact !== undefined && compact.shown.length > 0;
-  const [movementsShown, setMovementsShown] = useState(expanded);
-  const [compactOpen, setCompactOpen] = useState(!expanded);
-  if (expanded && compactOpen) setCompactOpen(false);
-  if (!expanded && movementsShown) setMovementsShown(false);
-  const shownMovements = sequenced ? movementsShown : expanded;
-  const open = children !== undefined && (shownMovements || settings?.open === true);
-  const compactShown = compactAvailable && compactOpen;
+  const morph = useFormatCardMorph({ expanded, settingsOpen: settings?.open === true, hasChildren: children !== undefined, compactAvailable });
+  const open = children !== undefined && (expanded || settings?.open === true);
   const lastChildrenRef = useRef<ReactNode>(children);
-  const lastMovementsRef = useRef(shownMovements);
-  if (open) {
-    lastChildrenRef.current = children;
-    lastMovementsRef.current = shownMovements;
-  }
-  const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
-  const compactDrawer = useCircuitCardsReveal(!compactShown, 0, 0, true, undefined, true);
-  const compactGone = !compactAvailable || !compactDrawer.mounted;
-  useEffect(() => {
-    if (expanded && !movementsShown && compactGone) setMovementsShown(true);
-  }, [compactGone, expanded, movementsShown]);
-  const drawerMounted = drawer.mounted;
-  useEffect(() => {
-    if (expanded || movementsShown || compactOpen) return undefined;
-    // Zone dépliée refermée (mouvements et tiroir global) : la seconde partie s'ouvre à la fin de son repli.
-    if (!open) {
-      if (!drawerMounted) setCompactOpen(true);
-      return undefined;
-    }
-    // Tiroir global resté ouvert : la seconde partie s'ouvre après le repli des seuls mouvements (même durée de tiroir).
-    const timer = setTimeout(() => setCompactOpen(true), reduceMotion ? 0 : CIRCUIT_HIDE_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [compactOpen, drawerMounted, expanded, movementsShown, open, reduceMotion]);
-  const compactBottom = compactAvailable && compactDrawer.mounted;
+  if (open) lastChildrenRef.current = children;
+  const compactShown = compactAvailable && !expanded;
+  const compactBottom = compactAvailable && morph.mounted.compact;
   // Bord gauche du rail de la séance depuis le bord intérieur de la carte : moins le liseré, arrondi comme la mise en page.
   const railX = RAIL_LEFT_IN_CARD - snapToPixel(incomplete ? occurrenceCardIncompleteSurface.borderWidth : occurrenceCardSurface.borderWidth);
   const rowElement = (
@@ -296,7 +262,7 @@ export function FormatCard({
           : [
               styles.row,
               { backgroundColor: tint, borderTopRightRadius: ROW_RADIUS },
-              timeline == null && !drawer.mounted && !compactBottom ? { borderBottomRightRadius: ROW_RADIUS } : null,
+              timeline == null && !morph.mounted.region && !compactBottom ? { borderBottomRightRadius: ROW_RADIUS } : null,
             ]
       }
       testID={`${testID}-row`}
@@ -369,31 +335,27 @@ export function FormatCard({
     // inchangé : la ligne couvre la carte). [Teinte sur la carte dans tous les cas — remplacé pour la ligne glissée.]
     <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null, incomplete ? styles.cardIncomplete : null]} testID={testID}>
       {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
-      {compactBottom && compact !== undefined ? (
-        // Seconde partie de la carte compacte, en tiroir (repliée vers le haut, ouverte vers le bas).
-        <Reanimated.View style={compactDrawer.style} onLayout={compactDrawer.onLayout}>
-          <Reanimated.View onLayout={compactDrawer.onContentLayout} style={[compactDrawer.contentStyle, compactDrawer.contentAnimatedStyle]}>
-            <CompactMovements model={model} compact={compact} railX={railX} testID={`${testID}-compact`} shown={compactShown} />
-          </Reanimated.View>
-        </Reanimated.View>
-      ) : null}
       {timeline}
+      {/* Hermann, 22/12/2026 (« Ordre des zones dans la carte ») : en-tête, puis paramètres globaux (tiroir), puis mouvements ou,
+          mouvements repliés, la seconde partie compacte — le tiroir global s'insère au-dessus de la seconde partie, repoussée vers le bas.
+          [Seconde partie sous l'en-tête, avant le déroulé et la zone dépliée — remplacé.] */}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
-      {drawer.mounted ? (
+      {morph.mounted.region ? (
         // D-646 (ex-D-629, Hermann, 03/12/2026) : zone dépliée sur le jeton `params` du format (fond des paramètres) ; l'en-tête de la
         // carte garde la teinte `background` (décision du 03/12/2026 ci-dessus).
-        <Reanimated.View style={drawer.style} onLayout={drawer.onLayout}>
-          <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
-            <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={open ? `${testID}-expanded` : undefined}>
-              <CardRailXContext.Provider value={railX}>
-                <FormatMovementsShownContext.Provider value={sequenced ? (open ? shownMovements : lastMovementsRef.current) : null}>
-                  {open ? children : lastChildrenRef.current}
-                </FormatMovementsShownContext.Provider>
-              </CardRailXContext.Provider>
-            </View>
-          </Reanimated.View>
-        </Reanimated.View>
+        <MorphRegion morph={morph} railX={railX} backgroundColor={formatModelTint(model).params} testID={`${testID}-region`}>
+          <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={open ? `${testID}-expanded` : undefined}>
+            <CardRailXContext.Provider value={railX}>
+              <FormatMorphContext.Provider value={sequenced ? morph.movementsContext : null}>{open ? children : lastChildrenRef.current}</FormatMorphContext.Provider>
+            </CardRailXContext.Provider>
+          </View>
+        </MorphRegion>
+      ) : null}
+      {compactBottom && compact !== undefined ? (
+        <MorphCompact morph={morph} railX={railX} backgroundColor={formatModelTint(model).params} testID={`${testID}-compact-zone`}>
+          <CompactMovements model={model} compact={compact} railX={railX} testID={`${testID}-compact`} shown={compactShown} />
+        </MorphCompact>
       ) : null}
     </View>
   );

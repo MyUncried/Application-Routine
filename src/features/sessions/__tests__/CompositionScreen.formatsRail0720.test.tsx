@@ -275,3 +275,57 @@ describe("D-720 (22/12) — gestes indépendants, surface Réglages à deux éta
     expect(screen.queryByTestId(`${card(cardId)}-compact`, hidden)).toBeNull();
   });
 });
+
+/**
+ * Hermann, 22/12/2026 (« Ordre des zones dans la carte », spec §2) : « en-tête, puis paramètres globaux (s'ils sont ouverts), puis
+ * mouvements ou, mouvements repliés, la seconde partie compacte » — dans les quatre états.
+ */
+describe("D-720 (22/12) — ordre des zones de la carte de format", () => {
+  const card = (cardId: string) => `composition-layout-circuit-${cardId}-format-card`;
+  const order = (): string[] => {
+    const ids: string[] = [];
+    const walk = (node: unknown) => {
+      const json = node as { props?: { testID?: string }; children?: unknown[] | null };
+      if (typeof json?.props?.testID === "string") ids.push(json.props.testID);
+      for (const child of json?.children ?? []) if (typeof child === "object" && child !== null) walk(child);
+    };
+    const tree = screen.toJSON();
+    for (const root of Array.isArray(tree) ? tree : [tree]) walk(root);
+    return ids;
+  };
+  const expectOrder = (ids: readonly string[]) => {
+    const all = order();
+    const at = ids.map((id) => all.indexOf(id));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  };
+
+  it("compacte : en-tête puis seconde partie", async () => {
+    const cardId = await mountFormat("TABATA");
+    expectOrder([`${card(cardId)}-row`, `${card(cardId)}-compact`]);
+    expect(screen.queryByTestId("format-inline-global", hidden)).toBeNull();
+  });
+
+  it("tiroir global ouvert, mouvements repliés : en-tête, paramètres globaux, puis seconde partie (repoussée vers le bas)", async () => {
+    const cardId = await mountFormat("TABATA");
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
+    await act(async () => undefined);
+    expectOrder([`${card(cardId)}-row`, "format-inline-global", `${card(cardId)}-compact`]);
+  });
+
+  it("mouvements ouverts : en-tête puis mouvements, sans seconde partie", async () => {
+    const cardId = await openFormat("TABATA");
+    expectOrder([`${card(cardId)}-row`, "format-inline-table-frame"]);
+    expect(screen.queryByTestId(`${card(cardId)}-compact`, hidden)).toBeNull();
+  });
+
+  it("les deux ouverts : en-tête, paramètres globaux, puis mouvements", async () => {
+    const cardId = await mountFormat("TABATA");
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
+    await act(async () => undefined);
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-row`, hidden));
+    await act(async () => undefined);
+    expectOrder([`${card(cardId)}-row`, "format-inline-global", "format-inline-table-frame"]);
+    expect(screen.queryByTestId(`${card(cardId)}-compact`, hidden)).toBeNull();
+  });
+});
