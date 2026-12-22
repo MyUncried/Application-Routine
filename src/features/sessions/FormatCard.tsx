@@ -373,7 +373,7 @@ export function FormatCard({
         // Seconde partie de la carte compacte, en tiroir (repliée vers le haut, ouverte vers le bas).
         <Reanimated.View style={compactDrawer.style} onLayout={compactDrawer.onLayout}>
           <Reanimated.View onLayout={compactDrawer.onContentLayout} style={[compactDrawer.contentStyle, compactDrawer.contentAnimatedStyle]}>
-            <CompactMovements model={model} compact={compact} testID={`${testID}-compact`} shown={compactShown} />
+            <CompactMovements model={model} compact={compact} railX={railX} testID={`${testID}-compact`} shown={compactShown} />
           </Reanimated.View>
         </Reanimated.View>
       ) : null}
@@ -483,13 +483,34 @@ const CHIP_GAP = 6;
  * [Zone blanche, noms à gauche avec « +n mouvements », photos de 28 chevauchées et badge « +n » en bas à droite — remplacé.]
  * Affichage seul : l'appui traverse jusqu'à la carte (ouvre les mouvements).
  */
-function CompactMovements({ model, compact, shown, testID }: { readonly model: FormatModelKey; readonly compact: FormatCardCompact; readonly shown: boolean; readonly testID: string }) {
+function CompactMovements({
+  model,
+  compact,
+  railX,
+  shown,
+  testID,
+}: {
+  readonly model: FormatModelKey;
+  readonly compact: FormatCardCompact;
+  readonly railX: number;
+  readonly shown: boolean;
+  readonly testID: string;
+}) {
   const t = strings.screens.composition.formatCard;
   const resolveUri = useMediaUriResolver();
   const last = compact.shown.length - 1;
+  // Hermann, 22/12/2026 (carte repliée) : « décale les mini photos sur la gauche de manière à ce que la photo soit centrée sur le rail » ;
+  // « fait traverser la carte par le rail » — la première photo est centrée sur l'axe du rail de la séance (mêmes pixels que le rail qui
+  // relie l'illustration), et le rail traverse la seconde partie de haut en bas, sous les photos. [Photos à 13 du bord gauche, seconde
+  // partie sans rail — remplacé.]
+  const photosLeft = snapToPixel(railX + RAIL_WIDTH / 2 - COMPACT_PHOTO / 2);
   return (
-    <View pointerEvents="none" style={[styles.compact, { backgroundColor: formatModelTint(model).params }]} testID={shown ? testID : `${testID}-closing`}>
+    <View pointerEvents="none" style={[styles.compact, { backgroundColor: formatModelTint(model).params, paddingLeft: photosLeft }]} testID={shown ? testID : `${testID}-closing`}>
+      <View style={[styles.compactRail, { left: railX }]} testID={`${testID}-rail`} />
       <View style={styles.compactPhotos}>
+        {/* Hermann, 22/12/2026 : « ajoute un trait horizontal qui relie les mini photos entre elles » — trait du rail (couleur, épaisseur),
+            du centre de la première photo au centre de la dernière, sous les photos. */}
+        {compact.shown.length > 1 ? <View style={styles.compactLink} testID={`${testID}-link`} /> : null}
         {compact.shown.map((movement, at) => (
           <View key={at} style={styles.compactPhoto} testID={`${testID}-photo-${at}`}>
             {movement.media !== null ? (
@@ -513,6 +534,7 @@ function CompactMovements({ model, compact, shown, testID }: { readonly model: F
 }
 
 const COMPACT_MAX = 3;
+const COMPACT_PHOTO = 44;
 
 /** Lot 51 (remarque g) : arrondi intérieur de la carte (son rayon moins son filet), porté par la ligne glissée. */
 const ROW_RADIUS = occurrenceCardSurface.borderRadius - occurrenceCardSurface.borderWidth;
@@ -601,7 +623,6 @@ const styles = StyleSheet.create({
   compact: {
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 13,
     paddingRight: 13,
     paddingTop: 13,
     paddingBottom: 11,
@@ -616,10 +637,19 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     color: "#666B78",
   },
+  compactRail: { position: "absolute", top: 0, bottom: 0, width: RAIL_WIDTH, backgroundColor: RAIL_COLOR },
   compactPhotos: { flexDirection: "row", gap: spacing[4], alignSelf: "flex-start" },
+  compactLink: {
+    position: "absolute",
+    left: COMPACT_PHOTO / 2,
+    right: COMPACT_PHOTO / 2,
+    top: snapToPixel(COMPACT_PHOTO / 2 - RAIL_WIDTH / 2),
+    height: RAIL_WIDTH,
+    backgroundColor: RAIL_COLOR,
+  },
   compactPhoto: {
-    width: 44,
-    height: 44,
+    width: COMPACT_PHOTO,
+    height: COMPACT_PHOTO,
     borderRadius: 8,
     borderWidth: 1.5,
     borderColor: colors.background,

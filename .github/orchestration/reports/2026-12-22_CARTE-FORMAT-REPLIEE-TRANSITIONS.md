@@ -41,6 +41,14 @@ Preuve PRESERVE : diff limité à `FormatCard.tsx`, `SettingsSurface.tsx`, `Comp
 - `CompositionScreen.formatsRail0720.test.tsx` : 7/7 (repli des deux par l'appui sur la carte, cadre du signe actif).
 - 14 autres suites touchant la carte de format (`--maxWorkers=2`) : 13 vertes après mise à jour de `auditFigma0712` (pastille « Buy-in » désormais en tête : 22/22) ; `deposeFormat0412` : 1 échec, identique avant la mission (constaté au lot précédent).
 
+## Recette de Hermann du 22/12/2026 (carte repliée)
+
+- « décale les mini photos sur la gauche de manière à ce que la photo soit centrée sur le rail » : marge gauche de la seconde partie = axe du rail − 22 (arrondie au pixel) ; la première photo est centrée sur le rail.
+- « fait traverser la carte par le rail » : trait du rail (`RAIL_WIDTH`, `RAIL_COLOR`) de haut en bas de la seconde partie, à l'abscisse du rail qui sort de l'illustration, sous les photos.
+- « ajoute un trait horizontal qui relie les mini photos entre elles » : trait du rail du centre de la première photo au centre de la dernière, sous les photos (absent avec une seule photo).
+- Classe B : spec §2 (« Carte compacte ») complétée. Présentation : aucune ligne de cahier.
+- Tests : `FormatCard.d713` 22/22, `formatsRail0720` 7/7, `tsc` propre.
+
 ## Hypothèses non démontrées / vérifications sur iPhone (Routine BMAD)
 
 - Rendu des transitions (seconde partie qui remonte, puis mouvements qui descendent ; repli des deux puis réapparition) : non vu à l'écran.
