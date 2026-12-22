@@ -26,3 +26,4 @@
 - 22/12/2026 : carte compacte, trait horizontal reliant les mini photos : Figma, spec §2, prompt.
 - 22/12/2026 : transition compacte/dépliée en un seul mouvement continu (remplace les deux tiroirs) : spec §2 et prompt.
 - 22/12/2026 : ordre des zones de la carte (tiroir global au-dessus de la seconde partie compacte) : spec §2.
+- 22/12/2026 : Death by, carte Mouvements exécutés avec « À la suite » : bande des autres modes, carte choisie, récupération sur la même ligne (Figma + spec §3).
