@@ -21,6 +21,7 @@ import { balancedSetting, computeProgramCalendar, computeProgramStructure, parti
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
+import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
@@ -210,6 +211,23 @@ const PERIOD_DAY_VALUES = Array.from({ length: 60 }, (_, index) => index + 1);
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const navigation = useNavigation();
+  // Recette du 21/12/2026, points 208 et 209 (Hermann : « rattacher une routine existante, sélectionne des routines > appuyer sur valider,
+  // puis rapidement après annuler le programme : on retourne sur la page nouveau programme, la page est figée, le bouton flottant est par
+  // dessus la page, il est actif mais ne génère aucune action ») : fermer l'écran pendant que la feuille de Rattacher ou de la
+  // planification se referme encore laissait l'écran natif affiché, vide et inerte. La fermeture attend la fin de la transition de retour
+  // (`useHostScreenFocused`, même cause que la recette du 26/11/2026).
+  const hostSettled = useHostScreenFocused();
+  const pendingExitRef = useRef<(() => void) | null>(null);
+  const exitWhenSettled = (exit: () => void) => {
+    if (hostSettled) exit();
+    else pendingExitRef.current = exit;
+  };
+  useEffect(() => {
+    if (!hostSettled || pendingExitRef.current === null) return;
+    const exit = pendingExitRef.current;
+    pendingExitRef.current = null;
+    exit();
+  }, [hostSettled]);
   const programs = useProgramService();
   const [draft, setDraft] = useState<ProgramDraft | null>(() => {
     if (params.programId !== undefined) return null;
@@ -821,8 +839,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         if (program !== null) {
           committedRef.current = true;
           // D-704 : créé depuis un format, l'écran et la page « Nouveau programme » se ferment (retour au catalogue).
-          if (creationFormat !== null) router.dismiss(2);
-          else router.back();
+          exitWhenSettled(() => (creationFormat !== null ? router.dismiss(2) : router.back()));
         } else setSaveFailed(true);
       },
       (error: unknown) => {
@@ -862,10 +879,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * choix du format ». Créé depuis un format, la croix ferme aussi la page « Nouveau programme », comme l'enregistrement (D-704).
    * [Croix : retour à la page des formats — remplacé.]
    */
-  const leave = () => {
-    if (creationFormat !== null) router.dismiss(2);
-    else router.back();
-  };
+  const leave = () => exitWhenSettled(() => (creationFormat !== null ? router.dismiss(2) : router.back()));
   const plan = () =>
     withStoredProgram((program) => {
       knownRoutinesRef.current = new Set(routines.map((routine) => routine.id));

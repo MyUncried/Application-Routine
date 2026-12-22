@@ -239,14 +239,26 @@ function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhase
  */
 function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "levels" | "values">, loadIds: readonly string[]): Pick<RoutineLevelState, "levels" | "values"> | null {
   if (state.levels.length === 0) return null;
-  const ordered = [...state.levels].sort((a, b) => a.position - b.position);
-  const used = new Set(ordered.map((level) => level.startPhaseId).filter((id): id is string => id != null));
+  const sorted = [...state.levels].sort((a, b) => a.position - b.position);
+  const used = new Set(sorted.map((level) => level.startPhaseId).filter((id): id is string => id != null));
   const firstUsed = loadIds.findIndex((id) => used.has(id));
   if (firstUsed < 0) return null;
-  const missing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
-  if (missing.length === 0) return null;
+  const allMissing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
+  if (allMissing.length === 0) return null;
+  // D-711 (Hermann, 22/12/2026) : « Cycle ajouté ensuite : un palier « Non atteint » faute de charge est réaffecté à la nouvelle charge
+  // avant toute copie du précédent. » Paliers sans charge, dans leur ordre, puis rangés à leur charge.
+  const orphans = sorted.filter((level) => level.startPhaseId == null);
+  const reassigned = new Map(orphans.slice(0, allMissing.length).map((level, index) => [level.id, allMissing[index]!] as const));
+  const rankOfPhase = (id: string | null | undefined) => (id == null ? Number.POSITIVE_INFINITY : loadIds.indexOf(id));
+  const ordered = sorted
+    .map((level) => (reassigned.has(level.id) ? { ...level, startPhaseId: reassigned.get(level.id)! } : level))
+    .map((level, index) => ({ level, index }))
+    .sort((a, b) => (a.level.startPhaseId == null || b.level.startPhaseId == null ? a.index - b.index : rankOfPhase(a.level.startPhaseId) - rankOfPhase(b.level.startPhaseId) || a.index - b.index))
+    .map(({ level }) => level);
+  const missing = allMissing.slice(reassigned.size);
   const values = new Map(state.values);
   const levels = [...ordered];
+  if (missing.length === 0) return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
   for (const phaseId of missing) {
     const rank = loadIds.indexOf(phaseId);
     const previousIndex = levels.reduce((found, level, index) => (level.startPhaseId != null && loadIds.indexOf(level.startPhaseId) >= 0 && loadIds.indexOf(level.startPhaseId) < rank ? index : found), -1);
@@ -256,6 +268,43 @@ function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "
     values.set(level.id, new Map(previous === undefined ? [] : (values.get(previous.id) ?? new Map())));
   }
   return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
+}
+
+/**
+ * D-711 (Hermann, 22/12/2026 : « les paliers glissent, ils ne changent pas et sont réaffectés, les derniers paliers sans cycle sont non
+ * atteint ») : cycle supprimé — les paliers à venir gardent leurs valeurs et glissent d'une charge ; le ou les derniers qui se retrouvent
+ * sans charge passent en « Non atteint » (D-705). Les paliers franchis et le palier actif (`frozen` : passage enregistré) ne bougent pas
+ * (D-709). Jusqu'au premier palier dont la charge a disparu, les paliers gardent la leur ; à partir de lui, chacun prend la charge qui suit
+ * celle du palier précédent. `null` : rien à changer.
+ */
+export function glidedCycleLevels(
+  state: Pick<RoutineLevelState, "levels">,
+  oldLoadIds: readonly string[],
+  newLoadIds: readonly string[],
+  frozen: ReadonlySet<string>,
+): readonly RoutineLevel[] | null {
+  const ordered = [...state.levels].sort((a, b) => a.position - b.position);
+  const kept = new Set(newLoadIds);
+  if (!ordered.some((level) => !frozen.has(level.id) && level.startPhaseId != null && !kept.has(level.startPhaseId))) return null;
+  let gliding = false;
+  let previous: number | null = null;
+  const result = ordered.map((level) => {
+    const at = level.startPhaseId != null && kept.has(level.startPhaseId) ? newLoadIds.indexOf(level.startPhaseId) : null;
+    if (frozen.has(level.id) || (!gliding && (at !== null || level.startPhaseId == null))) {
+      if (at !== null) previous = at;
+      return level;
+    }
+    if (!gliding) {
+      gliding = true;
+      // Premier palier dont la charge a disparu : la charge suivante encore présente (ordre d'avant la suppression), au plus tôt après le
+      // palier précédent.
+      const oldRank = oldLoadIds.indexOf(level.startPhaseId!);
+      const next = newLoadIds.findIndex((id, rank) => oldLoadIds.indexOf(id) > oldRank && (previous === null || rank > previous));
+      previous = next < 0 ? newLoadIds.length : next;
+    } else previous = previous === null ? 0 : previous + 1;
+    return { ...level, startPhaseId: previous < newLoadIds.length ? newLoadIds[previous]! : null };
+  });
+  return result;
 }
 
 export class RoutineLevelService {
@@ -274,8 +323,15 @@ export class RoutineLevelService {
         ? // Routine qui finit « Fin du programme » : elle suivra la fin du brouillon (D-698), nouvelle charge comprise.
           routinePhaseIds(calendar.days, routine.startDate, routine.endMilestone?.kind === "PROGRAM_END" ? calendar.end : routineLastDay(routine)).filter((id) => settingPhases.some((phase) => phase.id === id && isLoadPhase(phase)))
         : null;
-    const extended = loadIds === null ? null : extendedCycleLevels(routine.id, loaded, loadIds);
-    const stored = extended === null ? loaded : { ...loaded, ...extended };
+    // D-711 (22/12/2026) : cycle supprimé dans le brouillon — paliers à venir glissés, comme à l'enregistrement (`glidedCycleLevels`).
+    const savedVersions = loadIds === null || routine.programId == null ? null : await this.dependencies.calendarVersions(routine.programId);
+    const glided =
+      savedVersions === null || loadIds === null
+        ? null
+        : glidedCycleLevels(loaded, (savedVersions[savedVersions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id), settingPhases.filter(isLoadPhase).map((phase) => phase.id), new Set(loaded.passages.map((passage) => passage.levelId)));
+    const glidedState = glided === null ? loaded : { ...loaded, levels: glided };
+    const extended = loadIds === null ? null : extendedCycleLevels(routine.id, glidedState, loadIds);
+    const stored = extended === null ? glidedState : { ...glidedState, ...extended };
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));

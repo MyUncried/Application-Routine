@@ -50,3 +50,17 @@ FORBIDDEN
 ## Livraison (20/12/2026)
 - Synchronisation code / documentation : **classe A** sur D-711 (registre @ `6738d3ce5`), **classe C** pour les interprétations ci-dessus, **classe D** pour le technique. Aucun document normatif modifié.
 - Tests : `deloadVolume.d711`, `deloadCycles.d711`, `occurrencesDeload.d711`, `cycleLevels.d711.persistence`, `PlanningScreen.cycles.d711`, `dayStrip.deload.d711`, `ExecutionService.levels` (cas D-711), `migration072.deload`, ainsi que les suites existantes des fichiers touchés.
+
+## Corrections de recette du 22/12/2026 (cahier « Recette Programmes lot 2 »)
+- Point 203, classe A (règle 6, « la nouvelle charge reçoit un palier copié du précédent ») : appliquée dès le brouillon (frise, Paliers),
+  sans écriture avant la coche.
+- Point 204, classe B. Décision de Hermann (verbatim, réponse du 22/12/2026) : « Les paliers à venir glissent : ils gardent leurs valeurs
+  et sont réaffectés à la charge suivante. Exemple : on supprime Charge 2 ; P2 passe sur l'ancienne Charge 3 (renommée Charge 2), P3 sur
+  l'ancienne Charge 4, et ainsi de suite. - Le ou les derniers paliers qui se retrouvent sans charge passent en « Non atteint » (D-705) ;
+  leurs valeurs sont conservées. - Si un cycle est ajouté ensuite, un palier « Non atteint » faute de charge est réaffecté à la nouvelle
+  charge, avant toute copie du palier précédent. - Les paliers franchis et le palier actif ne bougent pas (D-709). »
+  Documentation : registre ch. 07, D-711 point 6, mis à jour par Hermann (commit `7eefcc1d3`, branche
+  `docs/programmes-paliers-reconciliation-20261210`) ; rien d'autre à propager.
+  Choix techniques (classe D) : palier franchi ou actif = palier qui a un passage enregistré (critère de `clearVanishedPhases`) ;
+  glissement à l'enregistrement du programme et aperçu sur le brouillon.
+- Points 208 et 209, classe D : fermeture de l'écran du programme différée jusqu'à la fin de la transition de retour d'une feuille.
