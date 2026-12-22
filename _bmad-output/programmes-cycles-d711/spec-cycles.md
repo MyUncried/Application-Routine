@@ -64,3 +64,11 @@ FORBIDDEN
   Choix techniques (classe D) : palier franchi ou actif = palier qui a un passage enregistré (critère de `clearVanishedPhases`) ;
   glissement à l'enregistrement du programme et aperçu sur le brouillon.
 - Points 208 et 209, classe D : fermeture de l'écran du programme différée jusqu'à la fin de la transition de retour d'une feuille.
+- Point 209 (blocage, suite), classe D : au blocage, seul le contenu du conteneur en fondu de l'écran du programme était invisible et
+  inerte (le « + », hors du fondu, restait affiché et actif). Le fondu terminé, le conteneur n'a plus de style animé (opacité 1 portée
+  par React). Validé sur iPhone par Hermann : « Plus aucun blocage ».
+- Fermeture de l'écran du programme créé depuis un format, classe D (rendu, aucune règle de gestion). Hermann : « Il faut conserver le
+  fondu » ; « je ne veux rien voir de l'écran du format des programmes lorsque je ferme l'écran des programmes. Rien. Juste la page des
+  catalogues. » La page « Nouveau programme » est posée par-dessus le catalogue (`transparentModal`, au lieu du plein écran qui retirait
+  le catalogue de l'affichage et donnait un voile gris) ; à la fermeture, elle devient transparente et se ferme en fondu avec l'écran.
+  Validé sur iPhone par Hermann : « la c'est bon ».

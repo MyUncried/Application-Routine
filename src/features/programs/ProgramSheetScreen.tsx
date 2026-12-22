@@ -1,6 +1,8 @@
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { CommonActions } from "expo-router/react-navigation";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -218,6 +220,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // (`useHostScreenFocused`, même cause que la recette du 26/11/2026).
   const hostSettled = useHostScreenFocused();
   const pendingExitRef = useRef<(() => void) | null>(null);
+  // D-704 : créé depuis un format, l'écran et la page « Nouveau programme » se ferment (retour au catalogue). Recette du 22/12/2026
+  // (Hermann : « Il faut conserver le fondu » ; « je ne veux rien voir de l'écran du format des programmes lorsque je ferme l'écran des
+  // programmes. Rien. Juste la page des catalogues. ») : la page « Nouveau programme » devient transparente et se ferme en fondu avec
+  // l'écran (paramètre `closeFade`, lu par ses options et par la page) ; fermeture à l'image suivante, une fois les animations posées.
+  const closeScreen = () => {
+    if (creationFormat === null) {
+      router.back();
+      return;
+    }
+    const host = navigation.getState()?.routes.find((route) => route.name === "program-new");
+    if (host !== undefined) navigation.dispatch({ ...CommonActions.setParams({ closeFade: "1" }), source: host.key });
+    navigation.setOptions({ animation: "fade" });
+    requestAnimationFrame(() => router.dismiss(2));
+  };
   const exitWhenSettled = (exit: () => void) => {
     if (hostSettled) exit();
     else pendingExitRef.current = exit;
@@ -839,7 +855,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         if (program !== null) {
           committedRef.current = true;
           // D-704 : créé depuis un format, l'écran et la page « Nouveau programme » se ferment (retour au catalogue).
-          exitWhenSettled(() => (creationFormat !== null ? router.dismiss(2) : router.back()));
+          exitWhenSettled(closeScreen);
         } else setSaveFailed(true);
       },
       (error: unknown) => {
@@ -879,7 +895,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * choix du format ». Créé depuis un format, la croix ferme aussi la page « Nouveau programme », comme l'enregistrement (D-704).
    * [Croix : retour à la page des formats — remplacé.]
    */
-  const leave = () => exitWhenSettled(() => (creationFormat !== null ? router.dismiss(2) : router.back()));
+  const leave = () => exitWhenSettled(closeScreen);
   const plan = () =>
     withStoredProgram((program) => {
       knownRoutinesRef.current = new Set(routines.map((routine) => routine.id));
@@ -2807,17 +2823,32 @@ const PHASE_PERIODS = Array.from({ length: 104 }, (_, index) => index + 1);
 /** Recette du 20/12/2026 : écran du programme invisible sous la carte d'un format, puis en fondu (`MOTION_FADE_MS`) ; à l'ouverture, aucun fondu. */
 function ScreenFade({ shown, children }: { readonly shown: boolean; readonly children: ReactNode }) {
   const opacity = useSharedValue(shown ? 1 : 0);
+  // Recette du 22/12/2026, point 209 (Hermann : « le bouton flottant reste, il est actif » ; traces : écran toujours monté, croix sans
+  // effet) : au blocage, seul le contenu de ce conteneur était invisible, et donc inerte (iOS ne transmet aucun toucher à une vue
+  // invisible) ; le « + », posé hors du fondu, restait affiché. Le fondu terminé, le conteneur n'a plus de style animé : opacité 1
+  // portée par React seul. Le fondu d'apparition est inchangé.
+  const [settled, setSettled] = useState(shown);
+  const [previousShown, setPreviousShown] = useState(shown);
+  if (previousShown !== shown) {
+    setPreviousShown(shown);
+    setSettled(false);
+  }
   useEffect(() => {
-    opacity.set(withTiming(shown ? 1 : 0, { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System }));
+    opacity.set(
+      withTiming(shown ? 1 : 0, { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System }, (finished) => {
+        if (finished === true && shown) scheduleOnRN(setSettled, true);
+      }),
+    );
   }, [shown, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
     // Pas de blocage des touchers : la carte (modale) couvre l'écran tant qu'il est invisible.
-    <Reanimated.View style={[styles.gestureRoot, style]} testID="program-screen-fade">
+    <Reanimated.View style={settled ? [styles.gestureRoot, SETTLED_FADE] : [styles.gestureRoot, style]} testID="program-screen-fade">
       {children}
     </Reanimated.View>
   );
 }
+const SETTLED_FADE = { opacity: 1 } as const;
 function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly children: ReactNode }) {
   const opacity = useSharedValue(enabled ? 1 : 0);
   useEffect(() => {

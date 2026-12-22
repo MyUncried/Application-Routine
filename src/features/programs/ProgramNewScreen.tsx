@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
@@ -142,6 +142,11 @@ export function ProgramNewScreen() {
       opening.current = false;
     }, 600);
   };
+  // Recette du 22/12/2026 (Hermann : « je ne veux rien voir de l'écran du format des programmes lorsque je ferme l'écran des
+  // programmes. Rien. Juste la page des catalogues. ») : fermeture depuis l'écran du programme (paramètre `closeFade`), la page
+  // devient transparente sous l'écran encore opaque ; seul le catalogue apparaît pendant le fondu.
+  const { closeFade } = useLocalSearchParams<{ closeFade?: string }>();
+  if (closeFade !== undefined) return <View style={styles.closing} testID="program-new-closing" />;
   return (
     <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>
       <FixedHeader title={t.title} onBack={() => router.back()} backAccessibilityLabel={t.close} closeIcon />
@@ -268,6 +273,7 @@ function FormatPress({ held, testID, children }: { readonly held: boolean; reado
 }
 
 const styles = StyleSheet.create({
+  closing: { flex: 1 },
   // Sans fond propre : les cartes grisées gardent leur transparence sur le fond de la page.
   lift: { borderRadius: 16, shadowColor: "#000000", shadowOffset: { width: 0, height: 6 }, shadowRadius: 12, shadowOpacity: 0 },
   content: { paddingHorizontal: 24, paddingTop: 16, gap: 10 },

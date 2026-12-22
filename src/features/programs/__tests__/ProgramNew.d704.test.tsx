@@ -29,6 +29,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismiss = jest.fn();
 const mockSetOptions = jest.fn();
+const mockDispatch = jest.fn();
 jest.mock("@/shared/ui/useReduceMotion", () => ({ useReduceMotion: () => true }));
 jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
 jest.mock("expo-router", () => {
@@ -36,7 +37,7 @@ jest.mock("expo-router", () => {
   return {
     ...actual,
     useFocusEffect: () => undefined,
-    useNavigation: () => ({ setOptions: mockSetOptions }),
+    useNavigation: () => ({ setOptions: mockSetOptions, dispatch: mockDispatch, getState: () => ({ routes: [{ name: "program-new", key: "pn-1" }] }) }),
     useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss, navigate: jest.fn(), canGoBack: () => true }),
   };
 });
@@ -54,6 +55,7 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockBack.mockClear();
   mockDismiss.mockClear();
+  mockDispatch.mockClear();
   silhouette = null;
   database = NodeSqliteDatabase.openInMemory();
   await migrateDatabase(database);
@@ -334,7 +336,7 @@ describe("D-704 — carte de création", () => {
     await flush();
     expect(mockDismiss).not.toHaveBeenCalled();
     act(() => emit("transitionEnd", { closing: false }));
-    expect(mockDismiss).toHaveBeenCalledWith(2);
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
   });
 
   it("Cycles avec allègement enregistré : phases Charge N / Allégée N ; retour au catalogue", async () => {
@@ -346,6 +348,8 @@ describe("D-704 — carte de création", () => {
     fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
     await flush();
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith(2));
+    // Recette du 22/12/2026 (choix A) : la page « Nouveau programme » se ferme en fondu avec l'écran.
+    expect(mockDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "SET_PARAMS", payload: { params: { closeFade: "1" } }, source: "pn-1" }));
     const [summary] = await programs.listSummaries();
     const versions = await programs.calendarVersions(summary!.program.id);
     expect(versions[0]!.setting.phases.map((phase) => `${phase.name}:${phase.periods}`)).toEqual([

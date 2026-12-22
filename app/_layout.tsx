@@ -223,7 +223,17 @@ export default function RootLayout() {
               {/* Lot 3 des programmes (D-633 : « la modale ne prend pas tout l’écran, il me semble qu’elle devrait ») : plein écran,
                   gabarit de la composition. [Feuille native avec poignée — remplacée.] */}
               {/* D-704 : page « Nouveau programme » et liste « Partir d’un de mes programmes », plein écran sous l’écran du programme. */}
-              <Stack.Screen name="program-new" options={{ presentation: "fullScreenModal" }} />
+              {/* Recette du 22/12/2026 (Hermann : « Rien. Juste la page des catalogues. », puis « un voile gris pendant le fondu ») :
+                  posée par-dessus le catalogue (qui reste affiché derrière, contrairement au plein écran) ; fermée en fondu, transparente,
+                  avec l'écran du programme créé depuis un format. [Plein écran — remplacé.] */}
+              <Stack.Screen
+                name="program-new"
+                options={({ route }) =>
+                  (route.params as { closeFade?: string } | undefined)?.closeFade !== undefined
+                    ? { presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }
+                    : { presentation: "transparentModal" }
+                }
+              />
               <Stack.Screen name="program-copy-source" options={{ presentation: "fullScreenModal" }} />
               {/* Recette du 20/12/2026 (Hermann : « Il faut ouvrir la modale sur l'écran du choix du format, puis basculer sur l'écran
                   du programme formaté. ») : depuis un format, écran transparent en fondu par-dessus la page des formats ; l'écran du

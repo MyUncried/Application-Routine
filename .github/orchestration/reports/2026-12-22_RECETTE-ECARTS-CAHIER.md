@@ -85,3 +85,34 @@ Traces temporaires `[DIAG-209]` (pile de navigation, montage de l'écran du prog
   sessions ; aucun sur une douzaine dans une autre).
 - Cause non trouvée. Pistes : modale React Native de la carte présentée sur le même écran (interaction avec les modales de
   react-native-screens 4.26.2) ; react-native-screens précompilé dans les versions EAS récentes.
+
+## Complément du 22/12/2026 (fin d'après-midi) — point 209 : cause, correctif, fondu de fermeture
+- Constat décisif (Hermann) : au blocage, le « + » reste affiché et actif. Seul le contenu de `ScreenFade` (conteneur Reanimated dont
+  l'opacité est animée) devenait invisible, donc inerte : iOS ne transmet aucun toucher à une vue d'opacité quasi nulle. Le « + » est
+  posé hors de ce conteneur. Cause native exacte de la perte d'opacité : non démontrée (style animé réappliqué après Rattacher).
+- Correctif (classe D) : le fondu terminé, le conteneur n'a plus de style animé (`settled`, opacité 1 portée par React). Fondu
+  d'apparition inchangé. iPhone : « Plus aucun blocage ».
+- Effet observé ensuite : à la fermeture, on voyait la page des formats descendre sous l'écran du programme (séquence identique à la
+  vidéo de 10:35, antérieure au correctif). Demande de Hermann : « Rien. Juste la page des catalogues. »
+  1. Fondu reposé sur l'écran juste avant la fermeture : sans effet (vidéo 13:14, analysée image par image).
+  2. Page « Nouveau programme » fermée en fondu, transparente : voile gris (le plein écran retire le catalogue de l'affichage).
+  3. Page « Nouveau programme » en `transparentModal` (le catalogue reste derrière), transparente et en fondu à la fermeture
+     (paramètre `closeFade`) : iPhone, « la c'est bon ».
+- Traces `[DIAG-209]` retirées.
+- Cahier : les points 211 à 247 partageaient des identifiants d'enregistrement (« D-633 », « D-711 », « D-713 »…) ; un OK sur le 212
+  effaçait celui du 211. Identifiant propre à chaque point (version 1797945049-78cc) ; ordre des versions du 211 et du 213 rétabli (la
+  version à retester est la courante) ; OK de Hermann reportés sur le 211 et le 212. Seule la réponse partagée « D-633 » avait servi.
+
+### Tests
+- `npx tsc --noEmit` : 0 erreur.
+- `npx eslint` sur les quatre fichiers touchés : 0 problème.
+- `npx jest ProgramNew.d704.test.tsx ProgramScreens.test.tsx` : 114/114 (vérification ajoutée : la page des formats reçoit
+  `closeFade` à la fermeture).
+
+### Fichiers modifiés
+`app/_layout.tsx`, `src/features/programs/ProgramSheetScreen.tsx`, `src/features/programs/ProgramNewScreen.tsx`,
+`src/features/programs/__tests__/ProgramNew.d704.test.tsx`, `_bmad-output/programmes-cycles-d711/spec-cycles.md`, ce rapport.
+
+### À vérifier sur iPhone
+- Point 209 v3 du cahier (règle de gestion : retour au catalogue, rien de figé, après Rattacher, sur plusieurs tentatives).
+- Point 208 : vraisemblablement la même cause (fermeture après la feuille de planification), à confirmer par le cahier.
