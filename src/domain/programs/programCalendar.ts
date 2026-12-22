@@ -229,10 +229,16 @@ function integratedPeriodRestDay(setting: CalendarSetting, rest: RestSetting, an
     return occurrenceAllowed(setting, rest, state, day - offset, day, context);
   }
   const span = (rest.everyPeriods ?? 1) * setting.periodDays;
-  const position = (context.units + unitOffset(setting, anchor)) % span;
+  const units = context.units + unitOffset(setting, anchor);
   const from = restRhythm(rest) === "PERIOD_END" ? span - rest.durationDays : span - setting.periodDays;
-  if (position < from || position >= from + rest.durationDays) return false;
-  return occurrenceAllowed(setting, rest, state, day - (position - from), day, context);
+  /*
+   * D-702, « Durée d'un repos » (Hermann, 22/12/2026) : un repos intégré peut dépasser la période (durée < intervalle de la récurrence) ;
+   * en début de période, il déborde sur la période suivante au lieu d'être coupé. Jour du repos : écart au début du créneau (modulo
+   * l'intervalle) inférieur à la durée, aucun créneau avant le premier. [Jours du créneau dans l'intervalle courant seulement — remplacé.]
+   */
+  const offset = (((units - from) % span) + span) % span;
+  if (offset >= rest.durationDays || units - offset < from) return false;
+  return occurrenceAllowed(setting, rest, state, day - offset, day, context);
 }
 
 /**

@@ -118,12 +118,11 @@ function range(min: number, max: number): number[] {
 }
 
 /**
- * D-702 (Hermann, 22/12/2026 : « si on choisit insérer, alors il faut que les choix proposés dans la modale de la durée soient uniquement
- * des multiples de la période ») : durées d'un repos inséré, en jours — 1 à N périodes, jusqu'à 8 semaines comme un repos ponctuel
- * [borne : choix de Claude], au moins une période.
+ * D-702, « Durée d'un repos » (Hermann, 22/12/2026 : « la bonne logique est d'avoir une durée de repos toujours inférieure à la fréquence
+ * du repos ») : intervalle de la récurrence d'un repos périodique, en jours — « Autre » : la récurrence ; sinon N périodes.
  */
-function insertedCounts(periodDays: number): number[] {
-  return range(1, Math.max(1, Math.floor(ONCE_MAX_DAYS / periodDays))).map((count) => count * periodDays);
+function restInterval(rest: RestSetting, periodDays: number): number {
+  return restRhythm(rest) === "CUSTOM" ? rest.cadenceDays : (rest.everyPeriods ?? 1) * periodDays;
 }
 
 function daysText(days: number, unit: Unit): string {
@@ -245,7 +244,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     const fixed = start === null || next.once === true ? next : restWithFirstDate(previous, next, start);
     return setting.rests.map((item) => (item.id === next.id ? fixed : item));
   };
-  const withRest = (row: Row, next: RestSetting) => apply(row, setRests(setting, replaced(next), endFixed, start));
+  /** D-702 (22/12/2026) : changement de fréquence — durée ramenée à la valeur valide la plus proche (`fitDuration`). */
+  const withRest = (row: Row, next: RestSetting) => apply(row, setRests(setting, replaced(row === "CADENCE" ? fitDuration(next) : next), endFixed, start));
   const remove = (id: string) => {
     setRevealed(null);
     if (expanded === id) {
@@ -402,24 +402,34 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   );
 
   /*
-   * D-702 (Hermann, 22/12/2026) : changement de Placement — la durée et la fréquence devenues invalides sont ramenées à la valeur valide
-   * la plus proche ; rien d'autre ne change. Inséré : durée multiple de la période (au moins une), fréquence en écart de périodes (une
-   * récurrence « Autre » devient l'écart le plus proche), repos après la N-ième période (Hermann : « Valeur par défaut de Premier repos
-   * pour un repos inséré : après la N-ième période »). Intégré : durée en jours, la période moins un jour au plus.
+   * D-702, « Durée d'un repos » (Hermann, 22/12/2026) : durée d'un repos périodique ramenée à la valeur valide la plus proche, sinon
+   * inchangée. Intégré : jours, inférieure à l'intervalle de la récurrence. Inséré : aucune limite liée à la fréquence ; semaines entières
+   * en hebdomadaire (D-632), jours sinon ; 8 semaines au plus (borne technique). Repos ponctuel : inchangé.
+   * [Inséré : multiples de la période ; intégré : inférieure à la période (prompt précédent du 22/12/2026) — remplacé.]
+   */
+  const fitDuration = (rest: RestSetting): RestSetting => {
+    if (rest.once === true) return rest;
+    if (rest.mode === "INTEGRATED") {
+      const interval = restInterval(rest, setting.periodDays);
+      return rest.durationDays >= interval ? { ...rest, durationDays: Math.max(1, interval - 1), durationUnit: "DAY" } : rest;
+    }
+    if (!weekly) return rest.durationDays > ONCE_MAX_DAYS ? { ...rest, durationDays: ONCE_MAX_DAYS, durationUnit: "DAY" } : rest;
+    const weeks = Math.min(ONCE_MAX_DAYS / 7, Math.max(1, Math.round(rest.durationDays / 7)));
+    return weeks * 7 === rest.durationDays && rest.durationUnit === "WEEK" ? rest : { ...rest, durationDays: weeks * 7, durationUnit: "WEEK" };
+  };
+  /*
+   * D-702 (Hermann, 22/12/2026) : changement de Placement — durée ramenée à la valeur valide la plus proche (`fitDuration`). Inséré :
+   * fréquence en écart de périodes (une récurrence « Autre » devient l'écart le plus proche), repos après la N-ième période (Hermann :
+   * « Valeur par défaut de Premier repos pour un repos inséré : après la N-ième période »). Repos ponctuel : placement seul.
    */
   const forMode = (rest: RestSetting, mode: RestMode): RestSetting => {
-    const period = setting.periodDays;
-    if (mode === "INSERTED") {
-      const periods = Math.min(insertedCounts(period).length, Math.max(1, Math.round(rest.durationDays / period)));
-      const cadence =
-        rest.once === true
-          ? {}
-          : { rhythm: "PERIOD_END" as const, everyPeriods: Math.min(EVERY_PERIODS.length, restRhythm(rest) === "CUSTOM" ? Math.max(1, Math.round(rest.cadenceDays / period)) : (rest.everyPeriods ?? 1)) };
-      return { ...rest, mode, durationDays: periods * period, durationUnit: weekly ? "WEEK" : "DAY", ...cadence };
-    }
-    // Repos ponctuel intégré : durée inchangée (repos ponctuel géré comme avant, Hermann, 22/12/2026).
     if (rest.once === true) return { ...rest, mode };
-    return { ...rest, mode, durationUnit: "DAY", ...(rest.durationDays >= period ? { durationDays: Math.max(1, period - 1) } : {}) };
+    const period = setting.periodDays;
+    const cadence =
+      mode === "INSERTED"
+        ? { rhythm: "PERIOD_END" as const, everyPeriods: Math.min(EVERY_PERIODS.length, restRhythm(rest) === "CUSTOM" ? Math.max(1, Math.round(rest.cadenceDays / period)) : (rest.everyPeriods ?? 1)) }
+        : {};
+    return fitDuration({ ...rest, mode, ...cadence });
   };
 
   /** Lignes de réglage d'un repos (D-690, D-698), dépliées sous sa synthèse. */
@@ -429,8 +439,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     /** D-702 (22/12/2026) : repos inséré périodique — fréquence par la seule roulette « Toutes les N périodes ». */
     const insertedPeriodic = inserted && !once;
     const durationUnit: Unit = rest.durationUnit ?? "DAY";
-    /** D-702 (22/12/2026) : unité de la roulette de durée — inséré : semaines en hebdomadaire, jours sinon ; intégré : jours. */
-    const wheelUnit: Unit = inserted ? (weekly ? "WEEK" : "DAY") : once ? durationUnit : "DAY";
+    /** D-702 (22/12/2026) : unité de la roulette de durée — inséré : semaines en hebdomadaire, jours sinon ; intégré : jours ; ponctuel : inchangée. */
+    const wheelUnit: Unit = once ? durationUnit : inserted ? (weekly ? "WEEK" : "DAY") : "DAY";
     const cadenceUnit: Unit = rest.cadenceUnit ?? "DAY";
     const rhythm: RestRhythm = restRhythm(rest);
     const everyPeriods = rest.everyPeriods ?? 1;
@@ -468,8 +478,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     /** Date affichée d'un repos à une échéance : celle de l'échéance dans le calendrier courant. */
     const lastRestDate = (milestone: ProgramMilestone) => (structureCalendar === null ? (end ?? today) : milestoneDate(milestone, structureCalendar));
     const chooseOnce = () => withRest("CADENCE", asOnce(rest, rest.firstDate ?? firstFreeDay(rest.durationDays, rest.id)));
-    // D-702 (22/12/2026) : repos ponctuel inséré devenu périodique — fréquence en écart de périodes.
-    const periodicFrom = (patch: Partial<RestSetting>) => withRest("CADENCE", inserted ? forMode(asPeriodic({ ...rest, ...patch }), "INSERTED") : asPeriodic({ ...rest, ...patch }));
+    // D-702 (22/12/2026) : repos ponctuel devenu périodique — inséré : fréquence en écart de périodes ; durée ramenée à une valeur valide.
+    const periodicFrom = (patch: Partial<RestSetting>) => withRest("CADENCE", forMode(asPeriodic({ ...rest, ...patch }), rest.mode));
     // D-701 : vocabulaire hebdomadaire (« semaine » pour « période »).
     const periodStartLabel = weekly ? t.periodStartWeek : t.periodStart;
     const periodEndLabel = weekly ? t.periodEndWeek : t.periodEnd;
@@ -524,28 +534,30 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               rest.durationDays,
               wheelUnit,
               /*
-               * Durée < récurrence en personnalisé (D-669 A02), < durée de la période en rythme de période (RP-4). D-702 (Hermann,
-               * 22/12/2026) : repos inséré — multiples de la période seulement ; repos intégré périodique — jours, inférieure à la période.
+               * D-702, « Durée d'un repos » (Hermann, 22/12/2026) : intégré — jours, inférieure à l'intervalle de la récurrence ; inséré —
+               * 1 à 8 semaines en hebdomadaire, 1 à 56 jours sinon ; ponctuel — inchangé (8 semaines). [Durée < récurrence en personnalisé
+               * (D-669 A02), < durée de la période en rythme de période (RP-4) — remplacé pour un repos périodique.]
                */
               (unit) =>
-                inserted
-                  ? insertedCounts(setting.periodDays).map((days) => (unit === "WEEK" ? days / 7 : days))
-                  : !once
-                    ? range(1, Math.max(1, Math.min(restLimit, setting.periodDays) - 1))
-                    : unit === "WEEK"
-                      ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7)))
-                      : range(1, Math.max(1, restLimit - 1)),
+                once
+                  ? unit === "WEEK"
+                    ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7)))
+                    : range(1, Math.max(1, restLimit - 1))
+                  : inserted
+                    ? range(1, unit === "WEEK" ? ONCE_MAX_DAYS / 7 : ONCE_MAX_DAYS)
+                    : range(1, Math.max(1, Math.min(ONCE_MAX_DAYS, restInterval(rest, setting.periodDays) - 1))),
               (days, unit) =>
                 withRest("REST_LENGTH", {
                   ...rest,
                   durationDays: days,
                   durationUnit: unit,
-                  // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
-                  ...(!once && days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
+                  // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02) ; « Autre » seulement
+                  // (D-702, 22/12/2026 : la récurrence conservée d'un rythme de période ne bouge pas).
+                  ...(!once && rhythm === "CUSTOM" && days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
                 }),
               false,
               undefined,
-              inserted ? [weekly ? 1 : 0] : once ? UNITS : [0],
+              once ? UNITS : inserted ? [weekly ? 1 : 0] : [0],
             ),
           )}
         </PeriodDrawer>

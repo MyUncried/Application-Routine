@@ -1188,9 +1188,9 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await addRest();
     expect(textOf(structureRow("date"))).toContain("15 sept. 2030");
     expect(textOf(structureRow("rest_length"))).toContain("1 jour");
-    // Hermann, 18/12/2026 : repos unique aussi — Fréquence, Date, Durée, Placement.
+    // D-702 (Hermann, 22/12/2026) : repos unique — Placement, Durée, Fréquence, Date. [Fréquence, Date, Durée, Placement (18/12) — remplacé.]
     const onceRows = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(date|rest_length|cadence|placement)$/.test(node.props.testID) && typeof node.type !== "string");
-    expect([...new Set(onceRows.map((node) => node.props.testID as string))]).toEqual(["cadence", "date", "rest_length", "placement"].map((key) => `program-structure-${key}`));
+    expect([...new Set(onceRows.map((node) => node.props.testID as string))]).toEqual(["placement", "rest_length", "cadence", "date"].map((key) => `program-structure-${key}`));
     expect(textOf(structureRow("cadence"))).toContain("Une fois");
     expect(textOf(structureRow("placement"))).toContain("Intégrés");
     expect(restDetail("rest-1")).toBe("Une fois");
@@ -1334,12 +1334,14 @@ describe("D-690, D-702 — carte des repos du programme", () => {
       {
         effectiveFrom: "2030-09-15",
         anchorDate: "2030-09-15",
+        // D-702, « Durée d'un repos » (22/12/2026) : période personnalisée — durée libre, le repos de 2 jours reste de 2 jours.
         setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 91, rests: [{ id: "rest-1", mode: "INSERTED", durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 }], phases: [] },
       },
     ]);
     expect(structureHint("placement")).toBe("Les périodes de repos sont ajoutées à la durée du programme, sa date de fin est décalée.");
     expect(phrase()).toContain("insérés entre les périodes.");
     expect(restDetail("rest-1")).toBe("Fin de période · insérés entre les périodes");
+    expect(restTitle("rest-1")).toBe("2 jours chaque période");
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
@@ -1374,12 +1376,15 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(textOf(structureRow("placement"))).toContain("Intégrés aux semaines");
     // Hermann, 16/12/2026 : « début de » et « fin de » sur la première ligne. [« Début\nde semaine », « Fin\nde semaine » — remplacé.]
     expect(["PERIOD_START", "PERIOD_END"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début de\nsemaine", "Fin de\nsemaine"]);
-    act(() => segmented("placement").props.onSelectionChange("INSERTED"));
-    expect(structureHint("placement")).toBe("En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.");
     // Une semaine sur 2 : « Toutes les 2 semaines ».
     act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(2));
     expect(restTitle("rest-1")).toBe("2 jours toutes les 2 semaines");
     expect(phrase()).toBe("Par semaines calendaires, avec 2 jours de repos en fin de semaine, une semaine sur 2, intégrés aux semaines.");
+    // D-702 (Hermann, 22/12/2026) : « Insérés » accepté — durée ramenée à une semaine, écart conservé. [Refusé hors semaines entières
+    // (D-632) — remplacé.]
+    act(() => segmented("placement").props.onSelectionChange("INSERTED"));
+    expect(textOf(structureRow("placement"))).toContain("Insérés");
+    expect(restTitle("rest-1")).toBe("1 semaine toutes les 2 semaines");
   });
 
   it("M8 (D-701) : une séance du programme passée ou commencée — « Hebdomadaire » refusé, sa raison sous la ligne Période", async () => {
@@ -1425,7 +1430,8 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await enableRest();
     // Hermann, 18/12/2026 (« Mettre la ligne fréquence avant la ligne date » ; « Les deux ») : Fréquence, Date (premier repos), Durée,
     // Dernier repos, Placement. [Choix B du 16/12/2026 : Date, Durée, Fréquence… — remplacé.]
-    const order = ["cadence", "first", "rest_length", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
+    // D-702 (Hermann, 22/12/2026 : « la durée dépend du placement ») : Placement, Durée, Fréquence, Premier repos, Dernier repos.
+    const order = ["placement", "rest_length", "cadence", "first", "last"].map((key) => screen.getByTestId(`program-structure-${key}`));
     const all = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(first|rest_length|cadence|last|placement)$/.test(node.props.testID) && typeof node.type !== "string");
     expect(textOf(structureRow("first"))).toMatch(/^Date/);
     const seen = [...new Set(all.map((node) => node.props.testID as string))];
@@ -1491,16 +1497,19 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(await firstRest(program.id)).toMatchObject({ rhythm: "PERIOD_START", periodFirstDate: "2030-09-18" });
   });
 
-  it("récurrence : « Début de période » disponible en repos insérés ; durée de la période sous la durée du repos refusée (CP-6, ligne Période, D-701)", async () => {
+  it("récurrence : repos inséré sans début / fin de période (D-702, 22/12/2026) ; durée de la période sous la durée du repos refusée (CP-6, ligne Période, D-701)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
     await enableRest();
+    // D-702 (Hermann, 22/12/2026) : inséré — roulette « Toutes les N périodes » seule. [« Début de période » disponible en inséré — remplacé.]
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
-    await chooseRhythm("PERIOD_START");
-    expect(textOf(structureRow("cadence"))).toContain("Chaque début de période");
-    expect(screen.queryByTestId("program-structure-cadence-hint")).toBeNull();
+    expect(screen.queryByTestId("program-structure-rhythm-segmented", { includeHiddenElements: true })).toBeNull();
+    expect(textOf(structureRow("cadence"))).toContain("Chaque période");
+    // Retour en intégré : durée valide (inférieure à l'intervalle), inchangée.
+    act(() => segmented("placement").props.onSelectionChange("INTEGRATED"));
+    expect(restTitle("rest-1")).toBe("2 jours chaque période");
     closeStructure();
     openPeriodRow();
     act(() => structureWheel("program-period-days-wheel")[0]!.onChange(2));

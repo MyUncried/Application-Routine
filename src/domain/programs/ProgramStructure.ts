@@ -250,9 +250,9 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
     // remplacé le 12/12/2026, Hermann : « laisse l'option active dans tous les cas ».]
     const rhythm = restRhythm(rest);
     if (rest.everyPeriods !== undefined && (!Number.isInteger(rest.everyPeriods) || rest.everyPeriods < 1)) issues.push("REST_INVALID");
-    // D-702 (Hermann, 22/12/2026) : un repos inséré dure des multiples de la période ; seul le repos intégré reste plus court qu'elle.
-    // [Repos inséré calé sur les périodes aussi plus court que la période — remplacé.]
-    if (!once && rhythm !== "CUSTOM" && rest.mode !== "INSERTED" && rest.durationDays >= setting.periodDays) issues.push("REST_LONGER_THAN_PERIOD");
+    // D-702, « Durée d'un repos » (Hermann, 22/12/2026) : repos intégré — durée inférieure à l'intervalle de la récurrence (N périodes) ;
+    // repos inséré — aucune limite liée à la fréquence. [Durée inférieure à la période, inséré compris (RP-4) — remplacé.]
+    if (!once && rhythm !== "CUSTOM" && rest.mode !== "INSERTED" && rest.durationDays >= Math.max(1, rest.everyPeriods ?? 1) * setting.periodDays) issues.push("REST_LONGER_THAN_PERIOD");
   }
   if (setting.phases.length === 0) issues.push("PHASES_EMPTY");
   if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");
