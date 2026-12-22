@@ -59,3 +59,4 @@
 - 23/12/2026 : cadre Mode et Résultat mesuré (Exercice libre) ramené de 82 à 74 de haut : 6 au-dessus du contrôle Mode, 6 entre Mode et la ligne Autre résultat mesuré, 6 en dessous (2 écrans, Figma).
 - 23/12/2026 : prompt Claude Code limité à l'Exercice libre (tiroir du mouvement) : docs/PROMPT-CLAUDE-CODE-EXERCICE-LIBRE-PRESENTATION-2026-12-23.md.
 - 23/12/2026 : prompt Exercice libre précisé : mission de présentation uniquement, comportements non redéveloppés.
+- 23/12/2026 : prompt Exercice libre réécrit en une version unique après lecture du code (ExecutionParametersSheet, ProfileStepper) : le stepper trait/valeur, les raccourcis clavier, « Égaliser » et la carte des deux côtés n'existent pas dans le code, ils sont à développer (spec §4, décisions du 22/12) ; le reste est de la présentation. Aucun test applicable (documentation).
