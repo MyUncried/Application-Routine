@@ -4,7 +4,7 @@ Référence : docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md (§2, «
 
 1. **Deux fonds** : la carte compacte a deux fonds de la couleur du format ; le haut (en-tête) plus soutenu, la seconde partie plus claire. Bords arrondis conservés.
 
-2. **Pastilles sous le nom** : dans l'ordre « Buy-in », « N tours », « Buy-out », seulement celles qui existent pour le format.
+2. **Pastilles sous le nom** : dans l'ordre « Buy-in », « N tours », « Buy-out », seulement celles qui existent pour le format, puis le mode d'exécution choisi (« En alternance », « À la suite », « Dans chaque intervalle ») en dernière pastille. Les pastilles sont sur une seule ligne et ne doivent jamais toucher ni passer sous le bouton Réglages : le mode d'exécution est la première pastille omise quand la place manque (le For time avec Buy-in et Buy-out ne l'affiche pas), sans tronquer ni passer à la ligne.
 
 3. **Photos et noms** : au plus trois photos de mouvements, à la taille de celles de la carte dépliée (44 px, même rayon), alignées à gauche de gauche à droite avec un petit espacement (un léger chevauchement est toléré si la largeur manque). Au-delà de trois mouvements, privilégier ceux de la boucle ; le « +n » (mouvements non montrés) se superpose à la dernière photo (voile sombre, texte blanc) et ne prend aucune place supplémentaire. La liste des noms correspond aux photos affichées (même ordre) et occupe toute la largeur restante à droite, sur plusieurs lignes si nécessaire (la carte grandit de la hauteur nécessaire). Le « +n » n'est pas répété dans le texte.
 

@@ -49,7 +49,7 @@ Preuve PRESERVE : diff limité à `FormatCard.tsx`, `SettingsSurface.tsx`, `Comp
 
 ## Synchronisation code / documentation
 
-- Classe B : correction de Hermann sur les pastilles (mode d'exécution, une seule ligne, omission) recopiée dans la spec §2 (« Carte compacte »). Points 1, 3 à 6 : classe A (spec §2 déjà mise à jour par Hermann, commits `91f85c872`, `238bd56e0`, `fe37d19de`).
+- Classe B : correction de Hermann sur les pastilles (mode d'exécution, une seule ligne, omission), d'abord recopiée dans la spec §2 ; Hermann ayant écrit la même règle en parallèle (`7bfda1f4b`), sa formulation est retenue à la fusion (conflit résolu en sa faveur). Points 1, 3 à 6 : classe A (spec §2 déjà mise à jour par Hermann, commits `91f85c872`, `238bd56e0`, `fe37d19de`).
 - Cahier de recette : comportements changés — appui sur la carte les deux tiroirs ouverts (repli des deux), pastille du mode d'exécution omise faute de place. Rendu (fonds, photos, couleurs, transitions) : non ajouté (vérifié en direct par Hermann).
 
 ## Fichiers modifiés

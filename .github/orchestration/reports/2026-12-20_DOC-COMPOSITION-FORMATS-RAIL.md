@@ -21,3 +21,4 @@
 - 22/12/2026 : modale des dates du programme, thème de couleurs (la ligne monte, la liste s'affiche entière, la ligne redescend à la sélection) : spec Programme-catalogue-creation-configuration + prompt Claude Code.
 - 22/12/2026 : carte compacte (bas coloré, photos 44 px à gauche), bouton Réglages actif sur le signe seul, transitions de pliage en tiroirs : Figma, spec §2, prompt Claude Code.
 - 22/12/2026 : carte compacte révisée (deux fonds, pastilles Buy-in/tours/Buy-out, 3 photos max avec +n en surimpression, boucle prioritaire) : Figma, spec §2, prompt.
+- 22/12/2026 : carte compacte, pastille du mode d'exécution quand la place le permet (AMRAP, Tabata) : Figma, spec §2, prompt.
