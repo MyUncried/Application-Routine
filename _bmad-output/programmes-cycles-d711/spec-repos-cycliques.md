@@ -4,7 +4,7 @@ Source : `origin/docs/programmes-paliers-reconciliation-20261210` @ `678751ec7` 
 
 ## Inventaire
 - PRESERVE : modale des repos et ses roulettes ; rythmes « Début / Fin de semaine (période) » (toutes les N périodes, déjà multiples du rythme) ; repos ponctuel « Une fois » + date, libre ; durée du repos inférieure à la récurrence ; autres formats (roulette « Autre » 2 à 365 jours, 1 à 52 semaines) ; repos existants jamais modifiés d'office.
-- CHANGE (programme en cycles seulement, `isCycleSetting`) : roulette « Autre » limitée aux multiples du rythme des phases (`periodDays`) — jours k × N ; semaines dont la durée est un multiple de N (toutes en hebdomadaire) ; changement d'unité et passage à « Autre » ramenés à la valeur autorisée suivante ; mention grise « Ne suit plus les cycles » sous la synthèse d'un repos « Autre » hors rythme (rythme des phases changé après coup), aussi lue par VoiceOver.
+- CHANGE (programme en cycles seulement, `isCycleSetting`) : roulette « Autre » limitée aux multiples du rythme des phases (`periodDays`) — jours k × N ; semaines dont la durée est un multiple de N (toutes en hebdomadaire) [Hermann, recette du 22/12/2026, point 227 : « on peut simplement retirer l’unité jour dans ce cas précis » — en cycles et en période hebdomadaire, « Autre » ne propose plus que des semaines (1 à 52), sans unité « jours »] ; changement d'unité et passage à « Autre » ramenés à la valeur autorisée suivante ; mention grise « Ne suit plus les cycles » sous la synthèse d'un repos « Autre » hors rythme (rythme des phases changé après coup), aussi lue par VoiceOver.
 - FORBIDDEN : nouvelle modale, réécriture de composant, règle sur les autres formats.
 
 ## Choix techniques

@@ -79,13 +79,12 @@ describe("D-711 — repos cycliques : règles pures", () => {
 });
 
 describe("D-711 — repos cycliques dans la modale des repos", () => {
-  it("cycles en hebdomadaire : « Autre » limité aux semaines (jours multiples de 7) ; un repos du dimanche tombe au même endroit dans chaque cycle", async () => {
+  it("cycles en hebdomadaire : « Autre » en semaines seulement (recette du 22/12, point 227) ; un repos du dimanche tombe au même endroit dans chaque cycle", async () => {
     const setting = { ...cycles(weeklyBase()), rests: [custom(7)] };
     mount(setting);
     await openCadence();
-    expect(cadenceWheel()[0]!.values).toEqual(multiples(7, 365));
-    act(() => cadenceWheel()[1]!.onChange(1));
-    expect(current.rests[0]).toMatchObject({ cadenceDays: 7, cadenceUnit: "WEEK" });
+    // Plus d’unité « jours » : semaines seules, de 1 à 52.
+    expect(cadenceWheel()[1]!.values).toEqual([1]);
     expect(cadenceWheel()[0]!.values).toEqual(Array.from({ length: 52 }, (_, index) => index + 1));
     // Cycle de 28 jours (3 semaines de charge + 1 allégée) : le repos du dimanche occupe le même rang dans chaque cycle.
     const calendar = computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: current }]);

@@ -190,6 +190,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   const weekly = isWeeklyPeriod(setting);
   // D-711, repos cycliques (Hermann, 20/12/2026) : en cycles, récurrence « Autre » limitée aux multiples du rythme des phases.
   const cyclic = isCycleSetting(setting);
+  // Recette du 22/12/2026, point 227 (Hermann : « on peut simplement retirer l’unité jour dans ce cas précis ») : en cycles et en
+  // période hebdomadaire, « Autre » ne propose que des semaines (en jours, 7, 14, 21… doublaient 1, 2, 3 semaines).
+  const weeksOnly = cyclic && weekly;
   const cadenceRange = (unit: Unit) => (unit === "WEEK" ? range(1, 52) : range(2, 365));
   const cadenceCounts = (unit: Unit) => (cyclic ? cycleCadenceCounts(unit, setting.periodDays, cadenceRange(unit)) : cadenceRange(unit));
   /** Repos dont la récurrence « Autre » n'est plus un multiple du rythme (rythme changé après coup) : signalé, jamais modifié d'office. */
@@ -197,7 +200,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   /** Passage à « Autre » en cycles : récurrence ramenée à une valeur autorisée. */
   const onCycle = (rest: RestSetting): Partial<RestSetting> => {
     if (!cyclic || cadenceFollowsCycle(rest.cadenceDays, setting.periodDays)) return {};
-    const unit: Unit = rest.cadenceUnit === "WEEK" && cycleCadenceCounts("WEEK", setting.periodDays, cadenceRange("WEEK")).length > 0 ? "WEEK" : "DAY";
+    const unit: Unit = weeksOnly || (rest.cadenceUnit === "WEEK" && cycleCadenceCounts("WEEK", setting.periodDays, cadenceRange("WEEK")).length > 0) ? "WEEK" : "DAY";
     const days = snapCycleCadence(rest.cadenceDays, unit, setting.periodDays, cadenceRange(unit));
     return { cadenceDays: days, cadenceUnit: unit, ...(rest.durationDays >= days ? { durationDays: days - 1, durationUnit: "DAY" as const } : {}) };
   };
@@ -441,7 +444,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     const durationUnit: Unit = rest.durationUnit ?? "DAY";
     /** D-702 (22/12/2026) : unité de la roulette de durée — inséré : semaines en hebdomadaire, jours sinon ; intégré : jours ; ponctuel : inchangée. */
     const wheelUnit: Unit = once ? durationUnit : inserted ? (weekly ? "WEEK" : "DAY") : "DAY";
-    const cadenceUnit: Unit = rest.cadenceUnit ?? "DAY";
+    const cadenceUnit: Unit = weeksOnly && rest.cadenceDays % 7 === 0 ? "WEEK" : (rest.cadenceUnit ?? "DAY");
     const rhythm: RestRhythm = restRhythm(rest);
     const everyPeriods = rest.everyPeriods ?? 1;
     /** Borne de la durée du repos (exclue) : récurrence en personnalisé, durée de la période sinon (RP-4) ; repos unique : 8 semaines. */
@@ -624,6 +627,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       }),
                     true,
                     cyclic ? (days, unit) => snapCycleCadence(days, unit, setting.periodDays, cadenceRange(unit)) : undefined,
+                    weeksOnly ? [1] : UNITS,
                   ),
                 )
               : wheel([
