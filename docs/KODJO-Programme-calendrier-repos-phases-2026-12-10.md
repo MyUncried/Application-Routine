@@ -83,7 +83,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 
 | ID | Proposition (validée) | Raison |
 |---|---|---|
-| P1 | En inséré, « Durée » affiche la durée d'entraînement prescrite et « Fin » la date calculée ; la conséquence entre parenthèses indique les jours de repos ajoutés. | Reprend l'exemple D-631 B (10 semaines prescrites, fin à 12 semaines). |
+| P1 | En inséré, « Durée » affiche la durée d'entraînement prescrite et « Fin » la date calculée ; la conséquence entre parenthèses indique les jours de repos ajoutés. [Remplacé le 22/12/2026 (D-702) : « Durée » = Début → Fin, repos compris, ligne grise « dont N de repos ».] | Reprend l'exemple D-631 B (10 semaines prescrites, fin à 12 semaines). |
 | P2 | En intégré, un repos qui dépasse la fin du programme est tronqué. | Pas de prolongement implicite en intégré (revue B03 point 2). |
 | P3 | La fraction finale d'une phase est calculée, non saisissable. | Une phase porte un nombre entier de périodes (D-632). |
 | P4 | La première semaine partielle en calendaire est une fraction de la première phase. | Symétrie avec la fraction finale (D-633). |

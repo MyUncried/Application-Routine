@@ -82,3 +82,4 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque 
 - Photo en tête (« Repos » en blanc, croix et coche existantes sur la photo), format de la carte de création.
 - Ordre des lignes : Placement, Durée du repos, Fréquence, Premier repos, Dernier repos.
 - Repos inséré : durée en multiples de la période ; fréquence = écart en périodes, sans choix début / fin de semaine. Repos intégré : durée en jours, inférieure à la période.
+- Durée du programme = Début → Fin, repos insérés compris ; ligne grise « dont N semaines de repos » sous la Durée quand il y a des repos insérés.
