@@ -1,4 +1,4 @@
-# 2026-12-22 — RECETTE-ECARTS-CAHIER (rapport d'état)
+# 2026-12-22 — RECETTE-ECARTS-CAHIER
 
 ## Identifiant et objectif
 Hermann : « Corrige les écarts relevés dans le cahier de test. » Cahier « Recette Programmes lot 2 ».
@@ -13,7 +13,9 @@ Hermann : « Corrige les écarts relevés dans le cahier de test. » Cahier « R
 - 208 `abandon-creation` (note, capture IMG_1899) : « New programme libre, planifier une séance, fréquence personnalisée, sélection des
   jours puis Valider : L'écran retourne sur l'écran Nouveau format, bouton + sur l'écran, écran figé et il faut fermer l'application. Au
   retour programme apparaît dans le catalogue. »
-- 209 `abandon-navigation` : KO sans note.
+- 209 `abandon-navigation` : KO, note complétée le 22/12 (capture IMG_1901) : « rattacher une routine existante, sélectionne des
+  routines > appuyer sur valider, puis rapidement après annuler le programme : on retourne sur la page nouveau programme, la page est
+  figée, le bouton flottant est par dessus la page, il est actif mais ne génère aucune action. »
 
 ## Traité
 - 203 — classe A (D-711 « la nouvelle charge reçoit un palier copié du précédent ») : la règle (`extendedCycleLevels`) est partagée par
@@ -21,24 +23,36 @@ Hermann : « Corrige les écarts relevés dans le cahier de test. » Cahier « R
   brouillon : frise, fenêtre Paliers). Une routine « Fin du programme » suit la fin du brouillon. Rien n'est écrit avant la coche.
   Commit `24e022ded`. Cahier : point 203 v2.
 
-## En attente
-- 204 : règle non écrite (spec D-711 muette sur le palier d'un cycle supprimé ; « Non atteint » venait d'une interprétation). Question
-  posée à Hermann : supprimer le palier avec son cycle ?
-- 208 : cause non trouvée par lecture du code ni dans le journal Metro (aucune erreur JavaScript). La capture montre la page des formats
-  avec le menu « + » de l'écran du programme ouvert : l'écran du programme semble remis à zéro ou retiré au retour de la planification.
-  Demande à Hermann : enregistrement vidéo du parcours.
-- 209 : KO sans note ; question posée (quelle partie de l'attendu échoue).
+- 204 — classe B. Décision de Hermann du 22/12/2026, recopiée dans la spec D-711 (`_bmad-output/programmes-cycles-d711/spec-cycles.md`) ;
+  registre ch. 07, D-711, mis à jour par Hermann (`7eefcc1d3`, branche de documentation). `glidedCycleLevels` : à partir du premier
+  palier à venir dont la charge a disparu, chaque palier prend la charge qui suit celle du précédent ; les derniers sans charge passent
+  sans phase (« Non atteint »). Les valeurs et identifiants des paliers sont conservés. Les paliers franchis et le palier actif (passage
+  enregistré) ne bougent pas. Appliqué à l'enregistrement du programme (`ProgramService.commitEdit`, avant `clearVanishedPhases`) et
+  sur le brouillon (frise, Paliers). `extendedCycleLevels` réaffecte d'abord les paliers « Non atteint » aux charges ajoutées.
+- 208 et 209 — classe D. Cause (déduite de la note du 209 et des deux captures) : la croix (ou l'enregistrement) touchée pendant que la
+  feuille de Rattacher ou de la planification se referme ferme l'écran côté JavaScript ; l'écran natif reste affiché, vide, et seul le
+  bouton « + » natif réagit encore au toucher. La fermeture attend désormais la fin de la transition de retour (`useHostScreenFocused`,
+  déjà utilisé pour la même cause le 26/11/2026).
+  Commit `4b7c04297`. Cahier : points 204, 208 et 209 en v2.
+
+## Hypothèses non démontrées
+- 208 : la note ne mentionne pas la croix. Si le blocage survient sans toucher la croix, la cause est ailleurs et reste à chercher.
+- Mécanisme natif exact (écran retenu par iOS) déduit du comportement observé, non reproduit hors de l'iPhone.
 
 ## Preuves et tests
 - `npx tsc --noEmit` : OK ; eslint (2 fichiers) : 0 erreur.
-- Jest : cycleLevels.d711 6/6 ; RoutineLevelsSheet, levelSchedule.d713, routineLevels.persistence, PlanningScreen.cycles.d711,
-  manualLevelPass : 5 suites, 78/78.
+- Jest (après le dernier correctif) : cycleLevels.d711 6/6 ; 11 suites (programLot1, PlanningScreen.cycles.d711, programMilestones.phaseMove,
+  programLot2.bornage, ProgramService, programMembership.lot4, RoutineLevelsSheet, levelSchedule.d713, routineLevels.persistence,
+  manualLevelPass, ProgramNew.d704) : 162/162 ; ProgramScreens : 88/88.
 
 ## Fichiers modifiés
-`src/features/programs/RoutineLevelService.ts`, `src/features/programs/__tests__/cycleLevels.d711.persistence.test.ts`, le présent rapport.
+`src/features/programs/RoutineLevelService.ts`, `src/features/programs/ProgramService.ts`, `src/features/programs/ProgramSheetScreen.tsx`,
+`src/features/programs/__tests__/cycleLevels.d711.persistence.test.ts`, `src/features/programs/__tests__/ProgramNew.d704.test.tsx`,
+`_bmad-output/programmes-cycles-d711/spec-cycles.md`, le présent rapport.
 
 ## Vérifications sur iPhone
-Point 203 v2 du cahier.
+Points 203, 204, 208 et 209 en v2 dans le cahier.
 
 ## Commit final et état Git
-Correctif `24e022ded` ; rapport : commit suivant. Branche poussée.
+Correctifs `24e022ded` (203) et `4b7c04297` (204, 208, 209) ; rapport d'état `966c90205` ; rapport final : commit suivant.
+Branche poussée.
