@@ -24,3 +24,4 @@
 - 22/12/2026 : carte compacte, pastille du mode d'exécution quand la place le permet (AMRAP, Tabata) : Figma, spec §2, prompt.
 - 22/12/2026 : carte compacte, photos centrées sur le rail et rail traversant la carte : Figma, spec §2, prompt.
 - 22/12/2026 : carte compacte, trait horizontal reliant les mini photos : Figma, spec §2, prompt.
+- 22/12/2026 : transition compacte/dépliée en un seul mouvement continu (remplace les deux tiroirs) : spec §2 et prompt.
