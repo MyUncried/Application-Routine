@@ -231,13 +231,51 @@ function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhase
   return { state: { ...state, passages }, referenceStart: passages.length === 0 ? first.effectiveOn : null, referenceCountFrom: passages.length === 0 ? localDateOf(first.notedAt) : null };
 }
 
+/**
+ * D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente. » — paliers à ajouter pour
+ * les charges à venir sans palier (après le premier palier ; une charge passée ou d'avant P1 n'en reçoit pas), chacun inséré après le
+ * palier de la charge précédente et copié de lui. `null` : rien à ajouter. Partagé par l'enregistrement du programme
+ * (`extendCycleLevels`) et la lecture sur le brouillon (frise, fenêtre Paliers ; recette du 21/12/2026, point 203).
+ */
+function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "levels" | "values">, loadIds: readonly string[]): Pick<RoutineLevelState, "levels" | "values"> | null {
+  if (state.levels.length === 0) return null;
+  const ordered = [...state.levels].sort((a, b) => a.position - b.position);
+  const used = new Set(ordered.map((level) => level.startPhaseId).filter((id): id is string => id != null));
+  const firstUsed = loadIds.findIndex((id) => used.has(id));
+  if (firstUsed < 0) return null;
+  const missing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
+  if (missing.length === 0) return null;
+  const values = new Map(state.values);
+  const levels = [...ordered];
+  for (const phaseId of missing) {
+    const rank = loadIds.indexOf(phaseId);
+    const previousIndex = levels.reduce((found, level, index) => (level.startPhaseId != null && loadIds.indexOf(level.startPhaseId) >= 0 && loadIds.indexOf(level.startPhaseId) < rank ? index : found), -1);
+    const previous = levels[previousIndex];
+    const level: RoutineLevel = { id: `${routineId}:cycle:${phaseId}`, routineId, position: 0, name: null, passValue: null, passUnit: null, startPhaseId: phaseId };
+    levels.splice(previousIndex + 1, 0, level);
+    values.set(level.id, new Map(previous === undefined ? [] : (values.get(previous.id) ?? new Map())));
+  }
+  return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
+}
+
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
   private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[], draftVersions?: readonly CalendarVersion[] | null) {
-    const stored = await levels.load(routine.id);
-    const calendar = routine.programId != null ? computeProgramCalendar(draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
+    const loaded = await levels.load(routine.id);
+    const versions = routine.programId != null ? (draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
+    const calendar = versions !== null ? computeProgramCalendar(versions) : null;
+    // Recette du 21/12/2026, point 203 (Hermann : « La nouvelle phase n'a pas son palier immédiatement, il faut enregistrer le programme pour
+    // que le palier apparaisse ») : sur le brouillon d'un programme en cycles, la charge ajoutée a déjà son palier (D-711), comme après la coche.
+    const settingPhases = versions?.[versions.length - 1]?.setting.phases ?? [];
+    const loadIds =
+      draftVersions != null && calendar !== null && isCycleSetting({ phases: settingPhases }) && natureOn(loaded.natures, today, calendar.phases.length > 0) === "PHASE_TRANSITION"
+        ? // Routine qui finit « Fin du programme » : elle suivra la fin du brouillon (D-698), nouvelle charge comprise.
+          routinePhaseIds(calendar.days, routine.startDate, routine.endMilestone?.kind === "PROGRAM_END" ? calendar.end : routineLastDay(routine)).filter((id) => settingPhases.some((phase) => phase.id === id && isLoadPhase(phase)))
+        : null;
+    const extended = loadIds === null ? null : extendedCycleLevels(routine.id, loaded, loadIds);
+    const stored = extended === null ? loaded : { ...loaded, ...extended };
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
@@ -554,28 +592,9 @@ export class RoutineLevelService {
       const editor = await this.editor(routineId, today);
       if (editor === null || editor.deloadMode === undefined || editor.view.nature !== "PHASE_TRANSITION") continue;
       const state = editor.view.state;
-      if (state.levels.length === 0) continue;
-      const ordered = [...state.levels].sort((a, b) => a.position - b.position);
-      const loadIds = editor.routinePhases.map((index) => editor.phaseIds[index]!);
-      const used = new Set(ordered.map((level) => level.startPhaseId).filter((id): id is string => id != null));
-      // Charges à venir sans palier, après le premier palier (une charge passée ou d'avant P1 n'en reçoit pas).
-      const firstUsed = loadIds.findIndex((id) => used.has(id));
-      if (firstUsed < 0) continue;
-      const missing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
-      if (missing.length === 0) continue;
-      const values = new Map(state.values);
-      const levels = [...ordered];
-      for (const phaseId of missing) {
-        // Inséré après le palier de la charge précédente ; il en reprend les valeurs.
-        const rank = loadIds.indexOf(phaseId);
-        const previousIndex = levels.reduce((found, level, index) => (level.startPhaseId != null && loadIds.indexOf(level.startPhaseId) >= 0 && loadIds.indexOf(level.startPhaseId) < rank ? index : found), -1);
-        const previous = levels[previousIndex];
-        const level: RoutineLevel = { id: `${routineId}:cycle:${phaseId}`, routineId, position: 0, name: null, passValue: null, passUnit: null, startPhaseId: phaseId };
-        levels.splice(previousIndex + 1, 0, level);
-        values.set(level.id, new Map(previous === undefined ? [] : (values.get(previous.id) ?? new Map())));
-      }
-      const renumbered = levels.map((level, index) => ({ ...level, position: index + 1 }));
-      await this.saveMatrix(routineId, { levels: renumbered, parameters: state.parameters, values, nature: "PHASE_TRANSITION" }, now);
+      const extended = extendedCycleLevels(routineId, state, editor.routinePhases.map((index) => editor.phaseIds[index]!));
+      if (extended === null) continue;
+      await this.saveMatrix(routineId, { levels: extended.levels, parameters: state.parameters, values: extended.values, nature: "PHASE_TRANSITION" }, now);
     }
   }
 

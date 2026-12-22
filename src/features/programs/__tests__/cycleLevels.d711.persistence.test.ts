@@ -176,6 +176,29 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03"))?.map((start) => start.rank)).toEqual([1, 2, 3]);
   });
 
+  it("recette du 21/12/2026, point 203 : cycle ajouté dans le brouillon — la nouvelle charge a son palier avant la coche (frise, Paliers)", async () => {
+    const services = build();
+    const program = await cycleProgram(services);
+    const created = await services.planning.createRoutine(draft(program.id, START));
+    if (created.status !== "SAVED") throw new Error("routine");
+    const routineId = created.routine.id;
+    await services.levels.createCycleLevels(routineId, clock.toISOString());
+    const context = (value: CalendarSetting) => ({ calendar: computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: value }]), today: "2030-08-10", endFixed: false, anchorDate: START });
+    const added = addCycle(setting, ["n1", "n2"], names, context(setting));
+    if (added.status === "REFUSED") throw new Error(added.reason);
+    const draftVersions = [{ effectiveFrom: START, anchorDate: START, setting: added.setting }];
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01"))?.map((start) => start.rank)).toEqual([1, 2, 3]);
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01", draftVersions))?.map((start) => start.rank)).toEqual([1, 2, 3, 4]);
+    const editor = await services.levels.editor(routineId, "2030-08-10", (id) => (id === program.id ? draftVersions : null));
+    const shown = editor?.view.state;
+    expect(shown?.levels.map((level) => level.startPhaseId)).toEqual([setting.phases[0]!.id, setting.phases[2]!.id, setting.phases[4]!.id, "n1"]);
+    const third = shown?.values.get(shown.levels[2]!.id);
+    const fourth = shown?.values.get(shown.levels[3]!.id);
+    expect(fourth === undefined ? null : [...fourth.values()]).toEqual(third === undefined ? null : [...third.values()]);
+    // Rien n'est écrit avant la coche.
+    expect((await services.repository.load(routineId)).levels).toHaveLength(3);
+  });
+
   it("cycle ajouté : palier copié du précédent ; cycle supprimé : son palier sans phase (« Non atteint »)", async () => {
     const services = build();
     const program = await cycleProgram(services);
