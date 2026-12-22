@@ -37,7 +37,8 @@ Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18
 | Renforcement | Séries · Objectif | Charge · Pause entre les séries, puis carte « Exécution des deux côtés ? » | Cadence (ligne en bas) |
 | Progression, À l'échec | Séries · Pause entre les séries | Carte « Exécution des deux côtés ? » | Charge, puis Cadence (ligne en bas) |
 | For time | Charge · Pause | Carte « Exécution des deux côtés ? » (sans pause entre les côtés) | Cadence (ligne en bas) |
-| Exercice libre (séries identiques ou variables) | Charge · Pause | Carte « Exécution des deux côtés ? » (pleine largeur du tiroir) | Cadence (ligne en bas) |
+| Exercice libre, séries identiques | Séries · Durée, puis Charge · Pause avec le lien « + Personnaliser chaque série » juste sous Charge | Carte « Exécution des deux côtés ? » (pleine largeur du tiroir) | Cadence (ligne en bas) |
+| Exercice libre, séries variables | Tableau (Série, Durée, Charge, Pause) ; pas de cadres Charge ni Pause, leurs valeurs sont dans le tableau | Carte « Exécution des deux côtés ? » | Cadence (ligne en bas) |
 
 **Carte « Mouvements exécutés »** (Hermann, 22/12/2026) : pleine largeur ; libellé au-dessus, aligné à gauche ; **une colonne par option**, côte à côte (deux, ou trois au Death by), l'option choisie à droite, chaque colonne avec un pictogramme de l'ordre d'exécution au-dessus du libellé (En alternance : A B A B ; À la suite : A A B B ; Dans chaque intervalle : deux colonnes A sur B). « Récupération entre les mouvements » n'a plus de cadre propre : sa ligne (libellé et valeur) apparaît dans la même carte, sous les options, seulement quand « À la suite » est choisi. Le Death by perd ainsi son cadre de récupération de la ligne 1 (case libre).
 
