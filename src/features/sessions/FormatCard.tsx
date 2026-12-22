@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Reanimated from "react-native-reanimated";
 
+import { MediaPreview, useMediaUriResolver, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { showsExecution, type FormatModelKey } from "@/domain/sessions/formatModels";
 import { modelStateOfCircuit } from "@/domain/sessions/formatReedit";
@@ -111,6 +112,7 @@ export function FormatCard({
   duration,
   setting,
   settings,
+  compact,
   expanded,
   onPress,
   onLongPress,
@@ -140,6 +142,16 @@ export function FormatCard({
    * carte, case de saisie en place (écart 4 du 03/12/2026) — remplacé.]
    */
   readonly settings?: { readonly open: boolean; readonly onPress: () => void };
+  /**
+   * Spec D-720 §2 (22/12/2026, « Carte compacte (mouvements repliés) : en-tête inchangé […] ; dessous, la liste des mouvements en texte
+   * gris et de petites photos (28 px, chevauchées, « +n » au-delà de trois) en bas à droite » ; Figma « Formats repliés — carte compacte
+   * (proposition) » `15497:28233`) : mouvements du format, affichés sous l'en-tête quand la carte est repliée.
+   */
+  readonly compact?: readonly { readonly name: string; readonly media: MediaPreviewSource | null }[];
+  /**
+   * Mouvements affichés (appui sur la carte). Spec §2 du 22/12/2026 : « l'appui sur la carte ouvre et ferme uniquement les mouvements ;
+   * la surface Réglages ouvre et ferme uniquement le tiroir global, sans agir sur la carte. Les deux états se combinent librement. »
+   */
   readonly expanded: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
@@ -173,7 +185,10 @@ export function FormatCard({
   // d'apparition (du haut en bas) et de disparition (de bas en haut) doit se faire lentement » ; « le mouvement replier / déplier sont
   // comme pour un tiroir, le contenu apparaît et disparaît avec le tiroir ») : zone dépliée en tiroir (`useCircuitCardsReveal`), dernier
   // contenu gardé pendant le repli.
-  const open = expanded && children !== undefined;
+  // Spec §2 du 22/12/2026 : zone sous l'en-tête ouverte quand les mouvements OU le tiroir global sont ouverts (gestes indépendants).
+  // [`expanded && children` (tiroir global seulement carte dépliée) — remplacé.]
+  const open = children !== undefined && (expanded || settings?.open === true);
+  const compactShown = settings !== undefined && !expanded && compact !== undefined && compact.length > 0;
   const lastChildrenRef = useRef<ReactNode>(children);
   if (open) lastChildrenRef.current = children;
   const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
@@ -199,7 +214,7 @@ export function FormatCard({
           : [
               styles.row,
               { backgroundColor: tint, borderTopRightRadius: ROW_RADIUS },
-              timeline == null && !(expanded && children !== undefined) ? { borderBottomRightRadius: ROW_RADIUS } : null,
+              timeline == null && !open && !compactShown ? { borderBottomRightRadius: ROW_RADIUS } : null,
             ]
       }
       testID={`${testID}-row`}
@@ -244,7 +259,7 @@ export function FormatCard({
         )}
       </View>
       {settings !== undefined ? (
-        <SettingsSurface model={model} text={setting?.text ?? duration} open={settings.open} expanded={expanded} onPress={settings.onPress} testID={testID} />
+        <SettingsSurface model={model} text={setting?.text ?? duration} open={settings.open} onPress={settings.onPress} testID={testID} />
       ) : setting === undefined ? (
         <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
           {duration}
@@ -280,6 +295,7 @@ export function FormatCard({
     // inchangé : la ligne couvre la carte). [Teinte sur la carte dans tous les cas — remplacé pour la ligne glissée.]
     <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null, incomplete ? styles.cardIncomplete : null]} testID={testID}>
       {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
+      {compactShown ? <CompactMovements movements={compact} testID={`${testID}-compact`} /> : null}
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
@@ -335,6 +351,45 @@ export function FormatCarrierSettingRow({
     </View>
   );
 }
+
+/**
+ * Spec D-720 §2 (22/12/2026) — carte compacte, Figma `15503:28271` : zone blanche sous l'en-tête ; noms des mouvements en Inter 13 #666B78
+ * séparés par « • », trois au plus puis « +n mouvements », sur 230 de large ; photos de 28 (rayon 7, liseré blanc de 1,5) chevauchées
+ * (pas de 20), trois au plus puis le badge « +n » (fond blanc, liseré #D1D4DE, Inter Semi Bold 11 #111322), à 13 du bord droit.
+ * Affichage seul : l'appui traverse jusqu'à la carte (ouvre les mouvements).
+ */
+function CompactMovements({ movements, testID }: { readonly movements: readonly { readonly name: string; readonly media: MediaPreviewSource | null }[]; readonly testID: string }) {
+  const t = strings.screens.composition.formatCard;
+  const resolveUri = useMediaUriResolver();
+  const extra = movements.length - COMPACT_MAX;
+  const names = movements.slice(0, COMPACT_MAX).map((movement) => movement.name);
+  const text = extra > 0 ? [...names, extra === 1 ? t.moreMovementsOne : t.moreMovements.replace("{count}", String(extra))].join(" • ") : names.join(" • ");
+  return (
+    <View pointerEvents="none" style={styles.compact} testID={testID}>
+      <Text style={styles.compactText} numberOfLines={2} testID={`${testID}-names`}>
+        {text}
+      </Text>
+      <View style={styles.compactPhotos}>
+        {movements.slice(0, COMPACT_MAX).map((movement, at) => (
+          <View key={at} style={[styles.compactPhoto, at > 0 ? styles.compactOverlap : null]} testID={`${testID}-photo-${at}`}>
+            {movement.media !== null ? (
+              <MediaPreview uri={resolveUri(movement.media.uri)} isVideo={movement.media.isVideo} imageStyle={styles.compactPhotoFill} fallbackStyle={styles.compactPhotoFill} imageTestID={`${testID}-photo-${at}-image`} fallbackTestID={`${testID}-photo-${at}-fallback`} />
+            ) : (
+              <View style={[styles.compactPhotoFill, styles.compactPhotoEmpty]} />
+            )}
+          </View>
+        ))}
+        {extra > 0 ? (
+          <View style={[styles.compactPhoto, styles.compactOverlap, styles.compactMore]} testID={`${testID}-more`}>
+            <Text style={styles.compactMoreText}>{t.morePhotos.replace("{count}", String(extra))}</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const COMPACT_MAX = 3;
 
 /** Lot 51 (remarque g) : arrondi intérieur de la carte (son rayon moins son filet), porté par la ligne glissée. */
 const ROW_RADIUS = occurrenceCardSurface.borderRadius - occurrenceCardSurface.borderWidth;
@@ -414,6 +469,55 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 13,
     color: "#3F434F",
+  },
+  // Carte compacte (Figma `15503:28271`) : zone de 50 sous l'en-tête de 58 ; texte à 13 du bord gauche et 9 du haut ; photos à 13 du bord.
+  compact: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    backgroundColor: colors.background,
+    minHeight: 50,
+    paddingLeft: 13,
+    paddingRight: 13,
+    paddingTop: 9,
+    paddingBottom: 9,
+    gap: spacing[12],
+  },
+  compactText: {
+    flex: 1,
+    maxWidth: 230,
+    alignSelf: "flex-start",
+    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
+    fontSize: 13,
+    lineHeight: 16,
+    color: "#666B78",
+  },
+  compactPhotos: { flexDirection: "row" },
+  compactPhoto: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: colors.background,
+    overflow: "hidden",
+  },
+  compactOverlap: { marginLeft: -8 },
+  compactPhotoFill: { width: "100%", height: "100%" },
+  compactPhotoEmpty: { backgroundColor: "#EEF0F6" },
+  compactMore: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: "#D1D4DE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  compactMoreText: {
+    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
+    fontSize: 11,
+    lineHeight: 13,
+    color: "#111322",
   },
   carrierRow: {
     flexDirection: "row",

@@ -548,6 +548,11 @@ export type InlineFormatHost = {
    * surface Réglages de la carte. Fermé : seuls le rail et ses mouvements restent affichés. Absent : ouvert (rendu antérieur).
    */
   readonly globalOpen?: boolean;
+  /**
+   * Spec D-720 §2 du 22/12/2026 (« l'appui sur la carte ouvre et ferme uniquement les mouvements ») : rail et mouvements affichés.
+   * Fermé (tiroir global seul ouvert) : ils se replient en tiroir. Absent : affichés.
+   */
+  readonly movementsOpen?: boolean;
   /** D-720 §3 : réglage de durée du format porteur (Temps limite, Durée de chaque bloc, Durée de chaque tour), en tête du tiroir global. */
   readonly globalHead?: React.ReactNode;
   // [`onOpenPage` (« + Ajouter » / « + Modifier » vers la page du format) — remplacé le 03/12/2026 par D-645 (ex-D-628, Hermann : « Le
@@ -613,6 +618,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-720 §2 : tiroir global du format déplié en place (même tiroir que la carte, `useCircuitCardsReveal`).
   const globalDrawerOpen = inline === undefined || inline.globalOpen !== false;
   const globalDrawer = useCircuitCardsReveal(!globalDrawerOpen, 0, 0, true, undefined, true);
+  const movementsShown = inline === undefined || inline.movementsOpen !== false;
+  const movementsDrawer = useCircuitCardsReveal(!movementsShown, 0, 0, true, undefined, true);
   // D-720 : bord gauche du rail de la séance depuis le bord intérieur de la carte (le contenu déplié en part).
   const inlineRailX = useContext(CardRailXContext);
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
@@ -2541,8 +2548,12 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             format et le contenu du tableau » — format déplié en place : cadre à liseré posé à 8 des bords de la carte, contenu ramené
             à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
         {inline !== undefined ? (
-          // Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant].
-          <FadeView testID="format-inline-table-frame">
+          // Spec D-720 §2 du 22/12/2026 : mouvements en tiroir, ouverts et fermés par l'appui sur la carte (indépendant du tiroir global).
+          movementsDrawer.mounted ? (
+          <Reanimated.View style={movementsDrawer.style} onLayout={movementsDrawer.onLayout}>
+          <Reanimated.View onLayout={movementsDrawer.onContentLayout} style={[movementsDrawer.contentStyle, movementsDrawer.contentAnimatedStyle]}>
+          {/* Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant]. */}
+          <FadeView testID={movementsShown ? "format-inline-table-frame" : undefined}>
             {/* [Cadre commun à tous les blocs — remplacé le 03/12/2026 par un cadre par bloc (`InlineBlockFrame`, ForTimeBlocks).] */}
             {/* Hermann, 03/12/2026 : « La couleur de fond du tableau doit être blanche. La hauteur de la première ligne doit respecter les
                 dimensions de Figma » — fond blanc, bande d'en-tête de 32 (Figma `13638:24367`), cadre à 10 des bords (`13638:24368`). */}
@@ -2560,6 +2571,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             </InlineTableContext.Provider>
             </TableHeaderHeightContext.Provider>
           </FadeView>
+          </Reanimated.View>
+          </Reanimated.View>
+          ) : null
         ) : model === "FOR_TIME" ? (
           forTimeBlocks()
         ) : (

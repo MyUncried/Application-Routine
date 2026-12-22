@@ -2971,27 +2971,30 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   );
   /**
    * D-720 (Hermann, 20/12/2026 ; spec « Composition — formats dans le rail » §2) : tiroir des paramètres globaux de chaque format déplié,
-   * ouvert et fermé par la surface Réglages ; « carte repliée, elle déplie et ouvre ». L'appui sur la carte la déplie ou la replie, rien
-   * d'autre (dépliée par la carte : tiroir global fermé). Un format posé depuis la fenêtre Formats s'ouvre avec son tiroir global.
+   * ouvert et fermé par la surface Réglages. Un format posé depuis la fenêtre Formats s'ouvre avec son tiroir global.
+   * Spec §2 du 22/12/2026 (« Deux gestes indépendants : l'appui sur la carte ouvre et ferme uniquement les mouvements […] ; la surface
+   * Réglages ouvre et ferme uniquement le tiroir global, sans agir sur la carte. Les deux états se combinent librement ») : `inlineFormats`
+   * = mouvements affichés, `inlineFormatSettings` = tiroir global ouvert, chacun basculé par son seul geste. [« carte repliée, elle déplie
+   * et ouvre » ; « dépliée par la carte : tiroir global fermé » — remplacés.]
    */
   const [inlineFormatSettings, setInlineFormatSettings] = useState<readonly string[]>([]);
   const toggleInlineFormat = useCallback((circuitId: string) => {
     setInlineFormats((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
+  }, []);
+  /** Réponse A de Hermann (04/12/2026) : carte saisie pour un déplacement — repliée entièrement (mouvements et tiroir global). */
+  const foldInlineFormat = useCallback((circuitId: string) => {
+    setInlineFormats((current) => current.filter((id) => id !== circuitId));
     setInlineFormatSettings((current) => current.filter((id) => id !== circuitId));
   }, []);
   const toggleInlineFormatSettings = useCallback(
     (circuitId: string) => {
-      if (!inlineFormats.includes(circuitId)) {
-        setInlineFormats((current) => [...current, circuitId]);
-        setInlineFormatSettings((current) => [...current.filter((id) => id !== circuitId), circuitId]);
-        return;
-      }
       setInlineFormatSettings((current) => (current.includes(circuitId) ? current.filter((id) => id !== circuitId) : [...current, circuitId]));
     },
     [inlineFormats],
   );
   const inlineFormatFor = (circuitId: string): React.ReactNode | undefined => {
-    if (!inlineFormats.includes(circuitId)) return undefined;
+    // Spec §2 du 22/12/2026 : contenu monté quand les mouvements OU le tiroir global sont ouverts.
+    if (!inlineFormats.includes(circuitId) && !inlineFormatSettings.includes(circuitId)) return undefined;
     // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
     const circuit = withNestedFormatCircuits(structureCircuits(currentDraftLayout(draft, () => "layout"))).find((item) => item.id === circuitId);
     const model = circuit?.originModel ?? null;
@@ -3006,6 +3009,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             scrollBy: durationScrollBy,
             setOverlay: inlineOverlayFor(circuitId),
             globalOpen: inlineFormatSettings.includes(circuitId),
+            movementsOpen: inlineFormats.includes(circuitId),
             globalHead: inlineCarrierSettingFor(circuit),
             // [Remarque e du 04/12/2026 — sortie d'un mouvement par une ligne du tableau portée au-delà du format (`onMovementOut`) : retirée
             // le 06/12/2026 (lot 51, r0412-sortir-format, Hermann : « Je ne veux pas de la fonction de sortir un exercice d'un format. »).]
@@ -5591,7 +5595,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             circuitRecoveryEditor={(circuitId) => durationEditorFor({ kind: "circuitRecovery", circuitId })}
             onToggleFormat={toggleInlineFormat}
             onToggleFormatSettings={toggleInlineFormatSettings}
+            onFoldFormat={foldInlineFormat}
             formatSettingsOpen={(circuitId) => inlineFormatSettings.includes(circuitId)}
+            formatMovementsOpen={(circuitId) => inlineFormats.includes(circuitId)}
             inlineFormatFor={inlineFormatFor}
             emomOverflowIds={emomOverflowIds}
             circuitActions={circuitActions}
@@ -9176,10 +9182,14 @@ type LayoutRenderContext = {
   readonly circuitRecoveryEditor: (circuitId: string) => React.ReactNode | undefined;
   /** D-642 (Hermann, 03/12/2026) : déplie / replie en place le format du Circuit `circuitId` (Circuit issu d'un format). */
   readonly onToggleFormat: (circuitId: string) => void;
-  /** D-720 §2 : surface Réglages de la carte de format — ouvre / ferme son tiroir global (repliée : déplie et ouvre). */
+  /** D-720 §2 (22/12/2026) : surface Réglages de la carte de format — ouvre / ferme son seul tiroir global. */
   readonly onToggleFormatSettings: (circuitId: string) => void;
+  /** Carte de format saisie pour un déplacement : mouvements et tiroir global fermés. */
+  readonly onFoldFormat: (circuitId: string) => void;
   /** D-720 : tiroir global du format `circuitId` ouvert. */
   readonly formatSettingsOpen: (circuitId: string) => boolean;
+  /** D-720 §2 (22/12/2026) : mouvements du format `circuitId` affichés (appui sur la carte). */
+  readonly formatMovementsOpen: (circuitId: string) => boolean;
   /** D-642 : format déplié en place du Circuit `circuitId`, s'il l'est (`undefined` sinon). */
   readonly inlineFormatFor: (circuitId: string) => React.ReactNode | undefined;
   /** Décisions de Hermann du 07/11/2026 (EMOM), C12 et réponse 2 : Exercices dont l'intervalle est dépassé (cartes, Circuit et durée de tour en rouge). */
@@ -10073,13 +10083,14 @@ function LayoutNestedFormatCard({
           duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit: card }])}
           {...setting}
           settings={{ open: context.formatSettingsOpen(card.id), onPress: () => context.onToggleFormatSettings(card.id) }}
-          expanded={expanded !== undefined}
+          expanded={context.formatMovementsOpen(card.id)}
+          compact={card.exercises.map((exercise) => ({ name: exercise.name, media: firstMediaPreviewSource(exercise.media) }))}
           onPress={() => {
             if (actions.revealedId === card.id) actions.onReveal(null);
             else context.onToggleFormat(card.id);
           }}
           // Réponse A de Hermann (04/12/2026) : une carte de format dépliée se replie dès qu'on la saisit, puis se déplace repliée.
-          {...(drag !== null ? { onLongPress: () => grabFormatCard(expanded !== undefined, () => context.onToggleFormat(card.id), gesture.begin) } : {})}
+          {...(drag !== null ? { onLongPress: () => grabFormatCard(expanded !== undefined, () => context.onFoldFormat(card.id), gesture.begin) } : {})}
           timeline={
             context.view === "TIMELINE" ? (
               <CircuitFormatTimeline circuit={card} testID={`${testID}-timeline`} containerStyle={[styles.formatCardTimeline, { backgroundColor: formatModelLightColor(model) }]} />
@@ -10735,7 +10746,7 @@ function LayoutCircuitBlock({
               ? {
                   onLongPress: () =>
                     formatModel !== null
-                      ? grabFormatCard(expandedFormat !== undefined, () => context.onToggleFormat(circuit.id), () => surfaceGrabRef.current())
+                      ? grabFormatCard(expandedFormat !== undefined, () => context.onFoldFormat(circuit.id), () => surfaceGrabRef.current())
                       : surfaceGrabRef.current(),
                 }
               : {})}
@@ -10775,14 +10786,15 @@ function LayoutCircuitBlock({
                 },
               };
             })()}
-            expanded={expandedFormat !== undefined}
+            expanded={context.formatMovementsOpen(circuit.id)}
+            compact={circuit.exercises.map((exercise) => ({ name: exercise.name, media: firstMediaPreviewSource(exercise.media) }))}
             onPress={() => {
               if (context.circuitActions.revealedId === circuit.id) context.circuitActions.onReveal(null);
               else context.onToggleFormat(circuit.id);
             }}
             // Réponse A de Hermann (04/12/2026) : la carte dépliée se replie dès qu'on la saisit.
             {...(drag !== null && !ghost
-              ? { onLongPress: () => grabFormatCard(expandedFormat !== undefined, () => context.onToggleFormat(circuit.id), () => surfaceGrabRef.current()) }
+              ? { onLongPress: () => grabFormatCard(expandedFormat !== undefined, () => context.onFoldFormat(circuit.id), () => surfaceGrabRef.current()) }
               : {})}
             // D-641 (Figma `13531:24258` / `13635:24341`) : barre de déroulé sur la carte en mode « Déroulé ».
             timeline={

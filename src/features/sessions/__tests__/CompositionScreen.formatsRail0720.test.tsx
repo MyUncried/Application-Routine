@@ -120,6 +120,14 @@ function textsOf(node: unknown, out: { id: string; text: string }[] = [], id = "
 const hidden = { includeHiddenElements: true };
 
 async function openFormat(key: FormatModelKey, rounds?: number): Promise<string> {
+  const cardId = await mountFormat(key, rounds);
+  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+  await act(async () => undefined);
+  return cardId;
+}
+
+/** Carte de format posée, repliée (aucun geste). */
+async function mountFormat(key: FormatModelKey, rounds?: number): Promise<string> {
   const { draft, cardId } = draftWithCard(key, rounds);
   render(
     <TestSafeAreaProvider>
@@ -132,8 +140,6 @@ async function openFormat(key: FormatModelKey, rounds?: number): Promise<string>
       </ActivityDefinitionServiceContext.Provider>
     </TestSafeAreaProvider>,
   );
-  await act(async () => undefined);
-  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
   await act(async () => undefined);
   return cardId;
 }
@@ -202,5 +208,64 @@ describe("D-720 — carte dépliée, tiroir global et rail", () => {
     expect(textOf("format-loop-title")).toMatch(/^\+ En boucle/);
     expect(screen.getByTestId("format-loop-loop-rail", hidden)).toBeTruthy();
     expect(screen.queryByTestId("format-buy-in-loop-rail", hidden)).toBeNull();
+  });
+});
+
+/**
+ * Spec D-720 §2 du 22/12/2026 : « Deux gestes indépendants : l'appui sur la carte ouvre et ferme uniquement les mouvements […] ; la surface
+ * Réglages ouvre et ferme uniquement le tiroir global, sans agir sur la carte. Les deux états se combinent librement. La surface Réglages a
+ * deux états : clair (tiroir fermé) et foncé, ton sur ton […]. La durée n'est jamais en bleu » ; « Carte compacte (mouvements repliés) ».
+ */
+describe("D-720 (22/12) — gestes indépendants, surface Réglages à deux états, carte compacte", () => {
+  const card = (cardId: string) => `composition-layout-circuit-${cardId}-format-card`;
+  const background = (testID: string) => (StyleSheet.flatten(screen.getByTestId(testID, hidden).props.style) as { backgroundColor?: string }).backgroundColor;
+
+  it("carte repliée : la surface Réglages ouvre le tiroir global sans afficher les mouvements, puis le ferme", async () => {
+    const cardId = await mountFormat("TABATA");
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
+    await act(async () => undefined);
+    expect(screen.getByTestId("format-inline-global", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("format-inline-table-frame", hidden)).toBeNull();
+    expect(screen.getByTestId(`${card(cardId)}-compact`, hidden)).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
+    await act(async () => undefined);
+    expect(screen.queryByTestId("format-inline-global", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-inline-table-frame", hidden)).toBeNull();
+  });
+
+  it("tiroir global ouvert : l'appui sur la carte affiche puis masque les mouvements, le tiroir reste ouvert", async () => {
+    const cardId = await mountFormat("TABATA");
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
+    await act(async () => undefined);
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-row`, hidden));
+    await act(async () => undefined);
+    expect(screen.getByTestId("format-inline-table-frame", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-inline-global", hidden)).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-row`, hidden));
+    await act(async () => undefined);
+    expect(screen.queryByTestId("format-inline-table-frame", hidden)).toBeNull();
+    expect(screen.getByTestId("format-inline-global", hidden)).toBeTruthy();
+  });
+
+  it("surface Réglages : claire tiroir fermé, foncée ton sur ton tiroir ouvert ; durée noire dans les deux états", async () => {
+    const cardId = await mountFormat("TABATA");
+    const duration = () => (StyleSheet.flatten(screen.getByTestId(`${card(cardId)}-duration`, hidden).props.style) as { color?: string }).color;
+    expect(background(`${card(cardId)}-settings`)).toBe("#F8C6C6");
+    expect(duration()).toBe("#141414");
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-settings`, hidden));
+    await act(async () => undefined);
+    expect(background(`${card(cardId)}-settings`)).toBe("#E69595");
+    expect(duration()).toBe("#141414");
+  });
+
+  it("carte compacte : liste des mouvements en texte, une photo par mouvement ; absente mouvements affichés", async () => {
+    const cardId = await mountFormat("TABATA");
+    expect(textOf(`${card(cardId)}-compact-names`)).toBe("Mvt m1 • Mvt m2");
+    expect(screen.getByTestId(`${card(cardId)}-compact-photo-0`, hidden)).toBeTruthy();
+    expect(screen.getByTestId(`${card(cardId)}-compact-photo-1`, hidden)).toBeTruthy();
+    expect(screen.queryByTestId(`${card(cardId)}-compact-more`, hidden)).toBeNull();
+    fireEvent.press(screen.getByTestId(`${card(cardId)}-row`, hidden));
+    await act(async () => undefined);
+    expect(screen.queryByTestId(`${card(cardId)}-compact`, hidden)).toBeNull();
   });
 });
