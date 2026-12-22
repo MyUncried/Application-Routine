@@ -13,3 +13,6 @@
 - **Fichiers modifiés** : `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md` (nouveau), `docs/PROMPT-CLAUDE-CODE-COMPOSITION-FORMATS-RAIL-2026-12-20.md` (nouveau), `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md`, `docs/KODJO-Formats-entrainement-2026-11-02.md`, `docs/INDEX.md`, ce rapport.
 - **Complément du 21/12/2026** : spécification et prompt mis à jour sur l'état final des écrans (Death by, Superset, Renforcement, Progression, À l'échec, Tabata) ; vérification de ces écrans contre la spécification de référence encore à faire.
 - **Commit final et état Git** : voir le message de livraison.
+
+## Mise à jour du 22/12/2026
+Écran Figma « Format AMRAP — paramètres globaux (tiroir) » dessiné ; écrans des formats réorganisés en trois rangées sans chevauchement (rail, For time, autres formats). Spec §3 et §10 mises à jour. Aucun test applicable (documentation et Figma). Vérification sur appareil : non applicable.

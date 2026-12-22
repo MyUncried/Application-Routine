@@ -35,6 +35,7 @@ Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18
 | Renforcement | Nombre de séries* · Objectifs* | Mouvements exécutés · Récupération entre les mouvements |
 | À l'échec | Nombre de séries* · Pause entre les séries* | Mouvements exécutés · Récupération entre les mouvements |
 | For time, AMRAP, EMOM | paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun », Mouvements exécutés) dans le même gabarit | |
+| AMRAP | Durée (imposée, saisie au clavier, même position que le Temps limite du For time) ; pas de nombre de tours : la case de gauche reste libre | Mouvements exécutés · Récupération entre les mouvements |
 
 La « Pause entre les séries » du Renforcement n'existe qu'au niveau du mouvement. La « Récupération entre les mouvements » n'a d'effet qu'en « À la suite ».
 
@@ -78,4 +79,4 @@ Registre D-720 ; document des formats (§9.10, navigation de D-608 remplacée po
 
 ## 10. Écrans Figma
 
-« P-Formats — Choix du format, deux colonnes » ; « Exercice, format et circuit repliés (déroulé affiché) » ; « Exercice libre et format AMRAP — exercices dans le rail » (deux) ; « For time — paramètres globaux du format, option B (bouton Réglages) » ; « … dans un cycle — rails imbriqués » ; « For time — paramètres du mouvement déployé (tiroir) » ; « Exercice libre — paramètres du mouvement déployé (tiroir) » et « … séries variables (tiroir) » ; « Exercice libre et format EMOM — exercices dans le rail » ; « Format Death by », « Format Tabata », « Format Superset » (identiques et tours variables), « Format Renforcement », « Format Progression », « Format À l'échec » — « paramètres globaux et locaux (tiroir) » ; « Format 30/30 » et « Format HIIT — exercices dans le rail ».
+« P-Formats — Choix du format, deux colonnes » ; « Exercice, format et circuit repliés (déroulé affiché) » ; « Exercice libre et format AMRAP — exercices dans le rail » (deux) ; « Format AMRAP — paramètres globaux (tiroir) » ; « For time — paramètres globaux du format, option B (bouton Réglages) » ; « … dans un cycle — rails imbriqués » ; « For time — paramètres du mouvement déployé (tiroir) » ; « Exercice libre — paramètres du mouvement déployé (tiroir) » et « … séries variables (tiroir) » ; « Exercice libre et format EMOM — exercices dans le rail » ; « Format Death by », « Format Tabata », « Format Superset » (identiques et tours variables), « Format Renforcement », « Format Progression », « Format À l'échec » — « paramètres globaux et locaux (tiroir) » ; « Format 30/30 » et « Format HIIT — exercices dans le rail ».
