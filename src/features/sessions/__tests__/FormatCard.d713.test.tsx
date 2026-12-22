@@ -89,6 +89,11 @@ describe("FormatCard — carte compacte (spec D-720 §2 révisée le 22/12/2026)
     expect([photo.width, photo.height, photo.borderRadius]).toEqual([44, 44, 8]);
   });
 
+  it("Hermann, 22/12 : noms des mouvements sur trois lignes au plus", () => {
+    render(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} compact={formatCardCompact(circuit({ exercises: [movement("A")] }))} />);
+    expect(screen.getByTestId("card-compact-names").props.numberOfLines).toBe(3);
+  });
+
   it("trois mouvements ou moins : pas de « +n »", () => {
     render(<FormatCard {...base} onPress={() => undefined} settings={{ open: false, onPress: () => undefined }} compact={formatCardCompact(circuit({ exercises: [movement("A"), movement("B")] }))} />);
     expect(screen.getByTestId("card-compact-names").props.children).toBe("A • B");
