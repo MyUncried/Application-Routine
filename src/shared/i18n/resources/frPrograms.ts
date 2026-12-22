@@ -168,6 +168,14 @@ export const programs = {
      */
     endDate: "Date de fin",
     endFree: "Date de fin libre",
+    /**
+     * D-704, carte de création (Hermann, 22/12/2026) : « Durée du programme » et « Fin du programme » dans toutes les cartes de création ;
+     * l’en-tête de l’écran garde « Début », « Durée », « Fin ».
+     */
+    programDuration: "Durée du programme",
+    programEnd: "Fin du programme",
+    /** D-702, durée repos compris (Hermann, 22/12/2026, « je valide ») : ligne grise sous la durée, seulement avec des repos insérés. */
+    durationRests: "dont {value} de repos",
     /** D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » ». */
     /** Hermann, 18/12/2026 : « remplacer […] "Phases" par "Structuré par phases" ». [« Phases » (D-703) — remplacé.] */
     phases: "Structuré par phases",
@@ -880,9 +888,19 @@ export const programs = {
     cardValidate: "Valider",
     name: "Nom",
     cycles: "Nombre de cycles",
+    /**
+     * D-704, Cycles avec allègement (Hermann, 22/12/2026 : « on ne parle plus de phase pour ce type de programme ») : « Période »
+     * (« Semaine » ou « N jours », « Unité de durée des cycles. »), « Semaines de charge » / « Périodes de charge » (nombre seul,
+     * « Puis 1 semaine allégée. »). [« Rythme des phases », « Charge », « Suivie d’une semaine allégée. » — remplacés.]
+     */
+    cyclePeriod: "Période",
+    cyclePeriodWeek: "Semaine",
+    cyclePeriodHint: "Unité de durée des cycles.",
     load: "Charge",
-    loadHintWeek: "Suivie d’une semaine allégée.",
-    loadHintPeriod: "Suivie d’une période allégée.",
+    loadWeeks: "Semaines de charge",
+    loadPeriods: "Périodes de charge",
+    loadHintWeek: "Puis 1 semaine allégée.",
+    loadHintPeriod: "Puis 1 période allégée.",
     loadPhase: "Charge {n}",
     deloadPhase: "Allégée {n}",
   },

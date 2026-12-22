@@ -1268,7 +1268,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setSelectedRoutineId(null);
     setSelectedPhaseId(sole.id);
   };
-  const prescribed = draft.startDate !== null && draft.endDate !== null ? Math.max(1, current.prescribedDays) : duration.count;
+  // D-702 (Hermann, 22/12/2026) : sans phases, avec des repos insérés, la durée saisie est la durée totale, repos compris.
+  const totalTyped = current.phasesHidden === true && hasInsertedRest(current);
+  const prescribed =
+    draft.startDate !== null && draft.endDate !== null
+      ? totalTyped
+        ? periodDayCount(draft.startDate, draft.endDate)
+        : Math.max(1, current.prescribedDays)
+      : duration.count;
   const wheelCount =
     wheelUnit === "MONTH"
       ? draft.startDate !== null && draft.endDate !== null
@@ -1280,6 +1287,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const changeWheel = (unit: DurationUnit, count: number) => {
     if (draft.startDate === null) return;
     // Mois : fin au même quantième du mois d'arrivée moins un jour (D-543) ; la phase unique dure ces jours.
+    if (totalTyped) {
+      const end = unit === "MONTH" ? durationEnd(draft.startDate, { unit, count }) : addDays(draft.startDate, count * (unit === "WEEK" ? 7 : 1) - 1);
+      setPeriod(draft.startDate, settingForNewEnd(current, draft.startDate, end));
+      return;
+    }
     if (unit === "MONTH") {
       setPeriod(draft.startDate, settingForDuration(current, draft.startDate, periodDayCount(draft.startDate, durationEnd(draft.startDate, { unit, count }))));
       return;
@@ -1800,15 +1812,47 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     exactMonths !== null && draft.startDate !== null && draft.endDate !== null && durationEnd(draft.startDate, exactMonths) === boundedEnd(draft.startDate, draft.endDate)
       ? exactMonths.count
       : null;
+  /**
+   * D-702, « Durée et fin d’un programme avec repos insérés » (Hermann, 22/12/2026, « je valide ») : durée réelle de Début à Fin, repos
+   * insérés compris, dans l’unité actuelle. [P1 du 11/12/2026 : durée d’entraînement — remplacé.] Calcul de la fin inchangé.
+   */
+  const insertedRestDays =
+    draftCalendar === null || draft.startDate === null || draft.endDate === null || !hasInsertedRest(current)
+      ? 0
+      : draftCalendar.days.filter((day) => day.restMode === "INSERTED" && day.date >= draft.startDate! && day.date <= draft.endDate!).length;
+  const shownDuration: PeriodDuration =
+    insertedRestDays === 0 || draft.startDate === null || draft.endDate === null
+      ? duration
+      : isWeeklyPeriod(current) && phasesDriveDuration(current)
+        ? { unit: "WEEK", count: Math.ceil((periodDayCount(draft.startDate, draft.endDate) + partialWeekGap(current, draft.startDate)) / 7) }
+        : durationOfDays(periodDayCount(draft.startDate, draft.endDate));
   const durationText =
     draft.startDate === null || draft.endDate === null
       ? t.chooseDate
       : monthsShown !== null
         ? `${monthsShown} ${unitLabel("MONTH", monthsShown)}`
-        : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
+        : `${shownDuration.count} ${unitLabel(shownDuration.unit, shownDuration.count)}`;
+  const restShare =
+    insertedRestDays === 0
+      ? null
+      : periodWeekly && insertedRestDays % 7 === 0
+        ? `${insertedRestDays / 7} ${unitLabel("WEEK", insertedRestDays / 7)}`
+        : `${insertedRestDays} ${unitLabel("DAY", insertedRestDays)}`;
+  const restShareLine =
+    restShare === null ? null : (
+      <Text style={styles.periodHint} testID="program-period-duration-rests">
+        {fillTemplate(t.durationRests, { value: restShare })}
+      </Text>
+    );
+  // D-704 (22/12/2026) : libellés des cartes de création ; la carte des dates d’un programme existant les garde.
+  const durationLabel = creationFormat !== null ? t.programDuration : t.duration;
+  const cyclesCard = creationFormat === "DELOAD";
   // Hermann, 18/12/2026 : ligne « Période » sous « Structuré par phases » ; « Rythme des phases » quand il y a des phases.
-  const periodLabel = phasesShown ? t.phaseRhythm : t.period;
-  const periodHint = phasesShown
+  const periodLabel = cyclesCard ? tn.cyclePeriod : phasesShown ? t.phaseRhythm : t.period;
+  const periodValue = periodWeekly ? (cyclesCard ? tn.cyclePeriodWeek : t.periodWeekly) : `${current.periodDays} ${t.periodDays}`;
+  const periodHint = cyclesCard
+    ? tn.cyclePeriodHint
+    : phasesShown
     ? periodWeekly
       ? t.phaseRhythmWeeklyHint
       : fillTemplate(t.phaseRhythmCustomHint, { days: String(current.periodDays) })
@@ -1827,7 +1871,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             selectRow("PERIOD");
           }}
           accessibilityRole="button"
-          accessibilityLabel={`${periodLabel}, ${periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}`}
+          accessibilityLabel={`${periodLabel}, ${periodValue}`}
           accessibilityState={{ selected: selectedRow === "PERIOD" }}
           testID="program-period-period"
         >
@@ -1837,7 +1881,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             </Text>
             <View style={[styles.periodRowValue, selectedRow === "PERIOD" ? styles.periodRowValueSelected : null]}>
               <Text style={styles.periodRowValueText} testID="program-period-period-value">
-                {periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}
+                {periodValue}
               </Text>
             </View>
           </View>
@@ -1943,7 +1987,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const lockDisabled = fixedUnavailable || creationFormat === "TARGET_DATE";
     return row(
       "END",
-      t.endDate,
+      creationFormat !== null ? t.programEnd : t.endDate,
       endText,
       "program-period-end",
       undefined,
@@ -2341,32 +2385,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               )}
               {creationFormat === "DELOAD" ? (
                 <>
-                  {/* D-704, Cycles avec décharge (PROG 13j) : Nombre de cycles, Charge, Durée et Fin calculées (gris). */}
+                  {/* D-704, Cycles avec allègement (PROG 13j ; Hermann, 22/12/2026) : Début, Période, Semaines de charge, Nombre de cycles,
+                      Durée du programme et Fin calculées. [Nombre de cycles avant Charge, Période après Fin — remplacé.] */}
                   <View style={styles.separator} />
-                  {row("CYCLES", tn.cycles, String(deloadShape.cycles), "program-format-cycles")}
-                  <PeriodDrawer open={selectedRow === "CYCLES"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-format-cycles-drawer">
-                    <View style={styles.wheel}>
-                      <PlanningWheel
-                        height={WHEEL_HEIGHT}
-                        columns={[{ values: DELOAD_CYCLE_VALUES, selected: deloadShape.cycles, onChange: (cycles) => changeDeload(cycles, deloadShape.load), accessibilityLabel: tn.cycles, testID: "program-format-cycles-wheel" }]}
-                        android={
-                          <NumberWheelPicker
-                            value={deloadShape.cycles}
-                            accessibilityLabel={tn.cycles}
-                            onCancel={() => setSelectedRow(null)}
-                            onValidate={(cycles) => {
-                              setSelectedRow(null);
-                              changeDeload(Math.max(DELOAD_CYCLES_MIN, Math.min(DELOAD_CYCLES_MAX, cycles)), deloadShape.load);
-                            }}
-                            cancelAccessibilityLabel={tp.shortenedCancel}
-                            validateAccessibilityLabel={tp.validate}
-                          />
-                        }
-                      />
-                    </View>
-                  </PeriodDrawer>
+                  {periodLine}
                   <View style={styles.separator} />
-                  {row("LOAD", tn.load, periodsText(deloadShape.load, current.periodDays), "program-format-load")}
+                  {row("LOAD", periodWeekly ? tn.loadWeeks : tn.loadPeriods, String(deloadShape.load), "program-format-load")}
                   <Text style={styles.periodHint} testID="program-format-load-hint">
                     {periodWeekly ? tn.loadHintWeek : tn.loadHintPeriod}
                   </Text>
@@ -2392,7 +2416,31 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                     </View>
                   </PeriodDrawer>
                   <View style={styles.separator} />
-                  {row("DURATION", t.duration, durationText, "program-period-duration")}
+                  {row("CYCLES", tn.cycles, String(deloadShape.cycles), "program-format-cycles")}
+                  <PeriodDrawer open={selectedRow === "CYCLES"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-format-cycles-drawer">
+                    <View style={styles.wheel}>
+                      <PlanningWheel
+                        height={WHEEL_HEIGHT}
+                        columns={[{ values: DELOAD_CYCLE_VALUES, selected: deloadShape.cycles, onChange: (cycles) => changeDeload(cycles, deloadShape.load), accessibilityLabel: tn.cycles, testID: "program-format-cycles-wheel" }]}
+                        android={
+                          <NumberWheelPicker
+                            value={deloadShape.cycles}
+                            accessibilityLabel={tn.cycles}
+                            onCancel={() => setSelectedRow(null)}
+                            onValidate={(cycles) => {
+                              setSelectedRow(null);
+                              changeDeload(Math.max(DELOAD_CYCLES_MIN, Math.min(DELOAD_CYCLES_MAX, cycles)), deloadShape.load);
+                            }}
+                            cancelAccessibilityLabel={tp.shortenedCancel}
+                            validateAccessibilityLabel={tp.validate}
+                          />
+                        }
+                      />
+                    </View>
+                  </PeriodDrawer>
+                  <View style={styles.separator} />
+                  {row("DURATION", durationLabel, durationText, "program-period-duration")}
+                  {restShareLine}
                   <View style={styles.separator} />
                   {endRow()}
                 </>
@@ -2400,7 +2448,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 <>
                   {/* D-704 (20/12/2026) : Reprise et Blocs — « seul réglage « Durée » » ; Fin calculée (gris). */}
                   <View style={styles.separator} />
-                  {row("SPAN", t.duration, periodsText(formatSpan, current.periodDays), "program-format-span")}
+                  {row("SPAN", durationLabel, insertedRestDays === 0 ? periodsText(formatSpan, current.periodDays) : durationText, "program-format-span")}
+                  {restShareLine}
                   <PeriodDrawer open={selectedRow === "SPAN"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-format-span-drawer">
                     <View style={styles.wheel}>
                       <PlanningWheel
@@ -2440,7 +2489,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 <>
                   {/* D-704 (20/12/2026) : Objectif date — Durée calculée (gris) ; Fin = l'échéance, au calendrier, jamais avant le début. */}
                   <View style={styles.separator} />
-                  {row("DURATION", t.duration, durationText, "program-period-duration")}
+                  {row("DURATION", durationLabel, durationText, "program-period-duration")}
+                  {restShareLine}
                   <View style={styles.separator} />
                   {endRow()}
                   <Text style={styles.periodHint} testID="program-format-target-hint">
@@ -2483,7 +2533,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 {periodLine}
                 <View style={styles.separator} />
                 {/* Hermann, 18/12/2026 : « remplacer le texte "Pendant" par "Durée" ». [« Pendant » — remplacé.] */}
-                {row("DURATION", t.duration, durationText, "program-period-duration")}
+                {row("DURATION", durationLabel, durationText, "program-period-duration")}
+                  {restShareLine}
                 <PeriodDrawer open={selectedRow === "DURATION"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-duration-drawer">
                   <View style={styles.wheel} testID="program-period-wheel">
                       <PlanningWheel
@@ -2552,7 +2603,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {t.endFixedUnavailable}
                 </Text>
               ) : null}
-              {creationFormat !== null && creationFormat !== "FREE" ? (
+              {creationFormat !== null && creationFormat !== "FREE" && creationFormat !== "DELOAD" ? (
                 <>
                   <View style={styles.separator} />
                   {periodLine}
