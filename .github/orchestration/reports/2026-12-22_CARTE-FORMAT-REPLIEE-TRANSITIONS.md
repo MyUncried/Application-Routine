@@ -50,7 +50,7 @@ Preuve PRESERVE : diff limité à `FormatCard.tsx`, `SettingsSurface.tsx`, `Comp
 ## Synchronisation code / documentation
 
 - Classe B : correction de Hermann sur les pastilles (mode d'exécution, une seule ligne, omission), d'abord recopiée dans la spec §2 ; Hermann ayant écrit la même règle en parallèle (`7bfda1f4b`), sa formulation est retenue à la fusion (conflit résolu en sa faveur). Points 1, 3 à 6 : classe A (spec §2 déjà mise à jour par Hermann, commits `91f85c872`, `238bd56e0`, `fe37d19de`).
-- Cahier de recette : comportements changés — appui sur la carte les deux tiroirs ouverts (repli des deux), pastille du mode d'exécution omise faute de place. Rendu (fonds, photos, couleurs, transitions) : non ajouté (vérifié en direct par Hermann).
+- Cahier de recette (artifact « Recette Programmes », version 1797954205-f4cd) : nouvelle version `d720-appui-carte@v3` (lot 85) — les deux tiroirs ouverts, l'appui sur la carte replie les deux. Pastilles, fonds, photos, couleurs et transitions : présentation, non ajoutés (vérifiés en direct par Hermann).
 
 ## Fichiers modifiés
 
@@ -66,4 +66,4 @@ Preuve PRESERVE : diff limité à `FormatCard.tsx`, `SettingsSurface.tsx`, `Comp
 
 ## Commit final et état Git
 
-Renseignés au commit de livraison (message de commit et réponse de clôture).
+Code : `7ccea8cd5` ; fusion de la spec de Hermann : `c14631802` ; branche poussée, propre ; intégration `integration/fortime-programmes-20261211` : fusion `17abb1f72`, poussée. Ce rapport : commit documentaire suivant.
