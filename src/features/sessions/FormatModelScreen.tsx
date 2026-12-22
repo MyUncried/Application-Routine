@@ -9,7 +9,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Alert,
   Keyboard,
@@ -133,7 +133,8 @@ import {
 } from "@/features/sessions/FormatTables";
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
-import { CardRailXContext, FormatMovementsShownContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { CardRailXContext, RAIL_COLOR, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { FormatMorphContext, MorphMovements } from "@/features/sessions/FormatCardMorph";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, ZoneLabelContext, type BlockRow, type RowKit, type SeriesAccess, type ZoneLabel } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
@@ -618,10 +619,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-720 §2 : tiroir global du format déplié en place (même tiroir que la carte, `useCircuitCardsReveal`).
   const globalDrawerOpen = inline === undefined || inline.globalOpen !== false;
   const globalDrawer = useCircuitCardsReveal(!globalDrawerOpen, 0, 0, true, undefined, true);
-  // Spec §2 révisée le 22/12/2026 : dans la carte de format, les mouvements suivent l'enchaînement de la carte (la seconde partie de la
-  // carte compacte se replie d'abord). [`inline.movementsOpen` seul — remplacé dans la carte.]
-  const cardMovementsShown = useContext(FormatMovementsShownContext);
-  const movementsShown = inline === undefined || (cardMovementsShown ?? inline.movementsOpen) !== false;
+  // Spec §2 (Hermann, 22/12/2026, « Transition de pliage (un seul mouvement fluide) ») : dans la carte de format, les mouvements suivent la
+  // progression de la carte (`FormatMorphContext`). [Enchaînement en deux tiroirs (`FormatMovementsShownContext`) — remplacé.]
+  const cardMorph = useContext(FormatMorphContext);
+  const movementsShown = inline === undefined || (cardMorph !== null ? cardMorph.mounted : inline.movementsOpen !== false);
   const movementsDrawer = useCircuitCardsReveal(!movementsShown, 0, 0, true, undefined, true);
   // D-720 : bord gauche du rail de la séance depuis le bord intérieur de la carte (le contenu déplié en part).
   const inlineRailX = useContext(CardRailXContext);
@@ -2552,9 +2553,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
         {inline !== undefined ? (
           // Spec D-720 §2 du 22/12/2026 : mouvements en tiroir, ouverts et fermés par l'appui sur la carte (indépendant du tiroir global).
-          movementsDrawer.mounted ? (
-          <Reanimated.View style={movementsDrawer.style} onLayout={movementsDrawer.onLayout}>
-          <Reanimated.View onLayout={movementsDrawer.onContentLayout} style={[movementsDrawer.contentStyle, movementsDrawer.contentAnimatedStyle]}>
+          (cardMorph !== null ? cardMorph.mounted : movementsDrawer.mounted) ? (
+          <InlineMovementsDrawer cardMode={cardMorph !== null} drawer={movementsDrawer} railX={inlineRailX} backgroundColor={formatModelTint(model).params}>
           {/* Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant]. */}
           <FadeView testID={movementsShown ? "format-inline-table-frame" : undefined}>
             {/* [Cadre commun à tous les blocs — remplacé le 03/12/2026 par un cadre par bloc (`InlineBlockFrame`, ForTimeBlocks).] */}
@@ -2574,8 +2574,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             </InlineTableContext.Provider>
             </TableHeaderHeightContext.Provider>
           </FadeView>
-          </Reanimated.View>
-          </Reanimated.View>
+          </InlineMovementsDrawer>
           ) : null
         ) : model === "FOR_TIME" ? (
           forTimeBlocks()
@@ -4001,3 +4000,36 @@ const styles = StyleSheet.create({
   tablePanel: { marginTop: 12, paddingHorizontal: 0 },
   alert: { marginHorizontal: 16, marginTop: 8, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: tokenColors.danger },
 });
+
+/**
+ * Mouvements du format déplié en place : dans la carte de format, progression de la carte (`MorphMovements`, spec §2 du 22/12/2026,
+ * « Transition de pliage ») ; ailleurs, tiroir d'origine (`useCircuitCardsReveal`).
+ */
+function InlineMovementsDrawer({
+  cardMode,
+  drawer,
+  railX,
+  backgroundColor,
+  children,
+}: {
+  readonly cardMode: boolean;
+  readonly drawer: ReturnType<typeof useCircuitCardsReveal>;
+  readonly railX: number;
+  readonly backgroundColor: string;
+  readonly children: ReactNode;
+}) {
+  if (cardMode) {
+    return (
+      <MorphMovements railX={railX} backgroundColor={backgroundColor}>
+        {children}
+      </MorphMovements>
+    );
+  }
+  return (
+    <Reanimated.View style={drawer.style} onLayout={drawer.onLayout}>
+      <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
+        {children}
+      </Reanimated.View>
+    </Reanimated.View>
+  );
+}

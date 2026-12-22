@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { useContext } from "react";
 import { StyleSheet, Text } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 
 import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { FormatCard, formatCardChips, formatCardCompact, formatCardExecutionChip } from "@/features/sessions/FormatCard";
-import { FormatMovementsShownContext, RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { RAIL_WIDTH } from "@/features/sessions/CompositionSequence";
+import { compactOverlapOpacity, compactZoneGeometry, revealOpacity } from "@/features/sessions/FormatCardMorph";
 import { formatModelTint } from "@/features/sessions/FormatsWindow";
 
 /**
@@ -199,33 +199,31 @@ describe("formatCardChips — D-720 §2", () => {
   });
 });
 
-/** Mouvements tels que la carte les enchaîne (lus par la zone des mouvements du format). */
-function MovementsProbe() {
-  const shown = useContext(FormatMovementsShownContext);
-  return <Text testID="probe">{shown === true ? "mouvements" : "replies"}</Text>;
-}
-
 /**
- * Spec §2 révisée le 22/12/2026 (« Transitions de pliage (tiroirs) ») : les fins de tiroir (`withTiming`) sont retenues puis libérées
- * une à une, pour observer chaque étape de l'enchaînement.
+ * Spec §2 (Hermann, 22/12/2026, « Transition de pliage (un seul mouvement fluide) ») : les fins de mouvement (`withTiming`) sont retenues
+ * puis libérées, pour observer chaque étape.
  */
-describe("FormatCard — transitions de pliage (spec §2 révisée le 22/12/2026)", () => {
-  const pending: (() => void)[] = [];
-  const finishDrawers = () =>
-    act(async () => {
-      for (const finish of pending.splice(0)) finish();
+describe("FormatCard — transition de pliage, un seul mouvement (22/12/2026)", () => {
+  type Call = { readonly to: number; readonly config: { duration: number; easing: unknown }; readonly finish: () => void };
+  let calls: Call[] = [];
+  const release = async (some: readonly Call[] = calls) => {
+    await act(async () => {
+      for (const call of some) call.finish();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+  };
+  const layout = (testID: string, height: number) => fireEvent(screen.getByTestId(testID), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } });
   const compact = formatCardCompact(circuit({ exercises: [movement("A"), movement("B")] }));
   const cardOf = (expanded: boolean, settingsOpen: boolean) => (
     <FormatCard {...base} onPress={() => undefined} expanded={expanded} settings={{ open: settingsOpen, onPress: () => undefined }} compact={compact}>
-      <MovementsProbe />
+      <Text testID="list">mouvements</Text>
     </FormatCard>
   );
+  const flat = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style) as Record<string, unknown>;
   beforeEach(() => {
-    pending.length = 0;
-    jest.spyOn(Reanimated, "withTiming").mockImplementation(((to: number, _config: unknown, callback?: (finished: boolean) => void) => {
-      pending.push(() => callback?.(true));
+    calls = [];
+    jest.spyOn(Reanimated, "withTiming").mockImplementation(((to: number, config: Call["config"], callback?: (finished: boolean) => void) => {
+      calls.push({ to, config, finish: () => callback?.(true) });
       return to;
     }) as never);
   });
@@ -233,57 +231,100 @@ describe("FormatCard — transitions de pliage (spec §2 révisée le 22/12/2026
     jest.restoreAllMocks();
   });
 
-  it("dépliage : la seconde partie se replie d'abord, les mouvements ne s'ouvrent qu'ensuite", async () => {
+  it("dépliage : seconde partie et liste animées ensemble (même durée, même courbe), superposées ; hauteur automatique à la fin", async () => {
     const { rerender } = render(cardOf(false, false));
-    expect(screen.getByTestId("card-compact")).toBeTruthy();
-    expect(screen.queryByTestId("card-expanded")).toBeNull();
+    layout("card-compact-zone-content", 68);
     rerender(cardOf(true, false));
-    // Étape 1 : la seconde partie se replie (encore montée), aucun mouvement ouvert.
-    expect(screen.getByTestId("card-compact-closing")).toBeTruthy();
-    expect(screen.queryByTestId("card-expanded")).toBeNull();
-    await finishDrawers();
-    // Étape 2 : seconde partie repliée, mouvements ouverts.
-    expect(screen.queryByTestId("card-compact-closing")).toBeNull();
-    expect(screen.getByTestId("card-expanded")).toBeTruthy();
-    expect(screen.getByTestId("probe").props.children).toBe("mouvements");
+    // Liste montée hors du flux (position absolue) pour être mesurée avant d'animer ; rien ne part avant la mesure.
+    expect(flat("card-region-content").position).toBe("absolute");
+    expect(calls).toHaveLength(0);
+    layout("card-region-content", 240);
+    expect(calls.map((call) => call.to).sort()).toEqual([0, 1]);
+    expect(new Set(calls.map((call) => call.config.duration))).toEqual(new Set([300]));
+    expect(calls[0]!.config.easing).toBe(calls[1]!.config.easing);
+    // Pendant le mouvement : les deux contenus sont montés, la seconde partie recouvre la zone de la liste.
+    expect(screen.getByTestId("card-compact-zone")).toBeTruthy();
+    await release();
+    expect(screen.queryByTestId("card-compact-zone")).toBeNull();
+    expect(flat("card-region-content").position).toBeUndefined();
+    expect([flat("card-region").minHeight, flat("card-region").maxHeight]).toEqual([0, 100000]);
   });
 
-  it("tiroir global ouvert : la seconde partie se replie, puis les mouvements s'ouvrent dans la zone", async () => {
-    const { rerender } = render(cardOf(false, true));
+  it("repliement : même mouvement dans l'autre sens ; la seconde partie revient en hauteur automatique", async () => {
+    const { rerender } = render(cardOf(true, false));
+    layout("card-region-content", 240);
+    rerender(cardOf(false, false));
+    expect(calls).toHaveLength(0);
+    layout("card-compact-zone-content", 68);
+    expect(calls.map((call) => call.to).sort()).toEqual([0, 1]);
+    expect(new Set(calls.map((call) => call.config.duration))).toEqual(new Set([300]));
+    await release();
+    expect(screen.queryByTestId("card-region")).toBeNull();
+    expect([flat("card-compact-zone").minHeight, flat("card-compact-zone").maxHeight, flat("card-compact-zone").marginTop]).toEqual([0, 100000, 0]);
+  });
+
+  it("interrompu : un second appui repart des valeurs courantes, sans démonter ni remesurer ; la fin du premier mouvement est ignorée", async () => {
+    const { rerender } = render(cardOf(false, false));
+    layout("card-compact-zone-content", 68);
+    rerender(cardOf(true, false));
+    layout("card-region-content", 240);
+    const first = [...calls];
+    calls = [];
+    rerender(cardOf(false, false));
+    // Retour immédiat (aucune mesure attendue : tout est monté), vers les cibles inverses.
+    expect(calls.map((call) => call.to).sort()).toEqual([0, 1]);
+    await release(first);
+    expect(screen.getByTestId("card-region")).toBeTruthy();
+    expect(screen.getByTestId("card-compact-zone")).toBeTruthy();
+    await release();
+    expect(screen.queryByTestId("card-region")).toBeNull();
     expect(screen.getByTestId("card-compact")).toBeTruthy();
-    expect(screen.getByTestId("probe").props.children).toBe("replies");
-    rerender(cardOf(true, true));
-    expect(screen.getByTestId("card-compact-closing")).toBeTruthy();
-    expect(screen.getByTestId("probe").props.children).toBe("replies");
-    await finishDrawers();
-    expect(screen.queryByTestId("card-compact-closing")).toBeNull();
-    expect(screen.getByTestId("probe").props.children).toBe("mouvements");
   });
 
-  it("repliement des deux tiroirs : mouvements et tiroir global se replient ensemble, la seconde partie apparaît ensuite", async () => {
+  it("aucun saut de hauteur : la carte passe continûment de la hauteur compacte à celle de la liste", () => {
+    const compactHeight = 68;
+    const listHeight = 240;
+    const total = (progress: number) => {
+      const zone = compactZoneGeometry(progress * listHeight, 1 - progress, compactHeight);
+      return progress * listHeight + zone.marginTop + zone.height;
+    };
+    expect(total(0)).toBe(compactHeight);
+    expect(total(1)).toBe(listHeight);
+    for (let step = 1; step <= 100; step += 1) expect(Math.abs(total(step / 100) - total((step - 1) / 100))).toBeLessThanOrEqual(Math.abs(listHeight - compactHeight) / 100 + 1e-9);
+    // Contenus : la seconde partie s'estompe sur le premier tiers, la liste apparaît sur les deux derniers, avec un court recouvrement.
+    expect(compactOverlapOpacity(1)).toBe(1);
+    expect(compactOverlapOpacity(2 / 3)).toBeCloseTo(0);
+    expect(revealOpacity(0.28)).toBe(0);
+    expect(revealOpacity(1)).toBe(1);
+  });
+
+  it("paramètres globaux et mouvements déployés : repli simultané de la zone, puis la seconde partie réapparaît", async () => {
     const { rerender } = render(cardOf(true, true));
-    expect(screen.queryByTestId("card-compact")).toBeNull();
+    layout("card-region-content", 320);
     rerender(cardOf(false, false));
-    // Étape 1 : zone dépliée en repli d'un seul tenant (contenu figé : mouvements encore affichés), seconde partie absente.
-    expect(screen.queryByTestId("card-expanded")).toBeNull();
-    expect(screen.getByTestId("probe").props.children).toBe("mouvements");
-    expect(screen.queryByTestId("card-compact")).toBeNull();
-    await finishDrawers();
-    // Étape 2 : zone repliée, la seconde partie s'ouvre.
-    expect(screen.queryByTestId("probe")).toBeNull();
+    layout("card-compact-zone-content", 68);
+    // Premier temps : la zone (tiroir global et mouvements) seule se replie ; la seconde partie, montée, ne recouvre rien.
+    expect(calls.map((call) => call.to)).toEqual([0]);
+    expect(flat("card-compact-zone").marginTop === 0 || flat("card-compact-zone").marginTop === -0).toBe(true);
+    await release();
+    // Second temps : la seconde partie réapparaît, même durée et même courbe.
+    expect(calls.map((call) => call.to)).toEqual([0, 1]);
+    expect(calls[1]!.config.duration).toBe(calls[0]!.config.duration);
+    await release(calls.slice(1));
+    expect(screen.queryByTestId("card-region")).toBeNull();
     expect(screen.getByTestId("card-compact")).toBeTruthy();
   });
 
-  it("jamais la seconde partie et les mouvements ouverts ensemble (aucun saut de hauteur)", async () => {
-    const { rerender } = render(cardOf(false, false));
-    const both = () => screen.queryByTestId("card-expanded") !== null && (screen.queryByTestId("card-compact") ?? screen.queryByTestId("card-compact-closing")) !== null;
-    rerender(cardOf(true, false));
-    expect(both()).toBe(false);
-    await finishDrawers();
-    expect(both()).toBe(false);
-    rerender(cardOf(false, false));
-    expect(both()).toBe(false);
-    await finishDrawers();
-    expect(both()).toBe(false);
+  it("tiroir global ouvert, mouvements repliés : la seconde partie reste sous le tiroir global", () => {
+    render(cardOf(false, true));
+    const ids: string[] = [];
+    const walk = (node: unknown) => {
+      const json = node as { props?: { testID?: string }; children?: unknown[] | null };
+      if (typeof json?.props?.testID === "string") ids.push(json.props.testID);
+      for (const child of json?.children ?? []) if (typeof child === "object") walk(child);
+    };
+    walk(screen.toJSON());
+    expect(ids.indexOf("card-row")).toBeLessThan(ids.indexOf("card-region"));
+    expect(ids.indexOf("card-region")).toBeLessThan(ids.indexOf("card-compact-zone"));
   });
 });

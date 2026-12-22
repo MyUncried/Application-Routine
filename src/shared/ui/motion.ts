@@ -21,3 +21,9 @@
 export const MOTION_MOVE_MS = 500;
 export const MOTION_FADE_MS = 600;
 export const MOTION_ZONE_MS = 800;
+/**
+ * Hermann, 22/12/2026 (prompt « Transition unique et fluide de la carte de format », point 5 : « durée courte et cohérente avec les autres
+ * tiroirs (environ 250 à 320 ms) ; mêmes valeurs dans les deux sens ») : passage de la carte de format compacte à la carte dépliée (et
+ * inversement), un seul mouvement continu. Exception explicite à `MOTION_ZONE_MS` pour ce seul mouvement.
+ */
+export const MOTION_MORPH_MS = 300;
