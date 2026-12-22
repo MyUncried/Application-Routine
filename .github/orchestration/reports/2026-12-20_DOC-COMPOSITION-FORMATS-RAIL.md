@@ -28,3 +28,4 @@
 - 22/12/2026 : ordre des zones de la carte (tiroir global au-dessus de la seconde partie compacte) : spec §2.
 - 22/12/2026 : Death by, carte Mouvements exécutés avec « À la suite » : bande des autres modes, carte choisie, récupération sur la même ligne (Figma + spec §3).
 - 22/12/2026 : carte Mouvements exécutés en bande étendue à Tabata, For time (À la suite), Renforcement, Progression, À l'échec ; cadres Intervalle (Death by) et Durée (AMRAP) pleine largeur sur une ligne : Figma + spec §3.
+- 22/12/2026 : Exercice libre, ligne « Pause entre les côtés » ajoutée aux deux tiroirs (omission corrigée) : Figma + spec §4.
