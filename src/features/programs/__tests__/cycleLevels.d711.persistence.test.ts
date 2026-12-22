@@ -185,7 +185,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     await services.levels.createCycleLevels(routineId, clock.toISOString());
     const context = (value: CalendarSetting) => ({ calendar: computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: value }]), today: "2030-08-10", endFixed: false, anchorDate: START });
     const added = addCycle(setting, ["n1", "n2"], names, context(setting));
-    if (added.status === "REFUSED") throw new Error(added.reason);
+    if (added.status !== "OK") throw new Error(added.status);
     const draftVersions = [{ effectiveFrom: START, anchorDate: START, setting: added.setting }];
     expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01"))?.map((start) => start.rank)).toEqual([1, 2, 3]);
     expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01", draftVersions))?.map((start) => start.rank)).toEqual([1, 2, 3, 4]);
@@ -247,7 +247,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     const versionsAfter = await services.programRepository.calendarVersions(program.id);
     const currentAfter = versionsAfter[versionsAfter.length - 1]!.setting;
     const readded = addCycle(currentAfter, ["m1", "m2"], names, context(currentAfter));
-    if (readded.status === "REFUSED") throw new Error(readded.reason);
+    if (readded.status !== "OK") throw new Error(readded.status);
     expect((await commit(readded.setting, "2030-12-01")).status).toBe("SAVED");
     const last = await services.repository.load(routineId);
     expect(last.levels.map((level) => level.id)).toEqual(before.levels.map((level) => level.id));

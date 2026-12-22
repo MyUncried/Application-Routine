@@ -60,3 +60,13 @@ Les recettes des trois rapports :
 ## Commit final et état Git
 
 Indiqués dans le message de livraison.
+
+## Complément du 22/12/2026 — lot 6 et D-702 (ordre et durée des repos)
+
+- Cause de l'erreur iPhone « Database version 73 is newer than supported version 72 » : l'iPhone avait déjà chargé le lot 6
+  (`programmes/lot-6-repetition-jours-20261221`, migration 073) ; la recette, partie de lot-5, s'arrêtait à 72. Une base ne redescend pas.
+- Fusion `--no-ff` de `origin/programmes/lot-6-repetition-jours-20261221` puis de `programmes/repos-ordre-duree-d702-20261222` (acaf3a4cb).
+- Conflit dans `cycleLevels.d711.persistence.test.ts` : garde de D-703 (`status !== "OK"`, nouveau statut CHOOSE) conservée avec les
+  vérifications ajoutées par le lot 6 ; deux gardes du lot 6 alignées sur la même forme (test seulement, aucun code applicatif).
+- Vérifications : `tsc --noEmit` 0 ; eslint (fichiers touchés) 0 ; jest ciblé (test fusionné, modale Repos D-702 et D-711) 20/20.
+- Metro : même tâche, même adresse de tunnel, bundle iOS reconstruit.
