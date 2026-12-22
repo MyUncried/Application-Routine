@@ -38,7 +38,7 @@ Steppers : cercles gris argent, signes − et + agrandis et écartés, valeur 18
 | Renforcement | Nombre de séries* · Objectifs* | Mouvements exécutés · Récupération entre les mouvements |
 | À l'échec | Nombre de séries* · Pause entre les séries* | Mouvements exécutés · Récupération entre les mouvements |
 | For time, AMRAP, EMOM | paramètres existants (nombre de tours, temps limite saisi au clavier avec « Aucun », Mouvements exécutés) dans le même gabarit | |
-| AMRAP | Durée (imposée, saisie au clavier, même position que le Temps limite du For time) ; pas de nombre de tours : la case de gauche reste libre | Mouvements exécutés · Récupération entre les mouvements |
+| AMRAP | Durée (imposée, saisie au clavier), cadre pleine largeur sur une ligne (libellé à gauche, stepper à droite) comme l'Intervalle du Death by ; pas de nombre de tours | Mouvements exécutés · Récupération entre les mouvements |
 
 **Carte « Mouvements exécutés »** (Hermann, 22/12/2026) : pleine largeur ; libellé au-dessus, aligné à gauche ; **une colonne par option**, côte à côte (deux, ou trois au Death by), l'option choisie à droite, chaque colonne avec un pictogramme de l'ordre d'exécution au-dessus du libellé (En alternance : A B A B ; À la suite : A A B B ; Dans chaque intervalle : deux colonnes A sur B). « Récupération entre les mouvements » n'a plus de cadre propre : sa ligne (libellé et valeur) apparaît dans la même carte, sous les options, seulement quand « À la suite » est choisi. Le Death by perd ainsi son cadre de récupération de la ligne 1 (case libre).
 
