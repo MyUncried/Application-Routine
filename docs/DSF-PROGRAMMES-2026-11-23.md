@@ -76,3 +76,9 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque 
 - Allonger ou ajouter une phase : « Raccourcir <phase suivante> » ou « Avancer le début du programme ». Raccourcir une phase : « Allonger <phase suivante> » (précédente pour la dernière) ou « Retarder le début du programme ». Supprimer : « Allonger <précédente> », « Allonger <suivante> » ou « Retarder le début du programme ».
 - Le début ne bouge que si le programme n'a pas commencé (début futur, aucune séance réalisée) ; en hebdomadaire, par semaines entières.
 - Un seul choix possible : appliqué sans feuille ; aucun : alerte « La date de fin est fixe. Désactivez « Date de fin fixe » pour allonger le programme. »
+
+## Complément — modale Repos (22/12/2026, D-702)
+
+- Photo en tête (« Repos » en blanc, croix et coche existantes sur la photo), format de la carte de création.
+- Ordre des lignes : Placement, Durée du repos, Fréquence, Premier repos, Dernier repos.
+- Repos inséré : durée en multiples de la période ; fréquence = écart en périodes, sans choix début / fin de semaine. Repos intégré : durée en jours, inférieure à la période.
