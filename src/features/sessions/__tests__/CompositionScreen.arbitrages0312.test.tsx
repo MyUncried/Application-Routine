@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet } from "react-native";
 
@@ -304,10 +304,12 @@ describe("D-642 — formats dépliés en place (Hermann, 03/12/2026 : « Non fai
     expect(screen.queryByTestId("format-context-band", hidden)).toBeNull();
     expect(screen.queryByTestId("format-save", hidden)).toBeNull();
     expect(screen.queryByTestId("format-timeline", hidden)).toBeNull();
+    // Spec §2 (22/12/2026, transition de pliage) : le repli attend la mesure de la seconde partie compacte (délai de secours sous Jest,
+    // sans mesure), puis la zone dépliée est retirée à la fin du mouvement.
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
     });
-    expect(screen.queryByTestId("format-inline", hidden)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("format-inline", hidden)).toBeNull(), { timeout: 10000 });
   });
 
   it("une valeur saisie dans le tableau est appliquée au Circuit (réédition existante) ; le Circuit composé à la main n'est pas touché", async () => {

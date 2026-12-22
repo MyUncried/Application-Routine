@@ -98,6 +98,35 @@
 - `src/features/sessions/__tests__/CompositionScreen.formatsRail0720.test.tsx`
 - ce rapport
 
+## Reprise du 22/12 au soir — analyse étape par étape
+
+Retour de Hermann : « Plusieurs problèmes difficiles à tous décrire. Regarde l'animation, fais l'analyse de chaque étape et vérifie déjà chaque problème spécifique à chaque étape, avant de corriger. »
+
+Aucune vidéo n'a été reçue : rien dans la conversation, dans le cahier (dernière pièce jointe du 11/12) ni sur le disque. L'analyse a donc été faite sur le code, étape par étape, dans chaque sens. Chaque problème a été vérifié (calcul ou lecture du code) avant correction.
+
+| Étape | Problème | Vérification | Statut |
+|---|---|---|---|
+| Appui (avant la mesure) | Aucun : la zone dépliée est montée hors du flux, hauteur 0 ; la seconde partie garde sa hauteur. | Lecture du code | — |
+| Dépliage, premier tiers | Les photos s'effacent en **~33 ms**, au lieu du premier tiers des 300 ms : le fondu suivait la *position* (courbe de sortie : 1/3 du chemin atteint à 33 ms), pas le *temps*. La liste commence à apparaître à 27 ms. | Calcul de la courbe (0, 0, 0,2, 1) : 0,304 à 30 ms, 0,5 à 60 ms | **Démontré**, corrigé |
+| Repliement | Fondus dissymétriques par rapport au dépliage (la liste disparaît à 110 ms, les photos apparaissent à partir de 75 ms) : « mêmes valeurs dans les deux sens » non respecté. | Même calcul | **Démontré**, corrigé |
+| Fin du dépliage | La zone dépliée retombe à **0 pendant au moins une image** : le fil UI libérait la hauteur avant que React remette le contenu dans le flux (contenu encore en position absolue). Le contenu du dessous remonte puis redescend. | Lecture de l'ordre `moving.set(0)` (fil UI), puis `setState` (React) | **Démontré**, corrigé |
+| Fin du dépliage | Les **photos ressurgissent sous la liste** pendant une ou deux images : la seconde partie, encore montée, reprenait sa hauteur libre avant d'être démontée. | Même lecture | **Démontré**, corrigé |
+| Fin du repliement | Les **photos disparaissent une image** : hauteur libre avec un contenu encore hors du flux, donc hauteur 0. | Même lecture | **Démontré**, corrigé |
+| Repliement (introduit puis corrigé pendant la reprise) | Les mouvements s'effaçaient d'un coup dans la zone qui se replie. | Lecture du code | Corrigé avant livraison |
+| Tiroir global, mouvements repliés puis appui | Les photos recouvrent la liste avec 8 px de décalage (marge basse de la zone dépliée) ; aucun saut. | Lecture du code (`inlineRoot` paddingBottom 8) | Non corrigé (non visible a priori) |
+
+Corrections apportées :
+
+- **Avancée linéaire dans le temps.** Chaque zone avance de façon linéaire (`Easing.linear`). Les fondus en dépendent directement : premier tiers et deux derniers tiers, dans les deux sens.
+- **Hauteur.** Elle suit la courbe de sortie appliquée au temps écoulé, dans les deux sens (`zoneFactor`).
+- **Interruption.** L'avancée est recalculée pour garder la hauteur courante (`advanceFor`), et la durée est proportionnelle au chemin restant.
+- **Début et fin de mouvement entièrement sur le fil UI.** La position hors du flux du contenu, le fond et le rail sous le contenu, ainsi que la hauteur au repos (libre si la zone est ouverte, nulle si elle est fermée) sont des styles animés. React ne fait plus que monter et démonter les zones, déjà invisibles et sans hauteur.
+- **Tests.**
+  - Valeurs partagées persistantes dans le simulacre de Reanimated de `FormatCard.d713.test.tsx` : le simulacre livré les recréait à chaque rendu.
+  - Nouveaux tests : même courbe dans les deux sens, fondus répartis sur le temps, reprise sans saut.
+- **Résultats.** Carte de format 27/27, composition 11/11, `tsc` propre.
+- **iPhone.** Rien n'a encore été vu sur l'appareil.
+
 ## Commit final et état Git
 
 - Commit de code : `f0275a667` (branche de mission, poussé), fusionné dans `integration/fortime-programmes-20261211` par `3a58f877e` (poussé ; Metro 8081 en rechargement automatique).
