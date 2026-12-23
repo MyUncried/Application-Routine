@@ -8,6 +8,12 @@ Statut : dessiné dans Figma le 23/12/2026 ; non développé, en attente de vali
 
 > mettre la pastille de la catégorie à gauche pas à droite
 
+Puis, le même jour, en réponse à trois questions (1. étiquette de la grille en bas à gauche de la photo ? 2. plusieurs catégories à la fois dans la ligne des catégories, comme dans le panneau Filtrer ? 3. « Tous » déplie-t-il aussi les piles ?) :
+
+> 1. En bas à gauche
+> 2. Non, on ne change pas les règles qui existent
+> 3. Non
+
 Image jointe : « Vue grille — exploration visuelle » (deux colonnes) et « Vue liste compacte — sélection rapide ».
 
 ## Lecture
@@ -16,19 +22,19 @@ Image jointe : « Vue grille — exploration visuelle » (deux colonnes) et « V
 - Première ligne : recherche avec le nombre de mouvements, filtre, bascule liste / grille.
 - Deuxième ligne : catégories à défilement horizontal, « Tous (N) » en premier.
 - Liste : carte de 72, photo de 54, nom, « Catégorie • zones », niveau, chevron ; pastille de couleur en bas à gauche de la photo. La description n'y figure plus.
-- Grille : deux colonnes, photo sur toute la largeur, étiquette de catégorie en haut à gauche, nom, zones. [Quatre colonnes, 16/11/2026 — à remplacer dans CE-MVT-03 au développement.]
+- Grille : deux colonnes, photo sur toute la largeur, étiquette de catégorie en bas à gauche de la photo [en haut à gauche — remplacé le même jour], nom, zones. [Quatre colonnes, 16/11/2026 — à remplacer dans CE-MVT-03 au développement.]
 
 ## Interprétations, à confirmer par Hermann
 
 - Tri, absent de l'image : au bout de la ligne des catégories.
-- « 2 familles · 7 mouvements » devient « Familles (N) » et « Tous (N) » dans la ligne des catégories. Aujourd'hui, toucher « mouvements » déplie aussi les piles : à trancher pour « Tous ».
+- « 2 familles · 7 mouvements » devient « Familles (N) » et « Tous (N) » dans la ligne des catégories. Aujourd'hui, toucher « mouvements » déplie aussi les piles : [tranché le même jour : « Tous » ne déplie pas les piles].
 - Chevron vers le bas sur une pile repliée (l'appui la déploie), vers la droite sur une carte qui ouvre sa fiche.
 - Bleu, bouton flottant, barre du bas et ordre liste puis grille de la bascule : ceux de KODJO, pas ceux de l'image.
-- Sens d'une pastille de catégorie : même filtre que le panneau Filtrer. Une ou plusieurs à la fois : À CLARIFIER.
+- Sens d'une pastille de catégorie : même filtre que le panneau Filtrer. [Tranché le même jour : une seule à la fois dans la ligne des catégories.] Le panneau Filtrer garde ses règles, choix multiple compris (lecture de « on ne change pas les règles qui existent »).
 
 ## À CLARIFIER
 
-- Étiquette de la grille en haut à gauche : elle peut cacher la tête d'une personne debout.
+- Panneau Filtrer avec plusieurs catégories choisies : pastilles à montrer actives dans la ligne des catégories.
 - Écrans voisins du catalogue (filtres, actions glissées, déplacement, archivés, fiche créée, pile déployée en grille) : non redessinés.
 
 ## Contrôle code / documentation

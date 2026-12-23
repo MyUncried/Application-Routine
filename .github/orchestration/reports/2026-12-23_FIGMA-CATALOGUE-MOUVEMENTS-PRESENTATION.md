@@ -15,7 +15,7 @@
 
 - Contenu d'exemple changé pour correspondre aux photos : 9 mouvements dont deux familles ; « Fentes avant » remplacé par « Étirement quadriceps » ; Pompes, Planche et Burpees remplacés par Balasana et Bhujangasana.
 - Photos d'exemple extraites de l'image fournie, donc peu nettes, et photos déjà présentes dans le fichier. L'étiquette incrustée à droite a été effacée par retouche du mur.
-- L'étiquette en haut à gauche couvre la tête de la personne debout sur « Squats sautés ».
+- L'étiquette en haut à gauche couvrait la tête de la personne debout sur « Squats sautés ». Corrigé le même jour (Hermann : « En bas à gauche ») dans le composant `15780:31060` ; les six cartes de la grille suivent.
 
 ## Preuves, tests, limites
 
