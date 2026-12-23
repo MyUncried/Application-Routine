@@ -1061,14 +1061,14 @@ describe("Calendrier Semaine", () => {
       return { ...data, routines: data.routines.map((item) => ({ ...item, programId: "p" })) };
     });
     const programs = {
-      routineLevels: { projectedRanks: async () => new Map([[`${MONDAY}T08:00`, 2]]), projectedAssignments: async () => null },
+      routineLevels: { projectedRanks: async () => new Map([[`${MONDAY}T08:00`, 2]]), summary: async () => ({ count: 3, activeRank: 1, nature: null }), projectedAssignments: async () => null },
       today: () => MONDAY,
       cardPrograms: async () => new Map([["p", { name: "Prépa Hyrox", startDate: MONDAY, endDate: addDays(MONDAY, 60), phases: [{ name: "Intensité", start: MONDAY, days: 14 }] }]]),
     } as unknown as ProgramService;
     await renderCalendar("agenda", programs);
     const id = card(routine.id, MONDAY);
-    await waitFor(() => expect(screen.getByTestId(`${id}-footer-mention`).props.children).toBe(" · Palier 2"));
-    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox · Phase Intensité");
+    await waitFor(() => expect(screen.getByTestId(`${id}-footer-mention`).props.children).toBe(" · Palier 2/3"));
+    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox › Intensité");
     spy.mockRestore();
   });
 
@@ -1129,7 +1129,7 @@ describe("Calendrier Semaine", () => {
     } as unknown as ProgramService;
     await renderCalendar("agenda", programs);
     const id = card(routine.id, MONDAY);
-    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox · Phase Intensité");
+    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox › Intensité");
     expect(screen.queryByTestId(`${id}-footer-mention`)).toBeNull();
     linked = [{ executionId: "x", routineId: routine.id, occurrenceKey: `${MONDAY}T08:00`, rank: 1, startedAt: new Date(2030, 7, 3, 10, 42).toISOString(), businessStatus: "COMPLETED" }];
     await act(async () => {
@@ -1139,8 +1139,8 @@ describe("Calendrier Semaine", () => {
     expect(timeOf(`${id}-time`)).toBe("8h00*");
     expect(StyleSheet.flatten(screen.getByTestId(`${id}-photo`).props.style)).toMatchObject({ opacity: 0.5 });
     // Deuxième ligne, sans l'heure ; la phase reste en bas de carte.
-    expect(String(screen.getByTestId(`${id}-done`).props.children)).toMatch(/^ · Faite le 3 août( 2030)?$/);
-    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox · Phase Intensité");
+    expect(String(screen.getByTestId(`${id}-date`).props.children)).toMatch(/^ · Faite le 3 août( 2030)?$/);
+    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox › Intensité");
     expect(screen.queryByTestId(`${id}-footer-mention`)).toBeNull();
   });
 });

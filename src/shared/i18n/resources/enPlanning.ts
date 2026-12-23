@@ -66,12 +66,8 @@ export const planning: Widen<typeof frPlanning> = {
     emptyWeek: "No workouts scheduled this week.",
     emptyHistoryWeek: "No workouts done this week.",
     footer: {
-      planned: "Planned for {date} at {time}",
-      plannedParcours: "Planned for {date} at {time}",
-      plannedShort: "Planned {date}",
-      plannedParcoursShort: "Planned {date}",
+      planned: "Planned for {date}",
       done: "Done on {date}",
-      phase: "{name} phase",
     },
     dayPrefix: { late: "To catch up", yesterday: "Yesterday", today: "Today", tomorrow: "Tomorrow" },
     weekOf: "Week {start} – {month} {end}",

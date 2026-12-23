@@ -5,7 +5,7 @@ import path from "node:path";
 import { StyleSheet } from "react-native";
 
 import { AGENDA_ICON_PRESSED_SCALE, AGENDA_ICON_SIZE, AGENDA_ICON_TOUCH, AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
-import { AgendaCardFooter, RoutineAgendaCard, type AgendaStatus } from "@/features/planning/RoutineAgendaCard";
+import { RoutineAgendaCard, type AgendaStatus } from "@/features/planning/RoutineAgendaCard";
 import { colors } from "@/shared/ui/tokens";
 
 /**
@@ -57,15 +57,6 @@ describe("carte du 23/12/2026 — lignes et position de l'icône", () => {
     // Centre de l'icône à 44,5 : 12,5 sous le milieu de la photo de 64.
     const zone = StyleSheet.flatten(screen.getByTestId("card-action-zone").props.style);
     expect(Number(zone.paddingTop) + AGENDA_ICON_TOUCH / 2).toBe(44.5);
-  });
-});
-
-describe("bas de carte trop long", () => {
-  it("date abrégée, jamais supprimée", () => {
-    render(<AgendaCardFooter footer={{ program: "Prépa Hyrox", mention: "Palier 2 · Prévue le jeu. 24 déc. à 8h00", shortMention: "Palier 2 · Prévue 24 déc." }} testID="f" />);
-    fireEvent(screen.getByTestId("f"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 15 } } });
-    fireEvent(screen.getByTestId("f-measure", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 260, height: 15 } } });
-    expect(screen.getByTestId("f-mention").props.children).toBe(" · Palier 2 · Prévue 24 déc.");
   });
 });
 
