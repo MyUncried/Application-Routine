@@ -52,3 +52,6 @@ Demande de Hermann (verbatim) : « Reprend la présentation de la navigation sem
 - Conservés, absents ou différents dans la proposition initiale : bouton « Aujourd'hui », entonnoir, fond lilas de la zone de contexte.
 - Diverge de D-538 / D-555 (rangée et ligne du mois) : proposition, aucun document normatif modifié. À clarifier : saut de mois en mois ; extension éventuelle au Plan.
 - Preuve : captures Figma relues. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — points des jours
+Demande de Hermann (verbatim) : « ReMets les points sous les jours de la semaine ». Points remis sur les deux écrans, un par séance ; remplace « points des jours retirés » ci-dessus. Couleur de l'état de la séance : proposition, à clarifier. Aucun test applicatif applicable.
