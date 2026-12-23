@@ -8,13 +8,15 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
 import { EMPTY_MOVEMENT_FILTERS } from "@/features/activities/movementCatalogueView";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
+import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { colors } from "@/shared/ui/tokens";
 
 /**
  * D-510 et D-508 (Hermann, 06/11/2026) — catalogue des mouvements :
- * - badge « New » (états Non / Oui / Dans la pile), description raccourcie, accessibilité, aucun badge en sélection ;
+ * - badge « New » (états Non / Oui / Dans la pile), repères raccourcis, accessibilité, aucun badge en sélection ;
  * - défilement vers la fiche créée (ou sa pile repliée, sans la déployer), sans forcer une fiche exclue par les filtres ;
  * - carte Mouvement de 72 et feuilles de pile (fond blanc, liseré à 50 %, même ombre).
  * Le rendu (onglet, arrondis, découpe) et VoiceOver se jugent sur iPhone ; ici, la structure et les valeurs.
@@ -26,7 +28,7 @@ const NOW = "2026-11-06T09:00:00.000Z";
 let database: NodeSqliteDatabase;
 let sequence = 0;
 const movements = () => new SqliteMovementRepository(database, () => `grp-${++sequence}`, () => NOW);
-const service = () => new ActivityDefinitionService(undefined, undefined, undefined, undefined, movements());
+const service = () => new ActivityDefinitionService(new SqliteCategoryRepository(database), new SqliteBodyZoneRepository(database), undefined, undefined, movements());
 
 const movement = (id: string, name: string, description: string | null = null): Movement => ({
   id,
@@ -104,7 +106,7 @@ const press = async (testID: string) => {
 const badgeLabel = (id: string) => screen.getByTestId(`movement-card-badge-label-${id}`).props.children as string;
 
 describe("D-510 : badge « New » — états Non / Oui / Dans la pile", () => {
-  it("fiche nouvelle : onglet « New » de 55 au coin bas droit, Inter Medium 12 blanc, sans majuscules forcées ; description raccourcie ; annoncée", async () => {
+  it("fiche nouvelle : onglet « New » de 55 au coin bas droit, Inter Medium 12 blanc, sans majuscules forcées ; repères raccourcis ; annoncée", async () => {
     await seedThree();
     await renderList({ newMovementIds: new Set(["gainage"]) });
     expect(StyleSheet.flatten(screen.getByTestId("movement-card-new-gainage").props.style)).toMatchObject({
@@ -118,17 +120,17 @@ describe("D-510 : badge « New » — états Non / Oui / Dans la pile", () => {
     const labelStyle = StyleSheet.flatten(screen.getByTestId("movement-card-badge-label-gainage").props.style);
     expect(labelStyle).toMatchObject({ color: colors.background, fontFamily: "Inter_500Medium", fontSize: 12 });
     expect(labelStyle.textTransform).toBeUndefined();
-    // 8 d'écart avec le corps de l'onglet : 55 depuis le bord extérieur, moins 4 de bord et de marge.
-    expect(StyleSheet.flatten(screen.getByTestId("movement-card-step-gainage-1").props.style).marginRight).toBe(51);
+    // 8 d'écart avec l'onglet : 55 + 8 depuis le bord extérieur, moins les 38 de l'emplacement du chevron.
+    expect(StyleSheet.flatten(screen.getByTestId("movement-card-details-gainage").props.style).marginRight).toBe(25);
     expect(screen.getByLabelText("Gainage, nouveau")).toBeTruthy();
     expect(screen.queryByTestId("movement-card-new-fentes")).toBeNull();
   });
 
-  it("badge absent : la description garde toute sa largeur", async () => {
+  it("badge absent : « Catégorie • zones » garde toute sa largeur", async () => {
     await seedThree();
     await renderList({ newMovementIds: new Set() });
     expect(screen.queryByTestId("movement-card-new-gainage")).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId("movement-card-step-gainage-1").props.style).marginRight).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByTestId("movement-card-details-gainage").props.style).marginRight).toBeUndefined();
   });
 
   it("pile repliée dont un niveau caché est nouveau : « New ↓ » (69) sur la tête, « contient un niveau nouveau » ; dépliée : « New » sur la fiche nouvelle seulement", async () => {
@@ -215,21 +217,20 @@ describe("D-510, règles 7 et 8 : défilement vers la fiche créée", () => {
 });
 
 describe("D-508 : carte Mouvement et feuilles de pile", () => {
-  it("carte de 72, fond blanc, liseré à 50 %, photo à 4 du bord et rayon 8, Niveau noir aligné sur le nom", async () => {
+  it("carte de 72, fond blanc, liseré à 50 % ; depuis le 23/12/2026, photo à 9 du bord et Niveau bleu, aligné sur le nom", async () => {
     await seedPile();
     await renderList();
     await press("movement-card-squat-card");
     expect(StyleSheet.flatten(screen.getByTestId("movement-card-surface-assist").props.style)).toMatchObject({
       height: 72,
-      padding: 3.5,
+      padding: 8.5,
       borderWidth: 0.5,
       borderColor: "rgba(204, 209, 224, 0.5)",
       backgroundColor: colors.background,
     });
-    expect(StyleSheet.flatten(screen.getByTestId("movement-card-level-assist").props.style).color).toBe(colors.textPrimary);
+    expect(StyleSheet.flatten(screen.getByTestId("movement-card-level-assist").props.style).color).toBe(colors.primary);
     expect(StyleSheet.flatten(screen.getByTestId("movement-card-title-assist").props.style)).toMatchObject({
       alignItems: "baseline",
-      marginRight: 8,
     });
   });
 

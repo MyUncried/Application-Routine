@@ -85,7 +85,7 @@ export function MovementFilterSheet({
   /** Demande de Hermann du 04/11/2026 : contenu d'une feuille native iOS (`FilterSheetFrame`, `native`). */
   readonly native?: { readonly onNeededHeight?: (height: number) => void };
   readonly filters: MovementCatalogueFilters;
-  readonly onApply: (filters: MovementCatalogueFilters, labels: readonly string[]) => void;
+  readonly onApply: (filters: MovementCatalogueFilters, labels: readonly string[], otherLabels: readonly string[]) => void;
   readonly onClose: () => void;
 }) {
   const referentials = useReferentialService();
@@ -129,7 +129,7 @@ export function MovementFilterSheet({
       closeLabel={t.close}
       applyLabel={t.apply}
       onClose={onClose}
-      onApply={() => onApply(draft, selectedLabels(draft, categories, bodyZones))}
+      onApply={() => onApply(draft, selectedLabels(draft, categories, bodyZones), selectedLabels(draft, [], bodyZones))}
       testIDPrefix="movement-filter"
       {...(docked === undefined ? {} : { docked })}
       {...(native === undefined ? {} : { native })}

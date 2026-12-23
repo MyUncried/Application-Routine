@@ -143,6 +143,7 @@ export function CatalogueSearchField({
   accessibilityLabel,
   clearLabel,
   width,
+  appearance = "STANDARD",
   testID,
 }: {
   readonly value: string;
@@ -167,9 +168,12 @@ export function CatalogueSearchField({
    * des commandes (`gap` de la rangée), sans descendre sous `fillFrom` (107 de la spécification §2).
    */
   readonly width?: number | { readonly fillFrom: number };
+  /** `ROUNDED` : catalogue des Mouvements (Hermann, 23/12/2026) — champ flexible blanc, rayon 17, loupe, texte de 13. */
+  readonly appearance?: "STANDARD" | "ROUNDED";
   readonly testID: string;
 }) {
   const context = width !== undefined;
+  const rounded = appearance === "ROUNDED";
   const targetStyle =
     width === undefined
       ? styles.searchTarget
@@ -180,7 +184,8 @@ export function CatalogueSearchField({
           [styles.searchContextTarget, styles.searchContextFill];
   return (
     <View style={targetStyle} testID={`${testID}-field`}>
-      <View style={context ? styles.searchContext : styles.search}>
+      <View style={context ? styles.searchContext : [styles.search, rounded ? styles.searchRounded : null]}>
+        {rounded ? <SearchGlyph /> : null}
         {context ? (
           // D-503 : dessin du champ (34 pt), centré dans la cible de 44 portée par la saisie elle-même.
           <View pointerEvents="none" style={styles.searchContextSurface} testID={`${testID}-surface`} />
@@ -189,11 +194,11 @@ export function CatalogueSearchField({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={colors.movementCardDescription}
+          placeholderTextColor={rounded ? colors.textSecondary : colors.movementCardDescription}
           accessibilityLabel={accessibilityLabel}
           autoCorrect={false}
           returnKeyType="search"
-          style={[styles.searchInput, context ? styles.searchContextInput : null]}
+          style={[styles.searchInput, context ? styles.searchContextInput : null, rounded ? styles.searchRoundedInput : null]}
           testID={testID}
         />
         {value.length > 0 ? (
@@ -210,6 +215,16 @@ export function CatalogueSearchField({
           </FadePressable>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/** Loupe de 16, tracée en vues comme les autres pictogrammes des commandes (apparition immédiate). */
+function SearchGlyph() {
+  return (
+    <View style={styles.searchGlyph} pointerEvents="none" accessible={false}>
+      <View style={styles.searchLens} />
+      <View style={styles.searchHandle} />
     </View>
   );
 }
@@ -383,6 +398,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 12,
     backgroundColor: colors.searchFieldSurface,
+  },
+  searchRounded: {
+    borderRadius: COMMAND.radius,
+    borderWidth: 1,
+    borderColor: "rgba(204, 209, 224, 0.5)",
+    backgroundColor: colors.background,
+  },
+  // Saisie sur toute la cible de 44, le dessin restant à 34.
+  searchRoundedInput: {
+    ...type.parametersText,
+    lineHeight: undefined,
+    height: COMMAND.touchTarget,
+    marginVertical: -SLOP,
+    paddingLeft: spacing[8],
+  },
+  searchGlyph: { width: 16, height: 16, marginLeft: 13 },
+  searchLens: { position: "absolute", left: 1, top: 1, width: 11, height: 11, borderRadius: 5.5, borderWidth: 1.5, borderColor: colors.textSecondary },
+  searchHandle: {
+    position: "absolute",
+    left: 9.5,
+    top: 12,
+    width: 6,
+    height: 1.5,
+    borderRadius: 0.75,
+    backgroundColor: colors.textSecondary,
+    transform: [{ rotate: "45deg" }],
   },
   // PRE-9 CAT.1 (Figma `Champ — Rechercher`, `10457:23120`) : rayon 12, dégradé vertical `#F3F4F9` →
   // transparent ; réductible (jamais au-delà de la largeur de référence). D-503 : dessin de 34 dans la

@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo, FlatList, StyleSheet } from "react-native";
+import { AccessibilityInfo, Dimensions, FlatList, StyleSheet } from "react-native";
 
 import type { Movement } from "@/domain/activities/Movement";
 import { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
-import { MOVEMENT_GRID, MovementCatalogueGrid } from "@/features/activities/MovementCatalogueGrid";
+import { MOVEMENT_GRID, MovementCatalogueGrid, movementGridCardWidth } from "@/features/activities/MovementCatalogueGrid";
 import { EMPTY_MOVEMENT_FILTERS } from "@/features/activities/movementCatalogueView";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
+import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { colors } from "@/shared/ui/tokens";
 
 /**
- * Grille du catalogue des Mouvements à quatre colonnes — décisions de Hermann du 16/11/2026 (ch07, « Catalogue des
- * Mouvements — grille à quatre colonnes » ; ch13, CE-MVT-03 ; Figma `12530:27177`) : dimensions, nom sans niveau ni
- * description, feuille unique de la pile repliée, pile déployée dans le flux, badge « New » réduit à 62 %. Le rendu se
+ * Grille du catalogue des Mouvements à deux colonnes — nouvelle présentation de Hermann du 23/12/2026 (ch07 et ch13,
+ * CE-MVT-03 ; Figma `12530:27177`, carte `15780:31060`) [quatre colonnes, 16/11/2026 — remplacées] : dimensions, étiquette
+ * de catégorie, nom et zones sans niveau ni description, feuille unique de la pile repliée, pile déployée dans le flux, badge « New » réduit à 62 %. Le rendu se
  * juge sur iPhone (Hermann) ; ici, la structure et les valeurs.
  */
 
@@ -25,7 +27,10 @@ const NOW = "2026-11-16T09:00:00.000Z";
 let database: NodeSqliteDatabase;
 let sequence = 0;
 const movements = () => new SqliteMovementRepository(database, () => `grp-${++sequence}`, () => NOW);
-const service = () => new ActivityDefinitionService(undefined, undefined, undefined, undefined, movements());
+const service = () =>
+  new ActivityDefinitionService(new SqliteCategoryRepository(database), new SqliteBodyZoneRepository(database), undefined, undefined, movements());
+/** Largeur d'une carte dans la fenêtre du test. */
+const WIDTH = movementGridCardWidth(Dimensions.get("window").width);
 
 const movement = (id: string, name: string): Movement => ({
   id,
@@ -86,33 +91,46 @@ const press = async (testID: string) => {
   await settle();
 };
 
-describe("Grille à quatre colonnes — dimensions (CE-MVT-03, Carte)", () => {
-  it("quatre colonnes séparées de 8, rangées séparées de 10 ; carte 86,5 × 112, photo de 70 ; 4 × 86,5 + 3 × 8 + 2 × 16 = 402", async () => {
+describe("Grille à deux colonnes — dimensions (CE-MVT-03, Carte)", () => {
+  it("deux colonnes séparées de 12, rangées séparées de 16 ; carte de 179 sur 402, photo de 115 sur toute la largeur", async () => {
     await seed();
     await renderGrid();
     const list = screen.UNSAFE_getByType(FlatList);
-    expect(list.props.numColumns).toBe(4);
-    expect(StyleSheet.flatten(list.props.columnWrapperStyle)).toMatchObject({ gap: 8 });
+    expect(list.props.numColumns).toBe(2);
+    expect(StyleSheet.flatten(list.props.columnWrapperStyle)).toMatchObject({ gap: 12 });
     expect(StyleSheet.flatten(list.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 16 });
-    expect(4 * MOVEMENT_GRID.cardWidth + 3 * MOVEMENT_GRID.columnGap + 2 * 16).toBe(402);
-    // La case porte l'écart de 10 sous sa carte.
-    expect(style("movement-grid-cell-fentes")).toMatchObject({ width: 86.5, height: 112 + 10 });
-    expect(style("movement-grid-surface-fentes")).toMatchObject({ width: 86.5, height: 112, borderRadius: 12, backgroundColor: colors.background });
-    expect(style("movement-grid-photo-fentes")).toMatchObject({ width: 86.5, height: 70 });
+    expect(movementGridCardWidth(402)).toBe(179);
+    // La case porte l'écart de 16 sous sa carte ; sa hauteur suit la rangée (nom sur une ou deux lignes).
+    expect(style("movement-grid-cell-fentes")).toMatchObject({ width: WIDTH, paddingBottom: MOVEMENT_GRID.rowGap });
+    expect(style("movement-grid-surface-fentes")).toMatchObject({ flexGrow: 1, minHeight: 177, borderRadius: 12, backgroundColor: colors.background });
+    expect(style("movement-grid-photo-fentes")).toMatchObject({ width: "100%", height: 115 });
   });
 
-  it("nom en 10,5 Regular sur deux lignes au plus ; ni pastille de niveau, ni description", async () => {
+  it("étiquette de la catégorie en bas à gauche de la photo ; nom Semi Bold 15 sur deux lignes au plus ; zones ; ni niveau, ni description", async () => {
     await seed();
     await renderGrid();
     const name = screen.getByTestId("movement-grid-name-gainage");
     expect(name.props.numberOfLines).toBe(2);
     expect(name.props.children).toBe("Gainage sur les genoux");
-    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ fontFamily: "Inter_400Regular", fontSize: 10.5, color: "#14171C", marginTop: 8, marginHorizontal: 6 });
+    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold", fontSize: 15, marginTop: 8, marginHorizontal: 10 });
+    expect(style("movement-grid-category-gainage")).toMatchObject({ position: "absolute", left: 6, bottom: 6, height: 19 });
+    expect(screen.getByTestId("movement-grid-category-gainage")).toHaveTextContent("Cardio");
+    expect(screen.getByTestId("movement-grid-zones-gainage").props).toMatchObject({ children: "Cuisses", numberOfLines: 1 });
     // Pile repliée (tête Squats sautés, niveau 3) et cartes seules : aucun niveau, aucune description.
     expect(screen.queryByText(/Niveau/)).toBeNull();
     expect(screen.queryByText("Première étape")).toBeNull();
-    expect(screen.queryAllByTestId(/^movement-card-level-/)).toHaveLength(0);
-    expect(screen.queryAllByTestId(/^movement-card-step-/)).toHaveLength(0);
+  });
+});
+
+describe("Position sur une fiche nouvelle (D-510, règle 8)", () => {
+  it("la grille se place sur la rangée de la fiche, sous la zone de contexte, puis la cible est rendue", async () => {
+    await seed();
+    const scrollToIndex = jest.spyOn(FlatList.prototype, "scrollToIndex").mockImplementation(() => undefined);
+    const onScrollTargetHandled = jest.fn();
+    // Fentes avant, Gainage sur les genoux / pile Squats sautés : la pile est sur la deuxième rangée.
+    await renderGrid({ scrollTarget: "assist", onScrollTargetHandled, topInset: 31 });
+    expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, viewOffset: 35, animated: false });
+    expect(onScrollTargetHandled).toHaveBeenCalledWith("assist");
   });
 });
 
@@ -124,7 +142,7 @@ describe("Pile (CE-MVT-03) : une seule feuille repliée ; dépliée dans le flux
     expect(screen.getByTestId("movement-grid-card-jump")).toBeTruthy();
     expect(screen.queryByTestId("movement-grid-card-squat")).toBeNull();
     expect(screen.queryAllByTestId(/^movement-grid-leaf-/)).toHaveLength(1);
-    expect(style("movement-grid-leaf-jump")).toMatchObject({ position: "absolute", top: 4, left: 5, width: 76.5, height: 112 });
+    expect(style("movement-grid-leaf-jump")).toMatchObject({ position: "absolute", top: 4, left: 5, bottom: -4, right: 5 });
     expect(screen.getByTestId("movement-grid-card-jump").props.accessibilityLabel).toBe("Squats sautés, 3 niveaux affichés");
 
     await press("movement-grid-card-jump");
@@ -132,13 +150,13 @@ describe("Pile (CE-MVT-03) : une seule feuille repliée ; dépliée dans le flux
     expect(screen.queryAllByTestId(/^movement-grid-leaf-/)).toHaveLength(0);
     const order = screen.getAllByTestId(/^movement-grid-card-/).map((node) => String(node.props.testID).replace("movement-grid-card-", ""));
     expect(order.slice(order.indexOf("jump"), order.indexOf("jump") + 3)).toEqual(["jump", "squat", "assist"]);
-    // Liseré : sous chaque niveau, prolongé jusqu'au niveau suivant de la même rangée ; centré dans l'écart de 10.
-    expect(style("movement-grid-rail-jump")).toMatchObject({ top: 112 + 3.5, height: 3, borderRadius: 2, backgroundColor: "rgba(5, 8, 229, 0.6)" });
+    // Liseré : sous chaque niveau, prolongé jusqu'au niveau suivant de la même rangée ; centré dans l'écart de 16.
+    expect(style("movement-grid-rail-jump")).toMatchObject({ bottom: 6.5, height: 3, borderRadius: 2, backgroundColor: "rgba(5, 8, 229, 0.6)" });
     const rails = ["jump", "squat", "assist"].map((id) => style(`movement-grid-rail-${id}`).width);
     const firstIndex = order.indexOf("jump");
     rails.forEach((width, rank) => {
-      const column = (firstIndex + rank) % 4;
-      expect(width).toBe(rank < 2 && column < 3 ? 86.5 + 8 : 86.5);
+      const column = (firstIndex + rank) % 2;
+      expect(width).toBe(rank < 2 && column < 1 ? WIDTH + 12 : WIDTH);
     });
     expect(screen.queryByTestId("movement-grid-rail-fentes")).toBeNull();
 

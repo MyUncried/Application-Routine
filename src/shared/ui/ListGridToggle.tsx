@@ -15,25 +15,36 @@ export function ListGridToggle({
   onChange,
   listLabel,
   gridLabel,
+  size = "STANDARD",
   testID,
 }: {
   readonly value: ListGridView;
   readonly onChange: (view: ListGridView) => void;
   readonly listLabel: string;
   readonly gridLabel: string;
+  /** `LARGE` : 70 × 30, zone de contexte du catalogue des Mouvements (Hermann, 23/12/2026) ; mêmes pictogrammes, recentrés. */
+  readonly size?: "STANDARD" | "LARGE";
   readonly testID: string;
 }) {
+  const large = size === "LARGE";
+  const { width, height } = large ? LIST_GRID_TOGGLE_LARGE_SIZE : LIST_GRID_TOGGLE_SIZE;
+  const half = width / 2;
+  const halfSize = { width: half, height };
+  // Pictogrammes : centrés dans leur moitié, comme au format standard.
+  const shiftY = (height - LIST_GRID_TOGGLE_SIZE.height) / 2;
+  const shiftList = (half - LIST_GRID_TOGGLE_SIZE.width / 2) / 2;
+  const shiftGrid = 3 * shiftList;
   const grid = value === "GRID";
   const listColor = grid ? colors.primary : colors.background;
   const gridColor = grid ? colors.background : colors.primary;
   return (
-    <View style={styles.frame} accessibilityRole="tablist" testID={testID}>
-      <View pointerEvents="none" style={[styles.active, grid ? styles.activeGrid : styles.activeList]} testID={`${testID}-active-${grid ? "grid" : "list"}`} />
+    <View style={[styles.frame, { width, height, borderRadius: height / 2 }]} accessibilityRole="tablist" testID={testID}>
+      <View pointerEvents="none" style={[styles.active, halfSize, { left: (grid ? half : 0) - BORDER }]} testID={`${testID}-active-${grid ? "grid" : "list"}`} />
       {LIST_LINES.map((top) => (
-        <View key={`line-${top}`} pointerEvents="none" style={[styles.line, { top, backgroundColor: listColor }]} />
+        <View key={`line-${top}`} pointerEvents="none" style={[styles.line, { top: top + shiftY, left: 7.5 + shiftList, backgroundColor: listColor }]} />
       ))}
       {GRID_SQUARES.map(([left, top]) => (
-        <View key={`square-${left}-${top}`} pointerEvents="none" style={[styles.square, { left, top, backgroundColor: gridColor }]} />
+        <View key={`square-${left}-${top}`} pointerEvents="none" style={[styles.square, { left: left + shiftGrid, top: top + shiftY, backgroundColor: gridColor }]} />
       ))}
       <Pressable
         onPress={() => onChange("LIST")}
@@ -41,7 +52,7 @@ export function ListGridToggle({
         accessibilityLabel={listLabel}
         accessibilityState={{ selected: !grid }}
         hitSlop={HIT_SLOP_LIST}
-        style={[styles.half, styles.halfList]}
+        style={[styles.half, halfSize, { left: -BORDER }]}
         testID={`${testID}-list`}
       />
       <Pressable
@@ -50,7 +61,7 @@ export function ListGridToggle({
         accessibilityLabel={gridLabel}
         accessibilityState={{ selected: grid }}
         hitSlop={HIT_SLOP_GRID}
-        style={[styles.half, styles.halfGrid]}
+        style={[styles.half, halfSize, { left: half - BORDER }]}
         testID={`${testID}-grid`}
       />
     </View>
@@ -58,6 +69,7 @@ export function ListGridToggle({
 }
 
 export const LIST_GRID_TOGGLE_SIZE = { width: 56, height: 24 } as const;
+export const LIST_GRID_TOGGLE_LARGE_SIZE = { width: 70, height: 30 } as const;
 const BORDER = 1.5;
 /** Positions Figma, relatives à l'intérieur du liseré (repère des enfants absolus). */
 const LIST_LINES = [5.5, 9.5, 13.5] as const;
@@ -73,9 +85,6 @@ const HIT_SLOP_GRID = { top: 10, bottom: 10, left: 0, right: 8 };
 
 const styles = StyleSheet.create({
   frame: {
-    width: LIST_GRID_TOGGLE_SIZE.width,
-    height: LIST_GRID_TOGGLE_SIZE.height,
-    borderRadius: 12,
     borderWidth: BORDER,
     borderColor: colors.primary,
     backgroundColor: colors.background,
@@ -84,15 +93,10 @@ const styles = StyleSheet.create({
   active: {
     position: "absolute",
     top: -BORDER,
-    width: 28,
-    height: LIST_GRID_TOGGLE_SIZE.height,
     backgroundColor: colors.primary,
   },
-  activeList: { left: -BORDER },
-  activeGrid: { left: 28 - BORDER },
   line: {
     position: "absolute",
-    left: 7.5,
     width: 10,
     height: 2,
     borderRadius: 1,
@@ -106,9 +110,5 @@ const styles = StyleSheet.create({
   half: {
     position: "absolute",
     top: -BORDER,
-    width: LIST_GRID_TOGGLE_SIZE.width / 2,
-    height: LIST_GRID_TOGGLE_SIZE.height,
   },
-  halfList: { left: -BORDER },
-  halfGrid: { left: 28 - BORDER },
 });

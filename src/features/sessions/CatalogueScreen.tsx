@@ -11,7 +11,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 
 import { MovementCatalogueGrid } from "@/features/activities/MovementCatalogueGrid";
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
-import { MovementCounterToggles } from "@/features/activities/MovementCounterToggles";
+import { MovementCatalogueContext } from "@/features/activities/MovementCatalogueContext";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { MOVEMENT_EDIT_MODE_PARAM } from "@/features/activities/MovementScreen";
 import {
@@ -38,7 +38,7 @@ import { strings } from "@/shared/i18n";
 import { catalogueColors, countLabel } from "@/shared/ui/catalogueContext";
 import { SessionDraftContext } from "@/features/sessions/SessionDraftContext";
 import { FilterCommand } from "@/shared/ui/CatalogueCommands";
-import { ListGridToggle, type ListGridView } from "@/shared/ui/ListGridToggle";
+import { type ListGridView } from "@/shared/ui/ListGridToggle";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import type { ProgramStatus } from "@/domain/programs/Program";
 import { ProgramCatalogueBody, ProgramContext, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
@@ -170,7 +170,8 @@ export function CatalogueScreen() {
   // PRE-8 (B.7, arbitrage Q2 du 27/10) : filtres des Mouvements conservés pendant la session (état de
   // l'écran, jamais persisté), réinitialisés au relancement ; aucun filtre : Actifs seul.
   const [movementFilters, setMovementFilters] = useState<MovementCatalogueFilters>(EMPTY_MOVEMENT_FILTERS);
-  // Recette A/B (D05) : libellés des critères choisis, pour le résumé de la commande étendue.
+  // Recette A/B (D05) : libellés des critères choisis, pour le résumé de la commande étendue ; hors catégories depuis le
+  // 23/12/2026 (elles se lisent, actives, dans la ligne des catégories).
   const [movementFilterLabels, setMovementFilterLabels] = useState<readonly string[]>([]);
   // Recette A/B (D02) : recherche des Mouvements dans la zone de contexte, conservée pendant la
   // session comme les filtres.
@@ -248,9 +249,9 @@ export function CatalogueScreen() {
     requestFilterSheet({
       kind: "movements",
       filters: movementFilters,
-      onApply: (filters, labels) => {
+      onApply: (filters, labels, otherLabels = labels) => {
         setMovementFilters(filters);
-        setMovementFilterLabels(labels);
+        setMovementFilterLabels(otherLabels);
       },
     });
     router.push("/catalogue-filters");
@@ -436,47 +437,41 @@ export function CatalogueScreen() {
       context={
         activeSegment === "movements"
           ? {
-              kind: "catalogue",
-              summary:
-                movementSummary !== null ? (
-                  <MovementCounterToggles
-                    summary={movementSummary}
-                    active={movementCounter}
-                    onToggle={(touched) => setMovementCounter((current) => toggledMovementCounter(current, touched))}
-                  />
-                ) : null,
-              results: movementResults,
-              search: {
-                value: movementQuery,
-                onChangeText: setMovementQuery,
-                placeholder: strings.screens.movement.catalogue.searchPlaceholder,
-                accessibilityLabel: strings.screens.movement.catalogue.searchAccessibilityLabel,
-                clearLabel: strings.screens.movement.catalogue.searchClear,
-                testID: "movement-catalogue-search",
-              },
-              filter: (
-                <FilterCommand
-                  label={t.filterAction}
-                  title={strings.screens.movement.catalogue.filters.command}
-                  summary={movementFilterSummary}
-                  clearLabel={strings.screens.movement.catalogue.filters.clearAccessibility}
-                  editLabel={strings.screens.movement.catalogue.filters.editAccessibility}
-                  onOpen={openMovementFilters}
-                  onClear={() => {
-                    setMovementFilters(EMPTY_MOVEMENT_FILTERS);
-                    setMovementFilterLabels([]);
+              // Nouvelle présentation du 23/12/2026 (Hermann) : deux lignes propres aux Mouvements, posées sur toute la bande.
+              kind: "custom",
+              layout: "centered",
+              content: (
+                <MovementCatalogueContext
+                  reloadToken={movementsReloadToken}
+                  summary={movementSummary}
+                  familiesActive={movementCounter === "FAMILIES"}
+                  categoryIds={movementFilters.categoryIds}
+                  onAll={() => {
+                    setMovementCounter(null);
+                    setMovementFilters((current) => ({ ...current, categoryIds: new Set() }));
                   }}
-                  testID="catalogue-filter-action"
-                />
-              ),
-              sortLabel: t.sortAction,
-              summaryAccessory: (
-                <ListGridToggle
-                  value={movementView ?? "LIST"}
-                  onChange={chooseMovementView}
-                  listLabel={strings.screens.movement.catalogue.viewList}
-                  gridLabel={strings.screens.movement.catalogue.viewGrid}
-                  testID="movement-catalogue-view-toggle"
+                  onToggleFamilies={() => setMovementCounter((current) => toggledMovementCounter(current, "FAMILIES"))}
+                  onChangeCategories={(categoryIds) => setMovementFilters((current) => ({ ...current, categoryIds }))}
+                  query={movementQuery}
+                  onChangeQuery={setMovementQuery}
+                  results={movementResults}
+                  view={movementView ?? "LIST"}
+                  onChangeView={chooseMovementView}
+                  filter={
+                    <FilterCommand
+                      label={t.filterAction}
+                      title={strings.screens.movement.catalogue.filters.command}
+                      summary={movementFilterSummary}
+                      clearLabel={strings.screens.movement.catalogue.filters.clearAccessibility}
+                      editLabel={strings.screens.movement.catalogue.filters.editAccessibility}
+                      onOpen={openMovementFilters}
+                      onClear={() => {
+                        setMovementFilters(EMPTY_MOVEMENT_FILTERS);
+                        setMovementFilterLabels([]);
+                      }}
+                      testID="catalogue-filter-action"
+                    />
+                  }
                 />
               ),
             }

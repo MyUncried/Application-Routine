@@ -2813,6 +2813,8 @@ Classe B (évolution validée). Décisions de Hermann, recopiées :
 
 ## Catalogue des Mouvements — grille à quatre colonnes (16/11/2026)
 
+[Remplacée le 23/12/2026 par deux colonnes : voir « Catalogue des Mouvements — nouvelle présentation (23/12/2026) ».]
+
 Classe B (évolution validée). Décisions de Hermann, recopiées :
 
 > « Fais une version de la vue catalogue des mouvements par cartes, avec 4 colonnes » — « Écrire le texte plus petit » — « Le texte pas en gras » — « Faire plusieurs lignes » — « Retirer le niveau, ne mettre qu’une carte sous la pile » — « Réduire la hauteur pour deux lignes » — « Mettre la coche New sur l’une des piles et sur l’une des cartes » — « L’étiquette doit être posée en bas à droite, comme dans le catalogue liste » — « Ce sont les lignes qu’il faut écarter, pas la distance entre deux cartes d’une même pile »
@@ -2820,6 +2822,16 @@ Classe B (évolution validée). Décisions de Hermann, recopiées :
 - **Conséquences.** La grille des Mouvements passe à quatre colonnes (cartes de 86,5 × 112 pt, photo de 70 pt, nom en 10,5 pt Regular sur deux lignes au plus), sans pastille de niveau ; une seule feuille sous la carte de tête d’une pile ; badge « New » en bas à droite de la carte, comme en liste ; 10 pt entre les rangées. Le niveau reste visible en liste et dans la fiche du mouvement.
 - **Implémentation.** La grille n’est pas développée (17/11/2026) : création complète de la vue, de la bascule et de sa mémorisation.
 - **Documents mis à jour (classe B).** Chapitre 13, CE-MVT-03 (présentation en grille). Chapitres 09 et 12 (dimensions de la carte de grille, composant) à traiter avant le développement. États non dessinés en quatre colonnes : pile déployée, filtres, archivés, suppression.
+
+## Catalogue des Mouvements — nouvelle présentation (23/12/2026)
+
+Classe B (évolution validée ; rendu à valider sur iPhone). Décisions de Hermann, recopiées :
+
+> « Voici les deux nouvelles vues du catalogue des mouvements, adapte les écrans […] à la nouvelle présentation. On conserve la encore les onglets, et on intègre le reste. ON conserve tous les mécanismes (piles, etc.) et règles de déplacement qui existent déjà, sans les redévelopper. » — « mettre la pastille de la catégorie à gauche pas à droite » — en réponse à trois questions (étiquette de la grille en bas à gauche de la photo ; plusieurs catégories à la fois dans la ligne des catégories ; « Tous » déplie-t-il les piles) : « 1. En bas à gauche 2. Non, on ne change pas les règles qui existent 3. Non » — à « Est-ce que je développe cette nouvelle présentation du catalogue dans l'application ? » : « oui »
+
+- **Conséquences.** Zone de contexte propre aux Mouvements (recherche avec nombre, filtre, bascule ; « Tous », « Familles », catégories, tri), carte de liste compacte sans description, grille à deux colonnes. Règles et valeurs : chapitre 13, CE-CAT-CTX-01 et CE-MVT-03.
+- **Remplace.** La grille à quatre colonnes (16/11/2026) ; pour la carte Mouvement, la photo, la description et le niveau noir de D-508 ; pour l'écran des Mouvements, la ligne « N familles · N mouvements » (30/10/2026, D-503). « Mouvements » dépliait toutes les piles ; « Tous » ne les déplie pas.
+- **Documents mis à jour (classe B).** Chapitres 12 et 13 ; interprétations à confirmer listées au chapitre 13, CE-CAT-CTX-01.
 
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)
 

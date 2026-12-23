@@ -16,6 +16,8 @@ import { CatalogueScreen } from "@/features/sessions/CatalogueScreen";
 import type { SessionService } from "@/features/sessions/SessionService";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
+import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -24,8 +26,8 @@ import { colors } from "@/shared/ui/tokens";
 /**
  * PRE-9 CAT.1 (spécification « Zones de contexte des Catalogues » du 30/10/2026 ; CE-CAT-CTX-01 ;
  * Figma `10266:20575`, `10465:23141`, `10495:24099`, `1992:9910`, `4549:6742`) — zones de contexte
- * dans l'écran : géométrie de la bande, compteurs « N familles · N mouvements » activables et
- * exclusifs, « Un exercice N | Plusieurs N » informatifs, « N résultats » en état filtré ou archivé,
+ * dans l'écran : géométrie de la bande, ligne « Tous (N) · Familles (N) · catégories » des Mouvements (nouvelle
+ * présentation du 23/12/2026 ; compteurs « N familles · N mouvements » — remplacés sur cet écran), « Un exercice N | Plusieurs N » informatifs, « N résultats » en état filtré ou archivé,
  * recherche combinée, données réelles (Mouvements sur une base SQLite réelle).
  */
 
@@ -51,8 +53,8 @@ let sequence = 0;
 const movements = () => new SqliteMovementRepository(database, () => `grp-${++sequence}`, () => NOW);
 const activityService = () =>
   new ActivityDefinitionService(
-    undefined,
-    undefined,
+    new SqliteCategoryRepository(database),
+    new SqliteBodyZoneRepository(database),
     undefined,
     undefined,
     movements(),
@@ -330,85 +332,116 @@ describe("PRE-9 CAT.1 — Catalogue des Mouvements", () => {
     await press("catalogue-content-type-row-movements");
   }
 
-  it("« N familles · N mouvements » : les Mouvements masqués d'une pile repliée sont comptés (recette du 30/10, cat-compteurs)", async () => {
+  const chipLabel = (chip: string) => text(`movement-catalogue-chip-${chip}-label`);
+  const active = (chip: string) => screen.getByTestId(`movement-catalogue-chip-${chip}`).props.accessibilityState.selected as boolean;
+  const placeholder = () => screen.getByTestId("movement-catalogue-search").props.placeholder as string;
+
+  it("géométrie : recherche, filtre et bascule à y = 106 ; pastilles de 30 et Tri à y = 147 ; bande inchangée", async () => {
+    await openMovements();
+    expect(StyleSheet.flatten(screen.getByTestId("screen-context-band").props.style)).toMatchObject({ height: 115, paddingHorizontal: 16 });
+    // Cible de 44 autour d'un visuel de 34 : le visuel commence à 14 sous le haut de la bande.
+    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-context-line1").props.style)).toMatchObject({ top: 9, height: 44, gap: 10 });
+    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-chip-all").props.style)).toMatchObject({ height: 30, borderRadius: 15 });
+    expect(screen.getByTestId("catalogue-sort-action")).toBeTruthy();
+    expect(screen.queryByTestId("movement-catalogue-counters")).toBeNull();
+  });
+
+  it("« Tous (N) », « Familles (N) » et la recherche comptent les Mouvements masqués des piles (recette du 30/10) ; déplier une pile ne les change pas", async () => {
     await openMovements();
     expect(movementsShown()).toEqual(["Fentes avant", "Gainage", "Squats sautés"]);
-    expect(text("movement-catalogue-counter-FAMILIES-label")).toBe("1 famille");
-    // Hermann : « Le nombre de mouvements doit inclure le comptage des cartes invisibles des plis ».
-    expect(text("movement-catalogue-counter-MOVEMENTS-label")).toBe("5 mouvements");
+    expect(chipLabel("all")).toBe("Tous (5)");
+    expect(chipLabel("families")).toBe("Familles (1)");
+    expect(placeholder()).toBe("Rechercher (5 mouvements)…");
+    expect(active("all")).toBe(true);
     await press("movement-card-jump-card");
     expect(movementsShown()).toHaveLength(5);
-    expect(text("movement-catalogue-counter-MOVEMENTS-label")).toBe("5 mouvements");
-    expect(text("movement-catalogue-counter-FAMILIES-label")).toBe("1 famille");
+    expect(chipLabel("all")).toBe("Tous (5)");
   });
 
-  it("D-503 : séparateur « · » #333333 à 8 pt de part et d'autre, comme le Catalogue des Séances ; champ dessiné à 34 dans sa cible de 44", async () => {
+  it("« Familles » : même filtre qu'avant, désélectionnable ; « Tous » le retire sans déplier les piles et garde son nombre", async () => {
     await openMovements();
-    const separator = screen.getByTestId("movement-catalogue-counters-separator");
-    expect(separator.props.children).toBe("·");
-    expect(StyleSheet.flatten(separator.props.style)).toMatchObject({ color: "#333333", marginHorizontal: 8, fontSize: 14 });
-    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-search-field").props.style).height).toBe(44);
-    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-search-surface").props.style)).toMatchObject({ top: 5, height: 34 });
-  });
-
-  it("compteurs activables, exclusifs, désélectionnables, annoncés ; actif bleu Semi Bold, inactif #333333 Regular", async () => {
-    await openMovements();
-    const counter = (value: "FAMILIES" | "MOVEMENTS") => screen.getByTestId(`movement-catalogue-counter-${value}`);
-    const labelStyle = (value: "FAMILIES" | "MOVEMENTS") =>
-      StyleSheet.flatten(screen.getByTestId(`movement-catalogue-counter-${value}-label`).props.style);
-    expect(counter("FAMILIES").props.accessibilityRole).toBe("button");
-    expect(counter("FAMILIES").props.accessibilityState).toEqual({ selected: false });
-    expect(labelStyle("FAMILIES")).toMatchObject({ fontSize: 14, color: "#333333", fontFamily: "Inter_400Regular" });
-
-    await press("movement-catalogue-counter-FAMILIES");
-    expect(counter("FAMILIES").props.accessibilityState).toEqual({ selected: true });
-    expect(labelStyle("FAMILIES")).toMatchObject({ color: colors.primary, fontFamily: "Inter_600SemiBold" });
-    // Lecture retenue (À CLARIFIER) : « familles » restreint la liste aux cartes d'une famille.
+    await press("movement-catalogue-chip-families");
+    expect(active("families")).toBe(true);
+    expect(active("all")).toBe(false);
     expect(movementsShown()).toEqual(["Squats sautés"]);
-    expect(text("movement-catalogue-counter-MOVEMENTS-label")).toBe("3 mouvements");
-
-    // Recette du 30/10 (cat-bascule) : « appuyer sur mouvements déplie toutes les listes affichées ».
-    await press("movement-catalogue-counter-MOVEMENTS");
-    expect(counter("FAMILIES").props.accessibilityState).toEqual({ selected: false });
-    expect(counter("MOVEMENTS").props.accessibilityState).toEqual({ selected: true });
-    expect(movementsShown()).toHaveLength(5);
-    expect(screen.queryAllByTestId(/^movement-pile-.+-expanded$/)).toHaveLength(1);
-    expect(text("movement-catalogue-counter-MOVEMENTS-label")).toBe("5 mouvements");
-
-    // Désactivation : l'état de dépliage d'avant revient (pile repliée).
-    await press("movement-catalogue-counter-MOVEMENTS");
-    expect(counter("MOVEMENTS").props.accessibilityState).toEqual({ selected: false });
-    expect(counter("FAMILIES").props.accessibilityState).toEqual({ selected: false });
+    expect(chipLabel("all")).toBe("Tous (5)");
+    await press("movement-catalogue-chip-all");
+    expect(active("all")).toBe(true);
     expect(movementsShown()).toEqual(["Fentes avant", "Gainage", "Squats sautés"]);
+    expect(screen.queryAllByTestId(/^movement-pile-.+-expanded$/)).toHaveLength(0);
+    await press("movement-catalogue-chip-families");
+    await press("movement-catalogue-chip-families");
+    expect(active("all")).toBe(true);
   });
 
-  it("cumul recherche + compteur, sans réinitialiser la recherche ; « N résultats » absent hors filtre du panneau", async () => {
+  it("catégories : une seule à la fois dans la ligne, touchée de nouveau elle se retire, cumulée à « Familles » ; bouton Filtre inchangé", async () => {
+    await movements().create({ ...movement("tirage", "Tirage"), categoryId: "renforcement" });
     await openMovements();
-    await press("movement-catalogue-counter-FAMILIES");
+    await press("movement-catalogue-chip-renforcement");
+    expect(movementsShown()).toEqual(["Tirage"]);
+    expect(chipLabel("all")).toBe("Tous (6)");
+    expect(text("catalogue-results")).toBe("1 résultat");
+    expect(screen.queryByTestId("catalogue-filter-action-summary")).toBeNull();
+    await press("movement-catalogue-chip-cardio");
+    expect(active("renforcement")).toBe(false);
+    expect(movementsShown()).toEqual(["Fentes avant", "Gainage", "Squats sautés"]);
+    await press("movement-catalogue-chip-families");
+    expect(movementsShown()).toEqual(["Squats sautés"]);
+    expect(active("cardio")).toBe(true);
+    await press("movement-catalogue-chip-cardio");
+    expect(active("cardio")).toBe(false);
+    expect(active("families")).toBe(true);
+    await press("movement-catalogue-chip-all");
+    expect(movementsShown()).toHaveLength(4);
+  });
+
+  it("panneau Filtrer : choix multiple conservé, toutes les catégories choisies actives ; toucher l'une d'elles ne garde qu'elle", async () => {
+    (referentials.listCategories as unknown as jest.Mock<() => Promise<unknown>>).mockImplementation(() => new SqliteCategoryRepository(database).listAll());
+    await movements().create({ ...movement("tirage", "Tirage"), categoryId: "renforcement" });
+    await openMovements();
+    await press("catalogue-filter-action");
+    fireEvent.press(screen.getByTestId("movement-filter-category-cardio"));
+    fireEvent.press(screen.getByTestId("movement-filter-category-renforcement"));
+    fireEvent.press(screen.getByTestId("movement-filter-status-active"));
+    await press("movement-filter-apply");
+    expect(active("cardio")).toBe(true);
+    expect(active("renforcement")).toBe(true);
+    expect(movementsShown()).toHaveLength(4);
+    // Le résumé du bouton Filtre ne répète pas les catégories, visibles dans leur ligne.
+    expect(text("catalogue-filter-action-summary")).toBe("Actifs");
+    await press("movement-catalogue-chip-renforcement");
+    expect(active("cardio")).toBe(false);
+    expect(movementsShown()).toEqual(["Tirage"]);
+    await press("catalogue-filter-action-clear");
+    expect(active("all")).toBe(true);
+    (referentials.listCategories as unknown as jest.Mock<() => Promise<unknown>>).mockImplementation(async () => []);
+  });
+
+  it("recherche cumulée à « Familles », sans la réinitialiser ; nombres recalculés", async () => {
+    await openMovements();
+    await press("movement-catalogue-chip-families");
     await act(async () => {
       fireEvent.changeText(screen.getByTestId("movement-catalogue-search"), "fentes");
     });
     await settle();
     expect(movementsShown()).toEqual([]);
-    expect(text("movement-catalogue-counter-FAMILIES-label")).toBe("0 famille");
-    expect(text("movement-catalogue-counter-MOVEMENTS-label")).toBe("0 mouvement");
-    await press("movement-catalogue-counter-FAMILIES");
+    expect(chipLabel("families")).toBe("Familles (0)");
+    expect(chipLabel("all")).toBe("Tous (1)");
+    await press("movement-catalogue-chip-families");
     expect(movementsShown()).toEqual(["Fentes avant"]);
     expect(screen.getByTestId("movement-catalogue-search").props.value).toBe("fentes");
     expect(screen.queryByTestId("catalogue-results")).toBeNull();
-    expectWidenedSearch("movement-catalogue-search");
   });
 
-  it("filtre du panneau actif : champ étendu jusqu'à Filtre (≥ 107), « N résultats » = cartes affichées, recalculé avec compteur et recherche", async () => {
+  it("filtre du panneau actif : « N résultats » = cartes affichées, recalculé avec « Familles », les piles et la recherche", async () => {
     await openMovements();
     await press("catalogue-filter-action");
     // Demande de Hermann du 04/11/2026 (« […] Catalogue des mouvements : Filtres ») : même route en feuille native.
     expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
     fireEvent.press(screen.getByTestId("movement-filter-status-active"));
     await press("movement-filter-apply");
-    expectSearchFillsToFilter("movement-catalogue-search");
     expect(text("catalogue-results")).toBe("3 résultats");
-    await press("movement-catalogue-counter-FAMILIES");
+    await press("movement-catalogue-chip-families");
     expect(text("catalogue-results")).toBe("1 résultat");
     await press("movement-card-jump-card");
     expect(text("catalogue-results")).toBe("3 résultats");

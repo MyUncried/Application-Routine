@@ -542,17 +542,15 @@ describe("CatalogueScreen — cadre commun", () => {
     // PRE-9 CAT.1 : le segment Séances porte sa propre recherche.
     expect(screen.getByTestId("session-catalogue-search")).toBeTruthy();
     fireEvent.press(screen.getByTestId("catalogue-content-type-row-movements"));
-    const row = screen.getByTestId("catalogue-command-row");
-    expect(within(row).getByTestId("movement-catalogue-search")).toBeTruthy();
-    // Recette iPhone du 29/10/2026 (Hermann : « mettre le bouton Créer à gauche, et le bouton filtre à
-    // droite ») : Créer | Rechercher | Trier | Filtrer ; remplacé le 30/10/2026 (Hermann : « rechercher,
-    // filtrer, trier puis créer »). PRE-9 CAT.1 : même ordre dans la zone de contexte.
-    const testIDsOf = (node: { children: (unknown)[] }) =>
-      node.children.map((child) => (typeof child === "string" ? child : (child as { props: { testID?: string } }).props.testID));
-    expect(testIDsOf(row)).toEqual(["movement-catalogue-search", "catalogue-context-commands"]);
-    // UI-FAB-01 (D-558) : Créer quitte la zone ; le champ Rechercher s'élargit jusqu'au Filtre.
-    expect(testIDsOf(screen.getByTestId("catalogue-context-commands"))).toEqual(["catalogue-filter-action", "catalogue-sort-action"]);
-    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-search-field").props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+    // Nouvelle présentation du 23/12/2026 (Hermann) : recherche, Filtre puis bascule sur la première ligne ; Tri au bout de la
+    // ligne des catégories. [Rechercher, Filtre, Tri sur une même rangée (UI-FAB-01, D-558) — remplacé pour les Mouvements.]
+    const line1 = screen.getByTestId("movement-catalogue-context-line1");
+    expect(within(line1).getByTestId("movement-catalogue-search")).toBeTruthy();
+    expect(within(line1).getByTestId("catalogue-filter-action")).toBeTruthy();
+    expect(within(line1).getByTestId("movement-catalogue-view-toggle")).toBeTruthy();
+    expect(within(line1).queryByTestId("catalogue-sort-action")).toBeNull();
+    expect(screen.getByTestId("catalogue-sort-action")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-search-field").props.style)).toMatchObject({ flex: 1 });
     expect(screen.getByLabelText(strings.shared.floatingCreate.createMovement)).toBeTruthy();
     expect(screen.getByTestId("floating-create-glyph-movement")).toBeTruthy();
     expect(screen.queryByTestId("movement-catalogue-search-clear")).toBeNull();

@@ -25,12 +25,12 @@ import Reanimated, {
   type LayoutAnimation,
 } from "react-native-reanimated";
 
-import { decodeInstructionSteps } from "@/domain/activities/instructionSteps";
 import type { MovementFamilyOutcome, MovementPriorMemberships } from "@/domain/activities/MovementRepository";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { VariantPlacement } from "@/features/activities/MovementResultCard";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
+import { CardChevron } from "@/features/activities/CardChevron";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { preloadPhotoThumbnails } from "@/features/activities/photoThumbnails";
 import { SELECTED_MOVEMENT_CARD_HEIGHT, SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
@@ -66,6 +66,7 @@ import {
   type MovementCatalogueItem,
 } from "./movementCatalogueView";
 import {
+  allMovementsCount,
   applyMovementCounter,
   movementCatalogueSummary,
   pileKeysOf,
@@ -73,6 +74,7 @@ import {
   type MovementCatalogueSummary,
   type MovementCounter,
 } from "./movementCatalogueCounters";
+import { useMovementLabels, type MovementLabels } from "./movementCatalogueLabels";
 import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent, type DragSlot } from "./movementFamilyDrag";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
@@ -337,6 +339,7 @@ export function MovementCatalogueList({
     () => (!selecting ? filters : { ...filters, statuses: new Set<MovementStatusFilter>() }),
     [filters, selecting],
   );
+  const labelsOf = useMovementLabels(reloadToken);
   const reduceMotion = useReduceMotion();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [revealedId, setRevealedId] = useState<string | null>(null);
@@ -479,7 +482,8 @@ export function MovementCatalogueList({
 
   // PRE-9 CAT.1 (CE-CAT-CTX-01) : compteurs dérivés de la liste courante elle-même (familles affichées,
   // Mouvements des piles repliées compris, cartes affichées). Remontés à l’écran hôte (zone de contexte).
-  const summary = useMemo(() => movementCatalogueSummary(items, expanded), [items, expanded]);
+  const all = useMemo(() => (state.status === "ready" ? allMovementsCount(state.entries, query, shownFilters) : 0), [state, query, shownFilters]);
+  const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
   useEffect(() => {
     onSummaryChange?.(ready ? summary : null);
@@ -1084,6 +1088,9 @@ export function MovementCatalogueList({
           ) : (
             <MovementCatalogueCard
               entry={entry}
+              labels={labelsOf(entry.movement)}
+              // Pile repliée : l'appui la déploie ; choix d'un Mouvement : l'appui n'ouvre rien ; sinon il ouvre la fiche.
+              chevron={options.pileCount !== undefined ? "DOWN" : choosing ? null : "RIGHT"}
               level={level}
               selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
               highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
@@ -1738,7 +1745,13 @@ function VariantChoice({
 }
 
 /**
- * Carte d'un Mouvement — D-508 (Hermann, 06/11/2026 ; Figma « Carte — Mouvement » `10124:21979`) : 72 de haut, photo 64 à 4
+ * Carte d'un Mouvement — présentation compacte du 23/12/2026 (Hermann ; Figma « Carte — Mouvement — Liste compacte »
+ * `15780:31050`) : 72 de haut, photo de 54 à 9 du bord (rayon 10), pastille de la couleur de la catégorie en bas à gauche de
+ * la photo, nom, « Catégorie • zones » sur une ligne, Niveau bleu à droite du nom, chevron (droite : ouvre la fiche ; bas :
+ * déploie la pile ; case à sa place en sélection). La description n'y figure plus. Fond, liseré, ombre et hauteur : D-508.
+ * [Photo de 64 à 4 du bord, deux étapes de la description, Niveau noir (D-508) — remplacés.]
+ *
+ * D-508 (Hermann, 06/11/2026 ; Figma « Carte — Mouvement » `10124:21979`) : 72 de haut, photo 64 à 4
  * du bord (rayon 8), nom et description à 8 de la photo, nom à 8 du haut, Niveau à 12 du bord droit sur la ligne de base du
  * nom (en sélection : 12 avant la case, centrée verticalement), fond blanc, liseré à 50 %. Deux premières étapes de la
  * description, une par ligne, tronquées indépendamment (B03). [Avant : 80 de haut, photo à 8 du bord, rayon 12, fond
@@ -1748,6 +1761,8 @@ function VariantChoice({
  */
 function MovementCatalogueCard({
   entry,
+  labels,
+  chevron,
   level,
   selection = "NONE",
   highlighted = false,
@@ -1757,6 +1772,8 @@ function MovementCatalogueCard({
   /** Bibliothèques personnelles : carte sélectionnée (Figma 12206:26333), sans case. */
   readonly highlighted?: boolean;
   readonly entry: MovementCatalogueEntry;
+  readonly labels: MovementLabels;
+  readonly chevron: "RIGHT" | "DOWN" | null;
   readonly level: MovementLevelPosition | null;
   /** D-508 : case de sélection pour une Séance (Figma « Sélection » : Absente / Vide / Cochée). */
   readonly selection?: "NONE" | "EMPTY" | "CHECKED";
@@ -1772,7 +1789,7 @@ function MovementCatalogueCard({
   const resolveUri = useMediaUriResolver();
   const { movement } = entry;
   const preview = firstMediaPreviewSource(movement.media);
-  const steps = decodeInstructionSteps(movement.description).slice(0, 2);
+  const details = [labels.category?.name, labels.zones.join(", ")].filter(Boolean).join(" • ");
   const levelLabel = level !== null ? levelPastilleLabel(level) : null;
   const badge = newState === "NO" ? null : NEW_BADGES[newState];
   return (
@@ -1794,8 +1811,15 @@ function MovementCatalogueCard({
           <View style={[styles.thumbnailImage, styles.thumbnailFallback]} testID={`movement-card-empty-${movement.id}`} />
         )}
       </View>
+      {labels.category !== null ? (
+        <View
+          style={[styles.categoryDot, { backgroundColor: labels.category.color ?? colors.disabled }, highlighted ? styles.categoryDotHighlighted : null]}
+          accessible={false}
+          testID={`movement-card-category-${movement.id}`}
+        />
+      ) : null}
       <View style={[styles.texts, entry.archived ? styles.faded : null]}>
-        <View style={[styles.titleRow, selection === "NONE" ? styles.titleRowEnd : styles.titleRowBeforeChoice]} testID={`movement-card-title-${movement.id}`}>
+        <View style={styles.titleRow} testID={`movement-card-title-${movement.id}`}>
           <Text style={styles.name} numberOfLines={1} testID={`movement-card-name-${movement.id}`}>
             {movement.name}
           </Text>
@@ -1805,25 +1829,28 @@ function MovementCatalogueCard({
             </Text>
           ) : null}
         </View>
-        {steps.map((step, index) => (
+        {details.length > 0 ? (
           <Text
-            key={index}
-            style={[styles.description, badge !== null ? { marginRight: badge.descriptionInset } : null]}
+            style={[styles.details, badge !== null ? { marginRight: badge.detailsInset } : null]}
             numberOfLines={1}
-            testID={`movement-card-step-${movement.id}-${index + 1}`}
+            testID={`movement-card-details-${movement.id}`}
           >
-            {step}
+            {details}
           </Text>
-        ))}
+        ) : null}
       </View>
-      {selection !== "NONE" ? (
-        <Image
-          source={selection === "CHECKED" ? RADIO_CHECKED : RADIO_EMPTY}
-          style={styles.choice}
-          accessible={false}
-          testID={`movement-card-choice-${movement.id}-${selection === "CHECKED" ? "checked" : "empty"}`}
-        />
-      ) : null}
+      <View style={styles.trailing}>
+        {selection !== "NONE" ? (
+          <Image
+            source={selection === "CHECKED" ? RADIO_CHECKED : RADIO_EMPTY}
+            style={styles.choice}
+            accessible={false}
+            testID={`movement-card-choice-${movement.id}-${selection === "CHECKED" ? "checked" : "empty"}`}
+          />
+        ) : chevron !== null ? (
+          <CardChevron direction={chevron} testID={`movement-card-chevron-${movement.id}-${chevron === "DOWN" ? "down" : "right"}`} />
+        ) : null}
+      </View>
       {badge !== null ? (
         // D-510 : onglet logé dans le coin bas droit, découpé par l'arrondi de la carte ; pas une cible tactile.
         <View style={styles.newBadgeClip} pointerEvents="none" testID={`movement-card-badge-clip-${movement.id}`}>
@@ -1844,26 +1871,28 @@ function MovementCatalogueCard({
   );
 }
 
+/** Emplacement du chevron ou de la case, jusqu'au bord droit de la carte (Figma : Niveau arrêté à 332 sur 370). */
+const TRAILING_WIDTH = 38;
+
 /** D-510 : états « Nouveau » de la carte Mouvement. */
 export type NewState = "NO" | "YES" | "IN_PILE";
 
 /**
  * D-510 (Figma `11762:2205`, `11765:2101`) : onglet vert `color/status/positive-text` de 32 de haut (corps de 24, raccord
  * inversé de rayon 8 au-dessus), 55 de large pour « New », 69 pour « New ↓ » ; libellé à 18,5 du bord gauche de l'onglet, 12
- * du haut. Description arrêtée à 8 du corps de l'onglet (55 et 69 depuis le bord extérieur de la carte, moins les 4 de bord et
- * de marge intérieure).
+ * du haut. « Catégorie • zones » arrêtée à 8 de l'onglet (depuis le 23/12/2026 ; avant : la description).
  */
 export const NEW_BADGES = {
   YES: {
     label: t.newBadge,
     width: 55,
-    descriptionInset: 55 - 4,
+    detailsInset: 55 + 8 - TRAILING_WIDTH,
     shape: require("../../../assets/icons/catalogue-badge-nouveau.svg"),
   },
   IN_PILE: {
     label: t.newInPileBadge,
     width: 69,
-    descriptionInset: 69 - 4,
+    detailsInset: 69 + 8 - TRAILING_WIDTH,
     shape: require("../../../assets/icons/catalogue-badge-nouveau-pile.svg"),
   },
 } as const;
@@ -1871,12 +1900,15 @@ export const NEW_BADGES = {
 const RADIO_CHECKED = require("../../../assets/icons/radio-selectionne.svg");
 const RADIO_EMPTY = require("../../../assets/icons/radio-non-selectionne.svg");
 
-const THUMBNAIL_SIZE = 64;
+const THUMBNAIL_SIZE = 54;
 /** Coin replié (contre-recette n° 2) : côté de la zone triangulaire, découpe à 45°. */
 const FOLDED_CORNER_SIZE = 18;
-/** D-508 : photo à 3,5 dans une bordure de 0,5 — 4 du bord extérieur. [Avant : 8 du bord — remplacé.] */
+/** Photo à 8,5 dans une bordure de 0,5 — 9 du bord extérieur. [D-508 : 4 du bord — remplacé le 23/12/2026.] */
 const CARD_BORDER = 0.5;
-const CARD_PADDING = spacing[4] - CARD_BORDER;
+const CARD_INSET = 9;
+const CARD_PADDING = CARD_INSET - CARD_BORDER;
+/** Pastille de la catégorie : 14, anneau blanc de 2 compris, à (5, 53) du coin de la carte. */
+const CATEGORY_DOT = { size: 14, ring: 2, left: 5, top: 53 } as const;
 const HIGHLIGHT_BORDER = 1.5;
 /** D-508 : liseré existant (`color/cards/border`, #CCD1E0) à 50 % d'opacité, carte et feuilles de pile. */
 const CARD_BORDER_COLOR = "rgba(204, 209, 224, 0.5)";
@@ -2069,8 +2101,8 @@ const styles = StyleSheet.create({
     height: CARD_HEIGHT,
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: spacing[8],
     padding: CARD_PADDING,
+    paddingRight: 0,
     borderRadius: fixedRadii[12],
     borderWidth: CARD_BORDER,
     borderColor: CARD_BORDER_COLOR,
@@ -2081,34 +2113,54 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  // D-508 : sélection pour une Séance par la case (Figma « Sélection » Vide / Cochée), à 8 du bord droit, centrée.
+  // D-508 : sélection pour une Séance par la case (Figma « Sélection » Vide / Cochée), à la place du chevron.
   // [PRE-9 A.2 : fond et contour de sélection (`colors.selectionSurface`, `colors.selection`) — remplacé.]
   choice: {
     width: 20,
     height: 20,
-    alignSelf: "center",
-    marginRight: spacing[8] - CARD_PADDING - CARD_BORDER,
+  },
+  trailing: {
+    width: TRAILING_WIDTH - CARD_BORDER,
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingRight: 4,
+  },
+  categoryDot: {
+    position: "absolute",
+    left: CATEGORY_DOT.left - CARD_BORDER,
+    top: CATEGORY_DOT.top - CARD_BORDER,
+    width: CATEGORY_DOT.size,
+    height: CATEGORY_DOT.size,
+    borderRadius: CATEGORY_DOT.size / 2,
+    borderWidth: CATEGORY_DOT.ring,
+    borderColor: colors.background,
+  },
+  // Contour de sélection plus épais (1,5) : même place depuis le bord extérieur.
+  categoryDotHighlighted: {
+    left: CATEGORY_DOT.left - HIGHLIGHT_BORDER,
+    top: CATEGORY_DOT.top - HIGHLIGHT_BORDER,
   },
   cardArchived: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
   },
   // Bibliothèques personnelles (Figma 12206:26333, « Carte — Mouvement » sélectionnée) : contour 1,5 bleu Kodjo, fond
-  // #EAEAFF ; marge intérieure réduite d'autant (photo à 4 du bord extérieur, comme la carte normale).
+  // #EAEAFF ; marge intérieure réduite d'autant (photo à 9 du bord extérieur, comme la carte normale).
   cardHighlighted: {
     borderWidth: HIGHLIGHT_BORDER,
     borderColor: colors.primary,
     backgroundColor: colors.contextBand,
-    padding: CARD_PADDING + CARD_BORDER - HIGHLIGHT_BORDER,
+    padding: CARD_INSET - HIGHLIGHT_BORDER,
+    paddingRight: 0,
   },
   faded: {
     opacity: 0.6,
   },
-  // D-508 : rayon 8, concentrique à la carte (12 − 4).
   thumbnail: {
     width: THUMBNAIL_SIZE,
     height: THUMBNAIL_SIZE,
-    borderRadius: fixedRadii[8],
+    borderRadius: 10,
     overflow: "hidden",
   },
   thumbnailImage: {
@@ -2118,37 +2170,32 @@ const styles = StyleSheet.create({
   thumbnailFallback: {
     backgroundColor: colors.surface,
   },
-  // D-508 : nom à 8 du haut de la carte (4 de bord et de marge, 4 ici), description à 4 sous le nom.
+  // Nom à 16 du haut de la carte et à 13 de la photo ; « Catégorie • zones » à 5 sous le nom.
   texts: {
     flex: 1,
-    paddingTop: spacing[8] - CARD_PADDING - CARD_BORDER,
+    marginLeft: 13,
+    paddingTop: 16 - CARD_INSET,
   },
-  // D-508 : Niveau sur la ligne de base du nom, à 12 du bord droit (ou à 12 avant la case en sélection).
+  // Niveau sur la ligne de base du nom, à droite (D-508).
   titleRow: {
     flexDirection: "row",
     alignItems: "baseline",
     gap: spacing[8],
-    marginBottom: spacing[4],
-  },
-  titleRowEnd: {
-    marginRight: spacing[12] - CARD_PADDING - CARD_BORDER,
-  },
-  titleRowBeforeChoice: {
-    marginRight: spacing[12] - spacing[8],
+    marginBottom: 5,
   },
   name: {
     ...type.compactCardTitle,
     flex: 1,
     color: colors.textPrimary,
   },
-  // D-508 (Figma `10124:21979`) : Niveau en `#141414`. [Avant : bleu KODJO — remplacé.]
+  // Niveau en bleu KODJO (23/12/2026). [D-508 : `#141414` — remplacé.]
   level: {
     ...type.movementCardLevel,
-    color: colors.textPrimary,
+    color: colors.primary,
   },
-  description: {
+  details: {
     ...type.movementCardDescription,
-    color: colors.movementCardDescription,
+    color: colors.textSecondary,
   },
   // D-510 : l'onglet couvre le liseré et suit l'arrondi du coin bas droit de la carte (découpe propre au badge : l'ombre de
   // la carte reste intacte).

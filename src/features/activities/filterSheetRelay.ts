@@ -13,7 +13,8 @@ export type FilterSheetRequest = (
   | {
       readonly kind: "movements";
       readonly filters: MovementCatalogueFilters;
-      readonly onApply: (filters: MovementCatalogueFilters, labels: readonly string[]) => void;
+      /** `otherLabels` : libellés hors catégories (le Catalogue montre celles-ci dans leur propre ligne, 23/12/2026). */
+      readonly onApply: (filters: MovementCatalogueFilters, labels: readonly string[], otherLabels?: readonly string[]) => void;
     }
   | {
       readonly kind: "sessions";
