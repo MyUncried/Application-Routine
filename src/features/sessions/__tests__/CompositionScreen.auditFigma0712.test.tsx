@@ -326,7 +326,8 @@ describe("Exercice libre déplié, séries identiques (Figma 15249:27521)", () =
     const titles = textsOf(screen.getByTestId("execution-sheet-free-series-row", hidden)).map((item) => item.text);
     expect(titles).toEqual(expect.arrayContaining(["Séries", "Durée"]));
     const load = textsOf(screen.getByTestId("execution-sheet-free-load-row", hidden)).map((item) => item.text);
-    expect(load).toEqual(expect.arrayContaining(["Charge", "Pause"]));
+    // Hermann, 23/12/2026 : « Écrire "Pause entre les séries" à la place de Pause ». [« Pause » — remplacé.]
+    expect(load).toEqual(expect.arrayContaining(["Charge", "Pause entre les séries"]));
     expect(screen.queryByTestId("execution-sheet-uniform-remove", hidden)).toBeNull();
   });
 });

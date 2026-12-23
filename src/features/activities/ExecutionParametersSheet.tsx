@@ -4704,7 +4704,7 @@ export function ExecutionParametersSheet({
                     testID: "execution-sheet-load-stepper",
                   })}
                 </FreeFrame>
-                <FreeFrame title={t.columns.pause} testID="execution-sheet-row-pause">
+                <FreeFrame title={t.freeDrawer.seriesPause} testID="execution-sheet-row-pause">
                   {freeStepper({
                     value: effectiveFirst.pauseSeconds,
                     min: EXECUTION_BOUNDS.pauseSeconds.min,

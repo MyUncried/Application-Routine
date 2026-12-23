@@ -231,6 +231,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
       sidesTitle: "Both sides?",
       customizeSeries: "+ Customize each set",
       groupSeries: "Group the sets",
+      seriesPause: "Rest between sets",
       beep: "Cadence beep",
     },
     showAdvancedParameters: "Show other settings",

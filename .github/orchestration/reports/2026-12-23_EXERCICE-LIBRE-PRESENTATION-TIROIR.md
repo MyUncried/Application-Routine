@@ -268,3 +268,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - CHANGE : cercle gris (`colors.disabled`, taille des pastilles) au milieu de l'illustration Par côté si `sideRecoverySeconds > 0`, en fondu. `SegmentedControl` : option `trailingSpace` (ajout additif, variante inline, absent ailleurs) ; tiroir libre : Distance choisie raccourcie de 32, bouton GPS séparé de 28 posé dans cet espace (bascule `toggleDistanceMeasurement`, message existant) ; second toucher de Distance sans effet dans le tiroir libre. Charge : `invalid` neutralisé dans le tiroir libre. PRESERVE : comportements hors du tiroir libre, données.
 - Synchronisation : classe B (spec §4, point 12 ; D-658 annoté pour le tiroir libre). Cahier non modifié (consigne de Hermann).
 - Tests : tsc sans erreur ; 19 suites (173 tests, dont contrôles segmentés et distance) vertes.
+
+## Libellé « Pause entre les séries », défaut du Mode (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Écrire "Pause ente les séries" à la place de Pause » ; « Corrige le défaut d'affichage introduit sur le mode ».
+- Cause du défaut (régression du point 12) : après Distance (option raccourcie, largeurs propres), le Mode repasse à des largeurs communes ; le style animé du cadre de sélection cessait de rendre `width` et Reanimated gardait la largeur raccourcie. Correction dans `SegmentedControl` : largeur toujours rendue en variante inline.
+- CHANGE : clé `freeDrawer.seriesPause` (fr « Pause entre les séries », en « Rest between sets ») sur le cadre Pause du tiroir libre. Spec §4 point 13 (classe B) ; correction du défaut : classe D.
+- Tests : tsc sans erreur ; 16 suites (174 tests) vertes après mise à jour du libellé attendu dans `auditFigma0712`.

@@ -256,6 +256,8 @@ export const executionParameters = {
       sidesTitle: "Exécution des deux côtés ?",
       customizeSeries: "+ Personnaliser chaque série",
       groupSeries: "Regrouper les séries",
+      // Hermann, 23/12/2026 : « Écrire "Pause entre les séries" à la place de Pause » (cadre du tiroir de l'exercice libre).
+      seriesPause: "Pause entre les séries",
       beep: "Bip de cadence",
     },
     showAdvancedParameters: "Afficher les autres paramètres",
