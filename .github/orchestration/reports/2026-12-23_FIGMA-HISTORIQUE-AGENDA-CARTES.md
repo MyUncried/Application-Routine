@@ -55,3 +55,9 @@ Demande de Hermann (verbatim) : « Reprend la présentation de la navigation sem
 
 ## Complément du 23/12/2026 — points des jours
 Demande de Hermann (verbatim) : « ReMets les points sous les jours de la semaine ». Points remis sur les deux écrans, un par séance ; remplace « points des jours retirés » ci-dessus. Couleur de l'état de la séance : proposition, à clarifier. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — durée sans horloge
+Demande de Hermann (verbatim) : « La combinaison d'une heure (10h42) et d'une durée (5') rend l'icône d'horloge redondante. Écrire simplement 10h42 · 5 min (ou 10h42 · 5') est plus fluide à lire ».
+- Icône retirée du composant « Calendrier / Ligne de séance » (`15714:28376`), donc de toutes les cartes des deux écrans.
+- Durées écrites « 5 min », « 2 min 09 » (choix parmi les deux formes proposées).
+- À clarifier : le catalogue des séances garde l'icône et la forme « 6’ » (D-602), non modifié. Aucun test applicatif applicable.
