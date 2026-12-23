@@ -4746,6 +4746,9 @@ export function ExecutionParametersSheet({
               options Par côté | Alterné (données de côté existantes : `RIGHT_LEFT` + `BY_SIDE` / `BY_SERIES`, transitions `chooseSide`
               et `chooseNativeSideOrder`) ; « Pause entre les côtés » à droite seulement avec Par côté, dans la condition actuelle
               (`sideSettingsShown`). L'ordre n'existe qu'à N > 1 (`sideOrderShown`, inchangé). */}
+          {/* Hermann, 23/12/2026 (2e vidéo, après rechargement) : les cadres des deux côtés et du bip restaient en retard sur le reste de la
+              carte. Même enveloppe que les phases (`SheetMotionView`, transition de place de la feuille, qui suit le tiroir). */}
+          <SheetMotionView appear={false} testID="execution-sheet-motion-sides">
           <FreeBlock testID="execution-sheet-frame-sides">
             <View
               style={styles.freeSidesHead}
@@ -4896,11 +4899,13 @@ export function ExecutionParametersSheet({
             </DrawerReveal>
             </DrawerMotionContext.Provider>
           </FreeBlock>
+          </SheetMotionView>
           {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
               bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
           {/* Hermann, 23/12/2026 : « Déplace le symbole du bip en dehors du stepper et mets le juste à droite de cadence » ; « Aligne le
               stepper gauche de cadence avec celui de Pause » — stepper de la largeur de celui de Pause, aligné à droite comme lui.
               [Symbole devant la valeur, stepper de 146 — remplacé.] */}
+          <SheetMotionView appear={false} testID="execution-sheet-motion-beep">
           <FreeLine title={t.freeDrawer.beep} titleIcon={<KodjoIcon name="cadence-speaker" />} testID="execution-sheet-row-beep">
             {freeStepper({
               value: draft.cadenceBeepIntervalSeconds,
@@ -4922,6 +4927,7 @@ export function ExecutionParametersSheet({
               testID: "execution-sheet-beep-stepper",
             })}
           </FreeLine>
+          </SheetMotionView>
           {/* Règle 5 : Phases du mouvement, cadre blanc pleine largeur ; sélecteur et tableau existants. */}
           {phasesGroup === null ? null : (
             <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-phases">
