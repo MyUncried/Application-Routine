@@ -245,3 +245,11 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Demandes de Hermann (textuelles) : « Déplace le symbole du bip en dehors du stepper et mets le juste à droite de cadence » ; « Aligne le stepper gauche de cadence avec celui de Pause » ; « Déplace le symbole de la charge juste à droite du texte Charge ».
 - CHANGE : `FreeFrame` / `FreeLine` acceptent un pictogramme à droite du titre (`titleIcon`) ; haut-parleur et poids sortis des steppers ; stepper du bip de la largeur de celui de Pause (colonne − 28), aligné à 14 du bord droit comme lui. Classe B (spec §4, point 8). Cahier non modifié.
 - Tests : tsc sans erreur ; 4 suites (58 tests) vertes.
+
+## Organisation de l'exécution entre les côtés (23/12/2026)
+
+- Demande de Hermann (textuelle, trois points) recopiée dans la spec §4, point 9.
+- CHANGE : une série → ligne « Pause entre les côtés » sous l'en-tête, trait de séparation, stepper aligné sur les autres (colonne − 28, 14 du bord droit) ; plusieurs séries → Alterné toujours à gauche, Par côté à droite (Alterné sélectionné : deux cadres de même largeur ; Par côté sélectionné : tuile Alterné, Par côté, cadre de pause inchangé). Transitions : `LinearTransition` (500 ms, `MOTION_MOVE_MS`) pour les largeurs et places, fondu (600 ms) pour la pause ; le cadre des deux côtés et la ligne du bip suivent la hauteur. « Réduire les animations » respecté. PRESERVE : données et commandes de côté (`chooseSide`, `chooseNativeSideOrder`, `setSideRecovery`), conditions d'affichage.
+- Hypothèse : dans « la pause entre les séries », Hermann désigne la « Pause entre les côtés » (seule pause de cette carte).
+- Synchronisation : classe B (spec §4, point 9 ; règle d'Alterné à droite annotée). Cahier non modifié.
+- Tests : tsc sans erreur ; 4 suites (58 tests) vertes. Rendu des transitions à juger sur iPhone.
