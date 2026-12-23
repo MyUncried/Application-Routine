@@ -275,3 +275,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Cause du défaut (régression du point 12) : après Distance (option raccourcie, largeurs propres), le Mode repasse à des largeurs communes ; le style animé du cadre de sélection cessait de rendre `width` et Reanimated gardait la largeur raccourcie. Correction dans `SegmentedControl` : largeur toujours rendue en variante inline.
 - CHANGE : clé `freeDrawer.seriesPause` (fr « Pause entre les séries », en « Rest between sets ») sur le cadre Pause du tiroir libre. Spec §4 point 13 (classe B) ; correction du défaut : classe D.
 - Tests : tsc sans erreur ; 16 suites (174 tests) vertes après mise à jour du libellé attendu dans `auditFigma0712`.
+
+## Synchronisation des cadres, phases du mouvement (23/12/2026)
+
+- Demandes de Hermann (textuelles, avec vidéo) : « Corrige le défaut de synchronisation de déplacement des deux lignes "Exécution des..." et "Bip..." » ; « Met le texte Phases du mouvement au bon format » ; « Intègre le tableau des phases dans le cadre, il déborde ».
+- Constat (planche d'images de la vidéo, 120 i/s) : au changement de mode, le contenu se déplace avec le tiroir, mais le cadre des deux côtés et la ligne du bip suivaient 500 ms plus tard (`LinearTransition` ajoutée à l'organisation des côtés) et recouvraient les phases. Régression de cette même mission.
+- CHANGE : `LinearTransition` retirée de ces deux cadres ; partie Oui en `DrawerReveal` (tiroir standard, mouvement signalé à la carte). Phases du tiroir libre : groupe sans marges négatives (`freePhasesGroup`, 14 du bord), titre `FreeTitle`. Spec §4 point 14 (classe B) ; synchronisation : classe D.
+- Tests : tsc sans erreur ; tests des deux côtés adaptés au tiroir (mesure simulée, minuteurs) ; 13 suites (176 tests) vertes.

@@ -4240,11 +4240,15 @@ export function ExecutionParametersSheet({
   const phasesGroup = !hasWorkPhases ? null : (
     <SheetMotionView
       appear={false}
-      style={[styles.variableGroup, isDraggingRow ? null : styles.variableGroupClip]}
+      // Hermann, 23/12/2026 (exercice libre) : « Intègre le tableau des phases dans le cadre, il déborde » — dans le tiroir libre, groupe
+      // sans marges négatives, contenu à 14 du bord du cadre comme les autres titres. [Marges du groupe de la feuille (−12) — remplacées.]
+      style={[freeDrawer ? styles.freePhasesGroup : styles.variableGroup, isDraggingRow ? null : styles.variableGroupClip]}
       testID="execution-sheet-phases-group"
     >
       <Row
         label={t.workPhases}
+        // Hermann, 23/12/2026 : « Met le texte Phases du mouvement au bon format » — titre des cadres du tiroir (Semi Bold 13).
+        {...(freeDrawer ? { labelNode: <FreeTitle>{t.workPhases}</FreeTitle> } : {})}
         selected={phaseCountOpen}
         testID="execution-sheet-row-phases"
       >
@@ -4742,8 +4746,6 @@ export function ExecutionParametersSheet({
               options Par côté | Alterné (données de côté existantes : `RIGHT_LEFT` + `BY_SIDE` / `BY_SERIES`, transitions `chooseSide`
               et `chooseNativeSideOrder`) ; « Pause entre les côtés » à droite seulement avec Par côté, dans la condition actuelle
               (`sideSettingsShown`). L'ordre n'existe qu'à N > 1 (`sideOrderShown`, inchangé). */}
-          {/* Le cadre des deux côtés et la ligne du bip suivent en douceur les changements de hauteur (`FREE_SIDES_LAYOUT`). */}
-          <Reanimated.View layout={FREE_SIDES_LAYOUT}>
           <FreeBlock testID="execution-sheet-frame-sides">
             <View
               style={styles.freeSidesHead}
@@ -4778,8 +4780,14 @@ export function ExecutionParametersSheet({
                 Alterné toujours à gauche, Par côté à droite : les cadres changent de largeur sur place (`FREE_SIDES_LAYOUT`), la pause
                 apparaît et disparaît en fondu. [Une série : cadre de pause dans la bande ; Alterné sélectionné : à droite, Par côté en
                 tuile de 44 à gauche — remplacé.] */}
-            {sideSettingsShown && !sideOrderShown ? (
-              <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT} testID="execution-sheet-row-side-recovery">
+            {/* Hermann, 23/12/2026 (vidéo) : « Corrige le défaut de synchronisation de déplacement des deux lignes "Exécution des..." et
+                "Bip..." » — plus d'animation de place propre à ces cadres (elle retardait leur déplacement sur celui du tiroir) ; la partie
+                Oui s'ouvre et se ferme en tiroir (`DrawerReveal`, mouvement suivi par la carte). [`LinearTransition` sur le cadre des deux
+                côtés et la ligne du bip — remplacé.] */}
+            <DrawerMotionContext.Provider value={reportAdvancedMotion}>
+            <DrawerReveal open={sideSettingsShown} appearOpen flowOpening testID="execution-sheet-sides-drawer">
+            {!sideOrderShown ? (
+              <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} testID="execution-sheet-row-side-recovery">
                 <View style={styles.freeSidesDivider} />
                 <View style={styles.freeSidesRecoveryLine}>
                   <FreeTitle>{t.sideRecovery}</FreeTitle>
@@ -4802,9 +4810,8 @@ export function ExecutionParametersSheet({
                   })}
                 </View>
               </Reanimated.View>
-            ) : null}
-            {sideSettingsShown && sideOrderShown ? (
-              <Reanimated.View style={styles.freeSidesBand} entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT}>
+            ) : (
+              <Reanimated.View style={styles.freeSidesBand} entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING}>
                 {FREE_SIDE_ORDER_TILES.map((order) => {
                   const selected = order === sideOrder;
                   const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
@@ -4885,15 +4892,15 @@ export function ExecutionParametersSheet({
                   </Reanimated.View>
                 ) : null}
               </Reanimated.View>
-            ) : null}
+            )}
+            </DrawerReveal>
+            </DrawerMotionContext.Provider>
           </FreeBlock>
-          </Reanimated.View>
           {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
               bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
           {/* Hermann, 23/12/2026 : « Déplace le symbole du bip en dehors du stepper et mets le juste à droite de cadence » ; « Aligne le
               stepper gauche de cadence avec celui de Pause » — stepper de la largeur de celui de Pause, aligné à droite comme lui.
               [Symbole devant la valeur, stepper de 146 — remplacé.] */}
-          <Reanimated.View layout={FREE_SIDES_LAYOUT}>
           <FreeLine title={t.freeDrawer.beep} titleIcon={<KodjoIcon name="cadence-speaker" />} testID="execution-sheet-row-beep">
             {freeStepper({
               value: draft.cadenceBeepIntervalSeconds,
@@ -4915,7 +4922,6 @@ export function ExecutionParametersSheet({
               testID: "execution-sheet-beep-stepper",
             })}
           </FreeLine>
-          </Reanimated.View>
           {/* Règle 5 : Phases du mouvement, cadre blanc pleine largeur ; sélecteur et tableau existants. */}
           {phasesGroup === null ? null : (
             <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-phases">
@@ -7498,6 +7504,7 @@ const styles = StyleSheet.create({
   // DSF Séries variables : ligne « Type de série » (ex-« Séries », story 3.3) + tableau. Q40 (Hermann, 2026-10-17, E-14)
   // remplace le cadre fixe X-3 (contour 1,5 + fond 6665:24616) : état normal sans
   // fond ni contour ; marges négatives compensées, aucun texte ne bouge.
+  freePhasesGroup: { paddingHorizontal: FREE_INSET - 1, borderRadius: fixedRadii[12] },
   variableGroup: {
     marginHorizontal: -GROUP_PADDING,
     paddingHorizontal: GROUP_PADDING,
