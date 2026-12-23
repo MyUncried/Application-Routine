@@ -455,6 +455,8 @@ export function KeyboardAccessoryBar({
   }, [anim, canNext, canPrevious, hasSign, hasUnits, reduceMotion, shownCurrent, unitsPicking]);
   const slotWidth = keyboardBarSlotWidth(barWidth);
   const step = slotWidth + BAR_SLOT_GAP;
+  // Barre animée : raccourcis posés dans la barre, sur les emplacements 2 et 3 (sans unités, signe ni liste d'unités).
+  const inlineShortcuts = animated && shortcuts !== null && shortcuts.length > 0 && !hasUnits && !hasSign && unitMenu === null;
 
   const button = (
     label: string,
@@ -650,7 +652,8 @@ export function KeyboardAccessoryBar({
       onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
       testID={tid("execution-sheet-keyboard-bar-host")}
     >
-      {shortcuts !== null && shortcuts.length > 0 ? (
+      {/* Hermann, 23/12/2026 (clavier de l'exercice libre) : « pas de deuxième ligne d'option ajoutée » — barre animée : raccourcis dans la barre (ci-dessous). */}
+      {shortcuts !== null && shortcuts.length > 0 && !animated ? (
         <View style={[styles.shortcuts, glass ? styles.barGlass : null]} testID={tid("execution-sheet-keyboard-shortcuts")}>
           {shortcuts.map((shortcut) => (
             <BarPressable
@@ -767,12 +770,24 @@ export function KeyboardAccessoryBar({
               </BarPressable>
             </Animated.View>
             {unitMenu !== null ? <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>{unitMenuControl(true)}</View> : null}
-            {option !== null && !hasUnits && !hasSign ? (
+            {/* Hermann, 23/12/2026 (clavier de l'exercice libre) : raccourcis dans la barre, juste à droite des flèches (« focus charge : mettre le bouton Sans à côté de la
+                flèche »), sur les 2e et 3e emplacements, boutons de largeur égale. [Rangée au-dessus de la barre — remplacée.] */}
+            {inlineShortcuts ? (
+              <View style={[styles.unitSlot, styles.inlineShortcuts, { width: 2 * slotWidth + BAR_SLOT_GAP, left: step }]} testID={tid("execution-sheet-keyboard-shortcuts")}>
+                {(shortcuts ?? []).map((shortcut) => (
+                  <View key={shortcut.testID} style={styles.inlineShortcutCell}>
+                    {button(shortcut.label, shortcut.spoken, true, shortcut.onPress, shortcut.testID)}
+                  </View>
+                ))}
+                {shortcuts?.length === 1 ? <View style={styles.inlineShortcutCell} /> : null}
+              </View>
+            ) : null}
+            {option !== null && !hasUnits && !hasSign && !inlineShortcuts ? (
               <View style={[styles.unitSlot, { width: slotWidth, left: unitMenu !== null ? 2 * step : step }]}>
                 {button(option.label, option.label, true, option.onPress, option.testID, { selected: option.selected })}
               </View>
             ) : null}
-            {distanceUnit !== null && !hasUnits && unitMenu === null ? (
+            {distanceUnit !== null && !hasUnits && unitMenu === null && !inlineShortcuts ? (
               <View style={[styles.unitSlot, { width: slotWidth, left: 2 * step }]}>
                 {distanceUnitControl(true)}
               </View>
@@ -836,6 +851,8 @@ const styles = StyleSheet.create({
   },
   // B9 : emplacement de largeur égale (base nulle, même part de la ligne), bouton ou réserve.
   // Raccourcis de valeurs (spec §4, 22/12/2026) : même fond, mêmes marges et mêmes boutons que la barre.
+  inlineShortcuts: { flexDirection: "row", gap: BAR_SLOT_GAP },
+  inlineShortcutCell: { flex: 1 },
   shortcuts: {
     flexDirection: "row",
     gap: BAR_SLOT_GAP,

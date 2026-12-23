@@ -315,3 +315,14 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Constat (planche d'images) : le tableau est remplacé instantanément par les cadres. Les cadres du dessous glissent ensuite pendant 800 ms et recouvrent un moment Charge et le lien « Personnaliser chaque série ».
 - CHANGE (classe B, spec §4 point 22) : les deux branches (tableau, cadres) sont en `Reanimated.View` avec `FadeIn` / `FadeOut` de `MOTION_ZONE_MS`, la durée de la transition de place de la feuille. Dans le tiroir libre, le tableau des phases est en `DrawerReveal` (fondu conservé ailleurs).
 - Tests : tsc sans erreur ; 12 suites (149 tests) vertes. Synchronisation à vérifier sur iPhone.
+
+## Clavier de l'exercice libre (23/12/2026)
+
+- Demandes de Hermann (textuelles) : voir spec §4 point 23.
+- Constat : un test de parcours a confirmé que les séries identiques suivaient déjà l'ordre Séries, Durée, Charge, Pause (puis pause entre les côtés). Aucun changement sur ce point.
+- CHANGE (classe B) :
+  - `keyboardFieldOrder` reçoit le paramètre `loadBeforeRest` (vrai dans le tiroir libre) : Cible, Charge, Pause, toujours colonne par colonne.
+  - `KeyboardAccessoryBar` : dans la barre animée, les raccourcis occupent les emplacements 2 et 3 (`inlineShortcuts`) ; la rangée séparée n'est plus rendue dans ce cas.
+  - Raccourcis : pause et pause entre les côtés 30, 60, 90 s (`setSideRecovery`) ; cadence « Sans » seul ; charge « Sans » inchangé.
+- Point à confirmer par Hermann : le « Sans » de la pause n'est plus proposé, puisque sa liste ne cite que 30″, 1′00″, 1′30″. Le stepper ramène toujours au trait.
+- Tests : tsc sans erreur ; tests de raccourcis mis à jour ; un test ajouté pour la pause entre les côtés ; 8 suites (188 tests) vertes. L'ordre des séries variables n'a pas de test dédié.

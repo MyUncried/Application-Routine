@@ -138,6 +138,11 @@ export function keyboardFieldOrder(
   withPause = true,
   /** D-607 (D-572 point 6) : EMOM — colonne Intervalle, à la place de la Pause. */
   withInterval = false,
+  /**
+   * Hermann, 23/12/2026 (clavier de l'exercice libre) : « Séquence variable identique, d'abord par ligne puis colonne (inchangé) » — colonnes parcourues dans l'ordre des
+   * séries identiques et du tableau : Cible, Charge, Pause. Faux : Cible, Pause, Charge (inchangé hors de l'exercice libre).
+   */
+  loadBeforeRest = false,
 ): readonly KeyboardFieldId[] {
   // PRE-5 story 2.8 (D-434) : durée de phase active — seules les durées des phases, dans
   // l'ordre du tableau déployé (jamais un libellé ni une charge).
@@ -159,10 +164,11 @@ export function keyboardFieldOrder(
   // suivante » (parcours ligne par ligne).]
   const rows = draft.rowIds.slice(0, draft.rows.length);
   const restKind = withInterval ? "rowInterval" : withPause ? "rowPause" : null;
+  const rest = restKind !== null ? rows.map((row): KeyboardFieldId => ({ kind: restKind, row })) : [];
+  const loads = draft.loadEnabled ? rows.map((row): KeyboardFieldId => ({ kind: "load", row })) : [];
   return [
     ...(withTarget ? rows.map((row): KeyboardFieldId => ({ kind: "rowTarget", row })) : []),
-    ...(restKind !== null ? rows.map((row): KeyboardFieldId => ({ kind: restKind, row })) : []),
-    ...(draft.loadEnabled ? rows.map((row): KeyboardFieldId => ({ kind: "load", row })) : []),
+    ...(loadBeforeRest ? [...loads, ...rest] : [...rest, ...loads]),
   ];
 }
 
