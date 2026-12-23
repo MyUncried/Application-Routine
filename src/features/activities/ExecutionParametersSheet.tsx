@@ -2687,6 +2687,7 @@ export function ExecutionParametersSheet({
       outsideFields,
       tablePause && !tablePauseLocked,
       emomIntervalColumn,
+      freeDrawer,
     ),
     // Recette du 04/12/2026 (remarques j et o ; ca-visible, ca-precedent, Hermann : « l’appui sur le champ de la récupération fait
     // disparaitre le contenu des paramètres du mouvement » ; « le focus ne se fait pas correctement et l’écran saute ») — cause : en place,
@@ -4569,9 +4570,25 @@ export function ExecutionParametersSheet({
       },
       testID: `execution-sheet-shortcut-pause-${seconds}`,
     });
-    if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "pause") return [0, 15, 30, 45, 60].map(pauseShortcut);
+    // Hermann, 23/12/2026 (clavier de l'exercice libre) : « focus pause : réduire la largeur des boutons de valeur rapide, mettre 30", 1'00" et 1'30" par exemple » ;
+    // « pause entre les côtés : comme le clavier Pause entre les séries » ; « cadence : mettre Sans uniquement, le reste n'apporte pas de
+    // raccourcis ». [Pause : Sans, 15″, 30″, 45″, 1′ ; cadence : Sans, 1″, 2″, 3″, 5″ ; aucun raccourci sur la pause entre les côtés —
+    // remplacés.]
+    const FREE_PAUSE_SHORTCUTS = [30, 60, 90];
+    if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "pause") return FREE_PAUSE_SHORTCUTS.map(pauseShortcut);
+    if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "sideRecovery") {
+      return FREE_PAUSE_SHORTCUTS.map((seconds) => ({
+        label: pauseLabel(seconds),
+        spoken: spokenValue(pauseLabel(seconds)),
+        onPress: () => {
+          chooseInline((base) => setSideRecovery(base, seconds));
+          keyboard.close();
+        },
+        testID: `execution-sheet-shortcut-side-recovery-${seconds}`,
+      }));
+    }
     if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "beep") {
-      return [0, 1, 2, 3, 5].map((seconds) => ({
+      return [0].map((seconds) => ({
         label: seconds === 0 ? t.loadWithout : beepLabel(seconds),
         spoken: seconds === 0 ? t.loadWithout : spokenValue(beepLabel(seconds)),
         onPress: () => {

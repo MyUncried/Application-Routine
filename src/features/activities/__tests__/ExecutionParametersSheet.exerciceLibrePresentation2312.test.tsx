@@ -141,11 +141,13 @@ describe("Exercice libre — tiroir du mouvement, séries identiques (Figma 1524
     expect(text("execution-sheet-pause-value")).toBe("—");
   });
 
-  it("clavier de la Pause : raccourcis « Sans », 15″, 30″, 45″, 1′ ; un raccourci applique sa valeur", async () => {
+  // Hermann, 23/12/2026 : « mettre 30", 1'00" et 1'30" » ; raccourcis dans la barre (« pas de deuxième ligne d'option »).
+  it("clavier de la Pause : raccourcis 30″, 1′00″, 1′30″ dans la barre ; un raccourci applique sa valeur", async () => {
     renderInline();
     showExecutionSheetKeyboard();
     openExecutionSheetField("execution-sheet-pause");
-    for (const seconds of [0, 15, 30, 45, 60]) expect(query(`execution-sheet-shortcut-pause-${seconds}`)).not.toBeNull();
+    for (const seconds of [30, 60, 90]) expect(query(`execution-sheet-shortcut-pause-${seconds}`)).not.toBeNull();
+    for (const seconds of [0, 15, 45]) expect(query(`execution-sheet-shortcut-pause-${seconds}`)).toBeNull();
     await act(async () => {
       fireEvent.press(get("execution-sheet-shortcut-pause-30"));
     });
@@ -223,7 +225,8 @@ describe("Exercice libre — carte des deux côtés à N > 1 : Par côté | Alte
 });
 
 describe("Exercice libre — Bip de cadence (partie A.1 et A.2)", () => {
-  it("trait « — » sans bip ; + : 1″ ; raccourcis 1″, 2″, 3″, 5″ et « Sans » qui revient au trait", async () => {
+  // Hermann, 23/12/2026 : « cadence : mettre Sans uniquement ».
+  it("trait « — » sans bip ; + : 1″ ; seul raccourci « Sans », qui revient au trait", async () => {
     renderInline();
     expect(query("execution-sheet-cadence-control")).toBeNull();
     expect(text("execution-sheet-beep-value")).toBe("—");
@@ -231,13 +234,8 @@ describe("Exercice libre — Bip de cadence (partie A.1 et A.2)", () => {
     expect(text("execution-sheet-beep-value")).toBe("1″");
     showExecutionSheetKeyboard();
     openExecutionSheetField("execution-sheet-beep");
-    for (const seconds of [0, 1, 2, 3, 5]) expect(query(`execution-sheet-shortcut-beep-${seconds}`)).not.toBeNull();
-    await act(async () => {
-      fireEvent.press(get("execution-sheet-shortcut-beep-3"));
-    });
-    closeExecutionSheetField("execution-sheet-beep");
-    expect(text("execution-sheet-beep-value")).toBe("3″");
-    openExecutionSheetField("execution-sheet-beep");
+    expect(query("execution-sheet-shortcut-beep-0")).not.toBeNull();
+    for (const seconds of [1, 2, 3, 5]) expect(query(`execution-sheet-shortcut-beep-${seconds}`)).toBeNull();
     await act(async () => {
       fireEvent.press(get("execution-sheet-shortcut-beep-0"));
     });
@@ -293,5 +291,19 @@ describe("Exercice libre — tableau des phases sans croix (Hermann, 23/12/2026)
     fireEvent.press(get("execution-sheet-phase-count-toggle"));
     expect(query("execution-sheet-phases-table")).not.toBeNull();
     expect(screen.queryAllByTestId(/^execution-sheet-phase-row-\d+-remove$/u, hidden)).toHaveLength(0);
+  });
+});
+
+describe("Exercice libre — clavier de la pause entre les côtés (Hermann, 23/12/2026)", () => {
+  it("« comme le clavier Pause entre les séries » : 30″, 1′00″, 1′30″", async () => {
+    renderInline(uniform({ sideMode: "RIGHT_LEFT", series: { kind: "UNIFORM", count: 1, target: numberTarget(40), pauseSeconds: 45, loadKg: 0, workPhases: [] } }));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-side-recovery");
+    for (const seconds of [30, 60, 90]) expect(query(`execution-sheet-shortcut-side-recovery-${seconds}`)).not.toBeNull();
+    await act(async () => {
+      fireEvent.press(get("execution-sheet-shortcut-side-recovery-90"));
+    });
+    closeExecutionSheetField("execution-sheet-side-recovery");
+    expect(text("execution-sheet-side-recovery-value")).toBe("1′30″");
   });
 });
