@@ -1,75 +1,49 @@
 import { Image } from "expo-image";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AGENDA_ICON_TOUCH, AgendaPlayButton, AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
-import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
-import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import type { AgendaFooter } from "@/features/planning/agendaFooter";
+import { cardDurationLabel } from "@/features/planning/agendaFormat";
+import { AGENDA_ICON_SIZE, AGENDA_ICON_TOUCH, AgendaPlayButton, AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
+import { SessionVisual } from "@/features/sessions/SessionCard";
+import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
-import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 
 /**
- * Carte d'une routine de l'Agenda (D-533, D-534 ; DSF Agenda — Planning § 5 ; Figma `12580:27335`, lignes d'agenda
- * `12593:27405` et suivantes) — une carte par occurrence de routine :
- * - bloc heure / durée à gauche (« 8h00 », chronomètre 14 et durée 13 gris), dans un cadre teinté sans liseré qui part du
- *   bord gauche de l'écran (coins droits arrondis à 10), avec un trait vertical épais de 6 à son bord gauche ;
- * - bande de la même teinte à 18 % jusqu'au bord droit de l'écran, avec le même trait épais à droite ;
- * - chevron 16 (droite fermé, bas déployé) devant le nom de la routine (16, semi-gras) ; ligne 2 alignée sur le chevron
- *   (13, gris) : zones corporelles ;
- * - à droite, « Démarrer » (pilule 76 × 24) ou l'étiquette de statut, alignés en bas avec la ligne 2.
- *   [Remplacé le 24/11/2026 (D-599) : icône ronde de 28, sans libellé visible, centrée dans la hauteur de la ligne
- *   (`AgendaStatusIcon`) ; teintes du cadre, de la bande et du trait selon l'état, en jetons `colors.agenda*`.]
+ * Cartes des listes Historique et Agenda (Hermann, 23/12/2026 ; Figma `15714:28800`, `15714:29221`, composants `15714:28398` et
+ * `15714:28421`, cas du bas de carte `15744:28825`) :
+ * - carte blanche, liseré fin, coins de 12, marges intérieures de 14 : photo de 64, nom, « **10h42** · 5 min », zones
+ *   corporelles, icône d'état ronde de 28, puis un bas de carte d'une seule ligne quand il y a quelque chose à dire ;
+ * - parcours : une seule carte pour toutes ses séances, rail gris du « Ⓟ » au milieu de la dernière photo, un repère par photo ;
+ * - icône d'état : centrée sur toute la carte (« Pour les autres, une seule carte, centre le sur la carte ») ; dans un parcours,
+ *   centrée entre la deuxième et la troisième ligne de sa séance.
+ * [Rangée pleine largeur de 52, cadre teinté et traits de couleur selon l'état, chronomètre, chevron, pastille des zones (D-533,
+ * D-553, D-599) — remplacés.]
  *
- * Recette du 19/11/2026 au soir (Hermann) :
- * - navigation (constat B) : le cadre de gauche ouvre la planification, le centre déploie, la droite porte l'action ;
- * - code couleur (constat D) : passée ou future exécutée complète → vert ; exécutée partielle → orange ; abandonnée
- *   (arrêtée) → gris ; passée non exécutée → rouge ; future non exécutée → bleu ;
- * - statut (s19-passees, constat G) : une occurrence non exécutée garde « Démarrer » ; une occurrence exécutée affiche
- *   « Complétée », « Partielle » ou « Arrêtée » selon le statut d'exécution de sa ou ses séances.
- * [Teinte grise unique « prévue », vert et rouge en attente du lien occurrence ↔ Exécution (D-525) — remplacé.]
- * La carte grandit avec le texte agrandi (hauteur minimale 52) au lieu de couper ses lignes (recette du 19/11/2026, h2).
- *
- * D-553 (21/11/2026 ; Figma `12906:47`) : une carte par Séance, au même format pour toutes — titre = nom de la Séance ; dans un
- * parcours, cadre décalé de 10 (70 de large, même bord droit) pour que le lien vertical passe sur les traits ; Exécution hors
- * planification : « Hors planification » en tête de la ligne 2 ; Séance suivante d'un parcours non lancé : aucune action.
+ * Conservé : trois zones tactiles sur toute la hauteur (recette du 20/11/2026) — à gauche, la photo ouvre la planification ; au
+ * centre, les textes déploient ; à droite, l'action, sans effet quand ce n'est ni « Démarrer » ni « Rattraper ». Icônes d'état et
+ * libellés d'accessibilité D-599 ; astérisque D-560 d'un créneau ajouté hors répétition.
  */
 
 /** D-540 : `EXPIRED` — créneau manqué dont le délai de rattrapage est passé. */
 /** D-568 / RM-276 : `DELETED` — occurrence (ou Séance de parcours) supprimée depuis l'Agenda, gardée comme trace. */
 export type AgendaStatus = "UPCOMING" | "MISSED" | "EXPIRED" | "COMPLETED" | "PARTIAL" | "STOPPED" | "DELETED";
 
-/**
- * Cadre, trait et bande (bande = cadre à 18 %). D-599 (24/11/2026, Figma `13149:26608`) : teinte de l'état, même contraste
- * (luminosité et saturation du cadre vert), seule la teinte change — bleu : à démarrer ; rouge : en retard (Rattraper),
- * arrêtée, expirée ; vert : complétée ; orange : partielle ; gris : supprimée.
- * [Teintes du 19/11 au 23/11 : bleu #E3ECFF / #8EAAE8, rouge #FCE5E5 / #E58F8F, orange #FDECD9 / #EDB16E, arrêtée grise
- * #F0F0F5 / #B8BAC9, supprimée #F6F6F9 / #D9DBE3 — remplacées.]
- */
-const BAND_OPACITY = 0.18;
-function tint(frame: string, bar: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(frame.slice(i, i + 2), 16));
-  return { frame, bar, band: `rgba(${r}, ${g}, ${b}, ${BAND_OPACITY})` } as const;
-}
-const BLUE = tint(colors.agendaStartFrame, colors.agendaStartBar);
-const RED = tint(colors.agendaLateFrame, colors.agendaLateBar);
-const TINTS: Readonly<Record<AgendaStatus, { readonly frame: string; readonly bar: string; readonly band: string }>> = {
-  UPCOMING: BLUE,
-  MISSED: RED,
-  // D-540 / D-599 : le créneau expiré garde le cadre rouge de la séance manquée.
-  EXPIRED: RED,
-  COMPLETED: tint(colors.agendaDoneFrame, colors.agendaDoneBar),
-  PARTIAL: tint(colors.agendaPartialFrame, colors.agendaPartialBar),
-  // D-599 : arrêtée en rouge [gris — remplacé].
-  STOPPED: RED,
-  DELETED: tint(colors.agendaDeletedFrame, colors.agendaDeletedBar),
+/** Points des jours, à la couleur de l'état (Figma `15714:28800`). */
+export const AGENDA_STATUS_COLOR: Readonly<Record<AgendaStatus, string>> = {
+  UPCOMING: colors.primary,
+  MISSED: colors.agendaIconStopped,
+  EXPIRED: colors.agendaIconMuted,
+  COMPLETED: colors.agendaIconCompleted,
+  PARTIAL: colors.agendaIconPartial,
+  STOPPED: colors.agendaIconStopped,
+  DELETED: colors.agendaIconMuted,
 };
 
-/** D-568 (Figma `12906:124`) : texte de la carte supprimée en gris (heure, durée, nom, ligne 2). */
+/** D-568 (Figma `12906:124`) : texte de la carte supprimée en gris. */
 const DELETED_TEXT = "#8F949E";
 
-/**
- * Icône d'état d'une occurrence exécutée, expirée ou supprimée (D-599), avec son libellé d'accessibilité.
- * [Étiquettes textuelles « Complétée », « Partielle », « Arrêtée », « Expirée » (D-540), « Supprimée » (D-568) — remplacées.]
- */
 const STATE_ICONS: Readonly<Partial<Record<AgendaStatus, { readonly kind: "COMPLETED" | "PARTIAL" | "STOPPED" | "EXPIRED" | "DELETED"; readonly label: string }>>> = {
   COMPLETED: { kind: "COMPLETED", label: strings.planning.calendar.status.completed },
   PARTIAL: { kind: "PARTIAL", label: strings.planning.calendar.status.partial },
@@ -78,34 +52,83 @@ const STATE_ICONS: Readonly<Partial<Record<AgendaStatus, { readonly kind: "COMPL
   DELETED: { kind: "DELETED", label: strings.planning.calendar.status.deleted },
 };
 
-export const AGENDA_ROW_HEIGHT = 52;
-const FRAME_WIDTH = 80;
-/** Traits verticaux épais du cadre (gauche) et de la bande (droite). */
-export const AGENDA_BAR_WIDTH = 6;
-const BAR_WIDTH = AGENDA_BAR_WIDTH;
-/** D-553 (Figma `12906:75`) : décalage du cadre d'une Séance de parcours, donc de son trait de gauche. */
-export const AGENDA_PARCOURS_FRAME_OFFSET = 10;
-
-/** Couleur des traits verticaux d'une carte selon son statut. */
-export function agendaBarColor(status: AgendaStatus): string {
-  return TINTS[status].bar;
-}
-const CHEVRON_SIZE = 16;
-const CHRONOMETER = require("../../../assets/icons/icon-agenda-chronometre.svg");
-const CHEVRON = require("../../../assets/icons/icon-suivant.svg");
+const CALENDAR = require("../../../assets/icons/navigation-calendar.svg");
 /** Texte agrandi : la carte suit jusqu'à 1,6 fois, au-delà les lignes restent lisibles sans écraser la rangée. */
 const MAX_SCALE = 1.6;
+
+const PADDING = spacing[14];
+const PHOTO_SIZE = 64;
+const PHOTO_TEXT_GAP = spacing[12];
+const FOOTER_GAP = 10;
+/** Retrait des séances d'un parcours et écart entre deux séances. */
+const PARCOURS_INDENT = 28;
+const PARCOURS_GAP = spacing[12];
+const BADGE_SIZE = 18;
+const DOT_SIZE = 8;
+/** Parcours : centre de l'icône 12,5 sous le centre de la photo, au milieu des lignes 2 et 3. */
+const PARCOURS_ICON_TOP = PHOTO_SIZE / 2 + 12.5 - AGENDA_ICON_TOUCH / 2;
+/** Emplacement tactile de 44 centré sur l'icône de 28, dont le bord droit est à 14 du bord de la carte. */
+const ICON_SLOT_RIGHT = PADDING - (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
+
+/** Cadre blanc d'une séance seule ou d'un parcours ; le contenu qui glisse reste à l'intérieur. */
+export function AgendaCardFrame({ children, testID }: { readonly children: ReactNode; readonly testID: string }) {
+  return (
+    <View style={styles.shadow} testID={testID}>
+      <View style={styles.frame}>{children}</View>
+    </View>
+  );
+}
+
+/** Bas de carte, toujours sur une ligne : la date s'abrège quand elle ne tient pas, puis le nom du programme se tronque. */
+export function AgendaCardFooter({ footer, testID }: { readonly footer: AgendaFooter; readonly testID: string }) {
+  const { program, mention, shortMention } = footer;
+  const full = mention === null ? null : program === null ? mention : ` · ${mention}`;
+  const short = shortMention === null ? null : program === null ? shortMention : ` · ${shortMention}`;
+  const [available, setAvailable] = useState(0);
+  const [needed, setNeeded] = useState(0);
+  const shortened = available > 0 && needed > available;
+  return (
+    <View style={styles.footer} onLayout={(event) => setAvailable(event.nativeEvent.layout.width)} testID={testID}>
+      {program === null ? null : (
+        <>
+          <Image source={CALENDAR} style={styles.programIcon} tintColor={colors.textSecondary} accessible={false} testID={`${testID}-program-icon`} />
+          <Text style={[styles.supporting, styles.program]} numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} testID={`${testID}-program`}>
+            {program}
+          </Text>
+        </>
+      )}
+      {full === null ? null : (
+        <Text style={[styles.detail, program === null ? styles.program : styles.mention]} numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} testID={`${testID}-mention`}>
+          {shortened ? short : full}
+        </Text>
+      )}
+      {full === null || full === short ? null : (
+        // Largeur de la ligne complète, hors de la mise en page : elle décide de la date abrégée.
+        <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={styles.measureLine} onLayout={(event) => setNeeded(event.nativeEvent.layout.width)} testID={`${testID}-measure`}>
+            {program === null ? null : <View style={styles.programIcon} />}
+            <Text style={styles.supporting} maxFontSizeMultiplier={MAX_SCALE}>
+              {`${program ?? ""}${full}`}
+            </Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
 
 export function RoutineAgendaCard({
   time,
   duration,
   name,
-  parcours = false,
+  projection,
   inParcours = false,
-  detailPrefix = "",
   timeMarked = false,
+  level = "",
   startable = true,
+  dimmed = false,
   detail,
+  footer = null,
   status,
   expanded,
   onOpen,
@@ -116,120 +139,106 @@ export function RoutineAgendaCard({
   readonly time: string;
   readonly duration: string;
   readonly name: string;
-  /** Routine à plusieurs séances : repère « P » devant le nom (recette du 20/11/2026, constat A). */
-  readonly parcours?: boolean;
-  /** D-553 : carte d'une Séance de parcours (cadre décalé, Figma `12906:73`). */
+  /** Séance (ou instantané exécuté) dont la photo est affichée. */
+  readonly projection: SessionCatalogueProjection | undefined;
+  /** Séance d'un parcours : sans bas de carte propre, icône entre les lignes 2 et 3. */
   readonly inParcours?: boolean;
-  /** D-553 : début de la ligne 2 — « Hors planification » (à la place de la spécialité, Figma `12906:106`). */
-  readonly detailPrefix?: string;
-  /**
-   * D-560 (22/11/2026), développé le 23/11/2026 : séance hors de la répétition d'une routine — petite astérisque collée à
-   * l'heure (« 17h05* »), même couleur, plus petite ; sans légende.
-   */
+  /** D-560 : créneau ajouté hors de la répétition — petite astérisque collée à l'heure. */
   readonly timeMarked?: boolean;
+  /** « Palier 2 », à la suite de la durée. */
+  readonly level?: string;
   /** D-553 (arbitrage 5) : faux — aucune action à droite (Séance suivante d'un parcours non lancé). */
   readonly startable?: boolean;
+  /** Agenda, séance déjà faite avant son jour : photo et textes atténués, icône inchangée. */
+  readonly dimmed?: boolean;
   readonly detail: string;
+  readonly footer?: AgendaFooter | null;
   readonly status: AgendaStatus;
   readonly expanded: boolean;
-  /** Cadre de gauche : ouvrir la planification. */
+  /** Photo : ouvrir la planification. */
   readonly onOpen: () => void;
-  /** Centre : déployer / replier. */
+  /** Textes : déployer / replier. */
   readonly onToggleExpanded: () => void;
   /** Droite : Démarrer (occurrence non exécutée). */
   readonly onStart: () => void;
   readonly testID: string;
 }) {
-  const colorsOf = TINTS[status];
   const stateIcon = STATE_ICONS[status];
-  const muted = status === "DELETED" ? styles.deletedText : null;
+  const deleted = status === "DELETED" ? styles.deletedText : null;
+  const strong = deleted ?? (dimmed ? styles.dimmedText : null);
+  const faded = dimmed || status === "DELETED";
+  const action = [styles.action, inParcours ? styles.actionInParcours : null];
+  const rest = [cardDurationLabel(duration), level].filter((part) => part !== "");
   return (
-    <View style={styles.row} testID={testID}>
-      <View style={[styles.band, { backgroundColor: colorsOf.band }]} testID={`${testID}-band`} />
-      <View style={[styles.bar, styles.barRight, { backgroundColor: colorsOf.bar }]} />
-      <Pressable
-        onPress={onOpen}
-        accessibilityRole="button"
-        accessibilityLabel={strings.planning.calendar.openRoutine}
-        style={[styles.frame, inParcours ? styles.frameInParcours : null, { backgroundColor: colorsOf.frame }]}
-        testID={`${testID}-frame`}
-      >
-        <View style={[styles.bar, { backgroundColor: colorsOf.bar }]} testID={`${testID}-status-${status}`} />
-        <Text style={[styles.time, muted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit testID={`${testID}-time`}>
-          {/* Heure seule quand la séance n'est pas marquée (contenu inchangé). */}
-          {timeMarked
-            ? [
-                time,
-                <Text key="mark" style={styles.timeMark} testID={`${testID}-time-mark`}>
-                  *
-                </Text>,
-              ]
-            : time}
-        </Text>
-        {duration === "" ? null : (
-          <View style={styles.durationLine}>
-            <View style={styles.chronometerBox}>
-              <Image source={CHRONOMETER} style={styles.chronometer} accessible={false} />
-            </View>
-            <Text style={[styles.secondary, muted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit testID={`${testID}-duration`}>
-              {duration}
-            </Text>
+    <View style={styles.card} testID={testID}>
+      <View style={styles.line}>
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={strings.planning.calendar.openRoutine}
+          style={[inParcours ? styles.photoZoneInParcours : styles.photoZone, footer === null ? null : styles.aboveFooter]}
+          testID={`${testID}-frame`}
+        >
+          <View style={[styles.photo, faded ? styles.photoFaded : null]} testID={`${testID}-photo`}>
+            {projection === undefined ? null : <SessionVisual projection={projection} />}
           </View>
-        )}
-      </Pressable>
-      <View style={styles.body}>
+        </Pressable>
         <Pressable
           onPress={onToggleExpanded}
           accessibilityRole="button"
           accessibilityLabel={expanded ? strings.planning.calendar.collapseRoutine : strings.planning.calendar.expandRoutine}
           accessibilityState={{ expanded }}
-          style={styles.center}
+          style={[styles.center, inParcours ? styles.centerInParcours : null, footer === null ? null : styles.aboveFooter]}
           testID={`${testID}-disclosure`}
         >
-          <View style={styles.titleLine}>
-            <Image source={CHEVRON} style={[styles.chevron, expanded ? styles.chevronDown : null]} accessible={false} testID={`${testID}-chevron${expanded ? "-open" : ""}`} />
-            {/* Recette du 20/11/2026 (Hermann) : « mettre le symbole du Parcours après le nom, pas avant, et affiner le trait
-                du cercle ». [Repère devant le nom, trait de 1,5 — remplacé.] [Trait de 1 : valeur technique.] */}
-            <Text style={[styles.name, muted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-name`}>
-              {name}
+          <Text style={[styles.name, strong]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-name`}>
+            {name}
+          </Text>
+          <View style={styles.timeLine}>
+            <Text style={[styles.time, strong]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-time`}>
+              {timeMarked
+                ? [
+                    time,
+                    <Text key="mark" style={styles.timeMark} testID={`${testID}-time-mark`}>
+                      *
+                    </Text>,
+                  ]
+                : time}
             </Text>
-            {parcours ? <ParcoursBadge placement="after" stroke={1} testID={`${testID}-parcours`} /> : null}
-          </View>
-          {/* Même recette : « mettre le symbole de la zone corporelle avant le texte de la deuxième ligne » (pastille des zones
-              de la carte du Journal). */}
-          <View style={styles.detailLine}>
-            {detailPrefix === "" ? null : (
-              <Text style={[styles.secondary, muted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-detail-prefix`}>
-                {detail === "" ? detailPrefix : `${detailPrefix} ·`}
+            {rest.length === 0 ? null : (
+              <Text style={[styles.supporting, styles.duration, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-duration`}>
+                {` · ${rest.join(" · ")}`}
               </Text>
             )}
-            {detail === "" ? null : <KodjoIcon name="card-body-zone-badge" testID={`${testID}-zones-badge`} />}
-            <Text style={[styles.secondary, styles.detail, muted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-detail`}>
+          </View>
+          {detail === "" ? null : (
+            <Text style={[styles.detail, styles.zones, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-detail`}>
               {detail}
             </Text>
-          </View>
+          )}
         </Pressable>
-        {/* Recette du 20/11/2026 (Hermann) : « La zone tactile doit être découpée en trois zones (toute la hauteur de la
-            carte) : gauche (carte), centre (zone du nom et de la ligne du dessous), droit (zone de la pastille) » ; « lorsque
-            la pastille à droite n'est pas "Démarrer", appuyer sur cette zone ne doit pas ouvrir un écran mais elle ne doit
-            rien faire ». [Pastille seule tactile, le reste de la droite ouvrait la planification — remplacé.] */}
+      </View>
+      {footer === null ? null : (
+        <Pressable onPress={onToggleExpanded} accessible={false} style={styles.footerZone} testID={`${testID}-footer-zone`}>
+          <AgendaCardFooter footer={footer} testID={`${testID}-footer`} />
+        </Pressable>
+      )}
+      <View style={styles.actionLayer} pointerEvents="box-none" testID={`${testID}-status-${status}`}>
         {stateIcon !== undefined ? (
-          <Pressable onPress={() => undefined} accessible={false} style={styles.action} testID={`${testID}-action-zone`}>
+          // Recette du 20/11/2026 : une icône autre que « Démarrer » n'ouvre rien.
+          <Pressable onPress={() => undefined} accessible={false} style={action} testID={`${testID}-action-zone`}>
             <View style={styles.iconSlot}>
               <AgendaStateIcon kind={stateIcon.kind} accessibilityLabel={stateIcon.label} testID={`${testID}-status-icon`} />
             </View>
           </Pressable>
         ) : !startable ? (
           // D-553 (arbitrage 5) : on lance le parcours depuis sa première Séance ; zone droite sans effet.
-          <Pressable onPress={() => undefined} accessible={false} style={styles.action} testID={`${testID}-action-zone`} />
+          <Pressable onPress={() => undefined} accessible={false} style={[action, styles.actionEmpty]} testID={`${testID}-action-zone`} />
         ) : (
-          // D-536, point 5 (20/11/2026) : « Rattraper » sur une occurrence passée non commencée, « Démarrer » sinon.
-          // D-599 : icône de lecture identique pour Démarrer et Rattraper ; le cadre (bleu / rouge) les distingue, le libellé
-          // d'accessibilité aussi. Toute la zone droite reste tactile (recette du 20/11/2026).
           <AgendaPlayButton
             onPress={onStart}
             accessibilityLabel={status === "MISSED" ? strings.planning.calendar.catchUp : strings.planning.calendar.start}
-            style={styles.action}
+            style={StyleSheet.flatten(action)}
             testID={`${testID}-start`}
           />
         )}
@@ -238,52 +247,86 @@ export function RoutineAgendaCard({
   );
 }
 
-/** Bord droit de l'icône à 20 de l'écran : emplacement de 44 centré, donc 20 − (44 − 28) / 2 = 12. */
-const ICON_SLOT_RIGHT = 12;
+/** Rail d'un parcours sous le « Ⓟ », jusqu'à la première séance. À poser derrière l'en-tête, hors de ce qui glisse. */
+export function ParcoursRailStart({ testID }: { readonly testID: string }) {
+  return <View pointerEvents="none" style={[styles.rail, { top: PADDING + BADGE_SIZE, bottom: 0 }]} testID={testID} />;
+}
+
+/** Séance d'un parcours : rail (jusqu'au milieu de la photo pour la dernière) et repère au milieu de la photo. */
+export function ParcoursStep({ last, children, testID }: { readonly last: boolean; readonly children: ReactNode; readonly testID: string }) {
+  return (
+    <View style={last ? null : styles.step} testID={testID}>
+      <View pointerEvents="none" style={[styles.rail, last ? { top: 0, height: PHOTO_SIZE / 2 } : { top: 0, bottom: 0 }]} testID={`${testID}-rail`} />
+      <View pointerEvents="none" style={styles.dot} testID={`${testID}-dot`} />
+      <View style={styles.stepContent}>{children}</View>
+    </View>
+  );
+}
+
+const ACTION_WIDTH = ICON_SLOT_RIGHT + AGENDA_ICON_TOUCH;
 
 const styles = StyleSheet.create({
-  // Rangée pleine largeur d'écran : le cadre et la bande touchent les bords (DSF § 5).
-  row: { flexDirection: "row", minHeight: AGENDA_ROW_HEIGHT, backgroundColor: colors.background },
-  // Bande : prolonge le cadre (sous son arrondi) jusqu'au bord droit.
-  band: { position: "absolute", top: 0, bottom: 0, left: FRAME_WIDTH - 10, right: 0 },
-  bar: { position: "absolute", top: 0, bottom: 0, left: 0, width: BAR_WIDTH },
-  barRight: { left: undefined, right: 0 },
+  shadow: {
+    borderRadius: fixedRadii[12],
+    backgroundColor: colors.background,
+    shadowColor: colors.movementCardShadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
   frame: {
-    width: FRAME_WIDTH,
-    borderTopRightRadius: 10,
-    borderBottomRightRadius: 10,
-    paddingLeft: layout.screenGutter,
-    paddingRight: spacing[4],
-    paddingVertical: spacing[4],
-    justifyContent: "center",
-    gap: 2,
+    borderRadius: fixedRadii[12],
+    borderWidth: 0.5,
+    borderColor: colors.cardsBorder,
+    backgroundColor: colors.background,
     overflow: "hidden",
   },
-  // Figma `12906:75` : cadre d'une Séance de parcours à x = 10 de l'écran, 70 de large.
-  frameInParcours: { marginLeft: AGENDA_PARCOURS_FRAME_OFFSET, width: FRAME_WIDTH - AGENDA_PARCOURS_FRAME_OFFSET },
-  time: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
-  // D-560 (22/11/2026), développé le 23/11/2026 : astérisque de l'heure — 11 pour une heure de 15 ; couleur héritée de l'heure.
-  timeMark: { fontSize: 11 },
-  durationLine: { flexDirection: "row", alignItems: "center", gap: 3 },
-  chronometerBox: { width: 14, height: 14, alignItems: "center", justifyContent: "center" },
-  chronometer: { width: 10.8333, height: 12.5833 },
-  // DSF Agenda § 5 (décision de Hermann du 20/11/2026) : tailles des cartes des catalogues — « Card name » = `type.listCardTitle`
-  // (Inter Semi Bold 15), « Card metadata » = `type.supporting` (Inter Regular 12), sans interligne fixe comme la carte de
-  // séance (`SessionCard`) : hauteurs inchangées. [16 et 13 en dur — remplacés.]
-  secondary: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary, flexShrink: 1 },
-  // Trois zones tactiles sur toute la hauteur : les marges appartiennent au centre (gauche) et à la zone droite.
-  body: { flex: 1, flexDirection: "row", alignItems: "stretch" },
-  center: { flex: 1, paddingLeft: spacing[8], paddingVertical: spacing[4], justifyContent: "center", gap: 2 },
-  titleLine: { flexDirection: "row", alignItems: "center", gap: 2 },
-  chevron: { width: CHEVRON_SIZE, height: CHEVRON_SIZE },
-  chevronDown: { transform: [{ rotate: "90deg" }] },
-  // Nom à sa largeur (au plus la place disponible) : le repère « P » le suit immédiatement.
-  name: { flexShrink: 1, ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
-  detailLine: { flexDirection: "row", alignItems: "center", gap: 4 },
-  detail: {},
-  // D-599 (Figma `13149:26608`) : icône de 28 centrée dans la hauteur de la ligne, bord droit à 20 de l'écran ; emplacement de
-  // 44 (zone de toucher minimale de Démarrer / Rattraper). [Action alignée en bas avec la ligne 2 — remplacé.]
-  action: { justifyContent: "center", alignItems: "center", paddingLeft: spacing[4], paddingRight: ICON_SLOT_RIGHT },
-  iconSlot: { width: AGENDA_ICON_TOUCH, height: AGENDA_ICON_TOUCH, alignItems: "center", justifyContent: "center" },
+  // Fond blanc : la carte couvre ses actions glissées.
+  card: { backgroundColor: colors.background },
+  line: { flexDirection: "row", alignItems: "stretch" },
+  photoZone: { paddingLeft: PADDING, paddingRight: PHOTO_TEXT_GAP, paddingVertical: PADDING },
+  photoZoneInParcours: { paddingRight: PHOTO_TEXT_GAP },
+  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: fixedRadii[8], backgroundColor: colors.surface, overflow: "hidden" },
+  photoFaded: { opacity: 0.5 },
+  center: { flex: 1, minHeight: PHOTO_SIZE, justifyContent: "center", paddingVertical: PADDING, paddingRight: PADDING + AGENDA_ICON_SIZE + PHOTO_TEXT_GAP },
+  centerInParcours: { paddingVertical: 0 },
+  aboveFooter: { paddingBottom: FOOTER_GAP },
+  // Écarts de Figma : 7 sous le nom, 3 entre les lignes 2 et 3.
+  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
+  timeLine: { flexDirection: "row", alignItems: "baseline", marginTop: 7 },
+  time: { ...type.supporting, lineHeight: undefined, fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.textPrimary },
+  // D-560 : plus petite que l'heure, même couleur.
+  timeMark: { fontSize: 9 },
+  duration: { flexShrink: 1 },
+  supporting: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary },
+  detail: { ...type.supporting, lineHeight: undefined, color: colors.agendaCardDetail },
+  zones: { marginTop: 3 },
   deletedText: { color: DELETED_TEXT },
+  dimmedText: { color: colors.textSecondary },
+  footerZone: { paddingHorizontal: PADDING, paddingBottom: PADDING },
+  footer: { flexDirection: "row", alignItems: "center" },
+  programIcon: { width: 14, height: 14, marginRight: spacing[4] },
+  program: { flexShrink: 1 },
+  mention: { flexShrink: 0 },
+  measure: { position: "absolute", left: 0, top: 0, width: 2000, height: 0, opacity: 0, overflow: "hidden" },
+  measureLine: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
+  actionLayer: { position: "absolute", top: 0, right: 0, bottom: 0, width: ACTION_WIDTH },
+  action: { flex: 1, justifyContent: "center", alignItems: "flex-end", paddingRight: ICON_SLOT_RIGHT },
+  actionInParcours: { justifyContent: "flex-start", paddingTop: PARCOURS_ICON_TOP },
+  actionEmpty: { paddingRight: 0 },
+  iconSlot: { width: AGENDA_ICON_TOUCH, height: AGENDA_ICON_TOUCH, alignItems: "center", justifyContent: "center" },
+  // Centre du « Ⓟ » de 18 posé à 14 du bord : x = 23.
+  rail: { position: "absolute", left: PADDING + BADGE_SIZE / 2 - 0.5, width: 1, backgroundColor: colors.agendaParcoursRail },
+  dot: {
+    position: "absolute",
+    left: PADDING + BADGE_SIZE / 2 - DOT_SIZE / 2,
+    top: PHOTO_SIZE / 2 - DOT_SIZE / 2,
+    width: DOT_SIZE,
+    height: DOT_SIZE,
+    borderRadius: DOT_SIZE / 2,
+    backgroundColor: colors.agendaParcoursRail,
+  },
+  step: { paddingBottom: PARCOURS_GAP },
+  stepContent: { marginLeft: PADDING + PARCOURS_INDENT },
 });

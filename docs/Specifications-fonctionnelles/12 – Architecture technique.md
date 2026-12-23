@@ -1235,6 +1235,9 @@ Les tokens d’usage ci-dessous existent dans `src/shared/ui/tokens.ts` pour exp
 | `color.agendaIconRaisedBottom` | `#E3E5F0` | D-599 : bas du dégradé du disque Démarrer / Rattraper |
 | `color.agendaIconRaisedStroke` | `#D6D9E3` | D-599 : filet du disque Démarrer / Rattraper |
 | `color.agendaIconPressed` | `#E8EBF5` | D-599 : fond du disque Démarrer / Rattraper appuyé |
+| `color.agendaCardDetail` | `#64748B` | 23/12/2026 : troisième ligne et mentions des cartes Historique et Agenda |
+| `color.agendaParcoursRail` | `#A5A9B4` | 23/12/2026 : rail et repères d'un parcours |
+| `color.historyDaySelected` | `#CCEDD9` | 23/12/2026 : jour choisi de l'Historique |
 | `color.contextBand` | `#EAEAFF` | D-509 : bandeau de contexte commun hors catalogue (`ScreenShell.ContextBand` par défaut : Composition, sélection d'un mouvement…) ; remplace `selectionSurface`, réservé aux éléments sélectionnés |
 | `color.statusPositiveText` | `#1F804F` | D-510 : `color/status/positive-text` — badge « New » du catalogue des mouvements (porté par la forme vectorielle `catalogue-badge-nouveau*.svg`) |
 

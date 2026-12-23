@@ -137,7 +137,7 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, onM
           style={{ marginLeft: PHOTO_EDGE - border, marginTop: PHOTO_EDGE - border }}
           testID={`session-card-${id}-visual-open`}
         >
-          <CardVisual projection={projection} onMovementPress={onMovementPress} />
+          <SessionVisual projection={projection} onMovementPress={onMovementPress} />
         </Pressable>
         <View
           style={[
@@ -193,8 +193,8 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, onM
   );
 }
 
-/** Visuel (D-600) : mosaïque des images des mouvements ; sans image, vignette du format, sinon Libre. */
-function CardVisual({ projection, onMovementPress }: { readonly projection: SessionCatalogueProjection; readonly onMovementPress?: (movementId: string) => void }) {
+/** Visuel (D-600 ; partagé avec les cartes de l’Historique et de l’Agenda le 23/12/2026) : mosaïque des images des mouvements ; sans image, vignette du format, sinon Libre. */
+export function SessionVisual({ projection, onMovementPress }: { readonly projection: SessionCatalogueProjection; readonly onMovementPress?: (movementId: string) => void }) {
   const resolveUri = useMediaUriResolver();
   const id = projection.id;
   // Recette iPhone du 26/11/2026 (Hermann, ligne « Séance sans photo » : « L'image est un cadre gris sans symbole ») : une

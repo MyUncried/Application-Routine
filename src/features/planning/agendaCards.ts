@@ -77,8 +77,10 @@ export type AgendaCard = {
    * comprise. [Créneau unique non marqué (D-560, choix de Claude) — remplacé le 23/11/2026]
    */
   readonly addedSlot?: true;
-  /** D-714 : Agenda — jour réel d'une Séance faite avant le jour de son créneau (« faite le <date> »). */
+  /** D-714 : Agenda — jour réel d'une Séance faite avant le jour de son créneau (« Faite le <date> à <heure> »). */
   readonly doneOn?: LocalDate;
+  /** Heure réelle de `doneOn` : la carte porte alors l'heure prévue (Hermann, 23/12/2026, maquette). [Heure réelle — remplacé.] */
+  readonly doneTime?: LocalTime;
   /** D-714 : Historique — jour prévu d'une Séance faite avant le jour de son créneau (« prévue le <date> »). */
   readonly plannedOn?: LocalDate;
 };
@@ -332,7 +334,11 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
     // « Supprimée » restent (D-568, inchangé). Chaque carte reste sous le jour du créneau, Séance seule comprise.
     const pending = planned >= now || active.some((card) => !card.executed && (card.status === "UPCOMING" || card.status === "MISSED"));
     const listed = (pending ? cards : cards.filter((card) => card.deleted === true)).map((card) =>
-      card.executed ? { ...card, day: occurrence.date, ...(card.day < occurrence.date ? { doneOn: card.day } : {}) } : card,
+      !card.executed
+        ? card
+        : card.day < occurrence.date
+          ? { ...card, day: occurrence.date, doneOn: card.day, doneTime: card.sortTime, timeLabel: parcours && (card.position ?? 1) > 1 ? "—" : formatAgendaTime(occurrence.time) }
+          : { ...card, day: occurrence.date },
     );
     if (listed.length === 0) continue;
     if (!parcours) {
@@ -390,7 +396,9 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
 
   const byDay = new Map<LocalDate, AgendaGroup[]>();
   for (const group of groups) byDay.set(group.day, [...(byDay.get(group.day) ?? []), group]);
-  for (const list of byDay.values()) list.sort((a, b) => (a.sortTime === b.sortTime ? 0 : a.sortTime < b.sortTime ? -1 : 1));
+  // Historique : du plus récent au plus ancien (maquette du 23/12/2026) ; Agenda et Plan : ordre chronologique.
+  const direction = history ? -1 : 1;
+  for (const list of byDay.values()) list.sort((a, b) => (a.sortTime === b.sortTime ? 0 : a.sortTime < b.sortTime ? -direction : direction));
   return byDay;
 }
 

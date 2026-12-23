@@ -8,6 +8,8 @@ Format défini par le [DSF Barre de titre à onglets](DSF-BARRE-TITRE-ONGLETS-20
 
 ## 2. Zone de contexte et rangée des jours (20/11/2026)
 
+[Mois, doubles flèches, bande fondue et cartes de jour, pour l’Historique et l’Agenda — remplacé le 23/12/2026 : voir « Historique et Agenda : cartes, parcours et navigation — 23/12/2026 ».]
+
 Référence Figma : écran « P-Calendrier — Semaine — Carrousel dans la zone de contexte (proposition) » (`12765:24572`). Bande 402 × 115 à y = 92, hauteur inchangée par rapport aux autres écrans. Dégradé lilas `#EAEAFF` opaque jusqu’à 80 % de la hauteur, puis transparent en bas (identique à la zone de contexte de « Planifier une séance »). Marges gauche et droite de 16 px. Deux lignes ; la rangée des sept jours est dans la bande.
 
 | Ligne | Contenu |
@@ -30,6 +32,8 @@ Voir § 2 : la rangée des sept jours est dans la bande de contexte (ligne 2).
 Regroupée par jour. [Recette du 20/11/2026 (constat C) : la liste continue sur les semaines suivantes ; le carrousel des jours suit le défilement.] En-tête de jour Inter 13. Un trait fin pleine largeur sépare deux jours, à 5 px au-dessus de la date ; aucun trait entre deux routines. Écart entre routines : 8 px ; ligne de routine : 52 px de haut. Liste sous la bande de contexte (premier en-tête de jour à y = 215). [Texte d’origine remplacé le 20/11/2026 : « Liste à 14 px sous la rangée des jours. »]
 
 ## 5. Carte d’une routine
+
+[Rendu de la carte (cadre teinté, traits, chronomètre, chevron, spécialité) — remplacé le 23/12/2026 : voir « Historique et Agenda : cartes, parcours et navigation — 23/12/2026 ».]
 
 - **Bloc heure / durée** (à gauche) : l’heure au format « 8h00 », « 14h00 » (Inter 15, noir, sans zéro initial), puis, dessous, le symbole du chronomètre (14 px) à gauche de la durée (12, gris, jeton `Card metadata` [13 remplacé le 20/11/2026]). Le bloc est encadré par un cadre sans liseré qui part du bord gauche de l’écran, centré verticalement sur le bloc, avec un trait vertical épais de 6 px à son bord gauche, de la même teinte en plus foncé.
 - **Bande** : une bande horizontale de la couleur du cadre, à 18 % d’opacité, prolonge le cadre sur toute la largeur de la carte jusqu’au bord droit de l’écran, avec à droite le même trait vertical épais de 6 px qu’à gauche.
@@ -126,6 +130,8 @@ Références Figma : « P-Calendrier — Semaine — Filtre par routine — Choi
 
 ## Zone de contexte rééquilibrée — 21/11/2026 (D-555)
 
+[Disposition de la bande — remplacé le 23/12/2026 : voir « Historique et Agenda : cartes, parcours et navigation — 23/12/2026 ».]
+
 Précise D-538 et D-539 :
 - Ligne 1 :
   - le mois et ses doubles flèches sont centrés sur la rangée des jours de la ligne 2, qui est centrée entre les flèches de semaine ;
@@ -144,11 +150,15 @@ Précise D-538 et D-539 :
 
 ## Bouton flottant et zone de contexte — 22/11/2026 (D-558, D-559)
 
+[Zone de contexte seulement ; bouton flottant conservé dans l’Agenda — remplacé le 23/12/2026 : voir « Historique et Agenda : cartes, parcours et navigation — 23/12/2026 ».]
+
 - « Planifier » quitte la zone de contexte. Le bouton flottant (calendrier « + ») crée un **créneau unique** au jour sélectionné : planification pré-remplie, sans répétition.
 - Ligne 1 symétrique : « Aujourd'hui » à gauche, mois centré sur l'écran, entonnoir en miroir à droite. Ligne 2 : flèche, sept jours, flèche, centrés sur l'écran.
 - Voir [DSF Bouton flottant](DSF-BOUTON-FLOTTANT-2026-11-22.md).
 
 ## Marque « hors routine » — 22/11/2026 (D-560)
+
+[Astérisque d’une Exécution hors planification, écrite en bas de carte ; astérisque conservée pour un créneau ajouté hors répétition — remplacé le 23/12/2026 : voir « Historique et Agenda : cartes, parcours et navigation — 23/12/2026 ».]
 
 - Un astérisque collé à l'heure (« 17h05* ») signale une Séance hors de la répétition d'une routine : Exécution hors planification, ou créneau ajouté à la main hors répétition. Couleur de l'heure, plus petit qu'elle (11 pour 15) ; pas de légende.
 - La carte d'une Exécution hors planification porte la spécialité comme les autres ; le libellé « Hors planification » est retiré.
@@ -179,3 +189,46 @@ Précise D-538 et D-539 :
 - **Séance seule déployée** (y7 — Hermann : « Ce doit être le même format pour les séances que pour les parcours ») : même format qu’une séance de parcours (traits prolongés, sans écart). [Format réservé aux séances de parcours (lot 4) — remplacé.]
 - **Programme d’une occurrence** (x18 — Hermann : « On ne doit pas pouvoir modifier le programme depuis l'agenda. Le champ doit être visible mais non éditable. ») : dans la modification d’une occurrence, la ligne Programme est affichée, non modifiable. [Menu « Programme » depuis l’Agenda (contre-recette 2, g2) — remplacé.]
 - **Occurrence supprimée** : dans le Plan, voir D-586 (case grise conservée).
+
+## Historique et Agenda : cartes, parcours et navigation — 23/12/2026
+
+Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« Tu peux développer. »). Références : Historique `15714:28800`, Agenda `15714:29221`, cas du bas de carte `15744:28825`. Classe B. Répartition des séances entre les deux listes : D-714, inchangée.
+
+**Bande** (402 × 115, lilas `#EAEAFF`, pleine, sans fondu). Ligne 1 : « Aujourd’hui », « Semaine du 21 au 27 déc. » entre deux flèches, filtre par routine. Filet. Ligne 2 : sept jours sur toute la largeur, points sous les jours. Filet. Jour choisi : fond vert clair `#CCEDD9` dans l’Historique, blanc dans l’Agenda, texte noir. Onglets à la largeur de leur libellé.
+
+**Carte d’une séance.** Fond blanc, liseré 0,5 `#CCD1E0`, rayon 12, marges d’écran 16, marges intérieures 14.
+
+| Zone | Contenu |
+|---|---|
+| Photo | Mosaïque de la séance, 64 × 64, rayon 8 ; 12 avant le texte |
+| Ligne 1 | Nom de la séance, Inter 15 semi-gras |
+| Ligne 2 | « **10h42** · 5 min », Inter 12, sans horloge ; palier à la suite |
+| Ligne 3 | Zones corporelles seules, `#64748B`, sans étiquette |
+| Icône d’état | 28, centrée verticalement sur toute la carte |
+| Bas de carte | Une seule ligne, présent seulement s’il y a quelque chose à dire |
+
+**Parcours.** Une seule carte : « Ⓟ nom », séances en retrait de 28, rail gris du cercle Ⓟ au milieu de la dernière photo, cercle gris de 8 au milieu de chaque photo. Icône d’état de chaque séance centrée entre les lignes 2 et 3. Un seul bas de carte pour le parcours.
+
+**Bas de carte.**
+
+| Cas | Texte |
+|---|---|
+| Programme, faite comme prévu ou à faire | Icône calendrier + « Prépa Hyrox · Phase Intensité » (« Prépa Hyrox » sans phase nommée) |
+| Programme, faite en avance | « Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 » ; si la ligne ne tient pas « Prévue 24 déc. », puis nom tronqué, jamais la date |
+| Hors programme, faite en avance | « Prévue le jeu. 24 déc. à 8h00 » ; Agenda : « Faite le mer. 23 déc. à 10h42 » |
+| Hors programme, faite comme prévu | Rien |
+| Hors planification | « Hors planification », gris doux |
+| Créneau expiré | « Créneau non réalisé » |
+
+Agenda, séance déjà faite en avance : heure prévue, photo et textes atténués, icône d’état inchangée.
+
+**Listes.** En-têtes « Aujourd’hui · Mercredi 23 décembre », « Hier · … », « Demain · … », « À rattraper · … ». Historique du plus récent au plus ancien, sans bouton « + » ; Agenda chronologique, bouton « + » conservé.
+
+**À clarifier** (choix de développement, non arbitrés) :
+
+1. « Semaine du … » ouvre le calendrier de l’iPhone pour changer de mois (les doubles flèches ont disparu de la maquette).
+2. La photo ouvre la modification du créneau, les textes déploient la composition, sans chevron visible ; la composition s’ouvre dans la carte.
+3. Couleur des points : celle de l’état ; quatre au plus.
+4. Parcours commencé en avance et non terminé : « Commencé le … ».
+5. Séance faite le jour prévu à une autre heure, ou rattrapée après la date prévue : rien n’est signalé.
+6. Le Plan et le Journal gardent leur navigation ; le catalogue garde la forme « 6′00″ ».

@@ -46,6 +46,7 @@ export function CatalogueNavigation<T extends string>({
   onChange,
   selectedColor,
   slotFraction,
+  fitLabels = false,
   testID,
 }: {
   readonly options: readonly CatalogueNavigationOption<T>[];
@@ -59,6 +60,8 @@ export function CatalogueNavigation<T extends string>({
    * toute la largeur (Catalogues, rendu inchangé).
    */
   readonly slotFraction?: number;
+  /** Calendrier (Figma `15714:28800`, 23/12/2026) : largeur de chaque emplacement selon son libellé. Absent : emplacements égaux. */
+  readonly fitLabels?: boolean;
   readonly testID: string;
 }) {
   const fixed = slotFraction !== undefined ? { flex: 0, flexBasis: `${slotFraction * 100}%` as const } : null;
@@ -68,7 +71,7 @@ export function CatalogueNavigation<T extends string>({
         const selected = option.value === value;
         const disabled = Boolean(option.disabled);
         return (
-          <View key={option.value} style={[styles.slot, fixed]} testID={`${testID}-${option.value}-slot`}>
+          <View key={option.value} style={[fitLabels ? styles.slotFitted : styles.slot, fixed]} testID={`${testID}-${option.value}-slot`}>
             {selected ? <SelectedTabShape color={selectedColor} testID={`${testID}-${option.value}-shape`} /> : null}
             <Pressable
               onPress={() => {
@@ -128,6 +131,14 @@ const styles = StyleSheet.create({
   slot: {
     flex: 1,
     flexBasis: 0,
+    height: CATALOGUE_TAB_GEOMETRY.height,
+  },
+  // Libellé et part égale de la largeur restante.
+  slotFitted: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    paddingHorizontal: 6,
     height: CATALOGUE_TAB_GEOMETRY.height,
   },
   shape: {

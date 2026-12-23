@@ -93,6 +93,12 @@ describe("D-694 — persistance du thème avec le programme", () => {
     const setting = { ...current.setting, phases: [{ id: "phase-1", periods: 2, adjustDays: 0, name: "Base" }, { id: "phase-2", periods: 2, adjustDays: 0 }] };
     await repository.saveWithCalendar(created.program, withNewVersion(versions, setting, current.anchorDate, "2030-08-10"));
     const summary = (await programs.listSummaries()).find((item) => item.program.id === created.program.id)!;
+    // Bas des cartes de l'Historique et de l'Agenda (23/12/2026) : mêmes phases datées, programmes demandés seulement.
+    const cards = await programs.cardPrograms(new Set([created.program.id]));
+    expect([...cards.keys()]).toEqual([created.program.id]);
+    expect(cards.get(created.program.id)).toMatchObject({ name: created.program.name, startDate: created.program.startDate, endDate: created.program.endDate });
+    expect(cards.get(created.program.id)!.phases.map((phase) => phase.name)).toEqual(summary.phases.map((phase) => phase.name));
+    expect((await programs.cardPrograms(new Set())).size).toBe(0);
     expect(summary.phases.map((phase) => [phase.id, phase.name, phase.start, phase.days, phase.color])).toEqual([
       ["phase-1", "Base", "2030-08-01", 14, PHASE_THEME_COLORS.BLEU[0]],
       ["phase-2", "Rééducation", "2030-08-15", 14, PHASE_THEME_COLORS.BLEU[1]],

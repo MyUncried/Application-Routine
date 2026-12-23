@@ -10,16 +10,17 @@ import { colors } from "@/shared/ui/tokens";
 
 /**
  * D-599 (Hermann, 24/11/2026 ; DSF Agenda — Planning § 5 et § 8 ; Figma `13149:26608`, légende `13149:26915`) : icônes d'état
- * de 28 à la place des pastilles textuelles, teintes de cadre selon l'état, en jetons. Jest ne prouve pas le rendu sur iPhone
+ * de 28 à la place des pastilles textuelles, en jetons. Jest ne prouve pas le rendu sur iPhone
  * (lisibilité à 28, contraste des cadres).
  */
 function renderCard(status: AgendaStatus, onStart = jest.fn()) {
   render(
     <RoutineAgendaCard
       time="8h00"
-      duration="15′"
+      duration="15′00″"
       name="Mobilisation du genou"
       detail="Genou"
+      projection={undefined}
       status={status}
       expanded={false}
       onOpen={jest.fn()}
@@ -31,29 +32,32 @@ function renderCard(status: AgendaStatus, onStart = jest.fn()) {
   return onStart;
 }
 
-const frameOf = () => StyleSheet.flatten(screen.getByTestId("card-frame").props.style).backgroundColor as string;
-const barOf = (status: AgendaStatus) => StyleSheet.flatten(screen.getByTestId(`card-status-${status}`).props.style).backgroundColor as string;
-const bandOf = () => StyleSheet.flatten(screen.getByTestId("card-band").props.style).backgroundColor as string;
-
-const EXPECTED: Record<AgendaStatus, { frame: string; bar: string; band: string; label: string }> = {
-  UPCOMING: { frame: "#E0E4F5", bar: "#8F9BCC", band: "rgba(224, 228, 245, 0.18)", label: "Démarrer" },
-  MISSED: { frame: "#F5E0E0", bar: "#CC8F8F", band: "rgba(245, 224, 224, 0.18)", label: "Rattraper" },
-  STOPPED: { frame: "#F5E0E0", bar: "#CC8F8F", band: "rgba(245, 224, 224, 0.18)", label: "Arrêtée" },
-  EXPIRED: { frame: "#F5E0E0", bar: "#CC8F8F", band: "rgba(245, 224, 224, 0.18)", label: "Expirée" },
-  COMPLETED: { frame: "#E0F5E8", bar: "#8FCCA8", band: "rgba(224, 245, 232, 0.18)", label: "Complétée" },
-  PARTIAL: { frame: "#FDE9D3", bar: "#F4B571", band: "rgba(253, 233, 211, 0.18)", label: "Partielle" },
-  DELETED: { frame: "#F0F0F5", bar: "#B8BAC9", band: "rgba(240, 240, 245, 0.18)", label: "Supprimée" },
+const EXPECTED: Record<AgendaStatus, { label: string }> = {
+  UPCOMING: { label: "Démarrer" },
+  MISSED: { label: "Rattraper" },
+  STOPPED: { label: "Arrêtée" },
+  EXPIRED: { label: "Expirée" },
+  COMPLETED: { label: "Complétée" },
+  PARTIAL: { label: "Partielle" },
+  DELETED: { label: "Supprimée" },
 };
 
-describe("D-599 — teinte du cadre, de la bande et du trait selon l'état (Figma 13149:26608)", () => {
-  for (const status of Object.keys(EXPECTED) as AgendaStatus[]) {
-    it(`${status} : cadre ${EXPECTED[status].frame}, trait ${EXPECTED[status].bar}, bande à 18 %`, () => {
-      renderCard(status);
-      expect(frameOf()).toBe(EXPECTED[status].frame);
-      expect(barOf(status)).toBe(EXPECTED[status].bar);
-      expect(bandOf()).toBe(EXPECTED[status].band);
-    });
-  }
+// Maquette du 23/12/2026 (Figma `15714:28398`). [Teinte du cadre, de la bande et du trait selon l'état (D-599) — remplacée.]
+describe("carte du 23/12/2026 — lignes et position de l'icône", () => {
+  it("« 8h00 · 15 min », zones en gris doux ; icône centrée sur la carte, entre les lignes 2 et 3 dans un parcours", () => {
+    renderCard("COMPLETED");
+    expect(screen.getByTestId("card-time").props.children).toBe("8h00");
+    expect(screen.getByTestId("card-duration").props.children).toBe(" · 15 min");
+    expect(StyleSheet.flatten(screen.getByTestId("card-detail").props.style)).toMatchObject({ color: "#64748B" });
+    expect(StyleSheet.flatten(screen.getByTestId("card-action-zone").props.style)).toMatchObject({ justifyContent: "center" });
+    screen.unmount();
+    render(
+      <RoutineAgendaCard inParcours time="8h00" duration="15′00″" name="R" detail="" projection={undefined} status="COMPLETED" expanded={false} onOpen={jest.fn()} onToggleExpanded={jest.fn()} onStart={jest.fn()} testID="card" />,
+    );
+    // Centre de l'icône à 44,5 : 12,5 sous le milieu de la photo de 64.
+    const zone = StyleSheet.flatten(screen.getByTestId("card-action-zone").props.style);
+    expect(Number(zone.paddingTop) + AGENDA_ICON_TOUCH / 2).toBe(44.5);
+  });
 });
 
 describe("D-599 — une icône par état, libellé d'accessibilité, aucun libellé visible", () => {
@@ -66,7 +70,7 @@ describe("D-599 — une icône par état, libellé d'accessibilité, aucun libel
     };
     for (const status of ["COMPLETED", "PARTIAL", "STOPPED", "DELETED", "EXPIRED"] as const) {
       const view = render(
-        <RoutineAgendaCard time="8h00" duration="15′" name="R" detail="" status={status} expanded={false} onOpen={jest.fn()} onToggleExpanded={jest.fn()} onStart={jest.fn()} testID="card" />,
+        <RoutineAgendaCard time="8h00" duration="15′" name="R" detail="" projection={undefined} status={status} expanded={false} onOpen={jest.fn()} onToggleExpanded={jest.fn()} onStart={jest.fn()} testID="card" />,
       );
       const icon = screen.getByTestId("card-status-icon");
       expect(icon.props.accessibilityLabel).toBe(EXPECTED[status].label);
@@ -135,13 +139,9 @@ describe("D-599 — une icône par état, libellé d'accessibilité, aucun libel
 });
 
 describe("D-599 — jetons, aucune couleur d'état en dur", () => {
-  it("la carte et les icônes ne portent aucune couleur hexadécimale en dur pour les états", () => {
+  it("les icônes ne portent aucune couleur hexadécimale en dur pour les états", () => {
     const read = (file: string) => readFileSync(path.resolve(__dirname, "..", file), "utf8");
-    const card = read("RoutineAgendaCard.tsx");
     const icons = read("AgendaStatusIcon.tsx");
-    for (const value of Object.values(EXPECTED).flatMap((e) => [e.frame, e.bar])) {
-      expect(card.includes(`"${value}"`)).toBe(false);
-    }
     for (const value of ["#CC3838", "#1A995C", "#F58C1A", "#D6D6DB", "#8C919E", "#E8EBF5", "#E3E5F0", "#D6D9E3"]) {
       expect(icons.includes(`"${value}"`)).toBe(false);
     }

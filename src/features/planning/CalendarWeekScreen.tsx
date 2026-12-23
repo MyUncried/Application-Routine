@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
@@ -11,7 +11,11 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
-import { shortDate } from "@/features/planning/journal";
+import { agendaFooter, cardProgramLabels, dayPrefix, historyWeekDay } from "@/features/planning/agendaFooter";
+import { DateCalendar } from "@/features/planning/PlanningControls";
+import { PlanningPopover } from "@/features/planning/PlanningWheelPopover";
+import { CALENDAR_HEIGHT, usePeriodCalendarWidth } from "@/features/programs/PeriodDrawer";
+import type { CardProgram } from "@/features/programs/ProgramService";
 import { buildAgendaGroups, executedProjections, mergeAgendaExecutions, type AgendaCard, type AgendaGroup, type AgendaListView } from "@/features/planning/agendaCards";
 import { routineTitle } from "@/features/planning/journal";
 import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
@@ -21,9 +25,8 @@ import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { strings } from "@/shared/i18n";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
-import { formatAgendaMonth, zonesLine } from "@/features/planning/agendaFormat";
-import { monthOfWeek } from "@/features/planning/planWeek";
-import { AGENDA_BAR_WIDTH, AGENDA_PARCOURS_FRAME_OFFSET, AGENDA_ROW_HEIGHT, agendaBarColor, RoutineAgendaCard } from "@/features/planning/RoutineAgendaCard";
+import { formatWeekLabel, zonesLine } from "@/features/planning/agendaFormat";
+import { AGENDA_STATUS_COLOR, AgendaCardFooter, AgendaCardFrame, ParcoursRailStart, ParcoursStep, RoutineAgendaCard } from "@/features/planning/RoutineAgendaCard";
 import { executionParams } from "@/features/execution/executionChain";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
@@ -37,9 +40,8 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { TodayIcon } from "@/features/planning/TodayIcon";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { agendaRoutineFilter, setAgendaRoutineFilter } from "@/features/planning/agendaRoutineFilter";
-import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
-import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
@@ -62,6 +64,11 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  * - Une carte par contenu retenu d'une occurrence, dans l'ordre de la liste de la Routine (RM-043). Zone
  *   principale → modification de la Routine ; chevron → déployer (récurrence et composition) ; Démarrer → Exécution
  *   (contrat PRE-10 `/execution?sessionId=`) ; glissé → Dupliquer / Supprimer (CE-UI-03 §12).
+ * Cartes, parcours et navigation du 23/12/2026 (Hermann ; Figma `15714:28800` Historique, `15714:29221` Agenda) : cartes
+ * blanches avec photo (`RoutineAgendaCard`), bande pleine à deux lignes (« Semaine du 21 au 27 déc. » entre deux flèches, puis les
+ * sept jours sur toute la largeur), Historique du plus récent au plus ancien, sans bouton « + ».
+ * [Mois entre doubles flèches, rangée de jours entre flèches de semaine (D-538, D-559), bande fondue, rangées teintées — remplacés.]
+ *
  * - Occurrences passées présentées et rejouables (D-525, remplace RM-049) ; une Séance archivée ou supprimée n'est
  *   plus proposée.
  */
@@ -69,8 +76,9 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
 const t = strings.planning;
 /** D-538 : point de 4 par séance du jour. [5 — remplacé.] */
 const DOT_SIZE = 4;
-const MAX_DOTS = 3;
-/** DSF Agenda § 6 : actions glissées de 90 × 52. */
+/** Maquette du 23/12/2026 : quatre points au plus. [3 — remplacé.] */
+const MAX_DOTS = 4;
+/** Actions glissées de 90, à la hauteur de la carte. [52 (DSF Agenda § 6) — remplacé.] */
 const AGENDA_ACTION_WIDTH = 90;
 
 /**
@@ -119,6 +127,17 @@ const AGENDA_WEEKS_INITIAL = 2;
 const AGENDA_WEEKS_STEP = 4;
 const AGENDA_WEEKS_MAX = 52;
 type AgendaRange = { readonly start: LocalDate; readonly weeks: number };
+/** Fenêtre ouverte sur la semaine `week` : l'Agenda se prolonge vers la suite, l'Historique vers le passé. */
+function rangeFrom(week: LocalDate, weeks: number, history: boolean): AgendaRange {
+  return { start: history ? addDays(week, -7 * (weeks - 1)) : week, weeks };
+}
+/** Jours dans l'ordre de la liste : du plus ancien au plus récent (Agenda), l'inverse (Historique). */
+function daysOf(range: AgendaRange, history: boolean): LocalDate[] {
+  const days = Array.from({ length: range.weeks * 7 }, (_, index) => addDays(range.start, index));
+  return history ? days.reverse() : days;
+}
+/** Écart entre la bande et l'en-tête du jour placé en tête (14, dont 8 portés par la section). */
+const LIST_TOP = spacing[6];
 
 export function CalendarWeekScreen({
   initialDay,
@@ -134,6 +153,7 @@ export function CalendarWeekScreen({
   /** D-535 : onglet Journal de la barre de titre. */
   readonly onChangeView?: (view: CalendarView) => void;
 } = {}) {
+  const history = list === "history";
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [planningNotice, setPlanningNotice] = useState<string | null>(null);
@@ -145,7 +165,7 @@ export function CalendarWeekScreen({
   // la semaine. Elle doit continuer à la semaine suivante, et le carrousel de jours se mettre à jour. ») : la liste couvre
   // `range.weeks` semaines depuis `range.start`, prolongée en fin de défilement ; `monday` (carrousel) suit le défilement.
   // [Liste limitée à la semaine du carrousel — remplacé.]
-  const [range, setRange] = useState<AgendaRange>(() => ({ start: mondayOf(initialDay ?? todayLocal()), weeks: AGENDA_WEEKS_INITIAL }));
+  const [range, setRange] = useState<AgendaRange>(() => rangeFrom(mondayOf(initialDay ?? todayLocal()), AGENDA_WEEKS_INITIAL, history));
   const rangeRef = useRef(range);
   const [selectedDay, setSelectedDay] = useState<LocalDate>(() => initialDay ?? todayLocal());
   // D-539 (20/11/2026) : filtre par routine — `null` sans filtre. Il reste actif en changeant de semaine, de mois, avec
@@ -197,7 +217,7 @@ export function CalendarWeekScreen({
   useEffect(() => {
     if (pendingScrollY === null) return;
     programmaticScroll.current = true;
-    scrollRef.current?.scrollTo({ y: Math.max(0, pendingScrollY.y - CONTEXT_BAND_FADE_HEIGHT), animated: false });
+    scrollRef.current?.scrollTo({ y: Math.max(0, pendingScrollY.y - LIST_TOP), animated: false });
   }, [pendingScrollY]);
   const requestId = useRef(0);
   // Traces de latence (désactivées par défaut) : premier défilement qui suit l'appui sur un jour.
@@ -236,7 +256,7 @@ export function CalendarWeekScreen({
           setAllExecutions(everything);
           setSnapshots(executed);
           setLoadedAt(Date.now());
-          setLoadedStart(window.start);
+          setLoadedStart(history ? addDays(window.start, 7 * (window.weeks - 1)) : window.start);
           setLoadFailed(false);
         },
         (error: unknown) => {
@@ -246,7 +266,7 @@ export function CalendarWeekScreen({
         },
       );
     },
-    [planning],
+    [planning, history],
   );
 
   useFocusEffect(
@@ -347,17 +367,26 @@ export function CalendarWeekScreen({
     const rank = levelRanks.get(occurrence.routineId)?.get(occurrence.key) ?? null;
     return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
   };
-  // D-714 : mention d'une Séance faite avant le jour de son créneau, en tête de la ligne 2 (avant le palier) — Agenda « faite le
-  // 23 déc. », Historique « prévue le 29 déc. ».
-  const agendaShortDate = (day: LocalDate) => shortDate(day, todayLocal());
-  const datePrefixOf = (card: AgendaCard) => {
-    const note =
-      card.doneOn !== undefined
-        ? fillTemplate(t.calendar.doneOn, { date: agendaShortDate(card.doneOn) })
-        : card.plannedOn !== undefined
-          ? fillTemplate(t.calendar.plannedOn, { date: agendaShortDate(card.plannedOn) })
-          : "";
-    return [note, levelPrefixOf(card)].filter((part) => part !== "").join(" · ");
+  // Bas de carte (Hermann, 23/12/2026) : programme de la routine, avec la phase du jour du créneau.
+  const [programs, setPrograms] = useState<ReadonlyMap<string, CardProgram>>(new Map());
+  useEffect(() => {
+    if (programService === null) return undefined;
+    let live = true;
+    programService.cardPrograms(new Set(routines.flatMap((routine) => (routine.programId == null ? [] : [routine.programId])))).then(
+      (next) => {
+        if (live) setPrograms(next);
+      },
+      (error: unknown) => console.error("Les programmes des cartes n'ont pas pu être lus.", error),
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, routines]);
+  const footerOf = (cards: readonly AgendaCard[], parcours: boolean) => {
+    const occurrence = cards.find((card) => card.occurrence !== undefined)?.occurrence;
+    const programId = occurrence === undefined ? null : (routinesById.get(occurrence.routineId)?.programId ?? null);
+    const program = occurrence === undefined || programId === null ? null : cardProgramLabels(programs.get(programId), occurrence.date);
+    return agendaFooter({ cards, parcours, program, today: todayLocal() });
   };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.
   const parcoursRoutines = useMemo(() => new Set(routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)), [routines]);
@@ -389,7 +418,9 @@ export function CalendarWeekScreen({
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(monday, index)), [monday]);
   /** Jours de la liste continue (constat C). */
-  const listDays = useMemo(() => Array.from({ length: range.weeks * 7 }, (_, index) => addDays(range.start, index)), [range]);
+  const listDays = useMemo(() => daysOf(range, history), [range, history]);
+  /** Jour choisi, ou le premier qui le suit dans l'ordre de la liste. */
+  const fromDay = (candidate: LocalDate, day: LocalDate) => (history ? candidate <= day : candidate >= day);
 
   const bodyZones = useBodyZonesReferential();
   const zoneName = useMemo(() => new Map(bodyZones.map((zone) => [zone.id, zone.name])), [bodyZones]);
@@ -404,7 +435,7 @@ export function CalendarWeekScreen({
   };
 
   const changeWeek = (next: LocalDate, day: LocalDate) => {
-    const window = { start: next, weeks: AGENDA_WEEKS_INITIAL };
+    const window = rangeFrom(next, AGENDA_WEEKS_INITIAL, history);
     rangeRef.current = window;
     setMonday(next);
     setSelectedDay(day);
@@ -416,8 +447,8 @@ export function CalendarWeekScreen({
     // jour choisi reste tenu en tête jusqu'au défilement de l'utilisateur. [Positions effacées à chaque changement de semaine
     // — remplacé : une semaine inchangée ne les remesurait pas, et la liste restait figée.]
     setPendingScrollDay(day);
-    const known = Array.from({ length: window.weeks * 7 }, (_, index) => addDays(next, index)).find(
-      (candidate) => candidate >= day && (groupsByDay.get(candidate)?.length ?? 0) > 0 && sectionOffsets.current.has(candidate),
+    const known = daysOf(window, history).find(
+      (candidate) => fromDay(candidate, day) && (groupsByDay.get(candidate)?.length ?? 0) > 0 && sectionOffsets.current.has(candidate),
     );
     if (known !== undefined) setPendingScrollY({ y: sectionOffsets.current.get(known)! });
     else scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -428,7 +459,8 @@ export function CalendarWeekScreen({
   const extendRange = () => {
     const current = rangeRef.current;
     if (current.weeks >= AGENDA_WEEKS_MAX) return;
-    const window = { start: current.start, weeks: Math.min(AGENDA_WEEKS_MAX, current.weeks + AGENDA_WEEKS_STEP) };
+    const weeks = Math.min(AGENDA_WEEKS_MAX, current.weeks + AGENDA_WEEKS_STEP);
+    const window = history ? { start: addDays(current.start, -7 * (weeks - current.weeks)), weeks } : { start: current.start, weeks };
     rangeRef.current = window;
     setRange(window);
     load(window);
@@ -440,7 +472,7 @@ export function CalendarWeekScreen({
     setSelectedDay(day);
     // RM-046 : la section du jour (ou la suivante s'il est vide) passe en tête de liste.
     const target = listDays
-      .filter((candidate) => candidate >= day && (groupsByDay.get(candidate)?.length ?? 0) > 0)
+      .filter((candidate) => fromDay(candidate, day) && (groupsByDay.get(candidate)?.length ?? 0) > 0)
       .find((candidate) => sectionOffsets.current.has(candidate));
     const y = target === undefined ? undefined : sectionOffsets.current.get(target);
     // Recette du 23/11/2026 : le jour touché reste tenu en tête si la liste se remet en page (chargement, semaines ajoutées).
@@ -448,7 +480,7 @@ export function CalendarWeekScreen({
     if (y !== undefined) {
       programmaticScroll.current = true;
       traceLatency("Agenda : défilement demandé");
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - CONTEXT_BAND_FADE_HEIGHT), animated: true });
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - LIST_TOP), animated: true });
     }
   };
 
@@ -464,8 +496,7 @@ export function CalendarWeekScreen({
     if (programmaticScroll.current) return;
     // Moins d'un écran de contenu sous la vue (réserve basse exclue) : semaines suivantes.
     if (contentOffset.y + 2 * layoutMeasurement.height >= contentSize.height - listPaddingBottom) extendRange();
-    // Haut visible de la liste : sous la part fondue de la bande (recette du 22/11/2026).
-    const y = contentOffset.y + CONTEXT_BAND_FADE_HEIGHT + spacing[8];
+    const y = contentOffset.y + LIST_TOP + spacing[8];
     let top: LocalDate | null = null;
     for (const day of listDays) {
       const offset = sectionOffsets.current.get(day);
@@ -535,24 +566,15 @@ export function CalendarWeekScreen({
     );
   };
 
-  const dotColor = (projection: SessionCatalogueProjection | undefined) => projection?.categories[0]?.color ?? colors.selection;
   /**
-   * Recette du 22/11/2026 (c33-agenda-mois — Hermann : « Double flèches : doit être la semaine du premier jour du mois,
-   * sélectionné ») : semaine qui contient le 1er du mois précédent ou suivant celui affiché, le 1er sélectionné.
-   * [Première semaine du mois voisin, le 1er s'il est dans cette semaine, sinon son lundi (21/11/2026) — remplacé.]
-   * Libellé : le mois atteint par les doubles flèches tant que cette semaine reste affichée, même si elle compte plus de jours
-   * du mois précédent (1er du mois un vendredi, un samedi ou un dimanche) ; sinon la règle q23-mois. Sans cela, les doubles
-   * flèches resteraient bloquées sur la même semaine. [Interprétation de Claude, à valider.]
+   * Saut de date : « Semaine du … » ouvre le calendrier natif. [Doubles flèches du mois (D-538, c33-agenda-mois) — remplacé par la
+   * maquette du 23/12/2026, où elles n'existent plus ; choix de Claude, à valider.]
    */
-  const [monthTarget, setMonthTarget] = useState<{ readonly week: LocalDate; readonly month: LocalDate } | null>(null);
-  const shownMonth = monthTarget !== null && monthTarget.week === monday ? monthTarget.month : monthOfWeek(monday);
-  const changeMonth = (shift: -1 | 1) => {
-    const base = parseLocalDate(shownMonth);
-    const target = new Date(base.getFullYear(), base.getMonth() + shift, 1);
-    const first = formatLocalDate(target);
-    const week = mondayOf(first);
-    changeWeek(week, first);
-    setMonthTarget({ week, month: first });
+  const [choosingDate, setChoosingDate] = useState(false);
+  const calendarWidth = usePeriodCalendarWidth();
+  const shiftWeek = (weeks: -1 | 1) => {
+    const next = addDays(monday, 7 * weeks);
+    changeWeek(next, history ? historyWeekDay(next, todayLocal()) : next);
   };
 
   /**
@@ -629,29 +651,27 @@ export function CalendarWeekScreen({
           ];
     const startable = card.action !== null;
     // D-560 (22/11/2026), développé le 23/11/2026 : séance hors de la répétition d'une routine — Exécution hors planification ou
-    // créneau ajouté hors répétition (créneau unique compris) ; astérisque collée à l'heure, annoncée au lecteur d'écran.
+    // créneau ajouté hors répétition (créneau unique compris), annoncé au lecteur d'écran. 23/12/2026 : « Hors planification » est
+    // écrit en bas de carte ; l'astérisque reste au seul créneau ajouté. [Astérisque pour les deux — remplacé.]
+    const footer = inParcours ? null : footerOf([card], false);
     const outsideMark = !card.planned ? t.calendar.unplannedAccessibility : card.addedSlot === true ? t.calendar.addedAccessibility : "";
     return (
-      <View key={card.key} style={inParcours ? styles.parcoursItem : styles.item} testID={`calendar-item-${card.key}`}>
-        {/* DSF Agenda § 6 : la carte glisse de 180 et découvre Dupliquer (gris) et Supprimer (rouge), 90 × 52. */}
+      <View key={card.key} testID={`calendar-item-${card.key}`}>
+        {/* DSF Agenda § 6 : la carte glisse de 180 et découvre Dupliquer (gris) et Supprimer (rouge). */}
         <SwipeActionsRow
           actions={actions}
           revealed={revealed === card.key}
           onReveal={() => setRevealed(card.key)}
           onHide={() => setRevealed((current) => (current === card.key ? null : current))}
           onPress={() => openOccurrence(card)}
-          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, outsideMark, card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
+          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, outsideMark, card.planned && footer !== null ? [footer.program, footer.mention].filter((part) => part !== null).join(", ") : "", card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
           accessibilityHint={t.calendar.openRoutine}
           accessibilityState={{ expanded: isExpanded }}
           extraAccessibilityActions={[
             { name: "toggle", label: isExpanded ? t.calendar.collapseRoutine : t.calendar.expandRoutine, onAction: toggle },
             ...(startable ? [{ name: "start", label: card.status === "MISSED" ? t.calendar.catchUp : t.calendar.start, onAction: () => start(card) }] : []),
           ]}
-          actionsHeight={AGENDA_ROW_HEIGHT}
           actionWidth={AGENDA_ACTION_WIDTH}
-          // Recette du 19/11/2026 au soir (s19-glisse) : coins arrondis du bloc d'actions standard et marge de 16 avec le bord
-          // droit de l'écran.
-          actionsRightMargin={layout.screenGutter}
           // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
           nativeGesture
           testID={`calendar-item-${card.key}-swipe`}
@@ -660,13 +680,14 @@ export function CalendarWeekScreen({
             time={card.timeLabel}
             duration={card.duration}
             name={card.title}
+            projection={card.projection}
             inParcours={inParcours}
-            // D-560 (22/11/2026), développé le 23/11/2026 : l'Exécution hors planification porte la spécialité comme les autres
-            // cartes ; l'astérisque de l'heure la distingue. [Libellé « Hors planification » en tête de ligne 2 — remplacé.]
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
-            timeMarked={outsideMark !== "" && card.timeLabel !== "—"}
+            timeMarked={card.planned && card.addedSlot === true && card.timeLabel !== "—"}
+            level={levelPrefixOf(card)}
+            dimmed={card.doneOn !== undefined}
             detail={detailOf(card)}
-            detailPrefix={datePrefixOf(card)}
+            footer={footer}
             status={card.status}
             startable={startable}
             expanded={isExpanded}
@@ -679,23 +700,8 @@ export function CalendarWeekScreen({
         {isExpanded && card.projection !== undefined ? (
           // DSF Agenda § 6 : composition de la Séance sous la carte. D-553 : le nom de la Séance, titre de la carte, n'est pas
           // répété. [Nom de chaque séance au-dessus de sa composition (r20-recap) — remplacé.]
-          <FadeView style={styles.expandedInParcours} testID={`calendar-item-${card.key}-expanded-wrapper`}>
-            {/* Contre-recette du 23/11/2026 (constat k — Hermann : « agenda, séance déployée dans un parcours : étendre les deux
-                traits verticaux de couleur de la séance à gauche et à droite ») : les traits de la carte se prolongent le long de
-                la composition déployée. Lot 5, 23/11/2026 (y7 — Hermann : « Ce doit être le même format pour les séances que pour
-                les parcours ») : même format pour une séance hors parcours — traits prolongés (celui de gauche au bord de l'écran,
-                comme celui de sa carte) et composition sans écart propre. [Format réservé aux séances de parcours — remplacé.] */}
-            <View
-              pointerEvents="none"
-              style={[styles.expandedBar, { left: inParcours ? AGENDA_PARCOURS_FRAME_OFFSET : 0, backgroundColor: agendaBarColor(card.status) }]}
-              testID={`calendar-item-${card.key}-expanded-bar-left`}
-            />
-            <View
-              pointerEvents="none"
-              style={[styles.expandedBar, { right: 0, backgroundColor: agendaBarColor(card.status) }]}
-              testID={`calendar-item-${card.key}-expanded-bar-right`}
-            />
-            <Pressable onPress={toggle} accessible={false} style={[styles.expanded, styles.expandedContentInParcours]} testID={`calendar-item-${card.key}-expanded`}>
+          <FadeView testID={`calendar-item-${card.key}-expanded-wrapper`}>
+            <Pressable onPress={toggle} accessible={false} style={inParcours ? styles.expandedInParcours : styles.expanded} testID={`calendar-item-${card.key}-expanded`}>
               {/* Recette du 21/11/2026 (a31-deploye — Hermann : « Retirer le séparateur horizontal avant le nom du circuit / de
                   l'exercice ») : composition sans filet en tête. */}
               <SessionCompositionTree tree={compositionOf(card, card.projection.tree)} divider={false} testID={`calendar-item-${card.key}-composition`} />
@@ -748,7 +754,8 @@ export function CalendarWeekScreen({
         onPress={() => setRevealed(null)}
         accessibilityLabel={parcoursNameOf(group)}
         actionWidth={AGENDA_ACTION_WIDTH}
-        actionsRightMargin={layout.screenGutter}
+        // En-tête sans fond (le rail passe derrière lui) : les actions entrent par la droite, jamais dessous.
+        slideActions
         nativeGesture
         testID={`calendar-parcours-${group.key}-swipe`}
       >
@@ -762,6 +769,22 @@ export function CalendarWeekScreen({
     );
   };
 
+  const renderParcoursFooter = (group: AgendaGroup) => {
+    const footer = footerOf(group.cards, true);
+    if (footer === null) return <View style={styles.parcoursEnd} />;
+    return (
+      <View style={styles.parcoursFooter}>
+        <AgendaCardFooter footer={footer} testID={`calendar-parcours-${group.key}-footer`} />
+      </View>
+    );
+  };
+
+  const dayTitleOf = (day: LocalDate, groups: readonly AgendaGroup[]) => {
+    const late = !history && groups.some((group) => group.cards.some((card) => card.status === "MISSED"));
+    const prefix = dayPrefix(day, todayLocal(), late);
+    return prefix === "" ? formatDayTitle(day) : `${prefix} · ${formatDayTitle(day)}`;
+  };
+
   // Message « semaine vide » : première semaine de la liste sans occurrence ; les semaines suivantes s'affichent dessous.
   const lastDay = useMemo(() => [...listDays].reverse().find((day) => (groupsByDay.get(day)?.length ?? 0) > 0), [listDays, groupsByDay]);
   /**
@@ -772,8 +795,8 @@ export function CalendarWeekScreen({
    */
   /** Jour à placer en tête (recette du 22/11/2026) : sa section, ou la première qui le suit, dès sa mise en page. */
   const pendingTarget = useMemo(
-    () => (pendingScrollDay === null ? undefined : listDays.find((candidate) => candidate >= pendingScrollDay && (groupsByDay.get(candidate)?.length ?? 0) > 0)),
-    [pendingScrollDay, listDays, groupsByDay],
+    () => (pendingScrollDay === null ? undefined : listDays.find((candidate) => (history ? candidate <= pendingScrollDay : candidate >= pendingScrollDay) && (groupsByDay.get(candidate)?.length ?? 0) > 0)),
+    [pendingScrollDay, listDays, groupsByDay, history],
   );
   // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Agenda, passage d'un jour à l'autre : décalage entre le moment où on
   // appuie et le moment où la liste défile ») : le jour à placer est lu par la mise en page des sections au moment où elle
@@ -788,7 +811,6 @@ export function CalendarWeekScreen({
       listDays.map((day) => {
         const groups = groupsByDay.get(day) ?? [];
         if (groups.length === 0) return null;
-        const first = day === listDays.find((candidate) => (groupsByDay.get(candidate)?.length ?? 0) > 0);
         return (
           <View
             key={day}
@@ -801,26 +823,39 @@ export function CalendarWeekScreen({
               // l'utilisateur. [Placé une seule fois — remplacé : la liste se remettait en page ensuite et le jour descendait.]
               if (day === pendingTargetRef.current) setPendingScrollY({ y });
             }}
+            style={styles.section}
             testID={`calendar-section-${day}`}
           >
-            {/* DSF Agenda § 4 : un trait fin pleine largeur sépare deux jours, à 5 au-dessus de la date. */}
-            {first ? null : <View style={styles.daySeparator} testID={`calendar-section-${day}-separator`} />}
-            <View style={[styles.sectionHeader, first ? styles.sectionHeaderFirst : null]}>
+            <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle} accessibilityRole="header">
-                {formatDayTitle(day)}
+                {dayTitleOf(day, groups)}
               </Text>
             </View>
             {groups.map((group) =>
               group.parcours ? (
-                // D-553 (Figma `12906:71`) : ligne « Ⓟ nom de la Routine » au-dessus de la première carte, sans heure, statut ni
-                // compteur ; cartes décalées ; lien noir fin du Ⓟ jusqu'au bas de la dernière carte, sur les traits verticaux.
-                <View key={group.key} style={styles.parcours} testID={`calendar-parcours-${group.key}`}>
-                  <View style={styles.parcoursLink} testID={`calendar-parcours-${group.key}-link`} />
-                  {renderParcoursHeader(group)}
-                  {group.cards.map((card) => renderCard(card, true))}
+                // Une seule carte par parcours (Figma `15714:28421`). [Rangées décalées et lien noir (D-553) — remplacé.]
+                <View key={group.key} style={styles.item}>
+                  <AgendaCardFrame testID={`calendar-parcours-${group.key}`}>
+                    <View>
+                      <ParcoursRailStart testID={`calendar-parcours-${group.key}-link`} />
+                      {renderParcoursHeader(group)}
+                    </View>
+                    {group.cards.map((card, index) => (
+                      <ParcoursStep key={card.key} last={index === group.cards.length - 1} testID={`calendar-parcours-${group.key}-step-${index + 1}`}>
+                        {renderCard(card, true)}
+                      </ParcoursStep>
+                    ))}
+                    {renderParcoursFooter(group)}
+                  </AgendaCardFrame>
                 </View>
               ) : (
-                <View key={group.key}>{group.cards.map((card) => renderCard(card, false))}</View>
+                <View key={group.key}>
+                  {group.cards.map((card) => (
+                    <View key={card.key} style={styles.item}>
+                      <AgendaCardFrame testID={`calendar-item-${card.key}-frame`}>{renderCard(card, false)}</AgendaCardFrame>
+                    </View>
+                  ))}
+                </View>
               ),
             )}
           </View>
@@ -828,7 +863,7 @@ export function CalendarWeekScreen({
       }),
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees],
+    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees, levelRanks, programs],
   );
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];
   const anyItem = listDays.slice(0, 7).some((day) => (groupsByDay.get(day)?.length ?? 0) > 0);
@@ -846,19 +881,22 @@ export function CalendarWeekScreen({
       // UI-FAB-01 (D-559) : bouton flottant calendrier « + » — créer un créneau unique au jour sélectionné (planification
       // pré-remplie, sans répétition : répétition « Aucune » par défaut de la planification). Même action que l'ancien
       // bouton Planifier de la zone de contexte, retiré ; le créneau porte l'astérisque « hors routine » (D-560, inchangé).
-      floatingCreate={{
-        variant: "calendar",
-        label: strings.shared.floatingCreate.createSlot,
-        onPress: () => router.push({ pathname: "/planning", params: { date: selectedDay < todayLocal() ? todayLocal() : selectedDay } }),
-      }}
+      // Historique : rien à créer (maquette du 23/12/2026). [Bouton dans les deux listes — remplacé.]
+      {...(history
+        ? {}
+        : {
+            floatingCreate: {
+              variant: "calendar" as const,
+              label: strings.shared.floatingCreate.createSlot,
+              onPress: () => router.push({ pathname: "/planning", params: { date: selectedDay < todayLocal() ? todayLocal() : selectedDay } }),
+            },
+          })}
       context={{
         kind: "custom",
         layout: "centered",
+        opaque: true,
         content: (
-          // D-538 (20/11/2026, DSF Agenda § 2 ; Figma `12765:24572`) : deux lignes dans la bande 402 × 115, la rangée des sept
-          // jours dans la bande. Positions de la maquette, relatives au contenu de la bande (marges de 16 portées par la bande).
-          // [Trois lignes (mois, semaine « du 16 au 22 », « Aujourd'hui » en texte et Planifier) et rangée de cartes 46 × 64 sous
-          // la bande — remplacé.]
+          // Figma `15714:28800` (23/12/2026) : semaine entre deux flèches, filet, sept jours, filet.
           <View style={styles.context} pointerEvents="box-none" testID="calendar-context">
             {/* Ligne 1, à gauche : « Aujourd'hui », calendrier portant le numéro du jour courant, zone de tap 34 × 34. */}
             <Pressable
@@ -873,18 +911,27 @@ export function CalendarWeekScreen({
             >
               <TodayIcon day={parseLocalDate(todayLocal()).getDate()} current={selectedDay === todayLocal()} testID="calendar-today-icon" />
             </Pressable>
-            {/* Ligne 1, au centre de l'écran : mois entre deux doubles flèches, à 10 du libellé. */}
-            <View style={styles.monthNavigation} pointerEvents="box-none" testID="calendar-month-navigation">
-              <Pressable onPress={() => changeMonth(-1)} accessibilityRole="button" accessibilityLabel={t.calendar.previousMonth} hitSlop={6} testID="calendar-previous-month">
-                <DoubleChevron source={require("../../../assets/icons/icon-precedent.svg")} />
+            {/* Ligne 1, au centre de l'écran : semaine affichée entre deux flèches ; la toucher ouvre le calendrier natif (iOS). */}
+            <View style={styles.weekNavigation} pointerEvents="box-none" testID="calendar-week-navigation">
+              <Pressable onPress={() => shiftWeek(-1)} accessibilityRole="button" accessibilityLabel={t.calendar.previousWeek} hitSlop={10} testID="calendar-previous-week">
+                <Image source={require("../../../assets/icons/icon-precedent.svg")} style={styles.chevron} accessible={false} />
               </Pressable>
-              <Text style={styles.periodLabel} accessibilityRole="header" maxFontSizeMultiplier={1.2} numberOfLines={1} testID="calendar-month-label">
-                {/* Recette du 21/11/2026 (q23-mois — Hermann : « il faut afficher le mois qui compte le plus de jours dans la
-                    semaine affichée ») : mois de la semaine, comme le Plan. [Mois du jour choisi (D-538, À CLARIFIER) — remplacé.] */}
-                {formatAgendaMonth(shownMonth)}
-              </Text>
-              <Pressable onPress={() => changeMonth(1)} accessibilityRole="button" accessibilityLabel={t.calendar.nextMonth} hitSlop={6} testID="calendar-next-month">
-                <DoubleChevron source={require("../../../assets/icons/icon-suivant.svg")} />
+              <Pressable
+                onPress={() => setChoosingDate(true)}
+                disabled={Platform.OS !== "ios"}
+                accessibilityRole="button"
+                accessibilityLabel={formatWeekLabel(monday, todayLocal())}
+                accessibilityHint={t.calendar.chooseWeek}
+                hitSlop={{ top: 10, bottom: 10 }}
+                style={styles.weekLabelBox}
+                testID="calendar-week-choose"
+              >
+                <Text style={styles.weekLabel} maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit testID="calendar-week-label">
+                  {formatWeekLabel(monday, todayLocal())}
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => shiftWeek(1)} accessibilityRole="button" accessibilityLabel={t.calendar.nextWeek} hitSlop={10} testID="calendar-next-week">
+                <Image source={require("../../../assets/icons/icon-suivant.svg")} style={styles.chevron} accessible={false} />
               </Pressable>
             </View>
             {/* Ligne 1, à droite : filtre par routine (D-539, DSF Agenda § 9), entonnoir sans cercle, zone de tap 34 × 34 ;
@@ -915,22 +962,13 @@ export function CalendarWeekScreen({
                 testID={`calendar-routine-filter-${routineFilter === null ? "inactive" : "active"}`}
               />
             </Pressable>
-            {/* Ligne 2 : flèche de semaine, sept cartes de jour, flèche de semaine, centrées sur l’écran (D-559). */}
-            <Pressable
-              onPress={() => changeWeek(addDays(monday, -7), addDays(monday, -7))}
-              accessibilityRole="button"
-              accessibilityLabel={t.calendar.previousWeek}
-              hitSlop={6}
-              style={styles.previousWeek}
-              testID="calendar-previous-week"
-            >
-              <Image source={require("../../../assets/icons/icon-precedent.svg")} style={styles.chevron} accessible={false} />
-            </Pressable>
+            <View style={styles.weekSeparator} pointerEvents="none" testID="calendar-week-separator" />
+            {/* Ligne 2 : sept jours sur toute la largeur, un point par séance à la couleur de son état. */}
             <View style={styles.dayBar} accessibilityRole="tablist" testID="calendar-day-bar">
               {days.map((day, index) => {
                 // D-568 (Figma `12906:184`) : une Séance supprimée n'a pas de point.
                 const sessionsOfDay = (groupsByDay.get(day) ?? []).flatMap((group) =>
-                  group.cards.filter((card) => card.deleted !== true).map((card) => ({ key: card.key, projection: card.projection })),
+                  group.cards.filter((card) => card.deleted !== true).map((card) => ({ key: card.key, status: card.status })),
                 );
                 const selected = day === selectedDay;
                 return (
@@ -944,20 +982,20 @@ export function CalendarWeekScreen({
                         ? fillTemplate(t.calendar.dayAccessibility, { day: formatDayTitle(day), count: plannedCountLabel(sessionsOfDay.length) })
                         : fillTemplate(t.calendar.dayEmptyAccessibility, { day: formatDayTitle(day) })
                     }
-                    style={[styles.dayCell, selected ? styles.dayCellSelected : null]}
+                    style={[styles.dayCell, selected ? { backgroundColor: history ? colors.historyDaySelected : colors.background } : null]}
                     testID={`calendar-day-${day}`}
                   >
-                    <Text style={[styles.dayShort, selected ? styles.dayTextSelected : null]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+                    <Text style={[styles.dayShort, selected ? styles.dayShortSelected : null]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
                       {t.weekdayShort[index]}
                     </Text>
-                    <Text style={[styles.dayNumber, selected ? styles.dayTextSelected : null]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+                    <Text style={[styles.dayNumber, selected ? styles.dayNumberSelected : null]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
                       {parseLocalDate(day).getDate()}
                     </Text>
                     <View style={styles.dots}>
                       {sessionsOfDay.slice(0, MAX_DOTS).map((session) => (
                         <View
                           key={session.key}
-                          style={[styles.dot, { backgroundColor: selected ? colors.background : dotColor(session.projection) }]}
+                          style={[styles.dot, { backgroundColor: AGENDA_STATUS_COLOR[session.status] }]}
                           testID={`calendar-day-${day}-dot`}
                         />
                       ))}
@@ -966,17 +1004,7 @@ export function CalendarWeekScreen({
                 );
               })}
             </View>
-            <Pressable
-              onPress={() => changeWeek(addDays(monday, 7), addDays(monday, 7))}
-              accessibilityRole="button"
-              accessibilityLabel={t.calendar.nextWeek}
-              hitSlop={6}
-              style={styles.nextWeek}
-              testID="calendar-next-week"
-            >
-              <Image source={require("../../../assets/icons/icon-suivant.svg")} style={styles.chevron} accessible={false} />
-            </Pressable>
-            {/* [Planifier (cercle de commande, x = 352) — retiré le 24/11/2026 (D-559) : bouton flottant « Créer ».] */}
+            <View style={styles.bandSeparator} pointerEvents="none" testID="calendar-band-separator" />
           </View>
         ),
       }}
@@ -1012,7 +1040,7 @@ export function CalendarWeekScreen({
             {t.calendar.actionError}
           </FadeText>
         ) : null}
-        {!loadFailed && !anyItem && loadedStart === range.start ? (
+        {!loadFailed && !anyItem && loadedStart === (history ? addDays(range.start, 7 * (range.weeks - 1)) : range.start) ? (
           <FadeText style={styles.message} testID="calendar-week-empty">
             {list === "history" ? t.calendar.emptyHistoryWeek : t.calendar.emptyWeek}
           </FadeText>
@@ -1049,68 +1077,67 @@ export function CalendarWeekScreen({
           testIDPrefix="planning-delete-occurrence"
         />
       ) : null}
+      <PlanningPopover
+        anchor={choosingDate ? { x: 0, y: 0, width: 0, height: 0 } : null}
+        width={Number.POSITIVE_INFINITY}
+        onDismiss={() => setChoosingDate(false)}
+        centered
+        testID="calendar-date-popover"
+      >
+        <View style={styles.datePanel}>
+          <DateCalendar
+            value={history && selectedDay > todayLocal() ? todayLocal() : selectedDay}
+            {...(history ? { maximum: todayLocal() } : {})}
+            width={calendarWidth}
+            height={CALENDAR_HEIGHT}
+            compact
+            onChange={(day) => {
+              setChoosingDate(false);
+              changeWeek(mondayOf(day), day);
+            }}
+            testID="calendar-date-panel"
+          />
+        </View>
+      </PlanningPopover>
       <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="agenda-notice" {...(planningNoticeDuration !== undefined ? { durationMs: planningNoticeDuration } : {})} />
     </TabbedScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  // DSF Barre de titre à onglets § 2 : en-tête et barre d'état teintés #F7F7FF, comme le Catalogue des séances.
-  // DSF Agenda § 2 : trois lignes centrées, espacées de 6. Marges gauche et droite de 16 portées par la bande (`ContextBand`).
-  // [Avant : 16 de plus ici, soit 32 de chaque côté — remplacé le 19/11/2026.]
-  // D-538 : bande de 115, centres des lignes à y = 23 (ligne 1) et y = 74 (ligne 2) dans la bande ; x relatifs au contenu (16).
-  context: { height: 115 },
-  todayButton: { position: "absolute", left: -5, top: 6, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
-  // D-559 (22/11/2026, Figma `12906:47`) : mois et doubles flèches centrés sur l'écran (x = 201). [D-555 : centrés sur la
-  // rangée des jours, x = 176 — remplacé.]
-  monthNavigation: { position: "absolute", left: 0, width: 370, top: 11, height: 24, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  // Bande de 115 ; marges gauche et droite de 16 portées par `ContextBand`, annulées par les filets.
+  context: { height: dimensions.contextBand.height },
+  todayButton: { position: "absolute", left: -5, top: 5, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  weekNavigation: { position: "absolute", left: 40, right: 40, top: 10, height: 24, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing[12] },
+  weekLabelBox: { minWidth: 184, flexShrink: 1 },
+  weekLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, textAlign: "center" },
+  weekSeparator: { position: "absolute", left: -layout.screenGutter, right: -layout.screenGutter, top: 44, height: 1, backgroundColor: colors.cardsBorder },
+  bandSeparator: { position: "absolute", left: -layout.screenGutter, right: -layout.screenGutter, bottom: 0, height: 1, backgroundColor: colors.cardsBorder },
+  // Doubles flèches du mois : encore employées par le Plan (`DoubleChevron`).
   doubleChevron: { width: 30, height: 24 },
   chevron: { width: 24, height: 24 },
   chevronFirst: { position: "absolute", left: 0, top: 0 },
   chevronSecond: { position: "absolute", left: 7, top: 0 },
-  // Mois : Inter 18 semi-gras.
-  periodLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 18, color: colors.textPrimary, textAlign: "center", flexShrink: 1 },
-  // D-559 : entonnoir en miroir de « Aujourd'hui » (x = 357 de l'écran, Figma `12906:220`), centré verticalement sur la ligne
-  // du mois ; contour bleu sans filtre, plein bleu filtre actif (D-555, inchangé). [Au-dessus de la flèche de semaine
-  // suivante, x = 313 (D-555) — remplacé.]
-  filterSlot: { position: "absolute", left: 341, top: 6, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  filterSlot: { position: "absolute", right: -5, top: 5, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
   filterIcon: { width: 24, height: 24 },
-  // D-559 (Figma `12906:209`, `12906:210`, `12906:177`) : flèche, sept jours, flèche, centrés sur l'écran.
-  // [Flèches à x = 10,25 et 318, jours à x = 41, Planifier à x = 352 — remplacés.]
-  previousWeek: { position: "absolute", left: 19.75, top: 62 },
-  nextWeek: { position: "absolute", left: 327.5, top: 62 },
-  // Rangée des jours : sept cartes 36 × 46, rayon 10, écart 3 (270), à x = 66,5 de l'écran (D-559, centrée). [x = 41 — remplacé.]
-  dayBar: { position: "absolute", left: 50.5, top: 51, width: 270, height: 46, flexDirection: "row", gap: 3 },
-  dayCell: { width: 36, height: 46, borderRadius: 10, backgroundColor: "rgba(255, 255, 255, 0.3)", alignItems: "center", overflow: "hidden" },
-  dayCellSelected: { backgroundColor: colors.selection },
-  dayShort: { position: "absolute", top: 3, left: 0, right: 0, fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 11, lineHeight: 14, color: colors.textLabel, textAlign: "center" },
-  dayNumber: { position: "absolute", top: 14, left: 0, right: 0, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 18, lineHeight: 22, color: colors.textLabel, textAlign: "center" },
-  dayTextSelected: { color: colors.background },
-  // Un point de 4 par séance du jour en bas de la carte (y = 39), écart 3.
-  dots: { position: "absolute", top: 39, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 3 },
+  dayBar: { position: "absolute", left: 0, right: 0, top: 53, height: 54, flexDirection: "row", justifyContent: "space-between" },
+  dayCell: { width: 44, flexShrink: 1, height: 54, borderRadius: 10, paddingTop: 5, alignItems: "center", overflow: "hidden" },
+  dayShort: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 13, lineHeight: 17, color: colors.textSecondary, textAlign: "center" },
+  dayShortSelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.textPrimary },
+  dayNumber: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, lineHeight: 20, color: colors.textPrimary, textAlign: "center" },
+  dayNumberSelected: { fontFamily: "Inter_700Bold", fontWeight: "700" },
+  dots: { position: "absolute", top: 45, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 3 },
   dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE / 2 },
-  // Recette du 22/11/2026 (Hermann : « la zone de contexte des écrans Agenda et Plan n'ont PAS le dégressif transparent ») : la
-  // liste remonte sous la part fondue de `ContextBand` et y défile, comme le Journal et les Catalogues (contrat de la bande :
-  // « le corps remonte de CONTEXT_BAND_FADE_HEIGHT, à l'écran hôte de le faire »). [Liste sous la bande — remplacé.]
-  list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
-  // D-538 : premier en-tête de jour à y = 215 (8 sous la bande), son texte à 11,5 du haut de l'en-tête ; cartes pleine
-  // largeur d'écran. [Liste à 14 sous la rangée des jours — remplacé.]
-  listContent: { paddingTop: spacing[8] + CONTEXT_BAND_FADE_HEIGHT },
-  // Contre-recette du 23/11/2026 (constat j — Hermann : « agenda : marquer un peu plus le trait horizontal de séparation des
-  // dates ») : trait de 1 au liseré des cartes (`cardsBorder`). [Trait d'un pixel #E5E8F0 — remplacé.]
-  daySeparator: { height: 1, backgroundColor: colors.cardsBorder, marginHorizontal: layout.screenGutter, marginTop: spacing[16] },
-  sectionHeader: { paddingHorizontal: layout.screenGutter, paddingTop: 5, paddingBottom: spacing[8] },
-  sectionHeaderFirst: { paddingTop: 11 },
-  // En-tête de jour : Inter 13 semi-gras gris.
+  datePanel: { alignItems: "center", minHeight: CALENDAR_HEIGHT },
+  // Bande pleine : la liste commence sous elle, premier en-tête à 14 (6 + 8 de la section).
+  list: { flex: 1 },
+  listContent: { paddingTop: LIST_TOP },
+  section: { paddingTop: spacing[8] },
+  sectionHeader: { paddingHorizontal: layout.screenGutter, paddingBottom: spacing[10] },
   sectionTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: colors.textSecondary },
-  // DSF Agenda § 4 : 8 entre deux routines, aucun trait.
-  item: { paddingBottom: spacing[8] },
-  // D-553 (Figma `12906:71`) : groupe d'un parcours — ligne « Ⓟ » (Ⓟ de 18 centré à x = 13 sur les traits des cartes, nom à
-  // x = 28), cartes espacées de 4, lien noir de 1 du bas du Ⓟ au bas de la dernière carte.
-  parcours: { paddingBottom: spacing[4] },
-  parcoursHeader: { flexDirection: "row", alignItems: "center", paddingLeft: 4, paddingTop: 10, paddingBottom: 4, gap: 6, paddingRight: layout.screenGutter },
-  // Contre-recette du 23/11/2026, lot 4 (constat e — Hermann : « Agenda : mettre la couleur du nom des parcours en gris, et pas en
-  // gras ») : Inter Regular (graisse de `type.supporting`), gris `textSecondary`, taille 15 inchangée. [Semi-gras noir — remplacé.]
+  item: { marginHorizontal: layout.screenGutter, marginBottom: spacing[10] },
+  parcoursHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing[14], paddingTop: spacing[14], paddingBottom: spacing[12], gap: spacing[8] },
+  // Contre-recette du 23/11/2026, lot 4 (constat e) : nom du parcours en gris, Inter Regular 15.
   parcoursName: {
     ...type.listCardTitle,
     fontFamily: type.supporting.fontFamily,
@@ -1119,19 +1146,11 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     flexShrink: 1,
   },
-  parcoursLink: { position: "absolute", left: 12.5, width: 1, top: 28, bottom: spacing[8], backgroundColor: "#000000" },
-  parcoursItem: { paddingBottom: spacing[4] },
-  expanded: { marginHorizontal: layout.screenGutter, marginTop: spacing[8], gap: spacing[8] },
-  // Contre-recette du 23/11/2026 (constat k) : composition d'une Séance de parcours entre les traits prolongés de la carte, qui
-  // partent du bas de la carte (écart de 8 compris) jusqu'au bas de la composition. [Hauteur des traits : celle de la composition,
-  // choix technique.]
-  // Contre-recette du 23/11/2026, lot 4 (constat f — Hermann : « séance déployée dans un parcours : il y a trop d'espace avant la
-  // première ligne ») : la composition suit la carte sans écart propre (reste le retrait de 4 de la composition). [Écart de 8 —
-  // remplacé.] Les traits prolongés (constat k) partent toujours du bas de la carte jusqu'au bas de la composition.
-  // Lot 5, 23/11/2026 (y7) : appliqués aussi à une séance hors parcours (même format).
-  expandedInParcours: { paddingTop: 0 },
-  expandedContentInParcours: { marginTop: 0 },
-  expandedBar: { position: "absolute", top: 0, bottom: 0, width: AGENDA_BAR_WIDTH },
+  parcoursEnd: { height: spacing[14] },
+  parcoursFooter: { paddingHorizontal: spacing[14], paddingTop: spacing[12], paddingBottom: spacing[14] },
+  // Composition déployée dans la carte (non dessinée dans la maquette ; choix de Claude).
+  expanded: { paddingHorizontal: spacing[14], paddingBottom: spacing[14] },
+  expandedInParcours: { paddingTop: spacing[8], paddingRight: spacing[14] },
   message: { ...type.body, color: colors.textSecondary, textAlign: "center", paddingVertical: spacing[24] },
   error: { ...type.supporting, color: colors.danger, marginTop: spacing[8], paddingHorizontal: layout.screenGutter },
 });

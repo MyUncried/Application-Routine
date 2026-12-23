@@ -99,3 +99,5 @@ Demande de Hermann (résumé fidèle) : séance d'un programme faite à l'heure 
 Demande de Hermann (verbatim) : « Centre le symbole du statut entre La deuxième et la troisième ligne ». Remplace le centrage sur la photo. Appliqué au composant « Ligne de séance » (`15714:28376`), donc à toutes les cartes et aux séances de parcours. Aucun test applicatif applicable.
 
 Précision de Hermann (verbatim) : « Seulement pour le parcours ». Icône entre les lignes 2 et 3 dans les cartes de parcours (`15714:28421`) ; centrée sur la photo sur les cartes simples.
+
+Précision de Hermann (verbatim) : « Pour les autres, une seule carte, centre le sur la carte B ». Cartes simples : icône centrée verticalement sur toute la carte (composant `15714:28398`). Suite : développement, voir `2026-12-23_HISTORIQUE-AGENDA-CARTES-DEVELOPPEMENT.md`.
