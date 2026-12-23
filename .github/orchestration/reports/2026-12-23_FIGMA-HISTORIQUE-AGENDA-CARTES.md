@@ -67,3 +67,10 @@ Demande de Hermann (verbatim) : « Retire l'information de l'étiquette ».
 - Lecture retenue : étiquette = spécialité (« Kiné », « Hyrox », « Cardio »), nom du calque « Classement — Étiquette et catégories » des cartes du catalogue. La troisième ligne ne porte plus que les zones corporelles.
 - Propriété du composant `15714:28376` renommée « Zones corporelles ».
 - Diverge du DSF Agenda § 5 (ligne 2 « Spécialité · zones corporelles ») : proposition, aucun document normatif modifié. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — espacements, trait retiré
+Demandes de Hermann (verbatim) : « Passer le padding externe de la carte à 14 px et l'espace entre la photo et le texte à 12 px • Ajouter 4 px d'espacement entre le titre en gras et la ligne d'heure/durée, et garder la 3e ligne dans un gris légèrement plus doux (#64748B) » ; puis « Retire la séparation horizontale ».
+- Marge intérieure 14, photo-texte 12, titre-heure 7 (3 + 4), troisième ligne #64748B (valeur directe, aucune variable de couleur existante).
+- Trait retiré des cartes ; la mention reste dessous. Remplace la demande initiale du trait de séparation. Lecture retenue : le trait des cartes, pas les filets de la navigation.
+- Hauteurs : carte 93, avec mention 118, parcours 226 (72, 104, 206 auparavant) : moins de séances visibles par écran.
+- Preuve : mesures et captures Figma relues. Aucun test applicatif applicable.
