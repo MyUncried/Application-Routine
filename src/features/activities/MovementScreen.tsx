@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { createEmptyExecutionParameters } from "@/domain/activities/ExecutionParameters";
 import { decodeInstructionSteps, encodeInstructionSteps } from "@/domain/activities/instructionSteps";
@@ -21,6 +22,7 @@ import {
   type EditorCategory,
 } from "@/features/activities/ActivityEditorForm";
 import { ImportedMovementAction, ImportedMovementInfoPanel } from "@/features/catalogue/ImportedMovementBadge";
+import { MovementSheetHeader, MovementSheetHeaderSeparator } from "@/features/activities/MovementSheetCards";
 import { importedMovementInfo, type ImportedMovementInfo } from "@/features/catalogue/importedMovements";
 import type { MovementChoice, MovementLevels } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
@@ -39,7 +41,7 @@ import { handMovementsToComposition, handMovementToFreeExercise, requestFormatsW
 import { useCompositionExitGuard } from "@/features/sessions/useCompositionExitGuard";
 import { strings } from "@/shared/i18n";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
-import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { colors, dimensions, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
 import { FadeView } from "@/shared/ui/Fade";
@@ -299,6 +301,9 @@ export function MovementSheet({
 }) {
   const router = useRouter();
   const reduceMotion = useReduceMotion();
+  const insets = useSafeAreaInsets();
+  // Fiche existante : la photo est défilée derrière l'en-tête (23/12/2026).
+  const [isPhotoPassed, setIsPhotoPassed] = useState(false);
   const service = useActivityDefinitionService();
   // Une seule instance par service : le chargement ne doit pas se relancer à chaque rendu.
   const catalogue = useMemo(() => service.movementCatalogue, [service]);
@@ -660,6 +665,14 @@ export function MovementSheet({
   // « Créer un exercice » — remplacé.]
   const title =
     mode === "create" ? (isSessionContext ? t.titles.sessionChooseOrCreate : t.titles.create) : mode === "edit" ? t.titles.edit : t.titles.consult;
+  // Nouvelle présentation (Hermann, 23/12/2026) : fiche existante — en-tête posé sur la photo, sans titre visible, puis barre
+  // pleine une fois la photo défilée ; création — en-tête au-dessus du corps, « Nouveau mouvement » (Figma `15763:29427`), les
+  // titres propres aux contextes de Séance restent ceux décidés.
+  const isFloatingHeader = mode !== "create";
+  const isHeaderBare = isFloatingHeader && loadState !== "error" && !isPhotoPassed;
+  // Création en feuille native : sans marge haute (04/11/2026, inchangé) ; fiche en feuille : boutons à 8 du bord de la photo.
+  const headerTopInset = readOnly || inSheet ? (isFloatingHeader ? spacing[8] : 0) : insets.top;
+  const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
   const formValue: ActivityEditorFormValue = {
     name: draft.name,
     instructionSteps: draft.instructionSteps,
@@ -670,8 +683,10 @@ export function MovementSheet({
 
   return (
     <ScreenShell>
+      <MovementSheetHeader floating={isFloatingHeader} bare={isHeaderBare}>
       <EditorHeader
-        title={title}
+        title={shownTitle}
+        titleHidden={isHeaderBare}
         onClose={closeSheet}
         // t-fiche-choix, t-cat-choix (06/11/2026) : « que la Croix se transforme en bouton retour » — fiche d'un mouvement choisi.
         accessibilityLabel={overlay !== undefined ? t.back : t.close}
@@ -681,7 +696,7 @@ export function MovementSheet({
             ? <ImportedMovementAction open={importedInfoOpen} onPress={() => setImportedInfoOpen((open) => !open)} />
             : loadState === "ready" && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction onPress={() => setMode("edit")} /> : null
         }
-        {...(readOnly || inSheet ? { topInset: 0 } : {})}
+        topInset={headerTopInset}
         // Demande de Hermann du 05/11/2026 (soir) : « fiche modifier un mouvement : retirer le bouton d'action en bas, mettre un
         // bouton d'action standard Valider en haut à droite » — coche d'en-tête (§18–§19), même règle d'activation que « Terminer ».
         // Recette du 05/11/2026 au soir (m-valider, Hermann : « En création, retirer le bouton terminer, mettre la Coche valider en
@@ -689,7 +704,9 @@ export function MovementSheet({
         // t-cat-choix : la coche de la fiche choisie vaut en consultation ; entrée en édition par le crayon, la coche enregistre.
         {...(overlay?.validate !== undefined && mode === "consult"
           ? { validate: { onPress: overlay.validate.onPress, enabled: loadState === "ready", accessibilityLabel: overlay.validate.accessibilityLabel } }
-          : loadState === "ready" && (mode === "edit" || mode === "create") && !readOnly
+          : // [En création aussi — remplacé le 23/12/2026 (Hermann : « il n'y a pas de bouton enregistrer en haut à droite […] Le
+            // bouton en bas dit déjà "Créer le mouvement" »).]
+            loadState === "ready" && mode === "edit" && !readOnly
             ? {
                 validate: {
                   onPress: () => {
@@ -701,9 +718,11 @@ export function MovementSheet({
               }
             : {})}
       />
+      <MovementSheetHeaderSeparator bare={isHeaderBare} />
       {loadState === "ready" && importedFrom !== null && importedInfoOpen ? (
         <ImportedMovementInfoPanel info={importedFrom} onClose={() => setImportedInfoOpen(false)} />
       ) : null}
+      </MovementSheetHeader>
       {loadState === "error" ? (
         <FadeView style={[styles.loadErrorBody, { paddingHorizontal: sideMargin }]} testID="movement-load-error">
           <Text style={styles.loadErrorMessage}>{t.loadError}</Text>
@@ -755,13 +774,24 @@ export function MovementSheet({
           level={levelMenu}
           mediaService={service}
           mediaDraftId={mediaDraftId}
-          finishLabel={isSessionContext ? t.sessionFinish : t.finish}
+          finishLabel={isSessionContext ? t.sessionFinish : t.sheet.createFinish}
           onFinish={() => {
             void handleFinish();
           }}
-          isFinishDisabled={mode === "consult" || isSaving || !isValid || originChoice.nameTaken}
+          isFinishDisabled={isSaving || !isValid || originChoice.nameTaken}
           errorMessage={saveError ? t.saveError : null}
-          hideFinish={readOnly || mode === "edit" || mode === "create"}
+          // Bouton du bas en création seulement (23/12/2026) ; modification : coche de l'en-tête ; consultation : aucune commande.
+          hideFinish={readOnly || mode !== "create"}
+          movementPresentation={{
+            mode,
+            aliases: draft.aliases,
+            safetyNotes: importedFrom?.safetyNotes ?? null,
+            equipment: importedFrom?.equipment ?? null,
+            specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
+            gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
+            headerOverlap: isFloatingHeader ? headerTopInset + dimensions.header.contentHeight : 0,
+            onPhotoPassed: setIsPhotoPassed,
+          }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}
           finishSlotTestID="movement-finish-slot"
           finishActionTestID="movement-finish-action"

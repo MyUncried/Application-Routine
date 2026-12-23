@@ -2,7 +2,7 @@ import { Button as SwiftUIButton, ContextMenu, Host, RNHostView, Section } from 
 import { contentShape, shapes } from "@expo/ui/swift-ui/modifiers";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Image } from "expo-image";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   ActionSheetIOS,
@@ -15,6 +15,9 @@ import {
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
 } from "react-native";
 
 import type { DraftMediaItem } from "@/domain/media/ActivityMedia";
@@ -66,6 +69,17 @@ export type ActivityMediaListProps = {
    * Absent : galerie de l'éditeur d'Exercice, inchangée.
    */
   readonly template?: { readonly width: number; readonly height: number };
+  /**
+   * Fiche Mouvement, nouvelle présentation (23/12/2026) : habillage du gabarit — compteur « 1 / 2 », tuile d'ajout et message
+   * d'accès aux photos. Présentation seule ; ajout, consultation, retrait et ordre inchangés. Absent : rendu inchangé.
+   */
+  readonly templateStyles?: {
+    readonly frame?: StyleProp<ViewStyle>;
+    readonly counter: StyleProp<TextStyle>;
+    readonly addTile: StyleProp<ViewStyle>;
+    readonly addContent: ReactNode;
+    readonly notice?: StyleProp<ViewStyle>;
+  };
 };
 
 /** Taille imposée des tuiles en gabarit photo (PRE-8, B.2), sinon `null`. */
@@ -105,6 +119,7 @@ export function ActivityMediaList({
   editable = true,
   iosLongPressMenu = IOS_LONG_PRESS_MENU,
   template,
+  templateStyles,
 }: ActivityMediaListProps) {
   const total = media.length;
   const size: TileSize = template ?? null;
@@ -116,7 +131,7 @@ export function ActivityMediaList({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={size ? null : styles.gallery}
-        style={size ? styles.templateFrame : styles.galleryFrame}
+        style={size ? [styles.templateFrame, templateStyles?.frame] : styles.galleryFrame}
         pagingEnabled={size !== null}
         accessibilityLabel={m.section}
         testID="media-gallery"
@@ -136,6 +151,7 @@ export function ActivityMediaList({
               editable={editable}
               iosLongPressMenu={iosLongPressMenu}
               size={size}
+              counterStyle={templateStyles?.counter}
             />
           );
         })}
@@ -178,16 +194,16 @@ export function ActivityMediaList({
             onPress={onAdd}
             accessibilityRole="button"
             accessibilityLabel={m.add}
-            style={[styles.preview, styles.addTile, sized]}
+            style={[styles.preview, styles.addTile, sized, templateStyles?.addTile]}
             testID="media-add"
           >
-            <KodjoIcon name="action-add" tintColor={colors.textSecondary} />
+            {templateStyles?.addContent ?? <KodjoIcon name="action-add" tintColor={colors.textSecondary} />}
           </Pressable>
         ) : null}
       </ScrollView>
 
       {notice ? (
-        <FadeView style={styles.notice} accessibilityLiveRegion="polite" testID="media-notice">
+        <FadeView style={[styles.notice, templateStyles?.notice]} accessibilityLiveRegion="polite" testID="media-notice">
           <Text style={styles.noticeText}>
             {notice === "LIMITED"
               ? m.limitedAccess
@@ -238,6 +254,7 @@ function MediaTile({
   editable,
   iosLongPressMenu,
   size,
+  counterStyle,
 }: {
   item: DraftMediaItem;
   index: number;
@@ -249,6 +266,7 @@ function MediaTile({
   editable: boolean;
   iosLongPressMenu: IosLongPressMenu;
   size: TileSize;
+  counterStyle?: StyleProp<TextStyle>;
 }) {
   const [consulting, setConsulting] = useState(false);
   // Photo : la présentation reste montée, masquée, jusqu'à son retrait complet (iOS : `onDismiss`).
@@ -375,7 +393,7 @@ function MediaTile({
         // Recette A/B B.10 (remarque 4) : gabarit photo de la fiche Mouvement — compteur « rang /
         // total » à la place du badge « Vidéo » (le nom accessible donne déjà le rang et le total).
         <Text
-          style={styles.kindBadge}
+          style={[styles.kindBadge, counterStyle]}
           accessible={false}
           importantForAccessibility="no"
           testID={`media-item-${index + 1}-counter`}

@@ -1,6 +1,6 @@
-# Fiche Mouvement — nouvelle présentation (spec du lot, avant développement)
+# Fiche Mouvement — nouvelle présentation (spec du lot)
 
-Statut : conception Figma ; développement non commencé.
+Statut : développé le 23/12/2026 ; à valider sur iPhone. Contrôle code / documentation : classe B (DSF Mouvements, contrat CE-MVT-01, registre).
 
 ## Décisions de Hermann (23/12/2026, verbatim)
 
@@ -32,6 +32,14 @@ Puis, le même jour, sur l'en-tête :
 
 > il n'y a pas de bouton enregistrer en haut à droite, uniquement le livre pour l'affichage de classification si besoin. Le bouton en bas dit déjà "Créer le mouvement"
 
+Puis, le même jour, pour le développement :
+
+> Ok développe la nouvelle fiche de mouvement, affiche mais laisse pour l'instant en grisé les trois lignes pas encore développées Matériel, Spécialité et Famille gestuelle. Je rappelle, les mécanismes de création, d'ajout de médias, d'ajout d'une catégorie et des zones corporelles existe déjà, on ne change pas ces mécanismes.
+
+Puis, pendant le développement, sur la portée :
+
+> La nouvelle fiche sera affichée non seulement à la création et du catalogue, mais partout où on affiche la fiche de mouvement (composition de séance, catalogue de sélection)
+
 ## Lecture pour le développement
 
 - **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.
@@ -54,9 +62,9 @@ Interprétations, non décidées par Hermann :
 ## À CLARIFIER
 
 - [Tranché le 23/12/2026 : numéros, pas de libellé] ~~Niveau Débutant / Intermédiaire / Avancé par rapport au rang dans la famille.~~
-- Emplacement du menu Niveau (ouvrir un autre niveau, ajouter, réordonner) dans la nouvelle présentation.
+- Emplacement du menu Niveau : développé sur la pastille de la photo (choix technique, à confirmer).
 - Saisie de Matériel, Spécialité et Familles gestuelles pour tous les mouvements.
 - [Tranché le 23/12/2026 : pas d'« Enregistrer »] ~~« Enregistrer » et « Créer le mouvement » en double à la création.~~
-- En consultation, le livre et la carte Classification : garder les deux ?
+- En consultation, le livre et la carte Classification : garder les deux ? Développé avec les deux.
 
 Figma : `15763:28943` (haut), `15763:29145` (bas), `15767:29149` (sans consigne), `15763:29427` (création vide), `15771:29058` (création, description et phases activées). Rapport : `.github/orchestration/reports/2026-12-23_FIGMA-FICHE-MOUVEMENT-HAUT.md`.

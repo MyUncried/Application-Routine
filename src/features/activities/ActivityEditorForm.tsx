@@ -12,6 +12,10 @@ import {
   View,
   findNodeHandle,
   useWindowDimensions,
+  type Insets,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
 } from "react-native";
 import Reanimated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
@@ -36,7 +40,7 @@ import type { ImportItem, ImportResult } from "@/domain/media/ActivityMediaImpor
 import type { Silhouette } from "@/domain/preferences/Profile";
 import { NAME_MAX_LENGTH, validateExerciseName } from "@/domain/sessions/validation";
 import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
-import { ActivityMediaList, type MediaNotice } from "@/features/activities/ActivityMediaList";
+import { ActivityMediaList, type ActivityMediaListProps, type MediaNotice } from "@/features/activities/ActivityMediaList";
 import type { AnchoredPanelPlacement } from "@/features/activities/AnchoredPanel";
 import { DESCRIPTION_STEP_GUTTER, DescriptionSteps } from "@/features/activities/DescriptionSteps";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
@@ -45,8 +49,24 @@ import {
   MovementLevelMenu,
   MovementLevelPanel,
   type EditorLevel,
+  type LevelAccessStyles,
 } from "@/features/activities/MovementLevelMenu";
 import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
+import {
+  AddMediaContent,
+  BlockHeader,
+  CardSeparator,
+  ClassificationRow,
+  EMPTY_CONSULT_PHOTO_HEIGHT,
+  EMPTY_EDIT_PHOTO_HEIGHT,
+  EMPTY_MEDIA_HEIGHT,
+  MOVEMENT_PANEL_OVERLAP,
+  MovementCard,
+  MovementSafetyNote,
+  MovementTags,
+  PHOTO_PILL_BOTTOM,
+  movementSheetStyles,
+} from "@/features/activities/MovementSheetCards";
 import { MovementPhasesEditor, type MovementPhasesKeyboardBar } from "@/features/activities/MovementPhasesEditor";
 import { BodyZonePickerModal } from "@/features/reference-data/BodyZonePickerModal";
 import { useReferenceSheet } from "@/features/reference-data/useReferenceSheet";
@@ -273,6 +293,27 @@ export type ActivityEditorFormProps = {
    * Remplace alors la carte des paramètres (lecture seule).
    */
   inThisSession?: { readonly recovery: string | null };
+  /**
+   * Fiche Mouvement, nouvelle présentation (Hermann, 23/12/2026) : photo, panneau à coins arrondis et cartes. Fournie par
+   * `MovementScreen` et `ExerciseSheet` (fiche ouverte de la Composition) ; `null` (défaut) : présentation antérieure, inchangée
+   * (Éditeur d'Exercice).
+   */
+  movementPresentation?: MovementPresentation | null;
+};
+
+/** Données de la nouvelle fiche Mouvement que le formulaire ne porte pas ; présentation seule. */
+export type MovementPresentation = {
+  readonly mode: "create" | "consult" | "edit";
+  readonly aliases: readonly string[];
+  readonly safetyNotes: string | null;
+  /** Champs pas encore développés : affichés grisés, valeur connue d'un mouvement importé comprise. */
+  readonly equipment: string | null;
+  readonly specialties: readonly string[];
+  readonly gesturalFamilies: readonly string[];
+  /** Hauteur de l'en-tête posé sur la photo ; 0 : en-tête au-dessus du corps (création). */
+  readonly headerOverlap: number;
+  /** La photo est (ou n'est plus) derrière l'en-tête. */
+  readonly onPhotoPassed?: (passed: boolean) => void;
 };
 
 /** PRE-8 (B.2, CE-MVT-01 §9) : gabarit photo de référence, 402 × 329, mis à la largeur du terminal. */
@@ -452,6 +493,7 @@ export function ActivityEditorForm({
   hideEmptySections = false,
   parametersReadOnly = false,
   inThisSession,
+  movementPresentation: presentation = null,
 }: ActivityEditorFormProps) {
   const isMovement = variant === "movement";
   const windowSize = useWindowDimensions();
@@ -501,6 +543,10 @@ export function ActivityEditorForm({
     lift: 0,
     scrollY: 0,
   });
+  // Nouvelle fiche Mouvement : ordonnées du panneau (dans le défilement) et des cartes (dans le panneau) ; 0 ailleurs.
+  const sheetLayoutRef = useRef({ panel: 0, descriptionCard: 0, phasesCard: 0 });
+  // « + Ajouter » : bloc activé tant qu'il est en saisie ; laissé vide, il reprend sa forme compacte.
+  const [opened, setOpened] = useState({ description: false, phases: false });
   const [isDescriptionFocused, setIsDescriptionFocused] = useState(false);
   const descriptionLayoutRef = useRef({ sectionY: 0, stepsY: 0, activeRowBottom: 0 });
   const bodyHeightRef = useRef(0);
@@ -573,7 +619,8 @@ export function ActivityEditorForm({
     const k = movementKeyboardRef.current;
     // Recette du 27/10 (r11-remontee) : la couche monte au plus jusqu'à la part opaque de la zone de
     // contexte — elle glisse sous son fondu, qui se pose sur le fond blanc translucide du formulaire.
-    const liftMax = Math.max(
+    // Nouvelle fiche (23/12/2026) : la photo défile avec le contenu, aucune remontée — le défilement seul recadre la ligne.
+    const liftMax = presentation ? 0 : Math.max(
       0,
       movementPhotoHeight - MOVEMENT_PHOTO_UNDER_CONTEXT + Math.round(bandHeight * CONTEXT_BAND_FADE_RATIO),
     );
@@ -619,8 +666,10 @@ export function ActivityEditorForm({
     const k = movementKeyboardRef.current;
     const focus = editableFocusRef.current;
     if (!k.shown || (!focus.description && !focus.phases)) return;
-    const description = descriptionLayoutRef.current;
-    const phases = phasesLayoutRef.current;
+    // Nouvelle fiche : blocs dans des cartes, dans le panneau — leurs décalages s'ajoutent (0 sinon).
+    const sheet = sheetLayoutRef.current;
+    const description = { ...descriptionLayoutRef.current, sectionY: descriptionLayoutRef.current.sectionY + sheet.panel + sheet.descriptionCard };
+    const phases = { ...phasesLayoutRef.current, y: phasesLayoutRef.current.y + sheet.panel + sheet.phasesCard };
     const descriptionActiveBottom = description.sectionY + description.stepsY + description.activeRowBottom;
     // Hauteur visible du défilement, couche au repos, clavier ouvert.
     const restVisible = k.bottom - k.restTop - movementKeyboardInset();
@@ -637,7 +686,14 @@ export function ActivityEditorForm({
         ? descriptionActiveBottom
         : phases.y + (phasesActiveBottomRef.current > 0 ? phasesActiveBottomRef.current : phases.height)) +
       DESCRIPTION_KEYBOARD_GAP;
-    const overflow = activeBottom - (k.scrollY + restVisible + k.lift);
+    let overflow = activeBottom - (k.scrollY + restVisible + k.lift);
+    // Nouvelle fiche : comme avant (r11-remontee), le bas des Phases, ligne d'invite comprise, se pose au-dessus du clavier,
+    // tant que la ligne en saisie reste visible sous l'en-tête.
+    if (presentation && focus.phases && phases.height > 0) {
+      const wanted = phases.y + phases.height + DESCRIPTION_KEYBOARD_GAP - (k.scrollY + restVisible);
+      const highest = activeBottom - minTouchTarget - presentation.headerOverlap - DESCRIPTION_KEYBOARD_GAP - k.scrollY;
+      overflow = Math.max(overflow, Math.min(wanted, highest));
+    }
     if (overflow > 1) bodyScrollRef.current?.scrollTo({ y: k.scrollY + overflow, animated: !reduceMotion });
   }
   const adjustMovementLayerRef = useRef(adjustMovementLayer);
@@ -703,11 +759,13 @@ export function ActivityEditorForm({
   const onDescriptionFocusChange = (focused: boolean) => {
     setIsDescriptionFocused(focused);
     editableFocusRef.current.description = focused;
+    if (!focused) setOpened((current) => (current.description ? { ...current, description: false } : current));
     if (focused) adjustMovementLayer();
   };
   const onPhasesFocusChange = (focused: boolean) => {
     setIsPhasesFocused(focused);
     editableFocusRef.current.phases = focused;
+    if (!focused) setOpened((current) => (current.phases ? { ...current, phases: false } : current));
     if (focused) adjustMovementLayer();
   };
   // Recette A/B B.10 (b2-5) : contenu hors Nom verrouillé tant que le nom saisi est déjà utilisé.
@@ -786,6 +844,42 @@ export function ActivityEditorForm({
     if (onBodyMeasure !== undefined && bodyMeasure.current.frame > 0 && bodyMeasure.current.content > 0) onBodyMeasure(bodyMeasure.current);
   };
 
+  // --- Nouvelle fiche Mouvement (Hermann, 23/12/2026) : tout le contenu défile, photo comprise ---
+  // Ordonnée du Nom dans le défilement, hauteur visible du corps et position du défilement : le panneau des mouvements
+  // proposés, hors du défilement, suit le champ du Nom.
+  const [sheetName, setSheetName] = useState({ panel: 0, card: 0 });
+  const sheetNameTop = sheetName.panel + sheetName.card + nameLayout.y;
+  const [sheetViewport, setSheetViewport] = useState(0);
+  const sheetScrollY = useSharedValue(0);
+  const sheetAssistStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -sheetScrollY.get() }] }));
+  // Nom remonté sous l'en-tête tant que des mouvements sont proposés, puis jusqu'à la fin de sa saisie (la liste peut
+  // disparaître et revenir d'une frappe à l'autre) ; la fiche reprend ensuite sa position.
+  const hasNameAssist = presentation !== null && nameAssist !== null && nameAssist !== undefined && nameAssist !== false;
+  const [isNameRaised, setIsNameRaised] = useState(false);
+  if (hasNameAssist && !isNameRaised) setIsNameRaised(true);
+  if (!hasNameAssist && !isNameFocused && isNameRaised) setIsNameRaised(false);
+  const headerOverlap = presentation?.headerOverlap ?? 0;
+  const sheetAssistMaxHeight = Math.max(NAME_ASSIST_MIN_HEIGHT, sheetViewport - headerOverlap - nameLayout.height - 2 * NAME_ASSIST_GAP);
+  const restScrollY = useRef(0);
+  const raisedScrollY = Math.max(0, sheetNameTop - headerOverlap - NAME_ASSIST_GAP);
+  const wasNameRaised = useRef(false);
+  useEffect(() => {
+    if (isNameRaised) {
+      if (!wasNameRaised.current) restScrollY.current = movementKeyboardRef.current.scrollY;
+      bodyScrollRef.current?.scrollTo({ y: raisedScrollY, animated: !reduceMotion });
+    } else if (wasNameRaised.current) {
+      bodyScrollRef.current?.scrollTo({ y: restScrollY.current, animated: !reduceMotion });
+    }
+    wasNameRaised.current = isNameRaised;
+  }, [isNameRaised, raisedScrollY, reduceMotion]);
+  const photoPassed = useRef(false);
+  function reportPhotoPassed(scrollY: number, photoHeight: number) {
+    const passed = scrollY > photoHeight - MOVEMENT_PANEL_OVERLAP - headerOverlap;
+    if (passed === photoPassed.current) return;
+    photoPassed.current = passed;
+    presentation?.onPhotoPassed?.(passed);
+  }
+
   function openSheet() {
     Keyboard.dismiss();
     setIsSheetOpen(true);
@@ -802,7 +896,10 @@ export function ActivityEditorForm({
     }
   }
 
-  function renderMediaList(template?: { readonly width: number; readonly height: number }) {
+  function renderMediaList(
+    template?: { readonly width: number; readonly height: number },
+    templateStyles?: ActivityMediaListProps["templateStyles"],
+  ) {
     return (
       <ActivityMediaList
         media={value.media}
@@ -816,6 +913,7 @@ export function ActivityEditorForm({
         onRetry={media.retry}
         editable={!isBodyLocked}
         {...(template ? { template } : {})}
+        {...(templateStyles ? { templateStyles } : {})}
       />
     );
   }
@@ -847,20 +945,692 @@ export function ActivityEditorForm({
     closeSheet();
   }
 
+  // Blocs communs aux deux présentations (Éditeur d'Exercice ; nouvelle fiche Mouvement du 23/12/2026) : mêmes champs, mêmes
+  // mécanismes, seul l'emplacement change.
+  function renderNameInput(textStyle: StyleProp<TextStyle> = null, multiline = false) {
+    return (
+      <TextInput
+        value={value.name}
+        // Nom sur plusieurs lignes (nouvelle fiche) : jamais de saut de ligne dans la valeur.
+        onChangeText={(text) => onChange({ name: multiline ? text.replace(/\s*\n\s*/g, " ") : text })}
+        placeholder={namePrompt?.text ?? editor.name}
+        // PRE-5 story 3.2, arbitrage G-3 de Hermann du 19/10 : placeholder `textPrimary` (Figma `8328:35698`).
+        // Recette du 29/10/2026 : fiche Mouvement, texte par défaut en gris clair (`namePrompt`).
+        placeholderTextColor={namePrompt?.color ?? colors.textPrimary}
+        accessibilityLabel={namePrompt?.text ?? editor.name}
+        maxLength={NAME_MAX_LENGTH}
+        // PRE-7 (A2.2, MFN/AC28) : nom du geste verrouillé — primitive native non modifiable.
+        editable={!contentLocked}
+        onFocus={() => {
+          setIsNameFocused(true);
+          // KBD : la saisie du Nom n'est pas concernée — la couche éditable reprend sa place.
+          setMovementLift(0);
+        }}
+        onBlur={() => setIsNameFocused(false)}
+        autoFocus={autoFocusName}
+        // Recette A/B B.10 (b2-5) : nom déjà utilisé — Entrée ne quitte pas le Nom (clavier conservé).
+        {...(keepNameFocusOnSubmit ? { submitBehavior: "submit" as const } : multiline ? { submitBehavior: "blurAndSubmit" as const } : {})}
+        {...(multiline ? { multiline: true, scrollEnabled: false } : {})}
+        {...(onNameEndEditing ? { onEndEditing: onNameEndEditing } : {})}
+        // PRE-7 (R-5, C02) : l'invite grise est annoncée, sans entrer dans la valeur.
+        {...(nameHint ? { accessibilityHint: nameHint } : {})}
+        onLayout={(event) => setNameLayout(event.nativeEvent.layout)}
+        style={[styles.nameInput, textStyle]}
+        testID="exercise-name-input"
+      />
+    );
+  }
+
+  function renderNameHint(textStyle: StyleProp<TextStyle> = null, overlayStyle: StyleProp<ViewStyle> = null, multiline = false) {
+    return nameHint ? (
+      // PRE-7 (R-5, D-445 C02 ; `10187:20340`) : invite grise « (compléter le nom) » après le nom
+      // conservé — un texte superposé au champ (nom transparent puis invite), jamais une partie
+      // de la valeur : elle n'est ni persistée ni comptée dans l'unicité, et disparaît à la
+      // reprise de saisie (l'adaptateur retire `nameHint`) sans effacer le nom.
+      <FadeView
+        pointerEvents="none"
+        style={[
+          styles.nameHintOverlay,
+          overlayStyle,
+          { left: nameLayout.x, top: nameLayout.y, width: nameLayout.width, height: nameLayout.height },
+        ]}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        testID="exercise-name-hint"
+      >
+        <Text style={[styles.nameHintText, textStyle]} numberOfLines={multiline ? undefined : 1}>
+          <Text style={styles.nameHintMask}>{value.name}</Text>
+          <Text style={styles.nameHintLabel}>{` ${nameHint}`}</Text>
+        </Text>
+      </FadeView>
+    ) : null;
+  }
+
+  function renderLevelMenu(shownLevel: EditorLevel, accessStyles: LevelAccessStyles, hitSlop: Required<Insets>) {
+    return (
+      <MovementLevelMenu
+        level={shownLevel}
+        accessStyles={accessStyles}
+        hitSlop={hitSlop}
+        anchorRef={levelAnchorRef}
+        isPanelOpen={levelPanelPlacement !== null}
+        onClosePanel={() => setLevelPanelPlacement(null)}
+        onOpenPanel={(anchor) => {
+          Keyboard.dismiss();
+          const host = levelPanelHostRef.current;
+          if (!host) return;
+          host.measureInWindow((hostX, hostY, hostWidth) => {
+            setLevelPanelPlacement({
+              top: anchor.y - hostY + anchor.height + MOVEMENT_LEVEL_PANEL_GAP,
+              right: Math.max(0, hostX + hostWidth - (anchor.x + anchor.width)),
+            });
+          });
+        }}
+        onNativeMenuVisibilityChange={onNativeLevelMenuVisibilityChange}
+        nativeMenuGeneration={levelMenuGeneration}
+        testID="activity-editor-level"
+      />
+    );
+  }
+
+  const descriptionSteps = (
+    <>
+      {/* PRE-5 story 3.1 (FR-33, D-425) : étapes numérotées, sans contenant (§9-2) ;
+          Entrée crée l'étape suivante. La place de ↑ reste réservée à droite. */}
+      <View
+        style={presentation && isBodyLocked ? null : styles.descriptionStepsWithSend}
+        // Recette JA (26/10/2026) : aucun toucher pendant la saisie du Nom (voir `isNameFocused`).
+        pointerEvents={isNameFocused ? "none" : "auto"}
+        onLayout={(event) => {
+          descriptionLayoutRef.current.stepsY = event.nativeEvent.layout.y;
+          if (isDescriptionFocused) revealDescription();
+        }}
+        testID="exercise-description-steps-area"
+      >
+        <DescriptionSteps
+          steps={value.instructionSteps}
+          onChange={(steps) => onChange({ instructionSteps: steps })}
+          editable={!isBodyLocked}
+          autoFocus={opened.description}
+          badges={presentation?.mode === "consult"}
+          onFocusChange={onDescriptionFocusChange}
+          onActiveRowBottomChange={(bottom) => {
+            descriptionLayoutRef.current.activeRowBottom = bottom;
+            revealDescription();
+          }}
+        />
+      </View>
+      {/* Recette 3 (N-05) : ↑ dans la Description pendant la saisie — le texte est déjà
+          dans le brouillon ; ↑ ferme seulement le clavier (aucun enregistrement,
+          Terminer inchangé), D-351. */}
+      {isDescriptionFocused ? (
+        <Pressable
+          onPress={() => Keyboard.dismiss()}
+          accessibilityRole="button"
+          accessibilityLabel={card.descriptionSubmitAccessibilityLabel}
+          hitSlop={(minTouchTarget - DESCRIPTION_SEND_SIZE) / 2}
+          style={styles.descriptionSend}
+          testID="exercise-instruction-submit"
+        >
+          <Text style={styles.descriptionSendSymbol}>↑</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+  const phasesEditor =
+    movementPhases === null ? null : (
+      <>
+        {/* Recette A/B B.10 (b2-4) : même place réservée et même ↑ que la Description (D-351) :
+            ↑ ferme seulement le clavier, rien n'est enregistré. */}
+        <View style={presentation && isBodyLocked ? null : styles.descriptionStepsWithSend}>
+          <KeyboardAccessoryContext.Provider value={phasesBarSource}>
+          <MovementPhasesEditor
+            value={movementPhases.value}
+            onChange={movementPhases.onChange}
+            editable={!isBodyLocked}
+            carded={presentation !== null}
+            autoFocus={opened.phases}
+            onFocusChange={onPhasesFocusChange}
+            onKeyboardBarChange={setPhasesKeyboardBar}
+            onActiveRowBottomChange={(bottom) => {
+              phasesActiveBottomRef.current = bottom;
+              if (isPhasesFocused) revealPhases();
+            }}
+          />
+          </KeyboardAccessoryContext.Provider>
+        </View>
+        {isPhasesFocused ? (
+          <Pressable
+            onPress={() => Keyboard.dismiss()}
+            accessibilityRole="button"
+            accessibilityLabel={strings.screens.movement.phasesSubmitAccessibilityLabel}
+            hitSlop={(minTouchTarget - DESCRIPTION_SEND_SIZE) / 2}
+            style={styles.descriptionSend}
+            testID="movement-phases-submit"
+          >
+            <Text style={styles.descriptionSendSymbol}>↑</Text>
+          </Pressable>
+        ) : null}
+      </>
+    );
+  const overlays = (
+    <>
+      {/* Recette 2 (N-05) : hors de la zone qui évite le clavier — Terminer ne remonte
+          jamais avec le clavier (Android : zone masquée clavier ouvert, revue 7.10) ; il redevient
+          accessible dès sa fermeture (D-349).
+          PRE-6 story 7.10 (D-444, remplace FR-37 « 24 du bord de l'écran ») : zone d'action
+          principale fixe (zone protégée, bouton centré, correctif J6f), dégradé blanc. */}
+      {hideFinish ? null : (
+      <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID={finishSlotTestID}>
+        {errorMessage ? (
+          <FadeText style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
+            {errorMessage}
+          </FadeText>
+        ) : null}
+        <PrimaryActionButton label={finishLabel} onPress={onFinish} disabled={finishDisabled} testID={finishActionTestID} />
+      </PrimaryActionZone>
+      )}
+      {/* Demande de Hermann du 05/11/2026 (soir) : fiche « Modifier un mouvement » validée par la coche de l’en-tête, sans bouton en
+          bas — le message d’erreur d’enregistrement reste affiché en bas. */}
+      {hideFinish && errorMessage ? (
+        <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID={finishSlotTestID}>
+          <Text style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
+            {errorMessage}
+          </Text>
+        </PrimaryActionZone>
+      ) : null}
+
+      {isNativeLevelMenuOpen ? (
+        <Pressable
+          onPress={() => onNativeLevelMenuVisibilityChange(false)}
+          accessible={false}
+          importantForAccessibility="no"
+          style={styles.levelMenuShield}
+          testID="activity-editor-level-menu-shield"
+        />
+      ) : null}
+
+      {isSheetOpen ? (
+        <ExecutionParametersSheet
+          parent={parameters}
+          baseline={baselineParameters}
+          profileSideRecoverySecondsDefault={profileSideRecoverySecondsDefault}
+          exerciseSignals={exerciseSignals}
+          inheritedSeriesCount={inheritedSeriesCount}
+          // PRE-7 (A2.2) : la structure des phases fait partie du contenu verrouillé.
+          phaseStructureLocked={phaseStructureLocked || contentLocked}
+          nextPhaseId={nextPhaseId}
+          {...(phasesToVerify !== undefined && phasesToVerify.length > 0 ? { phasesToVerify } : {})}
+          {...(recovery !== undefined ? { recovery } : {})}
+          profileDefaultsPending={profileDefaultsPending}
+          onApply={applyParameters}
+          onCancel={closeSheet}
+        />
+      ) : null}
+
+      {bodyZonesSheet.isMounted ? (
+        <BodyZonePickerModal
+          key={bodyZonesSheet.generation}
+          visible={bodyZonesSheet.isOpen}
+          onDismissed={bodyZonesSheet.dismissed}
+          selectedIds={value.bodyZoneIds}
+          onConfirm={(ids) => onChange({ bodyZoneIds: ids })}
+          onZoneRetired={(zoneId) => {
+            // Q53 (7) : la Zone supprimée depuis cet Exercice quitte immédiatement sa sélection,
+            // même si la feuille est ensuite fermée par ✕.
+            if (!value.bodyZoneIds.includes(zoneId)) return;
+            const remaining = value.bodyZoneIds.filter((id) => id !== zoneId);
+            if (remaining.length === 0) setZonesEmptiedByDeletion(true);
+            onChange({ bodyZoneIds: remaining });
+          }}
+          onClose={() => {
+            bodyZonesSheet.close();
+            onBodyZonesPickerClose?.();
+          }}
+          silhouette={silhouette}
+        />
+      ) : null}
+
+      {nameAssist ? (
+        // PRE-7 (R-5, v7 §6 R03-R04 ; `9882:19049`) : panneau superposé sous le nom, clavier visible,
+        // dans un hôte qui couvre l'Éditeur (un toucher hors des limites du parent n'atteint pas ses
+        // enfants sur Android) ; l'hôte laisse passer les touchers hors du panneau.
+        <FadeView pointerEvents="box-none" style={[styles.levelPanelHost, isMovement ? styles.movementOverlayHost : null]} testID="exercise-name-assist-host">
+          <Reanimated.View
+            ref={nameAssistRef}
+            onLayout={() => nameAssistRef.current?.measureInWindow((_x, y) => setNameAssistTop(y))}
+            style={[
+              styles.nameAssist,
+              {
+                top: presentation ? bandY + sheetNameTop + nameLayout.height : isMovement ? bandY + bandHeight : bandY + nameLayout.y + nameLayout.height,
+                left: sideMargin,
+                right: sideMargin,
+                maxHeight: presentation ? sheetAssistMaxHeight : nameAssistMaxHeight,
+              },
+              presentation ? sheetAssistStyle : null,
+            ]}
+            testID="exercise-name-assist"
+          >
+            {nameAssist}
+          </Reanimated.View>
+        </FadeView>
+      ) : null}
+
+      {levelMenu && Platform.OS !== "ios" ? (
+        <View
+          ref={levelPanelHostRef}
+          pointerEvents="box-none"
+          style={[styles.levelPanelHost, isMovement ? styles.movementOverlayHost : null]}
+          testID="activity-editor-level-panel-host"
+        >
+          {levelPanelPlacement !== null ? (
+            <MovementLevelPanel
+              menu={levelMenu}
+              placement={levelPanelPlacement}
+              onDismiss={() => setLevelPanelPlacement(null)}
+              testID="activity-editor-level-panel"
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+
+  const frameProbe = (
+    <View
+      ref={frameProbeRef}
+      collapsable={false}
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      onLayout={() =>
+        frameProbeRef.current?.measureInWindow((_x, y, _width, height) => {
+          if (height > 0) frameOffsetRef.current = Math.max(0, windowHeightRef.current - (y + height));
+        })
+      }
+      testID="exercise-frame-probe"
+    />
+  );
+
+  if (presentation) {
+    const text = strings.screens.movement.sheet;
+    const isCreate = presentation.mode === "create";
+    const isConsult = presentation.mode === "consult";
+    const hasMediaTiles = value.media.length > 0 || media.pending.some((item) => item.state !== "READY");
+    const contentWidth = windowSize.width - 2 * sideMargin;
+    const fullPhotoHeight = hasMediaTiles ? movementPhotoHeight : isConsult ? EMPTY_CONSULT_PHOTO_HEIGHT : EMPTY_EDIT_PHOTO_HEIGHT;
+    const frameHeight = hasMediaTiles
+      ? Math.round((contentWidth * MOVEMENT_PHOTO_TEMPLATE.height) / MOVEMENT_PHOTO_TEMPLATE.width)
+      : EMPTY_MEDIA_HEIGHT;
+    const hasDescription = value.instructionSteps.some((step) => step.trim().length > 0);
+    const hasPhases = (movementPhases?.value.phases.length ?? 0) > 0;
+    const isDescriptionOpen = hasDescription || (!isConsult && (opened.description || isDescriptionFocused));
+    const isPhasesOpen = hasPhases || (!isConsult && (opened.phases || isPhasesFocused));
+    const zones = bodyZones.filter((zone) => value.bodyZoneIds.includes(zone.id));
+    const hasLevel = level !== null && (level.position !== null || level.menu !== null);
+    // r11-remontee : clavier ouvert sur la Description ou les Phases, un toucher sur le reste ferme seulement le clavier.
+    const renderKeyboardShield = (testID: string) =>
+      isEditableKeyboardOpen ? (
+        <Pressable
+          onPress={() => Keyboard.dismiss()}
+          accessible={false}
+          importantForAccessibility="no"
+          style={styles.contextKeyboardShield}
+          testID={testID}
+        />
+      ) : null;
+    const nameStyle = isCreate ? styles.sheetNameCreate : styles.sheetName;
+    const nameBlock = (
+      <View>
+        {renderNameInput(nameStyle, !isCreate)}
+        {renderNameHint(nameStyle, styles.sheetHint, !isCreate)}
+        {renderKeyboardShield("movement-context-keyboard-shield")}
+      </View>
+    );
+    const descriptionHeader = (
+      <BlockHeader
+        title={strings.screens.movement.descriptionTitle}
+        compact={isCreate}
+        onAdd={isDescriptionOpen || isConsult ? null : () => setOpened((current) => ({ ...current, description: true }))}
+        addDisabled={isBodyLocked}
+        addAccessibilityLabel={text.addDescription}
+        titleTestID="activity-editor-description-title"
+        addTestID="movement-description-add"
+      />
+    );
+    const descriptionBlock = isDescriptionOpen ? (
+      <View
+        style={isCreate ? styles.sheetBlockBodyCompact : styles.sheetBlockBody}
+        onLayout={(event) => {
+          descriptionLayoutRef.current.sectionY = event.nativeEvent.layout.y;
+        }}
+        testID="exercise-section-description"
+      >
+        {descriptionSteps}
+      </View>
+    ) : null;
+    const phasesHeader = (
+      <BlockHeader
+        title={text.phasesTitle}
+        subtitle={!isCreate && isPhasesOpen ? text.phasesSubtitle : undefined}
+        compact={isCreate}
+        onAdd={isPhasesOpen || isConsult ? null : () => setOpened((current) => ({ ...current, phases: true }))}
+        addDisabled={isBodyLocked}
+        addAccessibilityLabel={text.addPhases}
+        titleTestID="movement-phases-title"
+        addTestID="movement-phases-add"
+      />
+    );
+    const phasesBlock = isPhasesOpen ? (
+      <View
+        style={isCreate ? styles.sheetBlockBodyCompact : isConsult ? null : styles.sheetBlockBody}
+        onLayout={(event) => {
+          phasesLayoutRef.current = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height };
+          if (isPhasesFocused) revealPhases();
+        }}
+        testID="movement-section-phases"
+      >
+        {phasesEditor}
+      </View>
+    ) : null;
+    const missing = isConsult ? text.unset : text.optional;
+    const equipmentRow = (
+      <ClassificationRow
+        label={text.equipment}
+        value={presentation.equipment}
+        placeholder={isConsult ? text.unset : text.none}
+        consult={isConsult}
+        unavailable
+        testID="movement-row-equipment"
+      />
+    );
+    const specialtyRow = (
+      <ClassificationRow
+        label={text.specialty}
+        value={presentation.specialties.length > 0 ? presentation.specialties.join(", ") : null}
+        placeholder={missing}
+        consult={isConsult}
+        unavailable
+        testID="movement-row-specialty"
+      />
+    );
+    const familiesRow = (
+      <ClassificationRow
+        label={text.gesturalFamilies}
+        value={presentation.gesturalFamilies.length > 0 ? presentation.gesturalFamilies.join(", ") : null}
+        placeholder={missing}
+        consult={isConsult}
+        unavailable
+        testID="movement-row-gestural-families"
+      />
+    );
+    return (
+      <>
+        {frameProbe}
+        <View
+          style={[styles.flex, styles.sheetBody]}
+          onLayout={(event) => setBandY(event.nativeEvent.layout.y)}
+          testID="movement-editable-layer"
+        >
+          <View ref={editableLayerRef} style={styles.flex} onLayout={measureEditableLayer}>
+            <View style={[styles.flex, { paddingBottom: keyboardInset }]} testID="editor-keyboard-reserve">
+              <ScrollView
+                ref={bodyScrollRef}
+                style={styles.body}
+                contentContainerStyle={[
+                  onBodyMeasure === undefined ? styles.sheetContent : null,
+                  // Nom remonté : place suffisante sous lui, quelle que soit la longueur de la fiche.
+                  { paddingBottom: bodyBottomReserve + (isNameRaised ? sheetViewport : 0) },
+                ]}
+                scrollIndicatorInsets={{ bottom: bodyBottomReserve }}
+                keyboardShouldPersistTaps={isNameFocused ? "never" : "always"}
+                scrollEnabled={!hasNameAssist}
+                onScroll={(event) => {
+                  const y = event.nativeEvent.contentOffset.y;
+                  movementKeyboardRef.current.scrollY = y;
+                  sheetScrollY.set(y);
+                  if (!isCreate) reportPhotoPassed(y, fullPhotoHeight);
+                }}
+                scrollEventThrottle={16}
+                onLayout={(event) => {
+                  bodyHeightRef.current = event.nativeEvent.layout.height;
+                  setSheetViewport(event.nativeEvent.layout.height);
+                  reportBody({ frame: event.nativeEvent.layout.height });
+                  if (isDescriptionFocused || isPhasesFocused) adjustMovementLayer();
+                }}
+                onContentSizeChange={onBodyMeasure !== undefined ? (_width, height) => reportBody({ content: height }) : undefined}
+                testID="exercise-body"
+              >
+                {isCreate ? null : (
+                  <View style={[styles.sheetPhoto, { minHeight: fullPhotoHeight }]} testID="movement-photo-template">
+                    {hasMediaTiles || !isConsult
+                      ? renderMediaList(
+                          { width: windowSize.width, height: fullPhotoHeight },
+                          {
+                            counter: movementSheetStyles.photoCounter,
+                            addTile: movementSheetStyles.addMediaPlain,
+                            addContent: <AddMediaContent />,
+                            notice: { paddingHorizontal: sideMargin, paddingBottom: MOVEMENT_PANEL_OVERLAP + spacing[8] },
+                          },
+                        )
+                      : null}
+                    {level !== null && hasLevel ? (
+                      <View style={[styles.sheetLevel, { top: fullPhotoHeight - PHOTO_PILL_BOTTOM - LEVEL_PILL_HEIGHT }]}>
+                        {renderLevelMenu(
+                          level,
+                          {
+                            access: movementSheetStyles.photoPill,
+                            accessUnset: null,
+                            label: movementSheetStyles.photoPillText,
+                            labelSet: null,
+                            gaugeColor: colors.background,
+                            gaugeSize: 16,
+                          },
+                          LEVEL_PILL_HIT_SLOP,
+                        )}
+                      </View>
+                    ) : null}
+                    {renderKeyboardShield("movement-photo-keyboard-shield")}
+                  </View>
+                )}
+                <View
+                  style={[styles.sheetPanel, isCreate ? styles.sheetPanelCreate : null, { paddingHorizontal: sideMargin }]}
+                  onLayout={(event) => {
+                    const { y } = event.nativeEvent.layout;
+                    sheetLayoutRef.current.panel = y;
+                    setSheetName((current) => (current.panel === y ? current : { ...current, panel: y }));
+                  }}
+                  testID="movement-panel"
+                >
+                  {isCreate ? (
+                    <>
+                      <View testID="movement-photo-template">
+                        {renderMediaList(
+                          { width: contentWidth, height: frameHeight },
+                          {
+                            frame: styles.sheetMediaFrame,
+                            counter: [movementSheetStyles.photoCounter, movementSheetStyles.frameCounter],
+                            addTile: movementSheetStyles.addMediaFrame,
+                            addContent: <AddMediaContent />,
+                          },
+                        )}
+                      </View>
+                      <MovementCard
+                        onLayout={(event) => {
+                          const { y } = event.nativeEvent.layout;
+                          // Contenu décalé de la marge interne de la carte (`sheetCreateCard`).
+                          const inner = y + CREATE_CARD_INSET;
+                          sheetLayoutRef.current.descriptionCard = inner;
+                          sheetLayoutRef.current.phasesCard = inner;
+                          setSheetName((current) => (current.card === inner ? current : { ...current, card: inner }));
+                        }}
+                        testID="movement-content-card"
+                      >
+                        <View style={styles.sheetCreateCard}>
+                          {nameBlock}
+                          <CardSeparator />
+                          {descriptionHeader}
+                          {descriptionBlock}
+                          <CardSeparator />
+                          {phasesHeader}
+                          {phasesBlock}
+                        </View>
+                      </MovementCard>
+                    </>
+                  ) : (
+                    <>
+                      <View
+                        style={styles.sheetTitleGroup}
+                        onLayout={(event) => {
+                          const { y } = event.nativeEvent.layout;
+                          setSheetName((current) => (current.card === y ? current : { ...current, card: y }));
+                        }}
+                      >
+                        {nameBlock}
+                        {presentation.aliases.length > 0 ? (
+                          <Text style={styles.sheetAliases} testID="movement-aliases">
+                            {presentation.aliases.join(", ")}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <MovementTags category={category} zones={zones} equipment={presentation.equipment} />
+                      {presentation.safetyNotes !== null ? <MovementSafetyNote text={presentation.safetyNotes} /> : null}
+                      {isDescriptionOpen || !isConsult ? (
+                        <MovementCard
+                          onLayout={(event) => {
+                            sheetLayoutRef.current.descriptionCard = event.nativeEvent.layout.y;
+                          }}
+                          testID="movement-description-card"
+                        >
+                          {descriptionHeader}
+                          {descriptionBlock}
+                        </MovementCard>
+                      ) : null}
+                      {isPhasesOpen || !isConsult ? (
+                        <MovementCard
+                          onLayout={(event) => {
+                            sheetLayoutRef.current.phasesCard = event.nativeEvent.layout.y;
+                          }}
+                          testID="movement-phases-card"
+                        >
+                          {phasesHeader}
+                          {phasesBlock}
+                        </MovementCard>
+                      ) : null}
+                    </>
+                  )}
+                  {inThisSession !== undefined ? (
+                    <MovementCard testID="movement-in-this-session-card">
+                      <View
+                        accessible
+                        accessibilityLabel={spokenDurations([strings.executionParameters.card.inThisSession, phrase, inThisSession.recovery].filter(Boolean).join(". "))}
+                        testID="exercise-section-in-this-session"
+                      >
+                        <BlockHeader
+                          title={strings.executionParameters.card.inThisSession}
+                          compact={false}
+                          onAdd={null}
+                          addAccessibilityLabel=""
+                          titleTestID="movement-in-this-session-title"
+                          addTestID="movement-in-this-session-add"
+                        />
+                        <Text style={[styles.phrase, styles.sheetBlockBody]}>
+                          {renderPhrase()}
+                          {inThisSession.recovery !== null ? ` ${inThisSession.recovery}` : null}
+                        </Text>
+                      </View>
+                    </MovementCard>
+                  ) : null}
+                  <MovementCard testID="movement-classification-card">
+                    <BlockHeader
+                      title={text.classification}
+                      compact={false}
+                      onAdd={null}
+                      addAccessibilityLabel=""
+                      titleTestID="movement-classification-title"
+                      addTestID="movement-classification-add"
+                    />
+                    <ClassificationRow
+                      label={text.category}
+                      value={category?.name ?? null}
+                      placeholder={isConsult ? text.unset : text.define}
+                      dotColor={category ? (category.color ?? colors.disabled) : undefined}
+                      consult={isConsult}
+                      onPress={onOpenCategory}
+                      disabled={isBodyLocked}
+                      expanded={isCategoryPickerOpen}
+                      accessibilityLabel={category ? `${editor.category.label} ${category.name}` : editor.category.unsetAccessibilityLabel}
+                      pressableRef={categoryAccess}
+                      valueTestID="activity-editor-category-label"
+                      testID="activity-editor-category-button"
+                    />
+                    <CardSeparator />
+                    <ClassificationRow
+                      label={text.bodyZones}
+                      value={zoneNames.length > 0 ? zoneNames.join(", ") : null}
+                      placeholder={isConsult ? text.unset : text.define}
+                      consult={isConsult}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        bodyZonesSheet.open();
+                      }}
+                      disabled={isBodyLocked}
+                      expanded={isBodyZonePickerOpen}
+                      accessibilityLabel={
+                        zoneNames.length > 0
+                          ? `${t.bodyZones.accessibilityLabel} ${zoneNames.join(", ")}`
+                          : t.bodyZones.unsetAccessibilityLabel
+                      }
+                      pressableRef={bodyZonesAccessRef}
+                      valueTestID="exercise-body-zones-label"
+                      testID="exercise-body-zones-open"
+                    />
+                    <CardSeparator />
+                    {isConsult ? specialtyRow : equipmentRow}
+                    <CardSeparator />
+                    {isConsult ? familiesRow : specialtyRow}
+                    <CardSeparator />
+                    {isConsult ? equipmentRow : familiesRow}
+                    {level !== null && hasLevel && (isCreate || level.position !== null) ? (
+                      <>
+                        <CardSeparator />
+                        <ClassificationRow
+                          label={text.level}
+                          value={level.position === null ? null : String(level.position.rank)}
+                          placeholder={text.unset}
+                          consult
+                          {...(isCreate
+                            ? {
+                                trailing: renderLevelMenu(
+                                  level,
+                                  {
+                                    access: movementSheetStyles.levelRowValue,
+                                    accessUnset: null,
+                                    label: movementSheetStyles.levelRowText,
+                                    labelSet: null,
+                                  },
+                                  LEVEL_PILL_HIT_SLOP,
+                                ),
+                              }
+                            : {})}
+                          testID="movement-row-level"
+                        />
+                      </>
+                    ) : null}
+                    {renderKeyboardShield("movement-classification-keyboard-shield")}
+                  </MovementCard>
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </View>
+        {overlays}
+      </>
+    );
+  }
+
   return (
     <>
-      <View
-        ref={frameProbeRef}
-        collapsable={false}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-        onLayout={() =>
-          frameProbeRef.current?.measureInWindow((_x, y, _width, height) => {
-            if (height > 0) frameOffsetRef.current = Math.max(0, windowHeightRef.current - (y + height));
-          })
-        }
-        testID="exercise-frame-probe"
-      />
+      {frameProbe}
       <View
         style={[styles.contextBand, isMovement ? styles.movementContextBand : null, { paddingHorizontal: sideMargin }]}
         onLayout={(event) => {
@@ -900,54 +1670,8 @@ export function ActivityEditorForm({
           style={[styles.backHalo, { left: EDITOR_HEADER.backCenterX - BACK_HALO_DIAMETER / 2 }]}
           testID="exercise-context-band-halo"
         />
-        <TextInput
-          value={value.name}
-          onChangeText={(text) => onChange({ name: text })}
-          placeholder={namePrompt?.text ?? editor.name}
-          // PRE-5 story 3.2, arbitrage G-3 de Hermann du 19/10 : placeholder `textPrimary` (Figma `8328:35698`).
-          // Recette du 29/10/2026 : fiche Mouvement, texte par défaut en gris clair (`namePrompt`).
-          placeholderTextColor={namePrompt?.color ?? colors.textPrimary}
-          accessibilityLabel={namePrompt?.text ?? editor.name}
-          maxLength={NAME_MAX_LENGTH}
-          // PRE-7 (A2.2, MFN/AC28) : nom du geste verrouillé — primitive native non modifiable.
-          editable={!contentLocked}
-          onFocus={() => {
-            setIsNameFocused(true);
-            // KBD : la saisie du Nom n'est pas concernée — la couche éditable reprend sa place.
-            setMovementLift(0);
-          }}
-          onBlur={() => setIsNameFocused(false)}
-          autoFocus={autoFocusName}
-          // Recette A/B B.10 (b2-5) : nom déjà utilisé — Entrée ne quitte pas le Nom (clavier conservé).
-          {...(keepNameFocusOnSubmit ? { submitBehavior: "submit" as const } : {})}
-          {...(onNameEndEditing ? { onEndEditing: onNameEndEditing } : {})}
-          // PRE-7 (R-5, C02) : l'invite grise est annoncée, sans entrer dans la valeur.
-          {...(nameHint ? { accessibilityHint: nameHint } : {})}
-          onLayout={(event) => setNameLayout(event.nativeEvent.layout)}
-          style={styles.nameInput}
-          testID="exercise-name-input"
-        />
-        {nameHint ? (
-          // PRE-7 (R-5, D-445 C02 ; `10187:20340`) : invite grise « (compléter le nom) » après le nom
-          // conservé — un texte superposé au champ (nom transparent puis invite), jamais une partie
-          // de la valeur : elle n'est ni persistée ni comptée dans l'unicité, et disparaît à la
-          // reprise de saisie (l'adaptateur retire `nameHint`) sans effacer le nom.
-          <FadeView
-            pointerEvents="none"
-            style={[
-              styles.nameHintOverlay,
-              { left: nameLayout.x, top: nameLayout.y, width: nameLayout.width, height: nameLayout.height },
-            ]}
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-            testID="exercise-name-hint"
-          >
-            <Text style={styles.nameHintText} numberOfLines={1}>
-              <Text style={styles.nameHintMask}>{value.name}</Text>
-              <Text style={styles.nameHintLabel}>{` ${nameHint}`}</Text>
-            </Text>
-          </FadeView>
-        ) : null}
+        {renderNameInput()}
+        {renderNameHint()}
         {/* PRE-4 story 4.3 (FR-02-05, P35 ; AC2) : chaque accès est un bouton icône +
             libellé (`Catégorie`, `Zone corporelle`) quand il n'est pas renseigné ; renseigné,
             glyphe + nom (Catégorie) ou silhouette + noms des Zones avec le séparateur de la
@@ -1037,35 +1761,18 @@ export function ActivityEditorForm({
               {zoneNames.length > 0 ? zoneNames.join(t.bodyZones.bandSeparator) : t.bodyZones.unsetLabel}
             </Text>
           </Pressable>
-          {level ? (
-            <MovementLevelMenu
-              level={level}
-              accessStyles={{
-                access: styles.referenceAccess,
-                accessUnset: styles.referenceAccessUnset,
-                label: styles.referenceLabel,
-                labelSet: styles.referenceLabelSet,
-              }}
-              hitSlop={LEVEL_ROW_ACCESS_HIT_SLOP}
-              anchorRef={levelAnchorRef}
-              isPanelOpen={levelPanelPlacement !== null}
-              onClosePanel={() => setLevelPanelPlacement(null)}
-              onOpenPanel={(anchor) => {
-                Keyboard.dismiss();
-                const host = levelPanelHostRef.current;
-                if (!host) return;
-                host.measureInWindow((hostX, hostY, hostWidth) => {
-                  setLevelPanelPlacement({
-                    top: anchor.y - hostY + anchor.height + MOVEMENT_LEVEL_PANEL_GAP,
-                    right: Math.max(0, hostX + hostWidth - (anchor.x + anchor.width)),
-                  });
-                });
-              }}
-              onNativeMenuVisibilityChange={onNativeLevelMenuVisibilityChange}
-              nativeMenuGeneration={levelMenuGeneration}
-              testID="activity-editor-level"
-            />
-          ) : null}
+          {level
+            ? renderLevelMenu(
+                level,
+                {
+                  access: styles.referenceAccess,
+                  accessUnset: styles.referenceAccessUnset,
+                  label: styles.referenceLabel,
+                  labelSet: styles.referenceLabelSet,
+                },
+                LEVEL_ROW_ACCESS_HIT_SLOP,
+              )
+            : null}
         </View>
         {isEditableKeyboardOpen ? (
           <Pressable
@@ -1142,44 +1849,7 @@ export function ActivityEditorForm({
             <Text style={styles.sectionTitle} accessibilityRole="header" testID="activity-editor-description-title">
               {isMovement ? strings.screens.movement.descriptionTitle : t.instruction.label}
             </Text>
-            {/* PRE-5 story 3.1 (FR-33, D-425) : étapes numérotées, sans contenant (§9-2) ;
-                Entrée crée l'étape suivante. La place de ↑ reste réservée à droite. */}
-            <View
-              style={styles.descriptionStepsWithSend}
-              // Recette JA (26/10/2026) : aucun toucher pendant la saisie du Nom (voir `isNameFocused`).
-              pointerEvents={isNameFocused ? "none" : "auto"}
-              onLayout={(event) => {
-                descriptionLayoutRef.current.stepsY = event.nativeEvent.layout.y;
-                if (isDescriptionFocused) revealDescription();
-              }}
-              testID="exercise-description-steps-area"
-            >
-              <DescriptionSteps
-                steps={value.instructionSteps}
-                onChange={(steps) => onChange({ instructionSteps: steps })}
-                editable={!isBodyLocked}
-                onFocusChange={onDescriptionFocusChange}
-                onActiveRowBottomChange={(bottom) => {
-                  descriptionLayoutRef.current.activeRowBottom = bottom;
-                  revealDescription();
-                }}
-              />
-            </View>
-            {/* Recette 3 (N-05) : ↑ dans la Description pendant la saisie — le texte est déjà
-                dans le brouillon ; ↑ ferme seulement le clavier (aucun enregistrement,
-                Terminer inchangé), D-351. */}
-            {isDescriptionFocused ? (
-              <Pressable
-                onPress={() => Keyboard.dismiss()}
-                accessibilityRole="button"
-                accessibilityLabel={card.descriptionSubmitAccessibilityLabel}
-                hitSlop={(minTouchTarget - DESCRIPTION_SEND_SIZE) / 2}
-                style={styles.descriptionSend}
-                testID="exercise-instruction-submit"
-              >
-                <Text style={styles.descriptionSendSymbol}>↑</Text>
-              </Pressable>
-            ) : null}
+            {descriptionSteps}
           </FadeView>
           ) : null}
 
@@ -1195,35 +1865,7 @@ export function ActivityEditorForm({
                 }}
                 testID="movement-section-phases"
               >
-                {/* Recette A/B B.10 (b2-4) : même place réservée et même ↑ que la Description (D-351) :
-                    ↑ ferme seulement le clavier, rien n'est enregistré. */}
-                <View style={styles.descriptionStepsWithSend}>
-                  <KeyboardAccessoryContext.Provider value={phasesBarSource}>
-                  <MovementPhasesEditor
-                    value={movementPhases.value}
-                    onChange={movementPhases.onChange}
-                    editable={!isBodyLocked}
-                    onFocusChange={onPhasesFocusChange}
-                    onKeyboardBarChange={setPhasesKeyboardBar}
-                    onActiveRowBottomChange={(bottom) => {
-                      phasesActiveBottomRef.current = bottom;
-                      if (isPhasesFocused) revealPhases();
-                    }}
-                  />
-                  </KeyboardAccessoryContext.Provider>
-                </View>
-                {isPhasesFocused ? (
-                  <Pressable
-                    onPress={() => Keyboard.dismiss()}
-                    accessibilityRole="button"
-                    accessibilityLabel={strings.screens.movement.phasesSubmitAccessibilityLabel}
-                    hitSlop={(minTouchTarget - DESCRIPTION_SEND_SIZE) / 2}
-                    style={styles.descriptionSend}
-                    testID="movement-phases-submit"
-                  >
-                    <Text style={styles.descriptionSendSymbol}>↑</Text>
-                  </Pressable>
-                ) : null}
+                {phasesEditor}
               </View>
             ) : null
           ) : null}
@@ -1303,123 +1945,7 @@ export function ActivityEditorForm({
       </View>
       </Reanimated.View>
 
-      {/* Recette 2 (N-05) : hors de la zone qui évite le clavier — Terminer ne remonte
-          jamais avec le clavier (Android : zone masquée clavier ouvert, revue 7.10) ; il redevient
-          accessible dès sa fermeture (D-349).
-          PRE-6 story 7.10 (D-444, remplace FR-37 « 24 du bord de l'écran ») : zone d'action
-          principale fixe (zone protégée, bouton centré, correctif J6f), dégradé blanc. */}
-      {hideFinish ? null : (
-      <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID={finishSlotTestID}>
-        {errorMessage ? (
-          <FadeText style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
-            {errorMessage}
-          </FadeText>
-        ) : null}
-        <PrimaryActionButton label={finishLabel} onPress={onFinish} disabled={finishDisabled} testID={finishActionTestID} />
-      </PrimaryActionZone>
-      )}
-      {/* Demande de Hermann du 05/11/2026 (soir) : fiche « Modifier un mouvement » validée par la coche de l’en-tête, sans bouton en
-          bas — le message d’erreur d’enregistrement reste affiché en bas. */}
-      {hideFinish && errorMessage ? (
-        <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID={finishSlotTestID}>
-          <Text style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
-            {errorMessage}
-          </Text>
-        </PrimaryActionZone>
-      ) : null}
-
-      {isNativeLevelMenuOpen ? (
-        <Pressable
-          onPress={() => onNativeLevelMenuVisibilityChange(false)}
-          accessible={false}
-          importantForAccessibility="no"
-          style={styles.levelMenuShield}
-          testID="activity-editor-level-menu-shield"
-        />
-      ) : null}
-
-      {isSheetOpen ? (
-        <ExecutionParametersSheet
-          parent={parameters}
-          baseline={baselineParameters}
-          profileSideRecoverySecondsDefault={profileSideRecoverySecondsDefault}
-          exerciseSignals={exerciseSignals}
-          inheritedSeriesCount={inheritedSeriesCount}
-          // PRE-7 (A2.2) : la structure des phases fait partie du contenu verrouillé.
-          phaseStructureLocked={phaseStructureLocked || contentLocked}
-          nextPhaseId={nextPhaseId}
-          {...(phasesToVerify !== undefined && phasesToVerify.length > 0 ? { phasesToVerify } : {})}
-          {...(recovery !== undefined ? { recovery } : {})}
-          profileDefaultsPending={profileDefaultsPending}
-          onApply={applyParameters}
-          onCancel={closeSheet}
-        />
-      ) : null}
-
-      {bodyZonesSheet.isMounted ? (
-        <BodyZonePickerModal
-          key={bodyZonesSheet.generation}
-          visible={bodyZonesSheet.isOpen}
-          onDismissed={bodyZonesSheet.dismissed}
-          selectedIds={value.bodyZoneIds}
-          onConfirm={(ids) => onChange({ bodyZoneIds: ids })}
-          onZoneRetired={(zoneId) => {
-            // Q53 (7) : la Zone supprimée depuis cet Exercice quitte immédiatement sa sélection,
-            // même si la feuille est ensuite fermée par ✕.
-            if (!value.bodyZoneIds.includes(zoneId)) return;
-            const remaining = value.bodyZoneIds.filter((id) => id !== zoneId);
-            if (remaining.length === 0) setZonesEmptiedByDeletion(true);
-            onChange({ bodyZoneIds: remaining });
-          }}
-          onClose={() => {
-            bodyZonesSheet.close();
-            onBodyZonesPickerClose?.();
-          }}
-          silhouette={silhouette}
-        />
-      ) : null}
-
-      {nameAssist ? (
-        // PRE-7 (R-5, v7 §6 R03-R04 ; `9882:19049`) : panneau superposé sous le nom, clavier visible,
-        // dans un hôte qui couvre l'Éditeur (un toucher hors des limites du parent n'atteint pas ses
-        // enfants sur Android) ; l'hôte laisse passer les touchers hors du panneau.
-        <FadeView pointerEvents="box-none" style={[styles.levelPanelHost, isMovement ? styles.movementOverlayHost : null]} testID="exercise-name-assist-host">
-          <View
-            ref={nameAssistRef}
-            onLayout={() => nameAssistRef.current?.measureInWindow((_x, y) => setNameAssistTop(y))}
-            style={[
-              styles.nameAssist,
-              {
-                top: isMovement ? bandY + bandHeight : bandY + nameLayout.y + nameLayout.height,
-                left: sideMargin,
-                right: sideMargin,
-                maxHeight: nameAssistMaxHeight,
-              },
-            ]}
-            testID="exercise-name-assist"
-          >
-            {nameAssist}
-          </View>
-        </FadeView>
-      ) : null}
-
-      {levelMenu && Platform.OS !== "ios" ? (
-        <View
-          ref={levelPanelHostRef}
-          pointerEvents="box-none"
-          style={[styles.levelPanelHost, isMovement ? styles.movementOverlayHost : null]}
-          testID="activity-editor-level-panel-host"
-        >
-          {levelPanelPlacement !== null ? (
-            <MovementLevelPanel
-              menu={levelMenu}
-              placement={levelPanelPlacement}
-              onDismiss={() => setLevelPanelPlacement(null)}
-              testID="activity-editor-level-panel"
-            />
-          ) : null}
-        </View>
-      ) : null}
+      {overlays}
 
       {/* Recette iPhone du 26/11/2026 (après-midi) : barre du clavier de la durée de phase (iOS) rétablie, au bas de cet hôte qui
           couvre l'Éditeur ; « Suivant → » passe à la ligne suivante, « ← Précédent » au libellé de la même ligne, « Fermer » ferme
@@ -1616,6 +2142,12 @@ const NAME_HINT_COLOR = "#7A7A80";
 /** G-6 : interligne de la Phrase (Figma « Phrase — texte »). */
 const PHRASE_LINE_HEIGHT = 20;
 
+/** Nouvelle fiche Mouvement (23/12/2026) : pastille Niveau sur la photo (28 de haut), cible portée à 44. */
+const LEVEL_PILL_HEIGHT = 28;
+const LEVEL_PILL_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
+/** Carte du contenu en création : marge interne 16, moins la marge négative de `sheetCreateCard` (12). */
+const CREATE_CARD_INSET = spacing[16] - spacing[12];
+
 /** Halo figé sous le bouton Retour (« Halo blanc — bouton Annuler », 5752:4044). */
 const BACK_HALO_DIAMETER = 59.28;
 /** Fondu figé : opaque jusqu’à 80 %, transparent à 100 % (GRADIENT_LINEAR de la « Zone bleue »). */
@@ -1799,6 +2331,41 @@ const styles = StyleSheet.create({
     ...type.screenTitle,
     lineHeight: NAME_LINE_HEIGHT,
   },
+  // Nouvelle fiche Mouvement (23/12/2026).
+  sheetBody: { backgroundColor: colors.surfaceSubtle },
+  sheetContent: { flexGrow: 1 },
+  sheetPhoto: { backgroundColor: colors.mediaSurface },
+  sheetLevel: { position: "absolute", left: spacing[16] },
+  sheetPanel: {
+    marginTop: -MOVEMENT_PANEL_OVERLAP,
+    borderTopLeftRadius: fixedRadii[20],
+    borderTopRightRadius: fixedRadii[20],
+    paddingTop: 22,
+    gap: spacing[16],
+    backgroundColor: colors.surfaceSubtle,
+  },
+  sheetPanelCreate: { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingTop: spacing[16] },
+  sheetMediaFrame: { borderRadius: fixedRadii[16], overflow: "hidden" },
+  sheetTitleGroup: { gap: spacing[4] },
+  sheetName: {
+    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: 0,
+    minHeight: 32,
+    padding: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingHorizontal: 0,
+    borderRadius: 0,
+  },
+  sheetNameCreate: { ...type.body, lineHeight: undefined, minHeight: minTouchTarget, paddingHorizontal: 0, borderRadius: 0 },
+  sheetHint: { left: 0, right: 0, paddingHorizontal: 0 },
+  sheetAliases: { ...type.body, color: colors.textSecondary },
+  sheetCreateCard: { marginVertical: -spacing[12] },
+  sheetBlockBody: { paddingTop: spacing[12] },
+  sheetBlockBodyCompact: { paddingBottom: spacing[12] },
   nameHintMask: {
     color: "transparent",
   },

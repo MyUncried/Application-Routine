@@ -133,6 +133,9 @@ export type LevelAccessStyles = {
   readonly accessUnset: StyleProp<ViewStyle>;
   readonly label: StyleProp<TextStyle>;
   readonly labelSet: StyleProp<TextStyle>;
+  /** Nouvelle fiche Mouvement (23/12/2026) : jauge blanche de 16 sur la photo. Absents : 18, `primary`. */
+  readonly gaugeColor?: string;
+  readonly gaugeSize?: number;
 };
 
 export function levelPastilleLabel(position: MovementLevelPosition | null): string {
@@ -183,15 +186,25 @@ const GAUGE_SEGMENT_TOPS = ["72.22%", "38.89%", "5.56%"] as const;
 const GAUGE_INACTIVE_OPACITY = 0.28;
 const GAUGE_SIZE = 18;
 
-export function LevelGauge({ rank, testID }: { readonly rank: number | null; readonly testID: string }) {
+export function LevelGauge({
+  rank,
+  color,
+  size,
+  testID,
+}: {
+  readonly rank: number | null;
+  readonly color?: string | undefined;
+  readonly size?: number | undefined;
+  readonly testID: string;
+}) {
   const reached = rank === null ? 0 : Math.min(rank, GAUGE_SEGMENT_TOPS.length);
   return (
-    <View style={styles.gauge} testID={testID}>
+    <View style={[styles.gauge, size === undefined ? null : { width: size, height: size }]} testID={testID}>
       <View style={styles.gaugeInner}>
         {GAUGE_SEGMENT_TOPS.map((top, index) => (
           <View
             key={top}
-            style={[styles.gaugeSegment, { top }, index < reached ? null : styles.gaugeSegmentInactive]}
+            style={[styles.gaugeSegment, { top }, color === undefined ? null : { backgroundColor: color }, index < reached ? null : styles.gaugeSegmentInactive]}
             testID={`${testID}-segment-${index + 1}${index < reached ? "-reached" : ""}`}
           />
         ))}
@@ -211,7 +224,7 @@ function LevelPastille({
 }) {
   return (
     <View style={[accessStyles.access, position === null ? accessStyles.accessUnset : null]} testID={`${testID}-pastille`}>
-      <LevelGauge rank={position?.rank ?? null} testID={`${testID}-gauge`} />
+      <LevelGauge rank={position?.rank ?? null} color={accessStyles.gaugeColor} size={accessStyles.gaugeSize} testID={`${testID}-gauge`} />
       <Text style={[accessStyles.label, position === null ? null : accessStyles.labelSet]} numberOfLines={1} testID={`${testID}-label`}>
         {levelPastilleLabel(position)}
       </Text>
