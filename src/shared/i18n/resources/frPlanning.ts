@@ -95,7 +95,6 @@ export const planning = {
       doneParcoursShort: "Fait {date}",
       startedParcours: "Commencé le {date} à {time}",
       startedParcoursShort: "Commencé {date}",
-      expired: "Créneau non réalisé",
       phase: "Phase {name}",
     },
     dayPrefix: { late: "À rattraper", yesterday: "Hier", today: "Aujourd’hui", tomorrow: "Demain" },

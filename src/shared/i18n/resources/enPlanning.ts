@@ -76,7 +76,6 @@ export const planning: Widen<typeof frPlanning> = {
       doneParcoursShort: "Done {date}",
       startedParcours: "Started on {date} at {time}",
       startedParcoursShort: "Started {date}",
-      expired: "Slot missed",
       phase: "{name} phase",
     },
     dayPrefix: { late: "To catch up", yesterday: "Yesterday", today: "Today", tomorrow: "Tomorrow" },

@@ -17,11 +17,12 @@ describe("bas de carte", () => {
     expect(footer([card({ plannedOn: "2026-12-24" })], false, program)).toEqual({ program: "Prépa Hyrox", mention: "Prévue le jeu. 24 déc. à 8h00", shortMention: "Prévue 24 déc." });
   });
 
-  it("hors programme : date en avance, rien comme prévu ; hors planification ; créneau non réalisé", () => {
+  it("hors programme : date en avance, rien comme prévu ; hors planification ; expirée sans mention", () => {
     expect(footer([card({ plannedOn: "2026-12-24" })])?.mention).toBe("Prévue le jeu. 24 déc. à 8h00");
     expect(footer([card({})])).toBeNull();
     expect(footer([card({ planned: false })])?.mention).toBe("Hors planification");
-    expect(footer([card({ executed: false, status: "EXPIRED" })])?.mention).toBe("Créneau non réalisé");
+    expect(footer([card({ executed: false, status: "EXPIRED" })])).toBeNull();
+    expect(footer([card({ executed: false, status: "EXPIRED" })], false, program)).toEqual({ program: "Prépa Hyrox · Phase Intensité", mention: null, shortMention: null });
   });
 
   it("Agenda : « Faite le » ; parcours : « Fait le » au premier lancement, « Commencé le » s'il reste une séance", () => {

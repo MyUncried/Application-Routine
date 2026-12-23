@@ -11,6 +11,7 @@ import { strings } from "@/shared/i18n";
  * - séance d'un programme : nom du programme, puis sa phase s'il n'y a rien d'autre à dire ;
  * - séance d'un programme faite en avance : programme et date (« Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 ») ;
  * - hors programme : date seule, « Hors planification », ou rien si la séance a été faite comme prévu.
+ * Créneau expiré : aucune mention, l'icône le dit. [« Créneau non réalisé » — retiré (Hermann, 23/12/2026).]
  * `shortMention` remplace `mention` quand la ligne ne tient pas (« Prévue 24 déc. »).
  * [Mentions en tête de la ligne 2 (« prévue le 29 déc. », D-714) — remplacé.]
  */
@@ -65,7 +66,7 @@ export function agendaFooter({
       const complete = cards.every((card) => card.executed || card.deleted === true);
       return complete ? dated(done.day, done.time, texts.doneParcours, texts.doneParcoursShort) : dated(done.day, done.time, texts.startedParcours, texts.startedParcoursShort);
     }
-    return cards.length > 0 && cards.every((card) => card.status === "EXPIRED") ? plain(texts.expired) : null;
+    return null;
   })();
   if (note !== null) return { program: program?.name ?? null, ...note };
   if (program === null) return null;
