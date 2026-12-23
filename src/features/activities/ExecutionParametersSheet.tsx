@@ -3195,9 +3195,13 @@ export function ExecutionParametersSheet({
     // Hermann, 23/12/2026 (exercice libre) : « Harmonise la hauteur du cadre des options (autre résultat mesuré, …) à la hauteur du cadre
     // de Durée » ; « Je parle du cadre des options de Autre résultat mesuré, il n'est pas à la même hauteur que Durée » — menu à la
     // hauteur des options du Mode (28). [Hauteur des options en place (`INLINE_OPTION_CONTENT_HEIGHT`) — remplacée dans le tiroir libre.]
-    const size = frameless
-      ? COMPACT_SEGMENTED_SIZE
-      : { optionHeight: freeDrawer ? FREE_MODE_SEGMENTED_SIZE.optionHeight : INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
+    // Le tiroir libre est aussi `frameless` : sa hauteur passe avant la hauteur compacte (26). [Hauteur compacte dans le tiroir libre —
+    // remplacée après la vérification iPhone de Hermann du 23/12/2026 : « les cadres durée et autre ne font PAS la même hauteur ».]
+    const size = freeDrawer
+      ? FREE_MODE_SEGMENTED_SIZE
+      : frameless
+        ? COMPACT_SEGMENTED_SIZE
+        : { optionHeight: INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
     const pair = 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
     const triggerWidth =
       resultChoice === "NONE" ? seriesOptionWidth : resultChoice === "REPETITIONS" ? pair : pair - RESULT_GPS_GAP - size.optionHeight;
