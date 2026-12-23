@@ -36,8 +36,9 @@ const mockBack = jest.fn(() => calls.push("back"));
 const mockDismissTo = jest.fn((target: { readonly pathname: string; readonly params: { readonly day: string } }) => calls.push(`dismissTo ${target.pathname} ${target.params.day}`));
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn((target: unknown) => calls.push(`replace ${JSON.stringify(target)}`));
+const mockSetParams = jest.fn((target: unknown) => calls.push(`setParams ${JSON.stringify(target)}`));
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: mockReplace, push: jest.fn(), navigate: mockNavigate, dismissTo: mockDismissTo }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: mockReplace, setParams: mockSetParams, push: jest.fn(), navigate: mockNavigate, dismissTo: mockDismissTo }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), selectionAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" } }));
@@ -152,7 +153,8 @@ async function press(testID: string) {
 async function runToEnd(advance: (seconds: number) => Promise<void>) {
   await press(((await screen.findByTestId("execution-start")) && "execution-start") as string);
   await advance(20);
-  expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+  // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+  expect(screen.getByTestId("end-session-title")).toBeTruthy();
 }
 
 beforeEach(() => {
@@ -197,6 +199,9 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(screen.queryByTestId("execution-chain-veil")).toBeNull();
     await runToEnd(advance);
     await press("end-session-feeling-GOOD");
+    // Hermann, 01/12/2026 : ressenti sélectionné — symbole plus grand, traits entourés de jaune ; les autres sans halo.
+    expect(screen.getByTestId("feeling-face-GOOD-halo", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("feeling-face-BAD-halo", { includeHiddenElements: true })).toBeNull();
     await press("end-session-save");
     expect(calls).toHaveLength(2);
     expect(calls[0]).toBe("release");
@@ -229,7 +234,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     // release() précède la navigation : la séance suivante peut démarrer (pas d'ExecutionBlockedError).
-    expect(calls).toEqual(["release", `replace ${JSON.stringify({ pathname: "/execution", params: { sessionId: second, chain: `${first},${second}`, rank: "2" } })}`]);
+    // Recette iPhone du 30/11/2026 (d577-parcours v2) : la séance suivante est ouverte dans la même modale (`setParams`), sans passer par l'Agenda. [Attendu avant : `replace` vers « /execution » — remplacé.]
+    expect(calls).toEqual(["release", `setParams ${JSON.stringify({ sessionId: second, chain: `${first},${second}`, rank: "2" })}`]);
     expect(mockBack).not.toHaveBeenCalled();
     expect(service.current()).toBeNull();
     firstView.unmount();
@@ -247,7 +253,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(service.current()?.plan.sessionName).toBe("Bravo");
     expect(screen.queryByTestId("execution-blocked")).toBeNull();
     await advance(20);
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("end-session-title")).toBeTruthy();
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     expect(calls).toEqual(["release", "back"]);
@@ -261,7 +268,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     await press(((await screen.findByTestId("execution-start")) && "execution-start") as string);
     // Compte à rebours 3 s, exercice 5 s : la phase finale de 5 s est passée aussitôt.
     await advance(9);
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance terminée");
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance terminée");]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance terminée");
     expect(calls).toEqual([]);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, CHAIN_AUTO_NEXT_MS + 100));
@@ -269,7 +277,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(calls).toEqual([]);
     await press("end-session-feeling-NEUTRAL");
     await press("end-session-save");
-    expect(calls).toEqual(["release", `replace ${JSON.stringify({ pathname: "/execution", params: { sessionId: second, chain: `${first},${second}`, rank: "2" } })}`]);
+    // Recette iPhone du 30/11/2026 (d577-parcours v2) : la séance suivante est ouverte dans la même modale (`setParams`), sans passer par l'Agenda. [Attendu avant : `replace` vers « /execution » — remplacé.]
+    expect(calls).toEqual(["release", `setParams ${JSON.stringify({ sessionId: second, chain: `${first},${second}`, rank: "2" })}`]);
     view.unmount();
   });
 
@@ -279,9 +288,11 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(await screen.findByTestId("before-session-NEXT")).toBeTruthy();
     await press("execution-start");
     await advance(9);
-    expect(screen.queryByTestId("execution-end-status", { includeHiddenElements: true })).toBeNull();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.queryByTestId("execution-end-status", { includeHiddenElements: true })).toBeNull();]
+    expect(screen.queryByTestId("end-session-title")).toBeNull();
     await advance(6);
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("end-session-title")).toBeTruthy();
     view.unmount();
   });
 
@@ -292,7 +303,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     await advance(4);
     await press("execution-pause");
     await press("execution-stop");
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance arrêtée");
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     expect(calls).toEqual(["release", "back"]);

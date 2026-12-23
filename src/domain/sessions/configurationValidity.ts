@@ -49,8 +49,10 @@ import {
   type FormatRole,
 } from "./formats";
 import { emomIntervalsOf } from "./emomIntervals";
+import { countsAsFixedLoopMember, distanceCompatibilityIssue } from "./formatDistanceCompatibility";
 import { plannedWorkOfParameters } from "./formatModels";
 import type { ActivityType } from "./Session";
+import { alternatedCircuitRefusesFormats, withNestedFormatCircuits } from "./nestedFormats";
 import {
   structureCircuits,
   structureExercises,
@@ -94,8 +96,9 @@ function breaksImposedValues(exercise: ValidityExercise, format: ElementFormat, 
   const parameters = exercise.executionParameters;
   // Complément du 5 novembre 2026 (Hermann), §13 : le Death by admet Répétitions ou Durée (le Mode appartient à l'Exercice). [Death by en Répétitions
   // seulement — remplacé.] L'AMRAP autonome reste en Répétitions (§17 : « ne généralise pas Durée à l'AMRAP autonome »).
+  // Lot 1 Distance (conception § 5) : membre fixe en Répétitions ou en Distance. [Répétitions seules — complété le 07/12/2026.]
   const repetitionsOnly = role.kind === "EXERCISE" && (format.key === "AMRAP" || format.key === "FOR_TIME");
-  if (repetitionsOnly && parameters.mode !== "REPETITIONS") {
+  if (repetitionsOnly && !countsAsFixedLoopMember(parameters)) {
     return true;
   }
   // For time : Condition d'arrêt À l'objectif, buy-in et buy-out compris (§3, §11 ; MAJ 04/11 §6 bis 2 : le buy-in
@@ -149,7 +152,9 @@ export function configurationValidity<E extends ValidityExercise>(
   }
 
   const circuitOf = new Map<string, StructureCircuit<E>>();
-  for (const circuit of structureCircuits(structure)) {
+  // D-631 (étape 4) : chaque carte de format posée dans un Circuit est contrôlée comme une carte autonome ; ses mouvements relèvent
+  // de sa carte (parcourue après le Circuit qui la contient).
+  for (const circuit of withNestedFormatCircuits(structureCircuits(structure))) {
     for (const member of circuit.exercises) circuitOf.set(member.id, circuit);
     const carried = circuit.format ?? null;
     if (carried === null) continue;
@@ -198,6 +203,11 @@ export function configurationValidity<E extends ValidityExercise>(
     const circuit = circuitOf.get(exercise.id) ?? null;
     const role = exerciseFormatRole(circuit);
     const format = exercise.format ?? null;
+    // Lot 1 Distance (conception § 5, réponse 9) : mode Distance et mesure du résultat selon le format de l'exercice.
+    const formatContext = format?.key ?? circuit?.format?.key ?? circuit?.originModel ?? null;
+    if (exercise.type === "EXERCISE" && distanceCompatibilityIssue(exercise.executionParameters, formatContext) !== null) {
+      add(exercise.id, "LOCKED_CONSTANT_CHANGED");
+    }
     if (role.kind === "MEMBER") {
       // Membre d'un Circuit porteur : clé du Format d'origine, réglages de membre (§1, §6).
       if (format === null || format.key !== circuit!.format!.key || elementFormatViolations(format, role).length > 0) {
@@ -232,7 +242,8 @@ export function configurationValidity<E extends ValidityExercise>(
           }
         }
         // Exercice formaté autonome dans un Circuit standard (§6.1).
-        if (circuit !== null && circuitCompatibility(format.key, circuit).status === "REFUSED") {
+        // D-631 (04/12/2026) : un circuit alterné de l'utilisateur n'accepte que des exercices libres.
+        if (circuit !== null && (alternatedCircuitRefusesFormats(circuit, circuit.nature) || circuitCompatibility(format.key, circuit).status === "REFUSED")) {
           add(exercise.id, "INCOMPATIBLE_CIRCUIT");
         }
       }

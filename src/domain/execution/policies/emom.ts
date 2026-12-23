@@ -23,7 +23,7 @@
  */
 
 import type { Ms, Pilot, PilotContext, PilotDecision, ResultChange } from "../kernel";
-import type { ChildSpec, EmomScopeConfig, LeafSpec, ScopeSpec } from "../plan";
+import { emomWindowMsOf, type ChildSpec, type EmomScopeConfig, type LeafSpec, type ScopeSpec } from "../plan";
 
 export const EMOM_PILOT = "EMOM";
 
@@ -144,7 +144,7 @@ function elementResult(config: EmomScopeConfig, ctx: PilotContext, outcomes: rea
 function openWindow(config: EmomScopeConfig, local: EmomLocal, window: number): PilotDecision {
   const spec = config.windows[window]!;
   const next: EmomLocal = { ...local, phase: "WORK", window, index: spec.start, workDone: false, workEndedMs: null, stepStartedMs: 0 };
-  return { local: next, openRefs: [{ name: "window", role: "WINDOW", budgetMs: config.windowMs }], next: { type: "CHILD", child: config.items[spec.start]! } };
+  return { local: next, openRefs: [{ name: "window", role: "WINDOW", budgetMs: emomWindowMsOf(config, window) }], next: { type: "CHILD", child: config.items[spec.start]! } };
 }
 
 /** Fenêtres dont les répétitions faites restent à déclarer (Clôture de l'EMOM, §12.2). */
@@ -187,7 +187,7 @@ function outcomeNow(config: EmomScopeConfig, local: EmomLocal, ctx: PilotContext
   const work = current !== null && current.kind === "ACTIVITY" ? current : null;
   const timed = work !== null && isTimedWork(work);
   const repetitions = work !== null && !timed;
-  const heldMs = timed ? Math.max(0, (ctx.refMs("window") ?? config.windowMs) - local.stepStartedMs) : null;
+  const heldMs = timed ? Math.max(0, (ctx.refMs("window") ?? emomWindowMsOf(config, local.window)) - local.stepStartedMs) : null;
   const given = payload?.partialRepetitions;
   return {
     window: number,
@@ -280,6 +280,33 @@ export const emomPilot: Pilot = {
     const next = declared(local, declaration.window, { toDeclare: false, partialRepetitions: declaration.partialRepetitions });
     const updated = next.outcomes.find((candidate) => candidate.window === declaration.window)!;
     return { local: next, results: [windowResult(emomConfig(ctx.spec), ctx, updated, null)] };
+  },
+
+  hasNextEffort(raw, spec) {
+    const local = raw as EmomLocal | null;
+    if (local === null || local.phase !== "WORK") return false;
+    const config = emomConfig(spec);
+    return local.window + 1 < config.windows.length;
+  },
+
+  onSkip(raw, ctx, payload) {
+    // D-635 « Passer » (recette af-pause de Hermann, 03/12/2026 : « saute l'effort en cours en EMOM ») : effort suivant dans l'ordre
+    // d'exécution existant — fenêtre suivante (tour suivant ; en « À la suite », tour suivant du même exercice), sinon fin de
+    // l'élément. L'effort passé est une fenêtre non terminée, sans répétitions à déclarer.
+    // Précision de Hermann du 04/12/2026 sur D-623 (PROMPT ABANDON-FORMAT, point 3) : en « Dans l'intervalle », l'effort est
+    // l'intervalle entier ; « Passer » sur A ou sur B lance A du tour suivant, jamais B du même intervalle. [Exercice suivant de la
+    // même fenêtre d'abord (`nextEffortIndex`) — remplacé le 04/12/2026.]
+    const local = raw as EmomLocal;
+    const config = emomConfig(ctx.spec);
+    const given = (payload ?? null) as EmomDeclaration | null;
+    const outcome: EmomWindowOutcome = { ...outcomeNow(config, local, ctx, given), toDeclare: false };
+    const after: EmomLocal = { ...local, outcomes: [...local.outcomes, outcome] };
+    const result = windowResult(config, ctx, outcome, local.workEndedMs);
+    if (local.window + 1 < config.windows.length) {
+      const decision = openWindow(config, after, local.window + 1);
+      return { ...decision, closeRefs: ["window"], results: [result] };
+    }
+    return { ...endElement(config, after, ctx, [result]), closeRefs: ["window"] };
   },
 
   onStop(raw, ctx, payload) {

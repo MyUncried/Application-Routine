@@ -1,27 +1,53 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image } from "expo-image";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  DISTANCE_UNIT_SYSTEMS,
+  distanceInputText,
+  parseDistanceInput,
+  readableUnit,
+  smallestUnit,
+  systemOfUnit,
+  toggledUnit,
+  type DistanceUnit,
+} from "@/domain/activities/distance";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardField } from "@/features/activities/KeyboardField";
 import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { strings } from "@/shared/i18n";
+import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
 import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
 
-import { END_STATE_STYLE, formatRealDuration, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
+import {
+  END_STATE_STYLE,
+  enteredValueRows,
+  formatRealDuration,
+  isEditableCell,
+  SESSION_FEELINGS,
+  type CapturedValue,
+  type EditedDistance,
+  type EndState,
+  type EnteredRow,
+  type SessionFeeling,
+} from "./endSession";
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-578 à D-581 / D-427 (décisions de Hermann du 27/11/2026) — écran de fin de séance (CE-UI-08), un seul écran à trois états :
- * terminée (vert), partielle (orange), arrêtée (rouge, statut `Interrompue`). Posé au-dessus de l'écran d'exécution (rendu en fond
- * par `ExecutionScreen`, inchangé) : voile blanc 50 % puis voile de l'état à 35 % ; pas de bouton Retour. Figma `1992:8718`,
+ * terminée (vert), partielle (orange), arrêtée (rouge, statut `Interrompue`). Fond blanc opaque, voile blanc 50 % puis voile de
+ * l'état à 35 %, sans aucun écran dessous (recette du 01/12/2026, constat c) ; pas de bouton Retour. [Posé au-dessus de l'écran
+ * d'exécution rendu en fond par `ExecutionScreen` — remplacé le 01/12/2026.] Figma `1992:8718`,
  * `13441:48061`, `13441:48253` ; prompt `docs/PROMPT-CLAUDE-CODE-FIN-SEANCE-2026-11-27.md`.
  *
  * Un seul cadre (378, rayon 20, textes blancs) en trois zones séparées par un trait fin blanc à 22 % : statut (symbole de l'Agenda
  * de 44 pt à cheval sur le bord haut, titre, date et heure, durée réelle « 16’30’’ » et exercices terminés), « Valeurs saisies »
- * (répétitions dans un champ blanc modifiable, durées dans un cadre en pointillés non modifiable), feedback (ressenti à cinq visages,
+ * (répétitions dans un champ blanc modifiable ; [durées dans un cadre en pointillés non modifiable — retirées le 07/12/2026, D-665]), feedback (ressenti à cinq visages,
  * douleur 0–10 si l'option du Programme est active, commentaire facultatif avec bouton d'appareil photo natif). « Enregistrer » est le
  * Bouton primaire du Design system, hors du cadre, en bas d'écran, désactivé sans ressenti (et sans douleur quand elle est demandée,
  * D-427). Nom de la séance et liste détaillée des exercices retirés (D-578).
@@ -36,9 +62,20 @@ import { PainScale } from "./PainScale";
  * Valeurs par série (Figma « Valeurs par série » `13461:27870`, décision de Hermann du 27/11/2026) : une colonne par série (S1, S2,
  * S3 visibles, défilement horizontal au-delà), champs 68 × 34, texte 14 ; la valeur corrigée d'une série remplace sa valeur d'origine,
  * enregistrée par Enregistrer ; quitter sans enregistrer ne change rien ; aucun total, aucun report d'écart.
+ * Recette iPhone du 01/12/2026 (constat h, Hermann : « seules les valeurs saisies manuellement par l'utilisateur à la fin d'un exercice
+ * peuvent être modifiée, les autre ne sont affichées qu'en lecture ») : seule une série saisie dans une modale (Arrêt, Durée maximum,
+ * fin de bloc ou de fenêtre) garde le champ blanc ; une série validée (Suivant, + Tour, Succès) montre la même valeur dans le cadre en
+ * pointillés non modifiable des durées. [Toutes les répétitions modifiables — remplacé le 01/12/2026.]
+ * Demande de Hermann du 08/12/2026 (D-665, CE-UI-08, conception Distance § 9) : zone en liste, une ligne par valeur saisie (Exercice,
+ * Cycle, Série / Tour, Valeur saisie), répétitions et distances saisies à la main seulement (cases de mesure GPS incomplète comprises),
+ * dans le champ clavier partagé (`KeyboardField`) et sa barre (`KeyboardAccessoryBar`, bouton d'unité pour une distance). [Titre
+ * « Valeurs saisies » et colonnes S1, S2, S3 décrits ci-dessus — remplacés le 08/12/2026.]
  */
 const t = strings.execution.endSession;
+const distanceLabels = strings.executionParameters.sheet.distance;
 const WHITE_VEIL = "rgba(255, 255, 255, 0.5)";
+/** Fond opaque sous les voiles (recette du 01/12/2026, constat c) : aucun écran visible derrière. */
+const OPAQUE_BASE = "#FFFFFF";
 const SEPARATOR = "rgba(255, 255, 255, 0.22)";
 const COMMENT_MAX = 200;
 
@@ -53,6 +90,10 @@ export type EndSessionInput = {
    * les séries modifiées. Un champ vidé garde la valeur d'origine.
    */
   readonly repetitions: Readonly<Record<string, number>>;
+  /** Distances tapées (D-664), par série ; une case vidée ou mal saisie n'y figure pas (valeur d'origine gardée). */
+  readonly distances: Readonly<Record<string, EditedDistance>>;
+  /** D-710 : « Passer au palier N » activé ; appliqué à l'enregistrement. */
+  readonly passLevel?: boolean;
 };
 
 export function EndSessionScreen({
@@ -69,7 +110,14 @@ export function EndSessionScreen({
   onDiscardPhoto = () => undefined,
   recipients = [],
   onSave,
+  onDelete = async () => undefined,
+  levelPass = null,
 }: {
+  /**
+   * D-710 (Hermann, 18/12/2026) : routine en mode « Manuellement » avec un palier après le palier actif — dernière ligne de la carte,
+   * « Passer au palier N », interrupteur éteint par défaut, ce qui change en gris ; appliqué à l'enregistrement. `null` : pas de ligne.
+   */
+  readonly levelPass?: { readonly rank: number; readonly detail: string } | null;
   readonly state: EndState;
   readonly startedAt: Date;
   readonly now: Date;
@@ -88,17 +136,41 @@ export function EndSessionScreen({
   readonly recipients?: readonly string[];
   /** Enregistrement ; une erreur garde l'écran, le choix et le commentaire (CE-UI-08 § 17). */
   readonly onSave: (input: EndSessionInput) => Promise<void>;
+  /**
+   * D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : suppression de l'Exécution après confirmation par l'alerte native (« Annuler » / « Supprimer », rouge). Seules sorties
+   * de l'écran : Enregistrer et Supprimer (pas de croix de fermeture).
+   */
+  readonly onDelete?: () => Promise<void>;
 }) {
   const insets = useSafeAreaInsets();
   const style = END_STATE_STYLE[state];
   const [feeling, setFeeling] = useState<SessionFeeling | null>(null);
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
-  // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026).
+  const [passLevel, setPassLevel] = useState(false);
+  // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026). Recette du 01/12/2026
+  // (constat h) : seulement les séries saisies à la main.
   const [repetitions, setRepetitions] = useState<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (cell.mode === "REPETITIONS" && cell.value !== null ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
+    Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (isEditableCell(cell) ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
   );
-  const columnCount = Math.max(0, ...values.map((value) => value.cells.length));
+  // D-665 (Hermann, 07/12/2026) : seules les valeurs saisies à la main sont affichées ; `values` reste la source de l'enregistrement
+  // (durées capturées conservées). Demande du 08/12/2026 : une ligne par valeur saisie (`enteredValueRows`).
+  const rows = enteredValueRows(values);
+  // Distances saisies (D-664) : texte du pavé décimal et unité de la case ; vide pour la case d'une mesure GPS incomplète.
+  const [distances, setDistances] = useState<Readonly<Record<string, { readonly text: string; readonly unit: DistanceUnit }>>>(() =>
+    Object.fromEntries(
+      rows.flatMap((row) => {
+        const distance = row.cell.distance ?? null;
+        if (row.kind !== "DISTANCE" || distance === null) return [];
+        const text = distance.origin === "GPS" ? "" : distanceInputText(distance.micrometres, distance.unit, decimalSeparator);
+        return [[row.key, { text, unit: distance.unit }] as const];
+      }),
+    ),
+  );
+  // Case en saisie et entrées natives, pour les chevrons ⌃ ⌄ et « Fermer » de la barre du clavier.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [entryGeneration, setEntryGeneration] = useState(0);
+  const inputs = useRef<Record<string, TextInput | null>>({});
   const [photo, setPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -126,23 +198,191 @@ export function EndSessionScreen({
     setPhoto(null);
   };
 
+  // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : alerte native du système (pas de modale de l'application). Supprimer : photo prise effacée, puis suppression ; une
+  // erreur garde l'écran intact (comme Enregistrer).
+  const confirmDelete = () => {
+    if (saving) return;
+    Alert.alert(t.deleteTitle, undefined, [
+      { text: t.deleteCancel, style: "cancel" },
+      {
+        text: t.deleteConfirm,
+        style: "destructive",
+        onPress: () => {
+          setSaving(true);
+          setFailed(false);
+          onDelete().then(
+            () => {
+              if (photo !== null) onDiscardPhoto(photo);
+            },
+            () => {
+              setSaving(false);
+              setFailed(true);
+            },
+          );
+        },
+      },
+    ]);
+  };
+
   const editedRepetitions = (): Readonly<Record<string, number>> =>
     Object.fromEntries(
       values.flatMap((value) =>
         value.cells.flatMap((cell) => {
           const text = repetitions[cell.seriesKey] ?? "";
-          if (cell.mode !== "REPETITIONS" || cell.value === null || text === "") return [];
+          if (!isEditableCell(cell) || text === "") return [];
           const next = Number(text);
           return Number.isInteger(next) && next !== cell.value ? [[cell.seriesKey, next] as const] : [];
         }),
       ),
     );
 
+  // Distance lue dans son unité (RM-285) ; `null` : case vide ou saisie hors règles (décimales, bornes).
+  const parsedDistance = (key: string): EditedDistance | null => {
+    const draft = distances[key];
+    if (draft === undefined || draft.text === "") return null;
+    const parsed = parseDistanceInput(draft.text, draft.unit);
+    return parsed.ok ? { micrometres: parsed.micrometres, unit: draft.unit } : null;
+  };
+  // Une case vidée ou mal saisie garde la valeur d'origine (comme les répétitions) [interprétation, À CLARIFIER].
+  const editedDistances = (): Readonly<Record<string, EditedDistance>> =>
+    Object.fromEntries(Object.keys(distances).flatMap((key) => {
+      const parsed = parsedDistance(key);
+      return parsed === null ? [] : [[key, parsed] as const];
+    }));
+
+  // Barre du clavier partagée (`KeyboardAccessoryBar`, rattachée au clavier natif) : chevrons ⌃ ⌄ entre les cases, « Fermer » ; bouton
+  // d'unité pour une distance (toucher : autre unité du système de la case ; appui long : système métrique ou impérial — RM-285).
+  const keys = rows.map((row) => row.key);
+  const activeIndex = activeKey === null ? -1 : keys.indexOf(activeKey);
+  const activeRow = activeIndex < 0 ? null : rows[activeIndex]!;
+  const focusAt = (index: number) => {
+    const key = keys[index];
+    if (key !== undefined) inputs.current[key]?.focus();
+  };
+  const activeDistance = activeRow !== null && activeRow.kind === "DISTANCE" ? (distances[activeRow.key] ?? null) : null;
+  const updateDistance = (key: string, update: (draft: { readonly text: string; readonly unit: DistanceUnit }) => { readonly text: string; readonly unit: DistanceUnit }) =>
+    setDistances((current) => (current[key] === undefined ? current : { ...current, [key]: update(current[key]) }));
+  const keyboardAccessory = {
+    withText: false,
+    bar: (
+      <KeyboardAccessoryBar
+        attached
+        reduceMotion
+        canPrevious={activeIndex > 0}
+        canNext={activeIndex >= 0 && activeIndex < keys.length - 1}
+        onPrevious={() => focusAt(activeIndex - 1)}
+        onNext={() => focusAt(activeIndex + 1)}
+        onClose={() => {
+          if (activeKey !== null) inputs.current[activeKey]?.blur();
+        }}
+        distanceUnit={
+          activeRow === null || activeDistance === null
+            ? null
+            : {
+                label: activeDistance.unit,
+                accessibilityLabel: distanceLabels.unitSpoken.replace("{unit}", activeDistance.unit),
+                // Recette du 08/12/2026 (Hermann, autres remarques, a : « la valeur doit être convertie dans l'unité choisie ») : la longueur
+                // tapée est convertie. [« Le nombre tapé garde sa valeur avec la nouvelle unité » (conception Distance § 3) — remplacé.]
+                onPress: () => {
+                  updateDistance(activeRow.key, (draft) => {
+                    const unit = toggledUnit(systemOfUnit(draft.unit), draft.unit);
+                    const parsed = draft.text === "" ? null : parseDistanceInput(draft.text, draft.unit);
+                    if (parsed === null || !parsed.ok) return { ...draft, unit };
+                    return { text: distanceInputText(parsed.micrometres, unit, decimalSeparator), unit };
+                  });
+                  setEntryGeneration((generation) => generation + 1);
+                },
+                // Appui long : la longueur tapée est convertie dans l'unité la plus lisible du système choisi (comme la modale).
+                systems: DISTANCE_UNIT_SYSTEMS.map((system) => ({
+                  key: system,
+                  label: distanceLabels.systems[system],
+                  selected: systemOfUnit(activeDistance.unit) === system,
+                  onSelect: () => {
+                    updateDistance(activeRow.key, (draft) => {
+                      if (systemOfUnit(draft.unit) === system) return draft;
+                      const parsed = draft.text === "" ? null : parseDistanceInput(draft.text, draft.unit);
+                      if (parsed === null || !parsed.ok) return { ...draft, unit: smallestUnit(system) };
+                      const unit = readableUnit(parsed.micrometres, system);
+                      return { text: distanceInputText(parsed.micrometres, unit, decimalSeparator), unit };
+                    });
+                    setEntryGeneration((generation) => generation + 1);
+                  },
+                })),
+              }
+        }
+      />
+    ),
+  };
+
+  // Case « Valeur saisie » : champ clavier partagé (`KeyboardField`) — pavé numérique (répétitions) ou décimal (distance) ; la valeur est
+  // affichée avec son unité (« 10 rép. », « 400 m », « 2,45 km »).
+  const valueField = (row: EnteredRow) => {
+    const common = {
+      active: activeKey === row.key,
+      onFocus: () => setActiveKey(row.key),
+      onBlur: () => setActiveKey((current) => (current === row.key ? null : current)),
+      inputRef: (input: TextInput | null) => {
+        inputs.current[row.key] = input;
+      },
+      entryGeneration,
+      style: styles.valueCell,
+      valueStyle: styles.valueText,
+    };
+    if (row.kind === "DISTANCE") {
+      const draft = distances[row.key] ?? { text: "", unit: row.cell.distance?.unit ?? "m" };
+      const original = row.cell.distance ?? null;
+      const parsed = parsedDistance(row.key);
+      const invalid = draft.text !== "" && parsed === null;
+      const display =
+        parsed !== null
+          ? formatDistanceValue(parsed.micrometres, parsed.unit)
+          : invalid
+            ? `${draft.text} ${draft.unit}`
+            : original === null || original.origin === "GPS"
+              ? ""
+              : formatDistanceValue(original.micrometres, original.unit);
+      return (
+        <KeyboardField
+          {...common}
+          mode="cellDecimal"
+          displayValue={display}
+          spokenDisplayValue={display === "" ? t.distanceToEnter : display}
+          editText={draft.text}
+          invalid={invalid}
+          onChangeText={(text) => updateDistance(row.key, (current) => ({ ...current, text }))}
+          accessibilityLabel={t.distanceAt(row.name, row.step)}
+          testID={`end-session-distance-${row.key}`}
+        />
+      );
+    }
+    const text = repetitions[row.key] ?? "";
+    const shownValue = text === "" ? row.cell.value : Number(text);
+    return (
+      <KeyboardField
+        {...common}
+        mode="cellInteger"
+        displayValue={shownValue === null ? "" : t.repetitionsValue(shownValue)}
+        editText={text}
+        onChangeText={(next) => setRepetitions((current) => ({ ...current, [row.key]: next }))}
+        accessibilityLabel={t.repetitionsAt(row.name, row.step)}
+        testID={`end-session-reps-${row.key}`}
+      />
+    );
+  };
+
   const save = () => {
     if (!ready || feeling === null) return;
     setSaving(true);
     setFailed(false);
-    onSave({ feeling, comment: comment.trim() === "" ? null : comment, painAfter: painOption ? pain : null, photoUri: photo, repetitions: editedRepetitions() }).then(
+    onSave({
+      feeling,
+      comment: comment.trim() === "" ? null : comment,
+      painAfter: painOption ? pain : null,
+      photoUri: photo,
+      repetitions: editedRepetitions(),
+      distances: editedDistances(),
+      ...(levelPass !== null ? { passLevel } : {}),
+    }).then(
       () => setSaving(false),
       () => {
         setSaving(false);
@@ -153,6 +393,10 @@ export function EndSessionScreen({
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID={`end-session-${state}`}>
+      {/* Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile (faire comme pour la page
+          de démarrage) ») : fond blanc opaque sous les voiles, comme la version « séances suivantes » de l'écran « Avant la séance » ;
+          plus aucun écran dessous. [Voiles posés sur l'écran d'exécution rendu en fond — remplacé le 01/12/2026.] */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: OPAQUE_BASE }]} testID="end-session-opaque-base" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: WHITE_VEIL }]} testID="end-session-white-veil" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: style.veil }]} testID="end-session-veil" />
       <KeyboardAvoidingView style={StyleSheet.absoluteFill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -163,6 +407,20 @@ export function EndSessionScreen({
           testID="end-session-scroll"
         >
           <View style={[styles.card, { backgroundColor: style.card }]} testID="end-session-card">
+            {/* D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : corbeille en haut à droite du cadre, traits fins blancs (1,25), 24 × 24 dans un cercle de 40 blanc à 20 %,
+                marges de 16 mesurées sur le cercle ; zone de toucher de 44. */}
+            <Pressable
+              onPress={confirmDelete}
+              disabled={saving}
+              hitSlop={2}
+              accessibilityRole="button"
+              accessibilityLabel={t.delete}
+              accessibilityState={{ disabled: saving }}
+              style={styles.delete}
+              testID="end-session-delete"
+            >
+              <TrashGlyph />
+            </Pressable>
             <View style={styles.symbol} testID="end-session-symbol">
               <View style={styles.symbolScale}>
                 <AgendaStateIcon kind={style.icon} accessibilityLabel={t.icon[state]} testID={`end-session-icon-${style.icon}`} />
@@ -189,65 +447,45 @@ export function EndSessionScreen({
               </View>
             </View>
             <View style={styles.separator} />
-            {/* Valeurs saisies */}
-            {values.length > 0 ? (
+            {/* Valeurs saisies — D-665 (07/12/2026) : absente (titres, lignes et séparateur compris) sans aucune valeur saisie à la main. */}
+            {rows.length > 0 ? (
               <>
-                {/* Valeurs par série (Figma `13461:27870`) : noms à gauche ; colonnes S1, S2, S3… et leurs libellés dans un seul défilement
-                    horizontal natif (trois colonnes visibles). */}
-                <View style={styles.valuesGrid} testID="end-session-values">
-                  <View style={styles.valuesNames}>
-                    <View style={styles.valuesHeader}>
-                      <Text style={[styles.heading, styles.valuesHeading]}>{t.values}</Text>
+                {/* Demande de Hermann du 08/12/2026 (D-665, CE-UI-08 ; Figma « P-Synthèse de séance — Terminée — Valeurs par série », pour
+                    tous les états de fin) : plus de titre « Valeurs saisies » ni de colonnes S1 / S2 / S3 ; une ligne de titres de colonnes
+                    (Exercice sans titre, « Cycle », « Série / Tour », « Valeur saisie », centrés au-dessus de leur colonne), puis une ligne
+                    par valeur saisie, dans l'ordre d'exécution. Bloc centré entre les deux séparateurs (marges égales) ; sa hauteur suit le
+                    nombre de lignes. [Titre « Valeurs saisies », une ligne par exercice et une colonne par série S1, S2, S3 en défilement
+                    horizontal (Figma `13461:27870`, 27/11/2026) — remplacé le 08/12/2026.] */}
+                <KeyboardAccessoryContext.Provider value={keyboardAccessory}>
+                  <View style={styles.valuesList} testID="end-session-values">
+                    <View style={styles.valuesHeaderRow} testID="end-session-values-header">
+                      <View style={styles.nameColumn} />
+                      <Text style={[styles.columnLabel, styles.cycleColumn]} testID="end-session-column-cycle">
+                        {t.columnCycle}
+                      </Text>
+                      <Text style={[styles.columnLabel, styles.stepColumn]} testID="end-session-column-step">
+                        {t.columnStep}
+                      </Text>
+                      <Text style={[styles.columnLabel, styles.valueColumn]} testID="end-session-column-value">
+                        {t.columnValue}
+                      </Text>
                     </View>
-                    {values.map((value) => (
-                      <View key={value.exerciseId} style={styles.valueRow} testID={`end-session-value-${value.exerciseId}`}>
-                        <Text style={styles.valueName} numberOfLines={2} ellipsizeMode="tail">
-                          {value.name}
+                    {rows.map((row) => (
+                      <View key={row.key} style={styles.valueRow} testID={`end-session-row-${row.key}`}>
+                        <Text style={[styles.valueName, styles.nameColumn]} testID={`end-session-name-${row.key}`}>
+                          {row.exerciseLabel ?? ""}
                         </Text>
+                        <Text style={[styles.valueLabel, styles.cycleColumn]} testID={`end-session-cycle-${row.key}`}>
+                          {row.cycleLabel ?? ""}
+                        </Text>
+                        <Text style={[styles.valueLabel, styles.stepColumn]} testID={`end-session-step-${row.key}`}>
+                          {row.stepLabel ?? ""}
+                        </Text>
+                        <View style={styles.valueColumn}>{valueField(row)}</View>
                       </View>
                     ))}
                   </View>
-                  <ScrollView horizontal style={styles.valuesScroll} showsHorizontalScrollIndicator={false} bounces={false} testID="end-session-values-scroll">
-                    <View>
-                      <View style={[styles.valuesHeader, styles.valuesColumns]}>
-                        {Array.from({ length: columnCount }, (_, column) => (
-                          <Text key={column} style={styles.columnLabel} testID={`end-session-column-${column + 1}`}>
-                            {t.seriesColumn(column + 1)}
-                          </Text>
-                        ))}
-                      </View>
-                      {values.map((value) => (
-                        <View key={value.exerciseId} style={[styles.valueRow, styles.valuesColumns]}>
-                          {value.cells.map((cell, column) =>
-                            cell.value === null ? (
-                              <View key={cell.seriesKey} style={styles.valueCell} testID={`end-session-cell-empty-${cell.seriesKey}`} />
-                            ) : cell.mode === "REPETITIONS" ? (
-                              <TextInput
-                                key={cell.seriesKey}
-                                value={repetitions[cell.seriesKey] ?? ""}
-                                onChangeText={(text) => setRepetitions((current) => ({ ...current, [cell.seriesKey]: text.replace(/[^0-9]/g, "") }))}
-                                keyboardType="number-pad"
-                                accessibilityLabel={t.repetitionsOf(value.name, column + 1)}
-                                style={[styles.valueCell, styles.valueEditable, styles.valueInput]}
-                                testID={`end-session-reps-${cell.seriesKey}`}
-                              />
-                            ) : (
-                              <View
-                                key={cell.seriesKey}
-                                style={[styles.valueCell, styles.valueFixed]}
-                                accessible
-                                accessibilityLabel={t.durationOf(value.name, column + 1, formatRealDuration(cell.value))}
-                                testID={`end-session-duration-${cell.seriesKey}`}
-                              >
-                                <Text style={styles.valueFixedText}>{formatRealDuration(cell.value)}</Text>
-                              </View>
-                            ),
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  </ScrollView>
-                </View>
+                </KeyboardAccessoryContext.Provider>
                 <View style={styles.separator} />
               </>
             ) : null}
@@ -266,7 +504,10 @@ export function EndSessionScreen({
                     style={[styles.face, selected ? [styles.faceSelected, { borderColor: "#FFFFFF" }] : null]}
                     testID={`end-session-feeling-${level}`}
                   >
-                    <FeelingFace feeling={level} color={selected ? style.card : "#1C1C1E"} />
+                    {/* Hermann, 01/12/2026 : sélection plus clairement identifiée — « laisser le fond blanc et les traits noirs, mais
+                        1. grossir un peu plus le symbole et 2. entourer les traits du symbole en jaune ». [Visage de la couleur de l’état,
+                        même taille — remplacé.] */}
+                    <FeelingFace feeling={level} color="#1C1C1E" {...(selected ? { size: 34, halo: FEELING_HALO } : {})} />
                   </Pressable>
                 );
               })}
@@ -282,6 +523,9 @@ export function EndSessionScreen({
               <TextInput
                 value={comment}
                 onChangeText={setComment}
+                // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : saisie bloquée à
+                // 200 caractères. [Saisie libre, message et Enregistrer grisé au-delà — remplacé.]
+                maxLength={COMMENT_MAX}
                 placeholder={t.commentPlaceholder}
                 placeholderTextColor="#7A7F7D"
                 multiline
@@ -303,7 +547,7 @@ export function EndSessionScreen({
               </Pressable>
             </View>
             {photo !== null ? (
-              <View style={styles.photoBlock} testID="end-session-photo">
+              <FadeView style={styles.photoBlock} testID="end-session-photo">
                 <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" accessibilityLabel={t.photoTaken} testID="end-session-photo-preview" />
                 <View style={styles.photoActions}>
                   <Pressable onPress={capture} accessibilityRole="button" accessibilityLabel={t.photoRetake} style={styles.photoAction} testID="end-session-photo-retake">
@@ -314,21 +558,33 @@ export function EndSessionScreen({
                   </Pressable>
                 </View>
                 {recipients.length > 0 ? (
-                  <Text style={styles.note} testID="end-session-photo-recipients">
+                  <FadeText style={styles.note} testID="end-session-photo-recipients">
                     {t.photoSharedWith(recipients.join(", "))}
-                  </Text>
+                  </FadeText>
                 ) : null}
-              </View>
+              </FadeView>
             ) : null}
             {tooLong ? (
-              <Text style={styles.note} accessibilityLiveRegion="polite" testID="end-session-comment-too-long">
+              <FadeText style={styles.note} accessibilityLiveRegion="polite" testID="end-session-comment-too-long">
                 {t.commentTooLong(comment.length)}
-              </Text>
+              </FadeText>
+            ) : null}
+            {levelPass !== null ? (
+              <>
+                <View style={styles.separator} />
+                <View style={styles.passRow} testID="end-session-level-pass">
+                  <View style={styles.passTexts}>
+                    <Text style={styles.passTitle}>{t.passLevel(levelPass.rank)}</Text>
+                    {levelPass.detail === "" ? null : <Text style={styles.passDetail}>{levelPass.detail}</Text>}
+                  </View>
+                  <Switch value={passLevel} onValueChange={setPassLevel} accessibilityLabel={t.passLevel(levelPass.rank)} testID="end-session-level-pass-switch" />
+                </View>
+              </>
             ) : null}
             {failed ? (
-              <Text style={styles.note} accessibilityLiveRegion="assertive" testID="end-session-save-error">
+              <FadeText style={styles.note} accessibilityLiveRegion="assertive" testID="end-session-save-error">
                 {t.saveError}
-              </Text>
+              </FadeText>
             ) : null}
           </View>
         </ScrollView>
@@ -345,6 +601,18 @@ export function EndSessionScreen({
   );
 }
 
+/** Corbeille (D-683) : traits blancs de 1,25 sur 24 × 24. */
+function TrashGlyph() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Path d="M4 6.5 H20" stroke="#FFFFFF" strokeWidth={1.25} strokeLinecap="round" fill="none" />
+      <Path d="M9.5 6.5 V4.75 Q9.5 4 10.25 4 H13.75 Q14.5 4 14.5 4.75 V6.5" stroke="#FFFFFF" strokeWidth={1.25} strokeLinejoin="round" fill="none" />
+      <Path d="M6 6.5 L7 19 Q7.1 20 8.1 20 H15.9 Q16.9 20 17 19 L18 6.5" stroke="#FFFFFF" strokeWidth={1.25} strokeLinejoin="round" fill="none" />
+      <Path d="M10 10 V16.5 M14 10 V16.5" stroke="#FFFFFF" strokeWidth={1.25} strokeLinecap="round" fill="none" />
+    </Svg>
+  );
+}
+
 function CameraGlyph() {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -355,9 +623,16 @@ function CameraGlyph() {
   );
 }
 
+/** Halo jaune du ressenti sélectionné (Hermann, 01/12/2026 : « en jaune par exemple ») — jaune système iOS. */
+const FEELING_HALO = "#FFCC00";
+
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "flex-end" },
+  // Demande de Hermann du 01/12/2026 : « centre verticalement le cadre de la séance terminée » — cadre centré entre le haut
+  // (zone sûre + 40) et le bouton du bas, comme l’écran « Avant la séance ». [Ancré en bas (« flex-end ») — remplacé.]
+  scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "center" },
   card: { borderRadius: 20, paddingHorizontal: 12, paddingTop: 34, paddingBottom: 16 },
+  // D-683 : cercle de 40, marges de 16 en haut et à droite ; blanc à 20 % sur le cadre coloré (les trois cadres sont colorés).
+  delete: { position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255, 255, 255, 0.2)", alignItems: "center", justifyContent: "center", zIndex: 1 },
   symbol: { position: "absolute", top: -22, alignSelf: "center", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   symbolScale: { transform: [{ scale: 44 / 28 }] },
   title: { fontSize: 26, lineHeight: 32, ...EXEC_FONT.bold, color: "#FFFFFF", textAlign: "center" },
@@ -369,20 +644,21 @@ const styles = StyleSheet.create({
   metricLabel: { ...EXEC_FONT.regular, fontSize: 11, letterSpacing: 0.3, color: "rgba(255, 255, 255, 0.85)", marginTop: 2 },
   separator: { height: 1, backgroundColor: SEPARATOR, marginHorizontal: 12, marginVertical: 16 },
   heading: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF", marginTop: 8, marginBottom: 14 },
-  valuesGrid: { flexDirection: "row" },
-  valuesNames: { flex: 1, marginRight: 8 },
-  valuesHeader: { height: 30, justifyContent: "center" },
-  valuesHeading: { marginTop: 0, marginBottom: 0 },
-  valuesScroll: { width: 3 * 68 + 2 * 6, flexGrow: 0 },
-  valuesColumns: { flexDirection: "row", gap: 6, alignItems: "center" },
-  columnLabel: { ...EXEC_FONT.regular, width: 68, fontSize: 13, color: "rgba(255, 255, 255, 0.85)", textAlign: "center" },
-  valueCell: { width: 68, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  valueRow: { height: 44, justifyContent: "center" },
+  // Demande de Hermann du 08/12/2026 — relevé Figma « P-Synthèse de séance — Terminée — Valeurs par série » (liste de 354 de large) :
+  // titres de colonnes (texte 14 de haut) puis 12 d'écart ; lignes espacées de 4 ; colonnes centrées à 176,5 (Cycle) et 234,5
+  // (Série / Tour) ; case « Valeur saisie » de 68 × 24 alignée à droite. [Grille S1 / S2 / S3 (cases 68 × 34) — remplacée le 08/12/2026.]
+  valuesList: { gap: 4 },
+  valuesHeaderRow: { flexDirection: "row", alignItems: "flex-end", marginBottom: 8 },
+  valueRow: { flexDirection: "row", alignItems: "center", minHeight: 24 },
+  nameColumn: { flex: 1 },
+  cycleColumn: { width: 46, marginRight: 4, textAlign: "center" },
+  stepColumn: { width: 63, marginRight: 19, textAlign: "center" },
+  valueColumn: { width: 68, alignItems: "center", textAlign: "center" },
+  columnLabel: { ...EXEC_FONT.regular, fontSize: 12, lineHeight: 14, color: "rgba(255, 255, 255, 0.85)" },
   valueName: { ...EXEC_FONT.regular, fontSize: 16, lineHeight: 19, color: "#FFFFFF" },
-  valueEditable: { backgroundColor: "#FFFFFF" },
-  valueInput: { padding: 0, fontSize: 14, ...EXEC_FONT.bold, color: "#1C1C1E", textAlign: "center" },
-  valueFixed: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(255, 255, 255, 0.85)" },
-  valueFixedText: { fontSize: 14, ...EXEC_FONT.bold, color: "#FFFFFF", fontVariant: ["tabular-nums"] },
+  valueLabel: { ...EXEC_FONT.regular, fontSize: 14, lineHeight: 16, color: "#FFFFFF" },
+  valueCell: { width: 68, height: 24, borderRadius: 8, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  valueText: { fontSize: 14, ...EXEC_FONT.bold, color: "#1C1C1E", textAlign: "center", fontVariant: ["tabular-nums"] },
   faces: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   face: { width: 62, height: 46, borderRadius: 12, backgroundColor: "rgba(255, 255, 255, 0.92)", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "transparent" },
   faceSelected: { backgroundColor: "#FFFFFF", transform: [{ scale: 1.08 }], boxShadow: "0px 3px 6px rgba(0, 0, 0, 0.35)" },
@@ -396,5 +672,9 @@ const styles = StyleSheet.create({
   photoAction: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1.5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   photoActionText: { ...EXEC_FONT.bold, fontSize: 16, color: "#FFFFFF" },
   note: { ...EXEC_FONT.regular, fontSize: 14, color: "#FFFFFF", marginTop: 8 },
+  passRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  passTexts: { flex: 1, gap: 2 },
+  passTitle: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF" },
+  passDetail: { ...EXEC_FONT.regular, fontSize: 14, color: "rgba(255,255,255,0.8)" },
   button: { position: "absolute", left: 24, right: 24 },
 });

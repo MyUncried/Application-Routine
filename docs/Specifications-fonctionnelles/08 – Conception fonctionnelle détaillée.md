@@ -417,7 +417,7 @@ Dans CE-UI-10, durée par Série et Durée totale utilisent des roulettes sous l
 
 ##### Face Information et Face Média
 
-La zone d’information d’Exécution possède une face alternative Média lorsque l’Exercice courant comporte au moins un média. Un bouton dédié, toujours disponible sur les deux faces, déclenche un retournement 3D horizontal ; le retour utilise le sens inverse. Aucun média implique l’absence du bouton.
+La zone d’information d’Exécution possède une face alternative Média lorsque l’Exercice courant comporte au moins un média. Un bouton dédié, toujours disponible sur les deux faces, déclenche un retournement 3D horizontal ; le retour utilise le sens inverse. Aucun média implique l’absence du bouton. [Remplacé le 26/11/2026 (D-611) et le 02/12/2026 (décision de Hermann, annotation de D-611) : aucun bouton ; un glissé horizontal sur la zone permute Information ↔ Média, la vue suivant le doigt, sans retournement 3D. Sans média, ni geste ni vue Média.]
 
 ##### Galerie
 
@@ -429,7 +429,7 @@ Une vidéo apparaît à l’arrêt et exige Lecture. Le moteur d’Exécution ne
 
 ##### Mémoire de séance
 
-La dernière face et le média courant sont conservés par Exercice dans la séance courante. Une nouvelle séance repart sur Information. Revenir plus tard à un Exercice restaure la face et le média mais ne redémarre jamais automatiquement une vidéo.
+La dernière face et le média courant sont conservés par Exercice dans la séance courante. Une nouvelle séance repart sur Information. Revenir plus tard à un Exercice restaure la face et le média mais ne redémarre jamais automatiquement une vidéo. [Remplacé le 03/12/2026 (D-203 annotée, remarque c de la recette du lot 39, Hermann : « lorsqu’on sélectionne le mode photo pour un exercice d’une séance, les exercices suivants doivent se dérouler avec le mode photo aussi. Et inversement avec le mode information. ») : la face est celle de la séance et s’applique aux Exercices suivants qui ont un média ; le média courant reste conservé par Exercice ; un Exercice sans média reste sur Information.]
 
 ##### Plein écran
 
@@ -758,7 +758,7 @@ La modale propose :
 
 `Reprendre la séance` restaure l’état exact de l’Exercice.
 
-`Arrêter la séance` termine l’Exécution avec le statut `Interrompue`. Dans T04, il ouvre l’écran de fin minimale ; l’ouverture de la Synthèse appartient à la tranche qui livre cette dernière.
+`Arrêter la séance` termine l’Exécution avec le statut `Interrompue`. [Exception du 01/12/2026 (Hermann, D-633) : arrêt pendant le compte à rebours initial — l'Exécution est effacée, sans écran de fin ; retour à l'écran précédant le démarrage.] Dans T04, il ouvre l’écran de fin minimale ; l’ouverture de la Synthèse appartient à la tranche qui livre cette dernière.
 
 Il n’existe pas de commande directe d’arrêt depuis l’écran principal d’Exécution.
 

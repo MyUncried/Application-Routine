@@ -92,6 +92,21 @@ const locales = deviceLocales();
 /** Langue de l'interface pour toute la session. */
 export const appLanguage: AppLanguage = resolveLanguage(locales);
 
+/**
+ * Lot 1 Distance / GPS (réponse 7 de Hermann) : système de mesure réglé dans iOS (Réglages › Langue et région), lu par
+ * `expo-localization` (`getLocales()[0].measurementSystem` : `metric`, `us`, `uk` ou `null` ; stable tant que l'application tourne
+ * sur iOS, documentation Expo v57). `null` si le module natif manque.
+ */
+export function deviceMeasurementSystem(): string | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- chargement à la demande, tolérant à l'absence du module natif
+    const { getLocales } = require("expo-localization") as typeof import("expo-localization");
+    return getLocales()[0]?.measurementSystem ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Balise régionale pour les formats et la voix (`fr-FR`, `en-GB`…). */
 export const appLocaleTag: string = resolveLocaleTag(locales, appLanguage);
 

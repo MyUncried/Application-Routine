@@ -35,7 +35,9 @@ import {
   isBilateral,
   numberTarget,
   unsetTarget,
+  type DistancePrescription,
   type ExecutionMode,
+  type TimedOrCountedMode,
   type ExecutionParametersInput,
   type SeriesRow,
   type SeriesTarget,
@@ -43,12 +45,13 @@ import {
 
 import type { CircuitNature } from "./circuit";
 import { withEmomIntervals } from "./emomIntervals";
-import { withCircuitRole, type CircuitRole, type ElementFormat, type ElementFormatKey, type PreconfigurationKey } from "./formats";
+import { withCircuitRole, type CircuitRole, type ElementFormat, type ElementFormatKey, type FormatSettings, type PreconfigurationKey } from "./formats";
 import { valuesForRounds } from "./forTimeSeries";
 import { currentLayout, withLayout } from "./layoutOperations";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import { computeStructureDuration, type StructureCircuit, type StructureElement } from "./structure";
 import type { SessionDurationResult } from "@/domain/activities/executionCalculations";
+import { mapCircuitMembers } from "./nestedFormats";
 
 export type FormatModelKey = ElementFormatKey | PreconfigurationKey;
 
@@ -115,6 +118,13 @@ export type ModelAnswers = {
   readonly recoveryBetweenSeconds?: number;
   readonly execution?: ModelExecution;
   /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : « Récupération », dernière ligne du cadre des
+   * paramètres de tout format — Récupération entre les blocs du circuit produit (`blockRecoverySeconds`), jouée une fois après le bloc
+   * entier ; un format construit en Exercice seul : Récupération de cet exercice. Absente ou `null` : aucune (aucune valeur par défaut,
+   * « — »), « charge à l'utilisateur de l'utiliser ou pas ».
+   */
+  readonly blockRecoverySeconds?: number | null;
+  /**
    * D-607 (D-572 point 6, Hermann, 25/11/2026 ; Formats § 9.9) : EMOM « Dans chaque intervalle » — intervalle de chaque tour, partagé
    * par les mouvements (réglé dans leur modale) ; absent : `intervalSeconds` pour chaque tour. Remis à zéro quand l'Intervalle du
    * questionnaire change (`withAnswer`).
@@ -152,23 +162,29 @@ export function chargeActive(answers: ModelAnswers, values: MovementValues): boo
 export function initialAnswers(key: FormatModelKey): ModelAnswers {
   switch (key) {
     case "TABATA":
-      return { seriesCount: 8, workSeconds: 20, pauseSeconds: 10, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
+      // Hermann, 10/12/2026 (D-675) : « Pas de valeur par défaut pour les pauses et les repos » — paramètres globaux seuls (pauses des
+      // séries inchangées). [recoveryBetweenSeconds: MINUTE — remplacé.]
+      return { seriesCount: 8, workSeconds: 20, pauseSeconds: 10, withLoad: false, execution: "SEQUENCE" };
     case "INTERVALS_30_30":
       return { seriesCount: 6, workSeconds: 30, pauseSeconds: 30, withLoad: false, execution: "SEQUENCE" };
     case "HIIT":
       // D-608 (Formats § 9.10) : Mode Durée, 6 séries identiques, objectif 40 s, pause 20 s (Durée de l'exercice 6 min), Récupération 0 s.
       return { seriesCount: 6, workSeconds: 40, pauseSeconds: 20, withLoad: false, execution: "SEQUENCE" };
     case "EMOM":
-      return { seriesCount: 6, intervalSeconds: MINUTE, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "EACH_INTERVAL" };
+      // D-675 : aucun repos par défaut. [recoveryBetweenSeconds: MINUTE — remplacé le 10/12/2026.]
+      return { seriesCount: 6, intervalSeconds: MINUTE, withLoad: false, execution: "EACH_INTERVAL" };
     case "AMRAP":
-      return { durationSeconds: 12 * MINUTE, blockCount: 1, restBetweenBlocksSeconds: 2 * MINUTE, loopRestSeconds: 0, buyIn: false, increasingVolume: false, withLoad: false };
+      // D-675 : aucun repos par défaut. [restBetweenBlocksSeconds: 2 * MINUTE, loopRestSeconds: 0 — remplacés le 10/12/2026.]
+      return { durationSeconds: 12 * MINUTE, blockCount: 1, buyIn: false, increasingVolume: false, withLoad: false };
     case "FOR_TIME":
-      return { roundCount: 3, timeCapSeconds: null, restBetweenRoundsSeconds: 0, buyIn: false, buyOut: false, withLoad: false };
+      // D-675 : aucun repos par défaut. [restBetweenRoundsSeconds: 0 — remplacé le 10/12/2026.]
+      return { roundCount: 3, timeCapSeconds: null, buyIn: false, buyOut: false, withLoad: false };
     case "DEATH_BY":
       // Recette iPhone du 16/11/2026 (r16-deathby-depart, Hermann : « Un ou X mouvements : il ne doit pas y avoir de valeur par défaut dans
       // les cellules Départ et Incrément, uniquement un trait horizontal et un fond rouge ») : Départ et Incrément à renseigner.
       // [startRepetitions: 1, increment: 1 — remplacé le 16/11/2026.]
-      return { intervalSeconds: MINUTE, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
+      // D-675 : aucun repos par défaut. [recoveryBetweenSeconds: MINUTE — remplacé le 10/12/2026.]
+      return { intervalSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
     case "STRENGTH":
       return { seriesCount: 3, repetitions: 15, withLoad: false, execution: "SEQUENCE" };
     case "SUPERSET":
@@ -232,6 +248,8 @@ const ANSWER_BOUNDS: Readonly<Record<ModelAnswerKey, { readonly min: number; rea
   timeCapSeconds: { min: MINUTE, max: 180 * MINUTE },
   restBetweenRoundsSeconds: { min: 0, max: 3600 },
   recoveryBetweenSeconds: { min: 0, max: 3600 },
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : bornes de `block_recovery_seconds` (migration 048).
+  blockRecoverySeconds: { min: 0, max: 5999 },
 };
 
 export function answerBounds(id: ModelAnswerKey): { readonly min: number; readonly max: number } {
@@ -255,7 +273,15 @@ export function withAnswer(answers: ModelAnswers, id: ModelAnswerKey, value: num
 // ---------------------------------------------------------------------------
 
 /** Cellule d'une série (Progression) : objectif et charge ; `null` = à renseigner (objectif) ou sans charge. */
-export type SeriesCell = { readonly repetitions: number | null; readonly loadKg: number | null };
+export type SeriesCell = {
+  readonly repetitions: number | null;
+  readonly loadKg: number | null;
+  /**
+   * D-632 (Hermann, 04/12/2026) : Progression — pause de la série, réglée dans le tableau du mouvement déplié (aucune pause globale) ;
+   * absente : la pause de l'Exercice (comportement antérieur).
+   */
+  readonly pauseSeconds?: number | null;
+};
 
 export type MovementValues = {
   /**
@@ -309,6 +335,18 @@ export type MovementValues = {
    * FT-3, FT-5) ; absent : Variables. Des séries identiques restent Identiques à l'enregistrement.
    */
   readonly seriesKind?: "UNIFORM" | "VARIABLE";
+  /**
+   * For time — Hermann, 11/12/2026 (D-681, remplace D-680 (2) pour la saisie et l'affichage) : « Pause entre les séries » Sans / Avec
+   * (Sans par défaut) ; Avec : une pause par tour (`pauses`, `null` = à saisir, aucune valeur par défaut), jamais dans la dernière
+   * colonne. [Pause unique du mouvement (`pause`, D-680 (2)) — remplacée pour le For time.]
+   */
+  readonly pauseOn?: boolean;
+  readonly pauses?: readonly (number | null)[];
+  /**
+   * For time en mode Distance (Hermann, 10/12/2026 : « Ajoute la distance au Mode » ; Figma `13685:1528`) : unité et mesure de la
+   * prescription ; les objectifs (`volumes`) sont alors des longueurs en micromètres (`distance.ts`).
+   */
+  readonly distance?: DistancePrescription;
   /** Progression, EMOM (S1…Sn), Superset (Tour 1…n) : objectif et charge de chaque série (Complément du 5 novembre 2026 (Hermann), §11, §14, §17). */
   readonly cells?: readonly SeriesCell[];
   /**
@@ -528,19 +566,36 @@ export function maxLocked(key: FormatModelKey, movements: readonly ModelMovement
  */
 export function lastRepetitionsLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
   const current = movements[index];
-  if (current === undefined || (current.values.mode ?? "REPETITIONS") !== "REPETITIONS") return false;
+  // Hermann, 10/12/2026 (For time, mode Distance) : membre fixe de la boucle — Répétitions ou Distance (`countsAsFixedLoopMember`).
+  const fixed = (movement: ModelMovement) => {
+    const mode = movement.values.mode ?? "REPETITIONS";
+    return mode === "REPETITIONS" || (key === "FOR_TIME" && mode === "DISTANCE");
+  };
+  if (current === undefined || !fixed(current)) return false;
   // Recette du 16/11/2026 (mp-duree-refusee, Hermann : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. ») : For time comme
   // AMRAP. [For time : au moins un Exercice de l'ensemble du Circuit, buy-in et buy-out compris — remplacé le 16/11/2026.]
   if (key === "FOR_TIME" || key === "AMRAP") {
     if (movementRole(current) !== "TOUR") return false;
-    return movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR").every((movement) => (movement.values.mode ?? "REPETITIONS") !== "REPETITIONS");
+    return movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR").every((movement) => !fixed(movement));
   }
   return false;
 }
 
+/**
+ * AMRAP — recette iPhone du 02/12/2026 (Hermann : « Il est possible de supprimer l'exercice en répétition et de ne conserver que l'exercice
+ * en durée, ce devrait être interdit. On doit avoir au minimum un exercice en répétition dans la boucle. ») : le dernier mouvement de la
+ * boucle en Répétitions ne se retire pas tant que d'autres mouvements de la boucle restent, tous en Durée. Buy-in non concerné.
+ */
+export function amrapLastRepetitionsRemovalLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
+  const current = movements[index];
+  if (key !== "AMRAP" || current === undefined || movementRole(current) !== "TOUR" || current.values.mode !== "REPETITIONS") return false;
+  const others = movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR");
+  return others.length > 0 && others.every((movement) => movement.values.mode === "DURATION");
+}
+
 /** Unités proposées au clavier selon le contexte (MAJ 04/11 §4.5). */
-export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly ExecutionMode[] {
-  const both: readonly ExecutionMode[] = ["REPETITIONS", "DURATION"];
+export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly TimedOrCountedMode[] {
+  const both: readonly TimedOrCountedMode[] = ["REPETITIONS", "DURATION"];
   // Recette du 05/11/2026 (n-tabata ; décision de Hermann du 05/11/2026, « Durée seule, sans choix ») : objectif du Tabata et du
   // 30/30 toujours en Durée. [Complément du 5 novembre 2026, §15 : « modifiable au clavier, Répétitions ou Durée » — remplacé.]
   // D-608 : HIIT comme le 30/30.
@@ -675,7 +730,8 @@ export function summaryIssues(key: FormatModelKey, answers: ModelAnswers, moveme
           return Array.from({ length: count }, (_, at) => values.cells?.[at]?.repetitions ?? null).every((value) => value !== null);
         }
         case "DEATH_BY":
-          return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement >= 1);
+          // D-667 (09/12/2026) : incrément signé, jamais nul. [`startIncrement >= 1` — remplacé le 09/12/2026 au soir (r0912-deathby-decroissant).]
+          return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement !== 0);
         case "TABATA":
         case "INTERVALS_30_30":
         case "HIIT":
@@ -899,8 +955,28 @@ export function buildModelElements(
   movements: readonly ModelMovement[],
   newId: () => string,
 ): readonly BuiltElement[] {
-  const built = buildFormatElements(key, answers, movements, newId);
-  // Récupération réglée dans la modale (16/11/2026) : celle du mouvement prime sur celle du Format.
+  return withBlockRecovery(withMovementRecoveries(buildFormatElements(key, answers, movements, newId), movements), answers);
+}
+
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la réponse « Récupération » est posée sur le
+ * circuit produit (`blockRecoverySeconds`) ; un format construit en Exercice seul (un mouvement) : elle règle la Récupération de cet
+ * exercice, qui suit le bloc. Absente : éléments inchangés.
+ */
+function withBlockRecovery(built: readonly BuiltElement[], answers: ModelAnswers): readonly BuiltElement[] {
+  const seconds = answers.blockRecoverySeconds;
+  if (typeof seconds !== "number") return built;
+  return built.map((element): BuiltElement =>
+    element.kind === "EXERCISE"
+      ? { kind: "EXERCISE", exercise: { ...element.exercise, postActivityRecoverySeconds: seconds } }
+      : element.kind === "CIRCUIT"
+        ? { kind: "CIRCUIT", circuit: { ...element.circuit, blockRecoverySeconds: seconds } }
+        : element,
+  );
+}
+
+/** Récupération réglée dans la modale (16/11/2026) : celle du mouvement prime sur celle du Format. */
+function withMovementRecoveries(built: readonly BuiltElement[], movements: readonly ModelMovement[]): readonly BuiltElement[] {
   const recoveries = new Map(movements.flatMap((movement) => (movement.values.recovery !== undefined ? [[movement.exercise.id, movement.values.recovery] as const] : [])));
   if (recoveries.size === 0) return built;
   const recovered = (exercise: SessionDraftExercise): SessionDraftExercise => {
@@ -938,7 +1014,8 @@ function buildFormatElements(
         return withParameters(exercise, withCommonLoad(parameters, answers, values), 0, null);
       });
       if (execution === "ALTERNATED") return [standardCircuit(key, newId(), "SERIES", count, exercises)];
-      return inSequence(key, newId, exercises, key === "TABATA" && several ? answers.recoveryBetweenSeconds : undefined);
+      // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. [`key === "TABATA" && several` — remplacé : 30/30 et HIIT aussi.]
+      return inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined);
     }
     case "STRENGTH":
     case "UNTIL_FAILURE": {
@@ -953,7 +1030,7 @@ function buildFormatElements(
         const parameters = uniform(exercise.executionParameters, mode, own, seriesTarget, values.pause ?? pauseOf(answers, exercise));
         return withParameters(exercise, withCommonLoad(parameters, answers, values), exercise.postActivityRecoverySeconds ?? 0, null);
       });
-      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, undefined);
+      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements »). [`undefined` — remplacé.]
     }
     case "PROGRESSION": {
       const count = answers.seriesCount ?? 1;
@@ -962,11 +1039,20 @@ function buildFormatElements(
         const pause = pauseOf(answers, exercise);
         const cells = resizeList(values.cells ?? [], count);
         const active = chargeActive(answers, values);
-        const rows = cells.map((cell, at) => ({ target: target(cell?.repetitions ?? null), pauseSeconds: pause, loadKg: active ? (cell?.loadKg ?? 0) : baseRowLoad(exercise, at) }));
+        // D-632 (Hermann, 04/12/2026) : pause propre à chaque série (tableau du mouvement déplié), à défaut celle de l'Exercice.
+        const rows = cells.map((cell, at) => ({ target: target(cell?.repetitions ?? null), pauseSeconds: cell?.pauseSeconds ?? pause, loadKg: active ? (cell?.loadKg ?? 0) : baseRowLoad(exercise, at) }));
         const anyLoad = active && cells.some((cell) => cell?.loadKg != null && cell.loadKg > 0);
-        return withParameters(exercise, withLoadSwitch(variable(exercise.executionParameters, values.mode ?? "REPETITIONS", rows), active, anyLoad), exercise.postActivityRecoverySeconds ?? 0, null);
+        const mode = values.mode ?? "REPETITIONS";
+        // D-632 : régime Identiques choisi dans le tableau du mouvement — séries identiques écrites Identiques (même règle que le For
+        // time, FT-5 : des séries Identiques toutes égales restent Identiques).
+        const same = rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]));
+        const built =
+          values.seriesKind === "UNIFORM" && same && rows[0] !== undefined
+            ? { ...exercise.executionParameters, mode, series: { kind: "UNIFORM" as const, count, target: rows[0].target, pauseSeconds: rows[0].pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
+            : variable(exercise.executionParameters, mode, rows);
+        return withParameters(exercise, withLoadSwitch(built, active, anyLoad), exercise.postActivityRecoverySeconds ?? 0, null);
       });
-      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, undefined);
+      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements »). [`undefined` — remplacé.]
     }
     case "SUPERSET": {
       // Complément du 5 novembre 2026 (Hermann), §11, §17 : Circuit standard à séries alternées (A1, B1, récupération, A2, B2…), N tours ; chaque membre porte N
@@ -1005,7 +1091,8 @@ function buildFormatElements(
       // Complément du 5 novembre 2026 (Hermann), §13 : Répétitions ou Durée (Mode de l'Exercice) ; départ et incrément dans cette unité, incrément ≥ + 1 ; charge
       // commune par mouvement (§16).
       const startOf = (values: MovementValues) => target(several ? (values.start ?? null) : (answers.startRepetitions ?? null));
-      const incrementOf = (values: MovementValues) => Math.max(1, (several ? values.startIncrement : null) ?? answers.increment ?? 1);
+      // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé ; 0 : + 1. [Valeur ramenée à 1 au moins — remplacé.]
+      const incrementOf = (values: MovementValues) => ((several ? values.startIncrement : null) ?? answers.increment ?? 1) || 1;
       const params = (exercise: SessionDraftExercise, values: MovementValues) =>
         withCommonLoad(uniform(exercise.executionParameters, values.mode ?? "REPETITIONS", 1, startOf(values), 0), answers, values);
       if (execution === "EACH_INTERVAL") {
@@ -1076,14 +1163,15 @@ function buildFormatElements(
       const sequence = forTimeInSequence(answers, movements);
       const rest = answers.restBetweenRoundsSeconds ?? 0;
       const cap = answers.timeCapSeconds ?? null;
-      const parameters = (exercise: SessionDraftExercise, values: MovementValues, pauseSeconds: number, count: number, role?: CircuitRole) =>
-        forTimeParameters(answers, { exercise, values }, pauseSeconds, count, role);
+      const parameters = (exercise: SessionDraftExercise, values: MovementValues, count: number, role?: CircuitRole, followedInBlock = false) =>
+        forTimeParameters(answers, { exercise, values }, count, role, followedInBlock);
       if (!several) {
         const [{ exercise, values }] = movements as [ModelMovement];
         return [
           {
             kind: "EXERCISE",
-            exercise: withParameters(exercise, parameters(exercise, values, rest, rounds), 0, {
+            // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour (`forTimeParameters`). [Repos entre les tours — remplacé.]
+            exercise: withParameters(exercise, parameters(exercise, values, rounds), 0, {
               key: "FOR_TIME",
               settings: cap === null ? {} : { timeCapSeconds: cap },
             }),
@@ -1096,12 +1184,17 @@ function buildFormatElements(
         ...movements.filter((movement) => movementRole(movement) === "TOUR"),
         ...movements.filter((movement) => movementRole(movement) === "BUY_OUT"),
       ];
-      const members = ordered.map((movement) => {
+      const members = ordered.map((movement, position) => {
         const role = movementRole(movement);
+        // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements doit être active », buy-in, boucle et buy-out).
+        const followedInBlock = ordered.slice(position + 1).some((next) => movementRole(next) === role);
         // FT-4, FT-5 (14/11/2026) : en tour, autant de séries que de tours ; buy-in et buy-out, leurs propres séries. [Une seule
         // exécution pour le buy-in et le buy-out — remplacé.]
         const count = forTimeSeriesCount(answers, movement);
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, 0, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
+        // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour du mouvement (`forTimeParameters`).
+        // Hermann, 11/12/2026 (« Oui ») : en tour, le choix Identiques est gardé avec le mouvement (`identicalSeries`), relu à la réouverture.
+        const identical: FormatSettings = role === "TOUR" && movement.values.seriesKind === "UNIFORM" ? { identicalSeries: 1 } : {};
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role, followedInBlock), 0, withCircuitRole({ key: "FOR_TIME", settings: identical }, role));
       });
       return [
         carrierCircuit(
@@ -1144,26 +1237,42 @@ export function forTimeBlockSeries(answers: ModelAnswers, role: "BUY_IN" | "BUY_
 export function forTimeParameters(
   answers: ModelAnswers,
   movement: Pick<ModelMovement, "exercise" | "values">,
-  pauseSeconds: number,
   count: number,
   role?: CircuitRole,
+  /** Un autre mouvement du même bloc (buy-in, boucle, buy-out) suit celui-ci. */
+  followedInBlock = false,
 ): ExecutionParametersInput {
   const { exercise, values } = movement;
   const loads = resizeList(values.loads ?? [], count);
   const active = chargeActive(answers, values);
-  const rows = resizeList(values.volumes ?? [], count).map((volume, at) => ({
-    target: target(volume ?? null),
-    pauseSeconds,
-    loadKg: active ? (loads[at] ?? 0) : baseRowLoad(exercise, at),
+  // D-681 (Hermann, 11/12/2026) : Pause entre les séries Avec — pause de chaque tour (à saisir : 0) ; Sans : aucune ; dernière série sans
+  // pause (remplacée par la Récupération après l'exercice ou le Repos entre les tours). [Pause unique du mouvement (D-680 (2)) — remplacée.]
+  const pauses = resizeList(values.pauses ?? [], count);
+  // Hermann, 11/12/2026 : séries Identiques — chaque tour hérite de « Tour 1 » (objectif, charge, pause ; dernière série sans pause).
+  const from = (at: number) => (values.seriesKind === "UNIFORM" ? 0 : at);
+  const volumes = resizeList(values.volumes ?? [], count);
+  // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements doit être active », buy-in, boucle et buy-out) : la pause du dernier tour est gardée quand un autre mouvement du bloc suit. [Dernière série toujours sans pause — remplacé.]
+  const pauseOf = (at: number) => (values.pauseOn === true && (at < count - 1 || followedInBlock) ? (pauses[from(at)] ?? 0) : 0);
+  const rows = volumes.map((_, at) => ({
+    target: target(volumes[from(at)] ?? null),
+    pauseSeconds: pauseOf(at),
+    loadKg: active ? (loads[from(at)] ?? 0) : baseRowLoad(exercise, at),
   }));
   const anyLoad = active && loads.some((load) => load != null && load > 0);
   const mode = values.mode ?? "REPETITIONS";
-  const same = rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]));
+  // Séries identiques : la dernière série, sans pause, reste identique aux autres (la pause qui suivrait la dernière n'est jamais jouée).
+  const key = (row: (typeof rows)[number], at: number) => JSON.stringify({ ...row, pauseSeconds: at === rows.length - 1 ? rows[0]?.pauseSeconds : row.pauseSeconds });
+  const same = rows.every((row, at) => key(row, at) === key(rows[0]!, 0));
+  const pauseSeconds = rows[0]?.pauseSeconds ?? 0;
+  // Hermann, 10/12/2026 (« Ajoute la distance au Mode ») : prescription de distance présente si et seulement si le Mode est Distance.
+  const { distance: _distance, ...base } = exercise.executionParameters;
+  const prescribed: ExecutionParametersInput = mode === "DISTANCE" ? { ...base, distance: values.distance ?? { unit: "m", measurement: "GPS" } } : base;
   const built: ExecutionParametersInput =
     // Correction 1 du 14/11/2026 (FT-5) : en tour, toujours une valeur par tour (Variables) — « Identiques » n'est qu'un raccourci.
+    // [« raccourci » non conservé — remplacé le 11/12/2026 (Hermann, « Oui ») : le choix est gardé dans le réglage `identicalSeries` du membre.]
     role !== "TOUR" && values.seriesKind === "UNIFORM" && same && rows[0] !== undefined
-      ? { ...exercise.executionParameters, mode, series: { kind: "UNIFORM", count, target: rows[0].target, pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
-      : variable(exercise.executionParameters, mode, rows);
+      ? { ...prescribed, mode, series: { kind: "UNIFORM", count, target: rows[0].target, pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
+      : variable(prescribed, mode, rows);
   return withLoadSwitch(built, active, anyLoad);
 }
 
@@ -1230,7 +1339,7 @@ export function appendModelToDraft(draft: SessionDraft, built: readonly BuiltEle
       case "EXERCISE":
         return { kind: "EXERCISE", exercise: element.exercise.id };
       case "CIRCUIT":
-        return { kind: "CIRCUIT", circuit: { ...element.circuit, exercises: element.circuit.exercises.map((exercise) => exercise.id) } };
+        return { kind: "CIRCUIT", circuit: mapCircuitMembers(element.circuit, (exercise) => exercise.id) };
       default:
         throw new Error("Un modèle ne produit pas de Cycle.");
     }

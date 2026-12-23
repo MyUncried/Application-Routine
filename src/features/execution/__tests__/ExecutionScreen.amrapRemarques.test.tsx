@@ -137,17 +137,16 @@ async function press(testID: string) {
   });
 }
 
-const textOf = (testID: string) => {
-  const parts: string[] = [];
-  const walk = (node: unknown) => {
-    if (node === null || node === undefined) return;
-    if (typeof node === "string") return void parts.push(node);
-    if (Array.isArray(node)) return void node.forEach(walk);
-    walk((node as { children?: unknown }).children);
-  };
-  walk(screen.getByTestId(testID, { includeHiddenElements: true }));
-  return parts.join("");
-};
+/** Lignes de « Valeurs saisies » de l'écran de fin (demande de Hermann du 08/12/2026) : Exercice, Cycle, Série / Tour, Valeur saisie. */
+function endRows(): string[][] {
+  return screen.getAllByTestId(/^end-session-row-/).map((row) => {
+    const key = (row.props.testID as string).replace("end-session-row-", "");
+    const cell = (id: string) => screen.getByTestId(id).props.children as string;
+    return [cell(`end-session-name-${key}`), cell(`end-session-cycle-${key}`), cell(`end-session-step-${key}`), cell(`end-session-reps-${key}-value`)];
+  });
+}
+
+// [`textOf` (texte d'un bloc de l'ancienne synthèse) — retiré le 01/12/2026 avec la synthèse (constat c, D-616).]
 
 describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
   it("un exercice : Série en gris avec « – » pendant les tours ; le Tour reste affiché", async () => {
@@ -166,7 +165,12 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     expect(screen.getByTestId("execution-series")).not.toHaveTextContent("–");
   });
 
-  it("synthèse, un exercice : le nom une fois, puis une ligne par tour « Tour X · rép. · durée »", async () => {
+  // Recette iPhone du 01/12/2026 (Hermann, constat c : « n'affiche pas l'écran de synthèse des résultats de la séance, cela fait
+  // doublon ») : l'ancienne synthèse n'est plus affichée (D-616) ; les répétitions des tours figurent dans les « Valeurs saisies » de
+  // l'écran de fin (D-613), telles que `capturedValues` les produit aujourd'hui (tours validés par « + Tour » sans valeur capturée :
+  // case vide — À CLARIFIER dans `EndSessionScreen`). [Titre « synthèse, un exercice : le nom une fois, puis une ligne par tour « Tour X · rép. · durée » » —
+  // remplacé le 01/12/2026.]
+  it("fin de séance, un exercice : plus de synthèse ; valeurs saisies de l'écran de fin", async () => {
     const { at } = await setup(singleSession());
     await at(30);
     await press("execution-plus-tour");
@@ -176,17 +180,25 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     await press("execution-closure-value-6");
     await press("execution-closure-validate");
     await at(200);
-    const block = screen.getAllByTestId(/^execution-end-amrap-/, { includeHiddenElements: true })[0]!;
-    const text = textOf(block.props.testID as string);
-    expect(text.match(/Mouvement E/g)).toHaveLength(1);
-    expect(text).toContain("Tour 1 · 10 rép. · 00:30");
-    expect(text).toContain("Tour 2 · 10 rép. · 00:30");
-    expect(text).toContain("Tour 3 · 6 rép. · 01:00");
-    // L'exercice libre qui suit garde sa ligne habituelle.
-    expect(textOf("execution-end")).toMatch(/Mouvement B.*Terminée/);
+    // [Remplacé le 01/12/2026 (constat c, D-616) :
+    // const block = screen.getAllByTestId(/^execution-end-amrap-/, { includeHiddenElements: true })[0]!;
+    // const text = textOf(block.props.testID as string);
+    // expect(text.match(/Mouvement E/g)).toHaveLength(1);
+    // expect(text).toContain("Tour 1 · 10 rép. · 00:30");
+    // expect(text).toContain("Tour 2 · 10 rép. · 00:30");
+    // expect(text).toContain("Tour 3 · 6 rép. · 01:00");
+    // // L'exercice libre qui suit garde sa ligne habituelle.
+    // expect(textOf("execution-end")).toMatch(/Mouvement B.*Terminée/);]
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    // Demande de Hermann du 08/12/2026 : une ligne par valeur saisie (Exercice, Cycle, Série / Tour, Valeur saisie) ; tour d'AMRAP « T3 ».
+    // [Avant : cases vides des tours 1 et 2 (`end-session-cell-empty-…`), puis « …r3/ex:E#1=6 » — remplacé le 08/12/2026.]
+    // D-665 (Hermann, 07/12/2026) : durée capturée de Mouvement B non affichée.
+    expect(endRows()).toEqual([["Mouvement E", "—", "T3", "6 rép."]]);
   });
 
-  it("synthèse, plusieurs exercices : une ligne « Tour X », puis une ligne par mouvement « rép. · durée »", async () => {
+  // Recette iPhone du 01/12/2026 (constat c, D-616) : voir ci-dessus. [Titre « synthèse, plusieurs exercices : une ligne « Tour X »,
+  // puis une ligne par mouvement « rép. · durée » » — remplacé le 01/12/2026.]
+  it("fin de séance, plusieurs exercices : plus de synthèse ; valeurs saisies de l'écran de fin", async () => {
     const { at } = await setup(circuitSession());
     await at(20);
     await press("execution-for-time-next");
@@ -196,15 +208,20 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     await press("execution-closure-value-4");
     await press("execution-closure-validate");
     await at(130);
-    const block = screen.getAllByTestId(/^execution-end-tour-/, { includeHiddenElements: true });
-    expect(block).toHaveLength(2);
-    const tour1 = textOf(block[0]!.props.testID as string);
-    expect(tour1).toContain("Tour 1");
-    expect(tour1).toContain("Mouvement A · 10 rép. · 00:20");
-    expect(tour1).toContain("Mouvement P · 5 rép. · 00:10");
-    const tour2 = textOf(block[1]!.props.testID as string);
-    expect(tour2).toContain("Tour 2");
-    expect(tour2).toContain("Mouvement A · 4 rép. · 01:30");
+    // [Remplacé le 01/12/2026 (constat c, D-616) :
+    // const block = screen.getAllByTestId(/^execution-end-tour-/, { includeHiddenElements: true });
+    // expect(block).toHaveLength(2);
+    // const tour1 = textOf(block[0]!.props.testID as string);
+    // expect(tour1).toContain("Tour 1");
+    // expect(tour1).toContain("Mouvement A · 10 rép. · 00:20");
+    // expect(tour1).toContain("Mouvement P · 5 rép. · 00:10");
+    // const tour2 = textOf(block[1]!.props.testID as string);
+    // expect(tour2).toContain("Tour 2");
+    // expect(tour2).toContain("Mouvement A · 4 rép. · 01:30");]
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    // Demande de Hermann du 08/12/2026 : une ligne par valeur saisie. [Avant : case vide du tour 1 puis « …r2/ex:A#1=4 » — remplacé le
+    // 08/12/2026.] D-650 : Mouvement P, sans valeur saisie, n'a pas de ligne.
+    expect(endRows()).toEqual([["Mouvement A", "—", "T2", "4 rép."]]);
   });
 });
 

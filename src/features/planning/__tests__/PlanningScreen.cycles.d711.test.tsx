@@ -1,0 +1,170 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { Button as SwiftUIButton, Image as SwiftUIImage, Menu } from "@expo/ui/swift-ui";
+import { View } from "react-native";
+
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { deloadSetting } from "@/domain/programs/programFormats";
+import { newProgramSetting } from "@/domain/programs/ProgramStructure";
+import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
+import { PlanningScreen } from "@/features/planning/PlanningScreen";
+import { PlanningService } from "@/features/planning/PlanningService";
+import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
+import { ProgramService } from "@/features/programs/ProgramService";
+import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
+import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import type { ReferentialService } from "@/features/reference-data/ReferentialService";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { SessionService } from "@/features/sessions/SessionService";
+import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+/**
+ * D-711 (registre ch. 07 ; Hermann, 20/12/2026 ; Figma « P-Planifier une séance — Format en lignes, Semaines allégées ») : création d'une
+ * routine depuis la vue Plan d'un programme « Cycles avec allègement » — Début « Début de Charge 1 », Pendant et Jusqu'au « Fin du
+ * programme », grisés et non modifiables ; phrase grise sous le cadre Répétition ; ligne « Semaines allégées » (menu natif, −50 % par
+ * défaut) ; paliers créés d'office. Jest n'exerce ni le menu SwiftUI réel ni la mise en page : vérification sur iPhone nécessaire.
+ */
+
+const mockBack = jest.fn();
+jest.mock("expo-crypto", () => {
+  let counter = 0;
+  return { randomUUID: jest.fn(() => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`) };
+});
+jest.mock("expo-router", () => {
+  const actual = jest.requireActual("expo-router") as object;
+  return { ...actual, useRouter: () => ({ push: jest.fn(), back: mockBack }), useFocusEffect: () => undefined };
+});
+
+const START = "2030-08-05"; // lundi
+const names = { load: (n: number) => `Charge ${n}`, deload: (n: number) => `Allégée ${n}` };
+const setting = deloadSetting(newProgramSetting(28), 3, 3, names, (index) => `ph${index}`);
+
+let database: NodeSqliteDatabase;
+let planning: PlanningService;
+let sessions: SqliteSessionRepository;
+let ids = 0;
+
+beforeEach(async () => {
+  mockBack.mockClear();
+  database = NodeSqliteDatabase.openInMemory();
+  await migrateDatabase(database);
+  await database.runAsync(
+    `INSERT INTO movements (id, name, normalized_name, description, category_id, next_phase_id, created_at, updated_at)
+     VALUES ('mv-squat', 'Squat', 'squat', NULL, 'cardio', 1, '2026-10-28T08:00:00.000Z', '2026-10-28T08:00:00.000Z')`,
+  );
+  await database.runAsync("INSERT INTO movement_body_zones (movement_id, body_zone_id) VALUES ('mv-squat', 'dos')");
+  sessions = new SqliteSessionRepository(database);
+  planning = new PlanningService({
+    repository: new SqliteRoutineRepository(database),
+    reminders: { refresh: async () => undefined, ensurePermission: async () => true, isPermitted: async () => true, permissionStatus: async () => "granted" as const },
+    newId: () => `routine-${String(++ids).padStart(4, "0")}`,
+    now: () => new Date(2030, 0, 1),
+  });
+  jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+    (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+  });
+});
+
+afterEach(() => {
+  database.close();
+  jest.restoreAllMocks();
+});
+
+const input = (name: string): StructuredSessionInput => ({
+  name,
+  labelId: null,
+  initialCountdownSeconds: 10,
+  finalPhaseSeconds: 5,
+  structure: {
+    elements: [{ kind: "CIRCUIT" as const, circuit: { id: `${name}-c`, repeatCount: 1, nature: "TOURS" as const, exercises: [{ id: `${name}-0`, type: "EXERCISE" as const, executionParameters: durationParameters(30), postActivityRecoverySeconds: 0, sourceMovementId: "mv-squat" }] } }],
+    stopPoints: [],
+  },
+});
+
+async function flush() {
+  await act(async () => {
+    for (let index = 0; index < 20; index += 1) await new Promise((resolve) => setImmediate(resolve));
+  });
+}
+
+async function setup() {
+  let programIds = 0;
+  const createCycleLevels = jest.fn(async () => undefined);
+  const levels = { summary: jest.fn(async () => null), createCycleLevels, extendCycleLevels: jest.fn(async () => undefined) } as unknown as RoutineLevelService;
+  const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `prog-${++programIds}`, now: () => new Date(2030, 0, 1) });
+  const saved = await programs.commitEdit({
+    programId: null,
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-10-27", painTracking: false, endFixed: false },
+    detach: [],
+    attach: [],
+    adjust: false,
+    fingerprint: null,
+    setting,
+  });
+  if (saved.status !== "SAVED") throw new Error(saved.status);
+  const created = await sessions.createStructured(input("Gainage"));
+  const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+  render(
+    <TestSafeAreaProvider>
+      <SessionServiceContext.Provider value={new SessionService(sessions)}>
+        <ReferentialServiceContext.Provider value={referentials}>
+          <PlanningServiceContext.Provider value={planning}>
+            <ProgramServiceContext.Provider value={programs}>
+              <PlanningScreen params={{ programId: saved.program.id, sessionId: created.id }} />
+            </ProgramServiceContext.Provider>
+          </PlanningServiceContext.Provider>
+        </ReferentialServiceContext.Provider>
+      </SessionServiceContext.Provider>
+    </TestSafeAreaProvider>,
+  );
+  await flush();
+  return { createCycleLevels, programId: saved.program.id };
+}
+
+describe("D-711 — planification d'une routine d'un programme en cycles", () => {
+  it("préréglée : Début « Début de Charge 1 », Pendant et Jusqu'au « Fin du programme », grisés ; phrase grise ; Semaines allégées −50 %", async () => {
+    await setup();
+    expect(screen.getByTestId("planning-start-date-locked")).toHaveTextContent(/Début de Charge 1/);
+    expect(screen.getByTestId("planning-for-row")).toHaveTextContent(/12 semaines/);
+    expect(screen.getByTestId("planning-for-row").props.accessibilityState).toEqual({ disabled: true });
+    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/Fin du programme/);
+    expect(screen.getByTestId("planning-until-row").props.accessibilityState).toEqual({ disabled: true });
+    // Lignes non modifiables : les toucher n'ouvre rien.
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    expect(screen.queryByTestId("planning-until-calendar")).toBeNull();
+    expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent("Dans un programme en cycles, la routine suit tous les cycles.");
+    expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Semaines allégées.*Séries −50 %/);
+    expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : séries −50 %$/);
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent(/3 paliers/);
+  });
+
+  it("menu natif : Séries −30 / −40 / −50 / −60 %, Pause ; coche sur le choix ; Pause enregistrée, paliers créés d'office", async () => {
+    const { createCycleLevels } = await setup();
+    const menu = within(screen.getByTestId("planning-deload-row")).UNSAFE_getByType(Menu);
+    const buttons = menu.findAll((node) => node.type === SwiftUIButton);
+    expect(buttons.map((button) => button.props.testID)).toEqual(["planning-deload-30", "planning-deload-40", "planning-deload-50", "planning-deload-60", "planning-deload-PAUSE"]);
+    expect(buttons[2]!.findAll((node) => node.type === SwiftUIImage)).toHaveLength(1);
+    act(() => buttons[4]!.props.onPress());
+    expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Pause/);
+    expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : en pause$/);
+    // L'utilisateur choisit les jours (lundi).
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const routines = await planning.listRoutines();
+    expect(routines).toHaveLength(1);
+    const routine = routines[0]!;
+    expect(routine.startDate).toBe(START);
+    expect(routine.startMilestone).toEqual({ kind: "PHASE_START", phaseId: setting.phases[0]!.id });
+    expect(routine.endMilestone).toEqual({ kind: "PROGRAM_END" });
+    expect(routine.deload).toEqual([{ from: expect.any(String), mode: "PAUSE" }]);
+    // Recette du 20/12/2026 : le brouillon du programme est transmis (programme en création enregistré sans ses phases).
+    expect(createCycleLevels).toHaveBeenCalledWith(routine.id, expect.any(String), expect.any(Function));
+  });
+});

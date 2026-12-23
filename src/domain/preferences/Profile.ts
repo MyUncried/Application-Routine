@@ -11,6 +11,8 @@
  * lit pour semer le Profil (PRESERVE, boundary contract).
  */
 
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
+
 import { DEFAULT_GUIDANCE_EVENTS, type GuidanceEvents, type GuidanceSettings } from "./guidanceSettings";
 
 export const DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS = 10 as const;
@@ -52,6 +54,8 @@ export const DEFAULT_ANNOUNCE_ROUNDS_ENABLED = true as const;
  * la grille est choisie par la bascule et le choix est mémorisé.
  */
 export const DEFAULT_MOVEMENT_CATALOGUE_GRID_ENABLED = false as const;
+/** D-663, RM-290 (07/12/2026) : annonce d'approche de l'objectif de distance, activée par défaut. */
+export const DEFAULT_ANNOUNCE_DISTANCE_APPROACH_ENABLED = true as const;
 
 export type Silhouette = "homme" | "femme";
 
@@ -89,6 +93,13 @@ export type Profile = {
   readonly announceRoundsEnabled: boolean;
   /** Catalogue des Mouvements présenté en grille (`true`) ou en liste (`false`, défaut) — choix de la bascule, mémorisé. */
   readonly movementCatalogueGridEnabled: boolean;
+  /** D-663, RM-290 : annonce d'approche de l'objectif de distance (100, 50, 10 m ou yd). */
+  readonly announceDistanceApproachEnabled: boolean;
+  /**
+   * D-657, RM-285 : « Unités de distance » Métrique / Impérial, indépendante de la langue et de la charge. `null` tant qu'elle n'a pas
+   * été initialisée depuis le système de mesure d'iOS (`ProfileService.getProfile`, réponse 7 de Hermann).
+   */
+  readonly distanceUnitSystem: DistanceUnitSystem | null;
   /**
    * Son et vibration des neuf événements (documentation de main `ebe72f76`, RM-087 ; `migration029`). Remplace, pour
    * l'Exécution, les anciennes bascules générales Sons et Vibration, qui ne sont plus affichées.
@@ -124,6 +135,8 @@ export function createDefaultProfile(id: string, updatedAt: string): Profile {
     announcePhasesEnabled: DEFAULT_ANNOUNCE_PHASES_ENABLED,
     announceRoundsEnabled: DEFAULT_ANNOUNCE_ROUNDS_ENABLED,
     movementCatalogueGridEnabled: DEFAULT_MOVEMENT_CATALOGUE_GRID_ENABLED,
+    announceDistanceApproachEnabled: DEFAULT_ANNOUNCE_DISTANCE_APPROACH_ENABLED,
+    distanceUnitSystem: null,
     guidanceEvents: DEFAULT_GUIDANCE_EVENTS,
     displayName: null,
     photoUri: null,
@@ -146,6 +159,7 @@ export function profileGuidance(profile: Profile): GuidanceSettings {
       pauses: profile.announcePausesEnabled,
       sides: profile.announceSidesEnabled,
       rounds: profile.announceRoundsEnabled,
+      distanceApproach: profile.announceDistanceApproachEnabled,
     },
     events: profile.guidanceEvents,
   };

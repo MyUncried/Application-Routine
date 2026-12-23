@@ -1,5 +1,7 @@
+import { isDistanceUnitSystem, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { parseGuidanceEvents, serializeGuidanceEvents, type EventGuidance, type GuidanceEvent } from "@/domain/preferences/guidanceSettings";
 import {
+  DEFAULT_ANNOUNCE_DISTANCE_APPROACH_ENABLED,
   DEFAULT_ANNOUNCE_OBJECTIVE_ENABLED,
   DEFAULT_ANNOUNCE_PAUSES_ENABLED,
   DEFAULT_ANNOUNCE_PHASES_ENABLED,
@@ -30,13 +32,16 @@ const SELECT_COLUMNS = `
   COALESCE(g.announce_sides_enabled, ${DEFAULT_ANNOUNCE_SIDES_ENABLED ? 1 : 0}) AS announce_sides_enabled,
   COALESCE(g.announce_phases_enabled, ${DEFAULT_ANNOUNCE_PHASES_ENABLED ? 1 : 0}) AS announce_phases_enabled,
   COALESCE(g.announce_rounds_enabled, ${DEFAULT_ANNOUNCE_ROUNDS_ENABLED ? 1 : 0}) AS announce_rounds_enabled,
+  COALESCE(g.announce_distance_approach_enabled, ${DEFAULT_ANNOUNCE_DISTANCE_APPROACH_ENABLED ? 1 : 0}) AS announce_distance_approach_enabled,
+  d.distance_unit_system AS distance_unit_system,
   g.events_json AS guidance_events_json,
   p.display_name, p.photo_uri, p.silhouette, p.updated_at
 `;
 
 /** Préférences de guidage (`migration025`), table singleton dédiée jointe au Profil. */
 const FROM_PROFILE =
-  "profiles p LEFT JOIN guidance_preferences g ON g.singleton_key = p.singleton_key LEFT JOIN catalogue_preferences c ON c.singleton_key = p.singleton_key";
+  "profiles p LEFT JOIN guidance_preferences g ON g.singleton_key = p.singleton_key LEFT JOIN catalogue_preferences c ON c.singleton_key = p.singleton_key" +
+  " LEFT JOIN distance_preferences d ON d.singleton_key = p.singleton_key";
 
 /** Colonne SQL de chaque réglage de durée — jamais une concaténation de nom d'origine utilisateur (clé fermée, `ProfileDurationSetting`). */
 const DURATION_SETTING_COLUMNS: Readonly<Record<ProfileDurationSetting, string>> = {
@@ -67,7 +72,14 @@ function isCataloguePreference(preference: ProfilePreference): preference is Cat
 }
 
 /** Préférences rangées dans `guidance_preferences` (suite PRE-10 son et voix, `migration025`). */
-type GuidancePreference = "announceObjectiveEnabled" | "announcePausesEnabled" | "announceSessionEnabled" | "announceSidesEnabled" | "announcePhasesEnabled" | "announceRoundsEnabled";
+type GuidancePreference =
+  | "announceObjectiveEnabled"
+  | "announcePausesEnabled"
+  | "announceSessionEnabled"
+  | "announceSidesEnabled"
+  | "announcePhasesEnabled"
+  | "announceRoundsEnabled"
+  | "announceDistanceApproachEnabled";
 const GUIDANCE_COLUMNS: Readonly<Record<GuidancePreference, string>> = {
   announceObjectiveEnabled: "announce_objective_enabled",
   announcePausesEnabled: "announce_pauses_enabled",
@@ -76,6 +88,8 @@ const GUIDANCE_COLUMNS: Readonly<Record<GuidancePreference, string>> = {
   announcePhasesEnabled: "announce_phases_enabled",
   // D-530 (`migration031`).
   announceRoundsEnabled: "announce_rounds_enabled",
+  // D-663 (`migration049`).
+  announceDistanceApproachEnabled: "announce_distance_approach_enabled",
 };
 
 function isGuidancePreference(preference: ProfilePreference): preference is GuidancePreference {
@@ -158,6 +172,16 @@ export class SqliteProfileRepository implements ProfileRepository {
     return this.get();
   }
 
+  /** Table singleton `distance_preferences` (`migration049`), écrite par une seule instruction. */
+  async updateDistanceUnitSystem(system: DistanceUnitSystem): Promise<Profile> {
+    await this.database.runAsync(
+      `INSERT INTO distance_preferences (singleton_key, distance_unit_system, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(singleton_key) DO UPDATE SET distance_unit_system = excluded.distance_unit_system, updated_at = excluded.updated_at`,
+      [LOCAL_PROFILE_SINGLETON_KEY, system, this.now()],
+    );
+    return this.get();
+  }
+
   async updateIdentity(input: ProfileIdentityInput): Promise<Profile> {
     const timestamp = this.now();
     await this.database.runAsync(
@@ -188,6 +212,8 @@ export function mapProfileRow(row: ProfileRow): Profile {
     announcePhasesEnabled: row.announce_phases_enabled === 1,
     announceRoundsEnabled: row.announce_rounds_enabled === 1,
     movementCatalogueGridEnabled: row.movement_catalogue_grid === 1,
+    announceDistanceApproachEnabled: row.announce_distance_approach_enabled === 1,
+    distanceUnitSystem: isDistanceUnitSystem(row.distance_unit_system) ? row.distance_unit_system : null,
     guidanceEvents: parseGuidanceEvents(row.guidance_events_json),
     displayName: row.display_name,
     photoUri: row.photo_uri,

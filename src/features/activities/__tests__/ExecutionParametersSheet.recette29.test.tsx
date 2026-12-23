@@ -33,7 +33,7 @@ const get = (testID: string) => screen.getByTestId(testID, hidden);
 const inset = () => (get("execution-sheet-body").props.contentInset as { bottom: number }).bottom;
 
 const phased: ExecutionParametersInput = {
-  version: 5,
+  version: 6,
   mode: "DURATION",
   series: {
     kind: "UNIFORM",

@@ -30,6 +30,11 @@ const LARGE_SHEET_TOP_GAP = 10;
  */
 export function useTitleCappedSheetDetent(needed: number | null): number {
   const { height } = useWindowDimensions();
+  return titleCappedSheetDetent(height, needed);
+}
+
+/** Calcul de `useTitleCappedSheetDetent` pour une hauteur de fenêtre donnée (utilisable hors composant). */
+export function titleCappedSheetDetent(height: number, needed: number | null = null): number {
   const safeTop = initialWindowMetrics?.insets.top ?? 0;
   const largest = height - safeTop - LARGE_SHEET_TOP_GAP;
   const limit = height - safeTop - dimensions.header.contentHeight;

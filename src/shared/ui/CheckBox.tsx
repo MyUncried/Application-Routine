@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { colors } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * `DSF / Controls / Case à cocher` (`5544:4750` ; états « Cochée » `5544:4745`, « Non cochée » `5544:4748`) : case de 20,
@@ -12,9 +13,9 @@ export function CheckBox({ checked, testID }: { readonly checked: boolean; reado
   return (
     <View style={[styles.box, checked ? styles.checked : styles.unchecked]} testID={`${testID}-${checked ? "checked" : "unchecked"}`}>
       {checked ? (
-        <Text style={styles.mark} allowFontScaling={false}>
+        <FadeText style={styles.mark} allowFontScaling={false}>
           ✓
-        </Text>
+        </FadeText>
       ) : null}
     </View>
   );

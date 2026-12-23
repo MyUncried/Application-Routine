@@ -31,8 +31,68 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       // PRE-6 (story 2.1, Figma `8328:28617`) : libellé de la puce sans Étiquette affectée.
       placeholder: "Tag",
     },
+    // D-641 (Hermann, 03/12/2026): segmented control of the context zone.
+    view: {
+      accessibilityLabel: "Composition display",
+      list: "List",
+      timeline: "Timeline",
+      // D-630 (03/12/2026).
+      condensed: "condensed list",
+      illustrated: "list with illustrations",
+      listHint: "Switches between condensed list and list with illustrations",
+      chronologyHint: "Shows the workout as it will be performed",
+    },
+    // D-630 (03/12/2026): Timeline view, read-only chronology of the workout.
+    chronology: {
+      countdown: "Countdown",
+      pause: "Pause",
+      sideChange: "Side change",
+      recovery: "Recovery",
+      rest: "Rest",
+      stopPoint: "Stop point",
+      sessionEnd: "End of workout",
+      series: "{count} sets",
+      passage: "round {current} / {count}",
+      tour: "round {current} / {count}",
+      circuit: "Circuit",
+      cycle: "Cycle",
+      rounds: "{count} rounds",
+      roundsLead: "Rounds",
+      intervals: "{count} intervals",
+      movementsEach: "{count} moves in each",
+      block: "block {current} / {count}",
+      buyIn: "Buy-in",
+      perRound: "/r",
+      noLimit: "no limit",
+      untilFailure: "until failure",
+      eachInterval: "Interval",
+      right: "R",
+      left: "L",
+      approximate: "about",
+      unavailable: "The timeline appears once the workout settings are complete.",
+    },
+    // D-642 / D-645 (Hermann, 03/12/2026): format card of the Composition.
+    // Gap 3 (03/12/2026): timeline strip of a single exercise.
+    seriesStrip: { failure: "failure", unset: "—" },
+    formatCard: {
+      rounds: { one: "{count} round", other: "{count} rounds" },
+      movements: { one: "{count} movement", other: "{count} movements" },
+      series: { one: "{count} set", other: "{count} sets" },
+      buyIn: "Buy-in {prescription} + {movements}",
+      forTimeBuyIn: "Buy-in · {rounds} · {movements}",
+      expandHint: "Expands the format in the list",
+      collapseHint: "Collapses the format",
+    },
+    // D-642 (Hermann, 03/12/2026): exercise card expanded in place.
+    inlineParameters: {
+      series: "Sets",
+      repetitions: "Reps",
+      duration: "Duration",
+      allParameters: "All parameters",
+      allParametersHint: "Opens the execution parameters sheet",
+    },
     countdown: {
-      label: "Initial countdown",
+      label: "Countdown", // Audit Figma du 07/12/2026 (13531:24258). [Before: "Initial countdown".]
     },
     // Fin de PRE-10 (spec `spec-guidage-reglages` §3.2) : guidage propre à la Séance, sinon le Profil.
     guidance: {
@@ -68,6 +128,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
     // Recette E du 28/10/2026 (Hermann, e5-12) : une Séance archivée s’ouvre en consultation seule.
     consultation: {
       title: "Archived workout",
+      activeTitle: "View workout",
       notice: "Archived workout: view only. Restore it from the Catalog to edit it.",
     },
     // PRE-6 (story 3.1, CIR-10, Figma `8328:28667`) : en-tête du Circuit — titre, unité du
@@ -90,6 +151,10 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
         TOURS: "grouped",
         SERIES: "alternating",
       },
+      // D-638 (ex-D-618 of the docs branch, 02/12/2026): second header line.
+      natureLinePrefix: "Sets",
+      // D-638 (Hermann, 03/12/2026): last line of the Circuit, editable duration.
+      restBetweenRounds: "Rest between rounds",
       countAccessibilityLabel: "Number of rounds",
       // PRE-6 (story 7.3, D-442) : boutons − et + du stepper, éléments accessibles distincts du
       // réglage « Nombre de tours ». PRE-9 B.1a : stepper révélé au toucher du nombre (RM-027).
@@ -303,6 +368,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
         // MAJ 04/11/2026 §6 bis 2 : message court invitant à passer d’abord un autre Exercice en Tour.
         LAST_TOUR: "First set another exercise to Round: the loop needs at least one",
         LAST_REPETITIONS: "This For time needs at least one exercise in Reps",
+        AMRAP_LAST_REPETITIONS: "An AMRAP must keep at least one exercise in reps.",
         // Recette du 08/11/2026 au soir (Superset limité) : libellé repris du questionnaire (« Deux exercices au maximum »,
         // registre ch07). Annoncé seulement : l'emplacement n'est pas proposé et « Monter » / « Descendre » franchit le Circuit.
         MEMBER_LIMIT: "Two exercises max in a Superset",
@@ -311,6 +377,9 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
         MEMBER_MINIMUM: "Exactly two exercises in a Superset", // [« Deux exercices au minimum dans un Superset » — remplacé le 08/11/2026, Hermann : « Deux exercices exactement dans un superset »]
         NOT_FOUND: "",
         AT_BOUNDARY: "",
+        // D-649 (Hermann, 07/12/2026) : un exercice n'entre pas dans une carte de format et n'en sort pas — emplacement jamais proposé,
+        // aucun message (comme `AT_BOUNDARY`).
+        FORMAT_CROSSING: "",
       },
       // PRE-9 B.6 (D-441, RM-251, ARB-06) : dépose d'un Point d'arrêt refusée sans mutation (position
       // interdite, occupée, ou consécutive à un autre Point). Formulation à valider.

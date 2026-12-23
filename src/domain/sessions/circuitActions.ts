@@ -18,7 +18,8 @@ import { duplicateActivity } from "./composition";
 import { attach, detach, layoutItemLocation, pruneEmpty, withSettledStopPoints } from "./layoutTree";
 import { currentLayout, withLayout } from "./layoutOperations";
 import type { SessionDraft } from "./SessionDraft";
-import { structureCircuits, type StructureCircuit } from "./structure";
+import { circuitAllExercises, mapCircuitMembers, replaceNestedFormat } from "./nestedFormats";
+import { structureCircuits, type StructureCircuit, type StructureElement } from "./structure";
 
 function visitCircuit(draft: SessionDraft, circuitId: string, change: (circuit: StructureCircuit<string>) => StructureCircuit<string>, newId: () => string): SessionDraft {
   const layout = currentLayout(draft, newId);
@@ -61,14 +62,21 @@ export function duplicateLayoutCircuit(draft: SessionDraft, circuitId: string, d
   const location = layoutItemLocation(layout, { kind: "CIRCUIT", id: circuitId });
   if (source === undefined || location === null) return null;
   let exercises = draft.exercises;
-  const copies: string[] = [];
-  for (const exerciseId of source.exercises) {
+  // D-631 (étape 4) : les mouvements des cartes de format posées dans le Circuit sont copiés avec lui (nouvelles cartes).
+  const copied = new Map<string, string>();
+  for (const exerciseId of circuitAllExercises(source)) {
     const copyId = newId();
     exercises = duplicateActivity(exercises, exerciseId, copyId);
-    copies.push(copyId);
+    copied.set(exerciseId, copyId);
   }
   const copyId = newId();
-  const copy: StructureCircuit<string> = { ...source, id: copyId, exercises: copies, name: `${(source.name ?? defaultName).trim()} (C)` };
+  const mapped = mapCircuitMembers(source, (id) => copied.get(id) ?? null);
+  const copy: StructureCircuit<string> = {
+    ...mapped,
+    ...(mapped.formats !== undefined ? { formats: mapped.formats.map((nested) => ({ ...nested, id: newId() })) } : {}),
+    id: copyId,
+    name: `${(source.name ?? defaultName).trim()} (C)`,
+  };
   const attached = attach(layout, { kind: "CIRCUIT", circuit: copy }, { container: location.container, index: location.index + 1 });
   if (attached === null || attached === "NESTING") return null;
   return { draft: withLayout({ ...draft, exercises }, attached), copyId };
@@ -78,12 +86,40 @@ export function duplicateLayoutCircuit(draft: SessionDraft, circuitId: string, d
 export function removeLayoutCircuit(draft: SessionDraft, circuitId: string, newId: () => string): SessionDraft | null {
   const layout = currentLayout(draft, newId);
   const source = structureCircuits(layout).find((circuit) => circuit.id === circuitId);
+  if (source === undefined) return removeNestedFormatCard(draft, layout, circuitId);
   const detached = detach(layout, { kind: "CIRCUIT", id: circuitId });
-  if (source === undefined || detached === null) return null;
+  if (detached === null) return null;
   const { layout: pruned } = pruneEmpty(detached.layout);
-  const removed = new Set(source.exercises);
+  // D-631 (étape 4) : mouvements des cartes de format posées dans le Circuit compris.
+  const removed = new Set(circuitAllExercises(source));
   const exercises = draft.exercises.filter((exercise) => !removed.has(exercise.id));
   const outcome = withSettledStopPoints({ ...draft, exercises }, layout, pruned, (result) => ({ status: "APPLIED" as const, draft: withLayout({ ...draft, exercises }, result) }));
   // Un conflit de répétition éventuel garde le Point de début (même règle que l'effacement différé, B.5).
+  return outcome.status === "CHOICE_REQUIRED" ? outcome.resolutions.HEAD.draft : outcome.draft;
+}
+
+/**
+ * D-631 (étape 4) — Supprimer une carte de format posée dans un Circuit : la carte et ses mouvements ; le Circuit vidé est retiré
+ * comme un conteneur vide (COMP §1). `null` si aucune carte ne porte cet identifiant.
+ */
+function removeNestedFormatCard(draft: SessionDraft, layout: ReturnType<typeof currentLayout>, cardId: string): SessionDraft | null {
+  let removed: readonly string[] | null = null;
+  const visit = (circuit: StructureCircuit<string>) =>
+    replaceNestedFormat(circuit, cardId, (card) => {
+      removed = circuitAllExercises(card);
+      return null;
+    });
+  const elements = layout.elements.map((element): StructureElement<string> =>
+    element.kind === "CIRCUIT"
+      ? { kind: "CIRCUIT", circuit: visit(element.circuit) }
+      : element.kind === "CYCLE"
+        ? { kind: "CYCLE", cycle: { ...element.cycle, members: element.cycle.members.map((member) => (member.kind === "CIRCUIT" ? { kind: "CIRCUIT", circuit: visit(member.circuit) } : member)) } }
+        : element,
+  );
+  if (removed === null) return null;
+  const gone = new Set<string>(removed);
+  const exercises = draft.exercises.filter((exercise) => !gone.has(exercise.id));
+  const { layout: pruned } = pruneEmpty({ ...layout, elements });
+  const outcome = withSettledStopPoints({ ...draft, exercises }, layout, pruned, (result) => ({ status: "APPLIED" as const, draft: withLayout({ ...draft, exercises }, result) }));
   return outcome.status === "CHOICE_REQUIRED" ? outcome.resolutions.HEAD.draft : outcome.draft;
 }

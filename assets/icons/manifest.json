@@ -1806,6 +1806,20 @@
       "note": "Mission du 17/11/2026 (ftr-suivant-boucle, règle 4 : « Buy-in ou buy-out en durée : Suivant inactif ») : fond blanc, contour et symbole #B4B9C4."
     },
     {
+      "key": "execution.formats.done72Inactive",
+      "file": "execution-fait-72-inactif",
+      "figmaNodeId": "12556:29192",
+      "figmaName": "Dérivé de « Suivant (72) inactif » : symbole « Fait » (coche)",
+      "figmaStatus": "DERIVED_DRAWING",
+      "sourceComponentNodeId": "12548:29211",
+      "width": 72,
+      "height": 72,
+      "usage": [
+        "Exécution des formats (EMOM, Death by, AMRAP, For time) — bouton « Fait » inactif (72)"
+      ],
+      "note": "D-637 (03/12/2026, ex-D-624 de la branche docs/planification-grille-creneaux) : fond blanc, contour et coche #B4B9C4."
+    },
+    {
       "key": "execution.forTime.resetInactive",
       "file": "execution-reinitialiser-inactif",
       "figmaNodeId": "8982:15859",
@@ -1930,6 +1944,30 @@
         "Agenda — icône Expirée (D-599)"
       ],
       "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "distance.gpsOn",
+      "file": "icon-localisation",
+      "figmaNodeId": "13890:3424",
+      "figmaName": "icon/localisation",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Exercice libre — option Distance du Mode et « Distance parcourue » : mesure GPS active (D-658)"
+      ]
+    },
+    {
+      "key": "distance.gpsOff",
+      "file": "icon-localisation-desactivee",
+      "figmaNodeId": "13890:3433",
+      "figmaName": "icon/localisation-desactivee",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Exercice libre — mesure GPS désactivée, distance saisie (D-658)"
+      ]
     }
   ],
   "branding": {

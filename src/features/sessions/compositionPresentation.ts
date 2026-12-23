@@ -31,6 +31,7 @@ import type { SideMode } from "@/domain/sessions/sideMode";
 import { formatEstimatedDuration } from "@/features/sessions/formatSessionSummary";
 import { formatTwoDigits, fromTotalSeconds } from "@/features/sessions/wheelPickerMath";
 import { strings } from "@/shared/i18n";
+import { formatReadableDistance } from "@/shared/i18n/format";
 
 /**
  * Fonctions de présentation pures de l'écran Composition (T01-S07),
@@ -57,6 +58,7 @@ export type CompositionSummaryFacts = {
  * PRE-6 story 7.8 (D-443, « Durée de la Séance ») : pas d'arrondi (15 s) de la durée de la Séance
  * affichée dans la zone de contexte.
  */
+/** [Tranche de 15 s de la durée affichée — sans effet depuis la décision du 07/12/2026 (valeur exacte).] */
 export const SESSION_DURATION_ROUNDING_SECONDS = 15;
 
 /**
@@ -64,6 +66,7 @@ export const SESSION_DURATION_ROUNDING_SECONDS = 15;
  * TOUTES les occurrences, développées selon la nature du Circuit (`computeStructuredSessionDuration`,
  * autorité unique du Domaine), sans Compte à rebours initial ni Fin de séance.
  *
+ * [D-647, 07/12/2026 : valeur exacte, sans tranche de 15 s ni « ≈ » d'une durée exacte — remplace l'estimation ci-dessous.]
  * PRE-6 story 7.8 (D-443, remplace l'arrondi à la minute supérieure de cet affichage) : une
  * ESTIMATION arrondie aux 15 secondes les plus proches (`Math.round`, une demi-tranche monte),
  * précédée de « ≥ » si un travail est inconnu (borne minimale) et de « ≈ » sinon — même règle de
@@ -125,7 +128,7 @@ function formatSessionDurationResult(duration: SessionDurationResult): string {
 }
 
 /**
- * Story 7.8 : estimation par tranches de 15 s (voir `formatCompositionSessionDuration`).
+ * [Story 7.8 : estimation par tranches de 15 s — remplacé le 07/12/2026 par D-647 : valeur exacte, voir le corps de la fonction.]
  * - « ≈ » (exacte ou estimée) : tranche la plus proche (`Math.round`) ; une durée positive ne
  *   s'affiche jamais « ≈ 0 s » (au moins une tranche, 15 s).
  * - « ≥ » (borne minimale) : tranche inférieure (`Math.floor`), pour que le minimum affiché reste
@@ -133,16 +136,18 @@ function formatSessionDurationResult(duration: SessionDurationResult): string {
  * - Séance vide (exactement 0) : « 0 s », sans préfixe. Durée non finie : traitée comme 0.
  */
 export function formatSessionDurationEstimate(duration: SessionDurationResult): string {
+  // Décision de Hermann du 07/12/2026 (« Pas d'arrondi, la valeur exacte partout ») : valeur exacte, sans tranche de 15 s ;
+  // « ≥ » si un travail est inconnu, « ≈ » si une contribution est estimée, aucun symbole si la durée est exacte.
+  // [Story 7.8, D-443 : tranches de 15 s (`Math.floor` pour « ≥ », `Math.round` sinon) et « ≈ » sur toute durée positive — remplacé.]
   const seconds = Number.isFinite(duration.seconds) ? Math.max(0, duration.seconds) : 0;
   const { estimatedPrefix, lowerBoundPrefix } = strings.shared.durationNature;
-  const step = SESSION_DURATION_ROUNDING_SECONDS;
   if (duration.kind === "lowerBound") {
-    return `${lowerBoundPrefix}${formatPhraseDuration(Math.floor(seconds / step) * step)}`;
+    return `${lowerBoundPrefix}${formatPhraseDuration(seconds)}`;
   }
-  if (seconds === 0) {
-    return formatPhraseDuration(0);
+  if (seconds === 0 || duration.kind === "exact") {
+    return formatPhraseDuration(seconds);
   }
-  return `${estimatedPrefix}${formatPhraseDuration(Math.max(step, Math.round(seconds / step) * step))}`;
+  return `${estimatedPrefix}${formatPhraseDuration(seconds)}`;
 }
 
 /** Story 7.8 : valeur d'une borne de séance, en secondes seulement, bornée à 0..60 (« 45 s »). */
@@ -320,7 +325,9 @@ function exerciseRowSummaryOf(facts: ExerciseRowSummaryFacts): string {
   const activityLabel =
     parameters.mode === "DURATION"
       ? formatCompactDuration(target.value)
-      : formatCountWithUnit(target.value, exerciseRow.repetitionSingular, exerciseRow.repetitionPlural);
+      : parameters.mode === "DISTANCE" && parameters.distance !== undefined
+        ? formatReadableDistance(target.value)
+        : formatCountWithUnit(target.value, exerciseRow.repetitionSingular, exerciseRow.repetitionPlural);
 
   const base = `${seriesLabel} ${exerciseRow.of} ${activityLabel}`;
   const pauseSeconds = parameters.series.pauseSeconds;
@@ -535,7 +542,9 @@ function deathBySummary(
   // compléter — son Circuit aussi.
   if (first === undefined || first.kind !== "NUMBER") return strings.executionParameters.card.incomplete;
   const setting = facts.format.settings.incrementPerRound;
-  const increment = typeof setting === "number" ? setting : 1;
+  // D-622, réponse de Hermann du 02/12/2026 (2) : incrément absent — à compléter, jamais « +1 » inventé. [`: 1` — remplacé le 02/12/2026.]
+  if (typeof setting !== "number") return strings.executionParameters.card.incomplete;
+  const increment = setting;
   // Demande de Hermann du 08/11/2026 (carte « DSF / Cards / Exercice — Composition ») : départ et incrément avec son
   // unité, par intervalle — « 1 rép. +1/min ». [« 1 / +1 rép. » (f3-deathby, 03/11/2026) — remplacé le 08/11/2026.]
   // Intervalle : celui de l’Exercice (autonome, ou membre en alternance), sinon celui du Circuit porteur.
@@ -581,6 +590,7 @@ function occurrenceSummaryOf(facts: Pick<ExerciseRowSummaryFacts, "executionPara
   const unit = mode === "REPETITIONS" ? ` ${strings.executionParameters.sheet.repetitionsUnit}` : "";
   const formatTarget = (target: SeriesTarget): string => {
     if (target.kind === "NUMBER") {
+      if (mode === "DISTANCE" && parameters.distance !== undefined) return formatReadableDistance(target.value);
       return mode === "DURATION" ? formatCompactDuration(target.value) : String(target.value);
     }
     return failure;

@@ -8,6 +8,8 @@ import type { Database } from "@/infrastructure/database/Database";
 import { initializeDatabase } from "@/infrastructure/database/initializeDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { EVERY_TIME } from "@/domain/planning/Routine";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 
 import { ExecutionBlockedError, ExecutionService, type ExecutionSignal } from "../ExecutionService";
@@ -126,6 +128,22 @@ describe("PRE-10 ExecutionService", () => {
     const run = service();
     const prepared = await run.prepare("session-1");
     if (prepared.status !== "ready") throw new Error("not ready");
+    // Lot 1 des programmes (T3) : le lancement revalide l'occurrence liée — la routine existe, avec deux séances.
+    await new SqliteRoutineRepository(raw).save({
+      id: "r1",
+      name: "R",
+      startDate: "2026-11-19",
+      time: "08:00",
+      repetition: null,
+      entries: [
+        { id: "e1", sessionId: "session-1", frequency: EVERY_TIME },
+        { id: "e2", sessionId: "session-1", frequency: EVERY_TIME },
+      ],
+      exclusions: [],
+      reminderMinutes: null,
+      createdAt: "t",
+      updatedAt: "t",
+    });
     await run.start(prepared, { routineId: "r1", occurrenceKey: "2026-11-19T08:00", rank: 2 });
     const links = new SqliteOccurrenceExecutionRepository(raw);
     // D-553 (21/11/2026) : le lien relu porte la Séance exécutée (carte de Séance de l'Agenda).

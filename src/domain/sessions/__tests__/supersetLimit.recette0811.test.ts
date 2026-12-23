@@ -119,10 +119,15 @@ describe("Superset limité — dépose (moveLayoutItem)", () => {
   // [« sortie d'un membre : inchangée » (a2 sorti au niveau Séance, Superset laissé à un membre) — remplacé par la réponse
   // de Hermann du 08/11/2026 (« dans la composition on limite à deux exercices aussi ») : voir « minimum de deux » ci-dessous.]
 
-  it("Superset à un seul membre : un second Exercice y entre (au plus deux)", () => {
-    expect(shape(applied(moveLayoutItem(sample(["a1"]), { kind: "EXERCISE", id: "e0" }, { container: { kind: "CIRCUIT", id: "ss" }, index: 1 }, ids)).draft)).toBe(
-      "ss[a1,e0] cs[c1] cy{y0 sy[b1,b2]} e9",
-    );
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : un Superset est un format (`originModel` SUPERSET) : un exercice libre n'y entre plus. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("Superset à un seul membre : un second Exercice y entre (au plus deux)", () => {
+  //   expect(shape(applied(moveLayoutItem(sample(["a1"]), { kind: "EXERCISE", id: "e0" }, { container: { kind: "CIRCUIT", id: "ss" }, index: 1 }, ids)).draft)).toBe(
+  //     "ss[a1,e0] cs[c1] cy{y0 sy[b1,b2]} e9",
+  //   );
+  // });
+  // ]
+  it("D-649 — Superset à un seul membre : un exercice libre n'y entre pas", () => {
+    expect(moveLayoutItem(sample(["a1"]), { kind: "EXERCISE", id: "e0" }, { container: { kind: "CIRCUIT", id: "ss" }, index: 1 }, ids)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
   it("Superset existant à trois membres : réordonné et réduit, jamais agrandi", () => {
@@ -227,9 +232,10 @@ describe("Superset limité — minimum de deux (réponse de Hermann du 08/11/202
 
   it("Superset existant à trois membres : réduit jusqu'à deux (sortie ou suppression), jamais en dessous", () => {
     const three = sample(["a1", "a2", "a3"]);
-    const reduced = applied(out(three, "a3", { container: { kind: "SESSION" }, index: 0 })).draft;
-    expect(shape(reduced)).toBe("a3 e0 ss[a1,a2] cs[c1] cy{y0 sy[b1,b2]} e9");
-    expect(out(reduced, "a2", { container: { kind: "SESSION" }, index: 0 })).toMatchObject({ reason: "MEMBER_MINIMUM" });
+    // D-649 (Hermann, 07/12/2026 : « […] d'un format vers un exercice libre […] ») : un membre ne sort plus du Superset (format) ; la
+    // réduction passe par la suppression. [Avant : a3 sorti au niveau Séance (« a3 e0 ss[a1,a2] … »), puis a2 refusé MEMBER_MINIMUM —
+    // remplacé le 07/12/2026.]
+    expect(out(three, "a3", { container: { kind: "SESSION" }, index: 0 })).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
     const removed = applied(removeLayoutExercise(three, "a1", ids)).draft;
     expect(removeLayoutExercise(removed, "a2", ids)).toMatchObject({ reason: "MEMBER_MINIMUM" });
   });

@@ -134,7 +134,7 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
     "execution-sheet-frame-cadence",
     "execution-sheet-frame-recovery",
     "execution-sheet-row-stop-condition",
-    "execution-sheet-row-side-recovery",
+    // [« execution-sheet-row-side-recovery » — retiré le 07/12/2026 : la Pause entre les côtés suit « De chaque côté » (Avec).]
   ];
 
   it.each([
@@ -163,8 +163,14 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
     else expect(screen.queryByTestId("execution-sheet-row-beep", hidden)).toBeNull();
     // Recette du 26/11/2026 (soir) : la barre native du clavier (`InputAccessoryView`) est rendue dans le champ sous Jest
     // (sur iPhone, au-dessus du clavier) — seule la valeur affichée est comparée. [`toHaveTextContent("—")` exact — remplacé.]
-    if (goal) expect(screen.getByTestId("execution-sheet-repetitions-goal", hidden)).toHaveTextContent(/^—/);
-    else expect(screen.queryByTestId("execution-sheet-row-repetitions-goal", hidden)).toBeNull();
+    // D-676 (Hermann, 10/12/2026 ; Figma « Mesure du résultat ») : Tabata, 30/30, HIIT — « Résultat mesuré » (« Aucun » par défaut)
+    // remplace « Objectif de répétitions », dans le cadre de la Charge. [`execution-sheet-repetitions-goal` « — » — remplacé.]
+    expect(screen.queryByTestId("execution-sheet-row-repetitions-goal", hidden)).toBeNull();
+    if (goal) {
+      const measure = screen.getByTestId("execution-sheet-row-result-measure", hidden);
+      expect(measure).toHaveTextContent(new RegExp(`^${strings.executionParameters.sheet.distance.resultMeasure}`));
+      expect(measure).toHaveTextContent(new RegExp(strings.executionParameters.sheet.distance.resultMeasures.NONE));
+    } else expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
     // Recette iPhone du 26/11/2026 (après-midi, Hermann) : Renforcement en trois cadres — Mode ; Nombre de répétitions, Nombre de
     // séries, Pause, Charge ; De chaque côté, Cadence.
     const strength = model === "STRENGTH";
@@ -173,11 +179,20 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
       expect(series.getByTestId("execution-sheet-row-series-count", hidden)).toBeTruthy();
       expect(series.getByTestId("execution-sheet-series-count", hidden)).toHaveTextContent(/^3(?!\d)/); // barre native du clavier rendue dans le champ sous Jest (voir plus haut)
       expect(within(screen.getByTestId("execution-sheet-frame-execution", hidden)).getByTestId("execution-sheet-row-mode", hidden)).toBeTruthy();
+    } else if (model === "UNTIL_FAILURE") {
+      // Recette iPhone du 30/11/2026 (constat G, Hermann : « Page à l'échec, modale des paramètres d'exécution : - ajouter la ligne
+      // du nombre de séries sous la ligne mode - ajouter la ligne de la pause après la série. ») : Nombre de séries dans le groupe
+      // Exécution, sous Mode ; Pause dans le groupe Séries. [Attendu avant : ni Nombre de séries ni Pause — remplacé.]
+      const execution = within(screen.getByTestId("execution-sheet-frame-execution", hidden));
+      expect(execution.getByTestId("execution-sheet-row-series-count", hidden)).toBeTruthy();
+      expect(within(screen.getByTestId("execution-sheet-frame-series", hidden)).getByTestId("execution-sheet-row-pause", hidden)).toBeTruthy();
     } else expect(screen.queryByTestId("execution-sheet-row-series-count", hidden)).toBeNull();
     const expected = new Set([
       ...(value ? ["execution-sheet-row-target"] : []),
       ...(table ? ["execution-sheet-row-series-type", "execution-sheet-row-pause"] : []),
-      ...(strength ? ["execution-sheet-row-pause"] : []),
+      ...(strength || model === "UNTIL_FAILURE" ? ["execution-sheet-row-pause"] : []),
+      // [Progression sans ligne Séries — remplacé le 06/12/2026 par D-632 (Hermann, 04/12/2026) : ligne Séries (Identiques | Variables).]
+      ...(model === "PROGRESSION" ? ["execution-sheet-row-series-type"] : []),
     ]);
     // Superset : Cible et Pause selon le Mode choisi et le type de série (identiques ou variables) — non imposées ici.
     const optional = new Set(table ? ["execution-sheet-row-target", "execution-sheet-row-pause"] : []);

@@ -57,7 +57,25 @@ export const executionParameters = {
     mode: "Mode",
     // PRE-4 (story 1.1, AC22, FR-05-01) : deux Modes seulement ; « à l’échec »
     // désigne une Cible, jamais un Mode (FR-05-04) : voir `failureTarget`.
-    modes: { DURATION: "Durée", REPETITIONS: "Répétitions" },
+    modes: { DURATION: "Durée", REPETITIONS: "Répétitions", DISTANCE: "Distance" },
+    // Lot 1 Distance / GPS (D-658, D-659 ; Figma « Exercice libre déplié — Distance, mesure GPS », « … Durée, mesure du résultat »).
+    distance: {
+      gpsOnNotice: "GPS activé : distance mesurée par le téléphone",
+      gpsOffNotice: "GPS désactivé : distance saisie en fin de série",
+      gpsOnSpoken: "Mesure GPS activée",
+      gpsOffSpoken: "Mesure GPS désactivée, saisie en fin de série",
+      gpsToggleSpoken: "Mesure GPS : {state}. Toucher pour basculer",
+      on: "activée",
+      off: "désactivée",
+      goal: "Distance",
+      unitSpoken: "Unité : {unit}. Toucher pour changer d’unité, appui long pour changer de système",
+      // Recette iPhone du 08/12/2026 (Hermann : « Système métrique ou Système impérial »).
+      systems: { METRIC: "Système métrique", IMPERIAL: "Système impérial" },
+      // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Mesure du résultat" par "Résultat mesuré" ») ; D-666 (3). [« Mesure du résultat » — remplacé.]
+      resultMeasure: "Résultat mesuré",
+      // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Aucune" par "Aucun" », avec « Résultat mesuré »). [« Aucune » — remplacé.]
+      resultMeasures: { NONE: "Aucun", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
+    },
     unset: "—",
     // PRE-4 story 3.8 (AC2, AC4, FR-22-08, H23) : annonce VoiceOver d’une valeur affichée
     // « — » (Mode, Changement de côté, Cible non renseignés) : jamais lue « tiret ».
@@ -67,6 +85,9 @@ export const executionParameters = {
     seriesPlural: "séries",
     // Recette iPhone du 26/11/2026 (après-midi, Hermann) : modale du Renforcement — ligne « Nombre de séries » (cadre 2).
     seriesCountRow: "Nombre de séries",
+    // D-632 (Hermann, 04/12/2026 ; Figma « Format Progression déplié, mouvement déployé — séries identiques » 13844:25132) : ligne
+    // unique du tableau des séries identiques de la Progression.
+    eachSeries: "Chaque série",
     // PRE-5 story 2.4 (PR-01, FR-26, FR-27, FR-44) : ligne « Type de série » (Variables à
     // gauche avec son chevron, Identiques à droite) et ligne « Condition d’arrêt » (À l’échec
     // à gauche, À l’objectif à droite ; résultat dérivé mixte en variables, FR-20). Le Régime
@@ -77,6 +98,8 @@ export const executionParameters = {
     // Recette du 20/10 (RC-17, décision de Hermann, Figma `9436:18101`) : la ligne s’intitule
     // « Séries » (au lieu de « Type de série ») ; même texte pour le nom accessible du segmenté.
     seriesType: "Séries",
+    // Hermann, 11/12/2026 (For time) : ligne comptée en tours — en boucle, ou buy-in / buy-out à plusieurs mouvements.
+    seriesTypeRounds: "Tours",
     seriesCountUniform: "{n} séries identiques",
     seriesCountUniformSingular: "{n} série identique",
     seriesCountVariable: "{n} séries variables",
@@ -115,8 +138,14 @@ export const executionParameters = {
     repetitionsUnit: "rép.",
     pause: "Pause après chaque série",
     // D-607 (D-572 point 6, Hermann, 25/11/2026) : EMOM — colonne Intervalle du tableau par série.
-    columns: { DURATION: "Durée", REPETITIONS: "Répétitions", pause: "Pause", interval: "Intervalle", load: "Charge" },
+    columns: { DURATION: "Durée", REPETITIONS: "Répétitions", DISTANCE: "Distance", pause: "Pause", interval: "Intervalle", load: "Charge" },
     row: "Série {n}",
+    // Audit Figma du 07/12/2026 (Progression 13844:24930) : en-tête de la colonne des séries.
+    seriesColumn: "Série",
+    // Recette iPhone du 07/12/2026 (Hermann) : exercice libre déplié — « séries variables : remplacer le titre de colonne par "#" » ;
+    // « séries identiques : le titre de la colonne doit être "Nb de séries" (si tu peux raccourcir c'est ok) ».
+    seriesNumberColumn: "#",
+    seriesCountColumn: "Nb séries",
     rowTarget: "Série {n}, {field}",
     rowPause: "Série {n}, pause",
     rowInterval: "Série {n}, intervalle",
@@ -141,6 +170,8 @@ export const executionParameters = {
       nextSpoken: "Suivant",
       close: "Fermer",
       // Mise à jour consolidée des écrans Formats du 04/11/2026 (§4.5, §6 quater) : unité de l'objectif.
+      // Figma 14479:25882 (« Cadre — Distance ») : libellé du cadre des unités de distance dans la liste des unités.
+      distance: "Distance",
       repetitions: "Répétitions",
       duration: "Durée",
       unitSpoken: "Unité de l’objectif : {unit}, toucher pour changer",
@@ -173,7 +204,7 @@ export const executionParameters = {
     // Recette du 20/10 (RC-16) : pendant le réglage du nombre de phases, le chevron du tableau est
     // visible mais indisponible ; l’indice est annoncé par le réglage ajustable.
     phasesTableToggleUnavailableHint: "Tableau des phases : chevron indisponible pendant le réglage",
-    phaseColumns: { label: "Libellé", duration: "Durée" },
+    phaseColumns: { phase: "Phase", label: "Libellé", duration: "Durée" },
     phaseDefault: "Phase {n}",
     phaseRow: "Phase {n}",
     phaseLabel: "Phase {n}, libellé",
@@ -203,6 +234,16 @@ export const executionParameters = {
     // Changement de côté s’intitule « De chaque côté », sur une ligne (même texte pour le nom
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "De chaque côté",
+    // Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : groupe repliable de l'exercice libre déplié.
+    // Recette iPhone du 10/12/2026 (Hermann : « Quand l'exercice est bilatéral et avec une cadence de 10", le texte rogne sur le titre
+    // "Paramètres avancés" : Remplacer "Paramètres avancés" par "Autres paramètres" ; Remplacer le texte "De chaque côté" par "Chaque
+    // côté" »). [« Paramètres avancés » — remplacé.]
+    advancedParameters: "Autres paramètres",
+    // Résumé du groupe replié (« Chaque côté · cadence 10″ »). [« De chaque côté » — remplacé le 10/12/2026 ; ligne inchangée.]
+    advancedSummarySides: "Chaque côté",
+    addSeries: "+ Ajouter une série",
+    showAdvancedParameters: "Afficher les autres paramètres",
+    hideAdvancedParameters: "Masquer les autres paramètres",
     sideModeChoices: { WITH: "Avec", WITHOUT: "Sans" },
     // PRE-5 story 2.5 (FR-17, D-431) ; recette du 19/10 (RC-6) : plus de ligne « Enchainement » ;
     // l’option Avec porte la notation et ouvre le menu des deux notations, nommé « Enchainement » ;
@@ -219,9 +260,12 @@ export const executionParameters = {
     sideOrders: { BY_SIDE: "Chaque série d’un côté, puis chaque série de l’autre", BY_SERIES: "Les deux côtés à chaque série" },
     sideOrderSubtitles: { BY_SIDE: "DD… → GG…", BY_SERIES: "DG → DG → …" },
     sideRecovery: "Pause entre les côtés",
+    // Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause entre les séries" sous Autres paramètres »).
+    seriesPause: "Pause entre les séries",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
-    recovery: "Récupération",
+    // Hermann, 11/12/2026 (D-634 (2), vocabulaire) : « Récupération après l’exercice », exercice libre et tous les formats. [« Récupération » — remplacé.]
+    recovery: "Récupération après l’exercice",
     // PRE-9 (même ordre) : indice VoiceOver d’une valeur reprise d’un défaut du Profil, rendue sur fond
     // orange jusqu’au premier ✓ de l’Exercice (rendu choisi sans maquette).
     profileDefaultHint: "Valeur par défaut du Profil, à confirmer par ✓.",
@@ -295,7 +339,6 @@ export const executionParameters = {
     names: { AMRAP: "AMRAP", FOR_TIME: "For time", EMOM: "EMOM", DEATH_BY: "Death by" },
     role: "Rôle",
     roles: { BUY_IN: "Buy-in", TOUR: "Tour", BUY_OUT: "Buy-out" },
-    lastTourHint: "Dernier exercice de la boucle : passez d’abord un autre exercice en Tour.",
     incrementPerRound: "Incrément par tour",
     incrementPerInterval: "Incrément par intervalle",
     // Recette iPhone du 07/11/2026 (Figma « Death by — Modale exercice, standard » `8598:31210` et « …, dans chaque intervalle » `11373:20396` ; référence Formats §12 et §14) : valeur du champ Séries d'un Death by autonome.

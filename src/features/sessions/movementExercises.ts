@@ -1,4 +1,4 @@
-import { createEmptyExecutionParameters, createFreeExerciseParameters, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
+import { createEmptyExecutionParameters, createFreeExerciseParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { repriseExecutionParameters, type Movement } from "@/domain/activities/Movement";
 import { DEFAULT_CIRCUIT_NATURE } from "@/domain/sessions/circuit";
 import { settleCircuitMembership } from "@/domain/sessions/circuitMembership";
@@ -11,6 +11,7 @@ import {
   type SessionDraftExercise,
 } from "@/domain/sessions/SessionDraft";
 import { circuitRoleOf } from "@/domain/sessions/formats";
+import type { FormatModelKey } from "@/domain/sessions/formatModels";
 import { structureCircuits } from "@/domain/sessions/structure";
 import { insertIntoRichLayout, resolveRichLayout } from "@/features/sessions/compositionLayout";
 import { formatOccurrenceSummary, isIncompleteSummary } from "@/features/sessions/compositionPresentation";
@@ -103,6 +104,23 @@ export function takeMovementsHandedToFormat(): { readonly movements: readonly Mo
 }
 
 /**
+ * D-645 (ex-D-628, réponse de Hermann du 03/12/2026 : « Poser et définir un format sans quitter la composition ») : Format choisi dans la
+ * modale de création, remis à la Composition qui le pose déplié — même canal que les Mouvements remis (module, repris une seule fois).
+ */
+let formatForComposition: FormatModelKey | null = null;
+
+export function handFormatToComposition(model: FormatModelKey): void {
+  formatForComposition = model;
+}
+
+/** Reprend (une seule fois) le Format remis à la Composition ; `null` : aucun. */
+export function takeFormatHandedToComposition(): FormatModelKey | null {
+  const taken = formatForComposition;
+  formatForComposition = null;
+  return taken;
+}
+
+/**
  * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : page « Exercice libre » de la création — Récupération proposée par
  * défaut (30″). Appliquée au seul exercice créé par cette page.
  */
@@ -111,8 +129,9 @@ export const FREE_EXERCISE_RECOVERY_SECONDS = 30;
 /** Exercice libre réglé sur sa page de création : mouvement, paramètres validés (✓) et Récupération. */
 export type FreeExerciseHandoff = {
   readonly movement: Movement;
-  readonly parameters: ExecutionParameters;
-  readonly recoverySeconds: number;
+  readonly parameters: ExecutionParametersInput;
+  /** `null` (recette du 04/12/2026, remarque m) : aucune Récupération — trait, non bloquant. */
+  readonly recoverySeconds: number | null;
 };
 
 let handedFreeExercise: FreeExerciseHandoff | null = null;
@@ -193,7 +212,8 @@ export function exerciseOfMovement(movement: Movement, id: string, defaults: Mov
  */
 export function exerciseOfFreePage(handoff: FreeExerciseHandoff, id: string, defaults: MovementExerciseDefaults): SessionDraftExercise {
   const created = withProfileDefaultsValidated(exerciseOfMovement(handoff.movement, id, defaults, true));
-  return { ...withExerciseRecovery(created, handoff.recoverySeconds), executionParameters: handoff.parameters, sideMode: handoff.parameters.sideMode };
+  const recovered = handoff.recoverySeconds === null ? { ...created, postActivityRecoverySeconds: null } : withExerciseRecovery(created, handoff.recoverySeconds);
+  return { ...recovered, executionParameters: handoff.parameters, sideMode: handoff.parameters.sideMode ?? recovered.sideMode };
 }
 
 /**

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Alert, Animated, BackHandler, Keyboard, Platform, ScrollView, StyleSheet, Text, type AlertButton } from "react-native";
 
+import { FREE_EXERCISE_HEADER } from "@/features/sessions/FormatsWindow";
 import {
   allFailureParameters,
   durationParameters,
@@ -665,14 +666,13 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
    * 5931901286) : la couleur affichée est DÉRIVÉE, en lecture seule, de
    * l'Étiquette associée au brouillon — jamais une écriture de `draft.color`.
    */
-  it("shows the Session colour swatch using the persisted Label's colour when the draft carries a labelId", async () => {
+  // [Remplacé le 03/12/2026 — D-641, réponse de Hermann « Retire l'accès à l'étiquette pour l'instant » : plus de puce Étiquette dans la
+  // zone de contexte. Assertion d'origine : icône `composition-session-label-icon` teintée `#2E9B62` avec un `labelId`.]
+  it("shows no Label chip in the context zone, even when the draft carries a labelId (D-641, 03/12/2026)", async () => {
     renderScreenWithDraft([], { labelId: "label-sport" });
-
-    await waitFor(() => {
-      // PRE-6 story 7.2 (D-442) : icône d’étiquette teintée de la couleur de l’Étiquette, plus de pastille.
-      const swatch = screen.getByTestId("composition-session-label-icon");
-      expect(StyleSheet.flatten(swatch.props.style).tintColor).toBe("#2E9B62");
-    });
+    await act(async () => undefined);
+    expect(screen.queryByTestId("composition-session-label-icon")).toBeNull();
+    expect(screen.queryByTestId("composition-session-color-trigger")).toBeNull();
   });
 
   /**
@@ -681,21 +681,19 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
    * (`label-outline`), jamais la pastille remplie — aucun remplissage de
    * couleur.
    */
-  it("shows the outline label icon, with no colour fill, when the draft has no labelId (R7a)", () => {
+  // [Remplacé le 03/12/2026 — D-641 : plus de puce Étiquette. Assertion d'origine : icône au trait `composition-session-label-outline-icon`
+  // sans `labelId`.]
+  it("shows no Label outline icon without labelId (D-641, 03/12/2026)", () => {
     renderScreenWithDraft([], { labelId: null });
 
-    expect(screen.getByTestId("composition-session-label-outline-icon")).toBeTruthy();
+    expect(screen.queryByTestId("composition-session-label-outline-icon")).toBeNull();
     expect(screen.queryByTestId("composition-session-label-icon")).toBeNull();
   });
 
   it("never writes to draft.color when a Label is derived (no autonomous colour write)", async () => {
     renderScreenWithDraft([], { labelId: "label-sport" });
-
-    await waitFor(() => {
-      // PRE-6 story 7.2 (D-442) : icône d’étiquette teintée de la couleur de l’Étiquette, plus de pastille.
-      const swatch = screen.getByTestId("composition-session-label-icon");
-      expect(StyleSheet.flatten(swatch.props.style).tintColor).toBe("#2E9B62");
-    });
+    // [Attente de l'icône teintée `#2E9B62` retirée le 03/12/2026 — D-641 : plus de puce Étiquette.]
+    await act(async () => undefined);
 
     expect(screen.queryByLabelText(composition.colorPicker.label)).toBeNull();
   });
@@ -706,7 +704,16 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
    * dès la sélection (seul l'ENREGISTREMENT final de la Séance reste
    * conditionné à Continuer, hors périmètre de ce test).
    */
-  it("opens LabelPickerModal from the swatch and applies the selected Label to the draft", async () => {
+  // [Remplacé le 03/12/2026 — D-641, Hermann : « Retire l'accès à l'étiquette pour l'instant ». Test d'origine : la pastille ouvre
+  // `LabelPickerModal`, ✓ applique l'Étiquette (icône teintée `#2E9B62`). La modale reste couverte par ses propres tests.]
+  it("no longer gives access to LabelPickerModal from the Composition (D-641, 03/12/2026)", async () => {
+    renderScreenWithDraft([], { labelId: null });
+
+    expect(screen.queryByLabelText(composition.label.accessibilityLabel)).toBeNull();
+    expect(screen.queryByTestId("label-picker-backdrop")).toBeNull();
+  });
+
+  it.skip("[remplacé le 03/12/2026 — D-641] opens LabelPickerModal from the swatch and applies the selected Label to the draft", async () => {
     renderScreenWithDraft([], { labelId: null });
 
     fireEvent.press(screen.getByLabelText(composition.label.accessibilityLabel));
@@ -729,12 +736,12 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
   });
 
   /** R7a (CE-T03-16 L1609, §18 L1677) : le nom de l'Étiquette affectée apparaît à côté de la pastille. */
-  it("shows the assigned Label's name next to the colour swatch, and shows no name without a Label", async () => {
+  // [Remplacé le 03/12/2026 — D-641 : le nom de l'Étiquette n'est plus affiché dans la zone de contexte. Assertion d'origine : « Sport »
+  // à côté de la pastille.]
+  it("shows no Label name in the context zone, with or without a Label (D-641, 03/12/2026)", async () => {
     renderScreenWithDraft([], { labelId: "label-sport" });
-
-    await waitFor(() =>
-      expect(screen.getByTestId("composition-session-label-name").props.children).toBe("Sport"),
-    );
+    await act(async () => undefined);
+    expect(screen.queryByTestId("composition-session-label-name")).toBeNull();
 
     renderScreenWithDraft([], { labelId: null });
 
@@ -800,7 +807,7 @@ describe("CompositionScreen — ligne Exercice (T01-S08)", () => {
     // Hermann, 08/11/2026 au soir : « change uniquement le liseré de la carte d'exercice lorsqu'elle est hors circuit (directement dans la séance, pas dans un circuit ni un cycle). Épaisseur : 0,75 pt (au lieu de 0,5 pt). » ; « Le liseré de la carte d'exercice dans un circuit reste à 0,5 pt. » [0,5 — remplacé pour la carte directement dans la Séance.]
     expect(exerciseCardStyle.borderWidth).toBe(0.75);
     expect(exerciseCardStyle.borderRadius).toBe(12);
-    expect(exerciseCardStyle.backgroundColor).toBe(colors.background);
+    expect(exerciseCardStyle.backgroundColor).toBe(FREE_EXERCISE_HEADER); // [Blanc (`colors.background`, D-511) — remplacé le 03/12/2026 : Hermann, « la couleur de fond de la carte et du déroulé est a aligner avec le format » puis brun-taupe : en-tête de la carte d'exercice `FREE_EXERCISE_HEADER`.]
     expect(StyleSheet.flatten(screen.getByTestId("composition-activity-main-card").props.style)).toMatchObject({ top: -0.75, left: -0.75, right: -0.75 });
     expect(within(screen.getByTestId("composition-exercise-media")).getByTestId("composition-exercise-media-icon").props.source).toEqual(black);
   });
@@ -812,7 +819,7 @@ describe("CompositionScreen — ligne Exercice (T01-S08)", () => {
     const exerciseCardStyle = StyleSheet.flatten(screen.getByTestId("composition-exercise-row-ex-1").props.style);
     expect(exerciseCardStyle.borderWidth).toBe(0.5);
     expect(exerciseCardStyle.borderRadius).toBe(12);
-    expect(exerciseCardStyle.backgroundColor).toBe(colors.background);
+    expect(exerciseCardStyle.backgroundColor).toBe(FREE_EXERCISE_HEADER); // [Blanc (`colors.background`, D-511) — remplacé le 03/12/2026 : Hermann, « la couleur de fond de la carte et du déroulé est a aligner avec le format » puis brun-taupe : en-tête de la carte d'exercice `FREE_EXERCISE_HEADER`.]
     expect(within(screen.getByTestId("composition-exercise-media")).getByTestId("composition-exercise-media-icon").props.source).toEqual(grey);
     // L'état soulevé garde son contour de 1.
     fireEvent(screen.getByTestId("composition-exercise-row-ex-1"), "longPress");
@@ -1064,26 +1071,26 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
   });
 
   // PRE-6 story 2.1 (Figma `8328:28611`) : puce Étiquette puis durée de séance sur une ligne de 32.
-  it("PRE6-2.1 — puce Étiquette (26, rayon 13, fond blanc 35 %, icône 18, « Étiquette » 13 primaire, cible 44) et durée de séance « 0″ » (Inter 14 tertiaire)", () => {
+  // [Remplacé le 03/12/2026 — D-641 (Hermann : « Retire l'accès à l'étiquette pour l'instant ») : la puce Étiquette (26, rayon 13, fond
+  // blanc 35 %, icône 18, « Étiquette » 13 primaire, cible 44) laisse sa place au contrôle segmenté Liste | Déroulé (146 de large).]
+  it("PRE6-2.1, révisé D-641 — contrôle Liste | Déroulé (160 × 38) à la place de la puce Étiquette, et durée de séance « 0″ »", () => {
     renderScreen();
 
-    const chip = screen.getByLabelText(composition.label.accessibilityLabel);
-    const chipStyle = StyleSheet.flatten(chip.props.style);
-    expect(chipStyle).toMatchObject({ height: 26, borderRadius: 13, backgroundColor: "rgba(255, 255, 255, 0.35)" });
-    expect(chipStyle.height + chip.props.hitSlop.top + chip.props.hitSlop.bottom).toBe(44);
-    expect(StyleSheet.flatten(within(chip).getByTestId("composition-session-label-outline-icon").props.style)).toMatchObject({
-      width: 18,
-      height: 18,
-    });
-    const chipLabel = within(chip).getByText(composition.label.placeholder);
-    expect(StyleSheet.flatten(chipLabel.props.style)).toMatchObject({ fontSize: 13, color: colors.primary });
+    expect(screen.queryByLabelText(composition.label.accessibilityLabel)).toBeNull();
+    // [Cadre `composition-view-control-frame` de 146 et option `-LIST` sélectionnée — remplacés le 03/12/2026 (Hermann : « aligne le
+    // contrôle sur le Figma », 13733:24539) : contrôle de 146 × 30, « Liste » à gauche, état liste condensée.]
+    // [146 × 30 — remplacé le 03/12/2026 (D-621, précision « taille ») : hauteur des boutons ronds (`dimensions.backAction.visualCircle`), 160 × 38.]
+    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control").props.style)).toMatchObject({ width: 160, height: 38 });
+    // [`accessibilityState: { checked: false }` de l’interrupteur unique — remplacé le 03/12/2026 (D-630) : option « Liste » sélectionnée.]
+    expect(screen.getByTestId("composition-view-control-list").props.accessibilityState).toMatchObject({ selected: true });
 
     const duration = screen.getByTestId("composition-session-duration");
     // Story 7.8 (D-443) : séance vide → « 0 s ».
     expect(duration.props.children).toBe("0″");
     // [Durée en tertiaire (TEXT_TERTIARY) — remplacé le 26/11/2026 : recette iPhone (Hermann, confirmé) « la durée totale est
     // alignée à droite, en texte noir ».]
-    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 14, fontWeight: "400", color: colors.textPrimary });
+    // Audit Figma du 07/12/2026 (13531:24258) : durée totale en Inter Bold 18. [Avant : `fontSize: 14, fontWeight: "400"` — remplacé.]
+    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 18, fontWeight: "700", color: colors.textPrimary });
     // Revue 5.1b : la bande de 32 est une boîte de 44 (cibles contenues) aux marges verticales de −6 :
     // encombrement 32 inchangé.
     const infoRow = StyleSheet.flatten(screen.getByTestId("composition-info-row").props.style);
@@ -1191,7 +1198,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     renderScreenWithDraft([anActivity("circuit-member", "IN_TOUR")]);
 
     const digit = screen.getByTestId("composition-circuit-header-counter-value");
-    expect(StyleSheet.flatten(digit.props.style)).toMatchObject({ fontSize: 15, color: colors.primary });
+    // [Nombre bleu 15 — remplacé le 03/12/2026 : D-638 (ex-D-618 de la branche docs), chiffre en Inter Bold 18.]
+    expect(StyleSheet.flatten(digit.props.style)).toMatchObject({ fontSize: 18, fontWeight: "700", color: colors.primary });
     expect(StyleSheet.flatten(screen.getByTestId("composition-circuit-header-counter").props.style)).toMatchObject({
       minWidth: 44,
       minHeight: 44,
@@ -1220,8 +1228,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
       { ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45), structuralPosition: "IN_TOUR" },
     ]);
 
-    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("≈ 45″");
-    expect(screen.getByTestId("composition-session-duration").props.children).toBe("≈ 45″");
+    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("45″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 45″".]
+    expect(screen.getByTestId("composition-session-duration").props.children).toBe("45″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 45″".]
   });
 
   it("REWORK13 (R13-02) — confirming Compte à rebours initial or Fin de séance updates only their own card, never the session duration", () => {
@@ -1230,7 +1238,7 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     ]);
 
     const sessionBefore = screen.getByTestId("composition-session-duration").props.children;
-    expect(sessionBefore).toBe("≈ 45″");
+    expect(sessionBefore).toBe("45″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 45″".]
 
     // Compte à rebours initial : ouvre, change, confirme.
     fireEvent.press(screen.getByLabelText(composition.countdown.label));
@@ -1257,7 +1265,7 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     ]);
 
     // 45 + 30 = 75 s → « ≈ 1 min 15 s ».
-    expect(screen.getByTestId("composition-session-duration").props.children).toBe("≈ 1′15″");
+    expect(screen.getByTestId("composition-session-duration").props.children).toBe("1′15″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′15″".]
   });
 
   // PRE-6 story 2.1 (Figma `8328:28636`) : borne = repère, libellé, pastille de valeur à droite
@@ -2593,9 +2601,14 @@ describe("CompositionScreen — gestes d'une carte Activité (T02-S01, AC-02/AC-
 
     fireEvent.press(screen.getByTestId("composition-exercise-row-ex-2"));
     await act(async () => undefined);
-    expect(screen.getByTestId("execution-sheet")).toBeTruthy();
+    // [Remplacé le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste (avant :
+    // feuille `execution-sheet`, fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
+    expect(screen.getByTestId("composition-inline-parameters-ex-2", { includeHiddenElements: true })).toBeTruthy();
+    // [03/12/2026 — D-644 (ex-D-627) : contenu complet de la feuille déplié dans la carte, sans Modal.]
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-modal")).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    fireEvent.press(screen.getByTestId("composition-exercise-row-ex-2"));
     await act(async () => undefined);
     fireEvent.press(screen.getByTestId("composition-exercise-media-button-ex-2"));
     expect(mockPush).toHaveBeenCalledWith({
@@ -3097,9 +3110,10 @@ describe("CompositionScreen — actions glissées Dupliquer/Supprimer (T02-S01, 
     fireSwipeLeft("ex-1");
     fireEvent.press(screen.getByTestId("composition-activity-duplicate-ex-1"));
 
-    // PRE-6 (story 2.3, D-124, ch13) : la copie est nommée « Gainage (copie) ».
-    expect(screen.getAllByText("Gainage")).toHaveLength(1);
-    expect(screen.getByText("Gainage (copie)")).toBeTruthy();
+    // PRE-6 (story 2.3, D-124, ch13) : la copie est nommée « Gainage (copie) ». [Remplacé le 09/12/2026 (recette iPhone, Hermann :
+    // « il faut retirer l'information "(copie N)" dans le titre de l'exercice ») : même titre que la source.]
+    expect(screen.getAllByText("Gainage")).toHaveLength(2);
+    expect(screen.queryByText("Gainage (copie)")).toBeNull();
     expect(
       testIdOrder(screen.toJSON(), [
         "composition-exercise-row-ex-1",
@@ -3408,7 +3422,9 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
 
     expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("10 rép.");
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
-    expect(within(screen.getByTestId("composition-exercise-row-ex-1")).queryByText(/≈|≥/u)).toBeNull();
+    // [« Aucune durée estimée (≈) sur la carte » — remplacé le 03/12/2026 par D-643 corrigée (Hermann : « contenu des cartes […]
+    // compris » ; Figma 13531:24258, « ≈ 2’30’’ » à droite du nom) : la durée estimée est affichée à droite du nom.]
+    expect(screen.getByTestId("composition-exercise-duration")).toBeTruthy();
     // D-582 (29/11/2026) : carte de 56. [72 — remplacé le 29/11/2026.]
     expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
   });
@@ -3473,9 +3489,11 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
     fireEvent.press(recovery);
     await act(async () => undefined);
     expect(screen.queryByTestId("duration-wheel-title")).toBeNull();
-    expect(screen.getByTestId("execution-sheet")).toBeTruthy();
+    // [Remplacé le 03/12/2026 — D-642 (« Oui, dépliage en place ») : l'appui de la carte la déplie en place (avant : feuille
+    // `execution-sheet`, fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
+    expect(screen.getByTestId("composition-inline-parameters-ex-1", { includeHiddenElements: true })).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    fireEvent.press(recovery);
     await act(async () => undefined);
 
     // Appui long sur la ligne 3 : la carte est saisie (état soulevé) ; aucune bulle « Retirer ».
@@ -3781,24 +3799,24 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
     ]);
 
     // Hors Tour : `600 + 600` comptés une seule fois, plus le Circuit `60 × 1`.
-    expect(sessionDuration()).toBe("≈ 21′00″");
+    expect(sessionDuration()).toBe("21′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 21′00″".]
 
     setCircuitCountWithStepper(3);
 
     // Seule la zone `IN_TOUR` est développée : `1 200 + 60 × 3 = 23 min`.
-    expect(sessionDuration()).toBe("≈ 23′00″");
+    expect(sessionDuration()).toBe("23′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 23′00″".]
     // PRE-9 B.1a (D-451, complément du 28/10, remplace la clause de D-443) : durée du Circuit seul.
-    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("≈ 3′00″");
+    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
   });
 
   it("recomputes immediately after a DUPLICATION", () => {
     renderScreenWithDraft([anActivity("core", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60) })]);
-    expect(sessionDuration()).toBe("≈ 1′00″");
+    expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
 
     fireSwipeLeft("core");
     fireEvent.press(screen.getByTestId("composition-activity-duplicate-core"));
 
-    expect(sessionDuration()).toBe("≈ 2′00″");
+    expect(sessionDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
   });
 
   it("recomputes immediately after a DELETION (story 7.5 : once the animated deletion is written)", () => {
@@ -3808,13 +3826,13 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
         anActivity("core-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60) }),
         anActivity("core-2", "IN_TOUR", { name: "Squats", executionParameters: durationParameters(60) }),
       ]);
-      expect(sessionDuration()).toBe("≈ 2′00″");
+      expect(sessionDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
 
       fireSwipeLeft("core-1");
       fireEvent.press(screen.getByTestId("composition-activity-delete-core-1"));
 
       finishDeletionAnimation();
-      expect(sessionDuration()).toBe("≈ 1′00″");
+      expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
     } finally {
       restoreTiming();
     }
@@ -3826,7 +3844,7 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
       { tourRepeatCount: 3 },
     );
     // Dans le Circuit à 3 tours : 60 × 3.
-    expect(sessionDuration()).toBe("≈ 3′00″");
+    expect(sessionDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
 
     // Structure Tour `230–400` ; liste `IN_TOUR` à `y = 20` DANS cette
     // structure (donc `250` en absolu) ; carte `250–310`, centre `280`.
@@ -3841,7 +3859,7 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
     fireEvent(container(), "touchEnd", { nativeEvent: { pageX: 200, pageY: 100 } });
 
     // Sortie du Circuit : l'occurrence ne compte plus qu'une fois.
-    expect(sessionDuration()).toBe("≈ 1′00″");
+    expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
   });
 });
 
@@ -3968,31 +3986,33 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
 
   it("each step updates N, the Circuit and session durations, without any message; the unit agrees", () => {
     renderScreenWithDraft(oneActivity);
-    expect(circuitDuration()).toBe("≈ 1′00″");
-    expect(sessionDuration()).toBe("≈ 1′00″");
+    expect(circuitDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
+    expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
 
     setCircuitCountWithStepper(3);
 
     expect(counterValue()).toBe(3);
     expect(unitText()).toBe("tours");
-    expect(sessionDuration()).toBe("≈ 3′00″");
-    expect(circuitDuration()).toBe("≈ 3′00″");
+    expect(sessionDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
+    expect(circuitDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
     // Sans message : aucun dialogue de confirmation.
     expect(screen.queryByText("Confirmer")).toBeNull();
 
     const minus = screen.getByTestId("composition-circuit-header-counter-stepper-decrement");
     fireEvent(minus, "pressIn");
     fireEvent(minus, "pressOut");
-    expect(sessionDuration()).toBe("≈ 2′00″");
+    expect(sessionDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
   });
 
-  it("story 7.8 — the session duration is rounded to the nearest 15″, prefixed « ≈ » (replaces the story 7.3 minute rounding)", () => {
-    // 2 × 95 s = 190 s → 195 s (190 / 15 = 12,67 → 13 tranches) : « ≈ 3 min 15 s ».
+  // D-647 (07/12/2026) : valeur exacte, sans arrondi ni « ≈ » pour une durée exacte. [Titre d'avant : « story 7.8 — the session duration is
+  // rounded to the nearest 15″, prefixed « ≈ » (replaces the story 7.3 minute rounding) » — remplacé.]
+  it("D-647 — the session duration is the exact value (no 15″ rounding), without « ≈ » when exact", () => {
+    // 2 × 95 s = 190 s : « 3′10″ ».
     renderScreenWithDraft(
       [anActivity("ex-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(95), postActivityRecoverySeconds: 0 })],
       { tourRepeatCount: 2 },
     );
-    expect(sessionDuration()).toBe("≈ 3′15″");
+    expect(sessionDuration()).toBe("3′10″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′15″".]
   });
 
   it("Series 4 → 3 → 4 goes through setCircuitCount: the 4th row goes to the reserve, then is restored (original rows)", () => {
@@ -4009,19 +4029,19 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
       ],
       { tourRepeatCount: 4, circuitNature: "SERIES" },
     );
-    expect(sessionDuration()).toBe("≈ 10′00″");
+    expect(sessionDuration()).toBe("10′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 10′00″".]
 
     openCircuitStepper();
     const minus = screen.getByTestId("composition-circuit-header-counter-stepper-decrement");
     fireEvent(minus, "pressIn");
     fireEvent(minus, "pressOut");
-    expect(sessionDuration()).toBe("≈ 6′00″");
+    expect(sessionDuration()).toBe("6′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 6′00″".]
     expect(unitText()).toBe("tours");
 
     const plus = screen.getByTestId("composition-circuit-header-counter-stepper-increment");
     fireEvent(plus, "pressIn");
     fireEvent(plus, "pressOut");
-    expect(sessionDuration()).toBe("≈ 10′00″");
+    expect(sessionDuration()).toBe("10′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 10′00″".]
   });
 
   // PRE-9 B.1a (RM-027, RC-4 de la story 3.1, comme avant D-442) : le stepper révélé se referme par
@@ -4070,7 +4090,7 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
 
     stepCircuitCounter("increment");
     expect(counter().props.accessibilityValue).toMatchObject({ now: 4, text: "4 tours" });
-    expect(sessionDuration()).toBe("≈ 4′00″");
+    expect(sessionDuration()).toBe("4′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 4′00″".]
 
     stepCircuitCounter("decrement", 3);
     expect(counter().props.accessibilityValue).toMatchObject({ now: 1, text: "1 tour" });
@@ -4115,7 +4135,7 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
       { tourRepeatCount: 5 },
     );
     // 600 (une fois) + 60 × 5 = 900 s.
-    expect(sessionDuration()).toBe("≈ 15′00″");
+    expect(sessionDuration()).toBe("15′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 15′00″".]
   });
 
   it("PRE-6 (story 1.3) — a Series Circuit's contribution follows the passes of the draft's nature (session duration, story 7.8)", () => {
@@ -4125,7 +4145,7 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
       [anActivity("ex-1", "IN_TOUR", { name: "Squats", executionParameters: durationParameters(60, 3, 30) })],
       { tourRepeatCount: 2, circuitNature: "SERIES" },
     );
-    expect(sessionDuration()).toBe("≈ 3′00″");
+    expect(sessionDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
   });
 });
 
@@ -4172,7 +4192,7 @@ describe("CompositionScreen — repli du Circuit (PRE-9 B.1a, ARB-12)", () => {
   it("the Circuit is expanded when the screen opens: chevron up, cards shown, no names line", () => {
     renderWithProbe(exercises, { tourRepeatCount: 3 });
     expect(isExpanded()).toBe(true);
-    expect(screen.getByTestId(COLLAPSE).props.accessibilityLabel).toBe("Circuit, ≈ 6 minutes");
+    expect(screen.getByTestId(COLLAPSE).props.accessibilityLabel).toBe("Circuit, 6 minutes"); // D-647 (07/12/2026, valeur exacte). [Avant : "Circuit, ≈ 6 minutes".]
     expect(screen.getByTestId("composition-zone-in-tour")).toBeTruthy();
     expect(screen.getByTestId("composition-activity-squat")).toBeTruthy();
     expect(screen.queryByTestId("composition-circuit-header-names", hidden)).toBeNull();
@@ -4193,7 +4213,7 @@ describe("CompositionScreen — repli du Circuit (PRE-9 B.1a, ARB-12)", () => {
     expect(screen.queryByTestId("composition-activity-pompes", hidden)).toBeNull();
     // Hors du Circuit, rien ne change ; la durée et le compteur restent sur la ligne d'en-tête.
     expect(screen.getByTestId("composition-activity-warmup")).toBeTruthy();
-    expect(screen.getByTestId("composition-circuit-header-duration", hidden).props.children).toBe("≈ 6′00″");
+    expect(screen.getByTestId("composition-circuit-header-duration", hidden).props.children).toBe("6′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 6′00″".]
     expect(screen.getByTestId("composition-circuit-header-counter-value").props.children).toBe(3);
     // Recette du 29/10 : l'en-tête replié n'a plus de hauteur imposée (68 = Circuit replié entier).
     expect(StyleSheet.flatten(screen.getByTestId("composition-circuit-header").props.style).minHeight).toBe(CIRCUIT_HEADER_HEIGHT);
@@ -4551,7 +4571,8 @@ describe("CompositionScreen — recette 3 (T-49, EXT-R3-2 : zone de contexte)", 
     expect(within(band).getByLabelText(composition.name)).toBeTruthy();
     // UI-FAB-01 (D-558) : le « + » est le bouton flottant, hors de la bande.
     expect(screen.getByLabelText(strings.shared.floatingCreate.openCreateMenu)).toBeTruthy();
-    expect(screen.getByTestId("composition-session-color-trigger")).toBeTruthy();
+    // [`composition-session-color-trigger` — remplacé le 03/12/2026 (D-641) par le contrôle Liste | Déroulé.]
+    expect(screen.getByTestId("composition-view-control")).toBeTruthy();
     // D-353 (retour de Hermann) : aucun trait gris au-dessus de la zone de contexte.
     expect(screen.queryByTestId("screen-header-separator")).toBeNull();
   });
@@ -4578,13 +4599,15 @@ describe("CompositionScreen — PRE-4 Q53 (8) (Étiquette retirée encore affect
         </ActivityDefinitionServiceContext.Provider>
       </TestSafeAreaProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("composition-session-label-name").props.children).toBe("Sport"));
+    // [Attente du nom « Sport » sur la pilule — retirée le 03/12/2026 (D-641 : plus de puce Étiquette).]
+    await act(async () => undefined);
     expect(screen.queryByTestId("composition-retired-label-notice")).toBeNull();
     expect(screen.queryByText(/a été retirée|reste associée/)).toBeNull();
     expect(announce).not.toHaveBeenCalled();
     screen.unmount();
     renderScreenWithDraft([], { labelId: "label-sport" });
-    await waitFor(() => expect(screen.getByTestId("composition-session-label-name").props.children).toBe("Sport"));
+    // [Attente du nom « Sport » — retirée le 03/12/2026 (D-641).]
+    await act(async () => undefined);
     expect(screen.queryByTestId("composition-retired-label-notice")).toBeNull();
     announce.mockRestore();
   });
@@ -4738,10 +4761,10 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       { tourRepeatCount: 3, initialCountdownSeconds: 600, finalPhaseSeconds: 600 },
     );
     // 60 + 60 × 3 + 60 = 300 s → « ≈ 5 min » (story 7.8) ; Compte à rebours et Fin exclus.
-    expect(headerDuration()).toBe("≈ 5′00″");
+    expect(headerDuration()).toBe("5′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 5′00″".]
     // PRE-9 B.1a — D-451, complément du 28/10 (remplace la clause de D-443) : durée du Circuit
     // seul, 60 × 3 = 180 s.
-    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("≈ 3′00″");
+    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
   });
 
   it("PRE6-2.1 — une cible À l'échec : « ≥ … » dans l'en-tête", () => {
@@ -4808,8 +4831,9 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
   it("story 7.8 — the session duration's accessible name carries the rounded value and its sign (≈ / ≥)", () => {
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(734) }]);
     const duration = () => screen.getByTestId("composition-session-duration");
-    expect(duration().props.children).toBe("≈ 12′15″");
-    expect(duration().props.accessibilityLabel).toBe(`${composition.sessionDurationAccessibilityLabel} ≈ 12 minutes 15 secondes`);
+    expect(duration().props.children).toBe("12′14″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 12′15″".]
+    // D-647 (07/12/2026, valeur exacte). [Avant : « ≈ 12 minutes 15 secondes ».]
+    expect(duration().props.accessibilityLabel).toBe(`${composition.sessionDurationAccessibilityLabel} 12 minutes 14 secondes`);
 
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Pompes", executionParameters: allFailureParameters(3, 20) }]);
     expect(duration().props.children).toMatch(/^≥ /u);
@@ -4845,10 +4869,10 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
     // Séries : (60 + 30) × 2 = 180 s → « 3 min » ; en Tours, 540 s → « 9 min ».
     const exercises = [anActivity("ex-1", "IN_TOUR", { name: "Squats", executionParameters: durationParameters(60, 3, 30) })];
     renderScreenWithDraft(exercises, { tourRepeatCount: 2, circuitNature: "SERIES" });
-    expect(headerDuration()).toBe("≈ 3′00″");
+    expect(headerDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
 
     renderScreenWithDraft(exercises, { tourRepeatCount: 2, circuitNature: "TOURS" });
-    expect(headerDuration()).toBe("≈ 9′00″");
+    expect(headerDuration()).toBe("9′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 9′00″".]
   });
 
   it("PRE6-2.1 — une Récupération positive d'une occurrence du Circuit compte à chaque Tour", () => {
@@ -4857,13 +4881,13 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       [anActivity("ex-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60), postActivityRecoverySeconds: 30 })],
       { tourRepeatCount: 2 },
     );
-    expect(headerDuration()).toBe("≈ 3′00″");
+    expect(headerDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
 
     renderScreenWithDraft(
       [anActivity("ex-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60), postActivityRecoverySeconds: 0 })],
       { tourRepeatCount: 2 },
     );
-    expect(headerDuration()).toBe("≈ 2′00″");
+    expect(headerDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
   });
 
   // PRE-6 story 5.1 : la récupération est dans la carte ; la rangée sous la carte ne porte plus qu'un point.
@@ -4935,7 +4959,8 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
     expect(screen.getByTestId("carrier-duration-input")).toBeTruthy();
   });
 
-  it("PRE6-2.1, révisé 7.2 — la puce Étiquette ouvre LabelPickerModal ; avec une Étiquette, elle montre l’icône teintée et le nom", async () => {
+  // [Remplacé le 03/12/2026 — D-641 (Hermann : « Retire l'accès à l'étiquette pour l'instant ») : plus de puce Étiquette.]
+  it.skip("[remplacé le 03/12/2026 — D-641] PRE6-2.1, révisé 7.2 — la puce Étiquette ouvre LabelPickerModal ; avec une Étiquette, elle montre l’icône teintée et le nom", async () => {
     renderScreenWithDraft([], { labelId: null });
     fireEvent.press(screen.getByLabelText(composition.label.accessibilityLabel));
     expect(await screen.findByTestId("label-picker-tag-label-sport")).toBeTruthy();
@@ -4974,8 +4999,8 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       const link = StyleSheet.flatten(screen.getByTestId(`composition-rail-link-${id}`, hidden).props.style);
       const tail = StyleSheet.flatten(screen.getByTestId(`composition-rail-tail-${id}`, hidden).props.style);
       expect(link).toMatchObject({ position: "absolute", width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, backgroundColor: TEXT_TERTIARY });
-      expect((link.top as number) + (link.height as number)).toBe(OCCURRENCE_CARD_MEDIA.top);
-      expect(tail).toMatchObject({ width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0, backgroundColor: TEXT_TERTIARY });
+      expect((link.top as number) + (link.height as number)).toBe(0);
+      expect(tail).toMatchObject({ width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, top: OCCURRENCE_CARD_HEIGHT, bottom: 0, backgroundColor: TEXT_TERTIARY });
       expect(link.pointerEvents ?? screen.getByTestId(`composition-rail-link-${id}`, hidden).props.pointerEvents).toBe("none");
     }
     // Média à 4 du bord extérieur dans les deux variantes : contenu repéré sur le bord extérieur, le rail passe par son centre.
@@ -5174,15 +5199,15 @@ describe("CompositionScreen — organisation des occurrences et Circuit (PRE-6, 
       .mockReturnValueOnce("copy-2");
     renderWithProbe([anActivity("ex-1", "BEFORE_TOUR", { name: "Squat" })]);
     a11yAction("ex-1", "duplicate");
-    expect(screen.getByText("Squat (copie)")).toBeTruthy();
     a11yAction("ex-1", "duplicate");
-    // PRE-7 (R-3, Q3) : même nom (celui du Mouvement), suffixe porté par le numéro de copie.
+    // PRE-7 (R-3, Q3) : même nom (celui du Mouvement). [Suffixe porté par le numéro de copie — retiré le 09/12/2026 (recette
+    // iPhone) : aucune copie numérotée, même titre que la source.]
     expect(probe.draft!.exercises.map((exercise) => [exercise.name, exercise.copyNumber ?? null])).toEqual([
       ["Squat", null],
-      ["Squat", 2],
-      ["Squat", 1],
+      ["Squat", null],
+      ["Squat", null],
     ]);
-    expect(screen.getByText("Squat (copie 2)")).toBeTruthy();
+    expect(screen.getAllByText("Squat")).toHaveLength(3);
   });
 
   it("story 7.5 (D-442 amendée) — Supprimer une occurrence suivie d'un point qui deviendrait premier : appliqué, le point retiré", () => {
@@ -6547,8 +6572,10 @@ describe("CompositionScreen — mode placement et sous-brouillon (PRE-6 story 4.
       fireEvent.press(displayed("A"));
       await act(async () => undefined);
       expect(screen.queryByTestId("wheel-picker-overlay")).toBeNull();
-      expect(screen.getByTestId("execution-sheet")).toBeTruthy();
-      fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+      // [Remplacé le 03/12/2026 — D-642 (« Oui, dépliage en place ») : dépliage en place, sans écriture (avant : feuille
+      // `execution-sheet` fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
+      expect(screen.getByTestId("composition-inline-parameters-A", { includeHiddenElements: true })).toBeTruthy();
+      fireEvent.press(displayed("A"));
       await act(async () => undefined);
       expect(mockPush).not.toHaveBeenCalled();
       fireEvent(displayed("A"), "longPress");
@@ -8462,12 +8489,12 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
     it("vers le bas : le lien de B traverse la place libérée par A et se rétracte avec B ; retour à 1 au dépôt", () => {
       renderLaidOut();
       // D-511 (08/11/2026) : écart 8 + haut du média 4. [8 + 8 — remplacé.]
-      expect(linkHeight("composition-rail-link-B")).toBe(8 + OCCURRENCE_CARD_MEDIA.top);
+      expect(linkHeight("composition-rail-link-B")).toBe(8);
       lift("A");
       // A sort de la chaîne : B se relie au Compte à rebours, à travers la place de A (8 + 70).
       expect(screen.queryByTestId("composition-rail-link-A", hidden)).toBeNull();
       expect(screen.queryByTestId("composition-rail-tail-A", hidden)).toBeNull();
-      const restLength = 8 + 70 + 8 + OCCURRENCE_CARD_MEDIA.top;
+      const restLength = 8 + 70 + 8;
       expect(linkHeight("composition-rail-link-B")).toBe(restLength);
       moveTo("A", 100);
       settle();
@@ -8482,7 +8509,7 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
       expect(order()).toEqual(["B:BEFORE_TOUR", "A:BEFORE_TOUR", "X:IN_TOUR", "Z:AFTER_TOUR"]);
       // Story 7.6 : A glisse jusqu'à sa place (hors de la chaîne le temps du mouvement), puis la rejoint.
       settle();
-      expect(linkHeight("composition-rail-link-B")).toBe(8 + OCCURRENCE_CARD_MEDIA.top);
+      expect(linkHeight("composition-rail-link-B")).toBe(8);
       expect(scaleY("composition-rail-link-B")).toBe(1);
       expect(translateY("composition-rail-link-B")).toBe(0);
       expect(screen.getByTestId("composition-rail-link-A", hidden)).toBeTruthy();
@@ -8600,8 +8627,8 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
               group,
               top,
               bottom: top + CARD,
-              entry: top + MEDIA.top,
-              minLength: MEDIA.top,
+              entry: top,
+              minLength: 0,
               linkTestID: `composition-rail-link-${id}`,
               liftTestID: `composition-exercise-row-${id}`,
               shift: () => rowShift(id),
@@ -8720,10 +8747,10 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
         expect(hasLink(`composition-rail-link-${id}`)).toBe(false);
         expect(StyleSheet.flatten(screen.getByTestId(`composition-rail-own-top-${id}`, hidden).props.style)).toMatchObject({
           top: 0,
-          height: MEDIA.top,
+          height: 0,
         });
         expect(StyleSheet.flatten(screen.getByTestId(`composition-rail-tail-${id}`, hidden).props.style)).toMatchObject({
-          top: MEDIA.bottom,
+          top: CARD,
           bottom: 0,
         });
       }
@@ -9133,7 +9160,8 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
             expect(fading).toBeGreaterThan(0);
             // Fondu et glissement (chevauchés), rendus appliqués à la sortie de chaque `act`.
             frames(12);
-            frames(30);
+            // Règle générale des mouvements (06/12/2026) : fondu 600, glissement 500 (fin à 700 ms). [Avant : `frames(30)` — remplacé.]
+            frames(60);
             expect(order()).toEqual(["B:BEFORE_TOUR", "X:IN_TOUR"]);
             expect(pointsOf()).toEqual([]);
             expect(announce).toHaveBeenCalledWith(composition.stopPointsRemovedAnnouncement.singular);
@@ -9505,7 +9533,7 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
         fireLayout(screen.getByTestId("composition-zone-in-tour"), 60, 3 * 70 + 2 * CIRCUIT_GAP);
         ids.forEach((id, index) => fireLayout(container(id), index * CIRCUIT_PITCH, 70));
       };
-      const IN_CIRCUIT_REST = CIRCUIT_GAP + OCCURRENCE_CARD_MEDIA.top;
+      const IN_CIRCUIT_REST = CIRCUIT_GAP;
       /** Au repos : chaque carte reliée à la précédente (écart 9 + ancre 8), échelle 1, aucun décalage. */
       const expectRest = (ids: readonly string[]) => {
         expect(order()).toEqual(ids.map((id) => `${id}:IN_TOUR`));
@@ -9522,7 +9550,7 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
       };
       /** Haut visible du lien d'une carte = bas visible de la carte qui la précède (repère de la liste). */
       const expectJoined = (id: string, layoutTop: number, previous: { id: string; layoutTop: number }) => {
-        const top = layoutTop + OCCURRENCE_CARD_MEDIA.top + rowShift(id) - visible(`composition-rail-link-${id}`);
+        const top = layoutTop + rowShift(id) - visible(`composition-rail-link-${id}`);
         expect(top).toBeCloseTo(previous.layoutTop + 70 + rowShift(previous.id), 6);
       };
 
@@ -9615,17 +9643,17 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
       anActivity("a", "AFTER_TOUR", { name: "Fentes" }),
     ]);
     // D-511 (08/11/2026) : écart 8 + haut du média 4 ; dans le Circuit : écart 9 + 4. [8 + 8 et 9 + 8 — remplacés.]
-    expect(span("composition-rail-link-b").height).toBe(12);
-    expect(span("composition-rail-link-i").height).toBe(13);
-    expect(span("composition-rail-link-a").height).toBe(12);
+    expect(span("composition-rail-link-b").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
+    expect(span("composition-rail-link-i").height).toBe(9); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
+    expect(span("composition-rail-link-a").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
     // Recette du 29/10 : 8 + 14 + 4 (anneau centré sur la ligne d'en-tête de 18, au lieu de 15 sur 40).
     expect(span("composition-rail-link-circuit-header").height).toBe(26);
     // Contre-recette du 30/10 (obs-3) : marge basse sous la carte = bas du média → bas de la carte (4 depuis D-511).
     expect(span("composition-rail-link-circuit-end").height).toBe(10); // 08/11/2026 au soir : « Dernière carte → bas du cadre : 10 ».
     expect(span("composition-rail-link-end").height).toBe(15);
-    // La queue de chaque carte part du bas du média (`OCCURRENCE_CARD_MEDIA.bottom` : 52 depuis D-582, 68 auparavant) et descend jusqu'au bas du bloc.
+    // [La queue de chaque carte part du bas du média (`OCCURRENCE_CARD_MEDIA.bottom`) — remplacé le 03/12/2026 (Hermann : « le rail ne doit pas traverser la carte ») :] elle part du bord bas de la carte et descend jusqu'au bas du bloc.
     for (const id of ["b", "i", "a"]) {
-      expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0 });
+      expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: OCCURRENCE_CARD_HEIGHT, bottom: 0 });
     }
     // Circuit : écart 9 entre l'en-tête et les cartes, cartes du Circuit sur l'aplat du Circuit.
     expect(styleOf("composition-zone-in-tour")).toMatchObject({ gap: 9, marginHorizontal: 4 }); // 08/11/2026 au soir : cartes à 10 du cadre. [−4 — remplacé.]
@@ -9649,10 +9677,10 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     });
     // La queue de A s'arrête au bas de la carte ; le lien du point remonte l'écart (8) jusqu'à A ;
     // celui de B remonte l'écart jusqu'au bas de la rangée du point ; la queue du point la traverse.
-    expect(styleOf("composition-rail-tail-A")).toMatchObject({ top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0 });
+    expect(styleOf("composition-rail-tail-A")).toMatchObject({ top: OCCURRENCE_CARD_HEIGHT, bottom: 0 }); // [Bas du média — remplacé le 03/12/2026 : bord bas de la carte (Hermann : « le rail ne doit pas traverser la carte »).]
     expect(span("composition-rail-link-stop-p1")).toMatchObject({ top: -8, height: 8 });
     expect(styleOf("composition-rail-tail-stop-p1")).toMatchObject({ top: 0, bottom: 0 });
-    expect(span("composition-rail-link-B").height).toBe(12);
+    expect(span("composition-rail-link-B").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
     expect(screen.queryByTestId("composition-rail-dot-A", hidden)).toBeNull();
     // Cible tactile de la puce limitée à l'écart (4 ≤ 8) : elle ne chevauche aucune carte. Revue 5.3 :
     // boîte réelle de 30 (marges négatives de 4 : la rangée garde 22).
@@ -9671,7 +9699,7 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     expect(span("composition-rail-link-stop-pc")).toMatchObject({ top: -8, height: 8 });
     expect(styleOf("composition-rail-tail-stop-pc")).toMatchObject({ top: 0, bottom: 0, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75 });
     expect(styleOf("composition-rail-dot-stop-pc")).toMatchObject({ top: 11 - 3, left: OCCURRENCE_CARD_MEDIA.centerX - 3 });
-    expect(span("composition-rail-link-a").height).toBe(12);
+    expect(span("composition-rail-link-a").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
   });
 
   // D-511 (08/11/2026, écran `11789:21914`) : cartes à 4 (362 à x 20), Circuit toujours à 16. [Cartes à 8 — remplacé.]

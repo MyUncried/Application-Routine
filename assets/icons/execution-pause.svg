@@ -1,6 +1,6 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="92" height="92" viewBox="0 0 92 92" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="Mettre en pause">
-<rect width="72" height="72" transform="translate(10 8)" fill="white"/>
+<!-- Recette me-plein-ecran b) de Hermann (02/12/2026) : « le bouton pause à un cadre carré blanc » ; même correction que af-pause (03/12/2026, fond transparent). [Carré blanc — remplacé : retiré.] -->
 <g id="Vector" filter="url(#filter0_d_0_120)">
 <path d="M46 80C65.8823 80 82 63.8823 82 44C82 24.1177 65.8823 8 46 8C26.1177 8 10 24.1177 10 44C10 63.8823 26.1177 80 46 80Z" fill="#ED7314"/>
 <mask id="stroke0_0_120" fill="white">

@@ -26,10 +26,12 @@
 
 import type { CircuitRole } from "@/domain/sessions/formats/carriers";
 import { circuitAtMemberLimit, circuitAtMemberMinimum } from "@/domain/sessions/circuitMemberLimit";
-import { breaksFixedPassage, type LayoutContainerRef, type LayoutDestination, type LayoutItemRef } from "@/domain/sessions/layoutMoves";
+import { breaksFixedPassage, formatCrossing, type LayoutContainerRef, type LayoutDestination, type LayoutItemRef } from "@/domain/sessions/layoutMoves";
+import { mapCircuitMembers } from "@/domain/sessions/nestedFormats";
 import {
   mapStructure,
   structureCircuits,
+  structureExercises,
   type SessionStructure,
   type StructureCircuit,
   type StructureCycleMember,
@@ -80,7 +82,7 @@ function elementMember<E>(element: StructureElement<E> | StructureCycleMember<E>
     case "CIRCUIT":
       return {
         item: { kind: "CIRCUIT", id: element.circuit.id },
-        circuit: { ...element.circuit, exercises: element.circuit.exercises.map(idOf) },
+        circuit: mapCircuitMembers(element.circuit, idOf),
       };
     case "CYCLE":
       return { item: { kind: "CYCLE", id: element.cycle.id } };
@@ -133,6 +135,11 @@ export function layoutDropCandidates<E>(
    * `roleOf`, règle positionnelle d'origine.
    */
   roleOf?: (exercise: E, index: number) => CircuitRole,
+  /**
+   * D-631 (étape 4, Hermann, 04/12/2026) : la carte de format saisie (`source` Circuit) entre-t-elle dans le Circuit `circuitId` ?
+   * Règle générale du domaine (`nestedFormatEntry`, nature du format). Absent : aucun Circuit n'accueille un Circuit (D-451).
+   */
+  cardEnters?: (cardId: string, circuitId: string) => boolean,
 ): readonly LayoutDropTarget[] {
   const candidates: LayoutDropTarget[] = [];
   const bottom = (box: LayoutBox) => box.top + box.height;
@@ -173,13 +180,20 @@ export function layoutDropCandidates<E>(
       const firstPoint = points[0];
       const lastPoint = points[points.length - 1];
       const below = firstPoint ?? after;
+      // Lot 51 du 06/12/2026 (e4-deplacement, Hermann : « Le déplacement d'un format en première place est bloqué », vidéo : For time
+      // dernier de la séance, porté jusqu'au haut de la carte précédente, puis revenu à sa place) : la place que l'élément saisi quitte,
+      // en fin (ou en tête) d'une suite sans fin (ou tête) mesurée, a son ordonnée au milieu de ce qu'il occupait — comme entre deux
+      // éléments —, et non plus collée à son voisin : franchir le milieu du voisin suffit, au lieu de toute sa hauteur. Voisin carte d'exercice
+      // seulement : un voisin Circuit (ou Cycle) offre ses propres places à sa fin, inchangées.
+      const neighbour = kept[index - 1] ?? kept[index];
+      const left = sourceIndex === index && neighbour?.item.kind === "EXERCISE" && points.length === 0 ? boxes.get(layoutItemKey(members[sourceIndex]!.item)) : undefined;
       const lineY =
         before !== undefined && below !== undefined
           ? (bottom(before) + below.top) / 2
           : below !== undefined
-            ? (head ?? below.top - 2 * LAYOUT_DROP_EDGE_INSET)
+            ? (head ?? (left !== undefined ? (left.top - gap + below.top) / 2 : below.top - 2 * LAYOUT_DROP_EDGE_INSET))
             : before !== undefined
-              ? (end ?? bottom(before) + 2 * LAYOUT_DROP_EDGE_INSET)
+              ? (end ?? (left !== undefined ? (bottom(before) + bottom(left) + gap) / 2 : bottom(before) + 2 * LAYOUT_DROP_EDGE_INSET))
               : head;
       if (lineY !== null && lineY !== undefined) {
         // Insertion juste après le membre qui précède (avant les Points d'arrêt de ce rang, convention
@@ -204,7 +218,7 @@ export function layoutDropCandidates<E>(
   };
 
   const circuitCandidates = (circuit: StructureCircuit<string>) => {
-    if (source.kind !== "EXERCISE") return;
+    if (source.kind !== "EXERCISE" && !(source.kind === "CIRCUIT" && cardEnters !== undefined && cardEnters(source.id, circuit.id))) return;
     const header = boxes.get(layoutHeaderKey("CIRCUIT", circuit.id));
     const block = boxes.get(layoutItemKey({ kind: "CIRCUIT", id: circuit.id }));
     const head = header === undefined ? null : bottom(header) + LAYOUT_DROP_EDGE_INSET;
@@ -264,7 +278,14 @@ export function layoutDropCandidates<E>(
       }
     }
   }
-  const admitted = withoutFullCircuits(layout, source, idOf, candidates);
+  // D-649 (décision de Hermann du 07/12/2026, recette r0412-format-ouvert : « Ce déplacement ne marche pas bien : décision de ne plus
+  // autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers
+  // un autre format. ») : aucun emplacement dans une carte de format pour un exercice qui n'en est pas membre, aucun hors d'elle pour
+  // un de ses mouvements (`formatCrossing`, même règle que `moveLayoutItem`). Cartes entières inchangées.
+  // Point d'arrêt saisi (repère fictif, absent de la disposition) : non concerné.
+  const isExercise = source.kind === "EXERCISE" && structureExercises(layout).some((exercise) => idOf(exercise) === source.id);
+  const crossing = isExercise ? (candidate: LayoutDropTarget) => formatCrossing(layout, idOf, source.id, candidate.container) : () => false;
+  const admitted = withoutFullCircuits(layout, source, idOf, candidates).filter((candidate) => !crossing(candidate));
   if (singlePassage === undefined) return admitted;
   const fixed = new Set<string>();
   const byId = new Map<string, E>();
@@ -328,8 +349,10 @@ export function resolveLayoutDrop<E>(
   stopPoints: readonly LayoutDropStopPoint[] = [],
   singlePassage?: (exercise: E) => boolean,
   roleOf?: (exercise: E, index: number) => CircuitRole,
+  /** D-631 (étape 4) : voir `layoutDropCandidates`. */
+  cardEnters?: (cardId: string, circuitId: string) => boolean,
 ): LayoutDropTarget | null {
-  return nearestLayoutDrop(layoutDropCandidates(layout, source, boxes, idOf, gapOf, stopPoints, singlePassage, roleOf), pointerY);
+  return nearestLayoutDrop(layoutDropCandidates(layout, source, boxes, idOf, gapOf, stopPoints, singlePassage, roleOf, cardEnters), pointerY);
 }
 
 /** Emplacement le plus proche de `pointerY` parmi `candidates` (à égalité, le premier). */

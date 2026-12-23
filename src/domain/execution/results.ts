@@ -13,6 +13,8 @@
  *   sinon `Terminée`.
  */
 
+import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
+
 import type { FinishReason, Ms, StepResult } from "./kernel";
 
 export type BusinessStatus = "COMPLETED" | "PARTIAL" | "INTERRUPTED";
@@ -74,7 +76,7 @@ export function businessStatusOf(finish: FinishReason, occurrences: readonly Occ
 export type SeriesLine = {
   readonly series: number;
   readonly terminated: boolean;
-  readonly mode: "REPETITIONS" | "DURATION";
+  readonly mode: ExecutionMode;
   /** Répétitions faites, ou durée tenue (ms) ; `null` si non saisies. */
   readonly done: number | null;
   /** Objectif chiffré (répétitions, ou durée en ms) ; `null` sans objectif chiffré (À l'échec). */
@@ -101,13 +103,14 @@ function storedRepetitions(steps: readonly StepResult[]): number | undefined {
  */
 export function roundMovementOf(
   occurrence: OccurrenceResult,
-  leafOf: (key: string) => { readonly mode?: "REPETITIONS" | "DURATION"; readonly target?: { readonly kind: string; readonly value?: number } } | undefined,
+  leafOf: (key: string) => LeafModeAndTarget | undefined,
   partials: ReadonlyMap<string, number>,
 ): { readonly repetitions: number | null; readonly activeMs: Ms } {
   let repetitions: number | null = null;
   for (const step of occurrence.series) {
     const leaf = leafOf(step.key);
-    if (leaf?.mode === "DURATION") continue;
+    // Lot 1 Distance : une série en Distance n'est pas un nombre de répétitions.
+    if (leaf?.mode === "DURATION" || leaf?.mode === "DISTANCE") continue;
     const target = leaf?.target?.kind === "NUMBER" && typeof leaf.target.value === "number" ? leaf.target.value : null;
     // Arbitrage de Hermann du 28/11/2026 : les répétitions faites enregistrées priment ; à défaut, calcul d'origine (séances antérieures).
     const done = typeof step.repetitionsDone === "number" ? step.repetitionsDone : partials.has(step.key) ? partials.get(step.key)! : step.completion === "COMPLETED" ? target : null;
@@ -116,9 +119,12 @@ export function roundMovementOf(
   return { repetitions, activeMs: occurrence.activeMs };
 }
 
+/** Mode et Cible d'une étape (`LeafSpec`). */
+type LeafModeAndTarget = { readonly mode?: ExecutionMode; readonly target?: { readonly kind: string; readonly value?: number } };
+
 export function seriesLines(
   occurrence: OccurrenceResult,
-  leafOf: (key: string) => { readonly mode?: "REPETITIONS" | "DURATION"; readonly target?: { readonly kind: string; readonly value?: number } } | undefined,
+  leafOf: (key: string) => LeafModeAndTarget | undefined,
   partials: ReadonlyMap<string, number>,
 ): readonly SeriesLine[] {
   const bySeries = new Map<number, StepResult[]>();
@@ -130,7 +136,9 @@ export function seriesLines(
     .sort(([a], [b]) => a - b)
     .map(([series, steps]) => {
       const leaf = leafOf(steps[0]!.key);
-      const mode = leaf?.mode === "DURATION" ? "DURATION" : "REPETITIONS";
+      // Lot 1 Distance (D-664, RM-291) : une série en Distance garde son mode [tout mode autre que Durée classé Répétitions —
+      // remplacé] ; sa Cible est une longueur en micromètres, sa valeur faite la Cible atteinte (saisie de résultat : lot final).
+      const mode: ExecutionMode = leaf?.mode === "DURATION" ? "DURATION" : leaf?.mode === "DISTANCE" ? "DISTANCE" : "REPETITIONS";
       const value = leaf?.target?.kind === "NUMBER" && typeof leaf.target.value === "number" ? leaf.target.value : null;
       const target = value === null ? null : mode === "DURATION" ? value * 1000 : value;
       const terminated = steps.every((step) => step.completion === "COMPLETED");

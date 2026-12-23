@@ -145,11 +145,14 @@ async function setRecoveryInSheet(exerciseId: string, minuteIndex: number, secon
   await act(async () => {
     fireEvent.press(screen.getByTestId(`composition-exercise-row-${exerciseId}`));
   });
+  // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la feuille se déplie dans la carte ; la valeur s'applique à la sortie du champ
+  // (règle du ✓) ; un second toucher de la carte la replie. Avant : feuille, ✓ « execution-sheet-validate », fermeture.]
   await screen.findByTestId("execution-sheet-recovery");
   // [Roulette (minute, seconde, ✓) — remplacée le 06/11/2026, décision de Hermann (constat c) : saisie au clavier.]
   enterExecutionSheetValue("execution-sheet-recovery", minuteIndex * 60 + secondIndex);
+  await act(async () => undefined);
   await act(async () => {
-    fireEvent.press(screen.getByTestId("execution-sheet-validate"));
+    fireEvent.press(screen.getByTestId(`composition-exercise-row-${exerciseId}`));
   });
   await waitFor(() => expect(screen.queryByTestId("execution-sheet")).toBeNull());
 }
@@ -204,7 +207,7 @@ describe("Pauses de bout en bout : Récupération par les paramètres, points pa
       await screen.findByLabelText(composition.name);
       await waitFor(() => expect(screen.getByText("B")).toBeTruthy());
       // 4 × 60 s, B et C répétés deux fois : 360 s, aucune pause entre les exercices.
-      expect(sessionDuration()).toBe("≈ 6′00″");
+      expect(sessionDuration()).toBe("6′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 6′00″".]
       // Story 7.2 (D-442) : D-301 retirée, aucun message d'enchaînement sans pause.
       expect(screen.queryByText("Attention, les exercices vont s’enchaîner sans pause.")).toBeNull();
 
@@ -230,7 +233,7 @@ describe("Pauses de bout en bout : Récupération par les paramètres, points pa
       // Durée affichée avant enregistrement : R de B répétée à chaque Tour, points à 0 s,
       // A sans récupération → 60 + 2 × (60 + 45) + 2 × 60 + 60 = 450 s.
       const displayedBeforeSave = sessionDuration();
-      expect(displayedBeforeSave).toBe("≈ 7′30″");
+      expect(displayedBeforeSave).toBe("7′30″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 7′30″".]
       const pausesBeforeSave = displayedPauses();
       expect(pausesBeforeSave).toEqual({
         // A : 0 s n'affiche rien ; B : R dans la carte ; C, D : rien.
@@ -281,9 +284,10 @@ describe("Pauses de bout en bout : Récupération par les paramètres, points pa
       await act(async () => {
         fireEvent.press(screen.getByTestId("composition-exercise-row-ex-b"));
       });
+      // [Remplacé le 03/12/2026 — D-644 : contenu de la feuille déplié dans la carte, replié par un second toucher (avant : ✕).]
       expect(String((await screen.findByTestId("execution-sheet-recovery-value")).props.children)).toBe("45″");
       await act(async () => {
-        fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+        fireEvent.press(screen.getByTestId("composition-exercise-row-ex-b"));
       });
     } finally {
       database.close();
@@ -380,7 +384,7 @@ describe("Récupération ramenée à 0″ dans les paramètres → Continuer →
       // ✓ n'écrit rien : la base porte encore la récupération.
       expect(persistedPauses((await sessionRepository.findById(sessionId))!).recoveries).toContainEqual(["B", 45]);
       expect(screen.queryByTestId("composition-activity-recovery-ex-b-recovery")).toBeNull();
-      expect(sessionDuration()).toBe("≈ 6′00″");
+      expect(sessionDuration()).toBe("6′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 6′00″".]
 
       await act(async () => {
         fireEvent.press(screen.getByLabelText(composition.saveAction));

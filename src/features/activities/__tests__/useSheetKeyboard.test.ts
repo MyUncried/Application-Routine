@@ -29,7 +29,7 @@ import {
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(30), pauseSeconds: 15, loadKg: 20, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -137,22 +137,46 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
       }),
     );
 
-  it("QD-434-2 — ordre : ligne par ligne, de gauche à droite (Cible, Pause, Charge si présente), sans champ hors tableau ; tableau replié : aucun", () => {
+  // [Remplacé le 01/12/2026 (recette iPhone, Hermann : « le déplacement se fasse sur les lignes d'une même colonne, puis sur
+  // les lignes de la colonne suivante ») — attente antérieure QD-434-2, ligne par ligne :
+  //   [rowTarget a, rowPause a, load a, rowTarget b, rowPause b, load b] ; sans charge : [rowTarget, rowPause, rowTarget, rowPause].]
+  it("recette du 01/12/2026 — ordre : colonne par colonne (toutes les Cibles, puis les Pauses, puis les Charges si présentes), sans champ hors tableau ; tableau replié : aucun", () => {
     const draft = rows([numberTarget(30), numberTarget(45)], "DURATION", true);
     const [a, b] = draft.rowIds;
     expect(keyboardFieldOrder(draft, true)).toEqual([
       { kind: "rowTarget", row: a },
-      { kind: "rowPause", row: a },
-      { kind: "load", row: a },
       { kind: "rowTarget", row: b },
+      { kind: "rowPause", row: a },
       { kind: "rowPause", row: b },
+      { kind: "load", row: a },
       { kind: "load", row: b },
     ]);
     expect(keyboardFieldOrder(rows([numberTarget(30), numberTarget(45)]), true).map((field) => field.kind)).toEqual([
       "rowTarget",
-      "rowPause",
       "rowTarget",
       "rowPause",
+      "rowPause",
+    ]);
+    // Trois séries, Répétitions, charge Avec : Répétitions 1, 2, 3, puis Pause 1, 2, 3, puis Charge 1, 2, 3.
+    const three = rows([numberTarget(10), numberTarget(8), numberTarget(6)], "REPETITIONS", true);
+    const [r1, r2, r3] = three.rowIds;
+    expect(keyboardFieldOrder(three, true)).toEqual([
+      { kind: "rowTarget", row: r1 },
+      { kind: "rowTarget", row: r2 },
+      { kind: "rowTarget", row: r3 },
+      { kind: "rowPause", row: r1 },
+      { kind: "rowPause", row: r2 },
+      { kind: "rowPause", row: r3 },
+      { kind: "load", row: r1 },
+      { kind: "load", row: r2 },
+      { kind: "load", row: r3 },
+    ]);
+    // EMOM : colonne Intervalle à la place de la Pause ; sans Pause : Cibles puis Charges.
+    expect(keyboardFieldOrder(three, true, false, null, [], true, true).map((field) => field.kind)).toEqual([
+      "rowTarget", "rowTarget", "rowTarget", "rowInterval", "rowInterval", "rowInterval", "load", "load", "load",
+    ]);
+    expect(keyboardFieldOrder(three, true, false, null, [], false).map((field) => field.kind)).toEqual([
+      "rowTarget", "rowTarget", "rowTarget", "load", "load", "load",
     ]);
     expect(keyboardFieldOrder(draft, false)).toEqual([]);
     // Mode non choisi : pas de cellule Cible.
@@ -182,7 +206,7 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
     expect(applyRowTargetEdit(draft, row, "105")).toBe(draft);
     expect(applyRowTargetEdit(draft, 999, "30")).toBe(draft);
     const repetitions = rows([numberTarget(12), numberTarget(10)], "REPETITIONS");
-    expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "150").rows[0]!.target).toEqual(numberTarget(100));
+    expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "150").rows[0]!.target).toEqual(numberTarget(150));
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "0").rows[0]!.target).toEqual(numberTarget(0));
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "").rows[0]!.target).toEqual(unsetTarget());
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "").rows[0]!.target).toEqual(unsetTarget());
@@ -191,7 +215,8 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
   it("sortie de la Pause : bornes 0..300, vidée → 0 s ; valeur inchangée → Brouillon tel quel", () => {
     const draft = rows([numberTarget(30), numberTarget(45)]);
     const row = draft.rowIds[1]!;
-    expect(applyRowPauseEdit(draft, row, "999").rows[1]!.pauseSeconds).toBe(300);
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(applyRowPauseEdit(draft, row, "9999").rows[1]!.pauseSeconds).toBe(5400);
     expect(applyRowPauseEdit(draft, row, "").rows[1]!.pauseSeconds).toBe(0);
     expect(applyRowPauseEdit(draft, row, "130").rows[1]!.pauseSeconds).toBe(90);
     expect(applyRowPauseEdit(draft, row, "10")).toBe(draft);

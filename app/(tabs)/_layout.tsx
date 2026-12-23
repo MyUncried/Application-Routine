@@ -1,5 +1,6 @@
 import { GlassView } from "expo-glass-effect";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
+import { fadeScreenLayout } from "@/shared/ui/Fade";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -28,6 +29,7 @@ import {
 import { colors, minTouchTarget, type } from "@/shared/ui/tokens";
 import { strings } from "@/shared/i18n";
 import { FloatingCreateHost } from "@/shared/ui/FloatingCreateHost";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 /**
  * Navigation principale (docs/Specifications-fonctionnelles/06 – Écrans et
@@ -51,7 +53,7 @@ export default function TabsLayout() {
     <View style={styles.root}>
       {/* D-594 (24/11/2026) : le bouton flottant « Créer » de l'écran affiché est rendu ici, devant la barre de navigation. */}
       <FloatingCreateHost>
-      <Tabs
+      <Tabs screenLayout={fadeScreenLayout}
         tabBar={(props) => <BottomTabBar {...props} />}
         screenOptions={{ headerShown: false }}
         // D-562 (23/11/2026) : onglet quitté, pour l'onglet ouvert à l'arrivée dans le calendrier.
@@ -144,7 +146,7 @@ function BottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     // Recette du 20/11/2026 (Hermann : « La barre de navigation est saccadée (déplacement du cadre) ») : translation animée par
     // le pilote natif, indépendante du fil JavaScript occupé par l'écran qui s'ouvre. [`left` animé sans pilote natif —
     // remplacé.] Même trajet, même durée.
-    Animated.timing(indicatorX, { toValue: indicatorLeft(layout), duration: 250, useNativeDriver: true }).start();
+    Animated.timing(indicatorX, { toValue: indicatorLeft(layout), duration: MOTION_MOVE_MS, useNativeDriver: true }).start(); // Règle générale des mouvements (06/12/2026). [Avant : 250.]
   }, [activeRouteKey, isIndicatorReady, indicatorX]);
 
   function handleItemLayout(routeKey: string, event: LayoutChangeEvent) {

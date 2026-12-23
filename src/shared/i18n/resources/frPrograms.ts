@@ -58,20 +58,50 @@ export const programs = {
     /** D-546 et décision du 21/11/2026 : actions glissées. */
     saveAsTemplate: "Enregistrer comme modèle",
     duplicate: "Dupliquer",
-    delete: "Supprimer",
+    /** Hermann, 13/12/2026 (PROG 7b) : « Terminer » au lieu de « Supprimer », comme pour les routines. [delete : « Supprimer » — remplacé.] */
+    finish: "Terminer",
     openAccessibility: "Configurer le programme",
+    /** D-694 : frise des phases de la carte (PROG 7) ; durée entière, abrégée quand la place manque, et légende. */
+    phaseWeeksOne: "{count} semaine",
+    phaseWeeksMany: "{count} semaines",
+    phaseDaysOne: "{count} jour",
+    phaseDaysMany: "{count} jours",
+    phaseWeeksShort: "{count} sem.",
+    phaseDaysShort: "{count} j",
+    friezeAccessibility: "Phases : {phases}",
+    todayAccessibility: "Aujourd’hui",
   },
-  /** CE-PROG-03 (Figma « PROG — 7c »). */
+  /**
+   * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la
+   * place d'« Annuler » (`cancel` : nom accessible de la croix), plus de message ; effets inchangés (D-547, D-574, D-592). [title :
+   * « Supprimer ce programme » ; withRoutines : « Supprimer avec ses routines » ; keepRoutines : « Garder les routines dans le
+   * calendrier » — remplacés.] Les textes du message (`slots*`, `terminated`, `deleted`) ne sont plus affichés ; conservés pour
+   * `deletionMessage`.
+   */
   deletion: {
-    title: "Supprimer ce programme",
+    title: "Terminer ce programme ?",
     slotsOne: "1 créneau non commencé sera supprimé.",
     slotsMany: "{count} créneaux non commencés seront supprimés.",
     terminated: "Le programme sera terminé.",
     /** [interprétation] Sans historique : le programme est supprimé (D-547). */
     deleted: "Le programme sera supprimé.",
-    withRoutines: "Supprimer avec ses routines",
-    keepRoutines: "Garder les routines dans le calendrier",
+    withRoutines: "Avec ses routines",
+    keepRoutines: "En gardant ses routines",
     cancel: "Annuler",
+  },
+  /** D-696 (Hermann, 13/12/2026) : feuille « Dupliquer le programme » (Figma PROG 7d `14724:26587`). */
+  copy: {
+    title: "Dupliquer le programme",
+    /** [interprétation] Noms accessibles de la croix et de la coche ; message d'échec. */
+    cancel: "Fermer sans dupliquer",
+    validate: "Dupliquer le programme",
+    name: "Nom",
+    nameAccessibility: "Nom de la copie",
+    start: "Début",
+    during: "Pendant",
+    end: "Fin",
+    footnote: "Les routines sont recréées à partir de la nouvelle date de début. L’historique n’est pas copié.",
+    saveFailed: "Le programme n’a pas pu être dupliqué.",
   },
   /** CE-PROG-02 (Figma « PROG — 13 »). */
   sheet: {
@@ -101,6 +131,14 @@ export const programs = {
     attach: "Rattacher une routine existante",
     detach: "Retirer",
     detachAccessibility: "Retirer {name} du programme",
+    /** Recette du lot 2 (11/12/2026, B24) : confirmation de « Retirer ». [Message « La routine et ses créneaux restent dans le
+     * Journal. » — retiré le 12/12/2026 (Hermann : « retirer le sous-titre »).] */
+    detachTitle: "Retirer « {name} » du programme ?",
+    detachCancel: "Annuler",
+    /** Hermann, 19/12/2026 (autres constats, c) : supprimer la routine depuis l'écran du programme. */
+    deleteRoutine: "Supprimer",
+    deleteRoutineTitle: "Supprimer la routine {name} ?",
+    deleteRoutineMessage: "Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées.",
     /** [Interprétation : créneau unique → « le 18 nov., 14 h ».] */
     onDate: "le {date}",
     /** Répétition en tête de ligne, minuscule initiale (« tous les jours, 14 h »). */
@@ -117,8 +155,395 @@ export const programs = {
      */
     routineSlotsOne: "1 créneau, jusqu’au {end}",
     routineSlotsMany: "{count} créneaux, jusqu’au {end}",
+    /** Lot 3 (D-633, CE-PROG-02-C) : blocs de la zone de contexte et lignes de la carte unique. */
+    start: "Début",
+    duration: "Durée",
+    end: "Fin",
+    /** D-673 : interrupteur en dernier dans la carte unique. */
+    endFixed: "Date de fin fixe",
+    /**
+     * D-633, 20/12/2026 (Hermann : « au lieu d'avoir une ligne dédiée […] juste après le titre Fin, qu'on pourrait renommer Date de fin »,
+     * « uniquement le cadenas barré ou pas », « Oui ») : ligne « Date de fin » de la carte, cadenas devant la date. [Ligne « Fin » et
+     * interrupteur « Date de fin fixe » — remplacés.]
+     */
+    endDate: "Date de fin",
+    endFree: "Date de fin libre",
+    /**
+     * D-704, carte de création (Hermann, 22/12/2026) : « Durée du programme » et « Fin du programme » dans toutes les cartes de création ;
+     * l’en-tête de l’écran garde « Début », « Durée », « Fin ».
+     */
+    programDuration: "Durée du programme",
+    programEnd: "Fin du programme",
+    /** D-702, durée repos compris (Hermann, 22/12/2026, « je valide ») : ligne grise sous la durée, seulement avec des repos insérés. */
+    durationRests: "dont {value} de repos",
+    /** D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » ». */
+    /** Hermann, 18/12/2026 : « remplacer […] "Phases" par "Structuré par phases" ». [« Phases » (D-703) — remplacé.] */
+    phases: "Structuré par phases",
+    /** Hermann, 18/12/2026 : modale des dates — titre « Programme », croix et valider. */
+    periodCardTitle: "Programme",
+    /** [Choix du lot 3, C16] raison de l'interrupteur indisponible (D-673 : des repos insérés reportent la fin). */
+    endFixedUnavailable: "Des repos insérés reportent la fin : passez-les en intégrés pour fixer la date de fin.",
+    /**
+     * D-701 (Hermann, 14 et 15/12/2026 : « La ligne Période doit être intégrée à la modale de date du programme, juste avant le choix du
+     * thème » ; « "hebdomadaire" par défaut » ; « il faut conserver la phrase explicative en gris sous la ligne ») : ligne « Période »,
+     * segmenté « Hebdomadaire | Personnalisée », roulette « N jours » en personnalisée. [Durée et Type de période dans la carte de
+     * structure (D-690) — remplacés.]
+     */
+    period: "Période",
+    periodWeekly: "Hebdomadaire",
+    periodCustom: "Personnalisée",
+    periodWeeklyHint: "Du lundi au dimanche, selon le calendrier.",
+    periodCustomHint: "Comptées à partir du début du programme.",
+    /** Hermann, 18/12/2026 : avec des phases, la ligne « Période » s'appelle « Rythme des phases » ; phrases grises de ce cas. */
+    phaseRhythm: "Rythme des phases",
+    phaseRhythmWeeklyHint: "Chaque phase dure un multiple d’une semaine, du lundi au dimanche.",
+    phaseRhythmCustomHint: "Chaque phase dure un multiple de {days} jours.",
+    periodDays: "jours",
+    periodDaysAccessibility: "Durée de la période, {value} jours",
+    /** D-633 : « Enregistrer » pleine largeur en bas. */
+    saveLabel: "Enregistrer",
+    /** Recette du 17/12/2026 (autres remarques, a) : croix après une modification des paliers depuis le programme. */
+    discardTitle: "Annuler les modifications ?",
+    discardMessage: "Les paliers modifiés depuis le programme reviendront à leur état d’avant.",
+    /** Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme, annulée par la croix [libellé, interprétation]. */
+    discardRoutinesMessage: "Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant.",
+    discardKeep: "Continuer",
+    discardConfirm: "Annuler les modifications",
+    /** CE-PROG-02-C, état vide. */
+    /** D-633 : options du bouton « + ». */
+    addPhase: "Ajouter une phase",
+    planSession: "Planifier une séance",
+  },
+  /**
+   * Lot 3 (D-633) : phrase de réglage — « Par périodes [glissantes | calendaires] de [7] jours, [sans | avec] [2] jours de repos
+   * tous les [10] [jours | semaines], [intégrés aux périodes | insérés entre les périodes] (conséquence). » Conséquences : D-633 ;
+   * en inséré, jours de repos ajoutés (P1). Raisons d'indisponibilité : D-632, D-673, M8, P9 [libellés : choix du lot 3, C16].
+   */
+  setting: {
+    byPeriods: "Par périodes ",
+    rolling: "glissantes",
+    calendar: "calendaires",
+    of: " de ",
+    daysAfterOne: " jour, ",
+    daysAfterMany: " jours, ",
+    with: "avec",
+    without: "sans",
+    noRest: " repos programmé.",
+    /** D-633, 20/12/2026 : suivi de la douleur activé, la phrase se termine par « avec suivi de la douleur » (valeur bleue). */
+    painTrackingLead: ", ",
+    painTracking: "avec suivi de la douleur",
+    restDayOne: " jour de repos ",
+    restDayMany: " jours de repos ",
+    everyDays: "tous les ",
+    everyWeeks: "toutes les ",
+    /** Rythme calé sur les périodes (D-690 mis à jour, CP-2) : « … de repos en fin de période, toutes les 2 périodes, … ». */
+    atPeriodEnd: " en fin de période",
+    atPeriodStart: " en début de période",
+    /** Recette du 12/12/2026 : « en fin de 2ᵉ période » (exposant typographique ᵉ). [« , toutes les {count} périodes » — remplacé.] */
+    atNthPeriodEnd: " en fin de {count}ᵉ période",
+    atNthPeriodStart: " en début de {count}ᵉ période",
+    dayOne: "jour",
+    dayMany: "jours",
+    weekOne: "semaine",
+    weekMany: "semaines",
+    integrated: "intégrés aux périodes",
+    inserted: "insérés entre les périodes",
+    reasonCalendarWeeks: "En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.",
+    reasonFixedEnd: "Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.",
+    /** D-690 mis à jour (RP-4, CP-6). */
+    reasonRestLongerThanPeriod: "La durée du repos doit rester inférieure à la durée de la période.",
+    reasonStarted: "Le type de périodes ne change plus une fois une séance passée ou commencée.",
+    reasonWeeks: "La périodicité n’est pas un nombre entier de semaines.",
+    reasonInvalid: "Ce réglage n’est pas possible.",
+    periodAccessibility: "Longueur des périodes, {value} jours",
+    restAccessibility: "Durée du repos, {value} jours",
+    cadenceAccessibility: "Périodicité du repos, {value}",
+    cancel: "Annuler",
+    validate: "Valider",
+    openAccessibility: "Régler la structure du programme",
+    /** D-701 : en hebdomadaire, « semaine » remplace « période » (« Par semaines calendaires, avec 2 jours de repos en fin de semaine, une semaine sur 2, intégrés aux semaines. »). */
+    byWeeks: "Par ",
+    weeksCalendar: "semaines calendaires",
+    plainWith: ", avec ",
+    atWeekEnd: " en fin de semaine",
+    atWeekStart: " en début de semaine",
+    oneWeekIn: ", une semaine sur {count}",
+    integratedWeeks: "intégrés aux semaines",
+    insertedWeeks: "insérés entre les semaines",
+    /** D-702 : plusieurs repos, « Par semaines calendaires, avec 2 repos. » (détail dans la carte). */
+    restCount: "{count} repos",
+    /** D-702 : repos unique, « … avec 1 semaine de repos le lun. 16 nov., insérés entre les semaines. » [Choix de Claude, à valider.] */
+    onceOn: "le {date}",
+  },
+  /**
+   * D-690 (12/12/2026, PROG 13d) : sélecteur de structure. Libellés et explications : textes de D-690.
+   */
+  structure: {
+    // D-711, repos cycliques : récurrence qui n'est plus un multiple du rythme des phases.
+    offCycle: "Ne suit plus les cycles",
+    periodLength: "Durée de la période",
+    periodType: "Type de période",
+    rolling: "Glissante",
+    calendar: "Calendaire",
+    rollingHint: "Comptées à partir du début du programme.",
+    calendarHint: "Semaines du calendrier de l'appareil.",
+    rest: "Repos",
+    restLength: "Durée du repos",
+    firstRest: "Premier repos",
+    /** Recette du 12/12/2026 (Hermann : « remplacer Récurrence par Fréquence »). [« Récurrence » — remplacé.] */
+    recurrence: "Fréquence",
+    every: "Tous les ",
+    /** Récurrence en semaines (recette du 12/12/2026, Hermann : « Tous devient Toutes lorsqu'on passe en semaine »). */
+    everyWeeks: "Toutes les ",
+    /** Récurrence (D-690 mis à jour, Figma PROG 13d « Segmenté — Rythme des repos », « Roulette — Toutes les N périodes »). */
+    /** Segmenté sur mesure (recette du 12/12/2026) : deux lignes. [Une ligne pour le segmenté natif — remplacé.] */
+    /** Hermann, 16/12/2026 : même coupure qu'en semaines (« Début de » sur la première ligne). [« Début\nde période » — remplacé.] */
+    periodStart: "Début de\npériode",
+    /** Recette du 12/12/2026 (Hermann : « début de période ensuite fin de période ensuite personnalisée »). [« Autre » — remplacé.] */
+    /** Hermann, 16/12/2026 : option « Autre » du segmenté de la fréquence. [« Personnalisé » — remplacé.] */
+    custom: "Autre",
+    /** Hermann, 16/12/2026 : même coupure qu'en semaines. [« Fin\nde période » — remplacé.] */
+    periodEnd: "Fin de\npériode",
+    /** Recette du 12/12/2026 (Hermann : « Écrit "Début/Fin de période, 1 fois sur N" que je vois comment ça déborde »). [« En fin de période », « En fin de {count}ᵉ période » (ordinal, recette du soir), « , toutes les {count} périodes » — remplacés.] */
+    /** Chaque période (recette du 12/12/2026, Hermann : « Mettre aussi "Chaque début / fin de période" ») ; formulation A gardée (« B ne tient pas »). */
+    atPeriodEnd: "Chaque fin de période",
+    atPeriodStart: "Chaque début de période",
+    atNthPeriodEnd: "Fin de période, 1 fois sur {count}",
+    atNthPeriodStart: "Début de période, 1 fois sur {count}",
+    wheelEvery: "Toutes les",
+    /** Hermann, 16/12/2026 : préfixe de la fréquence personnalisée en jours (« Toutes les » en semaines). */
+    wheelEveryDays: "Tous les",
+    /**
+     * Recette du 15/12/2026, point 85 (Hermann : « Pas d'affichage du texte et des unités de définition de la fréquence ») : chaque
+     * valeur de la roulette porte son texte entier. [« Toutes les » et « période(s) » fixes autour du nombre, rien autour de
+     * « Une fois » (recette du 12/12/2026) — remplacé.]
+     */
+    wheelEachPeriod: "Chaque période",
+    wheelEachWeek: "Chaque semaine",
+    wheelEveryPeriods: "Toutes les {count} périodes",
+    wheelEveryWeeks: "Toutes les {count} semaines",
+    periodOne: "période",
+    periodMany: "périodes",
+    everyPeriodsAccessibility: "Toutes les {value} périodes",
+    lastRest: "Dernier repos",
+    programEnd: "Fin du programme",
+    placement: "Placement",
+    integrated: "Intégrés aux périodes",
+    inserted: "Insérés entre les périodes",
+    /** Libellés courts du contrôle segmenté (recette du 12/12/2026, Q-D690-2, Hermann : « B. ») ; la ligne garde le libellé complet. */
+    integratedShort: "Intégrés",
+    insertedShort: "Insérés",
+    /**
+     * Recette du 12/12/2026 (Hermann : « les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas
+     * / les périodes de repos sont ajoutées à la durée programme, sa date de fin est décalée. »). [« Comptés dans la durée ; la fin ne
+     * change pas. » / « Ajoutés à la durée ; la fin recule de N jours. » — remplacés.]
+     */
+    integratedHint: "Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.",
+    insertedHint: "Les périodes de repos sont ajoutées à la durée du programme, sa date de fin est décalée.",
+    unitAccessibility: "Unité, {value}",
+    /**
+     * D-702 (Hermann, 15/12/2026 : « pas d'interrupteur ; une ligne ajouter un repos ; une ligne par repos avec chacun sa synthèse ») :
+     * titre « Repos » centré, une ligne par repos, « Ajouter un repos » (Figma PROG 13h). [Interrupteur « Repos » — remplacé.]
+     */
+    title: "Repos",
+    addRest: "Ajouter un repos",
+    deleteRest: "Supprimer",
+    expandRest: "Afficher le réglage de ce repos",
+    /** Repos unique (D-702) : première valeur de la roulette de la fréquence ; ligne « Date » à la place du premier et du dernier repos. */
+    once: "Une fois",
+    date: "Date",
+    /** Synthèse d'un repos (D-702, PROG 13h) : « 2 jours toutes les 2 semaines » / « Fin de semaine · Accumulation → Intensification ». */
+    summaryEveryPeriods: "{duration} toutes les {count} {unit}",
+    summaryEachPeriod: "{duration} chaque {unit}",
+    summaryCustom: "{duration} {every}{cadence}",
+    summaryOnce: "{duration} le {date}",
+    detailStart: "Début de {unit}",
+    detailEnd: "Fin de {unit}",
+    detailCustom: "Personnalisé",
+    detailOnce: "Une fois",
+    detailInsertedOne: "inséré entre les {units}",
+    detailInsertedMany: "insérés entre les {units}",
+    programStart: "Début du programme",
+    /** Vocabulaire hebdomadaire (D-701) de la carte des repos. */
+    /** Hermann, 16/12/2026 : « début de » et « fin de » sur la première ligne. [« Début\nde semaine », « Fin\nde semaine » — remplacé.] */
+    periodStartWeek: "Début de\nsemaine",
+    periodEndWeek: "Fin de\nsemaine",
+    weekOne: "semaine",
+    weekMany: "semaines",
+    atWeekEnd: "Chaque fin de semaine",
+    atWeekStart: "Chaque début de semaine",
+    atNthWeekEnd: "Fin de semaine, 1 fois sur {count}",
+    atNthWeekStart: "Début de semaine, 1 fois sur {count}",
+    everyWeeksAccessibility: "Toutes les {value} semaines",
+    integratedWeeks: "Intégrés aux semaines",
+    insertedWeeks: "Insérés entre les semaines",
+    /** D-702 : recoupement refusé. [Choix de Claude, à valider.] */
+    reasonOverlap: "Ce repos chevaucherait un autre repos.",
+    /** Recette du 16/12/2026 : premier repos calé sur les semaines (périodes) sans créneau avant le dernier repos. */
+    reasonNoOccurrence: "Aucun repos ne tomberait entre le premier et le dernier repos.",
+  },
+  /**
+   * Lot 3 (D-633, D-670, A07, P7) : phases de l'écran du programme. Libellés des choix : D-670 (textes de Hermann) ; noms par
+   * défaut, raisons et messages : choix du lot 3 (C19, C21).
+   */
+  /**
+   * Lot 4 (D-633, D-672) : plan du programme. Libellés des vues et des marques : D-633, D-672 ; textes de navigation, du volume
+   * et de la carte de routine : choix du lot 4 (C28, C29).
+   */
+  plan: {
+    views: { DAY: "Frise au jour", LIST: "Liste par semaine", TABLE: "Tableau par phase", MONTH: "Calendrier" },
+    previous: "Période précédente",
+    next: "Période suivante",
+    marks: {
+      COMPLETED: "Complétée",
+      PARTIAL: "Partielle",
+      STOPPED: "Arrêtée",
+      LATE: "En retard",
+      UPCOMING: "À venir",
+      DELETED: "Supprimée",
+    },
+    weekdays: ["L", "M", "M", "J", "V", "S", "D"],
+    minutes: "{m} min",
+    hours: "{h} h {m}",
+    weekCount: "{done} réalisées sur {planned} prévues",
+    restDay: "Jour de repos",
+    noSession: "Aucune séance",
+    sessionsOne: "{count} séance",
+    sessionsMany: "{count} séances",
+    noSessionPlanned: "Aucune séance prévue",
+    edit: "Modifier",
+    levels: "Paliers",
+    noLevels: "Aucun",
+    // Carte de la routine sélectionnée (Hermann, 13/12/2026) : « Planning : » puis durée d'une séance, séances par semaine, total sur
+    // la phase en cours ; « Paliers : » puis le palier.
+    routineCard: {
+      planning: "Planning\u00a0: ",
+      levels: "Paliers\u00a0: ",
+      perWeek: "{sessions} par semaine",
+      everyWeeks: "{sessions} toutes les {n} semaines",
+      everyDays: "{sessions} tous les {n} jours",
+      phaseTotal: "{count} sur la phase {name}",
+      separator: " · ",
+      // D-711 (20/12/2026) : « la synthèse mentionne « semaines allégées : séries −50 % » ou « en pause pendant les phases Allégée » ».
+      deloadSeries: "semaines allégées : séries −{n} %",
+      deloadPause: "en pause pendant les phases Allégée",
+      // D-711 (PROG 18c) : badge de la semaine allégée sur la frise.
+      deloadBadge: "−{n} %",
+    },
+    // D-692 (13/12/2026, essai) : liste par semaine (PROG 20d) et tableau par phase (PROG 20f).
+    descriptive: {
+      /** Titre de la ligne du contrôle de vue (Hermann, 13/12/2026). [La période du programme — remplacé.] */
+      titleList: "Semaines planifiées",
+      titleTable: "Progression hebdo",
+      /** D-701 : tableau en période personnalisée. */
+      titleTablePeriods: "Progression par période",
+      /** D-701 : liste en période personnalisée, changement de phase dans une semaine. */
+      phaseChange: "Début de {name} · {day}",
+      phaseChangeElided: "Début d’{name} · {day}",
+      openMovement: "Fiche du mouvement {name}",
+      week: "Semaine {n}",
+      period: "Période {n}",
+      weekShort: "S{n}",
+      periodShort: "P{n}",
+      thisWeek: "Cette semaine",
+      nextWeek: "Semaine prochaine",
+      weeksOne: "1 semaine",
+      weeksMany: "{count} semaines",
+      periodsOne: "1 période",
+      periodsMany: "{count} périodes",
+      sessionsOne: "1 séance",
+      sessionsMany: "{count} séances",
+      rest: "Repos · {days}",
+      restRange: "du {from} au {to}",
+      and: " et ",
+      repetitions: "rép.",
+      minutes: "min",
+      minutesLong: "minutes",
+      atLeast: "≥ ",
+      none: "–",
+      footerSessions: "Séances",
+      footerRest: "Repos",
+      restDays: "{count} j",
+      noSession: "Aucune séance prévue",
+    },
+  },
+  phases: {
+    noPhase: "Sans phase",
+    addAccessibility: "Ajouter des phases",
+    defaultName: "Phase {n}",
+    name: "Nom",
+    nameAccessibility: "Nom de la phase",
+    duplicateName: "Une phase porte déjà ce nom.",
+    duration: "Durée",
+    volume: "Volume",
+    durationAccessibility: "Durée de la phase, {value}",
+    periodsOne: "1 période de {days} jours",
+    periodsMany: "{count} périodes de {days} jours",
+    periodsUnit: "× {days} jours",
+    delete: "Supprimer la phase",
+    terminate: "Terminer la phase",
+    /** D-703 (Hermann, 22/12/2026) : dernière phase en fin fixe. */
+    terminateProgram: "Terminer le programme",
+    /** D-703 (Hermann, 15/12/2026) : menu contextuel d'une phase (appui long). */
+    addBefore: "Ajouter une phase avant",
+    addAfter: "Ajouter une phase après",
+    /** D-703 (Hermann, 18/12/2026) : fin fixe, suppression d'une phase — feuille d'actions native. */
+    deleteTitle: "Supprimer la phase {name} ?",
+    extendPhase: "Allonger {name}",
+    /**
+     * D-703, « Fin fixe — la fin ne bouge pas » (Hermann, 22/12/2026) : choix des feuilles d'actions et alerte quand aucun choix n'est
+     * possible. [Confirmations « Reporter la date de fin ? » / « Avancer la date de fin ? » et « Avancer la fin du programme » —
+     * remplacées.]
+     */
+    shortenPhase: "Raccourcir {name}",
+    advanceStart: "Avancer le début du programme",
+    delayStart: "Retarder le début du programme",
+    fixedEndAlert: "La date de fin est fixe. Désactivez « Date de fin fixe » pour allonger le programme.",
+    lengthenTitle: "Allonger « {name} »",
+    shortenTitle: "Raccourcir « {name} »",
+    pushProgram: "Repousser le programme",
+    reduceNext: "Réduire la phase suivante",
+    extendNext: "Allonger la phase suivante",
+    cancel: "Annuler",
+    terminateTitle: "Terminer « {name} » ?",
+    terminateTonight: "La phase se termine ce soir ; la suivante commence demain.",
+    terminateWeek: "La phase se termine à la fin de la semaine.",
+    /** Hermann, 16/12/2026 (point 105) ; version glissante [interprétation]. */
+    terminateAlreadyWeek: "La phase se termine déjà dimanche.",
+    terminateAlreadyTonight: "La phase se termine déjà ce soir.",
+    draftTitle: "Modifications non enregistrées",
+    draftMessage: "Enregistrez ou annulez les modifications avant de terminer la phase.",
+    draftSave: "Enregistrer",
+    draftDiscard: "Annuler les modifications",
+    back: "Retour",
+    overflowOne: "Les phases dépassent la fin du programme de 1 jour : prolongez le programme ou réduisez une phase.",
+    overflowMany: "Les phases dépassent la fin du programme de {count} jours : prolongez le programme ou réduisez une phase.",
+    reasons: {
+      fixedEnd: "La date de fin est fixe : elle ne peut pas être déplacée.",
+      nextTooShort: "La phase suivante doit garder au moins une période.",
+      belowConsumed: "La phase ne peut pas être plus courte que la partie déjà passée.",
+      tooShort: "Le programme doit durer au moins deux périodes pour être découpé en phases.",
+      previousSingle: "La dernière phase n’a qu’une période : allongez-la pour en ajouter une.",
+      pastOrCurrent: "Une phase passée ou en cours ne se supprime pas.",
+      invalid: "Cette modification n’est pas possible.",
+    },
   },
   /** D-543 (Hermann, 23/11/2026 ; DSF Programmes § 1) : période d'un programme. */
+  /** D-694 : thèmes de couleurs des phases (planche Figma 14656:26238). */
+  phaseThemes: {
+    label: "Thème de couleurs",
+    names: {
+      DOUX: "Doux",
+      NATURE: "Nature",
+      OCEAN: "Océan",
+      BLEU: "Bleu",
+      VIOLET: "Violet",
+      ROSE: "Rose",
+      SAUGE: "Sauge",
+      ARDOISE: "Ardoise",
+      TERRACOTTA: "Terracotta",
+    },
+  },
   period: {
     /** Le mot « au » / « pendant » est une valeur modifiable qui bascule d'un toucher (lot 5, 23/11/2026, y4 ; [menu — remplacé]). */
     // Lot 6 (23/11/2026, y4 — Hermann : « Remplacer "jusqu'au" par "au" »). [« jusqu’au » du lot 5 ter — remplacé.]
@@ -153,6 +578,8 @@ export const programs = {
     shortenedConfirm: "Confirmer",
     /** [interprétation] Roulette du nombre hors iOS. */
     validate: "Valider",
+    /** Lot 3 (PROG 13c) : ligne « Pendant » de la carte unique. */
+    during: "Pendant",
   },
   /** « Rattacher une routine existante » (D-549). */
   attach: {
@@ -177,16 +604,24 @@ export const programs = {
     outsideOne: "1 créneau est en dehors de la période de ce programme",
     outsideManyJournal: "{count} créneaux sont en dehors de la période du programme",
     outsideOneJournal: "1 créneau est en dehors de la période du programme",
-    /** x9 et x10 (Hermann) : « Les garder dans le calendrier ». [« Garder dans le calendrier » — remplacé.] */
-    outsideKeep: "Les garder dans le calendrier",
-    /** x10 et arbitrage de Hermann du 23/11/2026 (« Les supprimer », dans les deux contextes). [« Supprimer » — remplacé.] */
-    outsideDelete: "Les supprimer",
+    /**
+     * Lot 2 des programmes (D-635 ; D-669 A11, O6) : « Ajuster les dates » / « Annuler ». [x9 et x10 : « Les garder dans le
+     * calendrier » et « Les supprimer » — remplacés : plus de créneaux hors programme pour une routine rattachée.]
+     */
+    outsideAdjust: "Ajuster les dates",
     outsideCancel: "Annuler",
+    /** D-635, B04 : débordement des deux côtés, comptés séparément. [Formulation : interprétation.] */
+    outsideSides: "{before} avant le début, {after} après la fin",
+    /** D-635, B21 : routine sans aucune date dans la période. */
+    noneTitle: "Aucune séance de cette routine ne tombe dans le programme",
+    noneEdit: "Modifier les dates",
   },
   /**
    * Figma « PROG — 13b » (`12848:47353`). Contre-recette du 23/11/2026 (a) : fenêtre de confirmation centrée sur un voile gris,
    * la modale du programme restant ouverte. [Feuille native posée sur la modale — remplacée.]
    */
+  // Symbole du suivi de la douleur (20/12/2026) : libellé VoiceOver sur les cartes et en-têtes.
+  painSymbol: { active: "Suivi de la douleur activé" },
   consent: {
     title: "Suivi de la douleur",
     /**
@@ -241,5 +676,232 @@ export const programs = {
     /** Mission PROG-CAT-01 §5. */
     unavailable: "Disponible avec la gestion des comptes",
     cancel: "Annuler",
+  },
+  /**
+   * Lot 5 — paliers d'une routine (CE-PROG-04 ; Figma PROG 14 `13973:25338`, PROG 14b `13993:25406` ; plan détaillé § 4) :
+   * « franchi », jamais « validé ». Libellés absents de Figma marqués [interprétation].
+   */
+  levels: {
+    title: "Paliers",
+    // D-713 (Hermann, 21/12/2026 ; Figma PROG 14) : section « Planification » en tête du tableau.
+    planning: {
+      section: "Planification",
+      repetition: "Répétition",
+      weekdays: "Jours",
+      weeksShort: "{n} sem.",
+      daysShort: "{n} j",
+      daysCount: "{n} j",
+      allDays: "Tous",
+      unitDays: "jours",
+      unitWeeks: "semaines",
+      unitSpoken: "Unité : {unit}",
+      selectedDays: "Jours du palier {rank}",
+      // Hermann, 21/12/2026 (Figma PROG 14b) : paramètres de Planification dans « Paramètres suivis ».
+      grid: "Grille des séances",
+    },
+    cancel: "Annuler",
+    save: "Enregistrer les paliers",
+    activeSince: "{program} · palier {rank} actif depuis le {date}",
+    activeSinceNoProgram: "Palier {rank} actif depuis le {date}",
+    /** [interprétation] Aucun palier encore. */
+    none: "Aucun palier",
+    // Recette du 15/12/2026 (Hermann : « Écran palier : changer le texte "Passer au palier suivant" par "Paliers déclenchés" »).
+    passNext: "Paliers déclenchés",
+    natures: { MANUAL: "Manuel", DURATION: "Durée", SESSIONS: "Séances", PHASE_TRANSITION: "Par phase" },
+    /** [interprétation] Choix de la règle de passage (feuille d'actions). */
+    natureChoices: {
+      MANUAL: "Manuellement",
+      DURATION: "Après une durée définie",
+      SESSIONS: "Après N séances",
+      // D-699 (Hermann, 14/12/2026) : « Au début de chaque phase » remplace « À la transition de phase ». [« En début de phase », livré le
+      // 14/12/2026 avant D-699 — remplacé.]
+      // D-705 (Hermann, 17/12/2026) : « Par phase ». [« Au début de chaque phase » (D-699) — remplacé.]
+      PHASE_TRANSITION: "Par phase",
+    },
+    addParameter: "+ Paramètre",
+    reference: "Réf.",
+    levelColumn: "P{rank}",
+    active: "actif",
+    passAfter: "Passage après",
+    /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. [Remplacé le 17/12/2026 par D-705.] */
+    passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
+    /** D-705 (Hermann, 17/12/2026) : une seule lecture, la durée de chaque palier, dans tous les modes. */
+    durationRow: "Durée du palier",
+    /** D-708 (Hermann, 18/12/2026) : chaque palier porte ce qui le déclenche ; « 0 séance » : P1 dès le début. [« Durée du palier », « Jusqu’au passage », « Jusqu’à la fin » — remplacés.] */
+    triggerRow: "Déclenchement",
+    triggerManual: "Manuel",
+    durationSessionNone: "0 séance",
+    durationSessionOne: "1 séance",
+    durationSessions: "{count} séances",
+    // Hermann, 19/12/2026 : « Semaines en entiers, jours aussi, les deux sur deux lignes ». [« {count} j », « {count} sem. » — remplacés.]
+    durationDayNone: "0 jour",
+    durationDayOne: "1 jour",
+    durationDays: "{count} jours",
+    durationWeekNone: "0 semaine",
+    durationWeekOne: "1 semaine",
+    durationWeeks: "{count} semaines",
+    durationManual: "Jusqu’au passage",
+    /** D-705 : dernier palier, sans passage (D-668), dans tous les modes. */
+    durationLast: "Jusqu’à la fin",
+    /** D-705, Par phase : palier sur plusieurs phases (« Marche → Course »), palier impossible à atteindre et message sous la matrice. */
+    durationPhases: "{first} → {last}",
+    durationUnreached: "Non atteint",
+    unreached: "La routine se termine avant P{rank} : supprime un palier ou prolonge la routine.",
+    /** D-699 : passage d'un palier associé à une phase, « Au début de Renforcement ». */
+    passPhase: "Au début de {name}",
+    legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
+    // D-711 (20/12/2026) : rappel gris sous le tableau, programme en cycles.
+    deloadSeries: "Semaines allégées : séries −{n} % du palier en cours.",
+    deloadPause: "Semaines allégées : en pause.",
+    activeMark: " *",
+    addLevel: "+ Ajouter un palier",
+    /** D-705, Par phase : ajout grisé faute de phase. */
+    noPhaseLeft: "Plus de phase disponible avant la fin de la routine",
+    /** Hermann, 19/12/2026 : paliers sans paramètre suivi, enregistrement impossible. */
+    noParameter: "Ajoute un paramètre pour enregistrer les paliers.",
+    modified: "modifié",
+    none_value: "—",
+    noLoad: "Sans",
+    failure: "Échec",
+    seriesCount: "{count} séries",
+    days: "jours",
+    weeks: "sem.",
+    sessions: "séances",
+    /** [interprétation] Matrice vide. */
+    empty: "Ajoutez un paramètre pour le faire évoluer d’un palier à l’autre.",
+    parameters: {
+      SERIES_COUNT: "Séries",
+      TARGET_REPETITIONS: "Objectif (rép.)",
+      TARGET_DURATION: "Objectif (durée)",
+      TARGET_DISTANCE: "Objectif (distance)",
+      SERIES_TABLE: "Séries variables",
+      LOAD: "Charge",
+      PAUSE: "Pause / séries",
+      ROUNDS: "Tours",
+      MOVEMENT: "Niveau",
+      durationSeconds: "Durée",
+      blockSeconds: "Durée du bloc",
+      incrementPerRound: "Incrément par tour",
+      timeCapSeconds: "Temps limite",
+      intervalSeconds: "Intervalle",
+      windowSeconds: "Fenêtre",
+    },
+    /** Noms longs des réglages dans « Paramètres suivis » (Figma PROG 14b). */
+    parameterNames: {
+      SERIES_COUNT: "Séries",
+      TARGET_REPETITIONS: "Objectif (répétitions)",
+      TARGET_DURATION: "Objectif (durée)",
+      TARGET_DISTANCE: "Objectif (distance)",
+      LOAD: "Charge",
+      PAUSE: "Pause entre les séries",
+      ROUNDS: "Nombre de tours",
+      MOVEMENT: "Niveau du mouvement",
+    },
+    /** Lot 5 (C46 ; Hermann, 14/12/2026) : niveau du mouvement dans sa famille — cellule et feuille d'actions. */
+    movementLevel: "Niv. {rank}",
+    movementLevelOption: "Niveau {rank} · {name}",
+    movementLevelTitle: "Niveau du mouvement",
+    circuit: "Circuit",
+    cycle: "Cycle",
+    /** [interprétation] Actions d'une colonne de palier (feuille d'actions). */
+    levelActions: "Palier {rank}",
+    insertAfter: "Insérer un palier après",
+    removeLevel: "Supprimer le palier",
+    trackedTitle: "Paramètres suivis",
+    trackedSubtitle: "Réglages qui évoluent d’un palier à l’autre",
+    trackedNone: "Aucun réglage suivi",
+    trackedCancel: "Revenir aux paliers",
+    trackedSave: "Valider les paramètres suivis",
+    saveFailed: "Les paliers n’ont pas pu être enregistrés.",
+    wheel: "{label}, {value}",
+    /** Étape 5D : ligne « Paliers [Aucun | synthèse] » (plan détaillé § 4) ; synthèse [interprétation]. */
+    row: "Paliers",
+    rowNone: "Aucun",
+    /**
+     * Recette du 15/12/2026, constat f (Hermann : « Texte de la ligne Paliers : remplacer "Palier 1 sur N" par quelque chose comme
+     * "N paliers définis, P #1 actif" ») [interprétation : « P1 » comme l'en-tête de colonne du tableau]. [« Palier {rank} sur
+     * {count} » — remplacé.]
+     */
+    summary: "{count} paliers définis · P{rank} actif",
+    summaryOneActive: "1 palier défini · P1 actif",
+    summaryWaiting: "{count} paliers",
+    summaryOne: "1 palier",
+    rowAccessibility: "Paliers : {value}",
+    edit: "Modifier",
+    /** Journal : palier actif et passage manuel ; Agenda : mention sans action. */
+    journalLevel: "Palier {rank} sur {count}",
+    passManually: "Passer au palier suivant",
+    lastLevel: "Dernier palier",
+    agendaLevel: "Palier {rank}",
+    /**
+     * Recette du 17/12/2026 (autres remarques, b — Hermann : « écrire sur la troisième ligne de la carte, aligné à droite "1er palier
+     * sur N" / "2e palier sur N", ou "2nd palier sur 2", "er", "e", et "nd" en exposant ») : rang, exposant, suite.
+     */
+    cardFirst: "er",
+    cardOther: "e",
+    cardSecondOfTwo: "nd",
+    cardRest: " palier sur {count}",
+  },
+  /**
+   * D-704 (Hermann, 15/12/2026) : page « Nouveau programme » (Figma PROG 12 `14841:27036`) et carte de création (PROG 13i, 13j).
+   * Hermann, 19/12/2026 : Blocs et Objectif date affichés, inactifs, jusqu'à leur spécification.
+   */
+  newProgram: {
+    title: "Nouveau programme",
+    close: "Fermer sans créer de programme",
+    free: "Programme libre",
+    freeUsage: "Des phases à composer librement",
+    freePhase: "Phase 1",
+    /** D-704 (20/12/2026) : Reprise. */
+    recovery: "Reprise",
+    recoveryUsage: "Revenir après une blessure, étape par étape",
+    recoveryPhases: ["Mobilité", "Renfo.", "Retour"],
+    recoveryNames: ["Mobilité", "Renforcement", "Retour au sport"],
+    blocks: "Blocs",
+    blocksUsage: "Enchaîner volume, intensité et pic de forme",
+    blocksPhases: ["Volume", "Intensité", "Pic"],
+    blocksNames: ["Volume", "Intensité", "Pic de forme"],
+    // D-704 (20/12/2026) : « Cycles avec allègement » [« Cycles avec décharge » — remplacé : en rééducation, « décharge » veut dire « sans appui »].
+    deload: "Cycles avec allègement",
+    deloadUsage: "3 semaines de charge, 1 semaine allégée, répétées",
+    deloadLoad: "Charge",
+    deloadShort: "A",
+    targetDate: "Objectif date",
+    targetDateUsage: "Être prêt le jour J, phases calculées à rebours",
+    targetDatePhases: ["Base", "Dévelop."],
+    targetDateDay: "Jour J",
+    targetDateNames: { base: "Base", development: "Développement", taper: "Affûtage", single: "Préparation" },
+    /** PROG 13l : aide sous la ligne Fin. */
+    targetDateHint: "Jour J : les phases sont calculées à rebours.",
+    unavailable: "{name}, bientôt disponible",
+    startFrom: "Ou partir de",
+    template: "Utiliser un modèle",
+    templateUsage: "Séances et volumes fournis par Kodjo",
+    copy: "Partir d’un de mes programmes",
+    copyUsage: "Dupliquer un programme existant",
+    /** [Interprétation] Écran de la liste des programmes à dupliquer : titre, liste vide, échec. */
+    copyTitle: "Partir d’un programme",
+    copyEmpty: "Aucun programme à dupliquer.",
+    copyFailed: "Les programmes n’ont pas pu être chargés.",
+    /** Carte de création (PROG 13j). */
+    cardCancel: "Revenir aux formats",
+    cardValidate: "Valider",
+    name: "Nom",
+    cycles: "Nombre de cycles",
+    /**
+     * D-704, Cycles avec allègement (Hermann, 22/12/2026 : « on ne parle plus de phase pour ce type de programme ») : « Période »
+     * (« Semaine » ou « N jours », « Unité de durée des cycles. »), « Semaines de charge » / « Périodes de charge » (nombre seul,
+     * « Puis 1 semaine allégée. »). [« Rythme des phases », « Charge », « Suivie d’une semaine allégée. » — remplacés.]
+     */
+    cyclePeriod: "Période",
+    cyclePeriodWeek: "Semaine",
+    cyclePeriodHint: "Unité de durée des cycles.",
+    load: "Charge",
+    loadWeeks: "Semaines de charge",
+    loadPeriods: "Périodes de charge",
+    loadHintWeek: "Puis 1 semaine allégée.",
+    loadHintPeriod: "Puis 1 période allégée.",
+    loadPhase: "Charge {n}",
+    deloadPhase: "Allégée {n}",
   },
 } as const;

@@ -1,0 +1,965 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { Button as SwiftUIButton, Image as SwiftUIImage, Menu } from "@expo/ui/swift-ui";
+import { ActionSheetIOS, Alert, StyleSheet, TextInput, View } from "react-native";
+
+import type { EligibleParameter } from "@/domain/planning/levelApplication";
+import type { RoutineLevel } from "@/domain/planning/routineLevels";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
+import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
+import { releaseProgramDraftStructure, releaseRoutineLevelsDraft, routineLevelsDraft, shareProgramDraftStructure, shareRoutineLevelsDraft, type ProgramDraftStructure } from "@/features/programs/programSheetRelay";
+import { activeLevelOffset, RoutineLevelsSheet } from "../RoutineLevelsSheet";
+import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
+import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
+import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS } from "@/shared/ui/valueField";
+
+/**
+ * Lot 5, étape 5C — matrice des paliers (Figma PROG 14) et paramètres suivis (PROG 14b) : opérations (ajout, insertion,
+ * suppression), lecture seule (référence, paliers passés, actif et passés non supprimables), ▲ ▼, enregistrement à la coche.
+ * Jest n'exerce ni la feuille native, ni la roue SwiftUI, ni la feuille d'actions : iPhone.
+ */
+const ROUTINE = "r-soir";
+const level = (id: string, position: number, passValue: number | null): RoutineLevel => ({ id, routineId: ROUTINE, position, name: null, passValue, passUnit: passValue === null ? null : "SESSION" });
+const target = (value: number) => ({ kind: "NUMBER", value });
+const eligible = (parameterKey: EligibleParameter["parameterKey"], reference: unknown): EligibleParameter => ({
+  elementId: "squat",
+  elementKind: "EXERCISE",
+  elementName: "Squats sautés",
+  parameterKey,
+  reference,
+  mode: "REPETITIONS",
+});
+
+function editor(): RoutineLevelEditor {
+  // D-708 : chaque palier porte ce qui le déclenche (P1 dès le début, P2 et P3 après 8 séances dans le palier précédent).
+  const levels = [level("L1", 1, 0), level("L2", 2, 8), level("L3", 3, 8)];
+  return {
+    routineId: ROUTINE,
+    routineName: "Routine du soir",
+    programName: "Rééducation genou",
+    hasPhases: false,
+    // D-713 : planification de la routine (Réf.) — chaque semaine, lundi, mercredi, vendredi.
+    planningReference: { unit: "WEEK", every: 1, weekdays: [1, 3, 5], end: { kind: "UNTIL", date: "2031-03-01" } },
+    planningFallback: 1,
+    phaseNames: [],
+    phaseIds: [],
+    levelPhaseIndex: new Map(),
+    todayPhaseIndex: null,
+    routinePhases: [],
+    activeSince: "2030-10-06",
+    sessions: [{ sessionId: "s-1", name: "Renforcement du genou", parameters: [eligible("SERIES_COUNT", 3), eligible("TARGET", target(10)), eligible("LOAD", 0), eligible("PAUSE", 60)] }],
+    view: {
+      state: {
+        levels,
+        natures: [{ effectiveFrom: "2030-10-01", nature: "SESSIONS" }],
+        parameters: [{ id: "p1", routineId: ROUTINE, sessionId: "s-1", elementId: "squat", parameterKey: "TARGET", addedOn: "2030-10-01", lastReference: target(10), position: 1 }],
+        values: new Map([
+          ["L1", new Map<string, unknown>([["p1", target(10)]])],
+          ["L2", new Map<string, unknown>([["p1", target(12)]])],
+          ["L3", new Map<string, unknown>([["p1", target(14)]])],
+        ]),
+        passages: [
+          { levelId: "L1", effectiveOn: "2030-10-01", origin: "START", notedAt: "2030-10-01T08:00:00.000Z", reference: null },
+          { levelId: "L2", effectiveOn: "2030-10-06", origin: "RULE", notedAt: "2030-10-06T08:00:00.000Z", reference: null },
+        ],
+      },
+      derivation: { passages: [], activeLevelId: "L2" } as unknown as RoutineLevelEditor["view"]["derivation"],
+      activeLevel: levels[1]!,
+      nature: "SESSIONS",
+      pastIds: new Set(["L1"]),
+    },
+  };
+}
+
+/** Hermann, 21/12/2026 (point 4) : Répétition et Jours suivis (« + Paramètre »). */
+function planned(tracked = { repetition: true, weekdays: true }): RoutineLevelEditor {
+  const base = editor();
+  return { ...base, view: { ...base.view, state: { ...base.view.state, planningTracked: tracked } } };
+}
+
+let ids = 0;
+const newId = () => `new-${(ids += 1)}`;
+
+async function renderSheet(load: () => RoutineLevelEditor = editor) {
+  ids = 0;
+  const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
+  const onClose = jest.fn();
+  const service = { editor: jest.fn(async () => load()), saveMatrix } as unknown as RoutineLevelService;
+  render(
+    <TestSafeAreaProvider>
+      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} />
+    </TestSafeAreaProvider>,
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return { saveMatrix, onClose };
+}
+
+/** Choisit l'option nommée dans la feuille d'actions (iOS) ou l'alerte (ailleurs). */
+function answerActions(label: string | null) {
+  jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((options, callback) => {
+    callback(label === null ? options.options.length - 1 : options.options.indexOf(label));
+  });
+  jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
+    buttons?.find((button) => button.text === label)?.onPress?.();
+  });
+}
+
+const text = (testID: string) => {
+  const node = screen.getByTestId(testID);
+  const collect = (value: unknown): string =>
+    typeof value === "string" ? value : Array.isArray(value) ? value.map(collect).join("") : value !== null && typeof value === "object" && "props" in value ? collect((value as { props: { children?: unknown } }).props.children) : "";
+  return collect(node.props.children);
+};
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+/** Frappes au clavier dans le champ clavier de KODJO (entrée native `<testID>-input`), une touche à la fois. */
+const typeKeys = (testID: string, keys: string) => {
+  for (const key of keys) {
+    const input = screen.getByTestId(`${testID}-input`);
+    fireEvent.changeText(input, `${String(input.props.value ?? "")}${key}`);
+  }
+};
+/** Ouverture : la cellule touchée devient le champ, focalisé (Jest n'émet pas l'événement de `focus()` : il est envoyé ici). */
+const open = (cellTestID: string, fieldTestID: string) => {
+  fireEvent.press(screen.getByTestId(cellTestID));
+  fireEvent(screen.getByTestId(`${fieldTestID}-input`), "focus");
+};
+const leave = (testID: string) => fireEvent(screen.getByTestId(`${testID}-input`), "blur");
+
+describe("brouillon de la matrice", () => {
+  const draft = (): LevelMatrixDraft => draftOf(editor(), "2030-10-10");
+  const reference = new Map<string, unknown>([["p1", target(10)]]);
+
+  it("premier palier = référence ; nouveau palier = copie du précédent ; insertion renumérotée", () => {
+    const empty: LevelMatrixDraft = { ...draft(), levels: [], values: new Map(), protectedIds: new Set(), pastIds: new Set(), activeId: null };
+    const first = addLevel(empty, "N1", null, reference);
+    expect(first.values.get("N1")?.get("p1")).toEqual(target(10));
+    const inserted = addLevel(draft(), "N2", "L1", reference);
+    expect(inserted.levels.map((l) => [l.id, l.position])).toEqual([["L1", 1], ["N2", 2], ["L2", 3], ["L3", 4]]);
+    expect(inserted.values.get("N2")?.get("p1")).toEqual(target(10));
+  });
+
+  it("actif et passés non supprimables ; valeurs d'un palier passé en lecture seule", () => {
+    expect(() => deleteLevel(draft(), "L2")).toThrow();
+    expect(() => deleteLevel(draft(), "L1")).toThrow();
+    expect(deleteLevel(draft(), "L3").levels.map((l) => l.id)).toEqual(["L1", "L2"]);
+    expect(setLevelValue(draft(), "L1", "p1", target(99)).values.get("L1")?.get("p1")).toEqual(target(10));
+    expect(setLevelValue(draft(), "L2", "p1", target(13)).values.get("L2")?.get("p1")).toEqual(target(13));
+  });
+
+  it("recette du 14/12 : changer une valeur change toutes les valeurs à sa droite, jamais à sa gauche", () => {
+    const next = setLevelValue(draft(), "L2", "p1", target(15));
+    expect(next.values.get("L1")?.get("p1")).toEqual(target(10));
+    expect(next.values.get("L2")?.get("p1")).toEqual(target(15));
+    expect(next.values.get("L3")?.get("p1")).toEqual(target(15));
+    expect(setLevelValue(next, "L3", "p1", target(16)).values.get("L2")?.get("p1")).toEqual(target(15));
+  });
+
+  it("paramètre ajouté : « — » aux paliers passés, référence à l'actif et aux suivants (Q5-5) ; paramètre retiré : quitte tous les paliers", () => {
+    const next = setTracked(
+      draft(),
+      [
+        { sessionId: "s-1", elementId: "squat", parameterKey: "TARGET" },
+        { sessionId: "s-1", elementId: "squat", parameterKey: "LOAD" },
+      ],
+      { newId: () => "p2", today: "2030-10-10", reference: () => 0 },
+    );
+    expect(next.values.get("L1")?.has("p2")).toBe(false);
+    expect(next.values.get("L2")?.get("p2")).toBe(0);
+    expect(next.values.get("L3")?.get("p2")).toBe(0);
+    const removed = setTracked(next, [{ sessionId: "s-1", elementId: "squat", parameterKey: "LOAD" }], { newId, today: "2030-10-10", reference: () => 0 });
+    expect(removed.parameters.map((p) => p.id)).toEqual(["p2"]);
+    expect(removed.values.get("L3")?.has("p1")).toBe(false);
+  });
+});
+
+describe("feuille des paliers (PROG 14)", () => {
+  it("contexte, colonnes Réf. / P1 / P2 actif / P3, valeurs et ▲ ; passé grisé non modifiable ; référence non modifiable", async () => {
+    await renderSheet();
+    expect(screen.getByTestId("routine-levels-name").props.children).toBe("Routine du soir");
+    expect(screen.getByTestId("routine-levels-subtitle").props.children).toBe("Rééducation genou · palier 2 actif depuis le 6 oct.");
+    expect(screen.getByText("Réf.")).toBeTruthy();
+    // Palier actif : astérisque à côté de son titre, légende (Hermann, 14/12/2026).
+    expect(text("levels-header-2")).toBe("P2 *");
+    expect(text("levels-header-3")).toBe("P3");
+    expect(screen.getByText(/^\* Palier actif/)).toBeTruthy();
+    expect(screen.queryByText("actif")).toBeNull();
+    expect(screen.getByText("Squats sautés")).toBeTruthy();
+    expect(screen.getByText("Objectif (rép.)")).toBeTruthy();
+    expect(text("levels-cell-p1-ref")).toBe("10");
+    expect(text("levels-cell-p1-1")).toBe("10");
+    expect(text("levels-cell-p1-2")).toBe("12 ▲");
+    expect(text("levels-cell-p1-3")).toBe("14 ▲");
+    expect(screen.getByTestId("levels-cell-p1-ref").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("levels-cell-p1-1").props.accessibilityState?.disabled).toBe(true);
+    // Recette du 19/12/2026 : cellule modifiable = champ clavier toujours monté, valeur affichée au repos par-dessus.
+    expect(screen.getByTestId("levels-cell-p1-2").props.accessibilityState?.disabled).not.toBe(true);
+    expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
+    // Déclenchement (D-708) : Réf. « — », P1 « 0 séance », le dernier palier porte aussi le sien. [« Jusqu’à la fin » — remplacé.]
+    expect([text("levels-pass-ref"), text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["—", "0\nséance", "8\nséances", "8\nséances"]);
+    // Puce dessinée sous le menu natif, masquée à l'accessibilité (le menu porte le nom accessible).
+    expect(screen.getByText("Après N séances", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("« + Ajouter un palier » copie le précédent ; suppression d'un palier futur ; l'actif ne propose pas la suppression", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-cell-p1-4")).toBe("14");
+    answerActions("Supprimer le palier");
+    fireEvent.press(screen.getByTestId("levels-header-4"));
+    expect(screen.queryByTestId("levels-column-4")).toBeNull();
+    const shown = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    const alerted = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    fireEvent.press(screen.getByTestId("levels-header-2"));
+    const labels = shown.mock.calls.at(-1)?.[0].options ?? (alerted.mock.calls.at(-1)?.[2] ?? []).map((button) => button.text);
+    expect(labels).toContain("Insérer un palier après");
+    expect(labels).not.toContain("Supprimer le palier");
+  });
+
+  it("« + Paramètre » : paramètres suivis groupés par élément, coche ; la charge ajoutée est « — » au palier passé", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.getByText("Paramètres suivis")).toBeTruthy();
+    expect(screen.getByText("Renforcement du genou")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("tracked-element-s-1|squat"));
+    expect(screen.getByTestId("tracked-parameter-s-1|squat|TARGET").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-parameter-s-1|squat|LOAD"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.getByText("Charge")).toBeTruthy();
+    expect(text("levels-cell-new-1-ref")).toBe("Sans");
+    expect(text("levels-cell-new-1-1")).toBe("—");
+    expect(text("levels-cell-new-1-2")).toBe("Sans");
+  });
+
+  it("la coche enregistre la matrice (point d'écriture) puis ferme", async () => {
+    const { saveMatrix, onClose } = await renderSheet();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    expect(saveMatrix).toHaveBeenCalledTimes(1);
+    const input = saveMatrix.mock.calls[0]![1];
+    expect(input.levels.map((l) => l.id)).toEqual(["L1", "L2", "L3"]);
+    expect(input.nature).toBe("SESSIONS");
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+/**
+ * Recette du 15/12/2026 (Hermann : « Les colonnes du tableau des critères de palier ne sont plus synchronisées avec les paliers eux
+ * mêmes. Il faut les synchroniser de nouveau (nombre, déplacement de colonnes, valeur des critères) ») : la bande « Passage après »
+ * suit le défilement des paliers, à travers les rendus (palier ajouté, valeur saisie) et quand des paliers sont retirés.
+ */
+describe("feuille des paliers — passage synchronisé avec les colonnes (recette du 15/12)", () => {
+  const followX = () => {
+    const band = screen.getByTestId("routine-levels-pass-follow").findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.transform !== undefined)[0]!;
+    const transform = StyleSheet.flatten(band.props.style).transform as { translateX?: number }[];
+    return transform[0]!.translateX;
+  };
+  const scrollTo = (x: number) => fireEvent.scroll(screen.getByTestId("routine-levels-columns"), { nativeEvent: { contentOffset: { x, y: 0 }, contentSize: { width: 600, height: 100 }, layoutMeasurement: { width: 180, height: 100 } } });
+
+  it("décalage gardé après un palier ajouté et une valeur saisie ; ramené dans les bornes quand des paliers sont retirés", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    act(() => scrollTo(120));
+    expect(followX()).toBe(-120);
+    // Nouveau rendu (palier ajouté, passage saisi) : la bande reste alignée sur le tableau.
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(followX()).toBe(-120);
+    open("levels-pass-4", "levels-pass-input-4");
+    typeKeys("levels-pass-input-4", "5");
+    leave("levels-pass-input-4");
+    expect(followX()).toBe(-120);
+    // Paliers retirés : il n'en reste que 4 (une colonne de 60 au-delà des 3 visibles) — décalage ramené à 60, tableau compris.
+    answerActions("Supprimer le palier");
+    fireEvent.press(screen.getByTestId("levels-header-6"));
+    fireEvent.press(screen.getByTestId("levels-header-5"));
+    fireEvent(screen.getByTestId("routine-levels-columns"), "contentSizeChange", 240, 100);
+    expect(followX()).toBe(-60);
+  });
+
+  it("Hermann, 19/12/2026 : triangle vers la droite tant qu'un palier est caché, inversé avant la première colonne visible à la fin", async () => {
+    await renderSheet();
+    const hidden = { includeHiddenElements: true };
+    expect(screen.queryByTestId("routine-levels-more", hidden)).toBeNull();
+    expect(screen.queryByTestId("routine-levels-more-before", hidden)).toBeNull();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(screen.getByTestId("routine-levels-more", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("routine-levels-more-before", hidden)).toBeNull();
+    // 4 paliers de 60, 3 visibles : au bout du défilement (60), le triangle passe à gauche, inversé.
+    act(() => scrollTo(60));
+    expect(screen.queryByTestId("routine-levels-more", hidden)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("routine-levels-more-before", hidden).props.style).borderRightWidth).toBe(8);
+    act(() => scrollTo(0));
+    expect(screen.getByTestId("routine-levels-more", hidden)).toBeTruthy();
+  });
+});
+
+describe("feuille des paliers — recette du 14/12", () => {
+  it("référence figée hors du défilement, paliers dans le défilement ; cadre du passage distinct, sous le tableau ; « actif » hors de la cellule", async () => {
+    await renderSheet();
+    const columns = screen.getByTestId("routine-levels-columns");
+    expect(screen.getByTestId("levels-column-ref")).toBeTruthy();
+    expect(() => within(columns).getByTestId("levels-column-ref")).toThrow();
+    expect(within(columns).getByTestId("levels-column-1")).toBeTruthy();
+    expect(within(columns).getByTestId("levels-column-3")).toBeTruthy();
+    const matrix = screen.getByTestId("routine-levels-matrix");
+    const passCard = screen.getByTestId("routine-levels-pass-card");
+    expect(() => within(matrix).getByTestId("routine-levels-nature")).toThrow();
+    expect(within(passCard).getByTestId("routine-levels-nature")).toBeTruthy();
+    expect(within(passCard).getByTestId("levels-pass-2")).toBeTruthy();
+    // Le tableau d'abord, le cadre du passage ensuite.
+    expect(screen.getAllByTestId(/^routine-levels-(matrix|pass-card)$/).map((node) => node.props.testID)).toEqual(["routine-levels-matrix", "routine-levels-pass-card"]);
+    // [« actif » au-dessus du tableau — remplacé le 14/12/2026 par l'astérisque du titre.]
+    expect(screen.queryByTestId("routine-levels-active-strip")).toBeNull();
+    expect(within(screen.getByTestId("levels-header-2")).getByTestId("levels-active-mark")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText(/Paliers déclenchés/).props.style).fontSize).toBe(13);
+  });
+
+  it("photo de l'exercice dans le gabarit ; gabarit vide sans média", async () => {
+    await renderSheet();
+    expect(screen.getByTestId("levels-photo-s-1|squat-empty")).toBeTruthy();
+    screen.unmount();
+    const withPhoto = (): RoutineLevelEditor => {
+      const base = editor();
+      const photo = { uri: "media/squat.jpg", isVideo: false, view: null };
+      return { ...base, sessions: base.sessions.map((session) => ({ ...session, parameters: session.parameters.map((parameter) => ({ ...parameter, photo })) })) };
+    };
+    await renderSheet(withPhoto);
+    expect(screen.queryByTestId("levels-photo-s-1|squat-empty")).toBeNull();
+  });
+});
+
+describe("feuille des paliers — saisie au clavier (Hermann, 14/12/2026)", () => {
+  it("toucher une valeur ouvre le clavier dans la cellule ; la valeur saisie s'applique en quittant, reportée à droite ; une saisie invalide ne change rien", async () => {
+    await renderSheet();
+    open("levels-cell-p1-2", "levels-input-p1-2");
+    const input = screen.getByTestId("levels-input-p1-2-input");
+    expect(input.props.keyboardType).toBe("number-pad");
+    expect(input.props.value).toBe("12");
+    expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
+    typeKeys("levels-input-p1-2", "16");
+    leave("levels-input-p1-2");
+    expect(screen.getByTestId("levels-input-p1-2").props.accessibilityState?.selected).toBe(false);
+    expect(text("levels-cell-p1-2")).toBe("16 ▲");
+    expect(text("levels-cell-p1-3")).toBe("16");
+    open("levels-cell-p1-3", "levels-input-p1-3");
+    typeKeys("levels-input-p1-3", "x");
+    leave("levels-input-p1-3");
+    expect(text("levels-cell-p1-3")).toBe("16");
+  });
+
+  it("la coche, clavier ouvert, enregistre la valeur en cours de saisie", async () => {
+    const { saveMatrix } = await renderSheet();
+    open("levels-cell-p1-3", "levels-input-p1-3");
+    typeKeys("levels-input-p1-3", "20");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    const input = saveMatrix.mock.calls.at(-1)?.[1];
+    const values = input?.values as unknown;
+    expect(JSON.stringify(values, (_key, value: unknown) => (value instanceof Map ? Object.fromEntries(value) : value))).toContain('"L3":{"p1":{"kind":"NUMBER","value":20}}');
+  });
+});
+
+describe("feuille des paliers — niveau du mouvement (C46 ; Hermann, 14/12/2026)", () => {
+  const family = [
+    { id: "m-1", name: "Squat assisté", rank: 1 },
+    { id: "m-2", name: "Squat", rank: 2 },
+    { id: "m-3", name: "Squat sauté", rank: 3 },
+  ];
+  const withLevel = (): RoutineLevelEditor => {
+    const base = editor();
+    const movement: EligibleParameter = { ...eligible("SERIES_COUNT", 3), parameterKey: "MOVEMENT", reference: "m-1", movementLevels: family };
+    const tracked = { id: "pm", routineId: ROUTINE, sessionId: "s-1", elementId: "squat", parameterKey: "MOVEMENT" as const, addedOn: "2030-10-01", lastReference: "m-1", position: 2 };
+    const values = new Map(base.view.state.values);
+    values.set("L1", new Map(values.get("L1")).set("pm", "m-1"));
+    values.set("L2", new Map(values.get("L2")).set("pm", "m-1"));
+    values.set("L3", new Map(values.get("L3")).set("pm", "m-2"));
+    return {
+      ...base,
+      sessions: base.sessions.map((session) => ({ ...session, parameters: [movement, ...session.parameters] })),
+      view: { ...base.view, state: { ...base.view.state, parameters: [...base.view.state.parameters, tracked], values } },
+    };
+  };
+
+  it("ligne « Niveau » : rang dans la famille, ▲ vers un niveau plus difficile ; la feuille d'actions propose les niveaux, reportés à droite", async () => {
+    await renderSheet(withLevel);
+    expect(screen.getByText("Niveau")).toBeTruthy();
+    expect(text("levels-cell-pm-ref")).toBe("Niv. 1");
+    expect(text("levels-cell-pm-2")).toBe("Niv. 1");
+    expect(text("levels-cell-pm-3")).toBe("Niv. 2 ▲");
+    const shown = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((options, callback) => callback(options.options.indexOf("Niveau 3 · Squat sauté")));
+    jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.find((button) => button.text === "Niveau 3 · Squat sauté")?.onPress?.());
+    fireEvent.press(screen.getByTestId("levels-cell-pm-2"));
+    if (shown.mock.calls.length > 0) expect(shown.mock.calls.at(-1)?.[0].options).toEqual(["Niveau 1 · Squat assisté", "Niveau 2 · Squat", "Niveau 3 · Squat sauté", "Annuler"]);
+    expect(screen.queryByTestId("levels-input-pm-2")).toBeNull();
+    expect(text("levels-cell-pm-2")).toBe("Niv. 3 ▲");
+    expect(text("levels-cell-pm-3")).toBe("Niv. 3");
+  });
+});
+
+describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () => {
+  const withNature = (nature: "MANUAL" | "DURATION" | "PHASE_TRANSITION", patch: Partial<RoutineLevelEditor> = {}) => (): RoutineLevelEditor => {
+    const base = editor();
+    const levels = base.view.state.levels.map((item) => (nature === "DURATION" && item.passValue !== null ? { ...item, passUnit: "DAY" as const } : item));
+    return { ...base, ...patch, view: { ...base.view, nature, state: { ...base.view.state, levels, natures: [{ effectiveFrom: "2030-10-01", nature }] } } };
+  };
+
+  it("D-708 (18/12/2026) : « Déclenchement » dans tous les modes ; manuel « Manuel » non modifiable ; palier actif déjà déclenché, non modifiable", async () => {
+    await renderSheet();
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Déclenchement")).toBeTruthy();
+    expect(screen.queryByText("Durée du palier")).toBeNull();
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    expect(screen.queryByTestId("levels-pass-input-2")).toBeNull();
+    screen.unmount();
+    await renderSheet(withNature("DURATION"));
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0\njour", "8\njours", "8\njours"]);
+    screen.unmount();
+    await renderSheet(withNature("MANUAL"));
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Déclenchement")).toBeTruthy();
+    expect([text("levels-pass-ref"), text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["—", "Manuel", "Manuel", "Manuel"]);
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    expect(screen.queryByTestId("levels-pass-input-3")).toBeNull();
+  });
+
+  it("D-708 : référence en cours — P1 réglable dès 0, les suivants dès 1 ; dernier palier modifiable ; P1 créé à 0", async () => {
+    const reference = (): RoutineLevelEditor => {
+      const base = editor();
+      return { ...base, activeSince: null, view: { ...base.view, state: { ...base.view.state, passages: [] }, derivation: { passages: [], activeLevelId: null } as unknown as RoutineLevelEditor["view"]["derivation"], activeLevel: null, pastIds: new Set() } };
+    };
+    const { saveMatrix } = await renderSheet(reference);
+    open("levels-pass-1", "levels-pass-input-1");
+    typeKeys("levels-pass-input-1", "8");
+    leave("levels-pass-input-1");
+    expect(text("levels-pass-1")).toBe("8\nséances");
+    open("levels-pass-1", "levels-pass-input-1");
+    typeKeys("levels-pass-input-1", "0");
+    leave("levels-pass-input-1");
+    expect(text("levels-pass-1")).toBe("0\nséance");
+    open("levels-pass-3", "levels-pass-input-3");
+    typeKeys("levels-pass-input-3", "0");
+    leave("levels-pass-input-3");
+    expect(text("levels-pass-3")).toBe("8\nséances");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.map((item) => item.passValue)).toEqual([0, 8, 8]);
+    screen.unmount();
+    const empty = (): RoutineLevelEditor => {
+      const base = reference();
+      return { ...base, view: { ...base.view, state: { ...base.view.state, levels: [], values: new Map() } } };
+    };
+    await renderSheet(empty);
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-pass-1")).toBe("0\nséance");
+  });
+
+  it("16/12/2026 : « Paliers déclenchés » en menu déroulant natif sous la puce (sans Annuler, fermé en touchant ailleurs) ; coche sur le choix actuel", async () => {
+    const actions = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderSheet(withNature("MANUAL"));
+    const menu = screen.UNSAFE_getByType(Menu);
+    expect(within(screen.getByTestId("routine-levels-nature-row")).UNSAFE_getByType(Menu)).toBe(menu);
+    const buttons = menu.findAll((node) => node.type === SwiftUIButton);
+    expect(buttons.map((button) => button.props.testID)).toEqual(["routine-levels-nature-MANUAL", "routine-levels-nature-DURATION", "routine-levels-nature-SESSIONS"]);
+    expect(buttons[0]!.findAll((node) => node.type === SwiftUIImage)).toHaveLength(1);
+    expect(buttons[2]!.findAll((node) => node.type === SwiftUIImage)).toHaveLength(0);
+    act(() => buttons[2]!.props.onPress());
+    expect(actions).not.toHaveBeenCalled();
+    expect(screen.getByTestId("routine-levels-nature-row")).toHaveTextContent(/Après N séances/);
+    expect(screen.getByText("Déclenchement")).toBeTruthy();
+  });
+
+  it("valeur de passage au clavier, sans roue ; enregistrée par la coche", async () => {
+    const { saveMatrix } = await renderSheet();
+    open("levels-pass-3", "levels-pass-input-3");
+    expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
+    const input = screen.getByTestId("levels-pass-input-3-input");
+    expect(input.props.keyboardType).toBe("number-pad");
+    expect(input.props.value).toBe("8");
+    typeKeys("levels-pass-input-3", "12");
+    leave("levels-pass-input-3");
+    expect(text("levels-pass-3")).toBe("12\nséances");
+    open("levels-pass-3", "levels-pass-input-3");
+    typeKeys("levels-pass-input-3", "0");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    // Saisie invalide (0 hors P1, D-708) : valeur inchangée.
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L3")?.passValue).toBe(12);
+  });
+
+  it("16/12/2026 : champ clavier de KODJO — aucune sélection native (curseur masqué, sans menu), la première frappe remplace ; barre du clavier « Fermer »", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("levels-cell-p1-2"));
+    const input = screen.getByTestId("levels-input-p1-2-input");
+    expect(input.props.caretHidden).toBe(true);
+    expect(input.props.contextMenuHidden).toBe(true);
+    expect(input.props.selectTextOnFocus).toBe(false);
+    expect(input.props.selection).toBeUndefined();
+    fireEvent(input, "focus");
+    expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("12");
+    typeKeys("levels-input-p1-2", "9");
+    expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("9");
+    // « Fermer » applique la saisie et ferme le champ.
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-close"));
+    // Champ toujours monté (19/12/2026) : la cellule revient au repos (valeur affichée par-dessus, identifiant de la cellule).
+    expect(text("levels-cell-p1-2")).toBe("9 ▼");
+  });
+
+  it("16/12/2026 : focus standard de KODJO (modale « Paramètres d'exécution ») — gabarit et texte des cellules, liseré fin, agrandissement", async () => {
+    await renderSheet();
+    open("levels-cell-p1-2", "levels-input-p1-2");
+    const field = screen.getByTestId("levels-input-p1-2");
+    const style = StyleSheet.flatten(field.props.style);
+    // Recette du 19/12/2026 (Hermann : « la taille du focus n'est pas conforme ») : gabarit de la cellule des tableaux des Formats
+    // (hauteur 24, rayon 10, largeur ajustée, retrait de 12), valeur sur une ligne. [Gabarit des tableaux de la modale — remplacé.]
+    expect(style).toMatchObject({ minHeight: VALUE_FIELD_HEIGHT, borderRadius: VALUE_FIELD_RADIUS, width: "auto", paddingHorizontal: 12, flexShrink: 0, backgroundColor: fieldFocusTokens.surface });
+    expect(style.transform).toBeDefined();
+    expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-value").props.style)).toMatchObject(StyleSheet.flatten(tableCellValueStyle));
+    expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-focus-frame").props.style)).toMatchObject({ borderWidth: fieldFocusTokens.frameWidth, borderColor: fieldFocusTokens.frameColor });
+  });
+
+  it("constat b (18 et 19/12/2026) : Précédent / Suivant dans la colonne d'un palier, puis la colonne suivante ; champ suivant préparé et focalisé dans le toucher même (clavier ouvert) ; la saisie s'applique en passant", async () => {
+    await renderSheet();
+    // Traces iPhone du 19/12/2026 : la bande horizontale des paliers ne doit pas capter les touchers de la barre du clavier.
+    expect(screen.getByTestId("routine-levels-columns").props.keyboardShouldPersistTaps).toBe("handled");
+    open("levels-cell-p1-2", "levels-input-p1-2");
+    typeKeys("levels-input-p1-2", "15");
+    // P2 (actif) : sa seule ligne modifiable est le paramètre ; le champ suivant (première ligne de P3) est déjà monté, invisible.
+    const prepared = screen.getByTestId("levels-input-p1-3-input");
+    const instance = screen.UNSAFE_getAllByType(TextInput).find((node) => node.props.testID === "levels-input-p1-3-input")!.instance as { focus: () => void };
+    const focus = jest.spyOn(instance, "focus");
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
+    // Focus donné dans le toucher même, au même champ (pas de remontage) ; le champ quitté reste monté (préparé pour Précédent).
+    expect(focus).toHaveBeenCalled();
+    expect(screen.getByTestId("levels-input-p1-3-input")).toBe(prepared);
+    expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
+    fireEvent(screen.getByTestId("levels-input-p1-3-input"), "focus");
+    fireEvent(screen.getByTestId("levels-input-p1-2-input"), "blur");
+    expect(text("levels-cell-p1-2")).toBe("15 ▲");
+    // Dernière ligne de P3 : le déclenchement.
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
+    expect(screen.getByTestId("levels-pass-input-3")).toBeTruthy();
+    fireEvent(screen.getByTestId("levels-pass-input-3-input"), "focus");
+    fireEvent(screen.getByTestId("levels-input-p1-3-input"), "blur");
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-previous"));
+    expect(screen.getByTestId("levels-input-p1-3")).toBeTruthy();
+  });
+
+  it("16/12/2026 : passage en durée — roue nombre puis « jours | sem. », comme avant le 14/12 ; appliquée à la fermeture", async () => {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+    });
+    const { saveMatrix } = await renderSheet(withNature("DURATION"));
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    expect(screen.queryByTestId("levels-pass-input-3")).toBeNull();
+    const columns = () =>
+      screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props.columns as {
+        testID: string;
+        format?: (value: number) => string;
+        onChange: (value: number) => void;
+      }[];
+    expect(columns().map((column) => column.testID)).toEqual(["levels-pass-wheel", "levels-pass-unit-wheel"]);
+    // D-708 : de 1 à 52 hors P1.
+    expect([(columns()[0] as unknown as { values: number[] }).values[0], (columns()[0] as unknown as { values: number[] }).values.at(-1)]).toEqual([1, 52]);
+    expect([0, 1].map((value) => columns()[1]!.format!(value))).toEqual(["jours", "sem."]);
+    act(() => columns()[0]!.onChange(3));
+    act(() => columns()[1]!.onChange(1));
+    // Fermeture du popover (toucher en dehors).
+    act(() => screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props.onDismiss());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L3")).toMatchObject({ passValue: 3, passUnit: "WEEK" });
+  });
+
+  it("D-705 Par phase (18/12/2026) : paliers à venir sans phase, coche grisée ; roulette jusqu'à la dernière phase ; suivants vidés ; ajout grisé faute de phase", async () => {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+    });
+    // La routine traverse Mobilité, Marche, Course, Retour ; P1 (passé) en Mobilité, P2 (actif) en Marche, P3 sans phase enregistrée.
+    const phased = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Retour"], phaseIds: ["m", "k", "c", "r"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] });
+    const { saveMatrix } = await renderSheet(phased);
+    // D-708 : intitulé « Déclenchement » aussi en Par phase. [« Phase » — remplacé.]
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Déclenchement")).toBeTruthy();
+    // Paliers commencés : la phase où ils ont commencé ; palier à venir : aucune phase pré-renseignée, coche grisée.
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3"), text("levels-pass-ref")]).toEqual(["Mobilité", "Marche", "—", "—"]);
+    expect(StyleSheet.flatten(screen.getByText("Marche").props.style).fontSize).toBe(10);
+    const validate = () => screen.getByTestId("screen-header-validate").props.accessibilityState;
+    expect(validate()).toMatchObject({ disabled: true });
+    // Palier actif : déjà commencé, sans roulette.
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    expect(screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)).toHaveLength(0);
+    // P3 : phases après Marche (Course, Retour).
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    const wheel = () => screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props;
+    const column = () => (wheel().columns as { testID: string; values: number[]; format: (value: number) => string; onChange: (value: number) => void }[])[0]!;
+    expect(column().testID).toBe("levels-phase-wheel");
+    expect(column().values.map((value) => column().format(value))).toEqual(["Course", "Retour"]);
+    act(() => column().onChange(3));
+    act(() => wheel().onDismiss());
+    expect(text("levels-pass-3")).toBe("Retour");
+    expect(validate()).toMatchObject({ disabled: false });
+    // Plus de phase après Retour : « + Ajouter un palier » grisé et message.
+    expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(text("routine-levels-no-phase")).toBe("Plus de phase disponible avant la fin de la routine");
+    expect(screen.queryByTestId("routine-levels-unreached")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.map((item) => [item.id, item.startPhaseId])).toEqual([["L1", "m"], ["L2", "k"], ["L3", "r"]]);
+    // P3 sur Course : ajout possible ; P4 ajouté sans phase (coche grisée), roulette : Retour.
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    act(() => column().onChange(2));
+    act(() => wheel().onDismiss());
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-pass-4")).toBe("—");
+    expect(validate()).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByTestId("levels-pass-4"));
+    expect(column().values.map((value) => column().format(value))).toEqual(["Retour"]);
+    act(() => wheel().onDismiss());
+    expect(text("levels-pass-4")).toBe("Retour");
+    // P3 repassé sur Retour (au-delà de P4) : P4 perd sa phase.
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    expect(column().values.map((value) => column().format(value))).toEqual(["Course", "Retour"]);
+    act(() => column().onChange(3));
+    act(() => wheel().onDismiss());
+    // Constat i (18/12/2026) : P4 n'a plus de phase attribuable — « Non atteint », grisé, message de D-705, coche active.
+    // [« — », coche grisée — remplacé.]
+    expect([text("levels-pass-3"), text("levels-pass-4")]).toEqual(["Retour", "Non atteint"]);
+    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P4 : supprime un palier ou prolonge la routine.");
+  });
+
+  it("constat i (18/12/2026) : palier sans phase attribuable — « Non atteint », grisé, message, coche active", async () => {
+    // La routine traverse Mobilité et Marche seulement ; P2 (actif) en Marche ; P3 sans phase et sans phase restante.
+    const phased = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course"], phaseIds: ["m", "k", "c"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1] });
+    await renderSheet(phased);
+    expect(text("levels-pass-3")).toBe("Non atteint");
+    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("Hermann, 18/12/2026 : ouverte depuis le programme en cours de modification, la roulette prend les noms des phases du brouillon", async () => {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+    });
+    shareProgramDraftStructure({
+      programId: "prog",
+      period: { start: "2030-08-01", end: "2030-09-30" },
+      calendar: { start: "2030-08-01", end: "2030-09-30", phases: [] } as unknown as ProgramDraftStructure["calendar"],
+      phases: [
+        { id: "m", name: "Mobilité", periods: 1, adjustDays: 0 },
+        { id: "k", name: "Marche rapide", periods: 1, adjustDays: 0 },
+        { id: "c", name: "Course", periods: 1, adjustDays: 0 },
+        { id: "r", name: "Retour", periods: 1, adjustDays: 0 },
+      ],
+    });
+    const phased = withNature("PHASE_TRANSITION", { programId: "prog", hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Retour"], phaseIds: ["m", "k", "c", "r"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] });
+    await renderSheet(phased);
+    expect(text("levels-pass-2")).toBe("Marche rapide");
+    releaseProgramDraftStructure("prog");
+  });
+
+  // [D-705 : phase supprimée ensuite, colonne « Non atteint » et aucun ajout — remplacé le 19/12/2026 (Hermann : « ok pour A »).]
+  it("Hermann, 19/12/2026 (« ok pour A ») : phase supprimée du programme, palier sans phase (« — », à choisir) ; ajout possible", async () => {
+    const base = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Phase 4"], phaseIds: ["m", "k", "c", "nouvelle"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] })();
+    const levels = base.view.state.levels.map((item, index) => ({ ...item, startPhaseId: ["m", "k", "supprimée"][index]! }));
+    await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, levels } } }));
+    expect(text("levels-pass-3")).toBe("—");
+    expect(screen.queryByTestId("routine-levels-unreached")).toBeNull();
+    expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: false });
+    // Palier à venir sans phase : la coche reste grisée tant que sa phase n'est pas choisie (règle du 18/12/2026).
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe("constat e (18/12/2026) — tableau défilé vers le palier actif à l'ouverture", () => {
+  // Colonnes de 80, trois visibles (240) ; six paliers : décalage maximal 240.
+  const ids = ["L1", "L2", "L3", "L4", "L5", "L6"];
+  it("aucun palier après : dernière colonne ; un après : avant-dernière ; deux ou plus : première à droite de Réf", () => {
+    expect(activeLevelOffset(ids, "L6", 80, 240, 240)).toBe(240);
+    expect(activeLevelOffset(ids, "L5", 80, 240, 240)).toBe(240);
+    expect(activeLevelOffset(ids, "L3", 80, 240, 240)).toBe(160);
+    expect(activeLevelOffset(ids, "L1", 80, 240, 240)).toBe(0);
+    expect(activeLevelOffset(["L1", "L2", "L3", "L4"], "L3", 80, 240, 80)).toBe(80);
+    expect(activeLevelOffset(ids, null, 80, 240, 240)).toBe(0);
+  });
+});
+
+describe("constats g et h (18/12/2026) — écran Paliers ouvert depuis la planification", () => {
+  const routine = { id: ROUTINE, name: "Genou", startDate: "2030-10-20", time: "08:00", repetition: null, entries: [], exclusions: [], reminderMinutes: null, programId: "prog", createdAt: "", updatedAt: "" };
+  afterEach(() => releaseRoutineLevelsDraft());
+
+  it("g : la routine réglée dans la planification, même non validée, est transmise au service", async () => {
+    shareRoutineLevelsDraft(routine, false);
+    const editorSpy = jest.fn(async () => editor());
+    const service = { editor: editorSpy, saveMatrix: jest.fn() } as unknown as RoutineLevelService;
+    render(
+      <TestSafeAreaProvider>
+        <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={jest.fn()} />
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect((editorSpy.mock.calls[0] as unknown[])[3]).toEqual(routine);
+  });
+
+  it("h : nouvelle routine — la coche garde les paliers en attente, sans écriture", async () => {
+    shareRoutineLevelsDraft(routine, true);
+    const { saveMatrix, onClose } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(routineLevelsDraft(ROUTINE)?.pending?.levels).toHaveLength(4);
+  });
+});
+
+describe("D-709 / constat f (18/12/2026) — déclenchement figé des paliers passés et actif", () => {
+  const changed = (levels?: RoutineLevel[]) => (): RoutineLevelEditor => {
+    const base = editor();
+    const shown = levels ?? base.view.state.levels.map((item) => (item.id === "L3" ? { ...item, passValue: 2, passUnit: "WEEK" as const } : item));
+    return {
+      ...base,
+      levelTriggerNature: new Map([["L1", "SESSIONS"], ["L2", "SESSIONS"]]),
+      view: { ...base.view, nature: "DURATION", state: { ...base.view.state, levels: shown, natures: [{ effectiveFrom: "2030-10-01", nature: "SESSIONS" }, { effectiveFrom: "2030-10-08", nature: "DURATION" }] } },
+    };
+  };
+
+  it("paliers passé et actif affichés dans le mode qui les a déclenchés, grisés ; palier à venir dans le mode choisi", async () => {
+    await renderSheet(changed());
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3")]).toEqual(["0\nséance", "8\nséances", "2\nsemaines"]);
+    const color = (testID: string) => StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(text(testID)).props.style).color;
+    expect(color("levels-pass-2")).toBe(color("levels-pass-1"));
+    expect(color("levels-pass-3")).not.toBe(color("levels-pass-2"));
+    expect(screen.queryByTestId("routine-levels-nature-disabled")).toBeNull();
+  });
+
+  it("aucun palier à venir : le choix du mode est grisé", async () => {
+    const base = editor();
+    await renderSheet(changed(base.view.state.levels.slice(0, 2)));
+    expect(screen.getByTestId("routine-levels-nature-disabled").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe("Hermann, 19/12/2026 (autres constats, a) — paliers sans paramètre suivi", () => {
+  it("au moins un palier, aucun paramètre : coche grisée et phrase sous le tableau ; sans palier : enregistrement possible", async () => {
+    const base = editor();
+    const values = new Map([...base.view.state.values].map(([levelId]) => [levelId, new Map<string, unknown>()]));
+    await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, parameters: [], values } } }));
+    expect(text("routine-levels-no-parameter")).toBe("Ajoute un paramètre pour enregistrer les paliers.");
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: true });
+    await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, levels: [], parameters: [], values: new Map() } } }));
+    expect(screen.queryByTestId("routine-levels-no-parameter")).toBeNull();
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
+  });
+});
+
+/**
+ * D-713 (Hermann, 21/12/2026 ; Figma PROG 14) : section « Planification » en tête du tableau — Répétition et Jours par palier ; Réf. =
+ * planification de la routine ; palier sans valeur propre : Réf. ; palier passé figé et grisé ; pastilles sous le tableau.
+ */
+describe("D-713 — répétition et jours par palier", () => {
+  const withLevels = (patch: (level: RoutineLevel) => RoutineLevel) => () => {
+    const base = editor();
+    const levels = base.view.state.levels.map(patch);
+    return { ...base, view: { ...base.view, state: { ...base.view.state, levels }, activeLevel: levels[1]! } };
+  };
+
+  it("section avant les éléments ; Réf. = planification de la routine ; paliers sans valeur propre : Réf. ; palier passé non modifiable", async () => {
+    await renderSheet(planned);
+    expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
+    expect(text("levels-repetition-ref")).toBe("1 sem.");
+    expect(text("levels-days-ref")).toBe("LMeV");
+    for (const rank of [1, 2, 3]) {
+      expect(text(`levels-repetition-${rank}`)).toBe("1 sem.");
+      expect(text(`levels-days-${rank}`)).toBe("LMeV");
+    }
+    expect(screen.getByTestId("levels-days-1").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    expect(screen.getByTestId("levels-repetition-1").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    fireEvent.press(screen.getByTestId("levels-days-1"));
+    expect(screen.queryByTestId("levels-days-frame-1")).toBeNull();
+  });
+
+  it("case Jours touchée : encadrée, pastilles du palier ; jour ajouté reporté à droite (▲) ; autre case : autre palier ; même case : refermée ; enregistré", async () => {
+    const { saveMatrix } = await renderSheet(planned);
+    fireEvent.press(screen.getByTestId("levels-days-2"));
+    expect(screen.getByTestId("levels-days-frame-2")).toBeTruthy();
+    expect(screen.getByTestId("routine-levels-days-drawer").props.accessibilityElementsHidden).toBe(false);
+    fireEvent.press(screen.getByTestId("routine-levels-weekday-2"));
+    expect(text("levels-days-2")).toBe("L-MeV ▲");
+    expect(text("levels-days-3")).toBe("L-MeV");
+    expect(text("levels-days-1")).toBe("LMeV");
+    fireEvent.press(screen.getByTestId("levels-days-3"));
+    expect(screen.queryByTestId("levels-days-frame-2")).toBeNull();
+    expect(screen.getByTestId("levels-days-frame-3")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("levels-days-3"));
+    expect(screen.queryByTestId("levels-days-frame-3")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    const input = saveMatrix.mock.calls[0]![1];
+    expect(input.levels.map((l) => l.weekdays ?? null)).toEqual([null, [1, 2, 3, 5], [1, 2, 3, 5]]);
+  });
+
+  it("recette du 21/12/2026 : ligne du choix des jours dans le tableau, juste sous la ligne Jours", async () => {
+    await renderSheet(planned);
+    fireEvent.press(screen.getByTestId("levels-days-2"));
+    const drawer = within(screen.getByTestId("routine-levels-matrix")).getByTestId("routine-levels-days-drawer");
+    // En-tête (32) + titre Planification, Répétition et Jours (3 × 34).
+    expect(StyleSheet.flatten(drawer.props.style).top).toBe(32 + 3 * 34);
+    expect(drawer.props.accessibilityElementsHidden).toBe(false);
+  });
+
+  it("répétition au clavier numérique, reportée à droite ; période plus longue : ▼", async () => {
+    await renderSheet(planned);
+    open("levels-repetition-2", "levels-repetition-input-2");
+    const field = screen.getByTestId("levels-repetition-input-2-input");
+    expect(field.props.keyboardType).toBe("number-pad");
+    typeKeys("levels-repetition-input-2", "2");
+    leave("levels-repetition-input-2");
+    expect(text("levels-repetition-2")).toBe("2 sem. ▼");
+    expect(text("levels-repetition-3")).toBe("2 sem.");
+  });
+
+  it("écriture des jours : sept jours « Tous » ; répétition en jours : « — », case inactive", async () => {
+    await renderSheet(
+      withLevels((level) =>
+        level.position === 2 ? { ...level, weekdays: [1, 2, 3, 4, 5, 6, 7] } : level.position === 3 ? { ...level, repetition: { unit: "DAY", every: 10 }, weekdays: [1] } : level,
+      ),
+    );
+    expect(text("levels-days-2")).toBe("Tous ▲");
+    expect(text("levels-repetition-3")).toBe("10 j ▼");
+    expect(text("levels-days-3")).toBe("—");
+    expect(screen.getByTestId("levels-days-3").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  });
+
+  it("routine sans répétition : « — », non modifiable", async () => {
+    await renderSheet(() => ({ ...planned(), planningReference: null }));
+    expect(text("levels-repetition-ref")).toBe("—");
+    expect(text("levels-repetition-2")).toBe("—");
+    expect(text("levels-days-2")).toBe("—");
+  });
+});
+
+/**
+ * Recette du 21/12/2026 (Figma PROG 14, 14b, 14c) : titre « Planification » à la taille du nom d'un élément ; ligne de titre sans fond
+ * Réf. ; circuit et cycle sans photo ; paramètres de Planification dans « + Paramètre », section affichée seulement s'ils sont suivis
+ * (Hermann, 21/12/2026, point 4).
+ */
+describe("recette du 21/12/2026 — feuille Paliers", () => {
+  it("rien de suivi : aucune section « Planification », ni Répétition, ni Jours", async () => {
+    await renderSheet();
+    expect(screen.queryByTestId("levels-planning-section")).toBeNull();
+    expect(screen.queryByTestId("levels-repetition-ref")).toBeNull();
+    expect(screen.queryByTestId("levels-days-2")).toBeNull();
+  });
+
+  it("« + Paramètre » : carte Planification (Répétition, Grille des séances) ; Répétition cochée : seule sa ligne apparaît ; enregistrée", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(within(screen.getByTestId("tracked-planning")).getByText("Planification")).toBeTruthy();
+    expect(screen.getByText("Grille des séances")).toBeTruthy();
+    expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(false);
+    fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
+    expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
+    expect(text("levels-repetition-2")).toBe("1 sem.");
+    expect(screen.queryByTestId("levels-planning-weekdays-label")).toBeNull();
+    expect(screen.queryByTestId("levels-days-2")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    expect(saveMatrix.mock.calls[0]![1].planningTracked).toEqual({ repetition: true, weekdays: false });
+  });
+
+  it("Jours seuls suivis : ligne Jours sans Répétition ; décochés : valeurs propres des paliers non passés retirées, palier passé inchangé", async () => {
+    const own = (): RoutineLevelEditor => {
+      const base = planned({ repetition: false, weekdays: true });
+      const levels = base.view.state.levels.map((level) => ({ ...level, weekdays: [2, 4] as const }));
+      return { ...base, view: { ...base.view, state: { ...base.view.state, levels }, activeLevel: levels[1]! } };
+    };
+    const { saveMatrix } = await renderSheet(own);
+    expect(screen.getByTestId("levels-planning-weekdays-label")).toBeTruthy();
+    expect(screen.queryByTestId("levels-planning-repetition-label")).toBeNull();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.queryByTestId("levels-planning-section")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    const input = saveMatrix.mock.calls[0]![1];
+    expect(input.planningTracked).toEqual({ repetition: false, weekdays: false });
+    expect(input.levels.map((l) => l.weekdays ?? null)).toEqual([[2, 4], null, null]);
+  });
+
+  it("valeur propre d'un palier à venir saisie avant ce choix : la ligne reste affichée", async () => {
+    const legacy = (): RoutineLevelEditor => {
+      const base = editor();
+      const levels = base.view.state.levels.map((level) => (level.position === 3 ? { ...level, repetition: { unit: "WEEK" as const, every: 2 } } : level));
+      return { ...base, view: { ...base.view, state: { ...base.view.state, levels }, activeLevel: levels[1]! } };
+    };
+    await renderSheet(legacy);
+    expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
+    expect(screen.queryByTestId("levels-planning-weekdays-label")).toBeNull();
+  });
+
+  it("seule la Planification suivie : enregistrement possible", async () => {
+    const onlyPlanning = (): RoutineLevelEditor => {
+      const base = planned({ repetition: true, weekdays: false });
+      return { ...base, view: { ...base.view, state: { ...base.view.state, parameters: [], values: new Map() } } };
+    };
+    await renderSheet(onlyPlanning);
+    expect(screen.queryByTestId("routine-levels-no-parameter")).toBeNull();
+    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("titre « Planification » à la taille du nom d'un élément ; ligne de titre sans fond Réf., fond conservé sur les autres lignes", async () => {
+    await renderSheet(planned);
+    const title = StyleSheet.flatten(within(screen.getByTestId("levels-planning-section")).getByText("Planification").props.style);
+    const group = StyleSheet.flatten(screen.getByText("Squats sautés").props.style);
+    expect({ fontSize: title.fontSize, fontWeight: title.fontWeight, color: title.color }).toEqual({ fontSize: group.fontSize, fontWeight: group.fontWeight, color: group.color });
+    expect(StyleSheet.flatten(screen.getByTestId("levels-planning-spacer-ref").props.style).backgroundColor).toBe("white");
+    expect(StyleSheet.flatten(screen.getByTestId("levels-column-ref").props.style).backgroundColor).toBe("#EEF0F4");
+  });
+
+  it("circuit et cycle : pas de photo devant le nom, au tableau comme dans « + Paramètre » ; l'exercice garde la sienne", async () => {
+    const withCircuit = (): RoutineLevelEditor => {
+      const base = editor();
+      const rounds: EligibleParameter = { elementId: "circ", elementKind: "CIRCUIT", elementName: "Gainage", parameterKey: "ROUNDS", reference: 3 } as EligibleParameter;
+      const parameters = [...base.view.state.parameters, { id: "p2", routineId: ROUTINE, sessionId: "s-1", elementId: "circ", parameterKey: "ROUNDS", addedOn: "2030-10-01", lastReference: 3, position: 2 }];
+      return {
+        ...base,
+        sessions: base.sessions.map((session) => ({ ...session, parameters: [...session.parameters, rounds] })),
+        view: { ...base.view, state: { ...base.view.state, parameters } },
+      };
+    };
+    await renderSheet(withCircuit);
+    expect(screen.getByTestId("levels-group-s-1|circ")).toBeTruthy();
+    expect(screen.queryByTestId("levels-photo-s-1|circ-empty")).toBeNull();
+    expect(screen.getByTestId("levels-photo-s-1|squat-empty")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.queryByTestId("tracked-photo-s-1|circ-empty")).toBeNull();
+    expect(screen.getByTestId("tracked-photo-s-1|squat-empty")).toBeTruthy();
+  });
+});

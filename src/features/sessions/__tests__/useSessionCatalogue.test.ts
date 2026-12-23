@@ -66,6 +66,24 @@ function makeWrapper(service: SessionService, strict = false) {
 }
 
 describe("useSessionCatalogue", () => {
+  // Recette du 14/12/2026 (KO `d697-format` : page blanche à l'ouverture d'une routine) : dernier Catalogue lu, par service.
+  it("fromLastRead : démarre sur le dernier Catalogue lu du même service ; sans l'option, ou pour un autre service, loading", async () => {
+    const { service, listCatalogueSessions } = makeFakeService();
+    const sessions = [aSummary("session-1")];
+    listCatalogueSessions.mockResolvedValue(sessions);
+    const first = renderHook(() => useSessionCatalogue(), { wrapper: makeWrapper(service) });
+    await act(async () => {
+      first.result.current.reload();
+      await flush();
+    });
+    first.unmount();
+    const cached = renderHook(() => useSessionCatalogue({ fromLastRead: true }), { wrapper: makeWrapper(service) });
+    expect(cached.result.current.state).toEqual({ status: "ready", sessions: projected(sessions) });
+    expect(renderHook(() => useSessionCatalogue(), { wrapper: makeWrapper(service) }).result.current.state).toEqual({ status: "loading" });
+    const other = makeFakeService();
+    expect(renderHook(() => useSessionCatalogue({ fromLastRead: true }), { wrapper: makeWrapper(other.service) }).result.current.state).toEqual({ status: "loading" });
+  });
+
   it("starts in the loading state", () => {
     const { service } = makeFakeService();
     const { result } = renderHook(() => useSessionCatalogue(), {

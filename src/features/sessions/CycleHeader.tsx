@@ -190,13 +190,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexShrink: 0,
   },
-  // Recette du 29/10 (obs-3 c) : durée noire et en gras (Semi Bold 12).
+  // Recette du 29/10 (obs-3 c) : durée en gras (Semi Bold 12). [Noire — remplacé le 03/12/2026 : D-640 (ex-D-620 de la branche
+  // docs), total indicatif en gris ton sur ton avec le fond du Cycle, `rgb(150,154,182)`.]
   duration: {
     ...type.cardDuration,
     flex: 1,
     minWidth: 0,
     marginLeft: spacing[8],
     textAlign: "right",
-    color: colors.textPrimary,
+    color: colors.cycleDurationMuted,
   },
 });

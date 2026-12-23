@@ -300,6 +300,51 @@ export function formatModelColors(key: FormatModelKey): { readonly background: s
   return { background: model.background, band: model.band };
 }
 
+/**
+ * D-646 (ex-D-629 de la branche de documentation, Hermann, 03/12/2026 ; Figma « Format … déplié », « Exercice libre déplié ») : jetons
+ * de teinte d'un format déplié et de l'exercice libre déplié, à côté de `formatModelColors` (dont `background` et `band` restent
+ * inchangés). `light` : fond du déroulé, des tableaux de mouvements, des options inactives et des champs de valeur ; `params` : fond des
+ * paramètres ; `tint` : option sélectionnée (teinte de l'icône du format) ; `dark` : chevron d'une option sélectionnée. Valeurs de la
+ * maquette (prompt « Formats — couleurs », 03/12/2026). Affichage seul.
+ */
+export type FormatTintKey = FormatModelKey | "FREE_EXERCISE";
+export type FormatTint = { readonly light: string; readonly params: string; readonly tint: string; readonly dark: string };
+const FORMAT_TINTS: Readonly<Record<FormatTintKey, FormatTint>> = {
+  AMRAP: { light: "#F7F9FE", params: "#F1F4FD", tint: "#D0DAF7", dark: "#4D5898" },
+  EMOM: { light: "#F8FBFE", params: "#F3F8FD", tint: "#D6E7F7", dark: "#347AB2" },
+  DEATH_BY: { light: "#FDF7FB", params: "#FBF1F7", tint: "#F2CFE4", dark: "#B13D84" },
+  FOR_TIME: { light: "#F9FCF7", params: "#F4FAF0", tint: "#D9EFCC", dark: "#66A343" },
+  TABATA: { light: "#FEF6F6", params: "#FDEEEE", tint: "#F8C6C6", dark: "#B03636" },
+  INTERVALS_30_30: { light: "#F7FCFA", params: "#F0F9F5", tint: "#CDEBDF", dark: "#4F9679" },
+  STRENGTH: { light: "#FBF8FD", params: "#F8F2FC", tint: "#E7D4F5", dark: "#77479E" },
+  UNTIL_FAILURE: { light: "#FDF7FB", params: "#FBF1F7", tint: "#F2CFE4", dark: "#A73E7C" },
+  PROGRESSION: { light: "#FEFBF6", params: "#FCF7EE", tint: "#F6E6C8", dark: "#A9843D" },
+  SUPERSET: { light: "#F6FBFC", params: "#EFF8FA", tint: "#C9E9ED", dark: "#4E8D97" },
+  HIIT: { light: "#FAFCF5", params: "#F6F9ED", tint: "#E1ECC2", dark: "#89A442" },
+  // Hermann, 03/12/2026 : « Exercice libre, éventuellement dans les teintes marron ? » puis « oui » (brun-taupe). [D-629 : light
+  // #F8F9FC, params #EEF0F5, tint #DDE4F8, dark #3B56AB — remplacé.]
+  FREE_EXERCISE: { light: "#FAF8F6", params: "#F4EFEA", tint: "#E3D8CC", dark: "#7A5C45" },
+};
+
+/**
+ * Hermann, 03/12/2026 (brun-taupe) : en-tête de la carte d'exercice de la Composition, équivalent pour l'exercice libre du
+ * `background` d'un format (en-tête de la carte de format). [Jeton `params` choisi par analogie — remplacé.]
+ */
+export const FREE_EXERCISE_HEADER = "#EEE7E0";
+
+/** D-646 : jetons de teinte d'un format (ou de l'exercice libre, `FREE_EXERCISE`). */
+export function formatModelTint(key: FormatTintKey): FormatTint {
+  return FORMAT_TINTS[key];
+}
+
+/**
+ * Couleur claire d'un format : fond du déroulé de la carte de format et des tableaux du format déplié (Hermann, 03/12/2026). Affichage
+ * seul. D-646 (03/12/2026) : jeton `light` de la maquette. [Teinte `background` mélangée à moitié avec le blanc — remplacée.]
+ */
+export function formatModelLightColor(key: FormatModelKey): string {
+  return formatModelTint(key).light;
+}
+
 /** Illustration de la zone de contexte : motif de la carte agrandi (×1,75), teinte du modèle, opacité 0,55. */
 export function FormatModelIllustration({ model: key }: { readonly model: FormatModelKey }) {
   const model = [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].find((item) => item.key === key)!;
@@ -310,6 +355,28 @@ export function FormatModelIllustration({ model: key }: { readonly model: Format
         <MotifTintContext.Provider value={ILLUSTRATION_TINTS[key]}>
           <Motif color={model.background} />
         </MotifTintContext.Provider>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * D-645 (ex-D-628, Hermann, 03/12/2026) / D-642 : vignette d'une carte de format de la Composition (Figma `13531:24258` : carré de 48 à la
+ * couleur de la bande du modèle, motif du modèle réduit). Même motif que les cartes de cette fenêtre, sans nouveau dessin.
+ */
+export function FormatModelThumbnail({ model: key, testID }: { readonly model: FormatModelKey; readonly testID?: string }) {
+  const model = [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].find((item) => item.key === key)!;
+  const { Motif } = model;
+  return (
+    <View
+      style={[styles.thumbnail, { backgroundColor: model.band }]}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID={testID}
+    >
+      <View style={styles.thumbnailMotif}>
+        <Motif color={model.band} />
       </View>
     </View>
   );
@@ -522,6 +589,22 @@ const styles = StyleSheet.create({
   band: {
     height: BAND_HEIGHT,
     overflow: "hidden",
+  },
+  // D-642 / D-645 (03/12/2026) : vignette 48 × 48 de la carte de format ; motif (x 58 à 110, y 3 à 43) réduit à 0,85 et centré.
+  thumbnail: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  thumbnailMotif: {
+    position: "absolute",
+    left: -47,
+    top: 4,
+    width: MOTIF_WIDTH,
+    height: BAND_HEIGHT,
+    transform: [{ scale: 0.85 }],
+    transformOrigin: "top left",
   },
   motif: {
     position: "absolute",

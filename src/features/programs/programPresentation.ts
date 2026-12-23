@@ -1,5 +1,5 @@
 import { routineOccurrences } from "@/domain/planning/occurrences";
-import { daysBetween, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, parseLocalDate, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { programPhase, programStatus, type Program, type ProgramStatus } from "@/domain/programs/Program";
 import { routineLastDate } from "@/features/planning/journal";
@@ -38,6 +38,11 @@ export function formatDayMonth(date: LocalDate): string {
 export function formatDayMonthYear(date: LocalDate): string {
   const { day, month, year } = parts(date);
   return fillTemplate(d.dayMonthYear, { day: dayOfMonthLabel(day), month, year });
+}
+
+/** D-701 (20/12/2026) : date avec le jour, « lun. 21 déc. 2026 » (Début en hebdomadaire). */
+export function formatWeekdayDayMonthYear(date: LocalDate): string {
+  return `${parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short" })} ${formatDayMonthYear(date)}`;
 }
 
 /** Période de la carte : « 15 sept. – 15 déc. ». */
@@ -167,4 +172,13 @@ export function usedByLine(programs: readonly Pick<Program, "name">[]): string {
   if (programs.length === 0) return t.usedByNone;
   const names = programs.map((program) => program.name).join(", ");
   return fillTemplate(programs.length === 1 ? t.usedByOne : t.usedByMany, { count: String(programs.length), names });
+}
+
+/** D-694 : durée d'une phase sur la carte du catalogue — « 4 semaines » ou « 10 jours » ; abrégée : « 4 sem. » ou « 10 j ». */
+export function phaseDurationText(days: number, short: boolean): string {
+  const t = strings.programs.catalogue;
+  const weeks = days % 7 === 0;
+  const count = weeks ? days / 7 : days;
+  const template = short ? (weeks ? t.phaseWeeksShort : t.phaseDaysShort) : weeks ? (count === 1 ? t.phaseWeeksOne : t.phaseWeeksMany) : count === 1 ? t.phaseDaysOne : t.phaseDaysMany;
+  return fillTemplate(template, { count: String(count) });
 }

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import { formatLocalDate, parseLocalDate, type Routine } from "@/domain/planning/Routine";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
@@ -18,6 +18,7 @@ import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/
 import { ContextBand, FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
 import { SheetFixedTop } from "@/shared/ui/SheetFixedTop";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * `active` (D-553, arbitrage 3) : routines actives proposées avant les terminées ; absent : active.
@@ -199,14 +200,14 @@ export function RoutineFilterSheet({
           >
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
             {!loading && choices.length === 0 ? (
-              <Text style={styles.message} testID="routine-filter-empty">
+              <FadeText style={styles.message} testID="routine-filter-empty">
                 {texts?.empty ?? t.empty}
-              </Text>
+              </FadeText>
             ) : null}
             {!loading && choices.length > 0 && visible.length === 0 ? (
-              <Text style={styles.message} testID="routine-filter-no-result">
+              <FadeText style={styles.message} testID="routine-filter-no-result">
                 {t.noResult}
-              </Text>
+              </FadeText>
             ) : null}
             {visible.map((choice) => {
               const created = creationDateParts(choice.routine.createdAt);

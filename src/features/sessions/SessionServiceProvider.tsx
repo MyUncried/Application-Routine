@@ -2,7 +2,9 @@ import * as Crypto from "expo-crypto";
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from "expo-sqlite";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { distanceSystemFromMeasurementSystem } from "@/domain/activities/distance";
 import { DATABASE_NAME } from "@/infrastructure/database/constants";
+import { deviceMeasurementSystem } from "@/shared/i18n/locale";
 import { ExpoDatabase } from "@/infrastructure/database/ExpoDatabase";
 import { initializeDatabase } from "@/infrastructure/database/initializeDatabase";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
@@ -15,12 +17,16 @@ import { SqliteProfileRepository } from "@/infrastructure/database/repositories/
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { SqliteCollisionAcceptanceRepository } from "@/infrastructure/database/repositories/SqliteCollisionAcceptanceRepository";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { ProgramService } from "@/features/programs/ProgramService";
+import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
+import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
 import { SqliteExecutionFeedbackRepository } from "@/infrastructure/database/repositories/SqliteExecutionFeedbackRepository";
 import { ReminderScheduler } from "@/features/planning/ReminderScheduler";
 import { expoLocalNotifications } from "@/infrastructure/notifications/ExpoLocalNotifications";
@@ -171,6 +177,8 @@ function SessionServiceInitializer({
     });
     return new PlanningService({
       repository: routines,
+      // Lot 2b des programmes (B16, migration 051) : « Garder les deux » mémorisé.
+      collisionAcceptances: new SqliteCollisionAcceptanceRepository(new ExpoDatabase(nativeDatabase)),
       occurrenceExecutions: () => occurrenceExecutions.list(),
       // D-553 : l'Agenda lit toutes les Exécutions (cartes « Hors planification »).
       executions: () => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listForAgenda(),
@@ -188,19 +196,39 @@ function SessionServiceInitializer({
 
   useEffect(() => {
     onPlanningServiceReady(planningService);
+    const programRepository = new SqliteProgramRepository(new ExpoDatabase(nativeDatabase));
+    const routineRepository = new SqliteRoutineRepository(new ExpoDatabase(nativeDatabase));
+    const occurrenceExecutionRepository = new SqliteOccurrenceExecutionRepository(new ExpoDatabase(nativeDatabase));
+    const movementRepository = new SqliteMovementRepository(new ExpoDatabase(nativeDatabase));
     onProgramServiceReady(
       new ProgramService({
-        repository: new SqliteProgramRepository(new ExpoDatabase(nativeDatabase)),
+        repository: programRepository,
+        // Lot 5 des programmes : paliers des routines (lecture du palier actif, consolidation des passages).
+        levels: new RoutineLevelService({
+          levels: new SqliteRoutineLevelRepository(new ExpoDatabase(nativeDatabase)),
+          transaction: sqliteLevelTransaction(new ExpoDatabase(nativeDatabase)),
+          routine: (routineId) => routineRepository.get(routineId),
+          calendarVersions: (programId) => programRepository.calendarVersions(programId),
+          occurrenceExecutions: () => occurrenceExecutionRepository.list(),
+          // Référence d'époque (§ 2.4) : valeurs de la séance de référence, lue comme pour le lancement.
+          loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
+          programName: async (programId) => (await programRepository.get(programId))?.name ?? null,
+          // Niveau du mouvement (C46) : famille de niveaux et contenu du Mouvement choisi, lus comme l'écran Exercice.
+          movement: (movementId) => movementRepository.findById(movementId),
+          movementFamily: (groupId) => movementRepository.listGroup(groupId),
+        }),
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),
         planning: planningService,
+        // Lot 1 des programmes (T3) : édition du programme en une seule transaction.
+        transaction: sqliteProgramTransaction(new ExpoDatabase(nativeDatabase)),
         newId: () => Crypto.randomUUID(),
         now: () => new Date(),
       }),
     );
     // Réapprovisionnement de la fenêtre des rappels à l'ouverture de l'application.
     void planningService.refreshReminders();
-  }, [planningService, onPlanningServiceReady, onProgramServiceReady, nativeDatabase]);
+  }, [planningService, onPlanningServiceReady, onProgramServiceReady, nativeDatabase, sessionService]);
 
   // Correction (device check Hermann, commentaire 5948936550 ; revue
   // indépendante 5950755410) : CategoryRepository, BodyZoneRepository et
@@ -232,7 +260,8 @@ function SessionServiceInitializer({
 
   const profileService = useMemo(() => {
     const database = new ExpoDatabase(nativeDatabase);
-    return new ProfileService(new SqliteProfileRepository(database));
+    // Lot 1 Distance / GPS : « Unités de distance » initialisées depuis le système de mesure d'iOS (réponse 7).
+    return new ProfileService(new SqliteProfileRepository(database), () => distanceSystemFromMeasurementSystem(deviceMeasurementSystem()));
   }, [nativeDatabase]);
 
   const referentialService = useMemo(() => {
@@ -261,13 +290,14 @@ function SessionServiceInitializer({
       scheduler: systemScheduler,
       newId: () => Crypto.randomUUID(),
       loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
+      loadDistanceUnitSystem: async () => (await profileService.getProfile()).distanceUnitSystem,
       onSignal: (signal) => signals.play(signal),
       // Sons programmés à l'avance (spec `spec-guidage-reglages` §8, étape 3).
       onScheduleSignal: (signal, delayMs) => signals.schedule(signal, delayMs),
       onCancelScheduled: () => signals.cancelScheduled(),
     });
     return { service, signals, screenAwake: deviceScreenAwake() };
-  }, [nativeDatabase, sessionService]);
+  }, [nativeDatabase, sessionService, profileService]);
 
   useEffect(() => {
     onExecutionReady(execution);

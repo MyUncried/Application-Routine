@@ -176,6 +176,11 @@ export type OccurrenceCardProps = {
   readonly sideChangeTestID?: string;
   readonly roleTestID?: string;
   readonly recoveryTestID?: string;
+  /**
+   * D-643 corrigée (Hermann, 03/12/2026 : « contenu des cartes […] compris » ; Figma `13531:24258` : « ≈ 2’30’’ » à droite du nom) :
+   * durée estimée de l'exercice (calcul existant de la Composition), à droite de la ligne 1. Absente : rien (rendu D-617 inchangé).
+   */
+  readonly duration?: string | null;
 };
 
 /**
@@ -239,6 +244,7 @@ export function OccurrenceCard({
   sideChangeTestID,
   roleTestID,
   recoveryTestID,
+  duration = null,
 }: OccurrenceCardProps) {
   const hidden = hideContentFromAccessibility ? HIDDEN_FROM_ACCESSIBILITY : null;
   const hasRecovery = typeof recoverySeconds === "number" && Number.isFinite(recoverySeconds) && recoverySeconds > 0;
@@ -265,7 +271,28 @@ export function OccurrenceCard({
               {role}
             </Text>
           ) : null}
+          {duration !== null && hasRecovery ? (
+            <Text style={styles.duration} numberOfLines={1} testID="composition-exercise-duration">
+              {duration}
+            </Text>
+          ) : null}
+          {/* Durée centrée : place réservée à droite du nom (même texte, invisible), pour que le nom ne passe pas dessous. */}
+          {duration !== null && !hasRecovery ? (
+            <Text style={[styles.duration, styles.durationReserve]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no">
+              {duration}
+            </Text>
+          ) : null}
         </View>
+        {/* Hermann, 03/12/2026 : « Carte d'exercice libre, la durée doit être alignée verticalement » — sans récupération affichée sur la
+            ligne 2, la durée est centrée verticalement dans la carte, à droite, comme sur la carte de format. [À droite du nom — remplacé
+            dans ce cas.] */}
+        {duration !== null && !hasRecovery ? (
+          <View style={styles.durationCentered} pointerEvents="none">
+            <Text style={styles.durationText} numberOfLines={1} testID="composition-exercise-duration">
+              {duration}
+            </Text>
+          </View>
+        ) : null}
         <View style={[styles.line, styles.workLine]} testID="composition-exercise-work-row">
           <View style={styles.prescriptionGroup} testID="composition-exercise-prescription-group">
             <Text style={[styles.prescription, summaryTone]} numberOfLines={1} testID="composition-exercise-summary">
@@ -301,11 +328,13 @@ export function OccurrenceCard({
 }
 
 const TEXT_LEFT = MEDIA_INSET + MEDIA_SIZE + MEDIA_TEXT_GAP;
-/**
- * Bas du sablier sur la ligne de base du texte de 12 (D-582) : dans la ligne de 16, la ligne de base d'Inter 12 est à environ 3 au-dessus
- * du bas de la boîte (interligne 16, jambage descendant ≈ 0,24 em). Valeur dérivée de la police, à vérifier sur iPhone.
+/** Abscisse du texte des cartes depuis leur bord extérieur (photo, puis 8). */
+export const OCCURRENCE_CARD_TEXT_LEFT = TEXT_LEFT;
+/*
+ * [Bas du sablier sur la ligne de base du texte de 12 (D-582) : marge basse `HOURGLASS_BASELINE_LIFT` (≈ 3) et rangée en
+ * `alignItems: "flex-end"` — remplacé le 01/12/2026, recette iPhone de Hermann, test KO « d582-recuperation » : « le sablier
+ * n'est pas aligné avec le texte en bas ».] Le sablier est centré verticalement sur la ligne de texte, comme l'indicateur de côté.
  */
-const HOURGLASS_BASELINE_LIFT = Math.round((REGULAR_12.lineHeight - REGULAR_12.fontSize) / 2 + REGULAR_12.fontSize * 0.24);
 
 const styles = StyleSheet.create({
   frame: {
@@ -412,10 +441,31 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     color: TEXT_TERTIARY,
   },
-  // Durée puis sablier de 13 (D-582), bas du sablier sur la ligne de base du texte.
+  // D-643 corrigée (Figma `13531:24258`) : durée estimée de la carte, à droite du nom, Semi Bold de la carte, noir.
+  duration: {
+    ...type.compactCardTitle,
+    flexShrink: 0,
+    marginLeft: spacing[8],
+    color: colors.textPrimary,
+  },
+  durationCentered: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: VALUE_RIGHT_INSET,
+    justifyContent: "center",
+  },
+  durationReserve: {
+    opacity: 0,
+  },
+  durationText: {
+    ...type.compactCardTitle,
+    color: colors.textPrimary,
+  },
+  // Durée puis sablier de 13 (D-582), centrés verticalement sur la ligne (recette du 01/12/2026, « d582-recuperation »).
   recovery: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     gap: VALUE_GAP,
     flexShrink: 0,
     height: OCCURRENCE_CARD_LINES.workHeight,
@@ -430,7 +480,6 @@ const styles = StyleSheet.create({
   hourglass: {
     width: SYMBOL_SIZE,
     height: SYMBOL_SIZE,
-    marginBottom: HOURGLASS_BASELINE_LIFT,
     alignItems: "center",
     justifyContent: "center",
     overflow: "visible",

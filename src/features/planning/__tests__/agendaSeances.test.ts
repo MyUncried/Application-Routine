@@ -80,11 +80,11 @@ describe("PlanningService — D-553", () => {
     database.close();
   });
 
-  // D-563 nom (Hermann, 23/11/2026) : nom unique parmi les routines actives (détail : `routineNameUnique.test.ts`).
-  // [D-553 : noms identiques autorisés — remplacé pour les routines actives.]
-  it("nom pris par une routine active refusé ; nom vide bloquant ; renommage : nom personnalisé fixe, nom généré enregistré comme tel", async () => {
+  // D-695 (Hermann, 13/12/2026) : homonymes autorisés, sans suffixe (détail : `routineNameUnique.test.ts`). [D-563 nom
+  // (23/11/2026) : nom unique parmi les routines actives — remplacé.]
+  it("homonyme enregistré ; nom vide bloquant ; renommage : nom personnalisé fixe, nom généré enregistré comme tel", async () => {
     const first = await create({ name: "Mobilité" });
-    expect(await planning.createRoutine(draft({ name: "Mobilité", entries: [entry("s-a", "e-other")] }))).toEqual({ status: "NAME_TAKEN", proposal: "Mobilité (2)" });
+    expect((await planning.createRoutine(draft({ name: "Mobilité", entries: [entry("s-a", "e-other")] }))).status).toBe("SAVED");
     expect(await planning.createRoutine(draft({ name: "   " }))).toEqual({ status: "INVALID", issues: ["NAME_REQUIRED"] });
     const generated = await create({ name: "Alpha", nameGenerated: true });
     expect((await planning.getRoutine(generated.id))?.nameGenerated).toBe(true);

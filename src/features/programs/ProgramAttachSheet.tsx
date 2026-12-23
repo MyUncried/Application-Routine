@@ -7,9 +7,9 @@ import type { SessionCatalogueProjection } from "@/features/sessions/sessionCata
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 
-import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
+import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import type { AttachChoice, ProgramService } from "./ProgramService";
-import type { AttachedRoutine, ProgramSheetRequest } from "./programSheetRelay";
+import { requestBoundedRoutineEdit, type AttachedRoutine, type ProgramSheetRequest } from "./programSheetRelay";
 
 /**
  * « Rattacher des routines existantes » (D-549 ; recette du 23/11/2026, p4-rattacher — Hermann : « Il faut pouvoir rattacher
@@ -18,9 +18,12 @@ import type { AttachedRoutine, ProgramSheetRequest } from "./programSheetRelay";
  * du programme "X créneaux sur la période, Y en dehors" ») — modale du filtre des routines de l'Agenda (`RoutineFilterSheet`) :
  * recherche, filtre, cases à cocher, bouton « Rattacher N routines ».
  *
- * D-566 : si des créneaux à venir des routines choisies tombent hors de la période, la question est posée avant de rendre la
- * sélection ; « Annuler » laisse la feuille ouverte, rien n'est rattaché. La sélection est rendue à la modale du programme, qui
- * ne l'enregistre qu'à la coche (p4-croix). [Avant : une routine à la fois, rattachée aussitôt.]
+ * Lot 2 (D-635, bornage strict) : si des créneaux à venir des routines choisies tombent hors de la période, « Ajuster les dates »
+ * ou « Annuler » (B02 à B05, B08) ; « Annuler » laisse la feuille ouverte, rien n'est rattaché. Une routine choisie sans aucune
+ * séance dans la période (B21) : « Modifier les dates » ouvre sa planification, dates bornées, et l'enregistrement la rattache ;
+ * les autres routines choisies ne sont pas rendues (elles restent à choisir de nouveau). [Interprétation : une routine B21 à la
+ * fois.] La sélection est rendue à la modale du programme, qui ne l'enregistre qu'à la coche (p4-croix). [D-566 : « Les garder
+ * dans le calendrier » / « Les supprimer » — remplacé.]
  */
 const t = strings.programs.attach;
 
@@ -54,7 +57,8 @@ export function ProgramAttachSheet({
   readonly onEditRoutine: (routineId: string) => void;
 }) {
   const [choices, setChoices] = useState<readonly AttachChoice[] | null>(null);
-  const [question, setQuestion] = useState<{ readonly selected: readonly AttachChoice[]; readonly outside: number } | null>(null);
+  const [question, setQuestion] = useState<{ readonly selected: readonly AttachChoice[]; readonly outside: number; readonly before: number; readonly after: number } | null>(null);
+  const [empty, setEmpty] = useState<AttachChoice | null>(null);
   const { state: catalogue, reload } = useSessionCatalogue();
   useFocusEffect(
     useCallback(() => {
@@ -79,10 +83,30 @@ export function ProgramAttachSheet({
     return map;
   }, [catalogue]);
 
-  const finish = (selected: readonly AttachChoice[], removeOutside: boolean) => {
-    const attached: AttachedRoutine[] = selected.map((choice) => ({ routine: choice.routine, removeOutside: removeOutside && choice.period.outside > 0 }));
+  const finish = (selected: readonly AttachChoice[]) => {
+    const attached: AttachedRoutine[] = selected.map((choice) => ({ routine: choice.routine, period: request.period }));
     request.onAttach(attached);
     onClose();
+  };
+  /** B21 : planification bornée par la période ; après l'enregistrement, la routine relue est rendue à la modale. */
+  const editDates = (choice: AttachChoice) => {
+    setEmpty(null);
+    requestBoundedRoutineEdit({
+      routineId: choice.routine.id,
+      period: request.period,
+      onSaved: () => {
+        service.routinesByIds([choice.routine.id]).then(
+          (found) => {
+            const routine = found[0];
+            if (routine === undefined) return;
+            request.onAttach([{ routine, period: request.period }]);
+            onClose();
+          },
+          () => undefined,
+        );
+      },
+    });
+    onEditRoutine(choice.routine.id);
   };
 
   return (
@@ -94,9 +118,15 @@ export function ProgramAttachSheet({
         onClose={onClose}
         onValidate={(ids) => {
           const selected = (choices ?? []).filter((choice) => ids.includes(choice.routine.id));
+          const none = selected.find((choice) => choice.period.inside === 0);
+          if (none !== undefined) {
+            setEmpty(none);
+            return;
+          }
           const outside = selected.reduce((sum, choice) => sum + choice.period.outside, 0);
-          if (outside > 0) setQuestion({ selected, outside });
-          else finish(selected, false);
+          const before = selected.reduce((sum, choice) => sum + choice.period.before, 0);
+          if (outside > 0) setQuestion({ selected, outside, before, after: outside - before });
+          else finish(selected);
         }}
         texts={{
           title: t.title,
@@ -110,12 +140,14 @@ export function ProgramAttachSheet({
       {question !== null ? (
         <OutsidePeriodDialog
           count={question.outside}
-          onKeep={() => finish(question.selected, false)}
-          onDelete={() => finish(question.selected, true)}
+          before={question.before}
+          after={question.after}
+          onAdjust={() => finish(question.selected)}
           onCancel={() => setQuestion(null)}
           testIDPrefix="program-attach-outside"
         />
       ) : null}
+      {empty !== null ? <NoSessionInPeriodDialog onEdit={() => editDates(empty)} onCancel={() => setEmpty(null)} testIDPrefix="program-attach-none" /> : null}
     </>
   );
 }

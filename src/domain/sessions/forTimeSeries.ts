@@ -5,6 +5,8 @@
  *
  * - FT-5 (correction 1) : un exercice en tour porte autant de séries que le For time a de tours, **toujours enregistrées tour par
  *   tour** (séries Variables, une valeur par tour) ; « Identiques » n'est qu'un raccourci de saisie, jamais un mode de stockage.
+ *   [« raccourci » non conservé — remplacé le 11/12/2026, D-681 (10) : le choix Identiques est gardé dans le réglage de membre
+ *   `identicalSeries` et relu à la réouverture ; stockage tour par tour inchangé.]
  *   [« identiques ou variables » pour un exercice en tour — remplacé le 14/11/2026, correction 1.]
  * - Correction 2 : buy-in et buy-out, un nombre de séries par bloc, commun à tous ses exercices, d'au moins 1 ; chaque exercice
  *   garde ses valeurs (Identiques ou Variables). [Nombre commun au bloc — remplacé. Recette du 14/11/2026 (Hermann), m2 et m3 : « Les exercices de buy in

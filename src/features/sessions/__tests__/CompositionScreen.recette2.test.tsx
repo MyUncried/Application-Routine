@@ -246,6 +246,56 @@ describe("Recette iPhone n° 2 — glisser d'une disposition générale : les é
     expect(rowShift("e9")).toBe(0);
   });
 
+  it("recette du 10/12/2026, 13:33 : « Repos entre les tours » suit le bas du Circuit pendant le geste, puis reste à sa place après le dépôt", async () => {
+    const rounds: Layout = {
+      ...twoCircuits,
+      elements: twoCircuits.elements.map((element) =>
+        element.kind === "CIRCUIT" && element.circuit.id === "ca" ? { ...element, circuit: { ...element.circuit, repeatCount: 3, recoverySeconds: 45 } } : element,
+      ),
+    };
+    await renderComposition(draftOf(rounds, ["e0", "a1", "a2", "b1", "e9"]));
+    measureTwoCircuits();
+    const shiftID = "composition-layout-circuit-ca-rest-between-rounds-shift";
+    // Au repos : aucune translation sur la ligne.
+    expect(screen.queryByTestId(shiftID, hidden)).toBeNull();
+    const card = liftCard("e9", 530);
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 200, pageY: 225.5 } });
+    await settle();
+    // Pendant l'aperçu : la ligne suit le bord bas du Circuit, comme son fond.
+    expect(translationOf(shiftID)).toBe(translationOf("composition-layout-circuit-ca-surface-layers-bottom"));
+    expect(translationOf(shiftID)).toBeGreaterThan(0);
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 200, pageY: 225.5, touches: [] } });
+    expect(shape(probe.draft)).toBe("e0 ca[a1,e9,a2] cb[b1]");
+    await settle();
+    // Après le dépôt : enveloppe retirée, la ligne est rendue à sa place de mise en page, sans translation résiduelle.
+    expect(screen.queryByTestId(shiftID, hidden)).toBeNull();
+    expect(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden)).toBeTruthy();
+  });
+
+  it("recette du 10/12/2026, 14 h : carte du Circuit décalée par l'aperçu → vue neuve au dépôt ; carte saisie au-dessus des rangées du Circuit", async () => {
+    await renderComposition(draftOf(twoCircuits, ["e0", "a1", "a2", "b1", "e9"]));
+    measureTwoCircuits();
+    const motionBlock = (id: string) => screen.getByTestId(`composition-layout-card-motion-${id}`, hidden);
+    const a1Before = motionBlock("a1");
+    const a2Before = motionBlock("a2");
+    const card = liftCard("e9", 530);
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 200, pageY: 225.5 } });
+    await settle();
+    expect(rowShift("a2")).toBe(89);
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 200, pageY: 225.5, touches: [] } });
+    await settle();
+    // « les cartes ne se déplacent pas toutes dans un circuit » : a2, décalée par l'aperçu, n'est plus liée à l'ancienne valeur
+    // (figée) — vue neuve ; a1, jamais décalée, garde la sienne.
+    expect(motionBlock("a2")).not.toBe(a2Before);
+    expect(motionBlock("a1")).toBe(a1Before);
+    expect(rowShift("a2")).toBe(0);
+    // « le repos […] doit passer en dessous de la carte déplacée » : la carte saisie passe au premier plan parmi les rangées du Circuit.
+    expect(StyleSheet.flatten(motionBlock("a1").props.style)?.zIndex).toBeUndefined();
+    liftCard("a1", 181);
+    await settle();
+    expect(StyleSheet.flatten(motionBlock("a1").props.style)?.zIndex).toBe(3);
+  });
+
   it("b4-sortir : dernière carte d'un Circuit amenée au niveau Séance — le Circuit se rétracte, ce qui suit remonte", async () => {
     await renderComposition(draftOf(twoCircuits, ["e0", "a1", "a2", "b1", "e9"]));
     measureTwoCircuits();
@@ -299,7 +349,9 @@ describe("Recette iPhone n° 2 — glisser d'une disposition générale : les é
     // e9 : place refermée puis rouverte au-dessus, net 0 ; le contenu du Cycle suit le doigt, sans translation propre.
     expect(rowShift("e9")).toBe(0);
     expect(rowShift("a1")).toBe(0);
-    expect(translationOf("composition-layout-cycle-cy")).toBe(-119);
+    // [−119 (doigt de 111 à −8, Cycle au-dessus de l'emplacement de tête) — remplacé par la recette du 04/12/2026 (« soubresaut au
+    // déplacement ») : le bloc ne monte pas au-dessus de son emplacement possible le plus haut, haut de e0 (0 − 88).]
+    expect(translationOf("composition-layout-cycle-cy")).toBe(-88);
     expect(screen.queryByTestId("composition-layout-drop-line", hidden)).toBeNull();
     fireEvent(block, "touchEnd", { nativeEvent: { pageX: 100, pageY: -8, touches: [] } });
     expect(shape(probe.draft)).toBe("cy{a1} e0 e9");

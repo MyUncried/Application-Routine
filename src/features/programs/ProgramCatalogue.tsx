@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import type { ProgramStatus } from "@/domain/programs/Program";
+import { programPhase, type ProgramStatus } from "@/domain/programs/Program";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { strings } from "@/shared/i18n";
@@ -11,8 +11,14 @@ import { CatalogueContextZone } from "@/shared/ui/CatalogueContextZone";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
-import { cardCountsLine, cardStatusLine, deletionMessage, type ProgramCounts } from "./programPresentation";
+import type { ProgramCopyDraft } from "@/domain/programs/programCopy";
+
+import { PainTrackingSymbol } from "./PainTrackingSymbol";
+import { ProgramCardFrieze } from "./ProgramCardFrieze";
+import { ProgramCopySheet, type ProgramCopySource } from "./ProgramCopySheet";
+import { cardStatusLine, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * Catalogue des programmes (CE-PROG-01, CE-PROG-03 ; D-544 à D-547 ; Figma « PROG — 7 » `12848:47040`, « PROG — 7b »
@@ -25,7 +31,6 @@ const t = strings.programs.catalogue;
 /** Figma « PROG — 7 » : textes secondaires de la carte. */
 const CARD_MUTED = "#9499A8";
 /** Figma « PROG — 7 » : carte 370 × 90, rayon 8. */
-const CARD_HEIGHT = 90;
 /** D-545 : bouton radio « DSF / Controls / Radio » (`5544:4736`, `5544:4739`), 20 × 20, comme les cartes du catalogue des mouvements. */
 export const PROGRAM_RADIO_SIZE = 20;
 /** Figma « PROG — 7b » : trois actions de 90 de large sur la hauteur de la carte. */
@@ -123,7 +128,10 @@ export function ProgramContext({
   );
 }
 
-/** Carte d'un programme (Figma « PROG — 7 ») : nom ; « période · statut » ; « N planifications · N séances ». */
+/**
+ * Carte d'un programme (Figma « PROG — 7 ») : nom ; « période · statut » ; frise des phases (D-694, Hermann, 13/12/2026), à la place de
+ * la ligne « N planifications · N séances » [retirée].
+ */
 export function ProgramCard({
   summary,
   today,
@@ -140,34 +148,45 @@ export function ProgramCard({
   return (
     <View style={[styles.card, accessory !== undefined ? styles.cardWithAccessory : null]} testID={`program-card-${summary.program.id}`}>
       {accessory !== undefined ? <View style={styles.cardAccessory} pointerEvents="none">{accessory}</View> : null}
-      <Text style={styles.cardName} numberOfLines={1} testID={`program-card-${summary.program.id}-name`}>
-        {summary.program.name}
-      </Text>
+      {/* Hermann, 20/12/2026 : symbole du suivi de la douleur juste après le nom (Figma PROG 7, 22, à 6). */}
+      <View style={styles.cardNameRow} testID={`program-card-${summary.program.id}-name-row`}>
+        <Text style={[styles.cardName, styles.cardNameText]} numberOfLines={1} testID={`program-card-${summary.program.id}-name`}>
+          {summary.program.name}
+        </Text>
+        {summary.program.painTracking ? <PainTrackingSymbol size={22} announced testID={`program-card-${summary.program.id}-pain`} /> : null}
+      </View>
       <Text style={styles.cardLine} numberOfLines={1} testID={`program-card-${summary.program.id}-status`}>
         {cardStatusLine(summary.program, today)}
       </Text>
-      <Text style={styles.cardLine} numberOfLines={1} testID={`program-card-${summary.program.id}-counts`}>
-        {cardCountsLine(summary)}
-      </Text>
+      {summary.phases.length === 0 ? null : (
+        <ProgramCardFrieze programId={summary.program.id} phases={summary.phases} today={today} inProgress={programPhase(summary.program, today) === "IN_PROGRESS"} />
+      )}
     </View>
   );
 }
 
 /**
  * D-546 et décisions de Hermann du 21/11/2026 — actions glissées, de gauche à droite : « Enregistrer comme modèle » (violet,
- * grisé et inactif : le modèle de programme n'existe pas encore), « Dupliquer » (gris), « Supprimer » (rouge #D92D20).
+ * grisé et inactif : le modèle de programme n'existe pas encore), « Dupliquer » (gris), « Terminer » (rouge #D92D20).
+ * Hermann, 13/12/2026 (« Terminer un programme », PROG 7b) : « Terminer » au lieu de « Supprimer », comme pour les routines (même
+ * rouge que l'action « Terminer » du Journal). [« Supprimer » — remplacé.]
  */
 export function programSwipeActions(handlers: { readonly onDuplicate: () => void; readonly onDelete: () => void }): readonly SwipeAction[] {
   return [
     { key: "template", label: t.saveAsTemplate, backgroundColor: colors.selection, disabled: true, onPress: () => undefined },
     { key: "duplicate", label: t.duplicate, backgroundColor: colors.movementLevelAction, onPress: handlers.onDuplicate },
-    { key: "delete", label: t.delete, backgroundColor: colors.danger, onPress: handlers.onDelete },
+    { key: "delete", label: t.finish, backgroundColor: colors.danger, onPress: handlers.onDelete },
   ];
 }
 
 type DeleteCandidate = { readonly summary: ProgramSummary; readonly plan: ProgramDeletionPlan };
 
-/** Corps du segment Programmes : liste (ou état vide) et suppression. */
+/**
+ * Corps du segment Programmes : liste (ou état vide), copie et fin d'un programme.
+ * D-696 (Hermann, 13/12/2026) : « Dupliquer » ouvre la feuille « Dupliquer le programme » (`ProgramCopySheet`), au-dessus du catalogue ;
+ * la coche enregistre la copie (`ProgramService.duplicateProgram`). [« Dupliquer » ouvrait la modale du programme sur une copie sans
+ * dates ni routines (`onDuplicate`, route `program-sheet` avec `duplicateOf`) — remplacé.]
+ */
 export function ProgramCatalogueBody({
   service,
   summaries,
@@ -177,7 +196,6 @@ export function ProgramCatalogueBody({
   topInset,
   bottomInset,
   onOpen,
-  onDuplicate,
   onChanged,
   onRetry,
 }: {
@@ -190,12 +208,46 @@ export function ProgramCatalogueBody({
   readonly topInset: number;
   readonly bottomInset: number;
   readonly onOpen: (programId: string) => void;
-  readonly onDuplicate: (programId: string) => void;
   readonly onChanged: () => void;
   readonly onRetry: () => void;
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<DeleteCandidate | null>(null);
+  // D-696 : programme copié (feuille ouverte), enregistrement en cours, échec affiché dans la feuille.
+  const [copySource, setCopySource] = useState<ProgramCopySource | null>(null);
+  const [copySaving, setCopySaving] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const askCopy = (programId: string) => {
+    setRevealed(null);
+    setActionFailed(false);
+    setCopyFailed(false);
+    Promise.all([service.getProgram(programId), service.calendarVersions(programId)]).then(
+      ([program, versions]) => {
+        if (program !== null) setCopySource({ program, versions });
+      },
+      () => setActionFailed(true),
+    );
+  };
+  const confirmCopy = (draft: ProgramCopyDraft) => {
+    const source = copySource;
+    if (source === null || copySaving) return;
+    setCopySaving(true);
+    setCopyFailed(false);
+    service.duplicateProgram(source.program.id, draft).then(
+      (result) => {
+        setCopySaving(false);
+        if (result.status === "SAVED" || result.status === "NOT_FOUND") {
+          setCopySource(null);
+          onChanged();
+        } else setCopyFailed(true);
+      },
+      (error: unknown) => {
+        console.error("Le programme n'a pas pu être dupliqué.", error);
+        setCopySaving(false);
+        setCopyFailed(true);
+      },
+    );
+  };
   const [actionFailed, setActionFailed] = useState(false);
   const [swipeLocked, setSwipeLocked] = useState(false);
   const listRef = useRef<ScrollView>(null);
@@ -275,22 +327,19 @@ export function ProgramCatalogueBody({
           testID="program-catalogue-list"
         >
           {actionFailed ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite" testID="program-catalogue-action-error">
+            <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="program-catalogue-action-error">
               {t.actionError}
-            </Text>
+            </FadeText>
           ) : null}
           {visible.length === 0 ? (
-            <Text style={styles.message} testID="program-catalogue-no-match">
+            <FadeText style={styles.message} testID="program-catalogue-no-match">
               {t.noMatch}
-            </Text>
+            </FadeText>
           ) : null}
           {visible.map((summary) => {
             const id = summary.program.id;
             const actions = programSwipeActions({
-              onDuplicate: () => {
-                setRevealed(null);
-                onDuplicate(id);
-              },
+              onDuplicate: () => askCopy(id),
               onDelete: () => askDelete(summary),
             });
             return (
@@ -303,9 +352,8 @@ export function ProgramCatalogueBody({
                   onPress={() => {
                     if (revealed !== id) onOpen(id);
                   }}
-                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}, ${cardCountsLine(summary)}`}
+                  accessibilityLabel={`${summary.program.name}, ${summary.program.painTracking ? `${strings.programs.painSymbol.active}, ` : ""}${cardStatusLine(summary.program, today)}`}
                   accessibilityHint={t.openAccessibility}
-                  actionsHeight={CARD_HEIGHT}
                   actionWidth={PROGRAM_ACTION_WIDTH}
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
                   nativeGesture
@@ -318,25 +366,48 @@ export function ProgramCatalogueBody({
           })}
         </ScrollView>
       </SwipeScrollLockContext.Provider>
-      {deleteCandidate !== null ? (
-        <DecisionDialog
-          stacked
-          title={strings.programs.deletion.title}
-          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
-          message={deletionMessage(deleteCandidate.plan)}
-          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
-          cancelLabel={strings.programs.deletion.cancel}
-          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
-          confirmLabel={strings.programs.deletion.withRoutines}
-          confirmLabelStyle={type.dialogDestructiveActionLabel}
-          confirmBordered={false}
-          secondaryAction={deleteCandidate.plan.canKeepRoutines ? { label: strings.programs.deletion.keepRoutines, onPress: () => remove("KEEP_ROUTINES") } : null}
-          onCancel={() => setDeleteCandidate(null)}
-          onConfirm={() => remove("WITH_ROUTINES")}
-          testIDPrefix="program-delete"
-        />
-      ) : null}
+      <ProgramCopySheet
+        source={copySource}
+        today={today}
+        saving={copySaving}
+        failed={copyFailed}
+        onCancel={() => {
+          if (!copySaving) setCopySource(null);
+        }}
+        onConfirm={confirmCopy}
+      />
+      {/* Hermann, 13/12/2026 (« Terminer un programme », PROG 7c) : « Terminer ce programme ? » sur la ligne de la croix (`closeOnTop`),
+          sans message ni « Annuler » ; « Avec ses routines » (rouge), « En gardant ses routines » (violet clair, seulement si des
+          routines ont des créneaux à venir). Effets inchangés (D-547, D-574, D-592). [Titre, message `deletionMessage`, « Annuler » —
+          remplacés.] */}
+      {deleteCandidate !== null ? <ProgramTerminationDialog plan={deleteCandidate.plan} onCancel={() => setDeleteCandidate(null)} onTerminate={remove} /> : null}
     </View>
+  );
+}
+
+/**
+ * Confirmation « Terminer ce programme ? » (PROG 7c), partagée par la liste des programmes et, depuis le 22/12/2026, par « Terminer le
+ * programme » de l'écran du programme (D-703 : dernière phase en fin fixe).
+ */
+export function ProgramTerminationDialog({ plan, onCancel, onTerminate }: { readonly plan: ProgramDeletionPlan; readonly onCancel: () => void; readonly onTerminate: (mode: ProgramDeletionMode) => void }) {
+  return (
+    <DecisionDialog
+      stacked
+      closeOnTop
+      title={strings.programs.deletion.title}
+      titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
+      message=""
+      messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+      cancelLabel={strings.programs.deletion.cancel}
+      cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+      confirmLabel={strings.programs.deletion.withRoutines}
+      confirmLabelStyle={type.dialogDestructiveActionLabel}
+      confirmBordered={false}
+      secondaryAction={plan.canKeepRoutines ? { label: strings.programs.deletion.keepRoutines, onPress: () => onTerminate("KEEP_ROUTINES") } : null}
+      onCancel={onCancel}
+      onConfirm={() => onTerminate("WITH_ROUTINES")}
+      testIDPrefix="program-delete"
+    />
   );
 }
 
@@ -385,8 +456,9 @@ const styles = StyleSheet.create({
   item: { paddingBottom: spacing[12], paddingHorizontal: layout.screenGutter },
   // Figma « PROG — 7 » : 370 × 90, fond #F9FAFC, liseré 0,5 #CCD1E0, rayon 8, ombre 0 2 10 rgba(26,26,38,0.08) ;
   // nom à 14 du haut et 16 du bord, lignes à 40 et 60.
+  // D-694 : hauteur suivant la frise et sa légende ; 18 sous la frise (Figma : place du triangle d'aujourd'hui).
   card: {
-    height: CARD_HEIGHT,
+    paddingBottom: 18,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 0.5,
     borderColor: colors.cardsBorder,
@@ -402,6 +474,8 @@ const styles = StyleSheet.create({
   // D-545 : radio de 20 à 16 du bord droit, texte arrêté à 12 de lui.
   cardWithAccessory: { paddingRight: spacing[16] + PROGRAM_RADIO_SIZE + spacing[12] },
   cardAccessory: { position: "absolute", right: spacing[16], top: 0, bottom: 0, justifyContent: "center" },
+  cardNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  cardNameText: { flexShrink: 1 },
   cardName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: colors.textPrimary },
   cardLine: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: CARD_MUTED, marginTop: 5 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing[16] },

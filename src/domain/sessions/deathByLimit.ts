@@ -22,7 +22,9 @@ export type DeathByMember = {
 
 /** Objectif du rang `rank` (1 = premier) : départ + incrément × (rang − 1). */
 export function deathByRankTarget(member: Pick<DeathByMember, "start" | "increment">, rank: number): number {
-  return member.start + member.increment * (rank - 1);
+  // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément négatif, objectif jamais sous 1.
+  const value = member.start + member.increment * (rank - 1);
+  return member.increment < 0 ? Math.max(1, value) : value;
 }
 
 /** Travail prévu connu du rang `rank` dans une fenêtre : somme des membres (fenêtre commune) ou membre seul. */

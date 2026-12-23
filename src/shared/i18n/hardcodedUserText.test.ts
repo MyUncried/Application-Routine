@@ -8,7 +8,8 @@
  *
  * Un littéral est signalé s'il contient une lettre accentuée, une apostrophe typographique ou des guillemets
  * français, ou s'il s'agit d'un texte JSX de plusieurs mots. Sont ignorés : commentaires, imports, types littéraux,
- * `testID`, arguments de `console.*`, messages d'`Error`.
+ * `testID`, arguments de `console.*` et de `traceLatency` (traces de la console de Metro, désactivées par défaut — mission
+ * PERFORMANCE-LATENCES du 08/12/2026), messages d'`Error`.
  */
 import { describe, expect, it } from "@jest/globals";
 import fs from "node:fs";
@@ -22,6 +23,7 @@ const SCOPES = ["app", "src/features", "src/shared/ui", "src/infrastructure"];
 const EXCLUDED: readonly { readonly path: string; readonly reason: string }[] = [
   { path: "src/features/diagnostics/", reason: "écrans de diagnostic de développement" },
   { path: "src/shared/utils/devSoundDiagnosticMenu.ts", reason: "menu de développement" },
+  { path: "src/shared/utils/devDatabaseExport.ts", reason: "menu de développement" },
   { path: "app/diagnostic-sons.tsx", reason: "route de diagnostic de développement" },
   { path: "app/diagnostic-updates.tsx", reason: "route de diagnostic de développement" },
   { path: "app/catalogue-load.tsx", reason: "outil de recette « Routine Catalogue »" },
@@ -57,7 +59,7 @@ function isIgnoredContext(node: ts.Node): boolean {
   for (let current: ts.Node | undefined = node.parent; current !== undefined; current = current.parent) {
     if (ts.isImportDeclaration(current) || ts.isExportDeclaration(current) || ts.isLiteralTypeNode(current)) return true;
     if (ts.isJsxAttribute(current) && current.name.getText() === "testID") return true;
-    if (ts.isCallExpression(current) && /^console\./.test(current.expression.getText())) return true;
+    if (ts.isCallExpression(current) && /^console\.|^traceLatency$/.test(current.expression.getText())) return true;
     if (ts.isNewExpression(current) && /Error$/.test(current.expression.getText())) return true;
     if (ts.isCallExpression(current) && /^(require|describe|it|test)$|Journal$/.test(current.expression.getText())) return true;
   }

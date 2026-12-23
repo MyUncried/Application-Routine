@@ -55,7 +55,7 @@ const validateDisabled = () => stateOf("execution-sheet-validate").disabled === 
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(9), pauseSeconds: 15, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -144,9 +144,9 @@ describe("ExecutionParametersSheet — PRE-7 story A2.1 : durée manquante (D-43
   it("[9″, —], Cible lue « — » (frère incomplet antérieur) : D « — » à renseigner, cellule « — » rouge pâle, Durée de l'exercice « — », ✓ indisponible, phases conservées ; PRE-7 (D-446) : compléter la durée ne renseigne pas D", () => {
     const { onApply } = renderSheet(withPhases([[1, "A", 9], [2, "B", 0]]));
     expect(shownDuration(2)).toBe(t.unset);
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
     expect(seriesDurationText()).toBe(t.unset);
-    expect(styleOf("execution-sheet-target").backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf("execution-sheet-target").backgroundColor).toBe("#FFD6D3");
     expect(String(get("execution-sheet-total-text").props.children)).toBe(t.unset);
     expect(validateDisabled()).toBe(true);
     validate();

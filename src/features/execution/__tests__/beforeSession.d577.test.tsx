@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
-import { createEmptyDraft, createExerciseDraft } from "@/domain/sessions/SessionDraft";
+import { createEmptyDraft, createExerciseDraft, toSessionDraft } from "@/domain/sessions/SessionDraft";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { EVERY_TIME } from "@/domain/planning/Routine";
 import { SqliteProfileRepository } from "@/infrastructure/database/repositories/SqliteProfileRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -25,10 +27,11 @@ import { colors } from "@/shared/ui/tokens";
 import { compositionFingerprint, painColor, parsePain, sessionOutline, startScreenMode } from "../beforeSession";
 import { BeforeSessionScreen } from "../BeforeSessionScreen";
 import { nextInChain, parseChain, type ExecutionChain, type ExecutionOrigin } from "../executionChain";
-import { CHAIN_AUTO_NEXT_MS, ExecutionScreen } from "../ExecutionScreen";
+import { BEFORE_SESSION_FADE_MS, CHAIN_AUTO_NEXT_MS, ExecutionScreen } from "../ExecutionScreen";
 import { ExecutionService } from "../ExecutionService";
 import { ExecutionServiceContext } from "../ExecutionServiceContext";
 import { setStartScreenBackendForTests, startScreenStore } from "../startScreenStore";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * D-577 / D-427 (27/11/2026) — écran « Avant la séance » : liste, règles d'affichage (réglage global, case par séance), douleur
@@ -38,8 +41,9 @@ import { setStartScreenBackendForTests, startScreenStore } from "../startScreenS
 
 const calls: string[] = [];
 const mockReplace = jest.fn((target: unknown) => calls.push(`replace ${JSON.stringify(target)}`));
+const mockSetParams = jest.fn((target: unknown) => calls.push(`setParams ${JSON.stringify(target)}`));
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, replace: mockReplace, push: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, replace: mockReplace, setParams: mockSetParams, push: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), selectionAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" } }));
@@ -81,6 +85,15 @@ const knee = (reps = 10, tabataTours = 8) =>
   ]);
 
 describe("liste de la séance (D-577)", () => {
+  // Recette iPhone du 02/12/2026 (Hermann : « le nombre de tours de circuit est affiché, mais cela correspond au nombre de blocs. Il faut
+  // écrire "N AMRAP" »).
+  it("AMRAP : « N AMRAP » (nombre de blocs), sans « tours »", () => {
+    const lines = sessionOutline(
+      snapshot([{ kind: "CIRCUIT", circuit: { id: "a1", repeatCount: 2, nature: "TOURS", format: { key: "AMRAP", settings: {} }, exercises: [exercise({ id: "a", name: "Burpees" })] } }]),
+    );
+    expect(lines[0]?.text).toBe("2 AMRAP");
+  });
+
   it("ordre de la composition, retrait par niveau, chiffre en premier, format en majuscules, « Circuit libre » sans format", () => {
     const lines = sessionOutline(knee());
     expect(lines.map((line) => [line.kind, line.depth, line.text])).toEqual([
@@ -262,6 +275,22 @@ async function setup() {
   };
   const first = await create("Alpha");
   const second = await create("Bravo");
+  // Lot 1 des programmes (T3) : le lancement revalide l'occurrence liée — routine r1, créneau du 27/11/2026 à 8 h, deux séances.
+  await new SqliteRoutineRepository(database).save({
+    id: "r1",
+    name: "R",
+    startDate: "2026-11-27",
+    time: "08:00",
+    repetition: null,
+    entries: [
+      { id: "e1", sessionId: first, frequency: EVERY_TIME },
+      { id: "e2", sessionId: second, frequency: EVERY_TIME },
+    ],
+    exclusions: [],
+    reminderMinutes: null,
+    createdAt: "t",
+    updatedAt: "t",
+  });
   const clock = { ms: T0, nowMs: () => clock.ms };
   const timers: { at: number; callback: () => void; id: number }[] = [];
   let timerId = 0;
@@ -353,17 +382,29 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     jest.restoreAllMocks();
   });
 
-  it("séance seule : écran affiché sur l'écran d'exécution en fond, titre = nom de la séance ; le départ lance la séance", async () => {
+  // Recette iPhone du 01/12/2026 (Hermann, constat d : « il ne doit pas y avoir de fond d'écran, ce n'est plus un voile c'est un écran
+  // qui apparaît et disparaît en fondu ») : aucun écran d'exécution dessous ; apparition et disparition en fondu.
+  // [Titre « séance seule : écran affiché sur l'écran d'exécution en fond, … » — remplacé le 01/12/2026.]
+  it("séance seule : écran seul, sans écran d'exécution en fond, en fondu ; titre = nom de la séance ; le départ lance la séance", async () => {
     const { service, show, first } = await setup();
     const view = show(first);
     expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
-    expect(screen.getByTestId("execution-running", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 : expect(screen.getByTestId("execution-running", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.queryByTestId("execution-running", { includeHiddenElements: true })).toBeNull();
+    const fade = screen.getByTestId("before-session-fade");
+    // [Remplacé le 01/12/2026 (Hermann : disparition à la même vitesse que l’apparition) : expect(fade.props.entering).toBeDefined();
+    // expect(fade.props.exiting).toBeDefined(); — fondu piloté par une seule opacité, même durée dans les deux sens.]
+    expect(fade.props.style).toBeDefined();
+    expect(BEFORE_SESSION_FADE_MS).toBe(MOTION_FADE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 300.]
     expect(screen.getByTestId("before-session-title").props.children).toBe("Alpha");
-    expect(screen.getByTestId("before-session-start-label").props.children).toBe("Appuyer pour démarrer la séance");
+    // [« Appuyer pour démarrer la séance » — remplacé le 01/12/2026 (Hermann : « Démarrer la séance »).]
+    expect(screen.getByTestId("before-session-start-label").props.children).toBe("Démarrer la séance");
     expect(service.current()).toBeNull();
     await press("execution-start");
     expect(service.current()?.plan.sessionName).toBe("Alpha");
-    expect(screen.queryByTestId("before-session")).toBeNull();
+    expect(screen.queryByTestId("before-session-fade")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("before-session")).toBeNull());
+    expect(screen.getByTestId("execution-running")).toBeTruthy();
     view.unmount();
   });
 
@@ -376,6 +417,20 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     expect(screen.queryByTestId("before-session")).toBeNull();
     expect(service.current()?.plan.sessionName).toBe("Alpha");
     view.unmount();
+  });
+
+  // Recette iPhone du 09/12/2026 (cahier, d577-reglage, Hermann : « Si l'option est activée au niveau de la séance, alors il faut afficher l'écran. »).
+  it("réglage du Profil désactivé, affichage activé dans le paramétrage de la séance : l'écran est affiché pour cette séance", async () => {
+    startScreenStore.setShowStartScreen(false);
+    const { show, first } = await setup();
+    expect(startScreenStore.isShownFor(first)).toBe(false);
+    startScreenStore.setShownFor(first, true);
+    expect(startScreenStore.isShownFor(first)).toBe(true);
+    const view = show(first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    view.unmount();
+    startScreenStore.setShownFor(first, false);
+    expect(startScreenStore.isShownFor(first)).toBe(false);
   });
 
   it("case « Ne plus afficher » : écran masqué pour cette séance seulement ; réapparaît quand le contenu change, pas quand seuls les paramètres changent", async () => {
@@ -459,7 +514,8 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     await press("end-session-save");
     expect(ctx.finalizeExecution).toHaveBeenCalledWith(expect.objectContaining({ executionId: "exec-1", feeling: "BAD", painAfter: 4 }));
     expect(calls).toEqual([
-      `replace ${JSON.stringify({ pathname: "/execution", params: { sessionId: ctx.second, chain: `${ctx.first},${ctx.second}`, rank: "2", routineId: "r1", occurrence: "2026-11-27T08:00", pain: "4" } })}`,
+      // Recette iPhone du 30/11/2026 (d577-parcours v2) : même modale, nouveaux paramètres (`setParams`). [`replace` — remplacé.]
+      `setParams ${JSON.stringify({ sessionId: ctx.second, chain: `${ctx.first},${ctx.second}`, rank: "2", routineId: "r1", occurrence: "2026-11-27T08:00", pain: "4" })}`,
     ]);
     view.unmount();
 
@@ -498,6 +554,54 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     view.unmount();
   });
 
+  /*
+   * Recette iPhone du 09/12/2026 (cahier d577-ne-plus-afficher, KO, Hermann : « Ajout d'un exercice, déplacement d'un exercice : la page
+   * démarrer une séance ne revient pas. ») — séance réellement modifiée (service, base SQLite), réglage du Profil activé puis désactivé
+   * avec l'affichage activé dans la séance (d577-reglage, 09/12).
+   */
+  it.each([
+    ["réglage du Profil activé", true],
+    ["réglage du Profil désactivé, affichage activé dans la séance", false],
+  ])("case cochée puis exercice ajouté, puis déplacé (séance enregistrée) : l'écran revient, case cochée — %s", async (_label, profileOn) => {
+    startScreenStore.setShowStartScreen(profileOn);
+    const ctx = await setup();
+    if (!profileOn) startScreenStore.setShownFor(ctx.first, true);
+    let view = ctx.show(ctx.first);
+    await screen.findByTestId("before-session-FULL");
+    await press("before-session-dismiss");
+    await press("execution-start");
+    view.unmount();
+    await ctx.advance(20);
+    ctx.service.release();
+
+    const edited = async () => {
+      const loaded = await ctx.sessionService.getSessionForEdit(ctx.first);
+      if (loaded.status !== "OK") throw new Error(loaded.status);
+      return toSessionDraft(loaded.session);
+    };
+    const b = { ...createExerciseDraft("Alpha-b"), name: "Alpha B", structuralPosition: "BEFORE_TOUR" as const, executionParameters: durationParameters(5, 1, 0) };
+    const current = await edited();
+    const withB = withLocalMovements({ ...current, exercises: [...current.exercises, b] });
+    const added = await ctx.sessionService.updateSession(ctx.first, { ...withB, structure: withB.structure === undefined ? undefined : { ...withB.structure, elements: [...withB.structure.elements, { kind: "EXERCISE" as const, exercise: "Alpha-b" }] } });
+    expect(added.status).toBe("UPDATED");
+    view = ctx.show(ctx.first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    expect(screen.getByTestId("before-session-dismiss").props.accessibilityState).toEqual({ checked: true });
+    await press("execution-start");
+    view.unmount();
+    await ctx.advance(20);
+    ctx.service.release();
+
+    const twice = await edited();
+    expect(twice.exercises.map((exercise) => exercise.name)).toEqual(["Alpha A", "Alpha B"]);
+    const reversed = twice.structure === undefined ? undefined : { ...twice.structure, elements: [...twice.structure.elements].reverse() };
+    const moved = await ctx.sessionService.updateSession(ctx.first, { ...twice, exercises: [...twice.exercises].reverse(), structure: reversed });
+    expect(moved.status).toBe("UPDATED");
+    view = ctx.show(ctx.first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    view.unmount();
+  });
+
   it("aucune douleur sans option : rien n'est enregistré", async () => {
     const ctx = await setup();
     const view = ctx.show(ctx.first);
@@ -517,13 +621,17 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     await press("execution-start");
     await ctx.advance(20);
     expect(screen.getByTestId("end-session-COMPLETED")).toBeTruthy();
+    // Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile » ; « n'affiche pas l'écran
+    // de synthèse des résultats de la séance, cela fait doublon ») : ni écran d'exécution ni ancienne synthèse sous l'écran de fin.
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("execution-running", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("end-session-title").props.children).toBe("Séance terminée");
     expect(screen.getByTestId("end-session-exercises").props.children).toBe("1 / 1");
     expect(screen.getByTestId("end-session-pain-scale")).toBeTruthy();
     await press("end-session-feeling-GOOD");
     await press("end-session-pain-1");
     await press("end-session-save");
-    expect(ctx.finalizeExecution).toHaveBeenCalledWith({ executionId: "exec-1", feeling: "GOOD", comment: null, painAfter: 1, photoPath: null, seriesRepetitions: [] });
+    expect(ctx.finalizeExecution).toHaveBeenCalledWith({ executionId: "exec-1", feeling: "GOOD", comment: null, painAfter: 1, photoPath: null, seriesRepetitions: [], seriesDistances: [] });
     expect(ctx.service.current()).toBeNull();
     view.unmount();
   });

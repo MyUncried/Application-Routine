@@ -1,4 +1,5 @@
 import { Easing, type EasingFunction } from "react-native";
+import { MOTION_MOVE_MS, MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-6 story 7.6 (recette J6b, j6b-5 et j6b-6) : UN seul jeu de durées et de courbes pour tous
@@ -30,8 +31,8 @@ import { Easing, type EasingFunction } from "react-native";
  * Toutes les animations restent sur le pilote natif ; la courbe est échantillonnée en JS au
  * démarrage (Animated), sans coût pendant le mouvement.
  */
-export const MOTION_SHIFT_DURATION_MS = 320;
-export const MOTION_FADE_DURATION_MS = 450;
+export const MOTION_SHIFT_DURATION_MS = MOTION_MOVE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 320 — remplacé.]
+export const MOTION_FADE_DURATION_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 450 — remplacé.]
 /** Délai entre le début du fondu et le début du glissement d'une suppression. */
 export const MOTION_FADE_TO_SLIDE_DELAY_MS = 200;
 /** Story 7.7 : fondu d'apparition de la copie de Dupliquer. */

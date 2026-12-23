@@ -23,7 +23,7 @@ import {
 
 function variable(targets: SeriesTarget[], mode: "DURATION" | "REPETITIONS" = "DURATION"): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode,
     series: { kind: "VARIABLE", rows: targets.map((target) => ({ target, pauseSeconds: 10, loadKg: 0 })), workPhases: [] },
     sideMode: "UNILATERAL",

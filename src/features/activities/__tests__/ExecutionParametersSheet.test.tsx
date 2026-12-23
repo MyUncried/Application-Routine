@@ -27,6 +27,8 @@ import {
   tableRowIdentity,
 } from "@/features/activities/ExecutionParametersSheet";
 import {
+  drawerContentEntering,
+  drawerContentExiting,
   revealClipEntering,
   revealClipExiting,
   revealContentEntering,
@@ -66,6 +68,8 @@ import { strings } from "@/shared/i18n";
 import { InlineStepper } from "@/shared/ui/ProfileStepper";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
+import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FADE_ENTERING, FADE_EXITING } from "@/shared/ui/Fade";
 
 /**
  * PRE-3 (CE-UI-10) — rendu et actions de la feuille Paramètres. Les montants
@@ -78,7 +82,7 @@ jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(90), pauseSeconds: 15, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -429,7 +433,9 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(valueOf("execution-sheet-series")).toBe("1 série identique");
     // PRE-5 story 2.4 (P16) : à N = 1, le Type de série est non modifiable. Recette du 20/10
     // (RC-15) : Variables indisponible ; Identiques, sélectionné, porte le nombre (réglable).
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // [ancien attendu — remplacé le 04/12/2026] expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps.
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
     expect(screen.getByTestId(`${SERIES_TYPE}-UNIFORM`).props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.queryByTestId("execution-sheet-table")).toBeNull();
     // Q38 (Hermann, 2026-10-17) : la ligne « Ordre des côtés » n'est plus atténuée ni
@@ -615,13 +621,13 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(screen.queryByTestId("execution-sheet-message")).toBeNull();
     expect(screen.getByTestId("execution-sheet-table-row-2-target").props.accessibilityHint).toBe("Valeur à renseigner");
     expect(screen.getByTestId("execution-sheet-table-row-2-target").props.accessibilityLabel).toMatch(/2/);
-    // Décision Q35 (2026-10-17) : fond rouge léger #FFF1F0 (dangerSurface), sans liseré —
+    // Décision Q35 (2026-10-17) : fond rouge léger #FFD6D3 (dangerSurface), sans liseré —
     // remplace le contour figé de la recette 1 (A-02/A-07).
     const invalidCell = StyleSheet.flatten(screen.getByTestId("execution-sheet-table-row-2-target").props.style);
-    expect(invalidCell.backgroundColor).toBe("#FFF1F0");
+    expect(invalidCell.backgroundColor).toBe("#FFD6D3");
     expect(invalidCell.borderWidth).toBeUndefined();
     expect(invalidCell.borderColor).toBeUndefined();
-    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-table-row-1-target").props.style).backgroundColor).not.toBe("#FFF1F0");
+    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-table-row-1-target").props.style).backgroundColor).not.toBe("#FFD6D3");
     // PRE-4 story 2.1 (AC9, H10, H28) : jamais « 0 s ». D-433 : une Cible à renseigner ne
     // masque plus la ligne Durée de l'exercice — elle affiche « — », annoncée « données
     // manquantes » (rétablit l'attendu PRE-3 « total — »).
@@ -745,7 +751,10 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(valueOf("execution-sheet-series")).toBe("1 série identique");
     // RC-15 : à N = 1, Variables est indisponible et annoncé comme tel (P16).
     expect(screen.getByTestId(SERIES_TYPE).props.accessibilityLabel).toBe("Séries");
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+    // [ancien attendu — remplacé le 04/12/2026] expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps, annoncé sans suffixe d'indisponibilité.
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).not.toBe("Variables, sans effet pour une seule série");
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
     expect(screen.getByTestId("execution-sheet").props.accessibilityViewIsModal).toBe(true);
     // Champ clavier : nom du réglage, valeur courante annoncée.
     expect(screen.getByTestId("execution-sheet-target").props.accessibilityLabel).toBe("Objectif de durée");
@@ -777,13 +786,14 @@ describe("ExecutionParametersSheet — PRE-3", () => {
   });
 
   it("INTERACTION/keyboard — Pause : borne 5′00″ respectée ; pas de 1″ au clavier", () => {
-    renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: numberTarget(90), pauseSeconds: 300, loadKg: 0, workPhases: [] } }));
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: numberTarget(90), pauseSeconds: 5400, loadKg: 0, workPhases: [] } }));
     tap("execution-sheet-pause-increment");
-    expect(valueOf("execution-sheet-pause")).toBe("5′00″");
+    expect(valueOf("execution-sheet-pause")).toBe(formatPhraseDuration(5400));
     tap("execution-sheet-pause-decrement");
-    expect(valueOf("execution-sheet-pause")).toBe("4′59″");
+    expect(valueOf("execution-sheet-pause")).toBe(formatPhraseDuration(5399));
     tap("execution-sheet-pause-increment");
-    expect(valueOf("execution-sheet-pause")).toBe("5′00″");
+    expect(valueOf("execution-sheet-pause")).toBe(formatPhraseDuration(5400));
   });
 
   // [Cadence : ± ajustable (« adjustable », actions incrémenter / décrémenter) — remplacé le 06/11/2026,
@@ -822,7 +832,9 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     tap("execution-sheet-series-decrement");
     expect(seriesTypeText()).toBe("Identiques");
     // PRE-5 story 2.4 (P16) ; RC-15 : Variables indisponible, Identiques sélectionné porte le nombre.
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // [ancien attendu — remplacé le 04/12/2026] expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps.
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
     expect(within(screen.getByTestId(SERIES_TYPE)).getByTestId("execution-sheet-series")).toBeTruthy();
   });
 
@@ -1664,7 +1676,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.1", () => {
       expect(pill.props.accessibilityHint).toBe("Valeur à renseigner");
       // Q35 : fond rouge léger, sans liseré.
       const pillStyle = StyleSheet.flatten(pill.props.style);
-      expect(pillStyle.backgroundColor).toBe("#FFF1F0");
+      expect(pillStyle.backgroundColor).toBe("#FFD6D3");
       expect(pillStyle.borderColor).toBeUndefined();
       expect(text("execution-sheet-target-value")).toBe("—");
     }));
@@ -1845,8 +1857,8 @@ describe("ExecutionParametersSheet — PRE-4 Q40 (vitesse, sens, sélection)", (
   };
 
   it("PRE4-Q40 — durées : entrée, sortie, transition de place et repli des sélecteurs à 350 ms", () => {
-    expect(SHEET_MOTION_MS).toBe(350);
-    expect(SELECTOR_SETTLE_MS).toBe(350);
+    expect(SHEET_MOTION_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
+    expect(SELECTOR_SETTLE_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
   });
 
   // Q41 (Hermann, 2026-10-17, E-15) remplace le test Q40 « entrée par le bas en fondu
@@ -2022,7 +2034,8 @@ describe("ExecutionParametersSheet — PRE-4 Q40 (vitesse, sens, sélection)", (
 describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panneaux sans flèche, sélection)", () => {
   const { AccessibilityInfo } = jest.requireActual<typeof import("react-native")>("react-native");
   const SELECTED_SURFACE = "#F2F2FF";
-  const REVEAL_FUNCTIONS: readonly unknown[] = [revealClipEntering, revealClipExiting, revealContentEntering, revealContentExiting];
+  // Recette iPhone du 08/12/2026 (tiroir : lignes du tableau des séries, ligne « Résultat mesuré ») : contenu en tiroir admis.
+  const REVEAL_FUNCTIONS: readonly unknown[] = [revealClipEntering, revealClipExiting, revealContentEntering, revealContentExiting, drawerContentEntering, drawerContentExiting];
   type Instance = ReturnType<typeof screen.getByTestId>;
   const hidden = { includeHiddenElements: true } as const;
   const get = (testID: string) => screen.getByTestId(testID, hidden);
@@ -2040,9 +2053,12 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     );
     expect(animated.length).toBeGreaterThan(0);
     for (const node of animated) {
-      // E-20 : le tableau n'a pas d'entrée propre (`undefined`), jamais une animation d'opacité.
-      expect([...REVEAL_FUNCTIONS, undefined]).toContain(node.props.entering);
-      expect(REVEAL_FUNCTIONS).toContain(node.props.exiting);
+      // Règle générale des mouvements (Hermann, 06/12/2026 : « rien ne doit jamais se faire brusquement mais toujours en fondu […]
+      // pour toute la solution ») : une apparition de la Feuille peut aussi être un fondu commun (`Fade.tsx`). [Avant (PRE4-Q41) : révélation
+      // par le bas seulement, « aucune opacité animée » — remplacé pour les apparitions ; la révélation des lignes est inchangée.]
+      // E-20 : le tableau n'a pas d'entrée propre (`undefined`).
+      expect([...REVEAL_FUNCTIONS, undefined, FADE_ENTERING]).toContain(node.props.entering);
+      expect([...REVEAL_FUNCTIONS, FADE_EXITING]).toContain(node.props.exiting);
     }
     // Aucun style d'opacité animée dans les quatre animations (entrée et sortie, cadre et contenu).
     const entering = { targetHeight: 58, targetWidth: 330, targetOriginX: 0, targetOriginY: 0, targetBorderRadius: 0, targetGlobalOriginX: 0, targetGlobalOriginY: 0, windowWidth: 402, windowHeight: 874 };
@@ -2050,7 +2066,17 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     for (const animation of [revealClipEntering(entering), revealClipExiting(exiting), revealContentEntering(entering), revealContentExiting(exiting)]) {
       expect(JSON.stringify(animation)).not.toContain("opacity");
     }
-    expect(SHEET_MOTION_MS).toBe(350);
+    expect(SHEET_MOTION_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
+  });
+
+  it("r0812 tiroir — lignes du tableau des séries : contenu sorti de sous l'élément du dessus, et remonté dessous à la sortie", () => {
+    const entering = { targetHeight: 42, targetWidth: 330, targetOriginX: 0, targetOriginY: 0, targetBorderRadius: 0, targetGlobalOriginX: 0, targetGlobalOriginY: 0, windowWidth: 402, windowHeight: 874 };
+    const exiting = { currentHeight: 42, currentWidth: 330, currentOriginX: 0, currentOriginY: 0, currentBorderRadius: 0, currentGlobalOriginX: 0, currentGlobalOriginY: 0, windowWidth: 402, windowHeight: 874 };
+    expect(drawerContentEntering(entering)).toEqual({ initialValues: { transform: [{ translateY: -42 }] }, animations: { transform: [{ translateY: 0 }] } });
+    expect(drawerContentExiting(exiting)).toEqual({ initialValues: { transform: [{ translateY: 0 }] }, animations: { transform: [{ translateY: -42 }] } });
+    renderSheet(params({ series: variableRows([[30, 5], [45, 10]]) }));
+    expect(propsOf("execution-sheet-table-row-2-motion")).toMatchObject({ entering: revealClipEntering, exiting: revealClipExiting });
+    expect(propsOf("execution-sheet-table-row-2-motion-content")).toMatchObject({ entering: drawerContentEntering, exiting: drawerContentExiting });
   });
 
   it("PRE4-Q41 — révélation par le bas : cadre de découpe overflow hidden (s'ouvre de 0 à sa hauteur, se referme à 0), contenu qui monte de sa hauteur et redescend ; voisines en transition de place", () => {
@@ -2167,6 +2193,8 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     renderSheet(params({ series: variableRows([[30, 5], [45, 10]]) }));
     const separators = screen.getByTestId("execution-sheet-variable-group", { includeHiddenElements: true }).findAll((node) => {
       if (typeof node.type !== "string") return false;
+      // Recette du 08/12/2026 : trait de tête immobile des lignes en tiroir (double du bord de la ligne, pas un séparateur).
+      if (typeof node.props.testID === "string" && node.props.testID.endsWith("-fixed-separator")) return false;
       const style = StyleSheet.flatten(node.props.style) ?? {};
       return style.height === 1 && (style.backgroundColor === colors.divider || style.backgroundColor === "transparent");
     });
@@ -2550,8 +2578,11 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       // Recette du 20/10 (RC-15) : le contrôle porte le nombre de séries, réglable ; seul Variables
       // est indisponible (P16).
       expect(control.props.accessibilityRole).toBe("tablist");
-      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: false, disabled: true });
-      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+      // [ancien attendu — remplacé le 04/12/2026] expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: false, disabled: true });
+      // [ancien attendu — remplacé le 04/12/2026] expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+      // Demande de Hermann du 04/12/2026 : Variables actif tout le temps.
+      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: false, disabled: false });
+      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).not.toBe("Variables, sans effet pour une seule série");
       expect(get(`${SERIES_TYPE}-UNIFORM`).props.accessibilityState).toMatchObject({ selected: true, disabled: false });
       expect(styleOf(SERIES_TYPE).opacity).toBeUndefined();
       expect(query(TABLE_TOGGLE)).toBeNull();
@@ -2741,12 +2772,12 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     expect(applied(onApply)).toMatchObject({ sideMode: "UNILATERAL", series: { pauseSeconds: 0 } });
   });
 
-  it("PRE4-3.3/AC10 — Mode à renseigner ou Cible commune « — » : ✓ indisponible, fond #FFF1F0 sans contour, aucun message ; Pause 0″ valide", () => {
+  it("PRE4-3.3/AC10 — Mode à renseigner ou Cible commune « — » : ✓ indisponible, fond #FFD6D3 sans contour, aucun message ; Pause 0″ valide", () => {
     const view = renderSheetView(creation());
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     chooseMode("Durée");
     const pill = styleOf("execution-sheet-target");
-    expect(pill.backgroundColor).toBe("#FFF1F0");
+    expect(pill.backgroundColor).toBe("#FFD6D3");
     expect(pill.borderWidth).toBeUndefined();
     expect(screen.queryByTestId("execution-sheet-message")).toBeNull();
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
@@ -2991,7 +3022,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       renderSheet(cellTarget(failureTarget()));
       expect(cellText()).toBe("à l’échec");
       openCell();
-      expect(cellText()).toBe("00:00");
+      expect(cellText()).toBe("à l’échec"); // Autres remarques b du 08/12/2026 : « À l’échec » affiché clavier ouvert. [« 00:00 » atténué — remplacé.]
       showExecutionSheetKeyboard();
       expect(screen.getByTestId("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
     }));
@@ -3004,7 +3035,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       expect(shown()).toBe("00:00");
       closeExecutionSheetField(TARGET);
       expect(shown()).toBe("—");
-      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFF1F0");
+      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFD6D3");
       expect(sheetValidateDisabled()).toBe(true);
       enterExecutionSheetValue(TARGET, 60);
       expect(shown()).toBe("1′00″");
@@ -3055,7 +3086,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       expect(sheetValidateDisabled()).toBe(false);
     }));
 
-  it("PRE4-3.4/AC10, PRE5-2.4/AC4 — ligne commune : à l’échec, ligne masquée (Condition d’arrêt « À l’échec ») ; « — » sur #FFF1F0 sans contour avec ✓ de la Feuille indisponible, ou la durée formatée ; aucun écran « Série à l’échec »", () =>
+  it("PRE4-3.4/AC10, PRE5-2.4/AC4 — ligne commune : à l’échec, ligne masquée (Condition d’arrêt « À l’échec ») ; « — » sur #FFD6D3 sans contour avec ✓ de la Feuille indisponible, ou la durée formatée ; aucun écran « Série à l’échec »", () =>
     withPlatform("ios", () => {
       const failure = renderSheetView(durationTarget(failureTarget()));
       expect(screen.queryByTestId("execution-sheet-row-target")).toBeNull();
@@ -3066,7 +3097,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       const unset = renderSheetView(durationTarget(unsetTarget()));
       expect(shown()).toBe("—");
       const pill = StyleSheet.flatten(screen.getByTestId(TARGET).props.style);
-      expect(pill.backgroundColor).toBe("#FFF1F0");
+      expect(pill.backgroundColor).toBe("#FFD6D3");
       expect(pill.borderWidth).toBeUndefined();
       expect(sheetValidateDisabled()).toBe(true);
       unset.unmount();
@@ -3134,7 +3165,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       expect(screen.getByTestId("execution-sheet-table-row-1-target-input").props.keyboardType).toBe("number-pad");
     }));
 
-  it("PRE4-3.5/AC4 — saisie : 12 → « 12 » ; ancienne 150 inchangée sans frappe, ramenée à 100 par une saisie au-delà", () =>
+  it("PRE4-3.5/AC4 — saisie : 12 → « 12 » ; ancienne 150 inchangée sans frappe ; 200 saisi gardé (borne 999, D-666 (6))", () =>
     withPlatform("ios", () => {
       const twelve = renderSheetView(repetitionsTarget(numberTarget(12)));
       openExecutionSheetField(TARGET);
@@ -3148,14 +3179,14 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       closeExecutionSheetField(TARGET);
       expect(shown()).toBe("150 rép.");
       enterExecutionSheetValue(TARGET, 200, "integer");
-      expect(shown()).toBe("100 rép.");
+      expect(shown()).toBe("200 rép.");
     }));
 
   it("PRE4-3.5/AC4 — Cible à renseigner (P37) : saisie sur « 0 » atténué ; sortie sans frappe : « — » ; 1 saisi rend ✓ disponible", () =>
     withPlatform("ios", () => {
       renderSheet(repetitionsTarget(unsetTarget()));
       expect(shown()).toBe("—");
-      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFF1F0");
+      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFD6D3");
       expect(screen.getByTestId(TARGET).props.accessibilityHint).toBe("Valeur à renseigner");
       expect(sheetValidateDisabled()).toBe(true);
       openExecutionSheetField(TARGET);
@@ -3180,15 +3211,15 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       expect(shown()).toBe("0");
     }));
 
-  it("PRE4-3.5/AC5 — bornes : 1 et 100 atteignables ; 0 ramené à 1, 101 ramené à 100 (trois chiffres au plus)", () =>
+  it("PRE4-3.5/AC5 — bornes : 1 et 999 atteignables (D-666 (6)) ; 0 ramené à 1 ; trois chiffres au plus", () =>
     withPlatform("ios", () => {
       renderSheet(repetitionsTarget(numberTarget(10)));
-      enterExecutionSheetValue(TARGET, 100, "integer");
-      expect(shown()).toBe("100 rép.");
+      enterExecutionSheetValue(TARGET, 999, "integer");
+      expect(shown()).toBe("999 rép.");
       enterExecutionSheetValue(TARGET, 1, "integer");
       expect(shown()).toBe("1 rép.");
       enterExecutionSheetValue(TARGET, 101, "integer");
-      expect(shown()).toBe("100 rép.");
+      expect(shown()).toBe("101 rép.");
       enterExecutionSheetValue(TARGET, 0, "integer");
       expect(shown()).toBe("1 rép.");
       openExecutionSheetField(TARGET);
@@ -3300,21 +3331,21 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(2)).toBe("00:45");
   });
 
-  it("PRE4-3.6/AC4, PRE5-2.6/AC3, D-434 — cellules sans ± : Cible `FAILURE` ou `UNSET` réglée par la seule saisie de sa cellule ; `UNSET` sur #FFF1F0, annoncée « aucune valeur », « 00:00 » en saisie (« 0 » en Répétitions) ; le fond disparaît après la saisie", () => {
+  it("PRE4-3.6/AC4, PRE5-2.6/AC3, D-434 — cellules sans ± : Cible `FAILURE` ou `UNSET` réglée par la seule saisie de sa cellule ; `UNSET` sur #FFD6D3, annoncée « aucune valeur », « 00:00 » en saisie (« 0 » en Répétitions) ; le fond disparaît après la saisie", () => {
     const view = renderSheetView(variableSheet([["FAILURE", 10], [null, 20]]));
     for (const row of [1, 2]) {
       expect(screen.queryByTestId(`${targetID(row)}-increment`, hidden)).toBeNull();
       expect(screen.queryByTestId(`${targetID(row)}-decrement`, hidden)).toBeNull();
     }
     expect(cellValue(1)).toBe("à l’échec");
-    expect(cellBackground(targetID(2))).toBe("#FFF1F0");
+    expect(cellBackground(targetID(2))).toBe("#FFD6D3");
     expect(screen.getByTestId(targetID(2)).props.accessibilityValue).toEqual({ text: "aucune valeur" });
     openCell(2);
     expect(cellValue(2)).toBe("00:00");
     typeInExecutionSheetCell(targetID(2), "1");
     closeCell(2);
     expect(cellValue(2)).toBe("1″");
-    expect(cellBackground(targetID(2))).not.toBe("#FFF1F0");
+    expect(cellBackground(targetID(2))).not.toBe("#FFD6D3");
     view.unmount();
 
     renderSheet(variableSheet([[null, 10], [4, 20]], "REPETITIONS"));
@@ -3325,13 +3356,13 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(1)).toBe("1 rép.");
   });
 
-  it("PRE4-3.6/AC7 — Cible `UNSET` après un changement de Mode : fond #FFF1F0 sans contour, ✓ indisponible, aucun message, déplié ou replié ; jamais convertie en échec", () => {
+  it("PRE4-3.6/AC7 — Cible `UNSET` après un changement de Mode : fond #FFD6D3 sans contour, ✓ indisponible, aucun message, déplié ou replié ; jamais convertie en échec", () => {
     const { onApply } = renderSheet(variableSheet([[30, 10], [45, 20]]));
     chooseMode("Répétitions");
     for (const row of [1, 2]) {
       expect(cellValue(row)).toBe("—");
       const style = StyleSheet.flatten(screen.getByTestId(targetID(row)).props.style);
-      expect(style.backgroundColor).toBe("#FFF1F0");
+      expect(style.backgroundColor).toBe("#FFD6D3");
       expect(style.borderWidth).toBeUndefined();
     }
     expect(sheetValidateDisabled()).toBe(true);
@@ -3541,8 +3572,9 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(1)).toBe("99:59");
     closeCell(1);
     expect(cellValue(1)).toBe(formatPhraseDuration(5999));
-    enterExecutionSheetCell("execution-sheet-table-row-1-pause", "999");
-    expect(cellValue(1, "pause")).toBe(formatPhraseDuration(300));
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    enterExecutionSheetCell("execution-sheet-table-row-1-pause", "9999");
+    expect(cellValue(1, "pause")).toBe(formatPhraseDuration(5400));
     fireEvent.press(screen.getByTestId("execution-sheet-table-row-2-remove"));
     fireEvent.press(screen.getByTestId("execution-sheet-adjusted-undo"));
     validate();
@@ -3550,7 +3582,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(view.onApply.mock.calls[0]![0].series).toEqual({
       kind: "VARIABLE",
       rows: [
-        { target: numberTarget(5999), pauseSeconds: 300, loadKg: 0 },
+        { target: numberTarget(5999), pauseSeconds: 5400, loadKg: 0 },
         { target: numberTarget(45), pauseSeconds: 20, loadKg: 0 },
       ],
       workPhases: [],
@@ -3580,7 +3612,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     for (const id of [targetID(1), "execution-sheet-table-row-1-pause"]) {
       expect(StyleSheet.flatten(screen.getByTestId(`${id}-cell`, hidden).props.style)).toMatchObject({ width: 71 });
       const { drawn, touch } = extent(id);
-      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+      expect([drawn[0], drawn[1], touch[1]]).toEqual(["auto", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }
     const cell = screen.getByTestId(targetID(2));
     expect(cell.props.accessibilityLabel).toBe("Série 2, Durée");
@@ -3608,7 +3641,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(screen.queryByTestId("execution-sheet-table-row-1-pause-field")).toBeNull();
     openCell(1);
     showExecutionSheetKeyboard();
-    expect(cellValue(1)).toBe("00:00");
+    expect(cellValue(1)).toBe("à l’échec"); // Autres remarques b du 08/12/2026. [« 00:00 » — remplacé.]
     expect(screen.getByTestId("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
   });
 
@@ -4564,8 +4597,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
         borderRadius: 12,
         paddingHorizontal: 12,
       });
-      // Cadres espacés de 8 : marge haute sur les trois derniers.
-      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(index === 0 ? undefined : 8);
+      // Recette iPhone du 30/11/2026 (constat H, « N'utiliser qu'un cadre ») : groupes joints (aucun écart), trait en tête de chacun
+      // sauf le premier. [Cadres espacés de 8 : marge haute sur les trois derniers — remplacé.]
+      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(index === 0 ? undefined : 0);
+      if (index > 0) expect(get(`execution-sheet-frame-${frame}-divider`)).toBeTruthy();
       // Transition de place (Q39) sans entrée propre à l'ouverture.
       expect(get(`execution-sheet-frame-${frame}`).props.layout).toBeDefined();
     });
@@ -4649,7 +4684,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-TARGET`));
     expect(text("execution-sheet-target-value")).toBe("—");
-    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-target").props.style).backgroundColor).toBe("#FFF1F0");
+    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-target").props.style).backgroundColor).toBe("#FFD6D3");
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
@@ -4808,7 +4843,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
       expect(styleOf(`execution-sheet-table-row-${row}`)).toMatchObject({ height: 36, borderTopWidth: 1 });
       for (const column of ["target", "pause"] as const) {
         expect(styleOf(`${cell(row, column)}-cell`)).toMatchObject({ width: 71, flexShrink: 1 });
-        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+        // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+        expect(styleOf(cell(row, column))).toMatchObject({ width: "auto", minHeight: 32, borderRadius: 8, paddingHorizontal: 12 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       }
     }
     const header = get("execution-sheet-table-header");
@@ -5017,10 +5053,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(screen.queryByTestId("execution-sheet-load-control-WITH-invalid-frame", { includeHiddenElements: true })).toBeNull();
     focus(UNIFORM);
     expect(shown(UNIFORM)).toBe("");
-    expect(styleOf(UNIFORM).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(UNIFORM).backgroundColor).toBe("#FFD6D3");
     expect(get(UNIFORM).props.accessibilityState).toMatchObject({ selected: true });
     type(UNIFORM, "0");
-    expect(styleOf(UNIFORM).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(UNIFORM).backgroundColor).toBe("#FFD6D3");
     type(UNIFORM, "⌫");
     type(UNIFORM, "1,3");
     expect(shown(UNIFORM)).toBe("1,3");
@@ -5121,7 +5157,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     const { onApply } = renderSheet(variableLoads([0, 20, 5, 6, 7, 8]));
     expect(within(get("execution-sheet-table-header")).getByText("Charge", hidden)).toBeTruthy();
     // Largeur de la colonne de 71 (qui peut rétrécir), cellule 24 de haut, cible tactile de 36.
-    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+    expect(styleOf(cell(1))).toMatchObject({ width: "auto", minHeight: 32, borderRadius: 8, paddingHorizontal: 12 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(styleOf("execution-sheet-table-row-1-load-cell")).toMatchObject({ width: 71, flexShrink: 1 });
     expect(get(cell(1)).props.hitSlop).toEqual({ top: 2, bottom: 2 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect([1, 2, 6].map((row) => shown(cell(row)))).toEqual(["0 kg", "20 kg", "8 kg"]);
@@ -5135,38 +5172,47 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: false });
     // Le focus d'une cellule sélectionne le tableau (Q40).
     expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
-    // Ligne 1 de gauche à droite : Cible → Pause → Charge, puis Cible de la ligne 2.
-    fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(activeCell(pause(1))).toBe(true);
-    expect(activeCell(target(1))).toBe(false);
-    blur(target(1));
-    focus(pause(1));
-    fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(activeCell(cell(1))).toBe(true);
-    blur(pause(1));
-    focus(cell(1));
+    // Recette iPhone du 01/12/2026 (Hermann : « le déplacement se fasse sur les lignes d'une même colonne, puis sur les lignes de la
+    // colonne suivante ») : Cible 1 → … → Cible 6, puis Pause 1 → … → Pause 6, puis Charge 1 → … → Charge 6.
+    // [Remplacé le 01/12/2026 — attente antérieure (QD-434-2, ligne par ligne) : Cible 1 → Pause 1 → Charge 1 → Cible 2 → Pause 2
+    // → Charge 2 ; Précédent depuis Charge 2 → Pause 2.]
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(target(2))).toBe(true);
-    blur(cell(1));
-    focus(target(2));
+    expect(activeCell(target(1))).toBe(false);
+    blur(target(1));
+    // Bas de la colonne Cible → haut de la colonne Pause.
+    focus(target(6));
     fireEvent.press(get("execution-sheet-keyboard-next"));
-    blur(target(2));
-    focus(pause(2));
+    expect(activeCell(pause(1))).toBe(true);
+    blur(target(6));
+    focus(pause(1));
+    fireEvent.press(get("execution-sheet-keyboard-next"));
+    expect(activeCell(pause(2))).toBe(true);
+    blur(pause(1));
+    // Bas de la colonne Pause → haut de la colonne Charge.
+    focus(pause(6));
+    fireEvent.press(get("execution-sheet-keyboard-next"));
+    expect(activeCell(cell(1))).toBe(true);
+    blur(pause(6));
+    focus(cell(1));
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(cell(2))).toBe(true);
-    // Système : le focus passe de la Pause 2 à la Charge 2 (perte puis prise), clavier ouvert.
-    blur(pause(2));
+    // Système : le focus passe de la Charge 1 à la Charge 2 (perte puis prise), clavier ouvert.
+    blur(cell(1));
     focus(cell(2));
     type(cell(2), "");
     fireEvent.press(get("execution-sheet-keyboard-previous"));
     blur(cell(2));
-    focus(pause(2));
+    focus(cell(1));
     // Toutes les charges à 0, mais aucune normalisation pendant Précédent : colonne présente.
     expect(shown(cell(2))).toBe("0 kg");
     expect(loadChoice()).toBe("WITH");
-    expect(activeCell(pause(2))).toBe(true);
+    expect(activeCell(cell(1))).toBe(true);
+    // Haut de la colonne Charge : Précédent → bas de la colonne Pause.
+    fireEvent.press(get("execution-sheet-keyboard-previous"));
+    expect(activeCell(pause(6))).toBe(true);
+    blur(cell(1));
     // Dernière cellule du tableau (Charge 6) : Suivant indisponible, sans boucle.
-    blur(pause(2));
     expect(loadChoice()).toBe("WITH");
     focus(cell(6));
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: true });
@@ -5221,7 +5267,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     keyboard.show();
     const bar = strings.executionParameters.sheet.keyboardBar;
     expect([bar.previous, bar.next, bar.close]).toEqual(["← Précédent", "Suivant →", "Fermer"]);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(bar.previous, hidden)).toBeTruthy();
+    // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ sans texte ; les noms accessibles restent ceux du lexique.
+    expect(within(get("execution-sheet-keyboard-previous")).queryByText(bar.previous, hidden)).toBeNull();
     expect(get("execution-sheet-keyboard-previous").props.accessibilityLabel).toBe("Précédent");
     expect(get("execution-sheet-keyboard-next").props.accessibilityLabel).toBe("Suivant");
     expect(within(get("execution-sheet-keyboard-close")).getByText("Fermer", hidden)).toBeTruthy();
@@ -5256,7 +5303,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     // Plus de position absolue ni de translation : iOS place la barre.
     expect(styleOf("execution-sheet-keyboard-bar-host").position).toBeUndefined();
     // Recette iPhone du 29/10/2026 : marges 8 (barre de 52) et fond du clavier iOS 26 (Figma `9295:43707`).
-    expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ minHeight: 52, paddingVertical: 8, backgroundColor: "#E1E4E8" });
+    // Essai A′ du 11/12/2026 (Hermann : barre « qui se fond totalement dans le clavier ») : barre rattachée sous Liquid Glass — fond
+    // transparent, boutons sur verre natif. [Fond du clavier iOS 26 `#E1E4E8` (29/10/2026) — gardé sans Liquid Glass.]
+    expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ minHeight: 52, paddingVertical: 8, backgroundColor: "transparent" });
     // Toucher direct d'une autre cellule (sortie puis prise de focus) : la barre du nouveau champ.
     blur(cell(1));
     focus(cell(2));
@@ -5344,21 +5393,23 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2 (focus natif et applicati
     expect(targets(blurSpy)).toEqual([input(UNIFORM)]);
   });
 
-  it("PRE5-2.2/AC2, D-434 — Suivant et Précédent donnent le focus natif au champ voisin (Charge 2 → Cible 3), sans retirer celui du champ courant", () => {
+  // Recette iPhone du 01/12/2026 (parcours colonne par colonne) : voisin en fin de colonne = Cible 3 → Pause 1.
+  // [Remplacé le 01/12/2026 — attente antérieure (ligne par ligne) : Charge 2 → Cible 3, puis Précédent → Charge 2.]
+  it("PRE5-2.2/AC2, D-434 — Suivant et Précédent donnent le focus natif au champ voisin (Cible 3 → Pause 1), sans retirer celui du champ courant", () => {
     const focusSpy = spyOn("focus");
     const blurSpy = spyOn("blur");
     renderSheet(variableLoads([10, 20, 30]));
-    focus(cell(2));
+    focus("execution-sheet-table-row-3-target");
     keyboard.show();
     focusSpy.mockClear();
     blurSpy.mockClear();
     fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-3-target-input"]);
-    blur(cell(2));
-    focus("execution-sheet-table-row-3-target");
+    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-1-pause-input"]);
+    blur("execution-sheet-table-row-3-target");
+    focus("execution-sheet-table-row-1-pause");
     focusSpy.mockClear();
     fireEvent.press(get("execution-sheet-keyboard-previous"));
-    expect(targets(focusSpy)).toEqual([input(cell(2))]);
+    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-3-target-input"]);
     expect(blurSpy).not.toHaveBeenCalled();
   });
 
@@ -5490,7 +5541,7 @@ describe("ExecutionParametersSheet — recette iPhone du 19/10 (RC-4, RC-5)", ()
   it("RC-5 — à la dépose : la ligne prend sa place sous le doigt (écart restant) puis y glisse en TABLE_ROW_DROP_MS (≈ 280 ms, comme le décalage des autres lignes) ; reposée ensuite", () => {
     expect(TABLE_ROW_DROP_MS).toBe(SHEET_ROW_SHIFT_MS);
     expect(SHEET_ROW_SHIFT_MS).toBeGreaterThanOrEqual(250);
-    expect(SHEET_ROW_SHIFT_MS).toBeLessThanOrEqual(300);
+    expect(SHEET_ROW_SHIFT_MS).toBe(MOTION_MOVE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : ≤ 300.]
     renderSheet(params({ series: variableRows([[30, 5], [45, 10], [60, 15]]) }));
     jest.useFakeTimers();
     try {
@@ -6012,7 +6063,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
       fontFamily: "Inter_600SemiBold",
       color: colors.primary,
     });
-    expect(styleOf(UNIFORM).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(UNIFORM).backgroundColor).toBe("#FFD6D3");
     // Recette du 16/11/2026 (mq-charge-rouge) : fond rouge sans liseré. [Cadre rouge de l’option — remplacé.]
     expect(screen.queryByTestId(`${LOAD_CONTROL}-WITH-invalid-frame`, { includeHiddenElements: true })).toBeNull();
     expect(styleOf(UNIFORM).minWidth).toBeUndefined();
@@ -6612,13 +6663,14 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     // PRE-9 (B.3, COMP §3) : 0 saisi est une Cible 0 (participation volontairement absente).
     enterExecutionSheetCell(target(3), "0");
     expect(shown(target(3))).toBe("0″");
-    enterExecutionSheetCell(pause(1), "1000");
-    expect(shown(pause(1))).toBe(formatPhraseDuration(300));
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    enterExecutionSheetCell(pause(1), "9999");
+    expect(shown(pause(1))).toBe(formatPhraseDuration(5400));
     validate();
     expect(applied(onApply).series).toEqual({
       kind: "VARIABLE",
       rows: [
-        { target: numberTarget(135), pauseSeconds: 300, loadKg: 20 },
+        { target: numberTarget(135), pauseSeconds: 5400, loadKg: 20 },
         { target: numberTarget(3535), pauseSeconds: 20, loadKg: 20 },
         { target: numberTarget(0), pauseSeconds: 30, loadKg: 20 },
       ],
@@ -6626,13 +6678,13 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     });
   });
 
-  it("QD-434-4 : cellule vidée par Retour arrière → Pause 0″ ; Cible « — » à renseigner (#FFF1F0), ✓ indisponible", () => {
+  it("QD-434-4 : cellule vidée par Retour arrière → Pause 0″ ; Cible « — » à renseigner (#FFD6D3), ✓ indisponible", () => {
     renderSheet(variable([[numberTarget(45), 20], [numberTarget(30), 10]]));
     enterExecutionSheetCell(pause(1), CELL_BACKSPACE.repeat(4));
     expect(shown(pause(1))).toBe("0″");
     enterExecutionSheetCell(target(1), CELL_BACKSPACE.repeat(4));
     expect(shown(target(1))).toBe("—");
-    expect(styleOf(target(1)).backgroundColor).toBe("#FFF1F0");
+    expect(styleOf(target(1)).backgroundColor).toBe("#FFD6D3");
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
@@ -6653,20 +6705,20 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: false });
     // PRE-7 B.3 (B9, arbitrage A4) : quatre emplacements égaux (base nulle, même part), boutons
     // arrondis sur le blanc des touches ; Fermer bleu KODJO, texte blanc ; fond de barre conservé.
-    const slotIDs = [
-      "execution-sheet-keyboard-failure",
-      "execution-sheet-keyboard-previous",
-      "execution-sheet-keyboard-next",
-      "execution-sheet-keyboard-close",
-    ];
+    // Décision de Hermann du 07/12/2026 : « ← Précédent » et « Suivant → » remplacés par les chevrons ⌃ ⌄, côte à côte dans un
+    // emplacement ; l'emplacement libéré (2e) reçoit le bouton d'unité d'une distance. [Quatre boutons égaux — remplacé.]
+    const slotIDs = ["execution-sheet-keyboard-failure", "execution-sheet-keyboard-unit-slot", "execution-sheet-keyboard-close"];
     for (const id of slotIDs) {
-      expect(styleOf(id)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 44, minHeight: 36, borderRadius: 8, paddingHorizontal: 2 });
+      expect(styleOf(id)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 44, minHeight: 36 });
+    }
+    for (const id of ["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next"]) {
+      expect(styleOf(id)).toMatchObject({ height: 36, borderRadius: 8 });
     }
     expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ backgroundColor: "#E1E4E8", gap: 6, paddingHorizontal: 8 });
     expect(styleOf("execution-sheet-keyboard-previous").backgroundColor).toBe("#FFFFFF");
     expect(styleOf("execution-sheet-keyboard-close").backgroundColor).toBe("#0508E5");
     expect(StyleSheet.flatten(within(get("execution-sheet-keyboard-close")).getByText("Fermer", hidden).props.style).color).toBe("#FFFFFF");
-    expect(StyleSheet.flatten(within(get("execution-sheet-keyboard-next")).getByText(/Suivant|→/u, hidden).props.style).color).toBe("#5C4DFF");
+    expect(within(get("execution-sheet-keyboard-next")).queryByText(/Suivant|→/u, hidden)).toBeNull();
     expect(query("execution-sheet-keyboard-failure-slot")).toBeNull();
     fireEvent.press(get("execution-sheet-keyboard-next"));
     blur(target(1));
@@ -6687,9 +6739,10 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
       "execution-sheet-keyboard-next",
       "execution-sheet-keyboard-close",
     ]);
-    const { backgroundColor: _previousBackground, ...previousSlot } = styleOf("execution-sheet-keyboard-previous");
-    const { backgroundColor: _closeBackground, ...closeSlot } = styleOf("execution-sheet-keyboard-close");
-    expect(previousSlot).toEqual(closeSlot);
+    // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ dans un emplacement ; l'emplacement d'unité (vide hors distance) a la largeur de
+    // Fermer. [Précédent de même largeur que Fermer — remplacé.]
+    const { backgroundColor: _closeBackground, paddingHorizontal: _closePadding, borderRadius: _closeRadius, alignItems: _a, justifyContent: _j, ...closeSlot } = styleOf("execution-sheet-keyboard-close");
+    expect(styleOf("execution-sheet-keyboard-unit-slot")).toMatchObject(closeSlot);
     fireEvent.press(get("execution-sheet-keyboard-next"));
     blur(pause(1));
     focus(load(1));
@@ -6704,7 +6757,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     focus(target(1));
     showExecutionSheetKeyboard();
     fireEvent.press(get("execution-sheet-keyboard-failure"));
-    expect(shown(target(1))).toBe("00:00");
+    expect(shown(target(1))).toBe("à l’échec"); // Autres remarques b du 08/12/2026 : affiché aussitôt. [« 00:00 » — remplacé.]
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
     expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif et à l’échec");
     // De nouveau : la valeur numérique revient (« 00:45 »), la frappe suivante remplace.
@@ -6716,8 +6769,9 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(shown(target(1))).toBe("à l’échec");
     expect(shown(target(2))).toBe("30″");
     // Cellule à l'échec : focus « 00:00 », une frappe la rend numérique à la sortie.
+    // Autres remarques b du 08/12/2026 : focus « à l’échec ». [« 00:00 » — remplacé.]
     focus(target(1));
-    expect(shown(target(1))).toBe("00:00");
+    expect(shown(target(1))).toBe("à l’échec");
     typeInExecutionSheetCell(target(1), "50");
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: false });
     blur(target(1));
@@ -6747,7 +6801,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(shown(target(1))).toBe("à l’échec");
   });
 
-  it("QD-434-1 : Répétitions — cible entière au clavier (bornes 1..100), « À l'échec » dans la barre ; plus de roue de cellule", () => {
+  it("QD-434-1 : Répétitions — cible entière au clavier (bornes 1..999, D-666 (6)), « À l'échec » dans la barre ; plus de roue de cellule", () => {
     const { onApply } = renderSheet(variable([[numberTarget(12), 20], [numberTarget(10), 10]], "REPETITIONS"));
     focus(target(1));
     expect(get(`${target(1)}-input`).props.keyboardType).toBe("number-pad");
@@ -6755,16 +6809,16 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(query("number-wheel-column")).toBeNull();
     typeInExecutionSheetCell(target(1), "150");
     blur(target(1));
-    expect(shown(target(1))).toBe("100 rép.");
+    expect(shown(target(1))).toBe("150 rép.");
     focus(target(2));
     showExecutionSheetKeyboard();
     fireEvent.press(get("execution-sheet-keyboard-failure"));
-    expect(shown(target(2))).toBe("0");
+    expect(shown(target(2))).toBe("à l’échec"); // Autres remarques b du 08/12/2026. [« 0 » — remplacé.]
     blur(target(2));
     hideExecutionSheetKeyboard();
     expect(shown(target(2))).toBe("à l’échec");
     validate();
-    expect(applied(onApply).series).toMatchObject({ kind: "VARIABLE", rows: [{ target: numberTarget(100) }, { target: failureTarget() }] });
+    expect(applied(onApply).series).toMatchObject({ kind: "VARIABLE", rows: [{ target: numberTarget(150) }, { target: failureTarget() }] });
   });
 
   it("tableau entièrement « À l'échec » : la Durée de l'exercice reste « — » (comportement actuel)", () => {
@@ -6786,33 +6840,18 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     renderSheet(variable([[numberTarget(45), 20], [numberTarget(30), 10]]));
     focus(target(1));
     showExecutionSheetKeyboard();
-    const labels = strings.executionParameters.sheet.keyboardBar;
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(labels.previous, hidden)).toBeTruthy();
-    const measure = (key: "previous" | "next", width: number) =>
-      fireEvent(get(`execution-sheet-keyboard-bar-measure-${key}`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: 20 } } });
-    // Barre de 402 (emplacement 92). Garde : tant qu'une mesure manque, rien n'est réduit, même
-    // si la seule mesure connue (100) ne tiendrait pas.
+    // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ de la barre des formulaires iOS, sans texte, deux par emplacement (barre de 402 :
+    // emplacement de 92, chevrons de 44). [Libellés complets, ou flèches seules en largeur réduite (B9) — remplacés.]
     fireEvent(get("execution-sheet-keyboard-bar"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 44 } } });
-    measure("previous", 100);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(labels.previous, hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText(labels.next, hidden)).toBeTruthy();
-    // Les deux mesures connues : le plus large (100 + 2 × 2 > 92) ne tient pas — flèches seules.
-    measure("next", 60);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText("←", hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText("→", hidden)).toBeTruthy();
-    // « ← Précédent » de 85,4 tient à 402 (85,4 + 4 ≤ 92) : libellés complets.
-    measure("previous", 85.4);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(labels.previous, hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText(labels.next, hidden)).toBeTruthy();
-    // Barre de 360 (emplacement 81,5) : le plus large (85,4) ne tient plus — flèches seules, pour les deux.
-    fireEvent(get("execution-sheet-keyboard-bar"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 44 } } });
-    expect(within(get("execution-sheet-keyboard-previous")).getByText("←", hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText("→", hidden)).toBeTruthy();
+    expect(styleOf("execution-sheet-keyboard-previous")).toMatchObject({ width: 44 });
+    expect(styleOf("execution-sheet-keyboard-next")).toMatchObject({ width: 44 });
+    expect(within(get("execution-sheet-keyboard-previous")).queryByText(/Précédent|←/u, hidden)).toBeNull();
+    expect(within(get("execution-sheet-keyboard-next")).queryByText(/Suivant|→/u, hidden)).toBeNull();
     expect(get("execution-sheet-keyboard-previous").props.accessibilityLabel).toBe("Précédent");
     expect(get("execution-sheet-keyboard-next").props.accessibilityLabel).toBe("Suivant");
     expect(within(get("execution-sheet-keyboard-failure")).getByText("À l’échec", hidden)).toBeTruthy();
     // Zone tactile de 52 de haut (recette du 29/10/2026) : bouton de 36 au moins, débord de 8 en haut et en bas.
-    expect(styleOf("execution-sheet-keyboard-previous")).toMatchObject({ minHeight: 36 });
+    expect(styleOf("execution-sheet-keyboard-previous")).toMatchObject({ height: 36 });
     expect(get("execution-sheet-keyboard-previous").props.hitSlop).toMatchObject({ top: 8, bottom: 8 });
     blur(target(1));
     hideExecutionSheetKeyboard();
@@ -6954,15 +6993,18 @@ describe("ExecutionParametersSheet — PRE-7 story B.2", () => {
     });
 
     it("Sans : Précédent / Suivant ne passent jamais par une cellule Charge", () => {
+      // Recette iPhone du 01/12/2026 (colonne par colonne) : Pause 1 → Pause 2 ; la dernière Pause clôt le parcours (Suivant
+      // indisponible, aucune colonne Charge). [Remplacé le 01/12/2026 — attente antérieure (ligne par ligne) : Pause 1 → Cible 2.]
       renderSheet(variableLoads([10, 0, 15], false));
       focus(pause(1));
       keyboard.show();
       fireEvent.press(get("execution-sheet-keyboard-next"));
-      expect(activeCell(target(2))).toBe(true);
+      expect(activeCell(pause(2))).toBe(true);
       blur(pause(1));
-      focus(target(2));
+      focus(pause(3));
+      expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: true });
       fireEvent.press(get("execution-sheet-keyboard-previous"));
-      expect(activeCell(pause(1))).toBe(true);
+      expect(activeCell(pause(2))).toBe(true);
     });
 
     it("Sans → Avec : en-tête et emplacements de la colonne restent montés ; les champs y apparaissent avec les valeurs conservées", () => {
@@ -7025,8 +7067,9 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
     expect(within(get("execution-sheet-frame-phases")).getByText("Phases du mouvement", hidden)).toBeTruthy();
     expect(screen.queryByText("Phases de l’exercice", hidden)).toBeNull();
     expect(within(get("execution-sheet-frame-series")).queryByTestId("execution-sheet-row-phases", hidden)).toBeNull();
-    expect(flat("execution-sheet-frame-phases").marginTop).toBe(8);
-    expect(flat("execution-sheet-frame-series").marginTop).toBe(8);
+    // Recette iPhone du 30/11/2026 (constat H) : groupes joints en un seul cadre. [Écart de 8 — remplacé.]
+    expect(flat("execution-sheet-frame-phases").marginTop).toBe(0);
+    expect(flat("execution-sheet-frame-series").marginTop).toBe(0);
   });
 
   it("point 4 — identiques + Durée : « Objectif de durée » (titre et nom accessible) ; Répétitions : « Nombre de répétitions » ; « Durée de l’exercice » et en-têtes du tableau variable inchangés", () => {
@@ -7123,7 +7166,7 @@ describe("ExecutionParametersSheet — recette du 01/11 (m11-objectif) : titre d
     // Titre présent à l'ouverture : aucune apparition.
     expect(label().props.entering).toBeUndefined();
     expect(label().props.exiting).toBeTruthy();
-    expect(ROW_LABEL_CROSSFADE_MS).toBe(350);
+    expect(ROW_LABEL_CROSSFADE_MS).toBe(MOTION_FADE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
 
     chooseMode("Répétitions");
     expect(screen.getAllByTestId("execution-sheet-row-target", hidden)).toHaveLength(1);

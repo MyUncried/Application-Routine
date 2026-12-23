@@ -117,9 +117,11 @@ export type Announcements = {
    * Activée : annonce seule, sans son ; coupée : son seul (réglage Son et Vibration du départ d'exercice), sans annonce.
    */
   readonly rounds: boolean;
+  /** D-663, RM-290 : approche de l'objectif de distance (annonce jouée au lot final, avec la mesure GPS). */
+  readonly distanceApproach: boolean;
 };
 
-export const ALL_ANNOUNCEMENTS: Announcements = { names: true, objective: true, pauses: true, session: true, sides: true, phases: true, rounds: true };
+export const ALL_ANNOUNCEMENTS: Announcements = { names: true, objective: true, pauses: true, session: true, sides: true, phases: true, rounds: true, distanceApproach: true };
 
 export class ExecutionSignalAdapter {
   private vibrationEnabled = true;

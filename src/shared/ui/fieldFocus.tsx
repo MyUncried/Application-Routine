@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { colors } from "@/shared/ui/tokens";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 /**
  * Standard unique du champ en saisie (focus, clavier ouvert) — recette iPhone du 27/11/2026 (matin), Hermann : « Appliquer ce même
@@ -23,7 +24,7 @@ export const fieldFocusTokens = {
   /** Agrandissement du champ en saisie. [1,08 (26/11/2026 après-midi) — remplacé le 26/11/2026 soir.] */
   scale: 1.15,
   /** Durée de l'agrandissement (immédiat avec « Réduire les animations »). */
-  durationMs: 160,
+  durationMs: MOTION_MOVE_MS, // Règle générale des mouvements (06/12/2026). [Avant : 160 — remplacé.]
   /** Liseré du champ en saisie. */
   frameColor: colors.primary,
   frameWidth: 1,

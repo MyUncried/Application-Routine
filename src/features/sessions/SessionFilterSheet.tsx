@@ -25,6 +25,7 @@ import {
   type SessionStatusFilter,
 } from "./sessionCatalogueFilters";
 import { SESSION_FORMATS, type SessionFormatKey } from "./sessionFormats";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (epic E, story E.6 ; spécification du 27/10 §6 ; Figma `4168:11149`) — panneau de filtres du
@@ -231,7 +232,7 @@ function Section({
   return (
     <View style={filterSheetStyles.group} testID={`session-filter-section-${section}`}>
       <FilterSectionToggle title={title} open={open} onPress={() => onToggle(section)} testID={`session-filter-section-${section}-toggle`} />
-      {open ? <View style={grid ? styles.formatGrid : filterSheetStyles.chips}>{children}</View> : null}
+      {open ? <FadeView style={grid ? styles.formatGrid : filterSheetStyles.chips}>{children}</FadeView> : null}
     </View>
   );
 }

@@ -54,8 +54,10 @@ describe("Superset limité — emplacements du glisser (layoutDrop)", () => {
     );
   });
 
-  it("Superset à un membre : emplacements offerts (un second Exercice y entre)", () => {
-    expect(keys(layoutDropCandidates(layout(["a1"]), { kind: "EXERCISE", id: "e0" }, boxes, id))).toEqual(expect.arrayContaining(["CIRCUIT:ss@0", "CIRCUIT:ss@1"]));
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») — un Superset est un format (`originModel` SUPERSET) : un exercice libre n'y entre plus, même à un membre. [Avant : « Superset à un membre : emplacements offerts (un second
+  // Exercice y entre) », `expect.arrayContaining(["CIRCUIT:ss@0", "CIRCUIT:ss@1"])` — remplacé le 07/12/2026.]
+  it("Superset à un membre : aucun emplacement pour un exercice libre (D-649)", () => {
+    expect(keys(layoutDropCandidates(layout(["a1"]), { kind: "EXERCISE", id: "e0" }, boxes, id)).some((key) => key.startsWith("CIRCUIT"))).toBe(false);
   });
 
   it("Point d'arrêt saisi (repère fictif absent de la disposition) : emplacements du Superset conservés", () => {
@@ -77,9 +79,13 @@ describe("Superset limité — minimum de deux pendant le glisser", () => {
     expect(resolveLayoutDrop(layout(["a1", "a2"]), { kind: "EXERCISE", id: "a1" }, 400, boxes, id)?.container).toEqual({ kind: "CIRCUIT", id: "ss" });
   });
 
-  it("Superset existant à trois membres : un membre peut encore en sortir (réduction jusqu'à deux)", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») — un Superset est un format (`originModel` SUPERSET) : un mouvement n'en sort plus. [Avant : « Superset existant à trois membres : un membre peut encore en sortir (réduction
+  // jusqu'à deux) », `expect.arrayContaining(["SESSION@0", "SESSION@2"])` — remplacé le 07/12/2026.]
+  it("Superset existant à trois membres : un membre n'en sort pas (D-649), il s'y réordonne", () => {
     const three = new Map(boxes);
     three.set(layoutItemKey({ kind: "EXERCISE", id: "a3" }), box(312, 20));
-    expect(keys(layoutDropCandidates(layout(["a1", "a2", "a3"]), { kind: "EXERCISE", id: "a3" }, three, id))).toEqual(expect.arrayContaining(["SESSION@0", "SESSION@2"]));
+    const offered = keys(layoutDropCandidates(layout(["a1", "a2", "a3"]), { kind: "EXERCISE", id: "a3" }, three, id));
+    expect(offered.every((key) => key.startsWith("CIRCUIT:ss"))).toBe(true);
+    expect(offered).toEqual(expect.arrayContaining(["CIRCUIT:ss@0", "CIRCUIT:ss@1"]));
   });
 });

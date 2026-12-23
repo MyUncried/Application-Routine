@@ -33,6 +33,7 @@ import type { VariantPlacement } from "@/features/activities/MovementResultCard"
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { preloadPhotoThumbnails } from "@/features/activities/photoThumbnails";
+import { SELECTED_MOVEMENT_CARD_HEIGHT, SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
 import { levelPastilleLabel } from "@/features/activities/MovementLevelMenu";
 import { importedMovementInfo, personalLibraryTitlesContaining } from "@/features/catalogue/importedMovements";
 import {
@@ -48,6 +49,7 @@ import {
   MOTION_SHIFT_DURATION_MS,
 } from "@/features/sessions/compositionMotion";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { useDragAutoScroll } from "@/features/sessions/useDragAutoScroll";
 import { strings } from "@/shared/i18n";
 import { pluralOf } from "@/shared/i18n/plural";
@@ -74,6 +76,9 @@ import {
 import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent, type DragSlot } from "./movementFamilyDrag";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
+import { MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * PRE-8 — segment « Mouvements » du Catalogue : catalogue d'ENTRETIEN des Mouvements persistants,
@@ -142,8 +147,10 @@ export function useMovementCatalogue(reloadToken: number): {
   const reload = useCallback(() => {
     const current = ++generation.current;
     if (!catalogue) return;
+    traceLatency("Mouvements : lecture du catalogue");
     catalogue.listEntries().then(
       (entries) => {
+        traceLatency(`Mouvements : ${entries.length} entrées lues`);
         if (generation.current === current) setState({ status: "ready", entries });
         // Recette iPhone du 19/11/2026 : miniatures préparées pour toute la liste (défilement, grille, retours).
         preloadPhotoThumbnails(entries.flatMap(({ movement }) => {
@@ -246,8 +253,14 @@ export function MovementCatalogueList({
   scrollTarget = null,
   onScrollTargetHandled,
   onlyIds,
+  excludedIds,
   readOnly = false,
 }: {
+  /**
+   * Recette du 04/12/2026 (cf2-modifier-mvts) : Mouvements figés en tête par l'écran hôte (sélection d'un format en modification, D-572),
+   * retirés de la liste qui défile dessous (`withoutPinned`). Absent : liste inchangée.
+   */
+  readonly excludedIds?: ReadonlySet<string>;
   /**
    * Bibliothèques personnelles (12/11/2026, Figma « Ma bibliothèque » 12210:26150) : liste restreinte à ces Mouvements
    * (membres d'une Bibliothèque), mêmes cartes, piles, recherche et filtres. Absent : tout le Catalogue.
@@ -302,12 +315,24 @@ export function MovementCatalogueList({
      * Rendu du choix : case (`CHOICE`, D-508, Séance) ou carte sélectionnée (`HIGHLIGHT`, Bibliothèques personnelles,
      * Figma 12206:26333 : fond #EAEAFF, contour 1,5 bleu Kodjo, sans case). Absent : `CHOICE`.
      */
-    readonly appearance?: "CHOICE" | "HIGHLIGHT";
+    readonly appearance?: "CHOICE" | "HIGHLIGHT" | "SELECTED_MOVEMENT";
+    /**
+     * Recette iPhone du 04/12/2026 (cf2-modifier-mvts, Hermann : « La carte des mouvements sélectionnés est au bon format, la
+     * carte des mouvements du catalogue est à un ancien format (uniquement pour les format, c'est ok pour l'exercice libre) » ;
+     * « Cliquer sur la photo doit faire apparaître la fiche du mouvement ») : avec `SELECTED_MOVEMENT`, chaque carte de la liste
+     * est la carte partagée « Mouvement sélectionné » (`SelectedMovementCard`, celle des mouvements figés, du catalogue d'un
+     * format et de l'exercice libre) ; le toucher de sa photo appelle `onPhotoPress` (Fiche du mouvement), le reste de la carte
+     * garde son comportement (cocher, ou déplier une pile repliée).
+     */
+    readonly onPhotoPress?: (movementId: string) => void;
   };
 }) {
   const { state, reload, catalogue } = useMovementCatalogue(reloadToken);
   // PRE-9 A.2 (Q6) : en sélection, le filtre d'état est ramené à « Actifs » (défaut, Q2).
   const selecting = selection !== undefined;
+  // Recette du 04/12/2026 (cf2-modifier-mvts) : cartes « Mouvement sélectionné » (format) — feuilles et filet des piles à leur hauteur.
+  const selectedMovementCards = selection?.appearance === "SELECTED_MOVEMENT";
+  const cardHeight = selectedMovementCards ? SELECTED_MOVEMENT_CARD_HEIGHT : CARD_HEIGHT;
   const shownFilters = useMemo(
     () => (!selecting ? filters : { ...filters, statuses: new Set<MovementStatusFilter>() }),
     [filters, selecting],
@@ -412,7 +437,8 @@ export function MovementCatalogueList({
     if (state.status !== "ready") return [];
     // PRE-9 CAT.1 : le compteur actif (« familles » / « mouvements ») se cumule à la recherche et aux filtres.
     const source = onlyIds === undefined ? state.entries : state.entries.filter((entry) => onlyIds.has(entry.movement.id));
-    const visible = applyMovementCounter(visibleMovementItems(source, query, shownFilters), counter ?? null);
+    const shown = visibleMovementItems(source, query, shownFilters);
+    const visible = applyMovementCounter(excludedIds === undefined ? shown : withoutPinned(shown, excludedIds), counter ?? null);
     if (override === null || override.entries !== state.entries) return visible;
     return visible.map((item): MovementCatalogueItem => {
       if (item.kind !== "PILE" || item.key !== override.pileKey) return item;
@@ -420,7 +446,7 @@ export function MovementCatalogueList({
       const members = override.ids.map((id) => byId.get(id)).filter((member) => member !== undefined);
       return members.length === item.members.length ? { ...item, members } : item;
     });
-  }, [state, query, shownFilters, override, counter, onlyIds]);
+  }, [state, query, shownFilters, override, counter, onlyIds, excludedIds]);
 
   // Recette iPhone CAT.1 du 30/10/2026 (Hermann, cat-bascule : « appuyer sur mouvements déplie toutes
   // les listes affichées ») : à l'activation du compteur « mouvements », toutes les piles affichées se
@@ -498,6 +524,7 @@ export function MovementCatalogueList({
   const [listAppear] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!ready) return;
+    traceLatency("Mouvements : liste rendue, début du fondu d'apparition");
     if (reduceMotion) {
       listAppear.setValue(1);
       return;
@@ -1044,14 +1071,26 @@ export function MovementCatalogueList({
           nativeGesture
           testID={`movement-card-${id}`}
         >
-          <MovementCatalogueCard
-            entry={entry}
-            level={level}
-            selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
-            highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
-            inSession={inSession}
-            newState={newState}
-          />
+          {selectedMovementCards ? (
+            // Recette du 04/12/2026 (cf2-modifier-mvts) : carte partagée « Mouvement sélectionné », sans `onPress` propre — le
+            // toucher de la carte reste celui de la rangée (cocher, déplier) ; sa photo ouvre la Fiche du mouvement.
+            <SelectedMovementCard
+              movement={entry.movement}
+              levelRank={level?.rank ?? null}
+              selected={selected}
+              {...(selection?.onPhotoPress !== undefined ? { onPhotoPress: () => selection.onPhotoPress!(id) } : {})}
+              testID={`movement-card-selected-${id}`}
+            />
+          ) : (
+            <MovementCatalogueCard
+              entry={entry}
+              level={level}
+              selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
+              highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
+              inSession={inSession}
+              newState={newState}
+            />
+          )}
         </SwipeActionsRow>
         {choicesOpen ? (
           <SheetMotionView style={[styles.variantChoices, { width: actions.length * SWIPE_ACTION_WIDTH }]} testID={`movement-card-${id}-variant-choices`}>
@@ -1110,7 +1149,7 @@ export function MovementCatalogueList({
               <Reanimated.View
                 key={`leaf-${depth}`}
                 entering={reduceMotion || gestureQuiet ? undefined : leafEntering}
-                style={[styles.leaf, { top: depth * LEAF_STEP, left: depth * LEAF_INSET, right: depth * LEAF_INSET }]}
+                style={[styles.leaf, { top: depth * LEAF_STEP, left: depth * LEAF_INSET, right: depth * LEAF_INSET }, selectedMovementCards ? { height: cardHeight } : null]}
                 accessible={false}
                 importantForAccessibility="no"
                 testID={`movement-pile-${item.key}-leaf-${depth}`}
@@ -1128,7 +1167,11 @@ export function MovementCatalogueList({
             testID={`movement-pile-${item.key}-collapse`}
           >
             <View
-              style={[styles.rail, leaving ? { bottom: CARD_HEIGHT / 2 + memberStep } : joiningAt !== null ? { bottom: CARD_HEIGHT / 2 - memberStep } : null]}
+              style={[
+                styles.rail,
+                selectedMovementCards ? { top: cardHeight / 2, bottom: cardHeight / 2 } : null,
+                leaving ? { bottom: cardHeight / 2 + memberStep } : joiningAt !== null ? { bottom: cardHeight / 2 - memberStep } : null,
+              ]}
               testID={`movement-pile-${item.key}-rail`}
             />
           </Pressable>
@@ -1241,7 +1284,7 @@ export function MovementCatalogueList({
     return (
       <View>
         {forming !== null ? (
-          <View
+          <FadeView
             // La place s'ouvre au-dessus (carte visée décalée d'un pas) ou en dessous : le filet relie les deux centres.
             style={[styles.formationRail, { top: CARD_HEIGHT / 2, height: memberStep }]}
             testID={`movement-card-${id}-formation-rail`}
@@ -1273,22 +1316,22 @@ export function MovementCatalogueList({
     <View style={styles.container} testID="movement-catalogue">
       {/* Familles : échec signalé par le message d'action existant, aucun libellé inventé (CE-MVT-03). */}
       {actionFailed || reorderFailed || familyFailed ? (
-        <Text style={styles.actionError} accessibilityLiveRegion="polite" testID="movement-catalogue-action-error">
+        <FadeText style={styles.actionError} accessibilityLiveRegion="polite" testID="movement-catalogue-action-error">
           {reorderFailed ? t.reorderError : t.actionError}
-        </Text>
+        </FadeText>
       ) : null}
       {state.status === "loading" ? (
-        <View style={styles.centered} testID="movement-catalogue-loading">
+        <FadeView style={styles.centered} testID="movement-catalogue-loading">
           <ActivityIndicator color={colors.primary} />
-        </View>
+        </FadeView>
       ) : null}
       {state.status === "error" ? (
-        <View style={styles.centered} testID="movement-catalogue-error">
+        <FadeView style={styles.centered} testID="movement-catalogue-error">
           <Text style={styles.message}>{t.loadError}</Text>
           <Pressable onPress={reload} accessibilityRole="button" accessibilityLabel={t.retry} style={styles.retry} testID="movement-catalogue-retry">
             <Text style={styles.retryLabel}>{t.retry}</Text>
           </Pressable>
-        </View>
+        </FadeView>
       ) : null}
       {state.status === "ready" ? (
         // B05 : monté avec la liste prête — les entrées présentes à l'ouverture ne s'animent pas ;
@@ -1315,9 +1358,9 @@ export function MovementCatalogueList({
                   testID="movement-catalogue-list"
                 >
                   {items.length === 0 ? (
-                    <Text style={styles.message} testID="movement-catalogue-empty">
+                    <FadeText style={styles.message} testID="movement-catalogue-empty">
                       {state.entries.length === 0 ? t.empty : searching ? t.noResult : t.noMatch}
-                    </Text>
+                    </FadeText>
                   ) : null}
                   {/* Familles : un seul suivi du doigt pour toute la liste — la carte portée peut quitter sa pile. */}
                   <View
@@ -1492,7 +1535,7 @@ function DragShift({
  * voisines), plus lent ; les membres d'une pile glissent depuis la carte du dessus (`slideFrom`). Aucune animation sous
  * « Réduire les animations » (`CatalogueMotionContext` faux).
  */
-const CATALOGUE_MOTION_MS = MOTION_FADE_DURATION_MS;
+const CATALOGUE_MOTION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : MOTION_FADE_DURATION_MS — remplacé.]
 const CATALOGUE_TIMING = {
   duration: CATALOGUE_MOTION_MS,
   easing: ReanimatedEasing.bezier(0.33, 1, 0.68, 1),

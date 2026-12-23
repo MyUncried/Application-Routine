@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 
 import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
-import { duplicateProgramDraft, programPhase, programStatus, validateProgramDraft, type Program, type ProgramDraft } from "@/domain/programs/Program";
+import { programPhase, programStatus, validateProgramDraft, type Program, type ProgramDraft } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -10,6 +10,7 @@ import { SqliteExecutionRepository } from "@/infrastructure/database/repositorie
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 
 /**
@@ -138,22 +139,30 @@ describe("création, rattachement et cartes du catalogue", () => {
     expect(await planning.getRoutine(first)).not.toBeNull();
   });
 
-  it("p4-rattacher, D-566 : routines proposées avec « X créneaux sur la période, Y en dehors » ; « Supprimer » retire les créneaux à venir hors période", async () => {
+  it("p4-rattacher, D-566 : routines proposées avec « X créneaux sur la période, Y en dehors » ; lot 2 (D-635) : « Ajuster les dates » retire les créneaux à venir hors période", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-20" });
     const free = await createRoutine({ name: "Libre" });
     const taken = await createRoutine({ name: "Prise", programId: program.id, entries: [{ id: "e-p", sessionId: "s-p", frequency: EVERY_TIME }] } as Partial<RoutineDraft>);
     const choices = await programs.attachChoices({ start: "2030-08-01", end: "2030-08-20" }, new Set(), new Set([taken]));
     // Lundis et jeudis à 8 h, du 5 au 29 août ; maintenant : 10 août, midi. À venir : 12, 15, 19 (période) ; 22, 26, 29 (après).
     expect(choices.map((choice) => [choice.routine.name, choice.period])).toEqual([
-      ["Libre", { inside: 3, outside: 3, unstartedInside: 5 }],
-      ["Prise", { inside: 3, outside: 3, unstartedInside: 5 }],
+      ["Libre", { inside: 3, outside: 3, before: 0, unstartedInside: 5 }],
+      ["Prise", { inside: 3, outside: 3, before: 0, unstartedInside: 5 }],
     ]);
     expect((await programs.attachChoices({ start: "2030-08-01", end: "2030-08-20" }, new Set([free]), new Set())).map((choice) => choice.routine.id)).toEqual([]);
-    await programs.applyRoutineChanges(program, { detach: [taken], attach: [{ routineId: free, removeOutside: true }] });
+    const saved = await programs.commitEdit({
+      programId: program.id,
+      draft: { name: program.name, objective: "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking },
+      detach: [taken],
+      attach: [free],
+      adjust: true,
+      fingerprint: null,
+    });
+    expect(saved.status === "SAVED" && saved.removed).toBe(3);
     expect((await planning.getRoutine(taken))?.programId).toBeUndefined();
     expect((await planning.getRoutine(free))?.programId).toBe(program.id);
     const after = await planning.periodSlotCountsFor([(await planning.getRoutine(free))!], "2030-08-01", "2030-08-20");
-    expect(after.get(free)).toEqual({ inside: 3, outside: 0, unstartedInside: 5 });
+    expect(after.get(free)).toEqual({ inside: 3, outside: 0, before: 0, unstartedInside: 5 });
   });
 
   it("D-564 : « Supprimer avec ses routines » ne supprime que les créneaux de la période ; la routine garde les autres, sans programme", async () => {
@@ -182,16 +191,58 @@ describe("création, rattachement et cartes du catalogue", () => {
     expect((await planning.getRoutine(routineId))?.programId).toBe(program.id);
   });
 
-  it("Dupliquer (Hermann, 21/11/2026) : nom « (copie) », objectif et suivi repris, sans dates ni routines", async () => {
-    const program = await createProgram({ painTracking: true });
-    await createRoutine({ programId: program.id } as Partial<RoutineDraft>);
-    const copy = duplicateProgramDraft(program);
-    expect(copy).toEqual({ name: "Rééducation genou (copie)", objective: "Retrouver mobilité", startDate: null, endDate: null, painTracking: true });
-    // Coche inactive tant que les dates ne sont pas choisies.
-    expect(validateProgramDraft(copy)).toEqual(["START_REQUIRED", "END_REQUIRED"]);
-    const saved = await programs.createProgram({ ...copy, startDate: "2030-10-01", endDate: "2030-10-31" });
-    if (saved.status !== "SAVED") throw new Error(saved.status);
-    expect(await programs.routinesOf(saved.program.id)).toEqual([]);
+  // [« Dupliquer (Hermann, 21/11/2026) : nom « (copie) », objectif et suivi repris, sans dates ni routines » — remplacé par D-696.]
+});
+
+describe("D-696 — Dupliquer le programme (Hermann, 13/12/2026)", () => {
+  const transactional = () =>
+    new ProgramService({ repository: new SqliteProgramRepository(database), planning, transaction: sqliteProgramTransaction(database), newId: () => `p-${++ids}`, now: () => NOW });
+
+  it("copie en une transaction : programme décalé (même durée), routines recréées (dates décalées, nom gardé), sans retraits ni retouches ; originaux intacts", async () => {
+    programs = transactional();
+    const program = await createProgram({ painTracking: true, phaseTheme: "NATURE", endFixed: true });
+    const routineId = await createRoutine({ programId: program.id } as Partial<RoutineDraft>);
+    const forId = await createRoutine({ name: "Hanche", programId: program.id, entries: [{ id: "e-c", sessionId: "s-c", frequency: EVERY_TIME }], repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 3 } } } as Partial<RoutineDraft>);
+    const routines = new SqliteRoutineRepository(database);
+    // Créneau supprimé (retrait) et créneau déplacé (occurrence modifiée) : ni l'un ni l'autre n'est copié.
+    await routines.addExclusion(routineId, "2030-08-26T08:00", NOW.toISOString());
+    const stored = (await routines.get(routineId))!;
+    await routines.save({
+      ...stored,
+      overrides: [{ key: "2030-08-22T08:00", index: 6, date: "2030-08-23", time: "09:00", sessions: null, reminderOverridden: false, reminderMinutes: null, startedAt: null, manualDateTime: true }],
+    });
+    const before = await routines.get(routineId);
+    expect(before?.exclusions).toEqual(["2030-08-26T08:00"]);
+    expect(before?.overrides).toHaveLength(1);
+    const result = await programs.duplicateProgram(program.id, { name: "Rééducation genou (2)", startDate: "2030-09-01", phaseTheme: "DOUX" });
+    if (result.status !== "SAVED") throw new Error(result.status);
+    // 1er août – 30 sept. (61 jours) → 1er sept. – 31 oct. ; fin fixe conservée, fin recalculée.
+    expect(result.program).toMatchObject({ name: "Rééducation genou (2)", objective: "Retrouver mobilité", startDate: "2030-09-01", endDate: "2030-10-31", endFixed: true, painTracking: true, phaseTheme: "DOUX", terminatedAt: null });
+    expect(result.program.id).not.toBe(program.id);
+    const versions = await programs.calendarVersions(result.program.id);
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toMatchObject({ effectiveFrom: "2030-09-01", anchorDate: "2030-09-01", setting: { prescribedDays: 61 } });
+    const copies = await programs.routinesOf(result.program.id);
+    expect(copies.map((routine) => routine.name)).toEqual(["Genou", "Hanche"]);
+    const [genou, hanche] = copies as [(typeof copies)[number], (typeof copies)[number]];
+    expect(genou.id).not.toBe(routineId);
+    expect(genou).toMatchObject({ startDate: "2030-09-05", time: "08:00", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-09-29" } }, exclusions: [] });
+    expect(genou.overrides ?? []).toEqual([]);
+    expect(genou.entries.map((entry) => entry.sessionId)).toEqual(["s-a", "s-b"]);
+    expect(genou.entries.map((entry) => entry.id)).not.toEqual(["e-a", "e-b"]);
+    // « pendant N » : nombre inchangé.
+    expect(hanche.id).not.toBe(forId);
+    expect(hanche.repetition?.end).toEqual({ kind: "FOR", count: 3 });
+    // Routines et programme d'origine non touchés.
+    expect(await routines.get(routineId)).toEqual(before);
+    expect(await programs.getProgram(program.id)).toEqual(program);
+  });
+
+  it("début avant aujourd'hui ou nom vide : refusé, rien n'est écrit", async () => {
+    programs = transactional();
+    const program = await createProgram();
+    expect(await programs.duplicateProgram(program.id, { name: "  ", startDate: "2030-08-09", phaseTheme: "DOUX" })).toEqual({ status: "INVALID", issues: ["NAME_REQUIRED", "START_BEFORE_TODAY"] });
+    expect(await programs.listPrograms()).toHaveLength(1);
   });
 });
 

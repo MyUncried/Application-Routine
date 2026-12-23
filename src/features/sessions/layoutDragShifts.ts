@@ -210,6 +210,83 @@ export function layoutSettleOffset(
   return box.top + translationY - landing;
 }
 
+/**
+ * Recette iPhone du 04/12/2026 (Composition, « soubresaut au déplacement ») : amenée tout en haut, la carte soulevée recouvrait la
+ * rangée « Compte à rebours initial » (≈ 25 pt au-dessus de son emplacement final) puis sautait vers le bas au lâcher — la
+ * translation du doigt n'était pas bornée, et la mise en place (`layoutSettleOffset`) la ramène au haut de l'emplacement visé.
+ * Haut le plus haut où l'élément saisi peut se poser parmi `candidates`, calculé comme sa mise en place au lâcher (place de
+ * l'élément refermée) ; `null` si l'élément n'est pas mesuré ou sans emplacement. La translation de l'élément saisi est bornée
+ * à ce haut : posé là, il ne saute pas.
+ */
+export function layoutHighestLanding(
+  boxes: ReadonlyMap<string, LayoutBox>,
+  source: LayoutLiftedSource,
+  candidates: readonly Pick<LayoutDropTarget, "insertTop">[],
+): number | null {
+  const box = boxes.get(source.boxKey);
+  if (box === undefined) return null;
+  const removed = box.top + box.height;
+  let highest: number | null = null;
+  for (const candidate of candidates) {
+    const landing = candidate.insertTop + (candidate.insertTop >= removed ? -(box.height + source.gap) : 0);
+    if (highest === null || landing < highest) highest = landing;
+  }
+  return highest;
+}
+
+/**
+ * Recette iPhone du 06/12/2026 (Hermann : « un exercice libre en deuxième position, je ne peux pas le mettre en première position
+ * devant Progression, ni aucun autre format » ; « je peux faire passer les formats de la troisième ou de la quatrième position à la
+ * première, mais pas le format qui est en deuxième ») — cause démontrée au banc : la carte soulevée est bornée au haut de la place
+ * la plus haute (`layoutHighestLanding`), mais la destination se lit au centre de sa poignée ; une carte nettement plus haute que la
+ * première de la séance, arrêtée en butée, a ce centre plus près de sa propre place que de la première, qu'elle ne peut donc jamais
+ * viser. En butée, la destination est la place la plus haute — celle où la carte est affichée. `null` : pas en butée (ou non mesuré).
+ */
+export function layoutHighestLandingDrop<T extends Pick<LayoutDropTarget, "insertTop">>(
+  boxes: ReadonlyMap<string, LayoutBox>,
+  source: LayoutLiftedSource,
+  candidates: readonly T[],
+  sourceTop: number,
+  translationY: number,
+): T | null {
+  const box = boxes.get(source.boxKey);
+  if (box === undefined) return null;
+  const removed = box.top + box.height;
+  let best: T | null = null;
+  let highest = 0;
+  for (const candidate of candidates) {
+    const landing = candidate.insertTop + (candidate.insertTop >= removed ? -(box.height + source.gap) : 0);
+    if (best === null || landing < highest) {
+      best = candidate;
+      highest = landing;
+    }
+  }
+  return best !== null && sourceTop + translationY <= highest + 0.5 ? best : null;
+}
+
+/**
+ * Recette iPhone du 06/12/2026 (Hermann : « Il y a un saut lorsque je déplace une carte, ou plutôt une disparition / apparition »,
+ * vidéo : la carte portée recouvre entièrement sa voisine — HIIT, Progression — avant que celle-ci ne s'écarte) — cause : la place
+ * visée se lisait au centre de la poignée ; la voisine ne s'écartait qu'une fois ce centre passé au-delà de son milieu, déjà
+ * recouverte. Point de lecture : il part du centre de la poignée et rejoint le bord avant de la carte portée (haut en montant, bas en
+ * descendant) à mesure qu'elle s'éloigne de sa place ; la voisine s'écarte dès que ce bord entre dans elle. Au repos : centre,
+ * inchangé. [Avant : `handleY + translationY` — remplacé.]
+ */
+/** Part du chemin centre → bord avant (0,5 : un quart de carte en avant du centre ; la voisine s’écarte à mi-recouvrement). */
+export const LAYOUT_DRAG_LEAD = 0.5;
+export function layoutDragPointerY(
+  current: { readonly handleY: number; readonly lifted: LayoutLiftedSource },
+  translationY: number,
+  boxes: ReadonlyMap<string, LayoutBox>,
+): number {
+  const box = boxes.get(current.lifted.boxKey);
+  const centre = current.handleY + translationY;
+  if (box === undefined || translationY === 0) return centre;
+  return translationY < 0
+    ? centre - Math.min(-translationY, Math.max(0, current.handleY - box.top) * LAYOUT_DRAG_LEAD)
+    : centre + Math.min(translationY, Math.max(0, box.top + box.height - current.handleY) * LAYOUT_DRAG_LEAD);
+}
+
 /** Lien du rail d'un élément du niveau Séance : prédécesseur (clé de translation de son bas) et longueur ajoutée. */
 export type LayoutRailLink = { readonly prevKey: string; readonly extra: number };
 

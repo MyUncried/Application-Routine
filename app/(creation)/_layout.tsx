@@ -1,4 +1,5 @@
 import { Stack } from "expo-router/stack";
+import { fadeScreenLayout } from "@/shared/ui/Fade";
 
 /**
  * Groupe de routes de la création/modification d'une Séance (T01-S07).
@@ -62,7 +63,7 @@ const SHEET_CONTENT = { backgroundColor: "#FFFFFF" } as const;
 
 export default function CreationLayout() {
   return (
-      <Stack screenOptions={{ headerShown: false, gestureEnabled: false }}>
+      <Stack screenOptions={{ headerShown: false, gestureEnabled: false }} screenLayout={fadeScreenLayout}>
         {/* [Recette du 05/11/2026 (n-cat-creer, n-cat-libre) : Composition ouverte par « Créer » (`create=1`) en fondu lent derrière
             la modale — remplacé par la règle du 06/11/2026 : la Composition ne s'ouvre qu'après une validation.] */}
         <Stack.Screen name="composition" />

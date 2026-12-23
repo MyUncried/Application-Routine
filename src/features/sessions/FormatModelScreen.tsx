@@ -1,8 +1,15 @@
-import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, RNHostView, Text as SwiftUIText } from "@expo/ui/swift-ui";
-import { accessibilityLabel as swiftUIAccessibilityLabel, accessibilityValue as swiftUIAccessibilityValue } from "@expo/ui/swift-ui/modifiers";
+import type { KeyboardFieldId } from "@/features/activities/sheetSurface";
+import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import {
+  accessibilityLabel as swiftUIAccessibilityLabel,
+  accessibilityValue as swiftUIAccessibilityValue,
+  contentShape as swiftUIContentShape,
+  frame as swiftUIFrame,
+  shapes as swiftUIShapes,
+} from "@expo/ui/swift-ui/modifiers";
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -46,6 +53,7 @@ import {
   showsExecution,
   allowedModes,
   lastRepetitionsLocked,
+  amrapLastRepetitionsRemovalLocked,
   maxLocked,
   emomDurationOverflow,
   hasRequiredRoles,
@@ -56,6 +64,7 @@ import {
   roleSwitches,
   summaryIssues,
   forTimeBlockSeries,
+  forTimeSeriesCount,
   forTimeInSequence,
   movementRole,
   deathByFirstRankWarning,
@@ -77,17 +86,21 @@ import { applyModelReedit, modelStateOfCircuit, sheetValuesOf, type ModelReeditS
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { seriesCountOf } from "@/domain/sessions/forTimeSeries";
 import { createEmptyDraft } from "@/domain/sessions/SessionDraft";
-import type { ExecutionMode, ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import { seriesRowsOf, type ExecutionMode, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { formatSheetContextOf, quickFormatOf, seriesWordingOf } from "@/features/sessions/formatSheetContext";
 import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
-import { modelTimeline, type Timeline, type TimelineBlock } from "@/domain/sessions/formatTimeline";
+import { modelTimeline } from "@/domain/sessions/formatTimeline";
+// D-641 (03/12/2026) : illustration du Déroulé extraite sans changement de rendu, partagée avec la Composition.
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
+import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import { emomIntervalsOf } from "@/domain/sessions/emomIntervals";
 import { circuitOfExercise, currentLayout } from "@/domain/sessions/layoutOperations";
 import { structureCircuits } from "@/domain/sessions/structure";
+import { withNestedFormatCircuits } from "@/domain/sessions/nestedFormats";
 import type { MovementChoice } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { EMPTY_MOVEMENT_FILTERS, visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "@/features/activities/movementCatalogueView";
@@ -102,30 +115,38 @@ import {
   ChargeValue,
   TABLE_LAYOUT,
   TableCell,
+  TableHeaderHeightContext,
+  InlineTableContext,
+  INLINE_TABLE_FRAME,
+  INLINE_TABLE_HEADER_HEIGHT,
+  INLINE_TABLE_INSET,
   cellKey,
   formatLoad,
   formatPrimeDuration,
   parseCellKey,
   signedText,
   tableCellOrder,
+  withSheetFields,
   valueText,
   type CellBinding,
 } from "@/features/sessions/FormatTables";
-import { FormatModelIllustration, formatModelColors } from "@/features/sessions/FormatsWindow";
+import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
-import { withoutPinned } from "@/features/sessions/formatCatalogueSelection";
-import { exerciseOfMovement, inheritsCircuitSeriesCount, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
+import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
+import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import { readableUnit, systemOfUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
-import { pluralOf } from "@/shared/i18n/plural";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { KodjoIcon, preloadKodjoIcons, whenKodjoIconsReady, type KodjoIconName } from "@/shared/ui/KodjoIcon";
-import { MOTION_FADE_DURATION_MS } from "@/features/sessions/compositionMotion";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
+import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-9 C.3 — questionnaire et récapitulatif d'un modèle de la fenêtre Formats (référence Formats du
@@ -171,13 +192,13 @@ const sectionRoleOf = (item: ModelMovement): SectionRole => (item.buyIn === true
 const VALUE_COLOR = "#0508E5";
 const PANEL = "#F9FAFC";
 const SEPARATOR = "#E0E3E8";
+// Cadre à liseré, retrait (6) et bande d'en-tête (32) du tableau des mouvements dans le format déplié en place (Hermann, 03/12/2026) :
+// `INLINE_TABLE_FRAME`, `INLINE_TABLE_INSET`, `INLINE_TABLE_HEADER_HEIGHT` (`FormatTables`), partagés avec l'exercice déplié.
 const LABEL = "#141414";
 const SECTION = "#595E66";
 /** Invite de la recherche du mode catalogue, gris clair (demande de Hermann du 05/11/2026, soir). */
 const SEARCH_PLACEHOLDER = "#B4B8C2";
 const TAGLINE = "#5C636E";
-const RECOVERY_BLOCK = "#D9DBE0";
-const BUY_IN_BLOCK = "#7984C7";
 const CHIP = "#5F60EE";
 /**
  * Zone de contexte (zone colorée) — demande de Hermann du 05/11/2026 (« il faut remonter un le bord bas de la zone colorée, et
@@ -218,7 +239,7 @@ const PILE_LEAF_INSET = 8;
  * progressif lent. ») : fondus et glissements du mode catalogue à la durée de fondu du projet (`MOTION_FADE_DURATION_MS`,
  * 450 ms), courbes du Catalogue des mouvements ; aucune animation sous « Réduire les animations ».
  */
-const CATALOGUE_MOTION_MS = MOTION_FADE_DURATION_MS;
+const CATALOGUE_MOTION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : MOTION_FADE_DURATION_MS — remplacé.]
 /**
  * Recette iPhone du 08/11/2026 (b-cat-fondu : « puis arrivent les zones corporelles bien après ») : icônes des cartes du mode
  * catalogue, préchargées en image native à l'ouverture du Format ; le fondu d'apparition les attend au plus 300 ms (préchargement
@@ -226,7 +247,7 @@ const CATALOGUE_MOTION_MS = MOTION_FADE_DURATION_MS;
  */
 const CATALOGUE_ICONS: readonly KodjoIconName[] = ["card-body-zone-badge"];
 const CATALOGUE_ICON_WAIT_MS = 300;
-const CATALOGUE_FADE_TIMING = { duration: CATALOGUE_MOTION_MS, easing: ReanimatedEasing.bezier(0.4, 0, 0.2, 1), reduceMotion: ReduceMotion.System };
+const CATALOGUE_FADE_TIMING = { duration: MOTION_FADE_MS, easing: ReanimatedEasing.bezier(0.4, 0, 0.2, 1), reduceMotion: ReduceMotion.System };
 const CATALOGUE_SLIDE_TIMING = { duration: CATALOGUE_MOTION_MS, easing: ReanimatedEasing.bezier(0.33, 1, 0.68, 1), reduceMotion: ReduceMotion.System };
 const catalogueLayoutTransition = LinearTransition.duration(CATALOGUE_MOTION_MS)
   .easing(ReanimatedEasing.bezier(0.33, 1, 0.68, 1))
@@ -261,8 +282,7 @@ function pileLeafEntering(): LayoutAnimation {
     animations: { opacity: withDelay((CATALOGUE_MOTION_MS * 2) / 3, withTiming(1, { duration: CATALOGUE_MOTION_MS / 3 })) },
   };
 }
-/** Barre Précédent / Suivant / Fermer des tableaux : hauteur avant mesure ; marge de révélation d'une cellule. */
-const KEYBOARD_BAR_HEIGHT = 52;
+/** Marge de révélation d'une cellule au-dessus du clavier (barre rattachée comprise dans son cadre, essai A′ du 11/12/2026). */
 /** Borne haute de l'incrément du Death by en Durée (celle de la modale, `scalarEntryOf("formatIncrement")`). */
 const DEATH_BY_INCREMENT_MAX_SECONDS = 3600;
 const CELL_REVEAL_MARGIN = 12;
@@ -370,19 +390,18 @@ const SECONDS_KEYS: ReadonlySet<ModelAnswerKey> = new Set([
   "timeCapSeconds",
   "restBetweenRoundsSeconds",
   "recoveryBetweenSeconds",
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »).
+  "blockRecoverySeconds",
 ]);
 
-/** Nuance d'un mouvement dans le Déroulé : la bande du modèle, éclaircie pour les suivants (§15 règle 4). */
-function movementShade(band: string, index: number): string {
-  const amount = Math.min(0.6, index * 0.32);
-  const hex = band.replace("#", "");
-  const channel = (at: number) => parseInt(hex.slice(at, at + 2), 16);
-  const mix = (value: number) => Math.round(value + (255 - value) * amount);
-  // Bande foncie pour le premier mouvement (contraste sur le cadre clair).
-  const darken = (value: number) => Math.round(value * 0.9);
-  const [r, g, b] = [channel(0), channel(2), channel(4)].map((value) => (index === 0 ? darken(value) : mix(darken(value))));
-  return `rgb(${r}, ${g}, ${b})`;
-}
+/** Champ de la feuille du mouvement déployé dans l'ordre du clavier du format (recette du 10/12/2026). */
+const SHEET_FIELD_PREFIX = "sheet:";
+/** Attente de la case de charge de la carte après « Avec » (rendu de la charge appliquée). */
+const LOAD_FOCUS_WAIT_MS = 1000;
+const sheetFieldKey = (field: KeyboardFieldId): string => `${SHEET_FIELD_PREFIX}${JSON.stringify(field)}`;
+
+/** Repos des paramètres globaux, sans valeur par défaut (D-675, Hermann, 10/12/2026). */
+const REST_KEYS: ReadonlySet<ModelAnswerKey> = new Set(["recoveryBetweenSeconds", "restBetweenBlocksSeconds", "loopRestSeconds", "restBetweenRoundsSeconds"]);
 
 // ---------------------------------------------------------------------------
 // Ligne de paramètre
@@ -429,125 +448,26 @@ function Panel({
 const SummaryRowsContext = createContext<boolean | "forTime">(false);
 /** For time (Figma `12341:27052`) : lignes de 31, séparateur compris. */
 const FOR_TIME_ROW_HEIGHT = 31;
+/**
+ * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : Lignes, […] ») : format déplié en place —
+ * lignes des paramètres du format agrandies de 2 en haut et en bas, comme celles de l'exercice libre déplié (recette du 08/12/2026 :
+ * « +2 en haut et en bas de chaque ligne, sur la hauteur existante »). Page du format : inchangée.
+ */
+const INLINE_ROW_EXTRA = 2;
+const InlineRowsContext = createContext(false);
 const SUMMARY_ROW_HEIGHT = 40;
 
 function Row({ label, children, last = false, testID }: { label: string; children: React.ReactNode; last?: boolean; testID?: string }) {
   const summary = useContext(SummaryRowsContext);
+  const inlineRows = useContext(InlineRowsContext);
+  const extra = summary === "forTime" && inlineRows ? { minHeight: FOR_TIME_ROW_HEIGHT + 2 * INLINE_ROW_EXTRA, height: FOR_TIME_ROW_HEIGHT + 2 * INLINE_ROW_EXTRA } : null;
   return (
     <View
-      style={summary === "forTime" ? [styles.row, styles.forTimeRow] : summary ? [styles.row, styles.summaryRow] : [styles.row, last ? null : styles.rowSeparated]}
+      style={summary === "forTime" ? [styles.row, styles.forTimeRow, extra] : summary ? [styles.row, styles.summaryRow] : [styles.row, last ? null : styles.rowSeparated]}
       testID={testID}
     >
       <Text style={styles.rowLabel}>{label}</Text>
       {children}
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Déroulé
-// ---------------------------------------------------------------------------
-
-/**
- * Blocs regroupés par intervalle commun (EMOM / Death by « dans chaque intervalle », Figma `8624:30392`) —
- * recette iPhone n° 3 du 02/11/2026 (f3-emom, Hermann : « Illustration du déroulé "Dans chaque intervalle"
- * incorrect (un seul cadre pour deux mouvements) ») : les blocs des mouvements d'un même intervalle sont
- * accolés dans un cadre unique ; les intervalles sont séparés. « … » reste isolé.
- */
-function groupedBlocks(blocks: readonly TimelineBlock[], size: number): (TimelineBlock | readonly TimelineBlock[])[] {
-  const result: (TimelineBlock | readonly TimelineBlock[])[] = [];
-  let group: TimelineBlock[] = [];
-  for (const block of blocks) {
-    if (block.kind !== "WORK") {
-      if (group.length > 0) result.push(group);
-      group = [];
-      result.push(block);
-      continue;
-    }
-    group.push(block);
-    if (group.length === size) {
-      result.push(group);
-      group = [];
-    }
-  }
-  if (group.length > 0) result.push(group);
-  return result;
-}
-
-function TimelineFrame({ timeline, endLabel, band, names, testID }: { timeline: Timeline; endLabel: string; band: string; names: readonly string[]; testID: string }) {
-  const height = 22;
-  const buyInMovements = new Set(timeline.blocks.flatMap((block) => (block.kind === "WORK" && block.buyIn === true && block.movement !== null ? [block.movement] : [])));
-  const renderBlock = (block: TimelineBlock, index: number, inGroup = false) => {
-    if (block.kind === "ELLIPSIS") {
-      return (
-        <Text key={index} style={styles.timelineEllipsis}>
-          …
-        </Text>
-      );
-    }
-    if (block.kind === "REST") {
-      return <View key={index} style={[styles.timelineBlock, { flex: block.weight, height, backgroundColor: RECOVERY_BLOCK }]} />;
-    }
-    const color = block.buyIn === true ? BUY_IN_BLOCK : movementShade(band, block.movement ?? 0);
-    return (
-      <View key={index} style={[styles.timelineBlock, inGroup ? styles.timelineBlockInGroup : null, { flex: block.weight, height: Math.max(8, height * block.height), backgroundColor: color }]}>
-        {block.label !== null ? (
-          <Text style={[styles.timelineLabel, block.buyIn === true ? styles.timelineLabelOnDark : null]} numberOfLines={1}>
-            {block.label}
-          </Text>
-        ) : null}
-      </View>
-    );
-  };
-  return (
-    <View style={styles.timeline} testID={testID}>
-      <View style={[styles.timelineBlocks, timeline.continuous === true ? styles.timelineContinuous : null]} testID={timeline.continuous === true ? `${testID}-continuous` : undefined}>
-        {timeline.grouped === true && names.length > 1
-          ? groupedBlocks(timeline.blocks, names.length).map((item, index) =>
-              Array.isArray(item) ? (
-                <View
-                  key={index}
-                  style={[styles.timelineGroup, { flex: (item as readonly TimelineBlock[]).reduce((sum, block) => sum + (block.kind === "ELLIPSIS" ? 0 : block.weight), 0) }]}
-                  testID={`${testID}-group-${index}`}
-                >
-                  {(item as readonly TimelineBlock[]).map((block, at) => renderBlock(block, at, true))}
-                </View>
-              ) : (
-                renderBlock(item as TimelineBlock, index)
-              ),
-            )
-          : timeline.blocks.map((block, index) => renderBlock(block, index))}
-      </View>
-      <View style={styles.timelineMarks}>
-        <Text style={styles.timelineMark}>0</Text>
-        <Text style={styles.timelineMark} testID={`${testID}-end`}>
-          {endLabel}
-        </Text>
-      </View>
-      {names.length > 1 || timeline.legendRecovery ? (
-        <View style={styles.legend}>
-          {names.map((name, index) => (
-            <View key={`${name}-${index}`} style={styles.legendItem}>
-              {/* Recette du 16/11/2026 (Hermann : « Déroulé (tous formats concernes) : la couleur du cadre de la légende buy In / buy out ne
-                  correspond pas a celle du cadre de l'illustration ») : la pastille reprend la couleur des cadres de ce mouvement.
-                  [Nuance de rang pour tout mouvement — remplacé.] */}
-              <View
-                style={[styles.legendSwatch, { backgroundColor: buyInMovements.has(index) ? BUY_IN_BLOCK : movementShade(band, index) }]}
-                testID={`${testID}-legend-${index}`}
-              />
-              <Text style={styles.legendText} numberOfLines={1}>
-                {name}
-              </Text>
-            </View>
-          ))}
-          {timeline.legendRecovery ? (
-            <View style={styles.legendItem}>
-              <View style={[styles.legendSwatch, { backgroundColor: RECOVERY_BLOCK }]} />
-              <Text style={styles.legendText}>{t().recovery}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -606,15 +526,36 @@ let openings = 0;
  * la feuille native de cette fenêtre (`model`, `onClose`) au lieu d'une seconde feuille empilée — la modale des formats n'est plus visible
  * derrière. Sans ces props : route `/format-summary` (réouverture « Modifier le format » depuis la Composition), inchangée.
  */
+/**
+ * D-642 (réponse de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») — hôte du format déplié
+ * EN PLACE dans la liste de la Composition. Le même composant (même état, mêmes lignes de paramètres, mêmes tableaux, même navigation
+ * entre les cases, mêmes cartes d'arrondi, même réédition `applyModelReedit`) est rendu sans feuille : ni zone de contexte, ni défilement
+ * propre, ni mode catalogue, ni Déroulé (affiché par le mode « Déroulé » de la Composition). Absent : écran du format inchangé.
+ */
+export type InlineFormatHost = {
+  /** Circuit du format (réédition « Modifier le format »). */
+  readonly circuitId: string;
+  readonly model: FormatModelKey;
+  /** Défilement de la Composition : la case saisie reste au-dessus du clavier et de sa barre. */
+  readonly scrollBy: (delta: number) => void;
+  /** Calque posé par la Composition au niveau de l'écran : barre du clavier existante et carte d'arrondi. */
+  readonly setOverlay: (node: React.ReactNode | null) => void;
+  // [`onOpenPage` (« + Ajouter » / « + Modifier » vers la page du format) — remplacé le 03/12/2026 par D-645 (ex-D-628, Hermann : « Le
+  // choix des mouvements depuis la carte de format ouvre la modale de sélection existante, strictement inchangée ; à la sélection, elle se
+  // ferme et le ou les tableaux de mouvements du format sont mis à jour dans la composition »), voir `openInlineSelection`.]
+};
+
 type FormatModelScreenProps = {
   readonly stage: Stage;
+  /** D-642 (03/12/2026) : format déplié en place dans la Composition (voir `InlineFormatHost`). */
+  readonly inline?: InlineFormatHost;
   /** Modèle choisi dans la fenêtre Formats (sinon : paramètre de route `model`). */
   readonly model?: FormatModelKey;
   /** Croix : retour au contenu de la fenêtre Formats (sinon : retour de la pile). */
   readonly onClose?: () => void;
 };
 
-export function FormatModelScreen({ stage: initialStage, model: chosenModel, onClose }: FormatModelScreenProps) {
+export function FormatModelScreen({ stage: initialStage, model: chosenModel, onClose, inline }: FormatModelScreenProps) {
   // Décision de Hermann du 15/11/2026 (« Le questionnaire n’est plus nécessaire » ; registre ch07, « For time — tableau unique, sans
   // questionnaire (15/11/2026) ») : le For time n'a plus de questionnaire, il s'ouvre sur son récapitulatif (état vide).
   // Décision de Hermann du 15/11/2026 (registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) » ; CE-FMT-02 §4) :
@@ -633,10 +574,67 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const router = useRouter();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ model?: string; circuitId?: string }>();
-  const routeModel: FormatModelKey = chosenModel ?? (isFormatModelKey(params.model) ? params.model : "TABATA");
+  const routeModel: FormatModelKey = inline?.model ?? chosenModel ?? (isFormatModelKey(params.model) ? params.model : "TABATA");
   const { draft: modelDraft, start, startWith, setAnswers, setMovements } = useFormatModelDraft();
   // For time (FT-3, 14/11/2026) : rang du mouvement dont la modale des paramètres est ouverte.
   const [parametersOf, setParametersOf] = useState<number | null>(null);
+  // Recette iPhone du 10/12/2026 (chaîne du clavier partagée avec la feuille du mouvement déployé ; Tabata, 30/30, HIIT dépliés).
+  const [sheetFields, setSheetFields] = useState<readonly KeyboardFieldId[]>([]);
+  const sheetFocusRef = useRef<((field: KeyboardFieldId) => void) | null>(null);
+  // Recette iPhone du 10/12/2026 (« le focus chargé […] sur la carte ») : « Avec » de la feuille — focus sur la case de charge de la
+  // carte du mouvement, une fois la case rendue (charge appliquée).
+  const pendingLoadFocusRef = useRef<number | null>(null);
+  const [loadFocusRequest, setLoadFocusRequest] = useState(0);
+  useEffect(() => {
+    const row = pendingLoadFocusRef.current;
+    if (row === null) return;
+    // Première charge de la carte (tableaux des séries : celle de la première série).
+    const key = [...cellInputs.current.keys()]
+      .filter((candidate) => cellInputs.current.get(candidate) != null)
+      .map((candidate) => ({ candidate, cell: parseCellKey(candidate) }))
+      .filter(({ cell }) => cell !== null && cell.kind === "load" && cell.row === row)
+      .sort((a, b) => a.cell!.column - b.cell!.column)[0]?.candidate;
+    const input = key === undefined ? undefined : cellInputs.current.get(key);
+    if (input == null) return;
+    pendingLoadFocusRef.current = null;
+    input.focus();
+  });
+  void loadFocusRequest;
+  // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
+  const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
+  // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
+  // Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : Déploiement et repli
+  // des paramètres d'un mouvement […] » ; « Dans un format déplié, cliquer sur un mouvement pour faire apparaître ses paramètres, ou les
+  // cacher. ») : paramètres déployés en tiroir (`DrawerReveal`) ; un mouvement replié garde sa zone, en fermeture, jusqu'à la fin du
+  // mouvement (`closingParameters`). [Paramètres posés et retirés d'un coup — remplacé.]
+  const [seenParametersOf, setSeenParametersOf] = useState(parametersOf);
+  const [closingParameters, setClosingParameters] = useState<readonly number[]>([]);
+  if (seenParametersOf !== parametersOf) {
+    setSeenParametersOf(parametersOf);
+    const closed = seenParametersOf;
+    setClosingParameters((current) => [...current.filter((index) => index !== parametersOf && index !== closed), ...(closed !== null && closed !== parametersOf ? [closed] : [])]);
+  }
+  const inlineExpanded = (index: number): React.ReactNode | null =>
+    parametersOf === index || closingParameters.includes(index) ? (
+      <DrawerReveal
+        key={`parameters-${index}`}
+        open={parametersOf === index}
+        // Recette iPhone du 09/12/2026 (Hermann : « l'ouverture du tiroir d'une carte de mouvement ne marche plus correctement pour un
+        // format », vidéo `ScreenRecording_12-09-2026_13-35-25`) : les paramètres apparaissaient d'un coup (hauteur tenue hors du flux) ;
+        // ouverture dans le flux, comme les paramètres avancés (validée sur iPhone le 09/12). [Ouverture avec hauteur tenue — remplacée.]
+        flowOpening
+        onClosed={() => setClosingParameters((current) => current.filter((closing) => closing !== index))}
+        testID={`format-parameters-drawer-${index}`}
+      >
+        {parametersOf === index ? parametersSheet() : null}
+      </DrawerReveal>
+    ) : null;
+  /**
+   * Recette iPhone du 08/12/2026 (constat e, Hermann : « Tous les formats, ajout d'un ou plusieurs mouvements : à la validation de la
+   * sélection, le premier mouvement non complet doit être déplié sur la carte ») : après un ajout, déplié en place, le premier mouvement
+   * « à compléter » du Circuit (même règle que la carte, `isExerciseParametersIncomplete`) est déplié, dès que l'ajout est appliqué.
+   */
+  const expandFirstIncompleteRef = useRef(false);
   const sessionDraft = useSessionDraft();
   /**
    * Mise à jour consolidée du 04/11/2026 (§6 sexies) : « Modifier le format » — récapitulatif du Modèle d'origine
@@ -644,10 +642,12 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * modifications » met le Circuit à jour en place ; fermer sans enregistrer ne change rien.
    */
   const [reedit] = useState<{ readonly circuitId: string; readonly opened: ModelReeditState } | null>(() => {
-    const circuitId = typeof params.circuitId === "string" ? params.circuitId : null;
+    // D-642 (03/12/2026) : déplié en place, le Circuit est désigné par la Composition.
+    const circuitId = inline !== undefined ? inline.circuitId : typeof params.circuitId === "string" ? params.circuitId : null;
     // Disposition courante (y compris une Séance représentable dans l'ancien modèle à Circuit unique).
     const structure = currentLayout(sessionDraft.draft, () => "layout");
-    const circuit = circuitId === null ? undefined : structureCircuits(structure).find((item) => item.id === circuitId);
+    // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
+    const circuit = circuitId === null ? undefined : withNestedFormatCircuits(structureCircuits(structure)).find((item) => item.id === circuitId);
     if (circuitId === null || circuit === undefined) return null;
     const exercises = circuit.exercises.flatMap((id) => sessionDraft.draft.exercises.filter((exercise) => exercise.id === id));
     return { circuitId, opened: modelStateOfCircuit(routeModel, { ...circuit, exercises }) };
@@ -680,6 +680,24 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const model = modelDraft?.model ?? routeModel;
   const answers = useMemo(() => (fresh ? modelDraft?.answers : undefined) ?? initialAnswers(routeModel), [fresh, modelDraft, routeModel]);
   const movements = useMemo(() => (fresh ? modelDraft?.movements : undefined) ?? [], [fresh, modelDraft]);
+  /**
+   * Recette iPhone du 09/12/2026 au soir (r0912-deathby-decroissant, Hermann : « J'entre les valeurs dans le tableau, mais les champs
+   * correspondants du mouvement ne sont pas mis à jour. […] Ils sont supposés être identiques » ; « La valeur négative n'est jamais
+   * enregistrée ») : les paramètres déployés d'un mouvement lisaient le tableau une seule fois, à leur ouverture. Une valeur changée
+   * ensuite dans le tableau (Départ, ± / tour, Objectif, Pause…) ou dans les lignes du format n'y paraissait pas, et la retouche suivante
+   * des paramètres réécrivait le tableau avec leurs anciennes valeurs (incrément positif). Toute modification venue d'ailleurs que de ces
+   * paramètres les relit (`parametersRevision`) ; leurs propres modifications ne les relisent pas (saisie en cours conservée).
+   */
+  const [parametersCommits, setParametersCommits] = useState(0);
+  const [parametersRevision, setParametersRevision] = useState(0);
+  const parametersSignature = parametersOf === null ? null : JSON.stringify([parametersOf, movements[parametersOf]?.values ?? null, answers]);
+  const parametersSeenRef = useRef({ signature: parametersSignature, commits: parametersCommits });
+  useLayoutEffect(() => {
+    const seen = parametersSeenRef.current;
+    parametersSeenRef.current = { signature: parametersSignature, commits: parametersCommits };
+    if (seen.signature === parametersSignature || seen.commits !== parametersCommits) return;
+    if (seen.signature !== null && parametersSignature !== null) setParametersRevision((revision) => revision + 1);
+  }, [parametersSignature, parametersCommits]);
   // D-607 (Formats § 9.9) : le nom du Superset suit le nombre de mouvements choisis (Superset, Tri-set, Giant set).
   const modelName = formatModelName(model, movements.length);
   const colors = formatModelColors(model);
@@ -701,6 +719,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Niveau des cartes. Sans service du Catalogue (tests), relecture des choix de mouvements.
   const [entries, setEntries] = useState<readonly MovementCatalogueEntry[]>([]);
   useEffect(() => {
+    // [D-642 (03/12/2026) : déplié en place, entrées non lues — remplacé le 03/12/2026, Hermann : « Dans le tableau des mouvements je ne
+    // vois que des carrés gris, les images des mouvements ne sont pas affichées, et cliquer dessus n'ouvre pas la fiche du mouvement » :
+    // les entrées portent les médias et la fiche (`movementOf`) ; lues aussi en place.]
     if (!service.supportsMovementSearch) return;
     let cancelled = false;
     const catalogue = service.movementCatalogue ?? null;
@@ -719,6 +740,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return () => {
       cancelled = true;
     };
+    // `inline` : présence seule lue (déplié en place, aucune entrée), l'objet de l'hôte change à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [service]);
 
   const addMovements = useCallback(
@@ -770,10 +793,38 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         return [...current.filter((item) => item.buyOut !== true), ...mapped, ...outs];
       });
       for (const { movement } of entries) movementsById.current.set(movement.id, movement);
+      if (inline !== undefined && entries.length > 0) expandFirstIncompleteRef.current = true;
       // Recette n° 3 du 03/11/2026 : le choix d'un mouvement reste sur l'écran (plus de passage automatique
       // au récapitulatif) — « Valider ces paramètres » ou « Enregistrer dans la séance » (`validatesFirst`).
     },
-    [defaults, model, modelDraft, setMovements],
+    [defaults, inline, model, modelDraft, setMovements],
+  );
+  /**
+   * « Modifier » (D-572) : les mouvements gardés (`kept`) conservent leurs valeurs ; les retirés disparaissent ; les nouveaux sont
+   * ajoutés. Seule la section modifiée est remplacée ; les mouvements des autres sections (buy-in, boucle, buy-out) restent. Partagé par
+   * le catalogue du format en modification et, depuis le 04/12/2026 (cf2-modifier-mvts), par la modale de sélection du format déplié.
+   */
+  const replaceSectionMovements = useCallback(
+    (role: SectionRole, kept: ReadonlySet<string>, chosen: readonly Movement[]) => {
+      setMovements((current) =>
+        current.filter((item) => sectionRoleOf(item) !== role || (item.exercise.sourceMovementId !== undefined && kept.has(item.exercise.sourceMovementId))),
+      );
+      addMovements(
+        chosen.filter((movement) => !kept.has(movement.id)),
+        role,
+      );
+    },
+    [addMovements, setMovements],
+  );
+  /** Mouvements de la section `role` déjà choisis et encore dans `chosen` (gardés par « Modifier »). */
+  const keptInSection = useCallback(
+    (role: SectionRole, chosen: ReadonlySet<string>) =>
+      new Set(
+        movements.flatMap((item) =>
+          sectionRoleOf(item) === role && item.exercise.sourceMovementId !== undefined && chosen.has(item.exercise.sourceMovementId) ? [item.exercise.sourceMovementId] : [],
+        ),
+      ),
+    [movements],
   );
 
   // For time sans questionnaire (15/11/2026) : « un bloc est actif dès qu’il contient un mouvement » — les réponses Buy-in / Buy-out,
@@ -791,11 +842,29 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
 
   // Mouvements remis par la modale du Catalogue au retour sur l'écran.
   const movementsById = useRef(new Map<string, Movement>());
+  // D-645 (03/12/2026) : section qui a ouvert la sélection des mouvements depuis le format déplié en place.
+  // Recette du 04/12/2026 (cf2-modifier-mvts) : `replacing` — ouverte par « + Modifier » (mouvements de la section figés en tête).
+  const inlineSelectionRoleRef = useRef<{ readonly role: SectionRole; readonly replacing: boolean } | null>(null);
   useFocusEffect(
     useCallback(() => {
       const handed = takeMovementsHandedToFormat();
+      // D-645 (03/12/2026) : déplié en place, les mouvements choisis dans la modale de sélection existante s'ajoutent à la section
+      // qui l'a ouverte (le buy-out passe par la même sélection multiple que la boucle).
+      // Recette du 04/12/2026 (cf2-modifier-mvts) : ouverte par « + Modifier », la sélection remplace celle de la section (comme le
+      // catalogue du format en modification, D-572) — un mouvement désélectionné en sort.
+      if (inline !== undefined) {
+        const opened = inlineSelectionRoleRef.current;
+        inlineSelectionRoleRef.current = null;
+        if (handed === null || opened === null) return;
+        if (opened.replacing) {
+          replaceSectionMovements(opened.role, keptInSection(opened.role, new Set(handed.movements.map((movement) => movement.id))), handed.movements);
+          return;
+        }
+        addMovements(handed.movements, opened.role);
+        return;
+      }
       if (handed !== null) addMovements(handed.movements, handed.role);
-    }, [addMovements]),
+    }, [addMovements, inline, keptInSection, replaceSectionMovements]),
   );
 
   // Champ de saisie d'un mouvement (§7.1), ouvert dans une section : Mouvements (ou En boucle) ou Buy-in —
@@ -847,15 +916,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const catalogueItems = useMemo(() => (catalogueMode ? visibleMovementItems(entries, query, catalogueFilters) : []), [catalogueFilters, catalogueMode, entries, query]);
   // Catalogue en modification (D-572, Hermann, 25/11/2026 ; Formats § 9.9) : les mouvements sélectionnés sont figés en haut, en état
   // sélectionné, dans l'ordre de la sélection, sans recherche ni filtre ; la liste dessous ne les montre plus. Désélectionner une carte
-  // figée la rend à la liste ; sélectionner une carte de la liste la fige. Hors modification (« + Ajouter ») : liste inchangée.
+  // figée la rend à la liste ; sélectionner une carte de la liste la fige. [Hors modification (« + Ajouter ») : liste inchangée —
+  // remplacé le 07/12/2026.]
+  // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à
+  // la première sélection, ils doivent l'être aussi lors de la première sélection. ») : zone figée et liste sans les sélectionnés dès
+  // la première sélection (format neuf, « + Ajouter »), même composant ; `replacing` ne règle plus que l'effet de « Ajouter ».
   const pinnedEntries = useMemo(
-    () =>
-      replacing
-        ? [...picked.values()].map((movement) => entries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false })
-        : [],
-    [entries, picked, replacing],
+    () => [...picked.values()].map((movement) => entries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false }),
+    [entries, picked],
   );
-  const listedItems = useMemo(() => (replacing ? withoutPinned(catalogueItems, new Set(picked.keys())) : catalogueItems), [catalogueItems, picked, replacing]);
+  const listedItems = useMemo(() => withoutPinned(catalogueItems, new Set(picked.keys())), [catalogueItems, picked]);
   // Complément du 5 novembre 2026 (Hermann), §19 : « + Ajouter » (ou « Changer ») ouvre directement le mode catalogue — champ de
   // recherche actif, clavier ouvert, filtres, tri et piles à côté du champ. [Étape intermédiaire de saisie avec suggestions et lien
   // « Ouvrir / Fermer le mode catalogue » (recette n° 3 du 03/11/2026, f3r-recherche ; MAJ 04/11 §3) — remplacés.]
@@ -1048,21 +1118,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     if (catalogueClosing.current) return;
     if (replacing) {
       // « Modifier » : les mouvements gardés conservent leurs valeurs ; les retirés disparaissent ; les nouveaux sont ajoutés.
-      const kept = new Set(
-        movements.flatMap((item) =>
-          sectionRoleOf(item) === role && item.exercise.sourceMovementId !== undefined && picked.has(item.exercise.sourceMovementId) ? [item.exercise.sourceMovementId] : [],
-        ),
-      );
-      // D-572 : seule la section modifiée est remplacée ; les mouvements des autres sections (buy-in, boucle, buy-out) restent.
-      fadeCatalogueOut(() => {
-        setMovements((current) =>
-          current.filter((item) => sectionRoleOf(item) !== role || (item.exercise.sourceMovementId !== undefined && kept.has(item.exercise.sourceMovementId))),
-        );
-        addMovements(
-          ordered.filter((movement) => !kept.has(movement.id)),
-          role,
-        );
-      });
+      // D-572 : seule la section modifiée est remplacée (`replaceSectionMovements`).
+      const kept = keptInSection(role, new Set(picked.keys()));
+      fadeCatalogueOut(() => replaceSectionMovements(role, kept, ordered));
       return;
     }
     fadeCatalogueOut(() => addMovements(ordered, role));
@@ -1072,6 +1130,20 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * section, sélectionnés et figés en haut. [Superset complet seul, « Modifier » (recette du 16/11/2026, fmt-superset) — étendu à toute
    * section dès un mouvement choisi.]
    */
+  /**
+   * D-645 (ex-D-628, réponse de Hermann du 03/12/2026) : depuis la carte de format dépliée, « + Ajouter » / « + Modifier » ouvrent la
+   * modale de sélection des mouvements existante (`/movement-selection`, finalité Format), sans aucun changement ; les mouvements choisis
+   * reviennent au retour (`useFocusEffect` ci-dessus) et la réédition en place met le Circuit à jour.
+   */
+  // Recette du 04/12/2026 (cf2-modifier-mvts) : « + Modifier » (`replacing`) remet les mouvements de la section à la modale, qui les
+  // affiche sélectionnés et figés en tête (comme `editSection`, D-572) ; « + Ajouter » l'ouvre sans eux, inchangée.
+  const openInlineSelection = (role: SectionRole, replacing = false) => {
+    inlineSelectionRoleRef.current = { role, replacing };
+    markMovementsPinnedForSelection(
+      replacing ? movements.flatMap((item) => (sectionRoleOf(item) === role && item.exercise.sourceMovementId !== undefined ? [item.exercise.sourceMovementId] : [])) : null,
+    );
+    router.push({ pathname: "/movement-selection", params: { purpose: role === "BUY_IN" ? "format-buy-in" : "format-loop" } });
+  };
   const editSection = (role: SectionRole) => {
     setQuery("");
     setSearchRole(role);
@@ -1164,6 +1236,48 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     dismissWith(backToComposition);
   };
 
+  /**
+   * D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : déplié en place, il n'y a ni coche
+   * ni croix — chaque modification est appliquée aussitôt au Circuit par la réédition existante (`applyModelReedit`, seule la différence
+   * depuis l'état déjà appliqué), dès que la structure existe (voir ci-dessous).
+   */
+  const appliedRef = useRef<ModelReeditState | null>(null);
+  useEffect(() => {
+    if (inline === undefined || reedit === null || !fresh) return;
+    const edited: ModelReeditState = { model, answers, movements, variable };
+    const applied = appliedRef.current;
+    if (applied === null) {
+      // Premier rendu du brouillon de cette ouverture : état de référence (réponses de départ comprises).
+      appliedRef.current = edited;
+      return;
+    }
+    // D-645 (03/12/2026) : appliqué dès que la structure existe (mouvements et rôles requis) — une valeur encore à renseigner reste « à
+    // compléter » sur la carte, comme un exercice ; rien n'est perdu au repli de la carte. [Seulement un état complet (`canSave`) — remplacé.]
+    const buildable = enoughMovements && hasRequiredRoles(model, answers, movements);
+    if (!buildable || (applied.answers === answers && applied.movements === movements && applied.variable === variable)) return;
+    try {
+      const next = applyModelReedit(sessionDraft.draft, reedit.circuitId, applied, edited, newId);
+      sessionDraft.updateDraft({ exercises: next.exercises, ...(next.structure !== undefined ? { structure: next.structure } : {}) });
+      appliedRef.current = edited;
+    } catch (error) {
+      // Structure pas encore constructible (réglage requis manquant) : appliquée à la modification suivante.
+      console.warn("Format déplié : modification pas encore applicable.", error);
+    }
+  });
+  // Constat e du 08/12/2026 (voir `expandFirstIncompleteRef`) : ajout appliqué au Circuit — premier mouvement à compléter déplié.
+  useEffect(() => {
+    if (!expandFirstIncompleteRef.current || inline === undefined) return;
+    const structure = sessionDraft.draft.structure;
+    const circuit = structure === undefined ? undefined : withNestedFormatCircuits(structureCircuits(structure)).find((item) => item.id === inline.circuitId);
+    if (circuit === undefined || circuit.exercises.length !== movements.length) return;
+    expandFirstIncompleteRef.current = false;
+    const index = circuit.exercises.findIndex((id) => {
+      const exercise = sessionDraft.draft.exercises.find((candidate) => candidate.id === id);
+      return exercise !== undefined && isExerciseParametersIncomplete(exercise);
+    });
+    if (index >= 0) setParametersOf(index);
+  });
+
   // Recette n° 3 du 03/11/2026 (autres constats : « Enregistrer > Cela ouvre un écran de composition de
   // séance vierge ») : `dismissTo("/composition")` remplaçait les paramètres de la Composition — une
   // Séance ouverte depuis le Catalogue perdait son `sessionId` et repartait d'un brouillon vierge. On
@@ -1234,11 +1348,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // barre. Déclarées avant les lignes, qui s'y branchent.
   const cellInputs = useRef(new Map<string, TextInput | null>());
   const [focusedCell, setFocusedCell] = useState<string | null>(null);
-  const [barHeight, setBarHeight] = useState(KEYBOARD_BAR_HEIGHT);
   const [unitPicking, setUnitPicking] = useState(false);
   const [cellSigns, setCellSigns] = useState<Readonly<Record<string, 1 | -1>>>({});
   const focusCell = (key: string | undefined) => {
-    if (key !== undefined) cellInputs.current.get(key)?.focus();
+    if (key === undefined) return;
+    // Champ de la feuille du mouvement déployé (chaîne du clavier partagée, recette du 10/12/2026).
+    if (key.startsWith(SHEET_FIELD_PREFIX)) {
+      sheetFocusRef.current?.(JSON.parse(key.slice(SHEET_FIELD_PREFIX.length)) as KeyboardFieldId);
+      return;
+    }
+    cellInputs.current.get(key)?.focus();
   };
   // Recette iPhone du 27/11/2026 (matin, DEATHBY3) : dernière case focalisée (focus rendu après une alerte native), « Fermer » demandé
   // (aucune retenue du clavier), contrôles à faire à la sortie d'une case (alerte d'arrondi de l'incrément du Death by).
@@ -1297,6 +1416,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     options: { last?: boolean; format?: (value: number) => string; fallback?: number; seconds?: boolean; placeholder?: string; missing?: boolean } = {},
   ) => {
     const value = answers[id] ?? options.fallback;
+    // Hermann, 10/12/2026 (D-675) : « Pas de valeur par défaut pour les pauses et les repos » — repos des paramètres globaux à
+    // « — » tant qu'ils ne sont pas saisis ; une case vidée y revient (Superset inchangé : récupération du dernier exercice).
+    const restRow = REST_KEYS.has(id) && model !== "SUPERSET";
     const bounds = answerBounds(id);
     const isSeconds = options.seconds ?? SECONDS_KEYS.has(id);
     const numeric = typeof value === "number" ? value : null;
@@ -1330,13 +1452,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           kind={isSeconds ? "duration" : "integer"}
           value={isVariable ? null : numeric}
           format={(entered) => (options.format !== undefined ? options.format(entered) : isSeconds ? formatDuration(entered) : String(entered))}
-          placeholder={isVariable ? t().variable : missingNow ? "" : (options.placeholder ?? t().noLimit)}
+          placeholder={isVariable ? t().variable : missingNow ? "" : (options.placeholder ?? (restRow ? t().dash : t().noLimit))}
           badge
           durationMin={bounds.min}
           missing={missingNow || options.missing === true || (id === "intervalSeconds" && stage === "summary" && emomOverflow.length > 0) || (model === "DEATH_BY" && (id === "startRepetitions" || id === "increment") && numeric === null)}
           onChange={(entered) => {
             if (entered === null) {
-              if (id === "timeCapSeconds") setAnswers((current) => withAnswer(current, id, null));
+              // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : case vidée — plus de récupération (« — »).
+              if (id === "timeCapSeconds" || id === "blockRecoverySeconds") setAnswers((current) => withAnswer(current, id, null));
+              else if (restRow)
+                setAnswers((current) => {
+                  const { [id]: _cleared, ...rest } = current;
+                  return rest;
+                });
               return;
             }
             setAnswers((current) => withAnswer(current, id, entered));
@@ -1459,7 +1587,20 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   }, [setMovements, keyboardAlertHoldRef]);
 
   const rows = parameterRows();
-  const parametersEmpty = model !== "PROGRESSION" && Array.isArray(rows) && rows.filter((row) => row !== null && row !== false).length === 0;
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : « À la fin d'un bloc de format, ou d'un
+   * exercice libre, il y a une ligne de récupération » ; pour tous les formats, « charge à l'utilisateur de l'utiliser ou pas ». Ligne
+   * « Récupération » en dernière ligne du cadre des paramètres (après la Durée totale, l'Exécution, etc.), au récapitulatif et dans le
+   * bloc déplié en place ; absente : « — », facultative (jamais à renseigner). Distincte de « Récupération entre les mouvements ».
+   */
+  // Recette du 29/11/2026 (lot 24, constat b) conservée : sans mouvement, pas de bloc, donc pas de ligne « Récupération » (À l'échec sans
+  // mouvement reste sans cadre de paramètres).
+  // Hermann, 10/12/2026 (D-674, Figma) : Tabata, 30/30, HIIT dépliés en place — « Récupération après l’exercice ».
+  const blockRecoveryLabel = inline !== undefined && (model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT") ? t().rows.recoveryAfterExercise : t().rows.blockRecovery;
+  const blockRecoveryRow = (stage === "summary" || inline !== undefined) && movements.length > 0 ? stepRow("blockRecoverySeconds", blockRecoveryLabel, { placeholder: t().dash, seconds: true, last: true }) : null;
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la ligne « Récupération » suffit à montrer le cadre (À
+  // l'échec sans autre ligne). [Cadre masqué sans ligne de paramètre — remplacé le 07/12/2026.]
+  const parametersEmpty = model !== "PROGRESSION" && blockRecoveryRow === null && Array.isArray(rows) && rows.filter((row) => row !== null && row !== false).length === 0;
   // Complément du 5 novembre 2026 (Hermann), §12 : lignes posées au-dessus du tableau (nombre de séries, de tours, intervalle du Death by, durée de l'AMRAP),
   // les autres dans le cadre qui le suit.
   // For time sans questionnaire (15/11/2026) : carte des paramètres entière, puis les trois blocs (`ForTimeBlocks`), hors du cadre des
@@ -1480,6 +1621,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {/* Recette iPhone du 26/11/2026 (après-midi, Hermann : « Progression : la Durée totale vient après la ligne Exécution »).
             [Durée totale avant l'Exécution — remplacé.] */}
         {showExecution ? executionRow(stage !== "summary") : null}
+        {/* Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. */}
+        {stage === "summary" && movements.length > 1 && execution === "SEQUENCE" ? stepRow("recoveryBetweenSeconds", t().rows.recoveryBetweenSeconds) : null}
         {stage === "summary" ? totalRow(true) : null}
       </>
     );
@@ -1512,8 +1655,12 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           ...loadSwitch,
           ...single,
           ...(showExecution ? [executionRow(false)] : []),
-          ...(model === "TABATA" && several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
-          totalRow(true),
+          // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. [`model === "TABATA" && several && sequence` — remplacé : 30/30 et HIIT aussi.]
+          // Hermann, 10/12/2026 (D-674, Figma) : format déplié en place — libellé « Pause entre les mouvements » ; page du format inchangée.
+          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", inline !== undefined ? r.pauseBetweenMovements : r.recoveryBetweenSeconds)] : []),
+          // Hermann, 10/12/2026 (D-674, Figma) : format déplié en place — pas de ligne « Durée totale » (durée dans l'en-tête de la carte).
+          // [Durée totale en dernière ligne, déplié compris (D-610) — remplacé pour le format déplié ; page du format inchangée.]
+          ...(inline !== undefined ? [] : [totalRow(true)]),
         ];
       case "EMOM":
         // MAJ 04/11 §4.2 : ligne « Repos · jusqu'à la cadence » retirée ; §6 quater bis : « Avec charge » avant la durée totale.
@@ -1585,7 +1732,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // limite, puis Exécution ; la réponse `restBetweenRoundsSeconds` reste enregistrée telle quelle. [Ligne « Repos entre les tours » /
         // « Repos entre les séries » entre « Nombre de tours » et « Temps limite » — remplacé.]
         return [
-          stepRow("roundCount", showExecution && sequence ? r.seriesCount : r.roundCount),
+          // Hermann, 11/12/2026 (For time, « modifier les intitulés (nombre de séries) et les titres de colonnes : Buy In / Buy Out : un mouvement : séries ; plusieurs mouvements : tour (les mouvements sont exécutés par tour et pas par serie) ; en boucle : tours ») : « Nombre de tours ». [« Nombre de séries » en « À la suite » — remplacé.]
+          stepRow("roundCount", r.roundCount),
           stepRow("timeCapSeconds", r.timeCapSeconds, { last: !showExecution }),
           ...(showExecution ? [executionRow()] : []),
         ];
@@ -1601,6 +1749,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           ...loadSwitch,
           ...single,
           ...(showExecution ? [executionRow(false)] : []),
+          // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements.
+          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
           totalRow(true),
         ];
       case "UNTIL_FAILURE":
@@ -1616,7 +1766,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               ]),
           ...loadSwitch,
           ...single,
-        ]);
+        ]).concat(
+          // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements.
+          several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds, { last: true })] : [],
+        );
       case "PROGRESSION":
         // Suivies du tableau (récapitulatif), de la Pause, de la durée totale et de l'Exécution (sous le tableau).
         // Formats à tableau (15/11/2026, Figma `12445:26518`) : Pause, Durée totale et Exécution dans le même cadre, tableau dessous.
@@ -1628,7 +1781,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // Complément du 5 novembre 2026 (Hermann), §11 : « Répétitions par série » retirée (l'objectif dépend du mouvement) ; Circuit (3 tours), « Récupération
         // après le tour » (Récupération du dernier Exercice actuel ; absente : à renseigner, zéro conservé), Durée totale.
         return [
-          stepRow("roundCount", r.supersetRounds, { format: (value) => `${value} ${pluralOf(value, { one: t().roundUnit.one, other: t().roundUnit.many })}` }),
+          // Audit Figma du 07/12/2026 (13705:25289) : « Nombre de tours », valeur seule (« 3 »). [Avant : « Circuit », « 3 tours » — remplacé.]
+          stepRow("roundCount", r.supersetRounds),
           stepRow("recoveryBetweenSeconds", r.recoveryAfterPair, { fallback: movements[movements.length - 1]?.exercise.postActivityRecoverySeconds ?? undefined, placeholder: t().dash, missing: movements.length > 0 && supersetRecovery(answers, movements) === null }),
           ...loadSwitch,
           totalRow(true),
@@ -1692,7 +1846,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const unitsBar =
     deathByRow !== null && movements[deathByRow] !== undefined
       ? {
-          current: movements[deathByRow]!.values.mode ?? ("REPETITIONS" as const),
+          // Lot 1 Distance : la Distance n'entre pas dans le Death by avant le lot 5 (type seulement, valeur inchangée).
+          current: movements[deathByRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
           picking: unitPicking,
           allowed: ["REPETITIONS" as const, "DURATION" as const],
           onPick: (mode: "REPETITIONS" | "DURATION") => {
@@ -1709,10 +1864,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           },
           onReopen: () => setUnitPicking(true),
         }
-      : unitRow === null || movements[unitRow] === undefined || model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT"
+      : unitRow === null ||
+          movements[unitRow] === undefined ||
+          model === "TABATA" ||
+          model === "INTERVALS_30_30" ||
+          model === "HIIT" ||
+          // For time en Distance (10/12/2026) : pas de choix Répétitions | Durée dans la barre ; le Mode se règle dans la feuille.
+          movements[unitRow]!.values.mode === "DISTANCE"
       ? null
       : {
-          current: movements[unitRow]!.values.mode ?? ("REPETITIONS" as const),
+          current: movements[unitRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
           // Ligne sans unité (EMOM, recette du 04/11/2026) : la barre propose d'abord Répétitions | Durée.
           picking: unitPicking || movements[unitRow]!.values.mode === undefined,
           allowed: allowedModes(model, movements, unitRow),
@@ -1724,11 +1885,93 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           },
           onReopen: () => setUnitPicking(true),
         };
+  /*
+   * Recette du 11/12/2026 (Hermann, autres remarques, b) : bouton d'unité au premier emplacement de la barre ; un appui court ouvre la
+   * liste des unités sur 4 boutons (m / km, ou yd / mi, du système courant, puis Répétitions et Durée). Distance admise en For time
+   * seulement (Hermann, 10/12/2026), ailleurs grisée comme une unité refusée. Appui long en Distance : système métrique ou impérial.
+   * [Barre Répétitions | Durée (§4.5, §6 quater) ; aucun bouton d'unité en Distance — remplacés.]
+   */
+  const keyboardUnitMenu = (() => {
+    const row = deathByRow ?? unitRow;
+    const movement = row === null ? undefined : movements[row];
+    if (row === null || movement === undefined) return null;
+    const distanceRow = deathByRow === null && model === "FOR_TIME" && movement.values.mode === "DISTANCE";
+    if (unitsBar === null && !distanceRow) return null;
+    const bar = strings.executionParameters.sheet.keyboardBar;
+    const profileSystem = (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC";
+    const unit = movement.values.distance?.unit ?? null;
+    const system: DistanceUnitSystem = distanceRow && unit !== null ? systemOfUnit(unit) : profileSystem;
+    const [small, large]: readonly [DistanceUnit, DistanceUnit] = system === "METRIC" ? ["m", "km"] : ["yd", "mi"];
+    const withUnit = (next: DistanceUnit) => {
+      const current = movements[row]!;
+      const base = current.values.mode === "DISTANCE" ? current.values : withMovementMode(current.values, "DISTANCE");
+      updateValues(row, { ...base, distance: { measurement: current.values.distance?.measurement ?? "GPS", unit: next } });
+    };
+    const pickMode = (mode: "REPETITIONS" | "DURATION") => {
+      if (unitsBar !== null) return unitsBar.onPick(mode);
+      if (!allowedModes(model, movements, row).includes(mode)) return;
+      updateValues(row, withMovementMode(movements[row]!.values, mode));
+    };
+    const allowed = unitsBar?.allowed ?? allowedModes(model, movements, row);
+    const label = distanceRow ? (unit ?? small) : unitsBar?.current === "DURATION" ? bar.duration : bar.repetitions;
+    return {
+      label,
+      accessibilityLabel: bar.unitSpoken.replace("{unit}", label),
+      // Ligne sans unité (EMOM, recette du 04/11/2026) : la liste s'ouvre d'emblée.
+      open: movement.values.mode === undefined,
+      choices: [
+        ...[small, large].map((choice) => ({
+          key: choice,
+          label: choice,
+          selected: distanceRow && unit === choice,
+          enabled: deathByRow === null && model === "FOR_TIME",
+          onPick: () => withUnit(choice),
+        })),
+        { key: "REPETITIONS", label: bar.repetitions, selected: !distanceRow && movement.values.mode === "REPETITIONS", enabled: allowed.includes("REPETITIONS"), onPick: () => pickMode("REPETITIONS") },
+        { key: "DURATION", label: bar.duration, selected: !distanceRow && movement.values.mode === "DURATION", enabled: allowed.includes("DURATION"), onPick: () => pickMode("DURATION") },
+      ],
+      ...(distanceRow
+        ? {
+            systems: (["METRIC", "IMPERIAL"] as const).map((key) => ({
+              key,
+              label: strings.executionParameters.sheet.distance.systems[key],
+              selected: system === key,
+              onSelect: () => {
+                const first = movement.values.volumes?.find((value) => value !== null && value !== undefined) ?? null;
+                withUnit(first !== null ? readableUnit(first, key) : key === "METRIC" ? "m" : "yd");
+              },
+            })),
+          }
+        : {}),
+    };
+  })();
   // Complément du 5 novembre 2026 (Hermann), §8 : « ± | Précédent | Suivant | Fermer » sur l'Incrément par tour AMRAP (incrément signé). [EMOM : incrément de
   // charge signé (Hermann, 04/11/2026) — remplacé : l'EMOM n'a plus d'incrément, §14.]
   const signRow = focusedCellKey !== null && focusedCellKey.kind === "inc" && model === "AMRAP" ? focusedCellKey.row : null;
+  // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : « ± » sur l'incrément du Death by — case de chaque mouvement (`sinc`), ou réponse commune à un mouvement.
+  const deathBySign = (() => {
+    if (model !== "DEATH_BY" || focusedCell === null) return null;
+    const single = movements.length === 1;
+    if (single ? focusedCell !== answerFieldKey("increment") : focusedCellKey?.kind !== "sinc") return null;
+    const row = single ? 0 : focusedCellKey!.row;
+    const values = movements[row]?.values;
+    if (values === undefined) return null;
+    const current = single ? (modelDraft?.answers.increment ?? values.startIncrement ?? null) : (values.startIncrement ?? null);
+    const negative = (cellSigns[focusedCell] ?? ((current ?? 0) < 0 ? -1 : 1)) < 0;
+    return {
+      negative,
+      onPress: () => {
+        setCellSigns((signs) => ({ ...signs, [focusedCell]: negative ? 1 : -1 }));
+        if (current == null || current === 0) return;
+        if (single) setAnswers((answers) => withAnswer(answers, "increment", -current));
+        else updateValues(row, { ...values, startIncrement: -current });
+      },
+    };
+  })();
   const signBar =
-    signRow === null || focusedCell === null || movements[signRow] === undefined
+    deathBySign !== null
+      ? deathBySign
+      : signRow === null || focusedCell === null || movements[signRow] === undefined
       ? null
       : (() => {
           const values = movements[signRow]!.values;
@@ -1754,7 +1997,25 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       ? [answerFieldKey("startRepetitions"), answerFieldKey("increment"), ...(movements[0]!.values.loadOn === true ? [cellKey("load", 0)] : [])]
       : [];
   // Formats à tableau (15/11/2026) : lignes du cadre des paramètres (Progression : Pause comprise), puis cases du tableau.
-  const fieldOrder = [...rowFields, ...deathBySingleFields, ...cellOrder];
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la ligne « Récupération » ferme le cadre des paramètres.
+  // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence
+  // (si ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : format déplié, mouvement déployé — Charge de sa feuille après
+  // son objectif, Pause entre les côtés et Cadence après sa pause (champs affichés seulement).
+  // Hermann, 10/12/2026 (« tu peux déployer sur tous les formats ») : tous les formats dépliés. [Tabata, 30/30, HIIT — étendu.]
+  const keyboardChained = inline !== undefined;
+  const chainedCells =
+    !keyboardChained || parametersOf === null || sheetFields.length === 0
+      ? cellOrder
+      : withSheetFields(
+          cellOrder,
+          parametersOf,
+          // Recette iPhone du 10/12/2026 : la charge parcourue est la case de la carte ; de la feuille, seules « Pause entre les côtés » et
+          // « Cadence » (si affichées) suivent la ligne du mouvement.
+          sheetFields
+            .filter((field) => field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep" || (model === "FOR_TIME" && field.field === "pause")))
+            .map(sheetFieldKey),
+        );
+  const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...chainedCells];
   const focusedAt = focusedCell === null ? -1 : fieldOrder.indexOf(focusedCell);
   // Recette iPhone du 16/11/2026 (Hermann, fmt-entree : « après le choix de l'unité, le focus doit aller directement sur le premier champ
   // éditable de la ligne ») : une fois la ligne rendue dans sa nouvelle unité, le clavier s'ouvre sur sa première case (Death by à un
@@ -1775,11 +2036,64 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // de la feuille (racine à y = 0, hauteur 780 puis 802 quand le clavier s'ouvre), alors que le clavier est situé depuis le
   // haut de l'écran. Chaque mesure est ramenée à l'écran par la position de la feuille relevée au même moment (bas de la
   // feuille au bas de l'écran) ; la barre, elle, part du bas de la fenêtre (placement constaté juste).
+  /*
+   * D-642 (03/12/2026) : déplié en place — même règle (bas du tableau au-dessus du clavier et de sa barre, sinon la case saisie),
+   * mesures déjà en coordonnées de l'écran ; c'est la Composition qui défile.
+   * Recette iPhone du 09/12/2026, 17 h (Hermann, autres remarques a : « le clavier ne s'ouvre et ne se ferme pas de manière synchronisée
+   * avec le glissement du contenu de l'écran » ; vidéo `17-30-27`, Death by déplié) : l'alignement part de l'annonce même du clavier
+   * (case focalisée lue à ce moment), sans attendre le rendu du cadre du clavier ; une seule fois, sans réalignement après la durée du
+   * clavier. [Effet sur le cadre du clavier + réalignement à `duration + 120 ms` — remplacés en place ; restent pour la feuille.]
+   */
+  const inlineAlignedRef = useRef<string | null>(null);
+  const alignInlineRef = useRef<(cell: string, screenY: number) => void>(() => undefined);
+  useLayoutEffect(() => {
+    alignInlineRef.current = (cell, screenY) => {
+      if (inline === undefined) return;
+      inlineAlignedRef.current = `${cell}@${Math.round(screenY)}`;
+      const limit = screenY - CELL_REVEAL_MARGIN;
+      const revealCellInline = () =>
+        cellInputs.current.get(cell)?.measureInWindow((_x, y, _width, height) => {
+          const delta = y + height - limit;
+          if (delta > 0) inline.scrollBy(delta);
+        });
+      const table = tableRef.current;
+      if (table === null || cell.startsWith(ANSWER_FIELD_PREFIX)) {
+        revealCellInline();
+        return;
+      }
+      table.measureInWindow((_x, y, _width, height) => {
+        if (height > limit * 0.6) {
+          revealCellInline();
+          return;
+        }
+        const delta = y + height - limit;
+        if (delta > 0) inline.scrollBy(delta);
+      });
+    };
+  });
+  const inlineHosted = inline !== undefined;
+  useEffect(() => {
+    if (!inlineHosted) return undefined;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      const screenY = event?.endCoordinates?.screenY ?? 0;
+      if (!(screenY > 0) || screenY >= windowHeight) return;
+      const focused = TextInput.State.currentlyFocusedInput() as unknown;
+      let cell: string | null = null;
+      for (const [key, input] of cellInputs.current) if (input !== null && (input as unknown) === focused) cell = key;
+      if (cell !== null) alignInlineRef.current(cell, screenY);
+    });
+    return () => show.remove();
+  }, [inlineHosted, windowHeight]);
   useEffect(() => {
     // Position de clavier parasite (0 relevé sur iPhone) : aucun alignement.
     if (focusedCell === null || keyboardFrame === null || keyboardFrame.screenY <= 0 || keyboardFrame.screenY >= windowHeight) return;
-    const limit = keyboardFrame.screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+    const limit = keyboardFrame.screenY - CELL_REVEAL_MARGIN;
     const scrollBy = (delta: number) => scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: !reduceMotion });
+    if (inline !== undefined) {
+      // Déjà aligné à l'annonce du clavier pour cette case : rien à refaire (changement de case, clavier ouvert : alignement ici).
+      if (inlineAlignedRef.current !== `${focusedCell}@${Math.round(keyboardFrame.screenY)}`) alignInlineRef.current(focusedCell, keyboardFrame.screenY);
+      return;
+    }
     const align = () => {
       const root = rootRef.current;
       if (root === null) return;
@@ -1812,7 +2126,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     // La feuille grandit et la liste réserve sa marge au clavier après l'annonce : l'alignement est refait une fois en place.
     const settle = setTimeout(align, (keyboardFrame.duration > 0 ? keyboardFrame.duration : 250) + 120);
     return () => clearTimeout(settle);
-  }, [bandHeight, barHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
+    // `inline` : hôte en place (défilement de la Composition), objet recréé à chaque rendu de l'hôte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bandHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
 
   // Familles de Niveaux : cartes reliées par le filet des niveaux (suggestions et mode catalogue).
   // Recette du 05/11/2026 (e-cat-filet, Hermann : « Les cartes se replient, mais il n'y a pas de pile, seule celle de haut
@@ -1916,6 +2232,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return {
       text: link,
       onPress: () => {
+        // D-642 (03/12/2026) : déplié en place, l'ajout de mouvements se fait dans la page du format.
+        if (inline !== undefined) {
+          openInlineSelection(role);
+          return;
+        }
         {
           // [Contre-recette n° 3 ter du 03/11/2026 (Hermann : « changer de Buy-in doit effacer le mouvement avant de positionner
           // le curseur sur le champ ») : « Changer » retirait le buy-in (ou le buy-out) choisi — remplacé le 08/11/2026 au soir
@@ -1933,7 +2254,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * garnies comprises (08/11/2026 au soir) — remplacé.]
    */
   const sectionAction = (role: SectionRole) =>
-    movements.some((item) => sectionRoleOf(item) === role) ? { text: t().editMovements, onPress: () => editSection(role) } : sectionLink(role, t().add);
+    movements.some((item) => sectionRoleOf(item) === role)
+      ? { text: t().editMovements, onPress: () => (inline !== undefined ? openInlineSelection(role, true) : editSection(role)) }
+      : sectionLink(role, t().add);
   // Mode catalogue : en-tête de la section et ligne de recherche, figés dans la zone de contexte (recette du 04/11/2026,
   // f4-catalogue : « la zone colorée jusqu'à la ligne de recherche et avec les boutons de filtre, de tri et de pli doit
   // rester figée, le catalogue doit dérouler par-dessous »).
@@ -1967,7 +2290,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 testID="format-catalogue-search"
               />
               {query.length > 0 ? (
-                <Pressable
+                <FadePressable
                   onPress={() => setQuery("")}
                   accessibilityRole="button"
                   accessibilityLabel={strings.screens.movement.catalogue.searchClear}
@@ -1976,7 +2299,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   testID="format-catalogue-search-clear"
                 >
                   <KodjoIcon name="control-close" size={12} />
-                </Pressable>
+                </FadePressable>
               ) : null}
             </Reanimated.View>
             {commandsShown ? (
@@ -2056,9 +2379,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               {/* Recette du 05/11/2026 (k-aucun-resultat, Hermann : « je ne vois pas de message ») : « Aucun résultat » aussi en
                   mode catalogue. */}
               {query.trim().length > 0 && listedItems.length === 0 ? (
-                <Text style={styles.noResult} testID="format-catalogue-empty">
+                <FadeText style={styles.noResult} testID="format-catalogue-empty">
                   {t().noSearchResult}
-                </Text>
+                </FadeText>
               ) : null}
               {familyCards(
                 // D-572 : en modification, les cartes figées en haut ne figurent plus dans la liste.
@@ -2085,9 +2408,156 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     );
   };
 
+  // D-642 (03/12/2026) : paramètres, tableaux et messages du format — rendus tels quels par l'écran du format et par le format déplié
+  // en place dans la Composition (même arbre, mêmes identifiants de test).
+  const summaryTables = (
+    <>
+        {/* Hermann, 03/12/2026 (affichage) : « Carte de format dépliée : retire le texte « paramètres d'exécution » et l'espace qu'il y a
+            entre la première ligne du tableau et le déroulé » — titre (et ses marges) absent du format déplié en place. */}
+        {parametersEmpty || inline !== undefined ? null : (
+        <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
+          {t().parameters}
+        </Text>
+        )}
+        {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
+            d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
+        {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
+            de 7 px) ») : même cadre que le For time. */}
+        {parametersEmpty ? null : (
+        // Hermann, 03/12/2026 (affichage) : « La couleur de fond de la zone des paramètres globaux du format doit être celle du format »
+        // — format déplié en place : fond `formatModelColors(model).background` (page du format inchangée).
+        <InlineRowsContext.Provider value={inline !== undefined}>
+        <Panel
+          testID="format-parameters"
+          summary={stage === "summary"}
+          forTime
+          // Hermann, 03/12/2026 (affichage) : « Retire la séparation horizontale qui se trouve juste au-dessus du tableau » — sans marge
+          // basse, le trait de la dernière ligne (marge −1 de `panelContent`) est rogné par le cadre ; l'écart rendu sous le cadre (4 − 1).
+          // D-646 (ex-D-629, 03/12/2026) : jeton `params` du format (fond des paramètres). [`formatModelColors(model).background` — remplacé.]
+          {...(inline !== undefined ? { style: { backgroundColor: formatModelTint(model).params, paddingBottom: 0, marginBottom: 3 } } : {})}
+        >
+          {rows}
+          {progressionTail()}
+          {blockRecoveryRow}
+        </Panel>
+        </InlineRowsContext.Provider>
+        )}
+        {/* Hermann, 03/12/2026 (affichage, capture du Figma) : « Le cadre du tableau des mouvements doit avoir un liseré, sans changer le
+            positionnement du contenu du tableau des mouvements, les bords gauche et droit du tableau sont entre les bords du cadre du
+            format et le contenu du tableau » — format déplié en place : cadre à liseré posé à 8 des bords de la carte, contenu ramené
+            à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
+        {inline !== undefined ? (
+          // Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant].
+          <FadeView testID="format-inline-table-frame">
+            {/* [Cadre commun à tous les blocs — remplacé le 03/12/2026 par un cadre par bloc (`InlineBlockFrame`, ForTimeBlocks).] */}
+            {/* Hermann, 03/12/2026 : « La couleur de fond du tableau doit être blanche. La hauteur de la première ligne doit respecter les
+                dimensions de Figma » — fond blanc, bande d'en-tête de 32 (Figma `13638:24367`), cadre à 10 des bords (`13638:24368`). */}
+            <TableHeaderHeightContext.Provider value={INLINE_TABLE_HEADER_HEIGHT}>
+            <InlineTableContext.Provider value={formatModelLightColor(model)}>
+            <View>
+              {model === "FOR_TIME" ? (
+                forTimeBlocks()
+              ) : (
+                <View ref={tableRef} collapsable={false} testID="format-objectives">
+                  {formatBlocks()}
+                </View>
+              )}
+            </View>
+            </InlineTableContext.Provider>
+            </TableHeaderHeightContext.Provider>
+          </FadeView>
+        ) : model === "FOR_TIME" ? (
+          forTimeBlocks()
+        ) : (
+          <View ref={tableRef} collapsable={false} testID="format-objectives">
+            {formatBlocks()}
+          </View>
+        )}
+        {/* Remarque B du 06/11/2026 (Hermann : « le message rouge "les durées atteignent ou dépassent..." doit être juste sous le tableau des
+            objectifs ») : contrôle EMOM des durées (MAJ 04/11 §4.4 ; Complément du 5 novembre 2026 (Hermann), §14) — message, cadres rouges,
+            validation bloquée. [Message sous le cadre des paramètres qui suit le tableau — remplacé.] */}
+        {model === "EMOM" && movements.length > 0 && emomOverflow.length > 0 ? (
+          <FadeText style={styles.alert} accessibilityRole="alert" testID="format-emom-overflow">
+            {t().emomOverflow.replace("{interval}", formatDuration(answers.intervalSeconds ?? 60))}
+          </FadeText>
+        ) : null}
+        {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
+            désactivée, avec un message court » (AMRAP, For time). [Message court sous le tableau — remplacé le 12/12/2026 (Hermann :
+            « For Time : Supprime le texte "au moins un exercice reste en répétition..." […] C'est valable pour tous les formats ») :
+            l'option reste désactivée, sans message.] */}
+        {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
+        {maxNoteShown ? (
+          <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
+            {t().maxLocked}
+          </FadeText>
+        ) : null}
+        {/* Complément du 5 novembre 2026 (Hermann), §13 : avertissement non bloquant du Death by, seulement si le premier rang ne tient pas dans l'intervalle. */}
+        {model === "DEATH_BY" && deathByFirstRankWarning(answers, movements) ? (
+          <FadeText style={styles.alert} accessibilityRole="alert" testID="format-death-by-warning">
+            {t().deathByFirstRankWarning}
+          </FadeText>
+        ) : null}
+    </>
+  );
+  /*
+   * D-642 (03/12/2026) : carte d'arrondi au niveau de l'écran (dans la Composition : calque de l'hôte).
+   * Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+   * barre du clavier RATTACHÉE au clavier natif — fournie aux cases (`TableCell`, `KeyboardAccessoryContext`), chacune la porte dans son
+   * `InputAccessoryView` ; iOS la monte et la descend avec le clavier, dont le cadre l'inclut (plus de hauteur de barre à déduire).
+   * [Barre posée au niveau de l'écran (calque de l'hôte en place) et remontée en JS (RC-1), qui suivait le clavier avec retard — remplacée.]
+   */
+  const keyboardBarSource: KeyboardAccessorySource = {
+    withText: false,
+    bar: (
+      <KeyboardAccessoryBar
+        attached
+        reduceMotion={reduceMotion}
+        canPrevious={focusedAt > 0}
+        canNext={focusedAt >= 0 && focusedAt < fieldOrder.length - 1}
+        onPrevious={() => focusCell(fieldOrder[focusedAt - 1])}
+        onNext={() => focusCell(fieldOrder[focusedAt + 1])}
+        onClose={() => {
+          keyboardClosingRef.current = true;
+          Keyboard.dismiss();
+        }}
+        animated
+        unitMenu={keyboardUnitMenu}
+        sign={signBar}
+      />
+    ),
+  };
+  const roundingCard =
+    roundingDialog !== null ? (
+      <View
+        style={[styles.roundingBackdrop, keyboardFrame !== null ? { bottom: Math.max(0, windowHeightForDialog - keyboardFrame.screenY) } : null]}
+        testID="format-rounding-dialog"
+      >
+        <ChoiceDialogCard
+          title={roundingDialog.title}
+          message={roundingDialog.message}
+          choices={roundingDialog.choices}
+          cancel={roundingDialog.cancel}
+          testIDPrefix="format-rounding-dialog"
+        />
+      </View>
+    ) : null;
+
+  if (inline !== undefined) {
+    return (
+      <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
+        <InlineOverlayPublisher setOverlay={inline.setOverlay} node={roundingCard} />
+        {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
+        <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
+          <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
+        </KeyboardAccessoryContext.Provider>
+      </View>
+    );
+  }
+
   return (
     // Racine des gestes natifs propre à la feuille (formSheet, présentée hors de la vue racine de l'application).
     <GestureHandlerRootView style={styles.modalRoot}>
+    <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
     <View ref={rootRef} collapsable={false} style={styles.modalRoot} testID="format-modal">
       <View style={styles.nativeSheet} testID="format-sheet">
       <ScrollView
@@ -2137,55 +2607,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             cadre n'a plus de ligne : ni titre ni cadre vide. */}
         {(
         <>
-        {parametersEmpty ? null : (
-        <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
-          {t().parameters}
-        </Text>
-        )}
-        {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
-            d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
-        {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
-            de 7 px) ») : même cadre que le For time. */}
-        {parametersEmpty ? null : (
-        <Panel testID="format-parameters" summary={stage === "summary"} forTime>
-          {rows}
-          {progressionTail()}
-        </Panel>
-        )}
-        {model === "FOR_TIME" ? (
-          forTimeBlocks()
-        ) : (
-          <View ref={tableRef} collapsable={false} testID="format-objectives">
-            {formatBlocks()}
-          </View>
-        )}
-        {/* Remarque B du 06/11/2026 (Hermann : « le message rouge "les durées atteignent ou dépassent..." doit être juste sous le tableau des
-            objectifs ») : contrôle EMOM des durées (MAJ 04/11 §4.4 ; Complément du 5 novembre 2026 (Hermann), §14) — message, cadres rouges,
-            validation bloquée. [Message sous le cadre des paramètres qui suit le tableau — remplacé.] */}
-        {model === "EMOM" && movements.length > 0 && emomOverflow.length > 0 ? (
-          <Text style={styles.alert} accessibilityRole="alert" testID="format-emom-overflow">
-            {t().emomOverflow.replace("{interval}", formatDuration(answers.intervalSeconds ?? 60))}
-          </Text>
-        ) : null}
-        {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
-            désactivée, avec un message court » (AMRAP, For time). */}
-        {unitRow !== null && lastRepetitionsLocked(model, movements, unitRow) ? (
-          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
-            {t().lastRepetitionsLocked}
-          </Text>
-        ) : null}
-        {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
-        {maxNoteShown ? (
-          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
-            {t().maxLocked}
-          </Text>
-        ) : null}
-        {/* Complément du 5 novembre 2026 (Hermann), §13 : avertissement non bloquant du Death by, seulement si le premier rang ne tient pas dans l'intervalle. */}
-        {model === "DEATH_BY" && deathByFirstRankWarning(answers, movements) ? (
-          <Text style={styles.alert} accessibilityRole="alert" testID="format-death-by-warning">
-            {t().deathByFirstRankWarning}
-          </Text>
-        ) : null}
+        {summaryTables}
 
         <View style={styles.spacer} />
         {/* Recette iPhone du 16/11/2026 (constat h, Hermann : « AMRAP, avec nombre d'AMRAP > 1 : écrire à côté de Déroulé "(N fois)" »). */}
@@ -2294,7 +2716,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               recherche, fond blanc opaque, plafonnée à environ 40 % de la hauteur avec son propre défilement, cartes contiguës (écart de
               la liste) et marge sous la dernière ; la liste défile dessous et disparaît à son bord. */}
           {pinnedEntries.length > 0 ? (
-            <View style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="format-catalogue-pinned">
+            <FadeView style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="format-catalogue-pinned">
               <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="format-catalogue-pinned-scroll">
                 {pinnedEntries.map((entry) => (
                   <View key={entry.movement.id} style={styles.familySingle}>
@@ -2309,7 +2731,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   </View>
                 ))}
               </ScrollView>
-            </View>
+            </FadeView>
           ) : null}
           {/* Recette du 04/11/2026 (f4-catalogue : « lorsqu'un texte est tapé dans la zone de recherche on doit pouvoir continuer de
               faire défiler la liste des mouvements ») : défilement jamais figé ; clavier gardé (f3s-recherche). */}
@@ -2333,42 +2755,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       </View>
       {/* [Recette du 04/11/2026 (f4-catalogue) : feuille de filtres dessinée (`MovementFilterSheet docked`), arrêtée à la limite
           de la zone de contexte — remplacée le 06/11/2026 (x-dedans) par la feuille native ouverte depuis « Filtrer ».] */}
-      {/* Barre du clavier des tableaux, identique à celle du tableau des séries variables (iOS). */}
-      {Platform.OS === "ios" && focusedCell !== null && keyboardFrame !== null ? (
-        <KeyboardAccessoryBar
-          keyboardFrame={keyboardFrame}
-          containerBottom={windowHeight}
-          reduceMotion={reduceMotion}
-          onHeight={setBarHeight}
-          canPrevious={focusedAt > 0}
-          canNext={focusedAt >= 0 && focusedAt < fieldOrder.length - 1}
-          onPrevious={() => focusCell(fieldOrder[focusedAt - 1])}
-          onNext={() => focusCell(fieldOrder[focusedAt + 1])}
-          onClose={() => {
-            keyboardClosingRef.current = true;
-            Keyboard.dismiss();
-          }}
-          animated
-          units={unitsBar}
-          sign={signBar}
-        />
-      ) : null}
+      {/* [Barre du clavier des tableaux posée ici (RC-1) — rattachée aux cases depuis l'essai A′ du 11/12/2026.] */}
       {parametersSheet()}
-      {roundingDialog !== null ? (
-        <View
-          style={[styles.roundingBackdrop, keyboardFrame !== null ? { bottom: Math.max(0, windowHeightForDialog - keyboardFrame.screenY) } : null]}
-          testID="format-rounding-dialog"
-        >
-          <ChoiceDialogCard
-            title={roundingDialog.title}
-            message={roundingDialog.message}
-            choices={roundingDialog.choices}
-            cancel={roundingDialog.cancel}
-            testIDPrefix="format-rounding-dialog"
-          />
-        </View>
-      ) : null}
+      {roundingCard}
     </View>
+    </KeyboardAccessoryContext.Provider>
     </GestureHandlerRootView>
   );
 
@@ -2394,7 +2785,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         onAdd={(role) => sectionAction(role).onPress()}
         addTextOf={(role) => sectionAction(role).text}
         onChange={updateValues}
-        onOpenParameters={setParametersOf}
+        onOpenParameters={openParametersOf}
+        // D-645 (03/12/2026 ; Figma `13685:1333`, `13685:1528`) : déplié en place, le mouvement se déploie sous sa ligne.
+        {...(inline !== undefined ? { expanded: inlineExpanded } : {})}
         onOpenSheet={openSheet}
         onRemove={(index) => setMovements((current) => current.filter((_, at) => at !== index))}
         onMove={(index, direction) =>
@@ -2439,7 +2832,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       movementOf,
       mode: shownMode,
       // Décision de Hermann du 16/11/2026 : l'unité, le côté et la charge se règlent dans la modale des paramètres d'exécution.
-      onOpenParameters: setParametersOf,
+      onOpenParameters: openParametersOf,
+      // D-645 (03/12/2026 ; Figma `13650:24348`, `13608:24324`, `13705:24401`) : déplié en place, le mouvement se déploie sous sa ligne.
+      ...(inline !== undefined ? { expanded: inlineExpanded } : {}),
       // Recette du 16/11/2026 (Autres constats c, Hermann : « Death by - Il faut le même principe d'affichage du texte "Paramètres à compléter" de la modale des paramètres d'exécution. ») : Départ ou
       // Incrément encore vide (mêmes valeurs que les cases du tableau).
       ...(model === "DEATH_BY"
@@ -2451,6 +2846,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         : {}),
       onOpenSheet: openSheet,
       onRemove: (index) => {
+        // Recette iPhone du 02/12/2026 (Hermann : « On doit avoir au minimum un exercice en répétition dans la boucle. ») : retrait refusé,
+        // même alerte native courte que les gardes des Rôles de la Composition.
+        if (amrapLastRepetitionsRemovalLocked(model, movements, index)) {
+          setRevealedId(null);
+          Alert.alert(t().amrapLastRepetitionsRemoval);
+          return;
+        }
         // Death by : passage à un seul mouvement — Départ et Incrément du mouvement restant deviennent les réglages communs.
         if (model === "DEATH_BY" && movements.length === 2) {
           const kept = movements[index === 0 ? 1 : 0]?.values;
@@ -2489,13 +2891,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     // Recette iPhone du 26/11/2026 (après-midi, Hermann : « Plus de colonne Charge. La charge s'écrit sous la valeur de l'intervalle, en
     // plus petit et entre parenthèses (ex. « (12 kg) »). Sans charge, rien n'est affiché. ») : Tabata, 30/30, HIIT, Renforcement (sous
     // l'Objectif) et Death by (sous le Départ) — même charge que l'AMRAP (`ChargeValue`, atteinte par Précédent / Suivant).
-    const chargeBelow = ({ item, index }: BlockRow) =>
+    // Recette iPhone du 01/12/2026 (r30-echec-charge, Hermann : « toucher 12 kg ne permet pas de le modifier » ; v2 : « Pas de focus
+    // quand on appuie sur le champ kg ») : sous « À l'échec », la charge se touche et ouvre le clavier sur elle (`tappable`) ; ailleurs,
+    // inchangé (atteinte par Précédent / Suivant).
+    const chargeBelow = ({ item, index }: BlockRow, tappable = false) =>
       item.values.loadOn === true ? (
         <ChargeValue
           value={item.values.loadKg ?? null}
           onChange={(entered) => updateValues(index, { ...item.values, loadKg: entered })}
           binding={cellBinding(cellKey("load", index))}
           label={label(item.exercise.name, tt.load)}
+          tappable={tappable}
           testID={`format-line-${index}-load`}
         />
       ) : null;
@@ -2602,7 +3008,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     <DimensionCell
                       key="obj"
                       charged={chargeBelow(row) !== null}
-                      charge={chargeBelow(row)}
+                      charge={chargeBelow(row, true)}
                       cell={<DimensionText strong small text={t().atFailureOneLine} testID={`format-objective-${index}`} />}
                     />
                   ) : (
@@ -2717,6 +3123,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     false,
                     chargeBelow(row),
                   ),
+                  // Recette iPhone du 08/12/2026 (Hermann, autres remarques, g : « Death by : la valeur de l'incrément n'est pas centrée
+                  // horizontalement dans son cadre ») : valeur centrée dans sa case. [Texte calé à droite de la case (recette du 26/11/2026,
+                  // dernière colonne alignée à droite) — remplacé pour cette case.]
                   numberCell(
                     row,
                     increment,
@@ -2726,7 +3135,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     `format-death-by-increment-${index}`,
                     true,
                     null,
-                    true,
+                    false,
                   ),
                 ];
               }}
@@ -2930,7 +3339,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const sideDefault = (defaults as { readonly sideRecoverySeconds?: number } | null)?.sideRecoverySeconds ?? DOMAIN_DEFAULTS.sideRecoverySeconds;
     // Unité à choisir : la modale s'ouvre sur « — » (Paramètres à compléter), comme un Exercice de la Composition.
     const unitPending = movement.values.mode === undefined && (model === "FOR_TIME" || UNIT_CHOICE_AT_ADD.has(model));
-    const accepts = (mode: ExecutionMode | null) => mode !== null && allowedUnitsOf(index).includes(mode);
+    // Hermann, 10/12/2026 (For time : « Ajoute la distance au Mode ») : Distance admise en For time (compatibilité des formats), membre
+    // fixe de la boucle comme les Répétitions.
+    const accepts = (mode: ExecutionMode | null) =>
+      mode !== null && (mode === "DISTANCE" ? model === "FOR_TIME" : allowedUnitsOf(index).includes(mode));
     // Recette du 05/11/2026 (n-charge-colonne, Hermann : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
     // avec un message court ») : la modale propose les deux unités ; une Durée refusée est annoncée par ce message court, le tableau
     // garde son unité. Tabata et 30/30 : Durée imposée, sans message.
@@ -2943,7 +3355,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const opening = appendModelToDraft(createEmptyDraft(), buildModelElements(model, answers, movements, provisionalId), provisionalId);
     const exercise = opening.exercises.find((candidate) => candidate.id === movement.exercise.id);
     if (exercise === undefined) return null;
-    const parent: ExecutionParametersInput = unitPending ? { ...exercise.executionParameters, mode: null } : exercise.executionParameters;
+    // Hermann, 11/12/2026 (« Lorsqu'on passe en séries identiques, et qu'on modifie la valeur de l'objectif, l'option passe à variable
+    // automatiquement ») : For time — un mouvement en tour est enregistré tour par tour (FT-5) ; en Identiques, la feuille le relit en
+    // séries Identiques (valeurs de « Tour 1 »), comme le tableau.
+    const stored = exercise.executionParameters;
+    const uniformRows = model === "FOR_TIME" && movement.values.seriesKind === "UNIFORM" && stored.series.kind === "VARIABLE" ? seriesRowsOf(stored) : null;
+    const shownParameters: ExecutionParametersInput =
+      uniformRows !== null && uniformRows[0] !== undefined
+        ? {
+            ...stored,
+            series: { kind: "UNIFORM", count: uniformRows.length, target: uniformRows[0].target, pauseSeconds: uniformRows[0].pauseSeconds, loadKg: uniformRows[0].loadKg, workPhases: stored.series.workPhases },
+          }
+        : stored;
+    const parent: ExecutionParametersInput = unitPending ? { ...shownParameters, mode: null } : shownParameters;
     // Effets du ✓ sur la Composition provisoire (Rôle, réglages de Format), comme dans la Composition, puis relus en une fois.
     let working = opening;
     const built = formatSheetContextOf(opening, exercise.id, (change) => {
@@ -2989,6 +3413,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       model === "SUPERSET" ? "roundCount" : model === "DEATH_BY" || model === "AMRAP" || model === "FOR_TIME" || strengthOwnCount ? null : "seriesCount";
 
     function commit() {
+      // Déplié en place, la feuille peut appliquer plusieurs changements avec la même fermeture (avant un nouveau rendu de l'écran) :
+      // chaque application est validée (10/12/2026 — le second choix du Mode était perdu).
+      pending = false;
       if (applied === null) return;
       const parameters = applied;
       const after = working.exercises.find((candidate) => candidate.id === exercise!.id) ?? exercise!;
@@ -3029,6 +3456,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       const read = sheetValuesOf(model, movement!.values, { ...exercise!, executionParameters: parameters }, { objective: shownObjective, pause: shownPause });
       // Death by à un mouvement : Départ commun du Format (réponses), comme la case du tableau.
       const commonStart = model === "DEATH_BY" && !several ? (read.start ?? null) : null;
+      setParametersCommits((count) => count + 1);
       const values: MovementValues = {
         ...(unitKept ? read : movement!.values),
         ...(recoverySeconds !== null && recoverySeconds !== initialRecovery ? { recovery: recoverySeconds } : {}),
@@ -3042,7 +3470,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           if (at !== index) return item;
           const { buyIn: _in, buyOut: _out, ...rest } = item;
           const placed: ModelMovement = roles ? { ...rest, ...(role === "BUY_IN" ? { buyIn: true as const } : role === "BUY_OUT" ? { buyOut: true as const } : {}) } : item;
-          return { ...placed, exercise: { ...item.exercise, executionParameters: parameters, sideMode: parameters.sideMode ?? item.exercise.sideMode }, values };
+          // D-681 : For time — Pause Sans / Avec et pauses par tour, réglées hors de cette application (ligne de la modale, tableau) :
+          // reprises de l'état courant (la feuille peut appliquer avec une fermeture antérieure au dernier choix Avec / Sans).
+          const kept: MovementValues =
+            model === "FOR_TIME"
+              ? (() => {
+                  const { pauseOn: _on, pauses: _pauses, ...others } = values;
+                  return { ...others, ...(item.values.pauseOn !== undefined ? { pauseOn: item.values.pauseOn } : {}), ...(item.values.pauses !== undefined ? { pauses: item.values.pauses } : {}) };
+                })()
+              : values;
+          return { ...placed, exercise: { ...item.exercise, executionParameters: parameters, sideMode: parameters.sideMode ?? item.exercise.sideMode }, values: kept };
         }),
       );
       setAnswers((current) => {
@@ -3068,19 +3505,25 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         if (increment !== null && model === "DEATH_BY" && !several) updated = withAnswer(updated, "increment", increment);
         return updated;
       });
-      close();
+      // D-642 (03/12/2026) : déplié en place, le mouvement reste déployé ; chaque modification valide est appliquée.
+      if (inline === undefined) close();
     }
 
     return (
       <ExecutionParametersSheet
-        key={movement.exercise.id}
+        key={`${movement.exercise.id}:${parametersRevision}`}
         parent={parent}
         baseline={parent}
         profileSideRecoverySecondsDefault={sideDefault}
         exerciseSignals="absent"
-        inheritedSeriesCount={inheritsCircuitSeriesCount(opening, exercise)}
+        // D-632 (Hermann, 04/12/2026) : Progression — nombre de séries commun aux mouvements, réglé par « Nombre de séries » seulement.
+        inheritedSeriesCount={model === "PROGRESSION" || inheritsCircuitSeriesCount(opening, exercise)}
         seriesWording={seriesWordingOf(opening, exercise.id)}
-        presentation="compositionCard"
+        // D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » ; Figma `13705:24401`) : format
+        // déplié en place — le mouvement se déploie dans la carte du format (mêmes lignes que la modale), plus de voile ni de ✕ / ✓.
+        presentation={inline !== undefined ? "inline" : "compositionCard"}
+        // Hermann, 03/12/2026 (affichage) : « Retirer le cadre gris qui entoure les paramètres d'exécution d'un mouvement ».
+        frameless={inline !== undefined}
         recovery={{
           seconds: exercise.postActivityRecoverySeconds,
           onApply: (seconds) => {
@@ -3095,6 +3538,58 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // couleur du format.
         movementName={exercise.name}
         headerTint={colors.background}
+        // Hermann, 10/12/2026 (For time : « Ajoute la distance au Mode » ; Figma `13685:1528`) : Mode Durée | Distance | Répétitions, unités
+        // du Profil ; sans « Résultat mesuré » (non pertinent sur ce format).
+        {...(model === "FOR_TIME"
+          ? {
+              distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC" },
+              // D-681 (Hermann, 11/12/2026) : « Pause entre les séries » Sans / Avec ; les pauses se saisissent par tour dans le tableau.
+              // Hermann, 11/12/2026 : « Pause entre les séries ne doit pas s'afficher s'il n'y a qu'un tour » (une seule série).
+              ...(forTimeSeriesCount(answers, movement) > 1 ? { seriesPause: {
+                on: movement.values.pauseOn === true,
+                // Hermann, 11/12/2026 : « lorsqu'on change d'option Pause "Avec" et "Sans" la section Autres paramètres ne doit pas se
+                // fermer » — modification venue des paramètres eux-mêmes : comptée comme leur commit, donc sans relecture (qui les remontait).
+                onChange: (on: boolean) => {
+                  setParametersCommits((count) => count + 1);
+                  setMovements((current) => current.map((item, at) => (at === index ? { ...item, values: { ...item.values, pauseOn: on } } : item)));
+                },
+              } } : {}),
+            }
+          : {})}
+        {...(keyboardChained
+          ? {
+              keyboardChain: {
+                onFields: setSheetFields,
+                focusRef: sheetFocusRef,
+                step: (field: KeyboardFieldId, delta: -1 | 1) => {
+                  const at = fieldOrder.indexOf(sheetFieldKey(field));
+                  const target = at < 0 ? undefined : fieldOrder[at + delta];
+                  return target === undefined ? null : () => focusCell(target);
+                },
+                focusLoad: () => {
+                  pendingLoadFocusRef.current = index;
+                  setLoadFocusRequest((request) => request + 1);
+                  // Case jamais rendue (unité à choisir) : demande abandonnée, sans focus tardif.
+                  setTimeout(() => {
+                    if (pendingLoadFocusRef.current === index) pendingLoadFocusRef.current = null;
+                  }, LOAD_FOCUS_WAIT_MS);
+                },
+              },
+            }
+          : {})}
+        // Recette iPhone du 08/12/2026 (Hermann, f : « AMRAP un seul exercice en boucle : sélection du mode durée, après le message la durée
+        // reste sélectionnée. Il faut que durée ne soit pas sélectionné (si un autre mode était déjà sélectionné, revenir dessus, si aucun
+        // mode ne l'était, n'en sélectionner aucun). ») : AMRAP déplié en place — la Durée refusée est annoncée par le même message dès le
+        // choix et n'est pas sélectionnée ; le Mode reste celui d'avant, ou aucun.
+        {...(inline !== undefined && model === "AMRAP"
+          ? {
+              modeRefused: (mode: ExecutionMode) => {
+                if (accepts(mode)) return false;
+                refused(mode);
+                return true;
+              },
+            }
+          : {})}
         onApply={(value) => {
           applied = value;
           later();
@@ -3119,23 +3614,57 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
  * extérieur sans choix. [C.3 : feuille d'actions `ActionSheetIOS` — remplacée.] Android et web : la
  * pastille fait défiler les options.
  */
+/**
+ * D-642 (03/12/2026) : publie la barre du clavier et la carte d'arrondi du format déplié en place dans le calque de la Composition, après
+ * chaque rendu ; retire le calque au démontage. Le calque est un composant distinct de l'hôte : le publier ne rend pas de nouveau le format.
+ */
+function InlineOverlayPublisher({ setOverlay, node }: { readonly setOverlay: (node: React.ReactNode | null) => void; readonly node: React.ReactNode | null }) {
+  useEffect(() => {
+    setOverlay(node);
+  });
+  useEffect(() => () => setOverlay(null), [setOverlay]);
+  return null;
+}
+
 function ExecutionMenu({ options, execution, onSelect }: { options: readonly ModelExecution[]; execution: ModelExecution; onSelect: (option: ModelExecution) => void }) {
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
+  // D-646 (ex-D-629, 03/12/2026) : format déplié en place — pastille sur la teinte du format, texte bleu KODJO, chevron `dark`.
+  const formatTint = useContext(InlineFormatTintContext);
   const chip = (
-    <View style={styles.chip}>
-      <Text style={styles.chipText}>{t().executions[execution]}</Text>
-      <Text style={styles.chipChevron}>⌃</Text>
+    <View style={[styles.chip, formatTint !== null ? { backgroundColor: formatTint.tint } : null]} testID="format-execution-chip">
+      <Text style={[styles.chipText, formatTint !== null ? { color: tokenColors.primary } : null]}>{t().executions[execution]}</Text>
+      <Text style={[styles.chipChevron, formatTint !== null ? { color: formatTint.dark } : null]} testID="format-execution-chevron">⌃</Text>
     </View>
   );
   if (Platform.OS === "ios") {
+    // Constat de Hermann du 03/12/2026 (format Death by déplié en place : « À la suite » dessiné sur la ligne « Condition d'arrêt »,
+    // remis en place au premier toucher) : même cause et même remède que le choix de nature du Circuit (`CircuitNatureMenu`) et
+    // « De chaque côté » (`NativeSideOrderMenu`) — la pastille, hébergée dans le libellé du menu natif (`RNHostView matchContents`),
+    // restait décalée jusqu'à la passe SwiftUI suivante. Elle est dessinée par React Native ; l'hôte du menu natif est posé par-dessus,
+    // à sa taille, avec un libellé SwiftUI vide qui en prend toute la surface au toucher. [`RNHostView matchContents` — remplacé.]
     return (
-      <Host key={execution} matchContents testID="format-execution">
+      <View
+        collapsable={false}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+        }}
+        testID="format-execution-frame"
+      >
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {chip}
+        </View>
+      <Host key={execution} style={StyleSheet.absoluteFill} testID="format-execution">
         <Menu
           label={
-            <RNHostView matchContents>
-              <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {chip}
-              </View>
-            </RNHostView>
+            <SwiftUIText
+              modifiers={[
+                ...(size === null ? [] : [swiftUIFrame({ width: size.width, height: size.height })]),
+                swiftUIContentShape(swiftUIShapes.rectangle()),
+              ]}
+            >
+              {" "}
+            </SwiftUIText>
           }
           modifiers={[swiftUIAccessibilityLabel(t().execution), swiftUIAccessibilityValue(t().executions[execution])]}
         >
@@ -3148,6 +3677,7 @@ function ExecutionMenu({ options, execution, onSelect }: { options: readonly Mod
           ))}
         </Menu>
       </Host>
+      </View>
     );
   }
   return (
@@ -3194,6 +3724,10 @@ function genericDuration(model: FormatModelKey, answers: ModelAnswers, format: (
 }
 
 const styles = StyleSheet.create({
+  // D-642 (03/12/2026) : format déplié en place dans la Composition — contenu dans le flux de la liste, sans feuille.
+  inlineRoot: { paddingBottom: 8 },
+  inlineTableFrame: { ...INLINE_TABLE_FRAME, marginHorizontal: INLINE_TABLE_INSET },
+  inlineTableContent: { marginHorizontal: -(INLINE_TABLE_INSET + 1) },
   // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
   roundingBackdrop: {
     position: "absolute",
@@ -3314,22 +3848,4 @@ const styles = StyleSheet.create({
   maxRadioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#FFFFFF" },
   tablePanel: { marginTop: 12, paddingHorizontal: 0 },
   alert: { marginHorizontal: 16, marginTop: 8, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: tokenColors.danger },
-  timeline: { marginHorizontal: 16, borderRadius: 16, backgroundColor: PANEL, paddingHorizontal: 16, paddingVertical: 8, gap: 4 },
-  timelineBlocks: { flexDirection: "row", alignItems: "flex-end", gap: 3, height: 22 },
-  // MAJ 04/11 §6 bis 1 : bloc continu, courts séparateurs (1 px) contenus dans la barre.
-  timelineContinuous: { gap: 1, borderRadius: 3, overflow: "hidden" },
-  timelineBlock: { minWidth: 4, borderRadius: 3, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  timelineGroup: { flexDirection: "row", alignItems: "flex-end", borderRadius: 3, overflow: "hidden" },
-  timelineBlockInGroup: { borderRadius: 0, minWidth: 2 },
-  timelineLabel: { fontFamily: "Inter_400Regular", fontSize: 10, color: LABEL, opacity: 0.8 },
-  timelineLabelOnDark: { color: "#FFFFFF", opacity: 1 },
-  timelineEllipsis: { fontSize: 10, color: LABEL, paddingHorizontal: 2, alignSelf: "center" },
-  timelineMarks: { flexDirection: "row", justifyContent: "space-between" },
-  timelineMark: { fontFamily: "Inter_400Regular", fontSize: 11, color: LABEL, opacity: 0.6 },
-  // Déroulé (spécification de Hermann du 08/11/2026, A §5) : légende de 18 avec 2 de marge haute, pastille + 6 + nom en Inter Regular
-  // 13, 16 entre deux éléments. [Écart de 14 et nom en 12 — remplacés le 08/11/2026.]
-  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, marginTop: 2 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  legendSwatch: { width: 10, height: 10, borderRadius: 2 },
-  legendText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: LABEL },
 });

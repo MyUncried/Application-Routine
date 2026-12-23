@@ -23,6 +23,7 @@ import { strings } from "@/shared/i18n";
 import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 export type LabelPickerModalProps = {
   /** Étiquette actuellement affectée au brouillon — `null` si aucune. */
@@ -278,9 +279,9 @@ export function LabelPickerModal({ selectedId, onSelect, onClose, onLabelRetired
             testID="label-picker-card"
           >
             {writeError ? (
-              <Text style={styles.errorText} testID="label-picker-write-error">
+              <FadeText style={styles.errorText} testID="label-picker-write-error">
                 {strings.referenceData.writeError}
-              </Text>
+              </FadeText>
             ) : null}
 
             <View ref={tagRowRef} style={styles.tagRow} testID="label-picker-tag-row">
@@ -325,7 +326,7 @@ export function LabelPickerModal({ selectedId, onSelect, onClose, onLabelRetired
                 création, dont le texte est conservé et revient ensuite. « Saisie inline » 4640:6308 : ↑ dans
                 le champ en création ; en modification, Annuler / Enregistrer sous le champ. */}
             {isEntryFormOpen ? (
-              <View style={styles.newEntryContainer} testID={editTarget ? "label-picker-edit-row" : "label-picker-new-row"}>
+              <FadeView style={styles.newEntryContainer} testID={editTarget ? "label-picker-edit-row" : "label-picker-new-row"}>
                 <View style={styles.inlineField}>
                   <TextInput
                     value={editTarget ? editName : newName}
@@ -368,12 +369,12 @@ export function LabelPickerModal({ selectedId, onSelect, onClose, onLabelRetired
                   testID={editTarget ? "label-picker-edit-color-band" : "label-picker-new-color-band"}
                 />
                 {duplicateError ? (
-                  <Text style={styles.errorText} testID={editTarget ? "label-picker-edit-error" : "label-picker-new-error"}>
+                  <FadeText style={styles.errorText} testID={editTarget ? "label-picker-edit-error" : "label-picker-new-error"}>
                     {strings.referenceData.renameDialog.duplicateError}
-                  </Text>
+                  </FadeText>
                 ) : null}
                 {editTarget ? (
-                  <View style={styles.newEntryActionsRow}>
+                  <FadeView style={styles.newEntryActionsRow}>
                     <Pressable
                       onPress={() => {
                         recordKeyboardJournal("Étiquette : Annuler la modification");
@@ -399,9 +400,9 @@ export function LabelPickerModal({ selectedId, onSelect, onClose, onLabelRetired
                     >
                       <Text style={styles.primaryActionLabel}>{strings.referenceData.renameDialog.saveAction}</Text>
                     </Pressable>
-                  </View>
+                  </FadeView>
                 ) : null}
-              </View>
+              </FadeView>
             ) : (
               <Pressable
                 onPress={() => setIsCreating(true)}

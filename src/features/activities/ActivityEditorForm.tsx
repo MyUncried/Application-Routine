@@ -58,6 +58,7 @@ import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Éditeur COMMUN d'un Exercice (CE-T03-04, PRE-3) — partagé par les quatre
@@ -931,7 +932,7 @@ export function ActivityEditorForm({
           // conservé — un texte superposé au champ (nom transparent puis invite), jamais une partie
           // de la valeur : elle n'est ni persistée ni comptée dans l'unicité, et disparaît à la
           // reprise de saisie (l'adaptateur retire `nameHint`) sans effacer le nom.
-          <View
+          <FadeView
             pointerEvents="none"
             style={[
               styles.nameHintOverlay,
@@ -945,7 +946,7 @@ export function ActivityEditorForm({
               <Text style={styles.nameHintMask}>{value.name}</Text>
               <Text style={styles.nameHintLabel}>{` ${nameHint}`}</Text>
             </Text>
-          </View>
+          </FadeView>
         ) : null}
         {/* PRE-4 story 4.3 (FR-02-05, P35 ; AC2) : chaque accès est un bouton icône +
             libellé (`Catégorie`, `Zone corporelle`) quand il n'est pas renseigné ; renseigné,
@@ -1129,7 +1130,7 @@ export function ActivityEditorForm({
         >
           {/* P7 (FR-02-02, AC3) : la Description précède la Carte Paramètres d'exécution. */}
           {showDescription ? (
-          <View
+          <FadeView
             style={styles.section}
             onLayout={(event) => {
               descriptionLayoutRef.current.sectionY = event.nativeEvent.layout.y;
@@ -1179,7 +1180,7 @@ export function ActivityEditorForm({
                 <Text style={styles.descriptionSendSymbol}>↑</Text>
               </Pressable>
             ) : null}
-          </View>
+          </FadeView>
           ) : null}
 
           {isMovement ? (
@@ -1310,9 +1311,9 @@ export function ActivityEditorForm({
       {hideFinish ? null : (
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID={finishSlotTestID}>
         {errorMessage ? (
-          <Text style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
+          <FadeText style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
             {errorMessage}
-          </Text>
+          </FadeText>
         ) : null}
         <PrimaryActionButton label={finishLabel} onPress={onFinish} disabled={finishDisabled} testID={finishActionTestID} />
       </PrimaryActionZone>
@@ -1382,7 +1383,7 @@ export function ActivityEditorForm({
         // PRE-7 (R-5, v7 §6 R03-R04 ; `9882:19049`) : panneau superposé sous le nom, clavier visible,
         // dans un hôte qui couvre l'Éditeur (un toucher hors des limites du parent n'atteint pas ses
         // enfants sur Android) ; l'hôte laisse passer les touchers hors du panneau.
-        <View pointerEvents="box-none" style={[styles.levelPanelHost, isMovement ? styles.movementOverlayHost : null]} testID="exercise-name-assist-host">
+        <FadeView pointerEvents="box-none" style={[styles.levelPanelHost, isMovement ? styles.movementOverlayHost : null]} testID="exercise-name-assist-host">
           <View
             ref={nameAssistRef}
             onLayout={() => nameAssistRef.current?.measureInWindow((_x, y) => setNameAssistTop(y))}
@@ -1399,7 +1400,7 @@ export function ActivityEditorForm({
           >
             {nameAssist}
           </View>
-        </View>
+        </FadeView>
       ) : null}
 
       {levelMenu && Platform.OS !== "ios" ? (

@@ -22,6 +22,9 @@ export default function ProgramAttachRoute() {
   if (request === null) return null;
   return (
     <>
+      {/* Recette du 14/12/2026 (capture de Hermann, 02:23) : le détent posé dans les options de route (`titleCappedSheetOptions`) n'était
+          pas appliqué — feuille sur toute la hauteur, sous la barre d'état. Retour au détent posé par l'écran, comme toutes les feuilles
+          de l'app. [Détent dans les options de route (constats e, f du même jour) — remplacé.] */}
       <Stack.Screen options={{ sheetAllowedDetents: [detent] }} />
       <ProgramAttachSheet
         service={service}

@@ -15,10 +15,15 @@ export const SESSION_CAMERA_IN_BUILD = true;
 
 export const SESSION_PHOTO_QUALITY = 0.6;
 
-/** Ouvre l'appareil photo natif ; renvoie l'adresse locale (temporaire) de la photo prise, ou `null` (refus, annulation). */
+/**
+ * Ouvre l'appareil photo natif ; renvoie l'adresse locale (temporaire) de la photo prise, ou `null` (refus, annulation).
+ * Recette iPhone du 30/11/2026 (d578-photo v2, Hermann : « Il faut Lancer la photo en mode Selfie ») : caméra avant à l'ouverture
+ * (`cameraType: front`, expo-image-picker SDK 57) ; l'utilisateur peut toujours basculer dans l'appareil photo natif.
+ * Autorisation : demandée par `requestCameraPermissionsAsync` au premier toucher (iOS ne la redemande plus ensuite).
+ */
 export async function takeSessionPhoto(): Promise<string | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) return null;
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: "images", quality: SESSION_PHOTO_QUALITY });
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: "images", quality: SESSION_PHOTO_QUALITY, cameraType: ImagePicker.CameraType.front });
   return result.canceled ? null : (result.assets[0]?.uri ?? null);
 }

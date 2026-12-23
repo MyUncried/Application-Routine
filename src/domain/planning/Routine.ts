@@ -1,3 +1,5 @@
+import type { ProgramMilestone } from "@/domain/programs/programMilestones";
+
 /**
  * Planification — modèle de domaine de la Routine (créneau + liste ordonnée de contenus).
  *
@@ -15,8 +17,6 @@
  * Dates : date civile locale `AAAA-MM-JJ`, heure locale `HH:MM` ; aucune conversion de fuseau.
  */
 
-import { canonicalSessionNameKey } from "@/domain/sessions/validation";
-
 /** Date civile locale, `AAAA-MM-JJ`. */
 export type LocalDate = string;
 /** Heure locale, `HH:MM` (24 h). */
@@ -31,19 +31,33 @@ export const WEEK_MULTIPLIER_MIN = 1;
 export const WEEK_MULTIPLIER_MAX = 12;
 
 /**
- * D-524 (18/11/2026) : délais proposés du rappel (15 min, 30 min, 1 h), après « Sans » ; « Autre » : délai personnalisé.
- * [RM-054a : 5 min, 15 min, 30 min, 1 h — « 5 min » retirée.]
+ * Recette du 14/12/2026 (Hermann, KO « Rappel ») : « Ajouter 4h et 24h. Retirer Autre (et la modale associée) » — délais proposés
+ * après « Sans » : 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h ; plus de délai personnalisé dans la planification. Un délai enregistré
+ * hors de cette liste (ancien « Autre ») reste valide et s'affiche tel quel.
+ * [D-697 (Hermann, 13/12/2026) : « une roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… » — délais 5, 15, 30, 60, 120 et
+ * « Autre… » (roulette heures / minutes, D-524) — remplacé.]
+ * [D-524 (18/11/2026) : délais proposés 15 min, 30 min, 1 h (rangée Sans / 15′ / 30′ / 1h / Autre) — remplacé.]
+ * [RM-054a : 5 min, 15 min, 30 min, 1 h — « 5 min » retirée par D-524 — remplacé.]
  */
-export const REMINDER_PRESETS = [15, 30, 60] as const;
-/** D-243 : délai maximal du rappel personnalisé, 24 h. */
+export const REMINDER_PRESETS = [5, 15, 30, 60, 120, 240, 1440] as const;
+/** D-243 : délai maximal du rappel, 24 h. */
 export const REMINDER_MAX_MINUTES = 24 * 60;
 
 /**
  * D-331 : borne de fin — `UNTIL` (« jusqu'au », une date incluse) ou `FOR` (« pendant », un nombre d'unités de
  * l'unité de récurrence, comptées depuis la semaine d'ancrage). La conversion entre les deux formes à la bascule
  * reste ouverte (point ouvert 4) : aucune conversion n'est faite.
+ * Recette du 14/12/2026 (Hermann, KO « Fin ») : « Pendant doit proposer l'unité jours aussi » — `unit` : unité du « pendant »
+ * (jours ou semaines), quelle que soit l'unité de la répétition ; absente : l'unité de la répétition (routines antérieures, migration
+ * 058 ; enregistrée seulement quand elle diffère). Unité effective : `forEndUnit`. Semaines : comptées depuis la semaine d'ancrage ;
+ * jours : depuis « Début le » compris (`endDateForCount`). [« pendant » toujours compté dans l'unité de la répétition — remplacé.]
  */
-export type RoutineEnd = { readonly kind: "UNTIL"; readonly date: LocalDate } | { readonly kind: "FOR"; readonly count: number };
+export type RoutineEnd =
+  | { readonly kind: "UNTIL"; readonly date: LocalDate }
+  | { readonly kind: "FOR"; readonly count: number; readonly unit?: RoutineEndUnit };
+
+/** Unité de « pendant N » — Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : jours, semaines ou mois. [Jours ou semaines (KO « Fin », 14/12/2026) — remplacé.] */
+export type RoutineEndUnit = "DAY" | "WEEK" | "MONTH";
 
 export type RoutineRepetition =
   | {
@@ -72,8 +86,56 @@ export type RoutineRepetition =
  * unité Jour, N jours depuis « Début le » compris. [Hypothèse technique, 19/11/2026 : décompte des jours depuis « Début
  * le » inclus, par analogie avec les semaines comptées depuis la semaine d'ancrage.]
  */
-export function endDateForCount(unit: RoutineRepetition["unit"], startDate: LocalDate, count: number): LocalDate {
-  return unit === "DAY" ? addDays(startDate, count - 1) : addDays(mondayOf(startDate), count * 7 - 1);
+/**
+ * Fin de « pendant N » : jours depuis « Début le » compris ; semaines de 7 jours depuis « Début le » (Hermann, 18/12/2026 : « Pas de
+ * semaines civiles » ; [semaines civiles comptées depuis la semaine d'ancrage, D-331 — remplacé ; routines enregistrées reprises par la
+ * migration 069]) ; mois comptés depuis « Début le » (Hermann, 19/12/2026 ; [mois civils — remplacé, routines reprises par la
+ * migration 071]).
+ */
+export function endDateForCount(unit: RoutineEndUnit, startDate: LocalDate, count: number): LocalDate {
+  if (unit === "MONTH") return monthsEnd(startDate, count);
+  return unit === "DAY" ? addDays(startDate, count - 1) : addDays(startDate, count * 7 - 1);
+}
+
+/**
+ * Hermann, 19/12/2026 : « un mois se compte à partir de la date de début (19/12 + 1 mois → 18/01), jamais jusqu'à la fin du mois
+ * calendaire » — même quantième N mois plus tard moins un jour ; quantième absent du mois d'arrivée : dernier jour de ce mois (même
+ * règle que la durée du programme, D-543 : 31 janvier + 1 mois → 28 février). [Unité Mois (recette du 14/12/2026) : N mois civils
+ * depuis celui de « Début le », jusqu'au dernier jour du N-ième, interprétation de Claude — remplacé.]
+ */
+export function monthsEnd(startDate: LocalDate, count: number): LocalDate {
+  const [year, month, day] = startDate.split("-").map(Number) as [number, number, number];
+  const index = year * 12 + (month - 1) + count;
+  const endYear = Math.floor(index / 12);
+  const endMonth = (index % 12) + 1;
+  const last = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+  const target = `${String(endYear).padStart(4, "0")}-${String(endMonth).padStart(2, "0")}-`;
+  return day > last ? (`${target}${String(last).padStart(2, "0")}` as LocalDate) : addDays(`${target}${String(day).padStart(2, "0")}` as LocalDate, -1);
+}
+
+/** Ancienne fin de « pendant N mois » (mois civils, avant le 19/12/2026) : lue seulement par la migration 071. */
+export function lastDayOfMonthAfter(startDate: LocalDate, count: number): LocalDate {
+  const [year, month] = startDate.split("-").map(Number) as [number, number];
+  const index = year * 12 + (month - 1) + count - 1;
+  const endYear = Math.floor(index / 12);
+  const endMonth = (index % 12) + 1;
+  const lastDay = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+  return `${String(endYear).padStart(4, "0")}-${String(endMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` as LocalDate;
+}
+
+/** Plus petit nombre de mois, comptés depuis « Début le », qui couvre jusqu'à `endDate` incluse (unité Mois du « pendant »). */
+export function monthsCovered(startDate: LocalDate, endDate: LocalDate): number {
+  let count = 1;
+  while (count < 1200 && monthsEnd(startDate, count) < endDate) count += 1;
+  return count;
+}
+
+/**
+ * Recette du 14/12/2026 (KO « Fin ») : unité effective du « pendant » — celle choisie (`end.unit`), sinon celle de la répétition.
+ * Borne « jusqu'au » : l'unité de la répétition (sans effet).
+ */
+export function forEndUnit(repetition: Pick<RoutineRepetition, "unit" | "end">): RoutineEndUnit {
+  return repetition.end.kind === "FOR" ? (repetition.end.unit ?? repetition.unit) : repetition.unit;
 }
 
 /**
@@ -104,8 +166,9 @@ export type RoutineEntry = {
 export type Routine = {
   readonly id: string;
   /**
-   * D-563 nom (Hermann, 23/11/2026) : unique parmi les routines actives (`routineNameKey`) ; une routine terminée garde son nom
-   * et n'entre pas dans le contrôle (`PlanningService.routineNameProposal`). [D-553 : « non unique » — remplacé pour les actives.]
+   * D-695 (Hermann, 13/12/2026) : « Noms des routines : aucun suffixe ni index. Deux routines de même nom se distinguent par leur
+   * programme. » — nom non unique. [D-563 nom (23/11/2026) : unique parmi les routines actives (`routineNameKey`), premier nom
+   * libre « Tabata (2) » (`firstFreeRoutineName`) — remplacé.]
    * D-553 (21/11/2026) : nom de la Routine — généré par défaut (`nameGenerated`), ou personnalisé.
    * Nom généré : celui de la Séance, ou les noms des Séances dans l'ordre reliés par « + » (`generatedRoutineName`), enregistré
    * à chaque écriture ; l'affichage le recalcule depuis la composition (`routineDisplayName`).
@@ -147,9 +210,87 @@ export type Routine = {
    * (rattachement facultatif). La fenêtre du programme borne les dates de la routine (ch04, « Le Programme »).
    */
   readonly programId?: string | null;
+  /**
+   * D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : échéance du programme qui porte le début ou la fin de la routine.
+   * Absente ou `null` : « À une date ». La référence fait foi ; `startDate` et la borne « jusqu'au » en sont la date calculée,
+   * recalculée quand l'échéance bouge (`resolveRoutineMilestones`). Seulement pour une routine rattachée ; fin : routine répétée.
+   */
+  readonly startMilestone?: ProgramMilestone | null;
+  readonly endMilestone?: ProgramMilestone | null;
+  /**
+   * Lot 1 des programmes (11/12/2026 ; plan directeur PR #475, T2) : jours de repos du programme rattaché, déjà classés par la
+   * version du calendrier de chaque jour (T1), par mode. Rempli au seul chargement des routines (`SqliteRoutineRepository`), jamais
+   * enregistré. Absent : aucun repos (routine sans programme, ou programme sans repos) — occurrences inchangées.
+   */
+  readonly programRestDays?: ProgramRestDays;
+  /**
+   * D-711 (Hermann, 20/12/2026) : « Semaines allégées » d'une routine d'un programme en cycles — réglage daté, « modifiable à tout
+   * moment pour les semaines à venir » : chaque changement vaut à partir de sa date (`from`). Absent ou vide : hors programme en cycles.
+   */
+  readonly deload?: readonly DeloadChange[];
+  /**
+   * D-711 : jours des phases allégées du programme rattaché. Rempli au seul chargement des routines (`SqliteRoutineRepository`), jamais
+   * enregistré, comme `programRestDays`. Absent : aucun jour allégé.
+   */
+  readonly programDeloadDays?: readonly LocalDate[];
+  /**
+   * D-713 (Hermann, 21/12/2026) : planification datée de la routine par ses paliers — « les créneaux à venir suivent la planification
+   * du palier en vigueur à leur date ». Chaque tranche vaut à partir de `from` ; un champ absent reprend la planification de la routine
+   * (Réf.). Avant la première tranche : planification de la routine. Remplie au seul chargement (`routine_level_schedules`, écrite par
+   * les paliers), jamais enregistrée avec la routine. Absente ou vide : créneaux inchangés.
+   */
+  readonly levelSchedule?: readonly LevelScheduleSegment[];
   readonly createdAt: string;
   readonly updatedAt: string;
 };
+
+/**
+ * D-711 : réglage « Semaines allégées » — séries réduites de 30, 40, 50 (par défaut) ou 60 %, ou Pause (aucun créneau pendant les
+ * phases allégées).
+ */
+export type DeloadMode = 30 | 40 | 50 | 60 | "PAUSE";
+export const DELOAD_MODES: readonly DeloadMode[] = [30, 40, 50, 60, "PAUSE"];
+export const DEFAULT_DELOAD_MODE: DeloadMode = 50;
+export type DeloadChange = { readonly from: LocalDate; readonly mode: DeloadMode };
+
+/** D-713 : tranche de la planification datée ; champ absent = planification de la routine (Réf.). */
+export type LevelScheduleSegment = {
+  readonly from: LocalDate;
+  readonly unit?: "DAY" | "WEEK";
+  readonly every?: number;
+  readonly weekdays?: readonly Weekday[];
+};
+
+/** D-711 : réglage en vigueur un jour donné (le premier réglage avant sa date) ; `null` : aucun. */
+export function deloadModeOn(changes: readonly DeloadChange[] | undefined, date: LocalDate): DeloadMode | null {
+  if (changes === undefined || changes.length === 0) return null;
+  const sorted = [...changes].sort((a, b) => a.from.localeCompare(b.from));
+  let mode = sorted[0]!.mode;
+  for (const change of sorted) if (change.from <= date) mode = change.mode;
+  return mode;
+}
+
+/** D-711 : réglage à partir de `from` (les jours passés gardent le leur) ; un réglage déjà daté du même jour est remplacé. */
+export function withDeloadMode(changes: readonly DeloadChange[] | undefined, mode: DeloadMode, from: LocalDate): DeloadChange[] {
+  const kept = (changes ?? []).filter((change) => change.from < from);
+  if (deloadModeOn(kept, from) === mode && kept.length > 0) return kept;
+  return [...kept, { from, mode }];
+}
+
+/** D-711 : jour d'une phase allégée où la routine réduit ses séries (pourcentage), `null` sinon (hors phase allégée, ou Pause). */
+export function deloadPercentOn(routine: Pick<Routine, "deload" | "programDeloadDays">, date: LocalDate): 30 | 40 | 50 | 60 | null {
+  if (routine.programDeloadDays === undefined || !routine.programDeloadDays.includes(date)) return null;
+  const mode = deloadModeOn(routine.deload, date);
+  return mode === null || mode === "PAUSE" ? null : mode;
+}
+
+/** D-711 : jour d'une phase allégée où la routine est en pause (aucun créneau). */
+export function deloadPausedOn(routine: Pick<Routine, "deload" | "programDeloadDays">, date: LocalDate): boolean {
+  return routine.programDeloadDays !== undefined && routine.programDeloadDays.includes(date) && deloadModeOn(routine.deload, date) === "PAUSE";
+}
+
+/** Jours de repos d'un programme, par mode (D-633 ; D-674). */
+export type ProgramRestDays = { readonly integrated: readonly LocalDate[]; readonly inserted: readonly LocalDate[] };
 
 /**
  * Séance d'une occurrence enregistrée (D-536, point 4) : séance de la routine (`ROUTINE`, désactivable, jamais retirée)
@@ -197,6 +338,12 @@ export type OccurrenceOverride = {
    * la répétition.
    */
   readonly added?: boolean;
+  /**
+   * D-674 B2 et B3 (Hermann, 11/12/2026) : date ou heure changée à la main (Agenda), retour aux valeurs prévues compris, ou première
+   * séance d'une routine créée avec un programme. La séance reste à sa date, même un jour de repos, y compris si le repos est ajouté
+   * ensuite. `date` nul avec la marque : la date d'origine (`key`), jamais décalée. Absent : pas de marque (forme antérieure).
+   */
+  readonly manualDateTime?: boolean;
 };
 
 /** Brouillon du formulaire de planification (CE-UI-05) : la Routine sans identité ni horodatage. */
@@ -223,29 +370,12 @@ export function routineDisplayName(routine: Pick<Routine, "name" | "nameGenerate
   return generated !== "" ? generated : routine.name;
 }
 
-/**
- * D-563 nom (Hermann, 23/11/2026) : clé de comparaison des noms de routine — sans distinguer majuscules, minuscules, accents ni
- * espaces de bord ; même clé que l'unicité des noms de Séance (`canonicalSessionNameKey`, RM-261). Le nom enregistré garde sa
- * casse et ses accents.
+/*
+ * [D-563 nom (Hermann, 23/11/2026) : clé de comparaison des noms de routine (`routineNameKey`, sans casse, accents ni espaces de
+ * bord) et premier nom libre « Tabata (2) », « Tabata (3) »… (`firstFreeRoutineName`) — remplacé par D-695 (Hermann, 13/12/2026) :
+ * « Noms des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées. » ; fonctions retirées, sans
+ * autre usage.]
  */
-export function routineNameKey(name: string): string {
-  return canonicalSessionNameKey(name);
-}
-
-/**
- * D-563 nom (Hermann, 23/11/2026) : premier nom libre parmi `takenNames` (noms des routines actives) — le nom lui-même s'il est
- * libre, sinon « Tabata (2) », puis « Tabata (3) »… Comparaison par `routineNameKey`. Le nom de départ est gardé tel quel (aucun
- * suffixe existant n'est retiré : aucune règle ne le prévoit).
- */
-export function firstFreeRoutineName(name: string, takenNames: Iterable<string>): string {
-  const base = name.trim();
-  const taken = new Set(Array.from(takenNames, routineNameKey));
-  if (!taken.has(routineNameKey(base))) return base;
-  for (let rank = 2; ; rank += 1) {
-    const candidate = `${base} (${rank})`;
-    if (!taken.has(routineNameKey(candidate))) return candidate;
-  }
-}
 
 export type RoutineValidationIssue =
   | "NO_CONTENT"
@@ -302,7 +432,11 @@ export function validateRoutineDraft(draft: RoutineDraft): readonly RoutineValid
     if (repetition.end.kind === "UNTIL") {
       if (!isLocalDate(repetition.end.date)) issues.push("INVALID_END");
       else if (isLocalDate(draft.startDate) && repetition.end.date < draft.startDate) issues.push("END_BEFORE_START");
-    } else if (!Number.isInteger(repetition.end.count) || repetition.end.count < 1) {
+    } else if (
+      !Number.isInteger(repetition.end.count) ||
+      repetition.end.count < 1 ||
+      (repetition.end.unit !== undefined && repetition.end.unit !== "WEEK" && repetition.end.unit !== "DAY" && repetition.end.unit !== "MONTH")
+    ) {
       issues.push("INVALID_END");
     }
   }
@@ -357,3 +491,4 @@ export function occurrenceInstant(date: LocalDate, time: LocalTime): Date {
   const [hours, minutes] = time.split(":").map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
 }
+

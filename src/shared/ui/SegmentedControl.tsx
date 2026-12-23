@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Pressable,
@@ -14,6 +14,9 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, dimensions, fixedRadii, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { FadeView } from "@/shared/ui/Fade";
 
 export type SegmentedControlOption<T extends string> = {
   readonly value: T;
@@ -111,6 +114,19 @@ const INLINE_RADIUS = 8;
 /** Option : hauteur 26, rayon 5 ; écart libellé–chevron 4. */
 const INLINE_OPTION_HEIGHT = dimensions.parametersSheet.fieldHeight;
 const INLINE_OPTION_RADIUS = 5;
+/**
+ * Hermann, 03/12/2026 (affichage) : « La hauteur des lignes et des contrôles des paramètres d'exécution des mouvements doit être
+ * identique à celle des paramètres globaux » — variante `inline` compacte fournie par l'hôte (mouvement déployé d'un format en
+ * place) : hauteur du cadre et des options. Sans fournisseur : géométrie inchangée.
+ */
+export const InlineSegmentedSizeContext = createContext<{ readonly height: number; readonly optionHeight: number; readonly padding?: number } | null>(null);
+/**
+ * D-646 (ex-D-629, Hermann, 03/12/2026) : variante de couleur portée par la teinte du format, fournie par l'hôte (format déplié et
+ * exercice libre déplié de la Composition) — options et champs de valeur sans liseré ; option inactive et champ sur `light` ; option
+ * sélectionnée sur `tint`, texte bleu KODJO semi-gras ; chevron d'une option sélectionnée en `dark`. Sans fournisseur : rendu inchangé.
+ */
+export type InlineFormatTint = { readonly light: string; readonly tint: string; readonly dark: string };
+export const InlineFormatTintContext = createContext<InlineFormatTint | null>(null);
 const INLINE_CONTENT_GAP = 4;
 /** Libellés Inter 12/16 (regular non sélectionné, Semi Bold sélectionné) ; 10 en police réduite (Enchainement, FR-17). */
 // Recette iPhone du 28/11/2026, Hermann : textes à 13 (`type.parametersText`), police réduite comprise. [12 et 10 — remplacé.]
@@ -251,6 +267,12 @@ export function SegmentedControl<T extends string>({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   // `inline` : largeur connue d'avance (options de largeur fixe, propre à
   // l'option si elle en donne une, RC-6), sans mesure.
+  const inlineSize = useContext(InlineSegmentedSizeContext);
+  // D-646 : teinte du format, variante `inline` seulement (les autres variantes restent inchangées).
+  const providedTint = useContext(InlineFormatTintContext);
+  const formatTint = inline ? providedTint : null;
+  // Hermann, 03/12/2026 : options calées sur le bord droit — la largeur suit la marge effective (0 en place) [INLINE_PADDING seul].
+  const inlineFramePadding = inlineSize?.padding ?? INLINE_PADDING;
   const inlineWidths = options.map((option) => option.width ?? optionWidth);
   const inlineOffsets = inlineWidths.map((_, index) =>
     inlineWidths.slice(0, index).reduce((sum, width) => sum + width + INLINE_GAP, 0),
@@ -258,8 +280,8 @@ export function SegmentedControl<T extends string>({
   const inlineUniform = inlineWidths.every((width) => width === optionWidth);
   const inlineWidth =
     options.length > 0
-      ? inlineWidths.reduce((sum, width) => sum + width, 0) + INLINE_GAP * (options.length - 1) + INLINE_PADDING * 2
-      : INLINE_PADDING * 2;
+      ? inlineWidths.reduce((sum, width) => sum + width, 0) + INLINE_GAP * (options.length - 1) + inlineFramePadding * 2
+      : inlineFramePadding * 2;
   const containerWidth = inline ? inlineWidth : containerSize.width;
   const foundIndex = value === null ? -1 : options.findIndex((option) => option.value === value);
   // Standard : comportement historique conservé (valeur inconnue → premier segment).
@@ -272,7 +294,8 @@ export function SegmentedControl<T extends string>({
   const selectedFlagged =
     inline && foundIndex >= 0 && Boolean(options[foundIndex]?.invalid || options[foundIndex]?.toVerify);
   const showIndicator = value !== null && (parameters || inline ? foundIndex >= 0 : true) && !selectedOwnSurface && !selectedFlagged;
-  const inlineHeight = height ?? INLINE_HEIGHT;
+  const inlineOptionHeight = inlineSize?.optionHeight ?? INLINE_OPTION_HEIGHT;
+  const inlineHeight = height ?? inlineSize?.height ?? INLINE_HEIGHT;
   const selectedIndex = Math.max(0, foundIndex);
   // `useState` (jamais `useRef(...).current`) : l'instance `Animated.Value`
   // reste stable entre rendus, mais n'est jamais lue via un ref pendant le
@@ -291,7 +314,7 @@ export function SegmentedControl<T extends string>({
     }
     const animation = Animated.timing(indicatorPosition, {
       toValue: selectedIndex,
-      duration: 220,
+      duration: MOTION_MOVE_MS, // Règle générale des mouvements (06/12/2026). [Avant : 220 — remplacé.]
       useNativeDriver: false,
     });
     animation.start();
@@ -304,13 +327,13 @@ export function SegmentedControl<T extends string>({
     setContainerSize({ width, height });
   }
 
-  const padding = inline ? INLINE_PADDING : dimensions.segmentedControl.padding;
+  const padding = inline ? (inlineSize?.padding ?? INLINE_PADDING) : dimensions.segmentedControl.padding;
   const gap = inline ? INLINE_GAP : dimensions.segmentedControl.gap;
   const borderWidth = parameters ? PARAMETERS_BORDER_WIDTH : CONTAINER_BORDER_WIDTH;
   // Variante « Paramètres » : les cadres absolus suivent la hauteur RÉELLE du
   // conteneur (texte agrandi), au lieu de la hauteur fixe standard.
   const segmentHeight = inline
-    ? INLINE_OPTION_HEIGHT
+    ? inlineOptionHeight
     : parameters
       ? Math.max(0, containerSize.height - borderWidth * 2 - padding * 2)
       : dimensions.segmentedControl.segmentHeight;
@@ -323,7 +346,7 @@ export function SegmentedControl<T extends string>({
   // basse), marges haute et basse désormais rigoureusement égales.
   // RC-15 : cadre plus haut que 32 (34) — options de 26 centrées dans la hauteur intérieure.
   const indicatorTop = inline
-    ? padding + (inlineHeight - padding * 2 - INLINE_OPTION_HEIGHT) / 2
+    ? padding + (inlineHeight - padding * 2 - inlineOptionHeight) / 2
     : parameters
       ? padding
       : (dimensions.segmentedControl.height -
@@ -372,6 +395,7 @@ export function SegmentedControl<T extends string>({
                 styles.tile,
                 parameters ? styles.tileParameters : null,
                 inline ? styles.tileInline : null,
+                formatTint !== null ? { backgroundColor: formatTint.light } : null,
                 { left: padding + offsetAt(index), top: indicatorTop, width: widthAt(index), height: segmentHeight },
               ]}
             />
@@ -387,6 +411,7 @@ export function SegmentedControl<T extends string>({
         style={[
           styles.indicator,
           inline ? styles.indicatorInline : null,
+          formatTint !== null ? { backgroundColor: formatTint.tint } : null,
           {
             left: padding,
             top: indicatorTop,
@@ -415,7 +440,7 @@ export function SegmentedControl<T extends string>({
       .join(", ");
     return (
       <View
-        style={[styles.inlineContainer, { width: inlineWidth, height: inlineHeight }, readOnly ? styles.inlineReadOnly : null]}
+        style={[styles.inlineContainer, { width: inlineWidth, height: inlineHeight, padding }, readOnly ? styles.inlineReadOnly : null]}
         // Lecture seule (FR-20) : un seul élément accessible, de rôle texte,
         // qui annonce le libellé et la valeur, sans action.
         accessible={readOnly ? true : undefined}
@@ -441,7 +466,7 @@ export function SegmentedControl<T extends string>({
                   : selected
                     ? option.ownSurface || flag !== null
                       ? colors.primary
-                      : colors.background
+                      : (formatTint?.dark ?? colors.background)
                     : INLINE_UNSELECTED_LABEL_COLOR
               }
               testID={testID ? `${testID}-${option.value}-chevron-icon` : undefined}
@@ -449,9 +474,9 @@ export function SegmentedControl<T extends string>({
           ) : null;
           const chevronInteractive = Boolean(option.chevron && onChevronPress && !readOnly && !option.disabled);
           return (
-            <View key={option.value} style={[styles.inlineOption, { width: option.width ?? optionWidth }]}>
+            <View key={option.value} style={[styles.inlineOption, { width: option.width ?? optionWidth, height: inlineOptionHeight }]}>
               {flag !== null && !option.ownSurface ? (
-                <View
+                <FadeView
                   pointerEvents="none"
                   style={[styles.inlineFlagSurface, flag === "invalid" ? styles.inlineInvalidSurface : styles.inlineToVerifySurface]}
                   testID={testID ? `${testID}-${option.value}-${flag === "invalid" ? "invalid" : "to-verify"}-surface` : undefined}
@@ -483,6 +508,7 @@ export function SegmentedControl<T extends string>({
                         styles.inlineLabel,
                         compact || option.compact ? styles.inlineLabelCompact : null,
                         selected ? styles.inlineLabelSelected : null,
+                        selected && formatTint !== null ? styles.inlineLabelTinted : null,
                         flag !== null ? styles.inlineLabelFlagged : null,
                         option.disabled ? styles.labelDisabled : null,
                       ]}
@@ -516,13 +542,13 @@ export function SegmentedControl<T extends string>({
                 )}
               </View>
               {flag === "invalid" && option.invalidWithoutFrame !== true ? (
-                <View
+                <FadeView
                   pointerEvents="none"
                   style={styles.inlineInvalidFrame}
                   testID={testID ? `${testID}-${option.value}-invalid-frame` : undefined}
                 />
               ) : flag === "toVerify" ? (
-                <View
+                <FadeView
                   pointerEvents="none"
                   style={[styles.inlineInvalidFrame, styles.inlineToVerifyFrame]}
                   testID={testID ? `${testID}-${option.value}-to-verify-frame` : undefined}
@@ -735,10 +761,10 @@ const styles = StyleSheet.create({
     borderRadius: INLINE_OPTION_RADIUS,
   },
   inlineInvalidSurface: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   inlineToVerifySurface: {
-    backgroundColor: toVerifyColors.surface,
+    backgroundColor: valueFieldColors.toVerify,
   },
   inlineContent: {
     flexDirection: "row",
@@ -761,6 +787,10 @@ const styles = StyleSheet.create({
     fontFamily: type.segmentedLabel.fontFamily,
     fontWeight: type.segmentedLabel.fontWeight,
     color: colors.background,
+  },
+  // D-646 : option sélectionnée sur la teinte du format — texte bleu KODJO (semi-gras de `inlineLabelSelected`).
+  inlineLabelTinted: {
+    color: colors.primary,
   },
   // Contre-recette n° 3 : sur le fond clair d'une option signalée, texte primaire (comme `ownSurface`).
   inlineLabelFlagged: {
@@ -787,6 +817,18 @@ export const inlineSelectedCompactLabelStyle = [styles.inlineLabel, styles.inlin
  */
 export const inlineSelectedLabelStyle = [styles.inlineLabel, styles.inlineLabelSelected];
 export const inlineChevronFrameStyle = styles.inlineChevron;
+/**
+ * D-646 : libellé d'une option `inline` sélectionnée repris par un `selectedContent` — blanc sur le violet de sélection, bleu KODJO
+ * sur la teinte du format (`InlineFormatTintContext`).
+ */
+export function useInlineSelectedLabelStyle(): StyleProp<TextStyle> {
+  const formatTint = useContext(InlineFormatTintContext);
+  return formatTint === null ? inlineSelectedLabelStyle : [styles.inlineLabel, styles.inlineLabelSelected, styles.inlineLabelTinted];
+}
+/** D-646 : chevron d'une option `inline` sélectionnée repris par un `selectedContent` — blanc, ou `dark` de la teinte du format. */
+export function useInlineSelectedChevronColor(): string {
+  return useContext(InlineFormatTintContext)?.dark ?? colors.background;
+}
 /** Recette iPhone du 26/11/2026 (soir) : libellé d'une option `inline` NON sélectionnée, repris par un `idleContent`. */
 export const inlineLabelStyle = styles.inlineLabel;
 /** Hauteur d'une option `inline` (RC-6, même usage). */

@@ -9,6 +9,7 @@ import { FloatingCreateFace, type FloatingCreateAnchor } from "@/shared/ui/Float
 import { FLOATING_BUTTON_SIZE, FLOATING_EDGE_INSET } from "@/shared/ui/floatingCreatePosition";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, type } from "@/shared/ui/tokens";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-9 (B.2, COMP §5) — menu Créer de la Composition, rendu de Figma `10705:20223` (« Composition
@@ -79,7 +80,7 @@ const SCRIM = "rgba(31, 33, 41, 0.42)";
  */
 export const CREATE_MENU_LAYER = 10;
 /** Recette du 29/10 (f) : apparition progressive lente du voile et du menu. */
-export const CREATE_MENU_FADE_IN_MS = 600;
+export const CREATE_MENU_FADE_IN_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 600 — remplacé.]
 const menuEntering = FadeIn.duration(CREATE_MENU_FADE_IN_MS).reduceMotion(ReduceMotion.System);
 
 const ROW_HEIGHT = 32;

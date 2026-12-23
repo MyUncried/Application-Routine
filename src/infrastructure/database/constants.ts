@@ -224,7 +224,122 @@ export const DATABASE_NAME = "kodjo.db";
  * **Photo de fin de séance (version 45, `migration045`)** : colonne additive `execution_feedback.photo_path` (décision de Hermann du
  * 27/11/2026). 001..044 inchangées.
  */
-export const DATABASE_VERSION = 45;
+/**
+ * **Format objet (version 46, `migration046`)** : table `formats` (Format conteneur, identifiant stable), `activities.format_id`,
+ * `tours.recovery_seconds` et journal `format_migration_issues` ; séances transformées par une copie figée des règles D-618 à D-626,
+ * séances non migrables laissées intactes et listées ; copie contrôlée du fichier de base avant la migration (`backupDatabase`).
+ * 001..045 inchangées.
+ */
+/**
+ * **Format d'un modèle dans un circuit (version 47, `migration047`)** : colonne additive `tours.parent_tour_id` — carte d'un format sans
+ * format d'exécution propre (Tabata, Superset, Renforcement…) posée dans un circuit groupé (D-631, 04/12/2026). 001..046 inchangées.
+ */
+/**
+ * **Récupération entre les blocs (version 48, `migration048`)** : colonne additive `block_recovery_seconds` (`0..5999` s, `NULL` =
+ * aucune) sur `tours` et `formats` — valeur propre à chaque format, jouée une fois après le bloc entier (décision de Hermann du
+ * 07/12/2026, « C'est une récupération entre les blocs »). Aucune reprise de données. 001..047 inchangées.
+ */
+/**
+ * **Distance (version 49, `migration049`)** : mode d'exécution `DISTANCE` admis par `activities` (table reconstruite, lignes
+ * recopiées à l'identique), table singleton `distance_preferences` (unités de distance du Profil, ligne absente = à initialiser) et
+ * `guidance_preferences.announce_distance_approach_enabled` (activée par défaut) — lot 1 Distance / GPS, D-656, RM-284, RM-285, RM-290.
+ * Copie contrôlée du fichier avant la migration. 001..048 inchangées.
+ */
+/**
+ * **Programmes, lot 1 (version 50, `migration050`, 11/12/2026)** : `programs.end_fixed` (D-673), table `program_calendar_versions`
+ * (calendrier versionné, T1), `routine_occurrences.manual_date_time` (D-674 B2). Arbitrage M-1 du 11/12/2026 : après la chaîne
+ * 046 à 049 des Formats, inchangée ; 001..049 inchangées.
+ */
+/**
+ * **Programmes, lot 2b (version 51, `migration051`, 12/12/2026)** : table `routine_collision_acceptances` (« Garder les deux »,
+ * B16). 001..050 inchangées.
+ */
+/**
+ * **Programmes, lot 4 (version 52, `migration052`, 12/12/2026)** : colonne `programs.plan_view` (vue du plan mémorisée, D-672).
+ * 001..051 inchangées.
+ */
+/**
+ * **Programmes, structure (version 53, `migration053`, 12/12/2026)** : date du premier repos F dans le réglage de chaque version
+ * (D-690), valeur par défaut pour les programmes existants. 001..052 inchangées.
+ */
+/**
+ * **Programmes, phase unique (version 54, `migration054`, 12/12/2026)** : une phase sans nom dans le réglage de chaque version qui
+ * n'en a pas (P-6, « Un programme a toujours au moins une phase »). 001..053 inchangées.
+ */
+/**
+ * **Programmes, rythme des repos (version 55, `migration055`, 12/12/2026)** : rythme et N périodes dans le repos de chaque version ;
+ * repos existants en personnalisé (RP-7). 001..054 inchangées.
+ */
+/**
+ * **Programmes, vues descriptives (version 56, `migration056`, 13/12/2026)** : colonne `programs.plan_view_trial` (vues « liste » et
+ * « tableau » mémorisées, D-692, essai). 001..055 inchangées.
+ */
+/**
+ * **Programmes, couleurs des phases (version 57, `migration057`, 13/12/2026)** : colonne `programs.phase_theme` (thème de couleurs des
+ * phases, « Doux » par défaut, D-694). 001..056 inchangées.
+ */
+/**
+ * **Planification, unité du « pendant » (version 58, `migration058`, 14/12/2026)** : colonne `routines.end_unit` (recette du
+ * 14/12/2026, KO « Fin » : « Pendant doit proposer l’unité jours aussi »). 001..057 inchangées.
+ */
+/**
+ * **Planification, unité Mois du « pendant » (version 59, `migration059`, 14/12/2026)** : colonne `routines.end_count_unit` (jours,
+ * semaines ou mois ; recette du 14/12/2026, 15 h 45). 001..058 inchangées.
+ */
+/**
+ * **Routines, noms sans suffixe de copie (version 60, `migration060`, 14/12/2026)** : « (N) » retiré du nom des routines dupliquées
+ * avant D-695 (Hermann : « Oui tu peux les retirer »). 001..059 inchangées.
+ */
+/**
+ * **Paliers des routines (version 61, `migration061`, 14/12/2026)** : lot 5 des programmes, étape 5A ; tables des paliers, natures,
+ * paramètres suivis, valeurs, passages et événements ; palier figé des créneaux ; `level_id` des exécutions. 001..060 inchangées.
+ */
+/**
+ * **Échéances des routines (version 62, `migration062`, 15/12/2026)** : D-698 ; colonnes `routines.start_milestone` et
+ * `end_milestone` ; début ou fin égal à celui du programme repris en échéance (D-635 remplacé). 001..061 inchangées.
+ */
+/**
+ * **Plusieurs repos par programme (version 63, `migration063`, 15/12/2026)** : D-702 ; dans le réglage des versions du calendrier, le
+ * repos unique et son placement deviennent la liste `rests` (le repos actuel en premier). 001..062 inchangées.
+ */
+/**
+ * **Les phases font la durée (version 64, `migration064`, 15/12/2026)** : D-703 ; dans le réglage des versions du calendrier, la semaine
+ * partielle du début compte dans la première phase et la durée devient la somme des phases ; fin du programme reportée seulement si les
+ * phases la dépassaient. 001..063 inchangées.
+ */
+/**
+ * **Début des routines commencées (version 65, `migration065`, 17/12/2026)** : D-706 ; une routine dont le début est postérieur à sa
+ * première séance réalisée reprend la date de cette séance comme début, sans échéance de début. 001..064 inchangées.
+ */
+/**
+ * **Séances partielles ou interrompues (version 66, 17/12/2026)** : correction D-706 ; la 065, qui ne retenait que les séances
+ * complétées, est rejouée avec toute séance enregistrée (complétée, partielle ou interrompue). 001..065 inchangées.
+ */
+/**
+ * **Paliers « Par phase » (version 67, `migration067`, 17/12/2026)** : D-705 ; `routine_levels.phase_id`, phase au début de laquelle
+ * le palier commence ; les routines « Au début de chaque phase » reçoivent une phase par palier dans l'ordre. 001..066 inchangées.
+ */
+/**
+ * **Déclenchement des paliers (version 68, `migration068`, 18/12/2026)** : D-708 ; la durée de chaque palier devient le déclenchement
+ * du palier suivant, P1 à 0 (enregistré `NULL`, contrainte de la 061 conservée). 001..067 inchangées.
+ */
+/**
+ * **Pendant en semaines de 7 jours (version 69, `migration069`, 18/12/2026)** : les routines « pendant N semaines » qui ne commencent
+ * pas un lundi passent en « jusqu’au » leur fin actuelle (semaines civiles). 001..068 inchangées.
+ */
+/**
+ * **Unité de la durée d'un programme (version 70, `migration070`, 19/12/2026)** : `programs.duration_unit`, unité choisie dans la roue
+ * de la durée (« 3 mois » affiché quand le choix est en mois et tombe juste) ; `NULL` pour les programmes existants. 001..069 inchangées.
+ */
+/**
+ * **Pendant en mois comptés depuis le début (version 71, `migration071`, 19/12/2026)** : les routines « pendant N mois » enregistrées en
+ * mois civils passent en « jusqu'au » leur date de fin actuelle (fin inchangée). 001..070 inchangées.
+ */
+/**
+ * **Semaines allégées des routines (version 72, `migration072`, 20/12/2026)** : `routines.deload_json`, réglage daté des semaines allégées
+ * d'une routine d'un programme en cycles (D-711) ; `NULL` pour les routines existantes. 001..071 inchangées.
+ */
+export const DATABASE_VERSION = 73;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

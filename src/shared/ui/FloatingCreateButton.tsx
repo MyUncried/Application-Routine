@@ -44,6 +44,7 @@ import {
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { colors } from "@/shared/ui/tokens";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * UI-FAB-01 — bouton flottant « Créer » (D-558, D-559 ; DSF Bouton flottant du 22/11/2026 ; Figma « DSF / Actions /
@@ -181,27 +182,33 @@ export function FloatingCreateGlyph({ variant }: { readonly variant: FloatingCre
 export function FloatingCreateFace({
   variant,
   tone = "LIGHT",
+  revealed,
   testID,
 }: {
   readonly variant: FloatingCreateVariant;
   /** Fond blanc et symbole bleu (défaut), ou fond bleu et symbole blanc (appui long). */
   readonly tone?: FloatingTone;
+  /** Apparition différée (`FloatingCreateButton.revealed`) ; absent : rendu habituel. */
+  readonly revealed?: boolean;
   readonly testID?: string;
 }) {
   const [glass] = useState(liquidGlassAvailable);
-  return (
-    <View style={styles.shadow} pointerEvents="none" {...(testID !== undefined ? { testID } : {})}>
-      <View style={styles.clip}>
-        {glass ? (
-          <GlassView
-            glassEffectStyle="clear"
-            colorScheme="light"
-            {...(tone === "BLUE" ? { tintColor: LENS_TINT_BLUE } : {})}
-            pointerEvents="none"
-            style={styles.glass}
-            testID={testID === undefined ? undefined : `${testID}-glass`}
-          />
-        ) : null}
+  // Recette du 20/12/2026 : le verre natif ne se rend pas sous une opacité animée ; en apparition différée, il passe de « none »
+  // à « clear » par l'animation native, et seuls le voile et le symbole sont en fondu (MOTION_FADE_MS).
+  const reveal = useSharedValue(revealed === false ? 0 : 1);
+  const reduceMotion = useReduceMotion();
+  useEffect(() => {
+    if (revealed === undefined) return;
+    const target = revealed ? 1 : 0;
+    reveal.set(reduceMotion ? target : withTiming(target, { duration: FLOATING_FADE_MS }));
+  }, [revealed, reveal, reduceMotion]);
+  const revealStyle = useAnimatedStyle(() => ({ opacity: reveal.get() }));
+  const glassStyle =
+    revealed === undefined
+      ? "clear"
+      : { style: revealed ? ("clear" as const) : ("none" as const), animate: !reduceMotion, animationDuration: FLOATING_FADE_MS / 1000 };
+  const veilAndContent = (
+    <>
         <View
           style={[
             styles.veil,
@@ -216,6 +223,28 @@ export function FloatingCreateFace({
             <FloatingCreateGlyph variant={variant} />
           </GlyphColor.Provider>
         </View>
+    </>
+  );
+  return (
+    <View style={styles.shadow} pointerEvents="none" {...(testID !== undefined ? { testID } : {})}>
+      <View style={styles.clip}>
+        {glass ? (
+          <GlassView
+            glassEffectStyle={glassStyle}
+            colorScheme="light"
+            {...(tone === "BLUE" ? { tintColor: LENS_TINT_BLUE } : {})}
+            pointerEvents="none"
+            style={styles.glass}
+            testID={testID === undefined ? undefined : `${testID}-glass`}
+          />
+        ) : null}
+        {revealed === undefined ? (
+          veilAndContent
+        ) : (
+          <Reanimated.View style={[StyleSheet.absoluteFill, revealStyle]} pointerEvents="none" testID={testID === undefined ? undefined : `${testID}-reveal`}>
+            {veilAndContent}
+          </Reanimated.View>
+        )}
       </View>
     </View>
   );
@@ -240,7 +269,7 @@ export const FLOATING_CREATE_LAYER = 9;
  * d'un point d'arrêt, le bouton disparaît en fondu lent au lieu d'être atténué, puis réapparaît de même. Durée reprise de
  * l'apparition lente du menu Créer (600 ms).
  */
-export const FLOATING_FADE_MS = 600;
+export const FLOATING_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 600 — remplacé.]
 
 export type FloatingCreateAnchor = { readonly centerX: number; readonly centerY: number; readonly side: FloatingPosition["side"] };
 
@@ -269,6 +298,7 @@ export function FloatingCreateButton({
   disabled = false,
   hidden = false,
   faded = false,
+  revealed,
   onAnchorChange,
   focusRequest = 0,
   testID = "floating-create",
@@ -283,6 +313,11 @@ export function FloatingCreateButton({
   readonly hidden?: boolean;
   /** Placement d'un point d'arrêt : bouton effacé en fondu lent, sans toucher ni VoiceOver ; réapparition en fondu. */
   readonly faded?: boolean;
+  /**
+   * Recette du 20/12/2026 : apparition différée, sans opacité au-dessus du verre natif. `false` : bouton invisible (verre
+   * « none »), sans toucher ni VoiceOver ; `true` : verre animé nativement, voile et symbole en fondu. Absent : inchangé.
+   */
+  readonly revealed?: boolean;
   /** Centre du bouton dans la couche (menu Créer). */
   readonly onAnchorChange?: (anchor: FloatingCreateAnchor) => void;
   /** Chaque nouvelle valeur place le focus VoiceOver sur le bouton. */
@@ -371,7 +406,8 @@ export function FloatingCreateButton({
     fade.set(reduceMotion ? target : withTiming(target, { duration: FLOATING_FADE_MS }));
   }, [faded, fade, reduceMotion]);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
-  const inactive = disabled || faded;
+  const unrevealed = revealed === false;
+  const inactive = disabled || faded || unrevealed;
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -385,9 +421,9 @@ export function FloatingCreateButton({
           <Reanimated.View style={[styles.button, glass ? styles.lensButton : null, animatedStyle, disabled ? styles.disabled : null]} testID={`${testID}-position`}>
             <Reanimated.View
               style={[StyleSheet.absoluteFill, fadeStyle]}
-              pointerEvents={faded ? "none" : "auto"}
-              accessibilityElementsHidden={faded}
-              importantForAccessibility={faded ? "no-hide-descendants" : "auto"}
+              pointerEvents={faded || unrevealed ? "none" : "auto"}
+              accessibilityElementsHidden={faded || unrevealed}
+              importantForAccessibility={faded || unrevealed ? "no-hide-descendants" : "auto"}
               testID={`${testID}-fade`}
             >
               <Pressable
@@ -402,7 +438,7 @@ export function FloatingCreateButton({
               style={StyleSheet.absoluteFill}
               testID={testID}
             >
-              <FloatingCreateFace variant={variant} tone={tone} testID={`${testID}-face`} />
+              <FloatingCreateFace variant={variant} tone={tone} {...(revealed !== undefined ? { revealed } : {})} testID={`${testID}-face`} />
               </Pressable>
             </Reanimated.View>
           </Reanimated.View>

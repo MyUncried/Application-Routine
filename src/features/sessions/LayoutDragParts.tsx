@@ -20,7 +20,7 @@ import { Animated, StyleSheet, View, type GestureResponderEvent, type LayoutChan
 import Reanimated, { Easing as ReanimatedEasing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { LONG_PRESS_DELAY_MS, TOUCH_SLOP } from "@/features/sessions/compositionGesture";
 import {
   MOTION_APPEAR_DURATION_MS,
@@ -28,23 +28,28 @@ import {
   MOTION_FADE_TO_SLIDE_DELAY_MS,
   MOTION_SHIFT_DURATION_MS,
 } from "@/features/sessions/compositionMotion";
+import { deferFingerReset } from "@/features/sessions/useAnimatedShift";
 import type { DragAutoScroll } from "@/features/sessions/useDragAutoScroll";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * Durées du retrait d'un conteneur vidé (valeurs de conception, Figma muet), alignées sur les
  * mouvements du Circuit de la contre-recette du 30/10 : fondu à la durée du repli (900 ms), puis
  * fermeture de la place à la durée du déploiement (700 ms). « Réduire les animations » : immédiat.
  */
-export const LAYOUT_VANISH_FADE_MS = CIRCUIT_HIDE_DURATION_MS;
+export const LAYOUT_VANISH_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : CIRCUIT_HIDE_DURATION_MS — remplacé.]
 export const LAYOUT_VANISH_CLOSE_MS = CIRCUIT_REVEAL_DURATION_MS;
 const VANISH_EASING = ReanimatedEasing.bezier(0.4, 0, 0.2, 1);
 
 type BlockDragCallbacks = {
   /** Début du glisser ; `false` : refusé (un autre élément est saisi, géométrie incomplète). */
   readonly onStart: () => boolean;
-  /** Translation du bloc (doigt et défilement accumulé). */
-  readonly onMove: (translationY: number) => void;
+  /**
+   * Translation du bloc (doigt et défilement accumulé). Recette du 04/12/2026 : un nombre rendu est la translation à afficher
+   * (bornée au haut de l'emplacement le plus haut) ; sinon, celle du doigt.
+   */
+  readonly onMove: (translationY: number) => number | void;
   readonly onEnd: (translationY: number) => void;
   /** Recette n° 2 du 31/10 : translation atteinte, d'où le bloc revient à sa place. */
   readonly onCancel: (translationY: number) => void;
@@ -98,9 +103,12 @@ export function useBlockDragGesture({ onStart, onMove, onEnd, onCancel, autoScro
 
   const apply = useCallback(
     (value: number) => {
-      translationRef.current = value;
-      translation.setValue(value);
-      callbacks.current.onMove(value);
+      // Recette du 04/12/2026 (« soubresaut au déplacement ») : le bloc affiche la translation rendue par l'écran, et la dépose
+      // part de celle-ci. [Translation du doigt posée telle quelle avant l'appel — remplacé.]
+      const shown = callbacks.current.onMove(value);
+      const next = typeof shown === "number" ? shown : value;
+      translationRef.current = next;
+      translation.setValue(next);
     },
     [translation],
   );
@@ -130,8 +138,10 @@ export function useBlockDragGesture({ onStart, onMove, onEnd, onCancel, autoScro
       const value = translationRef.current;
       // Recette n° 2 du 31/10 : l'écran pose d'abord la translation du registre qui relaie celle du
       // doigt (retour ou mise en place animés), puis celle-ci est remise à 0, dans la même tâche.
+      // e4-deplacement@v5 : remise à 0 juste après la pose du registre (`deferFingerReset`).
+      const flushReset = deferFingerReset(() => translation.setValue(0));
       callbacks.current.onEnd(value);
-      translation.setValue(0);
+      flushReset();
     },
     [translation],
   );
@@ -261,6 +271,8 @@ export function VanishingBlock({ gap, onDone, testID, children }: { gap: number;
  */
 const CARD_SHIFT_EASING = ReanimatedEasing.bezier(0.33, 1, 0.68, 1);
 const CARD_FADE_EASING = ReanimatedEasing.bezier(0.4, 0, 0.2, 1);
+/** Recette iPhone du 09/12/2026 (Dupliquer) : délai au-delà duquel la copie s'ouvre même sans mesure reçue (voir `CardMotionBlock`). */
+const APPEARING_MEASURE_FALLBACK_MS = 150;
 /** Hauteur maximale « libre » d'une carte au repos (aucune contrainte ; `undefined` n'est pas appliqué par Reanimated). */
 const CARD_MOTION_UNCONSTRAINED_HEIGHT = 100000;
 
@@ -356,6 +368,35 @@ export function CardMotionBlock({
     },
     [height],
   );
+  /*
+   * Recette iPhone du 09/12/2026 (Hermann : « appuyer sur Dupliquer ne fait rien, rien ne se passe à l'écran. Mais le bouton Fermer
+   * devient Enregistrer, et si on enregistre et qu'on ouvre de nouveau la séance, les copies sont bien présentes » ; vidéo
+   * `ScreenRecording_12-09-2026_12-49-41`, copie de SkiErg, exercice direct de la Séance) — la copie attendait sa mesure (`onLayout` de
+   * la vue intérieure) pour s'ouvrir ; sur l'appareil, cette mesure n'arrivait pas pour une carte posée dans sa place fermée (hauteur 0,
+   * découpée) : la copie restait invisible, sans place. Si aucune mesure n'est reçue à l'image suivante, la hauteur est lue sur la mise
+   * en page (`measure`) ; à défaut, l'ouverture part quand même (`APPEARING_MEASURE_FALLBACK_MS`) : la copie n'est jamais laissée cachée.
+   * [Attente de la seule mesure `onLayout` — complété.]
+   */
+  const innerRef = useRef<View>(null);
+  useEffect(() => {
+    if (mode !== "APPEARING" || measured) return undefined;
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      innerRef.current?.measure((_x, _y, _width, measuredHeight) => {
+        if (cancelled || !(measuredHeight > 0)) return;
+        height.set(measuredHeight);
+        setMeasured(true);
+      });
+    });
+    const fallback = setTimeout(() => {
+      if (!cancelled) setMeasured(true);
+    }, APPEARING_MEASURE_FALLBACK_MS);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(fallback);
+    };
+  }, [height, measured, mode]);
   const leaving = mode === "LEAVING";
   return (
     <Reanimated.View
@@ -366,7 +407,9 @@ export function CardMotionBlock({
       onLayout={onLayout}
       testID={testID}
     >
-      <View onLayout={onInnerLayout}>{children}</View>
+      <View ref={innerRef} onLayout={onInnerLayout}>
+        {children}
+      </View>
     </Reanimated.View>
   );
 }

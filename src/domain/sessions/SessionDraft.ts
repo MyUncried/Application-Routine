@@ -82,6 +82,7 @@ import { validateStructuredSessionInput, type StructureExerciseInput, type Struc
 import { withForTimeSeries } from "./forTimeSeries";
 import { cloneElementFormat, elementFormatsEqual, encodeFormatSettings, type ElementFormat, type SessionOrigin } from "./formats";
 import { normalizeInstruction, normalizeName, validateCreateSessionInput, validateUpdateSessionInput } from "./validation";
+import { mapCircuitMembers } from "./nestedFormats";
 
 /**
  * Mode d'exécution d'un Exercice dans un brouillon : celui du domaine des
@@ -939,8 +940,14 @@ function richLayoutSignature(layout: SessionDraft["structure"]): string {
   // Recette iPhone n° 3 du 03/11/2026 : le modèle d'origine (nom affiché du Circuit) compte aussi.
   const origin = (item: StructureCircuit<string>) =>
     ((item.originModel ?? null) === null ? "" : `,o:${item.originModel}`) + ((item.name ?? null) === null ? "" : `,n:${JSON.stringify(item.name)}`);
+  // D-638 (Hermann, 03/12/2026) : le repos entre les tours propre au Circuit compte aussi.
+  const rest = (item: StructureCircuit<string>) => ((item.recoverySeconds ?? null) === null ? "" : `,r:${item.recoverySeconds}`);
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la Récupération entre les blocs du format compte
+  // aussi, celle des formats posés dans le Circuit (D-631) comprise.
+  const block = (item: { readonly id: string; readonly blockRecoverySeconds?: number | null }) =>
+    (item.blockRecoverySeconds ?? null) === null ? "" : `,b:${item.id}:${item.blockRecoverySeconds}`;
   const circuit = (item: StructureCircuit<string>) =>
-    `C(${item.id},${item.repeatCount},${item.nature}${carried(item)}${origin(item)})[${item.exercises.join(",")}]`;
+    `C(${item.id},${item.repeatCount},${item.nature}${carried(item)}${origin(item)}${rest(item)}${block(item)}${(item.formats ?? []).map(block).join("")})[${item.exercises.join(",")}]`;
   const elements = layout.elements.map((element) => {
     switch (element.kind) {
       case "EXERCISE":
@@ -1119,7 +1126,8 @@ function withDraftExercises(
       case "EXERCISE":
         return kept([element.exercise]).map((exercise) => ({ kind: "EXERCISE", exercise }));
       case "CIRCUIT":
-        return [{ kind: "CIRCUIT", circuit: { ...element.circuit, exercises: kept(element.circuit.exercises) } }];
+        // D-631 : mouvements des Formats posés dans le Circuit compris.
+        return [{ kind: "CIRCUIT", circuit: mapCircuitMembers(element.circuit, (id) => inputs.get(id) ?? null) }];
       case "CYCLE":
         return [
           {
@@ -1128,7 +1136,7 @@ function withDraftExercises(
               ...element.cycle,
               members: element.cycle.members.flatMap((member): StructureCycleMember<StructureExerciseInput>[] =>
                 member.kind === "CIRCUIT"
-                  ? [{ kind: "CIRCUIT" as const, circuit: { ...member.circuit, exercises: kept(member.circuit.exercises) } }]
+                  ? [{ kind: "CIRCUIT" as const, circuit: mapCircuitMembers(member.circuit, (id) => inputs.get(id) ?? null) }]
                   : kept([member.exercise]).map((exercise) => ({ kind: "EXERCISE" as const, exercise })),
               ),
             },

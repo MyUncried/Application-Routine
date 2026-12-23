@@ -1,3 +1,5 @@
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
+
 import type { EventGuidance, GuidanceEvent } from "./guidanceSettings";
 import type { ProfileDurationSetting, Profile, Silhouette } from "./Profile";
 
@@ -15,7 +17,9 @@ export type ProfilePreference =
   /** Annonce des tours (AMRAP, For time ; D-530). */
   | "announceRoundsEnabled"
   /** Catalogue des Mouvements présenté en grille (CE-MVT-03, Bascule, 16/11/2026). */
-  | "movementCatalogueGridEnabled";
+  | "movementCatalogueGridEnabled"
+  /** Annonce d'approche de l'objectif de distance (D-663, RM-290). */
+  | "announceDistanceApproachEnabled";
 
 /**
  * Identité modifiable depuis Modifier le profil (CE-UI-01) — toujours les trois ensemble, atomiquement.
@@ -39,4 +43,6 @@ export interface ProfileRepository {
   updateGuidanceEvent(event: GuidanceEvent, setting: EventGuidance): Promise<Profile>;
   /** Enregistre nom, photo et silhouette ensemble, atomiquement (CE-UI-01 L1981/L2025/L2033). */
   updateIdentity(input: ProfileIdentityInput): Promise<Profile>;
+  /** « Unités de distance » du Profil (D-657, RM-285) ; ne convertit aucune prescription enregistrée. */
+  updateDistanceUnitSystem(system: DistanceUnitSystem): Promise<Profile>;
 }

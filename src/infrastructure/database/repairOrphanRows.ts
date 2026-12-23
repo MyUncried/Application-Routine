@@ -18,7 +18,7 @@ import type { Database } from "./Database";
  * Aucune écriture quand la base est cohérente.
  */
 /** Arbre d'une Séance : supprimé avec elle par `ON DELETE CASCADE`. */
-export const SESSION_TREE_TABLES: readonly string[] = ["cycles", "tours", "activities", "session_stop_points"];
+export const SESSION_TREE_TABLES: readonly string[] = ["cycles", "tours", "formats", "activities", "session_stop_points"];
 
 export type OrphanRepairReport = {
   readonly deleted: Readonly<Record<string, number>>;

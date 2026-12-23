@@ -8,12 +8,14 @@ const mockLaunch = jest.fn(async (_options: unknown) => ({ canceled: false, asse
 jest.mock("expo-image-picker", () => ({
   requestCameraPermissionsAsync: () => mockRequest(),
   launchCameraAsync: (options: unknown) => mockLaunch(options),
+  CameraType: { back: "back", front: "front" },
 }));
 
 describe("SessionPhotoCamera (D-578)", () => {
   it("appareil photo natif : autorisation puis prise de vue ; refus → null", async () => {
     expect(await takeSessionPhoto()).toBe("file:///photo.jpg");
-    expect(mockLaunch).toHaveBeenCalledWith({ mediaTypes: "images", quality: 0.6 });
+    // Recette iPhone du 30/11/2026 (d578-photo v2, « Il faut Lancer la photo en mode Selfie ») : caméra avant. [Sans `cameraType` — remplacé.]
+    expect(mockLaunch).toHaveBeenCalledWith({ mediaTypes: "images", quality: 0.6, cameraType: "front" });
     mockRequest.mockResolvedValueOnce({ granted: false });
     expect(await takeSessionPhoto()).toBeNull();
     expect(mockLaunch).toHaveBeenCalledTimes(1);

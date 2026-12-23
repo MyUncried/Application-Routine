@@ -1,4 +1,4 @@
-import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   programStatus,
   validateProgramDraft,
@@ -6,10 +6,28 @@ import {
   type ProgramDraft,
   type ProgramValidationIssue,
 } from "@/domain/programs/Program";
-import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
+import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
+import { programMilestoneCalendar } from "@/domain/planning/routineMilestones";
+import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
+import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
+import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
+import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import {
+  hasInsertedRest,
+  initialCalendarSetting,
+  serializeCalendarSetting,
+  validateCalendarSetting,
+  type CalendarSetting,
+  type CalendarSettingIssue,
+  type CalendarVersion,
+} from "@/domain/programs/ProgramStructure";
+import { ProgramEditConflictError, type ProgramTransaction } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
-import type { PlanningService } from "@/features/planning/PlanningService";
+import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
+import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
+import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
+import { glidedCycleLevels, type RoutineLevelService } from "@/features/programs/RoutineLevelService";
 
 /**
  * `ProgramService` (PROG-CAT-01, 21/11/2026) — catalogue, création, configuration et suppression des programmes (CE-PROG-01 à
@@ -22,8 +40,50 @@ import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet
 
 export type SaveProgramResult =
   | { readonly status: "SAVED"; readonly program: Program }
-  | { readonly status: "INVALID"; readonly issues: readonly ProgramValidationIssue[] }
+  | { readonly status: "INVALID"; readonly issues: readonly (ProgramValidationIssue | CalendarSettingIssue)[] }
+  | { readonly status: "NOT_FOUND" }
+  /** Lot 1 (T3) : l'empreinte relue sous verrou diffère de celle de la projection ; rien n'est écrit. */
+  | { readonly status: "CONFLICT" };
+
+/**
+ * Lot 1 des programmes (T3) : édition validée par la coche de la modale — champs du programme, rattachements et détachements.
+ * `fingerprint` : empreinte prise à la projection, avant les confirmations (`editFingerprint`), avec les routines sur lesquelles
+ * elle porte ; `null` : aucune projection (création).
+ *
+ * Lot 2 (D-635, bornage strict) : les routines rattachées (`attach`) ont reçu « Ajuster les dates » ; à l'enregistrement, toutes
+ * les routines du programme suivent ses bornes liées, puis leurs créneaux à venir hors de la période sont retirés — décompte
+ * confirmé à l'écran avant l'appel (`periodAdjustment` ; O1, A-E3). [Lot 1 : `removeOutside` par routine (D-566 « Garder dans le
+ * calendrier ») et `shorten` (D-543, créneaux entre la nouvelle et l'ancienne fin) — remplacés.]
+ */
+export type ProgramEdit = {
+  readonly programId: string | null;
+  readonly draft: ProgramDraft;
+  readonly detach: readonly string[];
+  readonly attach: readonly string[];
+  /** Retrait confirmé des créneaux à venir hors période ; `false` (enregistrement sans confirmation) : bornes liées suivies seulement. */
+  readonly adjust: boolean;
+  readonly fingerprint: { readonly value: string; readonly routineIds: readonly string[] } | null;
+  /**
+   * Lot 3 (D-633, D-670) : réglage temporel saisi à l'écran (périodes, repos, phases, durée prescrite). Absent : réglage courant,
+   * durée recalculée depuis les dates (comportement du lot 1).
+   */
+  readonly setting?: CalendarSetting;
+};
+
+/**
+ * Lot 2 (D-635 ; B05, B10, B11, O1, A-E3) : créneaux à venir que l'enregistrement retirera, une fois les bornes liées suivies.
+ * `shortened` : la période perd des jours (début retardé ou fin avancée) — confirmation « N créneaux seront supprimés » (D-543,
+ * O1) ; sinon, des créneaux déjà hors période (routines qui débordaient avant le bornage strict, A-E3) — « Ajuster les dates ».
+ */
+export type PeriodAdjustment = { readonly count: number; readonly shortened: boolean };
+
+/** D-696 : résultat de « Dupliquer le programme ». */
+export type DuplicateProgramResult =
+  | { readonly status: "SAVED"; readonly program: Program }
+  | { readonly status: "INVALID"; readonly issues: readonly (ProgramCopyIssue | CalendarSettingIssue)[] }
   | { readonly status: "NOT_FOUND" };
+
+export type ProgramEditResult = Exclude<SaveProgramResult, { readonly status: "SAVED" }> | { readonly status: "SAVED"; readonly program: Program; readonly removed: number };
 
 /** Ligne d'une carte du catalogue (CE-PROG-01) : « N planifications · N séances » (Hermann, 21/11/2026, point 2). */
 export type ProgramSummary = {
@@ -32,7 +92,14 @@ export type ProgramSummary = {
   readonly routineCount: number;
   /** Séances distinctes dans les routines rattachées. */
   readonly sessionCount: number;
+  /**
+   * D-694 : phases datées, dans l'ordre du calendrier (frise de la carte, PROG 7) : nom affiché (celui du programme si vide, P-2),
+   * premier jour, nombre de jours (repos compris), couleur du thème.
+   */
+  readonly phases: readonly ProgramSummaryPhase[];
 };
+
+export type ProgramSummaryPhase = { readonly id: string; readonly name: string; readonly start: LocalDate; readonly days: number; readonly color: string };
 
 /**
  * Suppression (D-547, CE-PROG-03 ; Hermann, 21/11/2026, point 3) :
@@ -49,7 +116,10 @@ export type ProgramDeletionPlan = {
 export type ProgramDeletionMode = "WITH_ROUTINES" | "KEEP_ROUTINES";
 
 /** Feuille « Rattacher » : choix du filtre des routines, avec les créneaux à venir dans la période et hors de celle-ci (D-566). */
-export type AttachChoice = RoutineFilterChoice & { readonly period: { readonly inside: number; readonly outside: number } };
+export type AttachChoice = RoutineFilterChoice & {
+  /** Lot 2 (D-635, B04) : `before` — créneaux à venir avant le début, compris dans `outside`. */
+  readonly period: { readonly inside: number; readonly outside: number; readonly before: number };
+};
 
 /** Profil › Confidentialité (D-551) : état déduit des programmes. */
 export type PainTrackingState =
@@ -71,6 +141,16 @@ export type ProgramServiceDeps = {
   /** D-578 à D-581 : finalisation d'une Exécution (écran de fin de séance) ; absente dans les tests qui ne la concernent pas. */
   readonly feedback?: ExecutionFeedbackRepository;
   readonly planning: PlanningService;
+  /**
+   * Lot 1 (T3) : transaction d'édition du programme (`sqliteProgramTransaction`). Absente (tests sur dépôts en mémoire) : les
+   * écritures sont faites une à une, par les dépôts du service.
+   */
+  readonly transaction?: ProgramTransaction;
+  /**
+   * Lot 5 (paliers) : lecture du palier actif et consolidation des passages. Absent : aucune consolidation (tests qui ne concernent
+   * pas les paliers).
+   */
+  readonly levels?: RoutineLevelService;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -80,6 +160,15 @@ export class ProgramService {
 
   private stamp(): string {
     return this.deps.now().toISOString();
+  }
+
+  /** Instant courant (ISO) et nouvel identifiant, pour la matrice des paliers (lot 5, étape 5C). */
+  currentStamp(): string {
+    return this.stamp();
+  }
+
+  nextId(): string {
+    return this.deps.newId();
   }
 
   listPrograms(): Promise<readonly Program[]> {
@@ -103,7 +192,7 @@ export class ProgramService {
         const own = routines.filter((routine) => routine.programId === program.id);
         const inPeriod = await this.deps.planning.periodSessionsFor(own, program.startDate, program.endDate);
         const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
-        return { program, routineCount: inPeriod.size, sessionCount: sessions.size };
+        return { program, routineCount: inPeriod.size, sessionCount: sessions.size, phases: summaryPhases(program, await this.deps.repository.calendarVersions(program.id)) };
       }),
     );
   }
@@ -129,45 +218,236 @@ export class ProgramService {
   }
 
   async createProgram(draft: ProgramDraft): Promise<SaveProgramResult> {
-    const issues = validateProgramDraft(draft);
-    if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
-    const at = this.stamp();
-    const program: Program = {
-      id: this.deps.newId(),
-      name: draft.name.trim(),
-      objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
-      startDate: draft.startDate,
-      endDate: draft.endDate,
-      painTracking: draft.painTracking,
-      terminatedAt: null,
-      createdAt: at,
-      updatedAt: at,
-    };
-    await this.deps.repository.save(program);
-    return { status: "SAVED", program };
+    const result = await this.commitEdit({ programId: null, draft, detach: [], attach: [], adjust: false, fingerprint: null });
+    return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
   async updateProgram(programId: string, draft: ProgramDraft): Promise<SaveProgramResult> {
-    const issues = validateProgramDraft(draft);
-    if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
-    const stored = await this.deps.repository.get(programId);
-    if (stored === null) return { status: "NOT_FOUND" };
-    const program: Program = {
-      ...stored,
-      name: draft.name.trim(),
-      objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
-      startDate: draft.startDate,
-      endDate: draft.endDate,
-      painTracking: draft.painTracking,
-      updatedAt: this.stamp(),
-    };
-    await this.deps.repository.save(program);
-    return { status: "SAVED", program };
+    const result = await this.commitEdit({ programId, draft, detach: [], attach: [], adjust: false, fingerprint: null });
+    return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
-  /** D-549 : rattacher une routine existante. */
-  attachRoutine(routineId: string, programId: string): Promise<void> {
-    return this.deps.repository.setRoutineProgram(routineId, programId);
+  /** Lot 1 (T3, R3-03) : empreinte des faits lus par la projection, prise avant les confirmations. */
+  editFingerprint(programId: string | null, routineIds: readonly string[]): Promise<string> {
+    return this.deps.repository.editFingerprint(programId, routineIds);
+  }
+
+  /** Lot 1 : versions du calendrier du programme (T1). */
+  calendarVersions(programId: string): Promise<readonly CalendarVersion[]> {
+    return this.deps.repository.calendarVersions(programId);
+  }
+
+  /** Lot 4 (D-672) : dernière vue du plan choisie pour ce programme ; `null` : vue par défaut. */
+  planView(programId: string): Promise<ProgramPlanView | null> {
+    return this.deps.repository.planView(programId);
+  }
+
+  /** Lot 4 (D-672) : la vue choisie est mémorisée aussitôt ; ce n'est pas une modification du programme. */
+  setPlanView(programId: string, view: ProgramPlanView): Promise<void> {
+    return this.deps.repository.setPlanView(programId, view);
+  }
+
+  /** Lot 4 (D-672) : occurrences, exécutions et traces de [`from`, `to`] pour le plan du programme (mêmes données que l'Agenda). */
+  planData(from: LocalDate, to: LocalDate): ReturnType<PlanningService["agendaData"]> {
+    return this.deps.planning.agendaData(from, to);
+  }
+
+  /**
+   * Lot 1 des programmes (plan directeur, T3) : édition du programme en une seule transaction — sous verrou, l'empreinte de la
+   * projection est relue (divergente : `CONFLICT`, rien n'est écrit), puis programme et calendrier, détachements, rattachements
+   * (D-566 « Supprimer » compris) et créneaux d'une période raccourcie (D-543). Les rappels sont rafraîchis après la validation,
+   * hors transaction. Un échec annule tout.
+   *
+   * Calendrier (T1 ; D-673) : les dates saisies fixent l'ancrage (début) et la durée prescrite (fin − début + 1 en intégré) ; la
+   * nouvelle version remplace la version unique avant le démarrage, sinon prend effet demain (P8). Sans changement de dates,
+   * aucune version n'est ajoutée.
+   */
+  async commitEdit(edit: ProgramEdit): Promise<ProgramEditResult> {
+    const draft = edit.draft;
+    const issues = validateProgramDraft(draft);
+    if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
+    const settingIssues = edit.setting === undefined ? [] : validateCalendarSetting(edit.setting, draft.endFixed ?? false);
+    if (settingIssues.length > 0) return { status: "INVALID", issues: settingIssues };
+    const startDate = draft.startDate;
+    const endDate = draft.endDate;
+    const fingerprint = edit.fingerprint;
+    try {
+      const result = await this.runEdit(async (programs, planning, levels) => {
+        // T3 (R3-03) : relue sous verrou sur les mêmes faits que la projection.
+        if (edit.programId !== null && fingerprint !== null && (await programs.editFingerprint(edit.programId, fingerprint.routineIds)) !== fingerprint.value)
+          throw new ProgramEditConflictError();
+        const at = this.stamp();
+        const stored = edit.programId === null ? null : await programs.get(edit.programId);
+        if (edit.programId !== null && stored === null) return null;
+        const base: Program = stored ?? {
+          id: this.deps.newId(),
+          name: "",
+          objective: null,
+          startDate,
+          endDate,
+          endFixed: false,
+          painTracking: false,
+          phaseTheme: DEFAULT_PHASE_THEME,
+          durationUnit: null,
+          terminatedAt: null,
+          createdAt: at,
+          updatedAt: at,
+        };
+        const versions = stored === null ? [] : await programs.calendarVersions(stored.id);
+        const nextVersions = edit.setting === undefined ? this.calendarFor(versions, startDate, endDate) : this.calendarWith(versions, startDate, edit.setting);
+        const calendarEnd = computeProgramCalendar(nextVersions).end;
+        const last = nextVersions[nextVersions.length - 1]!.setting;
+        const program: Program = {
+          ...base,
+          name: draft.name.trim(),
+          objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
+          startDate,
+          // Intégré : la fin saisie (comportement existant) ; inséré : la fin calculée (D-633). Réglage saisi (lot 3) : la fin
+          // calculée, dans les deux modes.
+          endDate: edit.setting === undefined && !hasInsertedRest(last) ? endDate : calendarEnd,
+          painTracking: draft.painTracking,
+          endFixed: draft.endFixed ?? base.endFixed,
+          phaseTheme: draft.phaseTheme ?? base.phaseTheme,
+          durationUnit: draft.durationUnit !== undefined ? draft.durationUnit : base.durationUnit,
+          updatedAt: at,
+        };
+        if (stored !== null) await this.consolidateLevels((await this.routinesOf(stored.id)).map((routine) => routine.id), levels, at);
+        await programs.saveWithCalendar(program, nextVersions);
+        let removed = 0;
+        const attached = new Set(edit.attach);
+        for (const routineId of edit.detach) if (!attached.has(routineId)) await programs.setRoutineProgram(routineId, null);
+        for (const routineId of edit.attach) await programs.setRoutineProgram(routineId, program.id);
+        // Lot 2 (D-635) : bornes liées suivies (B09, B12), puis créneaux à venir hors période retirés (« Ajuster les dates », B05,
+        // B10, B11, A-E3) ; passé et occurrences commencées intacts (B17, B18). Les routines rattachées ici ont déjà leurs dates.
+        const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
+        const after = { start: program.startDate, end: program.endDate };
+        const members = (await planning.listRoutines()).filter((routine) => routine.programId === program.id);
+        // D-698 : échéances des routines recalculées dans le nouveau calendrier (dates, structure D-693, phases) — seule une échéance
+        // explicite fait suivre le programme. [D-635, bornes liées par égalité de dates, période étendue seulement — remplacé le 15/12/2026.]
+        // Écart du 17/12/2026 : échéances bornées au début du programme.
+        const calendar = programMilestoneCalendar(computeProgramCalendar(nextVersions), program.startDate);
+        // D-711 (Hermann, 22/12/2026) : cycle supprimé — les paliers à venir glissent d'une charge, valeurs gardées ; les derniers sans
+        // charge restent sans phase (« Non atteint », ci-dessous). Paliers franchis et actif (passage enregistré) inchangés.
+        if (stored !== null && levels !== undefined && isCycleSetting(last)) {
+          const oldLoadIds = (versions[versions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id);
+          const newLoadIds = last.phases.filter(isLoadPhase).map((phase) => phase.id);
+          for (const routine of members) {
+            const state = await levels.load(routine.id);
+            const glided = glidedCycleLevels(state, oldLoadIds, newLoadIds, new Set(state.passages.map((passage) => passage.levelId)));
+            if (glided !== null) await levels.saveMatrix(routine.id, { levels: glided, parameters: state.parameters, values: state.values }, at);
+          }
+        }
+        // Hermann, 19/12/2026 (option B, « oui ») : paliers à venir rattachés à une phase qui n'existe plus dans le programme — phase
+        // vidée, dans la même transaction (palier sans phase, à choisir ; même règle que l'écran Paliers).
+        await levels?.clearVanishedPhases(
+          members.map((routine) => routine.id),
+          last.phases.map((phase) => phase.id),
+        );
+        for (const routine of members) {
+          if (!attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before ?? after, after, calendar);
+          if (edit.adjust) removed += await planning.removeOutsidePeriod(routine.id, after.start, after.end);
+        }
+        return { program, removed, cycles: isCycleSetting(last) };
+      });
+      if (result === null) return { status: "NOT_FOUND" };
+      // D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente » (programme en cycles).
+      if (result.cycles) {
+        const memberIds = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
+        if (memberIds.length > 0) await this.routineLevels?.extendCycleLevels(memberIds, this.stamp());
+      }
+      // D-713 : créneaux par palier recalculés dans le calendrier enregistré (Par phase : dates de passage connues).
+      const members = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
+      if (members.length > 0) await this.routineLevels?.refreshSchedules(members, this.stamp());
+      await this.deps.planning.refreshReminders();
+      return { status: "SAVED", program: result.program, removed: result.removed };
+    } catch (error) {
+      if (error instanceof ProgramEditConflictError) return { status: "CONFLICT" };
+      throw error;
+    }
+  }
+
+  /** Versions du calendrier après une saisie de dates (T1) : inchangées si l'ancrage et la durée ne changent pas. */
+  private calendarFor(versions: readonly CalendarVersion[], startDate: LocalDate, endDate: LocalDate): CalendarVersion[] {
+    if (versions.length === 0) {
+      // D-703 : un programme créé sans réglage n'a pas de phases (phase unique masquée, D-691).
+      const setting: CalendarSetting = { ...initialCalendarSetting(0), phasesHidden: true };
+      return [{ effectiveFrom: startDate, anchorDate: startDate, setting: settingForNewEnd(setting, startDate, endDate) }];
+    }
+    const current = versions[versions.length - 1]!;
+    const setting = settingForNewEnd(current.setting, startDate, endDate);
+    if (current.anchorDate === startDate && setting.prescribedDays === current.setting.prescribedDays) return [...versions];
+    return withNewVersion(versions, setting, startDate, this.today());
+  }
+
+  /** Lot 3 : versions après un réglage saisi — inchangées s'il est identique au réglage courant et que l'ancrage ne change pas. */
+  private calendarWith(versions: readonly CalendarVersion[], startDate: LocalDate, setting: CalendarSetting): CalendarVersion[] {
+    const current = versions[versions.length - 1];
+    if (current !== undefined && current.anchorDate === startDate && serializeCalendarSetting(current.setting) === serializeCalendarSetting(setting)) return [...versions];
+    return withNewVersion(versions, setting, startDate, this.today());
+  }
+
+  /** T3 : dans la transaction d'édition si elle est fournie ; sinon par les dépôts du service. */
+  private runEdit<T>(work: (programs: ProgramRepository, planning: PlanningService, levels?: RoutineLevelRepository) => Promise<T>): Promise<T> {
+    const transaction = this.deps.transaction;
+    if (transaction === undefined) return work(this.deps.repository, this.deps.planning);
+    return transaction((scope) => work(scope.programs, this.deps.planning.withRepository(scope.routines), scope.levels));
+  }
+
+  /** Lot 5 : service des paliers (écran du programme, Journal, Agenda) ; `null` s'il n'est pas branché. */
+  get routineLevels(): RoutineLevelService | null {
+    return this.deps.levels ?? null;
+  }
+
+  /**
+   * Lot 5 (plan détaillé § 2.4, § 2.5) : passages dérivés des routines enregistrés avant une écriture qui changerait leur dérivation
+   * (nouvelle version du calendrier, phases supprimées, détachement), dans la transaction de l'écriture lorsqu'elle existe.
+   */
+  private async consolidateLevels(routineIds: readonly string[], levels: RoutineLevelRepository | undefined, at: string): Promise<void> {
+    const service = this.deps.levels;
+    if (service === undefined) return;
+    for (const routineId of routineIds) {
+      if (levels === undefined) await service.consolidate(routineId, at);
+      else await service.consolidateIn(levels, routineId, at);
+    }
+  }
+
+  /**
+   * D-696 (Hermann, 13/12/2026) : copie du programme depuis la feuille « Dupliquer le programme » (`programCopy.ts`) — programme,
+   * calendrier et routines recréées écrits dans la même transaction ; les routines d'origine ne sont pas touchées. Les routines gardent
+   * leur nom, même si une routine active le porte déjà (D-696 : « Les routines gardent leur nom »). Rappels rafraîchis après la
+   * validation. [« Dupliquer » : brouillon sans dates ni routines ouvert dans la modale du programme (21/11/2026) — remplacé.]
+   */
+  async duplicateProgram(programId: string, draft: ProgramCopyDraft): Promise<DuplicateProgramResult> {
+    const issues = validateProgramCopy(draft, this.today());
+    if (issues.length > 0) return { status: "INVALID", issues };
+    const transaction = this.deps.transaction;
+    // Les routines recréées sont écrites telles quelles par le dépôt de la transaction (aucune règle de création de routine rejouée).
+    if (transaction === undefined) throw new Error("Copie du programme indisponible : transaction d'édition absente.");
+    const result = await transaction(async (scope): Promise<DuplicateProgramResult> => {
+      const program = await scope.programs.get(programId);
+      if (program === null) return { status: "NOT_FOUND" };
+      const copy = copyProgram({
+        program,
+        versions: await scope.programs.calendarVersions(programId),
+        routines: await scope.routines.list(),
+        draft,
+        newId: this.deps.newId,
+        at: this.stamp(),
+      });
+      const settingIssues = validateCalendarSetting(copy.versions[0]!.setting, copy.program.endFixed);
+      if (settingIssues.length > 0) return { status: "INVALID", issues: settingIssues };
+      await scope.programs.saveWithCalendar(copy.program, copy.versions);
+      for (const routine of copy.routines) await scope.routines.save(routine);
+      return { status: "SAVED", program: copy.program };
+    });
+    if (result.status === "SAVED") await this.deps.planning.refreshReminders();
+    return result;
+  }
+
+  /** D-549 : rattacher une routine existante. Lot 1 : ses occurrences suivent les repos du programme — rappels rafraîchis. */
+  async attachRoutine(routineId: string, programId: string): Promise<void> {
+    await this.deps.repository.setRoutineProgram(routineId, programId);
+    await this.deps.planning.refreshReminders();
   }
 
   /**
@@ -191,49 +471,44 @@ export class ProgramService {
       period.start,
       period.end,
     );
-    return choices.map((choice) => ({ ...choice, period: counts.get(choice.routine.id) ?? { inside: 0, outside: 0 } }));
+    return choices.map((choice) => ({ ...choice, period: counts.get(choice.routine.id) ?? { inside: 0, outside: 0, before: 0 } }));
   }
 
   /**
-   * Coche de la modale du programme (recette du 23/11/2026, p4-croix — Hermann : « La croix doit tout annuler ») : les retraits et
-   * rattachements faits dans la modale ne sont écrits qu'ici. D-566 : `removeOutside` — « Supprimer » choisi au rattachement, les
-   * créneaux à venir hors de la période sont retirés ; sinon (« Garder dans le calendrier ») ils restent, hors programme.
+   * Lot 2 (D-635 ; O1, A-E3) : décompte de la confirmation avant l'enregistrement. `routineIds` : routines du programme après la
+   * modale (conservées et rattachées) ; `before` : période enregistrée (`null` en création). Les bornes liées sont d'abord
+   * suivies (`PlanningService.followedRoutines`), puis les créneaux à venir hors de `after` sont comptés
+   * (`PlanningService.periodSlotCountsFor`, aucune règle d'occurrence réécrite). [D-543 `shortenedSlotCount` : créneaux entre la
+   * nouvelle et l'ancienne fin seulement — remplacé ; `applyRoutineChanges` et `removeShortenedSlots` : remplacés par `commitEdit`.]
    */
-  async applyRoutineChanges(
-    program: Program,
-    changes: { readonly detach: readonly string[]; readonly attach: readonly { readonly routineId: string; readonly removeOutside: boolean }[] },
-  ): Promise<number> {
-    let removed = 0;
-    for (const routineId of changes.detach) await this.deps.repository.setRoutineProgram(routineId, null);
-    for (const { routineId, removeOutside } of changes.attach) {
-      await this.deps.repository.setRoutineProgram(routineId, program.id);
-      // D-566 « Supprimer » : routine raccourcie quand c'est possible, pour qu'une extension ultérieure recrée les créneaux (d6, 23/11).
-      if (removeOutside) removed += await this.deps.planning.removeOutsidePeriod(routineId, program.startDate, program.endDate);
-    }
-    return removed;
+  /**
+   * Recette du lot 2 (11/12/2026, l2-allonger — Hermann : « Cela me va ») : aperçu, dans la modale, des routines telles que la
+   * coche les écrira (bornes liées suivies), sans écriture.
+   */
+  followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<readonly Routine[]> {
+    return this.deps.planning.followedRoutines(routines, before, after);
   }
 
-  /**
-   * D-543 (23/11/2026, DSF Programmes § 1, chantier A du lot 4) : « Raccourcir la période : si des créneaux d'une planification
-   * dépassent la nouvelle fin, confirmation « N créneaux seront supprimés » ». Créneaux à venir des routines données entre la
-   * nouvelle fin (exclue) et l'ancienne (incluse) ; les créneaux déjà hors de l'ancienne période ne sont pas comptés.
-   * Délègue à `PlanningService.periodSlotCountsFor` (aucune règle d'occurrence réécrite).
-   */
-  async shortenedSlotCount(routineIds: readonly string[], previousEnd: LocalDate, nextEnd: LocalDate): Promise<number> {
-    if (nextEnd >= previousEnd || routineIds.length === 0) return 0;
+  /** Lot 2b (B09, B12 : « contrôle de recouvrement ») : collisions créées par les bornes liées qui suivent la nouvelle période. */
+  async periodCollisions(routineIds: readonly string[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<CollisionView> {
     const routines = await this.routinesByIds(routineIds);
-    const counts = await this.deps.planning.periodSlotCountsFor(routines, addDays(nextEnd, 1), previousEnd);
-    let total = 0;
-    for (const count of counts.values()) total += count.inside;
-    return total;
+    return this.deps.planning.periodCollisions(routines, before, after);
   }
 
-  /** D-543 : suppression confirmée des créneaux comptés par `shortenedSlotCount` (`PlanningService.removeUpcomingSlots`). */
-  async removeShortenedSlots(routineIds: readonly string[], previousEnd: LocalDate, nextEnd: LocalDate): Promise<number> {
-    if (nextEnd >= previousEnd) return 0;
-    let removed = 0;
-    for (const routineId of routineIds) removed += await this.deps.planning.removeUpcomingSlots(routineId, (date) => date > nextEnd && date <= previousEnd);
-    return removed;
+  /** Lot 2b (B16) : « Garder les deux ». */
+  acceptCollisions(pairs: readonly CollisionPair[]): Promise<void> {
+    return this.deps.planning.acceptCollisions(pairs);
+  }
+
+  async periodAdjustment(routineIds: readonly string[], before: ProgramPeriodBounds | null, after: ProgramPeriodBounds): Promise<PeriodAdjustment> {
+    const shortened = before !== null && (after.start > before.start || after.end < before.end);
+    if (routineIds.length === 0) return { count: 0, shortened };
+    const routines = await this.routinesByIds(routineIds);
+    const followed = before === null ? routines : await this.deps.planning.followedRoutines(routines, before, after);
+    const counts = await this.deps.planning.periodSlotCountsFor(followed, after.start, after.end);
+    let count = 0;
+    for (const value of counts.values()) count += value.outside;
+    return { count, shortened };
   }
 
   /**
@@ -247,9 +522,29 @@ export class ProgramService {
     if ((await this.deps.repository.executionCount(createdProgramId)) === 0) await this.deps.repository.delete(createdProgramId);
   }
 
-  /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. */
-  detachRoutine(routineId: string): Promise<void> {
-    return this.deps.repository.setRoutineProgram(routineId, null);
+  /**
+   * Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — la croix du programme la rétablit telle qu'elle
+   * était à l'ouverture (même mécanisme que les paliers, 17/12/2026). [Modification enregistrée par la planification, non annulable
+   * depuis le programme (contre-recette du 23/11/2026, l) — remplacé.]
+   */
+  async restoreRoutines(routines: readonly Routine[]): Promise<void> {
+    for (const routine of routines) await this.deps.planning.restoreRoutine(routine);
+  }
+
+  /**
+   * Hermann, 19/12/2026 (autres constats, c) : « Supprimer » sur la carte de la routine de l'écran du programme — règle de suppression
+   * du Journal (D-537 / D-540) : créneaux à venir supprimés, séances réalisées conservées. Appliquée aussitôt, après la confirmation.
+   */
+  async deleteRoutine(routineId: string): Promise<boolean> {
+    return this.deps.planning.deleteRoutine(routineId);
+  }
+
+  /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */
+  async detachRoutine(routineId: string): Promise<void> {
+    // Lot 5 : passages consolidés avant le détachement (À la transition de phase devient Manuel, A10).
+    await this.consolidateLevels([routineId], undefined, this.stamp());
+    await this.deps.repository.setRoutineProgram(routineId, null);
+    await this.deps.planning.refreshReminders();
   }
 
   async deletionPlan(programId: string): Promise<ProgramDeletionPlan | null> {
@@ -396,4 +691,22 @@ export class ProgramService {
     const now = this.deps.now();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
+}
+
+/**
+ * D-694 : phases de la carte du catalogue — structure du programme (`computeProgramStructure`, comme l'écran du programme), couleurs
+ * dans l'ordre des phases du dernier réglage (`phaseColorMap`, même source que l'écran).
+ */
+export function summaryPhases(program: Program, versions: readonly CalendarVersion[]): readonly ProgramSummaryPhase[] {
+  if (versions.length === 0) return [];
+  const calendar = computeProgramStructure(versions);
+  const names = new Map<string, string>();
+  for (const version of versions) for (const phase of version.setting.phases) if (phase.name !== undefined && phase.name.trim() !== "") names.set(phase.id, phase.name.trim());
+  const last = versions[versions.length - 1]!.setting;
+  const colorOf = phaseColorMap(program.phaseTheme, [...last.phases.map((phase) => phase.id), ...calendar.phases.map((span) => span.id)]);
+  return calendar.phases.flatMap((span) =>
+    span.bandStart === null || span.bandEnd === null
+      ? []
+      : [{ id: span.id, name: names.get(span.id) ?? program.name, start: span.bandStart, days: daysBetween(span.bandStart, span.bandEnd) + 1, color: colorOf.get(span.id)! }],
+  );
 }

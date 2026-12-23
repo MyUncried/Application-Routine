@@ -1,5 +1,7 @@
 import { router } from "expo-router";
 
+import { runDatabaseExport } from "./devDatabaseExport";
+
 /**
  * Recette PRE-10 (essais K3, K5, K6) : accès au diagnostic des sons depuis le menu développeur du client Expo,
  * en développement seulement. Retour de Hermann du 11/11/2026 (y1) : « Supprimer le titre de section "Diagnostic
@@ -13,6 +15,8 @@ export function installDevSoundDiagnosticMenu(): void {
     void devMenu
       .registerDevMenuItems([
         { name: "Diagnostic des sons (K1 à K6)", callback: () => router.push("/diagnostic-sons"), shouldCollapse: true },
+        // Lot « Format objet », étape 2 (02/12/2026) : copie de la base pour valider la migration 046 hors appareil.
+        { name: "Exporter la base", callback: runDatabaseExport, shouldCollapse: true },
       ])
       .catch(() => undefined);
   } catch {

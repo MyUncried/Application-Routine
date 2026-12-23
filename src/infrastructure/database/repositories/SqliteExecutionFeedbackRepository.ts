@@ -3,8 +3,10 @@ import {
   type ExecutionFeedback,
   type ExecutionFeedbackRepository,
   type FeedbackFeeling,
+  type SeriesDistanceWrite,
   type SeriesRepetitionsWrite,
 } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { isValidEnteredDistance, readDistanceResult } from "@/domain/execution/distanceResult";
 
 import type { Database } from "../Database";
 
@@ -60,6 +62,21 @@ async function writeSeriesRepetitions(transaction: Database, executionId: string
   throw new Error(`Répétitions de format introuvables : ${write.partialKey}`);
 }
 
+/**
+ * Distance corrigée (D-664 ; demande de Hermann du 08/12/2026, point 3) : seul `distanceDone` du résultat d'étape est remplacé (une seule
+ * valeur effective) ; les autres champs, la révision et le moteur sont inchangés.
+ */
+async function writeSeriesDistance(transaction: Database, executionId: string, write: SeriesDistanceWrite): Promise<void> {
+  if (readDistanceResult(write.distance) === null || !isValidEnteredDistance(write.distance.micrometres)) throw new Error(`Distance invalide : ${write.stepKey}`);
+  const row = await transaction.getFirstAsync<PayloadRow>("SELECT payload_json FROM execution_results WHERE execution_id = ? AND result_key = ? AND kind = 'STEP'", [
+    executionId,
+    write.stepKey,
+  ]);
+  if (row === null) throw new Error(`Résultat de série introuvable : ${write.stepKey}`);
+  const payload = { ...(JSON.parse(row.payload_json) as Record<string, unknown>), distanceDone: write.distance };
+  await transaction.runAsync("UPDATE execution_results SET payload_json = ? WHERE execution_id = ? AND result_key = ?", [JSON.stringify(payload), executionId, write.stepKey]);
+}
+
 export class SqliteExecutionFeedbackRepository implements ExecutionFeedbackRepository {
   constructor(private readonly database: Database) {}
 
@@ -74,6 +91,7 @@ export class SqliteExecutionFeedbackRepository implements ExecutionFeedbackRepos
         if (!Number.isInteger(write.repetitions) || write.repetitions < 0) throw new Error(`Répétitions invalides : ${write.repetitions}`);
         await writeSeriesRepetitions(transaction, feedback.executionId, write);
       }
+      for (const write of feedback.seriesDistances ?? []) await writeSeriesDistance(transaction, feedback.executionId, write);
       if (feedback.painAfter === null)
         await transaction.runAsync("DELETE FROM execution_pain_readings WHERE execution_id = ? AND moment = 'AFTER'", [feedback.executionId]);
       else

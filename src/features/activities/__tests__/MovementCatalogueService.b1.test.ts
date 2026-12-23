@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 import type { Movement } from "@/domain/activities/Movement";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
-import { MovementCatalogueService } from "@/features/activities/MovementCatalogueService";
+import { familyMembersOf, MovementCatalogueService } from "@/features/activities/MovementCatalogueService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
@@ -189,5 +189,54 @@ describe("D-510 (06/11/2026) : une création effective marque la fiche « New »
     const { result } = renderHook(() => useNewMovementMarks());
     expect([...result.current.ids].sort()).toEqual(["m1", "m2", "m3"]);
     expect(result.current.scrollTarget).toBe("m3");
+  });
+});
+
+// Recette iPhone du 04/12/2026 (remarque q, Hermann : « Affichage du catalogue des mouvements : 0,5 à 1 s d'écran blanc ») :
+// `listEntries` tire les membres des familles de sa lecture complète, sans une lecture `listGroup` par famille ; rangs et
+// positions inchangés (ordre de `listGroup` : rang croissant, puis identifiant). Jest ne mesure pas la latence iPhone.
+describe("Catalogue des Mouvements : familles sans lecture par famille (remarque q, 04/12/2026)", () => {
+  it("rangs affichés et positions dans la famille identiques à ceux de listGroup, archivé compris, sans appel à listGroup", async () => {
+    await service().createIndependent(movement("squat", "Squats"));
+    await service().createVariant(movement("assisted", "Squats assistés"), "squat", "EASIER");
+    await service().createVariant(movement("jump", "Squats sautés"), "squat", "HARDER");
+    await service().createIndependent(movement("plank", "Gainage"));
+    await service().createVariant(movement("plank-knees", "Gainage genoux"), "plank", "EASIER");
+    await service().createIndependent(movement("solo", "Burpees"));
+    expect(await service().archive("assisted")).toEqual({ status: "DONE" });
+
+    const movements = repository();
+    const listGroup = jest.spyOn(movements, "listGroup");
+    const entries = await new MovementCatalogueService(movements).listEntries();
+    expect(listGroup).not.toHaveBeenCalled();
+    listGroup.mockRestore();
+
+    const byId = new Map(entries.map((entry) => [entry.movement.id, entry]));
+    for (const entry of entries) {
+      const group = entry.movement.levelGroup;
+      if (group === null) {
+        expect([entry.movement.id, entry.level, entry.familyPosition]).toEqual([entry.movement.id, null, null]);
+        continue;
+      }
+      const members = await movements.listGroup(group.groupId);
+      const rankIn = (list: readonly Movement[]) => {
+        const index = list.findIndex((member) => member.id === entry.movement.id);
+        return list.length < 2 ? null : { rank: index + 1, total: list.length };
+      };
+      expect(entry.familyPosition).toEqual(rankIn(members));
+      expect(entry.level).toEqual(entry.archived ? rankIn(members) : rankIn(members.filter((member) => !byId.get(member.id)!.archived)));
+    }
+    expect(byId.get("squat")).toMatchObject({ level: { rank: 1, total: 2 }, familyPosition: { rank: 2, total: 3 } });
+    expect(byId.get("assisted")).toMatchObject({ archived: true, level: { rank: 1, total: 3 } });
+    expect(byId.get("plank-knees")).toMatchObject({ level: { rank: 1, total: 2 } });
+    expect(byId.get("solo")).toMatchObject({ level: null });
+  });
+
+  it("familyMembersOf : rang croissant puis identifiant, Mouvements sans famille ignorés", () => {
+    const member = (id: string, groupId: string, sortKey: number) => movement(id, id, { levelGroup: { groupId, sortKey } });
+    const groups = familyMembersOf([member("b", "g1", 2), movement("x", "x"), member("c", "g1", 1), member("a", "g1", 2), member("z", "g2", 5)]);
+    expect([...groups.keys()]).toEqual(["g1", "g2"]);
+    expect(groups.get("g1")!.map((entry) => entry.id)).toEqual(["c", "a", "b"]);
+    expect(groups.get("g2")!.map((entry) => entry.id)).toEqual(["z"]);
   });
 });

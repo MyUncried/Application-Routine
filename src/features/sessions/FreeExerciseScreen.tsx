@@ -4,6 +4,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindow
 
 import { validateForSave, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
 import type { Movement } from "@/domain/activities/Movement";
+import { rankMovements } from "@/domain/activities/movementSuggestion";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { ExecutionParametersSheet, FREE_FADE_LAYERS, SHEET_HEADER_NEUTRAL } from "@/features/activities/ExecutionParametersSheet";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
@@ -21,12 +22,14 @@ import {
   handFreeExerciseToComposition,
   takeMovementHandedToFreeExercise,
 } from "@/features/sessions/movementExercises";
-import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import { DOMAIN_DEFAULTS, GPS_NOTICE_DURATION_MS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
+import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10 ; registre ch07 D-571 (2) et D-573 (5) de la branche de documentation) —
@@ -53,6 +56,8 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const tCatalogue = strings.screens.movement.catalogue;
 
   const [defaults, setDefaults] = useState(DOMAIN_DEFAULTS);
+  // Lot 1 Distance / GPS (D-658) : message temporaire de la bascule GPS.
+  const [gpsNotice, setGpsNotice] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     if (profileService === null || profileService === undefined) return undefined;
@@ -120,12 +125,23 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const filterSummary =
     filterLabels.length === 0 ? null : filterLabels.length === 1 ? filterLabels[0]! : fillTemplate(tCatalogue.filters.activeSummary, { count: String(filterLabels.length) });
 
-  const openPage = useCallback((movement: Movement, levelRank: number | null) => {
-    Keyboard.dismiss();
-    recoveryRef.current = FREE_EXERCISE_RECOVERY_SECONDS;
-    pageCount.current += 1;
-    setPage({ movement, levelRank, id: pageCount.current });
-  }, []);
+  // Recette du 04/12/2026 (Hermann, remarque b et cf2-poser-format : « après la sélection l'ancienne modale de définition des paramètres
+  // d'exécution apparaît au lieu de poser le format déplié sur la composition de séance ») : comme un format (D-645), le mouvement choisi
+  // est remis à la Composition, qui pose l'exercice libre en bas, déjà déplié ; les modales de création se retirent. Remarque m : aucune
+  // Récupération par défaut (trait, non bloquant). [Page « Exercice libre » de réglage avant la pose (`setPage`, Récupération 30″) —
+  // remplacée le 04/12/2026.]
+  const openPage = useCallback(
+    (movement: Movement, _levelRank: number | null) => {
+      Keyboard.dismiss();
+      handFreeExerciseToComposition({
+        movement,
+        parameters: exerciseOfMovement(movement, "free-page", defaults, true).executionParameters,
+        recoverySeconds: null,
+      });
+      onDone();
+    },
+    [defaults, onDone],
+  );
 
   // Mouvement créé par la fiche de création (nom inexistant validé) : la page s'ouvre avec lui.
   useFocusEffect(
@@ -141,12 +157,26 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
 
   // « Un nom inexistant validé crée le mouvement » : la touche Entrée sur un nom absent du catalogue ouvre la fiche de création avec
   // ce nom ; un nom existant choisit ce mouvement.
+  // Recette iPhone du 30/11/2026 (constat F, Hermann : « exercice libre, rechercher un mouvement, sélectionner un mouvement
+  // recherché : La fiche du mouvement s'ouvre, au lieu de valider la sélection et de venir sur la page des paramètres de l'exercice
+  // libre. ») — cause retenue : la touche Entrée après une recherche partielle (« contrac », un seul résultat affiché) ouvrait la
+  // fiche de création, le nom saisi n'étant pas exactement celui d'un mouvement. Désormais, Entrée valide le mouvement trouvé et ouvre
+  // la page : nom exact, ou un seul mouvement dans les résultats. Sinon (aucun ou plusieurs résultats), la règle « un nom inexistant
+  // validé crée le mouvement » reste : la fiche de création s'ouvre. [Nom exact : mouvement seulement choisi (sans la page) — remplacé.]
   const submitName = () => {
     const name = query.trim();
     if (name === "") return;
     const same = entries.find((entry) => !entry.archived && entry.movement.name.trim().toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"));
-    if (same !== undefined) {
-      setChosen(same);
+    // Recette iPhone du 01/12/2026 (r34-libre-recherche KO) : une recherche montre la pile entière d'un mouvement à variantes (b7-5,
+    // `visibleMovementItems`) ; le « seul résultat » est le seul mouvement que la recherche trouve vraiment (`rankMovements`, même
+    // règle que la liste), pas le nombre de cartes de la pile. [Cartes affichées comptées, pile comprise — remplacé le 01/12/2026.]
+    const shown = items.flatMap((item) => (item.kind === "SINGLE" ? [item.entry] : item.members));
+    const matched = new Set(rankMovements(name, shown.map((entry) => entry.movement)).map((ranked) => ranked.id));
+    const found = shown.filter((entry) => matched.has(entry.movement.id));
+    const target = same ?? (found.length === 1 ? found[0]! : undefined);
+    if (target !== undefined) {
+      setChosen(target);
+      openPage(target.movement, target.level?.rank ?? null);
       return;
     }
     router.push({ pathname: "/movement", params: { context: MOVEMENT_FREE_EXERCISE_CONTEXT, name } });
@@ -173,7 +203,14 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
             },
           }}
           freeFormat
-          freeMovement={{ movement: page.movement, levelRank: page.levelRank }}
+          // Lot 1 Distance / GPS (D-656 à D-659) : option Distance et mesure du résultat de l'exercice libre.
+          distance={{ unitSystem: defaults.distanceUnitSystem, onNotice: setGpsNotice }}
+          freeMovement={{
+            movement: page.movement,
+            levelRank: page.levelRank,
+            // Recette iPhone du 01/12/2026 (constat j) : la photo de la carte ouvre la fiche du mouvement, comme dans un format.
+            onPhotoPress: () => router.push({ pathname: "/movement-sheet", params: { movementId: page.movement.id } }),
+          }}
           onChangeMovement={() => setPage(null)}
           movementName={page.movement.name}
           onApply={(applied: ExecutionParameters) => {
@@ -185,12 +222,22 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
             });
             onDone();
           }}
-          onCancel={() => setPage(null)}
+          // Recette du 30/11/2026 (constat a) : croix de la page — ferme l'exercice libre sans l'ajouter. [Retour au choix — remplacé.]
+          onCancel={onClose}
         />
+        <View pointerEvents="box-none" style={styles.gpsNoticeAnchor}>
+          <TransientNotification message={gpsNotice} onDismiss={() => setGpsNotice(null)} durationMs={GPS_NOTICE_DURATION_MS} testID="free-exercise-gps-notice" />
+        </View>
       </View>
     );
   }
 
+  // Recette iPhone du 01/12/2026 (r34-libre-recherche KO ; constat F du 29/11, Hermann : « rechercher un mouvement, sélectionner un
+  // mouvement recherché : La fiche du mouvement s'ouvre, au lieu de valider la sélection et de venir sur la page des paramètres de
+  // l'exercice libre. ») : pendant une recherche, toucher un résultat le choisit et ouvre la page — même effet que « Ajouter ce
+  // mouvement » après un choix sans recherche. Sans recherche, le toucher choisit (ou retire) seulement, inchangé.
+  // [Pendant une recherche, le toucher choisissait seulement (carte figée, catalogue resté ouvert) — remplacé le 01/12/2026.]
+  const searching = query.trim().length > 0;
   const card = (entry: MovementCatalogueEntry, onPress?: () => void) => (
     <SelectedMovementCard
       key={entry.movement.id}
@@ -198,7 +245,15 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
       levelRank={entry.level?.rank ?? null}
       selected={chosen?.movement.id === entry.movement.id}
       // Un seul mouvement : toucher une carte la choisit (et retire le choix précédent) ; la toucher de nouveau la retire.
-      onPress={onPress ?? (() => setChosen((current) => (current?.movement.id === entry.movement.id ? null : entry)))}
+      onPress={
+        onPress ??
+        (searching
+          ? () => {
+              setChosen(entry);
+              openPage(entry.movement, entry.level?.rank ?? null);
+            }
+          : () => setChosen((current) => (current?.movement.id === entry.movement.id ? null : entry)))
+      }
       onPhotoPress={() => router.push({ pathname: "/movement-sheet", params: { movementId: entry.movement.id } })}
       testID={`free-exercise-card-${entry.movement.id}`}
     />
@@ -259,7 +314,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
               testID="free-exercise-search"
             />
             {query.length > 0 ? (
-              <Pressable
+              <FadePressable
                 onPress={() => setQuery("")}
                 accessibilityRole="button"
                 accessibilityLabel={tCatalogue.searchClear}
@@ -268,7 +323,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
                 testID="free-exercise-search-clear"
               >
                 <KodjoIcon name="control-close" size={12} />
-              </Pressable>
+              </FadePressable>
             ) : null}
           </View>
           <FilterCommand
@@ -318,7 +373,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
           que la zone figée du catalogue des formats en modification (D-572) : fond blanc opaque, plafonnée à environ 40 % de la
           hauteur, mêmes retrait et écart que les cartes de la liste, marge sous la carte ; la liste défile dessous. */}
       {pinnedEntries.length > 0 ? (
-        <View style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="free-exercise-pinned">
+        <FadeView style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="free-exercise-pinned">
           <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="free-exercise-pinned-scroll">
             {pinnedEntries.map((entry) => (
               <View key={entry.movement.id} style={styles.single}>
@@ -333,7 +388,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
               </View>
             ))}
           </ScrollView>
-        </View>
+        </FadeView>
       ) : null}
       <ScrollView
         ref={listRef}
@@ -344,9 +399,9 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
         testID="free-exercise-list"
       >
         {query.trim().length > 0 && listedItems.length === 0 ? (
-          <Text style={styles.noResult} testID="free-exercise-empty">
+          <FadeText style={styles.noResult} testID="free-exercise-empty">
             {tFormat.noSearchResult}
-          </Text>
+          </FadeText>
         ) : null}
         {listedItems.map((item) => {
           if (item.kind === "SINGLE") {
@@ -415,6 +470,14 @@ const VALUE_COLOR = "#0508E5";
 const SEARCH_PLACEHOLDER = "#B4B8C2";
 
 const styles = StyleSheet.create({
+  // Lot 1 Distance / GPS : message temporaire au-dessus de l'action finale de la page (Figma `13885:25006` : marges 24, bas à 84).
+  gpsNoticeAnchor: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    bottom: 96,
+    height: 48,
+  },
   root: { flex: 1, backgroundColor: "#FFFFFF", overflow: "hidden" },
   // Recette du 26/11/2026 (soir) : premier enfant natif sans ScrollView (voir le rendu) ; aucune place dans la mise en page.
   sheetScrollGuard: { height: 0 },

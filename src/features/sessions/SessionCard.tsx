@@ -12,6 +12,7 @@ import { MOSAIC_SIZE, mosaicLayout } from "@/features/sessions/sessionMosaic";
 import { strings } from "@/shared/i18n";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { FadePressable } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (epic E, story E.2) — carte UNIQUE d'une Séance dans le Catalogue. Présentation pure : elle ne lit ni n'écrit rien ;
@@ -50,6 +51,11 @@ export type SessionCardProps = {
   readonly onOpen?: () => void;
   /** Démarrer exécute la Séance ; absent, Démarrer reste présent et indisponible. */
   readonly onStart?: () => void;
+  /**
+   * Toucher d'une image de la mosaïque : fiche de son Mouvement (Hermann, 14/12/2026 : « Planifier un parcours, catalogue des
+   * séances : appuyer sur la photo doit faire apparaître la fiche du mouvement »). Absent : le visuel garde `onOpen`.
+   */
+  readonly onMovementPress?: (movementId: string) => void;
   readonly context?: SessionCardContext;
   readonly children?: ReactNode;
   /** Heure d'une occurrence, en gras devant la durée (ligne 2). Absente : rendu du Catalogue. */
@@ -104,7 +110,7 @@ export function sessionFormatsLabel(projection: Pick<SessionCatalogueProjection,
   return projection.formatNames.length > 0 ? projection.formatNames.join(t.listSeparator) : sessionFormatOf(FREE_SESSION_FORMAT).label;
 }
 
-export function SessionCard({ projection, expanded = false, onOpen, onStart, context = "catalogue", children, timeLabel }: SessionCardProps) {
+export function SessionCard({ projection, expanded = false, onOpen, onStart, onMovementPress, context = "catalogue", children, timeLabel }: SessionCardProps) {
   const archived = projection.status === "ARCHIVED";
   const incomplete = projection.incomplete;
   // PRE-9, contre-recette n° 3 (cr4-verifier) : carte orange « Paramètre à vérifier » ; le rouge prime.
@@ -126,11 +132,12 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, con
         {/* Le visuel ouvre la Séance en modification (comportement conservé). Pour VoiceOver, la carte reste un seul élément. */}
         <Pressable
           onPress={onOpen}
+          disabled={onOpen === undefined}
           accessible={false}
           style={{ marginLeft: PHOTO_EDGE - border, marginTop: PHOTO_EDGE - border }}
           testID={`session-card-${id}-visual-open`}
         >
-          <CardVisual projection={projection} />
+          <CardVisual projection={projection} onMovementPress={onMovementPress} />
         </Pressable>
         <View
           style={[
@@ -153,7 +160,9 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, con
               ) : null}
               <Text testID={`session-card-${id}-duration`}>{duration}</Text>
               {MIDDLE_DOT}
-              <Text style={styles.formats} testID={`session-card-${id}-formats`}>
+              {/* Demande de Hermann du 01/12/2026 : « dans le catalogue des séances, met le nom du format de la deuxième ligne des
+                  cartes des séances en bleu Kodjo » — catalogue seulement (sélection de la Planification inchangée). */}
+              <Text style={[styles.formats, context === "catalogue" ? styles.formatsCatalogue : null]} testID={`session-card-${id}-formats`}>
                 {sessionFormatsLabel(projection)}
               </Text>
             </Text>
@@ -176,16 +185,16 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, con
       ) : null}
       {expanded ? (
         // Variante Déployée (conservée) : toute la zone déployée ouvre la Séance en modification.
-        <Pressable onPress={onOpen} accessible={false} testID={`session-card-${id}-expanded-open`}>
+        <FadePressable onPress={onOpen} accessible={false} testID={`session-card-${id}-expanded-open`}>
           {children}
-        </Pressable>
+        </FadePressable>
       ) : null}
     </View>
   );
 }
 
 /** Visuel (D-600) : mosaïque des images des mouvements ; sans image, vignette du format, sinon Libre. */
-function CardVisual({ projection }: { readonly projection: SessionCatalogueProjection }) {
+function CardVisual({ projection, onMovementPress }: { readonly projection: SessionCatalogueProjection; readonly onMovementPress?: (movementId: string) => void }) {
   const resolveUri = useMediaUriResolver();
   const id = projection.id;
   // Recette iPhone du 26/11/2026 (Hermann, ligne « Séance sans photo » : « L'image est un cadre gris sans symbole ») : une
@@ -211,8 +220,16 @@ function CardVisual({ projection }: { readonly projection: SessionCatalogueProje
       {layout.cells.map((cell, index) => {
         const image = images[index]!;
         const box = { width: cell.width, height: cell.height };
+        // Clé de la mosaïque = Mouvement source ; une ancienne occurrence sans Mouvement n'a pas de fiche.
+        const movementId = image.key.startsWith("occurrence:") ? null : image.key;
+        const Cell = onMovementPress !== undefined && movementId !== null ? Pressable : View;
         return (
-          <View key={image.key} style={[styles.cell, cell]} testID={`session-card-${id}-mosaic-cell-${index}`}>
+          <Cell
+            key={image.key}
+            style={[styles.cell, cell]}
+            {...(Cell === Pressable ? { onPress: () => onMovementPress?.(movementId!), accessible: false } : {})}
+            testID={`session-card-${id}-mosaic-cell-${index}`}
+          >
             <MediaPreview
               uri={resolveUri(image.uri)}
               isVideo={image.isVideo}
@@ -223,7 +240,7 @@ function CardVisual({ projection }: { readonly projection: SessionCatalogueProje
               imageTestID={`session-card-${id}-photo-${index}`}
               fallbackTestID={`session-card-${id}-photo-${index}-fallback`}
             />
-          </View>
+          </Cell>
         );
       })}
       {layout.counter ? (
@@ -398,6 +415,10 @@ const styles = StyleSheet.create({
   formats: {
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",
+  },
+  // Bleu Kodjo (`color/primary`, #0508E5) dans le catalogue des séances (Hermann, 01/12/2026).
+  formatsCatalogue: {
+    color: colors.primary,
   },
   // Heure d'une occurrence en gras (Figma `1992:5101`).
   time: {

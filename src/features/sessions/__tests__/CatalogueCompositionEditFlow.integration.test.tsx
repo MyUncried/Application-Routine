@@ -356,7 +356,7 @@ describe("Parcours Catalogue → Composition en modification (vrai navigateur, v
     expect(screen.queryByText("5″")).toBeNull();
     // L'Activité persistée est bien restituée.
     expect(screen.getByText("Gainage persisté")).toBeTruthy();
-    expect(screen.getByTestId("composition-session-duration").props.children).toBe("≈ 5′15″");
+    expect(screen.getByTestId("composition-session-duration").props.children).toBe("5′15″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 5′15″".]
   });
 
   it("4. restitue les Zones corporelles de l'Activité réhydratée, dans l'ordre du référentiel, sur sa propre ligne [D-435 — remplacé le 29/11/2026 par D-582 : la carte n'affiche plus les zones]", async () => {

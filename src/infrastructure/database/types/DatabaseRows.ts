@@ -7,7 +7,7 @@ import type { SideMode } from "@/domain/sessions/sideMode";
  * SQL déclaré localement, comme dans `migration010` — jamais importé du lecteur
  * v1 (garde de cantonnement, AC4).
  */
-export type LegacyExecutionMode = "DURATION" | "REPETITIONS" | "TO_FAILURE";
+export type LegacyExecutionMode = "DURATION" | "REPETITIONS" | "TO_FAILURE" | "DISTANCE";
 
 /**
  * PRE-8 (A.4, `migration014`) : en-tête d'une Séance. V2-PRE-1 (plan §3.3) : Étiquette
@@ -66,6 +66,32 @@ export type CircuitRow = {
   origin_model?: string | null;
   /** Reprise Formats du 04/11/2026 (migration 022) : nom du Circuit, `NULL` = nom par défaut. */
   name?: string | null;
+  /** Lot « Format objet » (migration 046, Q8) : récupération entre les passes du circuit, `NULL` = aucune ; absente avant la 046. */
+  recovery_seconds?: number | null;
+  /** D-631 (migration 047) : circuit groupé qui entoure ce format de modèle (Tabata, Superset…) ; `NULL` ou absent : séance ou cycle. */
+  parent_tour_id?: string | null;
+  /** Décision de Hermann du 07/12/2026 (migration 048) : Récupération entre les blocs du format, `NULL` = aucune ; absente avant la 048. */
+  block_recovery_seconds?: number | null;
+};
+
+/**
+ * Lot « Format objet » (migration 046, D-618 à D-626) : Format conteneur (table `formats`) ; emplacement : niveau principal
+ * (`tour_id` et `cycle_id` `NULL`), circuit groupé (`tour_id`) ou cycle (`cycle_id`) ; `position` partagée avec les autres
+ * éléments du conteneur ; ses exercices portent `activities.format_id`.
+ */
+export type FormatRow = {
+  id: string;
+  session_id: string;
+  tour_id: string | null;
+  cycle_id: string | null;
+  position: number;
+  format_key: string;
+  format_option: string | null;
+  format_settings: string;
+  origin_model: string | null;
+  name: string | null;
+  /** Décision de Hermann du 07/12/2026 (migration 048) : Récupération entre les blocs du Format, `NULL` = aucune ; absente avant la 048. */
+  block_recovery_seconds?: number | null;
 };
 
 /**
@@ -115,6 +141,8 @@ export type ActivityRow = {
    * vérifier » (liste JSON), `NULL` = aucune ; absente des fixtures et des lectures antérieures.
    */
   phases_to_verify?: string | null;
+  /** Lot « Format objet » (migration 046) : Format dont l'Exercice est membre (rang = `position`), `NULL` sinon ; absent avant la 046. */
+  format_id?: string | null;
 };
 
 /**
@@ -244,6 +272,10 @@ export type ProfileRow = {
   announce_rounds_enabled: 0 | 1;
   /** `migration030` (`catalogue_preferences`, jointe) : catalogue des Mouvements en grille (1) ou en liste (0, ligne absente). */
   movement_catalogue_grid: 0 | 1;
+  /** `migration049` (`guidance_preferences`) : annonce d'approche de l'objectif de distance. */
+  announce_distance_approach_enabled: 0 | 1;
+  /** `migration049` (`distance_preferences`, jointe) : unités de distance, `NULL` = à initialiser. */
+  distance_unit_system: string | null;
   /** `migration029` : son et vibration des neuf événements (JSON), `NULL` = valeurs par défaut. */
   guidance_events_json?: string | null;
   display_name: string | null;

@@ -17,6 +17,7 @@ import {
   type MovementCounter,
 } from "./movementCatalogueCounters";
 import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "./movementCatalogueView";
+import { FadeView } from "@/shared/ui/Fade";
 
 const t = strings.screens.movement.catalogue;
 
@@ -122,17 +123,17 @@ export function MovementCatalogueGrid({
   return (
     <View style={styles.container} testID="movement-catalogue-grid">
       {state.status === "loading" ? (
-        <View style={styles.centered} testID="movement-catalogue-loading">
+        <FadeView style={styles.centered} testID="movement-catalogue-loading">
           <ActivityIndicator color={colors.primary} />
-        </View>
+        </FadeView>
       ) : null}
       {state.status === "error" ? (
-        <View style={styles.centered} testID="movement-catalogue-error">
+        <FadeView style={styles.centered} testID="movement-catalogue-error">
           <Text style={styles.message}>{t.loadError}</Text>
           <Pressable onPress={reload} accessibilityRole="button" accessibilityLabel={t.retry} style={styles.retry} testID="movement-catalogue-retry">
             <Text style={styles.retryLabel}>{t.retry}</Text>
           </Pressable>
-        </View>
+        </FadeView>
       ) : null}
       {state.status === "ready" ? (
         <FlatList

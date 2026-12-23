@@ -1,15 +1,32 @@
 import type { Program } from "./Program";
+import type { CalendarVersion } from "./ProgramStructure";
 
 /**
  * Port de persistance des Programmes (PROG-CAT-01, migration 035). Le rattachement d'une routine (`routines.program_id`) et
  * l'accord au suivi de la douleur (`user_privacy.pain_consent_at`, valeur de l'utilisateur, D-551) passent aussi par ce port :
  * ils n'ont de sens que pour les programmes.
  */
+/**
+ * Vue du plan du programme (D-633, D-672) : frise au jour, liste par semaine, tableau par phase, calendrier. [D-692, 13/12/2026, essai :
+ * la frise à la semaine (`WEEK`) est remplacée par la liste (`LIST`) et le tableau (`TABLE`).]
+ */
+export type ProgramPlanView = "DAY" | "LIST" | "TABLE" | "MONTH";
+
 export interface ProgramRepository {
   list(): Promise<readonly Program[]>;
   get(programId: string): Promise<Program | null>;
   /** Crée ou remplace le programme `program.id`. */
   save(program: Program): Promise<void>;
+  /** Lot 1 (T1) : versions du calendrier du programme, par date d'effet ; vide pour un programme inconnu. */
+  calendarVersions(programId: string): Promise<readonly CalendarVersion[]>;
+  /** Lot 1 (T1, T3) : crée ou remplace le programme et remplace ses versions du calendrier, dans la même écriture. */
+  saveWithCalendar(program: Program, versions: readonly CalendarVersion[]): Promise<void>;
+  /**
+   * Lot 1 (T3, R3-03) : empreinte des faits qu'une édition du programme lit pour sa projection — ligne du programme, versions du
+   * calendrier, routines concernées (lignes, exclusions, exceptions, occurrences commencées, exécutions liées). Comparée, sous verrou,
+   * à celle de la projection.
+   */
+  editFingerprint(programId: string | null, routineIds: readonly string[]): Promise<string>;
   /** Supprime le programme ; ses routines restent, détachées (`ON DELETE SET NULL`). */
   delete(programId: string): Promise<boolean>;
   /** Rattache (`programId`) ou détache (`null`) une routine ; la routine n'est jamais supprimée. */
@@ -26,6 +43,10 @@ export interface ProgramRepository {
   setPainConsentAt(at: string | null): Promise<void>;
   /** Désactive le suivi de la douleur dans tous les programmes (« Retirer mon accord », D-551). */
   disablePainTrackingEverywhere(at: string): Promise<void>;
+  /** Lot 4 (D-672) : dernière vue du plan choisie pour le programme ; `null` : aucune (vue par défaut). */
+  planView(programId: string): Promise<ProgramPlanView | null>;
+  /** Lot 4 (D-672) : mémorise la vue aussitôt, hors brouillon (ne change ni `updated_at` ni l'empreinte d'édition). */
+  setPlanView(programId: string, view: ProgramPlanView): Promise<void>;
   /**
    * D-427 / D-577 (réponse de Hermann du 27/11/2026, « Oui il faut la stocker ») : douleur 0–10 avant la séance, rattachée à
    * l'Exécution (`execution_pain_readings`, migration 043) ; une seule valeur par Exécution (remplacée si répétée).

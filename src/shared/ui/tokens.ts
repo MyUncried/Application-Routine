@@ -51,6 +51,11 @@ export const colors = {
   cardsArchiveBorder: "#D9D9D9",
   catalogueSessionTitle: "#14171C",
   catalogueSessionMuted: "#80858C",
+  // D-640 (ex-D-620 de la branche docs, 02/12/2026 ; DSF En-têtes de Circuit et de Cycle §3) : durées des en-têtes de Circuit
+  // et de Cycle, totaux indicatifs, en gris ton sur ton avec leur fond — `rgb(172,175,194)` sur le Circuit, `rgb(150,154,182)`
+  // sur le Cycle. Les durées des cartes restent en noir.
+  circuitDurationMuted: "#ACAFC2",
+  cycleDurationMuted: "#969AB6",
   // `color/primary-soft` — décor, jamais un fond portant du texte blanc de
   // taille normale.
   primarySoft: canonical.primarySoft,
@@ -296,6 +301,7 @@ export const switchOffColors = {
 const regular = { fontFamily: "Inter_400Regular", fontWeight: "400" } as const;
 const medium = { fontFamily: "Inter_500Medium", fontWeight: "500" } as const;
 const semiBold = { fontFamily: "Inter_600SemiBold", fontWeight: "600" } as const;
+const bold = { fontFamily: "Inter_700Bold", fontWeight: "700" } as const;
 
 /**
  * Alignement DSF 07/10 (D2) : les interlignes reproduisent le rendu « Auto »
@@ -318,6 +324,9 @@ export const type = {
   // Alignement DSF 07/10 (D9) : `15/18` Semi Bold (Figma `KODJO / Texte /
   // Inter Semi Bold 15`, Auto) — remplace le `14/18` de R4-03.
   compactCardTitle: { ...semiBold, fontSize: 15, lineHeight: 18 },
+  // D-638 (ex-D-618 de la branche docs, 02/12/2026 ; DSF En-têtes de Circuit et de Cycle §1, §2) : chiffre de « N tours » et de
+  // « N passage(s) », Inter Bold 18 (interligne Auto `round(1,2102 × 18)` = 22), à la taille de la durée.
+  containerCount: { ...bold, fontSize: 18, lineHeight: 22 },
   // Alignement DSF 07/10 (§ 5.1 du brief) : titre des cartes de Séance et
   // d'Exercice (`DSF / Cards / Séance` `6214:7276`, `DSF / Cards / Exercice`
   // `6214:7278`), rôle distinct de `cardTitle` (16, conservé hors famille

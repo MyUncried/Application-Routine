@@ -31,6 +31,10 @@ export function ordinalSuffixEn(rank: number): string {
 
 export const execution: Widen<typeof frExecution> = {
   start: "Start",
+  levelDroppedTitle: "Level incomplete",
+  levelDroppedMessage: "A level value no longer matches the session. It will be ignored for this session.",
+  levelDroppedLaunch: "Start without this setting",
+  levelDroppedCancel: "Cancel",
   back: "Back",
   close: "Close",
   soundOn: "Sounds on",
@@ -89,7 +93,16 @@ export const execution: Widen<typeof frExecution> = {
     /** Recette e1 du 12/11/2026 (e) : boutons de la Pause, sans fenêtre. */
     resume: "Resume workout",
     stop: "Stop workout",
+    /** D-635 « Passer » (03/12/2026) : bouton de l’état En pause d’un Format, annoncé avec son effet. */
+    skipEffort: "Skip this effort",
+    /** 04/12/2026 (D-623) : EMOM « Dans l’intervalle », the effort is the whole interval. */
+    skipInterval: "Skip this interval",
+    skipBlock: "Skip the rest of the block and continue",
+    /** D-637 (03/12/2026) : bouton de validation des Formats, symbole « Fait ». */
+    done: "Done",
   },
+  /** D-635 : libellé du bouton « Passer » (rond de 72). */
+  skip: "Skip",
   resetDialog: {
     title: "Reset exercise?",
     message: "The current exercise will restart from the beginning. Workout progress will be kept.",
@@ -117,7 +130,7 @@ export const execution: Widen<typeof frExecution> = {
     freeCircuit: "Free circuit",
     painLabel: "Pain felt before the workout",
     painValue: (value: number) => `Pain ${value} out of 10`,
-    startSession: "Tap to start the workout",
+    startSession: "Start the workout", // [« Tap to start the workout » — remplacé le 01/12/2026, aligné sur le français.]
     startRoute: "Tap to start the track",
     startRank: (rank: number) => `Tap to start the ${rank}${ordinalSuffixEn(rank)} workout`,
     startDisabledHint: "Choose the pain felt first",
@@ -136,11 +149,23 @@ export const execution: Widen<typeof frExecution> = {
     repetitionsUnit: "reps",
     repetitionsOf: (name: string, series: number) => `Reps for ${name}, set ${series}`,
     seriesColumn: (series: number) => `S${series}`,
+    columnCycle: "Cycle",
+    columnStep: "Set / Round",
+    columnValue: "Entered value",
+    cycleColumn: (repetition: number) => `C${repetition}`,
+    noCycle: "—",
+    tourColumn: (tour: number) => `R${tour}`,
+    repetitionsValue: (value: number) => `${value} reps`,
+    repetitionsAt: (name: string, step: string) => `Reps for ${name}, ${step}`,
+    distanceAt: (name: string, step: string) => `Distance for ${name}, ${step}`,
+    distanceToEnter: "to enter",
     durationOf: (name: string, series: number, value: string) => `Time for ${name}, set ${series}: ${value}, not editable`,
+    repetitionsFixedOf: (name: string, series: number, value: number) => `Reps for ${name}, set ${series}: ${value}, not editable`,
     feelingQuestion: "How did the workout go?",
     feelings: { VERY_BAD: "Very bad", BAD: "Bad", NEUTRAL: "Neutral", GOOD: "Good", VERY_GOOD: "Very good" },
     painLabel: "Pain felt",
     commentsQuestion: "Any comments?",
+    passLevel: (rank: number) => `Move to level ${rank}`,
     commentPlaceholder: "Add a comment…",
     commentTooLong: (length: number) => `${length} / 200 characters: shorten the comment.`,
     photo: "Take a photo",
@@ -151,6 +176,10 @@ export const execution: Widen<typeof frExecution> = {
     photoSharedWith: (names: string) => `Will be shared with ${names}`,
     save: "Save",
     saveDisabledHint: "First choose how the workout went",
+    delete: "Delete this workout",
+    deleteTitle: "Delete this workout? Nothing will be saved.",
+    deleteCancel: "Cancel",
+    deleteConfirm: "Delete",
     saveError: "Saving failed. Try again.",
   },
   // D-534 (19/11/2026) : écran de transition entre deux séances d'une routine, sur trois lignes.
@@ -221,6 +250,21 @@ export const execution: Widen<typeof frExecution> = {
   closureCapReached: "Cap reached",
   closurePartial: (name: string | null) => (name === null || name === "" ? "Reps done" : `Reps done — ${name}`),
   validate: "Done",
+  media: {
+    showMedia: "Show media",
+    showInfo: "Show details",
+    previous: "Previous media",
+    next: "Next media",
+    play: "Play video",
+    pause: "Pause video",
+    expand: "Expand media",
+    close: "Close full screen",
+    progress: "Video progress",
+    position: (rank: number, total: number) => `Media ${rank} of ${total}`,
+    photo: (rank: number, total: number) => `Photo ${rank} of ${total}`,
+    video: (rank: number, total: number) => `Video ${rank} of ${total}`,
+    unavailable: "Media unavailable",
+  },
 };
 
 /**

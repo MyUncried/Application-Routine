@@ -16,6 +16,7 @@ import {
 import { ExecutionSounds } from "@/infrastructure/audio/ExecutionSounds";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { switchNudge } from "@/shared/ui/switchNudge";
 import { colors, switchOffColors } from "@/shared/ui/tokens";
 
@@ -46,7 +47,10 @@ export function GuidanceSettingsForm({
   onOpenSound,
   testIDPrefix,
   variant = "screen",
+  announcementSubtitles = {},
 }: {
+  /** Lot 1 Distance / GPS (D-663, Figma `13883:1440`) : sous-titre d'une annonce (seuils de l'approche, selon les unités du Profil). */
+  readonly announcementSubtitles?: Partial<Readonly<Record<VoiceAnnouncement, string>>>;
   readonly settings: GuidanceSettings;
   readonly onAnnouncementChange: (announcement: VoiceAnnouncement, value: boolean) => void;
   readonly onVibrationChange: (event: GuidanceEvent, value: boolean) => void;
@@ -67,6 +71,7 @@ export function GuidanceSettingsForm({
             {index > 0 ? <View style={styles.divider} /> : null}
             <GuidanceSwitchRow
               label={t.announcements[announcement]}
+              {...(announcementSubtitles[announcement] !== undefined ? { subtitle: announcementSubtitles[announcement] } : {})}
               value={settings.announcements[announcement]}
               onChange={(value) => onAnnouncementChange(announcement, value)}
               variant={variant}
@@ -193,6 +198,39 @@ export function GuidanceSwitchRow({
         testID={`${testID}-switch`}
       />
     </Pressable>
+  );
+}
+
+/**
+ * Lot 1 Distance / GPS (D-657 ; Figma « Profil — Préférences » `13883:1432`) : ligne à segmenté — libellé à gauche, segmenté standard à
+ * droite (« Métrique | Impérial », 189 de large ; option choisie sur `colors.selection`, autre sur `#EAEAFF`).
+ */
+export function GuidanceSegmentRow<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  width,
+  variant,
+  testID,
+}: {
+  readonly label: string;
+  readonly value: T;
+  readonly options: readonly { readonly value: T; readonly label: string }[];
+  readonly onChange: (value: T) => void;
+  readonly width: number;
+  readonly variant: GuidanceFormVariant;
+  readonly testID: string;
+}) {
+  return (
+    <View style={[styles.row, variants[variant].row]} testID={testID}>
+      <Text style={[styles.label, styles.labelBlock]} numberOfLines={1} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {label}
+      </Text>
+      <View style={{ width }}>
+        <SegmentedControl<T> options={options} value={value} onChange={onChange} accessibilityLabel={label} testID={`${testID}-control`} />
+      </View>
+    </View>
   );
 }
 

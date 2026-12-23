@@ -652,7 +652,7 @@ La diminution est sans message ; une conversion de nature entraînant une perte 
 
 ##### Composition séance — Étiquette sélectionnée
 
-Dans la zone de contexte, la puce Étiquette porte l’icône d’étiquette (contour de l’étiquette), dans la couleur de l’Étiquette quand elle est choisie, et non une pastille ronde (D-442).
+Dans la zone de contexte, la puce Étiquette porte l’icône d’étiquette (contour de l’étiquette), dans la couleur de l’Étiquette quand elle est choisie, et non une pastille ronde (D-442). [Remplacé le 03/12/2026 (D-641, Hermann : « Retire l’accès à l’étiquette pour l’instant ») : la puce est retirée ; le contrôle Liste | Déroulé prend sa place.]
 
 [Source Figma — `8328:34377`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8328-34377)
 
@@ -1213,7 +1213,7 @@ Colonnes Durée, Pause, Charge (20, 25, 30 kg illustratifs) ; ligne Charge Avec 
 
 ![P-Création activité — Paramètres (modale) — Séries variables avec charge — Clavier numérique](images/niveaux-2026-10-25/9292-18077.png)
 
-Saisie directe au clavier, tableau visible au-dessus (RM-239, D-413). Écarts Figma : le clavier illustré n’a pas de séparateur décimal ; la cellule mise en évidence est la Durée de la série 1, pas une cellule Charge. La ligne Charge Avec / Sans est volontairement absente de cet état ; le réglage reste disponible hors saisie. Écarts Figma depuis D-434 (19/10/2026) : la cellule Durée active doit afficher sa valeur au format MM:SS (« 00:30 » et non « 30 s ») ; la barre doit porter, de gauche à droite, « À l’échec » | « ← Précédent » | « Suivant → » | « Fermer », « À l’échec » étant absent de la frame ; la mise en évidence d’une cellule Durée sous le clavier n’est plus un écart. Aucune frame n’illustre la cellule Pause ou une durée de phase en saisie.
+Saisie directe au clavier, tableau visible au-dessus (RM-239, D-413). Écarts Figma : le clavier illustré n’a pas de séparateur décimal ; la cellule mise en évidence est la Durée de la série 1, pas une cellule Charge. La ligne Charge Avec / Sans est volontairement absente de cet état ; le réglage reste disponible hors saisie. Écarts Figma depuis D-434 (19/10/2026) : la cellule Durée active doit afficher sa valeur au format MM:SS (« 00:30 » et non « 30 s ») ; la barre doit porter, de gauche à droite, « À l’échec » | « ← Précédent » | « Suivant → » | « Fermer », « À l’échec » étant absent de la frame ; la mise en évidence d’une cellule Durée sous le clavier n’est plus un écart. Aucune frame n’illustre la cellule Pause ou une durée de phase en saisie. [D-666 (Hermann, 07/12/2026) : « ← Précédent » et « Suivant → » remplacés par les chevrons iOS ⌃ ⌄, côte à côte ; la place gagnée reçoit, à gauche, « À l’échec » et le bouton d’unité d’une distance.]
 
 ##### Création activité — Paramètres (modale) — Série en durée — Durée de l’exercice déployée
 
@@ -2831,7 +2831,7 @@ Les sélecteurs ouverts `Heure` et `Rappel personnalisé` conservent la géomét
 | Action                                           | Confirmation      | Boutons                 | Conséquence                                                            |
 | ------------------------------------------------ | ----------------- | ----------------------- | ---------------------------------------------------------------------- |
 | Supprimer une séance archivée                    | Oui               | Annuler / Confirmer | Dialogue centré ; disponible uniquement via le filtre `Archivées` ; conserve les Exécutions |
-| Arrêter une séance en cours                      | Oui               | Reprendre la séance / Arrêter la séance | Dialogue centré ; enregistre une exécution interrompue |
+| Arrêter une séance en cours                      | Oui               | Reprendre la séance / Arrêter la séance | Dialogue centré ; enregistre une exécution interrompue [Exception du 01/12/2026 (Hermann, D-633) : arrêt pendant le compte à rebours initial — l'Exécution est effacée, sans écran de fin ; retour à l'écran précédant le démarrage.] |
 | Archiver une séance                              | Conditionnelle : oui si ≥ 1 Routine associée ; sinon non | Sans Routine : snackbar `Séance archivée` + `Annuler` ; avec Routine(s) : dialogue de confirmation, puis aucun snackbar d’annulation | Archive la Séance ; suppression établie pour les seules Routines à contenu unique ; effet sur les Routines multicontenus `À CLARIFIER` (RM-008) |
 | Restaurer une séance                             | Non               | Snackbar + Annuler      | Replace la séance dans le catalogue                                    |
 | Supprimer une valeur de référentiel (`Étiquette`, `Catégorie`, `Zone corporelle`) | Oui | Annuler / Supprimer | Appui long sur l’option ; toutes les valeurs sont supprimables. Retire la valeur des choix futurs, conserve les affectations existantes et les Instantanés/Exécutions historiques |

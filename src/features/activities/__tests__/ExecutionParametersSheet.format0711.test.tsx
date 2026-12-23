@@ -30,7 +30,7 @@ const query = (testID: string) => screen.queryByTestId(testID, hidden);
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 1, target: numberTarget(10), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -254,6 +254,18 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
     expect(query("execution-sheet-row-series-type")).not.toBeNull();
   });
 
+  // Recette du 07/12/2026 (Hermann : « For Time : supprimer le texte " Dernier exercice de la boucle..." lorsqu'il apparaît, quel que
+  // soit le format. ») : dernier Tour de la boucle (seul rôle disponible), Tour toujours grisé ailleurs, plus aucune indication.
+  it.each(["FOR_TIME", "AMRAP"] as const)("recette du 07/12 — %s, dernier exercice en Tour : aucun texte « Dernier exercice de la boucle… »", (key) => {
+    renderSheet(key, ["role"], {}, {
+      role: { current: "TOUR", admitted: ["BUY_IN", "TOUR", "BUY_OUT"], available: ["TOUR"] },
+    });
+    expect(query("execution-sheet-format-role-row")).not.toBeNull();
+    expect(query("execution-sheet-format-role-hint")).toBeNull();
+    expect(screen.queryByText(/Dernier exercice de la boucle/, hidden)).toBeNull();
+    expect(screen.getByLabelText(f.roles.BUY_IN).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
   // D-604 : durée maximum retirée de la modale, gardée telle quelle. [For time seul : Durée maximum saisie, vidée → « Aucune » — remplacé.]
   it("D-604 — For time seul : ni Durée maximum ni cadre Cadence ; Séries ; durée maximum gardée au ✓", () => {
     const { onFormat } = renderSheet("FOR_TIME", ["timeCap"], { timeCapSeconds: 600 });
@@ -323,7 +335,8 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
     renderWithRecovery("FOR_TIME", ["role", "inheritedCap"], forTime("BUY_OUT"));
     // D-604 (Hermann, 25/11/2026 ; Figma `11312:19895`) : en buy-in ou buy-out, Nombre de répétitions à la place de Séries.
     // [Buy-in et Buy-out avec Séries (FT-4) — remplacé.]
-    expect(query("execution-sheet-row-series-type")).toBeNull();
+    // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou variables ») : ligne Séries rétablie. [`toBeNull()` (D-604) — remplacé le 29/11/2026.]
+    expect(query("execution-sheet-row-series-type")).not.toBeNull();
     expect(query("execution-sheet-row-target")).not.toBeNull();
     expect(query("execution-sheet-row-pause")).toBeNull();
     screen.unmount();
@@ -403,14 +416,16 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
       sideRecoverySeconds: 20,
       series: { kind: "UNIFORM", count: 1, target: numberTarget(20), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     }));
-    expect(query("execution-sheet-row-side-recovery")).toBeNull();
+    // Recette du 07/12/2026 (Hermann : « Si le changement de côté est activé, la pause au changement de côté est une variable avec une ligne visible, pourquoi a-t-elle disparu ? ») — régression de D-604 (25/11, commit 7d68c994c) corrigée : en Durée, la ligne est visible. [`toBeNull()` (D-604) — remplacé.]
+    expect(query("execution-sheet-row-side-recovery")).not.toBeNull();
   });
 
   // D-604 (25/11/2026) : tout exercice d'un format perd Pause entre les côtés et Récupération dans la modale (valeurs gardées).
   // [AMRAP autonome : Pause entre les côtés et Récupération inchangées — remplacé.]
-  it("D-604 — AMRAP autonome : ni Pause entre les côtés ni Récupération ; valeurs gardées au ✓", () => {
+  // Recette du 07/12/2026 (Hermann : « Si le changement de côté est activé, la pause au changement de côté est une variable avec une ligne visible, pourquoi a-t-elle disparu ? ») — régression de D-604 (25/11, commit 7d68c994c) corrigée : la Pause entre les côtés est visible (De chaque côté sur Avec). [« ni Pause entre les côtés » — remplacé.]
+  it("D-604 — AMRAP autonome : Pause entre les côtés visible, pas de Récupération ; valeurs gardées au ✓", () => {
     const { onRecovery } = renderWithRecovery("AMRAP", ["duration", "increment"], {}, params({ sideMode: "RIGHT_LEFT", sideRecoverySeconds: 20 }));
-    expect(query("execution-sheet-row-side-recovery")).toBeNull();
+    expect(query("execution-sheet-row-side-recovery")).not.toBeNull();
     expect(query("execution-sheet-recovery")).toBeNull();
     validate();
     expect(onRecovery).not.toHaveBeenCalled();
@@ -459,7 +474,7 @@ describe("Recette du 08/11/2026 — message du dépassement EMOM sous le cadre S
       mode: "DURATION",
       series: { kind: "VARIABLE", rows: seconds.map((value) => ({ target: numberTarget(value), pauseSeconds: 0, loadKg: 0 })), workPhases: [] },
     } as Partial<ExecutionParametersInput>);
-  const red = (testID: string) => StyleSheet.flatten(get(testID).props.style).backgroundColor === colors.dangerSurface;
+  const red = (testID: string) => StyleSheet.flatten(get(testID).props.style).backgroundColor === "#FFD6D3";
   /** Le message est hors du cadre Séries (rendu juste après lui). */
   function expectBelowSeriesFrame() {
     expect(within(get("execution-sheet-frame-series")).queryByTestId("execution-sheet-format-emom-overflow", hidden)).toBeNull();
@@ -497,10 +512,12 @@ describe("Recette du 08/11/2026 — message du dépassement EMOM sous le cadre S
 // Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les
 // paramètres dans la composition de séance »).
 describe("For time — Durée refusée au dernier exercice de la boucle en Répétitions", () => {
-  it("Durée grisée et message court sous le cadre Exécution ; sans refus, Durée disponible et aucun message", () => {
+  // [Message court sous le cadre — remplacé le 12/12/2026 (Hermann : supprimer « au moins un exercice reste en répétition… », tous formats).]
+  it("Durée grisée, sans message (recette du 12/12/2026) ; sans refus, Durée disponible", () => {
     renderSheet("FOR_TIME", ["role", "stopTarget"], {}, { durationRefused: true });
     expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(get("execution-sheet-duration-refused")).toHaveTextContent("Au moins un exercice reste en répétitions : la durée n’est pas disponible pour celui-ci.");
+    expect(query("execution-sheet-duration-refused")).toBeNull();
+    expect(screen.queryByText(/Au moins un exercice reste en répétitions/)).toBeNull();
     screen.unmount();
     renderSheet("FOR_TIME", ["role", "stopTarget"], {});
     expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: false });
@@ -513,7 +530,7 @@ describe("For time — Durée refusée au dernier exercice de la boucle en Rép�
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(get("execution-sheet-mode-control-REPETITIONS"));
     expect(query("execution-sheet-loop-without-repetitions")).toBeNull();
-    expect(get("execution-sheet-duration-refused")).toBeTruthy();
+    expect(query("execution-sheet-duration-refused")).toBeNull();
     expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
   });
 });

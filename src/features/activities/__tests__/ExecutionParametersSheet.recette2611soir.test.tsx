@@ -34,7 +34,7 @@ const value = (testID: string) => String(get(`${testID}-value`).props.children);
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 1, target: numberTarget(10), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",

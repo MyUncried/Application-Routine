@@ -19,6 +19,11 @@ export function ordinalSuffix(rank: number, total: number): string {
 
 export const execution = {
   start: "Démarrer",
+  // Lot 5 des programmes (A-P3, choix C35) : paramètre du palier inapplicable à la séance, confirmation native.
+  levelDroppedTitle: "Palier incomplet",
+  levelDroppedMessage: "Une valeur du palier ne correspond plus à la séance. Elle sera ignorée pour cette séance.",
+  levelDroppedLaunch: "Lancer sans ce paramètre",
+  levelDroppedCancel: "Annuler",
   back: "Retour",
   close: "Fermer",
   soundOn: "Sons activés",
@@ -77,7 +82,19 @@ export const execution = {
     /** Recette e1 du 12/11/2026 (e) : boutons de la Pause, sans fenêtre. */
     resume: "Reprendre la séance",
     stop: "Arrêter la séance",
+    /**
+     * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : bouton de l’état En pause d’un Format, annoncé avec son effet.
+     * [« Abandonner le format et passer à l’exercice suivant » — remplacé le 03/12/2026 (D-635 « Passer », recette af-pause).]
+     */
+    skipEffort: "Passer cet effort",
+    /** Précision de Hermann du 04/12/2026 sur D-623 : en EMOM « Dans l’intervalle », l’effort est l’intervalle entier. */
+    skipInterval: "Passer cet intervalle",
+    skipBlock: "Passer le reste du bloc et continuer",
+    /** D-637 (ex-D-624 de la branche docs, 03/12/2026) : bouton de validation des Formats, symbole « Fait ». */
+    done: "Fait",
   },
+  /** D-635 : libellé du bouton « Passer » (rond de 72). [« Abandon » / « format » sur deux lignes — remplacé le 03/12/2026.] */
+  skip: "Passer",
   resetDialog: {
     title: "Réinitialiser l’exercice ?",
     message: "L’exercice en cours recommencera depuis le début. La progression de la séance sera conservée.",
@@ -105,7 +122,8 @@ export const execution = {
     freeCircuit: "Circuit libre",
     painLabel: "Douleur ressentie avant la séance",
     painValue: (value: number) => `Douleur ${value} sur 10`,
-    startSession: "Appuyer pour démarrer la séance",
+    // Demande de Hermann du 01/12/2026 : « change le titre du bouton d’action par "Démarrer la séance" ». [« Appuyer pour démarrer la séance » — remplacé.]
+    startSession: "Démarrer la séance",
     startRoute: "Appuyer pour démarrer le parcours",
     startRank: (rank: number) => `Appuyer pour démarrer la ${rank}ème séance`,
     startDisabledHint: "Choisissez d’abord la douleur ressentie",
@@ -113,7 +131,8 @@ export const execution = {
   },
   // D-578 à D-581 (27/11/2026) : écran de fin de séance (terminée, partielle, arrêtée).
   endSession: {
-    title: { COMPLETED: "Séance terminée", PARTIAL: "Séance partielle", STOPPED: "Séance arrêtée" },
+    // Hermann, 01/12/2026 : « Remplacer le titre "Séance Partielle" par "Séance partiellement terminée" ». [« Séance partielle » — remplacé.]
+    title: { COMPLETED: "Séance terminée", PARTIAL: "Séance partiellement terminée", STOPPED: "Séance arrêtée" },
     icon: { COMPLETED: "Complétée", PARTIAL: "Partielle", STOPPED: "Arrêtée" },
     today: "Aujourd’hui",
     time: (hours: number, minutes: number) => `${hours} h ${String(minutes).padStart(2, "0")}`,
@@ -124,11 +143,26 @@ export const execution = {
     repetitionsUnit: "rép.",
     repetitionsOf: (name: string, series: number) => `Répétitions de ${name}, série ${series}`,
     seriesColumn: (series: number) => `S${series}`,
+    // Demande de Hermann du 08/12/2026 (D-665, CE-UI-08) : liste en quatre colonnes — Exercice (sans titre), Cycle, Série / Tour, Valeur
+    // saisie ; « C1 », « — » hors cycle, « S1 » ou « T1 » ; valeur avec son unité (« 10 rép. », « 400 m »).
+    columnCycle: "Cycle",
+    columnStep: "Série / Tour",
+    columnValue: "Valeur saisie",
+    cycleColumn: (repetition: number) => `C${repetition}`,
+    noCycle: "—",
+    tourColumn: (tour: number) => `T${tour}`,
+    repetitionsValue: (value: number) => `${value} rép.`,
+    repetitionsAt: (name: string, step: string) => `Répétitions de ${name}, ${step}`,
+    distanceAt: (name: string, step: string) => `Distance de ${name}, ${step}`,
+    distanceToEnter: "à saisir",
     durationOf: (name: string, series: number, value: string) => `Durée de ${name}, série ${series} : ${value}, non modifiable`,
+    // Recette du 01/12/2026 (constat h) : répétitions non saisies à la main, affichées en lecture seule.
+    repetitionsFixedOf: (name: string, series: number, value: number) => `Répétitions de ${name}, série ${series} : ${value}, non modifiable`,
     feelingQuestion: "Comment s’est passée la séance ?",
     feelings: { VERY_BAD: "Très mal", BAD: "Mal", NEUTRAL: "Neutre", GOOD: "Bien", VERY_GOOD: "Très bien" },
     painLabel: "Douleur ressentie",
     commentsQuestion: "Des commentaires ?",
+    passLevel: (rank: number) => `Passer au palier ${rank}`,
     commentPlaceholder: "Ajouter un commentaire…",
     commentTooLong: (length: number) => `${length} / 200 caractères : raccourcissez le commentaire.`,
     photo: "Prendre une photo",
@@ -139,6 +173,11 @@ export const execution = {
     photoSharedWith: (names: string) => `Sera partagée avec ${names}`,
     save: "Enregistrer",
     saveDisabledHint: "Choisissez d’abord comment s’est passée la séance",
+    // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : corbeille et alerte native de confirmation.
+    delete: "Supprimer l’exécution",
+    deleteTitle: "Supprimer cette exécution ? Rien ne sera enregistré.",
+    deleteCancel: "Annuler",
+    deleteConfirm: "Supprimer",
     saveError: "L’enregistrement a échoué. Réessayez.",
   },
   // D-534 (19/11/2026) : écran de transition entre deux séances d'une routine, sur trois lignes (rang calculé : 2è, 3è…).
@@ -226,6 +265,25 @@ export const execution = {
   closureCapReached: "Limite atteinte",
   closurePartial: (name: string | null) => (name === null || name === "" ? "Répétitions faites" : `Répétitions faites — ${name}`),
   validate: "Valider",
+  /**
+   * Média de l'exercice pendant l'Exécution (D-203, D-216, D-611, D-627 ; CONCEPTION-EXECUTION-MEDIA ; libellés « Lire la
+   * vidéo » et « Agrandir le média » du contrat d'écran CE-MEDIA-EXEC-01 § 18).
+   */
+  media: {
+    showMedia: "Afficher le média",
+    showInfo: "Afficher les informations",
+    previous: "Média précédent",
+    next: "Média suivant",
+    play: "Lire la vidéo",
+    pause: "Mettre la vidéo en pause",
+    expand: "Agrandir le média",
+    close: "Fermer le plein écran",
+    progress: "Progression de la vidéo",
+    position: (rank: number, total: number) => `Média ${rank} sur ${total}`,
+    photo: (rank: number, total: number) => `Photo ${rank} sur ${total}`,
+    video: (rank: number, total: number) => `Vidéo ${rank} sur ${total}`,
+    unavailable: "Média indisponible",
+  },
 };
 
 /**

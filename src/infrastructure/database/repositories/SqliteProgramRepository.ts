@@ -1,5 +1,7 @@
 import type { Program } from "@/domain/programs/Program";
-import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
+import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
+import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
 import type { Database } from "../Database";
@@ -10,13 +12,19 @@ type ProgramRow = {
   objective: string | null;
   start_date: string;
   end_date: string;
+  /** Migration 050 (D-673). */
+  end_fixed: number;
   pain_tracking: number;
+  /** Migration 057 (D-694). */
+  phase_theme: string;
+  /** Migration 070. */
+  duration_unit: string | null;
   terminated_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
-const COLUMNS = "id, name, objective, start_date, end_date, pain_tracking, terminated_at, created_at, updated_at";
+const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, terminated_at, created_at, updated_at";
 
 function toProgram(row: ProgramRow): Program {
   return {
@@ -25,7 +33,10 @@ function toProgram(row: ProgramRow): Program {
     objective: row.objective,
     startDate: row.start_date,
     endDate: row.end_date,
+    endFixed: row.end_fixed === 1,
     painTracking: row.pain_tracking === 1,
+    phaseTheme: isPhaseTheme(row.phase_theme) ? row.phase_theme : DEFAULT_PHASE_THEME,
+    durationUnit: row.duration_unit === "DAY" || row.duration_unit === "WEEK" || row.duration_unit === "MONTH" ? row.duration_unit : null,
     terminatedAt: row.terminated_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -57,11 +68,11 @@ export class SqliteProgramRepository implements ProgramRepository {
   async save(program: Program): Promise<void> {
     const owner = await this.ownerId();
     await this.database.runAsync(
-      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, pain_tracking, terminated_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, terminated_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, objective = excluded.objective, start_date = excluded.start_date,
-         end_date = excluded.end_date, pain_tracking = excluded.pain_tracking, terminated_at = excluded.terminated_at,
-         updated_at = excluded.updated_at`,
+         end_date = excluded.end_date, end_fixed = excluded.end_fixed, pain_tracking = excluded.pain_tracking, phase_theme = excluded.phase_theme,
+         duration_unit = excluded.duration_unit, terminated_at = excluded.terminated_at, updated_at = excluded.updated_at`,
       [
         program.id,
         owner,
@@ -69,12 +80,65 @@ export class SqliteProgramRepository implements ProgramRepository {
         program.objective,
         program.startDate,
         program.endDate,
+        program.endFixed ? 1 : 0,
         program.painTracking ? 1 : 0,
+        program.phaseTheme,
+        program.durationUnit,
         program.terminatedAt,
         program.createdAt,
         program.updatedAt,
       ],
     );
+  }
+
+  async calendarVersions(programId: string): Promise<readonly CalendarVersion[]> {
+    const rows = await this.database.getAllAsync<{ effective_from: string; anchor_date: string; setting_json: string }>(
+      "SELECT effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id = ? ORDER BY effective_from",
+      [programId],
+    );
+    return rows.map((row) => ({ effectiveFrom: row.effective_from, anchorDate: row.anchor_date, setting: parseCalendarSetting(row.setting_json) }));
+  }
+
+  /**
+   * Lot 1 (T1, T3) : programme et versions du calendrier. Sans transaction propre : appelée dans la transaction d'édition
+   * (`sqliteProgramTransaction`), ou seule pour une création.
+   */
+  async saveWithCalendar(program: Program, versions: readonly CalendarVersion[]): Promise<void> {
+    await this.save(program);
+    await this.database.runAsync("DELETE FROM program_calendar_versions WHERE program_id = ?", [program.id]);
+    for (const version of versions) {
+      await this.database.runAsync(
+        "INSERT INTO program_calendar_versions (program_id, effective_from, anchor_date, setting_json, created_at) VALUES (?, ?, ?, ?, ?)",
+        [program.id, version.effectiveFrom, version.anchorDate, serializeCalendarSetting(version.setting), program.updatedAt],
+      );
+    }
+  }
+
+  /**
+   * Lot 1 (T3, R3-03) : empreinte des faits lus par la projection d'une édition. Toute écriture qui peut changer le résultat de
+   * l'opération la change : programme, versions, routines concernées (ligne, séances, exclusions, exceptions — occurrences commencées
+   * comprises), exécutions liées à leurs occurrences. [Choix technique : concaténation canonique, sans hachage.]
+   */
+  async editFingerprint(programId: string | null, routineIds: readonly string[]): Promise<string> {
+    const parts: string[] = [];
+    if (programId !== null) {
+      const program = await this.database.getFirstAsync<Record<string, unknown>>(`SELECT ${COLUMNS} FROM programs WHERE id = ?`, [programId]);
+      parts.push(JSON.stringify(program));
+      parts.push(JSON.stringify(await this.database.getAllAsync("SELECT effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id = ? ORDER BY effective_from", [programId])));
+    }
+    const ids = [...new Set(routineIds)].sort();
+    if (ids.length > 0) {
+      const list = ids.map(() => "?").join(", ");
+      const queries = [
+        `SELECT * FROM routines WHERE id IN (${list}) ORDER BY id`,
+        `SELECT * FROM routine_entries WHERE routine_id IN (${list}) ORDER BY routine_id, position`,
+        `SELECT routine_id, occurrence_key FROM routine_exclusions WHERE routine_id IN (${list}) ORDER BY routine_id, occurrence_key`,
+        `SELECT * FROM routine_occurrences WHERE routine_id IN (${list}) ORDER BY routine_id, occurrence_key`,
+        `SELECT execution_id, routine_id, occurrence_key, session_rank FROM occurrence_executions WHERE routine_id IN (${list}) ORDER BY execution_id`,
+      ];
+      for (const query of queries) parts.push(JSON.stringify(await this.database.getAllAsync(query, ids)));
+    }
+    return parts.join("\n");
   }
 
   async delete(programId: string): Promise<boolean> {
@@ -85,12 +149,18 @@ export class SqliteProgramRepository implements ProgramRepository {
 
   async setRoutineProgram(routineId: string, programId: string | null): Promise<void> {
     const owner = await this.ownerId();
-    await this.database.runAsync("UPDATE routines SET program_id = ? WHERE id = ? AND owner_id = ?", [programId, routineId, owner]);
+    // D-698 : un changement de programme (détachement compris) convertit les échéances en dates — la date calculée est déjà
+    // enregistrée ; les références, propres à l'ancien programme, sont effacées. Même programme : inchangées.
+    await this.database.runAsync(
+      `UPDATE routines SET start_milestone = CASE WHEN program_id IS ? THEN start_milestone END, end_milestone = CASE WHEN program_id IS ? THEN end_milestone END,
+       program_id = ? WHERE id = ? AND owner_id = ?`,
+      [programId, programId, programId, routineId, owner],
+    );
   }
 
   async detachAll(programId: string): Promise<void> {
     const owner = await this.ownerId();
-    await this.database.runAsync("UPDATE routines SET program_id = NULL WHERE program_id = ? AND owner_id = ?", [programId, owner]);
+    await this.database.runAsync("UPDATE routines SET program_id = NULL, start_milestone = NULL, end_milestone = NULL WHERE program_id = ? AND owner_id = ?", [programId, owner]);
   }
 
   async executionCount(programId: string): Promise<number> {
@@ -110,6 +180,26 @@ export class SqliteProgramRepository implements ProgramRepository {
       "INSERT INTO user_privacy (owner_id, pain_consent_at) VALUES (?, ?) ON CONFLICT(owner_id) DO UPDATE SET pain_consent_at = excluded.pain_consent_at",
       [owner, at],
     );
+  }
+
+  // D-692 (essai, migration 056) : `plan_view_trial` lue en priorité ; à défaut, `plan_view` (frise au jour ou calendrier) ; une ancienne
+  // frise à la semaine (`WEEK`) vaut « aucune vue mémorisée ».
+  async planView(programId: string): Promise<ProgramPlanView | null> {
+    const owner = await this.ownerId();
+    const row = await this.database.getFirstAsync<{ plan_view: string | null; plan_view_trial: string | null }>(
+      "SELECT plan_view, plan_view_trial FROM programs WHERE id = ? AND owner_id = ?",
+      [programId, owner],
+    );
+    const trial = row?.plan_view_trial ?? null;
+    if (trial === "DAY" || trial === "LIST" || trial === "TABLE" || trial === "MONTH") return trial;
+    const view = row?.plan_view ?? null;
+    return view === "DAY" || view === "MONTH" ? view : null;
+  }
+
+  async setPlanView(programId: string, view: ProgramPlanView): Promise<void> {
+    const owner = await this.ownerId();
+    const legacy = view === "DAY" || view === "MONTH" ? view : null;
+    await this.database.runAsync("UPDATE programs SET plan_view = ?, plan_view_trial = ? WHERE id = ? AND owner_id = ?", [legacy, view, programId, owner]);
   }
 
   async disablePainTrackingEverywhere(at: string): Promise<void> {

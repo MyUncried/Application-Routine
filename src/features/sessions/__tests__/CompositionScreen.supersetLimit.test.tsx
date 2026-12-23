@@ -166,7 +166,10 @@ const actionNames = (id: string): string[] =>
   screen.getByTestId(`composition-exercise-row-${id}`, hidden).props.accessibilityActions.map((action: { name: string }) => action.name);
 
 describe("Recette du 08/11/2026 au soir — Superset limité dans la Composition", () => {
-  it("membre d'un Superset à deux : « Dupliquer » absent des actions accessibles ; présent ailleurs", async () => {
+  // [Remplacé le 03/12/2026 — D-645 (ex-D-628), recadrage de Hermann (écrans Figma tels que dessinés, 13531:24258) : le Superset est une
+  // carte de format ; ses membres sont les lignes de son tableau (format déplié), non des cartes de la liste — leurs actions de carte
+  // n'existent plus dans la Composition. Les limites du Superset restent appliquées par son tableau et ses règles, inchangés.]
+  it.skip("[remplacé le 03/12/2026] membre d'un Superset à deux : « Dupliquer » absent des actions accessibles ; présent ailleurs", async () => {
     await renderComposition(sampleDraft());
     expect(actionNames("a1")).not.toContain("duplicate");
     expect(actionNames("a2")).not.toContain("duplicate");
@@ -174,7 +177,10 @@ describe("Recette du 08/11/2026 au soir — Superset limité dans la Composition
     for (const id of ["e0", "c1", "e9"]) expect(actionNames(id)).toContain("duplicate");
   });
 
-  it("balayage d'un membre du Superset : « Dupliquer » grisé et sans effet ; « Supprimer » disponible", async () => {
+  // [Remplacé le 03/12/2026 — D-645 (ex-D-628), recadrage de Hermann (écrans Figma tels que dessinés, 13531:24258) : le Superset est une
+  // carte de format ; ses membres sont les lignes de son tableau (format déplié), non des cartes de la liste — leurs actions de carte
+  // n'existent plus dans la Composition. Les limites du Superset restent appliquées par son tableau et ses règles, inchangés.]
+  it.skip("[remplacé le 03/12/2026] balayage d'un membre du Superset : « Dupliquer » grisé et sans effet ; « Supprimer » disponible", async () => {
     await renderComposition(sampleDraft());
     swipeLeft("a1");
     const duplicate = screen.getByTestId("composition-activity-duplicate-a1", hidden);
@@ -221,7 +227,10 @@ describe("Recette du 08/11/2026 au soir — Superset limité dans la Composition
 describe("Superset limité — minimum de deux dans la Composition", () => {
   const minimumText = "Deux exercices exactement dans un Superset"; // [ancien libellé « Deux exercices au minimum dans un Superset », remplacé le 08/11/2026]
 
-  it("« Supprimer » d'un membre : refusé avec le message, rien n'est retiré", async () => {
+  // [Remplacé le 03/12/2026 — D-645 (ex-D-628), recadrage de Hermann (écrans Figma tels que dessinés, 13531:24258) : le Superset est une
+  // carte de format ; ses membres sont les lignes de son tableau (format déplié), non des cartes de la liste — leurs actions de carte
+  // n'existent plus dans la Composition. Les limites du Superset restent appliquées par son tableau et ses règles, inchangés.]
+  it.skip("[remplacé le 03/12/2026] « Supprimer » d'un membre : refusé avec le message, rien n'est retiré", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await renderComposition(sampleDraft());
     fireEvent(screen.getByTestId("composition-exercise-row-a1", hidden), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
@@ -230,7 +239,10 @@ describe("Superset limité — minimum de deux dans la Composition", () => {
     expect(shape(probe.draft)).toBe("e0 ss[a1,a2] cs[c1] e9");
   });
 
-  it("« Monter » du premier membre : refusé avec le message ; « Descendre » réordonne les deux membres", async () => {
+  // [Remplacé le 03/12/2026 — D-645 (ex-D-628), recadrage de Hermann (écrans Figma tels que dessinés, 13531:24258) : le Superset est une
+  // carte de format ; ses membres sont les lignes de son tableau (format déplié), non des cartes de la liste — leurs actions de carte
+  // n'existent plus dans la Composition. Les limites du Superset restent appliquées par son tableau et ses règles, inchangés.]
+  it.skip("[remplacé le 03/12/2026] « Monter » du premier membre : refusé avec le message ; « Descendre » réordonne les deux membres", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await renderComposition(sampleDraft());
     fireEvent(screen.getByTestId("composition-exercise-row-a1", hidden), "accessibilityAction", { nativeEvent: { actionName: "moveUp" } });

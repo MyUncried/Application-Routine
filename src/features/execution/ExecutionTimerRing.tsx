@@ -4,6 +4,7 @@ import { StyleSheet, TurboModuleRegistry, View } from "react-native";
 import Reanimated, { cancelAnimation, Easing, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { displayedFraction, MINOR_MARKS, pointAt, QUARTER_MARKS, RING, type RingMotion, type RingSegment } from "@/features/execution/timerRing";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * Fin de PRE-10 — chrono circulaire (Figma `1992:8132`) : anneau de fond, repères, anneau de progression à embouts
@@ -45,7 +46,7 @@ function animatedSvg(): ReturnType<typeof createAnimatedSvg> {
 }
 
 /** Fondu de l'anneau de couleur : celui des textes de l'écran (`FADE_OUT_MS` - 50). */
-const ARC_FADE_MS = 450;
+const ARC_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 450 — remplacé.]
 
 /**
  * Recette du 12/11/2026 (Hermann : « Entre deux exercices le cercle gris disparaît aussi, il ne faut pas, seul le cercle

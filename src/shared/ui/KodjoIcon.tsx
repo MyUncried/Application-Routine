@@ -14,6 +14,11 @@ const sources = {
   "control-close": require("../../../assets/icons/icon-fermer.svg"),
   "control-chevron-down": require("../../../assets/icons/control-chevron-down.svg"),
   "control-chevron-up": require("../../../assets/icons/control-chevron-up.svg"),
+  // Lot 1 Distance / GPS (D-658) : `icon/localisation` (`13890:3424`, GPS actif, SF Symbol location.fill) et
+  // `icon/localisation-desactivee` (`13890:3433`, location.slash.fill), exports SVG exacts (`exportAsync` en lecture seule) ;
+  // tracé monochrome `#1A1A1A`, recoloré par `tintColor` selon l'état de l'option.
+  "gps-on": require("../../../assets/icons/icon-localisation.svg"),
+  "gps-off": require("../../../assets/icons/icon-localisation-desactivee.svg"),
   "navigation-sessions-active": require("../../../assets/icons/navigation-sessions.svg"),
   "navigation-sessions-inactive": require("../../../assets/icons/navigation-sessions-inactive.svg"),
   "navigation-calendar-active": require("../../../assets/icons/navigation-calendar-active.svg"),
@@ -53,6 +58,9 @@ const sources = {
   "body-zone-femme-plein": require("../../../assets/icons/body-zone-femme-plein.svg"),
   "wheel-action-cancel": require("../../../assets/icons/wheel-action-cancel.svg"),
   "wheel-action-validate": require("../../../assets/icons/wheel-action-validate.svg"),
+  // Suivi de la douleur (20/12/2026) : composant DSF `icon/suivi-douleur` (`15429:3470`), export SVG de l'outil MCP Figma en lecture
+  // seule, attributs racine preserveAspectRatio/overflow/style retirés ; tracé inchangé.
+  "pain-tracking": require("../../../assets/icons/icon-suivi-douleur.svg"),
   "select-field-chevron": require("../../../assets/icons/select-field-chevron.svg"),
   // Guidage sonore (DSF / Actions / Guidage sonore `12145:2108`, Phosphor « faders » light / fill ; chevron « Aller »
   // de la liste Sons et vibrations `12093:25010`) : exports SVG exacts.
@@ -207,6 +215,8 @@ const sizes = {
   "control-close": [24, 24],
   "control-chevron-down": [24, 24],
   "control-chevron-up": [24, 24],
+  "gps-on": [24, 24],
+  "gps-off": [24, 24],
   "navigation-sessions-active": [24, 24],
   "navigation-sessions-inactive": [24, 24],
   "navigation-calendar-active": [24, 24],
@@ -284,6 +294,7 @@ const sizes = {
   // taille d'affichage (même patron que `control-back`).
   "wheel-action-cancel": [24, 24],
   "wheel-action-validate": [24, 24],
+  "pain-tracking": [24, 24],
   // REWORK09 (mission directe utilisateur, 2026-09-04) : chevron interne
   // de `Forms / Select Field — Source exact` (`2537:1095`), consommé par
   // les contrôles `Durée`/`Pause`/`Séries`/`Répétitions` de `Activity /

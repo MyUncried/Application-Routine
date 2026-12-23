@@ -55,13 +55,28 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     mode: "Mode",
     // PRE-4 (story 1.1, AC22, FR-05-01) : deux Modes seulement ; « à l’échec »
     // désigne une Cible, jamais un Mode (FR-05-04) : voir `failureTarget`.
-    modes: { DURATION: "Duration", REPETITIONS: "Reps" },
+    modes: { DURATION: "Duration", REPETITIONS: "Reps", DISTANCE: "Distance" },
+    distance: {
+      gpsOnNotice: "GPS on: distance measured by the phone",
+      gpsOffNotice: "GPS off: distance entered at the end of the set",
+      gpsOnSpoken: "GPS measurement on",
+      gpsOffSpoken: "GPS measurement off, entered at the end of the set",
+      gpsToggleSpoken: "GPS measurement: {state}. Tap to switch",
+      on: "on",
+      off: "off",
+      goal: "Distance",
+      unitSpoken: "Unit: {unit}. Tap to change unit, long press to change system",
+      systems: { METRIC: "Metric system", IMPERIAL: "Imperial system" },
+      resultMeasure: "Measured result",
+      resultMeasures: { NONE: "None", REPETITIONS: "Number of reps", DISTANCE: "Distance covered" },
+    },
     unset: "—",
     // PRE-4 story 3.8 (AC2, AC4, FR-22-08, H23) : annonce VoiceOver d’une valeur affichée
     // « — » (Mode, Changement de côté, Cible non renseignés) : jamais lue « tiret ».
     unsetSpoken: "no value",
     series: "Sets",
     seriesCountRow: "Number of sets",
+    eachSeries: "Each set",
     seriesSingular: "set",
     seriesPlural: "sets",
     // PRE-5 story 2.4 (PR-01, FR-26, FR-27, FR-44) : ligne « Type de série » (Variables à
@@ -74,6 +89,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Recette du 20/10 (RC-17, décision de Hermann, Figma `9436:18101`) : la ligne s’intitule
     // « Séries » (au lieu de « Type de série ») ; même texte pour le nom accessible du segmenté.
     seriesType: "Sets",
+    seriesTypeRounds: "Rounds",
     seriesCountUniform: "{n} identical sets",
     seriesCountUniformSingular: "{n} identical set",
     seriesCountVariable: "{n} variable sets",
@@ -111,8 +127,11 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     durationPerRound: "Duration per round",
     repetitionsUnit: "reps",
     pause: "Rest after each set",
-    columns: { DURATION: "Duration", REPETITIONS: "Reps", pause: "Rest", interval: "Interval", load: "Weight" },
+    columns: { DURATION: "Duration", REPETITIONS: "Reps", DISTANCE: "Distance", pause: "Rest", interval: "Interval", load: "Weight" },
     row: "Set {n}",
+    seriesNumberColumn: "#",
+    seriesCountColumn: "Sets",
+    seriesColumn: "Set",
     rowTarget: "Set {n}, {field}",
     rowPause: "Set {n}, rest",
     rowInterval: "Set {n}, interval",
@@ -137,6 +156,8 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
       nextSpoken: "Next",
       close: "Close",
       // Mise à jour consolidée des écrans Formats du 04/11/2026 (§4.5, §6 quater) : unité de l'objectif.
+      // Figma 14479:25882 (« Cadre — Distance ») : libellé du cadre des unités de distance dans la liste des unités.
+      distance: "Distance",
       repetitions: "Reps",
       duration: "Duration",
       unitSpoken: "Target unit: {unit}, tap to change",
@@ -169,7 +190,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Recette du 20/10 (RC-16) : pendant le réglage du nombre de phases, le chevron du tableau est
     // visible mais indisponible ; l’indice est annoncé par le réglage ajustable.
     phasesTableToggleUnavailableHint: "Phases table: chevron unavailable while adjusting",
-    phaseColumns: { label: "Label", duration: "Duration" },
+    phaseColumns: { phase: "Phase", label: "Label", duration: "Duration" },
     phaseDefault: "Phase {n}",
     phaseRow: "Phase {n}",
     phaseLabel: "Phase {n}, label",
@@ -198,6 +219,11 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Changement de côté s’intitule « De chaque côté », sur une ligne (même texte pour le nom
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "Each side",
+    advancedParameters: "Other settings",
+    advancedSummarySides: "Each side",
+    addSeries: "+ Add a set",
+    showAdvancedParameters: "Show other settings",
+    hideAdvancedParameters: "Hide other settings",
     sideModeChoices: { WITH: "With", WITHOUT: "Without" },
     // PRE-5 story 2.5 (FR-17, D-431) ; recette du 19/10 (RC-6) : plus de ligne « Enchainement » ;
     // l’option Avec porte la notation et ouvre le menu des deux notations, nommé « Enchainement » ;
@@ -214,9 +240,10 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     sideOrders: { BY_SIDE: "Each set on one side, then each set on the other", BY_SERIES: "Both sides in each set" },
     sideOrderSubtitles: { BY_SIDE: "AA… → BB…", BY_SERIES: "AB → AB → …" },
     sideRecovery: "Rest between sides",
+    seriesPause: "Rest between sets",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
-    recovery: "Recovery",
+    recovery: "Recovery after the exercise",
     // PRE-9 (même ordre) : indice VoiceOver d’une valeur reprise d’un défaut du Profil, rendue sur fond
     // orange jusqu’au premier ✓ de l’Exercice (rendu choisi sans maquette).
     profileDefaultHint: "Profile default value, confirm with ✓.",
@@ -290,7 +317,6 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     names: { AMRAP: "AMRAP", FOR_TIME: "For time", EMOM: "EMOM", DEATH_BY: "Death by" },
     role: "Role",
     roles: { BUY_IN: "Buy-in", TOUR: "Round", BUY_OUT: "Buy-out" },
-    lastTourHint: "Last exercise in the loop: switch another exercise to Round first.",
     incrementPerRound: "Increment per round",
     incrementPerInterval: "Increment per interval",
     // Recette iPhone du 07/11/2026 (Figma « Death by — Modale exercice, standard » `8598:31210` et « …, dans chaque intervalle » `11373:20396` ; référence Formats §12 et §14) : valeur du champ Séries d'un Death by autonome.

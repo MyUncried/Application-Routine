@@ -13,6 +13,7 @@ import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { SessionDraftContext, type SessionDraftContextValue } from "@/features/sessions/SessionDraftContext";
 import { KodjoIcon, preloadedKodjoIcon, resetPreloadedKodjoIconsForTests } from "@/shared/ui/KodjoIcon";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * Recette iPhone du 07/11/2026 (Hermann) — mode catalogue d'un Format (« + Ajouter ») :
@@ -134,7 +135,10 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
     expect(bottomLabel().getByText("Fermer sans sélectionner")).toBeTruthy();
     // Carte de la pile dépliée (la carte du dessus comprise) : sélection.
     fireEvent.press(screen.getByTestId("format-catalogue-card-sq-3"));
-    expect(screen.getByTestId("format-catalogue-card-sq-3").props.accessibilityState).toMatchObject({ selected: true });
+    // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : la carte choisie quitte la liste et se fige en tête. [Avant : `format-catalogue-card-sq-3` sélectionnée dans la
+    // liste — remplacé le 07/12/2026.]
+    expect(screen.queryByTestId("format-catalogue-card-sq-3")).toBeNull();
+    expect(screen.getByTestId("format-catalogue-pinned-sq-3").props.accessibilityState).toMatchObject({ selected: true });
     expect(bottomLabel().getByText("Ajouter 1 mouvement")).toBeTruthy();
     fireEvent.press(screen.getByTestId("format-catalogue-card-sq-1"));
     expect(bottomLabel().getByText("Ajouter 2 mouvements")).toBeTruthy();
@@ -192,7 +196,7 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
   it("E : « Fermer sans sélectionner », « Ajouter X mouvement » et « Revenir aux paramètres » ferment en fondu de 450 ms, puis les paramètres reviennent", async () => {
     const timing = jest.spyOn(Reanimated, "withTiming");
     await openCatalogue();
-    const fadesOut = () => timing.mock.calls.filter(([toValue, config]) => toValue === 0 && (config as { duration?: number })?.duration === 450);
+    const fadesOut = () => timing.mock.calls.filter(([toValue, config]) => toValue === 0 && (config as { duration?: number })?.duration === MOTION_FADE_MS) // Règle générale (06/12/2026). [Avant : 450.];
 
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-catalogue-add"));

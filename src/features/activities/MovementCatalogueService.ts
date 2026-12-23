@@ -127,18 +127,17 @@ export class MovementCatalogueService {
     const archivedIds = await this.movements.listArchivedIds();
     // Recette iPhone du 19/11/2026 : Exercices liés comptés en une lecture (une requête par Mouvement auparavant).
     const occurrences = this.movements.countAllOccurrences ? await this.movements.countAllOccurrences() : null;
-    const groups = new Map<string, readonly Movement[]>();
+    // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Affichage du catalogue des mouvements : 0,5 à 1 s d'écran blanc ») :
+    // membres de chaque famille tirés de la lecture complète ci-dessus, dans l'ordre de `listGroup` (rang croissant, puis
+    // identifiant). [Une lecture `listGroup` par famille, chacune suivie de ses lectures de détail — remplacé : choix technique.]
+    const groups = familyMembersOf(all);
     const entries: MovementCatalogueEntry[] = [];
     for (const movement of all) {
       let level: MovementLevelPosition | null = null;
       let familyPosition: MovementLevelPosition | null = null;
       const archived = archivedIds.has(movement.id);
       if (movement.levelGroup !== null) {
-        let members = groups.get(movement.levelGroup.groupId);
-        if (members === undefined) {
-          members = await this.movements.listGroup(movement.levelGroup.groupId);
-          groups.set(movement.levelGroup.groupId, members);
-        }
+        const members = groups.get(movement.levelGroup.groupId) ?? [movement];
         familyPosition = movementLevelPosition(movement, members);
         level = archived
           ? familyPosition
@@ -348,6 +347,28 @@ export class MovementCatalogueService {
 /** Position d'une entrée dans sa famille complète (b8-3 : distincte du rang affiché). */
 export function familyPositionOf(entry: MovementCatalogueEntry): MovementLevelPosition | null {
   return entry.familyPosition === undefined ? entry.level : entry.familyPosition;
+}
+
+/**
+ * Membres de chaque famille (groupe de niveaux) parmi `movements`, dans l'ordre de `MovementRepository.listGroup` : rang
+ * (`sortKey`) croissant, puis identifiant. Pure ; `movements` doit contenir tous les Mouvements (lecture complète).
+ */
+export function familyMembersOf(movements: readonly Movement[]): ReadonlyMap<string, readonly Movement[]> {
+  const groups = new Map<string, Movement[]>();
+  for (const movement of movements) {
+    if (movement.levelGroup === null) continue;
+    const members = groups.get(movement.levelGroup.groupId);
+    if (members === undefined) groups.set(movement.levelGroup.groupId, [movement]);
+    else members.push(movement);
+  }
+  for (const members of groups.values()) {
+    members.sort((left, right) => {
+      const bySortKey = left.levelGroup!.sortKey - right.levelGroup!.sortKey;
+      if (bySortKey !== 0) return bySortKey;
+      return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+    });
+  }
+  return groups;
 }
 
 /** Regroupe les entrées en familles (voir `listFamilies`), pure. */

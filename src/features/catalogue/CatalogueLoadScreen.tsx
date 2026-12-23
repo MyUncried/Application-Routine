@@ -31,6 +31,7 @@ import { freshLocalMovementReader } from "@/features/catalogue/readLocalMovement
 import type { SqliteCatalogueRegistry } from "@/infrastructure/catalogue/SqliteCatalogueRegistry";
 import { colors } from "@/shared/ui/tokens";
 import { getCatalogueMediaWriter } from "@/infrastructure/media/CatalogueMediaWriter";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * CA-4 — Écran de recette « Charger un catalogue » (variante « Routine Catalogue », hors MVP, sans
@@ -264,7 +265,7 @@ export function CatalogueLoadScreen({
           </Pressable>
         ) : null}
         {showComparison || conflicts.length > 0 ? (
-          <View testID="catalogue-load-comparison">
+          <FadeView testID="catalogue-load-comparison">
             {orderedComparison(selected.comparison)
               .filter((entry) => showComparison || entry.conflict)
               .map((entry) => (
@@ -276,17 +277,17 @@ export function CatalogueLoadScreen({
                   onResolve={(value) => setResolutions((current) => ({ ...current, [entry.path]: value }))}
                 />
               ))}
-          </View>
+          </FadeView>
         ) : null}
         {decidable ? (
-          <View style={styles.actions}>
+          <FadeView style={styles.actions}>
             <ActionButton label="Accepter" disabled={!canAccept} onPress={() => decide(selected, "ACCEPT")} testID="catalogue-load-accept" primary />
             <ActionButton label="Reporter" onPress={() => decide(selected, "DEFER")} testID="catalogue-load-defer" />
             <ActionButton label="Refuser" onPress={() => decide(selected, "REFUSE")} testID="catalogue-load-refuse" />
-          </View>
+          </FadeView>
         ) : null}
         {decidable && unresolved.length > 0 ? (
-          <Text style={styles.hint}>Choisis une valeur pour chaque conflit avant d’accepter. Sinon, reporte la révision : ta valeur reste en place.</Text>
+          <FadeText style={styles.hint}>Choisis une valeur pour chaque conflit avant d’accepter. Sinon, reporte la révision : ta valeur reste en place.</FadeText>
         ) : null}
       </ScrollView>
     );
@@ -307,12 +308,12 @@ export function CatalogueLoadScreen({
         <Text style={styles.body}>Sélectionne un fichier KODJO_MOVEMENT_CATALOGUE. Rien n’est écrit avant ta décision, fiche par fiche.</Text>
       ) : null}
       {phase.kind === "invalid" ? (
-        <View style={styles.box} testID="catalogue-load-invalid">
+        <FadeView style={styles.box} testID="catalogue-load-invalid">
           <Text style={styles.danger}>Fichier refusé : {phase.issues.length} problème(s). Rien n’a été lu ni écrit.</Text>
           {phase.issues.slice(0, 20).map((issue) => (
             <Text key={issue.path + issue.code} style={styles.meta}>{issue.path} — {issue.code}{issue.detail ? ` (${issue.detail})` : ""}</Text>
           ))}
-        </View>
+        </FadeView>
       ) : null}
       {prepared ? (
         <>

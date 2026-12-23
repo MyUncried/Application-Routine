@@ -233,6 +233,8 @@ describe("PRE-11 T2 — EMOM", () => {
               id: "c",
               repeatCount: 2,
               nature: "SERIES",
+              // D-631 (04/12/2026) : EMOM « En alternance » = carte du modèle EMOM (un circuit alterné de l'utilisateur n'admet que des exercices libres).
+              originModel: "EMOM",
               exercises: [emomExercise("A", variableParameters({ mode: "REPETITIONS", rows: [[10, 0], [12, 0]] }), 60), emomExercise("B", repetitionParameters(8, 2, 0), 90)],
             },
           },

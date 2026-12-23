@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { EVERY_TIME } from "@/domain/planning/Routine";
+import { EVERY_TIME, REMINDER_PRESETS } from "@/domain/planning/Routine";
 import { commonCycle, entriesWithGrid, gridFromEntries, gridIssues, rowMention, togglePoint, withCycle } from "@/features/planning/planningGrid";
-import { effectiveName, everyLabel, unitLabel } from "@/features/planning/planningDraft";
+import { effectiveName, endLabel, everyLabel, everyPrefix, reminderValueLabel, repetitionLabel, unitLabel } from "@/features/planning/planningDraft";
 
 const entry = (id: string, x = 1, n = 1, positions: readonly number[] = [1]) => ({ id, sessionId: `s-${id}`, frequency: { x, n, positions } });
 
@@ -78,5 +78,35 @@ describe("répétition et nom (RM-257, RM-258)", () => {
     expect(effectiveName({ name: "Genou", nameEdited: true, entries: [entry("a"), entry("b")] }, nameOf)).toBe("Genou");
     expect(effectiveName({ name: "Genou", nameEdited: true, entries: [entry("a")] }, nameOf)).toBe("Genou");
     expect(effectiveName({ name: "", nameEdited: true, entries: [entry("a")] }, nameOf)).toBe("");
+  });
+});
+
+describe("format en lignes (D-697, Hermann, 13/12/2026)", () => {
+  it("préfixe de la roulette accordé automatiquement à l'unité : « Toutes les » avec semaines, « Tous les » avec jours", () => {
+    expect(everyPrefix("WEEK")).toBe("Toutes les");
+    expect(everyPrefix("DAY")).toBe("Tous les");
+  });
+
+  it("valeur de la ligne Répétition : formes naturelles au singulier, « Aucune » sans répétition", () => {
+    expect(repetitionLabel({ repetitionOn: false, unit: "WEEK", every: 2 })).toBe("Aucune");
+    expect(repetitionLabel({ repetitionOn: true, unit: "WEEK", every: 1 })).toBe("Toutes les semaines");
+    expect(repetitionLabel({ repetitionOn: true, unit: "WEEK", every: 2 })).toBe("Toutes les 2 semaines");
+    expect(repetitionLabel({ repetitionOn: true, unit: "DAY", every: 1 })).toBe("Tous les jours");
+    expect(repetitionLabel({ repetitionOn: true, unit: "DAY", every: 3 })).toBe("Tous les 3 jours");
+  });
+
+  it("valeur de la ligne Fin : « Jusqu'au <date> » ou « Pendant N <unité> »", () => {
+    const format = (date: string) => `<${date}>`;
+    expect(endLabel({ endKind: "UNTIL", endDate: "2026-10-12", endCount: 4, endUnit: "WEEK" }, format)).toBe("Jusqu’au <2026-10-12>");
+    expect(endLabel({ endKind: "FOR", endDate: "2026-10-12", endCount: 4, endUnit: "WEEK" }, format)).toBe("Pendant 4 semaines");
+    expect(endLabel({ endKind: "FOR", endDate: "2026-10-12", endCount: 1, endUnit: "DAY" }, format)).toBe("Pendant 1 jour");
+  });
+
+  it("valeur et libellés du Rappel : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h, délais personnalisés", () => {
+    expect([null, 5, 15, 30, 60, 120, 240, 1440].map(reminderValueLabel)).toEqual(["Sans", "5 min", "15 min", "30 min", "1 h", "2 h", "4 h", "24 h"]);
+    expect([45, 90].map(reminderValueLabel)).toEqual(["45 min", "1 h 30"]);
+    // Recette du 14/12/2026 (KO « Rappel ») : délais proposés de la roulette (« Sans » en plus, plus de « Autre… »).
+    // [D-697 : 5, 15, 30, 60, 120 et « Autre… » — remplacé.]
+    expect(REMINDER_PRESETS).toEqual([5, 15, 30, 60, 120, 240, 1440]);
   });
 });

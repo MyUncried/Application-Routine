@@ -29,6 +29,7 @@ import { ENTRY_MENU_ACTION } from "@/shared/ui/entryMenuAction";
 import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 export type CategoryPickerModalProps = {
   /** Catégorie actuellement affectée — `null` si aucune (D-211 : toujours requise avant `Terminer`, mais l'ouverture de la modale ne présuppose rien). */
@@ -358,15 +359,15 @@ export function CategoryPickerModal({
         >
 
           {retiredNotice ? (
-            <Text style={styles.retiredNotice} testID="category-picker-retired-notice">
+            <FadeText style={styles.retiredNotice} testID="category-picker-retired-notice">
               {strings.referenceData.retiredValueMessage}
-            </Text>
+            </FadeText>
           ) : null}
 
           {writeError ? (
-            <Text style={styles.errorText} testID="category-picker-write-error">
+            <FadeText style={styles.errorText} testID="category-picker-write-error">
               {strings.referenceData.writeError}
-            </Text>
+            </FadeText>
           ) : null}
 
           {/* Story 4.6 (FR-22-10, AC9) : menu ouvert, la liste est retirée de l'accessibilité sur
@@ -422,7 +423,7 @@ export function CategoryPickerModal({
               création, dont le texte est conservé et revient ensuite. « Saisie inline » 4474:7157 : ↑ dans
               le champ en création ; en modification, Annuler / Enregistrer sous le champ. */}
           {isEntryFormOpen ? (
-            <View style={styles.newEntryContainer} testID={editTarget ? "category-picker-edit-row" : "category-picker-new-row"}>
+            <FadeView style={styles.newEntryContainer} testID={editTarget ? "category-picker-edit-row" : "category-picker-new-row"}>
               <View style={styles.inlineField}>
                 <TextInput
                   ref={entryInputRef}
@@ -466,12 +467,12 @@ export function CategoryPickerModal({
                 testID={editTarget ? "category-picker-edit-color-band" : "category-picker-new-color-band"}
               />
               {duplicateError ? (
-                <Text style={styles.errorText} testID={editTarget ? "category-picker-edit-error" : "category-picker-new-error"}>
+                <FadeText style={styles.errorText} testID={editTarget ? "category-picker-edit-error" : "category-picker-new-error"}>
                   {strings.referenceData.renameDialog.duplicateError}
-                </Text>
+                </FadeText>
               ) : null}
               {editTarget ? (
-                <View style={styles.newEntryActionsRow}>
+                <FadeView style={styles.newEntryActionsRow}>
                   <Pressable
                     onPress={() => {
                       recordKeyboardJournal("Catégorie : Annuler la modification");
@@ -497,9 +498,9 @@ export function CategoryPickerModal({
                   >
                     <Text style={styles.primaryActionLabel}>{strings.referenceData.renameDialog.saveAction}</Text>
                   </Pressable>
-                </View>
+                </FadeView>
               ) : null}
-            </View>
+            </FadeView>
           ) : (
             <Pressable
               onPress={() => setIsCreating(true)}

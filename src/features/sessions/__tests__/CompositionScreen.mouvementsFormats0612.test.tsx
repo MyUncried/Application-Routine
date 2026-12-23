@@ -1,0 +1,458 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform, StyleSheet, TextInput } from "react-native";
+
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { appendModelToDraft, buildModelElements, initialAnswers, initialMovementValues, type FormatModelKey } from "@/domain/sessions/formatModels";
+import { createEmptyDraft, createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import { structureCircuits } from "@/domain/sessions/structure";
+import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
+import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
+import type { ReferentialService } from "@/features/reference-data/ReferentialService";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+/**
+ * Mouvements des formats dans la Composition, repliés (carte) et dépliés (bloc) — prompt du 06/12/2026 (D-610, D-632, D-633) :
+ * lignes affichées par format, charge sous la valeur seulement « Avec », Charge avant « De chaque côté », Progression (D-632).
+ */
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+jest.mock("expo-crypto", () => {
+  let counter = 0;
+  return { randomUUID: jest.fn(() => `generated-${++counter}`) };
+});
+jest.mock("expo-router", () => {
+  const actual = jest.requireActual("expo-router") as object;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ReactActual = require("react") as typeof import("react");
+  return {
+    ...actual,
+    useRouter: () => ({ push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() }),
+    useNavigation: () => ({ getState: () => ({ routes: [] }), dispatch: jest.fn() }),
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: (callback: () => void) => {
+      ReactActual.useEffect(() => callback(), []);
+    },
+  };
+});
+jest.mock("@/features/sessions/useCompositionExitGuard", () => ({
+  useCompositionExitGuard: () => ({ isPendingExit: false, cancelExit: jest.fn(), confirmExit: jest.fn() }),
+}));
+
+const activityDefinitionService = {
+  listBodyZones: jest.fn(async () => []),
+  listLabels: jest.fn(async () => []),
+  listCategories: jest.fn(async () => []),
+} as unknown as ActivityDefinitionService;
+const referentialService = { listLabels: jest.fn(async () => []) } as unknown as ReferentialService;
+const probe: { draft: SessionDraft | null } = { draft: null };
+
+function DraftHost({ initial, children }: { initial: SessionDraft; children: ReactNode }) {
+  const [draft, setDraft] = useState(initial);
+  useLayoutEffect(() => {
+    probe.draft = draft;
+  });
+  const value = useMemo<SessionDraftContextValue>(
+    () => ({
+      draft,
+      updateDraft: (update: SessionDraftUpdate) => setDraft((current) => ({ ...current, ...(typeof update === "function" ? update(current) : update) })),
+      resetDraft: jest.fn(),
+    }),
+    [draft],
+  );
+  return <SessionDraftContext.Provider value={value}>{children}</SessionDraftContext.Provider>;
+}
+
+function exercise(id: string): SessionDraftExercise {
+  return { ...createExerciseDraft(id, 0), name: `Mvt ${id}`, sourceMovementId: `movement-${id}`, structuralPosition: "BEFORE_TOUR", executionParameters: durationParameters(30, 1) };
+}
+
+/** Carte de format posée (D-645) à deux mouvements : le premier avec charge (« Avec », 20 kg), le second sans. */
+function draftWithCard(key: FormatModelKey, rounds?: number): { readonly draft: SessionDraft; readonly cardId: string } {
+  let n = 0;
+  const newId = () => `f${++n}`;
+  const answers = { ...initialAnswers(key), withLoad: true, ...(rounds !== undefined ? { roundCount: rounds } : {}) };
+  const movements = [0, 1].map((index) => {
+    const base = exercise(`m${index + 1}`);
+    const charged = index === 0;
+    const cells = Array.from({ length: 6 }, () => ({ repetitions: 8, loadKg: charged ? 20 : null }));
+    return {
+      exercise: base,
+      values: {
+        ...initialMovementValues(key, answers, base),
+        repetitions: 10,
+        increment: 1,
+        start: 3,
+        startIncrement: 1,
+        ...(key === "EMOM" || key === "SUPERSET" || key === "PROGRESSION" ? { cells } : {}),
+        ...(key === "FOR_TIME" ? { volumes: [21, 15, 9].slice(0, rounds ?? 3), loads: (charged ? [20, 20, 20] : [null, null, null]).slice(0, rounds ?? 3) } : {}),
+        ...(charged ? { loadKg: 20, loadOn: true } : { loadKg: null, loadOn: false }),
+      },
+    };
+  });
+  const built = buildModelElements(key, answers, movements, newId).map((element) =>
+    element.kind === "EXERCISE" ? { kind: "CIRCUIT" as const, circuit: { id: newId(), repeatCount: 1, nature: "TOURS" as const, originModel: key, exercises: [element.exercise] } } : element,
+  );
+  const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, built, newId);
+  return { draft, cardId: structureCircuits(draft.structure!)[0]!.id };
+}
+
+type Json = { readonly type: string; readonly props: Record<string, unknown>; readonly children: readonly (Json | string)[] | null };
+/** Textes affichés, dans l'ordre de l'arbre, chacun avec l'identifiant de test le plus proche. */
+function textsOf(node: unknown, out: { id: string; text: string }[] = [], id = ""): { id: string; text: string }[] {
+  const json = node as Json;
+  // Essai A′ du 11/12/2026 : barre du clavier rattachée aux cases des Formats (`InputAccessoryView`), rendue dans la case sous Jest
+  // (sur iPhone, au-dessus du clavier) — ses libellés ne sont pas des textes de la carte.
+  if (typeof (json as { type?: unknown }).type === "string" && ((json as { type: string }).type).includes("InputAccessory")) return out;
+  const own = typeof json.props.testID === "string" ? (json.props.testID as string) : id;
+  for (const child of json.children ?? []) {
+    if (typeof child === "string") out.push({ id: own, text: child });
+    else textsOf(child, out, own);
+  }
+  return out;
+}
+
+const hidden = { includeHiddenElements: true };
+
+async function openFormat(key: FormatModelKey, rounds?: number): Promise<string> {
+  const { draft, cardId } = draftWithCard(key, rounds);
+  render(
+    <TestSafeAreaProvider>
+      <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+        <ReferentialServiceContext.Provider value={referentialService}>
+          <DraftHost initial={draft}>
+            <CompositionScreen />
+          </DraftHost>
+        </ReferentialServiceContext.Provider>
+      </ActivityDefinitionServiceContext.Provider>
+    </TestSafeAreaProvider>,
+  );
+  await act(async () => undefined);
+  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+  await act(async () => undefined);
+  return cardId;
+}
+
+/** Déploie le premier mouvement ; lignes du bloc déplié, dans l'ordre. */
+async function openedLines(): Promise<string[]> {
+  fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+  await act(async () => undefined);
+  return textsOf(screen.getByTestId("format-inline", hidden))
+    .filter((item) => /^execution-sheet-.*row.*-(line|label)$/.test(item.id))
+    .map((item) => item.text);
+}
+
+beforeAll(() => {
+  Platform.OS = "ios";
+});
+afterAll(() => undefined);
+
+describe("Mouvements des formats — bloc déplié : lignes affichées, Charge avant « De chaque côté » (D-633)", () => {
+  // [Lignes « De chaque côté » (et « Cadence ») affichées sous « Charge » — remplacé le 10/12/2026 (Hermann : « Tu peux déjà aligner tous
+  // les formats avec les changements suivants : Lignes, Paramètres avancés, Tiroirs, Clavier ») : elles sont dans « Paramètres avancés »,
+  // replié par défaut, comme dans l'exercice libre déplié.]
+  it.each<[FormatModelKey, readonly string[], readonly string[]]>([
+    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    // Hermann, 10/12/2026 (For time) : « Retire la ligne Rôle » ; « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ».
+    // D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : « └ De chaque côté », « └ Pause entre les séries » (Sans / Avec), « └ Cadence ».
+    // [« Pause entre les séries » en première ligne, durée unique (D-680 (2)) — remplacé.]
+    // Hermann, 11/12/2026 (For time, en boucle : tours). [« Séries » — remplacé.]
+    ["FOR_TIME", ["Mode", "Tours", "Charge", "Autres paramètres"], ["De chaque côté", "Pause entre les séries", "Cadence"]],
+    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).
+    ["TABATA", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["INTERVALS_30_30", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["HIIT", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["PROGRESSION", ["Mode", "Séries", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+  ])("%s", async (key, expected, advanced) => {
+    await openFormat(key);
+    const lines = await openedLines();
+    expect(lines).toEqual(expected);
+    expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("Autres paramètres"));
+    // Recette iPhone du 10/12/2026 (Hermann : « Mettre la ligne de séparation sous la ligne charge ») : Tabata, 30/30, HIIT.
+    const divider = screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-frame-advanced-divider" }).length > 0;
+    // Étendu le même jour à tous les formats (Hermann : « s'il manque une barre de séparation horizontale après Charge […], la rajouter »).
+    expect(divider).toBe(true);
+    // Paramètres avancés dépliés : leurs lignes, en retrait, sous la ligne « Paramètres avancés ».
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!);
+    await act(async () => undefined);
+    const unfolded = textsOf(screen.getByTestId("format-inline", hidden))
+      .filter((item) => /^execution-sheet-.*row.*-(line|label)$/.test(item.id))
+      .map((item) => item.text);
+    expect(unfolded).toEqual([...expected, ...advanced]);
+  });
+});
+
+describe("Mouvements des formats — carte repliée : charge sous la valeur seulement « Avec » (D-610, D-633)", () => {
+  it.each<FormatModelKey>(["AMRAP", "FOR_TIME", "EMOM", "DEATH_BY", "TABATA", "INTERVALS_30_30", "HIIT", "STRENGTH", "UNTIL_FAILURE", "SUPERSET", "PROGRESSION"])(
+    "%s : « (20 kg) » sous la valeur du mouvement avec charge, aucune ligne de charge pour le mouvement sans charge",
+    async (key) => {
+      await openFormat(key);
+      // Identifiants : format-amrap-load-<m>, format-line-<m>-load, format-<format>-<m>-<colonne>-load (suivis de « -focus-scale »).
+      const movementOf = (id: string) => /^format-(?:amrap-load-(\d+)|line-(\d+)-load|[a-z-]+?-(\d+)-\d+-load)-focus-scale$/.exec(id)?.slice(1).find((part) => part !== undefined);
+      const loads = textsOf(screen.getByTestId("format-inline", hidden)).filter((item) => movementOf(item.id) !== undefined);
+      const first = loads.filter((item) => movementOf(item.id) === "0");
+      const second = loads.filter((item) => movementOf(item.id) === "1");
+      expect(first.length).toBeGreaterThan(0);
+      expect(first.every((item) => item.text === "(20 kg)")).toBe(true);
+      expect(second).toEqual([]);
+      expect(loads.some((item) => item.text.includes("— kg"))).toBe(false);
+    },
+  );
+});
+
+describe("Hermann, 10/12/2026 (formats alignés sur l'exercice libre : Lignes)", () => {
+  it.each<FormatModelKey>(["TABATA", "EMOM", "AMRAP", "FOR_TIME", "STRENGTH"])("%s déplié : lignes des paramètres du format de 31 + 2 + 2", async (key) => {
+    await openFormat(key);
+    const panel = screen.getByTestId("format-parameters", hidden);
+    const heights = panel
+      .findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.borderBottomWidth === 1 && StyleSheet.flatten(node.props.style)?.flexDirection === "row")
+      .map((node) => StyleSheet.flatten(node.props.style)?.height);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(heights.every((height) => height === 35)).toBe(true);
+  });
+});
+
+describe("Hermann, 10/12/2026 (D-674) : Tabata, 30/30, HIIT dépliés — paramètres globaux selon Figma", () => {
+  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT"])("%s", async (key) => {
+    await openFormat(key);
+    const panel = screen.getByTestId("format-parameters", hidden);
+    const labels = textsOf(panel).map((item) => item.text);
+    // Lignes de Figma (13703:24378, 13706:24547, 13705:24401), dans l'ordre ; ni « Durée totale », ni « Récupération » seule.
+    const titles = ["Nombre de séries", "Exécution", "Pause entre les mouvements", "Récupération après l’exercice"];
+    expect(labels.filter((text) => titles.includes(text) || text === "Durée totale" || text === "Récupération" || text === "Récupération entre les mouvements")).toEqual(titles);
+  });
+});
+
+describe("Progression (D-632)", () => {
+  it("carte repliée : répétitions S1…S3, charge dessous, aucune pause ; aucune pause globale", async () => {
+    await openFormat("PROGRESSION");
+    const texts = textsOf(screen.getByTestId("format-inline", hidden));
+    expect(texts.filter((item) => /^format-movements-head-/.test(item.id)).map((item) => item.text)).toEqual(["S1", "S2", "S3"]);
+    expect(texts.filter((item) => item.id === "format-progression-0-1-load-focus-scale").map((item) => item.text)).toEqual(["(20 kg)"]);
+    expect(texts.some((item) => /pause/i.test(item.id) || /Pause/.test(item.text))).toBe(false);
+    expect(texts.filter((item) => /^format-row-[a-zA-Z]+$/.test(item.id)).map((item) => item.text)).toEqual(["Nombre de séries", "Exécution", "Récupération entre les mouvements", "Durée totale", "Récupération après l’exercice"]); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements ») : ligne « Récupération entre les mouvements » après Exécution en « À la suite ». // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : sans « Récupération ».]
+  });
+
+  it("Variables : option choisie à droite ; colonnes Répétitions, Charge, Pause ; ni croix, ni déplacement de série", async () => {
+    await openFormat("PROGRESSION");
+    await openedLines();
+    const texts = textsOf(screen.getByTestId("format-inline", hidden));
+    expect(texts.filter((item) => item.id === "execution-sheet-series-type-control").map((item) => item.text)).toEqual(["Identiques", "Variables"]);
+    // Audit Figma du 07/12/2026 (13844:24930) : en-tête « Série », lignes « Série n », sans poignée. [Avant : en-têtes sans « Série », lignes « 1 », « 2 », « 3 » — remplacé.]
+    expect(texts.filter((item) => /^execution-sheet-table-header/.test(item.id)).map((item) => item.text)).toEqual(["Série", "Répétitions", "Charge", "Pause"]);
+    expect(texts.filter((item) => /^execution-sheet-table-row-\d$/.test(item.id)).map((item) => item.text)).toEqual(["Série 1", "Série 2", "Série 3"]);
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d-handle$/, hidden)).toEqual([]);
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d-remove$/, hidden)).toEqual([]);
+    // Poignées des lignes : aucune action Monter / Descendre (ligne non déplaçable).
+    for (const handle of screen.getAllByLabelText(/série \d/i, hidden)) expect(handle.props.accessibilityActions ?? []).toEqual([]);
+    expect(screen.queryByText("Ajouter une série", hidden)).toBeNull();
+  });
+
+  it("Identiques : une ligne « Chaque série » (Répétitions, Charge, Pause), régime enregistré, option choisie à droite", async () => {
+    const cardId = await openFormat("PROGRESSION");
+    await openedLines();
+    fireEvent.press(screen.getByTestId("execution-sheet-series-type-control-UNIFORM", hidden));
+    await act(async () => undefined);
+    const texts = textsOf(screen.getByTestId("format-inline", hidden));
+    expect(texts.filter((item) => item.id === "execution-sheet-series-type-control").map((item) => item.text)).toEqual(["Variables", "Identiques"]);
+    expect(screen.getByTestId("execution-sheet-uniform-each-series", hidden).props.children).toBe("Chaque série");
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d$/, hidden)).toEqual([]);
+    const circuit = structureCircuits(probe.draft!.structure!).find((item) => item.id === cardId)!;
+    const first = probe.draft!.exercises.find((item) => item.id === circuit.exercises[0])!;
+    expect(first.executionParameters.series.kind).toBe("UNIFORM");
+  });
+});
+
+describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouvement (tous les formats)", () => {
+  // Hermann : « Lorsque la carte mouvement est déployée, le focus chargé se fait actuellement sur la ligne sous la carte, au lieu de sur
+  // la carte » — « Avec » : la ligne Charge ne porte plus de champ ; la case de charge de la carte apparaît et prend le focus.
+  // Déployé sur tous les formats le même jour (Hermann : « Ces testé avec succès, tu peux déployer sur tous les formats »).
+  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT", "STRENGTH", "UNTIL_FAILURE", "AMRAP", "DEATH_BY", "EMOM", "SUPERSET", "PROGRESSION", "FOR_TIME"])("%s", async (key) => {
+    await openFormat(key);
+    await openedLines();
+    const focus = jest.spyOn(TextInput.prototype, "focus").mockImplementation(() => undefined);
+    fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH", hidden));
+    await act(async () => undefined);
+    await act(async () => undefined);
+    expect(screen.queryByTestId("execution-sheet-load-input", hidden)).toBeNull();
+    expect(focus).toHaveBeenCalled();
+    focus.mockRestore();
+  });
+});
+
+describe("For time déplié — ligne Séries sans tableau (Hermann, 10/12/2026)", () => {
+  // [« séries variables / identiques : mettre le tableau au format d'exercice libre » — remplacé le même jour : « Supprime le tableau en
+  // ligne pour les séries fixes et variables » (valeurs saisies sur la carte, tour par tour).]
+  it("Variables comme Identiques : ligne « Séries » (options de l'exercice libre), ni tableau ni « + Ajouter une série »", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    const inline = screen.getByTestId("format-inline", hidden);
+    const none = () => {
+      expect(within(inline).queryByTestId("execution-sheet-table", hidden)).toBeNull();
+      expect(within(inline).queryByTestId("execution-sheet-uniform-table", hidden)).toBeNull();
+      expect(within(inline).queryByTestId("execution-sheet-add-series", hidden)).toBeNull();
+    };
+    expect(within(inline).getByTestId("execution-sheet-row-series-type-line", hidden)).toBeTruthy();
+    none();
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-series-type-control-UNIFORM" })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+    none();
+  });
+});
+
+describe("For time déplié — Mode Durée | Distance | Répétitions (Hermann, 10/12/2026 : « Ajoute la distance au Mode »)", () => {
+  it("trois options, sans « Résultat mesuré » en Durée ; Distance : objectifs des tours saisis en distance sur la carte (« 400 m »)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    const inline = screen.getByTestId("format-inline", hidden);
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-mode-control-DISTANCE" }).length).toBeGreaterThan(0);
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-mode-control-DURATION" })[0]!);
+    await act(async () => undefined);
+    expect(within(inline).queryByTestId("execution-sheet-row-result-measure-line", hidden)).toBeNull();
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-mode-control-DISTANCE" })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+    const cell = screen.getByTestId("format-for-time-0-0", hidden);
+    expect(cell.props.keyboardType).toBe("decimal-pad");
+    await act(async () => {
+      fireEvent(cell, "focus");
+      fireEvent.changeText(cell, "400");
+      fireEvent(cell, "blur");
+    });
+    expect(screen.getByTestId("format-for-time-0-0", hidden).props.value).toMatch(/^400\s+m$/u);
+  });
+});
+
+describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2026)", () => {
+  const press = async (testID: string) => {
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+  };
+  it("un seul tour : ni ligne « Pause entre les séries », ni pause au tableau (Hermann, 11/12/2026)", async () => {
+    await openFormat("FOR_TIME", 1);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" })).toHaveLength(0);
+    expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
+  });
+  it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour (dernière comprise, un autre mouvement suit), « — » à saisir", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" }).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(screen.getAllByTestId("format-for-time-0-pause-title", hidden)).toHaveLength(1);
+    expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("");
+    expect(screen.getByTestId("format-for-time-0-1-pause", hidden)).toBeTruthy();
+    // Recette du 11/12/2026 (Hermann, autres remarques, a : « celle du dernier tour des autres mouvements doit être active ») : « m1 »,
+    // suivi de « m2 » dans la boucle, a une pause au dernier tour. [Aucune pause dans la dernière colonne — remplacé.]
+    expect(screen.getByTestId("format-for-time-0-2-pause", hidden)).toBeTruthy();
+    // Valeurs propres à chaque tour (Variables).
+    await act(async () => {
+      fireEvent(screen.getByTestId("format-for-time-0-0-pause", hidden), "focus");
+      fireEvent.changeText(screen.getByTestId("format-for-time-0-0-pause", hidden), "100");
+      fireEvent(screen.getByTestId("format-for-time-0-0-pause", hidden), "blur");
+    });
+    await act(async () => {
+      fireEvent(screen.getByTestId("format-for-time-0-1-pause", hidden), "focus");
+      fireEvent.changeText(screen.getByTestId("format-for-time-0-1-pause", hidden), "130");
+      fireEvent(screen.getByTestId("format-for-time-0-1-pause", hidden), "blur");
+    });
+    expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("1′00″");
+    expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("1′30″");
+    // Retour à Sans : la ligne disparaît.
+    await press("execution-sheet-series-pause-control-WITHOUT");
+    expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
+  });
+
+  it("centrage : la ligne croît d'une ligne avec charge et pause, le groupe reste centré ; sans charge ni pause, valeur seule centrée", async () => {
+    await openFormat("FOR_TIME");
+    const heightOf = (index: number) => StyleSheet.flatten(screen.getByTestId(`format-for-time-${index}-values`, hidden).props.style).height as number;
+    const topOf = (index: number) => StyleSheet.flatten(screen.getByTestId(`format-for-time-${index}-0-slot`, hidden).props.children[0].props.style).top as number;
+    // Mouvement 0 : chargé ; mouvement 1 : sans charge.
+    expect(heightOf(0)).toBe(48);
+    expect(topOf(0)).toBe(6);
+    expect(heightOf(1)).toBe(48);
+    expect(topOf(1)).toBe(12);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    await press("execution-sheet-series-pause-control-WITH");
+    // Filet au-dessus de la ligne Pause (Hermann, 11/12/2026 ; Figma `14442:1365`) : la pause descend de 2, le groupe reste centré.
+    expect(heightOf(0)).toBe(62);
+    expect(topOf(0)).toBe(5);
+    expect(screen.getAllByTestId("format-for-time-pause-rule", hidden).length).toBeGreaterThan(0);
+  });
+
+  it("Avec / Sans ne referme pas « Autres paramètres » (Hermann, 11/12/2026)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    const expanded = () => screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!.props.expanded;
+    expect(expanded()).toBe(true);
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(expanded()).toBe(true);
+    await press("execution-sheet-series-pause-control-WITHOUT");
+    expect(expanded()).toBe(true);
+  });
+
+  it("séries Identiques : seule « Tour 1 » est active ; les autres, grisées, héritent de sa valeur, de sa charge et de sa pause (Hermann, 11/12/2026)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-series-type-control-UNIFORM");
+    // Hermann, 11/12/2026 : en Identiques, pas de ligne « Nombre de répétitions » / « Objectif de durée » (valeur saisie au Tour 1).
+    expect(screen.queryByTestId("execution-sheet-row-target-label", hidden)).toBeNull();
+    const cell = (id: string) => screen.getByTestId(id, hidden);
+    await act(async () => {
+      fireEvent(cell("format-for-time-0-0"), "focus");
+      fireEvent.changeText(cell("format-for-time-0-0"), "12");
+      fireEvent(cell("format-for-time-0-0"), "blur");
+    });
+    await act(async () => {
+      fireEvent(cell("format-for-time-0-0-pause"), "focus");
+      fireEvent.changeText(cell("format-for-time-0-0-pause"), "45");
+      fireEvent(cell("format-for-time-0-0-pause"), "blur");
+    });
+    expect(cell("format-for-time-0-0").props.editable).not.toBe(false);
+    // Hermann, 11/12/2026 : une valeur saisie au Tour 1 ne repasse pas l'option en Variables.
+    const selected = (id: string) => {
+      const node = screen.getByTestId(id, hidden);
+      return node.props.accessibilityState?.selected ?? node.props.accessibilityState?.checked;
+    };
+    expect(selected("execution-sheet-series-type-control-UNIFORM")).toBe(true);
+    expect(selected("execution-sheet-series-type-control-VARIABLE")).not.toBe(true);
+    for (const at of [1, 2]) {
+      expect(cell(`format-for-time-0-${at}`).props.editable).toBe(false);
+      expect(cell(`format-for-time-0-${at}`).props.value).toBe(cell("format-for-time-0-0").props.value);
+    }
+    expect(cell("format-for-time-0-1-pause").props.editable).toBe(false);
+    expect(cell("format-for-time-0-1-pause").props.value).toBe("45″");
+    expect(cell("format-for-time-0-0-load").props.editable).not.toBe(false);
+    expect(cell("format-for-time-0-1-load").props.editable).toBe(false);
+    // Recette du 11/12/2026 (r1112-identiques@v3) : retour sur Variables — toutes les colonnes redeviennent modifiables.
+    await press("execution-sheet-series-type-control-VARIABLE");
+    expect(selected("execution-sheet-series-type-control-VARIABLE")).toBe(true);
+    for (const at of [1, 2]) expect(cell(`format-for-time-0-${at}`).props.editable).not.toBe(false);
+  });
+});

@@ -42,6 +42,7 @@ import {
 import { isCircuitNature, type CircuitNature } from "./circuit";
 import type { FormatModelKey } from "./formatModels";
 import type { ElementFormat } from "./formats/elementFormat";
+import { circuitAllExercises, circuitMemberViews, mapCircuitMembers, nestedFormatAsCircuit } from "./nestedFormats";
 import type { StructuralPosition } from "./Session";
 
 /** Borne du compte d'un Circuit, inchangée (D-058). */
@@ -85,7 +86,41 @@ export type StructureCircuit<E> = {
    * renommer ne modifie ni le Format ni sa nature. Colonne `tours.name` (migration 022).
    */
   readonly name?: string | null;
+  /**
+   * D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : **repos entre les tours** propre au Circuit standard
+   * (`tours.recovery_seconds`, migration 046, Q8), distinct de la Récupération de son dernier exercice ; `0..5999` s. Absent
+   * (`undefined`) : Circuit qui n'en a pas encore reçu (créé dans la Composition, ou relu d'une forme qui ne le porte pas) — la règle
+   * Q8 s'applique (Récupération du dernier exercice). `null` : aucun repos enregistré. Sans effet sur un Circuit porteur d'un Format.
+   */
+  readonly recoverySeconds?: number | null;
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : **Récupération entre les blocs** propre à un
+   * format — Circuit d'un modèle (`originModel` : Tabata, 30/30, HIIT, Renforcement, Progression, À l'échec, Superset, EMOM…) ou
+   * Circuit porteur (`format` : AMRAP, For time, EMOM, Death by) —, `0..5999` s, jouée **une fois après le bloc entier** (après tous
+   * ses tours, séries ou passes et ses autres repos internes), avant l'élément suivant ; dans un Cycle × k, à chaque répétition ; dans
+   * un Circuit qui contient le format (D-631), à chaque passage du format. Distincte de la Récupération de chaque exercice
+   * (`postActivityRecoverySeconds`) et du repos entre les tours d'un Circuit (`recoverySeconds`, D-638). Absente ou `null` : aucune
+   * (aucune valeur par défaut). Colonnes `tours.block_recovery_seconds` et `formats.block_recovery_seconds` (migration 048).
+   */
+  readonly blockRecoverySeconds?: number | null;
+  /**
+   * D-631 (Hermann, 04/12/2026, « Option complète » : étape 4 du lot « Format objet ») : **Formats posés dans ce Circuit** (objets
+   * Format, cartes de la Composition). Chacun est représenté dans `exercises` par son premier mouvement (son **ancre**, à la place de
+   * la carte) et porte ici tous ses mouvements avec son identité (Circuit porteur ou modèle d'origine de la carte). Un circuit ne
+   * contient jamais un autre circuit : seul un Format y entre (`nestedFormats.ts`). Absent : aucun.
+   */
+  // Type des mouvements volontairement ouvert : un Circuit recopié avec d'autres exercices (`{ ...circuit, exercises }`) reste
+  // assignable ; les transformations passent par `mapCircuitMembers` (nestedFormats.ts), qui transforme aussi les Formats, et la
+  // lecture par `nestedFormatsOf` (typée).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly formats?: readonly StructureNestedFormat<any>[];
 };
+
+/**
+ * D-631 : Format posé dans un Circuit — la carte de format (Circuit porteur ou Circuit d'origine format de l'ancien modèle) avec
+ * tous ses mouvements ; `exercises[0]` est son ancre dans le Circuit qui le contient.
+ */
+export type StructureNestedFormat<E> = Omit<StructureCircuit<E>, "formats" | "recoverySeconds">;
 
 /** Membre d'un Cycle (D-451) : Exercice direct ou Circuit. */
 export type StructureCycleMember<E> =
@@ -145,7 +180,8 @@ export function cycleCircuits<E>(cycle: StructureCycle<E>): readonly StructureCi
 
 /** Exercices d'un Cycle, directs et de ses Circuits, chacun une fois, dans l'ordre. */
 export function cycleExercises<E>(cycle: StructureCycle<E>): readonly E[] {
-  return cycle.members.flatMap((member) => (member.kind === "CIRCUIT" ? member.circuit.exercises : [member.exercise]));
+  // D-631 : mouvements des Formats posés dans un Circuit compris.
+  return cycle.members.flatMap((member) => (member.kind === "CIRCUIT" ? circuitAllExercises(member.circuit) : [member.exercise]));
 }
 
 /** Circuits de la structure, Cycles compris, dans l'ordre d'affichage. */
@@ -179,7 +215,8 @@ export function structureExercises<E>(structure: Pick<SessionStructure<E>, "elem
         exercises.push(element.exercise);
         break;
       case "CIRCUIT":
-        exercises.push(...element.circuit.exercises);
+        // D-631 : mouvements des Formats posés dans le Circuit compris.
+        exercises.push(...circuitAllExercises(element.circuit));
         break;
       case "CYCLE":
         exercises.push(...cycleExercises(element.cycle));
@@ -210,7 +247,8 @@ export function mapStructure<E, F, P extends StructureStopPointLocation>(
   structure: SessionStructure<E, P>,
   map: (exercise: E) => F,
 ): SessionStructure<F, P> {
-  const circuitOf = (circuit: StructureCircuit<E>): StructureCircuit<F> => ({ ...circuit, exercises: circuit.exercises.map(map) });
+  // D-631 : les Formats posés dans un Circuit sont transformés avec lui.
+  const circuitOf = (circuit: StructureCircuit<E>): StructureCircuit<F> => mapCircuitMembers(circuit, map);
   return {
     elements: structure.elements.map((element): StructureElement<F> => {
       switch (element.kind) {
@@ -244,7 +282,27 @@ export function mapStructure<E, F, P extends StructureStopPointLocation>(
 // Durée
 // ---------------------------------------------------------------------------
 
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs d'un format, en
+ * secondes ; absente, `null` ou nulle : 0 (rien n'est joué ni compté).
+ */
+export function blockRecoveryOf(circuit: { readonly blockRecoverySeconds?: number | null }): number {
+  const seconds = circuit.blockRecoverySeconds ?? 0;
+  return seconds > 0 ? seconds : 0;
+}
+
 function circuitContributions<E extends ActivityDurationFacts>(
+  circuit: StructureCircuit<E>,
+  cycleRepeatCount: number,
+): SessionDurationContribution[] {
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : comptée une fois après le bloc entier, à chaque
+  // passage du bloc (× répétitions du Cycle ; × passages du Circuit qui contient le format, D-631).
+  const block = blockRecoveryOf(circuit);
+  const body = circuitBodyContributions(circuit, cycleRepeatCount);
+  return block === 0 ? body : [...body, { result: { kind: "exact", knownSeconds: block, seconds: block, events: [] }, multiplicity: cycleRepeatCount }];
+}
+
+function circuitBodyContributions<E extends ActivityDurationFacts>(
   circuit: StructureCircuit<E>,
   cycleRepeatCount: number,
 ): SessionDurationContribution[] {
@@ -252,6 +310,14 @@ function circuitContributions<E extends ActivityDurationFacts>(
   const carried = carrierCircuitDuration(circuit);
   if (carried !== null) {
     return [{ result: carried, multiplicity: cycleRepeatCount }];
+  }
+  // D-631 : un Format posé dans le Circuit compte pour sa propre durée, à chaque passage du Circuit.
+  if (circuit.formats !== undefined && circuit.formats.length > 0) {
+    return circuitMemberViews(circuit).flatMap((member) =>
+      member.kind === "FORMAT"
+        ? circuitContributions(nestedFormatAsCircuit(member.format), circuit.repeatCount * cycleRepeatCount)
+        : circuitBodyContributions({ ...circuit, formats: undefined, exercises: [member.exercise] }, cycleRepeatCount),
+    );
   }
   switch (circuit.nature) {
     case "TOURS":

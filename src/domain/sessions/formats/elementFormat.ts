@@ -41,6 +41,7 @@ function settingValueValid(parameter: FormatParameter, value: unknown): boolean 
     typeof value === "number" &&
     Number.isInteger(value) &&
     (parameter.min === undefined || value >= parameter.min) &&
+    (parameter.nonZero !== true || value !== 0) &&
     (parameter.unit !== "FLAG" || value <= 1) &&
     (parameter.unit !== "ROLE" || value <= 2)
   );

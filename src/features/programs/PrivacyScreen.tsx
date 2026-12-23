@@ -10,9 +10,11 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
+import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { formatDayMonthYear, usedByLine } from "./programPresentation";
 import type { PainTrackingState } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Profil › Confidentialité (CE-PRF-01 ; D-551, D-552 ; Figma « Profil — Confidentialité » `12839:4036`).
@@ -77,15 +79,19 @@ export function PrivacyScreen() {
         showsVerticalScrollIndicator={false}
         testID="privacy-body"
       >
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          {t.painTitle}
-        </Text>
+        {/* Hermann, 20/12/2026 : symbole du suivi de la douleur juste après le titre (Figma « Profil — Confidentialité », 22, à 10). */}
+        <View style={styles.painTitleRow} testID="privacy-pain-title">
+          <Text style={[styles.sectionTitle, styles.painTitle]} accessibilityRole="header">
+            {t.painTitle}
+          </Text>
+          <PainTrackingSymbol size={22} testID="privacy-pain-symbol" />
+        </View>
         {state === null ? null : state.kind === "NONE" ? (
-          <View style={styles.card} testID="privacy-pain-none">
+          <FadeView style={styles.card} testID="privacy-pain-none">
             <View style={styles.row}>
               <Text style={styles.rowLabel}>{t.painUnused}</Text>
             </View>
-          </View>
+          </FadeView>
         ) : (
           <View style={styles.card} testID="privacy-pain-granted">
             <View style={[styles.row, styles.twoLines]}>
@@ -113,7 +119,7 @@ export function PrivacyScreen() {
             </Pressable>
           </View>
         )}
-        {failed ? <Text style={styles.error}>{t.withdrawFailed}</Text> : null}
+        {failed ? <FadeText style={styles.error}>{t.withdrawFailed}</FadeText> : null}
         <Text style={styles.note}>{t.painNote}</Text>
 
         {/* Partage communautaire : grisé et inactif tant que la gestion des comptes n'existe pas (mission §5). */}
@@ -191,6 +197,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   content: { paddingHorizontal: layout.screenGutter, paddingTop: spacing[16] },
   // Figma : titres Inter Semi Bold 16 #141414 ; carte 32 sous le titre (titre compris).
+  painTitleRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: spacing[12] },
+  painTitle: { marginBottom: 0, flexShrink: 1 },
   sectionTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: colors.textPrimary, marginBottom: spacing[12] },
   secondSection: { marginTop: spacing[24] },
   card: {

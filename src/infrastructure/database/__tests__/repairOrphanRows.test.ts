@@ -135,7 +135,8 @@ describe("repairOrphanRows — Séance supprimée sans cascade (schéma réel)",
     expect(await count(`SELECT COUNT(*) AS n FROM cycles WHERE session_id = '${removed.id}'`)).toBe(0);
     expect(await count(`SELECT COUNT(*) AS n FROM activities WHERE session_id = '${kept.id}'`)).toBe(3);
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
-    expect(SESSION_TREE_TABLES).toEqual(["cycles", "tours", "activities", "session_stop_points"]);
+    // Lot « Format objet » du 02/12/2026 (`migration046`) : les Formats appartiennent à l'arbre de la Séance.
+    expect(SESSION_TREE_TABLES).toEqual(["cycles", "tours", "formats", "activities", "session_stop_points"]);
     expect(await movements.countOccurrences("mv-squat")).toBe(3);
 
     // Une fois la Séance gardée supprimée normalement (cascade), le Mouvement archivé se supprime.

@@ -65,7 +65,7 @@ function withSeries(patch: Record<string, unknown>, root: Record<string, unknown
 describe("PRE7-A1.1 — sérialiseur Catalogue (MFN-02 ; v5 depuis R-2, D-446)", () => {
   it("forme exacte : clés et ordre de la v3, phaseDurations à la place de workPhases, sans libellé", () => {
     expect(serializeCatalogExecutionParameters(complete)).toBe(
-      '{"version":5,"mode":"DURATION","series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":9},"pauseSeconds":15,"loadKg":2.5,"phaseDurations":[{"phaseId":1,"durationSeconds":6},{"phaseId":2,"durationSeconds":3}]},"sideMode":"RIGHT_LEFT","sideOrder":"BY_SERIES","sideRecoverySeconds":8,"cadenceBeepIntervalSeconds":0,"countdownSeconds":10,"endSeconds":5,"loadEnabled":true}',
+      '{"version":6,"mode":"DURATION","series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":9},"pauseSeconds":15,"loadKg":2.5,"phaseDurations":[{"phaseId":1,"durationSeconds":6},{"phaseId":2,"durationSeconds":3}]},"sideMode":"RIGHT_LEFT","sideOrder":"BY_SERIES","sideRecoverySeconds":8,"cadenceBeepIntervalSeconds":0,"countdownSeconds":10,"endSeconds":5,"loadEnabled":true}',
     );
     expect(serializeCatalogExecutionParameters(complete)).not.toContain("label");
   });

@@ -1,3 +1,5 @@
+import type { DistanceResult } from "@/domain/execution/distanceResult";
+
 /**
  * D-578 à D-581 / D-427 (décisions de Hermann du 27/11/2026) — finalisation d'une Exécution sur l'écran de fin de séance (CE-UI-08) :
  * ressenti à cinq niveaux (D-579, obligatoire), commentaire facultatif (≤ 200 caractères), douleur après la séance (0–10, seulement si
@@ -21,6 +23,15 @@ export type SeriesRepetitionsWrite = {
   readonly repetitions: number;
 };
 
+/**
+ * Distance corrigée d'une série (D-664 ; demande de Hermann du 08/12/2026, point 3) : résultat de distance effectif, écrit à Enregistrer
+ * dans `StepResult.distanceDone` de l'étape qui le porte (`stepKey`) ; il remplace le précédent (une seule valeur effective).
+ */
+export type SeriesDistanceWrite = {
+  readonly stepKey: string;
+  readonly distance: DistanceResult;
+};
+
 export type ExecutionFeedback = {
   readonly executionId: string;
   readonly feeling: FeedbackFeeling;
@@ -35,6 +46,8 @@ export type ExecutionFeedback = {
   readonly photoPath?: string | null;
   /** Répétitions faites des séries affichées (voir `SeriesRepetitionsWrite`) ; absent : aucune écriture de résultat. */
   readonly seriesRepetitions?: readonly SeriesRepetitionsWrite[];
+  /** Distances corrigées (voir `SeriesDistanceWrite`) ; absent : aucune écriture. */
+  readonly seriesDistances?: readonly SeriesDistanceWrite[];
 };
 
 export interface ExecutionFeedbackRepository {

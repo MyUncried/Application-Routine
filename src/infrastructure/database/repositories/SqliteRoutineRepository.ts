@@ -1,8 +1,13 @@
-import type { ContentFrequency, OccurrenceOverride, OccurrenceSession, Routine, RoutineRepetition, Weekday } from "@/domain/planning/Routine";
+import { DELOAD_MODES, type ContentFrequency, type DeloadChange, type LocalDate, type OccurrenceOverride, type OccurrenceSession, type ProgramRestDays, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
+import { deloadDays, deloadPhaseIds } from "@/domain/programs/deloadCycles";
+import { computeProgramCalendar, programRestDays } from "@/domain/programs/programCalendar";
+import { parseMilestone, serializeMilestone } from "@/domain/programs/programMilestones";
+import { parseCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
 import type { Database } from "../Database";
+import { parseLevelSchedule } from "./SqliteRoutineLevelRepository";
 
 type RoutineRow = {
   id: string;
@@ -17,9 +22,18 @@ type RoutineRow = {
   end_kind: string | null;
   end_date: string | null;
   end_count: number | null;
+  /** Migration 058 (recette du 14/12/2026, KO « Fin ») : unité du « pendant » ; `null` : celle de la répétition. */
+  end_unit: string | null;
+  end_count_unit: string | null;
   reminder_minutes: number | null;
   archived_at: string | null;
   program_id: string | null;
+  start_milestone: string | null;
+  /** Migration 072 (D-711) : semaines allégées, liste datée en JSON ; `null` : aucun réglage. */
+  deload_json: string | null;
+  /** D-713 : planification datée (`routine_level_schedules`, migration 073) ; `NULL` : aucune. */
+  level_schedule_json?: string | null;
+  end_milestone: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -49,10 +63,14 @@ type OccurrenceRow = {
   reminder_overridden: number;
   reminder_minutes: number | null;
   started_at: string | null;
+  /** Migration 050 (lot 1 des programmes, D-674 B2) : 1 = date ou heure changée à la main. */
+  manual_date_time: number;
 };
 
+type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
+
 const ROUTINE_COLUMNS =
-  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, reminder_minutes, archived_at, program_id, created_at, updated_at";
+  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, created_at, updated_at, (SELECT segments_json FROM routine_level_schedules WHERE routine_level_schedules.routine_id = routines.id) AS level_schedule_json";
 
 function parseSessions(value: string | null): OccurrenceSession[] | null {
   if (value === null) return null;
@@ -87,7 +105,61 @@ function toOverride(row: OccurrenceRow): OccurrenceOverride {
     startedAt: row.started_at,
     // D-554 / RM-273 : présent seulement pour un créneau ajouté (forme antérieure inchangée).
     ...(row.added === 1 ? { added: true } : {}),
+    // D-674 B2 : présent seulement pour une occurrence marquée (forme antérieure inchangée).
+    ...(row.manual_date_time === 1 ? { manualDateTime: true } : {}),
   };
+}
+
+/**
+ * Lot 1 des programmes (plan directeur, T2) : jours de repos des programmes, calculés par version (T1) au seul chargement des
+ * routines. Programme sans repos : absent (occurrences inchangées).
+ */
+type ProgramDays = { readonly rests?: ProgramRestDays; readonly deload?: readonly LocalDate[] };
+
+/** Jours de repos (T2) et jours des phases allégées (D-711) des programmes, calculés une fois par programme. */
+async function restDaysByProgram(database: Database, programIds: readonly string[]): Promise<Map<string, ProgramDays>> {
+  const result = new Map<string, ProgramDays>();
+  if (programIds.length === 0) return result;
+  const rows = await database.getAllAsync<CalendarVersionRow>(
+    `SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id IN (${programIds.map(() => "?").join(", ")})
+     ORDER BY program_id, effective_from`,
+    programIds,
+  );
+  const byProgram = new Map<string, CalendarVersion[]>();
+  for (const row of rows) {
+    const versions = byProgram.get(row.program_id) ?? [];
+    versions.push({ effectiveFrom: row.effective_from, anchorDate: row.anchor_date, setting: parseCalendarSetting(row.setting_json) });
+    byProgram.set(row.program_id, versions);
+  }
+  for (const [programId, versions] of byProgram) {
+    const deloadIds = deloadPhaseIds(versions);
+    const hasRests = versions.some((version) => version.setting.rests.length > 0);
+    if (!hasRests && deloadIds.size === 0) continue;
+    const calendar = computeProgramCalendar(versions);
+    const rests = hasRests ? programRestDays(calendar) : null;
+    const deload = deloadIds.size > 0 ? deloadDays(calendar, deloadIds) : [];
+    result.set(programId, {
+      ...(rests !== null && (rests.integrated.length > 0 || rests.inserted.length > 0) ? { rests } : {}),
+      ...(deload.length > 0 ? { deload } : {}),
+    });
+  }
+  return result;
+}
+
+/** Migration 072 (D-711) : réglage daté des semaines allégées ; une entrée illisible est ignorée. */
+function parseDeload(value: string | null): DeloadChange[] {
+  if (value === null || value.trim() === "") return [];
+  try {
+    const raw: unknown = JSON.parse(value);
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((item: unknown) => {
+      const change = item as { from?: unknown; mode?: unknown };
+      const mode = DELOAD_MODES.find((candidate) => candidate === change.mode);
+      return typeof change.from === "string" && mode !== undefined ? [{ from: change.from, mode }] : [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 function parseNumberList(value: string | null): number[] {
@@ -99,9 +171,13 @@ function toRepetition(row: RoutineRow): RoutineRepetition | null {
   // Unités Semaine et Jour (RM-257). L'unité Mois, retirée (D-526), n'est pas interprétée (RM-264).
   if (row.repeat_every === null) return null;
   if (row.repeat_unit !== "WEEK" && row.repeat_unit !== "DAY") return null;
+  // Version 59 : unité du « pendant » lue dans `end_count_unit` (jours, semaines, mois), sinon dans `end_unit` (058).
+  const endUnit = row.end_count_unit ?? row.end_unit;
   const end =
     row.end_kind === "FOR" && row.end_count !== null
-      ? ({ kind: "FOR", count: row.end_count } as const)
+      ? endUnit === "DAY" || endUnit === "WEEK" || endUnit === "MONTH"
+        ? ({ kind: "FOR", count: row.end_count, unit: endUnit } as const)
+        : ({ kind: "FOR", count: row.end_count } as const)
       : ({ kind: "UNTIL", date: row.end_date ?? row.start_date } as const);
   if (row.repeat_unit === "DAY") return { unit: "DAY", every: row.repeat_every, weekdays: [], end };
   return {
@@ -118,7 +194,14 @@ function toFrequency(row: EntryRow): ContentFrequency {
 
 /** Routines du propriétaire local (chapitre 12 : racine d'agrégat portant `ownerId`). */
 export class SqliteRoutineRepository implements RoutineRepository {
-  constructor(private readonly database: Database) {}
+  /**
+   * `inTransaction` (lot 1 des programmes, T3) : le dépôt écrit dans une transaction déjà ouverte (`sqliteProgramTransaction`),
+   * sans en ouvrir une seconde.
+   */
+  constructor(
+    private readonly database: Database,
+    private readonly options: { readonly inTransaction?: boolean } = {},
+  ) {}
 
   private async ownerId(database: Database = this.database): Promise<string> {
     const row = await database.getFirstAsync<{ id: string }>("SELECT id FROM users WHERE singleton_key = ?", [LOCAL_USER_SINGLETON_KEY]);
@@ -149,7 +232,8 @@ export class SqliteRoutineRepository implements RoutineRepository {
        WHERE routines.owner_id = ? ORDER BY routine_occurrences.occurrence_key`,
       [owner],
     );
-    return rows.map((row) => this.assemble(row, entries, exclusions, occurrences));
+    const rests = await restDaysByProgram(this.database, [...new Set(rows.flatMap((row) => (row.program_id === null ? [] : [row.program_id])))]);
+    return rows.map((row) => this.assemble(row, entries, exclusions, occurrences, rests));
   }
 
   async get(routineId: string): Promise<Routine | null> {
@@ -168,10 +252,21 @@ export class SqliteRoutineRepository implements RoutineRepository {
       "SELECT * FROM routine_occurrences WHERE routine_id = ? ORDER BY occurrence_key",
       [routineId],
     );
-    return this.assemble(row, entries, exclusions, occurrences);
+    const rests = await restDaysByProgram(this.database, row.program_id === null ? [] : [row.program_id]);
+    return this.assemble(row, entries, exclusions, occurrences, rests);
   }
 
-  private assemble(row: RoutineRow, entries: readonly EntryRow[], exclusions: readonly ExclusionRow[], occurrences: readonly OccurrenceRow[]): Routine {
+  private assemble(
+    row: RoutineRow,
+    entries: readonly EntryRow[],
+    exclusions: readonly ExclusionRow[],
+    occurrences: readonly OccurrenceRow[],
+    rests: ReadonlyMap<string, ProgramDays>,
+  ): Routine {
+    const programDays = row.program_id === null ? undefined : rests.get(row.program_id);
+    const programRest = programDays?.rests;
+    const deload = parseDeload(row.deload_json);
+    const levelSchedule = parseLevelSchedule(row.level_schedule_json ?? null);
     return {
       id: row.id,
       name: row.name,
@@ -187,91 +282,112 @@ export class SqliteRoutineRepository implements RoutineRepository {
       reminderMinutes: row.reminder_minutes,
       // Champs absents tant que la Routine n'a ni occurrence enregistrée ni archivage (forme antérieure inchangée).
       ...this.extras(row, occurrences),
+      ...(programRest !== undefined ? { programRestDays: programRest } : {}),
+      ...(deload.length > 0 && row.program_id !== null ? { deload } : {}),
+      ...(programDays?.deload !== undefined ? { programDeloadDays: programDays.deload } : {}),
+      // D-713 : créneaux par palier (planification datée, écrite par les paliers ; jamais réécrite par `save`).
+      ...(levelSchedule.length > 0 ? { levelSchedule } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
   }
 
-  private extras(row: RoutineRow, occurrences: readonly OccurrenceRow[]): Pick<Routine, "overrides" | "archivedAt" | "programId"> {
+  private extras(row: RoutineRow, occurrences: readonly OccurrenceRow[]): Pick<Routine, "overrides" | "archivedAt" | "programId" | "startMilestone" | "endMilestone"> {
+    const startMilestone = row.program_id === null ? null : parseMilestone(row.start_milestone);
+    const endMilestone = row.program_id === null ? null : parseMilestone(row.end_milestone);
     const own = occurrences.filter((occurrence) => occurrence.routine_id === row.id).map(toOverride);
     return {
       ...(own.length > 0 ? { overrides: own } : {}),
       ...(row.archived_at !== null ? { archivedAt: row.archived_at } : {}),
       // PROG-CAT-01 (migration 035) : présent seulement pour une routine rattachée.
       ...(row.program_id !== null ? { programId: row.program_id } : {}),
+      // D-698 (migration 062) : présentes seulement pour une échéance.
+      ...(startMilestone !== null ? { startMilestone } : {}),
+      ...(endMilestone !== null ? { endMilestone } : {}),
     };
   }
 
   async save(routine: Routine): Promise<void> {
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      const owner = await this.ownerId(transaction);
-      const repetition = routine.repetition;
-      const parameters = [
-        routine.name,
-        routine.nameGenerated === true ? 1 : 0,
-        routine.startDate,
-        routine.time,
-        repetition === null ? null : repetition.unit,
-        repetition === null ? null : repetition.every,
-        repetition === null ? null : [...repetition.weekdays].sort((a, b) => a - b).join(","),
-        repetition === null ? null : repetition.end.kind,
-        repetition !== null && repetition.end.kind === "UNTIL" ? repetition.end.date : null,
-        repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : null,
-        routine.reminderMinutes,
-        routine.archivedAt ?? null,
-        routine.programId ?? null,
+    if (this.options.inTransaction === true) return this.write(this.database, routine);
+    await this.database.withExclusiveTransactionAsync((transaction) => this.write(transaction, routine));
+  }
+
+  private async write(transaction: Database, routine: Routine): Promise<void> {
+    const owner = await this.ownerId(transaction);
+    const repetition = routine.repetition;
+    const parameters = [
+      routine.name,
+      routine.nameGenerated === true ? 1 : 0,
+      routine.startDate,
+      routine.time,
+      repetition === null ? null : repetition.unit,
+      repetition === null ? null : repetition.every,
+      repetition === null ? null : [...repetition.weekdays].sort((a, b) => a - b).join(","),
+      repetition === null ? null : repetition.end.kind,
+      repetition !== null && repetition.end.kind === "UNTIL" ? repetition.end.date : null,
+      repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : null,
+      // `end_unit` (058) n'admet que les jours et les semaines ; `end_count_unit` (059) porte aussi les mois.
+      repetition !== null && repetition.end.kind === "FOR" && repetition.end.unit !== "MONTH" ? (repetition.end.unit ?? null) : null,
+      repetition !== null && repetition.end.kind === "FOR" ? (repetition.end.unit ?? null) : null,
+      routine.reminderMinutes,
+      routine.archivedAt ?? null,
+      routine.programId ?? null,
+      // D-698 : une échéance n'existe que pour une routine rattachée (détachée : dates seules).
+      routine.programId == null ? null : serializeMilestone(routine.startMilestone),
+      routine.programId == null || repetition === null ? null : serializeMilestone(routine.endMilestone),
+      routine.programId == null || routine.deload === undefined || routine.deload.length === 0 ? null : JSON.stringify(routine.deload),
+      routine.updatedAt,
+    ];
+    const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
+    if (existing === null) {
+      await transaction.runAsync(
+        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, updated_at, id, owner_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [...parameters, routine.id, owner, routine.createdAt],
+      );
+    } else {
+      await transaction.runAsync(
+        `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
+         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, start_milestone = ?, end_milestone = ?, deload_json = ?, updated_at = ? WHERE id = ?`,
+        [...parameters, routine.id],
+      );
+      await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);
+      await transaction.runAsync("DELETE FROM routine_exclusions WHERE routine_id = ?", [routine.id]);
+      await transaction.runAsync("DELETE FROM routine_occurrences WHERE routine_id = ?", [routine.id]);
+    }
+    for (const [position, entry] of routine.entries.entries()) {
+      await transaction.runAsync(
+        `INSERT INTO routine_entries (id, routine_id, position, session_id, frequency_x, frequency_n, frequency_positions)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [entry.id, routine.id, position, entry.sessionId, entry.frequency.x, entry.frequency.n, entry.frequency.positions.join(",")],
+      );
+    }
+    for (const key of routine.exclusions) {
+      await transaction.runAsync("INSERT INTO routine_exclusions (routine_id, occurrence_key, created_at) VALUES (?, ?, ?)", [
+        routine.id,
+        key,
         routine.updatedAt,
-      ];
-      const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
-      if (existing === null) {
-        await transaction.runAsync(
-          `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, reminder_minutes, archived_at, program_id, updated_at, id, owner_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [...parameters, routine.id, owner, routine.createdAt],
-        );
-      } else {
-        await transaction.runAsync(
-          `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
-           end_date = ?, end_count = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, updated_at = ? WHERE id = ?`,
-          [...parameters, routine.id],
-        );
-        await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);
-        await transaction.runAsync("DELETE FROM routine_exclusions WHERE routine_id = ?", [routine.id]);
-        await transaction.runAsync("DELETE FROM routine_occurrences WHERE routine_id = ?", [routine.id]);
-      }
-      for (const [position, entry] of routine.entries.entries()) {
-        await transaction.runAsync(
-          `INSERT INTO routine_entries (id, routine_id, position, session_id, frequency_x, frequency_n, frequency_positions)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [entry.id, routine.id, position, entry.sessionId, entry.frequency.x, entry.frequency.n, entry.frequency.positions.join(",")],
-        );
-      }
-      for (const key of routine.exclusions) {
-        await transaction.runAsync("INSERT INTO routine_exclusions (routine_id, occurrence_key, created_at) VALUES (?, ?, ?)", [
+      ]);
+    }
+    for (const saved of routine.overrides ?? []) {
+      await transaction.runAsync(
+        `INSERT INTO routine_occurrences (routine_id, occurrence_key, occurrence_index, occurrence_date, occurrence_time, sessions_json, reminder_overridden,
+         reminder_minutes, started_at, added, manual_date_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
           routine.id,
-          key,
-          routine.updatedAt,
-        ]);
-      }
-      for (const saved of routine.overrides ?? []) {
-        await transaction.runAsync(
-          `INSERT INTO routine_occurrences (routine_id, occurrence_key, occurrence_index, occurrence_date, occurrence_time, sessions_json, reminder_overridden,
-           reminder_minutes, started_at, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            routine.id,
-            saved.key,
-            saved.index,
-            saved.date,
-            saved.time,
-            saved.sessions === null ? null : JSON.stringify(saved.sessions),
-            saved.reminderOverridden ? 1 : 0,
-            saved.reminderMinutes,
-            saved.startedAt,
-            saved.added === true ? 1 : 0,
-          ],
-        );
-      }
-    });
+          saved.key,
+          saved.index,
+          saved.date,
+          saved.time,
+          saved.sessions === null ? null : JSON.stringify(saved.sessions),
+          saved.reminderOverridden ? 1 : 0,
+          saved.reminderMinutes,
+          saved.startedAt,
+          saved.added === true ? 1 : 0,
+          saved.manualDateTime === true ? 1 : 0,
+        ],
+      );
+    }
   }
 
   async delete(routineId: string): Promise<boolean> {

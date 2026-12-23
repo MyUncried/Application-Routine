@@ -42,10 +42,11 @@
 import { clampSeriesCount, seriesCountOf, seriesRowsOf, unsetTarget, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
 import { adaptEnteringExercise, adaptExercise, DEFAULT_CIRCUIT_NATURE, lostSeriesCount, type CircuitLoss, type CircuitLossReport, type CircuitNature } from "./circuit";
-import { enterCarrier, exitCarrier, exitNeedsChoice, freeExerciseOf, withFreeValues } from "./carrierMembership";
+import { enterCarrier, freeExerciseOf, leaveFormat, withFreeValues } from "./carrierMembership";
 import { entryExceedsMemberLimit, exitBreaksMemberMinimum } from "./circuitMemberLimit";
-import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat, type ElementFormatKey } from "./formats";
+import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat } from "./formats";
 import { seriesForRounds } from "./forTimeSeries";
+import type { FormatModelKey } from "./formatModels";
 import { DEFAULT_TOUR_REPEAT_COUNT } from "./defaults";
 import {
   layoutStopPointId,
@@ -58,6 +59,8 @@ import {
   type StopPointGroupingBoundary,
 } from "./layoutStopPoints";
 import { attach, detach, layoutItemLocation, pruneEmpty, withSettledStopPoints, type LayoutContainerRef } from "./layoutTree";
+import { cardIsFormatObject } from "./formatObjectConversion";
+import { alternatedCircuitRefusesFormats, circuitAsNestedFormat, replaceNestedFormat, withNestedFormatCircuits } from "./nestedFormats";
 import type { StructuralPosition } from "./Session";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import type { StopPoint, TourBoundaryChoice } from "./StopPoint";
@@ -107,7 +110,10 @@ function withLayoutCircuit(layout: Layout, circuitId: string, update: (circuit: 
   let changed = false;
   const apply = (circuit: StructureCircuit<string>) => {
     if (circuit.id !== circuitId) {
-      return circuit;
+      // D-631 (étape 4) : carte de format posée dans ce Circuit.
+      const nested = replaceNestedFormat(circuit, circuitId, update);
+      changed ||= nested !== circuit;
+      return nested;
     }
     const next = update(circuit);
     changed ||= next !== circuit;
@@ -137,7 +143,8 @@ function withLayoutCircuit(layout: Layout, circuitId: string, update: (circuit: 
 }
 
 function layoutCircuit(draft: SessionDraft, circuitId: string): StructureCircuit<string> | undefined {
-  return draft.structure === undefined ? undefined : structureCircuits(draft.structure).find((circuit) => circuit.id === circuitId);
+  // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
+  return draft.structure === undefined ? undefined : withNestedFormatCircuits(structureCircuits(draft.structure)).find((circuit) => circuit.id === circuitId);
 }
 
 /** Exercices du Circuit qui suivent N : ceux de type `EXERCISE` (AD-37). */
@@ -171,7 +178,11 @@ export function formattedMemberFits(exercise: SessionDraftExercise, nature: Circ
 function blockedByFormattedMember(draft: SessionDraft, circuit: StructureCircuit<string>, nature: CircuitNature, count: number): boolean {
   // Circuit porteur : ses membres suivent les règles du Format d'origine (§6), pas la matrice §6.1.
   if ((circuit.format ?? null) !== null) return false;
+  // D-631, D-620 : un Format posé dans un Circuit le garde en séries groupées (refus existant des séries alternées).
+  if (nature === "SERIES" && (circuit.formats?.length ?? 0) > 0) return true;
   const inCircuit = followsCount(draft, circuit);
+  // D-631 : un exercice formaté est un format — refusé dans un circuit alterné.
+  if (alternatedCircuitRefusesFormats(circuit, nature) && draft.exercises.some((exercise) => inCircuit(exercise) && (exercise.format ?? null) !== null)) return true;
   return draft.exercises.some((exercise) => inCircuit(exercise) && !formattedMemberFits(exercise, nature, count));
 }
 
@@ -201,6 +212,57 @@ export function replaceLayoutCircuitFormatSettings(draft: SessionDraft, circuitI
   if (circuit === undefined || carried === null || draft.structure === undefined) return draft;
   const format: ElementFormat = { key: carried.key, settings };
   return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, format })) };
+}
+
+/**
+ * D-645 (ex-D-628, réponse de Hermann du 03/12/2026 : « Poser et définir un format sans quitter la composition ») : pose, à la fin du
+ * niveau principal, un Circuit issu du modèle `model`, encore vide — le format déplié en place y définit ses réglages et ses mouvements
+ * (réédition existante, `applyModelReedit`). Aucune nouvelle donnée : un Circuit et son modèle d'origine.
+ */
+export function placeEmptyFormatCircuit(draft: SessionDraft, model: FormatModelKey, circuitId: string, newContainerId: () => string): SessionDraft {
+  const layout = currentLayout(draft, newContainerId);
+  const circuit: StructureCircuit<string> = { id: circuitId, repeatCount: 1, nature: "TOURS", exercises: [], originModel: model };
+  return withLayout(draft, { ...layout, elements: [...layout.elements, { kind: "CIRCUIT", circuit }] });
+}
+
+/** Bornes du repos entre les tours (colonne `tours.recovery_seconds`, migration 046). */
+export const CIRCUIT_RECOVERY_SECONDS_MAX = 5999;
+
+/**
+ * D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours propre au Circuit standard désigné,
+ * borné `0..5999` s. La Récupération de son dernier exercice n'est pas modifiée. Sans effet sur un Circuit porteur d'un Format.
+ */
+export function setLayoutCircuitRecovery(draft: SessionDraft, circuitId: string, seconds: number): SessionDraft {
+  const circuit = layoutCircuit(draft, circuitId);
+  if (circuit === undefined || (circuit.format ?? null) !== null || draft.structure === undefined) return draft;
+  const recoverySeconds = Math.min(CIRCUIT_RECOVERY_SECONDS_MAX, Math.max(0, Math.round(seconds)));
+  if (circuit.recoverySeconds === recoverySeconds) return draft;
+  return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, recoverySeconds })) };
+}
+
+/** Bornes de la Récupération entre les blocs (colonnes `tours.block_recovery_seconds`, `formats.block_recovery_seconds`, migration 048). */
+export const FORMAT_BLOCK_RECOVERY_SECONDS_MAX = 5999;
+
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs du format désigné —
+ * Circuit d'un modèle (`originModel`) ou Circuit porteur (`format`), au niveau Séance, dans un Cycle ou posé dans un Circuit (D-631) —,
+ * bornée `0..5999` s ; `null` la retire (aucune). Sans effet sur un Circuit standard (ni modèle ni format : il a déjà son repos entre
+ * les tours, D-638). La Récupération de chaque exercice et le repos entre les tours ne sont pas modifiés.
+ */
+export function setLayoutFormatBlockRecovery(draft: SessionDraft, circuitId: string, seconds: number | null): SessionDraft {
+  const circuit = layoutCircuit(draft, circuitId);
+  if (circuit === undefined || draft.structure === undefined) return draft;
+  if ((circuit.originModel ?? null) === null && (circuit.format ?? null) === null) return draft;
+  const blockRecoverySeconds = seconds === null ? null : Math.min(FORMAT_BLOCK_RECOVERY_SECONDS_MAX, Math.max(0, Math.round(seconds)));
+  if ((circuit.blockRecoverySeconds ?? null) === blockRecoverySeconds) return draft;
+  return {
+    ...draft,
+    structure: withLayoutCircuit(draft.structure, circuitId, (current) => {
+      if (blockRecoverySeconds !== null) return { ...current, blockRecoverySeconds };
+      const { blockRecoverySeconds: _removed, ...rest } = current;
+      return rest;
+    }),
+  };
 }
 
 /**
@@ -450,16 +512,70 @@ export type EnvelopeTarget = { readonly kind: "EXERCISE" | "CIRCUIT"; readonly i
  * retiré le 31/10/2026 par B.6 : les Points d'arrêt existent dans toute la structure.]
  */
 
-function eligibleExercise(draft: SessionDraft, id: string): boolean {
+function eligibleExercise(draft: SessionDraft, id: string, container: "CIRCUIT" | "CYCLE"): boolean {
   const exercise = draft.exercises.find((item) => item.id === id);
-  // Exercice formaté : poser un Circuit dessus relève d'ARB-27 (C.4), refusé sans altération d'ici là.
-  return exercise !== undefined && exercise.type === "EXERCISE" && (exercise.format ?? null) === null;
+  if (exercise === undefined || exercise.type !== "EXERCISE") return false;
+  // [Exercice formaté : « poser un Circuit dessus relève d'ARB-27 (C.4), refusé sans altération d'ici là » — remplacé le
+  // 03/12/2026, ARB-27 tranché par Hermann (D-636) : « Option 1, étendue aux quatre formats. Création en séries groupées.
+  // Séries alternées inchangées (§6.1). Le réglage du circuit ne change pas. »] Un Exercice AMRAP, For time, EMOM ou Death by
+  // est éligible à la pose d'un Circuit, créé en séries groupées (compte 1), sans altération de ses séries ni de son Format
+  // (`formattedMemberFits`). Le passage ultérieur en séries alternées reste soumis à §6.1. Pose d'un Cycle : inchangée.
+  if ((exercise.format ?? null) === null) return true;
+  return container === "CIRCUIT" && formattedMemberFits(exercise, DEFAULT_CIRCUIT_NATURE, 1);
 }
 
-function wrapped(layout: Layout, target: EnvelopeTarget, container: "CIRCUIT" | "CYCLE", newId: string): Layout | null {
+/**
+ * D-631 (Hermann, 04/12/2026, branche docs/planification-grille-creneaux) — entrée d'une **carte de format** (Circuit d'origine format
+ * posé au niveau Séance ou Cycle) dans un Circuit. « Un format (AMRAP, For time, EMOM, Death by, Tabata, 30/30, HIIT, Renforcement,
+ * Progression, À l'échec, Superset) et l'exercice libre sont des objets de la séance […], à un ou plusieurs mouvements » ; « Circuit à
+ * séries groupées : valable pour tous les formats et l'exercice libre, sans exception ». Décidé d'après la nature de la carte
+ * (`cardIsFormatObject`), jamais d'après son nom : la carte entre telle quelle, objet Format (`FORMAT`) ; `null` : refusée — circuit
+ * sans origine format (« un circuit ne contient jamais un autre circuit »), carte qui contient déjà des formats, AMRAP à blocs (circuit
+ * de blocs, D-619). Le circuit alterné la refuse (`attach`, `alternatedCircuitRefusesFormats`).
+ * [Version du matin du 04/12/2026 : `EXERCISE` pour une carte de circuit standard à un mouvement (son mouvement entrait seul, la carte
+ * disparaissait), refus d'un circuit standard à plusieurs mouvements (Tabata, Renforcement, Superset…) — remplacé l'après-midi.]
+ */
+export function nestedFormatEntry(draft: Pick<SessionDraft, "exercises">, circuit: StructureCircuit<string>): "FORMAT" | null {
+  if ((circuit.originModel ?? null) === null && (circuit.format ?? null) === null) return null;
+  if ((circuit.formats?.length ?? 0) > 0 || circuit.exercises.length === 0) return null;
+  const byId = new Map(draft.exercises.map((exercise) => [exercise.id, exercise]));
+  const exercises = circuit.exercises.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  if (exercises.length !== circuit.exercises.length) return null;
+  return cardIsFormatObject({ ...circuit, exercises }) ? "FORMAT" : null;
+}
+
+/** D-631 : contenu d'un nouveau Circuit apporté par une carte de format admise (`nestedFormatEntry`) : son ancre et la carte. */
+function cardMembers(_entry: "FORMAT", card: StructureCircuit<string>): Pick<StructureCircuit<string>, "exercises" | "formats"> {
+  return { exercises: [card.exercises[0]!], formats: [circuitAsNestedFormat(card)] };
+}
+
+function wrapped(layout: Layout, target: EnvelopeTarget, container: "CIRCUIT" | "CYCLE", newId: string, draft?: Pick<SessionDraft, "exercises">): Layout | null {
   const circuitAround = (id: string): StructureCircuit<string> => ({ id: newId, repeatCount: 1, nature: DEFAULT_CIRCUIT_NATURE, exercises: [id] });
+  // D-631 : Circuit posé autour d'une carte de format admise.
+  const circuitAroundCard = (card: StructureCircuit<string>): StructureCircuit<string> | null => {
+    const entry = draft === undefined ? null : nestedFormatEntry(draft, card);
+    return entry === null ? null : { id: newId, repeatCount: 1, nature: DEFAULT_CIRCUIT_NATURE, ...cardMembers(entry, card) };
+  };
   let found = false;
   const elements = layout.elements.map((element): StructureElement<string> => {
+    if (container === "CIRCUIT" && target.kind === "CIRCUIT") {
+      if (element.kind === "CIRCUIT" && element.circuit.id === target.id) {
+        const around = circuitAroundCard(element.circuit);
+        if (around === null) return element;
+        found = true;
+        return { kind: "CIRCUIT", circuit: around };
+      }
+      if (element.kind === "CYCLE" && element.cycle.members.some((member) => member.kind === "CIRCUIT" && member.circuit.id === target.id)) {
+        const members = element.cycle.members.map((member): StructureCycleMember<string> => {
+          if (member.kind !== "CIRCUIT" || member.circuit.id !== target.id) return member;
+          const around = circuitAroundCard(member.circuit);
+          if (around === null) return member;
+          found = true;
+          return { kind: "CIRCUIT", circuit: around };
+        });
+        return { kind: "CYCLE", cycle: { ...element.cycle, members } };
+      }
+    }
     if (container === "CIRCUIT" && target.kind === "EXERCISE") {
       if (element.kind === "EXERCISE" && element.exercise === target.id) {
         found = true;
@@ -494,19 +610,24 @@ export function envelopeCandidates(draft: SessionDraft, container: "CIRCUIT" | "
   const layout = currentLayout(draft, () => "candidate");
   const targets: EnvelopeTarget[] = [];
   for (const element of layout.elements) {
-    if (element.kind === "EXERCISE" && eligibleExercise(draft, element.exercise)) {
+    if (element.kind === "EXERCISE" && eligibleExercise(draft, element.exercise, container)) {
       targets.push({ kind: "EXERCISE", id: element.exercise });
     } else if (container === "CYCLE" && element.kind === "CIRCUIT") {
       targets.push({ kind: "CIRCUIT", id: element.circuit.id });
+    } else if (container === "CIRCUIT" && element.kind === "CIRCUIT" && nestedFormatEntry(draft, element.circuit) !== null) {
+      // D-631 : une carte de format admise (règle générale, d'après la nature du format).
+      targets.push({ kind: "CIRCUIT", id: element.circuit.id });
     } else if (container === "CIRCUIT" && element.kind === "CYCLE") {
       for (const member of element.cycle.members) {
-        if (member.kind === "EXERCISE" && eligibleExercise(draft, member.exercise)) {
+        if (member.kind === "EXERCISE" && eligibleExercise(draft, member.exercise, container)) {
           targets.push({ kind: "EXERCISE", id: member.exercise });
+        } else if (member.kind === "CIRCUIT" && nestedFormatEntry(draft, member.circuit) !== null) {
+          targets.push({ kind: "CIRCUIT", id: member.circuit.id });
         }
       }
     }
   }
-  return targets.filter((target) => wrapped(layout, target, container, "candidate") !== null);
+  return targets.filter((target) => wrapped(layout, target, container, "candidate", draft) !== null);
 }
 
 /**
@@ -523,7 +644,7 @@ export function wrapInContainer(
   if (!envelopeCandidates(draft, container).some((candidate) => candidate.kind === target.kind && candidate.id === target.id)) {
     return draft;
   }
-  const result = wrapped(currentLayout(draft, newContainerId), target, container, newContainerId());
+  const result = wrapped(currentLayout(draft, newContainerId), target, container, newContainerId(), draft);
   return result === null ? draft : withLayout(draft, result);
 }
 
@@ -840,12 +961,23 @@ export function wrapSpansInContainers(
     }
     return result;
   };
-  const circuitOf = (members: readonly (StructureElement<string> | StructureCycleMember<string>)[]): StructureCircuit<string> => ({
-    id: newContainerId(),
-    repeatCount: 1,
-    nature: DEFAULT_CIRCUIT_NATURE,
-    exercises: members.flatMap((member) => (member.kind === "EXERCISE" ? [member.exercise] : [])),
-  });
+  const circuitOf = (members: readonly (StructureElement<string> | StructureCycleMember<string>)[]): StructureCircuit<string> => {
+    // D-631 : une carte de format admise entre comme objet Format (ancre + carte) ou, circuit standard à un mouvement, comme exercice.
+    const parts = members.map((member): Pick<StructureCircuit<string>, "exercises" | "formats"> => {
+      if (member.kind === "EXERCISE") return { exercises: [member.exercise] };
+      if (member.kind !== "CIRCUIT") return { exercises: [] };
+      const entry = nestedFormatEntry(draft, member.circuit);
+      return entry === null ? { exercises: [] } : cardMembers(entry, member.circuit);
+    });
+    const formats = parts.flatMap((part) => part.formats ?? []);
+    return {
+      id: newContainerId(),
+      repeatCount: 1,
+      nature: DEFAULT_CIRCUIT_NATURE,
+      exercises: parts.flatMap((part) => part.exercises),
+      ...(formats.length > 0 ? { formats } : {}),
+    };
+  };
   const session: StopPointContainer = { kind: "SESSION" };
   const elements =
     container === "CIRCUIT"
@@ -922,7 +1054,11 @@ export function insertExerciseInLayout(
 
 /** Circuit de la disposition qui contient l'Exercice `exerciseId` (Cycles compris), s'il existe. */
 export function circuitOfExercise(layout: Pick<Layout, "elements"> | undefined, exerciseId: string): StructureCircuit<string> | undefined {
-  return layout === undefined ? undefined : structureCircuits(layout).find((circuit) => circuit.exercises.includes(exerciseId));
+  if (layout === undefined) return undefined;
+  // D-631 (étape 4) : le Circuit d'un mouvement d'une carte de format posée dans un Circuit est cette carte (cherchée en premier).
+  const circuits = structureCircuits(layout);
+  const cards = withNestedFormatCircuits(circuits).slice(circuits.length);
+  return [...cards, ...circuits].find((circuit) => circuit.exercises.includes(exerciseId));
 }
 
 /** Réglage de l'appartenance aux Circuits après une opération de Composition (voir `settleLayoutCircuitMembership`). */
@@ -937,12 +1073,10 @@ export type LayoutCircuitMembershipSettlement = {
   readonly refusedExerciseIds: readonly string[];
   /** Réserve du brouillon, présente (éventuellement `undefined`) si une sortie l'a modifiée. */
   readonly reservePatch: Pick<SessionDraft, "circuitSeriesReserve"> | Record<string, never>;
-  /**
-   * PRE-9 C.4 (référence Formats §13) : Exercices sortis d'un Circuit porteur, dont la destination
-   * dépend du choix « Conserver le format » (`exercises` : version retenue par défaut) ou « Adopter un
-   * format libre » (`free`). Vide : aucun choix à demander.
+  /*
+   * [PRE-9 C.4 (référence Formats §13) : `pendingExits` — Exercices sortis d'un Circuit porteur, dont la destination dépendait du
+   * choix « Conserver le format » ou « Adopter un format libre ». Retiré le 02/12/2026 (D-622) : plus de choix de sortie.]
    */
-  readonly pendingExits: readonly { readonly exerciseId: string; readonly formatKey: ElementFormatKey; readonly free: SessionDraftExercise }[];
 };
 
 /**
@@ -999,7 +1133,6 @@ export function settleLayoutCircuitMembership(
   const refusedExerciseIds: string[] = [];
   let targetCount = 0;
   let changed = false;
-  const pendingExits: { exerciseId: string; formatKey: ElementFormatKey; free: SessionDraftExercise }[] = [];
   const settleEntry = (exercise: SessionDraftExercise): SessionDraftExercise => {
     const circuit = circuitOfExercise(next.structure, exercise.id);
     if (circuit === undefined || exercise.type !== "EXERCISE" || previousCircuitId(exercise.id) === circuit.id) {
@@ -1008,12 +1141,15 @@ export function settleLayoutCircuitMembership(
     // PRE-9 C.4 (référence Formats §6) : entrée dans un Circuit porteur — paramètres compatibles repris,
     // le reste à compléter, sans conversion ni confirmation de perte.
     if ((circuit.format ?? null) !== null) {
-      // D-604 (25/11/2026) : un exercice libre entré dans le format garde ses valeurs libres, masquées (`freeValues`).
-      const entered = enterCarrier(withFreeValues(exercise), circuit);
+      // D-622 (1) (Hermann, 01/12/2026 ; réponse du 02/12/2026, 1) : paramètres du format, valeurs propres compatibles reprises, le reste
+      // à compléter ; rien n'est masqué ni marqué « à vérifier ». [D-604 (25/11/2026) : un exercice libre entré dans le format garde ses
+      // valeurs libres, masquées (`withFreeValues`) — remplacé le 02/12/2026 pour le Circuit porteur.]
+      const entered = enterCarrier(exercise, circuit);
       changed ||= entered !== exercise;
       return entered;
     }
-    if (!formattedMemberFits(exercise, circuit.nature, circuit.repeatCount)) {
+    // D-631 : un exercice formaté (format) n'entre pas dans un circuit alterné de l'utilisateur.
+    if ((alternatedCircuitRefusesFormats(circuit, circuit.nature) && (exercise.format ?? null) !== null) || !formattedMemberFits(exercise, circuit.nature, circuit.repeatCount)) {
       refusedExerciseIds.push(exercise.id);
       return exercise;
     }
@@ -1040,15 +1176,16 @@ export function settleLayoutCircuitMembership(
     return adapted;
   };
   const exercises = next.exercises.map((exercise) => {
-    // PRE-9 C.4 (référence Formats §13) : sortie d'un Circuit porteur vers un autre emplacement qu'un
-    // Circuit porteur — buy-in / buy-out libres d'office ; sinon choix (« Conserver » par défaut).
+    // D-622 (2) (Hermann, 01/12/2026 ; réponses du 02/12/2026, 3 et 4) : sortie d'un Circuit porteur vers un autre emplacement qu'un
+    // Circuit porteur — exercice libre avec tous ses paramètres (`leaveFormat`), sans choix ni message, pour tous les formats ; buy-in
+    // et buy-out de même. Vers un autre Circuit porteur : seule la règle d'entrée de celui-ci. Le dernier exercice sorti laisse le
+    // format vide, retiré par l'opération (`pruneEmpty`), comme un Circuit. [PRE-9 C.4 (§13) : buy-in / buy-out libres d'office ;
+    // sinon choix « Conserver le format » (par défaut) / « Adopter un format libre » — remplacé le 02/12/2026.]
     const before = previousCircuit(exercise.id);
     const after = circuitOfExercise(next.structure, exercise.id);
     if (before !== undefined && (before.format ?? null) !== null && after?.id !== before.id && (after?.format ?? null) === null && exercise.type === "EXERCISE") {
       changed = true;
-      if (!exitNeedsChoice(exercise)) return settleEntry(exitCarrier(exercise, before, "FREE"));
-      pendingExits.push({ exerciseId: exercise.id, formatKey: before.format!.key, free: settleEntry(exitCarrier(exercise, before, "FREE")) });
-      return settleEntry(exitCarrier(exercise, before, "KEEP"));
+      return settleEntry(leaveFormat(exercise));
     }
     // D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : sortie d'un départ rapide — champs et valeurs d'un exercice libre (valeurs libres
     // conservées à l'entrée, sinon valeurs par défaut), rien n'est repris du bloc d'origine.
@@ -1070,7 +1207,6 @@ export function settleLayoutCircuitMembership(
     losses,
     targetCount,
     refusedExerciseIds,
-    pendingExits,
     reservePatch: reserveChanged
       ? { circuitSeriesReserve: reserve === undefined || Object.keys(reserve).length === 0 ? undefined : reserve }
       : {},

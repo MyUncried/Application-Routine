@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
-import { useCallback, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "@/features/activities/SheetMotion";
@@ -14,6 +14,8 @@ import { strings } from "@/shared/i18n";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { FadeText } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * PRE-8 (epic E) — liste du segment Séances du Catalogue unifié : cartes uniques (E.2), 12 entre deux
@@ -103,6 +105,9 @@ export function SessionCatalogueList({
 }) {
   const sessionService = useSessionService();
   const reduceMotion = useReduceMotion();
+  // Traces de latence (désactivées par défaut) : liste montée et rendue. Aucune suppression de règle de lint ici : elle ferait
+  // renoncer le React Compiler à ce composant.
+  useEffect(() => traceLatency("Séances : liste rendue"), []);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<string | null>(null);
@@ -210,9 +215,9 @@ export function SessionCatalogueList({
   return (
     <View style={styles.container} testID="catalogue-session-list-frame">
       {actionFailed ? (
-        <Text style={[styles.actionError, topInset !== undefined ? { marginTop: topInset } : null]} accessibilityLiveRegion="polite" testID="catalogue-session-action-error">
+        <FadeText style={[styles.actionError, topInset !== undefined ? { marginTop: topInset } : null]} accessibilityLiveRegion="polite" testID="catalogue-session-action-error">
           {tCard.actionError}
-        </Text>
+        </FadeText>
       ) : null}
       <SheetMotionProvider reduceMotion={reduceMotion}>
         <SheetMotionScrollView
@@ -221,9 +226,9 @@ export function SessionCatalogueList({
           testID="catalogue-session-list"
         >
           {sessions.length === 0 && emptyMessage !== null ? (
-            <Text style={styles.message} testID="catalogue-session-no-match">
+            <FadeText style={styles.message} testID="catalogue-session-no-match">
               {emptyMessage}
-            </Text>
+            </FadeText>
           ) : null}
           {sessions.map((projection) => {
             const revealed = revealedId === projection.id;

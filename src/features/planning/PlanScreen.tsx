@@ -9,7 +9,7 @@ import { addDays, formatLocalDate, mondayOf, parseLocalDate, type LocalDate, typ
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { takePlanningNotice } from "@/features/planning/planningNotice";
+import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { formatAgendaMonth, sessionsDurationLabel } from "@/features/planning/agendaFormat";
@@ -40,6 +40,7 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import type { Program } from "@/domain/programs/Program";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { colors, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Calendrier — Plan (D-554, 21/11/2026 ; DSF Plan ; CE-UI-16 ; Figma « P-Calendrier — Plan » `12983:19`, mois de cinq semaines
@@ -137,6 +138,7 @@ export function PlanScreen({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [planningNotice, setPlanningNotice] = useState<string | null>(null);
+  const [planningNoticeDuration, setPlanningNoticeDuration] = useState<number | undefined>(undefined);
   const planning = usePlanningService();
   const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
   const [monday, setMonday] = useState<LocalDate>(() => mondayOf(initialDay ?? todayLocal()));
@@ -195,8 +197,11 @@ export function PlanScreen({
       reloadCatalogue();
       load(mondayRef.current);
       // d3 (23/11) : message laissé par une feuille qui vient de se fermer.
-      const pendingNotice = takePlanningNotice();
-      if (pendingNotice !== null) setPlanningNotice(pendingNotice);
+      const pendingNotice = takePlanningNoticeEntry();
+      if (pendingNotice !== null) {
+        setPlanningNoticeDuration(pendingNotice.durationMs);
+        setPlanningNotice(pendingNotice.message);
+      }
       return () => {
         cancelPending();
         setTouched(null);
@@ -363,9 +368,9 @@ export function PlanScreen({
                 testID={`plan-cell-${row.key}-${day}-empty`}
               >
                 {highlighted ? (
-                  <View style={styles.touchedCell} testID={`plan-cell-${row.key}-${day}-touched`}>
+                  <FadeView style={styles.touchedCell} testID={`plan-cell-${row.key}-${day}-touched`}>
                     <Text style={styles.touchedPlus}>+</Text>
-                  </View>
+                  </FadeView>
                 ) : null}
               </Pressable>
             );
@@ -510,14 +515,14 @@ export function PlanScreen({
           </View>
         </View>
         {loadFailed ? (
-          <Text style={styles.message} testID="plan-load-error">
+          <FadeText style={styles.message} testID="plan-load-error">
             {t.calendar.loadError}
-          </Text>
+          </FadeText>
         ) : null}
         {!loadFailed && loadedMonday === monday && week.groups.length === 0 ? (
-          <Text style={styles.message} testID="plan-week-empty">
+          <FadeText style={styles.message} testID="plan-week-empty">
             {t.calendar.emptyWeek}
-          </Text>
+          </FadeText>
         ) : null}
         {week.groups.map((group) => (
           <View key={group.key} testID={`plan-group-${group.key}`}>
@@ -573,7 +578,7 @@ export function PlanScreen({
       </ScrollView>
       </GestureDetector>
       </GestureHandlerRootView>
-      <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="plan-notice" />
+      <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="plan-notice" {...(planningNoticeDuration !== undefined ? { durationMs: planningNoticeDuration } : {})} />
     </TabbedScreen>
   );
 }

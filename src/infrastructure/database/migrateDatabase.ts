@@ -46,6 +46,34 @@ import { applyMigration042, MIGRATION_042_ACCOUNT } from "./migrations/migration
 import { applyMigration043, MIGRATION_043_PAIN_READINGS } from "./migrations/migration043";
 import { applyMigration044, MIGRATION_044_FEEDBACK } from "./migrations/migration044";
 import { applyMigration045 } from "./migrations/migration045";
+import { applyMigration046 } from "./migrations/migration046";
+import { applyMigration047 } from "./migrations/migration047";
+import { applyMigration048 } from "./migrations/migration048";
+import { applyMigration049 } from "./migrations/migration049";
+import { applyMigration050 } from "./migrations/migration050";
+import { applyMigration051 } from "./migrations/migration051";
+import { applyMigration052 } from "./migrations/migration052";
+import { applyMigration053 } from "./migrations/migration053";
+import { applyMigration054 } from "./migrations/migration054";
+import { applyMigration055 } from "./migrations/migration055";
+import { applyMigration056 } from "./migrations/migration056";
+import { applyMigration057 } from "./migrations/migration057";
+import { applyMigration058 } from "./migrations/migration058";
+import { applyMigration059 } from "./migrations/migration059";
+import { applyMigration060 } from "./migrations/migration060";
+import { applyMigration061 } from "./migrations/migration061";
+import { applyMigration062 } from "./migrations/migration062";
+import { applyMigration063 } from "./migrations/migration063";
+import { applyMigration064 } from "./migrations/migration064";
+import { applyMigration065 } from "./migrations/migration065";
+import { applyMigration067 } from "./migrations/migration067";
+import { applyMigration068 } from "./migrations/migration068";
+import { applyMigration069 } from "./migrations/migration069";
+import { applyMigration070 } from "./migrations/migration070";
+import { applyMigration071 } from "./migrations/migration071";
+import { applyMigration072 } from "./migrations/migration072";
+import { applyMigration073 } from "./migrations/migration073";
+import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
 type UserVersionRow = { user_version: number };
@@ -106,6 +134,17 @@ export async function migrateDatabase(
   if (currentVersion >= targetVersion) {
     if (targetVersion === DATABASE_VERSION) await repairOrphanRows(database, SESSION_TREE_TABLES);
     return;
+  }
+
+  // Lot « Format objet », étape 2 (02/12/2026) : copie contrôlée du fichier de base avant la migration 046 (séances transformées en
+  // Formats) ; un échec lève une erreur et aucune migration n'est appliquée (`backupDatabase`). Base en mémoire : sans objet.
+  // Lot 1 Distance (07/12/2026) : même copie avant la migration 049 (reconstruction de la table des exercices).
+  // Programmes, lot 1 (11/12/2026) : même copie avant la migration 050 (première recette sur une base réelle).
+  if (
+    currentVersion >= 1 &&
+    ((currentVersion < 46 && targetVersion >= 46) || (currentVersion < 49 && targetVersion >= 49) || (currentVersion < 50 && targetVersion >= 50))
+  ) {
+    await backupDatabase(database, currentVersion, now);
   }
 
   await database.withExclusiveTransactionAsync(async (transaction) => {
@@ -444,6 +483,190 @@ export async function migrateDatabase(
     if (pending(44)) {
       await applyMigration045(transaction);
       version = 45;
+    }
+
+    // Lot « Format objet », étape 2 (D-618 à D-626, 02/12/2026) : table `formats`, rattachement des exercices, récupération du
+    // circuit, transformation figée des séances ; séances non migrables laissées intactes et listées. Un échec laisse `user_version` à 45.
+    if (pending(45)) {
+      await applyMigration046(transaction, { now });
+      version = 46;
+    }
+
+    // D-631 (04/12/2026) : format d'un modèle (Tabata, Superset…) dans un circuit groupé — `tours.parent_tour_id`. Un échec laisse
+    // `user_version` à 46.
+    if (pending(46)) {
+      await applyMigration047(transaction);
+      version = 47;
+    }
+
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs propre à chaque
+    // format — `tours.block_recovery_seconds`, `formats.block_recovery_seconds`. Un échec laisse `user_version` à 47.
+    if (pending(47)) {
+      await applyMigration048(transaction);
+      version = 48;
+    }
+
+    if (pending(48)) {
+      await applyMigration049(transaction);
+      version = 49;
+    }
+
+    // Programmes, lot 1 (11/12/2026) : calendrier versionné, fin fixe (D-673), marque de placement à la main (D-674 B2).
+    // Arbitrage M-1 : après la chaîne 046 à 049 des Formats. Un échec laisse `user_version` à 49.
+    if (pending(49)) {
+      await applyMigration050(transaction);
+      version = 50;
+    }
+
+    // Programmes, lot 2b (12/12/2026) : « Garder les deux » mémorisé (B16). Un échec laisse `user_version` à 50.
+    if (pending(50)) {
+      await applyMigration051(transaction);
+      version = 51;
+    }
+
+    // Programmes, lot 4 (12/12/2026) : vue du plan mémorisée par programme (D-672). Un échec laisse `user_version` à 51.
+    if (pending(51)) {
+      await applyMigration052(transaction);
+      version = 52;
+    }
+
+    // Programmes, structure (12/12/2026) : date du premier repos F dans chaque version (D-690). Un échec laisse `user_version` à 52.
+    if (pending(52)) {
+      await applyMigration053(transaction);
+      version = 53;
+    }
+
+    // Programmes, phase unique (12/12/2026) : une phase sans nom dans chaque version qui n'en a pas (P-6). Un échec laisse
+    // `user_version` à 53.
+    if (pending(53)) {
+      await applyMigration054(transaction);
+      version = 54;
+    }
+
+    // Programmes, rythme des repos (12/12/2026) : repos existants en personnalisé (RP-7). Un échec laisse `user_version` à 54.
+    if (pending(54)) {
+      await applyMigration055(transaction);
+      version = 55;
+    }
+
+    // Programmes, vues descriptives (13/12/2026) : vues « liste » et « tableau » mémorisées (D-692, essai). Un échec laisse
+    // `user_version` à 55.
+    if (pending(55)) {
+      await applyMigration056(transaction);
+      version = 56;
+    }
+
+    // Programmes, couleurs des phases (13/12/2026) : thème de couleurs de chaque programme, « Doux » par défaut (D-694). Un échec laisse
+    // `user_version` à 56.
+    if (pending(56)) {
+      await applyMigration057(transaction);
+      version = 57;
+    }
+
+    // Planification, unité du « pendant » (14/12/2026, recette — KO « Fin ») : colonne `routines.end_unit`. Un échec laisse
+    // `user_version` à 57.
+    if (pending(57)) {
+      await applyMigration058(transaction);
+      version = 58;
+    }
+
+    // Planification, unité Mois du « pendant » (14/12/2026, recette, 15 h 45) : colonne `routines.end_count_unit`. Un échec laisse
+    // `user_version` à 58.
+    if (pending(58)) {
+      await applyMigration059(transaction);
+      version = 59;
+    }
+
+    // Routines, noms sans « (2) » des anciennes copies (14/12/2026, Hermann : « Oui tu peux les retirer »). Un échec laisse
+    // `user_version` à 59.
+    if (pending(59)) {
+      await applyMigration060(transaction);
+      version = 60;
+    }
+
+    // Lot 5 des programmes : paliers des routines (tables vides, colonnes nulles). Un échec laisse `user_version` à 60.
+    if (pending(60)) {
+      await applyMigration061(transaction);
+      version = 61;
+    }
+
+    // D-698 : échéances des routines (colonnes, bornes liées D-635 reprises en échéances). Un échec laisse `user_version` à 61.
+    if (pending(61)) {
+      await applyMigration062(transaction);
+      version = 62;
+    }
+
+    // D-702 : plusieurs repos par programme (`rest` + `restMode` → liste `rests`). Un échec laisse `user_version` à 62.
+    if (pending(62)) {
+      await applyMigration063(transaction);
+      version = 63;
+    }
+
+    // D-703 : les phases font la durée (semaine partielle dans la première phase, durée = somme des phases). Un échec laisse
+    // `user_version` à 63.
+    if (pending(63)) {
+      await applyMigration064(transaction);
+      version = 64;
+    }
+
+    // D-706 : début d'une routine commencée ramené à sa première séance réalisée, sans échéance de début. Un échec laisse
+    // `user_version` à 64.
+    if (pending(64)) {
+      await applyMigration065(transaction);
+      version = 65;
+    }
+
+    // Correction D-706 (Hermann, 17/12/2026) : séance réalisée = complétée, partielle ou interrompue. La 065 corrigée est rejouée pour
+    // les bases déjà en 65 (idempotente). Un échec laisse `user_version` à 65.
+    if (pending(65)) {
+      await applyMigration065(transaction);
+      version = 66;
+    }
+
+    // D-705, mode « Par phase » : phase de départ de chaque palier, reprise des routines « Au début de chaque phase ». Un échec laisse
+    // `user_version` à 66.
+    if (pending(66)) {
+      await applyMigration067(transaction);
+      version = 67;
+    }
+
+    // D-708 : chaque palier porte ce qui le déclenche — la durée de chaque palier devient le déclenchement du suivant, P1 à 0. Un échec
+    // laisse `user_version` à 67.
+    if (pending(67)) {
+      await applyMigration068(transaction);
+      version = 68;
+    }
+
+    // « Pendant N semaines » en semaines de 7 jours (Hermann, 18/12/2026) : routines en semaines civiles hors lundi passées en
+    // « jusqu’au » leur date de fin actuelle. Un échec laisse `user_version` à 68.
+    if (pending(68)) {
+      await applyMigration069(transaction);
+      version = 69;
+    }
+
+    // Unité de la durée d'un programme (Hermann, 19/12/2026) : colonne `programs.duration_unit`. Un échec laisse `user_version` à 69.
+    if (pending(69)) {
+      await applyMigration070(transaction);
+      version = 70;
+    }
+
+    // « Pendant N mois » compté depuis le début (Hermann, 19/12/2026) : routines en mois civils passées en « jusqu’au » leur date de
+    // fin actuelle. Un échec laisse `user_version` à 70.
+    if (pending(70)) {
+      await applyMigration071(transaction);
+      version = 71;
+    }
+
+    // D-711 (Hermann, 20/12/2026) : semaines allégées des routines, colonne `routines.deload_json`. Un échec laisse `user_version` à 71.
+    if (pending(71)) {
+      await applyMigration072(transaction);
+      version = 72;
+    }
+
+    // D-713 (Hermann, 21/12/2026) : répétition et jours par palier, planification datée des routines. Un échec laisse `user_version` à 72.
+    if (pending(72)) {
+      await applyMigration073(transaction);
+      version = 73;
     }
 
     if (version !== targetVersion) {

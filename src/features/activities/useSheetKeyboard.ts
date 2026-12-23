@@ -10,13 +10,16 @@ import {
   type TextInput,
 } from "react-native";
 
-import { EXECUTION_BOUNDS, numberTarget, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
+import { EXECUTION_BOUNDS, numberTarget, rowDistanceUnit, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
+import { distanceInputText } from "@/domain/activities/distance";
 import {
+  applyDistanceTargetText,
   effectiveParameters,
   isSingleSeries,
   normalizeDraftLoad,
   setLoadValue,
   setRowPause,
+  setRowDistanceUnit,
   setRowTarget,
   setWorkPhaseDuration,
   setWorkPhaseLabel,
@@ -33,7 +36,7 @@ import {
   type SheetSurfaceEvent,
   type SheetSurfaceState,
 } from "@/features/activities/sheetSurface";
-import { formatDecimal } from "@/shared/i18n/format";
+import { decimalSeparator, formatDecimal } from "@/shared/i18n/format";
 
 /**
  * PRE-5 story 2.2 (AD-26, AD-27, FR-23 à FR-25, NFR-6) — hook UNIQUE de synchronisation
@@ -111,8 +114,11 @@ export const KEYBOARD_ALERT_RETURN_MS = 800;
 
 /**
  * D-434 (QD-434-2) — ordre de Précédent / Suivant : en séries variables effectives, tableau
- * déplié, chaque ligne de gauche à droite (Cible si un Mode est choisi, Pause, Charge si la
- * charge est Avec), puis la ligne suivante ; aucun champ hors du tableau. Sinon, les champs
+ * déplié, colonne par colonne (recette du 01/12/2026, Hermann) : toutes les lignes de la Cible
+ * (si un Mode est choisi), puis toutes celles de la Pause (ou de l'Intervalle), puis toutes
+ * celles de la Charge (si la charge est Avec) ; aucun champ hors du tableau. [Remplacé le
+ * 01/12/2026 : « chaque ligne de gauche à droite (Cible, Pause, Charge), puis la ligne
+ * suivante ».] Sinon, les champs
  * de charge (`loadFieldOrder` : la charge commune en identiques effectives).
  *
  * Décision de Hermann du 06/11/2026 (constat c, saisie au clavier de tous les champs de la fiche
@@ -146,11 +152,18 @@ export function keyboardFieldOrder(
   }
   if (!tableVisible) return [];
   const withTarget = effectiveParameters(draft).mode !== null;
-  return draft.rowIds.slice(0, draft.rows.length).flatMap((row): KeyboardFieldId[] => [
-    ...(withTarget ? [{ kind: "rowTarget", row } as const] : []),
-    ...(withInterval ? [{ kind: "rowInterval", row } as const] : withPause ? [{ kind: "rowPause", row } as const] : []),
-    ...(draft.loadEnabled ? [{ kind: "load", row } as const] : []),
-  ]);
+  // Recette iPhone du 01/12/2026 (Hermann) : « Paramètres d'exécution, déplacement dans un tableau en appuyant sur suivant /
+  // précédent : il faut que le déplacement se fasse sur les lignes d'une même colonne, puis sur les lignes de la colonne
+  // suivante, etc. » — Cible de chaque série, puis Pause (ou Intervalle) de chaque série, puis Charge de chaque série.
+  // [Remplacé le 01/12/2026 : D-434 (QD-434-2) « chaque ligne de gauche à droite (Cible, Pause, Charge), puis la ligne
+  // suivante » (parcours ligne par ligne).]
+  const rows = draft.rowIds.slice(0, draft.rows.length);
+  const restKind = withInterval ? "rowInterval" : withPause ? "rowPause" : null;
+  return [
+    ...(withTarget ? rows.map((row): KeyboardFieldId => ({ kind: "rowTarget", row })) : []),
+    ...(restKind !== null ? rows.map((row): KeyboardFieldId => ({ kind: restKind, row })) : []),
+    ...(draft.loadEnabled ? rows.map((row): KeyboardFieldId => ({ kind: "load", row })) : []),
+  ];
 }
 
 /**
@@ -225,6 +238,13 @@ export function keyboardGlideProgress(height: number, startHeight: number, endHe
  */
 export type SheetKeyboardGlide = {
   readonly bodyTopAt: (keyboardTop: number, measuredBodyTop: number) => number;
+  /**
+   * Recette iPhone du 30/11/2026 (constat B, Hermann : « Focus sur « Pause entre les côtés » et « Récupération » : le clavier remonte
+   * mais par dessus le champ avec le focus. ») — haut du clavier (`keyboardTop`, écran) exprimé dans le repère des mesures du corps
+   * (`measuredBodyTop`). Absent : même repère (écran). Page dans une feuille native : les mesures peuvent être relatives à la feuille ;
+   * la Feuille le déduit du bas du corps, à hauteur connue au-dessus du bas de l'écran (hypothèse, à confirmer sur iPhone).
+   */
+  readonly keyboardTopIn?: (keyboardTop: number, measuredBodyTop: number) => number;
   readonly restingOffset: (offset: number) => number;
   readonly start: (from: number, to: number, endHeight: number) => void;
   readonly stop: () => void;
@@ -253,6 +273,8 @@ export function rowTargetEditText(draft: ExecutionSheetDraft, row: number): stri
   const target = draft.rows[draft.rowIds.indexOf(row)]?.target;
   const mode = effectiveParameters(draft).mode;
   if (target === undefined || target.kind !== "NUMBER" || mode === null) return "";
+  // Lot 1 Distance : nombre affiché dans l'unité commune (décimales de l'unité, séparateur de la région).
+  if (mode === "DISTANCE") return draft.distance === undefined ? "" : distanceInputText(target.value, rowDistanceUnit(draft.rows[draft.rowIds.indexOf(row)]!, draft), decimalSeparator);
   return mode === "DURATION" ? mmssDigitsOf(target.value) : String(target.value);
 }
 
@@ -274,6 +296,12 @@ export function applyRowTargetEdit(draft: ExecutionSheetDraft, row: number, text
   const current = draft.rows[index]?.target;
   const mode = effectiveParameters(draft).mode;
   if (current === undefined || mode === null) return draft;
+  // Unité par série (08/12/2026) : l'unité choisie ne vaut que pour cette série.
+  if (mode === "DISTANCE") {
+    return applyDistanceTargetText(draft, current, rowDistanceUnit(draft.rows[index]!, draft), text, (base, target, unit) =>
+      setRowDistanceUnit(setRowTarget(base, index, target), index, unit),
+    );
+  }
   const value =
     text === ""
       ? null
@@ -375,7 +403,9 @@ function applyEdit(
   edit: Pick<Edit, "field" | "text" | "initial">,
   scalars: ScalarKeyboardFields = NO_SCALARS,
 ): ExecutionSheetDraft {
-  if (edit.text === edit.initial) return draft;
+  // Réponse 2 de Hermann : une unité choisie au clavier s'applique au nombre en cours, même inchangé.
+  const pendingUnit = draft.pendingDistanceUnit !== undefined && (edit.field.kind === "rowTarget" || (edit.field.kind === "scalar" && edit.field.field === "uniformTarget"));
+  if (edit.text === edit.initial && !pendingUnit) return draft;
   switch (edit.field.kind) {
     case "scalar":
       return scalars.apply(draft, edit.field.field, edit.text);
@@ -413,6 +443,11 @@ export type SheetKeyboard = {
   readonly failureSelected: boolean;
   /** D-434 : bascule cible numérique ↔ À l'échec de la cellule Cible active. */
   toggleFailure: () => void;
+  /**
+   * Recette du 08/12/2026 (système d'unités de la distance) : applique la saisie en cours, transforme le Brouillon et reprend le texte
+   * d'édition du champ actif (`textOf`), sans sortie du champ.
+   */
+  replaceActiveValue: (update: (applied: ExecutionSheetDraft) => ExecutionSheetDraft, textOf: (next: ExecutionSheetDraft) => string) => void;
   /**
    * D-434 : génération de la saisie en cours ; change quand la valeur du champ actif est
    * remplacée sans sortie du champ (« À l'échec ») : le champ reprend alors son texte
@@ -562,7 +597,8 @@ export function useSheetKeyboard({
       const rowTop = center - entry.rowHeight / 2;
       const rowBottom = center + entry.rowHeight / 2;
       body.measureInWindow((_bx, bodyTop) => {
-        const delta = revealDelta(rowTop, rowBottom, bodyTop, keyboardTop);
+        const localKeyboardTop = glideRef.current?.keyboardTopIn?.(keyboardTop, bodyTop) ?? keyboardTop;
+        const delta = revealDelta(rowTop, rowBottom, bodyTop, localKeyboardTop);
         if (delta === 0) return;
         scroll.scrollTo({ y: Math.max(0, offsetRef.current + delta), animated: !reduceMotionRef.current });
       });
@@ -587,7 +623,8 @@ export function useSheetKeyboard({
     const plan = () => {
       if (row === null || bodyTop === null) return;
       const top = current.bodyTopAt(keyboardTop, bodyTop);
-      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, keyboardTop - top);
+      const localKeyboardTop = current.keyboardTopIn?.(keyboardTop, bodyTop) ?? keyboardTop;
+      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, localKeyboardTop - top);
       if (delta <= 0) return;
       const from = offsetRef.current;
       current.start(from, from + delta, keyboardHeight);
@@ -764,6 +801,22 @@ export function useSheetKeyboard({
     setEntryGeneration((generation) => generation + 1);
   }
 
+  function replaceActiveValue(update: (applied: ExecutionSheetDraft) => ExecutionSheetDraft, textOf: (next: ExecutionSheetDraft) => string) {
+    const field = wantedRef.current;
+    if (field === null) return;
+    const edit = editRef.current !== null && sameKeyboardField(editRef.current.field, field) ? editRef.current : null;
+    const taken = edit === null ? null : { field: edit.field, text: edit.text, initial: edit.initial };
+    const apply = (base: ExecutionSheetDraft) => update(taken === null ? base : applyEdit(base, taken, scalars));
+    const text = textOf(apply(draft));
+    if (edit !== null) {
+      edit.text = text;
+      edit.initial = text;
+    }
+    commit(apply);
+    setTyped(false);
+    setEntryGeneration((generation) => generation + 1);
+  }
+
   function flush(base: ExecutionSheetDraft): ExecutionSheetDraft {
     const edit = editRef.current;
     if (edit === null) return base;
@@ -867,6 +920,7 @@ export function useSheetKeyboard({
     failureAvailable: activeTarget !== undefined,
     failureSelected: activeTarget?.kind === "FAILURE" && !typed,
     toggleFailure,
+    replaceActiveValue,
     entryGeneration,
     setAccessoryHeight: (height) => {
       if (height <= 0 || height === accessoryHeightRef.current) return;

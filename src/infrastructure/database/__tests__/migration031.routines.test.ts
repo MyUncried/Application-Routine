@@ -37,20 +37,36 @@ describe("migration031 — Routines", () => {
     await migrateDatabase(database, undefined, 30);
     const before = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(45);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 45 });
+    expect(DATABASE_VERSION).toBe(73);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 73 });
     const after = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
     // Jusqu'à la version courante : la 033 ajoute le lien occurrence ↔ Exécution, la 034 les occurrences enregistrées.
     expect(after.map((row) => row.name).filter((name) => !before.some((row) => row.name === name))).toEqual([
       "account_lifecycle",
       "account_link",
+      "distance_preferences",
       "execution_feedback",
       "execution_pain_readings",
+      // Lot « Format objet » du 02/12/2026 (`migration046`).
+      "format_migration_issues",
+      "formats",
       "occurrence_executions",
+      // Lot 1 des programmes (migration 050) : calendrier versionné.
+      "program_calendar_versions",
       "programs",
+      // Lot 2b des programmes (migration 051) : « Garder les deux ».
+      "routine_collision_acceptances",
       "routine_entries",
       "routine_exclusions",
+      "routine_level_events",
+      "routine_level_natures",
+      "routine_level_passages",
+      "routine_level_schedules",
+      "routine_level_values",
+      "routine_levels",
+      "routine_occurrence_levels",
       "routine_occurrences",
+      "routine_tracked_parameters",
       "routines",
       "user_privacy",
     ]);

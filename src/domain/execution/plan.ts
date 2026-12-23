@@ -42,13 +42,17 @@
  */
 
 import { buildExecutionLedger, type LedgerEvent, type LedgerSide } from "@/domain/activities/executionCalculations";
-import { seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
+import type { DistanceUnit } from "@/domain/activities/distance";
+import { rowDistanceUnit, seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
 import { configurationValidity, engineAvailability, type ConfigurationIssue } from "@/domain/sessions/configurationValidity";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import { expandStructure, type PlanContext, type PlanStep } from "@/domain/sessions/planExpansion";
 import type { SessionGuidance } from "@/domain/sessions/sessionGuidance";
-import type { SessionSnapshot, SessionSnapshotExercise } from "@/domain/sessions/sessionSnapshot";
+import { isSessionSnapshotV2, type AnySessionSnapshot, type SessionSnapshot, type SessionSnapshotExercise, type SessionSnapshotV2 } from "@/domain/sessions/sessionSnapshot";
 import { circuitRoleOf } from "@/domain/sessions/formats";
+import { composedEngineRegistry, expandComposedStructure } from "@/domain/sessions/composedExpansion";
+import { composedViolations } from "@/domain/sessions/formatObject";
+import { formatToLegacy } from "@/domain/sessions/formatObjectConversion";
 import { structureCircuits, structureExercises } from "@/domain/sessions/structure";
 
 export const EXECUTABLE_PLAN_VERSION = 1 as const;
@@ -103,6 +107,8 @@ export type LeafSpec = {
   readonly sideRank?: 1 | 2;
   readonly mode?: ExecutionMode;
   readonly target?: SeriesTarget;
+  /** Mode Distance (lot 1) : unité commune de l'exercice, pour écrire la Cible (« 400 m ») ; la Cible porte des micromètres. */
+  readonly distanceUnit?: DistanceUnit;
   /** Charge active de la Série (RM-241), en kg ; absente si la charge est inactive. */
   readonly loadKg?: number;
   /** Intervalle de cadence en ms (> 0) ; absent sans bip. */
@@ -178,7 +184,8 @@ export type Launchability =
  * Lançabilité d'une Séance figée : validité de configuration (D.4) puis disponibilité du moteur par
  * élément (D.3). Les deux notions restent distinctes (D.4).
  */
-export function launchabilityOf(snapshot: SessionSnapshot): Launchability {
+export function launchabilityOf(snapshot: AnySessionSnapshot): Launchability {
+  if (isSessionSnapshotV2(snapshot)) return composedLaunchabilityOf(snapshot);
   const validity = configurationValidity(snapshot.structure);
   if (validity.status === "invalid") {
     return { status: "invalid", issues: validity.issues };
@@ -191,6 +198,28 @@ export function launchabilityOf(snapshot: SessionSnapshot): Launchability {
     if ((circuit.format ?? null) !== null && !engineAvailability(circuit.format)) unavailable.push(circuit.id);
   }
   return unavailable.length > 0 ? { status: "engine-unavailable", elementIds: unavailable } : { status: "launchable" };
+}
+
+// ————————————————————————————————————————————————————————————— Structure à Formats (lot « Format objet », étape 3)
+
+/** Instantané v1 dont la structure est le registre des formes abaissées (lectures par identité du compilateur). */
+function registrySnapshot(snapshot: SessionSnapshotV2): SessionSnapshot {
+  const { snapshotVersion: _version, structure, ...rest } = snapshot;
+  return { ...rest, snapshotVersion: 1, structure: composedEngineRegistry(structure) };
+}
+
+/**
+ * Lançabilité d'un instantané v2 : règles du Format conteneur (`composedViolations` : un Format en défaut rend la Séance non
+ * lançable, comme un élément indisponible), puis les règles existantes sur la forme abaissée — exacte (Points d'arrêt compris)
+ * quand l'ancien modèle la représente, sinon le registre des formes abaissées (chaque Format contrôlé comme sa forme).
+ */
+function composedLaunchabilityOf(snapshot: SessionSnapshotV2): Launchability {
+  const violations = composedViolations(snapshot.structure);
+  if (violations.length > 0) return { status: "engine-unavailable", elementIds: [...new Set(violations.map((violation) => violation.elementId))] };
+  const lowered = formatToLegacy(snapshot.structure);
+  const { snapshotVersion: _version, structure: _structure, ...rest } = snapshot;
+  if (lowered.status === "LOWERED") return launchabilityOf({ ...rest, snapshotVersion: 1, structure: lowered.structure });
+  return launchabilityOf(registrySnapshot(snapshot));
 }
 
 const MS = 1000;
@@ -269,6 +298,8 @@ function activityLeaf(
     ...(bilateral ? { sideRank: step.side === firstSide ? 1 : 2 } : {}),
     ...(parameters.mode !== null ? { mode: parameters.mode } : {}),
     ...(target !== undefined ? { target } : {}),
+    // Unité par série (08/12/2026) : l'objectif s'affiche dans l'unité de sa série.
+    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distanceUnit: row !== undefined ? rowDistanceUnit(row, parameters) : parameters.distance.unit } : {}),
     ...(parameters.loadEnabled && row !== undefined && row.loadKg > 0 ? { loadKg: row.loadKg } : {}),
     ...(cadence !== undefined ? { cadenceMs: cadence } : {}),
     context: leafContext(step.context),
@@ -284,28 +315,47 @@ function timedLeaf(kind: LeafKind, key: string, seconds: number, extra: Partial<
  * Prescription exécutable d'une Séance lançable (voir l'en-tête). Une Séance non lançable (Format
  * spécialisé) lève : le lancement est contrôlé avant par `launchabilityOf`.
  */
-export function compileExecutablePlan(snapshot: SessionSnapshot): ExecutablePlan {
+export function compileExecutablePlan(snapshot: AnySessionSnapshot): ExecutablePlan {
   const launch = launchabilityOf(snapshot);
   if (launch.status !== "launchable") {
     throw new Error(`compileExecutablePlan: session not launchable in PRE-10 (${launch.status}).`);
   }
-  const exercises = new Map<string, SessionSnapshotExercise>();
-  for (const exercise of structureExercises(snapshot.structure)) exercises.set(exercise.id, exercise);
-
+  if (isSessionSnapshotV2(snapshot)) {
+    // Lot « Format objet », étape 3 : structure à Formats (voir `composedExpansion.ts`) ; les éléments formatés sont lus dans le
+    // registre de ses formes abaissées (`composedEngineRegistry`), une forme par Format.
+    const steps = expandComposedStructure({
+      structure: snapshot.structure,
+      initialCountdownSeconds: snapshot.initialCountdownSeconds,
+      finalPhaseSeconds: snapshot.finalPhaseSeconds,
+    });
+    return compileSteps(registrySnapshot(snapshot), steps, { intervalLists: true });
+  }
+  // Instantané v1 (Q6, D-625 (7)) : chemin d'origine, inchangé.
   const steps = expandStructure({
     structure: snapshot.structure,
     initialCountdownSeconds: snapshot.initialCountdownSeconds,
     finalPhaseSeconds: snapshot.finalPhaseSeconds,
   });
+  return compileSteps(snapshot, steps, { intervalLists: false });
+}
+
+/** Options du chemin v2 : listes d'intervalles EMOM jouées (D-607, D-624 (3)) ; l'ancien chemin les ignore (Q6). */
+type CompileOptions = { readonly intervalLists: boolean };
+
+/** Étapes développées → prescription exécutable ; `snapshot` : instantané v1, ou registre des formes abaissées d'un v2. */
+function compileSteps(snapshot: SessionSnapshot, steps: readonly PlanStep[], options: CompileOptions): ExecutablePlan {
+  const exercises = new Map<string, SessionSnapshotExercise>();
+  for (const exercise of structureExercises(snapshot.structure)) exercises.set(exercise.id, exercise);
 
   const items: ChildSpec[] = [];
   // PRE-11 (T1) : étapes d'un élément For time en cours de regroupement (voir l'en-tête).
   const forTime = forTimeElements(snapshot);
   // PRE-11 (T2) : éléments EMOM (Exercice autonome, Circuit porteur « dans chaque intervalle »).
-  const emom = emomElements(snapshot);
-  let group: { readonly key: string; readonly element: ForTimeElement; readonly cycle: number | null; readonly tour: number | null; readonly items: ChildSpec[] } | null = null;
+  const emom = emomElements(snapshot, options);
+  let group: { readonly key: string; readonly element: ForTimeElement; readonly cycle: number | null; readonly tour: number | null; readonly pass?: string; readonly items: ChildSpec[] } | null = null;
   let emomGroup: EmomGroup | null = null;
   const silenced = forTimeTourMembers(snapshot);
+  const followedInBlock = forTimeFollowedMembers(snapshot);
   const leaf = (raw: LeafSpec, window?: number) => {
     if (emomGroup !== null) {
       // D4 (02/11/2026) : aucun Point d'arrêt à l'intérieur d'un élément à fenêtre.
@@ -319,6 +369,9 @@ export function compileExecutablePlan(snapshot: SessionSnapshot): ExecutablePlan
     // dans un élément For time, aucune étape de repos n'est produite ; le second côté et l'exercice suivant enchaînent aussitôt.
     // [Pauses, changement de côté, repos entre les tours et Récupération joués dans le For time — remplacé.]
     if (group !== null && FOR_TIME_REST_KINDS.has(raw.kind)) return;
+    // Hermann, 10/12/2026 (« Pause entre les séries ») : seule la pause suivie d'une autre série du mouvement est jouée (ni entre les
+    // côtés d'une série, ni après la dernière série).
+    if (group !== null && raw.kind === "SERIES_PAUSE" && !BETWEEN_SERIES_PAUSES.has(raw)) return;
     const spec: LeafSpec = raw.kind === "ACTIVITY" && raw.exerciseId !== undefined && silenced.has(raw.exerciseId) ? { ...raw, phasesSilenced: true } : raw;
     (group === null ? items : group.items).push({ type: "LEAF", leaf: spec });
   };
@@ -362,10 +415,12 @@ export function compileExecutablePlan(snapshot: SessionSnapshot): ExecutablePlan
       const cycle = context.cycle?.repetition ?? null;
       // Exercice EMOM membre d'un Circuit standard : rejoué à chaque tour (une portée par tour, comme le For time).
       const tour = emomElement.kind === "EXERCISE" ? (context.circuit?.tour ?? null) : null;
-      if (emomGroup !== null && emomGroup.element.id === emomElement.id && emomGroup.cycle === cycle && emomGroup.tour === tour) return;
+      // Lot « Format objet », étape 3 : un Format rejoué à chaque passage d'un circuit groupé forme une portée par passage.
+      const pass = context.pass;
+      if (emomGroup !== null && emomGroup.element.id === emomElement.id && emomGroup.cycle === cycle && emomGroup.tour === tour && emomGroup.pass === pass) return;
       flush();
-      const key = `session/emom:${emomElement.id}${cycle === null ? "" : `#c${cycle}`}${tour === null ? "" : `#t${tour}`}`;
-      emomGroup = { key, element: emomElement, cycle, tour, entries: [] };
+      const key = `session/emom:${emomElement.id}${cycle === null ? "" : `#c${cycle}`}${tour === null ? "" : `#t${tour}`}${pass === undefined ? "" : `@${pass}`}`;
+      emomGroup = { key, element: emomElement, cycle, tour, ...(pass !== undefined ? { pass } : {}), entries: [] };
       return;
     }
     const element = context === null || context.formattedElementId === null ? undefined : forTime.get(context.formattedElementId);
@@ -376,10 +431,11 @@ export function compileExecutablePlan(snapshot: SessionSnapshot): ExecutablePlan
     const cycle = context.cycle?.repetition ?? null;
     // Un Exercice For time autonome dans un Circuit standard est rejoué à chaque tour (FMT-30) : une portée par tour.
     const tour = element.kind === "EXERCISE" ? (context.circuit?.tour ?? null) : null;
-    if (group !== null && group.element.id === element.id && group.cycle === cycle && group.tour === tour) return;
+    const pass = context.pass;
+    if (group !== null && group.element.id === element.id && group.cycle === cycle && group.tour === tour && group.pass === pass) return;
     flush();
-    const key = `session/for-time:${element.id}${cycle === null ? "" : `#c${cycle}`}${tour === null ? "" : `#t${tour}`}`;
-    group = { key, element, cycle, tour, items: [] };
+    const key = `session/for-time:${element.id}${cycle === null ? "" : `#c${cycle}`}${tour === null ? "" : `#t${tour}`}${pass === undefined ? "" : `@${pass}`}`;
+    group = { key, element, cycle, tour, ...(pass !== undefined ? { pass } : {}), items: [] };
   };
 
   let index = 0;
@@ -434,7 +490,7 @@ export function compileExecutablePlan(snapshot: SessionSnapshot): ExecutablePlan
         if (recovery !== null) index += 1;
         const windowed = emomCarried();
         if (windowed !== null) emitEmomOccurrence(exercises.get(step.exerciseId)!, group, base, recovery, windowed, leaf);
-        else emitOccurrence(exercises.get(step.exerciseId)!, group, base, recovery, leaf);
+        else emitOccurrence(exercises.get(step.exerciseId)!, group, base, recovery, leaf, followedInBlock.has(step.exerciseId));
         break;
       }
       default: {
@@ -474,17 +530,36 @@ export function compileExecutablePlan(snapshot: SessionSnapshot): ExecutablePlan
 
 // ————————————————————————————————————————————————————————————————— EMOM (PRE-11, T2)
 
-type EmomElement = { readonly id: string; readonly kind: "EXERCISE" | "CIRCUIT"; readonly name: string; readonly windowMs: number };
+type EmomElement = {
+  readonly id: string;
+  readonly kind: "EXERCISE" | "CIRCUIT";
+  readonly name: string;
+  readonly windowMs: number;
+  /**
+   * Lot « Format objet », étape 3 (D-607, D-624 (3)) : durée de chaque fenêtre de rang 1..n (intervalles par série d'un exercice,
+   * par tour d'un « dans chaque intervalle ») ; au-delà de la liste, l'intervalle de base. Absent : intervalle unique (ancien chemin).
+   */
+  readonly windowsMs?: readonly number[];
+};
 type EmomGroup = {
   readonly key: string;
   readonly element: EmomElement;
   readonly cycle: number | null;
   readonly tour: number | null;
+  readonly pass?: string;
   readonly entries: { readonly leaf: LeafSpec; readonly window: number }[];
 };
 
-/** Fenêtre d'un élément EMOM : étapes `items[start, end)`, la dernière étant son repos (`WINDOW_REST`). */
-export type EmomWindowSpec = { readonly number: number; readonly start: number; readonly end: number };
+/**
+ * Fenêtre d'un élément EMOM : étapes `items[start, end)`, la dernière étant son repos (`WINDOW_REST`) ; `ms` : durée propre de la
+ * fenêtre (lot « Format objet », étape 3, listes d'intervalles), absente : `windowMs`.
+ */
+export type EmomWindowSpec = { readonly number: number; readonly start: number; readonly end: number; readonly ms?: number };
+
+/** Durée de la fenêtre d'indice `index` d'une portée EMOM. */
+export function emomWindowMsOf(config: Pick<EmomScopeConfig, "windowMs" | "windows">, index: number): number {
+  return config.windows[index]?.ms ?? config.windowMs;
+}
 
 /** Configuration de la portée EMOM (lue par `policies/emom.ts`). */
 export type EmomScopeConfig = {
@@ -500,20 +575,22 @@ export type EmomScopeConfig = {
 };
 
 /** Éléments EMOM de l'instantané : Exercices formatés (autonomes, À la suite, en alternance) et Circuits porteurs. */
-function emomElements(snapshot: SessionSnapshot): ReadonlyMap<string, EmomElement> {
+function emomElements(snapshot: SessionSnapshot, options: CompileOptions): ReadonlyMap<string, EmomElement> {
   const elements = new Map<string, EmomElement>();
   const seconds = (value: unknown) => (typeof value === "number" && value > 0 ? value : 60);
+  const lists = (value: unknown): { readonly windowsMs?: readonly number[] } =>
+    options.intervalLists && Array.isArray(value) && value.length > 0 ? { windowsMs: value.map((item) => seconds(item) * MS) } : {};
   const carriers = new Set<string>();
   for (const circuit of structureCircuits(snapshot.structure)) {
     const format = circuit.format ?? null;
     if (format?.key !== "EMOM") continue;
-    elements.set(circuit.id, { id: circuit.id, kind: "CIRCUIT", name: circuit.name ?? "EMOM", windowMs: seconds(format.settings.windowSeconds) * MS });
+    elements.set(circuit.id, { id: circuit.id, kind: "CIRCUIT", name: circuit.name ?? "EMOM", windowMs: seconds(format.settings.windowSeconds) * MS, ...lists(format.settings.windowsSeconds) });
     for (const member of circuit.exercises) carriers.add(member.id);
   }
   for (const exercise of structureExercises(snapshot.structure)) {
     const format = exercise.format ?? null;
     if (format?.key !== "EMOM" || carriers.has(exercise.id)) continue;
-    elements.set(exercise.id, { id: exercise.id, kind: "EXERCISE", name: exercise.exercise?.name ?? "", windowMs: seconds(format.settings.intervalSeconds) * MS });
+    elements.set(exercise.id, { id: exercise.id, kind: "EXERCISE", name: exercise.exercise?.name ?? "", windowMs: seconds(format.settings.intervalSeconds) * MS, ...lists(format.settings.intervalsSeconds) });
   }
   return elements;
 }
@@ -575,6 +652,8 @@ function emomScopeOf(group: EmomGroup): { readonly scope: ScopeSpec | null; read
   for (const entry of work) if (!order.includes(entry.window)) order.push(entry.window);
   const items: ChildSpec[] = [];
   const windows: EmomWindowSpec[] = [];
+  const listed = group.element.windowsMs;
+  const msOf = (number: number) => listed?.[number - 1] ?? group.element.windowMs;
   for (const number of order) {
     const start = items.length;
     const inWindow = work.filter((entry) => entry.window === number).map((entry) => entry.leaf);
@@ -586,7 +665,7 @@ function emomScopeOf(group: EmomGroup): { readonly scope: ScopeSpec | null; read
         kind: "WINDOW_REST",
         key: `${group.key}/f${number}/rest`,
         end: "PARENT",
-        plannedMs: group.element.windowMs,
+        plannedMs: msOf(number),
         contribution: "exact",
         ...(lastActivity.exerciseId !== undefined ? { exerciseId: lastActivity.exerciseId } : {}),
         ...(lastActivity.occurrenceKey !== undefined ? { occurrenceKey: lastActivity.occurrenceKey } : {}),
@@ -599,7 +678,7 @@ function emomScopeOf(group: EmomGroup): { readonly scope: ScopeSpec | null; read
         ...(lastActivity.context !== undefined ? { context: lastActivity.context } : {}),
       },
     });
-    windows.push({ number, start, end: items.length });
+    windows.push({ number, start, end: items.length, ...(listed !== undefined ? { ms: msOf(number) } : {}) });
   }
   const first = work[0]!.leaf;
   const config: EmomScopeConfig = {
@@ -689,7 +768,8 @@ function amrapScopeOf(step: ProgressiveStep, exercises: ReadonlyMap<string, Sess
     name = exercise.exercise?.name ?? "AMRAP";
   }
   // T13 : le buy-in est consommé une seule fois, dans le premier bloc. FMT-26 : aucun incrément pour le buy-in ni pour À l'échec.
-  const buyIn = block === 1 ? members.filter((member) => member.role === "BUY_IN").flatMap((member) => amrapMemberLeaves(member.exercise, `${key}/buy-in/ex:${member.exercise.id}`, planContext)) : [];
+  // D-626 (1) (lot « Format objet », étape 3) : buy-in au premier passage du Format seulement (`playBuyIn`).
+  const buyIn = (step.playBuyIn ?? block === 1) ? members.filter((member) => member.role === "BUY_IN").flatMap((member) => amrapMemberLeaves(member.exercise, `${key}/buy-in/ex:${member.exercise.id}`, planContext)) : [];
   const loop = members
     .filter((member) => member.role !== "BUY_IN")
     .flatMap((member) =>
@@ -759,7 +839,8 @@ function deathByScopeOf(
   const seconds = (value: unknown) => (typeof value === "number" && value > 0 ? value : 60);
   const incrementOf = (format: ElementFormat | null | undefined) => {
     const value = format?.settings.incrementPerRound;
-    return typeof value === "number" && value > 0 ? value : 1;
+    // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé ; 0 ou absent : + 1. [Valeur ≤ 0 ramenée à 1 — remplacé.]
+    return typeof value === "number" && value !== 0 ? value : 1;
   };
   const memberOf = (exercise: SessionSnapshotExercise, increment: number): DeathByMemberSpec => ({
     exerciseId: exercise.id,
@@ -804,8 +885,13 @@ function deathByScopeOf(
   return { scope: { pilot: "DEATH_BY", key, config }, after };
 }
 
-/** Étapes de repos retirées d'un élément For time (recette du 17/11/2026). */
-const FOR_TIME_REST_KINDS: ReadonlySet<LeafKind> = new Set<LeafKind>(["SERIES_PAUSE", "SIDE_RECOVERY", "POST_ACTIVITY_RECOVERY"]);
+/**
+ * Étapes de repos retirées d'un élément For time (recette du 17/11/2026). Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause
+ * entre les séries" sous Autres paramètres ») : la pause entre les séries est jouée. [`SERIES_PAUSE` retirée — remplacé.]
+ */
+const FOR_TIME_REST_KINDS: ReadonlySet<LeafKind> = new Set<LeafKind>(["SIDE_RECOVERY", "POST_ACTIVITY_RECOVERY"]);
+/** Pauses de série suivies d'une autre série du même mouvement (les seules jouées dans un For time). */
+const BETWEEN_SERIES_PAUSES = new WeakSet<LeafSpec>();
 
 type ForTimeElement = { readonly id: string; readonly kind: "EXERCISE" | "CIRCUIT"; readonly name: string; readonly capSeconds: number | null };
 
@@ -835,6 +921,22 @@ function forTimeTourMembers(snapshot: SessionSnapshot): ReadonlySet<string> {
     });
   }
   return members;
+}
+
+/**
+ * Recette du 11/12/2026 (autres remarques, a) : membres d'un For time suivis d'un autre mouvement de leur bloc (buy-in, boucle,
+ * buy-out), dans l'ordre du Circuit — seul le dernier mouvement de chaque bloc n'a pas de pause après son dernier tour.
+ */
+function forTimeFollowedMembers(snapshot: SessionSnapshot): ReadonlySet<string> {
+  const followed = new Set<string>();
+  for (const circuit of structureCircuits(snapshot.structure)) {
+    if (circuit.format?.key !== "FOR_TIME") continue;
+    const roles = circuit.exercises.map((exercise, index) => circuitRoleOf(exercise.format, index));
+    circuit.exercises.forEach((exercise, index) => {
+      if (roles.slice(index + 1).includes(roles[index]!)) followed.add(exercise.id);
+    });
+  }
+  return followed;
 }
 
 /** Phases guidées d'une étape : celles de l'Exercice, sauf guidage retiré (`phasesSilenced`). */
@@ -867,8 +969,11 @@ function emitOccurrence(
   base: string,
   recovery: Extract<PlanStep, { kind: "RECOVERY" }> | null,
   leaf: (spec: LeafSpec) => void,
+  /** For time : un autre mouvement du même bloc (buy-in, boucle, buy-out) le suit (`forTimeFollowedMembers`). */
+  followedInBlock = false,
 ): void {
   const events = occurrenceEvents(exercise, group);
+  const fullLedger = buildExecutionLedger(exercise.executionParameters, 0);
   const context = leafContext(group[0]!.context);
   const bySideOrder = exercise.executionParameters.sideOrder === "BY_SIDE";
   // Réinitialiser (D-029, D-150) : en bilatéral côté par côté, la première Série du côté courant ; sinon la Série elle-même.
@@ -886,13 +991,26 @@ function emitOccurrence(
         leaf(activityLeaf(exercise, step, event, base, resetTo(step)));
         break;
       }
-      case "SERIES_PAUSE":
-        // Substitution de la seule Pause terminale par la Récupération positive (D-248).
-        if (position === lastIndex && recovery !== null) break;
+      case "SERIES_PAUSE": {
+        // Recette du 11/12/2026 (r1112-pause-execution, Hermann : « La pause ne s’exécute pas ») : la pause du tour est jouée dès
+        // qu'une autre série du mouvement suit, dans l'occurrence ou dans un tour suivant (« En alternance »). [Suite cherchée dans
+        // l'occurrence seule, pause jamais jouée en alternance (D-680 (2)) — remplacé.]
+        const at = fullLedger.findIndex((candidate) => candidate.kind === "SERIES_PAUSE" && candidate.series === event.series && candidate.side === event.side);
+        // Recette du 11/12/2026 (Hermann, autres remarques, a : « Lorsqu'il y a plusieurs mouvements et une pause imposée après le
+        // mouvement, seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements
+        // doit être active », buy-in, boucle et buy-out) : la pause du dernier tour est jouée si un autre mouvement du bloc suit.
+        const betweenSeries = fullLedger.slice(at + 1).some((next) => next.kind === "WORK" && next.series !== event.series) ||
+          (followedInBlock && exercise.format?.key === "FOR_TIME" && !fullLedger.slice(at + 1).some((next) => next.kind === "WORK"));
+        // Substitution de la seule Pause terminale par la Récupération positive (D-248). En For time, la récupération n'est pas jouée :
+        // elle ne remplace pas une pause entre deux tours du mouvement.
+        if (position === lastIndex && recovery !== null && !(betweenSeries && exercise.format?.key === "FOR_TIME")) break;
         if (event.seconds > 0) {
-          leaf(timedLeaf("SERIES_PAUSE", `${base}/s${event.series}/${event.side}/pause`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, series: event.series, context }));
+          const spec = timedLeaf("SERIES_PAUSE", `${base}/s${event.series}/${event.side}/pause`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, series: event.series, context });
+          if (betweenSeries) BETWEEN_SERIES_PAUSES.add(spec);
+          leaf(spec);
         }
         break;
+      }
       case "SIDE_PAUSE":
         if (event.seconds > 0) {
           leaf(timedLeaf("SIDE_RECOVERY", `${base}/side-pause${event.series === null ? "" : `/s${event.series}`}`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, context }));

@@ -158,6 +158,9 @@ class NoopProfileRepository implements ProfileRepository {
   updateGuidanceEvent(): Promise<Profile> {
     return Promise.reject(new Error("not used by this navigation test"));
   }
+  updateDistanceUnitSystem(): Promise<Profile> {
+    return Promise.reject(new Error("not used by this navigation test"));
+  }
 }
 
 class NoopBodyZoneRepository implements BodyZoneRepository {

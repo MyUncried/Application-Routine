@@ -1,22 +1,24 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 
-import { addDays, formatLocalDate, mondayOf, parseLocalDate, weekdayOf, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, deloadPercentOn, formatLocalDate, mondayOf, parseLocalDate, weekdayOf, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
-import { takePlanningNotice } from "@/features/planning/planningNotice";
+import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
-import { buildAgendaGroups, executedProjections, mergeAgendaExecutions, type AgendaCard, type AgendaGroup } from "@/features/planning/agendaCards";
+import { shortDate } from "@/features/planning/journal";
+import { buildAgendaGroups, executedProjections, mergeAgendaExecutions, type AgendaCard, type AgendaGroup, type AgendaListView } from "@/features/planning/agendaCards";
 import { routineTitle } from "@/features/planning/journal";
 import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
+import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { strings } from "@/shared/i18n";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { formatAgendaMonth, zonesLine } from "@/features/planning/agendaFormat";
@@ -25,7 +27,9 @@ import { AGENDA_BAR_WIDTH, AGENDA_PARCOURS_FRAME_OFFSET, AGENDA_ROW_HEIGHT, agen
 import { executionParams } from "@/features/execution/executionChain";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
-import type { CatalogueCategoryRef, SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { projectSessionTree, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { applyLevelToStructure, reduceVolume } from "@/domain/planning/levelApplication";
+import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
@@ -36,6 +40,8 @@ import { agendaRoutineFilter, setAgendaRoutineFilter } from "@/features/planning
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * Calendrier — vue Agenda (ancienne vue Semaine, CE-UI-03 ; D-532 à D-534, CE-UI-15, DSF Agenda — Planning du
@@ -116,15 +122,22 @@ type AgendaRange = { readonly start: LocalDate; readonly weeks: number };
 
 export function CalendarWeekScreen({
   initialDay,
+  list = "agenda",
   onChangeView = () => undefined,
 }: {
   readonly initialDay?: LocalDate;
+  /**
+   * D-714 (Hermann, 23/12/2026) : liste affichée — Agenda (ce qui est prévu, à la date prévue) ou Historique (ce qui s'est passé,
+   * à la date réelle). Même écran : mêmes cartes, même navigation par semaine, même filtre.
+   */
+  readonly list?: AgendaListView;
   /** D-535 : onglet Journal de la barre de titre. */
   readonly onChangeView?: (view: CalendarView) => void;
 } = {}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [planningNotice, setPlanningNotice] = useState<string | null>(null);
+  const [planningNoticeDuration, setPlanningNoticeDuration] = useState<number | undefined>(undefined);
   const planning = usePlanningService();
   const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
   const [monday, setMonday] = useState<LocalDate>(() => mondayOf(initialDay ?? todayLocal()));
@@ -187,6 +200,11 @@ export function CalendarWeekScreen({
     scrollRef.current?.scrollTo({ y: Math.max(0, pendingScrollY.y - CONTEXT_BAND_FADE_HEIGHT), animated: false });
   }, [pendingScrollY]);
   const requestId = useRef(0);
+  // Traces de latence (désactivées par défaut) : premier défilement qui suit l'appui sur un jour.
+  const awaitingScrollTrace = useRef(false);
+  useEffect(() => {
+    if (loadedAt !== 0) traceLatency("Agenda : liste rendue avec les données");
+  }, [loadedAt]);
   // Recette du 17/11/2026 (f3) : la dernière section doit pouvoir monter en tête ; la réserve basse suit sa hauteur.
   const [listHeight, setListHeight] = useState(0);
   // Hauteur de chaque section (recette du 23/11/2026) : la réserve basse suit la VRAIE dernière section. [Hauteur de la section
@@ -206,9 +224,11 @@ export function CalendarWeekScreen({
   const load = useCallback(
     (window: AgendaRange) => {
       const id = ++requestId.current;
+      traceLatency("Agenda : lecture");
       planning.agendaData(window.start, addDays(window.start, window.weeks * 7 - 1)).then(
         ({ routines: list, occurrences: weekItems, executions: linked, allExecutions: everything, snapshots: executed, deletedOccurrences: traces }) => {
           if (id !== requestId.current) return;
+          traceLatency(`Agenda : ${weekItems.length} créneaux lus`);
           setRoutines(list);
           setOccurrences(weekItems);
           setDeletedOccurrences(traces ?? []);
@@ -234,8 +254,11 @@ export function CalendarWeekScreen({
       reloadCatalogue();
       load(rangeRef.current);
       // d3 (23/11) : message laissé par une feuille qui vient de se fermer.
-      const pendingNotice = takePlanningNotice();
-      if (pendingNotice !== null) setPlanningNotice(pendingNotice);
+      const pendingNotice = takePlanningNoticeEntry();
+      if (pendingNotice !== null) {
+        setPlanningNoticeDuration(pendingNotice.durationMs);
+        setPlanningNotice(pendingNotice.message);
+      }
       return () => {
         cancelPending();
         setRevealed(null);
@@ -250,6 +273,92 @@ export function CalendarWeekScreen({
     return executedProjections(snapshots, categories);
   }, [snapshots, projections]);
   const routinesById = useMemo(() => new Map(routines.map((routine) => [routine.id, routine])), [routines]);
+  // Lot 5, étape 5D (plan détaillé § 4) : mention du palier sur les cartes des créneaux du jour et à venir, sans action.
+  // [Palier actif d'aujourd'hui sur tous les créneaux — remplacé le 16/12/2026 (recette, points 64 et 65 ; Hermann : « afficher les
+  // paliers tels qu'ils seront ») : palier projeté à la date de chaque créneau.]
+  const programService = useOptionalProgramService();
+  const rangeEnd = addDays(range.start, range.weeks * 7 - 1);
+  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, ReadonlyMap<string, number>>>(new Map());
+  useEffect(() => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null) return undefined;
+    let live = true;
+    const today = programService.today();
+    const attached = routines.filter((routine) => routine.programId != null);
+    Promise.all(attached.map(async (routine) => [routine.id, await service.projectedRanks(routine.id, today, rangeEnd)] as const)).then(
+      (entries) => {
+        if (live) setLevelRanks(new Map(entries.filter((entry): entry is readonly [string, ReadonlyMap<string, number>] => entry[1] !== null)));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, routines, rangeEnd]);
+  // Recette du 17/12/2026 (Hermann : « Agenda : valeurs du palier absentes du déplié » ; correction acceptée le 17/12/2026) : la
+  // carte dépliée d'un créneau du jour ou à venir non commencé montre la séance avec les valeurs de son palier projeté (paramètres
+  // suivis ; « — » laisse la référence). [Composition de la séance de référence — remplacé.]
+  const sessionService = useSessionService();
+  const [levelTrees, setLevelTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
+  useEffect(() => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null) return undefined;
+    let live = true;
+    const today = programService.today();
+    const attached = routines.filter((routine) => routine.programId != null);
+    Promise.all([
+      sessionService.listCatalogueSessions(),
+      Promise.all(attached.map(async (routine) => [routine.id, await service.projectedAssignments(routine.id, today, rangeEnd)] as const)),
+    ]).then(
+      ([records, entries]) => {
+        if (!live) return;
+        const structures = new Map(records.map((record) => [record.id, record] as const));
+        const trees = new Map<string, readonly CatalogueTreeLine[]>();
+        for (const [routineId, byKey] of entries) {
+          if (byKey === null) continue;
+          const routine = attached.find((candidate) => candidate.id === routineId);
+          for (const [key, bySession] of byKey) {
+            // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
+            const percent = routine === undefined ? null : deloadPercentOn(routine, key.slice(0, 10));
+            for (const [sessionId, assignments] of bySession) {
+              const record = structures.get(sessionId);
+              if (record === undefined) continue;
+              const levelled = { structure: applyLevelToStructure(record, assignments) };
+              trees.set(`${routineId}|${key}|${sessionId}`, projectSessionTree(percent === null ? levelled : reduceVolume(levelled, percent)));
+            }
+          }
+        }
+        setLevelTrees(trees);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, sessionService, routines, rangeEnd]);
+  const compositionOf = (card: AgendaCard, fallback: readonly CatalogueTreeLine[]) => {
+    const occurrence = card.occurrence;
+    if (occurrence === undefined || card.executed || card.sessionId === null) return fallback;
+    return levelTrees.get(`${occurrence.routineId}|${occurrence.key}|${card.sessionId}`) ?? fallback;
+  };
+  const levelPrefixOf = (card: AgendaCard) => {
+    const occurrence = card.occurrence;
+    if (occurrence === undefined || occurrence.date < todayLocal()) return "";
+    const rank = levelRanks.get(occurrence.routineId)?.get(occurrence.key) ?? null;
+    return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
+  };
+  // D-714 : mention d'une Séance faite avant le jour de son créneau, en tête de la ligne 2 (avant le palier) — Agenda « faite le
+  // 23 déc. », Historique « prévue le 29 déc. ».
+  const agendaShortDate = (day: LocalDate) => shortDate(day, todayLocal());
+  const datePrefixOf = (card: AgendaCard) => {
+    const note =
+      card.doneOn !== undefined
+        ? fillTemplate(t.calendar.doneOn, { date: agendaShortDate(card.doneOn) })
+        : card.plannedOn !== undefined
+          ? fillTemplate(t.calendar.plannedOn, { date: agendaShortDate(card.plannedOn) })
+          : "";
+    return [note, levelPrefixOf(card)].filter((part) => part !== "").join(" · ");
+  };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.
   const parcoursRoutines = useMemo(() => new Set(routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)), [routines]);
   // D-560 (22/11/2026), développé le 23/11/2026 : routines sans répétition (créneau unique), créneaux marqués hors répétition.
@@ -273,8 +382,9 @@ export function CalendarWeekScreen({
         parcoursRoutines,
         deletedOccurrences,
         singleSlotRoutines,
+        view: list,
       }),
-    [occurrences, allExecutions, executions, projections, isPlannable, routineFilter, loadedAt, executionProjections, parcoursRoutines, deletedOccurrences, singleSlotRoutines],
+    [occurrences, allExecutions, executions, projections, isPlannable, routineFilter, loadedAt, executionProjections, parcoursRoutines, deletedOccurrences, singleSlotRoutines, list],
   );
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(monday, index)), [monday]);
@@ -325,6 +435,8 @@ export function CalendarWeekScreen({
   };
 
   const selectDay = (day: LocalDate) => {
+    traceLatency(`Agenda : appui sur le jour ${day}`, { press: true });
+    awaitingScrollTrace.current = true;
     setSelectedDay(day);
     // RM-046 : la section du jour (ou la suivante s'il est vide) passe en tête de liste.
     const target = listDays
@@ -335,12 +447,17 @@ export function CalendarWeekScreen({
     setPendingScrollDay(day);
     if (y !== undefined) {
       programmaticScroll.current = true;
+      traceLatency("Agenda : défilement demandé");
       scrollRef.current?.scrollTo({ y: Math.max(0, y - CONTEXT_BAND_FADE_HEIGHT), animated: true });
     }
   };
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    if (awaitingScrollTrace.current) {
+      awaitingScrollTrace.current = false;
+      traceLatency("Agenda : premier événement de défilement");
+    }
     // Recette du 23/11/2026 (plantage de 00h15 pendant le test de la liste) : seul le défilement de l'utilisateur ajoute des
     // semaines. [Aussi le défilement automatique — remplacé : le jour tenu en tête, replacé à chaque mise en page, pouvait
     // enchaîner les ajouts jusqu'à 52 semaines.]
@@ -448,7 +565,8 @@ export function CalendarWeekScreen({
     setRevealed(null);
     const occurrence = card.occurrence;
     if (occurrence === undefined || card.sessionId === null) return;
-    const origin = { routineId: occurrence.routineId, occurrenceKey: occurrence.key };
+    // Lot 1 des programmes (T3) : la date présentée accompagne le lancement, revalidée à la création de l'Exécution.
+    const origin = { routineId: occurrence.routineId, occurrenceKey: occurrence.key, date: occurrence.date };
     if (card.action === "CATCH_UP_ONE") {
       router.push({ pathname: "/execution", params: executionParams([card.sessionId], 1, { ...origin, rank: card.position ?? 1 }) });
       return;
@@ -548,6 +666,7 @@ export function CalendarWeekScreen({
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
             timeMarked={outsideMark !== "" && card.timeLabel !== "—"}
             detail={detailOf(card)}
+            detailPrefix={datePrefixOf(card)}
             status={card.status}
             startable={startable}
             expanded={isExpanded}
@@ -560,7 +679,7 @@ export function CalendarWeekScreen({
         {isExpanded && card.projection !== undefined ? (
           // DSF Agenda § 6 : composition de la Séance sous la carte. D-553 : le nom de la Séance, titre de la carte, n'est pas
           // répété. [Nom de chaque séance au-dessus de sa composition (r20-recap) — remplacé.]
-          <View style={styles.expandedInParcours} testID={`calendar-item-${card.key}-expanded-wrapper`}>
+          <FadeView style={styles.expandedInParcours} testID={`calendar-item-${card.key}-expanded-wrapper`}>
             {/* Contre-recette du 23/11/2026 (constat k — Hermann : « agenda, séance déployée dans un parcours : étendre les deux
                 traits verticaux de couleur de la séance à gauche et à droite ») : les traits de la carte se prolongent le long de
                 la composition déployée. Lot 5, 23/11/2026 (y7 — Hermann : « Ce doit être le même format pour les séances que pour
@@ -579,9 +698,9 @@ export function CalendarWeekScreen({
             <Pressable onPress={toggle} accessible={false} style={[styles.expanded, styles.expandedContentInParcours]} testID={`calendar-item-${card.key}-expanded`}>
               {/* Recette du 21/11/2026 (a31-deploye — Hermann : « Retirer le séparateur horizontal avant le nom du circuit / de
                   l'exercice ») : composition sans filet en tête. */}
-              <SessionCompositionTree tree={card.projection.tree} divider={false} testID={`calendar-item-${card.key}-composition`} />
+              <SessionCompositionTree tree={compositionOf(card, card.projection.tree)} divider={false} testID={`calendar-item-${card.key}-composition`} />
             </Pressable>
-          </View>
+          </FadeView>
         ) : null}
       </View>
     );
@@ -656,6 +775,14 @@ export function CalendarWeekScreen({
     () => (pendingScrollDay === null ? undefined : listDays.find((candidate) => candidate >= pendingScrollDay && (groupsByDay.get(candidate)?.length ?? 0) > 0)),
     [pendingScrollDay, listDays, groupsByDay],
   );
+  // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Agenda, passage d'un jour à l'autre : décalage entre le moment où on
+  // appuie et le moment où la liste défile ») : le jour à placer est lu par la mise en page des sections au moment où elle
+  // arrive, sans faire dépendre les sections du jour touché — un toucher ne redessine plus toute la liste (règle du 21/11/2026
+  // ci-dessus). [Jour à placer parmi les dépendances des sections — remplacé : choix technique.]
+  const pendingTargetRef = useRef<LocalDate | undefined>(pendingTarget);
+  useLayoutEffect(() => {
+    pendingTargetRef.current = pendingTarget;
+  }, [pendingTarget]);
   const sections = useMemo(
     () =>
       listDays.map((day) => {
@@ -672,7 +799,7 @@ export function CalendarWeekScreen({
               setSectionHeights((current) => (current.get(day) === height ? current : new Map(current).set(day, height)));
               // Jour tenu en tête (recette du 22/11 et du 23/11/2026) : à chaque mise en page de sa section, jusqu'au défilement de
               // l'utilisateur. [Placé une seule fois — remplacé : la liste se remettait en page ensuite et le jour descendait.]
-              if (day === pendingTarget) setPendingScrollY({ y });
+              if (day === pendingTargetRef.current) setPendingScrollY({ y });
             }}
             testID={`calendar-section-${day}`}
           >
@@ -701,7 +828,7 @@ export function CalendarWeekScreen({
       }),
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, pendingTarget],
+    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees],
   );
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];
   const anyItem = listDays.slice(0, 7).some((day) => (groupsByDay.get(day)?.length ?? 0) > 0);
@@ -715,7 +842,7 @@ export function CalendarWeekScreen({
     <TabbedScreen
       title={t.calendar.title}
       palette={CALENDAR_PALETTE}
-      tabs={calendarTabs("agenda", onChangeView)}
+      tabs={calendarTabs(list, onChangeView)}
       // UI-FAB-01 (D-559) : bouton flottant calendrier « + » — créer un créneau unique au jour sélectionné (planification
       // pré-remplie, sans répétition : répétition « Aucune » par défaut de la planification). Même action que l'ancien
       // bouton Planifier de la zone de contexte, retiré ; le créneau porte l'astérisque « hors routine » (D-560, inchangé).
@@ -876,19 +1003,19 @@ export function CalendarWeekScreen({
         testID="calendar-week-list"
       >
         {loadFailed ? (
-          <Text style={styles.message} testID="calendar-load-error">
+          <FadeText style={styles.message} testID="calendar-load-error">
             {t.calendar.loadError}
-          </Text>
+          </FadeText>
         ) : null}
         {actionFailed ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite" testID="calendar-action-error">
+          <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="calendar-action-error">
             {t.calendar.actionError}
-          </Text>
+          </FadeText>
         ) : null}
         {!loadFailed && !anyItem && loadedStart === range.start ? (
-          <Text style={styles.message} testID="calendar-week-empty">
-            {t.calendar.emptyWeek}
-          </Text>
+          <FadeText style={styles.message} testID="calendar-week-empty">
+            {list === "history" ? t.calendar.emptyHistoryWeek : t.calendar.emptyWeek}
+          </FadeText>
         ) : null}
         {sections}
       </ScrollView>
@@ -922,7 +1049,7 @@ export function CalendarWeekScreen({
           testIDPrefix="planning-delete-occurrence"
         />
       ) : null}
-      <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="agenda-notice" />
+      <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="agenda-notice" {...(planningNoticeDuration !== undefined ? { durationMs: planningNoticeDuration } : {})} />
     </TabbedScreen>
   );
 }

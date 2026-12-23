@@ -32,14 +32,15 @@ const codes = (parameters: unknown, baseline: ExecutionParameters | null | "STOR
 };
 
 describe("PRE-9 B.3 — bornes du 28/10 (COMP §3)", () => {
-  it("Cible 0..3535 s et 0..100 répétitions ; nombre de séries 1..99 et pauses inchangés ; phases 1..3535 s", () => {
+  it("Cible 0..3535 s et 0..999 répétitions (D-666 (6)) ; nombre de séries 1..99 et pauses inchangés ; phases 1..3535 s", () => {
     expect(EXECUTION_BOUNDS.durationTarget).toEqual({ min: 0, max: 3535 });
-    expect(EXECUTION_BOUNDS.repetitionTarget).toEqual({ min: 0, max: 100 });
+    expect(EXECUTION_BOUNDS.repetitionTarget).toEqual({ min: 0, max: 999 });
     expect(EXECUTION_BOUNDS.seriesCount).toEqual({ min: 1, max: 99 });
-    expect(EXECUTION_BOUNDS.pauseSeconds).toEqual({ min: 0, max: 300 });
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(EXECUTION_BOUNDS.pauseSeconds).toEqual({ min: 0, max: 5400 });
     expect(WORK_PATTERN_DURATION_BOUNDS).toEqual({ min: 1, max: 3535 });
     expect(codes(variableParameters({ rows: [[3536, 0], [10, 0]] }))).toEqual(["OUT_OF_RANGE:target:1"]);
-    expect(codes(variableParameters({ mode: "REPETITIONS", rows: [[101, 0], [0, 0]] }))).toEqual(["OUT_OF_RANGE:target:1"]);
+    expect(codes(variableParameters({ mode: "REPETITIONS", rows: [[1000, 0], [0, 0]] }))).toEqual(["OUT_OF_RANGE:target:1"]);
   });
 
   it("« — » s'ouvre et s'incrémente sur la plus petite Cible POSITIVE ; − depuis 1 donne 0", () => {

@@ -368,20 +368,22 @@ describe("PRE-7 A1.3 — filiation des duplications (MFN-03, MFN-09, MFN/AC32, M
 
   // PRE-7 (R-3, Q3) : `pendingLocalMovement` est retiré ; la copie référence le même Mouvement
   // (NEW du brouillon) et reçoit un numéro de copie, jamais un nom suffixé.
-  it("occurrence locale non enregistrée : la copie référence le même Mouvement, même nom, numéro de copie 1 ; la source est inchangée", () => {
+  it("occurrence locale non enregistrée : la copie référence le même Mouvement, même nom, sans numéro de copie depuis le 09/12/2026 ; la source est inchangée", () => {
     const [source, copy] = duplicateActivity([local], "occ-local", "occ-copy");
     expect(source).toBe(local);
-    expect(copy).toEqual(expect.objectContaining({ id: "occ-copy", name: "Gainage", sourceMovementId: "occ-local", copyNumber: 1 }));
+    expect(copy).toEqual(expect.objectContaining({ id: "occ-copy", name: "Gainage", sourceMovementId: "occ-local" }));
+    expect(copy).not.toHaveProperty("copyNumber"); // 09/12/2026 : copie sans numéro [copyNumber: 1 — remplacé]
     expect(copy).not.toHaveProperty("pendingLocalMovement");
-    // Copie de la copie : même Mouvement, numéro suivant.
+    // Copie de la copie : même Mouvement, sans numéro (09/12/2026 ; numéro suivant — remplacé).
     const again = duplicateActivity([local, copy!], "occ-copy", "occ-copy-2")[2];
-    expect(again).toEqual(expect.objectContaining({ sourceMovementId: "occ-local", copyNumber: 2 }));
+    expect(again).toEqual(expect.objectContaining({ sourceMovementId: "occ-local" }));
+    expect(again).not.toHaveProperty("copyNumber"); // 09/12/2026 [copyNumber: 2 — remplacé]
   });
 
   it("occurrence à filiation : conservée à l'identique ; Récupération : aucune filiation inventée", () => {
     const copied = duplicateActivity([{ ...local, sourceMovementId: "mov-cat" }], "occ-local", "occ-copy")[1];
     expect(copied?.sourceMovementId).toBe("mov-cat");
-    expect(copied?.copyNumber).toBe(1);
+    expect(copied?.copyNumber).toBeUndefined(); // 09/12/2026 : copie sans numéro [1 — remplacé]
     const recovery: SessionDraftExercise = { ...createExerciseDraft("rec-1"), type: "RECOVERY", name: "Récupération" };
     expect(duplicateActivity([recovery], "rec-1", "rec-2")[1]).not.toHaveProperty("sourceMovementId");
   });

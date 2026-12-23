@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Easing, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import Reanimated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { SHEET_ROW_SHIFT_MS, SheetMotionView, useSheetMotionReduced } from "@/features/activities/SheetMotion";
+import { FADE_ENTERING, FADE_EXITING } from "@/shared/ui/Fade";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * PRE-5 story 2.6 (AD-27, FR-4, FR-29, UX-DR3) — briques partagées des tableaux de la
@@ -45,6 +48,8 @@ const TABLE_HEADER_HEIGHT = 32;
 export const TABLE_ROW_INSET = 4;
 /** Amorce de ligne : poignée 12 × 18 à x 0, numéro aligné à droite sur x 14-38, puis 20 avant la 1re cellule. */
 export const TABLE_LEAD_WIDTH = 38;
+/** Audit Figma du 07/12/2026 (Progression 13844:24930) : amorce des lignes libellées « Série n » (et de leur en-tête « Série »). */
+export const TABLE_LABELLED_LEAD_WIDTH = 64;
 export const TABLE_LEAD_GAP = 20;
 /**
  * PRE-5 story 2.7 (tenue à 375, `deferred-work.md`) : l'écart de 20 après l'amorce absorbe
@@ -183,6 +188,24 @@ export type DraggableRowLabels = {
  * portée par l'état du composant (rendu atomique avec la nouvelle place, aucun saut) ;
  * « Réduire les animations » : aucune glissade, ligne posée.
  */
+/**
+ * Recette iPhone du 07/12/2026 (Hermann : « la position des colonnes et des valeurs doit être strictement identique entre les deux
+ * tableaux ») : ligne immobile du tableau des séries identiques de l'exercice libre déplié — même ligne et même colonne de tête
+ * (« Série n » : 64) que `DraggableRow` libellée ; la tête porte `lead` (nombre de séries) dans la zone du libellé, après la place de la
+ * poignée. Écart d'amorce : aucun (colonnes poussées à droite par l'appelant).
+ */
+export const TABLE_LABEL_OFFSET = HANDLE_WIDTH + 6;
+export function StaticTableRow({ lead, style, testID, children }: { lead: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; children: ReactNode }) {
+  return (
+    <View style={[styles.tableRow, style]} testID={testID}>
+      <View style={[styles.leadColumn, styles.leadColumnLabelled]}>
+        <View style={styles.staticLead}>{lead}</View>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export function DraggableRow({
   index,
   count,
@@ -194,8 +217,20 @@ export function DraggableRow({
   movable = true,
   leadGap = true,
   compactNumber = false,
+  labelled = false,
+  handleHidden = false,
+  leadFade,
+  style,
   children,
 }: {
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
+   * s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer […] ») : tableau des séries de l'exercice libre
+   * déplié — la tête de la ligne (poignée, « Série n ») est portée par une vue de fondu, toujours montée : `enter` la fait apparaître
+   * en fondu au montage de la ligne (même au sein d'un groupe monté d'un bloc), `exit` la fait disparaître en fondu au retrait de la
+   * ligne (fondu enchaîné sur place avec la tête des séries identiques). Absent : rendu antérieur inchangé.
+   */
+  leadFade?: { readonly enter: boolean; readonly exit: boolean };
   index: number;
   count: number;
   onMove: (to: number) => void;
@@ -217,6 +252,12 @@ export function DraggableRow({
   leadGap?: boolean;
   /** Recette iPhone du 28/11/2026 : numéro à 13 (modales « Paramètres d'exécution »). Défaut faux : 14, rendu antérieur. */
   compactNumber?: boolean;
+  /** Audit Figma du 07/12/2026 (Progression 13844:24930) : libellé « Série n » (`labels.row`) au lieu du numéro seul ; amorce élargie (`TABLE_LABELLED_LEAD_WIDTH`). */
+  labelled?: boolean;
+  /** Audit Figma du 07/12/2026 (Progression 13844:24930) : ligne figée sans poignée (D-632 : ni déplacement de série). */
+  handleHidden?: boolean;
+  /** Hermann, 03/12/2026 : retrait et séparateur propres à l'hôte (exercice déplié de la Composition). Absent : rendu inchangé. */
+  style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const number = index + 1;
@@ -272,16 +313,10 @@ export function DraggableRow({
         ...(index < count - 1 ? [{ name: "moveDown", label: fill(labels.moveDown, number) }] : []),
       ]
     : [];
-  return (
-    <View
-      style={[
-        styles.tableRow,
-        lifted ? styles.tableRowLifted : null,
-        dragDy !== null ? { transform: [{ translateY: dragDy }] } : null,
-      ]}
-      testID={`${testIDPrefix}-${number}`}
-    >
-      <View style={styles.leadColumn}>
+  // Tête de la ligne : poignée et numéro (ou « Série n »).
+  const lead = (
+    <>
+        {handleHidden ? null : (
         <View
           // PRE-7 (A2.1) : ligne verrouillée — aucun répondeur, le geste n'est jamais saisi.
           onStartShouldSetResponder={() => movable}
@@ -334,9 +369,39 @@ export function DraggableRow({
         >
           <DragHandleDots />
         </View>
-        <Text style={[styles.rowNumber, compactNumber ? styles.rowNumberCompact : null]} accessibilityLabel={fill(labels.row, number)}>
-          {number}
+        )}
+        <Text
+          style={[styles.rowNumber, compactNumber ? styles.rowNumberCompact : null, labelled ? styles.rowLabel : null, labelled && handleHidden ? styles.rowLabelAlone : null]}
+          accessibilityLabel={fill(labels.row, number)}
+        >
+          {labelled ? fill(labels.row, number) : number}
         </Text>
+    </>
+  );
+  return (
+    <View
+      style={[
+        styles.tableRow,
+        style,
+        lifted ? styles.tableRowLifted : null,
+        dragDy !== null ? { transform: [{ translateY: dragDy }] } : null,
+      ]}
+      testID={`${testIDPrefix}-${number}`}
+    >
+      <View style={labelled ? [styles.leadColumn, styles.leadColumnLabelled] : styles.leadColumn}>
+        {leadFade === undefined ? lead : (
+          // 08/12/2026 : `skipEntering` levé pour la seule ligne qui doit apparaître en fondu (le groupe des lignes monté d'un bloc
+          // neutralise sinon toute entrée).
+          <LayoutAnimationConfig skipEntering={!leadFade.enter}>
+            <Reanimated.View
+              entering={leadFade.enter ? FADE_ENTERING : undefined}
+              exiting={leadFade.exit ? FADE_EXITING : undefined}
+              style={styles.leadFade}
+            >
+              {lead}
+            </Reanimated.View>
+          </LayoutAnimationConfig>
+        )}
       </View>
       {/* PRE-5 story 2.7 : écart d'amorce rétrécissable, identique à celui de l'en-tête. */}
       {leadGap ? <View style={tableStyles.leadGap} testID={`${testIDPrefix}-${number}-lead-gap`} /> : null}
@@ -583,6 +648,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  // Audit Figma du 07/12/2026 (Progression 13844:24930) : amorce élargie pour « Série n ».
+  leadColumnLabelled: { width: TABLE_LABELLED_LEAD_WIDTH },
+  // Recette du 07/12/2026 : contenu de tête d'une ligne immobile, centré sur la zone du libellé « Série n ».
+  // 08/12/2026 : vue de fondu de la tête d’une ligne (`leadFade`) — même disposition que la colonne de tête.
+  leadFade: { flex: 1, flexDirection: "row", alignItems: "center" },
+  staticLead: { flex: 1, paddingLeft: HANDLE_WIDTH + 6, alignItems: "center", overflow: "visible" },
+  rowLabel: { flex: 0, textAlign: "left", marginLeft: 6 },
+  rowLabelAlone: { marginLeft: 0 },
   dragHandle: {
     width: HANDLE_WIDTH,
     height: HANDLE_HEIGHT,
@@ -629,7 +702,7 @@ const styles = StyleSheet.create({
   },
   // Valeur à renseigner : fond rouge léger, sans liseré (Q35 ; jeton `color.dangerSurface`, #FFF1F0).
   cellInvalid: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   cellValue: {
     ...type.editableValue,

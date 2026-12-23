@@ -6,7 +6,6 @@ import { DeviceEventEmitter, Platform } from "react-native";
 import {
   durationEntryResult,
   InlineDurationField,
-  InlineDurationKeyboardBar,
   useDurationKeyboardFrame,
   type DurationEntry,
 } from "@/features/sessions/CarrierDurationSheet";
@@ -52,17 +51,11 @@ function Harness({ initial, onCommit }: { readonly initial: DurationEntry; reado
         entry={entry}
         onChange={(value) => setEntry({ ...entry, value })}
         onBlur={() => commit(entry)}
-        keyboardTop={frame?.screenY ?? null}
-        barHeight={52}
-        scrollBy={() => undefined}
-      />
-      <InlineDurationKeyboardBar
-        keyboardFrame={frame}
-        allowsNone={entry.allowsNone}
-        noneSelected={entry.allowsNone && entry.value === null}
+        // Essai A′ du 11/12/2026 : barre rattachée à la case (`InputAccessoryView`), plus de barre posée à part.
         onNone={() => commit({ ...entry, value: null })}
         onClose={() => commit(entry)}
-        onHeight={() => undefined}
+        keyboardTop={frame?.screenY ?? null}
+        scrollBy={() => undefined}
       />
     </>
   );

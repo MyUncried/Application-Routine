@@ -26,7 +26,7 @@ function circuitOf(mode: "EACH_INTERVAL" | "ALTERNATED" | "SEQUENCE", movements:
     case "EACH_INTERVAL":
       return { id: "c", repeatCount: count, nature: "TOURS", format: { key: "EMOM", settings: { windowSeconds: 60 } }, exercises: ids.map((id) => emom(id, {}, count)) };
     case "ALTERNATED":
-      return { id: "c", repeatCount: count, nature: "SERIES", exercises: ids.map((id) => emom(id, { intervalSeconds: 60 }, count)) };
+      return { id: "c", repeatCount: count, nature: "SERIES", originModel: "EMOM" /* D-631 : carte du modèle EMOM « En alternance » */, exercises: ids.map((id) => emom(id, { intervalSeconds: 60 }, count)) };
     case "SEQUENCE":
       return { id: "c", repeatCount: 1, nature: "TOURS", exercises: ids.map((id) => emom(id, { intervalSeconds: 60 }, count)) };
   }

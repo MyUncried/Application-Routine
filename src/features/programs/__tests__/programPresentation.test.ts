@@ -3,7 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 import { EVERY_TIME } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { initialDraft, withEndKind } from "@/features/planning/planningDraft";
-import { maxEndCount, windowStartMinimum, withinWindow } from "@/features/planning/programWindow";
+import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow } from "@/features/planning/programWindow";
 import {
   cardCountsLine,
   cardStatusLine,
@@ -24,7 +24,10 @@ const program = (patch: Partial<Program> = {}): Program => ({
   objective: "Retrouver mobilité",
   startDate: "2026-09-15",
   endDate: "2026-12-15",
+  endFixed: false,
   painTracking: false,
+  phaseTheme: "DOUX",
+  durationUnit: null,
   terminatedAt: null,
   createdAt: "t",
   updatedAt: "t",
@@ -49,8 +52,8 @@ describe("cartes du catalogue (CE-PROG-01, Figma « PROG — 7 »)", () => {
 
   it("Actifs par défaut ; recherche sur le nom et l'objectif, sans accents", () => {
     const summaries = [
-      { program: program(), routineCount: 0, sessionCount: 0 },
-      { program: program({ id: "p2", name: "Trail", objective: null, endDate: "2026-09-30" }), routineCount: 0, sessionCount: 0 },
+      { program: program(), routineCount: 0, sessionCount: 0, phases: [] },
+      { program: program({ id: "p2", name: "Trail", objective: null, endDate: "2026-09-30" }), routineCount: 0, sessionCount: 0, phases: [] },
     ];
     expect(programCounts(summaries.map((item) => item.program), "2026-10-01")).toEqual({ ACTIVE: 1, TERMINATED: 1 });
     expect(visiblePrograms(summaries, "ACTIVE", "", "2026-10-01").map((item) => item.program.id)).toEqual(["p1"]);
@@ -109,7 +112,22 @@ describe("fenêtre du programme dans la planification (Hermann, 21/11/2026, poin
     expect(bounded.startDate).toBe("2030-08-10");
     expect(bounded.endDate <= "2030-08-31").toBe(true);
     expect(withinWindow(bounded, window, "2030-08-01")).toBe(bounded);
-    const during = withinWindow({ ...withEndKind(bounded), endCount: 10 }, window, "2030-08-01");
-    expect(during.endCount).toBe(3);
+    // Hermann, 18/12/2026 : durée exacte — le brouillon (19 jours) est en jours ; 40 jours ramenés aux 22 jours de la fenêtre.
+    // [10 semaines civiles ramenées à 3 — remplacé.]
+    const during = withinWindow({ ...withEndKind(bounded), endCount: 40 }, window, "2030-08-01");
+    expect([during.endUnit, during.endCount]).toEqual(["DAY", 22]);
+  });
+
+  it("B21, recette du lot 2 (11/12/2026) : « Modifier les dates » — début du programme ou lendemain, fin du programme", () => {
+    // Routine postérieure au programme (octobre) : plus ramenée à un seul jour, la fin du programme.
+    const later = { ...initialDraft("2030-10-05", [], new Date(2030, 7, 1, 9, 0)), repetitionOn: true };
+    const future = reframedInWindow(later, window, "2030-08-01");
+    expect([future.startDate, future.endKind, future.endDate]).toEqual(["2030-08-10", "UNTIL", "2030-08-31"]);
+    // Programme commencé : le lendemain d'aujourd'hui.
+    const started = reframedInWindow(later, window, "2030-08-15");
+    expect([started.startDate, started.endDate]).toEqual(["2030-08-16", "2030-08-31"]);
+    // Dernier jour du programme : au plus sa fin. « pendant N » devient « jusqu'au ».
+    const last = reframedInWindow({ ...withEndKind(later), endCount: 2 }, window, "2030-08-31");
+    expect([last.startDate, last.endKind, last.endDate]).toEqual(["2030-08-31", "UNTIL", "2030-08-31"]);
   });
 });

@@ -6,6 +6,7 @@ import {
   cloneExecutionParameters,
   executionParametersEqual,
   validateForSave,
+  type ExecutionParameters,
   type ExecutionParametersInput,
 } from "@/domain/activities/ExecutionParameters";
 import {
@@ -14,10 +15,16 @@ import {
   DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
 } from "@/domain/preferences/Profile";
 import { exitCircuit } from "@/domain/sessions/circuit";
-import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified } from "@/domain/sessions/SessionDraft";
+import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { PreconfigurationKey } from "@/domain/sessions/formats";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
+import { setDisplayDistanceSystem } from "@/shared/i18n/format";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
+import { TransientNotification } from "@/shared/ui/TransientNotification";
+
+/** Recette iPhone du 07/12/2026 (Hermann) : message de bascule GPS affiché 2 secondes. */
+export const GPS_NOTICE_DURATION_MS = 2000;
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import {
   exerciseOfFreePage,
@@ -38,6 +45,8 @@ type ProfileDefaults = {
   readonly countdownSeconds: number;
   readonly endSeconds: number;
   readonly sideRecoverySeconds: number;
+  /** Lot 1 Distance / GPS : « Unités de distance » du Profil (unité de départ et défilement des unités) ; Métrique tant qu'inconnues. */
+  readonly distanceUnitSystem: DistanceUnitSystem;
   /** [PRE-9 (01/11/2026, point 2) : « Récupération après un exercice », reprise par un nouvel Exercice — retiré le 14/11/2026.] */
 };
 
@@ -47,17 +56,21 @@ export const DOMAIN_DEFAULTS: ProfileDefaults = {
   countdownSeconds: DEFAULT_EXERCISE_COUNTDOWN_SECONDS,
   endSeconds: DEFAULT_EXERCISE_END_SECONDS,
   sideRecoverySeconds: DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
+  distanceUnitSystem: "METRIC",
 };
 
 export function profileDefaultsOf(profile: {
   readonly exerciseCountdownSecondsDefault: number;
   readonly exerciseEndSecondsDefault: number;
   readonly sideChangeRecoverySecondsDefault: number;
+  readonly distanceUnitSystem?: DistanceUnitSystem | null;
 }): ProfileDefaults {
+  setDisplayDistanceSystem(profile.distanceUnitSystem ?? "METRIC");
   return {
     countdownSeconds: profile.exerciseCountdownSecondsDefault,
     endSeconds: profile.exerciseEndSecondsDefault,
     sideRecoverySeconds: profile.sideChangeRecoverySecondsDefault,
+    distanceUnitSystem: profile.distanceUnitSystem ?? "METRIC",
   };
 }
 
@@ -69,6 +82,18 @@ export type MovementExerciseIntake = {
    * iPhone n° 2 du 31/10/2026, constat c : toute carte d'Exercice).
    */
   readonly openParameters: (exerciseId: string) => void;
+  /** D-642 (03/12/2026) : contenu complet de la feuille de l'Exercice, déplié en place dans sa carte. */
+  readonly inlineParameters: (
+    exerciseId: string,
+    opening: { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null },
+  ) => ReactNode;
+  /**
+   * Recette du 04/12/2026 (remarque k, Hermann : « Paramètres à vérifier : la mention doit disparaitre dès qu’on déplie les paramètres
+   * d’exécution du mouvement ») : marque « à vérifier » levée à l’ouverture (dépliage en place), comme à la fermeture de la feuille.
+   */
+  readonly acknowledgeToVerify: (exerciseId: string) => void;
+  /** Lot 1 Distance / GPS (D-658) : message temporaire de la bascule GPS d'un exercice libre, à placer au-dessus de « Continuer ». */
+  readonly notice: ReactNode;
 };
 
 /**
@@ -102,11 +127,14 @@ export function useMovementExerciseIntake(
    * [Inutilisé depuis le 26/11/2026 : la carte de la Composition ouvre la modale commune ; paramètre conservé pour les appelants.]
    */
   _levelPositions: ReadonlyMap<string, MovementLevelPosition> = NO_LEVEL_POSITIONS,
+  /** Recette du 04/12/2026 (remarque b) : exercice libre posé par la création — la Composition le déplie en place, comme un format (D-645). */
+  onFreeExercisePlaced?: (exercise: SessionDraftExercise) => void,
 ): MovementExerciseIntake {
   const { draft, updateDraft } = useSessionDraft();
   const profileService = useContext(ProfileServiceContext);
   const sessionService = useContext(SessionServiceContext);
   const [defaults, setDefaults] = useState<ProfileDefaults>(DOMAIN_DEFAULTS);
+  const [distanceNotice, setDistanceNotice] = useState<string | null>(null);
   /**
    * Feuille ouverte : Exercice, compteur de phases et — recette iPhone n° 2 du 31/10/2026 (constat c :
    * toute carte d'Exercice ouvre la feuille) — paramètres à l'ouverture (`opening`, lus au premier rendu) :
@@ -139,6 +167,13 @@ export function useMovementExerciseIntake(
     [profileService],
   );
 
+  // Lot 1 Distance / GPS : unités du Profil connues dès l'affichage (exercice libre déplié en place, sans lecture préalable).
+  useEffect(() => {
+    void readProfile().then((profile) => {
+      if (mountedRef.current) setDefaults(profile);
+    });
+  }, [readProfile]);
+
   useFocusEffect(
     useCallback(() => {
       const handed = takeMovementsHandedToComposition();
@@ -155,8 +190,9 @@ export function useMovementExerciseIntake(
         exercises.forEach((exercise, index) => nextPhaseIdsRef.current.set(exercise.id, movements[index]!.nextPhaseId));
         setDefaults(profile);
         updateDraft((current) => withMovementExercises(current, exercises));
+        if (free !== null) onFreeExercisePlaced?.(exercises[exercises.length - 1]!);
       });
-    }, [readProfile, updateDraft]),
+    }, [onFreeExercisePlaced, readProfile, updateDraft]),
   );
 
   const openParameters = useCallback(
@@ -172,45 +208,59 @@ export function useMovementExerciseIntake(
     [readProfile],
   );
 
-  const exercise = opened === null ? null : (draft.exercises.find((candidate) => candidate.id === opened.exerciseId) ?? null);
-  // Exercice retiré entre-temps : rien à régler.
-  if (opened !== null && exercise === null) {
-    setOpened(null);
-  }
-  if (opened === null || exercise === null) {
-    return { sheet: null, openParameters };
-  }
-  if (opened.opening === undefined) {
-    // Paramètres à l'ouverture, relus une fois (état ajusté au rendu). Carte « Paramètres à compléter » :
-    // aucune ligne de base (comportement du 29/10) ; Exercice complet : ligne de base d'AD-13.
-    const parameters = cloneExecutionParameters(exercise.executionParameters);
-    setOpened({ ...opened, opening: { parameters, baseline: isExerciseParametersIncomplete(exercise) ? null : parameters } });
-  }
-  const opening = opened.opening ?? { parameters: exercise.executionParameters, baseline: null };
+  type Opening = { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null };
+  const acknowledgeToVerify = useCallback(
+    (exerciseId: string) => {
+      const target = draft.exercises.find((candidate) => candidate.id === exerciseId);
+      if (target === undefined) return;
+      const phases = (target.phasesToVerify ?? []).length > 0;
+      if (!phases && target.seriesToVerify !== true) return;
+      updateDraft((current) => ({
+        exercises: current.exercises.map((candidate) => (candidate.id === exerciseId ? withSeriesVerified(withoutPhasesToVerify(candidate)) : candidate)),
+      }));
+      if (!phases) return;
+      sessionService?.acknowledgeParametersToVerify(exerciseId).catch((error: unknown) => {
+        console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
+      });
+    },
+    [draft.exercises, sessionService, updateDraft],
+  );
   /**
-   * Recette iPhone n° 2 du 31/10/2026 (constat e, Hermann : « Ouverture de la feuille
-   * (Recommandé) ») : la feuille ouverte puis fermée (✓ ou ✕), l'Exercice n'est plus « à vérifier » —
-   * marque retirée du brouillon (sans le rendre modifié, `exerciseEquals`) et de la Séance enregistrée.
+   * Feuille « Paramètres d'exécution » d'un Exercice de la Composition — modale ouverte par sa carte (`compositionCard`), ou, depuis le
+   * 03/12/2026 (D-642, réponses de Hermann « Oui, dépliage en place » et « Non fait : le dépliage des formats dans la liste. Fais le ! » ;
+   * Figma `13531:24738`), son contenu complet déplié EN PLACE dans la carte (`inline`) : mêmes props, mêmes règles ; en place, chaque
+   * modification valide est appliquée sans fermer.
    */
-  const marked = (exercise.phasesToVerify ?? []).length > 0;
-  const acknowledge = () => {
-    if (!marked) return;
-    updateDraft((current) => ({
-      exercises: current.exercises.map((candidate) => (candidate.id === exercise.id ? withoutPhasesToVerify(candidate) : candidate)),
-    }));
-    sessionService?.acknowledgeParametersToVerify(exercise.id).catch((error: unknown) => {
-      console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
-    });
-  };
-  const close = () => setOpened(null);
-  const formatContext = formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current)));
-  const quickFormat = quickFormatOf(draft, exercise.id);
-  const tintModel = formatTintModelOf(draft, exercise.id);
-  const movementId = (exercise.sourceMovementId ?? "").trim();
-  const nextPhaseId = opened.nextPhaseId ?? draft.movements?.[movementId]?.nextPhaseId;
-  return {
-    openParameters,
-    sheet: (
+  const parametersElement = (
+    exercise: SessionDraftExercise,
+    opening: Opening,
+    presentation: "compositionCard" | "inline",
+    openedNextPhaseId: number | undefined,
+    close: () => void,
+  ) => {
+    /**
+     * Recette iPhone n° 2 du 31/10/2026 (constat e, Hermann : « Ouverture de la feuille
+     * (Recommandé) ») : la feuille ouverte puis fermée (✓ ou ✕), l'Exercice n'est plus « à vérifier » —
+     * marque retirée du brouillon (sans le rendre modifié, `exerciseEquals`) et de la Séance enregistrée.
+     */
+    const marked = (exercise.phasesToVerify ?? []).length > 0;
+    const acknowledge = () => {
+      if (!marked) return;
+      updateDraft((current) => ({
+        exercises: current.exercises.map((candidate) => (candidate.id === exercise.id ? withoutPhasesToVerify(candidate) : candidate)),
+      }));
+      sessionService?.acknowledgeParametersToVerify(exercise.id).catch((error: unknown) => {
+        console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
+      });
+    };
+    const formatContext = formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current)));
+    const quickFormat = quickFormatOf(draft, exercise.id);
+    const tintModel = formatTintModelOf(draft, exercise.id);
+    // Lot 1 Distance / GPS : exercice libre seulement (ni format, ni départ rapide, ni modèle) — les formats prennent la distance aux lots 2 à 5.
+    const freeExercise = formatContext === undefined && quickFormat === undefined && tintModel === undefined;
+    const movementId = (exercise.sourceMovementId ?? "").trim();
+    const nextPhaseId = openedNextPhaseId ?? draft.movements?.[movementId]?.nextPhaseId;
+    return (
       <ExecutionParametersSheet
         key={exercise.id}
         parent={exercise.executionParameters}
@@ -221,8 +271,14 @@ export function useMovementExerciseIntake(
         seriesWording={seriesWordingOf(draft, exercise.id)}
         phaseStructureLocked={isPersistedMovementOccurrence(exercise, draft.movements)}
         {...(nextPhaseId !== undefined ? { nextPhaseId } : {})}
-        // Recette iPhone n° 2 du 31/10/2026 (constat d) : ouverture plus lente et fermeture animée.
-        presentation="compositionCard"
+        // Recette iPhone n° 2 du 31/10/2026 (constat d) : ouverture plus lente et fermeture animée. D-642 (03/12/2026) : ou en place.
+        presentation={presentation}
+        // Hermann, 03/12/2026 : « Un exercice libre ne respecte pas le nouveau format » — déplié en place : mêmes lignes que le mouvement
+        // déployé d'un format (sans cadre gris, hauteurs des paramètres globaux).
+        frameless={presentation === "inline"}
+        // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » — marges et
+        // tableaux des séries au rendu du format déplié.
+        formatLook={presentation === "inline"}
         // Constat e : phases « à vérifier » en orange dans la feuille.
         {...(marked ? { phasesToVerify: exercise.phasesToVerify } : {})}
         recovery={{
@@ -241,6 +297,7 @@ export function useMovementExerciseIntake(
         {...withFormat(formatContext)}
         // D-604 (25/11/2026) : membre d'un format à départ rapide — Charge et De chaque côté seulement.
         {...quickFormatProps(quickFormat)}
+        {...(freeExercise ? { distance: { unitSystem: defaults.distanceUnitSystem, onNotice: setDistanceNotice } } : {})}
         // D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : « Une fois créé, l'exercice se modifie depuis la Composition par
         // la modale « Paramètres d'exécution » allégée, comme tout exercice » — la page « Exercice libre » est celle de la création.
         // [D-606 (25/11/2026) : la carte d'un exercice libre ouvrait la modale de type format (`freeFormat`, `freeMovement`) — remplacé.]
@@ -248,24 +305,8 @@ export function useMovementExerciseIntake(
         movementName={exercise.name}
         {...(tintModel !== undefined ? { headerTint: formatModelColors(tintModel).background } : {})}
         onApply={(parameters) => {
-          const validated = validateForSave(parameters, opening.baseline);
-          const applied = validated.ok ? validated.value : parameters;
-          // Recette n° 2 du 31/10 (constat c) : même règle que l'éditeur (PRE-6 story 3.3) — des séries
-          // changées depuis l'ouverture retirent l'entrée de réserve de Circuit de l'Exercice.
-          const reopened = validateForSave(opening.parameters, opening.parameters);
-          const openedSeries = reopened.ok ? [opening.parameters, reopened.value] : [opening.parameters];
-          const seriesChanged = !openedSeries.some((before) => executionParametersEqual(applied, { ...applied, series: before.series }));
-          updateDraft((current) => {
-            const exercises = current.exercises.map((candidate) =>
-              candidate.id === exercise.id
-                ? { ...withSeriesVerified(withProfileDefaultsValidated(withoutPhasesToVerify(candidate))), executionParameters: applied, sideMode: applied.sideMode }
-                : candidate,
-            );
-            const hasReserveEntry = current.circuitSeriesReserve !== undefined && Object.prototype.hasOwnProperty.call(current.circuitSeriesReserve, exercise.id);
-            if (!seriesChanged || !hasReserveEntry) return { exercises };
-            const occurrence = exercises.find((candidate) => candidate.id === exercise.id)!;
-            return { exercises, circuitSeriesReserve: exitCircuit(current, occurrence).circuitSeriesReserve };
-          });
+          // 03/12/2026 (D-642) : règle d'application extraite (`withAppliedExerciseParameters`), partagée avec la saisie en place.
+          updateDraft((current) => withAppliedExerciseParameters(current, exercise.id, parameters, opening));
           if (marked) {
             sessionService?.acknowledgeParametersToVerify(exercise.id).catch((error: unknown) => {
               console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
@@ -278,10 +319,72 @@ export function useMovementExerciseIntake(
           close();
         }}
       />
-    ),
+    );
+  };
+  /** D-642 (03/12/2026) : contenu complet de la feuille de l'Exercice `exerciseId`, déplié en place (ligne de base de son dépliage). */
+  const notice = (
+    // Recette iPhone du 07/12/2026 (Hermann : « gps activé / désactivé : le snackbar doit apparaître 2 secondes »).
+    <TransientNotification message={distanceNotice} onDismiss={() => setDistanceNotice(null)} durationMs={GPS_NOTICE_DURATION_MS} testID="composition-gps-notice" />
+  );
+
+  const inlineParameters = (exerciseId: string, opening: Opening): ReactNode => {
+    const target = draft.exercises.find((candidate) => candidate.id === exerciseId);
+    return target === undefined ? null : parametersElement(target, opening, "inline", undefined, () => undefined);
+  };
+
+  const exercise = opened === null ? null : (draft.exercises.find((candidate) => candidate.id === opened.exerciseId) ?? null);
+  // Exercice retiré entre-temps : rien à régler.
+  if (opened !== null && exercise === null) {
+    setOpened(null);
+  }
+  if (opened === null || exercise === null) {
+    return { sheet: null, openParameters, inlineParameters, acknowledgeToVerify, notice };
+  }
+  if (opened.opening === undefined) {
+    // Paramètres à l'ouverture, relus une fois (état ajusté au rendu). Carte « Paramètres à compléter » :
+    // aucune ligne de base (comportement du 29/10) ; Exercice complet : ligne de base d'AD-13.
+    const parameters = cloneExecutionParameters(exercise.executionParameters);
+    setOpened({ ...opened, opening: { parameters, baseline: isExerciseParametersIncomplete(exercise) ? null : parameters } });
+  }
+  const opening = opened.opening ?? { parameters: exercise.executionParameters, baseline: null };
+  return {
+    openParameters,
+    inlineParameters,
+    acknowledgeToVerify,
+    notice,
+    sheet: parametersElement(exercise, opening, "compositionCard", opened.nextPhaseId, () => setOpened(null)),
   };
 }
 
+
+/**
+ * Application des paramètres d'un Exercice au brouillon — règle de la feuille de la Composition (✓), extraite le 03/12/2026 sans
+ * changement pour être partagée avec la saisie en place des cartes (D-642, réponse de Hermann du 03/12/2026 : « Oui, dépliage en
+ * place ») : validation d'enregistrement par rapport à la ligne de base d'ouverture (AD-13), marques « à vérifier » et défauts du
+ * Profil levés, côté recopié ; recette n° 2 du 31/10 (constat c), même règle que l'éditeur (PRE-6 story 3.3) — des séries changées
+ * depuis l'ouverture retirent l'entrée de réserve de Circuit de l'Exercice.
+ */
+export function withAppliedExerciseParameters(
+  current: SessionDraft,
+  exerciseId: string,
+  parameters: ExecutionParameters,
+  opening: { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null },
+): Pick<SessionDraft, "exercises"> & Partial<Pick<SessionDraft, "circuitSeriesReserve">> {
+  const validated = validateForSave(parameters, opening.baseline);
+  const applied = validated.ok ? validated.value : parameters;
+  const reopened = validateForSave(opening.parameters, opening.parameters);
+  const openedSeries = reopened.ok ? [opening.parameters, reopened.value] : [opening.parameters];
+  const seriesChanged = !openedSeries.some((before) => executionParametersEqual(applied, { ...applied, series: before.series }));
+  const exercises = current.exercises.map((candidate) =>
+    candidate.id === exerciseId
+      ? { ...withSeriesVerified(withProfileDefaultsValidated(withoutPhasesToVerify(candidate))), executionParameters: applied, sideMode: applied.sideMode }
+      : candidate,
+  );
+  const hasReserveEntry = current.circuitSeriesReserve !== undefined && Object.prototype.hasOwnProperty.call(current.circuitSeriesReserve, exerciseId);
+  if (!seriesChanged || !hasReserveEntry) return { exercises };
+  const occurrence = exercises.find((candidate) => candidate.id === exerciseId)!;
+  return { exercises, circuitSeriesReserve: exitCircuit(current, occurrence).circuitSeriesReserve };
+}
 
 function quickFormatProps(quick: { readonly name: string; readonly unitOpen: boolean; readonly key: PreconfigurationKey } | undefined): {
   readonly quickFormatName?: string;

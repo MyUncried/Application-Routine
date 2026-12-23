@@ -32,11 +32,11 @@ const t = strings.executionParameters.sheet;
 const hidden = { includeHiddenElements: true } as const;
 const get = (testID: string) => screen.getByTestId(testID, hidden);
 const query = (testID: string) => screen.queryByTestId(testID, hidden);
-const ORANGE = toVerifyColors.surface;
+const ORANGE = "#FFE0C2";
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 2, target: numberTarget(30), pauseSeconds: 15, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -117,16 +117,28 @@ describe("PRE-9 (01/11/2026, point 2) — bloc Récupération de Paramètres d'e
     expect(rows).toEqual(["execution-sheet-row-recovery"]);
     expect(within(get("execution-sheet-frame-recovery")).getByText(t.recovery, hidden)).toBeTruthy();
     expect(recoveryText()).toBe(formatPhraseDuration(45));
+    // Recette iPhone du 30/11/2026 (constat H, « N'utiliser qu'un cadre ») : dernier groupe, joint au précédent — arrondi en bas
+    // seulement, aucun écart, trait de séparation en tête. [Attendu avant : rayon 12, écart de 8 — remplacé.]
     expect(StyleSheet.flatten(get("execution-sheet-frame-recovery").props.style)).toMatchObject({
       backgroundColor: "#EFF0F2",
       borderRadius: 12,
-      marginTop: 8,
+      borderTopLeftRadius: 0,
+      borderTopRightRadius: 0,
+      marginTop: 0,
     });
+    expect(get("execution-sheet-frame-recovery-divider")).toBeTruthy();
   });
 
-  it("ancien Exercice sans récupération : 0 s affiché ; aucun bloc sans `recovery` (Catalogue, fiche Mouvement)", () => {
-    renderSheet({ recoverySeconds: null });
-    expect(recoveryText()).toBe(formatPhraseDuration(0));
+  // [« 0 s affiché » — remplacé le 04/12/2026, remarque m de Hermann : « il ne doit pas y avoir de valeur par défaut dans le champ
+  // Récupération, mais un trait horizontal, non bloquant ».]
+  it("Exercice sans récupération : trait (aucune valeur par défaut), non bloquant ; aucun bloc sans `recovery` (Catalogue, fiche Mouvement)", () => {
+    const { onRecovery, onApply } = renderSheet({ recoverySeconds: null });
+    expect(recoveryText()).toBe("—");
+    // Recette du 04/12/2026 (Hermann, point 3) : « un trait horizontal sur fond orange […] optionnels et ne bloquent rien ».
+    expect(StyleSheet.flatten(get("execution-sheet-recovery").props.style)).toMatchObject({ backgroundColor: "#FFE0C2" });
+    validate();
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onRecovery).not.toHaveBeenCalled();
     screen.unmount();
     renderSheet({ withRecovery: false });
     expect(query("execution-sheet-frame-recovery")).toBeNull();
@@ -172,8 +184,11 @@ describe("PRE-9 (01/11/2026, point 2) — défauts du Profil sur fond orange jus
   // valeur Récupération du Profil dans les paramètres d'exécution (plus de valeur par défaut pour la récupération) ».
   it("Exercice en attente : la Récupération n'est plus un défaut du Profil — jamais d'orange ni d'indication ; la valeur saisie est appliquée (14/11/2026)", () => {
     const { onRecovery } = renderSheet({ pending: true, recoverySeconds: null });
-    expect(recoveryText()).toBe(formatPhraseDuration(0));
-    expect(background("execution-sheet-recovery")).not.toBe(ORANGE);
+    // Remarque m du 04/12/2026 : trait, sans valeur par défaut. [0 s affiché — remplacé.]
+    expect(recoveryText()).toBe("—");
+    // Recette du 04/12/2026 (Hermann, point 3) : trait sur fond orange tant que rien n est saisi (valeur facultative, pas un défaut
+    // du Profil : aucune indication). [not.toBe(ORANGE) — remplacé le 04/12/2026.]
+    expect(background("execution-sheet-recovery")).toBe(ORANGE);
     expect(get("execution-sheet-recovery").props.accessibilityHint).toBeUndefined();
     enterRecovery(60);
     expect(background("execution-sheet-recovery")).not.toBe(ORANGE);

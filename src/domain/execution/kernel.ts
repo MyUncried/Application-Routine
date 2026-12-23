@@ -33,6 +33,7 @@
  */
 
 import type { ChildSpec, ExecutablePlan, LeafSpec, ScopeSpec } from "./plan";
+import type { DistanceResult } from "./distanceResult";
 
 export const ENGINE_STATE_VERSION = 1 as const;
 
@@ -134,6 +135,11 @@ export type StepResult = {
    * (lecture : calcul d'origine, `results.ts`).
    */
   readonly repetitionsDone?: number;
+  /**
+   * Lot 1 Distance / GPS (D-664, RM-291) : distance réalisée de la série, avec son unité et son origine (`distanceResult.ts`). Socle
+   * seulement : écrite par la mesure GPS et la saisie de fin de série (lot GPS, lot final), jamais par le moteur actuel.
+   */
+  readonly distanceDone?: DistanceResult;
 };
 
 export type ResultChange =
@@ -183,6 +189,16 @@ export type EngineCommand =
        */
       readonly atMs?: Ms;
     }
+  /**
+   * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux), décision de Hermann du 02/12/2026 : « Abandon format », depuis
+   * l'état En pause d'un Format suivi d'au moins un élément (`formatAbandonable`). Le Format est clos avec le résultat partiel de
+   * l'Arrêt (`onStop` de ses portées : même enregistrement, saisie `payload` de la feuille de fin), son étape en cours interrompue ;
+   * la Séance reprend et lance l'élément suivant. Aucun retour possible.
+   * [Complété le 03/12/2026 (D-635 « Passer », ex-D-623 de la branche docs, recette af-pause de Hermann) : la commande porte le bouton
+   * « Passer ». Un Format qui sait sauter un seul effort (`Pilot.onSkip`, EMOM) passe à l'effort suivant dans son ordre d'exécution ;
+   * sur son dernier effort ou dans les autres Formats, le Format est clos comme ci-dessus. Autorisée si `formatSkippable`.]
+   */
+  | { readonly type: "ABANDON"; readonly payload?: unknown }
   /** Validation d'une Clôture (interaction bloquante, D3). */
   | { readonly type: "SUBMIT"; readonly payload: unknown }
   /**
@@ -262,6 +278,13 @@ export interface Pilot {
    * `STOP_RUNNING` (Arrêt sans Pause préalable : « le chrono continue derrière la modale »).
    */
   enables?(local: unknown, command: "HOLD" | "RELEASE" | "STOP_RUNNING", leaf: LeafSpec | null): boolean;
+  /**
+   * D-635 « Passer » (03/12/2026) : le Format saute un seul effort (EMOM) — décision après la fermeture de l'étape en cours : effort
+   * suivant dans l'ordre d'exécution, ou fin du Format sur son dernier effort. Absent : « Passer » clôt le Format (résultat de l'Arrêt).
+   */
+  onSkip?(local: unknown, ctx: PilotContext, payload: unknown): PilotDecision;
+  /** D-635 « Passer » : reste-t-il un effort à jouer dans le Format après l'effort en cours ? */
+  hasNextEffort?(local: unknown, spec: ScopeSpec): boolean;
   /** Déclaration non bloquante (`DECLARE`, EMOM Q1) : nouvel état local et résultats, ou `null` si elle ne concerne pas la portée. */
   onDeclare?(local: unknown, payload: unknown, ctx: PilotContext): { readonly local: unknown; readonly results: readonly ResultChange[] } | null;
 }
@@ -790,6 +813,34 @@ function applyCommand(draft: Draft, event: EngineEvent, atMs: Ms): RejectionReas
         finish(draft, "STOPPED", stopAtMs);
       }
       return null;
+    case "ABANDON": {
+      // D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : voir `EngineCommand`.
+      if (state.status !== "PAUSED") return "NOT_PAUSED";
+      if (!formatSkippable(draft.env, state)) return "NOT_ALLOWED";
+      const format = state.frames[FORMAT_FRAME]!;
+      const skipper = pilotOf(draft.env, format.spec);
+      if (skipper.onSkip !== undefined) {
+        // D-635 « Passer » (03/12/2026) : l'effort en cours est interrompu ; le Format lance l'effort suivant de son ordre d'exécution,
+        // ou se termine sur son dernier effort (l'élément suivant de la Séance démarre alors).
+        resumeAll(draft, atMs);
+        set(draft, { status: "RUNNING", pause: null });
+        closeDescendants(draft, FORMAT_FRAME, "INTERRUPTED", atMs);
+        const current = draft.state.frames[FORMAT_FRAME]!;
+        applyDecision(draft, FORMAT_FRAME, skipper.onSkip(current.local, ctxFor(draft, FORMAT_FRAME, atMs), event.payload), atMs);
+        return null;
+      }
+      const acquired: ResultChange[] = [];
+      for (let index = state.frames.length - 1; index >= FORMAT_FRAME; index -= 1) {
+        const frame = state.frames[index]!;
+        acquired.push(...(pilotOf(draft.env, frame.spec).onStop?.(frame.local, ctxFor(draft, index, atMs), event.payload) ?? []));
+      }
+      resumeAll(draft, atMs);
+      set(draft, { status: "RUNNING", pause: null });
+      closeDescendants(draft, FORMAT_FRAME, "INTERRUPTED", atMs);
+      draft.results.push(...acquired);
+      closeFrame(draft, FORMAT_FRAME, "INTERRUPTED", atMs);
+      return null;
+    }
     case "NEXT":
       return next(draft, event, atMs);
     case "RESET":
@@ -986,6 +1037,35 @@ export function restoreWithoutContinuity(state: EngineState): EngineState {
     pause: { reason: "RESTORE", atMs: frozenAt },
     generation: state.generation + 1,
   };
+}
+
+// ————————————————————————————————————————————————————————————————— abandon d'un Format (D-635)
+
+/** Rang de la portée d'un Format dans la pile : enfant direct de la Séance (les portées de Format sont des éléments du plan). */
+const FORMAT_FRAME = 1;
+
+/**
+ * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : « Abandon format » n'apparaît que s'il reste un élément après
+ * le Format — une portée (autre Format) ou un Exercice (étape de travail) parmi les éléments suivants de la Séance. Une récupération,
+ * un Point d'arrêt ou la Fin de séance ne sont pas des éléments. Vrai seulement dans une portée de Format.
+ */
+export function formatAbandonable(plan: ExecutablePlan, state: EngineState): boolean {
+  const root = state.frames[0];
+  const format = state.frames[FORMAT_FRAME];
+  if (root === undefined || format === undefined || format.spec.pilot === SEQUENCE_PILOT) return false;
+  const index = (root.local as SequenceLocal | null)?.index ?? 0;
+  return plan.items.slice(index + 1).some((item) => item.type === "SCOPE" || item.leaf.kind === "ACTIVITY");
+}
+
+/**
+ * D-635 « Passer » (03/12/2026, ex-D-623 de la branche docs/planification-grille-creneaux) : « Passer » est actif s'il reste un effort
+ * dans le Format (EMOM : `Pilot.hasNextEffort`) ou un élément après lui (`formatAbandonable`) ; sinon il est grisé (jamais masqué).
+ */
+export function formatSkippable(env: EngineEnv, state: EngineState): boolean {
+  const format = state.frames[FORMAT_FRAME];
+  if (format === undefined || format.spec.pilot === SEQUENCE_PILOT) return false;
+  if (pilotOf(env, format.spec).hasNextEffort?.(format.local, format.spec) === true) return true;
+  return formatAbandonable(env.plan, state);
 }
 
 // ————————————————————————————————————————————————————————————————— pilote de séquence (Séance)

@@ -601,6 +601,8 @@ export const fr = {
       lastRepetitionsLocked: "Au moins un exercice reste en répétitions : la durée n’est pas disponible pour celui-ci.",
       // D-531 / RM-271 (Hermann, 19/11/2026) : Max interdit dans une boucle de plusieurs mouvements (AMRAP, For time).
       maxLocked: "Max n’est pas disponible dans une boucle de plusieurs mouvements.",
+      // Recette iPhone du 02/12/2026 (Hermann) : retrait du dernier mouvement de la boucle AMRAP en Répétitions refusé.
+      amrapLastRepetitionsRemoval: "Un AMRAP doit garder au moins un exercice en répétitions.",
       // Recette du 17/11/2026 : boucle d’un For time déjà sans exercice en répétitions (séance antérieure).
       loopWithoutRepetitions: "Au moins un exercice de la boucle doit être en répétitions : choisissez Répétitions.",
       collapsePiles: "Replier les piles",
@@ -689,14 +691,24 @@ export const fr = {
         // Mise à jour consolidée du 04/11/2026 §6 quater et §6 quater bis.
         withLoad: "Avec charge",
         roundCount: "Nombre de tours",
-        supersetRounds: "Circuit",
-        timeCapSeconds: "Temps limite",
+        // Audit Figma du 07/12/2026 (Superset 13705:25289) : « Nombre de tours ». [Avant : « Circuit » (complément du 05/11) — remplacé.]
+        supersetRounds: "Nombre de tours",
+        // Audit Figma du 07/12/2026 (For time 13677:24309) ; Formats §11 « Temps limite optionnel ». [Avant : « Temps limite » — remplacé.]
+        timeCapSeconds: "Temps limite (optionnel)",
         restBetweenRoundsSeconds: "Repos entre les tours",
         // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » (FT-20 à FT-23) : For time « À la suite ».
         restBetweenSeriesSeconds: "Repos entre les séries",
         recoveryBetweenSeconds: "Récupération entre les mouvements",
         // Complément du 5 novembre 2026 (§11) : « Récupération après le tour ». [« … après la paire » — remplacé.]
         recoveryAfterPair: "Récupération après le tour",
+        // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : dernière ligne du cadre des paramètres de
+        // tout format — Récupération entre les blocs, jouée une fois après le bloc entier.
+        // Hermann, 11/12/2026 (D-634 (2)) : « Récupération après l’exercice » pour tous les formats. [« Récupération » — remplacé.]
+        blockRecovery: "Récupération après l’exercice",
+        // Hermann, 10/12/2026 (Tabata, 30/30, HIIT dépliés, Figma 13703:24378, 13706:24547, 13705:24401 — D-674) : libellés du format
+        // déplié en place.
+        pauseBetweenMovements: "Pause entre les mouvements",
+        recoveryAfterExercise: "Récupération après l’exercice",
         // Complément du 5 novembre 2026 (§16) : ligne Charge d’un mouvement seul, sous Durée totale.
         load: "Charge",
         rest: "Repos",
@@ -752,6 +764,8 @@ export const fr = {
         // rendue à part. [« rép », « +kg) », « −kg) » (recette du 05/11/2026, n-charge-switch) — remplacés le 08/11/2026.]
         repetitionsUnitShort: "rép.",
         durationUnitShort: "durée",
+        // Recette du 11/12/2026 (Hermann, r1112-mode-distance : « l’unité (rép.) sous le nom n’est pas modifiée ») : Mode Distance.
+        distanceUnitShort: "distance",
         // Formats — saisie par la modale des paramètres d’exécution (décision de Hermann du 16/11/2026, CE-FMT-02 §8) : ligne sous le
         // nom — « Paramètres à compléter » (texte de la Composition, sans point), ou l’unité suivie de « · bilatéral ».
         parametersToComplete: "Paramètres à compléter",
@@ -867,8 +881,71 @@ export const fr = {
         // PRE-6 (story 2.1, Figma `8328:28617`) : libellé de la puce sans Étiquette affectée.
         placeholder: "Étiquette",
       },
+      // D-641 (DSF §4 ; Hermann, 03/12/2026, « Retire l'accès à l'étiquette pour l'instant ») : contrôle segmenté de la zone de contexte.
+      view: {
+        accessibilityLabel: "Affichage de la composition",
+        list: "Liste",
+        timeline: "Déroulé",
+        // D-630 (03/12/2026) : Liste sélectionnée, symbole de bascule entre liste condensée et liste avec illustrations.
+        condensed: "liste condensée",
+        illustrated: "liste avec illustrations",
+        listHint: "Alterne entre liste condensée et liste avec illustrations",
+        chronologyHint: "Affiche la séance telle qu’elle sera exécutée",
+      },
+      // D-630 (03/12/2026 ; DSF § 8, Figma `13818:24906`) : vue Déroulé, chronologie de la séance en lecture seule.
+      chronology: {
+        countdown: "Compte à rebours",
+        pause: "Pause",
+        sideChange: "Changement de côté",
+        recovery: "Récupération",
+        rest: "Repos",
+        stopPoint: "Point d’arrêt",
+        sessionEnd: "Fin de séance",
+        series: "{count} séries",
+        passage: "passage {current} / {count}",
+        tour: "tour {current} / {count}",
+        circuit: "Circuit",
+        cycle: "Cycle",
+        rounds: "{count} tours",
+        roundsLead: "Tours",
+        intervals: "{count} intervalles",
+        movementsEach: "{count} mvts dans chaque",
+        block: "bloc {current} / {count}",
+        buyIn: "Buy-in",
+        perRound: "/t",
+        noLimit: "sans limite",
+        untilFailure: "jusqu’à l’échec",
+        eachInterval: "Intervalle",
+        right: "D",
+        left: "G",
+        approximate: "environ",
+        unavailable: "Le déroulé s’affiche quand les paramètres de la séance sont complets.",
+      },
+      // D-642 / D-645 (Hermann, 03/12/2026 ; Figma `13531:24258`) : carte de format de la Composition (résumé et dépliage).
+      // Écart 3 (03/12/2026, Figma `13531:24738`) : barre de déroulé d'un exercice seul (un bloc par série).
+      seriesStrip: { failure: "échec", unset: "—" },
+      formatCard: {
+        rounds: { one: "{count} tour", other: "{count} tours" },
+        movements: { one: "{count} mouvement", other: "{count} mouvements" },
+        // Audit Figma du 07/12/2026 (For time 13677:24309) : résumé d'un For time avec buy-in « Buy-in · 3 tours · 2 mouvements ».
+        forTimeBuyIn: "Buy-in · {rounds} · {movements}",
+        // Audit Figma du 07/12/2026 (Progression 13844:24930) : résumé de la Progression « 3 séries · 2 mouvements ».
+        series: { one: "{count} série", other: "{count} séries" },
+        buyIn: "Buy-in {prescription} + {movements}",
+        expandHint: "Déplie le format dans la liste",
+        collapseHint: "Replie le format",
+      },
+      // D-642 (DSF §5 ; Hermann, 03/12/2026, « Oui, dépliage en place ») : carte d'exercice dépliée dans la liste.
+      inlineParameters: {
+        series: "Séries",
+        repetitions: "Répétitions",
+        duration: "Durée",
+        allParameters: "Tous les paramètres",
+        allParametersHint: "Ouvre la feuille des paramètres d’exécution",
+      },
       countdown: {
-        label: "Compte à rebours initial",
+        // Audit Figma du 07/12/2026 (13531:24258) : « Compte à rebours ». [Avant : « Compte à rebours initial » — remplacé.]
+        label: "Compte à rebours",
       },
       // Fin de PRE-10 (spec `spec-guidage-reglages` §3.2) : guidage propre à la Séance, sinon le Profil.
       guidance: {
@@ -904,6 +981,8 @@ export const fr = {
       // Recette E du 28/10/2026 (Hermann, e5-12) : une Séance archivée s’ouvre en consultation seule.
       consultation: {
         title: "Séance archivée",
+        /** Autres remarques du 17/12/2026, c : Séance active en consultation seule. [Interprétation : libellé à confirmer.] */
+        activeTitle: "Consulter la séance",
         notice: "Séance archivée : consultation seule. Restaurez-la depuis le Catalogue pour la modifier.",
       },
       // PRE-6 (story 3.1, CIR-10, Figma `8328:28667`) : en-tête du Circuit — titre, unité du
@@ -926,6 +1005,10 @@ export const fr = {
           TOURS: "groupées",
           SERIES: "alternées",
         },
+        // D-638 (ex-D-618 de la branche docs, 02/12/2026) : seconde ligne de l’en-tête, « Séries groupées » / « Séries alternées ».
+        natureLinePrefix: "Séries",
+        // D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : ligne de fin du Circuit, durée modifiable.
+        restBetweenRounds: "Repos entre les tours",
         countAccessibilityLabel: "Nombre de tours",
         // PRE-6 (story 7.3, D-442) : boutons − et + du stepper, éléments accessibles distincts du
         // réglage « Nombre de tours ». PRE-9 B.1a : stepper révélé au toucher du nombre (RM-027).
@@ -1140,6 +1223,8 @@ export const fr = {
           // MAJ 04/11/2026 §6 bis 2 : message court invitant à passer d’abord un autre Exercice en Tour.
           LAST_TOUR: "Passez d’abord un autre exercice en Tour : il en faut au moins un dans la boucle",
           LAST_REPETITIONS: "Il faut au moins un exercice en Répétitions dans ce For time",
+          // Recette iPhone du 02/12/2026 (Hermann : « On doit avoir au minimum un exercice en répétition dans la boucle. »).
+          AMRAP_LAST_REPETITIONS: "Un AMRAP doit garder au moins un exercice en répétitions.",
           // Recette du 08/11/2026 au soir (Superset limité) : libellé repris du questionnaire (« Deux exercices au maximum »,
           // registre ch07). Annoncé seulement : l'emplacement n'est pas proposé et « Monter » / « Descendre » franchit le Circuit.
           MEMBER_LIMIT: "Deux exercices au maximum dans un Superset",
@@ -1148,6 +1233,9 @@ export const fr = {
           MEMBER_MINIMUM: "Deux exercices exactement dans un Superset", // [« Deux exercices au minimum dans un Superset » — remplacé le 08/11/2026, Hermann : « Deux exercices exactement dans un superset »]
           NOT_FOUND: "",
           AT_BOUNDARY: "",
+          // D-649 (Hermann, 07/12/2026) : un exercice n'entre pas dans une carte de format et n'en sort pas — emplacement jamais proposé,
+          // aucun message (comme `AT_BOUNDARY`).
+          FORMAT_CROSSING: "",
         },
         // PRE-9 B.6 (D-441, RM-251, ARB-06) : dépose d'un Point d'arrêt refusée sans mutation (position
         // interdite, occupée, ou consécutive à un autre Point). Formulation à valider.
@@ -1660,7 +1748,9 @@ export const fr = {
         session: "Début et fin de séance",
         names: "Nom des exercices",
         phases: "Nom des phases",
-        objective: "Objectifs de durée et de répétition",
+        // D-663 (07/12/2026). [« Objectifs de durée et de répétition » — remplacé.]
+        objective: "Objectifs : durée, répétitions, distance",
+        distanceApproach: "Approche de l’objectif de distance",
         pauses: "Pauses, récupérations et points d’arrêt",
         sides: "Changements de côté",
         // D-530 / RM-269 (Hermann, 18/11/2026) : libellé de Hermann.
@@ -1719,6 +1809,11 @@ export const fr = {
         sectionTitle: "Langue et unités",
         label: "Langue",
         hint: "Ouvre les réglages de l’application pour changer de langue",
+        // Lot 1 Distance / GPS (D-657, Figma `1992:684`, `13883:1431`).
+        distanceUnits: "Unités de distance",
+        distanceSystems: { METRIC: "Métrique", IMPERIAL: "Impérial" },
+        // D-663 (Figma `13883:1440`) : sous-titre de l'annonce d'approche, selon les unités du Profil.
+        approachThresholds: { METRIC: "100, 50 et 10 m restants", IMPERIAL: "100, 50 et 10 yd restants" },
       },
       /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
       languageNames: { fr: "Français", en: "English" },

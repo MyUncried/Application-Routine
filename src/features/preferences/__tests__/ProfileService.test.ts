@@ -29,7 +29,33 @@ class FakeProfileRepository implements ProfileRepository {
     this.profile = { ...this.profile, guidanceEvents: { ...this.profile.guidanceEvents, [event]: setting } };
     return this.profile;
   });
+  updateDistanceUnitSystem = jest.fn(async (system: Parameters<ProfileRepository["updateDistanceUnitSystem"]>[0]) => {
+    this.profile = { ...this.profile, distanceUnitSystem: system };
+    return this.profile;
+  });
 }
+
+describe("ProfileService — Unités de distance (lot 1 Distance / GPS, D-657, réponse 7 de Hermann)", () => {
+  it("Profil non initialisé : unités lues une fois dans le système de mesure d'iOS, puis gardées", async () => {
+    const repository = new FakeProfileRepository();
+    const device = jest.fn(() => "IMPERIAL" as const);
+    const service = new ProfileService(repository, device);
+    expect((await service.getProfile()).distanceUnitSystem).toBe("IMPERIAL");
+    expect((await service.getProfile()).distanceUnitSystem).toBe("IMPERIAL");
+    expect(device).toHaveBeenCalledTimes(1);
+    expect(repository.updateDistanceUnitSystem).toHaveBeenCalledTimes(1);
+  });
+
+  it("choix de l'utilisateur gardé : le système d'iOS n'est plus relu ; sans lecteur, rien n'est initialisé", async () => {
+    const repository = new FakeProfileRepository();
+    const service = new ProfileService(repository, () => "IMPERIAL");
+    await service.setDistanceUnitSystem("METRIC");
+    expect((await service.getProfile()).distanceUnitSystem).toBe("METRIC");
+    const bare = new FakeProfileRepository();
+    expect((await new ProfileService(bare).getProfile()).distanceUnitSystem).toBeNull();
+    expect(bare.updateDistanceUnitSystem).not.toHaveBeenCalled();
+  });
+});
 
 describe("ProfileService.setGuidanceEvent (guidage sonore, RM-087)", () => {
   it("enregistre le son et la vibration d'un seul événement", async () => {

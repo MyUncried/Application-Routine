@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
+import { distanceInputText, formatDistance, parseDistanceInput, type DistanceUnit } from "@/domain/activities/distance";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import {
@@ -13,13 +14,17 @@ import {
   type ModelMovement,
   type MovementValues,
 } from "@/domain/sessions/formatModels";
+import { useAttachedKeyboardBar } from "@/features/activities/KeyboardAccessoryBar";
 import { cellDurationSeconds, composeCellEntry, formatMmss, mmssDigitsOf, type CellEntryKind, type CellEntryState } from "@/features/activities/cellEntry";
 import { strings } from "@/shared/i18n";
 import { formatDecimal } from "@/shared/i18n/format";
 import { FieldFocusFrame, fieldFocusTransform, useFieldFocusScale } from "@/shared/ui/fieldFocus";
+import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { valueFieldColors, valueFieldStyles } from "@/shared/ui/valueField";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-9 — tableaux des récapitulatifs des modèles de la fenêtre Formats (mise à jour consolidée des écrans Formats
@@ -65,6 +70,36 @@ const LOAD_EMPTY = "#999EA8";
  * (`SERIES_ROW_PADDING = 6`, `SERIES_LINE_GAP = 4`, `SERIES_SUBTITLE_HEIGHT = 16`, charge dans un cadre de 24) ; colonne Unité
  * (tableau des séries) et colonne Charge (tableaux à une ligne par mouvement).]
  */
+/**
+ * Hermann, 03/12/2026 (affichage) : « La hauteur de la première ligne doit respecter les dimensions de Figma » — format déplié en place
+ * dans la Composition : bande d'en-tête de 32 (Figma `13638:24367`), libellés recentrés. Ailleurs : 28 (inchangé).
+ */
+export const TableHeaderHeightContext = createContext<number>(28);
+
+/** Tableau rendu dans le cadre à liseré du format déplié en place (Hermann, 03/12/2026) : pas de marge haute avant le premier bloc. */
+// Valeur : couleur de fond du tableau (variante claire du format), `null` hors format déplié en place.
+export const InlineTableContext = createContext<string | null>(null);
+
+/**
+ * Cadre à liseré du tableau des mouvements du format déplié en place (Hermann, 03/12/2026 ; Figma `13638:24367`, `13638:24368`) :
+ * retrait de 6 depuis le bord intérieur de la carte, liseré 1, rayon 12, bande d'en-tête de 32. Partagé avec les tableaux des séries
+ * de l'exercice déplié de la Composition (Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des
+ * composants vraiment différents. »).
+ */
+// Hermann, 03/12/2026 : bords du tableau « à mi-distance entre le bord du cadre et le texte / la photo du contenu » (contenu à 12
+// du bord de la carte) [10 auparavant].
+export const INLINE_TABLE_INSET = 6;
+/** Bande d'en-tête du tableau dans le format déplié en place (Figma `13638:24367`, 32). */
+export const INLINE_TABLE_HEADER_HEIGHT = 32;
+export const INLINE_TABLE_FRAME = { borderWidth: 1, borderColor: "#E0E3E8", borderRadius: 12, overflow: "hidden", backgroundColor: "#FFFFFF" } as const;
+
+/** Hauteur de la bande d'en-tête courante et position haute de ses libellés (centrés comme à 28). */
+export function useTableHeader(): { readonly height: number; readonly textTop: number; readonly delta: number } {
+  const height = useContext(TableHeaderHeightContext);
+  const delta = (height - TABLE_LAYOUT.headerHeight) / 2;
+  return { height, textTop: TABLE_LAYOUT.headerTextTop + delta, delta };
+}
+
 export const TABLE_LAYOUT = {
   columnWidth: 44,
   columnGap: 12,
@@ -84,6 +119,7 @@ export const TABLE_LAYOUT = {
 } as const;
 /** Séparateur en haut de chaque ligne de mouvement (A §4.2, B §4.2). */
 const ROW_SEPARATOR = "#DEE3E5";
+export const TABLE_ROW_SEPARATOR = ROW_SEPARATOR;
 /** Ligne cochée en Max : Objectif et Par tour en #BFC2CC (B §4.4). */
 const TABLE_DISABLED = "#BFC2CC";
 /**
@@ -100,7 +136,7 @@ const SERIES_VISIBLE_COLUMNS = 3;
  * Remarque B du 06/11/2026 (Hermann : « déplacement dynamique du tableau : déplacer le tableau lentement ») : décalage
  * automatique des colonnes animé, 450 ms (instantané si « Réduire les animations »).
  */
-const COLUMN_SHIFT_MS = 450;
+const COLUMN_SHIFT_MS = MOTION_MOVE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 450 — remplacé.]
 
 const t = () => strings.screens.formatModel;
 
@@ -164,12 +200,29 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
  * Ordre de Suivant (MAJ 04/11 §6 quater bis) : Progression et For time, objectif S1 → Sn (ou Tour 1 → n), puis
  * charges, puis ligne suivante ; AMRAP, Objectif → Par tour → Charge ; EMOM, Objectif → Charge → + / série ; Death
  * by, Départ → Incrément. Les cases grisées sont sautées.
+ *
+ * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : […] Clavier ») : comme l'exercice libre
+ * (D-633 (2)), Précédent / Suivant parcourent toute une colonne (toutes les lignes du tableau), puis la colonne suivante ; chaque bloc
+ * (Buy-in, En boucle, Buy-out) est parcouru en entier avant le suivant. Colonnes des tableaux à une ligne par mouvement : Séries,
+ * Objectif (Départ), Pause (Incrément, Par tour), puis Charge ; tableaux des séries : pour chaque série, les objectifs, puis les charges.
+ * [Ordre ligne par ligne (chaque ligne en entier, puis la suivante) — remplacé.]
  */
 export function tableCellOrder(model: FormatModelKey, movements: readonly ModelMovement[], answers: ModelAnswers): string[] {
-  const order: string[] = [];
+  const cells: { readonly key: string; readonly group: number; readonly column: number; readonly row: number }[] = [];
+  /** Bloc d'une ligne, dans l'ordre d'affichage (AMRAP : Buy-in, En boucle ; For time : Buy-in, En boucle, Buy-out). */
+  const groupOf = (item: ModelMovement): number => {
+    if (model === "AMRAP") return item.buyIn === true ? 0 : 1;
+    if (model === "FOR_TIME") {
+      const role = movementRole(item);
+      return role === "BUY_IN" ? 0 : role === "BUY_OUT" ? 2 : 1;
+    }
+    return 0;
+  };
   // Complément du 5 novembre 2026 (Hermann), §16 : seules les charges appliquées au mouvement (« (+ kg) ») sont des cases à parcourir —
   // tableau des séries (For time, Progression, EMOM, Superset).
-  const charged = (values: MovementValues) => answers.withLoad === true && values.loadOn === true;
+  // Hermann, 10/12/2026 (« Ces testé avec succès, tu peux déployer sur tous les formats ») : charge parcourue dès qu'elle est affichée
+  // sur la carte du mouvement (« Avec », `loadOn`), comme son rendu. [`withLoad` et `loadOn` — remplacé.]
+  const charged = (values: MovementValues) => values.loadOn === true;
   // Recette du 06/11/2026 (r-suivant, Hermann : « Le tableau des écrans de type Tabata, 30/30, Renforcement, Death by... » ; réponse C :
   // « ces 4 formats utilisent un tableau similaire. les "..." veut dire que s'il y a un autre format que j'ai oublié, il faut le corriger
   // aussi » ; t-coche-direct : « il faut que le bouton Suivant mette aussi le focus sur charge (Objectif > Pause > Charge > Ligne
@@ -179,24 +232,30 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
   // Pause > Charge conservé). [Case de charge toujours parcourue avec « Avec charge » — remplacé le 08/11/2026.]
   movements.forEach((item, row) => {
     const values = item.values;
+    const group = groupOf(item);
+    const push = (key: string, column: number) => cells.push({ key, group, column, row });
     switch (model) {
       case "AMRAP": {
         const tour = movementRole(item) === "TOUR";
         // Unité à choisir (`UNIT_CHOICE_AT_ADD`) : cases désactivées tant que l'unité n'est pas choisie — sautées.
         if (values.mode === undefined && UNIT_CHOICE_AT_ADD.has(model)) {
-          if (charged(values)) order.push(cellKey("load", row));
+          if (charged(values)) push(cellKey("load", row), 0.5);
           return;
         }
         if (values.max !== true) {
-          order.push(cellKey("obj", row));
-          if (answers.increasingVolume === true && tour) order.push(cellKey("inc", row));
+          push(cellKey("obj", row), 0);
+          if (answers.increasingVolume === true && tour) push(cellKey("inc", row), 1);
         }
-        if (charged(values)) order.push(cellKey("load", row));
+        // Charge juste après l'objectif (« objectif > charge > … », 10/12/2026).
+        if (charged(values)) push(cellKey("load", row), 0.5);
         return;
       }
       case "DEATH_BY":
-        if (movements.length > 1) order.push(cellKey("start", row), cellKey("sinc", row));
-        if (movements.length > 1 && charged(values)) order.push(cellKey("load", row));
+        if (movements.length > 1) {
+          push(cellKey("start", row), 0);
+          push(cellKey("sinc", row), 1);
+        }
+        if (movements.length > 1 && charged(values)) push(cellKey("load", row), 0.5);
         return;
       case "TABATA":
       case "INTERVALS_30_30":
@@ -206,10 +265,13 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         // Formats à tableau, écran unique (15/11/2026) : tableau dès un mouvement. [À partir de deux mouvements — remplacé.]
         // Renforcement (recette du 26/11/2026 après-midi) : la colonne « Séries » vient en premier.
         // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
-        if (model === "STRENGTH" || model === "UNTIL_FAILURE") order.push(cellKey("ser", row));
-        if (model !== "UNTIL_FAILURE") order.push(cellKey("obj", row));
-        order.push(cellKey("pause", row));
-        if (charged(values)) order.push(cellKey("load", row));
+        if (model === "STRENGTH" || model === "UNTIL_FAILURE") push(cellKey("ser", row), 0);
+        if (model !== "UNTIL_FAILURE") push(cellKey("obj", row), 1);
+        // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « objectif > charge > pause ») : charge entre l'objectif et la pause.
+        // Recette iPhone du 10/12/2026 (Hermann : « objectif -> charge : il faut que ce soit le champ sur la carte mouvement, pas sur la
+        // ligne Charge sous la carte ») : la charge affichée sous l'intervalle dès que le mouvement est chargé (« Avec »), comme son rendu.
+        if (charged(values)) push(cellKey("load", row), 1.5);
+        push(cellKey("pause", row), 2);
         return;
       case "EMOM":
       case "SUPERSET":
@@ -220,15 +282,41 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
           // Règles de Hermann du 14/11/2026 (For time, FT-4) : buy-in et buy-out, leurs propres séries. [Une case — remplacé.]
           model === "FOR_TIME" ? forTimeSeriesCount(answers, item) : model === "SUPERSET" ? (answers.roundCount ?? 1) : (answers.seriesCount ?? 1);
         // For time sans questionnaire (15/11/2026) : cases désactivées tant que l'unité n'est pas choisie — sautées.
-        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) order.push(cellKey("obj", row, column));
-        if (charged(values)) for (let column = 0; column < count; column += 1) order.push(cellKey("load", row, column));
+        // Hermann, 11/12/2026 (For time, séries Identiques) : seule la colonne « Tour 1 » est active — les autres, grisées, sont sautées.
+        const span = model === "FOR_TIME" && values.seriesKind === "UNIFORM" ? Math.min(1, count) : count;
+        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < span; column += 1) push(cellKey("obj", row, column), 2 * column);
+        if (charged(values)) for (let column = 0; column < span; column += 1) push(cellKey("load", row, column), 2 * column + 1);
+        // D-681 (Hermann, 11/12/2026) : For time, Pause entre les séries Avec — pause de chaque tour après sa charge, sauf la dernière colonne.
+        if (model === "FOR_TIME" && values.pauseOn === true && values.mode !== undefined)
+          for (let column = 0; column < Math.min(span, count - 1); column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
         return;
       }
       default:
         return;
     }
   });
-  return order;
+  // Tri stable : bloc, ligne, puis colonne. Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge >
+  // pause > pause entre les côtés > cadence »), étendue à tous les formats le même jour (« tu peux déployer sur tous les formats ») :
+  // mouvement par mouvement ; tableaux des séries : pour chaque série, l'objectif puis sa charge. [Colonne par colonne (D-673) — remplacé.]
+  return [...cells]
+    .sort((a, b) => a.group - b.group || a.row - b.row || a.column - b.column)
+    .map((cell) => cell.key);
+}
+
+/**
+ * Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence (si
+ * ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : ordre du clavier du format déplié, mouvement `row` déployé — les
+ * champs de sa feuille (Pause entre les côtés, Cadence) s'insèrent après les cases de sa ligne. Recette du 10/12/2026 (« il faut que ce soit
+ * le champ sur la carte mouvement, pas sur la ligne Charge sous la carte ») : la charge parcourue est celle de la carte ; tous les formats
+ * (même jour). [Charge de la feuille après l'objectif — remplacé.]
+ */
+export function withSheetFields(cells: readonly string[], row: number, rest: readonly string[]): string[] {
+  // Après la dernière case de la ligne du mouvement (sa pause, sinon sa dernière case) ; aucune case : à la fin.
+  let last = -1;
+  cells.forEach((key, at) => {
+    if (parseCellKey(key)?.row === row) last = at;
+  });
+  return last < 0 ? [...cells, ...rest] : [...cells.slice(0, last + 1), ...rest, ...cells.slice(last + 1)];
 }
 
 /**
@@ -309,8 +397,14 @@ export function TableCell({
   pending = false,
   fit = false,
   alignRight = false,
+  distanceUnit,
   testID,
 }: {
+  /**
+   * Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : case de distance — valeur en micromètres, saisie au pavé décimal
+   * dans cette unité (`parseDistanceInput`), mêmes règles que les cases de distance de l'exercice libre.
+   */
+  readonly distanceUnit?: DistanceUnit;
   /**
    * Recette iPhone du 26/11/2026 (après-midi, Hermann : « La dernière colonne du tableau est alignée à droite ») : texte calé à droite
    * de la case (dernière colonne des tableaux Tabata, 30/30, HIIT, Renforcement, Death by).
@@ -374,6 +468,7 @@ export function TableCell({
 }) {
   const [focused, setFocused] = useState(false);
   const [entry, setEntry] = useState<CellEntryState>({ text: "", fresh: true });
+  const formatTint = useContext(InlineFormatTintContext);
   const measureRef = useRef(onMeasure);
   useEffect(() => {
     measureRef.current = onMeasure;
@@ -403,6 +498,8 @@ export function TableCell({
   const inTable = fixed || fit;
   const fieldStyle = [
     valueFieldStyles.field,
+    // D-646 (ex-D-629, 03/12/2026) : champ de valeur hors tableau du format déplié en place, sur la couleur claire du format.
+    !inTable && formatTint !== null ? { backgroundColor: formatTint.light } : null,
     inTable ? (load ? styles.tableCharge : styles.tableField) : load ? styles.fieldLoad : null,
     disabled ? (inTable ? styles.tableDisabled : valueFieldStyles.disabled) : null,
     !disabled && pending ? valueFieldStyles.toVerify : null,
@@ -422,16 +519,30 @@ export function TableCell({
   const reduceMotion = useReduceMotion();
   const inFocus = !disabled && (active || focused);
   const focusScale = useFieldFocusScale(inFocus, reduceMotion);
+  // Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+  // barre RATTACHÉE au clavier natif (`InputAccessoryView` de la case, montée juste après son `TextInput`), si l'hôte la fournit
+  // (`KeyboardAccessoryContext` : Formats, durée en place de la Composition). iOS la monte et la descend avec le clavier. [Barre posée
+  // au niveau de l'écran et remontée en JS (mécanisme RC-1), qui suivait le clavier avec retard — remplacée.]
+  const bar = useAttachedKeyboardBar(Boolean(active) || focused);
   const focusFrame = inFocus ? (
     <FieldFocusFrame radius={StyleSheet.flatten<TextStyle>(fieldStyle).borderRadius as number | undefined} testID={testID} />
   ) : null;
   const input = (
     <TextInput
       ref={inputRef}
+      inputAccessoryViewID={bar.id}
       value={shown}
       onFocus={() => {
         setFocused(true);
-        setEntry({ text: entryOf(kind, value === null ? null : Math.abs(value)), fresh: true });
+        setEntry({
+          text:
+            distanceUnit !== undefined
+              ? value === null
+                ? ""
+                : distanceInputText(Math.abs(value), distanceUnit)
+              : entryOf(kind, value === null ? null : Math.abs(value)),
+          fresh: true,
+        });
         onFocus?.();
       }}
       onBlur={() => {
@@ -441,7 +552,8 @@ export function TableCell({
       onChangeText={(next) => {
         const state = composeCellEntry(kind, entry, shown, next);
         setEntry(state);
-        const magnitude = valueOf(kind, state.text, durationMin);
+        const parsed = distanceUnit !== undefined ? parseDistanceInput(state.text, distanceUnit) : null;
+        const magnitude = parsed !== null ? (parsed.ok ? parsed.micrometres : null) : valueOf(kind, state.text, durationMin);
         onChange(magnitude === null ? null : effectiveSign * magnitude);
       }}
       editable={!disabled}
@@ -453,7 +565,9 @@ export function TableCell({
       contextMenuHidden
       placeholder={placeholder ?? t().dash}
       // Tableau : cellule vide « — » en rouge (A §4.5, B §4.5).
-      placeholderTextColor={load ? LOAD_EMPTY : missing && fixed ? colors.danger : missing || badge ? valueFieldColors.editable : valueFieldColors.disabled}
+      // Hermann, 11/12/2026 (général) : charge activée, « (—) » du tableau en bleu (valeur modifiable), grisé seulement si la case l'est.
+      // [« (—) » toujours gris — remplacé.] Pause (sans texte d'attente propre) : inchangée.
+      placeholderTextColor={load ? (placeholder !== undefined && !disabled ? valueFieldColors.editable : LOAD_EMPTY) : missing && fixed ? colors.danger : missing || badge ? valueFieldColors.editable : valueFieldColors.disabled}
       accessibilityLabel={label}
       style={fixed ? [...fieldStyle, { width }] : [...fieldStyle, styles.cellOverlay]}
       testID={testID}
@@ -478,6 +592,7 @@ export function TableCell({
         ) : null}
         <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
           {input}
+          {bar.accessory}
           {focusFrame}
         </Animated.View>
       </View>
@@ -492,6 +607,7 @@ export function TableCell({
         {sizerText}
       </Text>
       {input}
+      {bar.accessory}
       {focusFrame}
     </Animated.View>
   );
@@ -516,9 +632,10 @@ function unitWordOf(mode: ExecutionMode | undefined, undecided = false): string 
  * « Par tour ») déborde également des deux côtés.
  */
 function HeadCell({ label }: { readonly label: string }) {
+  const head = useTableHeader();
   return (
     <View style={styles.column}>
-      <Text style={[styles.headText, styles.headCentered]} numberOfLines={1}>
+      <Text style={[styles.headText, styles.headCentered, { top: head.textTop }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -617,9 +734,9 @@ function ValueSlot({ charged, cell, charge = null, testID }: { readonly charged:
         {cell}
       </View>
       {charge !== null ? (
-        <View style={styles.chargeAt} pointerEvents="box-none" testID={testID === undefined ? undefined : `${testID}-charge`}>
+        <FadeView style={styles.chargeAt} pointerEvents="box-none" testID={testID === undefined ? undefined : `${testID}-charge`}>
           {charge}
-        </View>
+        </FadeView>
       ) : null}
     </View>
   );
@@ -641,6 +758,7 @@ export function ChargeValue({
   binding,
   label,
   tappable = false,
+  disabled = false,
   testID,
 }: {
   /**
@@ -648,6 +766,8 @@ export function ChargeValue({
    * elle est active ») : la charge active se touche comme une case. Sous une cellule : atteinte par Précédent / Suivant seulement.
    */
   readonly tappable?: boolean;
+  /** Hermann, 11/12/2026 (For time, séries Identiques) : charge héritée de « Tour 1 », grisée. */
+  readonly disabled?: boolean;
   readonly value: number | null;
   readonly onChange: (value: number | null) => void;
   readonly binding: ReturnType<CellBinding>;
@@ -670,6 +790,7 @@ export function ChargeValue({
       load
       // Recette du 05/11/2026 (e-fortime-charge) : la charge s'atteint par Précédent / Suivant.
       barOnly={!tappable}
+      disabled={disabled}
       onChange={onChange}
       {...binding}
       label={label}
@@ -680,10 +801,11 @@ export function ChargeValue({
 
 /** En-tête d'un tableau à une ligne par mouvement : « Mouvement » à x = 16, titres centrés sur leurs colonnes. */
 function MovementTableHeader({ heads }: { readonly heads: readonly string[] }) {
+  const head = useTableHeader();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { height: head.height }]}>
       <View style={styles.nameArea}>
-        <Text style={[styles.headText, styles.headName]} numberOfLines={1}>
+        <Text style={[styles.headText, styles.headName, { top: head.textTop }]} numberOfLines={1}>
           {t().table.movement}
         </Text>
       </View>
@@ -712,10 +834,18 @@ export function signedText(value: number, mode: ExecutionMode | undefined): stri
   return `${value < 0 ? "−" : "+"} ${mode === "DURATION" ? formatPrimeDuration(Math.abs(value)) : Math.abs(value)}`;
 }
 
-/** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4). */
-export function valueText(value: number, mode: ExecutionMode | undefined): string {
+/** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4) ; distance avec son unité (« 400 m », 10/12/2026). */
+export function valueText(value: number, mode: ExecutionMode | undefined, distanceUnit?: DistanceUnit): string {
+  if (mode === "DISTANCE") return formatDistance(value, distanceUnit ?? "m");
   return mode === "DURATION" ? formatPrimeDuration(value) : String(value);
 }
+
+/** Style racine d'un tableau de format : sans retrait bas dans le cadre du format déplié en place (recette du 12/12/2026). */
+function useInlineTableStyle() {
+  const inlineTable = useContext(InlineTableContext);
+  return inlineTable === null ? styles.table : [styles.table, styles.tableInline];
+}
+
 
 /**
  * AMRAP — tableau « paramètres en colonnes » (spécification de Hermann du 08/11/2026, B) : Mouvement | Objectif | (Par tour) | Max ;
@@ -737,10 +867,11 @@ export function AmrapTable({
   readonly onAddLoad?: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   const heads = [tt.objective, ...(increasing ? [tt.perRound] : []), tt.max];
   return (
-    <View style={styles.table} testID="format-amrap-table">
+    <View style={tableStyle} testID="format-amrap-table">
       <MovementTableHeader heads={heads} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -901,9 +1032,10 @@ export function DeathByTable({
   readonly onAddLoad?: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   return (
-    <View style={styles.table} testID="format-death-by-table">
+    <View style={tableStyle} testID="format-death-by-table">
       <MovementTableHeader heads={[tt.start, tt.increment]} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -969,7 +1101,7 @@ export function DeathByTable({
                   value={values.startIncrement ?? null}
                   format={(value) => signedText(value, mode)}
                   width={TABLE_LAYOUT.columnWidth}
-                  missing={values.startIncrement == null || values.startIncrement < 1}
+                  missing={values.startIncrement == null || values.startIncrement === 0}
                   onChange={(value) => onChange(index, { ...values, startIncrement: value })}
                   {...cell(cellKey("sinc", index))}
                   label={`${name}, ${tt.increment}`}
@@ -1014,10 +1146,11 @@ export function ObjectivePauseTable({
   readonly onAddLoad: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" ? "DURATION" : "REPETITIONS";
   return (
-    <View style={styles.table} testID="format-objective-pause-table">
+    <View style={tableStyle} testID="format-objective-pause-table">
       <MovementTableHeader heads={[tt.objective, tt.pause]} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -1156,6 +1289,8 @@ export function SeriesTable({
   readonly overflow?: readonly { readonly index: number; readonly column: number }[];
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
+  const tableHead = useTableHeader();
   const tt = t().table;
   const reduceMotion = useReduceMotion();
   const columns = Array.from({ length: count }, (_, index) => index);
@@ -1241,14 +1376,14 @@ export function SeriesTable({
     return { ...values, cells };
   };
   return (
-    <View style={[styles.table, styles.seriesTable]} testID={`${prefix}-table`}>
+    <View style={[tableStyle, styles.seriesTable]} testID={`${prefix}-table`}>
       <View style={styles.seriesNames} testID={`${prefix}-names`}>
         {/* Recette du 08/11/2026 après-midi (c-emom-recap, Hermann : « Le titre mouvement n'est pas correctement aligné ») : le titre,
             positionné en absolu, ignorait la marge gauche de 16 de son conteneur (x = 0 au lieu de 16) ; il est désormais dans une zone
             au retrait de 16, comme les noms. */}
-        <View style={styles.seriesNamesHeader} testID={`${prefix}-head-zone-outer`}>
+        <View style={[styles.seriesNamesHeader, { height: tableHead.height }]} testID={`${prefix}-head-zone-outer`}>
           <View style={styles.seriesHeadName} testID={`${prefix}-head-zone`}>
-            <Text style={[styles.headText, styles.headName]} numberOfLines={1} testID={`${prefix}-head-name`}>
+            <Text style={[styles.headText, styles.headName, { top: tableHead.textTop }]} numberOfLines={1} testID={`${prefix}-head-name`}>
               {title ?? tt.movement}
             </Text>
           </View>
@@ -1292,7 +1427,7 @@ export function SeriesTable({
         testID={`${prefix}-series`}
       >
         <View>
-          <View style={styles.seriesHeadLine} testID={`${prefix}-head`}>
+          <View style={[styles.seriesHeadLine, { height: tableHead.height }]} testID={`${prefix}-head`}>
             {columns.map((at) => (
               <HeadCell key={at} label={heading(at)} />
             ))}
@@ -1358,6 +1493,10 @@ export function SeriesTable({
 const styles = StyleSheet.create({
   // Cadre du tableau (370, fond et rayon portés par le cadre de l'écran) : pas de marge haute, marge basse 3,5 (A §4.2, B §4.2).
   table: { paddingBottom: TABLE_LAYOUT.bottomInset },
+  // Recette du 12/12/2026 (Hermann : « Tous les formats : la marge en bas de la dernière carte d'un mouvement est trop grande de quelques
+  // pixels ») : format déplié en place, cadre du tableau fermé au bas de la dernière ligne (Figma `13638:24364`, « Lignes du tableau »
+  // 314 → 434, dernier mouvement 374 → 434). [Retrait bas de 3,5 aussi dans le cadre — remplacé.]
+  tableInline: { paddingBottom: 0 },
   header: { flexDirection: "row", height: TABLE_LAYOUT.headerHeight, paddingHorizontal: TABLE_LAYOUT.sideInset },
   // En-tête : Inter Medium 12, #595E66, texte de 15 à y = 6,5 (A §4.3, B §4.3).
   headText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: SECTION },
@@ -1453,3 +1592,6 @@ const styles = StyleSheet.create({
   seriesValueLine: { flexDirection: "row", height: TABLE_LAYOUT.rowHeight, gap: TABLE_LAYOUT.columnGap, paddingLeft: TABLE_LAYOUT.nameGap, paddingRight: TABLE_LAYOUT.sideInset },
   seriesScroll: { flexGrow: 0, flexShrink: 0 },
 });
+
+/** En-tête des tableaux des formats (Inter Medium 12/15, #595E66), partagé avec les tableaux des séries de l'exercice déplié. */
+export const tableHeadTextStyle = styles.headText;

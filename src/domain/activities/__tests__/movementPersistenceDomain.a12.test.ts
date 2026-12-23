@@ -61,7 +61,7 @@ describe("PRE-7 A1.2 — forme résolue v4 des copies", () => {
     const json = serializeResolvedExecutionParameters(parameters);
     expect(JSON.parse(json).version).toBe(RESOLVED_EXECUTION_PARAMETERS_VERSION);
     // PRE-7 (D-446, R-2) : forme résolue et forme canonique confondues en v5.
-    expect(RESOLVED_EXECUTION_PARAMETERS_VERSION).toBe(5);
+    expect(RESOLVED_EXECUTION_PARAMETERS_VERSION).toBe(6);
     expect(json).toBe(serializeExecutionParameters(parameters));
     expect(readResolvedExecutionParameters(json)).toEqual(parameters);
     const variable = variableParameters({ mode: "REPETITIONS", rows: [[12, 10], ["FAILURE", 0]] });
@@ -72,11 +72,11 @@ describe("PRE-7 A1.2 — forme résolue v4 des copies", () => {
     const parameters = phased([{ id: 1, label: "Descente", durationSeconds: 6 }]);
     const catalog = serializeCatalogExecutionParameters(splitResolvedParameters(parameters).parameters);
     const resolved = serializeResolvedExecutionParameters(parameters);
-    const v2 = serializeExecutionParameters(variableParameters({ mode: "DURATION", rows: [[30, 10]] })).replace('"version":5', '"version":2');
-    const v3 = resolved.replace('"version":5', '"version":3');
-    const v4 = resolved.replace('"version":5', '"version":4');
-    expect([v2, v3, v4].every((json) => !json.includes('"version":5'))).toBe(true);
-    for (const json of [v2, v3, v4, catalog, '{"version":5}', '{"version":9}', null, "{"]) {
+    const v2 = serializeExecutionParameters(variableParameters({ mode: "DURATION", rows: [[30, 10]] })).replace('"version":6', '"version":2');
+    const v3 = resolved.replace('"version":6', '"version":3');
+    const v4 = resolved.replace('"version":6', '"version":4');
+    expect([v2, v3, v4].every((json) => !json.includes('"version":6'))).toBe(true);
+    for (const json of [v2, v3, v4, catalog, '{"version":6}', '{"version":9}', null, "{"]) {
       expect(() => readResolvedExecutionParameters(json)).toThrow(ExecutionParametersDataError);
     }
     // PRE-7 (Q2) : le lecteur du domaine (Instantané, preuves historiques) ne lit plus la v4.
