@@ -59,6 +59,22 @@ Sur l'Exercice libre, le choix du mode et la ligne « Autre résultat mesuré »
 | Progression, À l'échec | Séries · Pause entre les séries | Charge · Par côté | Pause entre les côtés · Cadence |
 | For time | existant : Charge · Par côté ; Pause · Cadence | | |
 
+**Formats — Lot 1 : socle de composants partagés (Hermann, 23/12/2026)** (classe A pour le tiroir des mouvements, D pour l'extraction). Demandes : « Extraire de l'exercice libre un socle de composants partagés, puis l'appliquer au tiroir des paramètres d'un mouvement dans un format » ; « L'exercice libre devient lui aussi consommateur de ce socle, sans différence visible » ; « mouvement dans un For time ou un AMRAP : même présentation que l'exercice libre, seuls les paramètres autorisés » (Figma `15170:27366`).
+- Socle `src/features/activities/MovementDrawerKit.tsx` :
+  - cadre de réglage (pleine largeur ou demi-largeur), ligne pleine largeur, colonnes, titre, cadre blanc, lien à icône ;
+  - valeurs de mise en page centralisées (`MOVEMENT_DRAWER_LAYOUT`).
+- Les contrôles réutilisés restent ceux du code : segmentés partagés, stepper − / +, champs au clavier, menus natifs.
+- Mouvement d'un For time ou d'un AMRAP déplié dans la Composition :
+  - Mode dans le cadre de l'exercice libre ;
+  - For time : ligne Tours (Type de série) ; Buy-in / Buy-out : ligne Nombre de séries / tours ;
+  - For time avec plusieurs tours : Charge (Avec / Sans) | Pause entre les séries (Sans / Avec) en deux cadres, sinon ligne Charge ;
+  - carte « Exécution des deux côtés ? » ;
+  - Bip de cadence ;
+  - Phases du mouvement.
+- Mêmes paramètres et mêmes conditions qu'avant ; valeurs par tour toujours sur la carte du mouvement.
+- [« Autres paramètres » repliable (D-673 (2), D-677, D-679 (2)) — remplacé pour ces mouvements.]
+- Autres formats et départs rapides : inchangés, ils seront traités dans les lots suivants.
+
 - **Résultat mesuré** (Durée) : sélecteur « Aucune | Nombre de répétitions | Distance parcourue » et bouton GPS ; sur Tabata, 30/30 et HIIT il porte l'objectif de répétitions facultatif et le résultat saisi après l'exécution.
 - **Superset, tours variables** : le lien « + Personnaliser chaque tour » ouvre un tableau Tour | Objectif | Charge | Pause (valeurs par tour, « Égaliser » dans les cadres) ; « Regrouper les tours » revient aux valeurs identiques.
 - **Pause entre les côtés** (oubli signalé par Hermann le 21/12/2026 : « On a oublié le champ « pause entre les côtés » ») : le champ existant est repris dans le tiroir du mouvement, avec sa condition d'affichage actuelle (mouvement de chaque côté ; absent au For time et à l'EMOM en Répétitions, valeur conservée). Il est porté par la carte « Exécution des deux côtés ? » : construite comme « Mouvements exécutés » (titre, puis bande dont le cadre central fait 76 de haut comme un cadre Charge), avec un contrôle segmenté Non | Oui à côté du titre ; le reste ne s'affiche que si Oui est sélectionné. Avec Oui : modes Par côté | Alterné (l'option sélectionnée devient la carte centrale, l'autre une tuile à gauche, pictogramme seul) ; avec Par côté sélectionné, le cadre « Pause entre les côtés » (stepper, 0 à 300 s [0 à 5 400 s, limite retirée le 23/12/2026 — remplacé], 10 s par défaut, initialisée depuis le Profil) apparaît à droite ; avec Alterné, il n'y a pas de pause entre les côtés : les deux options (Par côté à gauche, Alterné sélectionné à droite) se partagent alors toute la largeur de la bande, à parts égales. [Exercice libre : Alterné reste à gauche ; une série : pause en ligne — remplacé le 23/12/2026, voir §4, point 9.] Au For time, où la pause entre les côtés est absente, la carte est dessinée avec Alterné sélectionné (deux options à parts égales, sans cadre de pause). Dessinée en position Oui ; les états Non et Alterné (hors For time) se déduisent de cette règle.
