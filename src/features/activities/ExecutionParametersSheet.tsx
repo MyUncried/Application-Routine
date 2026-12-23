@@ -807,7 +807,12 @@ const SERIES_ROW_TEST_ID = "execution-sheet-table-row";
  */
 type SeriesSwitch = "open" | "closing" | "closed" | null;
 /** 08/12/2026 : tableau unique de l'exercice libre déplié — ligne des séries identiques (`null` en Variables) et étape de bascule. */
-type SeriesTablePersistence = { readonly uniformRow: ReactNode | null; readonly switching: SeriesSwitch };
+type SeriesTablePersistence = {
+  readonly uniformRow: ReactNode | null;
+  readonly switching: SeriesSwitch;
+  /** Hermann, 23/12/2026 (exercice libre) : « Positionne correctement le tableau des séries là je vois deux cadres » — sans cadre propre. */
+  readonly bare?: boolean;
+};
 /** PRE-5 story 2.2 (AD-28), D-434 : cellule clavier de 24 (Cible, Pause, Charge), cible tactile de 36. */
 const KEYBOARD_CELL_HIT_SLOP = { top: (TABLE_ROW_HEIGHT - TABLE_CELL_HEIGHT) / 2, bottom: (TABLE_ROW_HEIGHT - TABLE_CELL_HEIGHT) / 2 };
 /** PRE-5 story 2.2 : champ de la charge commune. */
@@ -4261,7 +4266,8 @@ export function ExecutionParametersSheet({
         selected={phaseCountOpen}
         testID="execution-sheet-row-phases"
       >
-        {phasesControl}
+        {/* Hermann, 23/12/2026 : cadres intérieurs à 6 du bord, symétriques (« oui, et ce doit être symétrique à gauche »). */}
+        {freeDrawer ? <View style={styles.freeInnerRight}>{phasesControl}</View> : phasesControl}
       </Row>
       {/* Contre-recette iPhone du 30/10 (Hermann : « il ne faut pas de trait de
           séparation entre la ligne de paramètres et son tableau ») : le tableau
@@ -4289,6 +4295,7 @@ export function ExecutionParametersSheet({
           structureLocked={structureLocked}
           // Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : « Phase » / « Phase n » dans l'exercice libre déplié.
           labelled={advancedInline}
+          removable={!freeDrawer}
           // Recette iPhone du 26/11/2026 (soir), ligne d607-phases, Hermann : « Remettre les symboles de croix inactifs à chaque ligne,
           // ils ont été remplacés par des symboles paramétrage » — croix indisponible (structure fixée, D-608) à chaque ligne.
           // [Interrupteur du son de chaque phase à la place de la croix (D-608, D-573 point 6, `onToggleSound` →
@@ -4569,9 +4576,10 @@ export function ExecutionParametersSheet({
   );
   // Règle 4 : « Pause entre les côtés » alignée à gauche sur le cadre de droite (colonne de 171), à 10 du bord droit de la carte.
   const freeColumnWidth = freeDrawerWidth > 0 ? (freeDrawerWidth - FREE_DRAWER_GAP) / 2 : 0;
-  const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - 10 : undefined;
+  // Hermann, 23/12/2026 : bord droit à 6 du bord du cadre, comme le Mode. [À 10 — remplacé.]
+  const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - FREE_MODE_INSET : undefined;
   // Bande des deux côtés : largeur du cadre moins liseré (2) et marges (9 + 9) ; écart de 6 entre les cadres.
-  const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 - 18 : 0;
+  const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 * FREE_MODE_INSET : 0;
   const freeSideSlotWidth = (order: SideOrder): number | undefined => {
     if (freeSidesBandWidth <= 0 || freeSideRecoveryWidth === undefined) return undefined;
     if (sideOrder === "BY_SERIES") return (freeSidesBandWidth - 6) / 2;
@@ -4635,7 +4643,7 @@ export function ExecutionParametersSheet({
           {showVariableTable ? (
             <>
               <FreeBlock style={styles.freeTableFrame} testID="execution-sheet-free-table">
-                {seriesTable({ uniformRow: null, switching: seriesSwitch })}
+                {seriesTable({ uniformRow: null, switching: seriesSwitch, bare: true })}
               </FreeBlock>
               <View style={styles.freeLinks}>
                 <Pressable
@@ -4649,7 +4657,9 @@ export function ExecutionParametersSheet({
                   <Text style={[styles.freeLinkText, draft.inheritedSeriesCount ? { color: colors.disabled } : null]}>{t.addSeries}</Text>
                 </Pressable>
                 {/* Même commande que l'option « Identiques » du Type de série (`chooseSeriesType`), présentée en lien. */}
-                <Pressable onPress={() => chooseSeriesType("UNIFORM")} accessibilityRole="button" hitSlop={8} testID="execution-sheet-group-series">
+                {/* Hermann, 23/12/2026 : « Ajoute le symbole de regroupement devant le texte "Regrouper les séries" » (Figma `15275:27623`). */}
+                <Pressable onPress={() => chooseSeriesType("UNIFORM")} accessibilityRole="button" hitSlop={8} style={styles.freeLinkWithIcon} testID="execution-sheet-group-series">
+                  <KodjoIcon name="group-series" testID="execution-sheet-group-series-icon" />
                   <Text style={styles.freeLinkText}>{t.freeDrawer.groupSeries}</Text>
                 </Pressable>
               </View>
@@ -6096,6 +6106,7 @@ function VariableTable({
         style={[
           ...(formatLook ? [styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null] : [tableStyles.block, styles.tableBlock]),
           unclipped ? null : styles.variableGroupClip,
+          persistent?.bare === true ? styles.freeTableBare : null,
         ]}
         testID={uniform ? "execution-sheet-uniform-table" : "execution-sheet-table"}
       >
@@ -7581,8 +7592,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   freeTableFrame: { overflow: "hidden" },
+  // Tableau des séries dans le cadre blanc du tiroir libre : un seul cadre (celui du tiroir). [Cadre du tableau dans le cadre — remplacé.]
+  freeTableBare: { borderWidth: 0, marginHorizontal: 0, marginVertical: 0, borderRadius: 0, backgroundColor: "transparent" },
   freeRowsFrame: { paddingHorizontal: FREE_INSET - 1 - spacing[12] < 0 ? 0 : FREE_INSET - 1 - spacing[12] },
   freeLinks: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: FREE_INSET },
+  freeLinkWithIcon: { flexDirection: "row", alignItems: "center", gap: 6 },
   freeLinkText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10.5, color: colors.primary },
   // Règle 4 : titre et contrôle sur la première ligne, contrôle à 5 du haut et du bas de la ligne.
   // Hermann, 23/12/2026 : « Harmonise la hauteur des cadres blancs du Mode d'exécution, de l'exécution des deux côtés, du bip de
@@ -7594,9 +7608,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     height: FREE_LINE_HEIGHT - 2,
     paddingLeft: FREE_INSET - 1,
-    paddingRight: 9,
+    // Hermann, 23/12/2026 : « Tous les cadres ne sont pas alignés à gauche ni à droite » — réponse : « oui [à 6 du bord, comme le
+    // Mode], et ce doit être symétrique à gauche ». [Marges de 10 (liseré compris) — remplacées.]
+    paddingRight: FREE_MODE_INSET - 1,
   },
-  freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 9, paddingRight: 9, paddingBottom: 7 },
+  freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: FREE_MODE_INSET - 1, paddingRight: FREE_MODE_INSET - 1, paddingBottom: 7 },
+  freeInnerRight: { marginRight: FREE_MODE_INSET - FREE_INSET },
   // Partie A.4 : option sélectionnée de 76 de haut (pictogramme et libellé), option non sélectionnée 44 × 44 (pictogramme seul).
   freeSideOrderSlotWide: { flex: 1 },
   // Une série : ligne de la pause sous l'en-tête, séparée par un trait ; stepper à 14 du bord droit, comme les autres.

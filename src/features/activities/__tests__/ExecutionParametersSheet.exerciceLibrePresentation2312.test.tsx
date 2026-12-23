@@ -278,7 +278,20 @@ describe("Exercice libre — séries variables (Figma 15271:27562)", () => {
     ordered(["execution-sheet-frame-execution", "execution-sheet-free-table", "execution-sheet-add-series", "execution-sheet-group-series", "execution-sheet-frame-sides", "execution-sheet-row-beep"]);
     expect(query("execution-sheet-free-series-row")).toBeNull();
     expect(query("execution-sheet-free-load-row")).toBeNull();
+    // Hermann, 23/12/2026 : symbole de regroupement devant « Regrouper les séries ».
+    expect(query("execution-sheet-group-series-icon")).not.toBeNull();
     fireEvent.press(get("execution-sheet-add-series"));
     expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d+$/u, hidden)).toHaveLength(3);
+  });
+});
+
+describe("Exercice libre — tableau des phases sans croix (Hermann, 23/12/2026)", () => {
+  it("« on ne peut pas ajouter ou retirer des phases dans un mouvement lors de la composition » : aucune croix", () => {
+    renderInline(
+      uniform({ series: { kind: "UNIFORM", count: 2, target: numberTarget(40), pauseSeconds: 45, loadKg: 0, workPhases: [{ id: 1, label: "Contraction", durationSeconds: 6 }, { id: 2, label: "Relâchement", durationSeconds: 5 }] } }),
+    );
+    fireEvent.press(get("execution-sheet-phase-count-toggle"));
+    expect(query("execution-sheet-phases-table")).not.toBeNull();
+    expect(screen.queryAllByTestId(/^execution-sheet-phase-row-\d+-remove$/u, hidden)).toHaveLength(0);
   });
 });
