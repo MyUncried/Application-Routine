@@ -684,7 +684,8 @@ const FREE_MODE_SEGMENTED_SIZE_VALUE = { height: 28, optionHeight: 28, padding: 
 // Hermann, 23/12/2026 : « Mets les cadres Non / Oui d'exécution des deux côtés à la même taille que celui de durée » — hauteur des
 // options du Mode (28). [35 × 20 — hauteur remplacée ; largeur conservée, celle de Durée ne tient pas à côté du titre.]
 const FREE_SIDES_SEGMENTED_SIZE = FREE_MODE_SEGMENTED_SIZE_VALUE;
-const FREE_SIDES_OPTION_WIDTH = 35;
+// Hermann, 23/12/2026 : « Augmente la largeur des cadres Oui et Non de "exécution des deux côtés" ». [35 — remplacé.]
+const FREE_SIDES_OPTION_WIDTH = 60;
 /** Pictogrammes des options (Figma `15613:28533`…`15613:28541`) : Par côté D D G G, Alterné D G D G (plein = droite). */
 const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
 const FREE_DOTS_BY_SERIES = [true, false, true, false] as const;
@@ -3206,9 +3207,13 @@ export function ExecutionParametersSheet({
       : frameless
         ? COMPACT_SEGMENTED_SIZE
         : { optionHeight: INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
-    const pair = 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
+    // Hermann, 23/12/2026 (exercice libre) : « Le cadre de l'option Autre résultat... doit être au minimum égal à celui de durée, et sinon
+    // il doit aller à gauche jusqu'à Répétition » — largeur de l'option Durée du Mode ; plus large, jusqu'au bord gauche de Répétitions
+    // (deux options et leur écart). [Largeurs des Séries dans le tiroir libre — remplacées.]
+    const optionWidth = freeDrawer ? freeModeOptionWidth : seriesOptionWidth;
+    const pair = freeDrawer ? 2 * freeModeOptionWidth + freeModeGap : 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
     const triggerWidth =
-      resultChoice === "NONE" ? seriesOptionWidth : resultChoice === "REPETITIONS" ? pair : pair - RESULT_GPS_GAP - size.optionHeight;
+      resultChoice === "NONE" ? optionWidth : resultChoice === "REPETITIONS" ? pair : pair - RESULT_GPS_GAP - size.optionHeight;
     return (
     <View style={[styles.resultMeasureControl, { paddingRight: size.padding }]}>
       <NativeResultMeasureMenu

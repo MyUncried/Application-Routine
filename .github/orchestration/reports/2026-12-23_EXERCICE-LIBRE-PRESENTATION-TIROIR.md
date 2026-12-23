@@ -233,3 +233,9 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Synchronisation : classe B, spec §4 (point 6). Cahier non modifié (présentation).
 - Tests : tsc sans erreur ; 14 suites (210 tests : steppers, Profil, Circuit, exercice libre) vertes.
 - Complément de Hermann : « tu peux augmenter encore l'effet grossissant » : agrandissement 1,2 -> 1,4 (`MOTION_PRESS_POP_SCALE`).
+
+## Largeurs : menu « Autre résultat mesuré » et bascule Non | Oui (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Le cadre de l'option Autre résultat... doit être au minimum égal à celui de durée, et sinon il doit aller à gauche jusqu'à Répétition » ; « Augmente la largeur des cadres Oui et Non de "exécution des deux côtés" ».
+- CHANGE (tiroir libre) : menu à la largeur de l'option Durée (aucun), ou jusqu'au bord gauche de Répétitions (Répétitions ; Distance avec le bouton GPS) ; bascule Non | Oui 35 → 60 de large. Classe B (spec §4, points 3 et 7). Cahier non modifié.
+- Tests : tsc sans erreur ; 3 suites (36 tests) vertes.
