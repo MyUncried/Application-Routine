@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MediaPreview, type MediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
@@ -182,6 +183,8 @@ export type OccurrenceCardProps = {
    * durée estimée de l'exercice (calcul existant de la Composition), à droite de la ligne 1. Absente : rien (rendu D-617 inchangé).
    */
   readonly duration?: string | null;
+  /** Hermann, 23/12/2026 : pastilles sous le nom (carte d'exercice libre, `freeExerciseCardChips`) à la place du texte de prescription. */
+  readonly summaryContent?: ReactNode;
 };
 
 /**
@@ -246,6 +249,7 @@ export function OccurrenceCard({
   roleTestID,
   recoveryTestID,
   duration = null,
+  summaryContent,
 }: OccurrenceCardProps) {
   const hidden = hideContentFromAccessibility ? HIDDEN_FROM_ACCESSIBILITY : null;
   const hasRecovery = typeof recoverySeconds === "number" && Number.isFinite(recoverySeconds) && recoverySeconds > 0;
@@ -297,9 +301,11 @@ export function OccurrenceCard({
         ) : null}
         <View style={[styles.line, styles.workLine]} testID="composition-exercise-work-row">
           <View style={styles.prescriptionGroup} testID="composition-exercise-prescription-group">
-            <Text style={[styles.prescription, summaryTone]} numberOfLines={1} testID="composition-exercise-summary">
-              {summary}
-            </Text>
+            {summaryContent ?? (
+              <Text style={[styles.prescription, summaryTone]} numberOfLines={1} testID="composition-exercise-summary">
+                {summary}
+              </Text>
+            )}
             {hasSideChange ? (
               <View style={styles.sideChange} testID={sideChangeTestID}>
                 <KodjoIcon name="card-side-change" testID="composition-exercise-side-change-icon" />

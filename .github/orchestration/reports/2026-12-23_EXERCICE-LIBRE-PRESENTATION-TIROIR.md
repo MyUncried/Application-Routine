@@ -288,3 +288,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Retour de Hermann (2e vidéo, après rechargement) : « C'est ce que je vois maintenant après un reload ». Planche d'images : au passage Durée → Répétitions, les cadres des deux côtés et du bip restent en place environ 330 ms, puis rattrapent ; le cadre des phases (dans `SheetMotionView`) suit le mouvement et passe sur le bip.
 - CHANGE (classe D) : cadres des deux côtés et du bip enveloppés dans `SheetMotionView appear={false}`, la même enveloppe que les phases (transition de place de la feuille qui suit le tiroir).
 - Tests : tsc sans erreur ; 4 suites (69 tests) vertes. Synchronisation réelle à vérifier sur iPhone.
+
+## Bouton « N phases », pastilles de la carte (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « C'est ok pour la synchronisation des mouvements. » ; « Mets le bouton "N phases" à la bonne largeur (cadre de Durée) » ; « Mets les pastilles sous le nom de l'exercice, il y a l'illustration dans Figma et c'est spécifié ».
+- CHANGE : largeur du bouton « N phases » = option du Mode (calcul déplacé avant le contrôle). Pastilles : `freeExerciseCardChips` (séries, objectif, charge), rendues par `FormatChips` (exporté de `FormatCard`, composant partagé) via la nouvelle prop `summaryContent` d'`OccurrenceCard`. Hors circuit et sans format seulement ; texte conservé quand les paramètres sont à compléter ou à vérifier. Spec §4 points 15 (B) et 16 (A).
+- Non traité : « Tous les cadres ne sont pas des lignes à gauche ni à droite ». La demande est ambiguë (cadres extérieurs déjà alignés sur la vidéo ; cadres intérieurs à 6, 13 ou 14 du bord selon le contrôle). Question posée à Hermann.
+- Tests : tsc sans erreur ; nouveau test `freeExerciseCardChips.2312` (3) ; 16 suites vertes (cartes, exercice libre, audit Figma).

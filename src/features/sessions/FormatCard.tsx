@@ -404,7 +404,7 @@ export function FormatCarrierSettingRow({
  * jamais de contact ni de chevauchement) ; le mode d'exécution, dernière pastille, n'est affiché que si la ligne entière tient dans la
  * largeur disponible (mesurée), sans tronquer ni passer à la ligne. Une copie invisible, hors du flux, donne sa largeur.
  */
-function FormatChips({ chips, executionChip, testID }: { readonly chips: readonly string[]; readonly executionChip: string | null; readonly testID: string }) {
+export function FormatChips({ chips, executionChip, testID }: { readonly chips: readonly string[]; readonly executionChip: string | null; readonly testID: string }) {
   const [available, setAvailable] = useState(0);
   const [ownWidth, setOwnWidth] = useState(0);
   const [executionWidth, setExecutionWidth] = useState(0);
