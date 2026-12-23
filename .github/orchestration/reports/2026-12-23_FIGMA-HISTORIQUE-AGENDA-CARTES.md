@@ -1,0 +1,46 @@
+# 2026-12-23 — FIGMA-HISTORIQUE-AGENDA-CARTES
+
+## Identifiant et objectif
+Dessiner dans Figma les listes de l'Historique et de l'Agenda (D-714), à partir de la proposition V2 fournie par Hermann.
+Demande du 23/12/2026 (verbatim) : « Prendre la V2, et ajouter comme pour la proposition initiale un trait de séparation permettant d'écrire si besoin la date réelle d'exécution pour l'historique . Je suis ouverts aux recommandations ».
+
+## Branche et commit de départ
+`claude/zealous-feynman-kv9ge9` @ `a8f26fe`.
+
+## Périmètre
+- Demandé : deux écrans Figma, Historique et Agenda.
+- Traité : deux écrans et leurs composants. Aucun écran existant modifié, aucun fichier applicatif modifié.
+
+## Modifications réalisées (Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP)
+- « P-Calendrier — Historique (proposition) » : `15714:28800`.
+- « P-Calendrier — Agenda (proposition) » : `15714:29221`.
+- Composants, planche `15714:28347` (section Hors écrans) : État de séance (six états D-599), Ligne de séance, Pied de carte, Carte de séance, Carte de parcours.
+
+## Constats
+- La V2 est proche de la carte du catalogue des séances (D-602) : vignette 64, trois lignes, icône ronde. La carte en reprend les réglages.
+- D-714 prévoit « mêmes cartes » et « aucun nouvel écran Figma » : la présente proposition fait évoluer cette présentation minimale.
+- Dans l'Historique, la date réelle est déjà l'en-tête du jour ; le pied y porte donc la date prévue (D-714, « prévue le »). La date réelle est au pied dans l'Agenda (« faite le »).
+
+## À clarifier (classe C, aucun document normatif modifié)
+1. Lecture du pied de l'Historique ci-dessus.
+2. Heure affichée dans l'Agenda pour une séance faite en avance : prévue (maquette) ; le code de `feat/historique-agenda-d714-20261223` affiche l'heure réelle.
+3. Historique du plus récent au plus ancien.
+4. Bouton flottant absent de l'Historique.
+5. « Hors planification » en toutes lettres au pied, à la place de l'astérisque (D-560).
+6. Cadre de gauche teinté et chevron absents (V2) : gestes « modifier le créneau » et « déplier » à replacer.
+7. Largeur des onglets selon leur texte ; points des jours à la couleur de l'état ; séance faite en avance atténuée dans l'Agenda.
+
+## Preuves et tests
+Captures Figma des deux écrans et de la planche relues. Aucun test applicatif applicable.
+
+## Hypothèses non démontrées
+Noms, heures et zones des séances sont des exemples. Les vignettes sont les cinq photos déjà présentes dans le fichier ; elles ne correspondent pas aux mouvements nommés.
+
+## Non traité, hors périmètre
+Code, registre (D-714 non présent sur cette branche), actions glissées, vue filtrée, états vides.
+
+## Vérifications restant sur appareil réel
+Lisibilité des quatre onglets et de la carte sur iPhone, après développement.
+
+## Fichiers modifiés, commit final, état Git
+Ce rapport seul. Le commit est celui qui le contient ; hash et état Git donnés au compte rendu.
