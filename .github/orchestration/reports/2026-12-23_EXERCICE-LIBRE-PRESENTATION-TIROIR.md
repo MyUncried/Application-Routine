@@ -232,3 +232,4 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - CHANGE : crochet partagé `src/shared/ui/usePressPop.ts` (× 1,2 puis retour, 90 + 90 ms, durées dans `motion.ts` : `MOTION_PRESS_POP_MS`, `MOTION_PRESS_POP_SCALE` ; rien si « Réduire les animations ») appliqué aux trois steppers : `InlineStepper` et `ProfileStepper` (`ProfileStepper.tsx`), compteur du Circuit (`CircuitHeader.tsx`). Signes `stepper-plus` / `stepper-minus` 8 → 12 de large (`KodjoIcon.tsx`). Cercles : 28 partout (inchangé). PRESERVE : couleurs de fond par écran, répétition à l'appui long, zones de toucher, accessibilité.
 - Synchronisation : classe B, spec §4 (point 6). Cahier non modifié (présentation).
 - Tests : tsc sans erreur ; 14 suites (210 tests : steppers, Profil, Circuit, exercice libre) vertes.
+- Complément de Hermann : « tu peux augmenter encore l'effet grossissant » : agrandissement 1,2 -> 1,4 (`MOTION_PRESS_POP_SCALE`).
