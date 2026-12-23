@@ -1,0 +1,38 @@
+# Catalogue des mouvements — nouvelle présentation (spec du lot)
+
+Statut : dessiné dans Figma le 23/12/2026 ; non développé, en attente de validation par Hermann.
+
+## Demandes de Hermann (23/12/2026, verbatim)
+
+> Voici les deux nouvelles vues du catalogue des mouvements, adapte les écrans "Mouvement — Catalogue — Piles", "Mouvement — Catalogue — Pile déployée" et "Mouvement — Catalogue — Grille — 4 colonnes" à la nouvelle présentation. On conserve la encore les onglets, et on intègre le reste. ON conserve tous les mécanismes (piles, etc.) et règles de déplacement qui existent déjà, sans les redévelopper.
+
+> mettre la pastille de la catégorie à gauche pas à droite
+
+Image jointe : « Vue grille — exploration visuelle » (deux colonnes) et « Vue liste compacte — sélection rapide ».
+
+## Lecture
+
+- **Conserver** : onglets, piles (repli, déploiement, filet), déplacement, actions glissées, familles, tri, filtres, badge « New », bouton flottant, barre du bas.
+- Première ligne : recherche avec le nombre de mouvements, filtre, bascule liste / grille.
+- Deuxième ligne : catégories à défilement horizontal, « Tous (N) » en premier.
+- Liste : carte de 72, photo de 54, nom, « Catégorie • zones », niveau, chevron ; pastille de couleur en bas à gauche de la photo. La description n'y figure plus.
+- Grille : deux colonnes, photo sur toute la largeur, étiquette de catégorie en haut à gauche, nom, zones. [Quatre colonnes, 16/11/2026 — à remplacer dans CE-MVT-03 au développement.]
+
+## Interprétations, à confirmer par Hermann
+
+- Tri, absent de l'image : au bout de la ligne des catégories.
+- « 2 familles · 7 mouvements » devient « Familles (N) » et « Tous (N) » dans la ligne des catégories. Aujourd'hui, toucher « mouvements » déplie aussi les piles : à trancher pour « Tous ».
+- Chevron vers le bas sur une pile repliée (l'appui la déploie), vers la droite sur une carte qui ouvre sa fiche.
+- Bleu, bouton flottant, barre du bas et ordre liste puis grille de la bascule : ceux de KODJO, pas ceux de l'image.
+- Sens d'une pastille de catégorie : même filtre que le panneau Filtrer. Une ou plusieurs à la fois : À CLARIFIER.
+
+## À CLARIFIER
+
+- Étiquette de la grille en haut à gauche : elle peut cacher la tête d'une personne debout.
+- Écrans voisins du catalogue (filtres, actions glissées, déplacement, archivés, fiche créée, pile déployée en grille) : non redessinés.
+
+## Contrôle code / documentation
+
+Classe B, limitée à Figma à ce stade. CE-MVT-03, CE-CAT-CTX-01 et le registre seront mis à jour avec le développement.
+
+Figma (`G6RY5Ebhgwb4AHIOYDwwvg`) : `10266:20575`, `10471:23291`, `12530:27177` ; cartes `15780:31050` et `15780:31060`. Rapport : `.github/orchestration/reports/2026-12-23_FIGMA-CATALOGUE-MOUVEMENTS-PRESENTATION.md`.
