@@ -13,7 +13,7 @@
 ## Constats et écarts à l'image
 
 - Photo moins haute que sur l'image (329 au lieu d'environ 380) : les illustrations KODJO (1206 × 987) ont exactement ce format ; plus haut, les pieds et les mains seraient coupés.
-- Une seule icône de zone corporelle existe dans KODJO : elle sert pour toutes les zones, l'image en montrait une par zone.
+- Une seule icône de zone corporelle existe dans KODJO : elle sert pour toutes les zones, l'image en montrait une par zone. [Remplacé le 23/12/2026, Hermann : « avoir une silhouette pour chaque zone corporelle est redondant » — silhouettes retirées des trois écrans de consultation, texte seul.]
 - La taille 26 du nom n'a pas de style de texte dans le design system.
 - Écrans de création et modales inchangés.
 

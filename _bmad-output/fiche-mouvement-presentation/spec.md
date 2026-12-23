@@ -11,11 +11,15 @@ Statut : conception Figma ; développement non commencé.
 > On peut retirer le texte "consigne de sécurité" et ne garder que le symbole
 > Pour le développement on conserve les mécanismes existant (liste des étapes et tableau des phases), pas de réécriture mais intégration dans la nouvelle présentation.
 
+Puis, le même jour, sur les étiquettes de zones :
+
+> avoir une silhouette pour chaque zone corporelle est redondant
+
 ## Lecture pour le développement
 
 - **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.
 - Photo sur toute la largeur, boutons Fermer et Informations posés dessus ; panneau de contenu à coins arrondis qui recouvre le bas de la photo (20).
-- Repères sur une seule ligne, une étiquette par zone corporelle, défilement horizontal.
+- Repères sur une seule ligne, une étiquette par zone corporelle (texte seul, sans silhouette), défilement horizontal si la place manque.
 - Consigne de sécurité : symbole et texte ; aucun cadre sans consigne.
 
 Interprétations, non décidées par Hermann :
