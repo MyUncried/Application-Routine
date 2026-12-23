@@ -1,0 +1,32 @@
+# Fiche Mouvement — nouvelle présentation (spec du lot, avant développement)
+
+Statut : conception Figma ; développement non commencé.
+
+## Décisions de Hermann (23/12/2026, verbatim)
+
+> Exploite cette image pour revoir le haut de l'écran et la jointure avec la zone de titre
+> Retire la pastille "Départ . Position" sur la photo.
+> A noter que la ligne des catégories, des zones corporelles et du matériel défile à gauche et à droite s,'il ny a pas assez de place.
+> S'il n'y a pas de consigne de sécurité, on n'affiche pas le cadre.
+> On peut retirer le texte "consigne de sécurité" et ne garder que le symbole
+> Pour le développement on conserve les mécanismes existant (liste des étapes et tableau des phases), pas de réécriture mais intégration dans la nouvelle présentation.
+
+## Lecture pour le développement
+
+- **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.
+- Photo sur toute la largeur, boutons Fermer et Informations posés dessus ; panneau de contenu à coins arrondis qui recouvre le bas de la photo (20).
+- Repères sur une seule ligne, une étiquette par zone corporelle, défilement horizontal.
+- Consigne de sécurité : symbole et texte ; aucun cadre sans consigne.
+
+Interprétations, non décidées par Hermann :
+- hauteur de photo de 329, celle du gabarit actuel, qui montre les illustrations KODJO en entier ;
+- barre « Mouvement » rétablie une fois la photo défilée (première maquette) ;
+- libellé « Consignes de sécurité » conservé pour VoiceOver.
+
+## À CLARIFIER
+
+- Niveau Débutant / Intermédiaire / Avancé par rapport au rang dans la famille.
+- Saisie de Matériel, Spécialité et Familles gestuelles pour tous les mouvements.
+- « Enregistrer » et « Créer le mouvement » en double à la création.
+
+Figma : `15763:28943` (haut), `15763:29145` (bas), `15767:29149` (sans consigne). Rapport : `.github/orchestration/reports/2026-12-23_FIGMA-FICHE-MOUVEMENT-HAUT.md`.

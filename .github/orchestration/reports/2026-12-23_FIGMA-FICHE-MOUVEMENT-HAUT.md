@@ -1,0 +1,30 @@
+# Figma — fiche Mouvement : haut de l'écran et jointure avec le titre
+
+- **Mission** : revoir le haut de la consultation selon l'image de Hermann du 23/12/2026. Demande verbatim : `_bmad-output/fiche-mouvement-presentation/spec.md`.
+- **Branche et commit de départ** : `claude/zealous-feynman-kv9ge9`, `7f68b7955`.
+- **Périmètre demandé et traité** : Figma (`G6RY5Ebhgwb4AHIOYDwwvg`, « Prototype MVP ») et consignation des décisions ; aucun code.
+
+## Modifications Figma
+
+- `15763:28943` (vue haute) : barre de titre retirée, photo 402 × 329 sur toute la largeur, boutons ronds posés dessus ; panneau arrondi recouvrant la photo de 20 ; « Départ • Position » retirée, Niveau en bas à gauche ; nom en 26 ; repères sur une ligne à défilement horizontal, une étiquette par zone ; consigne réduite au symbole et au texte.
+- `15763:29145` (vue basse) : même contenu, barre « Mouvement » conservée.
+- `15767:29149` (nouveau) : état sans consigne de sécurité, sans cadre.
+
+## Constats et écarts à l'image
+
+- Photo moins haute que sur l'image (329 au lieu d'environ 380) : les illustrations KODJO (1206 × 987) ont exactement ce format ; plus haut, les pieds et les mains seraient coupés.
+- Une seule icône de zone corporelle existe dans KODJO : elle sert pour toutes les zones, l'image en montrait une par zone.
+- La taille 26 du nom n'a pas de style de texte dans le design system.
+- Écrans de création et modales inchangés.
+
+## Contrôle code / documentation
+
+Classe B : décisions explicites de présentation, consignées dans la spec du lot. Le DSF des mouvements sera mis à jour avec le développement. Les points À CLARIFIER restent ouverts.
+
+## Preuves, tests, limites
+
+Captures Figma relues après correction ; pas de validation visuelle à la place de Hermann. Aucun test applicable. Vérification sur appareil réel : au développement (défilement horizontal, lisibilité des boutons sur une photo claire ou sombre).
+
+## Fichiers et état Git
+
+Ce rapport et la spec du lot. Commit final : celui qui contient ce rapport. Arbre propre après envoi.
