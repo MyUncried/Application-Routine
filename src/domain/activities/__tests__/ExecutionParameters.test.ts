@@ -288,8 +288,9 @@ describe("PRE4-1.1/AC6 — niveau saisie en création (aucune ligne de base)", (
     // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
     expect(accepted(durationParameters(30, 2, 5400), null)).toBe(true);
     expect(accepted(durationParameters(30, 2, 5401), null)).toBe(false);
-    expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 300 }), null)).toBe(true);
-    expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 301 }), null)).toBe(false);
+    // Hermann, 23/12/2026 : « Retire la limite de temps du champ pause entre les côtés » — 0..5 400 s, comme les séries. [0..300 — remplacé.]
+    expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 5400 }), null)).toBe(true);
+    expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 5401 }), null)).toBe(false);
     for (const beep of [0, 10]) {
       expect(accepted(repetitionParameters(10, 1, 0, { cadenceBeepIntervalSeconds: beep }), null)).toBe(true);
     }
