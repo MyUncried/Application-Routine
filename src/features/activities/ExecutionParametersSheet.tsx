@@ -678,15 +678,19 @@ const COMPACT_PILL_HEIGHT = 24;
 /** Exercice libre (présentation du 23/12/2026, règle 2) : options du Mode de 28 de haut, sans marge propre. */
 /** Exercice libre (règle 3) : fond des boutons − et + (Figma `15278:27604`). */
 const FREE_STEP_BUTTON = { backgroundColor: "#E8EBF0" } as const;
+/** Hauteur des options du Mode du tiroir libre (28), reprise par la bascule Non | Oui des deux côtés. */
+const FREE_MODE_SEGMENTED_SIZE_VALUE = { height: 28, optionHeight: 28, padding: 0 } as const;
 /** Partie A.4 : bascule Non | Oui de la carte des deux côtés, options 35 × 20 (Figma `15613:28542`, `15613:28543`). */
-const FREE_SIDES_SEGMENTED_SIZE = { height: 20, optionHeight: 20, padding: 0 } as const;
+// Hermann, 23/12/2026 : « Mets les cadres Non / Oui d'exécution des deux côtés à la même taille que celui de durée » — hauteur des
+// options du Mode (28). [35 × 20 — hauteur remplacée ; largeur conservée, celle de Durée ne tient pas à côté du titre.]
+const FREE_SIDES_SEGMENTED_SIZE = FREE_MODE_SEGMENTED_SIZE_VALUE;
 const FREE_SIDES_OPTION_WIDTH = 35;
 /** Pictogrammes des options (Figma `15613:28533`…`15613:28541`) : Par côté D D G G, Alterné D G D G (plein = droite). */
 const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
 const FREE_DOTS_BY_SERIES = [true, false, true, false] as const;
 /** Stepper du Bip de cadence (Figma `15442:28340`, 146 de large). */
 const FREE_BEEP_STEPPER_WIDTH = 146;
-const FREE_MODE_SEGMENTED_SIZE = { height: 28, optionHeight: 28, padding: 0 } as const;
+const FREE_MODE_SEGMENTED_SIZE = FREE_MODE_SEGMENTED_SIZE_VALUE;
 // [`PHASE_OPTION_OPEN_WIDTH` (150, réglage − | n phases | chevron | + ouvert) — retiré le 06/11/2026 :
 // la saisie au clavier garde la largeur de repos.]
 

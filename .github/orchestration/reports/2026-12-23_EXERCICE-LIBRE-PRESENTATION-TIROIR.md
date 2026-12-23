@@ -218,3 +218,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - CHANGE : dans le tiroir de l'exercice libre, le menu « Autre résultat mesuré » (et le bouton GPS) passe de 32 à 28, hauteur de l'option Durée du Mode. PRESERVE : largeurs, cadre, autres formats. Classe D (présentation). Cahier non modifié.
 - Tests : tsc sans erreur ; suites de l'exercice libre vertes (3 suites, 36 tests).
 - Vérification iPhone de Hermann : « les cadres durée et autre ne font PAS la même hauteur ». Mesure de sa capture : Durée 28, menu 26. Cause : le tiroir libre est aussi `frameless`, la hauteur compacte (26) passait avant celle du tiroir. Corrigé : la hauteur du tiroir libre (28) passe en premier. tsc sans erreur, 3 suites (36 tests) vertes.
+
+## Correction de présentation : titres, bascule Non | Oui, steppers (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Mets les textes de titres de champs à la même taille que Durée » ; « Mets les cadres Non / Oui d'exécution des deux côtés à la même taille que celui de durée » ; « Il me semble que le diamètre des boutons des steppers est petit par rapports aux recommandations Apple. Peuvent il être au moins égal à la hauteur du cadre des options (exemple du cadre durée). »
+- CHANGE : titres des cadres du tiroir libre 12 → 13 (`type.parametersText`) ; bascule Non | Oui 20 → 28 de haut (constante commune avec le Mode), largeur 35 conservée. Steppers : déjà 28 (hauteur des options), zone de toucher 44 ; aucun changement.
+- Synchronisation : classe B (spec §4, puce « hauteurs et récupération », points 3 et 4 ; « Semi Bold 12 » annoté). Cahier non modifié.
+- Tests : tsc sans erreur ; 4 suites (58 tests) vertes.
