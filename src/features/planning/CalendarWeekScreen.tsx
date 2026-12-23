@@ -12,7 +12,7 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
-import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace } from "@/features/planning/agendaFooter";
+import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace, doneLabel } from "@/features/planning/agendaFooter";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover } from "@/features/planning/PlanningWheelPopover";
 import { CALENDAR_HEIGHT, usePeriodCalendarWidth } from "@/features/programs/PeriodDrawer";
@@ -26,7 +26,7 @@ import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { strings } from "@/shared/i18n";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
-import { formatWeekLabel, zonesLine } from "@/features/planning/agendaFormat";
+import { formatWeekLabel } from "@/features/planning/agendaFormat";
 import { AGENDA_STATUS_COLOR, AgendaCardFooter, AgendaCardFrame, ParcoursRailStart, ParcoursStep, RoutineAgendaCard } from "@/features/planning/RoutineAgendaCard";
 import { executionParams } from "@/features/execution/executionChain";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
@@ -392,8 +392,7 @@ export function CalendarWeekScreen({
     if (occurrence === undefined || card.executed || card.sessionId === null) return fallback;
     return levelTrees.get(`${occurrence.routineId}|${occurrence.key}|${card.sessionId}`) ?? fallback;
   };
-  const levelPrefixOf = (card: AgendaCard) => {
-    const occurrence = card.occurrence;
+  const levelOf = (occurrence: Occurrence | undefined) => {
     if (occurrence === undefined || occurrence.date < todayLocal()) return "";
     const rank = levelRanks.get(occurrence.routineId)?.get(occurrence.key) ?? null;
     return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
@@ -417,7 +416,7 @@ export function CalendarWeekScreen({
     const occurrence = cards.find((card) => card.occurrence !== undefined)?.occurrence;
     const programId = occurrence === undefined ? null : (routinesById.get(occurrence.routineId)?.programId ?? null);
     const program = occurrence === undefined || programId === null ? null : cardProgramLabels(programs.get(programId), occurrence.date);
-    return agendaFooter({ cards, parcours, program, today: todayLocal() });
+    return agendaFooter({ cards, parcours, program, level: levelOf(occurrence), today: todayLocal() });
   };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.
   const parcoursRoutines = useMemo(() => new Set(routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)), [routines]);
@@ -455,8 +454,9 @@ export function CalendarWeekScreen({
 
   const bodyZones = useBodyZonesReferential();
   const zoneName = useMemo(() => new Map(bodyZones.map((zone) => [zone.id, zone.name])), [bodyZones]);
-  const detailOf = (card: AgendaCard) =>
-    zonesLine((card.projection?.bodyZoneIds ?? []).map((id) => zoneName.get(id)).filter((value): value is string => value !== undefined));
+  const zonesOf = (card: AgendaCard) => [
+    ...new Set((card.projection?.bodyZoneIds ?? []).map((id) => zoneName.get(id)).filter((value): value is string => value !== undefined)),
+  ];
   /** Ligne « Ⓟ » : nom de la Routine (généré ou personnalisé), jamais celui des Séances. */
   const parcoursNameOf = (group: AgendaGroup) => {
     const routine = group.routineId === null ? undefined : routinesById.get(group.routineId);
@@ -726,7 +726,7 @@ export function CalendarWeekScreen({
           onReveal={() => setRevealed(card.key)}
           onHide={() => setRevealed((current) => (current === card.key ? null : current))}
           onPress={() => openOccurrence(card)}
-          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, outsideMark, card.planned && footer !== null ? [footer.program, footer.mention].filter((part) => part !== null).join(", ") : "", card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
+          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, doneLabel(card, todayLocal()), outsideMark, card.planned && footer !== null ? [footer.program, footer.mention].filter((part) => part !== null).join(", ") : "", card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
           accessibilityHint={t.calendar.openRoutine}
           accessibilityState={{ expanded: isExpanded }}
           extraAccessibilityActions={[
@@ -746,9 +746,9 @@ export function CalendarWeekScreen({
             inParcours={inParcours}
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
             timeMarked={card.planned && card.addedSlot === true && card.timeLabel !== "—"}
-            level={levelPrefixOf(card)}
+            done={doneLabel(card, todayLocal())}
             dimmed={card.doneOn !== undefined}
-            detail={detailOf(card)}
+            zones={zonesOf(card)}
             footer={footer}
             status={card.status}
             startable={startable}
@@ -882,8 +882,7 @@ export function CalendarWeekScreen({
         // Chaîne lancée par « Démarrer ».
         (occurrence?.contents ?? []).filter((content) => isPlannable(content.sessionId)).map((content) => content.sessionId),
         group.cards.map((card) => [
-          detailOf(card),
-          levelPrefixOf(card),
+          zonesOf(card),
           group.parcours ? null : footerOf([card], false),
           photoOf(card),
           revealed === card.key,

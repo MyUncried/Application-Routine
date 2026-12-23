@@ -1,9 +1,9 @@
 import { Image } from "expo-image";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import type { AgendaFooter } from "@/features/planning/agendaFooter";
-import { cardDurationLabel } from "@/features/planning/agendaFormat";
+import { cardDurationLabel, fittingZones, zonesLine, zonesMeasureText } from "@/features/planning/agendaFormat";
 import { AGENDA_ICON_SIZE, AGENDA_ICON_TOUCH, AgendaPlayButton, AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { SessionVisual } from "@/features/sessions/SessionCard";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -65,6 +65,8 @@ const PARCOURS_INDENT = 28;
 const PARCOURS_GAP = spacing[12];
 const BADGE_SIZE = 18;
 const DOT_SIZE = 8;
+/** Place de « + » après la dernière zone affichée. */
+const MORE_WIDTH = 14;
 /** Parcours : centre de l'icône 12,5 sous le centre de la photo, au milieu des lignes 2 et 3. */
 const PARCOURS_ICON_TOP = PHOTO_SIZE / 2 + 12.5 - AGENDA_ICON_TOUCH / 2;
 /** Emplacement tactile de 44 centré sur l'icône de 28, dont le bord droit est à 14 du bord de la carte. */
@@ -117,6 +119,33 @@ export function AgendaCardFooter({ footer, testID }: { readonly footer: AgendaFo
   );
 }
 
+/** Zones corporelles sur une ligne : la place disponible décide du nombre affiché, puis « + ». */
+function ZonesLine({ zones, deleted, testID }: { readonly zones: readonly string[]; readonly deleted: boolean; readonly testID: string }) {
+  const { fontScale } = useWindowDimensions();
+  const [available, setAvailable] = useState(0);
+  const [lines, setLines] = useState<readonly { readonly text: string; readonly width: number }[]>([]);
+  const shown = available === 0 ? zones.length : fittingZones(zones, lines, available);
+  return (
+    <View style={styles.zones} onLayout={(event) => setAvailable(event.nativeEvent.layout.width)} testID={`${testID}-line`}>
+      <Text style={[styles.detail, deleted ? styles.deletedText : null]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={testID}>
+        {zonesLine(zones, shown)}
+      </Text>
+      {zones.length === 1 ? null : (
+        <View
+          style={[styles.zonesMeasure, { right: MORE_WIDTH * Math.min(fontScale, MAX_SCALE) }]}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text style={styles.detail} maxFontSizeMultiplier={MAX_SCALE} onTextLayout={(event) => setLines(event.nativeEvent.lines)} testID={`${testID}-measure`}>
+            {zonesMeasureText(zones)}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function RoutineAgendaCard({
   time,
   duration,
@@ -124,10 +153,10 @@ export function RoutineAgendaCard({
   projection,
   inParcours = false,
   timeMarked = false,
-  level = "",
+  done = "",
   startable = true,
   dimmed = false,
-  detail,
+  zones,
   footer = null,
   status,
   expanded,
@@ -145,13 +174,14 @@ export function RoutineAgendaCard({
   readonly inParcours?: boolean;
   /** D-560 : créneau ajouté hors de la répétition — petite astérisque collée à l'heure. */
   readonly timeMarked?: boolean;
-  /** « Palier 2 », à la suite de la durée. */
-  readonly level?: string;
+  /** « Faite le 23 déc. », après la durée, jamais tronqué. */
+  readonly done?: string;
   /** D-553 (arbitrage 5) : faux — aucune action à droite (Séance suivante d'un parcours non lancé). */
   readonly startable?: boolean;
   /** Agenda, séance déjà faite avant son jour : photo et textes atténués, icône inchangée. */
   readonly dimmed?: boolean;
-  readonly detail: string;
+  /** Zones corporelles, sans doublon : toutes celles qui tiennent sur la ligne. */
+  readonly zones: readonly string[];
   readonly footer?: AgendaFooter | null;
   readonly status: AgendaStatus;
   readonly expanded: boolean;
@@ -168,7 +198,7 @@ export function RoutineAgendaCard({
   const strong = deleted ?? (dimmed ? styles.dimmedText : null);
   const faded = dimmed || status === "DELETED";
   const action = [styles.action, inParcours ? styles.actionInParcours : null];
-  const rest = [cardDurationLabel(duration), level].filter((part) => part !== "");
+  const durationLabel = cardDurationLabel(duration);
   return (
     <View style={styles.card} testID={testID}>
       <View style={styles.line}>
@@ -205,17 +235,18 @@ export function RoutineAgendaCard({
                   ]
                 : time}
             </Text>
-            {rest.length === 0 ? null : (
+            {durationLabel === "" ? null : (
               <Text style={[styles.supporting, styles.duration, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-duration`}>
-                {` · ${rest.join(" · ")}`}
+                {` · ${durationLabel}`}
+              </Text>
+            )}
+            {done === "" ? null : (
+              <Text style={[styles.supporting, styles.done, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-done`}>
+                {` · ${done}`}
               </Text>
             )}
           </View>
-          {detail === "" ? null : (
-            <Text style={[styles.detail, styles.zones, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-detail`}>
-              {detail}
-            </Text>
-          )}
+          {zones.length === 0 ? null : <ZonesLine key={zones.join("|")} zones={zones} deleted={status === "DELETED"} testID={`${testID}-detail`} />}
         </Pressable>
       </View>
       {footer === null ? null : (
@@ -299,9 +330,11 @@ const styles = StyleSheet.create({
   // D-560 : plus petite que l'heure, même couleur.
   timeMark: { fontSize: 9 },
   duration: { flexShrink: 1 },
+  done: { flexShrink: 0 },
   supporting: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary },
   detail: { ...type.supporting, lineHeight: undefined, color: colors.agendaCardDetail },
   zones: { marginTop: 3 },
+  zonesMeasure: { position: "absolute", left: 0, top: 0, opacity: 0 },
   deletedText: { color: DELETED_TEXT },
   dimmedText: { color: colors.textSecondary },
   footerZone: { paddingHorizontal: PADDING, paddingBottom: PADDING },

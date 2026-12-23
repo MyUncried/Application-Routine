@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import type { AgendaCard } from "@/features/planning/agendaCards";
-import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace } from "@/features/planning/agendaFooter";
+import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace, doneLabel } from "@/features/planning/agendaFooter";
 import { cardDurationLabel, formatWeekLabel } from "@/features/planning/agendaFormat";
 
 /** Bas de carte, en-têtes de jour et formats des listes Historique et Agenda (Hermann, 23/12/2026 ; Figma `15744:28825`). */
@@ -25,12 +25,20 @@ describe("bas de carte", () => {
     expect(footer([card({ executed: false, status: "EXPIRED" })], false, program)).toEqual({ program: "Prépa Hyrox · Phase Intensité", mention: null, shortMention: null });
   });
 
-  it("Agenda : « Faite le » ; parcours : « Fait le » au premier lancement, « Commencé le » s'il reste une séance", () => {
+  it("palier : après le programme et la phase, avant la date ; seul hors programme", () => {
+    const at = (patch: Partial<AgendaCard>, of: typeof program | null) => agendaFooter({ cards: [card(patch)], parcours: false, program: of, level: "Palier 2", today: TODAY });
+    expect(at({}, program)).toEqual({ program: "Prépa Hyrox · Phase Intensité", mention: "Palier 2", shortMention: "Palier 2" });
+    expect(at({ plannedOn: "2026-12-24" }, program)).toEqual({ program: "Prépa Hyrox", mention: "Palier 2 · Prévue le jeu. 24 déc. à 8h00", shortMention: "Palier 2 · Prévue 24 déc." });
+    expect(at({}, null)).toEqual({ program: null, mention: "Palier 2", shortMention: "Palier 2" });
+  });
+
+  it("Agenda : « Faite le » sans l'heure, pour la deuxième ligne ; bas de carte inchangé ; parcours prévu plus tard", () => {
     const first = card({ doneOn: "2026-12-23", doneTime: "08:18" });
-    const second = card({ doneOn: "2026-12-23", doneTime: "08:28" });
-    expect(footer([first])?.mention).toBe("Faite le mer. 23 déc. à 8h18");
-    expect(footer([first, second], true)?.mention).toBe("Fait le mer. 23 déc. à 8h18");
-    expect(footer([first, card({ executed: false, status: "UPCOMING" })], true)?.mention).toBe("Commencé le mer. 23 déc. à 8h18");
+    expect(doneLabel(first, TODAY)).toBe("Faite le 23 déc.");
+    expect(doneLabel(card({}), TODAY)).toBe("");
+    expect(footer([first])).toBeNull();
+    expect(footer([first], false, program)?.program).toBe("Prépa Hyrox · Phase Intensité");
+    expect(footer([first, card({ executed: false, status: "UPCOMING" })], true)).toBeNull();
     expect(footer([card({ plannedOn: "2026-12-24" }), card({ plannedOn: "2026-12-24" })], true)?.mention).toBe("Prévu le jeu. 24 déc. à 8h00");
   });
 
