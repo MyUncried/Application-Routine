@@ -439,7 +439,8 @@ export function projectSessionForCatalogue(
  * Recette du 22/11/2026 (constat b — Hermann : « Modifier une séance dans le catalogue modifie la séance dans la routine (OK), les
  * occurrences non-exécutées (OK), mais aussi les occurrences exécutées (KO) ») : projection d'une Séance telle qu'elle a été
  * exécutée, depuis son instantané (FMT-06 : modifier la Séance ne modifie pas rétroactivement une exécution). Composition, Zones,
- * Catégories et durée viennent de l'instantané ; aucun média (la carte de l'Agenda n'en montre pas).
+ * Catégories, durée et, depuis la recette du 23/12/2026 (« toutes les photos ne s'affichent pas »), photos viennent de l'instantané.
+ * [Aucun média : la carte de l'Agenda n'en montrait pas — remplacé.]
  */
 export function projectSnapshotForCatalogue(
   snapshot: SessionSnapshot,
@@ -457,6 +458,8 @@ export function projectSnapshotForCatalogue(
     instruction: null,
     bodyZoneIds: item.exercise?.bodyZoneIds ?? [],
     categoryId: item.exercise?.categoryId ?? null,
+    ...(item.exercise?.sourceMovementId != null ? { sourceMovementId: item.exercise.sourceMovementId } : {}),
+    media: (item.exercise?.media ?? []).map((media) => ({ id: media.asset.id, activityId: item.id, assetId: media.asset.id, position: media.position, asset: media.asset })),
     format: item.format,
   }));
   return projectSessionForCatalogue(

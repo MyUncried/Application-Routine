@@ -224,6 +224,12 @@ Agenda, séance déjà faite en avance : heure prévue, photo et textes atténu�
 
 **Listes.** En-têtes « Aujourd’hui · Mercredi 23 décembre », « Hier · … », « Demain · … », « À rattraper · … ». Historique du plus récent au plus ancien, sans bouton « + » ; Agenda chronologique, bouton « + » conservé.
 
+**Recette du 23/12/2026** (Hermann : défilement saccadé, photos absentes ou lentes, « très nombreuses séances expirées ») :
+
+- Séance exécutée : photos de la séance telle qu’exécutée ; à défaut, celles de la séance du catalogue.
+- Rien n’est affiché tant que le catalogue n’est pas lu : jamais une liste partielle des seules séances faites.
+- Modifier la répétition d’une routine ne crée pas de créneau déjà expiré qui n’avait jamais été prévu (application de D-540). Un créneau encore rattrapable suit la modification (D-536).
+
 **À clarifier** (choix de développement, non arbitrés) :
 
 1. « Semaine du … » ouvre le calendrier de l’iPhone pour changer de mois (les doubles flèches ont disparu de la maquette).

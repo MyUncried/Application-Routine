@@ -54,6 +54,19 @@ describe("Séance exécutée : instantané plutôt que Catalogue (constat b, 22/
     expect(projection.tree.filter((line) => line.kind === "EXERCISE").map((line) => (line.kind === "EXERCISE" ? line.name : ""))).toEqual(["Squat"]);
   });
 
+  // Recette du 23/12/2026 (Hermann : « toutes les photos ne s'affichent pas ») : photos de la Séance telle qu'exécutée.
+  it("projection de l'instantané : la photo des mouvements exécutés compose la mosaïque", () => {
+    const base = snapshot("Avant", "Squat", "dos");
+    const element = base.structure.elements[0]!;
+    if (element.kind !== "EXERCISE") throw new Error("exercice attendu");
+    const asset = { id: "a1", uri: "media/squat.jpg", kind: "PHOTO", mimeType: "image/jpeg" };
+    const withPhoto = {
+      ...base,
+      structure: { ...base.structure, elements: [{ ...element, exercise: { ...element.exercise, exercise: { ...element.exercise.exercise!, media: [{ position: 0, asset }] } } }] },
+    } as unknown as SessionSnapshot;
+    expect(projectSnapshotForCatalogue(withPhoto, new Map()).mosaic).toEqual([{ key: "mv-Squat", uri: "media/squat.jpg", isVideo: false, view: null }]);
+  });
+
   it("carte exécutée : la Séance de l'instantané ; sans instantané : la Séance du Catalogue", () => {
     const current = projectSnapshotForCatalogue(snapshot("Après", "Fente", "jambes"), new Map());
     const executed = projectSnapshotForCatalogue(snapshot("Avant", "Squat", "dos"), new Map());

@@ -95,9 +95,9 @@ describe("D-536 — modification de la routine depuis le Journal (cas B)", () =>
     linked = [link("2030-08-08T08:00", 1, "PARTIAL")];
     await planning.updateRoutine("r1", draft({ repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "UNTIL", date: "2030-08-29" } } }));
     // D-540 : le 5 août, expiré (le 8 est passé), n'est pas modifié par le changement de la routine : il reste.
+    // Recette du 23/12/2026 : le 6 août, déjà expiré et jamais prévu avant la modification, n'est pas créé. [Présent — remplacé.]
     expect((await all()).map((occurrence) => occurrence.key)).toEqual([
       "2030-08-05T08:00",
-      "2030-08-06T08:00",
       "2030-08-08T08:00",
       "2030-08-13T08:00",
       "2030-08-20T08:00",
