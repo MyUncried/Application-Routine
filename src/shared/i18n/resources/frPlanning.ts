@@ -85,12 +85,8 @@ export const planning = {
     emptyHistoryWeek: "Aucune séance réalisée cette semaine.",
     // Cartes du 23/12/2026 (Hermann) : bas de carte. [« faite le {date} », « prévue le {date} » en tête de la ligne 2 — remplacé.]
     footer: {
-      planned: "Prévue le {date} à {time}",
-      plannedParcours: "Prévu le {date} à {time}",
-      plannedShort: "Prévue {date}",
-      plannedParcoursShort: "Prévu {date}",
+      planned: "Prévue le {date}",
       done: "Faite le {date}",
-      phase: "Phase {name}",
     },
     dayPrefix: { late: "À rattraper", yesterday: "Hier", today: "Aujourd’hui", tomorrow: "Demain" },
     weekOf: "Semaine du {start} au {end} {month}",

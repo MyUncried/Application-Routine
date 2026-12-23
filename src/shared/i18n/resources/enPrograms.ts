@@ -608,7 +608,7 @@ export const programs: Widen<typeof frPrograms> = {
     journalLevel: "Level {rank} of {count}",
     passManually: "Move to the next level",
     lastLevel: "Last level",
-    agendaLevel: "Level {rank}",
+    agendaLevel: "Level {rank}/{count}",
     cardFirst: "st",
     cardOther: "th",
     cardSecondOfTwo: "nd",

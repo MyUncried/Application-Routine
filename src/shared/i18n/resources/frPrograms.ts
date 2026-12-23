@@ -832,7 +832,7 @@ export const programs = {
     journalLevel: "Palier {rank} sur {count}",
     passManually: "Passer au palier suivant",
     lastLevel: "Dernier palier",
-    agendaLevel: "Palier {rank}",
+    agendaLevel: "Palier {rank}/{count}",
     /**
      * Recette du 17/12/2026 (autres remarques, b — Hermann : « écrire sur la troisième ligne de la carte, aligné à droite "1er palier
      * sur N" / "2e palier sur N", ou "2nd palier sur 2", "er", "e", et "nd" en exposant ») : rang, exposant, suite.

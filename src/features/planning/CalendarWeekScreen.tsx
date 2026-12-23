@@ -12,7 +12,7 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
-import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace, doneLabel } from "@/features/planning/agendaFooter";
+import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace, dateLabel, footerAccessibility } from "@/features/planning/agendaFooter";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover } from "@/features/planning/PlanningWheelPopover";
 import { CALENDAR_HEIGHT, usePeriodCalendarWidth } from "@/features/programs/PeriodDrawer";
@@ -329,16 +329,21 @@ export function CalendarWeekScreen({
   // paliers tels qu'ils seront ») : palier projeté à la date de chaque créneau.]
   const programService = useOptionalProgramService();
   const rangeEnd = addDays(range.start, range.weeks * 7 - 1);
-  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, ReadonlyMap<string, number>>>(new Map());
+  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, { readonly ranks: ReadonlyMap<string, number>; readonly count: number }>>(new Map());
   useEffect(() => {
     const service = programService?.routineLevels ?? null;
     if (service === null || programService === null) return undefined;
     let live = true;
     const today = programService.today();
     const attached = routines.filter((routine) => routine.programId != null);
-    Promise.all(attached.map(async (routine) => [routine.id, await service.projectedRanks(routine.id, today, rangeEnd)] as const)).then(
+    Promise.all(
+      attached.map(async (routine) => {
+        const [ranks, summary] = await Promise.all([service.projectedRanks(routine.id, today, rangeEnd), service.summary(routine.id, today)]);
+        return ranks === null || summary === null ? [] : [[routine.id, { ranks, count: summary.count }] as const];
+      }),
+    ).then(
       (entries) => {
-        if (live) setLevelRanks(new Map(entries.filter((entry): entry is readonly [string, ReadonlyMap<string, number>] => entry[1] !== null)));
+        if (live) setLevelRanks(new Map(entries.flat()));
       },
       () => undefined,
     );
@@ -394,8 +399,9 @@ export function CalendarWeekScreen({
   };
   const levelOf = (occurrence: Occurrence | undefined) => {
     if (occurrence === undefined || occurrence.date < todayLocal()) return "";
-    const rank = levelRanks.get(occurrence.routineId)?.get(occurrence.key) ?? null;
-    return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
+    const levels = levelRanks.get(occurrence.routineId);
+    const rank = levels?.ranks.get(occurrence.key);
+    return levels === undefined || rank === undefined ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank), count: String(levels.count) });
   };
   // Bas de carte (Hermann, 23/12/2026) : programme de la routine, avec la phase du jour du créneau.
   const [programs, setPrograms] = useState<ReadonlyMap<string, CardProgram>>(new Map());
@@ -412,11 +418,11 @@ export function CalendarWeekScreen({
       live = false;
     };
   }, [programService, routines]);
-  const footerOf = (cards: readonly AgendaCard[], parcours: boolean) => {
+  const footerOf = (cards: readonly AgendaCard[]) => {
     const occurrence = cards.find((card) => card.occurrence !== undefined)?.occurrence;
     const programId = occurrence === undefined ? null : (routinesById.get(occurrence.routineId)?.programId ?? null);
     const program = occurrence === undefined || programId === null ? null : cardProgramLabels(programs.get(programId), occurrence.date);
-    return agendaFooter({ cards, parcours, program, level: levelOf(occurrence), today: todayLocal() });
+    return agendaFooter({ cards, program, level: levelOf(occurrence) });
   };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.
   const parcoursRoutines = useMemo(() => new Set(routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)), [routines]);
@@ -715,7 +721,7 @@ export function CalendarWeekScreen({
     // D-560 (22/11/2026), développé le 23/11/2026 : séance hors de la répétition d'une routine — Exécution hors planification ou
     // créneau ajouté hors répétition (créneau unique compris), annoncé au lecteur d'écran. 23/12/2026 : « Hors planification » est
     // écrit en bas de carte ; l'astérisque reste au seul créneau ajouté. [Astérisque pour les deux — remplacé.]
-    const footer = inParcours ? null : footerOf([card], false);
+    const footer = inParcours ? null : footerOf([card]);
     const outsideMark = !card.planned ? t.calendar.unplannedAccessibility : card.addedSlot === true ? t.calendar.addedAccessibility : "";
     return (
       <View key={card.key} testID={`calendar-item-${card.key}`}>
@@ -726,7 +732,7 @@ export function CalendarWeekScreen({
           onReveal={() => setRevealed(card.key)}
           onHide={() => setRevealed((current) => (current === card.key ? null : current))}
           onPress={() => openOccurrence(card)}
-          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, doneLabel(card, todayLocal()), outsideMark, card.planned && footer !== null ? [footer.program, footer.mention].filter((part) => part !== null).join(", ") : "", card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
+          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, dateLabel(card, todayLocal()), outsideMark, card.planned && footer !== null ? footerAccessibility(footer) : "", card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
           accessibilityHint={t.calendar.openRoutine}
           accessibilityState={{ expanded: isExpanded }}
           extraAccessibilityActions={[
@@ -746,7 +752,7 @@ export function CalendarWeekScreen({
             inParcours={inParcours}
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
             timeMarked={card.planned && card.addedSlot === true && card.timeLabel !== "—"}
-            done={doneLabel(card, todayLocal())}
+            date={dateLabel(card, todayLocal())}
             dimmed={card.doneOn !== undefined}
             zones={zonesOf(card)}
             footer={footer}
@@ -832,7 +838,7 @@ export function CalendarWeekScreen({
   };
 
   const renderParcoursFooter = (group: AgendaGroup) => {
-    const footer = footerOf(group.cards, true);
+    const footer = footerOf(group.cards);
     if (footer === null) return <View style={styles.parcoursEnd} />;
     return (
       <View style={styles.parcoursFooter}>
@@ -877,13 +883,13 @@ export function CalendarWeekScreen({
         group,
         group.routineId === null ? undefined : routinesById.get(group.routineId),
         group.parcours ? parcoursNameOf(group) : "",
-        group.parcours ? footerOf(group.cards, true) : null,
+        group.parcours ? footerOf(group.cards) : null,
         revealed === `parcours-${group.key}`,
         // Chaîne lancée par « Démarrer ».
         (occurrence?.contents ?? []).filter((content) => isPlannable(content.sessionId)).map((content) => content.sessionId),
         group.cards.map((card) => [
           zonesOf(card),
-          group.parcours ? null : footerOf([card], false),
+          group.parcours ? null : footerOf([card]),
           photoOf(card),
           revealed === card.key,
           expanded.has(card.key) ? compositionOf(card, card.projection?.tree ?? []) : null,

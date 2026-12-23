@@ -202,7 +202,7 @@ Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« 
 |---|---|
 | Photo | Mosaïque de la séance, 64 × 64, rayon 8 ; 12 avant le texte |
 | Ligne 1 | Nom de la séance, Inter 15 semi-gras |
-| Ligne 2 | « **10h42** · 5 min », Inter 12, sans horloge. Agenda, séance faite avant son jour : « **8h00** · 5 min · Faite le 23 déc. », sans l’heure, chaque séance d’un parcours portant sa date (Hermann, 23/12/2026 : « le texte "Fais le..." devrait être sur la deuxième ligne, séparé par un point et raccourcis sans l'heure »). [Palier à la suite — déplacé en bas de carte.] |
+| Ligne 2 | « **10h42** · 5 min », Inter 12, sans horloge. Historique, séance faite avant son jour : « **10h42** · 5 min · Prévue le 24 déc. » (Hermann, 23/12/2026 : « Dans l'historique aussi il faut mettre "Prévue le ..." sur la deuxième ligne »). Agenda, séance faite avant son jour : « **8h00** · 5 min · Faite le 23 déc. », sans l’heure, chaque séance d’un parcours portant sa date (Hermann, 23/12/2026 : « le texte "Fais le..." devrait être sur la deuxième ligne, séparé par un point et raccourcis sans l'heure »). [Palier à la suite — déplacé en bas de carte.] |
 | Ligne 3 | Zones corporelles seules, `#64748B`, sans étiquette : toutes celles qui tiennent sur la ligne, puis « + » s’il en reste (Hermann, 23/12/2026 : « si il y a de la place pour d'autres zones corporelles, il faut l'afficher »). [Deux au plus — remplacé.] |
 | Icône d’état | 28, centrée verticalement sur toute la carte |
 | Bas de carte | Une seule ligne, présent seulement s’il y a quelque chose à dire |
@@ -213,12 +213,12 @@ Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« 
 
 | Cas | Texte |
 |---|---|
-| Programme, faite comme prévu ou à faire | Icône calendrier + « Prépa Hyrox · Phase Intensité » (« Prépa Hyrox » sans phase nommée) |
-| Programme, faite en avance | « Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 » ; si la ligne ne tient pas « Prévue 24 déc. », puis nom tronqué, jamais la date |
-| Hors programme, faite en avance | « Prévue le jeu. 24 déc. à 8h00 » [Agenda : « Faite le mer. 23 déc. à 10h42 » — passé à la ligne 2] |
+| Séance d’un programme | Icône calendrier + « Prépa Hyrox › Intensité » (« Prépa Hyrox » sans phase nommée). Hermann, 23/12/2026 : « Agenda et Historique Retire le mot Phase, et sépare le nom du Programme et le nom de la phase avec un un "\\" par exemple (si tu as une meilleure proposition, propose la) » ; « › » proposé par Claude, à confirmer. [« Prépa Hyrox · Phase Intensité » — remplacé] |
+| [Programme, faite en avance — remplacé : date en ligne 2] | [« Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 »] |
+| Hors programme, faite en avance | Rien : date en ligne 2. [« Prévue le jeu. 24 déc. à 8h00 » ; Agenda : « Faite le mer. 23 déc. à 10h42 » — remplacés] |
 | Hors programme, faite comme prévu | Rien |
 | Hors planification | « Hors planification », gris doux |
-| Créneau avec un palier | « Palier 2 » en plus, après le programme et la phase, avant la date : « Prépa Hyrox · Phase Intensité · Palier 2 » (Hermann, 23/12/2026 : « le palier était déjà calculé et affiché sur les anciennes listes. Il faut l'afficher lorsqu'il y en a sur la quatrième ligne en bas »). Calcul inchangé : créneaux du jour et à venir. Jamais tronqué |
+| Créneau avec un palier | « Palier 1/2 », rang et nombre de paliers de la routine, après le programme et la phase : « Prépa Hyrox › Intensité · Palier 1/2 » (Hermann, 23/12/2026 : « le palier était déjà calculé et affiché sur les anciennes listes. Il faut l'afficher lorsqu'il y en a sur la quatrième ligne en bas »). Hermann, 23/12/2026 : « Le palier s'écrit "Palier 1/2" » [« Palier 2 » — remplacé]. Calcul inchangé : créneaux du jour et à venir. Jamais tronqué |
 | Créneau expiré | Rien, ou programme et phase : l’icône suffit (Hermann, 23/12/2026 : « Sur les cartes expirées, l'information "Créneau non réalisé" est redondante avec le symbole et sans intérêt, il me semble. »). [« Créneau non réalisé » — retiré.] |
 
 Agenda, séance déjà faite en avance : heure prévue, photo et textes atténués, icône d’état inchangée.

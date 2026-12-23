@@ -81,16 +81,11 @@ export function AgendaCardFrame({ children, testID }: { readonly children: React
   );
 }
 
-/** Bas de carte, toujours sur une ligne : la date s'abrège quand elle ne tient pas, puis le nom du programme se tronque. */
+/** Bas de carte, toujours sur une ligne : le programme et sa phase se tronquent, jamais le palier. */
 export function AgendaCardFooter({ footer, testID }: { readonly footer: AgendaFooter; readonly testID: string }) {
-  const { program, mention, shortMention } = footer;
-  const full = mention === null ? null : program === null ? mention : ` · ${mention}`;
-  const short = shortMention === null ? null : program === null ? shortMention : ` · ${shortMention}`;
-  const [available, setAvailable] = useState(0);
-  const [needed, setNeeded] = useState(0);
-  const shortened = available > 0 && needed > available;
+  const { program, mention } = footer;
   return (
-    <View style={styles.footer} onLayout={(event) => setAvailable(event.nativeEvent.layout.width)} testID={testID}>
+    <View style={styles.footer} testID={testID}>
       {program === null ? null : (
         <>
           <Image source={CALENDAR} style={styles.programIcon} tintColor={colors.textSecondary} accessible={false} testID={`${testID}-program-icon`} />
@@ -99,21 +94,10 @@ export function AgendaCardFooter({ footer, testID }: { readonly footer: AgendaFo
           </Text>
         </>
       )}
-      {full === null ? null : (
+      {mention === null ? null : (
         <Text style={[styles.detail, program === null ? styles.program : styles.mention]} numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} testID={`${testID}-mention`}>
-          {shortened ? short : full}
+          {program === null ? mention : ` · ${mention}`}
         </Text>
-      )}
-      {full === null || full === short ? null : (
-        // Largeur de la ligne complète, hors de la mise en page : elle décide de la date abrégée.
-        <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={styles.measureLine} onLayout={(event) => setNeeded(event.nativeEvent.layout.width)} testID={`${testID}-measure`}>
-            {program === null ? null : <View style={styles.programIcon} />}
-            <Text style={styles.supporting} maxFontSizeMultiplier={MAX_SCALE}>
-              {`${program ?? ""}${full}`}
-            </Text>
-          </View>
-        </View>
       )}
     </View>
   );
@@ -153,7 +137,7 @@ export function RoutineAgendaCard({
   projection,
   inParcours = false,
   timeMarked = false,
-  done = "",
+  date = "",
   startable = true,
   dimmed = false,
   zones,
@@ -174,8 +158,8 @@ export function RoutineAgendaCard({
   readonly inParcours?: boolean;
   /** D-560 : créneau ajouté hors de la répétition — petite astérisque collée à l'heure. */
   readonly timeMarked?: boolean;
-  /** « Faite le 23 déc. », après la durée, jamais tronqué. */
-  readonly done?: string;
+  /** « Faite le 23 déc. » ou « Prévue le 24 déc. », après la durée, jamais tronqué. */
+  readonly date?: string;
   /** D-553 (arbitrage 5) : faux — aucune action à droite (Séance suivante d'un parcours non lancé). */
   readonly startable?: boolean;
   /** Agenda, séance déjà faite avant son jour : photo et textes atténués, icône inchangée. */
@@ -240,9 +224,9 @@ export function RoutineAgendaCard({
                 {` · ${durationLabel}`}
               </Text>
             )}
-            {done === "" ? null : (
-              <Text style={[styles.supporting, styles.done, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-done`}>
-                {` · ${done}`}
+            {date === "" ? null : (
+              <Text style={[styles.supporting, styles.date, deleted]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-date`}>
+                {` · ${date}`}
               </Text>
             )}
           </View>
@@ -330,7 +314,7 @@ const styles = StyleSheet.create({
   // D-560 : plus petite que l'heure, même couleur.
   timeMark: { fontSize: 9 },
   duration: { flexShrink: 1 },
-  done: { flexShrink: 0 },
+  date: { flexShrink: 0 },
   supporting: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary },
   detail: { ...type.supporting, lineHeight: undefined, color: colors.agendaCardDetail },
   zones: { marginTop: 3 },
@@ -342,8 +326,6 @@ const styles = StyleSheet.create({
   programIcon: { width: 14, height: 14, marginRight: spacing[4] },
   program: { flexShrink: 1 },
   mention: { flexShrink: 0 },
-  measure: { position: "absolute", left: 0, top: 0, width: 2000, height: 0, opacity: 0, overflow: "hidden" },
-  measureLine: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
   actionLayer: { position: "absolute", top: 0, right: 0, bottom: 0, width: ACTION_WIDTH },
   action: { flex: 1, justifyContent: "center", alignItems: "flex-end", paddingRight: ICON_SLOT_RIGHT },
   actionInParcours: { justifyContent: "flex-start", paddingTop: PARCOURS_ICON_TOP },
