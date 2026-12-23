@@ -5,6 +5,7 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import { routineOccurrences, withExpiry } from "@/domain/planning/occurrences";
 import { buildAgendaGroups } from "@/features/planning/agendaCards";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
@@ -57,7 +58,7 @@ describe("PlanningService — D-553", () => {
   // Identifiants d'entrée uniques dans la base (une entrée appartient à une seule routine).
   const create = async (patch: Partial<RoutineDraft> = {}) => {
     const base = draft(patch);
-    const result = await planning.createRoutine({ ...base, entries: base.entries.map((item) => ({ ...item, id: `${item.id}-${++entryIds}` })) });
+    const result = await createRoutineBeforeStart(planning, { ...base, entries: base.entries.map((item) => ({ ...item, id: `${item.id}-${++entryIds}` })) });
     if (result.status !== "SAVED") throw new Error(result.status);
     return result.routine;
   };

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +15,7 @@ import { CalendarWeekScreen } from "@/features/planning/CalendarWeekScreen";
 import { setAgendaRoutineFilter } from "@/features/planning/agendaRoutineFilter";
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
@@ -143,7 +144,8 @@ async function renderCalendar(list: "agenda" | "history" = "agenda", programs: P
 let planned = 0;
 const plan = async (draft: Partial<RoutineDraft> & Pick<RoutineDraft, "entries">) => {
   planned += 1;
-  const result = await planning.createRoutine({ name: `Planification ${planned}`, startDate: MONDAY, time: "08:00", repetition: null, ...draft });
+  const full = { name: `Planification ${planned}`, startDate: MONDAY, time: "08:00", repetition: null, ...draft };
+  const result = await (full.startDate < "2030-01-01" ? createRoutineBeforeStart(planning, full) : planning.createRoutine(full));
   if (result.status !== "SAVED") throw new Error(result.status);
   return result.routine;
 };
@@ -170,6 +172,54 @@ const timeOf = (testID: string) => {
 const card = (routineId: string, day: string, time = "08:00") => `calendar-item-${routineId}|${day}T${time}-card`;
 
 describe("Calendrier Semaine", () => {
+  // Recette du 23/12/2026 (Hermann : « Le défilement est saccadé »).
+  it("fin de liste approchée : une seule lecture à la fois, même si le défilement continue", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    await plan({ entries: [entry(created.id)] });
+    await renderCalendar();
+    const list = screen.getByTestId("calendar-week-list");
+    const spy = jest.spyOn(planning, "agendaData");
+    fireEvent(list, "scrollBeginDrag");
+    for (let step = 0; step < 5; step += 1) {
+      fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 400 + step }, contentSize: { width: 400, height: 900 }, layoutMeasurement: { width: 400, height: 600 } } });
+    }
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(MONDAY, addDays(MONDAY, 6 * 7 - 1));
+    await flush();
+    spy.mockRestore();
+  });
+
+  it("liste longue : les premiers jours d'abord, les suivants un par un jusqu'au dernier", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    await plan({ entries: [entry(created.id)], repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: addDays(MONDAY, 13) } } });
+    await renderCalendar();
+    expect(allSectionDays().slice(0, 3)).toEqual([MONDAY, addDays(MONDAY, 1), addDays(MONDAY, 2)]);
+    await waitFor(() => expect(allSectionDays()).toHaveLength(14));
+  });
+
+  it("catalogue pas encore lu : ni séance déjà faite montrée seule, ni message « semaine vide »", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    const routine = await plan({ entries: [entry(created.id)] });
+    linked = [{ executionId: "x1", sessionId: created.id, routineId: routine.id, occurrenceKey: `${MONDAY}T08:00`, rank: 1, startedAt: new Date(2030, 7, 5, 8, 5).toISOString(), businessStatus: "COMPLETED" }];
+    const service = SessionService.prototype;
+    const real = service.listCatalogueSessions;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = jest.spyOn(service, "listCatalogueSessions").mockImplementation(async function (this: SessionService) {
+      await gate;
+      return real.call(this);
+    });
+    await renderCalendar("history");
+    expect(allSectionDays()).toEqual([]);
+    expect(screen.queryByTestId("calendar-week-empty")).toBeNull();
+    await act(async () => release());
+    await flush();
+    expect(allSectionDays()).toEqual([MONDAY]);
+    spy.mockRestore();
+  });
+
   it("recette du 20/11/2026 : pas de message « semaine vide » tant que la semaine n'est pas chargée", async () => {
     let release: () => void = () => undefined;
     const real = planning.agendaData.bind(planning);
@@ -375,7 +425,8 @@ describe("Calendrier Semaine", () => {
       repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: addDays(MONDAY, 10) } },
     });
     await renderCalendar();
-    expect(allSectionDays()).toEqual([MONDAY, THURSDAY, addDays(MONDAY, 7), addDays(MONDAY, 10)]);
+    // Jours dessinés un par un après les premiers (recette du 23/12/2026).
+    await waitFor(() => expect(allSectionDays()).toEqual([MONDAY, THURSDAY, addDays(MONDAY, 7), addDays(MONDAY, 10)]));
     allSectionDays().forEach((day, index) => {
       fireEvent(screen.getByTestId(`calendar-section-${day}`), "layout", { nativeEvent: { layout: { x: 0, y: index * 200, width: 400, height: 200 } } });
     });

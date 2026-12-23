@@ -73,6 +73,7 @@ import { applyMigration070 } from "./migrations/migration070";
 import { applyMigration071 } from "./migrations/migration071";
 import { applyMigration072 } from "./migrations/migration072";
 import { applyMigration073 } from "./migrations/migration073";
+import { applyMigration074 } from "./migrations/migration074";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -667,6 +668,12 @@ export async function migrateDatabase(
     if (pending(72)) {
       await applyMigration073(transaction);
       version = 73;
+    }
+
+    // Hermann, 23/12/2026 (« Oui supprime. ») : créneaux nommés, antérieurs à la création de leur routine. Un échec laisse `user_version` à 73.
+    if (pending(73)) {
+      await applyMigration074(transaction, now());
+      version = 74;
     }
 
     if (version !== targetVersion) {

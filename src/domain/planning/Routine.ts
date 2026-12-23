@@ -387,6 +387,8 @@ export type RoutineValidationIssue =
   | "END_BEFORE_START"
   | "INVALID_FREQUENCY"
   | "INVALID_REMINDER"
+  /** Création : tous les créneaux seraient déjà expirés (Hermann, 23/12/2026 : « ne plus créer de séance expirée »). */
+  | "ALL_EXPIRED"
   | "NAME_REQUIRED";
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;

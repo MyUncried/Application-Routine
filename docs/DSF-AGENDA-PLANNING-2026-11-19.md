@@ -224,6 +224,19 @@ Agenda, séance déjà faite en avance : heure prévue, photo et textes atténu�
 
 **Listes.** En-têtes « Aujourd’hui · Mercredi 23 décembre », « Hier · … », « Demain · … », « À rattraper · … ». Historique du plus récent au plus ancien, sans bouton « + » ; Agenda chronologique, bouton « + » conservé.
 
+**Recette du 23/12/2026** (Hermann : défilement saccadé, photos absentes ou lentes, « très nombreuses séances expirées ») :
+
+- Séance exécutée : photos de la séance telle qu’exécutée ; à défaut, celles de la séance du catalogue.
+- Rien n’est affiché tant que le catalogue n’est pas lu : jamais une liste partielle des seules séances faites.
+- Modifier la répétition d’une routine ne crée pas de créneau déjà expiré qui n’avait jamais été prévu (application de D-540). Un créneau encore rattrapable suit la modification (D-536).
+
+**Décisions de Hermann du 23/12/2026** :
+
+- Séances expirées dans l’Historique : « Les garder par défaut ». D-714 inchangée.
+- « Oui, ne plus créer de séance expirée » : même règle à la création et à la duplication d’une routine (D-540 complétée). La copie garde la date de début d’origine ; ses créneaux déjà expirés ne sont pas créés. Un créneau passé encore rattrapable est créé.
+- Tous les créneaux déjà expirés : la routine n’est pas créée et le formulaire affiche « Tous les créneaux sont déjà passés. Choisissez une date plus récente. » [Refus et texte : interprétation, à confirmer.]
+- « Afficher la photo de la séance, pas du mouvement. » : la carte montre le visuel de la séance (mosaïque, D-600), sans aller chercher la photo actuelle d’un mouvement. Sans visuel de séance : vignette du format.
+
 **À clarifier** (choix de développement, non arbitrés) :
 
 1. « Semaine du … » ouvre le calendrier de l’iPhone pour changer de mois (les doubles flèches ont disparu de la maquette).

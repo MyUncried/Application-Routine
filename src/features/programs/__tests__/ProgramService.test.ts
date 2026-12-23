@@ -4,6 +4,7 @@ import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { programPhase, programStatus, validateProgramDraft, type Program, type ProgramDraft } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
@@ -56,7 +57,7 @@ async function createProgram(patch: Partial<ProgramDraft> = {}): Promise<Program
 }
 
 async function createRoutine(patch: Partial<RoutineDraft> = {}): Promise<string> {
-  const result = await planning.createRoutine(routineDraft(patch));
+  const result = await createRoutineBeforeStart(planning, routineDraft(patch));
   if (result.status !== "SAVED") throw new Error(result.status);
   return result.routine.id;
 }

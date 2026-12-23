@@ -12,6 +12,7 @@ import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/
 import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { ProgramService } from "@/features/programs/ProgramService";
@@ -447,11 +448,23 @@ describe("Planifier (CE-UI-12)", () => {
     expect((await planning.listRoutines()).map((routine) => routine.name)).toEqual(["Alpha", "Alpha"]);
   });
 
+  // Hermann, 23/12/2026 : « Oui, ne plus créer de séance expirée ».
+  it("duplication d'une routine entièrement passée : message, formulaire ouvert, rien d'enregistré", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const old = await createRoutineBeforeStart(planning, { name: "Alpha", nameGenerated: true, startDate: "2029-11-05", time: "07:00", repetition: null, entries: [{ id: "x-old", sessionId: a.id, frequency: EVERY_TIME }] });
+    if (old.status !== "SAVED") throw new Error(old.status);
+    await renderPlanning({ duplicateOf: old.routine.id });
+    await save();
+    expect(screen.getByTestId("planning-save-error").props.children).toBe("Tous les créneaux sont déjà passés. Choisissez une date plus récente.");
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(await planning.listRoutines()).toHaveLength(1);
+  });
+
   // D-695 : une routine réactivée garde son nom, même porté par une routine active. [D-563 nom : écran ouvert, « Matin (2) » et
   // « Ce nom est déjà utilisé » — remplacé.]
   it("réactivation depuis le Journal : homonyme d'une active → enregistrée sous son nom (D-695)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
-    const old = await planning.createRoutine({
+    const old = await createRoutineBeforeStart(planning, {
       name: "Matin",
       startDate: "2029-11-05",
       time: "07:00",

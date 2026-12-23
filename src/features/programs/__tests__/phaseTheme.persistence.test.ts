@@ -57,8 +57,8 @@ describe("migration 057 — thème de couleurs des phases", () => {
       [owner],
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(73);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 73 });
+    expect(DATABASE_VERSION).toBe(74);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 74 });
     expect(await db.getFirstAsync("SELECT phase_theme FROM programs WHERE id = 'a'")).toEqual({ phase_theme: "DOUX" });
     await expect(db.runAsync("UPDATE programs SET phase_theme = 'ROUGE' WHERE id = 'a'")).rejects.toThrow();
     await db.runAsync("UPDATE programs SET phase_theme = 'SAUGE' WHERE id = 'a'");

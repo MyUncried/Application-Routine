@@ -4,6 +4,7 @@ import { EVERY_TIME, type RoutineDraft, type RoutineEntry } from "@/domain/plann
 import { deletedOccurrences, routineOccurrences } from "@/domain/planning/occurrences";
 import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { buildPlanWeek } from "@/features/planning/planWeek";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -39,7 +40,7 @@ const draft = (patch: Partial<RoutineDraft> = {}): RoutineDraft => ({
 });
 
 async function create(patch: Partial<RoutineDraft> = {}): Promise<string> {
-  const created = await planning.createRoutine(draft(patch));
+  const created = await createRoutineBeforeStart(planning, draft(patch));
   if (created.status !== "SAVED") throw new Error(created.status);
   return created.routine.id;
 }

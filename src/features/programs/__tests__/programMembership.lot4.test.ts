@@ -6,6 +6,7 @@ import { routineOccurrences } from "@/domain/planning/occurrences";
 import type { Program, ProgramDraft } from "@/domain/programs/Program";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
@@ -76,7 +77,7 @@ const parcoursDraft = (patch: Partial<RoutineDraft> = {}): RoutineDraft => ({
 });
 
 async function createRoutine(patch: Partial<RoutineDraft> = {}): Promise<string> {
-  const result = await planning.createRoutine(parcoursDraft(patch));
+  const result = await createRoutineBeforeStart(planning, parcoursDraft(patch));
   if (result.status !== "SAVED") throw new Error(result.status);
   return result.routine.id;
 }

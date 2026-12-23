@@ -5,6 +5,7 @@ import { occurrenceExecutionStatus, type OccurrenceExecution } from "@/domain/pl
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { occurrenceForm, occurrenceSessions, toggleOccurrencePoint, withOccurrenceSelection } from "@/features/planning/occurrenceDraft";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -55,7 +56,7 @@ beforeEach(async () => {
     now: () => new Date(2030, 7, 10, 12, 0),
     occurrenceExecutions: () => Promise.resolve(linked),
   });
-  const created = await planning.createRoutine(draft());
+  const created = await createRoutineBeforeStart(planning, draft());
   if (created.status !== "SAVED") throw new Error(created.status);
 });
 
@@ -95,9 +96,9 @@ describe("D-536 — modification de la routine depuis le Journal (cas B)", () =>
     linked = [link("2030-08-08T08:00", 1, "PARTIAL")];
     await planning.updateRoutine("r1", draft({ repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "UNTIL", date: "2030-08-29" } } }));
     // D-540 : le 5 août, expiré (le 8 est passé), n'est pas modifié par le changement de la routine : il reste.
+    // Recette du 23/12/2026 : le 6 août, déjà expiré et jamais prévu avant la modification, n'est pas créé. [Présent — remplacé.]
     expect((await all()).map((occurrence) => occurrence.key)).toEqual([
       "2030-08-05T08:00",
-      "2030-08-06T08:00",
       "2030-08-08T08:00",
       "2030-08-13T08:00",
       "2030-08-20T08:00",
@@ -213,7 +214,7 @@ describe("D-537 — suppression", () => {
     await planning.updateRoutine("r1", draft({ repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-09-30" } } }));
     expect((await planning.routineActivity()).get("r1")).toBe(true);
     linked = [];
-    const other = await planning.createRoutine(draft({ name: "Autre", entries: [{ ...A, id: "e-a2" }] }));
+    const other = await createRoutineBeforeStart(planning, draft({ name: "Autre", entries: [{ ...A, id: "e-a2" }] }));
     if (other.status !== "SAVED") throw new Error(other.status);
     expect(await planning.deleteRoutine(other.routine.id)).toBe(true);
     expect(await planning.getRoutine(other.routine.id)).toBeNull();
@@ -260,10 +261,10 @@ describe("D-540 — créneau rattrapable, expiré ; routine active ou terminée"
 
 describe("D-539 — routines proposées par le filtre de l'Agenda", () => {
   it("au moins un créneau, archivées comprises, ordre alphabétique ; créneaux à venir", async () => {
-    const other = await planning.createRoutine(draft({ name: "Abdos", entries: [{ ...A, id: "e-a3" }] }));
+    const other = await createRoutineBeforeStart(planning, draft({ name: "Abdos", entries: [{ ...A, id: "e-a3" }] }));
     if (other.status !== "SAVED") throw new Error(other.status);
     // Routine sans aucun créneau : tous retirés.
-    const empty = await planning.createRoutine(draft({ name: "Zéro", entries: [{ ...A, id: "e-a4" }], repetition: null }));
+    const empty = await createRoutineBeforeStart(planning, draft({ name: "Zéro", entries: [{ ...A, id: "e-a4" }], repetition: null }));
     if (empty.status !== "SAVED") throw new Error(empty.status);
     await planning.excludeOccurrence(empty.routine.id, "2030-08-05T08:00");
     // « Genou » terminée (supprimée avec un créneau commencé, D-540).
@@ -330,7 +331,7 @@ describe("D-566 « Supprimer » et extension depuis le Journal (recette du 23/11
     expect(routine?.exclusions).toEqual([]);
     expect((await dates())[0]).toBe("2030-08-15");
 
-    const weeks = await planning.createRoutine(draft({ name: "Dos", entries: [{ ...A, id: "e-a5" }], repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "FOR", count: 4 } } }));
+    const weeks = await createRoutineBeforeStart(planning, draft({ name: "Dos", entries: [{ ...A, id: "e-a5" }], repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "FOR", count: 4 } } }));
     if (weeks.status !== "SAVED") throw new Error(weeks.status);
     expect(await planning.removeOutsidePeriod(weeks.routine.id, "2030-08-01", "2030-08-20")).toBe(1);
     const kept = await planning.getRoutine(weeks.routine.id);

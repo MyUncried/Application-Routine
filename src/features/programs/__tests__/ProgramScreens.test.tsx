@@ -8,6 +8,7 @@ import { addDays, EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routin
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { ProgramDraft, ProgramStatus } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramCatalogueBody, ProgramContext, programSwipeActions, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
 import { programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import { PrivacyScreen } from "@/features/programs/PrivacyScreen";
@@ -196,7 +197,7 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
   it("liste des actifs par défaut, aucun terminé ; cartes « période · statut » et frise des phases (D-694, ligne « N planifications · N séances » retirée)", async () => {
     const active = await createProgram();
     const finished = await createProgram({ name: "Ancien", startDate: "2030-06-01", endDate: "2030-07-31" });
-    await planning.createRoutine({ ...routineDraft(), programId: active.id });
+    await createRoutineBeforeStart(planning, { ...routineDraft(), programId: active.id });
     render(withService(<CatalogueHarness />));
     await flush();
     expect(screen.getByTestId("program-status-ACTIVE").props.accessibilityState).toMatchObject({ selected: true });
@@ -238,7 +239,7 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
   it("D-696 : feuille « Dupliquer le programme » — nom « (2) », début aujourd'hui au plus tôt, Pendant et Fin grisés, thème d'origine ; la coche crée la copie", async () => {
     programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, transaction: sqliteProgramTransaction(database), newId: () => `p-${++ids}`, now: () => NOW });
     const program = await createProgram({ phaseTheme: "NATURE" });
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<CatalogueHarness />));
     await flush();
@@ -314,7 +315,7 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
 
   it("CE-PROG-03 : avec historique et créneaux à venir, message, bouton violet ; Garder détache les routines", async () => {
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     await new SqliteExecutionRepository(database).create(
       {
@@ -433,7 +434,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
 
   it("configuration : « Modifier le programme » ; Début, Durée, Fin ; « Enregistrer » grisé tant que rien ne change (A-E1) ; carte de la routine (frise au jour) ; glisser retire après confirmation", async () => {
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -468,7 +469,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
 
   it("Hermann, 19/12/2026 (autres constats, c) : glisser la carte de la routine — « Supprimer » rouge après « Retirer » ; confirmation native ; suppression aussitôt", async () => {
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -501,7 +502,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
 
   it("p4-croix : la croix annule tout — retrait non écrit, routine planifiée depuis l'écran supprimée", async () => {
     const program = await createProgram();
-    const kept = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const kept = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (kept.status !== "SAVED") throw new Error(kept.status);
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -510,7 +511,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     openMenu();
     fireEvent.press(screen.getByTestId("program-plan"));
-    const planned = await planning.createRoutine({ ...routineDraft({ name: "Planifiée" }), programId: program.id });
+    const planned = await createRoutineBeforeStart(planning, { ...routineDraft({ name: "Planifiée" }), programId: program.id });
     if (planned.status !== "SAVED") throw new Error(planned.status);
     await runFocus();
     // A-E1 : la routine planifiée depuis l'écran est une modification.
@@ -534,7 +535,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     const routineId = created.routine.id;
     const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: null, passUnit: null });
@@ -565,7 +566,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
   it("Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — « Enregistrer » présent ; la croix confirme puis la rétablit", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     const routineId = created.routine.id;
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -591,7 +592,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
 
   it("Hermann, 18/12/2026 : une coche de la planification sans changement ne fait pas apparaître « Enregistrer »", async () => {
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -607,8 +608,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
       requests.push(request);
     });
     const program = await createProgram();
-    const first = await planning.createRoutine(routineDraft({ name: "Hanche" }));
-    const second = await planning.createRoutine(
+    const first = await createRoutineBeforeStart(planning, routineDraft({ name: "Hanche" }));
+    const second = await createRoutineBeforeStart(planning, 
       routineDraft({ name: "Dos", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-10-10" } } }),
     );
     if (first.status !== "SAVED" || second.status !== "SAVED") throw new Error("routine");
@@ -699,8 +700,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
       requests.push(request);
     });
     const program = await createProgram();
-    const own = await planning.createRoutine({ ...routineDraft({ name: "Genou" }), programId: program.id });
-    const free = await planning.createRoutine(routineDraft({ name: "Hanche" }));
+    const own = await createRoutineBeforeStart(planning, { ...routineDraft({ name: "Genou" }), programId: program.id });
+    const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Hanche" }));
     if (own.status !== "SAVED" || free.status !== "SAVED") throw new Error("routine");
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -965,7 +966,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
 
   it("D-543 : raccourcir la période demande « N créneaux seront supprimés » ; Annuler n'enregistre rien, Confirmer enregistre et supprime", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-09-30" });
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1004,7 +1005,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
 
   it("recette du lot 2 (11/12/2026, l2-allonger) : la fin d'une routine liée n'est écrite qu'à l'enregistrement (liste des routines retirée le 13/12/2026)", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-29" });
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1018,7 +1019,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
 
   it("lot 2 (D-635, A-E3) : routine qui déborde déjà — « Ajuster les dates » / « Annuler » à l'enregistrement", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-31" });
-    const created = await planning.createRoutine({
+    const created = await createRoutineBeforeStart(planning, {
       ...routineDraft(),
       repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-10" } },
     });
@@ -1389,7 +1390,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
 
   it("M8 (D-701) : une séance du programme passée ou commencée — « Hebdomadaire » refusé, sa raison sous la ligne Période", async () => {
     const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1920,12 +1921,12 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const versions = await programs.calendarVersions(program.id);
     const bands = computeProgramCalendar(versions).phases;
     const [one, two] = versions[versions.length - 1]!.setting.phases;
-    const ending = await planning.createRoutine({
+    const ending = await createRoutineBeforeStart(planning, {
       ...routineDraft({ startDate: "2030-09-15", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[0]!.bandEnd! } } }),
       programId: program.id,
       endMilestone: { kind: "PHASE_END", phaseId: one!.id },
     });
-    const starting = await planning.createRoutine({
+    const starting = await createRoutineBeforeStart(planning, {
       // D-703 : la phase ajoutée allonge le programme (fin libre) ; « Fin du programme » est sa nouvelle fin.
       ...routineDraft({ name: "Phase 2", startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: computeProgramCalendar(versions).end } } }),
       programId: program.id,
@@ -1989,7 +1990,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const [one, two] = versions[versions.length - 1]!.setting.phases;
     expect(versions[versions.length - 1]!.setting.phases.map((phase) => phase.periods)).toEqual([2, 2, 2]);
     const bands = computeProgramCalendar(versions).phases;
-    const linked = await planning.createRoutine({
+    const linked = await createRoutineBeforeStart(planning, {
       ...routineDraft({ startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[1]!.bandEnd! } } }),
       programId: program.id,
       startMilestone: { kind: "PHASE_START", phaseId: two!.id },
@@ -2058,7 +2059,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     await flush();
     await runFocus();
     // « + Planifier une séance » depuis la modale ouverte : la planification enregistre la routine, puis la modale reprend le focus.
-    const linked = await planning.createRoutine({
+    const linked = await createRoutineBeforeStart(planning, {
       ...routineDraft({ startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[1]!.bandEnd! } } }),
       programId: program.id,
       startMilestone: { kind: "PHASE_START", phaseId: two!.id },
@@ -2120,7 +2121,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     }
     const bands = computeProgramCalendar(await programs.calendarVersions(program.id)).phases;
     expect(bands.map((band) => band.bandStart)).toEqual(["2030-08-05", "2030-08-26", "2030-09-16"]);
-    const linked = await planning.createRoutine({
+    const linked = await createRoutineBeforeStart(planning, {
       ...routineDraft({ name: "Test", startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[1]!.bandEnd! } } }),
       programId: program.id,
       startMilestone: { kind: "PHASE_START", phaseId: "ph-b" },
@@ -2374,7 +2375,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
       { id: "ph-a", periods: 1, name: "Mobilité" },
       { id: "ph-b", periods: 7, name: "Force" },
     ]);
-    const routine = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    const routine = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (routine.status !== "SAVED") throw new Error(routine.status);
     // Historique : le programme est terminé, pas supprimé (D-547).
     await new SqliteExecutionRepository(database).create(
@@ -2595,7 +2596,7 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
 
   it("toucher une barre sélectionne la routine : carte « Planning » / « Paliers », toucher ouvre la planification ; frise au jour seulement ; une phase la remplace", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
-    const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-10-26" } } }), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-10-26" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     const id = created.routine.id;
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -2665,7 +2666,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
 
   it("liste : tout le programme, titre « Semaines planifiées », sans flèches ; une carte par semaine, intertitre de phase ; tableau : « Progression hebdo » ; choix mémorisé", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
-    const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     // Hermann, 18/12/2026 : ouverture sur la frise au jour ; liste mémorisée ici.
     await programs.setPlanView(program.id, "LIST");
@@ -2711,7 +2712,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
 
   it("liste et tableau : ni carte de la phase sélectionnée ni liste des routines en fin de vue ; aucune vue n'a plus la liste des routines (Hermann, 13/12/2026)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
-    const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
