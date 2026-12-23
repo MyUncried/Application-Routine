@@ -94,3 +94,6 @@ Demande de Hermann (résumé fidèle) : séance d'un programme faite à l'heure 
 - Planche des six cas : `15744:28825`. Écrans : Push press (les deux), Cardio léger (Agenda), carte « Force du bas du corps » ajoutée à la veille dans l'Historique.
 - Choix de Claude : date abrégée plutôt que badge (l'icône d'état occupe la droite) ; phase affichée seulement sans mention de date ; nom tronqué en dernier recours, jamais la date ; même règle appliquée à l'Agenda.
 - À clarifier : séance faite le jour prévu à une autre heure ; séance rattrapée après la date prévue. Aucun document normatif modifié. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — position de l'icône d'état
+Demande de Hermann (verbatim) : « Centre le symbole du statut entre La deuxième et la troisième ligne ». Remplace le centrage sur la photo. Appliqué au composant « Ligne de séance » (`15714:28376`), donc à toutes les cartes et aux séances de parcours. Aucun test applicatif applicable.
