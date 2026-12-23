@@ -273,7 +273,7 @@ export const planning: Widen<typeof frPlanning> = {
     moveUp: "Move up",
     moveDown: "Move down",
     saveError: "The schedule couldn’t be saved.",
-    allExpiredError: "All time slots have already passed. Choose a later date.",
+    pastError: "You can’t schedule a workout in the past. Choose an upcoming date or time.",
     unavailableContent: "{count} unavailable workout removed from the schedule.",
     combinedName: "{first} and {count} others",
     combinedNameTwo: "{first} and {second}",

@@ -6,6 +6,7 @@ import { EVERY_TIME, type RoutineDraft, type Weekday } from "@/domain/planning/R
 import type { ProgramDraft } from "@/domain/programs/Program";
 import { collisionDialogText, overlapNotice } from "@/features/planning/CollisionDialog";
 import { DRAFT_ROUTINE_ID, PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { DATABASE_VERSION } from "@/infrastructure/database/constants";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -72,7 +73,7 @@ afterEach(() => {
 });
 
 async function create(patch: Partial<RoutineDraft>): Promise<string> {
-  const result = await planning.createRoutine(draft(patch));
+  const result = await createRoutineBeforeStart(planning, draft(patch));
   if (result.status !== "SAVED") throw new Error(result.status);
   return result.routine.id;
 }

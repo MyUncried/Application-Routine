@@ -3,6 +3,7 @@ import {
   addDays,
   endDateForCount,
   forEndUnit,
+  daysBetween,
   formatLocalDate,
   isLocalDate,
   isLocalTime,
@@ -38,6 +39,7 @@ import {
   type CollisionPair,
   type CollisionReport,
 } from "@/domain/planning/collisions";
+import { shiftedRepetition } from "@/domain/programs/programCopy";
 import { readSessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { appLocaleTag } from "@/shared/i18n/locale";
 
@@ -812,9 +814,10 @@ export class PlanningService {
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : nom pris par une routine active, rien n'est
     // enregistré — remplacé.]
     const planned = this.newRoutine(draft, this.deps.newId());
-    const routine = withoutInventedPast(null, planned, () => false, new Date(planned.createdAt));
-    // Tous les créneaux seraient déjà expirés : rien à planifier, rien n'est enregistré.
-    if (routine.exclusions.length > 0 && routineOccurrences(routine).length === 0) return { status: "INVALID", issues: ["ALL_EXPIRED"] };
+    const at = new Date(planned.createdAt);
+    const routine = withoutPast(planned, at);
+    // Hermann, 23/12/2026 : « IL ne doit pas être possible de créer une routine avec une planification dans le passé. »
+    if (planned.startDate < formatLocalDate(at) || (routine !== planned && routineOccurrences(routine).length === 0)) return { status: "INVALID", issues: ["IN_PAST"] };
     await this.deps.repository.save(routine);
     return this.written({ status: "SAVED", routine } as const);
   }
@@ -944,18 +947,23 @@ export class PlanningService {
     await this.deps.repository.save({ ...routine, overrides: empty ? others : [...others, next], updatedAt: this.deps.now().toISOString() });
   }
 
-  /** RM-123 : brouillon de duplication — liste ordonnée, motifs et paramètres ; nouvelles identités d'entrée. */
+  /**
+   * RM-123 : brouillon de duplication — liste ordonnée, motifs et paramètres ; nouvelles identités d'entrée. Hermann, 23/12/2026 :
+   * « Si on copie une routine qui, quelle qu'elle soit, la date de début doit être rapportée à aujourd'hui par défaut. » ; la fin
+   * « jusqu'au » est décalée d'autant (« décaler en effet la fin pour garder la même durée »). [Début d'origine — remplacé.]
+   */
   async prepareDuplicate(routineId: string): Promise<RoutineDraft | null> {
     const routine = await this.deps.repository.get(routineId);
     if (routine === null) return null;
+    const today = formatLocalDate(this.deps.now());
     return {
       // D-553 (21/11/2026) : la copie est une création — nom par défaut généré depuis ses Séances (§ 2). [RM-261 : nom vide, à
       // saisir, le nom étant unique — remplacé.] [Copie d'un nom personnalisé : non arbitrée, voir rapport AGENDA-SEANCES-01.]
       name: "",
       nameGenerated: true,
-      startDate: routine.startDate,
+      startDate: today,
       time: routine.time,
-      repetition: routine.repetition,
+      repetition: shiftedRepetition(routine.repetition, daysBetween(routine.startDate, today)),
       entries: routine.entries.map((entry) => ({ ...entry, id: this.deps.newId() })),
       reminderMinutes: routine.reminderMinutes,
     };
@@ -1168,14 +1176,25 @@ function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrence
  * Recette du 23/12/2026 (Hermann : « Je vois de très nombreuses séances expirées dans l'historique ») : une modification de la
  * répétition ne crée pas de créneau déjà expiré, jamais prévu avant elle (D-540 : le passé expiré n'est « pas modifié par un
  * changement de la routine »). Ces créneaux sont retirés sans trace ; un créneau encore rattrapable suit la modification (D-536).
- * Même règle à la création et à la duplication (`before` nul) — Hermann, 23/12/2026 : « Oui, ne plus créer de séance expirée ».
  */
-function withoutInventedPast(before: Routine | null, after: Routine, isStarted: IsOccurrenceStarted, now: Date): Routine {
-  const known = new Set((before === null ? [] : [...routineOccurrences(before, isStarted), ...deletedOccurrences(before, isStarted)]).map((occurrence) => occurrence.key.slice(0, 10)));
+function withoutInventedPast(before: Routine, after: Routine, isStarted: IsOccurrenceStarted, now: Date): Routine {
+  const known = new Set([...routineOccurrences(before, isStarted), ...deletedOccurrences(before, isStarted)].map((occurrence) => occurrence.key.slice(0, 10)));
   const invented = withExpiry(routineOccurrences(after, isStarted), now)
     .filter((occurrence) => occurrence.expired && !known.has(occurrence.key.slice(0, 10)))
     .map((occurrence) => occurrence.key);
   return invented.length === 0 ? after : { ...after, exclusions: [...new Set([...after.exclusions, ...invented])] };
+}
+
+/**
+ * Création (Hermann, 23/12/2026) : aucun créneau dans le passé. Une routine répétée qui commence aujourd'hui, à une heure déjà passée,
+ * commence au créneau suivant ; la minute en cours n'est pas passée.
+ */
+function withoutPast(routine: Routine, now: Date): Routine {
+  const minute = Math.floor(now.getTime() / 60_000) * 60_000;
+  const past = routineOccurrences(routine)
+    .filter((occurrence) => occurrenceInstant(occurrence.date, occurrence.time).getTime() < minute)
+    .map((occurrence) => occurrence.key);
+  return past.length === 0 ? routine : { ...routine, exclusions: past };
 }
 
 /** D-568 : clés des traces non commencées de la routine qui vérifient `select` (à retirer sans trace). */
