@@ -156,6 +156,65 @@ describe("Exercice libre — carte « Exécution des deux côtés ? » (règle 4
   });
 });
 
+describe("Exercice libre — carte des deux côtés à N > 1 : Par côté | Alterné (partie A.4)", () => {
+  it("Oui : options Par côté | Alterné ; pause entre les côtés seulement avec Par côté ; Non : titre et bascule seuls", () => {
+    renderInline();
+    const option = (value: "WITH" | "WITHOUT") => get(`execution-sheet-side-control-${value}`);
+    expect(screen.getAllByText("Non", hidden).length).toBeGreaterThan(0);
+    expect(query("execution-sheet-side-order-BY_SIDE")).toBeNull();
+    fireEvent.press(option("WITH"));
+    expect(get("execution-sheet-side-order-BY_SIDE").props.accessibilityState).toMatchObject({ selected: true });
+    expect(get("execution-sheet-side-order-BY_SERIES").props.accessibilityState).toMatchObject({ selected: false });
+    expect(query("execution-sheet-side-recovery-stepper")).not.toBeNull();
+    fireEvent.press(get("execution-sheet-side-order-BY_SERIES"));
+    expect(get("execution-sheet-side-order-BY_SERIES").props.accessibilityState).toMatchObject({ selected: true });
+    expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
+    fireEvent.press(get("execution-sheet-side-order-BY_SIDE"));
+    expect(query("execution-sheet-side-recovery-stepper")).not.toBeNull();
+    fireEvent.press(option("WITHOUT"));
+    expect(query("execution-sheet-side-order-BY_SIDE")).toBeNull();
+    expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
+  });
+});
+
+describe("Exercice libre — Bip de cadence (partie A.1 et A.2)", () => {
+  it("trait « — » sans bip ; + : 1″ ; raccourcis 1″, 2″, 3″, 5″ et « Sans » qui revient au trait", async () => {
+    renderInline();
+    expect(query("execution-sheet-cadence-control")).toBeNull();
+    expect(text("execution-sheet-beep-value")).toBe("—");
+    step("execution-sheet-beep-stepper-increment");
+    expect(text("execution-sheet-beep-value")).toBe("1″");
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-beep");
+    for (const seconds of [0, 1, 2, 3, 5]) expect(query(`execution-sheet-shortcut-beep-${seconds}`)).not.toBeNull();
+    await act(async () => {
+      fireEvent.press(get("execution-sheet-shortcut-beep-3"));
+    });
+    closeExecutionSheetField("execution-sheet-beep");
+    expect(text("execution-sheet-beep-value")).toBe("3″");
+    openExecutionSheetField("execution-sheet-beep");
+    await act(async () => {
+      fireEvent.press(get("execution-sheet-shortcut-beep-0"));
+    });
+    closeExecutionSheetField("execution-sheet-beep");
+    expect(text("execution-sheet-beep-value")).toBe("—");
+  });
+});
+
+describe("Exercice libre — clavier de la Charge (partie A.2)", () => {
+  it("« Sans » ramène la charge au trait", async () => {
+    renderInline();
+    step("execution-sheet-load-stepper-increment");
+    expect(query("execution-sheet-load-none")).toBeNull();
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-load-input");
+    await act(async () => {
+      fireEvent.press(get("execution-sheet-shortcut-load-none"));
+    });
+    expect(query("execution-sheet-load-none")).not.toBeNull();
+  });
+});
+
 describe("Exercice libre — séries variables (Figma 15271:27562)", () => {
   it("tableau dans un cadre ; ni Séries, ni Durée, ni Charge, ni Pause en cadres ; « + Ajouter une série » et « Regrouper les séries »", () => {
     renderInline(

@@ -205,7 +205,7 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
-import { FREE_DRAWER_GAP, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
+import { FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
@@ -678,6 +678,14 @@ const COMPACT_PILL_HEIGHT = 24;
 /** Exercice libre (présentation du 23/12/2026, règle 2) : options du Mode de 28 de haut, sans marge propre. */
 /** Exercice libre (règle 3) : fond des boutons − et + (Figma `15278:27604`). */
 const FREE_STEP_BUTTON = { backgroundColor: "#E8EBF0" } as const;
+/** Partie A.4 : bascule Non | Oui de la carte des deux côtés, options 35 × 20 (Figma `15613:28542`, `15613:28543`). */
+const FREE_SIDES_SEGMENTED_SIZE = { height: 20, optionHeight: 20, padding: 0 } as const;
+const FREE_SIDES_OPTION_WIDTH = 35;
+/** Pictogrammes des options (Figma `15613:28533`…`15613:28541`) : Par côté D D G G, Alterné D G D G (plein = droite). */
+const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
+const FREE_DOTS_BY_SERIES = [true, false, true, false] as const;
+/** Stepper du Bip de cadence (Figma `15442:28340`, 146 de large). */
+const FREE_BEEP_STEPPER_WIDTH = 146;
 const FREE_MODE_SEGMENTED_SIZE = { height: 28, optionHeight: 28, padding: 0 } as const;
 // [`PHASE_OPTION_OPEN_WIDTH` (150, réglage − | n phases | chevron | + ouvert) — retiré le 06/11/2026 :
 // la saisie au clavier garde la largeur de repos.]
@@ -4466,11 +4474,23 @@ export function ExecutionParametersSheet({
       testID: `execution-sheet-shortcut-pause-${seconds}`,
     });
     if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "pause") return [0, 15, 30, 45, 60].map(pauseShortcut);
+    if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "beep") {
+      return [0, 1, 2, 3, 5].map((seconds) => ({
+        label: seconds === 0 ? t.loadWithout : beepLabel(seconds),
+        spoken: seconds === 0 ? t.loadWithout : spokenValue(beepLabel(seconds)),
+        onPress: () => {
+          chooseInline((base) => (base.cadenceBeepIntervalSeconds === seconds ? base : setCadenceBeep(base, seconds)));
+          keyboard.close();
+        },
+        testID: `execution-sheet-shortcut-beep-${seconds}`,
+      }));
+    }
     if (activeKeyboardField.kind === "load" && activeKeyboardField.row === "uniform") {
       return [{ label: t.loadWithout, spoken: t.loadWithout, onPress: () => { chooseLoad("WITHOUT"); keyboard.close(); }, testID: "execution-sheet-shortcut-load-none" }];
     }
     return null;
   })();
+  const freeSideOrderTiles: readonly SideOrder[] = sideOrder === "BY_SIDE" ? ["BY_SERIES", "BY_SIDE"] : ["BY_SIDE", "BY_SERIES"];
   const freeStepperWidth = (frameWidth: number | undefined) => (frameWidth === undefined || frameWidth <= 0 ? undefined : frameWidth - 2 * FREE_INSET);
   const freeModeOptionsCount = (distanceContext === undefined ? 0 : 1) + 1 + (durationRefused ? 0 : 1);
   const freeModeGap = 4;
@@ -4578,7 +4598,10 @@ export function ExecutionParametersSheet({
                     onStep: applyFreeLoad,
                     // Trait « — » : toucher active la charge et ouvre le clavier (commande « Avec » existante, `chooseLoad`).
                     valueNode: uniformLoadShown ? (
-                      uniformLoadInput(true)
+                      <View style={styles.freeIconValue}>
+                        <KodjoIcon name="load-weight" />
+                        {uniformLoadInput(true)}
+                      </View>
                     ) : (
                       <Pressable onPress={() => chooseLoad("WITH")} accessibilityRole="button" accessibilityLabel={`${t.load}, ${t.loadWithout}`} hitSlop={VALUE_PILL_HIT_SLOP} testID="execution-sheet-load-none">
                         <Text style={styles.freeStepperValue}>{t.unset}</Text>
@@ -4623,8 +4646,10 @@ export function ExecutionParametersSheet({
               </View>
             </>
           )}
-          {/* Règle 4 : carte « Exécution des deux côtés ? » — contrôle « De chaque côté » existant (Avec | Sans, Enchainement), puis
-              « Pause entre les côtés » avec sa condition d'affichage actuelle (`sideSettingsShown`). */}
+          {/* Règle 4 et partie A.4 du prompt (spec §4) : carte « Exécution des deux côtés ? » — titre et bascule Non | Oui ; avec Oui,
+              options Par côté | Alterné (données de côté existantes : `RIGHT_LEFT` + `BY_SIDE` / `BY_SERIES`, transitions `chooseSide`
+              et `chooseNativeSideOrder`) ; « Pause entre les côtés » à droite seulement avec Par côté, dans la condition actuelle
+              (`sideSettingsShown`). L'ordre n'existe qu'à N > 1 (`sideOrderShown`, inchangé). */}
           <FreeBlock testID="execution-sheet-frame-sides">
             <View
               style={styles.freeSidesHead}
@@ -4635,39 +4660,108 @@ export function ExecutionParametersSheet({
               testID="execution-sheet-row-side"
             >
               <FreeTitle>{t.freeDrawer.sidesTitle}</FreeTitle>
-              {sideControl}
+              <InlineSegmentedSizeContext.Provider value={FREE_SIDES_SEGMENTED_SIZE}>
+                <SegmentedControl<SideChoice>
+                  variant="inline"
+                  fixedOrder
+                  optionWidth={FREE_SIDES_OPTION_WIDTH}
+                  options={[
+                    { value: "WITHOUT", label: t.freeDrawer.sidesNo },
+                    { value: "WITH", label: t.freeDrawer.sidesYes },
+                  ]}
+                  value={sideChoice}
+                  onChange={chooseSide}
+                  accessibilityLabel={t.freeDrawer.sidesTitle}
+                  testID="execution-sheet-side-control"
+                />
+              </InlineSegmentedSizeContext.Provider>
             </View>
             {sideSettingsShown ? (
               <View style={styles.freeSidesBand}>
-                <FreeFrame
-                  title={t.sideRecovery}
-                  style={[styles.freeSideRecovery, freeSideRecoveryWidth === undefined ? null : { width: freeSideRecoveryWidth }]}
-                  testID="execution-sheet-row-side-recovery"
-                >
-                  {freeStepper({
-                    value: draft.sideRecoverySeconds,
-                    min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
-                    max: EXECUTION_BOUNDS.sideRecoverySeconds.max,
-                    stepRule: gridStep(EXECUTION_BOUNDS.sideRecoverySeconds),
-                    onStep: (next) => stepDraft((base) => setSideRecovery(base, next)),
-                    valueNode: scalarField("sideRecovery", {
-                      inFrame: true,
-                      display: pauseLabel(draft.sideRecoverySeconds),
+                {sideOrderShown ? (
+                  <View style={styles.freeSideOrders}>
+                    {freeSideOrderTiles.map((order) => {
+                      const selected = order === sideOrder;
+                      const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
+                      return (
+                        <Pressable
+                          key={order}
+                          onPress={() => chooseNativeSideOrder(order)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`${t.freeDrawer.sideOrders[order]}, ${t.sideOrders[order]}`}
+                          style={selected ? styles.freeSideOrderSelected : styles.freeSideOrderIdle}
+                          testID={`execution-sheet-side-order-${order}`}
+                        >
+                          <View style={selected ? styles.freeSideDots : styles.freeSideDotsSmall}>
+                            {dots.map((filled, index) => (
+                              <KodjoIcon
+                                key={index}
+                                name={selected ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
+                              />
+                            ))}
+                          </View>
+                          {selected ? <Text style={styles.freeSideOrderLabel}>{t.freeDrawer.sideOrders[order]}</Text> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+                {!sideOrderShown || sideOrder === "BY_SIDE" ? (
+                  <FreeFrame
+                    title={t.sideRecovery}
+                    style={[styles.freeSideRecovery, freeSideRecoveryWidth === undefined ? null : { width: freeSideRecoveryWidth }]}
+                    testID="execution-sheet-row-side-recovery"
+                  >
+                    {freeStepper({
+                      value: draft.sideRecoverySeconds,
+                      min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
+                      max: EXECUTION_BOUNDS.sideRecoverySeconds.max,
+                      stepRule: gridStep(EXECUTION_BOUNDS.sideRecoverySeconds),
+                      onStep: (next) => stepDraft((base) => setSideRecovery(base, next)),
+                      valueNode: scalarField("sideRecovery", {
+                        inFrame: true,
+                        display: pauseLabel(draft.sideRecoverySeconds),
+                        accessibilityLabel: t.sideRecovery,
+                        testID: "execution-sheet-side-recovery",
+                        profileDefault: openedPendingDefaults && !openedBilateral,
+                      }),
                       accessibilityLabel: t.sideRecovery,
-                      testID: "execution-sheet-side-recovery",
-                      profileDefault: openedPendingDefaults && !openedBilateral,
-                    }),
-                    accessibilityLabel: t.sideRecovery,
-                    width: freeStepperWidth(freeSideRecoveryWidth),
-                    testID: "execution-sheet-side-recovery-stepper",
-                  })}
-                </FreeFrame>
+                      width: freeStepperWidth(freeSideRecoveryWidth),
+                      testID: "execution-sheet-side-recovery-stepper",
+                    })}
+                  </FreeFrame>
+                ) : null}
               </View>
             ) : null}
           </FreeBlock>
-          {/* Règle 5 : Bip de cadence, ligne de 38 ; contrôle Cadence existant (« — » : affichage existant pour aucun bip). */}
+          {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
+              bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
           <FreeLine title={t.freeDrawer.beep} testID="execution-sheet-row-beep">
-            {cadenceControl}
+            {freeStepper({
+              value: draft.cadenceBeepIntervalSeconds,
+              min: EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.min,
+              max: EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.max,
+              stepRule: (current, direction) => {
+                const next = Math.min(EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.max, Math.max(EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.min, current + direction));
+                return next === current ? "unavailable" : next;
+              },
+              onStep: (next) => stepDraft((base) => setCadenceBeep(base, next)),
+              valueNode: (
+                <View style={styles.freeIconValue}>
+                  <KodjoIcon name="cadence-speaker" />
+                  {scalarField("beep", {
+                    inFrame: true,
+                    display: draft.cadenceBeepIntervalSeconds === 0 ? t.unset : beepLabel(draft.cadenceBeepIntervalSeconds),
+                    accessibilityLabel: t.cadence,
+                    testID: "execution-sheet-beep",
+                  })}
+                </View>
+              ),
+              accessibilityLabel: t.cadence,
+              width: FREE_BEEP_STEPPER_WIDTH,
+              testID: "execution-sheet-beep-stepper",
+            })}
           </FreeLine>
           {/* Règle 5 : Phases du mouvement, cadre blanc pleine largeur ; sélecteur et tableau existants. */}
           {phasesGroup === null ? null : (
@@ -7328,7 +7422,15 @@ const styles = StyleSheet.create({
     paddingLeft: FREE_INSET - 1,
     paddingRight: 9,
   },
-  freeSidesBand: { flexDirection: "row", justifyContent: "flex-end", paddingRight: 9, paddingBottom: 7 },
+  freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 9, paddingRight: 9, paddingBottom: 7 },
+  // Partie A.4 : option sélectionnée de 76 de haut (pictogramme et libellé), option non sélectionnée 44 × 44 (pictogramme seul).
+  freeSideOrders: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  freeSideOrderSelected: { flex: 1, height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
+  freeSideOrderIdle: { width: 44, height: 44, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
+  freeSideDots: { flexDirection: "row", gap: 4 },
+  freeSideDotsSmall: { flexDirection: "row", gap: 2 },
+  freeSideOrderLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 11, color: colors.primary, textAlign: "center" },
+  freeIconValue: { flexDirection: "row", alignItems: "center", gap: 5 },
   freeSideRecovery: { flex: 0, backgroundColor: "#F3F4F7", borderWidth: 0, borderRadius: 6 },
   freeFrameValueSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Règle 3 : valeur du stepper Bold 18 bleue, sans pastille au repos (fonds de saisie, à renseigner et à vérifier conservés).

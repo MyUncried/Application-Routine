@@ -225,6 +225,9 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     advancedSummarySides: "Each side",
     addSeries: "+ Add a set",
     freeDrawer: {
+      sidesNo: "No",
+      sidesYes: "Yes",
+      sideOrders: { BY_SIDE: "By side", BY_SERIES: "Alternating" },
       sidesTitle: "Both sides?",
       customizeSeries: "+ Customize each set",
       groupSeries: "Group the sets",
