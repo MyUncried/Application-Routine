@@ -38,7 +38,7 @@ export function PendingFilterSheet({
       <MovementFilterSheet
         native={native}
         filters={request.filters}
-        onApply={(filters, labels) => leave(() => request.onApply(filters, labels))}
+        onApply={(filters, labels, otherLabels) => leave(() => request.onApply(filters, labels, otherLabels))}
         onClose={() => leave()}
       />
     );

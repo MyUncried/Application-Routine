@@ -117,9 +117,9 @@ const gridStored = async () =>
   (await database.getFirstAsync<{ movement_catalogue_grid: number }>("SELECT movement_catalogue_grid FROM catalogue_preferences"))?.movement_catalogue_grid ?? null;
 
 describe("Bascule liste / grille du catalogue des Mouvements (CE-MVT-03, Bascule)", () => {
-  it("composant DSF 56 × 24 à droite des compteurs ; liste par défaut ; Grille : grille affichée et choix mémorisé, retrouvé à la réouverture ; Liste : retour mémorisé", async () => {
+  it("composant DSF agrandi à 70 × 30, à droite du filtre (23/12/2026) ; liste par défaut ; Grille : grille affichée et choix mémorisé, retrouvé à la réouverture ; Liste : retour mémorisé", async () => {
     await openMovements(true);
-    expect(style("movement-catalogue-view-toggle")).toMatchObject({ width: 56, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary });
+    expect(style("movement-catalogue-view-toggle")).toMatchObject({ width: 70, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.primary });
     expect(screen.getByTestId("movement-catalogue-view-toggle-active-list")).toBeTruthy();
     expect(screen.getByTestId("movement-catalogue-view-toggle-list").props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId("movement-catalogue")).toBeTruthy();

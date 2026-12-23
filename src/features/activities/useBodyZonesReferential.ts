@@ -6,9 +6,9 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 /**
  * Référentiel des Zones corporelles lu par le service des Mouvements (même mécanisme que la carte du
  * Catalogue, `ActivityCard`) : `useContext` brut, dégradation silencieuse vers un référentiel vide
- * quand le service n'est pas fourni (tests) ou ne le lit pas.
+ * quand le service n'est pas fourni (tests) ou ne le lit pas. `refreshToken` : toute nouvelle valeur relit le référentiel.
  */
-export function useBodyZonesReferential(): readonly BodyZone[] {
+export function useBodyZonesReferential(refreshToken: number | string = 0): readonly BodyZone[] {
   const service = useContext(ActivityDefinitionServiceContext);
   const [zones, setZones] = useState<readonly BodyZone[]>([]);
   useEffect(() => {
@@ -25,6 +25,6 @@ export function useBodyZonesReferential(): readonly BodyZone[] {
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, refreshToken]);
   return zones;
 }

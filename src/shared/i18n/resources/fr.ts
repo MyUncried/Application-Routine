@@ -1959,6 +1959,11 @@ export const fr = {
         segment: "Mouvements",
         title: "Catalogue des mouvements",
         searchPlaceholder: "Rechercher",
+        // Nouvelle présentation du catalogue (Hermann, 23/12/2026) : nombre dans la recherche, ligne « Tous », « Familles », catégories.
+        searchPlaceholderCount: "Rechercher ({movements})…",
+        all: "Tous",
+        families: "Familles",
+        allHint: "Affiche tous les mouvements",
         searchAccessibilityLabel: "Rechercher un mouvement",
         create: "Créer un mouvement",
         empty: "Aucun mouvement pour l’instant.",

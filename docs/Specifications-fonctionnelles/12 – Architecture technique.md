@@ -2130,7 +2130,19 @@ Dans « Design system — Fondations », « DSF V2 / Actions » présente « Fic
 
 [DSF / Controls / Interrupteur](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=5544-4632) utilise le vert #34C759 en État=Actif et le gris en État=Inactif dans toute l’application. Les instances de « Profil — Préférences » et « Préférences — Choix d’un son (modale) » héritent de ces couleurs.
 
+## Catalogue des Mouvements — nouvelle présentation (23/12/2026)
+
+Classe B. Registre ch07, même titre ; CE-CAT-CTX-01 et CE-MVT-03. Aucun jeton, aucune table ni règle de famille modifiés.
+
+- **Zone de contexte** : `MovementCatalogueContext` (`src/features/activities`), posée dans `TabbedScreen` par `kind: "custom"`, `layout: "centered"` ; `CatalogueContextZone` reste celle des autres écrans. `CatalogueSearchField` reçoit `appearance="ROUNDED"`, `ListGridToggle` reçoit `size="LARGE"` (70 × 30) ; formats par défaut inchangés.
+- **« Tous (N) »** : `allMovementsCount`, transmis dans le champ facultatif `all` du résumé de la liste et de la grille. Une catégorie écrit dans le même filtre `categoryIds` que le panneau ; `onApply` transmet en plus les libellés hors catégories.
+- **Repères des cartes** : `useMovementLabels` lit catégories et zones une fois par liste, et les relit avec elle.
+- **Carte de liste** : `MovementCatalogueCard`, hauteur de 72 et pas de liste inchangés (déplacement et filet en dépendent) ; chevron tracé en vues (`CardChevron`).
+- **Grille** : `MOVEMENT_GRID`, `FlatList` à deux colonnes, largeur calculée par `movementGridCardWidth` ; hauteur selon le contenu, d'où un positionnement sur la fiche créée par `scrollToIndex`. Les jetons `movementGridCardName` ne sont plus utilisés, et sont conservés.
+
 ## Catalogue des Mouvements — grille à quatre colonnes (16/11/2026)
+
+[Remplacée le 23/12/2026 pour les dimensions, le nom et la bascule ; piles, liseré, badge et collection partagée restent valables.]
 
 Classe B. Décisions de Hermann du 16/11/2026 (registre ch07, « Catalogue des Mouvements — présentation en grille » et « grille à quatre colonnes » ; CE-MVT-03). Figma : « Mouvement — Catalogue — Grille — 4 colonnes » (`12530:27177`) ; bascule « DSF / Controls / Bascule liste-grille » (`12548:29164` Vue=Liste, `12548:29163` Vue=Grille).
 

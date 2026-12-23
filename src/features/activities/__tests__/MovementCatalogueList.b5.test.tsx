@@ -9,6 +9,8 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
 import { EMPTY_MOVEMENT_FILTERS, type MovementCatalogueFilters } from "@/features/activities/movementCatalogueView";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
+import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -35,8 +37,8 @@ let sequence = 0;
 const movements = () => new SqliteMovementRepository(database, () => `grp-${++sequence}`, () => NOW);
 const service = () =>
   new ActivityDefinitionService(
-    undefined,
-    undefined,
+    new SqliteCategoryRepository(database),
+    new SqliteBodyZoneRepository(database),
     undefined,
     undefined,
     movements(),
@@ -213,15 +215,20 @@ describe("PRE-8 B.5 à B.8 — Catalogue des Mouvements", () => {
     expect(screen.getByTestId("movement-card-jump-actions")).toBeTruthy();
   });
 
-  it("B03 : la carte affiche les deux premières étapes de la description, une ligne chacune", async () => {
-    await movements().create(
-      movement("pont", "Pont fessier", { description: ["Allongé sur le dos", "Monter le bassin", "Redescendre lentement"].join("\n") }),
-    );
+  it("carte compacte (23/12/2026) : pastille de la catégorie, « Catégorie • zones » sur une ligne, sans description ; chevron selon l'appui", async () => {
+    await seed();
+    await movements().create(movement("pont", "Pont fessier", { description: "Allongé sur le dos", bodyZoneIds: ["cuisses", "dos"] }));
     await renderList();
-    expect(screen.getByTestId("movement-card-step-pont-1").props.children).toBe("Allongé sur le dos");
-    expect(screen.getByTestId("movement-card-step-pont-1").props.numberOfLines).toBe(1);
-    expect(screen.getByTestId("movement-card-step-pont-2").props.children).toBe("Monter le bassin");
-    expect(screen.queryByTestId("movement-card-step-pont-3")).toBeNull();
+    expect(screen.getByTestId("movement-card-details-pont").props).toMatchObject({ children: "Cardio • Cuisses, Dos", numberOfLines: 1 });
+    expect(screen.queryByText("Allongé sur le dos")).toBeNull();
+    // Pastille en bas à gauche de la photo : (5, 53) depuis le coin de la carte, bordure de 0,5 déduite.
+    expect(StyleSheet.flatten(screen.getByTestId("movement-card-category-pont").props.style)).toMatchObject({ left: 4.5, top: 52.5, width: 14, height: 14 });
+    expect(screen.getByTestId("movement-card-chevron-pont-right")).toBeTruthy();
+    // Pile repliée : chevron vers le bas ; déployée, ses cartes ouvrent leur fiche.
+    expect(screen.getByTestId("movement-card-chevron-jump-down")).toBeTruthy();
+    await press("movement-card-jump-card");
+    expect(screen.getByTestId("movement-card-chevron-jump-right")).toBeTruthy();
+    expect(screen.queryByTestId("movement-card-chevron-jump-down")).toBeNull();
   });
 
   it("B08 : pile déployée — appui long puis glisser réordonne la famille ; action accessible équivalente ; identités conservées", async () => {

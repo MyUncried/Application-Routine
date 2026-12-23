@@ -1,5 +1,5 @@
 import { familyPositionOf, type MovementCatalogueEntry } from "./MovementCatalogueService";
-import type { MovementCatalogueItem } from "./movementCatalogueView";
+import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "./movementCatalogueView";
 
 /**
  * PRE-9 CAT.1 (spécification « Zones de contexte des Catalogues » du 30/10/2026 §3, CE-CAT-CTX-01) —
@@ -64,7 +64,22 @@ export type MovementCatalogueSummary = {
   readonly movements: number;
   /** Cartes réellement affichées (= « N résultats » du Catalogue des Mouvements). */
   readonly displayed: number;
+  /** « Tous (N) » du Catalogue (23/12/2026) : voir `allMovementsCount`. Absent hors de `useMovementSummary`. */
+  readonly all?: number;
 };
+
+const NO_CATEGORY: ReadonlySet<string> = new Set();
+
+/**
+ * « Tous (N) » (nouvelle présentation du Catalogue, Hermann, 23/12/2026) : nombre de Mouvements que « Tous » afficherait —
+ * recherche et autres filtres appliqués, sans catégorie ni compteur « familles » ; membres des piles repliées compris.
+ */
+export function allMovementsCount(entries: readonly MovementCatalogueEntry[], query: string, filters: MovementCatalogueFilters): number {
+  return visibleMovementItems(entries, query, { ...filters, categoryIds: NO_CATEGORY }).reduce(
+    (total, item) => total + (item.kind === "PILE" ? item.members.length : 1),
+    0,
+  );
+}
 
 /** Compteurs de la liste courante (`items` : liste déjà restreinte par le compteur actif). */
 export function movementCatalogueSummary(
@@ -86,7 +101,7 @@ export function movementCatalogueSummary(
 
 /** Compteurs identiques (l'écran hôte garde alors l'objet courant, sans nouveau rendu). */
 export function sameMovementSummary(a: MovementCatalogueSummary | null, b: MovementCatalogueSummary | null): boolean {
-  return a !== null && b !== null && a.families === b.families && a.movements === b.movements && a.displayed === b.displayed;
+  return a !== null && b !== null && a.families === b.families && a.movements === b.movements && a.displayed === b.displayed && a.all === b.all;
 }
 
 /** Clés des piles de la liste courante (dépliage par le compteur « mouvements »). */

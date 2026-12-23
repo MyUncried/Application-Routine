@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -10,33 +10,36 @@ import { colors, fixedRadii, layout, minTouchTarget, spacing, type } from "@/sha
 import type { MovementCatalogueEntry } from "./MovementCatalogueService";
 import { NEW_BADGES, useMovementCatalogue, type NewState } from "./MovementCatalogueList";
 import {
+  allMovementsCount,
   applyMovementCounter,
   movementCatalogueSummary,
   pileKeysOf,
   type MovementCatalogueSummary,
   type MovementCounter,
 } from "./movementCatalogueCounters";
+import { useMovementLabels, type MovementLabels } from "./movementCatalogueLabels";
 import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "./movementCatalogueView";
 import { FadeView } from "@/shared/ui/Fade";
 
 const t = strings.screens.movement.catalogue;
 
 /**
- * Grille de photos du catalogue des Mouvements à quatre colonnes — décisions de Hermann du 16/11/2026 (chapitre 07,
- * « Catalogue des Mouvements — présentation en grille » puis « grille à quatre colonnes » ; chapitre 13, CE-MVT-03,
- * « Présentation en grille du catalogue des Mouvements » ; Figma « Mouvement — Catalogue — Grille — 4 colonnes » `12530:27177`).
+ * Grille de photos du catalogue des Mouvements à deux colonnes — nouvelle présentation de Hermann du 23/12/2026 (chapitres 07
+ * et 13, CE-MVT-03 ; Figma « Mouvement — Catalogue — Grille — 2 colonnes » `12530:27177`, carte `15780:31060`).
+ * [Quatre colonnes, 16/11/2026 — remplacées ; piles, liseré, badge et règles de la grille repris sans changement.]
  *
  * - **Même collection que la liste** : `useMovementCatalogue` → `visibleMovementItems` → `applyMovementCounter`, compteurs
  *   remontés par `movementCatalogueSummary` (CE-CAT-CTX-01) ; recherche, filtres et compteurs inchangés.
- * - **Carte** : 86,5 × 112, fond blanc, rayon 12, ombre de la carte liste ; photo de 70 en tête (même source que la carte liste,
- *   `firstMediaPreviewSource`) ; nom sous la photo (6 du bord, 8 sous la photo), Inter Regular 10,5, deux lignes au plus ; ni
- *   pastille de niveau ni description.
- * - **Rangées** : quatre colonnes séparées de 8, rangées séparées de 10 (liste native `FlatList`, `numColumns`).
+ * - **Carte** : fond blanc, rayon 12, ombre de la carte liste ; photo de 115 sur toute la largeur (même source que la carte
+ *   liste, `firstMediaPreviewSource`), étiquette de la catégorie en bas à gauche de la photo ; nom Semi Bold 15 sur deux lignes
+ *   au plus, puis zones corporelles sur une ligne ; ni niveau ni description.
+ * - **Rangées** : deux colonnes séparées de 12, rangées séparées de 16 (liste native `FlatList`, `numColumns`) ; les deux
+ *   cartes d'une rangée ont la même hauteur (177, ou 195 quand un nom prend deux lignes).
  * - **Pile repliée** : une seule feuille sous la carte de tête, décalée de 4 vers le bas et de 5 de chaque côté. Un appui la
  *   déploie : ses niveaux prennent leur place dans le flux de la grille, les cartes suivantes se décalent ; un liseré bleu
- *   sous la rangée relie les niveaux de la famille. Un appui sur le liseré la referme. [Pile déployée non dessinée en quatre
+ *   sous la rangée relie les niveaux de la famille. Un appui sur le liseré la referme. [Pile déployée non dessinée en deux
  *   colonnes : liseré repris de l'écran à trois colonnes `12478:26998` (3 de haut, bleu KODJO à 60 %, rayon 2), centré dans
- *   l'écart de 10 entre les rangées — choix de mise en page signalé au rapport de mission, sans règle nouvelle.]
+ *   l'écart entre les rangées — choix de mise en page signalé au rapport de mission, sans règle nouvelle.]
  * - **Badge « New »** (D-510) : en bas à droite de la carte, collé au coin, forme de la liste réduite à 62 % ; « New ↓ » sur la
  *   tête d'une pile repliée dont un niveau caché est nouveau.
  * - Les actions de la liste (glissé, ajout d'un niveau, déplacement, création de famille) ne sont pas proposées en grille
@@ -69,8 +72,17 @@ export function MovementCatalogueGrid({
   readonly bottomInset?: number;
 }) {
   const { state, reload } = useMovementCatalogue(reloadToken);
+  const labelsOf = useMovementLabels(reloadToken);
+  const cardWidth = movementGridCardWidth(useWindowDimensions().width);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const listRef = useRef<FlatList<GridCell>>(null);
+  const scrollRetry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (scrollRetry.current !== null) clearTimeout(scrollRetry.current);
+    },
+    [],
+  );
 
   const items = useMemo(
     () => (state.status === "ready" ? applyMovementCounter(visibleMovementItems(state.entries, query, filters), counter ?? null) : []),
@@ -93,22 +105,24 @@ export function MovementCatalogueGrid({
     }
   }
 
-  const summary = useMemo(() => movementCatalogueSummary(items, expanded), [items, expanded]);
+  const all = useMemo(() => (state.status === "ready" ? allMovementsCount(state.entries, query, filters) : 0), [state, query, filters]);
+  const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
   useEffect(() => {
     onSummaryChange?.(ready ? summary : null);
   }, [onSummaryChange, ready, summary]);
 
+  const contentTop = spacing[4] + (topInset ?? 0);
   const cells = useMemo(() => gridCells(items, expanded, newMovementIds), [items, expanded, newMovementIds]);
 
   // D-510, règle 8 : au retour après une création, la grille se positionne sur la rangée de la fiche nouvelle (ou de sa pile
-  // repliée), sans la déployer. Une fiche absente de la grille (filtres, recherche) abandonne la cible.
+  // repliée), sans la déployer ; la hauteur des rangées dépend des noms, la position vient donc de la liste native. Une fiche absente de la grille (filtres, recherche) abandonne la cible.
   useEffect(() => {
     if (scrollTarget === null || !ready) return;
     const index = cells.findIndex((cell) => cell.ids.includes(scrollTarget));
-    if (index >= 0) listRef.current?.scrollToOffset({ offset: Math.floor(index / GRID_COLUMNS) * GRID_ROW_STEP, animated: false });
+    if (index >= 0) listRef.current?.scrollToIndex({ index: Math.floor(index / GRID_COLUMNS), viewOffset: contentTop, animated: false });
     onScrollTargetHandled?.(scrollTarget);
-  }, [scrollTarget, ready, cells, onScrollTargetHandled]);
+  }, [scrollTarget, ready, cells, contentTop, onScrollTargetHandled]);
 
   const toggle = (key: string) =>
     setExpanded((current) => {
@@ -144,7 +158,7 @@ export function MovementCatalogueGrid({
           columnWrapperStyle={styles.row}
           contentContainerStyle={[
             styles.content,
-            topInset !== undefined ? { paddingTop: spacing[4] + topInset } : null,
+            { paddingTop: contentTop },
             bottomInset > 0 ? { paddingBottom: spacing[24] - MOVEMENT_GRID.rowGap + bottomInset } : null,
           ]}
           showsVerticalScrollIndicator={false}
@@ -154,9 +168,21 @@ export function MovementCatalogueGrid({
               {state.entries.length === 0 ? t.empty : searching ? t.noResult : t.noMatch}
             </Text>
           }
+          // Rangée pas encore rendue : place estimée d'après les rangées mesurées.
+          onScrollToIndexFailed={({ index, averageItemLength }) => {
+            listRef.current?.scrollToOffset({ offset: index * (averageItemLength || GRID_ROW_ESTIMATE), animated: false });
+            // Puis place exacte, une fois les rangées voisines rendues (un seul essai).
+            if (scrollRetry.current !== null) return;
+            scrollRetry.current = setTimeout(() => {
+              listRef.current?.scrollToIndex({ index, viewOffset: contentTop, animated: false });
+              scrollRetry.current = null;
+            }, SCROLL_RETRY_MS);
+          }}
           renderItem={({ item: cell, index }) => (
             <GridCellView
               cell={cell}
+              labels={labelsOf(cell.entry.movement)}
+              width={cardWidth}
               railRight={cell.kind === "MEMBER" && index % GRID_COLUMNS < GRID_COLUMNS - 1 && cells[index + 1]?.pileKey === cell.pileKey}
               onPress={() => (cell.kind === "PILE" ? toggle(cell.pileKey!) : onOpenMovement(cell.entry.movement.id))}
               onCollapse={cell.pileKey !== null ? () => toggle(cell.pileKey!) : undefined}
@@ -205,11 +231,15 @@ function gridCells(items: readonly MovementCatalogueItem[], expanded: ReadonlySe
 
 function GridCellView({
   cell,
+  labels,
+  width,
   railRight,
   onPress,
   onCollapse,
 }: {
   readonly cell: GridCell;
+  readonly labels: MovementLabels;
+  readonly width: number;
   /** Le niveau suivant de la même famille est sur la même rangée : le liseré franchit l'écart entre les deux cartes. */
   readonly railRight: boolean;
   readonly onPress: () => void;
@@ -223,24 +253,27 @@ function GridCellView({
       ? [fillTemplate(t.pileAccessibilityLabel, { name: entry.movement.name, count: String(cell.count) }), newAccessibility].filter(Boolean).join(", ")
       : [entry.movement.name, entry.archived ? t.archivedAccessibility : null, newAccessibility].filter(Boolean).join(", ");
   return (
-    <View style={styles.cell} testID={`movement-grid-cell-${cell.key}`}>
-      {cell.kind === "PILE" ? <View style={styles.leaf} pointerEvents="none" testID={`movement-grid-leaf-${id}`} /> : null}
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={cell.kind === "PILE" ? t.pileExpandHint : t.openAccessibilityHint}
-        testID={`movement-grid-card-${id}`}
-      >
-        <MovementGridCard entry={entry} newState={cell.newState} />
-      </Pressable>
+    <View style={[styles.cell, { width }]} testID={`movement-grid-cell-${cell.key}`}>
+      <View style={styles.cardFrame}>
+        {cell.kind === "PILE" ? <View style={styles.leaf} pointerEvents="none" testID={`movement-grid-leaf-${id}`} /> : null}
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={cell.kind === "PILE" ? t.pileExpandHint : t.openAccessibilityHint}
+          style={styles.stretch}
+          testID={`movement-grid-card-${id}`}
+        >
+          <MovementGridCard entry={entry} labels={labels} newState={cell.newState} />
+        </Pressable>
+      </View>
       {cell.kind === "MEMBER" && onCollapse !== undefined ? (
         <Pressable
           onPress={onCollapse}
           accessibilityRole="button"
           accessibilityLabel={t.pileCollapse}
           hitSlop={RAIL_HIT_SLOP}
-          style={[styles.rail, railRight ? styles.railJoined : null]}
+          style={[styles.rail, { width: railRight ? width + MOVEMENT_GRID.columnGap : width }]}
           testID={`movement-grid-rail-${id}`}
         />
       ) : null}
@@ -248,8 +281,16 @@ function GridCellView({
   );
 }
 
-/** Carte de grille : photo de 70 en tête, nom sur deux lignes au plus, badge « New » réduit. */
-function MovementGridCard({ entry, newState }: { readonly entry: MovementCatalogueEntry; readonly newState: NewState }) {
+/** Carte de grille : photo et étiquette de catégorie, nom sur deux lignes au plus, zones, badge « New » réduit. */
+function MovementGridCard({
+  entry,
+  labels,
+  newState,
+}: {
+  readonly entry: MovementCatalogueEntry;
+  readonly labels: MovementLabels;
+  readonly newState: NewState;
+}) {
   const resolveUri = useMediaUriResolver();
   const { movement } = entry;
   const preview = firstMediaPreviewSource(movement.media);
@@ -270,9 +311,20 @@ function MovementGridCard({ entry, newState }: { readonly entry: MovementCatalog
           ) : (
             <View style={[styles.photoImage, styles.photoFallback]} testID={`movement-grid-empty-${movement.id}`} />
           )}
+          {labels.category !== null ? (
+            <View style={styles.category} testID={`movement-grid-category-${movement.id}`}>
+              <View style={[styles.categoryDot, { backgroundColor: labels.category.color ?? colors.disabled }]} />
+              <Text style={styles.categoryText} numberOfLines={1}>
+                {labels.category.name}
+              </Text>
+            </View>
+          ) : null}
         </View>
         <Text style={[styles.name, entry.archived ? styles.faded : null]} numberOfLines={2} testID={`movement-grid-name-${movement.id}`}>
           {movement.name}
+        </Text>
+        <Text style={[styles.zones, entry.archived ? styles.faded : null]} numberOfLines={1} testID={`movement-grid-zones-${movement.id}`}>
+          {labels.zones.join(", ")}
         </Text>
         {badge !== null ? (
           // D-510 : onglet de la liste réduit à 62 %, collé au coin bas droit, découpé par l'arrondi ; pas une cible tactile.
@@ -290,18 +342,22 @@ function MovementGridCard({ entry, newState }: { readonly entry: MovementCatalog
 
 /** Dimensions de la grille (CE-MVT-03, Carte ; Figma `12530:27177`). */
 export const MOVEMENT_GRID = {
-  columns: 4,
-  cardWidth: 86.5,
-  cardHeight: 112,
-  columnGap: 8,
-  rowGap: 10,
-  photoHeight: 70,
+  columns: 2,
+  /** Hauteur avec un nom d'une ligne ; 18 de plus pour toute la rangée quand un nom en prend deux. */
+  cardMinHeight: 177,
+  columnGap: 12,
+  rowGap: 16,
+  photoHeight: 115,
   leafDrop: 4,
   leafInset: 5,
   badgeScale: 0.62,
 } as const;
 const GRID_COLUMNS = MOVEMENT_GRID.columns;
-const GRID_ROW_STEP = MOVEMENT_GRID.cardHeight + MOVEMENT_GRID.rowGap;
+/** Délai laissé à la liste pour rendre les rangées de la place estimée (valeur technique). */
+const SCROLL_RETRY_MS = 80;
+const GRID_ROW_ESTIMATE = MOVEMENT_GRID.cardMinHeight + MOVEMENT_GRID.rowGap;
+/** Largeur d'une carte : la largeur utile partagée en deux (179 sur un écran de 402). */
+export const movementGridCardWidth = (windowWidth: number) => (windowWidth - 2 * layout.screenGutter - MOVEMENT_GRID.columnGap) / 2;
 const BADGE_SCALE = MOVEMENT_GRID.badgeScale;
 /** Badge de la liste : onglet de 32 de haut, libellé à 18,5 du bord gauche et 12 du haut, Inter Medium 12 sur 16. */
 const BADGE_HEIGHT = 32 * BADGE_SCALE;
@@ -316,24 +372,29 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: layout.screenGutter,
-    paddingTop: spacing[4],
     paddingBottom: spacing[24] - MOVEMENT_GRID.rowGap,
   },
   row: {
     gap: MOVEMENT_GRID.columnGap,
   },
-  // La case porte l’écart de 10 sous sa carte : la feuille de pile et le liseré restent dans ses limites (toucher iOS).
+  // La case porte l’écart sous sa carte : la feuille de pile et le liseré restent dans ses limites (toucher iOS). Les cases
+  // d'une rangée prennent la hauteur de la plus haute (étirement par défaut).
   cell: {
-    width: MOVEMENT_GRID.cardWidth,
-    height: MOVEMENT_GRID.cardHeight + MOVEMENT_GRID.rowGap,
+    paddingBottom: MOVEMENT_GRID.rowGap,
+  },
+  cardFrame: {
+    flexGrow: 1,
+  },
+  stretch: {
+    flexGrow: 1,
   },
   // Feuille unique de la pile repliée : même carte, 5 de retrait de chaque côté, 4 plus bas.
   leaf: {
     position: "absolute",
     top: MOVEMENT_GRID.leafDrop,
+    bottom: -MOVEMENT_GRID.leafDrop,
     left: MOVEMENT_GRID.leafInset,
-    width: MOVEMENT_GRID.cardWidth - 2 * MOVEMENT_GRID.leafInset,
-    height: MOVEMENT_GRID.cardHeight,
+    right: MOVEMENT_GRID.leafInset,
     borderRadius: fixedRadii[12],
     backgroundColor: colors.background,
     shadowColor: colors.movementCardShadow,
@@ -343,8 +404,8 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   card: {
-    width: MOVEMENT_GRID.cardWidth,
-    height: MOVEMENT_GRID.cardHeight,
+    flexGrow: 1,
+    minHeight: MOVEMENT_GRID.cardMinHeight,
     borderRadius: fixedRadii[12],
     backgroundColor: colors.background,
     shadowColor: colors.movementCardShadow,
@@ -361,26 +422,58 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   clip: {
-    flex: 1,
+    flexGrow: 1,
+    paddingBottom: 17,
     borderRadius: fixedRadii[12],
     overflow: "hidden",
   },
   photo: {
-    width: MOVEMENT_GRID.cardWidth,
+    width: "100%",
     height: MOVEMENT_GRID.photoHeight,
   },
   photoImage: {
-    width: MOVEMENT_GRID.cardWidth,
+    width: "100%",
     height: MOVEMENT_GRID.photoHeight,
   },
   photoFallback: {
     backgroundColor: colors.surface,
   },
   name: {
-    ...type.movementGridCardName,
-    color: colors.movementGridCardName,
+    ...type.compactCardTitle,
+    color: colors.textPrimary,
     marginTop: 8,
-    marginHorizontal: 6,
+    marginHorizontal: 10,
+  },
+  zones: {
+    ...type.supporting,
+    color: colors.textSecondary,
+    marginTop: 4,
+    marginHorizontal: 10,
+  },
+  // Étiquette de la catégorie, en bas à gauche de la photo (Hermann, 23/12/2026) : 19 de haut, blanc à 94 %.
+  category: {
+    position: "absolute",
+    left: 6,
+    bottom: 6,
+    maxWidth: "93%",
+    height: 19,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingLeft: 7,
+    paddingRight: 8,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+  },
+  categoryDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  categoryText: {
+    ...type.filterCommandTitle,
+    flexShrink: 1,
+    color: colors.textPrimary,
   },
   badge: {
     position: "absolute",
@@ -405,15 +498,11 @@ const styles = StyleSheet.create({
   },
   rail: {
     position: "absolute",
-    top: MOVEMENT_GRID.cardHeight + (MOVEMENT_GRID.rowGap - RAIL_HEIGHT) / 2,
+    bottom: (MOVEMENT_GRID.rowGap - RAIL_HEIGHT) / 2,
     left: 0,
-    width: MOVEMENT_GRID.cardWidth,
     height: RAIL_HEIGHT,
     borderRadius: 2,
     backgroundColor: colors.movementGridRail,
-  },
-  railJoined: {
-    width: MOVEMENT_GRID.cardWidth + MOVEMENT_GRID.columnGap,
   },
   centered: {
     flex: 1,
