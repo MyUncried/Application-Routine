@@ -811,7 +811,10 @@ export class PlanningService {
     if (issues.length > 0) return { status: "INVALID", issues };
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : nom pris par une routine active, rien n'est
     // enregistré — remplacé.]
-    const routine = this.newRoutine(draft, this.deps.newId());
+    const planned = this.newRoutine(draft, this.deps.newId());
+    const routine = withoutInventedPast(null, planned, () => false, new Date(planned.createdAt));
+    // Tous les créneaux seraient déjà expirés : rien à planifier, rien n'est enregistré.
+    if (routine.exclusions.length > 0 && routineOccurrences(routine).length === 0) return { status: "INVALID", issues: ["ALL_EXPIRED"] };
     await this.deps.repository.save(routine);
     return this.written({ status: "SAVED", routine } as const);
   }
@@ -846,7 +849,7 @@ export class PlanningService {
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la
     // routine vérifie le nom ; pris par une routine active, rien n'est enregistré — remplacé.]
     const isStarted = await this.startedTest();
-    const saved = withoutInventedPast(existing, withoutStaleTraces(routine, isStarted), isStarted, this.deps.now());
+    const saved = withoutInventedPast(existing, withoutStaleTraces(routine, isStarted), isStarted, new Date(routine.updatedAt));
     await this.deps.repository.save(saved);
     return this.written({ status: "SAVED", routine: saved } as const);
   }
@@ -1165,9 +1168,10 @@ function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrence
  * Recette du 23/12/2026 (Hermann : « Je vois de très nombreuses séances expirées dans l'historique ») : une modification de la
  * répétition ne crée pas de créneau déjà expiré, jamais prévu avant elle (D-540 : le passé expiré n'est « pas modifié par un
  * changement de la routine »). Ces créneaux sont retirés sans trace ; un créneau encore rattrapable suit la modification (D-536).
+ * Même règle à la création et à la duplication (`before` nul) — Hermann, 23/12/2026 : « Oui, ne plus créer de séance expirée ».
  */
-function withoutInventedPast(before: Routine, after: Routine, isStarted: IsOccurrenceStarted, now: Date): Routine {
-  const known = new Set([...routineOccurrences(before, isStarted), ...deletedOccurrences(before, isStarted)].map((occurrence) => occurrence.key.slice(0, 10)));
+function withoutInventedPast(before: Routine | null, after: Routine, isStarted: IsOccurrenceStarted, now: Date): Routine {
+  const known = new Set((before === null ? [] : [...routineOccurrences(before, isStarted), ...deletedOccurrences(before, isStarted)]).map((occurrence) => occurrence.key.slice(0, 10)));
   const invented = withExpiry(routineOccurrences(after, isStarted), now)
     .filter((occurrence) => occurrence.expired && !known.has(occurrence.key.slice(0, 10)))
     .map((occurrence) => occurrence.key);

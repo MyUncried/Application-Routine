@@ -13,8 +13,8 @@ describe("migration025 — annonce de l'objectif", () => {
     const profileBefore = await database.getAllAsync("SELECT * FROM profiles");
     await migrateDatabase(database);
     expect(await database.getAllAsync("SELECT * FROM profiles")).toEqual(profileBefore);
-    expect(DATABASE_VERSION).toBe(73);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 73 });
+    expect(DATABASE_VERSION).toBe(74);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 74 });
     const profiles = new SqliteProfileRepository(database);
     expect((await profiles.get()).announceObjectiveEnabled).toBe(true);
     expect((await profiles.updatePreference("announceObjectiveEnabled", false)).announceObjectiveEnabled).toBe(false);

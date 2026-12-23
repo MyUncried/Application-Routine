@@ -40,4 +40,28 @@ describe("Historique — créneaux expirés après une modification de la routin
     const data = await planning.agendaData("2030-08-05", "2030-08-24");
     expect(data.occurrences.map((item) => item.date)).toEqual([...before, "2030-08-21", "2030-08-22", "2030-08-23", "2030-08-24"]);
   });
+
+  // Hermann, 23/12/2026 : « Oui, ne plus créer de séance expirée ».
+  it("création avec un début passé : aucun créneau expiré, le dernier passé reste rattrapable", async () => {
+    const planning = serviceAt({ value: new Date(2030, 7, 21, 12, 0) });
+    expect((await planning.createRoutine(draft([1]))).status).toBe("SAVED");
+    const { occurrences } = await planning.agendaData("2030-08-05", "2030-08-31");
+    expect(occurrences.map((item) => [item.date, item.expired === true])).toEqual([["2030-08-19", false], ["2030-08-26", false]]);
+  });
+
+  it("duplication : la copie reprend le début d'origine sans créneau expiré", async () => {
+    const now = { value: new Date(2030, 7, 5, 7, 0) };
+    const planning = serviceAt(now);
+    await planning.createRoutine(draft([1]));
+    now.value = new Date(2030, 7, 21, 12, 0);
+    const copy = await planning.prepareDuplicate("r");
+    await planning.createRoutine({ ...copy!, name: "Copie" });
+    expect((await planning.agendaData("2030-08-05", "2030-08-31")).occurrences.map((item) => item.date)).toEqual(["2030-08-19", "2030-08-26"]);
+  });
+
+  it("création dont tous les créneaux seraient expirés : refusée, rien n'est enregistré", async () => {
+    const planning = serviceAt({ value: new Date(2030, 10, 30, 12, 0) });
+    expect(await planning.createRoutine(draft([1]))).toEqual({ status: "INVALID", issues: ["ALL_EXPIRED"] });
+    expect(await planning.listRoutines()).toEqual([]);
+  });
 });

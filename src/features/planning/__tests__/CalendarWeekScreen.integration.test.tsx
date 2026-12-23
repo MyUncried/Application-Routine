@@ -15,6 +15,7 @@ import { CalendarWeekScreen } from "@/features/planning/CalendarWeekScreen";
 import { setAgendaRoutineFilter } from "@/features/planning/agendaRoutineFilter";
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
@@ -143,7 +144,8 @@ async function renderCalendar(list: "agenda" | "history" = "agenda", programs: P
 let planned = 0;
 const plan = async (draft: Partial<RoutineDraft> & Pick<RoutineDraft, "entries">) => {
   planned += 1;
-  const result = await planning.createRoutine({ name: `Planification ${planned}`, startDate: MONDAY, time: "08:00", repetition: null, ...draft });
+  const full = { name: `Planification ${planned}`, startDate: MONDAY, time: "08:00", repetition: null, ...draft };
+  const result = await (full.startDate < "2030-01-01" ? createRoutineBeforeStart(planning, full) : planning.createRoutine(full));
   if (result.status !== "SAVED") throw new Error(result.status);
   return result.routine;
 };

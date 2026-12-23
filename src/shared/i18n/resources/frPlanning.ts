@@ -361,6 +361,8 @@ export const planning = {
     moveUp: "Monter",
     moveDown: "Descendre",
     saveError: "La planification n’a pas pu être enregistrée.",
+    /** Création dont tous les créneaux seraient déjà expirés (Hermann, 23/12/2026). [Texte : interprétation.] */
+    allExpiredError: "Tous les créneaux sont déjà passés. Choisissez une date plus récente.",
     unavailableContent: "{count} séance indisponible retirée de la planification.",
     combinedName: "{first} et {count} autres",
     combinedNameTwo: "{first} et {second}",

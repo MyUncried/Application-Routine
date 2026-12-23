@@ -4,6 +4,7 @@ import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import type { ProgramDraft } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { outsideSidesMessage } from "@/features/programs/OutsidePeriodDialog";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -111,7 +112,7 @@ afterEach(() => {
 async function setup(programPatch: Partial<ProgramDraft> = {}, routinePatch: Partial<RoutineDraft> = {}) {
   const created = await programs.createProgram(programDraft(programPatch));
   if (created.status !== "SAVED") throw new Error(created.status);
-  const routine = await planning.createRoutine(routineDraft({ programId: created.program.id, ...routinePatch }));
+  const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id, ...routinePatch }));
   if (routine.status !== "SAVED") throw new Error("routine");
   return { program: created.program, routineId: routine.routine.id };
 }
@@ -230,7 +231,7 @@ describe("rattachement et routines qui débordent déjà (B02 à B05, B04, A-E3)
   it("B04 : décomptes séparés avant le début et après la fin", async () => {
     const created = await programs.createProgram(programDraft({ startDate: "2030-08-15" }));
     if (created.status !== "SAVED") throw new Error(created.status);
-    const free = await planning.createRoutine(routineDraft({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-05" } } }));
+    const free = await createRoutineBeforeStart(planning, routineDraft({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-05" } } }));
     if (free.status !== "SAVED") throw new Error("routine");
     const [choice] = await programs.attachChoices({ start: "2030-08-15", end: "2030-08-31" }, new Set(), new Set());
     expect(choice?.period).toEqual({ inside: 17, outside: 9, before: 4, unstartedInside: 17 });
@@ -248,7 +249,7 @@ describe("rattachement et routines qui débordent déjà (B02 à B05, B04, A-E3)
   it("A-E3 : une routine qui déborde déjà n'est pas modifiée sans confirmation ; « Ajuster les dates » à la modification suivante", async () => {
     const created = await programs.createProgram(programDraft());
     if (created.status !== "SAVED") throw new Error(created.status);
-    const legacy = await planning.createRoutine(routineDraft({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-10" } } }));
+    const legacy = await createRoutineBeforeStart(planning, routineDraft({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-10" } } }));
     if (legacy.status !== "SAVED") throw new Error("routine");
     // Rattachement d'avant le bornage strict.
     await programs.attachRoutine(legacy.routine.id, created.program.id);

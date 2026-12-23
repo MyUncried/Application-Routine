@@ -6,6 +6,7 @@ import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
 import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -72,7 +73,7 @@ function build(calendar: readonly CalendarVersion[] | null = null) {
 async function routine(services: ReturnType<typeof build>) {
   const program = await services.programs.createProgram({ name: "Rééducation", objective: "", startDate: "2030-08-01", endDate: "2030-08-31", painTracking: false });
   if (program.status !== "SAVED") throw new Error(program.status);
-  const created = await services.planning.createRoutine(routineDraft(program.program.id));
+  const created = await createRoutineBeforeStart(services.planning, routineDraft(program.program.id));
   if (created.status !== "SAVED") throw new Error("routine");
   return created.routine.id;
 }

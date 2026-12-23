@@ -11,6 +11,7 @@ import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
 import { JournalScreen } from "@/features/planning/JournalScreen";
 import { postPlanningNotice, removedSlotsNotice, takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import type { Program } from "@/domain/programs/Program";
 import type { ProgramService } from "@/features/programs/ProgramService";
@@ -137,7 +138,8 @@ async function renderJournal(programs: ProgramService | null = null) {
 }
 
 const plan = async (draft: Partial<RoutineDraft> & Pick<RoutineDraft, "entries" | "name">) => {
-  const result = await planning.createRoutine({ startDate: "2030-08-05", time: "08:00", repetition: null, ...draft });
+  const full = { startDate: "2030-08-05", time: "08:00", repetition: null, ...draft };
+  const result = await (full.startDate < "2030-01-01" ? createRoutineBeforeStart(planning, full) : planning.createRoutine(full));
   if (result.status !== "SAVED") throw new Error(result.status);
   return result.routine;
 };
