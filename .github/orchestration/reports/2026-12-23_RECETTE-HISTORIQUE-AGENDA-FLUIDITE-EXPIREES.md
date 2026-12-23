@@ -23,7 +23,7 @@
 - Suite complète non relancée (dernier passage complet : livraison `5a8c5f000`).
 
 ## Hypothèses non démontrées
-- Part des expirées inventées et part des séances réellement manquées dans la base de Hermann : inconnue sans copie de la base.
+- Part des expirées inventées : mesurée ensuite, voir « Complément ».
 - Fluidité réelle : aucune mesure sur iPhone ; Metro en mode développement ralentit aussi l'application.
 - Photos dont le fichier n'existe plus : vignette « Libre ».
 
@@ -40,3 +40,19 @@ Défilement long des deux listes ; ouverture depuis un autre onglet ; photos des
 
 ## Commit final et état Git
 Commit contenant ce rapport ; hash et état donnés au compte rendu.
+
+## Complément — copie de la base de Hermann (export du 23/12/2026, 19 h 54)
+Lecture seule sur une copie hors dépôt, avec le calcul réel de l'Historique (fuseau Europe/Paris) ; test de mesure temporaire supprimé.
+
+- 1 159 cartes : 985 séances lancées (129 terminées, 128 partielles, 728 arrêtées) et **174 expirées**, du 21/11 au 23/12.
+- Expirées : **14 fausses** (date antérieure à la création de leur routine), dont 9 d'une seule routine, créée le 30/11 avec un début au 21/11 ; **12 indéterminées** (antérieures à la dernière modification, sans créneau figé) ; **148 prévues et non faites**. Les fausses expirées ne sont donc pas la cause principale du nombre affiché.
+- Photos : 255 séances exécutées entre le 17/11 et le 02/12 ont un instantané sans photo ; leurs mouvements en ont une aujourd'hui. Avec le correctif, 730 cartes ont une photo par l'instantané, 1 par le catalogue, **254 restent sans photo** (séances supprimées du catalogue, sauf une).
+- Statuts : aucune séance sans statut final. Aucune comparaison avec le déroulé réel de chaque séance.
+
+Changement d'explication : l'Historique remonte désormais dans le passé au défilement, alors que l'ancien continuait vers les semaines suivantes. Cette différence de période, introduite par `5a8c5f000`, est la cause principale des expirées visibles.
+
+### À clarifier (rien n'est développé)
+- Expirées dans l'Historique : masquées par défaut avec un filtre, ou visibles (D-714 actuelle).
+- Créer ou dupliquer une routine avec une date de début passée produit encore des créneaux expirés : aucune règle trouvée ; la duplication reprend la date de début d'origine.
+- Photo actuelle du mouvement quand l'instantané n'en a pas.
+- Suppression des 14 fausses expirées.
