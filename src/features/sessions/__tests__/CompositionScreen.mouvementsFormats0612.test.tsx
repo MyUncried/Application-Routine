@@ -216,7 +216,8 @@ describe("Formats — Lot 1 (Hermann, 23/12/2026) — mouvement d'un For time ou
     // Mêmes paramètres qu'avant le lot (Mode, Charge ; De chaque côté, Cadence), sans « Autres paramètres » repliable.
     ["AMRAP", ["row-mode", "row-load", "frame-sides", "row-side", "row-beep"]],
     // Mêmes paramètres qu'avant le lot (Mode, Tours, Charge ; De chaque côté, Pause entre les tours, Cadence) ; Charge | Pause côte à côte.
-    ["FOR_TIME", ["row-mode", "row-series-type", "row-load", "row-series-pause", "frame-sides", "row-side", "row-beep"]],
+    // Figma `15170:27366` (23/12/2026) : plus de Type de série ; Charge et Pause en steppers. [remplacé le 23/12/2026 — Hermann : « Reprends Figma pour les paramètres globaux et des mouvements du For Time » (Figma `15316:28139`, `15170:27366`) : « row-series-type ».]
+    ["FOR_TIME", ["row-mode", "row-load", "row-series-pause", "frame-sides", "row-side", "row-beep"]],
   ])("%s", async (key, rows) => {
     await openFormat(key);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
@@ -244,8 +245,22 @@ describe("Mouvements des formats — carte repliée : charge sous la valeur seul
   );
 });
 
+// Figma `15170:27366` (23/12/2026) : bouton − / + d'un stepper (appui maintenu : `pressIn`, puis `pressOut`).
+const stepPress = async (testID: string) => {
+  const node = screen.UNSAFE_getAllByProps({ testID })[0]!;
+  fireEvent(node, "pressIn");
+  fireEvent(node, "pressOut");
+  await act(async () => undefined);
+  await act(async () => undefined);
+};
+// Retour au trait « — » (Sans) par le bouton − du cadre.
+const stepToNone = async (stepper: "pause" | "load") => {
+  for (let at = 0; at < 400 && screen.UNSAFE_queryAllByProps({ testID: `execution-sheet-${stepper}-none` }).length === 0; at += 1) await stepPress(`execution-sheet-${stepper}-stepper-decrement`);
+};
+
 describe("Hermann, 10/12/2026 (formats alignés sur l'exercice libre : Lignes)", () => {
-  it.each<FormatModelKey>(["TABATA", "EMOM", "AMRAP", "FOR_TIME", "STRENGTH"])("%s déplié : lignes des paramètres du format de 31 + 2 + 2", async (key) => {
+  // [remplacé le 23/12/2026 — Hermann : « Reprends Figma pour les paramètres globaux et des mouvements du For Time » (Figma `15316:28139`, `15170:27366`) : For time — cadres du tiroir global, plus de lignes.]
+  it.each<FormatModelKey>(["TABATA", "EMOM", "AMRAP", "STRENGTH"])("%s déplié : lignes des paramètres du format de 31 + 2 + 2", async (key) => {
     await openFormat(key);
     const panel = screen.getByTestId("format-parameters", hidden);
     const heights = panel
@@ -315,7 +330,12 @@ describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouveme
     await openFormat(key);
     await openedLines();
     const focus = jest.spyOn(TextInput.prototype, "focus").mockImplementation(() => undefined);
-    fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH", hidden));
+    // For time (Figma `15170:27366`, 23/12/2026) : toucher le trait du cadre Charge. [« Avec » — remplacé pour le For time.]
+    fireEvent.press(
+      key === "FOR_TIME"
+        ? (screen.queryByTestId("execution-sheet-load-none", hidden) ?? screen.getByTestId("execution-sheet-load-value", hidden))
+        : screen.getByTestId("execution-sheet-load-control-WITH", hidden),
+    );
     await act(async () => undefined);
     await act(async () => undefined);
     expect(screen.queryByTestId("execution-sheet-load-input", hidden)).toBeNull();
@@ -337,11 +357,8 @@ describe("For time déplié — ligne Séries sans tableau (Hermann, 10/12/2026)
       expect(within(inline).queryByTestId("execution-sheet-uniform-table", hidden)).toBeNull();
       expect(within(inline).queryByTestId("execution-sheet-add-series", hidden)).toBeNull();
     };
-    expect(within(inline).getByTestId("execution-sheet-row-series-type", hidden)).toBeTruthy();
-    none();
-    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-series-type-control-UNIFORM" })[0]!);
-    await act(async () => undefined);
-    await act(async () => undefined);
+    // [remplacé le 23/12/2026 — Hermann : « Reprends Figma pour les paramètres globaux et des mouvements du For Time » (Figma `15170:27366`) : plus de Type de série (« Tour fixe / variable ») dans le tiroir du mouvement d'un For time]
+    expect(within(inline).queryByTestId("execution-sheet-row-series-type", hidden)).toBeNull();
     none();
   });
 });
@@ -380,7 +397,7 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await openFormat("FOR_TIME", 1);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" })).toHaveLength(0);
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-row-series-pause" })).toHaveLength(0);
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
   });
@@ -388,10 +405,10 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" }).length).toBeGreaterThan(0);
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-row-series-pause" }).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
-    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-pause-none");
     expect(screen.getAllByTestId("format-for-time-0-pause-title", hidden)).toHaveLength(1);
     expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("");
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden)).toBeTruthy();
@@ -413,7 +430,15 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("1′30″");
     // Recette du 16/12/2026 (« La ligne de l'option Pause a disparue ») : après la saisie au tableau, « Autres paramètres » reste
     // ouvert, la ligne « Pause entre les séries » est toujours là. Retour à Sans : la ligne disparaît.
-    await press("execution-sheet-series-pause-control-WITHOUT");
+    // Figma `15170:27366` (23/12/2026) : cases vidées, puis − du cadre Pause : trait « — » (Sans). [« Sans » du segmenté — remplacé.]
+    for (const at of [0, 1]) {
+      await act(async () => {
+        fireEvent(screen.getByTestId(`format-for-time-0-${at}-pause`, hidden), "focus");
+        fireEvent.changeText(screen.getByTestId(`format-for-time-0-${at}-pause`, hidden), "");
+        fireEvent(screen.getByTestId(`format-for-time-0-${at}-pause`, hidden), "blur");
+      });
+    }
+    await stepToNone("pause");
     expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
   });
 
@@ -428,7 +453,7 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(topOf(1)).toBe(12);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-pause-none");
     // Filet au-dessus de la ligne Pause (Hermann, 11/12/2026 ; Figma `14442:1365`) : la pause descend de 2.
     // Recette du 16/12/2026 : la Pause ne déplace pas la valeur (6, comme avant). [Groupe recentré, valeur à 5 — remplacé.]
     expect(heightOf(0)).toBe(62);
@@ -444,12 +469,12 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(topOf(1)).toBe(12);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
     await act(async () => undefined);
-    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-pause-none");
     expect(topOf(1)).toBe(12);
     const withoutCharge = pauseTopOf(1);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-pause-none");
     expect(topOf(0)).toBe(6);
     expect(pauseTopOf(0)).toBe(withoutCharge);
   });
@@ -459,9 +484,9 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull();
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
     await act(async () => undefined);
-    await press("execution-sheet-load-control-WITH");
+    await press("execution-sheet-load-none");
     expect(screen.getByTestId("format-for-time-1-0-load", hidden)).toBeTruthy();
-    await press("execution-sheet-load-control-WITHOUT");
+    await stepToNone("load");
     expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull();
   });
 
@@ -472,51 +497,67 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await act(async () => undefined);
     const shown = () => drawerRows().includes("frame-sides") && drawerRows().includes("row-beep");
     expect(shown()).toBe(true);
-    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-pause-none");
     expect(shown()).toBe(true);
-    await press("execution-sheet-series-pause-control-WITHOUT");
+    await stepToNone("pause");
     expect(shown()).toBe(true);
   });
 
-  it("séries Identiques : seule « Tour 1 » est active ; les autres, grisées, héritent de sa valeur, de sa charge et de sa pause (Hermann, 11/12/2026)", async () => {
+  // [remplacé le 23/12/2026 — Hermann : « Reprends Figma pour les paramètres globaux et des mouvements du For Time » (Figma `15170:27366`) : plus de Type de série (« Tour fixe / variable ») dans le tiroir du mouvement d'un For time] : test « séries Identiques » retiré (Identiques ne se choisit plus dans le tiroir ; données existantes inchangées).
+});
+
+describe("For time — tiroirs selon Figma (Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time »)", () => {
+  const press = async (testID: string) => {
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+  };
+  it("tiroir global (Figma `15316:28139`) : cadres Nombre de tours et Temps limite, carte Mouvements exécutés ; − / + et choix de l'option", async () => {
+    await openFormat("FOR_TIME");
+    const global = screen.getByTestId("format-parameters", hidden);
+    expect(within(global).getByTestId("format-frame-roundCount", hidden)).toBeTruthy();
+    expect(within(global).getByTestId("format-frame-timeCapSeconds", hidden)).toBeTruthy();
+    expect(within(global).queryByTestId("format-row-roundCount", hidden)).toBeNull();
+    expect(within(global).queryByTestId("format-row-blockRecoverySeconds", hidden)).toBeNull();
+    const rounds = () => screen.getByTestId("format-roundCount", hidden).props.value;
+    const before = rounds();
+    await stepPress("format-roundCount-stepper-increment");
+    expect(rounds()).toBe(String(Number(before) + 1));
+    // Temps limite : « Sans limite », + : la borne basse (1′00″), − : de nouveau « Sans limite ».
+    expect(screen.getByTestId("format-timeCapSeconds", hidden).props.value).toBe("");
+    await stepPress("format-timeCapSeconds-stepper-increment");
+    expect(screen.getByTestId("format-timeCapSeconds", hidden).props.value).toBe("1′00″");
+    await stepPress("format-timeCapSeconds-stepper-decrement");
+    expect(screen.getByTestId("format-timeCapSeconds", hidden).props.value).toBe("");
+    const selected = (option: string) => screen.getByTestId(`format-execution-${option}`, hidden).props.accessibilityState?.selected;
+    await press("format-execution-SEQUENCE");
+    expect(selected("SEQUENCE")).toBe(true);
+    expect(selected("ALTERNATED")).toBe(false);
+    await press("format-execution-ALTERNATED");
+    expect(selected("ALTERNATED")).toBe(true);
+  });
+  it("mouvement (Figma `15170:27366`) : « Égaliser » quand les pauses des tours diffèrent ; au toucher, toutes reprennent la première", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-series-pause-control-WITH");
-    await press("execution-sheet-series-type-control-UNIFORM");
-    // Hermann, 11/12/2026 : en Identiques, pas de ligne « Nombre de répétitions » / « Objectif de durée » (valeur saisie au Tour 1).
-    expect(screen.queryByTestId("execution-sheet-row-target-label", hidden)).toBeNull();
-    const cell = (id: string) => screen.getByTestId(id, hidden);
-    await act(async () => {
-      fireEvent(cell("format-for-time-0-0"), "focus");
-      fireEvent.changeText(cell("format-for-time-0-0"), "12");
-      fireEvent(cell("format-for-time-0-0"), "blur");
-    });
-    await act(async () => {
-      fireEvent(cell("format-for-time-0-0-pause"), "focus");
-      fireEvent.changeText(cell("format-for-time-0-0-pause"), "45");
-      fireEvent(cell("format-for-time-0-0-pause"), "blur");
-    });
-    expect(cell("format-for-time-0-0").props.editable).not.toBe(false);
-    // Hermann, 11/12/2026 : une valeur saisie au Tour 1 ne repasse pas l'option en Variables.
-    const selected = (id: string) => {
-      const node = screen.getByTestId(id, hidden);
-      return node.props.accessibilityState?.selected ?? node.props.accessibilityState?.checked;
-    };
-    expect(selected("execution-sheet-series-type-control-UNIFORM")).toBe(true);
-    expect(selected("execution-sheet-series-type-control-VARIABLE")).not.toBe(true);
-    for (const at of [1, 2]) {
-      expect(cell(`format-for-time-0-${at}`).props.editable).toBe(false);
-      expect(cell(`format-for-time-0-${at}`).props.value).toBe(cell("format-for-time-0-0").props.value);
-    }
-    expect(cell("format-for-time-0-1-pause").props.editable).toBe(false);
-    expect(cell("format-for-time-0-1-pause").props.value).toBe("45″");
-    expect(cell("format-for-time-0-0-load").props.editable).not.toBe(false);
-    expect(cell("format-for-time-0-1-load").props.editable).toBe(false);
-    // Recette du 11/12/2026 (r1112-identiques@v3) : retour sur Variables — toutes les colonnes redeviennent modifiables.
-    await press("execution-sheet-series-type-control-VARIABLE");
-    expect(selected("execution-sheet-series-type-control-VARIABLE")).toBe(true);
-    for (const at of [1, 2]) expect(cell(`format-for-time-0-${at}`).props.editable).not.toBe(false);
+    expect(screen.queryByTestId("execution-sheet-row-series-type", hidden)).toBeNull();
+    await press("execution-sheet-pause-none");
+    const enter = async (at: number, text: string) =>
+      act(async () => {
+        fireEvent(screen.getByTestId(`format-for-time-0-${at}-pause`, hidden), "focus");
+        fireEvent.changeText(screen.getByTestId(`format-for-time-0-${at}-pause`, hidden), text);
+        fireEvent(screen.getByTestId(`format-for-time-0-${at}-pause`, hidden), "blur");
+      });
+    await enter(0, "45");
+    await enter(1, "100");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" }).length).toBeGreaterThan(0);
+    await press("execution-sheet-pause-equalize");
+    expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("45″");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" })).toHaveLength(0);
+    // + : tous les tours avancent ensemble (grille des pauses).
+    await stepPress("execution-sheet-pause-stepper-increment");
+    expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("50″");
+    expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("50″");
   });
 });
 

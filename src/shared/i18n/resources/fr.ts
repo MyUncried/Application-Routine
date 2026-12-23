@@ -620,6 +620,8 @@ export const fr = {
       parameters: "Paramètres d’exécution",
       totalDuration: "Durée totale",
       execution: "Exécution",
+      // Spec D-720 §1 et §3 : carte « Mouvements exécutés » du tiroir global (ex-« Exécution »).
+      executedMovements: "Mouvements exécutés",
       executions: { SEQUENCE: "À la suite", ALTERNATED: "En alternance", EACH_INTERVAL: "Dans chaque intervalle" },
       timeline: "Déroulé",
       // Recette du 16/11/2026 (constat h) : AMRAP répété, à côté de « Déroulé ».

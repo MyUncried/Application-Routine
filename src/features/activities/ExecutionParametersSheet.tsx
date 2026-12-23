@@ -502,6 +502,17 @@ export type ExecutionParametersSheetProps = {
    */
   readonly seriesPause?: { readonly on: boolean; readonly onChange: (on: boolean) => void };
   /**
+   * Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time et développe les conformément à ce qui est spécifié (Figma et documentation) » (Figma `15170:27366`, spec §4 « For time : Charge · Pause ») : For time déplié — charges et pauses de chaque tour (celles de
+   * la carte du mouvement), réglées par les cadres Charge et Pause du tiroir. `pauses` : une par tour sauf le dernier.
+   */
+  readonly forTimeTours?: {
+    readonly loadOn: boolean;
+    readonly loads: readonly (number | null)[];
+    readonly pauseOn: boolean;
+    readonly pauses: readonly (number | null)[];
+    readonly onChange: (patch: { readonly loadOn?: boolean; readonly loads?: readonly (number | null)[]; readonly pauseOn?: boolean; readonly pauses?: readonly (number | null)[] }) => void;
+  };
+  /**
    * Recette du 16/12/2026 (Hermann : « La ligne de l'option Pause a disparue, pourquoi ? ») : mouvement déplié relu après une saisie au
    * tableau (feuille remontée) — « Autres paramètres » garde l'état ouvert ou fermé choisi (`open`, `onChange`). Absent : fermé à
    * l'ouverture, comme avant.
@@ -947,6 +958,7 @@ export function ExecutionParametersSheet({
   phasesToVerify,
   recovery,
   seriesPause,
+  forTimeTours,
   advancedDisclosure,
   profileDefaultsPending = false,
   seriesToVerify = false,
@@ -4664,9 +4676,12 @@ export function ExecutionParametersSheet({
   const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - DRAWER_CONTROL_INSET : undefined;
   // Bande des deux côtés : largeur du cadre moins liseré (2) et marges (9 + 9) ; écart de 6 entre les cadres.
   const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 * DRAWER_CONTROL_INSET : 0;
+  // Spec §4 (« Au For time, où la pause entre les côtés est absente, la carte est dessinée avec Alterné sélectionné (deux options à parts
+  // égales, sans cadre de pause) », Figma `15170:27366`) : For time — Par côté à gauche, Alterné à droite, à parts égales, jamais de pause.
+  const forTimeSides = formatDrawer && forTimeSheet;
   const freeSideSlotWidth = (order: SideOrder): number | undefined => {
     if (freeSidesBandWidth <= 0 || freeSideRecoveryWidth === undefined) return undefined;
-    if (sideOrder === "BY_SERIES") return (freeSidesBandWidth - 6) / 2;
+    if (sideOrder === "BY_SERIES" || forTimeSides) return (freeSidesBandWidth - 6) / 2;
     return order === "BY_SERIES" ? FREE_SIDE_TILE_WIDTH : freeSidesBandWidth - FREE_SIDE_TILE_WIDTH - freeSideRecoveryWidth - 12;
   };
   // D-681 : « Pause entre les séries » Sans / Avec du For time (pauses saisies par tour) — même contrôle dans la ligne de la feuille et
@@ -4697,6 +4712,101 @@ export function ExecutionParametersSheet({
    * dans ce tiroir : cadres des deux côtés et Bip de cadence toujours visibles, comme l'exercice libre et Figma `15170:27366`.]
    */
   const formatLoadTitle = <KodjoIcon name="load-weight" />;
+  /*
+   * Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time et développe les conformément à ce qui est spécifié (Figma et documentation) » (Figma `15170:27366` ; spec §3 et §4) : cadres Charge et Pause du mouvement d'un For time — stepper à trait « — » (sans) ou
+   * valeur ; « Égaliser » remplace la valeur quand les tours diffèrent et, au toucher, remet tous les tours à la valeur du premier tour
+   * renseigné. − / + règlent tous les tours. Toucher le trait ou la charge : saisie sur la carte (commande « Avec » existante). Pas : ceux
+   * de l'exercice libre (charge 1 kg, grille des pauses). [Type de série, Charge Avec / Sans et « Pause entre les séries » Sans / Avec du
+   * Lot 1 — remplacés pour le For time.]
+   */
+  const forTimeTourFrames = (() => {
+    if (forTimeTours === undefined) return null;
+    const { loadOn, loads, pauseOn, pauses, onChange } = forTimeTours;
+    const summary = (list: readonly (number | null)[]) => {
+      const filled = list.filter((value): value is number => value !== null);
+      if (filled.length === 0) return { kind: "none" as const, value: 0 };
+      return { kind: filled.length === list.length && filled.every((value) => value === filled[0]) ? ("same" as const) : ("mixed" as const), value: filled[0]! };
+    };
+    const load = loadOn ? summary(loads) : { kind: "none" as const, value: 0 };
+    const pause = pauseOn ? summary(pauses) : { kind: "none" as const, value: 0 };
+    const all = (list: readonly (number | null)[], value: number) => list.map(() => value);
+    const equalize = (onPress: () => void, testID: string) => (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t.freeDrawer.equalize} hitSlop={VALUE_PILL_HIT_SLOP} style={styles.forTimeEqualize} testID={testID}>
+        <KodjoIcon name="load-weight" />
+        <Text style={styles.forTimeEqualizeText}>{t.freeDrawer.equalize}</Text>
+      </Pressable>
+    );
+    const focusLoad = () => keyboardChain?.focusLoad?.();
+    return (
+      <DrawerColumns testID="execution-sheet-format-load-row">
+        <DrawerFrame title={t.columns.load} titleIcon={formatLoadTitle} testID="execution-sheet-row-load">
+          {freeStepper({
+            // Charge activée sans valeur (cases à saisir sur la carte) : 0, que − ramène au trait (Sans).
+            value: load.kind === "none" ? (loadOn ? 0 : -1) : load.value,
+            min: -1,
+            max: FREE_LOAD_MAX,
+            stepRule: freeLoadStep,
+            onStep: (next) => onChange(next < 0 ? { loadOn: false } : { loadOn: true, loads: all(loads, next) }),
+            valueNode:
+              load.kind === "mixed" ? (
+                equalize(() => onChange({ loads: all(loads, load.value) }), "execution-sheet-load-equalize")
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    if (!loadOn) onChange({ loadOn: true });
+                    focusLoad();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.load}, ${load.kind === "none" ? t.loadWithout : formatLoadKg(load.value)}`}
+                  hitSlop={VALUE_PILL_HIT_SLOP}
+                  testID={load.kind !== "none" ? "execution-sheet-load-value" : loadOn ? "execution-sheet-load-empty" : "execution-sheet-load-none"}
+                >
+                  <Text style={styles.freeStepperValue}>{load.kind === "none" ? t.unset : formatLoadKg(load.value)}</Text>
+                </Pressable>
+              ),
+            accessibilityLabel: t.load,
+            width: freeStepperWidth(freeColumnWidth),
+            testID: "execution-sheet-load-stepper",
+          })}
+        </DrawerFrame>
+        {/* Une pause par tour sauf le dernier : un seul tour, pas de cadre Pause (règle du 11/12/2026, inchangée). */}
+        {pauses.length > 0 ? (
+          <DrawerFrame title={t.pause} testID="execution-sheet-row-series-pause">
+            {freeStepper({
+              // Pause activée sans valeur (cases à saisir sur la carte) : 0, que − ramène au trait (Sans).
+              value: pause.kind === "none" ? (pauseOn ? 0 : -1) : pause.value,
+              min: -1,
+              max: EXECUTION_BOUNDS.pauseSeconds.max,
+              stepRule: (current, direction) =>
+                direction === -1 && current <= 0 ? (current === 0 ? -1 : "unavailable") : gridStep(EXECUTION_BOUNDS.pauseSeconds)(Math.max(0, current), direction),
+              onStep: (next) => onChange(next <= 0 ? { pauseOn: false } : { pauseOn: true, pauses: all(pauses, next) }),
+              valueNode:
+                pause.kind === "mixed" ? (
+                  equalize(() => onChange({ pauses: all(pauses, pause.value) }), "execution-sheet-pause-equalize")
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      if (!pauseOn) onChange({ pauseOn: true });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.pause}, ${pause.kind === "none" ? t.loadWithout : pauseLabel(pause.value)}`}
+                    hitSlop={VALUE_PILL_HIT_SLOP}
+                    testID={pause.kind !== "none" ? "execution-sheet-pause-value" : pauseOn ? "execution-sheet-pause-empty" : "execution-sheet-pause-none"}
+                  >
+                    <Text style={styles.freeStepperValue}>{pause.kind === "none" ? t.unset : pauseLabel(pause.value)}</Text>
+                  </Pressable>
+                ),
+              accessibilityLabel: t.pause,
+              width: freeStepperWidth(freeColumnWidth),
+              testID: "execution-sheet-pause-stepper",
+            })}
+          </DrawerFrame>
+        ) : (
+          <View style={styles.forTimeFrameSpacer} />
+        )}
+      </DrawerColumns>
+    );
+  })();
   const formatMovementRows = (
     <>
       {loopWithoutRepetitions ? (
@@ -4714,7 +4824,8 @@ export function ExecutionParametersSheet({
           {scalarField("count", { inFrame: true, display: String(draft.count), accessibilityLabel: blockCountLabel, testID: "execution-sheet-block-count" })}
         </DrawerLine>
       ) : null}
-      {deathBySeriesRow ? (
+      {/* Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time et développe les conformément à ce qui est spécifié (Figma et documentation) » : pas de « Tour fixe / variable » au For time (absent de Figma `15170:27366` et de la spec §4). */}
+      {deathBySeriesRow && forTimeTourFrames === null ? (
         <DrawerLine title={seriesTypeLabel} testID="execution-sheet-row-series-type">
           <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
             {single ? (
@@ -4728,7 +4839,9 @@ export function ExecutionParametersSheet({
         </DrawerLine>
       ) : null}
       <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
-        {forTimeInlineNoTable && seriesPause !== undefined ? (
+        {forTimeTourFrames !== null ? (
+          forTimeTourFrames
+        ) : forTimeInlineNoTable && seriesPause !== undefined ? (
           <DrawerColumns testID="execution-sheet-format-load-row">
             <DrawerFrame title={t.columns.load} titleIcon={formatLoadTitle} testID="execution-sheet-row-load">
               {loadControl}
@@ -4960,7 +5073,7 @@ export function ExecutionParametersSheet({
                 Oui s'ouvre et se ferme en tiroir (`DrawerReveal`, mouvement suivi par la carte). [`LinearTransition` sur le cadre des deux
                 côtés et la ligne du bip — remplacé.] */}
             <DrawerMotionContext.Provider value={reportAdvancedMotion}>
-            <DrawerReveal open={sideSettingsShown} appearOpen flowOpening testID="execution-sheet-sides-drawer">
+            <DrawerReveal open={sideSettingsShown || (forTimeSides && bilateral && sideOrderShown)} appearOpen flowOpening testID="execution-sheet-sides-drawer">
             {!sideOrderShown ? (
               <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} testID="execution-sheet-row-side-recovery">
                 <View style={styles.freeSidesDivider} />
@@ -4987,13 +5100,13 @@ export function ExecutionParametersSheet({
               </Reanimated.View>
             ) : (
               <Reanimated.View style={styles.freeSidesBand} entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING}>
-                {FREE_SIDE_ORDER_TILES.map((order) => {
+                {(forTimeSides ? [...FREE_SIDE_ORDER_TILES].reverse() : FREE_SIDE_ORDER_TILES).map((order) => {
                   const selected = order === sideOrder;
                   const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
                   // Hermann, 23/12/2026 : « la hauteur du cadre des options Par côté et alterné doit être celle de Charge » ; « lorsque Alterné
                   // est sélectionné les deux cadre doivent faire la même largeur » — largeurs calculées (`freeSideSlotWidth`), hauteur 76.
                   const slotWidth = freeSideSlotWidth(order);
-                  const wide = sideOrder === "BY_SERIES" || order === "BY_SIDE";
+                  const wide = sideOrder === "BY_SERIES" || order === "BY_SIDE" || forTimeSides;
                   return (
                     <Reanimated.View key={order} layout={FREE_SIDES_LAYOUT} style={slotWidth === undefined ? styles.freeSideOrderSlotWide : { width: slotWidth }}>
                       <Pressable
@@ -5018,7 +5131,7 @@ export function ExecutionParametersSheet({
                             <Fragment key={index}>
                             {/* Hermann, 23/12/2026 : « Lorsqu'il y a une pause entre les côtés, un cercle gris doit apparaître au milieu des
                                 quatre cercles de l'illustration Par côté, il disparaît s'il n'y a pas de pause. » */}
-                            {order === "BY_SIDE" && index === 2 && draft.sideRecoverySeconds > 0 ? (
+                            {order === "BY_SIDE" && index === 2 && draft.sideRecoverySeconds > 0 && !forTimeSides ? (
                               <Reanimated.View
                                 entering={FREE_SIDES_ENTERING}
                                 exiting={FREE_SIDES_EXITING}
@@ -5039,7 +5152,7 @@ export function ExecutionParametersSheet({
                     </Reanimated.View>
                   );
                 })}
-                {sideOrder === "BY_SIDE" ? (
+                {sideOrder === "BY_SIDE" && !forTimeSides ? (
                   <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT}>
                     <DrawerFrame
                       title={t.sideRecovery}
@@ -7786,6 +7899,10 @@ const styles = StyleSheet.create({
   // Règle 3 : valeur du stepper Bold 18 bleue, sans pastille au repos (fonds de saisie, à renseigner et à vérifier conservés).
   freeStepperField: { backgroundColor: "transparent", paddingHorizontal: 4 },
   freeStepperValue: { fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: 18, color: colors.primary },
+  // Figma `15438:28331` : « Égaliser », Semi Bold 13, bleu, pictogramme de la charge devant (6).
+  forTimeEqualize: { flexDirection: "row", alignItems: "center", gap: 4 },
+  forTimeEqualizeText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: colors.primary },
+  forTimeFrameSpacer: { flex: 1 },
   stepperFrame: {
     minHeight: SHEET_ROW_MIN_HEIGHT,
     alignItems: "flex-end",

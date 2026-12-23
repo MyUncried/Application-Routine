@@ -287,6 +287,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     parameters: "Execution settings",
     totalDuration: "Total duration",
     execution: "Execution",
+    executedMovements: "Movements performed",
     executions: { SEQUENCE: "In sequence", ALTERNATED: "Alternating", EACH_INTERVAL: "In each interval" },
     timeline: "Timeline",
     // Recette du 16/11/2026 (constat h) : AMRAP répété, à côté de « Déroulé ».

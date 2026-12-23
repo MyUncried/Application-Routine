@@ -92,11 +92,14 @@ export function DrawerColumns({ children, testID }: { readonly children: ReactNo
 export function DrawerFrame({
   title,
   titleIcon,
+  centered = false,
   children,
   style,
   testID,
 }: {
   readonly title: string;
+  /** Titre centré (paramètres globaux d'un format, Figma `15316:28139`). */
+  readonly centered?: boolean;
   /** Pictogramme juste à droite du titre (Hermann, 23/12/2026 : symbole de la charge à droite du texte Charge). */
   readonly titleIcon?: ReactNode;
   readonly children: ReactNode;
@@ -105,7 +108,7 @@ export function DrawerFrame({
 }) {
   return (
     <View style={[styles.block, styles.frame, style]} testID={testID}>
-      <View style={styles.titleRow}>
+      <View style={[styles.titleRow, centered ? styles.titleCentered : null]}>
         <Text style={MOVEMENT_DRAWER_TEXT.title} numberOfLines={1}>
           {title}
         </Text>
@@ -220,5 +223,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: L.inset - L.borderWidth,
   },
   titleRow: { flexDirection: "row", alignItems: "center", gap: L.titleIconGap, flexShrink: 1 },
+  titleCentered: { alignSelf: "center", marginLeft: -(L.inset - L.borderWidth) },
   link: { flexDirection: "row", alignItems: "center", gap: L.linkIconGap },
 });

@@ -147,6 +147,8 @@ import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { KodjoIcon, preloadKodjoIcons, whenKodjoIconsReady, type KodjoIconName } from "@/shared/ui/KodjoIcon";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
+import { DrawerBlock, DrawerFrame, MOVEMENT_DRAWER_LAYOUT, MOVEMENT_DRAWER_TEXT } from "@/features/activities/MovementDrawerKit";
+import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
@@ -452,6 +454,10 @@ function Panel({
 const SummaryRowsContext = createContext<boolean | "forTime">(false);
 /** For time (Figma `12341:27052`) : lignes de 31, séparateur compris. */
 const FOR_TIME_ROW_HEIGHT = 31;
+/** Figma `15316:28139` : steppers du tiroir global du For time — 146 de large, boutons de l'exercice libre (gris argent). */
+const GLOBAL_STEPPER_WIDTH = 146;
+const GLOBAL_STEP_BUTTON = { backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground } as const;
+const MINUTE_SECONDS = 60;
 /**
  * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : Lignes, […] ») : format déplié en place —
  * lignes des paramètres du format agrandies de 2 en haut et en bas, comme celles de l'exercice libre déplié (recette du 08/12/2026 :
@@ -1454,7 +1460,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const stepRow = (
     id: ModelAnswerKey,
     label: string,
-    options: { last?: boolean; format?: (value: number) => string; fallback?: number; seconds?: boolean; placeholder?: string; missing?: boolean } = {},
+    options: { last?: boolean; format?: (value: number) => string; fallback?: number; seconds?: boolean; placeholder?: string; missing?: boolean; bare?: boolean } = {},
   ) => {
     const value = answers[id] ?? options.fallback;
     // Hermann, 10/12/2026 (D-675) : « Pas de valeur par défaut pour les pauses et les repos » — repos des paramètres globaux à
@@ -1487,14 +1493,14 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           },
         },
       ]);
-    return (
-      <Row key={key} label={label} last={options.last === true} testID={`format-row-${id}`}>
+    // Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time et développe les conformément à ce qui est spécifié (Figma et documentation) » : `bare` — la case seule, valeur d'un stepper du tiroir global du For time (Figma `15316:28139`).
+    const cell = (
         <TableCell
           kind={isSeconds ? "duration" : "integer"}
           value={isVariable ? null : numeric}
           format={(entered) => (options.format !== undefined ? options.format(entered) : isSeconds ? formatDuration(entered) : String(entered))}
           placeholder={isVariable ? t().variable : missingNow ? "" : (options.placeholder ?? (restRow ? t().dash : t().noLimit))}
-          badge
+          badge={options.bare !== true}
           durationMin={bounds.min}
           missing={missingNow || options.missing === true || (id === "intervalSeconds" && stage === "summary" && emomOverflow.length > 0) || (model === "DEATH_BY" && (id === "startRepetitions" || id === "increment") && numeric === null)}
           onChange={(entered) => {
@@ -1519,6 +1525,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           label={label}
           testID={`format-${id}`}
         />
+    );
+    if (options.bare === true) return cell;
+    return (
+      <Row key={key} label={label} last={options.last === true} testID={`format-row-${id}`}>
+        {cell}
       </Row>
     );
   };
@@ -2497,8 +2508,104 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         return null;
     }
   };
+  /*
+   * Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time et développe les conformément à ce qui est spécifié (Figma et documentation) » (Figma `15316:28139` ; spec D-720 §3, « 4 cadres au plus, 173 × 76 », steppers, carte « Mouvements exécutés ») : For time
+   * déplié en place — cadres « Nombre de tours » et « Temps limite » (stepper − / +, valeur saisissable au clavier, comme la case
+   * existante), puis la carte « Mouvements exécutés » (dès deux mouvements en tour, règle inchangée) : une colonne par option, pictogramme
+   * de l'ordre au-dessus du libellé (À la suite : A A B B ; En alternance : A B A B), l'option choisie à la teinte du format. Liseré à la
+   * teinte du format. [Lignes Nombre de tours, Temps limite et menu Exécution du cadre des paramètres — remplacées dans le tiroir global.]
+   * « Récupération entre les mouvements » avec À la suite (Figma `15533:28309`) : À CLARIFIER (le For time n'a pas de repos, 17/11/2026).
+   */
+  const forTimeGlobalFrames = (() => {
+    if (inline === undefined || model !== "FOR_TIME") return null;
+    const tint = formatModelTint(model);
+    const frameTint = { borderColor: tint.tint };
+    const r = t().rows;
+    const rounds = answerBounds("roundCount");
+    const cap = answerBounds("timeCapSeconds");
+    const capValue = answers.timeCapSeconds ?? null;
+    const executionOrder = (["SEQUENCE", "ALTERNATED"] as const).filter((option) => options.includes(option));
+    return (
+      <View style={styles.globalFrames} testID="format-parameters">
+        <View style={styles.globalColumns}>
+          <DrawerFrame centered title={r.roundCount} style={[styles.globalFrame, frameTint]} testID="format-frame-roundCount">
+            <InlineStepper
+              appearance="bare"
+              value={answers.roundCount ?? 3}
+              min={rounds.min}
+              max={rounds.max}
+              policy={EXECUTION_UNIT_HOLD_POLICY}
+              formatValue={() => ""}
+              stepRule={(current, direction) => {
+                const next = Math.min(rounds.max, Math.max(rounds.min, (current ?? 3) + direction));
+                return next === current ? "unavailable" : next;
+              }}
+              onChange={(next) => setAnswers((current) => withAnswer(current, "roundCount", next))}
+              accessibilityLabel={r.roundCount}
+              stepButtonStyle={GLOBAL_STEP_BUTTON}
+              width={GLOBAL_STEPPER_WIDTH}
+              valueNode={stepRow("roundCount", r.roundCount, { bare: true })}
+              testID="format-roundCount-stepper"
+            />
+          </DrawerFrame>
+          <DrawerFrame centered title={r.timeCapSeconds} style={[styles.globalFrame, frameTint]} testID="format-frame-timeCapSeconds">
+            {/* Pas d'une minute ; « Sans limite » sous la borne basse, + depuis « Sans limite » : la borne basse. */}
+            <InlineStepper
+              appearance="bare"
+              value={capValue ?? cap.min - MINUTE_SECONDS}
+              min={cap.min - MINUTE_SECONDS}
+              max={cap.max}
+              policy={EXECUTION_UNIT_HOLD_POLICY}
+              formatValue={() => ""}
+              stepRule={(current, direction) => {
+                const now = current ?? cap.min - MINUTE_SECONDS;
+                if (now < cap.min) return direction === 1 ? cap.min : "unavailable";
+                const next = direction === 1 ? Math.min(cap.max, Math.floor(now / MINUTE_SECONDS) * MINUTE_SECONDS + MINUTE_SECONDS) : Math.ceil(now / MINUTE_SECONDS) * MINUTE_SECONDS - MINUTE_SECONDS;
+                if (next < cap.min) return cap.min - MINUTE_SECONDS;
+                return next === now ? "unavailable" : next;
+              }}
+              onChange={(next) => setAnswers((current) => withAnswer(current, "timeCapSeconds", next < cap.min ? null : next))}
+              accessibilityLabel={r.timeCapSeconds}
+              stepButtonStyle={GLOBAL_STEP_BUTTON}
+              width={GLOBAL_STEPPER_WIDTH}
+              valueNode={stepRow("timeCapSeconds", r.timeCapSeconds, { bare: true })}
+              testID="format-timeCapSeconds-stepper"
+            />
+          </DrawerFrame>
+        </View>
+        {showExecution ? (
+          <DrawerBlock style={[styles.executionCard, frameTint]} testID="format-row-execution">
+            <Text style={MOVEMENT_DRAWER_TEXT.title}>{t().executedMovements}</Text>
+            <View style={styles.executionOptions}>
+              {executionOrder.map((option) => {
+                const selected = option === execution;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => setAnswers((current) => (current.execution === option ? current : { ...current, execution: option }))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={t().executions[option]}
+                    style={[styles.executionOption, { backgroundColor: selected ? tint.tint : MOVEMENT_DRAWER_LAYOUT.stepButtonBackground }]}
+                    testID={`format-execution-${option}`}
+                  >
+                    <View style={styles.executionPictogram}>
+                      {(option === "SEQUENCE" ? [true, true, false, false] : [true, false, true, false]).map((first, at) => (
+                        <View key={at} style={[styles.executionSquare, { backgroundColor: tint.dark, opacity: first ? 1 : 0.4 }]} />
+                      ))}
+                    </View>
+                    <Text style={[styles.executionLabel, selected ? styles.executionLabelSelected : null]}>{t().executions[option]}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </DrawerBlock>
+        ) : null}
+      </View>
+    );
+  })();
   // D-720 : cadre des paramètres globaux (rendu inchangé), posé dans le tiroir global du format déplié en place.
-  const globalPanel = parametersEmpty ? null : (
+  const globalPanel = parametersEmpty ? null : forTimeGlobalFrames !== null ? forTimeGlobalFrames : (
         // Hermann, 03/12/2026 (affichage) : « La couleur de fond de la zone des paramètres globaux du format doit être celle du format »
         // — format déplié en place : fond `formatModelColors(model).background` (page du format inchangée).
         <InlineRowsContext.Provider value={inline !== undefined}>
@@ -3690,6 +3797,24 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     },
                   }
                 : {}),
+              // Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux et des mouvements du For Time et développe les conformément à ce qui est spécifié (Figma et documentation) » (Figma `15170:27366`) : cadres Charge et Pause du tiroir — valeurs de chaque tour, celles de la carte ; une
+              // modification les relit (`parametersRevision`), comme une saisie au tableau.
+              ...(inline !== undefined
+                ? {
+                    forTimeTours: (() => {
+                      const width = movement.values.volumes?.length ?? 0;
+                      const take = (list: readonly (number | null)[] | undefined, count: number) => Array.from({ length: Math.max(0, count) }, (_, at) => list?.[at] ?? null);
+                      return {
+                        loadOn: movement.values.loadOn === true,
+                        loads: take(movement.values.loads, width),
+                        pauseOn: movement.values.pauseOn === true,
+                        pauses: take(movement.values.pauses, width - 1),
+                        onChange: (patch: { readonly loadOn?: boolean; readonly loads?: readonly (number | null)[]; readonly pauseOn?: boolean; readonly pauses?: readonly (number | null)[] }) =>
+                          setMovements((current) => current.map((item, at) => (at === index ? { ...item, values: { ...item.values, ...patch } } : item))),
+                      };
+                    })(),
+                  }
+                : {}),
               ...(forTimeSeriesCount(answers, movement) > 1 ? { seriesPause: {
                 on: movement.values.pauseOn === true,
                 // Hermann, 11/12/2026 : « lorsqu'on change d'option Pause "Avec" et "Sans" la section Autres paramètres ne doit pas se
@@ -3982,6 +4107,18 @@ const styles = StyleSheet.create({
   rowSeparated: { borderBottomWidth: 1, borderBottomColor: SEPARATOR },
   // Récapitulatif (spécification de Hermann du 08/11/2026, A §3, B §3) : ligne de 40 et son séparateur de 1, rogné sous la dernière.
   summaryRow: { minHeight: SUMMARY_ROW_HEIGHT + 1, paddingVertical: 0, borderBottomWidth: 1, borderBottomColor: SEPARATOR },
+  // Figma `15316:28139` : tiroir global du For time — cadres de 173 × 76 à 5 des bords, écart de 4 ; carte « Mouvements exécutés » de
+  // 102 (libellé à 12, options de 64 de haut, écart de 6, à 10 des bords).
+  globalFrames: { paddingHorizontal: 5, paddingVertical: 8, gap: 8 },
+  globalColumns: { flexDirection: "row", gap: 4 },
+  globalFrame: { borderRadius: 12 },
+  executionCard: { borderRadius: 12, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 8, gap: 8 },
+  executionOptions: { flexDirection: "row", gap: 6 },
+  executionOption: { flex: 1, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 14 },
+  executionPictogram: { flexDirection: "row", gap: 4 },
+  executionSquare: { width: 10, height: 10, borderRadius: 2 },
+  executionLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, color: "#6B6B72" },
+  executionLabelSelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: tokenColors.primary },
   forTimeRow: { minHeight: FOR_TIME_ROW_HEIGHT, height: FOR_TIME_ROW_HEIGHT, paddingVertical: 0, borderBottomWidth: 1, borderBottomColor: SEPARATOR },
   rowLabel: { flexShrink: 1, fontFamily: "Inter_400Regular", fontSize: 13, color: LABEL },
   // Recette du 06/11/2026 (constat b, Hermann : « les textes quand ils ne sont pas modifiables (ex. condition d'arrêt ou durée total), doivent
