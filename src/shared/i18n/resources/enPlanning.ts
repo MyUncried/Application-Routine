@@ -57,13 +57,16 @@ export const planning: Widen<typeof frPlanning> = {
   },
   calendar: {
     title: "Calendar",
-    views: { day: "Routines", week: "Agenda", plan: "Plan" }, // [« Log » — remplacé le 02/12/2026, aligné sur le français.]
+    views: { day: "Routines", history: "History", week: "Agenda", plan: "Plan" }, // [« Log » — remplacé le 02/12/2026, aligné sur le français.]
     today: "Today",
     // [plan — retiré le 24/11/2026, UI-FAB-01.]
     previousWeek: "Previous week",
     nextWeek: "Next week",
     planned: { one: "{count} planned", other: "{count} planned" },
     emptyWeek: "No workouts scheduled this week.",
+    emptyHistoryWeek: "No workouts done this week.",
+    doneOn: "done on {date}",
+    plannedOn: "planned for {date}",
     loadError: "The calendar couldn’t be loaded.",
     actionError: "The action couldn’t be completed.",
     duplicate: "Duplicate",

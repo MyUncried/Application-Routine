@@ -10,9 +10,10 @@ import { colors } from "@/shared/ui/tokens";
  * emplacements de 123 à x = 16, 139 et 262 (répartition égale des Catalogues). [D-542 (20/11/2026) : deux onglets seulement,
  * Journal · Agenda, emplacements d'un tiers centrés — remplacé.]
  */
-export type CalendarView = "journal" | "agenda" | "plan";
+export type CalendarView = "journal" | "history" | "agenda" | "plan";
 
-type CalendarTab = "day" | "week" | "plan";
+/** D-714 (Hermann, 23/12/2026) : onglet « Historique » entre Routines et Agenda (Routines · Historique · Agenda · Plan). */
+type CalendarTab = "day" | "history" | "week" | "plan";
 
 /**
  * DSF Barre de titre § 2 : en-tête et barre d'état `#F7F7FF` ; zone de contexte et onglet actif `#EAEAFF` (couleurs du
@@ -28,6 +29,7 @@ export function calendarTabs(value: CalendarView, onChange: (view: CalendarView)
   // Valeurs d'onglet conservées depuis D-532 (« day », « week ») : identifiants de test inchangés ; « plan » (D-554).
   const views = [
     { value: "day", view: "journal", label: t.views.day },
+    { value: "history", view: "history", label: t.views.history },
     { value: "week", view: "agenda", label: t.views.week },
     { value: "plan", view: "plan", label: t.views.plan },
   ] as const;

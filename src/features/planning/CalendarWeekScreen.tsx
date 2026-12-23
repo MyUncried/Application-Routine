@@ -11,7 +11,8 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
-import { buildAgendaGroups, executedProjections, mergeAgendaExecutions, type AgendaCard, type AgendaGroup } from "@/features/planning/agendaCards";
+import { shortDate } from "@/features/planning/journal";
+import { buildAgendaGroups, executedProjections, mergeAgendaExecutions, type AgendaCard, type AgendaGroup, type AgendaListView } from "@/features/planning/agendaCards";
 import { routineTitle } from "@/features/planning/journal";
 import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -121,9 +122,15 @@ type AgendaRange = { readonly start: LocalDate; readonly weeks: number };
 
 export function CalendarWeekScreen({
   initialDay,
+  list = "agenda",
   onChangeView = () => undefined,
 }: {
   readonly initialDay?: LocalDate;
+  /**
+   * D-714 (Hermann, 23/12/2026) : liste affichée — Agenda (ce qui est prévu, à la date prévue) ou Historique (ce qui s'est passé,
+   * à la date réelle). Même écran : mêmes cartes, même navigation par semaine, même filtre.
+   */
+  readonly list?: AgendaListView;
   /** D-535 : onglet Journal de la barre de titre. */
   readonly onChangeView?: (view: CalendarView) => void;
 } = {}) {
@@ -340,6 +347,18 @@ export function CalendarWeekScreen({
     const rank = levelRanks.get(occurrence.routineId)?.get(occurrence.key) ?? null;
     return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
   };
+  // D-714 : mention d'une Séance faite avant le jour de son créneau, en tête de la ligne 2 (avant le palier) — Agenda « faite le
+  // 23 déc. », Historique « prévue le 29 déc. ».
+  const agendaShortDate = (day: LocalDate) => shortDate(day, todayLocal());
+  const datePrefixOf = (card: AgendaCard) => {
+    const note =
+      card.doneOn !== undefined
+        ? fillTemplate(t.calendar.doneOn, { date: agendaShortDate(card.doneOn) })
+        : card.plannedOn !== undefined
+          ? fillTemplate(t.calendar.plannedOn, { date: agendaShortDate(card.plannedOn) })
+          : "";
+    return [note, levelPrefixOf(card)].filter((part) => part !== "").join(" · ");
+  };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.
   const parcoursRoutines = useMemo(() => new Set(routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)), [routines]);
   // D-560 (22/11/2026), développé le 23/11/2026 : routines sans répétition (créneau unique), créneaux marqués hors répétition.
@@ -363,8 +382,9 @@ export function CalendarWeekScreen({
         parcoursRoutines,
         deletedOccurrences,
         singleSlotRoutines,
+        view: list,
       }),
-    [occurrences, allExecutions, executions, projections, isPlannable, routineFilter, loadedAt, executionProjections, parcoursRoutines, deletedOccurrences, singleSlotRoutines],
+    [occurrences, allExecutions, executions, projections, isPlannable, routineFilter, loadedAt, executionProjections, parcoursRoutines, deletedOccurrences, singleSlotRoutines, list],
   );
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(monday, index)), [monday]);
@@ -646,7 +666,7 @@ export function CalendarWeekScreen({
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
             timeMarked={outsideMark !== "" && card.timeLabel !== "—"}
             detail={detailOf(card)}
-            detailPrefix={levelPrefixOf(card)}
+            detailPrefix={datePrefixOf(card)}
             status={card.status}
             startable={startable}
             expanded={isExpanded}
@@ -822,7 +842,7 @@ export function CalendarWeekScreen({
     <TabbedScreen
       title={t.calendar.title}
       palette={CALENDAR_PALETTE}
-      tabs={calendarTabs("agenda", onChangeView)}
+      tabs={calendarTabs(list, onChangeView)}
       // UI-FAB-01 (D-559) : bouton flottant calendrier « + » — créer un créneau unique au jour sélectionné (planification
       // pré-remplie, sans répétition : répétition « Aucune » par défaut de la planification). Même action que l'ancien
       // bouton Planifier de la zone de contexte, retiré ; le créneau porte l'astérisque « hors routine » (D-560, inchangé).
@@ -994,7 +1014,7 @@ export function CalendarWeekScreen({
         ) : null}
         {!loadFailed && !anyItem && loadedStart === range.start ? (
           <FadeText style={styles.message} testID="calendar-week-empty">
-            {t.calendar.emptyWeek}
+            {list === "history" ? t.calendar.emptyHistoryWeek : t.calendar.emptyWeek}
           </FadeText>
         ) : null}
         {sections}
