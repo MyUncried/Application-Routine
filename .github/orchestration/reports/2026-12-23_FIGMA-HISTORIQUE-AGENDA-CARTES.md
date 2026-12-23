@@ -61,3 +61,9 @@ Demande de Hermann (verbatim) : « La combinaison d'une heure (10h42) et d'une d
 - Icône retirée du composant « Calendrier / Ligne de séance » (`15714:28376`), donc de toutes les cartes des deux écrans.
 - Durées écrites « 5 min », « 2 min 09 » (choix parmi les deux formes proposées).
 - À clarifier : le catalogue des séances garde l'icône et la forme « 6’ » (D-602), non modifié. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — étiquette retirée
+Demande de Hermann (verbatim) : « Retire l'information de l'étiquette ».
+- Lecture retenue : étiquette = spécialité (« Kiné », « Hyrox », « Cardio »), nom du calque « Classement — Étiquette et catégories » des cartes du catalogue. La troisième ligne ne porte plus que les zones corporelles.
+- Propriété du composant `15714:28376` renommée « Zones corporelles ».
+- Diverge du DSF Agenda § 5 (ligne 2 « Spécialité · zones corporelles ») : proposition, aucun document normatif modifié. Aucun test applicatif applicable.
