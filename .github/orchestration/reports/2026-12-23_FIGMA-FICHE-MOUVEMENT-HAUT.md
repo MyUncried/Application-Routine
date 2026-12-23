@@ -23,6 +23,8 @@ Description à la création, même jour (Hermann : « Même + Ajouter pour la de
 - `15763:29427`, `15763:29504`, `15763:29673` : « + Ajouter » à la place du chevron ;
 - `15771:29058` (nouveau) : description et phases activées, avec les lignes de saisie existantes (copies de l'écran `10415:21706`). La durée d'une phase apparaît, comme aujourd'hui, une fois la phase nommée ; elle n'est pas dessinée.
 
+En-tête de création, même jour (Hermann : « il n'y a pas de bouton enregistrer en haut à droite, uniquement le livre pour l'affichage de classification si besoin ») : « Enregistrer » retiré de `15763:29427`, `15763:29504`, `15763:29673` et `15771:29058` ; titre toujours centré ; emplacement réservé au livre, vide sur une création sans classification.
+
 ## Constats et écarts à l'image
 
 - Photo moins haute que sur l'image (329 au lieu d'environ 380) : les illustrations KODJO (1206 × 987) ont exactement ce format ; plus haut, les pieds et les mains seraient coupés.

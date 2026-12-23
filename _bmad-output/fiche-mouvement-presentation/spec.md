@@ -28,6 +28,10 @@ Puis, le même jour, sur la description :
 
 > Même + Ajouter pour la description il me semble. Appuyer dessus active la liste ou le tableau en dessous
 
+Puis, le même jour, sur l'en-tête :
+
+> il n'y a pas de bouton enregistrer en haut à droite, uniquement le livre pour l'affichage de classification si besoin. Le bouton en bas dit déjà "Créer le mouvement"
+
 ## Lecture pour le développement
 
 - **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.
@@ -36,8 +40,10 @@ Puis, le même jour, sur la description :
 - Consigne de sécurité : symbole et texte ; aucun cadre sans consigne.
 - Niveau : règle existante du rang dans la famille (« Niveau 2 »), jamais de libellé de difficulté.
 - Description et Phases à la création, tant qu'elles sont vides : une ligne chacune, avec « + Ajouter ». Toucher « + Ajouter » active, sous la ligne, la liste des étapes ou le tableau des phases existants. Consultation : présentation des phases inchangée.
+- En haut à droite : uniquement le livre, si besoin. À la création, la seule commande de validation est « Créer le mouvement », en bas.
 
 Interprétations, non décidées par Hermann :
+- « si besoin » : le livre s'affiche quand il y a une classification à consulter ; il est absent sur une création vide ;
 - hauteur de photo de 329, celle du gabarit actuel, qui montre les illustrations KODJO en entier ;
 - barre « Mouvement » rétablie une fois la photo défilée (première maquette) ;
 - libellé « Consignes de sécurité » conservé pour VoiceOver ;
@@ -50,6 +56,7 @@ Interprétations, non décidées par Hermann :
 - [Tranché le 23/12/2026 : numéros, pas de libellé] ~~Niveau Débutant / Intermédiaire / Avancé par rapport au rang dans la famille.~~
 - Emplacement du menu Niveau (ouvrir un autre niveau, ajouter, réordonner) dans la nouvelle présentation.
 - Saisie de Matériel, Spécialité et Familles gestuelles pour tous les mouvements.
-- « Enregistrer » et « Créer le mouvement » en double à la création.
+- [Tranché le 23/12/2026 : pas d'« Enregistrer »] ~~« Enregistrer » et « Créer le mouvement » en double à la création.~~
+- En consultation, le livre et la carte Classification : garder les deux ?
 
 Figma : `15763:28943` (haut), `15763:29145` (bas), `15767:29149` (sans consigne), `15763:29427` (création vide), `15771:29058` (création, description et phases activées). Rapport : `.github/orchestration/reports/2026-12-23_FIGMA-FICHE-MOUVEMENT-HAUT.md`.
