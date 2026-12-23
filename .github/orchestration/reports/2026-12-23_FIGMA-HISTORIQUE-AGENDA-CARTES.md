@@ -74,3 +74,7 @@ Demandes de Hermann (verbatim) : « Passer le padding externe de la carte à 14 
 - Trait retiré des cartes ; la mention reste dessous. Remplace la demande initiale du trait de séparation. Lecture retenue : le trait des cartes, pas les filets de la navigation.
 - Hauteurs : carte 93, avec mention 118, parcours 226 (72, 104, 206 auparavant) : moins de séances visibles par écran.
 - Preuve : mesures et captures Figma relues. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — rail du parcours
+Demande de Hermann (verbatim) : « Fais descendre la ligne verticale du parcours jusqu'au milieu de la dernière photo, mets un petit cercle gris sur le rail au niveau du milieu de chaque photo ».
+- Composant « Carte de parcours » (`15714:28421`) : rail jusqu'au milieu de la dernière photo, cercle gris de 8 px au milieu de chaque photo. Repris par les deux écrans. Aucun test applicatif applicable.
