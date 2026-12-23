@@ -152,6 +152,9 @@ export const DESCRIPTION_STEP_GUTTER = STEP_NUMBER_WIDTH + STEP_NUMBER_GAP;
 /** Numéro et texte de l'invite : `#AEB3BA`, sans jeton (AD-11 : `tokens.ts` inchangé). */
 const STEP_PROMPT_COLOR = "#AEB3BA";
 
+/** Pastille ronde du numéro d'une étape (nouvelle fiche Mouvement, consultation). */
+const STEP_BADGE_SIZE = 24;
+
 type InputHandle = {
   focus?: () => void;
   setSelection?: (start: number, end: number) => void;
@@ -171,6 +174,13 @@ export type DescriptionStepsProps = {
    * (`TextInput editable={false}`, primitive native). Défaut `true`.
    */
   readonly editable?: boolean;
+  /**
+   * Fiche Mouvement, nouvelle présentation (23/12/2026) : la première ligne prend le focus au montage (« + Ajouter »).
+   * Défaut `false`.
+   */
+  readonly autoFocus?: boolean;
+  /** Même lot : numéros en pastille ronde (consultation, Figma `15763:28943`). Défaut `false` : « 1. ». */
+  readonly badges?: boolean;
 };
 
 export function DescriptionSteps({
@@ -180,6 +190,8 @@ export function DescriptionSteps({
   onActiveRowBottomChange,
   style,
   editable = true,
+  autoFocus = false,
+  badges = false,
 }: DescriptionStepsProps) {
   const t = strings.screens.exercise.instruction;
   // B1 : une ligne a le focus. Posé au focus, retiré par la même perte de focus
@@ -227,6 +239,14 @@ export function DescriptionSteps({
     input?.setSelection?.(requested.cursor, requested.cursor);
   });
 
+  // « + Ajouter » : curseur dans la première ligne, une seule fois.
+  const focusOnMount = useRef(autoFocus);
+  useEffect(() => {
+    if (!focusOnMount.current) return;
+    focusOnMount.current = false;
+    inputRefs.current[0]?.focus?.();
+  }, []);
+
   function apply(change: StepChange | null) {
     if (change === null) return;
     pendingFocus.current = change.focus;
@@ -239,7 +259,7 @@ export function DescriptionSteps({
   }
 
   return (
-    <View style={[styles.list, style]} testID="exercise-instruction-steps">
+    <View style={[styles.list, badges ? styles.listBadges : null, style]} testID="exercise-instruction-steps">
       {visibleRows.map((text, index) => {
         // `rows` : lignes logiques (invite comprise) ; `visibleRows` : lignes rendues (B1). La
         // seule ligne rendue porte aussi l'invite (`["", ""]` au repos : « Décrivez la première étape »).
@@ -250,7 +270,7 @@ export function DescriptionSteps({
         return (
           <View
             key={index}
-            style={styles.row}
+            style={[styles.row, badges ? styles.rowBadges : null]}
             onLayout={(event) => {
               rowLayouts.current[index] = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height };
               if (focusedIndex.current === index) reportActive(index);
@@ -259,13 +279,13 @@ export function DescriptionSteps({
           >
             {/* AC6 : le numéro est porté par le nom du champ (« Étape n ») ; il n'est pas lu en double. */}
             <Text
-              style={[styles.number, isEmpty ? styles.promptNumber : null]}
+              style={[styles.number, isEmpty ? styles.promptNumber : null, badges ? styles.badge : null]}
               accessible={false}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
               testID={`exercise-instruction-step-number-${number}`}
             >
-              {`${number}.`}
+              {badges ? String(number) : `${number}.`}
             </Text>
             <TextInput
               ref={(node) => {
@@ -301,7 +321,7 @@ export function DescriptionSteps({
                   onFocusChangeRef.current(false);
                 }, 0);
               }}
-              style={styles.text}
+              style={[styles.text, badges ? styles.textBadges : null]}
               testID={index === 0 ? "exercise-instruction-input" : `exercise-instruction-step-${number}`}
             />
           </View>
@@ -327,6 +347,22 @@ const styles = StyleSheet.create({
     minWidth: STEP_NUMBER_WIDTH,
     textAlign: "right",
   },
+  listBadges: { gap: spacing[14] },
+  rowBadges: { gap: spacing[12] },
+  badge: {
+    ...type.supporting,
+    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
+    width: STEP_BADGE_SIZE,
+    minWidth: STEP_BADGE_SIZE,
+    lineHeight: STEP_BADGE_SIZE,
+    borderRadius: STEP_BADGE_SIZE / 2,
+    overflow: "hidden",
+    textAlign: "center",
+    color: colors.background,
+    backgroundColor: colors.primary,
+  },
+  textBadges: { lineHeight: 18, marginTop: 3 },
   promptNumber: {
     color: STEP_PROMPT_COLOR,
   },

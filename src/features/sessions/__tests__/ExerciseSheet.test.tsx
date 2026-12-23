@@ -138,16 +138,19 @@ describe("ExerciseSheet — fiche d'un Exercice de la Composition en lecture seu
 
   // Précision de Hermann du 04/11/2026 : « on garde les informations de la zone de contexte telles qu'elles
   // sont, renseignées ou pas. »
-  it("zone de contexte inchangée : Catégorie et Zones affichées, renseignées ou non, sans accès", async () => {
+  it("nouvelle fiche (23/12/2026) : Catégorie et Zones dans la carte Classification, sans accès", async () => {
     await renderSheet(exercise({ categoryId: "force", bodyZoneIds: ["jambes"] }));
-    expect(screen.getByTestId("exercise-reference-row")).toBeTruthy();
-    expect(screen.getByText("Force")).toBeTruthy();
+    expect(screen.queryByTestId("exercise-reference-row")).toBeNull();
+    expect(screen.getByTestId("movement-classification-card")).toBeTruthy();
+    // Étiquette sous le nom et ligne de la carte.
+    expect(screen.getAllByText("Force")).toHaveLength(2);
     expect(screen.getByTestId("exercise-body-zones-label").props.children).toBe("Jambes");
+    for (const row of ["equipment", "specialty", "gestural-families"]) expect(screen.getByTestId(`movement-row-${row}`)).toBeTruthy();
     expect(screen.getByTestId("activity-editor-category-button").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId("exercise-body-zones-open").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("zone de contexte non renseignée : accès Catégorie et Zones affichés quand même (non masqués)", async () => {
+  it("valeurs non renseignées : Catégorie et Zones affichés quand même (non masqués)", async () => {
     await renderSheet(exercise({ categoryId: null, bodyZoneIds: [] }));
     expect(screen.getByTestId("activity-editor-category-label")).toBeTruthy();
     expect(screen.getByTestId("exercise-body-zones-label")).toBeTruthy();
@@ -172,7 +175,8 @@ describe("ExerciseSheet — fiche d'un Exercice de la Composition en lecture seu
     expect(screen.queryByTestId("exercise-section-description")).toBeNull();
     expect(screen.queryByTestId("activity-editor-description-title")).toBeNull();
     expect(screen.queryByText(strings.screens.movement.descriptionTitle)).toBeNull();
-    expect(screen.queryByTestId("movement-photo-template")).toBeNull();
+    // Nouvelle fiche : bande vide sous l'en-tête, sans champ ni commande d'ajout.
+    expect(screen.queryByTestId("media-add")).toBeNull();
     expect(screen.queryByTestId("movement-section-phases")).toBeNull();
     expect(screen.getByTestId("exercise-section-in-this-session")).toBeTruthy();
   });

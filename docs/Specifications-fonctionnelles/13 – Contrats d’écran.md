@@ -250,6 +250,8 @@ MVT-12 : ouvrir les actions, toucher Ajouter un niveau, vérifier absence de nav
 
 ## CE-MVT-01 — Fiche, création et modification d'un mouvement
 
+> **[Hermann, 23/12/2026, nouvelle présentation.]** La structure (§§ 6, 7 et 9) et la remontée du contenu devant le média, clavier ouvert (§ 10), sont remplacées pour la fiche et la création d'un Mouvement par « Présentation de la fiche — 23/12/2026 » de `docs/DSF-MOUVEMENTS-CREATION-EDITION-2026-10-27.md` : plus de zone de contexte ; photo et contenu défilent ensemble ; clavier ouvert, seul le défilement pose le bas des Phases (ou la ligne en saisie) au-dessus du clavier ; photo et Classification touchées clavier ouvert : fermeture du clavier seulement. Création : « Créer le mouvement » en bas, sans coche en haut ; modification : coche en haut ; consultation : aucune commande d'enregistrement. Matériel, Spécialité et Familles gestuelles : lignes grisées, sans action. Textes d'origine conservés ci-dessous. Données, validations, protections du brouillon et mécanismes (médias, catégories, zones, étapes, phases, niveaux) inchangés.
+
 ### 1. Identification
 
 Contrat cible du lot Mouvement, 27/10/2026. Référence visuelle principale : `10453:23030`, initial `10415:21706`. Les 25 états et leurs captures sont indexés au chapitre 06 et dans `docs/figma-mouvements-2026-10-27/captures.json`. Ce contrat remplace le shell et les commandes de l'ancien écran de création d'exercice pour la fiche Mouvement seulement.

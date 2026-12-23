@@ -8,6 +8,8 @@ import type { MovementLevels } from "@/features/activities/ActivityDefinitionSer
 import { ActivityEditorForm, type ActivityEditorFormValue } from "@/features/activities/ActivityEditorForm";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { EditorLevel } from "@/features/activities/MovementLevelMenu";
+import { MovementSheetHeader, MovementSheetHeaderSeparator } from "@/features/activities/MovementSheetCards";
+import { importedMovementInfo, type ImportedMovementInfo } from "@/features/catalogue/importedMovements";
 import {
   EditorHeader,
   editorLevelOf,
@@ -22,6 +24,7 @@ import { formatCompactDuration } from "@/features/sessions/compositionPresentati
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { strings } from "@/shared/i18n";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
+import { dimensions, spacing } from "@/shared/ui/tokens";
 
 const noop = () => undefined;
 
@@ -52,6 +55,10 @@ function renseignedPhases(list: MovementPhaseList): MovementPhaseList {
  * zone de contexte inchangée (nom, Catégorie, Zones corporelles, pastille de Niveau, renseignés ou non, sans
  * accès) ; dans le corps, sections sans valeur absentes ; synthèse des paramètres non touchable ; aucun
  * `Terminer`. Rien n'est écrit dans le brouillon.
+ *
+ * [23/12/2026, Hermann : « La nouvelle fiche sera affichée non seulement à la création et du catalogue, mais partout où on
+ * affiche la fiche de mouvement (composition de séance, catalogue de sélection) » — remplace la zone de contexte par la
+ * présentation commune ; « Dans cette séance » devient une carte, avant la Classification.]
  */
 export function ExerciseSheet({
   exerciseId,
@@ -68,6 +75,9 @@ export function ExerciseSheet({
   const profile = useProfileDefaults();
   const exercise = exerciseId === null ? null : (draft.exercises.find((candidate) => candidate.id === exerciseId) ?? null);
   const [mediaDraftId] = useState(() => `exercise-sheet:${exerciseId ?? "none"}`);
+
+  // Nouvelle présentation (23/12/2026) : la photo est défilée derrière l'en-tête.
+  const [isPhotoPassed, setIsPhotoPassed] = useState(false);
 
   // Pastille de Niveau de la zone de contexte, comme l'éditeur d'un Exercice existant (sans menu : lecture seule).
   const movementId = (exercise?.sourceMovementId ?? "").trim();
@@ -95,6 +105,22 @@ export function ExerciseSheet({
       cancelled = true;
     };
   }, [service, lookupId]);
+  // Consigne de sécurité, matériel et classification d'un mouvement importé : lus comme sur la fiche du Catalogue.
+  const importedId = persisted ? movementId : null;
+  const [imported, setImported] = useState<{ readonly id: string; readonly info: ImportedMovementInfo | null } | null>(null);
+  useEffect(() => {
+    if (importedId === null) return;
+    let cancelled = false;
+    importedMovementInfo(importedId)
+      .catch(() => null)
+      .then((info) => {
+        if (!cancelled) setImported({ id: importedId, info });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [importedId]);
+  const importedFrom = imported !== null && imported.id === importedId ? imported.info : null;
   const levels = loaded !== null && loaded.id === lookupId ? loaded.levels : null;
   const levelPending = lookupId !== null && levels === null;
   let level: EditorLevel | null = null;
@@ -117,15 +143,19 @@ export function ExerciseSheet({
 
   return (
     <ScreenShell>
+      <MovementSheetHeader floating bare={!isPhotoPassed}>
       <EditorHeader
+        titleHidden={!isPhotoPassed}
         // Titre de consultation de la fiche d'un Exercice existant (`CompositionExerciseEditor`, Figma
         // `10419:22924` « Mouvement — Repris (lecture seule) ») ; le nom de l'Exercice suit, en tête de fiche.
         // Complément du 5 novembre 2026 (§10, Figma `11580:21528`) : titre « Fiche de l'exercice ».
         title={strings.executionParameters.card.exerciseSheetTitle}
         onClose={() => router.back()}
         accessibilityLabel={strings.screens.movement.close}
-        topInset={0}
+        topInset={spacing[8]}
       />
+      <MovementSheetHeaderSeparator bare={!isPhotoPassed} />
+      </MovementSheetHeader>
       {value !== null && exercise !== null && !levelPending ? (
         <ActivityEditorForm
           variant="movement"
@@ -154,6 +184,16 @@ export function ExerciseSheet({
           onFinish={noop}
           isFinishDisabled
           hideFinish
+          movementPresentation={{
+            mode: "consult",
+            aliases: [],
+            safetyNotes: importedFrom?.safetyNotes ?? null,
+            equipment: importedFrom?.equipment ?? null,
+            specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
+            gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
+            headerOverlap: spacing[8] + dimensions.header.contentHeight,
+            onPhotoPassed: setIsPhotoPassed,
+          }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}
           finishSlotTestID="exercise-sheet-finish-slot"
           finishActionTestID="exercise-sheet-finish-action"

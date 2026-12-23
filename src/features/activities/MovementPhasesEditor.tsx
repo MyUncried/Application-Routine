@@ -17,7 +17,7 @@ import { useAttachedKeyboardBar } from "@/features/activities/KeyboardAccessoryB
 import { KeyboardField } from "@/features/activities/KeyboardField";
 import { codePointLength } from "@/domain/sessions/validation";
 import { strings } from "@/shared/i18n";
-import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { colors, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
 /**
  * PRE-8 (story B.2, CE-MVT-01 §7 et §12, Figma « DSF / Formulaires / Phases du mouvement »
@@ -178,6 +178,13 @@ export type MovementPhasesEditorProps = {
    * barre (`KeyboardAccessoryBar`) tant qu'elle est fournie.
    */
   readonly onKeyboardBarChange?: (bar: MovementPhasesKeyboardBar | null) => void;
+  /**
+   * Fiche Mouvement, nouvelle présentation (23/12/2026) : bloc dans une carte qui porte son titre (`carded`) — titre interne
+   * retiré et, en lecture seule, lignes séparées avec la durée en pastille (Figma `15763:29145`). Défaut `false`.
+   */
+  readonly carded?: boolean;
+  /** Même lot : l'invite prend le focus au montage (« + Ajouter »). Défaut `false`. */
+  readonly autoFocus?: boolean;
   readonly testID?: string;
 };
 
@@ -188,6 +195,8 @@ export function MovementPhasesEditor({
   onFocusChange,
   onActiveRowBottomChange,
   onKeyboardBarChange,
+  carded = false,
+  autoFocus = false,
   testID = "movement-phases",
 }: MovementPhasesEditorProps) {
   const [active, setActiveState] = useState(false);
@@ -277,6 +286,14 @@ export function MovementPhasesEditor({
     inputs.current.get(pendingFocus.current)?.focus();
     pendingFocus.current = null;
   });
+  // « + Ajouter » : curseur dans l'invite, une seule fois.
+  const focusOnMount = useRef(autoFocus);
+  useEffect(() => {
+    if (!focusOnMount.current) return;
+    focusOnMount.current = false;
+    inputs.current.get("invite")?.focus();
+  }, []);
+  const cardedReading = carded && !editable;
   const phases = value.phases;
   const showInvite = editable && (phases.length === 0 || active);
   // Place de l'invite : sous la phase `inviteAfter` si elle existe encore, sinon en fin de liste.
@@ -364,13 +381,15 @@ export function MovementPhasesEditor({
           const row = (
             <View
               key={phase.id}
-              style={styles.row}
+              style={[styles.row, cardedReading ? styles.rowCarded : null, cardedReading && index > 0 ? styles.rowCardedNext : null]}
               onLayout={(event) => recordRowLayout(phase.id, event.nativeEvent.layout)}
               testID={`${testID}-row-${rank}`}
             >
-              <Text style={styles.number} accessible={false} importantForAccessibility="no-hide-descendants">
-                {`${shownRank}.`}
-              </Text>
+              {cardedReading ? null : (
+                <Text style={styles.number} accessible={false} importantForAccessibility="no-hide-descendants">
+                  {`${shownRank}.`}
+                </Text>
+              )}
               {editable ? (
                 <BarTextInput
                   active={barField === `label:${phase.id}`}
@@ -412,7 +431,7 @@ export function MovementPhasesEditor({
                   testID={`${testID}-label-${rank}`}
                 />
               ) : (
-                <Text style={styles.text} testID={`${testID}-label-${rank}`}>
+                <Text style={[styles.text, cardedReading ? styles.textCarded : null]} testID={`${testID}-label-${rank}`}>
                   {phase.label}
                 </Text>
               )}
@@ -425,11 +444,13 @@ export function MovementPhasesEditor({
 
   return (
     <View style={styles.section} testID={testID}>
-      <Text style={styles.title} accessibilityRole="header" testID={`${testID}-title`}>
-        {t.title}
-      </Text>
+      {carded ? null : (
+        <Text style={styles.title} accessibilityRole="header" testID={`${testID}-title`}>
+          {t.title}
+        </Text>
+      )}
       <View
-        style={styles.list}
+        style={[styles.list, cardedReading ? styles.listCarded : null]}
         onLayout={(event) => {
           listY.current = event.nativeEvent.layout.y;
         }}
@@ -447,7 +468,7 @@ export function MovementPhasesEditor({
     const shown = seconds === null ? null : formatPhraseDuration(seconds);
     if (!editable) {
       return shown === null ? null : (
-        <Text style={styles.duration} testID={`${testID}-duration-${rank}`}>
+        <Text style={[styles.duration, cardedReading ? styles.durationCarded : null]} testID={`${testID}-duration-${rank}`}>
           {shown}
         </Text>
       );
@@ -582,6 +603,20 @@ const styles = StyleSheet.create({
     ...type.body,
     color: colors.textPrimary,
     textAlign: "right",
+  },
+  // Nouvelle fiche Mouvement, consultation (Figma `15763:29145`).
+  listCarded: { gap: 0 },
+  rowCarded: { alignItems: "center", minHeight: minTouchTarget, paddingVertical: spacing[10] },
+  rowCardedNext: { borderTopWidth: 1, borderTopColor: colors.border },
+  textCarded: { ...type.button, color: colors.textPrimary },
+  durationCarded: {
+    ...type.button,
+    color: colors.background,
+    backgroundColor: colors.primary,
+    borderRadius: fixedRadii[12],
+    overflow: "hidden",
+    paddingHorizontal: spacing[10],
+    paddingVertical: spacing[4],
   },
   durationPrompt: {
     color: PROMPT_COLOR,

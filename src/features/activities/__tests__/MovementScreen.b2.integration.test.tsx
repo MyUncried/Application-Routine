@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { Keyboard, StyleSheet, TextInput } from "react-native";
+import { Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { disabled as swiftUIDisabled } from "@expo/ui/swift-ui/modifiers";
 import type { Movement } from "@/domain/activities/Movement";
@@ -9,7 +9,6 @@ import type { Category } from "@/domain/categories/Category";
 import { createDefaultProfile } from "@/domain/preferences/Profile";
 import { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
-import { MOVEMENT_PHOTO_UNDER_CONTEXT } from "@/features/activities/ActivityEditorForm";
 import { MOVEMENT_EDIT_MODE_PARAM, MovementScreen } from "@/features/activities/MovementScreen";
 import {
   CELL_BACKSPACE,
@@ -29,6 +28,7 @@ import { SqliteSessionRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { colors } from "@/shared/ui/tokens";
 
 /**
  * PRE-8 story B.2 (CE-MVT-01, recette MVT-01, 04, 06, 09, 10, 11) — fiche Mouvement sur les VRAIS
@@ -163,7 +163,13 @@ async function press(testID: string) {
   await settle(20);
 }
 
+/** Nouvelle fiche (23/12/2026) : un bloc vide s'active par « + Ajouter » avant sa saisie. */
+async function openBlock(block: "phases" | "description") {
+  if (screen.queryByTestId(`movement-${block}-add`, anyNode) !== null) await press(`movement-${block}-add`);
+}
+
 async function type(testID: string, text: string) {
+  if (testID.startsWith("movement-phases-invite")) await openBlock("phases");
   await act(async () => {
     fireEvent.changeText(screen.getByTestId(testID, anyNode), text);
   });
@@ -184,17 +190,26 @@ function finishID(): string {
 }
 
 describe("PRE-8 B.2 — fiche Mouvement", () => {
-  it("MVT-11 : gabarit photo, description et phases ; aucune carte Paramètres ni accordéon Médias ; pastille « Niveau »", async () => {
+  it("MVT-11 : gabarit photo, description et phases ; aucune carte Paramètres ni accordéon Médias ; « + Ajouter » tant que Description et Phases sont vides", async () => {
     await renderSheet();
-    expect(screen.getByText(t.titles.create)).toBeTruthy();
+    expect(screen.getByText(t.sheet.createTitle)).toBeTruthy();
     expect(screen.getByTestId("movement-photo-template", anyNode)).toBeTruthy();
     // Galerie du gabarit (l'ajout suit la capacité d'import du service, absente de cette doublure).
     expect(screen.getByTestId("media-gallery", anyNode)).toBeTruthy();
+    // Hermann, 23/12/2026 : « juste la zone de création quand il n'y a rien » ; « Même + Ajouter pour la description ».
+    expect(screen.queryByTestId("movement-phases", anyNode)).toBeNull();
+    expect(screen.queryByTestId("exercise-instruction-input", anyNode)).toBeNull();
+    await openBlock("description");
+    expect(screen.getByTestId("exercise-instruction-input", anyNode).props.editable).toBe(true);
+    expect(screen.queryByTestId("movement-description-add", anyNode)).toBeNull();
+    await openBlock("phases");
     expect(screen.getByTestId("movement-phases", anyNode)).toBeTruthy();
     expect(screen.getByTestId("movement-phases-invite", anyNode).props.placeholder).toBe(t.phases.firstPlaceholder);
     expect(screen.queryByTestId("exercise-section-parameters", anyNode)).toBeNull();
     expect(screen.queryByTestId("activity-editor-section-media", anyNode)).toBeNull();
-    expect(screen.getByText(strings.screens.activities.editor.levelMenu.unsetLabel, anyNode)).toBeTruthy();
+    // Création indépendante : aucun niveau, donc ni pastille ni ligne (la pastille « Niveau » vide — remplacée le 23/12/2026).
+    expect(screen.queryByTestId("activity-editor-level", anyNode)).toBeNull();
+    expect(screen.queryByTestId("movement-row-level", anyNode)).toBeNull();
   });
 
   it("MVT-01 et MVT-09 : saisie des phases (libellés, identités successives ; durée facultative depuis A.2b) ; Terminer indisponible sans Catégorie", async () => {
@@ -219,7 +234,9 @@ describe("PRE-8 B.2 — fiche Mouvement", () => {
     expect(screen.getByText(t.titles.consult)).toBeTruthy();
     expect(screen.getByTestId("exercise-name-input", anyNode).props.editable).toBe(false);
     expect(screen.getByTestId("movement-phases-label-1", anyNode).props.children).toBe("Descente");
-    expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    // Aucune commande d'enregistrement en consultation (23/12/2026).
+    expect(screen.queryByTestId("movement-finish-action", anyNode)).toBeNull();
+    expect(screen.queryByTestId("screen-header-validate", anyNode)).toBeNull();
     await press("activity-editor-edit-movement");
     expect(screen.getByText(t.titles.edit)).toBeTruthy();
     expect(screen.getByTestId("exercise-name-input", anyNode).props.editable).toBe(true);
@@ -365,27 +382,27 @@ describe("PRE-8 — recette A/B : fiche et formulaire Mouvement", () => {
   it("C01 et C02 : « Ajouter un niveau » ouvre le formulaire en édition, nom commencé sans rang ajouté, invite non persistée ; abandon sans création", async () => {
     await movements().create(movement("squat", "Squats"));
     await renderSheet({ variantOf: "squat", placement: "BEFORE_ORIGIN" });
-    expect(screen.getByText(t.titles.create)).toBeTruthy();
+    expect(screen.getByText(t.sheet.createTitle)).toBeTruthy();
     expect(screen.getByTestId("exercise-name-input", anyNode).props.value).toBe("Squats");
     expect(screen.getByTestId("exercise-name-input", anyNode).props.editable).toBe(true);
     expect(screen.queryByTestId("activity-editor-edit-movement", anyNode)).toBeNull();
     expect(screen.getByTestId("exercise-name-hint", anyNode)).toBeTruthy();
     // Recette A/B B.10 (remarque 7) : nom repris = nom existant — le reste de la fiche attend un nom
     // disponible ; une fois le nom complété, la fiche est modifiable.
-    expect(screen.queryByTestId("movement-phases-invite", anyNode)).toBeNull();
+    expect(screen.getByTestId("movement-phases-add", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
     await type("exercise-name-input", "Squats sautés");
-    expect(screen.getByTestId("movement-phases-invite", anyNode)).toBeTruthy();
+    expect(screen.getByTestId("movement-phases-add", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
     expect(await count("movements")).toBe(1);
   });
 
   it("F03 à F06 : « Description du mouvement » ; phases en liste d'étapes (sans tableau ; durée facultative depuis A.2b, 31/10) ; libellé limité à 20 points de code", async () => {
     await renderSheet();
     expect(screen.getByTestId("activity-editor-description-title", anyNode).props.children).toBe(t.descriptionTitle);
-    expect(screen.getByTestId("movement-phases-title", anyNode).props.children).toBe(t.phases.title);
-    const titleStyle = StyleSheet.flatten(screen.getByTestId("movement-phases-title", anyNode).props.style);
-    const descriptionStyle = StyleSheet.flatten(screen.getByTestId("activity-editor-description-title", anyNode).props.style);
-    expect(titleStyle).toMatchObject({ fontSize: 11, fontFamily: descriptionStyle.fontFamily, color: descriptionStyle.color });
-    expect(descriptionStyle.fontSize).toBe(11);
+    expect(screen.getByTestId("movement-phases-title", anyNode).props.children).toBe(t.sheet.phasesTitle);
+    // Création : lignes simples, Regular 14 (Figma `15763:29427`) [titres de 11 — remplacés le 23/12/2026].
+    for (const id of ["movement-phases-title", "activity-editor-description-title"]) {
+      expect(StyleSheet.flatten(screen.getByTestId(id, anyNode).props.style)).toMatchObject({ fontSize: 14, color: colors.textPrimary });
+    }
     // Aucune poignée ni croix de ligne de tableau.
     await type("movement-phases-invite", "Descente");
     expect(screen.queryByTestId("movement-phases-row-1-handle", anyNode)).toBeNull();
@@ -405,23 +422,36 @@ describe("PRE-8 — recette A/B : fiche et formulaire Mouvement", () => {
     expect(screen.queryByTestId("movement-phases-label-1", anyNode)).toBeNull();
   });
 
-  it("F01, F02 : gabarit photo hors du défilement, sous la zone de contexte (recouvrement 21), présent sans média", async () => {
-    await renderSheet();
-    const template = screen.getByTestId("movement-photo-template", anyNode);
-    expect(StyleSheet.flatten(template.props.style)).toMatchObject({ marginTop: -MOVEMENT_PHOTO_UNDER_CONTEXT });
-    expect(StyleSheet.flatten(template.props.style).height).toBeGreaterThan(0);
-    expect(within(screen.getByTestId("exercise-body", anyNode)).queryByTestId("movement-photo-template", anyNode)).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId("exercise-context-band", anyNode).props.style)).toMatchObject({ backgroundColor: "transparent", zIndex: 1 });
-    expect(screen.getByTestId("movement-context-band-fill", anyNode)).toBeTruthy();
-    // D-509 (Hermann, 06/11/2026) : zone de contexte de la fiche Mouvement à #EAEAFF (chapitre 06), jamais `selectionSurface`.
-    const fillSolid = (screen.getByTestId("movement-context-band-fill", anyNode).props.children as { props: { style: unknown } }[])[0]!;
-    expect(StyleSheet.flatten(fillSolid.props.style as never)).toMatchObject({ backgroundColor: "#EAEAFF" });
-    expect(screen.queryByTestId("exercise-context-band-fade", anyNode)).toBeNull();
+  it("F01, F02 (nouvelle fiche, 23/12/2026) : photo pleine largeur dans le défilement, panneau arrondi qui la recouvre de 20, en-tête posé dessus sans titre visible", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1" });
+    const template = within(screen.getByTestId("exercise-body", anyNode)).getByTestId("movement-photo-template", anyNode);
+    expect(StyleSheet.flatten(template.props.style).minHeight).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(screen.getByTestId("movement-panel", anyNode).props.style)).toMatchObject({
+      marginTop: -20,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+    });
+    expect(screen.queryByTestId("exercise-context-band", anyNode)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("movement-header", anyNode).props.style)).toMatchObject({ position: "absolute", zIndex: 3 });
+    const titleColor = () => StyleSheet.flatten(screen.getByRole("header", { name: t.titles.consult }).props.style).color;
+    expect(titleColor()).toBe("transparent");
+    // Photo défilée : barre pleine et titre ; retour en haut : photo seule.
+    const scroll = (y: number) =>
+      act(() => {
+        fireEvent.scroll(screen.getByTestId("exercise-body", anyNode), { nativeEvent: { contentOffset: { x: 0, y } } });
+      });
+    scroll(400);
+    expect(titleColor()).not.toBe("transparent");
+    expect(screen.getByTestId("screen-header-separator", anyNode)).toBeTruthy();
+    scroll(0);
+    expect(titleColor()).toBe("transparent");
+    expect(screen.queryByTestId("screen-header-separator", anyNode)).toBeNull();
   });
 
   it("A02 : titre de la fiche en Inter Medium 17", async () => {
     await renderSheet();
-    const title = screen.getByText(t.titles.create);
+    const title = screen.getByText(t.sheet.createTitle);
     expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: "Inter_500Medium", fontSize: 17 });
   });
 });
@@ -445,7 +475,9 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     );
     expect(screen.getByTestId("exercise-name-input", anyNode).props.submitBehavior).toBe("submit");
     expect(screen.getByTestId("exercise-name-input", anyNode).props.editable).toBe(true);
-    expect(screen.getByTestId("exercise-instruction-input", anyNode).props.editable).toBe(false);
+    // Reste de la fiche verrouillé : « + Ajouter » indisponible, aucun champ ouvert.
+    expect(screen.queryByTestId("exercise-instruction-input", anyNode)).toBeNull();
+    expect(screen.getByTestId("movement-description-add", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId("movement-phases-invite", anyNode)).toBeNull();
     expect(screen.getByTestId("activity-editor-category-button", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
     expect(StyleSheet.flatten(screen.getByTestId("exercise-name-assist-host", anyNode).props.style)).toMatchObject({ zIndex: 2 });
@@ -453,8 +485,9 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     // Nom disponible : la fiche redevient modifiable, Entrée termine de nouveau la saisie.
     await type("exercise-name-input", "Squats lents");
     expect(screen.getByTestId("exercise-name-input", anyNode).props.submitBehavior).toBeUndefined();
+    await openBlock("description");
     expect(screen.getByTestId("exercise-instruction-input", anyNode).props.editable).toBe(true);
-    expect(screen.getByTestId("movement-phases-invite", anyNode)).toBeTruthy();
+    expect(screen.getByTestId("movement-phases-add", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
   });
 
   // PRE-9 CAT.2 (CE-MVT-RESULT-01) et décision de Hermann du 30/10/2026 : « À partir du catalogue des
@@ -557,11 +590,13 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     await type("exercise-name-input", "Pompes");
     expect(screen.getByTestId("movement-suggestion-message", anyNode)).toBeTruthy();
     expect(screen.getByTestId("movement-suggestion-result-pompes", anyNode)).toBeTruthy();
-    expect(screen.getByTestId("exercise-instruction-input", anyNode).props.editable).toBe(false);
+    // Reste de la fiche verrouillé : « + Ajouter » indisponible, aucun champ ouvert.
+    expect(screen.queryByTestId("exercise-instruction-input", anyNode)).toBeNull();
+    expect(screen.getByTestId("movement-description-add", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("KBD-01 à KBD-07 : clavier — média et contexte fixes, la couche éditable remonte devant le média puis redescend", async () => {
+  it("KBD (nouvelle fiche, 23/12/2026) : clavier — plus de remontée devant le média, le défilement seul pose la ligne en saisie au-dessus du clavier", async () => {
     // Évènements clavier capturés (iOS : `Will`), durée native 250.
     const listeners = new Map<string, Set<(event: unknown) => void>>();
     const spy = jest.spyOn(Keyboard, "addListener").mockImplementation(((name: string, listener: (event: unknown) => void) => {
@@ -573,57 +608,31 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     const emit = (name: string) =>
       act(() => listeners.get(name)?.forEach((listener) => listener({ endCoordinates: { screenX: 0, screenY: 500, width: 390, height: 344 }, duration: 250, easing: "keyboard" })));
     try {
-      await renderSheet();
-      const photoStyle = () => StyleSheet.flatten(screen.getByTestId("movement-photo-template", anyNode).props.style);
-      // Le simulacre Jest de Reanimated ne conserve pas la valeur animée : l’état de remontée est lu
-      // sur la couche (`-lifted`) ; le déplacement lui-même se vérifie sur l’iPhone.
-      const isLifted = () => screen.queryByTestId("movement-editable-layer-lifted", anyNode) !== null;
-      const resting = photoStyle();
+      await movements().create(movement("m1", "Pompes", { description: "Étape un", phases: [{ id: 1, label: "Descente" }], nextPhaseId: 2 }));
+      await renderSheet({ movementId: "m1", mode: "edit" });
+      const layout = (testID: string, y: number, height: number) =>
+        act(() => {
+          fireEvent(screen.getByTestId(testID, anyNode), "layout", { nativeEvent: { layout: { x: 0, y, width: 390, height } } });
+        });
       const layer = screen.getByTestId("movement-editable-layer", anyNode);
-      // Couches séparées : le média n'est pas dans la couche éditable ; Description et Phases y sont.
-      expect(within(layer).queryByTestId("movement-photo-template", anyNode)).toBeNull();
+      expect(within(layer).getByTestId("movement-photo-template", anyNode)).toBeTruthy();
       expect(within(layer).getByTestId("exercise-section-description", anyNode)).toBeTruthy();
       expect(within(layer).getByTestId("movement-section-phases", anyNode)).toBeTruthy();
-      expect(StyleSheet.flatten(layer.props.style).backgroundColor).toBe("rgba(255, 255, 255, 0.9)");
-      expect(isLifted()).toBe(false);
-      // KBD-02 : focus d'une étape → la couche remonte jusqu'au bas de la zone de contexte.
+      // Panneau, carte et bloc : leurs ordonnées s'additionnent.
+      layout("movement-panel", 300, 900);
+      layout("movement-phases-card", 200, 160);
+      layout("movement-section-phases", 50, 80);
+      const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
       await act(async () => {
-        fireEvent(screen.getByTestId("exercise-instruction-input", anyNode), "focus");
+        fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "focus");
       });
       emit("keyboardWillShow");
       await settle(300);
-      expect(isLifted()).toBe(true);
-      expect(photoStyle()).toEqual(resting);
-      // KBD-05 : passage aux Phases, clavier ouvert — aucune nouvelle translation.
-      await act(async () => {
-        fireEvent(screen.getByTestId("exercise-instruction-input", anyNode), "blur");
-        fireEvent(screen.getByTestId("movement-phases-invite", anyNode), "focus");
-      });
-      await settle(300);
-      expect(isLifted()).toBe(true);
-      // KBD-06 : fermeture du clavier → disposition normale, média inchangé, saisie conservée.
-      await type("movement-phases-invite", "Descente");
+      expect(screen.queryByTestId("movement-editable-layer-lifted", anyNode)).toBeNull();
       emit("keyboardWillHide");
       await settle(300);
-      expect(isLifted()).toBe(false);
-      expect(photoStyle()).toEqual(resting);
       expect(screen.getByTestId("movement-phases-label-1", anyNode).props.value).toBe("Descente");
-      // Clavier rouvert, Phase toujours active (aucun nouveau focus) : la couche remonte.
-      emit("keyboardWillShow");
-      await settle(300);
-      expect(isLifted()).toBe(true);
-      emit("keyboardWillHide");
-      await settle(300);
-      await act(async () => {
-        fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "blur");
-      });
-      // Le Nom n'entraîne pas la couche.
-      await act(async () => {
-        fireEvent(screen.getByTestId("exercise-name-input", anyNode), "focus");
-      });
-      emit("keyboardWillShow");
-      await settle(300);
-      expect(isLifted()).toBe(false);
+      scrollTo.mockRestore();
     } finally {
       spy.mockRestore();
     }
@@ -654,7 +663,7 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     expect([1, 2].map((rank) => screen.getByTestId(`movement-phases-label-${rank}`, anyNode).props.value)).toEqual(["Descente", "Remontée"]);
   });
 
-  it("r11-remontee : clavier ouvert, la couche ne redescend pas d'un champ à l'autre et la zone de contexte ne fait que fermer le clavier", async () => {
+  it("r11-remontee : clavier ouvert, Photo, Nom et Classification ne font que fermer le clavier (nouvelle fiche, 23/12/2026)", async () => {
     const listeners = new Map<string, Set<(event: unknown) => void>>();
     const spy = jest.spyOn(Keyboard, "addListener").mockImplementation(((name: string, listener: (event: unknown) => void) => {
       const set = listeners.get(name) ?? new Set<(event: unknown) => void>();
@@ -667,30 +676,19 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
       act(() => listeners.get(name)?.forEach((listener) => listener({ endCoordinates: { screenX: 0, screenY: 500, width: 390, height: 344 }, duration: 250, easing: "keyboard" })));
     try {
       await renderSheet();
-      const isLifted = () => screen.queryByTestId("movement-editable-layer-lifted", anyNode) !== null;
       const shield = () => screen.queryByTestId("movement-context-keyboard-shield", anyNode);
       expect(shield()).toBeNull();
+      await openBlock("description");
       await act(async () => {
         fireEvent(screen.getByTestId("exercise-instruction-input", anyNode), "focus");
       });
       emit("keyboardWillShow");
       await settle(300);
-      expect(isLifted()).toBe(true);
       // Nom, Catégorie, Zones et Niveau recouverts : un toucher ferme seulement le clavier.
-      const band = screen.getByTestId("exercise-context-band", anyNode);
-      expect(within(band).getByTestId("movement-context-keyboard-shield", anyNode)).toBeTruthy();
-      // Phases puis retour sur la Description, clavier ouvert : la couche reste remontée.
-      await act(async () => {
-        fireEvent(screen.getByTestId("exercise-instruction-input", anyNode), "blur");
-        fireEvent(screen.getByTestId("movement-phases-invite", anyNode), "focus");
-      });
-      await type("movement-phases-invite", "Descente");
-      await act(async () => {
-        fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "blur");
-        fireEvent(screen.getByTestId("exercise-instruction-input", anyNode), "focus");
-      });
-      await settle(300);
-      expect(isLifted()).toBe(true);
+      expect(shield()).not.toBeNull();
+      expect(
+        within(screen.getByTestId("movement-classification-card", anyNode)).getByTestId("movement-classification-keyboard-shield", anyNode),
+      ).toBeTruthy();
       dismiss.mockClear();
       await act(async () => {
         fireEvent.press(shield()!);
@@ -698,7 +696,6 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
       expect(dismiss).toHaveBeenCalled();
       emit("keyboardWillHide");
       await settle(300);
-      expect(isLifted()).toBe(false);
       expect(shield()).toBeNull();
       // r12-limite : la réserve basse mesurée atteint bien la vue (bas de couche non mesuré sous Jest :
       // haut du clavier fictif à -300 pour une réserve de 300).
@@ -717,6 +714,7 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
   it("b2-4 : ↑ des Phases pendant leur saisie, qui ferme seulement le clavier", async () => {
     await renderSheet();
     expect(screen.queryByTestId("movement-phases-submit", anyNode)).toBeNull();
+    await openBlock("phases");
     await act(async () => {
       fireEvent(screen.getByTestId("movement-phases-invite", anyNode), "focus");
     });
@@ -727,6 +725,9 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     });
     await settle(5);
     expect(screen.queryByTestId("movement-phases-submit", anyNode)).toBeNull();
+    // Bloc laissé vide : il reprend sa forme compacte.
+    expect(screen.queryByTestId("movement-phases-invite", anyNode)).toBeNull();
+    expect(screen.getByTestId("movement-phases-add", anyNode)).toBeTruthy();
   });
 
   it("b8-3 : la fiche affiche les rangs des actifs recalculés après archivage, comme le Catalogue", async () => {
@@ -890,11 +891,11 @@ describe("PRE-9 CAT.2 — cartes Résultat (Catalogue) et Composition (Séance)"
     expect(takeFormatsWindowCloseRequest()).toBe(false);
   });
 
-  it("Séance : titre « Choisir ou créer un mouvement », coche en haut et plus de « Terminer » en bas (r-creer, m-valider)", async () => {
+  it("Séance : titre « Choisir ou créer un mouvement », bouton du bas seul, sans coche (Hermann, 23/12/2026 ; coche m-valider remplacée)", async () => {
     await renderSheet({ context: "session" });
     expect((await screen.findAllByText("Choisir ou créer un mouvement", anyNode)).length).toBeGreaterThan(0);
-    expect(screen.queryByTestId("movement-finish-action", anyNode)).toBeNull();
-    expect(screen.getByTestId("screen-header-validate", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByTestId("screen-header-validate", anyNode)).toBeNull();
+    expect(screen.getByTestId("movement-finish-action", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("Catalogue : une pile par famille (ordre des Niveaux), au rang de son premier membre ; un seul filet", async () => {
@@ -1341,11 +1342,12 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       expect(screen.getByTestId("movement-imported-info", anyNode)).toBeTruthy();
       expect(screen.getByText("Fitness")).toBeTruthy();
       expect(screen.getByText("hermann")).toBeTruthy();
+      const info = within(screen.getByTestId("movement-imported-info", anyNode));
       // Format 3.0.0 (18/11/2026) : informations utilisateur accessibles ; ayant droit = propriétaire ; pas d'« Éditeur ».
-      expect(screen.getByText("Kettlebell")).toBeTruthy();
+      expect(info.getByText("Kettlebell")).toBeTruthy();
       expect(screen.getByText("Consignes de sécurité")).toBeTruthy();
-      expect(screen.getByText("Sans douleur.")).toBeTruthy();
-      expect(screen.getByText("CrossFit")).toBeTruthy();
+      expect(info.getByText("Sans douleur.")).toBeTruthy();
+      expect(info.getByText("CrossFit")).toBeTruthy();
       expect(screen.getByText("CC BY 4.0")).toBeTruthy();
       expect(screen.getAllByText("pc-admin")).toHaveLength(2);
       expect(screen.queryByText("Éditeur")).toBeNull();
@@ -1354,6 +1356,12 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       expect(screen.queryByTestId("activity-editor-edit-movement", anyNode)).toBeNull();
       expect(screen.queryByTestId("screen-header-validate", anyNode)).toBeNull();
       expect(screen.getByTestId("exercise-name-input", anyNode).props.editable).toBe(false);
+      // Nouvelle fiche (23/12/2026) : consigne sans son titre, étiquette du matériel, lignes grisées avec la valeur connue.
+      expect(within(screen.getByTestId("movement-safety-note", anyNode)).getByText("Sans douleur.")).toBeTruthy();
+      expect(within(screen.getByTestId("movement-tag-equipment", anyNode)).getByText("Kettlebell")).toBeTruthy();
+      expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText("Kettlebell")).toBeTruthy();
+      expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText("CrossFit")).toBeTruthy();
+      expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText(t.sheet.unset)).toBeTruthy();
     } finally {
       imported.importedMovementInfo = previous;
     }
@@ -1388,6 +1396,41 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
  * mouvement » — fiche de création ouverte par l'écran « Exercice libre — Choix du mouvement » (`context=free`, nom saisi repris). Le
  * mouvement revient à cet écran (qui ouvre la page de l'exercice libre) ; la modale « Créer un exercice » reste en place.
  */
+describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
+  it("création : Matériel, Spécialité et Famille gestuelle affichés grisés, sans action ; Catégorie et Zones ouvrent les choix existants", async () => {
+    await renderSheet();
+    for (const row of ["equipment", "specialty", "gestural-families"]) {
+      const line = screen.getByTestId(`movement-row-${row}`, anyNode);
+      expect(line.props.onPress).toBeUndefined();
+      expect(line.props.onClick).toBeUndefined();
+    }
+    expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText(t.sheet.none)).toBeTruthy();
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    expect(screen.getByTestId("activity-editor-category-button", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
+    await press("exercise-body-zones-open");
+    expect(screen.getByTestId("exercise-body-zones-open", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
+  });
+
+  it("consultation : ni consigne ni cartes Description et Phases quand rien n'est renseigné ; modification : « + Ajouter »", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1" });
+    expect(screen.queryByTestId("movement-safety-note", anyNode)).toBeNull();
+    expect(screen.queryByTestId("movement-description-card", anyNode)).toBeNull();
+    expect(screen.queryByTestId("movement-phases-card", anyNode)).toBeNull();
+    await press("activity-editor-edit-movement");
+    expect(screen.getByTestId("movement-description-add", anyNode)).toBeTruthy();
+    expect(screen.getByTestId("movement-phases-add", anyNode)).toBeTruthy();
+    expect(screen.getByTestId("screen-header-validate", anyNode)).toBeTruthy();
+  });
+
+  it("nom sur plusieurs lignes : un collage avec sauts de ligne n'en garde aucun", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    await type("exercise-name-input", "Pompes\nsur les genoux");
+    expect(screen.getByTestId("exercise-name-input", anyNode).props.value).toBe("Pompes sur les genoux");
+  });
+});
+
 describe("D-608 — fiche de création ouverte par le choix du mouvement de l'exercice libre", () => {
   // [Mouvement existant choisi depuis la recherche de la fiche — remplacé le 12/12/2026 (Hermann, autres remarques, c : « le titre doit
   // être "Créer un mouvement" ; l'accès au catalogue des mouvements doit être désactivé sur cet écran »).]

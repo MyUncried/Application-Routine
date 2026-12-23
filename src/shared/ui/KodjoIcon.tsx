@@ -183,6 +183,9 @@ const sources = {
   "library-success": require("../../../assets/icons/icon-bibliotheque-succes.svg"),
   "library-error": require("../../../assets/icons/icon-bibliotheque-erreur.svg"),
   "library-warning": require("../../../assets/icons/icon-bibliotheque-avertissement.svg"),
+  // Fiche Mouvement, nouvelle présentation (23/12/2026) : étiquette Matériel (icône posture) et cadre « Ajouter un média ».
+  "movement-equipment": require("../../../assets/icons/icon-materiel.svg"),
+  "movement-media-add": require("../../../assets/icons/icon-photo-ajouter.svg"),
   "library-wifi-off": require("../../../assets/icons/icon-bibliotheque-wifi.svg"),
   "library-resume": require("../../../assets/icons/icon-bibliotheque-reprise.svg"),
   // Bibliothèques personnelles (12/11/2026) : « Icône — list-plus » normale (12214:26126) et sélectionnée (12230:26279),
@@ -386,6 +389,8 @@ const sizes = {
   "library-success": [21.0001, 18.0001],
   "library-error": [17.5, 15.5],
   "library-warning": [17.5, 15.5],
+  "movement-equipment": [16, 16],
+  "movement-media-add": [28, 28],
   "library-wifi-off": [18, 16],
   "library-resume": [13.5002, 13.5002],
   "library-list-plus": [20, 20],

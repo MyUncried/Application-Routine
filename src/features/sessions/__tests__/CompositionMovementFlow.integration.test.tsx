@@ -238,8 +238,9 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
       fireEvent.press(screen.getByTestId("body-zone-picker-confirm"));
     });
     await settle(300);
+    // « Créer le mouvement » en bas, sans coche en haut (Hermann, 23/12/2026).
     await act(async () => {
-      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      fireEvent.press(screen.getByTestId("movement-finish-action"));
     });
     await settle(300);
 
@@ -285,9 +286,10 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     // Complément du 5 novembre 2026 (§10) : section « Dans cette séance » (Phrase et Récupération), à la place de la carte.
     expect(screen.getByTestId("exercise-section-in-this-session")).toBeTruthy();
     expect(screen.queryByTestId("exercise-section-description")).toBeNull();
-    expect(screen.queryByTestId("movement-photo-template")).toBeNull();
-    // Précision de Hermann du 04/11/2026 : zone de contexte gardée telle quelle (Catégorie, Zones).
-    expect(screen.getByTestId("exercise-reference-row")).toBeTruthy();
+    expect(screen.queryByTestId("media-add")).toBeNull();
+    // Nouvelle fiche (Hermann, 23/12/2026) : Catégorie et Zones dans la carte Classification [zone de contexte du 04/11/2026 — remplacée].
+    expect(screen.queryByTestId("exercise-reference-row")).toBeNull();
+    expect(screen.getByTestId("movement-classification-card")).toBeTruthy();
     fireEvent.press(screen.getByTestId("exercise-parameters-phrase"));
     await act(async () => undefined);
     expect(screen.queryByTestId("execution-sheet")).toBeNull();
