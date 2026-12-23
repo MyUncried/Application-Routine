@@ -94,6 +94,8 @@ const sources = {
   // `15613:28539`) — exports SVG de l'outil MCP Figma, attributs racine preserveAspectRatio/overflow/style et identifiants retirés.
   "load-weight": require("../../../assets/icons/icon-charge.svg"),
   "cadence-speaker": require("../../../assets/icons/icon-cadence-haut-parleur.svg"),
+  // Hermann, 23/12/2026 : « Ajoute le symbole de regroupement devant le texte "Regrouper les séries" » (Figma `15275:27623`).
+  "group-series": require("../../../assets/icons/icon-regrouper-series.svg"),
   "sides-dot-filled": require("../../../assets/icons/icon-cotes-point-plein.svg"),
   "sides-dot-outline": require("../../../assets/icons/icon-cotes-point-contour.svg"),
   "sides-dot-small-filled": require("../../../assets/icons/icon-cotes-point-petit-plein.svg"),
@@ -337,6 +339,7 @@ const sizes = {
   // Exercice libre (23/12/2026) : cadres des `viewBox` exacts.
   "load-weight": [12, 12],
   "cadence-speaker": [17, 17],
+  "group-series": [14, 12],
   "sides-dot-filled": [10, 10],
   "sides-dot-outline": [10, 10],
   "sides-dot-small-filled": [6, 6],

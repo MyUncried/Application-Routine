@@ -88,9 +88,17 @@ export function WorkPhasesTable({
   onToggleSound,
   style,
   labelled = false,
+  removable = true,
 }: {
   /** Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : en-tête « Phase » et lignes « Phase n » (exercice libre déplié). Défaut faux : rendu inchangé. */
   labelled?: boolean;
+  /**
+   * Hermann, 23/12/2026 (exercice libre, composition) : « retire la colonne des croix, elle n'est plus pertinente car on ne peux pas
+   * ajouter ou retirer des phases dans un mouvement lors de la composition » ; « élargis la largeur dédiée au contrôle du libellé […]
+   * (c'est ce qui doit pendre le plus d'espace au niveau des colonnes) ». `false` : ni croix ni sa colonne, Libellé deux fois plus large
+   * que Durée.
+   */
+  removable?: boolean;
   phases: readonly DraftWorkPhase[];
   /** Identité de la phase dont une cellule est en saisie (repère de ligne active), ou `null`. */
   activePhase: number | null;
@@ -139,11 +147,11 @@ export function WorkPhasesTable({
             <View style={tableStyles.headerLead} />
           )}
           <View style={tableStyles.leadGap} />
-          <Text style={[tableStyles.columnHeader, styles.column]}>{t.phaseColumns.label}</Text>
+          <Text style={[tableStyles.columnHeader, styles.column, removable ? null : styles.labelColumnWide]}>{t.phaseColumns.label}</Text>
           <View style={styles.cellGap} />
           <Text style={[tableStyles.columnHeader, styles.column]}>{t.phaseColumns.duration}</Text>
-          <View style={styles.cellGap} />
-          <View style={tableStyles.removeColumn} />
+          {removable ? <View style={styles.cellGap} /> : null}
+          {removable ? <View style={tableStyles.removeColumn} /> : null}
         </View>
         {phases.map((phase, index) => (
           <Fragment key={`phase-${phase.id}`}>
@@ -164,6 +172,7 @@ export function WorkPhasesTable({
               clip={!unclipped}
               structureLocked={structureLocked}
               labelled={labelled}
+              removable={removable}
               {...(onToggleSound !== undefined ? { sound: { off: phase.soundOff === true, onToggle: () => onToggleSound(phase.id) } } : {})}
               cell={(kind) => cell(kind, phase.id, index + 1)}
             />
@@ -192,8 +201,10 @@ function WorkPhaseRow({
   sound,
   cell,
   labelled,
+  removable,
 }: {
   labelled: boolean;
+  removable: boolean;
   index: number;
   phaseId: number;
   count: number;
@@ -245,15 +256,15 @@ function WorkPhaseRow({
         movable={!structureLocked}
         labelled={labelled}
       >
-        <View style={styles.column} testID={`${testID}-label-cell`}>
+        <View style={[styles.column, removable ? null : styles.labelColumnWide]} testID={`${testID}-label-cell`}>
           {cell("phaseLabel")}
         </View>
         <View style={styles.cellGap} />
         <View style={[styles.column, styles.durationColumn]} testID={`${testID}-duration-cell`}>
           {cell("phaseDuration")}
         </View>
-        <View style={styles.cellGap} />
-        {sound !== undefined ? (
+        {!removable ? null : <View style={styles.cellGap} />}
+        {!removable ? null : sound !== undefined ? (
           <Pressable
             onPress={sound.onToggle}
             accessibilityRole="switch"
@@ -309,6 +320,7 @@ const styles = StyleSheet.create({
   durationColumn: {
     alignItems: "center",
   },
+  labelColumnWide: { flexGrow: 2 },
   cellGap: {
     width: PHASE_CELL_GAP,
   },
