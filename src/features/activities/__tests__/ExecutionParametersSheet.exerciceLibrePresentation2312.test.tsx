@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { numberTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
@@ -17,6 +17,19 @@ const hidden = { includeHiddenElements: true } as const;
 const get = (testID: string) => screen.getByTestId(testID, hidden);
 const query = (testID: string) => screen.queryByTestId(testID, hidden);
 const text = (testID: string) => String(get(testID).props.children);
+/** La partie Oui des deux côtés s'ouvre en tiroir (`DrawerReveal`, contenu figé pendant le mouvement) : mouvement mené à son terme. */
+const settle = () => {
+  const zone = screen.queryByTestId("execution-sheet-sides-drawer", hidden);
+  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } });
+  act(() => {
+    zone?.props.onLayout?.(layout(0));
+    const content = zone?.children[0];
+    if (content !== undefined && typeof content !== "string") content.props.onLayout?.(layout(120));
+  });
+  act(() => {
+    jest.advanceTimersByTime(3000);
+  });
+};
 
 const uniform = (overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput => ({
   version: 6,
@@ -142,16 +155,24 @@ describe("Exercice libre — tiroir du mouvement, séries identiques (Figma 1524
 });
 
 describe("Exercice libre — carte « Exécution des deux côtés ? » (règle 4, affichage conditionnel du code)", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
   it("Sans : titre et bascule seuls ; Avec : « Pause entre les côtés » en stepper, valeur du Profil", () => {
     renderInline(uniform({ series: { kind: "UNIFORM", count: 1, target: numberTarget(40), pauseSeconds: 45, loadKg: 0, workPhases: [] } }));
     expect(screen.getAllByText("Exécution des deux côtés ?", hidden).length).toBe(1);
     expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
     fireEvent.press(get("execution-sheet-side-control-WITH"));
+    settle();
     expect(query("execution-sheet-side-recovery-stepper")).not.toBeNull();
     expect(text("execution-sheet-side-recovery-value")).toBe("10″");
     step("execution-sheet-side-recovery-stepper-increment");
     expect(text("execution-sheet-side-recovery-value")).toBe("15″");
     fireEvent.press(get("execution-sheet-side-control-WITHOUT"));
+    settle();
     expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
   });
 });
@@ -173,12 +194,19 @@ describe("Exercice libre — Séries en stepper (arbitrage de Hermann du 23/12/2
 });
 
 describe("Exercice libre — carte des deux côtés à N > 1 : Par côté | Alterné (partie A.4)", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
   it("Oui : options Par côté | Alterné ; pause entre les côtés seulement avec Par côté ; Non : titre et bascule seuls", () => {
     renderInline();
     const option = (value: "WITH" | "WITHOUT") => get(`execution-sheet-side-control-${value}`);
     expect(screen.getAllByText("Non", hidden).length).toBeGreaterThan(0);
     expect(query("execution-sheet-side-order-BY_SIDE")).toBeNull();
     fireEvent.press(option("WITH"));
+    settle();
     expect(get("execution-sheet-side-order-BY_SIDE").props.accessibilityState).toMatchObject({ selected: true });
     expect(get("execution-sheet-side-order-BY_SERIES").props.accessibilityState).toMatchObject({ selected: false });
     expect(query("execution-sheet-side-recovery-stepper")).not.toBeNull();
@@ -188,6 +216,7 @@ describe("Exercice libre — carte des deux côtés à N > 1 : Par côté | Alte
     fireEvent.press(get("execution-sheet-side-order-BY_SIDE"));
     expect(query("execution-sheet-side-recovery-stepper")).not.toBeNull();
     fireEvent.press(option("WITHOUT"));
+    settle();
     expect(query("execution-sheet-side-order-BY_SIDE")).toBeNull();
     expect(query("execution-sheet-side-recovery-stepper")).toBeNull();
   });
