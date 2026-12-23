@@ -11,6 +11,10 @@ import { strings } from "@/shared/i18n";
  * - séance d'un programme : nom du programme, puis sa phase s'il n'y a rien d'autre à dire ;
  * - séance d'un programme faite en avance : programme et date (« Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 ») ;
  * - hors programme : date seule, « Hors planification », ou rien si la séance a été faite comme prévu.
+ * Palier du créneau, s'il y en a un : après le programme et la phase, avant la date, jamais tronqué (Hermann, 23/12/2026 : « Il faut
+ * l'afficher lorsqu'il y en a sur la quatrième ligne en bas »). [À la suite de la durée — remplacé.]
+ * Agenda, séance faite avant son jour : « Faite le 23 déc. » sur la deuxième ligne (`doneLabel`), chaque séance d'un parcours portant
+ * la sienne. [« Faite le … à 10h42 », « Fait le … », « Commencé le … » en bas de carte — remplacé (Hermann, 23/12/2026).]
  * Créneau expiré : aucune mention, l'icône le dit. [« Créneau non réalisé » — retiré (Hermann, 23/12/2026).]
  * `shortMention` remplace `mention` quand la ligne ne tient pas (« Prévue 24 déc. »).
  * [Mentions en tête de la ligne 2 (« prévue le 29 déc. », D-714) — remplacé.]
@@ -34,16 +38,24 @@ function weekdayDate(day: LocalDate, today: LocalDate): string {
   return `${strings.planning.weekdayNamesInSentence[weekdayOf(day) - 1]!.charAt(0)}${weekday.slice(1)} ${shortDate(day, today)}`;
 }
 
+/** « Faite le 23 déc. », après la durée ; vide si la séance n'a pas été faite avant son jour. */
+export function doneLabel(card: AgendaCard, today: LocalDate): string {
+  return card.doneOn === undefined ? "" : fillTemplate(t.calendar.footer.done, { date: shortDate(card.doneOn, today) });
+}
+
 /** Bas d'une carte de séance (`cards` : une) ou de parcours (`cards` : toutes) ; `null` : aucun. */
 export function agendaFooter({
   cards,
   parcours,
   program,
+  level = "",
   today,
 }: {
   readonly cards: readonly AgendaCard[];
   readonly parcours: boolean;
   readonly program: { readonly name: string; readonly phase: string | null } | null;
+  /** « Palier 2 » ; vide : aucun. */
+  readonly level?: string;
   readonly today: LocalDate;
 }): AgendaFooter | null {
   const texts = t.calendar.footer;
@@ -57,20 +69,14 @@ export function agendaFooter({
     const early = cards.find((card) => card.plannedOn !== undefined);
     if (early?.plannedOn !== undefined && early.occurrence !== undefined)
       return dated(early.plannedOn, early.occurrence.time, parcours ? texts.plannedParcours : texts.planned, parcours ? texts.plannedParcoursShort : texts.plannedShort);
-    // Parcours fait en avance : date de son lancement ; « Commencé » tant qu'une de ses séances reste à faire.
-    const done = cards
-      .flatMap((card) => (card.doneOn === undefined || card.doneTime === undefined ? [] : [{ day: card.doneOn, time: card.doneTime }]))
-      .sort((a, b) => (`${a.day}${a.time}` < `${b.day}${b.time}` ? -1 : 1))[0];
-    if (done !== undefined) {
-      if (!parcours) return dated(done.day, done.time, texts.done, texts.doneShort);
-      const complete = cards.every((card) => card.executed || card.deleted === true);
-      return complete ? dated(done.day, done.time, texts.doneParcours, texts.doneParcoursShort) : dated(done.day, done.time, texts.startedParcours, texts.startedParcoursShort);
-    }
     return null;
   })();
-  if (note !== null) return { program: program?.name ?? null, ...note };
-  if (program === null) return null;
-  return { program: program.phase === null ? program.name : `${program.name} · ${program.phase}`, mention: null, shortMention: null };
+  if (note !== null) {
+    const withLevel = (mention: string) => (level === "" ? mention : `${level} · ${mention}`);
+    return { program: program?.name ?? null, mention: withLevel(note.mention), shortMention: withLevel(note.shortMention) };
+  }
+  if (program === null) return level === "" ? null : { program: null, ...plain(level) };
+  return { program: program.phase === null ? program.name : `${program.name} · ${program.phase}`, ...(level === "" ? { mention: null, shortMention: null } : plain(level)) };
 }
 
 /** En-tête de jour : « Hier · Mardi 22 décembre », « À rattraper · … » pour un jour passé qui attend encore une séance. */

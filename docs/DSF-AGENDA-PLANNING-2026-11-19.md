@@ -202,8 +202,8 @@ Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« 
 |---|---|
 | Photo | Mosaïque de la séance, 64 × 64, rayon 8 ; 12 avant le texte |
 | Ligne 1 | Nom de la séance, Inter 15 semi-gras |
-| Ligne 2 | « **10h42** · 5 min », Inter 12, sans horloge ; palier à la suite |
-| Ligne 3 | Zones corporelles seules, `#64748B`, sans étiquette |
+| Ligne 2 | « **10h42** · 5 min », Inter 12, sans horloge. Agenda, séance faite avant son jour : « **8h00** · 5 min · Faite le 23 déc. », sans l’heure, chaque séance d’un parcours portant sa date (Hermann, 23/12/2026 : « le texte "Fais le..." devrait être sur la deuxième ligne, séparé par un point et raccourcis sans l'heure »). [Palier à la suite — déplacé en bas de carte.] |
+| Ligne 3 | Zones corporelles seules, `#64748B`, sans étiquette : toutes celles qui tiennent sur la ligne, puis « + » s’il en reste (Hermann, 23/12/2026 : « si il y a de la place pour d'autres zones corporelles, il faut l'afficher »). [Deux au plus — remplacé.] |
 | Icône d’état | 28, centrée verticalement sur toute la carte |
 | Bas de carte | Une seule ligne, présent seulement s’il y a quelque chose à dire |
 
@@ -215,9 +215,10 @@ Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« 
 |---|---|
 | Programme, faite comme prévu ou à faire | Icône calendrier + « Prépa Hyrox · Phase Intensité » (« Prépa Hyrox » sans phase nommée) |
 | Programme, faite en avance | « Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 » ; si la ligne ne tient pas « Prévue 24 déc. », puis nom tronqué, jamais la date |
-| Hors programme, faite en avance | « Prévue le jeu. 24 déc. à 8h00 » ; Agenda : « Faite le mer. 23 déc. à 10h42 » |
+| Hors programme, faite en avance | « Prévue le jeu. 24 déc. à 8h00 » [Agenda : « Faite le mer. 23 déc. à 10h42 » — passé à la ligne 2] |
 | Hors programme, faite comme prévu | Rien |
 | Hors planification | « Hors planification », gris doux |
+| Créneau avec un palier | « Palier 2 » en plus, après le programme et la phase, avant la date : « Prépa Hyrox · Phase Intensité · Palier 2 » (Hermann, 23/12/2026 : « le palier était déjà calculé et affiché sur les anciennes listes. Il faut l'afficher lorsqu'il y en a sur la quatrième ligne en bas »). Calcul inchangé : créneaux du jour et à venir. Jamais tronqué |
 | Créneau expiré | Rien, ou programme et phase : l’icône suffit (Hermann, 23/12/2026 : « Sur les cartes expirées, l'information "Créneau non réalisé" est redondante avec le symbole et sans intérêt, il me semble. »). [« Créneau non réalisé » — retiré.] |
 
 Agenda, séance déjà faite en avance : heure prévue, photo et textes atténués, icône d’état inchangée.
@@ -243,6 +244,6 @@ Agenda, séance déjà faite en avance : heure prévue, photo et textes atténu�
 1. « Semaine du … » ouvre le calendrier de l’iPhone pour changer de mois (les doubles flèches ont disparu de la maquette).
 2. La photo ouvre la modification du créneau, les textes déploient la composition, sans chevron visible ; la composition s’ouvre dans la carte.
 3. Couleur des points : celle de l’état ; quatre au plus.
-4. Parcours commencé en avance et non terminé : « Commencé le … ».
+4. [Parcours commencé en avance et non terminé : « Commencé le … » — remplacé le 23/12/2026 : chaque séance faite porte « Faite le … ».]
 5. Séance faite le jour prévu à une autre heure, ou rattrapée après la date prévue : rien n’est signalé.
 6. Le Plan et le Journal gardent leur navigation ; le catalogue garde la forme « 6′00″ ».

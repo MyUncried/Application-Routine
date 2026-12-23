@@ -1051,6 +1051,27 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId(`calendar-day-${addDays(MONDAY, -7)}`).props.accessibilityState).toMatchObject({ selected: true });
   });
 
+  // Hermann, 23/12/2026 : « Je ne vois plus les paliers qui étaient affichés et ni les phases. »
+  it("Agenda : programme, phase et palier en bas de carte", async () => {
+    const created = await sessions.createStructured(input("Push press"));
+    const routine = await plan({ entries: [entry(created.id)] });
+    const agendaData = planning.agendaData.bind(planning);
+    const spy = jest.spyOn(planning, "agendaData").mockImplementation(async (start, end) => {
+      const data = await agendaData(start, end);
+      return { ...data, routines: data.routines.map((item) => ({ ...item, programId: "p" })) };
+    });
+    const programs = {
+      routineLevels: { projectedRanks: async () => new Map([[`${MONDAY}T08:00`, 2]]), projectedAssignments: async () => null },
+      today: () => MONDAY,
+      cardPrograms: async () => new Map([["p", { name: "Prépa Hyrox", startDate: MONDAY, endDate: addDays(MONDAY, 60), phases: [{ name: "Intensité", start: MONDAY, days: 14 }] }]]),
+    } as unknown as ProgramService;
+    await renderCalendar("agenda", programs);
+    const id = card(routine.id, MONDAY);
+    await waitFor(() => expect(screen.getByTestId(`${id}-footer-mention`).props.children).toBe(" · Palier 2"));
+    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox · Phase Intensité");
+    spy.mockRestore();
+  });
+
   // Hermann, 23/12/2026 : « continuer le mouvement de glissement doit continuer de faire défiler la liste ».
   it.each(["agenda", "history"] as const)("%s : remonter la liste ajoute les semaines précédentes, même au-delà de semaines vides, et la bande suit", async (list) => {
     const created = await sessions.createStructured(input("Gainage"));
@@ -1117,11 +1138,9 @@ describe("Calendrier Semaine", () => {
     await flush();
     expect(timeOf(`${id}-time`)).toBe("8h00*");
     expect(StyleSheet.flatten(screen.getByTestId(`${id}-photo`).props.style)).toMatchObject({ opacity: 0.5 });
-    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox");
-    expect(screen.getByTestId(`${id}-footer-mention`).props.children).toMatch(/^ · Faite le sam\. 3 août( 2030)? à 10h42$/);
-    // Ligne trop longue : date abrégée, jamais supprimée.
-    fireEvent(screen.getByTestId(`${id}-footer`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 15 } } });
-    fireEvent(screen.getByTestId(`${id}-footer-measure`, { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 260, height: 15 } } });
-    expect(screen.getByTestId(`${id}-footer-mention`).props.children).toMatch(/^ · Faite 3 août( 2030)?$/);
+    // Deuxième ligne, sans l'heure ; la phase reste en bas de carte.
+    expect(String(screen.getByTestId(`${id}-done`).props.children)).toMatch(/^ · Faite le 3 août( 2030)?$/);
+    expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox · Phase Intensité");
+    expect(screen.queryByTestId(`${id}-footer-mention`)).toBeNull();
   });
 });

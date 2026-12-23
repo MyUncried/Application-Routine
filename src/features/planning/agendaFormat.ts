@@ -61,14 +61,40 @@ export function sessionsDurationLabel(projections: readonly SessionCatalogueProj
 }
 
 /**
- * DSF § 5, ligne 2 : zones corporelles de la routine — une ou deux, « + » quand elles ne tiennent pas. La « spécialité »
- * n'existe pas dans le modèle de données (D-533, classe C) : elle n'est pas affichée tant qu'elle n'est pas définie.
+ * Zones corporelles d'une carte : toutes celles qui tiennent sur la ligne, puis « + » s'il en reste (Hermann, 23/12/2026 : « si il y a de
+ * la place pour d'autres zones corporelles, il faut l'afficher »). [Deux au plus — remplacé.] La « spécialité » n'existe pas dans
+ * le modèle de données (D-533, classe C) : elle n'est pas affichée tant qu'elle n'est pas définie.
  */
-export function zonesLine(zoneNames: readonly string[]): string {
-  const unique = [...new Set(zoneNames)];
-  if (unique.length <= 2) return unique.join(", ");
-  return `${unique.slice(0, 2).join(", ")} +`;
+export function zonesLine(zoneNames: readonly string[], shown: number = zoneNames.length): string {
+  const line = zoneNames.slice(0, shown).join(", ");
+  return shown < zoneNames.length ? `${line} +` : line;
 }
+
+/** Texte mesuré : la ligne ne se coupe qu'entre deux zones. */
+export function zonesMeasureText(zoneNames: readonly string[]): string {
+  return zoneNames.map((name) => name.replace(/ /gu, "\u00A0")).join(", ");
+}
+
+/**
+ * Nombre de zones qui tiennent, d'après les lignes du texte mesuré (largeur utile moins la place du « + »). Toutes, si la dernière
+ * ne débordait que sur la place du « + ». Jamais moins d'une.
+ */
+export function fittingZones(zoneNames: readonly string[], lines: readonly { readonly text: string; readonly width: number }[], available: number): number {
+  const first = lines[0];
+  if (first === undefined || lines.length === 1) return zoneNames.length;
+  if (lines.length === 2 && first.width + lines[1]!.width + ZONE_SPACE <= available) return zoneNames.length;
+  const fitted = first.text.trimEnd().length;
+  let end = 0;
+  let count = 0;
+  for (const name of zoneNames) {
+    end += name.length + (count === 0 ? 0 : 2);
+    if (end > fitted) break;
+    count += 1;
+  }
+  return Math.max(1, count);
+}
+/** Espace de fin de ligne, que la mesure ne compte pas. */
+const ZONE_SPACE = 4;
 
 /**
  * Durée d'une carte de l'Historique ou de l'Agenda (Hermann, 23/12/2026 : « Écrire simplement 10h42 · 5 min ») : « 5 min »,
