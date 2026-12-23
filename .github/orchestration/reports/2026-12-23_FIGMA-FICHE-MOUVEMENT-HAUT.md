@@ -10,12 +10,16 @@
 - `15763:29145` (vue basse) : même contenu, barre « Mouvement » conservée.
 - `15767:29149` (nouveau) : état sans consigne de sécurité, sans cadre.
 
+Correction des niveaux, même jour (Hermann : « pour les niveau, on a des numéros 1, 2, 3... et pas de libellé ») :
+- consultation (trois écrans) : « Niveau 2 » avec l'icône de niveau KODJO, et « 2 » dans Classification ;
+- création et modales (`15763:29252`, `15763:29427`, `15763:29504`, `15763:29673`) : sélecteur Déb. / Inter. / Avancé / Tous retiré, car le rang est calculé dans la famille et non saisi. Classe A : règle existante (`levelMenu`, « Niveau {rank} »).
+
 ## Constats et écarts à l'image
 
 - Photo moins haute que sur l'image (329 au lieu d'environ 380) : les illustrations KODJO (1206 × 987) ont exactement ce format ; plus haut, les pieds et les mains seraient coupés.
 - Une seule icône de zone corporelle existe dans KODJO : elle sert pour toutes les zones, l'image en montrait une par zone. [Remplacé le 23/12/2026, Hermann : « avoir une silhouette pour chaque zone corporelle est redondant » — silhouettes retirées des trois écrans de consultation, texte seul.]
 - La taille 26 du nom n'a pas de style de texte dans le design system.
-- Écrans de création et modales inchangés.
+- Écrans de création et modales inchangés, sauf le retrait du sélecteur de niveau.
 
 ## Contrôle code / documentation
 

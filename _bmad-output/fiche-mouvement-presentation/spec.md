@@ -15,21 +15,29 @@ Puis, le même jour, sur les étiquettes de zones :
 
 > avoir une silhouette pour chaque zone corporelle est redondant
 
+Puis, le même jour, sur les niveaux :
+
+> pour les niveau, on a des numéros 1, 2, 3... et pas de libellé
+
 ## Lecture pour le développement
 
 - **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.
 - Photo sur toute la largeur, boutons Fermer et Informations posés dessus ; panneau de contenu à coins arrondis qui recouvre le bas de la photo (20).
 - Repères sur une seule ligne, une étiquette par zone corporelle (texte seul, sans silhouette), défilement horizontal si la place manque.
 - Consigne de sécurité : symbole et texte ; aucun cadre sans consigne.
+- Niveau : règle existante du rang dans la famille (« Niveau 2 »), jamais de libellé de difficulté.
 
 Interprétations, non décidées par Hermann :
 - hauteur de photo de 329, celle du gabarit actuel, qui montre les illustrations KODJO en entier ;
 - barre « Mouvement » rétablie une fois la photo défilée (première maquette) ;
-- libellé « Consignes de sécurité » conservé pour VoiceOver.
+- libellé « Consignes de sécurité » conservé pour VoiceOver ;
+- pas de ligne Niveau à la création d'un mouvement indépendant (il n'a pas encore de rang) ;
+- pas de pastille ni de ligne Niveau en consultation pour un mouvement sans famille.
 
 ## À CLARIFIER
 
-- Niveau Débutant / Intermédiaire / Avancé par rapport au rang dans la famille.
+- [Tranché le 23/12/2026 : numéros, pas de libellé] ~~Niveau Débutant / Intermédiaire / Avancé par rapport au rang dans la famille.~~
+- Emplacement du menu Niveau (ouvrir un autre niveau, ajouter, réordonner) dans la nouvelle présentation.
 - Saisie de Matériel, Spécialité et Familles gestuelles pour tous les mouvements.
 - « Enregistrer » et « Créer le mouvement » en double à la création.
 

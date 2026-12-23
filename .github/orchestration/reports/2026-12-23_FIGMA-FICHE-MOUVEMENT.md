@@ -29,7 +29,7 @@ Textes, icônes et couleurs éditables ; styles de texte, variables et composant
 
 ## Constats : informations des maquettes et application
 
-1. **Niveau** Débutant / Intermédiaire / Avancé / Tous : introuvable dans `src`. Le Niveau actuel est un rang dans une famille (« Niveau 2 sur 3 »).
+1. **Niveau** Débutant / Intermédiaire / Avancé / Tous : introuvable dans `src`. Le Niveau actuel est un rang dans une famille (« Niveau 2 sur 3 »). [Tranché par Hermann le 23/12/2026 : numéros, pas de libellé ; voir `2026-12-23_FIGMA-FICHE-MOUVEMENT-HAUT.md`.]
 2. **Matériel, Spécialité, Familles gestuelles** (et Consignes de sécurité) : présents uniquement pour un Mouvement importé, en lecture, dans la fenêtre d'information (`ImportedMovementBadge.tsx`). Aucun champ de saisie dans le formulaire de création (`ActivityEditorForm.tsx`). Le contrat du 11/11/2026 précise qu'ils « ne deviennent pas automatiquement des champs modifiables ».
 3. **Choix unique sans ✓** : change le comportement dessiné aujourd'hui (modale Catégorie validée par ✓).
 4. **« Enregistrer » et « Créer le mouvement »** : deux commandes pour la même action.
