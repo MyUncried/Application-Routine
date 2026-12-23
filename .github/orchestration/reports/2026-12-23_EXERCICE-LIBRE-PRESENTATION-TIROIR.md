@@ -254,3 +254,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Synchronisation : classe B (spec §4, point 9 ; règle d'Alterné à droite annotée). Cahier non modifié.
 - Tests : tsc sans erreur ; 4 suites (58 tests) vertes. Rendu des transitions à juger sur iPhone.
 - Retour de Hermann (spec §4, point 10) : cadres Par côté / Alterné à 76 (Charge), choisis ou non ; largeurs calculées (Alterné choisi : moitiés égales ; Par côté choisi : tuile Alterné de 44, Par côté, pause) ; fonds `tint` / `light` de l'exercice libre (`InlineFormatTintContext`), pastilles `dark` (contour à 35 %). tsc sans erreur ; 4 suites (58 tests) vertes.
+
+## Par côté, libellés, borne de la pause entre les côtés (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Corrige le format de Par côté (taille des cercles, texte manquant) » ; « Retire la limite de temps du champ pause entre les côtés » ; « Augmente la taille du texte de ces deux contrôles à celle des autres contrôles ».
+- CHANGE : Par côté non choisi en cadre large : grands cercles et libellé (regular, #4A4A52) ; libellés 11 → 13. `EXECUTION_BOUNDS.sideRecoverySeconds` 0..300 → 0..5 400 s (même borne que `pauseSeconds`) ; valeurs enregistrées inchangées (élargissement seul).
+- Synchronisation : classe B ; spec §4 point 11, « 0 à 300 s » annoté ; chapitre 09 (D-232) annoté pour l'inter-côtés. Cahier non modifié (consigne de Hermann).
+- Tests : tsc sans erreur ; test de borne du domaine mis à jour (5 400 / 5 401). Échecs préexistants, identiques sur la ligne d'intégration avant ce changement : `ExecutionParametersSheet.test` (2), `mfnPersistence.a12`, `mfnServices.a13`, `SqliteSessionRepository` (duplication des copies).

@@ -4768,6 +4768,7 @@ export function ExecutionParametersSheet({
                   // Hermann, 23/12/2026 : « la hauteur du cadre des options Par côté et alterné doit être celle de Charge » ; « lorsque Alterné
                   // est sélectionné les deux cadre doivent faire la même largeur » — largeurs calculées (`freeSideSlotWidth`), hauteur 76.
                   const slotWidth = freeSideSlotWidth(order);
+                  const wide = sideOrder === "BY_SERIES" || order === "BY_SIDE";
                   return (
                     <Reanimated.View key={order} layout={FREE_SIDES_LAYOUT} style={slotWidth === undefined ? styles.freeSideOrderSlotWide : { width: slotWidth }}>
                       <Pressable
@@ -4776,7 +4777,7 @@ export function ExecutionParametersSheet({
                         accessibilityState={{ selected }}
                         accessibilityLabel={`${t.freeDrawer.sideOrders[order]}, ${t.sideOrders[order]}`}
                         style={[
-                          selected ? styles.freeSideOrderSelected : styles.freeSideOrderIdle,
+                          selected || wide ? styles.freeSideOrderSelected : styles.freeSideOrderIdle,
                           // Hermann, 23/12/2026 : « La couleur de fond du cadre des options d'exécution des deux côtés, et des pastille n'est
                           // pas conforme au ton de l'exercice libre » — teinte de l'exercice libre (option choisie : `tint`, autre : `light`,
                           // comme les options du Mode). [#F8C6C6 et #E8EBF0 — remplacés.]
@@ -4784,17 +4785,20 @@ export function ExecutionParametersSheet({
                         ]}
                         testID={`execution-sheet-side-order-${order}`}
                       >
-                        <View style={selected ? styles.freeSideDots : styles.freeSideDotsSmall}>
+                        {/* Hermann, 23/12/2026 : « Corrige le format de Par côté (taille des cercles, texte manquant) » — cadre large non choisi :
+                            mêmes cercles et libellé que l'option choisie. Seule la tuile étroite (Alterné, quand Par côté est choisi) garde
+                            les petits cercles sans texte. [Petits cercles sans libellé — remplacé.] */}
+                        <View style={selected || wide ? styles.freeSideDots : styles.freeSideDotsSmall}>
                           {dots.map((filled, index) => (
                             <KodjoIcon
                               key={index}
-                              name={selected ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
+                              name={selected || wide ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
                               // Pastilles au ton de l'exercice libre (`dark`) : pleine (droite) opaque, contour (gauche) atténuée.
                               {...(formatTint === null ? {} : { tintColor: formatTint.dark, opacity: filled ? 1 : FREE_SIDE_DOT_LIGHT_OPACITY })}
                             />
                           ))}
                         </View>
-                        {selected ? <Text style={styles.freeSideOrderLabel}>{t.freeDrawer.sideOrders[order]}</Text> : null}
+                        {selected || wide ? <Text style={[styles.freeSideOrderLabel, selected ? null : styles.freeSideOrderLabelIdle]}>{t.freeDrawer.sideOrders[order]}</Text> : null}
                       </Pressable>
                     </Reanimated.View>
                   );
@@ -7540,7 +7544,11 @@ const styles = StyleSheet.create({
   freeSideOrderIdle: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
   freeSideDots: { flexDirection: "row", gap: 4 },
   freeSideDotsSmall: { flexDirection: "row", gap: 2 },
-  freeSideOrderLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 11, color: colors.primary, textAlign: "center" },
+  // Hermann, 23/12/2026 : « Augmente la taille du texte de ces deux contrôles à celle des autres contrôles » — 13 (`type.parametersText`),
+  // comme les options du Mode. [11 — remplacé.]
+  freeSideOrderLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: type.parametersText.fontSize, color: colors.primary, textAlign: "center" },
+  // Option non choisie : libellé comme une option non choisie du Mode (regular, gris).
+  freeSideOrderLabelIdle: { fontFamily: "Inter_400Regular", fontWeight: "400", color: "#4A4A52" },
   freeSideRecovery: { flex: 0, backgroundColor: "#F3F4F7", borderWidth: 0, borderRadius: 6 },
   freeFrameValueSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Règle 3 : valeur du stepper Bold 18 bleue, sans pastille au repos (fonds de saisie, à renseigner et à vérifier conservés).
