@@ -292,17 +292,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     () => () => {
       if (committedRef.current) return;
       const snapshot = levelSnapshotRef.current;
-      const levels = programsRef.current.routineLevels;
-      if (levelsChangedRef.current && snapshot !== null && levels !== null)
-        levels.restore(snapshot).catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
-      if (routinesChangedRef.current.length > 0)
-        programsRef.current.restoreRoutines(routinesChangedRef.current).catch((error: unknown) => console.error("Les routines n'ont pas pu être rétablies.", error));
+      const service = programsRef.current;
+      const levels = service.routineLevels;
+      const restoreLevels = levelsChangedRef.current && snapshot !== null && levels !== null ? () => levels.restore(snapshot) : null;
+      const routinesToRestore = routinesChangedRef.current;
       const routinesToDelete = [...createdRoutinesRef.current];
       const programToDelete = createdProgramRef.current;
-      if (routinesToDelete.length === 0 && programToDelete === null) return;
-      programsRef.current.discardModalWork(routinesToDelete, programToDelete).catch((error: unknown) => {
-        console.error("Le travail de la modale du programme n'a pas pu être annulé.", error);
-      });
+      // Recette du 23/12/2026 (« database is locked ») : les trois annulations s'enchaînent, chacune après la fin de la précédente
+      // — lancées ensemble, leurs transactions exclusives se chevauchaient.
+      void (async () => {
+        if (restoreLevels !== null) await restoreLevels().catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
+        if (routinesToRestore.length > 0)
+          await service.restoreRoutines(routinesToRestore).catch((error: unknown) => console.error("Les routines n'ont pas pu être rétablies.", error));
+        if (routinesToDelete.length === 0 && programToDelete === null) return;
+        await service.discardModalWork(routinesToDelete, programToDelete).catch((error: unknown) => {
+          console.error("Le travail de la modale du programme n'a pas pu être annulé.", error);
+        });
+      })();
     },
     [],
   );
