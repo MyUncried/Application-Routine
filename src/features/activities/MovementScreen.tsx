@@ -665,6 +665,13 @@ export function MovementSheet({
   // « Créer un exercice » — remplacé.]
   const title =
     mode === "create" ? (isSessionContext ? t.titles.sessionChooseOrCreate : t.titles.create) : mode === "edit" ? t.titles.edit : t.titles.consult;
+  const formValue: ActivityEditorFormValue = {
+    name: draft.name,
+    instructionSteps: draft.instructionSteps,
+    executionParameters: UNUSED_PARAMETERS,
+    bodyZoneIds: draft.bodyZoneIds,
+    media: draft.media,
+  };
   // Nouvelle présentation (Hermann, 23/12/2026) : fiche existante — en-tête posé sur la photo, sans titre visible, puis barre
   // pleine une fois la photo défilée ; création — en-tête au-dessus du corps, « Nouveau mouvement » (Figma `15763:29427`), les
   // titres propres aux contextes de Séance restent ceux décidés.
@@ -673,13 +680,6 @@ export function MovementSheet({
   // Création en feuille native : sans marge haute (04/11/2026, inchangé) ; fiche en feuille : boutons à 8 du bord de la photo.
   const headerTopInset = readOnly || inSheet ? (isFloatingHeader ? spacing[8] : 0) : insets.top;
   const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
-  const formValue: ActivityEditorFormValue = {
-    name: draft.name,
-    instructionSteps: draft.instructionSteps,
-    executionParameters: UNUSED_PARAMETERS,
-    bodyZoneIds: draft.bodyZoneIds,
-    media: draft.media,
-  };
 
   return (
     <ScreenShell>
