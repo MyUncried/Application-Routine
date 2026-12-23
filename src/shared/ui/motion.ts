@@ -32,5 +32,5 @@ export const MOTION_MORPH_MS = 300;
  * reviennent à leur taille immédiatement ». Retour d'appui, exception explicite : chaque moitié (grossir, revenir) dure cette valeur.
  */
 export const MOTION_PRESS_POP_MS = 90;
-/** Agrandissement du bouton au sommet du retour d'appui. */
-export const MOTION_PRESS_POP_SCALE = 1.2;
+/** Agrandissement du bouton au sommet du retour d'appui (Hermann, 23/12/2026 : « tu peux augmenter encore l'effet grossissant »). [1,2 — remplacé.] */
+export const MOTION_PRESS_POP_SCALE = 1.4;
