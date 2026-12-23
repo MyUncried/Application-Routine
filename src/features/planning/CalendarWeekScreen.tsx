@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image } from "expo-image";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -139,7 +139,12 @@ const DaySection = memo(
   },
   (before, after) => sameValue(before.shown, after.shown),
 );
-type AgendaRange = { readonly start: LocalDate; readonly weeks: number };
+/**
+ * Semaines de la liste : `week`, la semaine ouverte ; `start` recule quand on remonte la liste, `weeks` compte depuis `start`.
+ * Prolongée d'au plus `AGENDA_WEEKS_MAX` semaines de chaque côté de `week`.
+ */
+type AgendaRange = { readonly week: LocalDate; readonly start: LocalDate; readonly weeks: number };
+const openedOn = (week: LocalDate): AgendaRange => ({ week, start: week, weeks: AGENDA_WEEKS_INITIAL });
 /**
  * Jours de la liste, du plus ancien au plus récent, dans l'Agenda et l'Historique (Hermann, 23/12/2026 : « Utilise la même logique de
  * défilement et de tri des séances de l'agenda dans l'historique des séances »). [Historique inversé, prolongé vers le passé — remplacé.]
@@ -147,6 +152,7 @@ type AgendaRange = { readonly start: LocalDate; readonly weeks: number };
 function daysOf(range: AgendaRange): LocalDate[] {
   return Array.from({ length: range.weeks * 7 }, (_, index) => addDays(range.start, index));
 }
+const KEEP_POSITION = { minIndexForVisible: 0 };
 /** Écart entre la bande et l'en-tête du jour placé en tête (14, dont 8 portés par la section). */
 const LIST_TOP = spacing[6];
 
@@ -179,7 +185,7 @@ export function CalendarWeekScreen({
   // la semaine. Elle doit continuer à la semaine suivante, et le carrousel de jours se mettre à jour. ») : la liste couvre
   // `range.weeks` semaines depuis `range.start`, prolongée en fin de défilement ; `monday` (carrousel) suit le défilement.
   // [Liste limitée à la semaine du carrousel — remplacé.]
-  const [range, setRange] = useState<AgendaRange>(() => ({ start: mondayOf(initialDay ?? todayLocal()), weeks: AGENDA_WEEKS_INITIAL }));
+  const [range, setRange] = useState<AgendaRange>(() => openedOn(mondayOf(initialDay ?? todayLocal())));
   const rangeRef = useRef(range);
   const [selectedDay, setSelectedDay] = useState<LocalDate>(() => initialDay ?? todayLocal());
   // D-539 (20/11/2026) : filtre par routine — `null` sans filtre. Il reste actif en changeant de semaine, de mois, avec
@@ -197,9 +203,9 @@ export function CalendarWeekScreen({
   // Instant du dernier chargement : sépare les occurrences passées (rouge) des occurrences à venir (bleu).
   const [loadedAt, setLoadedAt] = useState(0);
   // Recette du 20/11/2026 (Hermann : « la liste apparaît avec un temps de décalage. Elle affiche d'abord "Aucune séance
-  // planifiée cette semaine", puis affiche la liste ») : début de la fenêtre effectivement chargée ; le message « semaine
+  // planifiée cette semaine", puis affiche la liste ») : semaine ouverte effectivement chargée ; le message « semaine
   // vide » n'apparaît qu'une fois la semaine affichée chargée.
-  const [loadedStart, setLoadedStart] = useState<LocalDate | null>(null);
+  const [loadedWeek, setLoadedWeek] = useState<LocalDate | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -238,6 +244,11 @@ export function CalendarWeekScreen({
   const extending = useRef(false);
   /** Nombre de jours (non vides) dessinés ; voir `DAYS_AT_ONCE`. */
   const [mountLimit, setMountLimit] = useState(DAYS_AT_ONCE);
+  /** Jours (non vides) dessinés avant la semaine ouverte, du plus proche au plus ancien. */
+  const [earlierLimit, setEarlierLimit] = useState(0);
+  const lastScrollY = useRef(0);
+  /** Dernier prolongement demandé et nombre de jours non vides à ce moment ; voir l'effet qui poursuit au-delà des semaines vides. */
+  const lastExtension = useRef<{ readonly toward: "earlier" | "later"; readonly filled: number } | null>(null);
   // Traces de latence (désactivées par défaut) : premier défilement qui suit l'appui sur un jour.
   const awaitingScrollTrace = useRef(false);
   useEffect(() => {
@@ -275,7 +286,7 @@ export function CalendarWeekScreen({
           setAllExecutions(everything);
           setSnapshots(executed);
           setLoadedAt(Date.now());
-          setLoadedStart(window.start);
+          setLoadedWeek(window.week);
           setLoadFailed(false);
         },
         (error: unknown) => {
@@ -455,8 +466,10 @@ export function CalendarWeekScreen({
   };
 
   const changeWeek = (next: LocalDate, day: LocalDate) => {
-    const window = { start: next, weeks: AGENDA_WEEKS_INITIAL };
-    if (window.start !== rangeRef.current.start) setMountLimit(DAYS_AT_ONCE);
+    const window = openedOn(next);
+    if (window.week !== rangeRef.current.week) setMountLimit(DAYS_AT_ONCE);
+    setEarlierLimit(0);
+    lastExtension.current = null;
     rangeRef.current = window;
     setMonday(next);
     setSelectedDay(day);
@@ -469,21 +482,41 @@ export function CalendarWeekScreen({
     // — remplacé : une semaine inchangée ne les remesurait pas, et la liste restait figée.]
     setPendingScrollDay(day);
     const known = dayToPlace(daysOf(window), day, (candidate) => (groupsByDay.get(candidate)?.length ?? 0) > 0 && sectionOffsets.current.has(candidate), history);
-    if (known !== undefined) setPendingScrollY({ y: sectionOffsets.current.get(known)! });
-    else scrollRef.current?.scrollTo({ y: 0, animated: false });
+    // Après la mise en page : la liste garde d'elle-même sa position (`maintainVisibleContentPosition`), le placement passe ensuite.
+    setPendingScrollY({ y: known === undefined ? 0 : sectionOffsets.current.get(known)! });
     load(window);
   };
 
-  /** Fin de la liste approchée : semaines suivantes (constat C), jusqu'à `AGENDA_WEEKS_MAX`. */
-  const extendRange = () => {
+  /**
+   * Bout de la liste approché : semaines suivantes (constat C) ou précédentes (Hermann, 23/12/2026 : « quand j'atteins la fin ou le
+   * début d'une semaine continuer le mouvement de glissement doit continuer de faire défiler la liste, sans avoir besoin de
+   * cliquer sur les flèches du menu »). `step` : semaines ajoutées. [Semaines précédentes par la flèche seulement — remplacé.]
+   */
+  const extendRange = (toward: "earlier" | "later", step: number = AGENDA_WEEKS_STEP) => {
     const current = rangeRef.current;
     // Recette du 23/12/2026 : chaque événement de défilement redemandait des semaines pendant la lecture, jusqu'à 52 d'un coup.
-    if (current.weeks >= AGENDA_WEEKS_MAX || extending.current || mounting) return;
-    // Historique : rien après aujourd'hui, aucune semaine à venir n'est lue.
-    if (history && addDays(current.start, 7 * current.weeks) > todayLocal()) return;
+    if (extending.current || mounting) return;
+    const end = addDays(current.start, 7 * current.weeks);
+    let window: AgendaRange;
+    if (toward === "earlier") {
+      const first = addDays(current.week, -7 * AGENDA_WEEKS_MAX);
+      if (current.start <= first) return;
+      const wanted = addDays(current.start, -7 * step);
+      const start = wanted < first ? first : wanted;
+      let weeks = current.weeks;
+      for (let day = start; day < current.start; day = addDays(day, 7)) weeks += 1;
+      window = { week: current.week, start, weeks };
+    } else {
+      // Historique : rien après aujourd'hui, aucune semaine à venir n'est lue.
+      if (history && end > todayLocal()) return;
+      const last = addDays(current.week, 7 * AGENDA_WEEKS_MAX);
+      let weeks = current.weeks;
+      for (let day = end, added = 0; day < last && added < step; day = addDays(day, 7), added += 1) weeks += 1;
+      if (weeks === current.weeks) return;
+      window = { ...current, weeks };
+    }
     extending.current = true;
-    const weeks = Math.min(AGENDA_WEEKS_MAX, current.weeks + AGENDA_WEEKS_STEP);
-    const window = { start: current.start, weeks };
+    lastExtension.current = { toward, filled: filledDays.length };
     rangeRef.current = window;
     setRange(window);
     load(window);
@@ -514,12 +547,16 @@ export function CalendarWeekScreen({
     // Recette du 23/11/2026 (plantage de 00h15 pendant le test de la liste) : seul le défilement de l'utilisateur ajoute des
     // semaines. [Aussi le défilement automatique — remplacé : le jour tenu en tête, replacé à chaque mise en page, pouvait
     // enchaîner les ajouts jusqu'à 52 semaines.]
+    const upwards = contentOffset.y < lastScrollY.current;
+    lastScrollY.current = contentOffset.y;
     if (programmaticScroll.current) return;
-    // Moins d'un écran de contenu sous la vue (réserve basse exclue) : semaines suivantes.
-    if (contentOffset.y + 2 * layoutMeasurement.height >= contentSize.height - listPaddingBottom) extendRange();
+    // En remontant, moins de deux écrans au-dessus de la vue : semaines précédentes, lues avant d'atteindre le début.
+    if (upwards && contentOffset.y < 2 * layoutMeasurement.height) extendRange("earlier");
+    // En descendant, moins d'un écran de contenu sous la vue (réserve basse exclue) : semaines suivantes.
+    if (!upwards && contentOffset.y + 2 * layoutMeasurement.height >= contentSize.height - listPaddingBottom) extendRange("later");
     const y = contentOffset.y + LIST_TOP + spacing[8];
     let top: LocalDate | null = null;
-    for (const day of listDays) {
+    for (const day of drawnDays) {
       const offset = sectionOffsets.current.get(day);
       if (offset !== undefined && offset <= y) top = day;
     }
@@ -857,16 +894,42 @@ export function CalendarWeekScreen({
     }),
   ];
   const filledDays = useMemo(() => listDays.filter((day) => (groupsByDay.get(day)?.length ?? 0) > 0), [listDays, groupsByDay]);
-  const mountedCount = Math.max(mountLimit, pendingTarget === undefined ? 0 : filledDays.indexOf(pendingTarget) + DAYS_AT_ONCE);
-  const mounting = mountedCount < filledDays.length;
+  // Jours d'avant la semaine ouverte : dessinés un par image aussi, du plus proche au plus ancien, sans déplacer ce qui est à l'écran.
+  const earlierDays = useMemo(() => filledDays.filter((day) => day < range.week), [filledDays, range.week]);
+  const laterDays = useMemo(() => filledDays.filter((day) => day >= range.week), [filledDays, range.week]);
+  const pendingEarlier = pendingTarget === undefined ? -1 : earlierDays.indexOf(pendingTarget);
+  const earlierCount = Math.max(earlierLimit, pendingEarlier === -1 ? 0 : earlierDays.length - pendingEarlier);
+  const mountedCount = Math.max(mountLimit, pendingTarget === undefined ? 0 : laterDays.indexOf(pendingTarget) + DAYS_AT_ONCE);
+  const mountingEarlier = earlierCount < earlierDays.length;
+  const mountingLater = mountedCount < laterDays.length;
+  const mounting = mountingEarlier || mountingLater;
   useEffect(() => {
-    if (!mounting && mountLimit >= mountedCount) return undefined;
-    const frame = requestAnimationFrame(() => setMountLimit(mounting ? mountedCount + 1 : mountedCount));
+    if (!mountingLater && mountLimit >= mountedCount) return undefined;
+    const frame = requestAnimationFrame(() => setMountLimit(mountingLater ? mountedCount + 1 : mountedCount));
     return () => cancelAnimationFrame(frame);
-  }, [mounting, mountLimit, mountedCount]);
+  }, [mountingLater, mountLimit, mountedCount]);
+  useEffect(() => {
+    if (!mountingEarlier) return undefined;
+    const frame = requestAnimationFrame(() => setEarlierLimit(earlierCount + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [mountingEarlier, earlierCount]);
+  const drawnDays = useMemo(
+    () => [...earlierDays.slice(Math.max(0, earlierDays.length - earlierCount)), ...laterDays.slice(0, mountedCount)],
+    [earlierDays, earlierCount, laterDays, mountedCount],
+  );
+  // Semaines ajoutées toutes vides : la liste n'a pas grandi, le glissement ne pourrait pas continuer. Le reste est lu en une fois.
+  const continueExtension = useEffectEvent(() => {
+    const last = lastExtension.current;
+    if (last === null || extending.current) return;
+    lastExtension.current = null;
+    if (filledDays.length === last.filled) extendRange(last.toward, 2 * AGENDA_WEEKS_MAX);
+  });
+  useEffect(() => {
+    continueExtension();
+  }, [occurrences]);
   const sections = useMemo(
     () =>
-      filledDays.slice(0, mountedCount).map((day) => {
+      drawnDays.map((day) => {
         const groups = groupsByDay.get(day) ?? [];
         const renderDay = () => (
           <View
@@ -920,10 +983,11 @@ export function CalendarWeekScreen({
       }),
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filledDays, mountedCount, range, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees, levelRanks, programs],
+    [drawnDays, range, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees, levelRanks, programs],
   );
+  const drawnEarlier = Math.min(earlierCount, earlierDays.length);
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];
-  const anyItem = listDays.slice(0, 7).some((day) => (groupsByDay.get(day)?.length ?? 0) > 0);
+  const anyItem = listDays.some((day) => day >= range.week && day < addDays(range.week, 7) && (groupsByDay.get(day)?.length ?? 0) > 0);
   const lastSectionHeight = lastDay === undefined ? 0 : (sectionHeights.get(lastDay) ?? 0);
   const listPaddingBottom = Math.max(bottomReserve, listHeight - lastSectionHeight);
 
@@ -1084,6 +1148,8 @@ export function CalendarWeekScreen({
           setPendingScrollDay(null);
         }}
         scrollEventThrottle={32}
+        // Semaines ajoutées au-dessus : les cartes à l'écran restent en place (conservation native de la position).
+        maintainVisibleContentPosition={KEEP_POSITION}
         showsVerticalScrollIndicator={false}
         testID="calendar-week-list"
       >
@@ -1097,12 +1163,14 @@ export function CalendarWeekScreen({
             {t.calendar.actionError}
           </FadeText>
         ) : null}
-        {!loadFailed && catalogueRead && !anyItem && loadedStart === range.start ? (
+        {sections.slice(0, drawnEarlier)}
+        {/* À la place de la semaine ouverte : il ne bouge pas quand des semaines s'ajoutent avant elle. */}
+        {!loadFailed && catalogueRead && !anyItem && loadedWeek === range.week ? (
           <FadeText style={styles.message} testID="calendar-week-empty">
             {list === "history" ? t.calendar.emptyHistoryWeek : t.calendar.emptyWeek}
           </FadeText>
         ) : null}
-        {sections}
+        {sections.slice(drawnEarlier)}
       </ScrollView>
       </SwipeScrollLockContext.Provider>
 
