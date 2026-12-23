@@ -282,3 +282,9 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Constat (planche d'images de la vidéo, 120 i/s) : au changement de mode, le contenu se déplace avec le tiroir, mais le cadre des deux côtés et la ligne du bip suivaient 500 ms plus tard (`LinearTransition` ajoutée à l'organisation des côtés) et recouvraient les phases. Régression de cette même mission.
 - CHANGE : `LinearTransition` retirée de ces deux cadres ; partie Oui en `DrawerReveal` (tiroir standard, mouvement signalé à la carte). Phases du tiroir libre : groupe sans marges négatives (`freePhasesGroup`, 14 du bord), titre `FreeTitle`. Spec §4 point 14 (classe B) ; synchronisation : classe D.
 - Tests : tsc sans erreur ; tests des deux côtés adaptés au tiroir (mesure simulée, minuteurs) ; 13 suites (176 tests) vertes.
+
+## Synchronisation des cadres, suite (23/12/2026)
+
+- Retour de Hermann (2e vidéo, après rechargement) : « C'est ce que je vois maintenant après un reload ». Planche d'images : au passage Durée → Répétitions, les cadres des deux côtés et du bip restent en place environ 330 ms, puis rattrapent ; le cadre des phases (dans `SheetMotionView`) suit le mouvement et passe sur le bip.
+- CHANGE (classe D) : cadres des deux côtés et du bip enveloppés dans `SheetMotionView appear={false}`, la même enveloppe que les phases (transition de place de la feuille qui suit le tiroir).
+- Tests : tsc sans erreur ; 4 suites (69 tests) vertes. Synchronisation réelle à vérifier sur iPhone.
