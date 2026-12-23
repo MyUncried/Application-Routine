@@ -700,6 +700,9 @@ const FREE_SIDE_DOT_LIGHT_OPACITY = 0.35;
 const FREE_SIDES_LAYOUT = LinearTransition.duration(MOTION_MOVE_MS).reduceMotion(ReduceMotion.System);
 const FREE_SIDES_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
 const FREE_SIDES_EXITING = FadeOut.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
+/** Hermann, 23/12/2026 : bascule Variables ↔ Identiques en fondu enchaîné, synchronisé avec la transition de place (`MOTION_ZONE_MS`). */
+const FREE_SERIES_ENTERING = FadeIn.duration(MOTION_ZONE_MS).reduceMotion(ReduceMotion.System);
+const FREE_SERIES_EXITING = FadeOut.duration(MOTION_ZONE_MS).reduceMotion(ReduceMotion.System);
 const FREE_DOTS_BY_SERIES = [true, false, true, false] as const;
 /** Stepper du Bip de cadence (Figma `15442:28340`, 146 de large). */
 const FREE_BEEP_STEPPER_WIDTH = 146;
@@ -4272,7 +4275,45 @@ export function ExecutionParametersSheet({
       {/* Contre-recette iPhone du 30/10 (Hermann : « il ne faut pas de trait de
           séparation entre la ligne de paramètres et son tableau ») : le tableau
           déployé suit sa ligne sans séparateur. */}
-      {hasWorkPhases && !isPhasesFolded ? (
+      {/* Hermann, 23/12/2026 (exercice libre) : « pour le tableau des phases, la disparition est brutale, alors que le tiroir doit faire
+          disparaître le tableau de bas en haut » — tableau en tiroir (`DrawerReveal`, mouvement signalé à la carte), comme « Autre
+          résultat mesuré ». [Fondu — remplacé dans le tiroir libre.] */}
+      {freeDrawer && hasWorkPhases ? (
+        // Rappel lu à l'appel (défini plus bas ; `DrawerReveal` le garde par référence).
+        <DrawerMotionContext.Provider value={(moving: boolean) => reportAdvancedMotion(moving)}>
+        <DrawerReveal open={!isPhasesFolded} flowOpening testID="execution-sheet-phases-drawer">
+        <WorkPhasesTable
+          phases={draft.workPhases}
+          activePhase={activePhase}
+          onRemove={handleRemovePhase}
+          removalActive={removalEnabled(surface)}
+          onMove={(from, to) => update(moveWorkPhase(keyboard.flush(draft), from, to))}
+          onDraggingChange={(dragging) => {
+            setIsDraggingRow(dragging);
+            if (dragging) {
+              // AD-27 : saisie appliquée avant le glisser ; la surface ouverte est rangée.
+              const base = keyboard.flush(draft);
+              if (base !== draft) commitKeyboard(() => base);
+              setIsTableSelected(false);
+              dispatchSurface({ type: "closeAll" });
+            }
+          }}
+          cell={phaseCell}
+          bleed={TABLE_BLOCK_BLEED}
+          structureLocked={structureLocked}
+          // Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : « Phase » / « Phase n » dans l'exercice libre déplié.
+          labelled={advancedInline}
+          removable={!freeDrawer}
+          // Recette iPhone du 26/11/2026 (soir), ligne d607-phases, Hermann : « Remettre les symboles de croix inactifs à chaque ligne,
+          // ils ont été remplacés par des symboles paramétrage » — croix indisponible (structure fixée, D-608) à chaque ligne.
+          // [Interrupteur du son de chaque phase à la place de la croix (D-608, D-573 point 6, `onToggleSound` →
+          // `toggleWorkPhaseSound`) — retiré de la modale ; son emplacement est À CLARIFIER.]
+          style={styles.tableBlock}
+        />
+        </DrawerReveal>
+        </DrawerMotionContext.Provider>
+      ) : null}
+      {!freeDrawer && hasWorkPhases && !isPhasesFolded ? (
         <Fade>
         <WorkPhasesTable
           phases={draft.workPhases}
@@ -4640,8 +4681,11 @@ export function ExecutionParametersSheet({
       </FreeBlock>
       {modeDrawer(
         <View style={styles.freeDrawer}>
+          {/* Hermann, 23/12/2026 (vidéo) : « Revois l'animation du passage de séries, variables à des séries identiques, les fondus ne sont
+              pas synchronisés » — tableau et cadres en fondu enchaîné sur la durée du déplacement des cadres du dessous (`MOTION_ZONE_MS`,
+              celle de la transition de place de la feuille). [Remplacement instantané — remplacé.] */}
           {showVariableTable ? (
-            <>
+            <Reanimated.View key="free-series-variable" entering={FREE_SERIES_ENTERING} exiting={FREE_SERIES_EXITING} style={styles.freeDrawer}>
               <FreeBlock style={styles.freeTableFrame} testID="execution-sheet-free-table">
                 {seriesTable({ uniformRow: null, switching: seriesSwitch, bare: true })}
               </FreeBlock>
@@ -4664,9 +4708,9 @@ export function ExecutionParametersSheet({
                 </Pressable>
               </View>
               {adjustment?.kind === "removal" ? adjustmentMessage : null}
-            </>
+            </Reanimated.View>
           ) : (
-            <>
+            <Reanimated.View key="free-series-uniform" entering={FREE_SERIES_ENTERING} exiting={FREE_SERIES_EXITING} style={styles.freeDrawer}>
               <FreeColumns testID="execution-sheet-free-series-row">
                 {/* Arbitrage de Hermann du 23/12/2026 (point 4) : Séries en stepper − / +, pas de 1, minimum 1 ; un appui sur la valeur ouvre
                     toujours le clavier. Bornes et transition du code (`EXECUTION_BOUNDS.seriesCount`, `setSeriesCount`). */}
@@ -4755,7 +4799,7 @@ export function ExecutionParametersSheet({
                   <Text style={[styles.freeLinkText, variableUnavailable ? { color: colors.disabled } : null]}>{t.freeDrawer.customizeSeries}</Text>
                 </Pressable>
               </View>
-            </>
+            </Reanimated.View>
           )}
           {/* Règle 4 et partie A.4 du prompt (spec §4) : carte « Exécution des deux côtés ? » — titre et bascule Non | Oui ; avec Oui,
               options Par côté | Alterné (données de côté existantes : `RIGHT_LEFT` + `BY_SIDE` / `BY_SERIES`, transitions `chooseSide`

@@ -308,3 +308,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Demande de Hermann (textuelle) : « Peux-tu faire un petit symbole pour personnaliser les séries, qui soit l'inverse de celui du regroupement des séries ? Une flèche qui part dans trois directions différentes. Imposer à la place du plus de personnaliser chaque série. »
 - CHANGE : SVG dessiné `icon-personnaliser-series.svg` (14 × 12, trait 1,3, même bleu que Regrouper), icône `customize-series`, grisée quand le lien est indisponible ; « + » retiré du libellé (fr, en). Spec §4 point 21 (classe B).
 - Tests : tsc sans erreur ; 15 suites (147 tests) vertes.
+
+## Animations Variables ↔ Identiques, tableau des phases (23/12/2026)
+
+- Demande de Hermann (textuelle, vidéo) : « Revois l'animation du passage de séries, variables à des séries identiques, les fondus ne sont pas synchronisés. De même que pour le tableau des phases, la disparition est brutale, alors que le tiroir doit faire disparaître le tableau de bas en haut. »
+- Constat (planche d'images) : le tableau est remplacé instantanément par les cadres. Les cadres du dessous glissent ensuite pendant 800 ms et recouvrent un moment Charge et le lien « Personnaliser chaque série ».
+- CHANGE (classe B, spec §4 point 22) : les deux branches (tableau, cadres) sont en `Reanimated.View` avec `FadeIn` / `FadeOut` de `MOTION_ZONE_MS`, la durée de la transition de place de la feuille. Dans le tiroir libre, le tableau des phases est en `DrawerReveal` (fondu conservé ailleurs).
+- Tests : tsc sans erreur ; 12 suites (149 tests) vertes. Synchronisation à vérifier sur iPhone.
