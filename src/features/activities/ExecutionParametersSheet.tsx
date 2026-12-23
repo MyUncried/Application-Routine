@@ -3956,6 +3956,13 @@ export function ExecutionParametersSheet({
   // valeur de chaque phase ; sans phases, aucune ligne. [Segmenté Avec / Sans, saisie du nombre de phases au clavier (PRE-5 story
   // 2.8, RC-16, décision du 06/11/2026) et option indisponible sous structure verrouillée (PRE-7 A2.1) — remplacés le 26/11/2026 par
   // D-608 (D-573 point 6, remplace l’option Avec / Sans de D-413 et D-448).]
+  const freeModeOptionsCount = (distanceContext === undefined ? 0 : 1) + 1 + (durationRefused ? 0 : 1);
+  const freeModeGap = 4;
+  // Règle 2 : contrôle à 6 de chaque bord du cadre (liseré compris), options de même largeur espacées de 4.
+  const freeModeOptionWidth =
+    freeDrawerWidth > 0
+      ? Math.floor((freeDrawerWidth - 2 * FREE_MODE_INSET - freeModeGap * (freeModeOptionsCount - 1)) / freeModeOptionsCount)
+      : EXECUTION_OPTION_WIDTH;
   const phasesControl = (
     <SegmentedControl<PhaseChoice>
       variant="inline"
@@ -3964,7 +3971,9 @@ export function ExecutionParametersSheet({
         {
           value: "WITH",
           label: phaseCountLabel(draft.workPhases.length),
-          width: PHASE_OPTION_CLOSED_WIDTH,
+          // Hermann, 23/12/2026 (exercice libre) : « Mets le bouton "N phases" à la bonne largeur (cadre de Durée) » — largeur d'une
+          // option du Mode. [`PHASE_OPTION_CLOSED_WIDTH` dans le tiroir libre — remplacé.]
+          width: freeDrawer ? freeModeOptionWidth : PHASE_OPTION_CLOSED_WIDTH,
           // Contrôle de la recette n° 2 (cr2-phases-rouge) et contre-recette n° 3 (cr4-rouge, cr4-verifier) : seul le cadre du champ
           // « n phases » est rouge (durée manquante) ou orange (à vérifier), le rouge prime.
           invalid: isPhaseCountIncomplete,
@@ -4530,13 +4539,6 @@ export function ExecutionParametersSheet({
     return null;
   })();
   const freeStepperWidth = (frameWidth: number | undefined) => (frameWidth === undefined || frameWidth <= 0 ? undefined : frameWidth - 2 * FREE_INSET);
-  const freeModeOptionsCount = (distanceContext === undefined ? 0 : 1) + 1 + (durationRefused ? 0 : 1);
-  const freeModeGap = 4;
-  // Règle 2 : contrôle à 6 de chaque bord du cadre (liseré compris), options de même largeur espacées de 4.
-  const freeModeOptionWidth =
-    freeDrawerWidth > 0
-      ? Math.floor((freeDrawerWidth - 2 * FREE_MODE_INSET - freeModeGap * (freeModeOptionsCount - 1)) / freeModeOptionsCount)
-      : EXECUTION_OPTION_WIDTH;
   const freeModeControl = (
     <SegmentedControl<ExecutionMode>
       variant="inline"

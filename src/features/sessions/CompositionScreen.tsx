@@ -272,7 +272,7 @@ import {
 import { CompositionChronology } from "@/features/sessions/CompositionChronology";
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
 import { CircuitFormatTimeline, movementShade } from "@/features/sessions/FormatTimelineFrame";
-import { FormatCard, FormatCarrierSettingRow, formatCardChips, formatCardCompact, formatCardExecutionChip, formatCardSummary } from "@/features/sessions/FormatCard";
+import { FormatCard, FormatCarrierSettingRow, FormatChips, formatCardChips, formatCardCompact, formatCardExecutionChip, formatCardSummary } from "@/features/sessions/FormatCard";
 import { ExerciseSeriesStrip } from "@/features/sessions/ExerciseSeriesStrip";
 import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { FormatModelDraftProvider } from "@/features/sessions/FormatModelDraftContext";
@@ -284,6 +284,7 @@ import {
   formatCompositionSessionDuration,
   formatOccurrenceAccessibilityLabel,
   formatOccurrenceCardPrescription,
+  freeExerciseCardChips,
   formatOccurrencePrescription,
   isIncompleteSummary,
   isToVerifySummary,
@@ -8258,6 +8259,7 @@ function CompositionActivityRow({
   const summary = formatOccurrencePrescription(activity, circuitContext);
   // D-582 (Hermann, 29/11/2026) : ligne 2 de la carte — « N × prescription » (préfixe des séries variables seulement).
   const cardPrescription = formatOccurrenceCardPrescription(activity, circuitContext);
+  const freeChips = activity.type === "EXERCISE" && activity.structuralPosition !== "IN_TOUR" ? freeExerciseCardChips(activity) : null;
   // PRE-7 (D-448, point 7, recette JA2 nv-5) : synthèse « Paramètres à compléter. » (par exemple une
   // phase sans durée après un changement de rang) → carte sur `colors.dangerSurface`.
   // Décisions de Hermann du 07/11/2026 (EMOM), C12 : carte d'un Exercice EMOM dont le travail prévu atteint l'intervalle → rouge.
@@ -8638,6 +8640,9 @@ function CompositionActivityRow({
           sideChangeTestID={`composition-activity-side-mode-${activity.id}`}
           // D-643 corrigée (Hermann, 03/12/2026 ; Figma `13531:24258`) : durée estimée de l'exercice, à droite du nom (calcul existant).
           {...(activity.type === "EXERCISE" && !isIncomplete ? { duration: formatLayoutDuration([{ kind: "EXERCISE", exercise: activity }]) } : {})}
+          // Hermann, 23/12/2026 : « Mets les pastilles sous le nom de l'exercice » (Figma `15249:27521`) — pastilles de la carte de format
+          // (`FormatChips`) ; prescription en texte quand elle est à compléter ou à vérifier. [« N × prescription » en texte — remplacé.]
+          {...(freeChips !== null ? { summaryContent: <FormatChips chips={freeChips} executionChip={null} testID="composition-exercise" /> } : {})}
         />
 
       </AnimatedPressable>

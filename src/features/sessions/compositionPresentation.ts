@@ -758,3 +758,36 @@ export function collapsedCircuitTone(
   if (summaries.some(isToVerifySummary)) return "TO_VERIFY";
   return null;
 }
+
+/**
+ * Hermann, 23/12/2026 : « Mets les pastilles sous le nom de l'exercice, il y a l'illustration dans Figma et c'est spécifié » (Figma
+ * `15249:27521` : « 3 séries », « 40″ », « 18 kg » ; spec §2 « pastilles sous le nom ») — pastilles de la carte d'exercice libre : séries,
+ * objectif, charge (si présente). `null` : prescription conservée en texte (à compléter, à vérifier, format porteur).
+ */
+export function freeExerciseCardChips(
+  exercise: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify" | "seriesToVerify"> & { readonly format?: ElementFormat | null },
+): readonly string[] | null {
+  if (exercise.format != null) return null;
+  const prescription = formatOccurrencePrescription(exercise);
+  if (isIncompleteSummary(prescription) || isToVerifySummary(prescription)) return null;
+  const parameters = exercise.executionParameters;
+  const count = seriesCountOf(parameters);
+  const exerciseRow = strings.screens.composition.exerciseRow;
+  if (parameters.series.kind === "VARIABLE") return [strings.executionParameters.summary.variableSeries.replace("{n}", String(count))];
+  const chips = [formatCountWithUnit(count, exerciseRow.seriesSingular, exerciseRow.seriesPlural)];
+  const target = parameters.series.target;
+  if (target.kind === "NUMBER") {
+    chips.push(
+      parameters.mode === "DURATION"
+        ? formatCompactDuration(target.value)
+        : parameters.mode === "DISTANCE" && parameters.distance !== undefined
+          ? formatReadableDistance(target.value)
+          : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`,
+    );
+  } else if (allTargetsFailure(parameters)) {
+    chips.push(exerciseRow.toFailure.charAt(0).toUpperCase() + exerciseRow.toFailure.slice(1));
+  }
+  const load = parameters.series.loadKg ?? 0;
+  if (load > 0) chips.push(`${String(load).replace(".", ",")} kg`);
+  return chips;
+}
