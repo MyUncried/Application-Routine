@@ -12,17 +12,26 @@ import { strings } from "@/shared/i18n";
  */
 const MAX_AGE_MS = 5000;
 
-let pending: { readonly message: string; readonly at: number } | null = null;
+/** Message en attente ; `durationMs` absent : durée par défaut de `TransientNotification`. */
+export type PlanningNotice = { readonly message: string; readonly durationMs?: number };
 
-export function postPlanningNotice(message: string, now: number = Date.now()): void {
-  pending = { message, at: now };
+let pending: { readonly notice: PlanningNotice; readonly at: number } | null = null;
+
+/** Lot 2b (B14, Hermann, 12/12/2026 : « Snackbar 2 s ») : `durationMs` facultatif. */
+export function postPlanningNotice(message: string, now: number = Date.now(), durationMs?: number): void {
+  pending = { notice: durationMs === undefined ? { message } : { message, durationMs }, at: now };
+}
+
+/** Message en attente avec sa durée (lu une seule fois), ou `null`. */
+export function takePlanningNoticeEntry(now: number = Date.now()): PlanningNotice | null {
+  const current = pending;
+  pending = null;
+  return current !== null && now - current.at <= MAX_AGE_MS ? current.notice : null;
 }
 
 /** Message en attente (lu une seule fois), ou `null`. */
 export function takePlanningNotice(now: number = Date.now()): string | null {
-  const current = pending;
-  pending = null;
-  return current !== null && now - current.at <= MAX_AGE_MS ? current.message : null;
+  return takePlanningNoticeEntry(now)?.message ?? null;
 }
 
 /** D-566 « Supprimer » : « 1 créneau supprimé » / « N créneaux supprimés ». */

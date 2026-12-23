@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Image } from "expo-image";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -92,6 +92,8 @@ export type EndSessionInput = {
   readonly repetitions: Readonly<Record<string, number>>;
   /** Distances tapées (D-664), par série ; une case vidée ou mal saisie n'y figure pas (valeur d'origine gardée). */
   readonly distances: Readonly<Record<string, EditedDistance>>;
+  /** D-710 : « Passer au palier N » activé ; appliqué à l'enregistrement. */
+  readonly passLevel?: boolean;
 };
 
 export function EndSessionScreen({
@@ -109,7 +111,13 @@ export function EndSessionScreen({
   recipients = [],
   onSave,
   onDelete = async () => undefined,
+  levelPass = null,
 }: {
+  /**
+   * D-710 (Hermann, 18/12/2026) : routine en mode « Manuellement » avec un palier après le palier actif — dernière ligne de la carte,
+   * « Passer au palier N », interrupteur éteint par défaut, ce qui change en gris ; appliqué à l'enregistrement. `null` : pas de ligne.
+   */
+  readonly levelPass?: { readonly rank: number; readonly detail: string } | null;
   readonly state: EndState;
   readonly startedAt: Date;
   readonly now: Date;
@@ -139,6 +147,7 @@ export function EndSessionScreen({
   const [feeling, setFeeling] = useState<SessionFeeling | null>(null);
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
+  const [passLevel, setPassLevel] = useState(false);
   // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026). Recette du 01/12/2026
   // (constat h) : seulement les séries saisies à la main.
   const [repetitions, setRepetitions] = useState<Readonly<Record<string, string>>>(() =>
@@ -372,6 +381,7 @@ export function EndSessionScreen({
       photoUri: photo,
       repetitions: editedRepetitions(),
       distances: editedDistances(),
+      ...(levelPass !== null ? { passLevel } : {}),
     }).then(
       () => setSaving(false),
       () => {
@@ -559,6 +569,18 @@ export function EndSessionScreen({
                 {t.commentTooLong(comment.length)}
               </FadeText>
             ) : null}
+            {levelPass !== null ? (
+              <>
+                <View style={styles.separator} />
+                <View style={styles.passRow} testID="end-session-level-pass">
+                  <View style={styles.passTexts}>
+                    <Text style={styles.passTitle}>{t.passLevel(levelPass.rank)}</Text>
+                    {levelPass.detail === "" ? null : <Text style={styles.passDetail}>{levelPass.detail}</Text>}
+                  </View>
+                  <Switch value={passLevel} onValueChange={setPassLevel} accessibilityLabel={t.passLevel(levelPass.rank)} testID="end-session-level-pass-switch" />
+                </View>
+              </>
+            ) : null}
             {failed ? (
               <FadeText style={styles.note} accessibilityLiveRegion="assertive" testID="end-session-save-error">
                 {t.saveError}
@@ -650,5 +672,9 @@ const styles = StyleSheet.create({
   photoAction: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1.5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   photoActionText: { ...EXEC_FONT.bold, fontSize: 16, color: "#FFFFFF" },
   note: { ...EXEC_FONT.regular, fontSize: 14, color: "#FFFFFF", marginTop: 8 },
+  passRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  passTexts: { flex: 1, gap: 2 },
+  passTitle: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF" },
+  passDetail: { ...EXEC_FONT.regular, fontSize: 14, color: "rgba(255,255,255,0.8)" },
   button: { position: "absolute", left: 24, right: 24 },
 });

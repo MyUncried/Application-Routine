@@ -31,6 +31,10 @@ export function ordinalSuffixEn(rank: number): string {
 
 export const execution: Widen<typeof frExecution> = {
   start: "Start",
+  levelDroppedTitle: "Level incomplete",
+  levelDroppedMessage: "A level value no longer matches the session. It will be ignored for this session.",
+  levelDroppedLaunch: "Start without this setting",
+  levelDroppedCancel: "Cancel",
   back: "Back",
   close: "Close",
   soundOn: "Sounds on",
@@ -161,6 +165,7 @@ export const execution: Widen<typeof frExecution> = {
     feelings: { VERY_BAD: "Very bad", BAD: "Bad", NEUTRAL: "Neutral", GOOD: "Good", VERY_GOOD: "Very good" },
     painLabel: "Pain felt",
     commentsQuestion: "Any comments?",
+    passLevel: (rank: number) => `Move to level ${rank}`,
     commentPlaceholder: "Add a comment…",
     commentTooLong: (length: number) => `${length} / 200 characters: shorten the comment.`,
     photo: "Take a photo",

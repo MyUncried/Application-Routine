@@ -358,7 +358,11 @@ export function CatalogueScreen() {
       return;
     }
     if (activeSegment === "programs") {
-      openProgram({});
+      // D-704 (Hermann, 15/12/2026) : « Créer un programme » ouvre la page « Nouveau programme » (choix du format). [Écran du programme
+      // en création, directement — remplacé.]
+      if (isOpeningEditorRef.current) return;
+      isOpeningEditorRef.current = true;
+      router.push("/program-new");
       return;
     }
     if (isOpeningEditorRef.current) {
@@ -375,8 +379,10 @@ export function CatalogueScreen() {
     router.push("/formats-window");
   };
 
-  // PROG-CAT-01 (CE-PROG-02, D-548) : création, configuration et copie dans la modale `program-sheet`, au-dessus du catalogue.
-  const openProgram = (params: { readonly programId?: string; readonly duplicateOf?: string }) => {
+  // PROG-CAT-01 (CE-PROG-02, D-548) : création et configuration dans la modale `program-sheet`, au-dessus du catalogue. D-696
+  // (13/12/2026) : la copie a sa propre feuille, ouverte par le catalogue des programmes (`ProgramCopySheet`). [Copie dans la modale
+  // `program-sheet` (`duplicateOf`) — remplacé.]
+  const openProgram = (params: { readonly programId?: string }) => {
     if (isOpeningEditorRef.current) return;
     isOpeningEditorRef.current = true;
     router.push({ pathname: "/program-sheet", params });
@@ -572,7 +578,6 @@ export function CatalogueScreen() {
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
             onOpen={(programId) => openProgram({ programId })}
-            onDuplicate={(programId) => openProgram({ duplicateOf: programId })}
             onChanged={reloadPrograms}
             onRetry={reloadPrograms}
           />

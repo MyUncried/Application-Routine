@@ -3,28 +3,41 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { firstRealizedDates, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { IsOccurrenceStarted } from "@/domain/planning/occurrences";
 import { formatLocalDate, type Routine } from "@/domain/planning/Routine";
+import type { Program } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
-import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
-import { zonesLine } from "@/features/planning/agendaFormat";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import {
-  creationDateParts,
+  groupJournalByProgram,
   journalCounts,
-  journalSlotsLine,
+  journalDateColumn,
+  journalExerciseNames,
+  journalGroupColor,
+  journalGroupDeepColor,
+  journalRepetitionLabel,
   isJournalRoutineVisible,
+  isSameJournalName,
   matchesJournalQuery,
+  routineProgress,
   routineTitle,
   sortJournal,
 } from "@/features/planning/journal";
-import { JOURNAL_ROW_HEIGHT, JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
+import { JOURNAL_ROW_HEIGHT, JournalRoutineCard, JournalRoutineExpansion } from "@/features/planning/JournalRoutineCard";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
+import { AccentBar, GradientFill, SILVER_BAND_STOPS } from "@/features/planning/silverGlass";
+import { PainTrackingSymbol } from "@/features/programs/PainTrackingSymbol";
+import { formatPeriod } from "@/features/programs/programPresentation";
+import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
-import { takePlanningNotice } from "@/features/planning/planningNotice";
+import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
+import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
@@ -37,7 +50,7 @@ import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeText } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -47,13 +60,24 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  *
  * - Zone de contexte (bande 402 × 115 inchangée, composant partagé des Catalogues `CatalogueContextZone`) : ligne 1
  *   « Planifiées N · Terminées N » (recette du 19/11 au soir ; [« Actives » — remplacé]) ; ligne 2 Rechercher, Filtre, Tri, Planifier. Aucune navigation par date.
- * - Liste : cartes espacées de 8, sans séparateur, sans date de regroupement, sans bouton d'action ni glissement.
- * - Tri par défaut : création / modification, la plus récente en haut. Le contrôle Tri reste celui des Catalogues
- *   (présent, inactif) : aucun autre ordre n'est défini.
+ * - Liste : cartes espacées de 4 (D-695, 14/12/2026), sans séparateur, sans date de regroupement. [Cartes espacées de 8 —
+ *   remplacé.]
+ * - Tri par défaut : D-695 (Hermann, 13/12/2026) — date de début, la plus récente en haut (`sortJournal`). [Création /
+ *   modification, la plus récente en haut — remplacé.] Le contrôle Tri reste celui des Catalogues (présent, inactif) : aucun
+ *   autre ordre n'est défini.
+ * - Groupes : D-695 (Hermann, 14/12/2026) — routines groupées par programme (`groupJournalByProgram`) ; en-tête : pastille de la
+ *   couleur 1 du thème et nom du programme (15 Semi Bold) à gauche, dates du programme (12 gris) au bord droit ; « Sans
+ *   programme » en dernier, sans pastille ni dates ; programmes par date de début, la plus récente en premier ; groupe vide non
+ *   affiché ; routines triées par date de début dans chaque groupe ; 4 entre les cartes. En-têtes dans la liste (Figma : non
+ *   collants). Recherche, filtres et compteurs inchangés : les groupes sont construits sur les routines retenues.
+ * - Carte : D-695 — dates de début et de fin, jauge d'avancement, exercices, fréquence (`JournalRoutineCard`). [13/12/2026 :
+ *   pastille du programme sur la carte, barre d'avancement sur la largeur — remplacé.]
  * - Filtres : feuille des filtres du Catalogue des séances, réutilisée telle quelle ; une routine est retenue quand
  *   l'une de ses séances l'est. [À CLARIFIER (D-535) : écran de filtre du Journal non dessiné ; « spécialité » et
  *   « programme » absents du modèle.]
  * - Toucher la carte la déploie (filet, puis composition des séances, comme l'Agenda) ; le crayon ouvre la routine.
+ *   Recette du 14/12/2026 (Hermann, Routines) : déploiement et repli en tiroir, zone dépliée aux repères et au fond de la carte,
+ *   nom de séance identique à celui de la carte non rappelé.
  */
 export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: CalendarView) => void }) {
   const t = strings.planning.journal;
@@ -63,8 +87,36 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
   const [routines, setRoutines] = useState<readonly Routine[] | null>(null);
   const [activeRoutines, setActiveRoutines] = useState<ReadonlyMap<string, boolean>>(new Map());
-  // Recette du 22/11/2026 (constat c) : créneaux déjà exécutés, exclus des créneaux à venir de la ligne 3.
+  // Recette du 22/11/2026 (constat c) : créneaux déjà exécutés. D-695 : Exécutions liées, pour la barre d'avancement (créneaux
+  // complétés). [Ligne 3 « N créneaux à venir » — retirée par D-695.]
   const [isStarted, setIsStarted] = useState<IsOccurrenceStarted | undefined>(undefined);
+  const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>([]);
+  // D-695 (14/12/2026, D-694) : programmes, pour les en-têtes de groupe (nom, dates, couleur 1 du thème). Sans service (tests
+  // isolés) : aucun — toutes les routines dans « Sans programme ». [13/12/2026 : pastille de la ligne 2 de la carte — remplacé.]
+  const programService = useOptionalProgramService();
+  // Lot 5, étape 5D (plan détaillé § 4) : palier actif des routines qui en ont, et passage manuel « Passer au palier suivant »
+  // (consolidé, point d'écriture). Lecture seule sinon.
+  const [levelSummaries, setLevelSummaries] = useState<ReadonlyMap<string, RoutineLevelSummary>>(new Map());
+  useEffect(() => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null || routines === null) return undefined;
+    let live = true;
+    const today = programService.today();
+    const attached = routines.filter((routine) => routine.programId != null);
+    Promise.all(attached.map(async (routine) => [routine.id, await service.summary(routine.id, today)] as const)).then(
+      (entries) => {
+        if (!live) return;
+        setLevelSummaries(new Map(entries.filter((entry): entry is readonly [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, routines]);
+  // D-710 (Hermann, 18/12/2026) : « Palier X sur Y » et « Passer au palier suivant » retirés de la carte dépliée ; le passage manuel se
+  // fait depuis la synthèse de séance. [Ligne et action dans la carte dépliée (lot 5) — remplacées.]
+  const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(new Map());
   const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -81,6 +133,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const [deleteCandidate, setDeleteCandidate] = useState<{ readonly routine: Routine; readonly plan: RoutineDeletionPlan } | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeDuration, setNoticeDuration] = useState<number | undefined>(undefined);
   const requestId = useRef(0);
   // Recette du 20/11/2026 (constat A — Hermann : « Quand on fait glisser gauche dans le journal ou l'agenda, la liste doit
   // rester figée. ») : verrou partagé des cartes à actions glissées (`SwipeScrollLockContext`), comme les Catalogues.
@@ -100,13 +153,20 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
     // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
     traceLatency("Routines : lecture");
+    programService?.listPrograms().then(
+      (list) => {
+        if (id === requestId.current) setPrograms(new Map(list.map((program) => [program.id, program])));
+      },
+      (error: unknown) => console.error("Les programmes n'ont pas pu être chargés.", error),
+    );
     planning.journalData().then(
-      ({ routines: list, activity, isStarted: started }) => {
+      ({ routines: list, activity, isStarted: started, executions: linked }) => {
         traceLatency(`Routines : ${list.length} routines lues`);
         if (id !== requestId.current) return;
         setRoutines(list);
         setActiveRoutines(activity);
         setIsStarted(() => started);
+        setExecutions(linked);
         setLoadFailed(false);
       },
       (error: unknown) => {
@@ -115,15 +175,18 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         setLoadFailed(true);
       },
     );
-  }, [planning]);
+  }, [planning, programService]);
 
   useFocusEffect(
     useCallback(() => {
       reloadCatalogue();
       load();
       // Recette du 23/11/2026 (d3) : message laissé par la feuille « Planifier » qui vient de se fermer.
-      const pendingNotice = takePlanningNotice();
-      if (pendingNotice !== null) setNotice(pendingNotice);
+      const pendingNotice = takePlanningNoticeEntry();
+      if (pendingNotice !== null) {
+        setNoticeDuration(pendingNotice.durationMs);
+        setNotice(pendingNotice.message);
+      }
       return () => {
         cancelPending();
         setRevealed(null);
@@ -139,8 +202,6 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     if (catalogue.status === "ready") for (const projection of catalogue.sessions) map.set(projection.id, projection);
     return map;
   }, [catalogue]);
-  const bodyZones = useBodyZonesReferential();
-  const zoneName = useMemo(() => new Map(bodyZones.map((zone) => [zone.id, zone.name])), [bodyZones]);
 
   const today = formatLocalDate(new Date());
   const all = useMemo(() => sortJournal(routines ?? []), [routines]);
@@ -156,6 +217,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     const effective = { ...filters, statuses };
     return matchesJournalQuery(routine, sessions, query) && isJournalRoutineVisible(isActive(routine), sessions, effective);
   });
+  // D-695 (Hermann, 14/12/2026) : groupes par programme, sur les routines retenues (un groupe vide n'est pas affiché).
+  const rows = groupJournalByProgram(visible, programs).flatMap((group) => [
+    { kind: "header" as const, group },
+    ...group.routines.map((routine) => ({ kind: "routine" as const, routine, program: group.program })),
+  ]);
 
   const tSessions = strings.screens.sessions;
   const filterSummary =
@@ -178,6 +244,16 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
   const openRoutine = (routineId: string) => {
     setRevealed(null);
+    // Recette du 14/12/2026, 15 h 40 (page blanche, KO `d697-format`) : routine et programme déjà lus, déposés pour « Planifier ».
+    const routine = routines?.find((item) => item.id === routineId);
+    if (routine !== undefined) {
+      primeRoutineOpening({
+        routine,
+        program: routine.programId === undefined || routine.programId === null ? null : programs.get(routine.programId),
+        // D-706 : début verrouillé dès la première séance réalisée, connu dès la première image.
+        startedOn: firstRealizedDates(executions).get(routine.id) ?? null,
+      });
+    }
     router.push({ pathname: "/planning", params: { routineId } });
   };
 
@@ -301,9 +377,42 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
             {t.noResult}
           </FadeText>
         ) : null}
-        {visible.map((routine) => {
+        {rows.map((row, index) => {
+          if (row.kind === "header") {
+            const { key, program } = row.group;
+            // D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1 et 2 ; Figma « Calendrier — Journal — MVP ») :
+            // bande pleine largeur d'écran, angles droits, 42, sans liseré — couleur 1 du thème du programme en aplat (`journalGroupColor`),
+            // argent en dégradé vertical pour « Sans programme » ; barres de 6 aux bords de l'écran, teinte foncée du programme
+            // (`journalGroupDeepColor`), argent foncé sans programme ; nom en petites capitales imitées, dates à droite ; 28 au-dessus
+            // (12 pour la première bande), 12 au-dessous. Dans la liste (non collant). [D-695 : en-tête de 32 sur le fond de l'écran,
+            // pastille de la couleur 1 devant le nom en 15, 4 au-dessous — remplacé.]
+            return (
+              <View key={`group-${key}`} style={[styles.groupBlock, index === 0 ? styles.groupBlockFirst : null]} testID={`journal-group-${key}-block`}>
+              <View
+                style={[styles.groupHeader, program === null ? null : { backgroundColor: journalGroupColor(program) }]}
+                testID={`journal-group-${key}`}
+              >
+                {program === null ? <GradientFill stops={SILVER_BAND_STOPS} direction="vertical" testID={`journal-group-${key}-silver`} /> : null}
+                <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={styles.groupBar} testID={`journal-group-${key}-bar-left`} />
+                <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={[styles.groupBar, styles.groupBarRight]} testID={`journal-group-${key}-bar-right`} />
+                <View style={styles.groupProgram} testID={`journal-group-${key}-program`}>
+                  <SmallCapsTitle text={program === null ? strings.planning.plan.noProgram : program.name} testID={`journal-group-${key}-name`} />
+                  {/* Hermann, 20/12/2026 : symbole du suivi de la douleur après le nom, une fois par programme (Figma « Calendrier — Journal — MVP », 20, à 8). */}
+                  {program?.painTracking ? <PainTrackingSymbol size={20} announced testID={`journal-group-${key}-pain`} /> : null}
+                </View>
+                {program === null ? null : (
+                  <Text style={styles.groupDates} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-dates`}>
+                    {formatPeriod(program)}
+                  </Text>
+                )}
+              </View>
+              </View>
+            );
+          }
+          const routine = row.routine;
           const sessions = sessionsOf(routine);
-          const created = creationDateParts(routine.createdAt);
+          // D-695 : date de début et « au » + date de fin. [Date de création et année — remplacé.]
+          const dates = journalDateColumn(routine, today);
           const isExpanded = expanded.has(routine.id);
           const name = titleOf(routine, sessions);
           // Recette du 19/11/2026 au soir (constat C) : glisser vers la gauche découvre Dupliquer et Supprimer, comme l'Agenda.
@@ -352,21 +461,41 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 testID={`journal-item-${routine.id}-swipe`}
               >
                 <JournalRoutineCard
-                  date={created?.day ?? ""}
-                  year={created?.year ?? ""}
+                  date={dates.start}
+                  endPrefix={dates.endPrefix}
+                  end={dates.end}
                   name={name}
                   parcours={routine.entries.length > 1}
-                  detail={zonesLine(sessions.flatMap((session) => session.bodyZoneIds.map((id) => zoneName.get(id)).filter((value): value is string => value !== undefined)))}
-                  slots={journalSlotsLine(routine, today, new Date(), isStarted)}
+                  // D-695 : exercices, fréquence et avancement. [Zones corporelles et « N créneaux, du … au … » — retirés de la
+                  // carte. 13/12/2026 : pastille du programme — remplacée par l'en-tête de groupe.]
+                  repetition={journalRepetitionLabel(routine)}
+                  exercises={journalExerciseNames(sessions)}
+                  progress={routineProgress(routine, executions, isStarted).ratio}
+                  // Autres remarques du 17/12/2026, b : « 1er palier sur N » à droite de la ligne 3 ; sans palier, rien.
+                  level={(() => {
+                    const levels = levelSummaries.get(routine.id);
+                    return levels === undefined || levels.activeRank === null || levels.count === 0 ? null : { rank: levels.activeRank, count: levels.count };
+                  })()}
                   planned={isActive(routine)}
+                  // D-638 : verre argenté, traits à la teinte foncée du programme (argent foncé sans programme).
+                  glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
                   expanded={isExpanded}
                   onOpen={() => openRoutine(routine.id)}
                   onToggleExpanded={() => toggle(routine.id)}
                   testID={`journal-card-${routine.id}`}
                 />
               </SwipeActionsRow>
-              {isExpanded ? (
-                // Déployé (DSF Journal § 4) : récapitulation des jours planifiés (recette du 19/11/2026 au soir, constat A),
+              {/* Recette du 14/12/2026 (Hermann, Routines : « lorsque je replie une carte, le contenu de la routine disparaît après que
+                  la routine de dessous ne soit remontée à sa place, il y a un chevauchement » ; « l'apparition et la disparition des
+                  éléments de la routine doivent se faire en tiroir ») : zone dépliée dans un tiroir (`DrawerReveal`, mouvement des
+                  tiroirs de la composition et des programmes) — à l'ouverture la zone s'étend de haut en bas et son contenu sort de
+                  sous la carte ; à la fermeture elle se raccourcit de bas en haut, le contenu disparaît sous la carte pendant que les
+                  cartes du dessous remontent avec son bord bas, sans chevauchement. « Réduire les animations » : immédiat. En cours
+                  de fermeture : retirée de l'accessibilité (le tiroir garde son dernier contenu pendant le mouvement : masquage porté
+                  par l'enveloppe). [Zone en fondu (`FadeView`), montée et démontée d'un coup — remplacé.] */}
+              <View accessibilityElementsHidden={!isExpanded} importantForAccessibility={isExpanded ? "auto" : "no-hide-descendants"} testID={`journal-item-${routine.id}-drawer-host`}>
+              <DrawerReveal open={isExpanded} testID={`journal-item-${routine.id}-drawer`}>
+                {/* Déployé (DSF Journal § 4) : récapitulation des jours planifiés (recette du 19/11/2026 au soir, constat A),
                 // puis composition. Recette du 20/11/2026 (r20-j-deploye — Hermann) : « conserver chaque lundi... retirer le
                 // symbole, retirer la phrase sur le nombre de créneaux » ; « Retirer la première ligne de séparation » ;
                 // « réduire un peu l'espace vertical entre le nom de la séance et la dernière ligne de la séance précédente
@@ -380,23 +509,50 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 // Recette du 21/11/2026 (a31-journal — Hermann : « supprimer la première ligne avec les jours de la semaine
                 // affichés (informations visible en regardant la planification) ») : plus de récurrence en tête. [« Chaque
                 // lundi… » en tête du déployé (r20-j-deploye) — remplacé.]
-                <FadeView style={styles.expanded} testID={`journal-item-${routine.id}-expanded`}>
+                // Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent
+                // apparaître aussi pour couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi
+                // être coloré de la couleur de la carte ») : `JournalRoutineExpansion`, collée à la carte. */}
+                {/* Recette du 14/12/2026 (Hermann, Routines : « en mode déployé réduis aussi la hauteur du cadre de manière à ce que la
+                    marge en bas soit égale à celle d'en haut ») : la composition (`SessionCompositionTree`) porte 4 au-dessus et 8
+                    au-dessous de ses lignes ; marge du bas de la zone ramenée à celle du haut — 8 sous la dernière ligne quand le nom
+                    de la séance ouvre la zone (8 au-dessus), 12 quand la composition l'ouvre (8 + 4). [8 + 8 = 16 en bas — remplacé.] */}
+                <JournalRoutineExpansion
+                  planned={isActive(routine)}
+                  glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
+                  // Recette du 14/12/2026, 15 h 40 (« déployées aussi ») : marges du haut et du bas réduites de 2, toujours égales —
+                  // 6 et 6 quand le nom ouvre la zone, 10 et 10 quand la composition l'ouvre. [8 et 8, 12 et 12 — remplacé.]
+                  topPadding={spacing[8] - 2}
+                  bottomPadding={(sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]) - 2}
+                  testID={`journal-item-${routine.id}-expanded`}
+                >
                   <View style={styles.expandedSessions}>
                     {sessions.map((session, rank) => (
                       <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
-                        <Text style={styles.expandedSession} testID={`journal-item-${routine.id}-session-${rank}-name`}>
-                          {session.name}
-                        </Text>
+                        {/* Recette du 14/12/2026 (Hermann, 14 h, constat d : « cas d'un parcours, la barre de séparation doit être au
+                            dessus du nom de la séance, pas en dessous ») : filet entre deux séances, au-dessus du nom. [Filet en tête de la
+                            composition (`SessionCompositionTree`, `divider`), sous le nom — remplacé.] */}
+                        {rank > 0 ? <View style={styles.sessionDivider} testID={`journal-item-${routine.id}-session-${rank}-divider`} /> : null}
+                        {/* Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est
+                            identique à celui affiché sur la carte ») : nom de la séance omis quand il est celui de la carte (routine
+                            d'une séance au nom de la routine) ; conservé quand il diffère (séances d'un parcours, nom personnalisé).
+                            [r21-j-deploye : « mettre le nom de la / des séance/s dans tous les cas dans la zone déployée » —
+                            remplacé pour le nom identique à celui de la carte.] */}
+                        {isSameJournalName(session.name, name) ? null : (
+                          <Text style={styles.expandedSession} testID={`journal-item-${routine.id}-session-${rank}-name`}>
+                            {session.name}
+                          </Text>
+                        )}
                         <SessionCompositionTree
                           tree={session.tree}
-                          divider={rank > 0}
+                          divider={false}
                           testID={`journal-item-${routine.id}-composition-${rank}`}
                         />
                       </View>
                     ))}
                   </View>
-                </FadeView>
-              ) : null}
+                </JournalRoutineExpansion>
+              </DrawerReveal>
+              </View>
             </View>
           );
         })}
@@ -405,7 +561,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
       {/* Recette du 23/11/2026 (d3) : nombre de créneaux supprimés par D-566 « Supprimer », message déposé par « Planifier ». */}
       <View pointerEvents="box-none" style={[styles.noticeAnchor, { bottom: navigationBarTotalHeight() + insets.bottom + spacing[16] }]}>
-        <TransientNotification message={notice} onDismiss={() => setNotice(null)} testID="journal-notice" />
+        <TransientNotification message={notice} onDismiss={() => {
+          setNotice(null);
+          setNoticeDuration(undefined);
+        }} testID="journal-notice" {...(noticeDuration !== undefined ? { durationMs: noticeDuration } : {})} />
       </View>
 
       {deleteCandidate !== null ? (
@@ -449,18 +608,88 @@ export function deletionMessage(plan: RoutineDeletionPlan): string {
   return plan.count === 1 ? tDelete.messageOne : fillTemplate(tDelete.messageMany, { count: String(plan.count) });
 }
 
+/** D-638 (DSF Routines — couleurs des programmes § 1) : bande de 42 ; 28 au-dessus (12 pour la première), 12 au-dessous. */
+const GROUP_BAND_HEIGHT = 42;
+// Recette du 14/12/2026 (Hermann : « Réduit de 8 px l'espace entre le programme et la carte du dessus ») : 20. [28 (D-638) — remplacé.]
+const GROUP_GAP_ABOVE = 20;
+const GROUP_GAP_ABOVE_FIRST = 12;
+const GROUP_GAP_BELOW = 12;
+
+/**
+ * D-638 (Hermann, 14/12/2026) : nom du programme en petites capitales imitées (Inter n'a pas la fonction) — tout en majuscules,
+ * première lettre de chaque mot en 15, les autres en 12, Semi Bold, espacement des lettres +6 %.
+ */
+export function smallCapsParts(text: string): readonly { readonly text: string; readonly initial: boolean }[] {
+  const parts: { text: string; initial: boolean }[] = [];
+  for (const token of text.toLocaleUpperCase("fr-FR").split(/(\s+)/)) {
+    if (token === "") continue;
+    if (/^\s+$/.test(token)) {
+      parts.push({ text: token, initial: false });
+      continue;
+    }
+    const [first, ...rest] = Array.from(token);
+    parts.push({ text: first!, initial: true });
+    if (rest.length > 0) parts.push({ text: rest.join(""), initial: false });
+  }
+  return parts;
+}
+
+function SmallCapsTitle({ text, testID }: { readonly text: string; readonly testID: string }) {
+  return (
+    <Text style={styles.groupName} numberOfLines={1} maxFontSizeMultiplier={1.6} accessibilityLabel={text} testID={testID}>
+      {smallCapsParts(text).map((part, index) => (
+        <Text key={index} style={part.initial ? styles.groupInitial : null} testID={part.initial ? `${testID}-initial` : undefined}>
+          {part.text}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
 /** Actions glissées de la taille de l'Agenda (DSF Agenda § 6 : 90 de large), de la hauteur de la carte. */
 const JOURNAL_ACTION_WIDTH = 90;
 
 const styles = StyleSheet.create({
   // Figma : « Planifiées » (« Actives » sur la maquette) et « Terminées » en gris #595E66, nombres en #333 (14).
   list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
-  listContent: { paddingTop: spacing[8] + CONTEXT_BAND_FADE_HEIGHT },
-  // DSF Journal § 1 : cartes espacées de 8, sans séparateur.
-  item: { paddingBottom: spacing[8] },
-  expanded: { marginHorizontal: layout.screenGutter, marginTop: spacing[8], gap: spacing[8] },
+  // D-638 : 12 au-dessus de la première bande, portés par la bande (`groupBlockFirst`). [8 en haut de la liste — remplacé.]
+  listContent: { paddingTop: CONTEXT_BAND_FADE_HEIGHT },
+  // D-695 (Hermann, 14/12/2026) : « Espace de 4 pt entre les cartes ». [DSF Journal § 1 : cartes espacées de 8 — remplacé.]
+  // D-638 (DSF Routines — couleurs des programmes § 1) : éléments empilés sans écart ; carte de 90 — 3 de marge interne en haut et
+  // en bas autour du cadre de 84, soit 6 visibles entre deux cadres. [Recette du 14/12/2026 : cadre de 80, 2 au-dessus et 6
+  // au-dessous — remplacé.]
+  // Recette du 14/12/2026 (Hermann : « Réduit de 2px en haut et en bas la marge des cartes ») : 1 en haut et en bas, soit 2 visibles
+  // entre deux cadres (carte de 86). [3 et 3 (D-638, carte de 90) — remplacé.]
+  // Recette du 14/12/2026, 15 h 40 (« Réduire de 2 la marge en haut et en bas des cartes […], ne pas changer leur position ») :
+  // carte de 80 (`JOURNAL_ROW_HEIGHT`), 3 en haut et en bas — pas de la liste inchangé (86), 6 visibles entre deux cadres.
+  // [1 et 1 autour de la carte de 84 — remplacé.]
+  item: { paddingTop: 3, paddingBottom: 3 },
+  // D-638 (DSF Routines — couleurs des programmes § 1 et 2) : élément d'en-tête de 82 (28 + bande 42 + 12), 66 pour le premier (12 +
+  // 42 + 12). Bande : pleine largeur, angles droits, sans liseré, texte centré verticalement ; nom à la marge de contenu (16), dates
+  // à 10 de la marge droite. [D-695 : en-tête de 32, texte à 10 du haut, pastille de 10, 4 au-dessous — remplacé.]
+  groupBlock: { paddingTop: GROUP_GAP_ABOVE, paddingBottom: GROUP_GAP_BELOW },
+  groupBlockFirst: { paddingTop: GROUP_GAP_ABOVE_FIRST },
+  groupHeader: {
+    height: GROUP_BAND_HEIGHT,
+    paddingLeft: layout.screenGutter,
+    paddingRight: layout.screenGutter + 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing[8],
+  },
+  groupBar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 6 },
+  groupBarRight: { left: undefined, right: 0 },
+  groupProgram: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: spacing[8] },
+  // Petites capitales imitées : Inter Semi Bold #141414 ; majuscules réduites en 12, initiales en 15 (`groupInitial`), +6 %.
+  groupName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, letterSpacing: 12 * 0.06, color: colors.textPrimary, flexShrink: 1 },
+  groupInitial: { fontSize: 15, letterSpacing: 15 * 0.06 },
+  groupDates: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary, flexShrink: 0 },
+  // [Zone dépliée aux marges de l'écran, 8 sous la carte (`expanded`) — remplacé le 14/12/2026 par `JournalRoutineExpansion`.]
   // Séances d'un parcours rapprochées (r20-j-deploye, 20/11/2026).
   expandedSessions: { gap: spacing[4] },
+  // Même filet que celui de la composition (`SessionCompositionTree`) : 1, retrait de 8, couleur des séparateurs ; 4 au-dessus du nom.
+  sessionDivider: { height: 1, marginHorizontal: spacing[8], marginBottom: spacing[4], backgroundColor: colors.divider },
   expandedSession: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, color: colors.textPrimary },
   message: { ...type.body, color: colors.textSecondary, textAlign: "center", paddingVertical: spacing[24] },
   error: { ...type.supporting, color: colors.danger, marginTop: spacing[8], paddingHorizontal: layout.screenGutter },

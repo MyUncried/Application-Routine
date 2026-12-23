@@ -1,4 +1,5 @@
 import type { BusinessStatus } from "@/domain/execution/results";
+import { formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
 
 /**
  * Lien entre une occurrence de routine et les Exécutions de ses séances (recette du 19/11/2026 au soir — Hermann, réponse
@@ -104,4 +105,25 @@ export function groupOccurrenceExecutions(executions: readonly OccurrenceExecuti
     map.set(key, list);
   }
   return map;
+}
+
+/**
+ * D-706 (Hermann, 17/12/2026 : « on ne peut pas déplacer le début d'une routine qui a déjà commencé ») : date de la première séance
+ * réalisée (complétée, comme le compte « réalisées » de D-672) de chaque routine — jour local de son départ, celui où la frise et
+ * l'Agenda la montrent (D-553). Une routine absente de la carte n'a pas commencé.
+ */
+export function firstRealizedDates(
+  executions: readonly { readonly routineId: string | null; readonly startedAt: string; readonly businessStatus: BusinessStatus | null }[],
+): ReadonlyMap<string, LocalDate> {
+  const dates = new Map<string, LocalDate>();
+  for (const execution of executions) {
+    // Correction D-706 (Hermann, 17/12/2026 : « une "séance réalisée" est toute séance exécutée et enregistrée, complète, partielle ou
+    // interrompue. Sa date est celle où elle a été lancée ») : seule une Exécution en cours (sans statut) ne compte pas. [Complétée
+    // seulement — remplacé.] Une Exécution supprimée depuis la synthèse n'est plus liée à l'occurrence : elle ne compte plus.
+    if (execution.routineId === null || execution.businessStatus === null) continue;
+    const day = formatLocalDate(new Date(execution.startedAt));
+    const current = dates.get(execution.routineId);
+    if (current === undefined || day < current) dates.set(execution.routineId, day);
+  }
+  return dates;
 }

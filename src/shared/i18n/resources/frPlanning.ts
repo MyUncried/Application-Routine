@@ -44,6 +44,8 @@ export const planning = {
   },
   weekUnit: { singular: "semaine", plural: "semaines" },
   dayUnit: { singular: "jour", plural: "jours" },
+  // Recette du 14/12/2026, 15 h 45 : unité Mois du « pendant ».
+  monthUnit: { singular: "mois", plural: "mois" },
   /** RM-259 (18/11/2026) : synthèse de la zone de contexte, sans majuscule initiale ni point final. */
   synthesis: {
     single: "le {date}, à {time}",
@@ -53,6 +55,9 @@ export const planning = {
     everyDays: "tous les {count} jours",
     daysPerWeekOne: "{count} jour par semaine",
     daysPerWeek: "{count} jours par semaine",
+    // D-711 (Figma « P-Planifier une séance — Format en lignes, Semaines allégées ») : « ; semaines allégées : séries −50 % ».
+    deloadSeries: " ; semaines allégées : séries −{n} %",
+    deloadPause: " ; semaines allégées : en pause",
   },
   summary: {
     single: "Planifiée le {date} à {time}, sans répétition.",
@@ -68,13 +73,18 @@ export const planning = {
     // onglet « Vue d’ensemble », indisponible — retiré.]
     // D-554 (21/11/2026) : troisième onglet « Plan ».
     // Hermann, 02/12/2026 : « Écrans du calendrier : Modifie le Titre "Journal" par "Routines" ». [« Journal » — remplacé.]
-    views: { day: "Routines", week: "Agenda", plan: "Plan" },
+    // D-714 (23/12/2026) : onglet « Historique ».
+    views: { day: "Routines", history: "Historique", week: "Agenda", plan: "Plan" },
     today: "Aujourd’hui",
     // [plan : « Planifier » (bouton de la zone de contexte du Journal, de l'Agenda et du Plan) — retiré le 24/11/2026, UI-FAB-01.]
     previousWeek: "Semaine précédente",
     nextWeek: "Semaine suivante",
     planned: { one: "{count} prévue", other: "{count} prévues" },
     emptyWeek: "Aucune séance planifiée cette semaine.",
+    // D-714 (23/12/2026) : Historique — liste vide de la semaine ; mentions des séances faites en avance (« 29 déc. »).
+    emptyHistoryWeek: "Aucune séance réalisée cette semaine.",
+    doneOn: "faite le {date}",
+    plannedOn: "prévue le {date}",
     loadError: "Le calendrier n’a pas pu être chargé.",
     actionError: "L’action n’a pas pu être effectuée.",
     duplicate: "Dupliquer",
@@ -166,6 +176,24 @@ export const planning = {
     upcomingMany: "{count} occurrences à venir",
     period: "du {start} au {end}",
     single: "le {date}",
+    // D-695 (Hermann, 13/12/2026) : colonne gauche de la carte — « au » + la date de fin ; « sans fin » sans date de fin.
+    // D-695 (Hermann, 14/12/2026) : « « au » en 10 suivi de la date de fin en 12 Regular gris » — deux textes distincts.
+    // [« au {date} » en un seul texte (`endOn`) — remplacé.]
+    endPrefix: "au",
+    endless: "sans fin",
+    // D-695 (Hermann, 14/12/2026) : ligne 3, « la fréquence en toutes lettres (« Tous les jours », « Tous les 2 jours », « 3 fois
+    // par semaine », « Toutes les 2 semaines », « 1 fois par mois ») ». [« Tous les N j », « N×/sem. », « k×/N sem. », à droite
+    // de la ligne 2 — remplacé.] « k fois toutes les N semaines » (plusieurs jours, une semaine sur N) : interprétation
+    // technique, à confirmer.
+    repeatDaily: "Tous les jours",
+    repeatEveryDays: "Tous les {count} jours",
+    repeatOncePerWeek: "1 fois par semaine",
+    repeatPerWeek: "{count} fois par semaine",
+    repeatEveryWeeks: "Toutes les {weeks} semaines",
+    repeatPerWeeks: "{count} fois toutes les {weeks} semaines",
+    // D-695 : « tronquée par « + » » — marque des exercices qui ne tiennent pas sur la ligne 3.
+    exercisesSeparator: " · ",
+    exercisesOverflow: "+",
   },
   deleteSingle: {
     title: "Supprimer la planification ?",
@@ -252,16 +280,35 @@ export const planning = {
     change: "Changer",
     // D-521 (18/11/2026) : carte « Programme et Début le ». [Recette du 17/11/2026 : « Planifié » — remplacé.]
     start: "Début",
+    // D-698 (Hermann, 14/12/2026) : début et fin d'une routine rattachée « À une date » ou « À une échéance » du programme.
+    boundDate: "À une date",
+    boundMilestone: "À une échéance",
+    milestone: "Échéance",
+    milestoneWheel: "Échéance du programme",
+    milestoneProgramStart: "Début du programme",
+    // D-706 (Hermann, 17/12/2026) : début verrouillé dès la première séance réalisée.
+    startedOn: "La routine a commencé le {date}.",
+    // D-711 (20/12/2026) : routine d'un programme « Cycles avec allègement ».
+    deloadRow: "Semaines allégées",
+    deloadChoices: { 30: "Séries −30 %", 40: "Séries −40 %", 50: "Séries −50 %", 60: "Séries −60 %", PAUSE: "Pause" },
+    cycleNotice: "Dans un programme en cycles, la routine suit tous les cycles.",
+    milestoneProgramEnd: "Fin du programme",
+    // Recette du 15/12/2026 (Hermann) : fin à une échéance devenue incompatible avec le début.
+    toRedefine: "À redéfinir",
+    milestonePhaseStart: "Début de {name}",
+    milestonePhaseEnd: "Fin de {name}",
     program: "Programme",
     programNone: "Aucun",
     // Recette du 23/11/2026 (h, g2 — Hermann : « je dois pouvoir attacher / détacher un programme ») : ligne Programme, en
     // modification d'une routine — ouvre la modale « Rattacher un programme » (D-545). [Menu natif — remplacé.]
     programMenuAccessibility: "Programme : {value}. Toucher pour choisir un programme.",
+    // Recette du 14/12/2026 (Hermann, KO « Format ») : tiroir de la ligne Programme, une ligne par programme.
+    programDrawer: "Liste des programmes",
     nameAccessibility: "Nom de la planification",
     namePlaceholder: "Nom de la planification",
     nameRequired: "Nom obligatoire",
-    // D-563 nom (Hermann, 23/11/2026) : nom déjà pris par une routine active.
-    nameTaken: "Ce nom est déjà utilisé",
+    // [D-563 nom (23/11/2026) : « Ce nom est déjà utilisé » (nom pris par une routine active) — retiré par D-695 (Hermann,
+    // 13/12/2026) : homonymes autorisés.]
     everyFeminine: "toutes les",
     everyMasculine: "tous les",
     none: "aucune",
@@ -269,6 +316,9 @@ export const planning = {
     unitAccessibility: "Unité : {value}. Toucher pour basculer.",
     // D-519 : « Séance par créneau ». [Figma `12650:27854` : « Séances par créneau ».]
     slotsTitle: "Séance par créneau",
+    // Recette du 14/12/2026 (Hermann, constat j) : « Écran Planifier un parcours : mettre « Séances par créneau » et non pas « Séance
+    // par créneau » » — titre au pluriel pour un parcours (plusieurs séances) ; une séance seule garde le singulier.
+    slotsTitlePlural: "Séances par créneau",
     column: "#{n}",
     columnAccessibility: "Cycle de {n} créneaux",
     pointAccessibility: "{name}, créneau {n}",
@@ -303,9 +353,45 @@ export const planning = {
     endDatePicker: "Date de fin",
     // J1.8 : fond de la roulette de date ou d'heure (toucher pour fermer), lu par VoiceOver.
     popoverClose: "Fermer",
+    // D-697 (Hermann, 13/12/2026) : format en lignes — libellé à gauche, valeur bleue à droite.
+    end: "Fin",
+    weekdays: "Jours",
+    repetitionNone: "Aucune",
+    // Recette du 14/12/2026 (constat b) : segmenté « Aucune | Programmée » de la Répétition.
+    repetitionScheduled: "Programmée",
+    // D-697 : préfixe de la roulette, accordé automatiquement (« Toutes les » avec semaines) ; l'accord n'est jamais un choix.
+    everyPrefixFeminine: "Toutes les",
+    everyPrefixMasculine: "Tous les",
+    unitWheel: "Unité de répétition",
+    // Recette du 14/12/2026 (Hermann, KO « Fin ») : colonne d'unité de la roulette du « pendant ».
+    endUnitWheel: "Unité de la durée",
+    untilOption: "Jusqu’au",
+    duringOption: "Pendant",
+    endUntilValue: "Jusqu’au {date}",
+    endDuringValue: "Pendant {count} {unit}",
+    /** Hermann, 18/12/2026 : au-delà de 31 jours, durée qui n'est pas un nombre entier de semaines — « 6 semaines et 3 jours ». */
+    duringWeeksAndDays: "{weeks} et {days}",
+    endKindSegmented: "Borne de fin",
   },
   // Recette du 23/11/2026 (d3 — Hermann : « il faut un message snackbar après confirmation pour informer du nombre de créneaux
   // supprimés ») : D-566 « Supprimer ». [Libellé : formulation retenue par Claude.]
+  /**
+   * Lot 2b des programmes (B14 à B16 ; arbitrages de Hermann du 12/12/2026 : B14 « Même séance seulement », en snackbar de 2 s ;
+   * B15 « Garder les deux » / « Modifier »). [Libellés : formulation retenue par Claude.]
+   */
+  collisions: {
+    titleOneWith: "1 séance en double avec « {name} »",
+    titleManyWith: "{count} séances en double avec « {name} »",
+    titleMany: "{count} séances en double",
+    /** Plusieurs routines : une ligne par routine. */
+    line: "« {name} » : {dates}",
+    moreDates: "{dates} et {count} autres",
+    keep: "Garder les deux",
+    modify: "Modifier",
+    overlapOne: "Chevauche « {name} », sans séance en double",
+    overlapMany: "Chevauche {names}, sans séance en double",
+    quotedName: "« {name} »",
+  },
   removedSlots: {
     one: "1 créneau supprimé",
     many: "{count} créneaux supprimés",
@@ -316,6 +402,12 @@ export const planning = {
     // D-524 (18/11/2026) : « Sans » désactive le rappel.
     none: "Sans",
     other: "Autre",
+    // [D-697 (Hermann, 13/12/2026) : choix « Autre… » de la roulette du rappel — retiré par la recette du 14/12/2026 (Hermann,
+    // KO « Rappel ») : « Retirer Autre (et la modale associée) ».]
+    wheel: "Délai du rappel",
+    minutesValue: "{count} min",
+    hoursValue: "{hours} h",
+    hoursMinutesValue: "{hours} h {minutes}",
     customTitle: "Rappel personnalisé",
     hours: "heures",
     minutes: "minutes",

@@ -1,81 +1,106 @@
 import * as Crypto from "expo-crypto";
-import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
+import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import {
   CYCLE_MAX,
+  DEFAULT_DELOAD_MODE,
+  DELOAD_MODES,
+  withDeloadMode,
+  type DeloadMode,
   DAY_MULTIPLIER_MAX,
   DAY_MULTIPLIER_MIN,
-  firstFreeRoutineName,
   formatLocalDate,
-  routineNameKey,
   occurrenceInstant,
-  REMINDER_MAX_MINUTES,
   REMINDER_PRESETS,
   validateRoutineDraft,
   WEEK_MULTIPLIER_MAX,
   WEEK_MULTIPLIER_MIN,
-  WEEKDAYS,
   type LocalDate,
   type LocalTime,
   type RoutineEntry,
-  type Weekday,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { DATE_PANEL_WIDTH, DateCalendar, Pill } from "@/features/planning/PlanningControls";
+import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
+import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
+import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
+import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
+import { DateCalendar } from "@/features/planning/PlanningControls";
+import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import {
   applySelection,
   draftFromRoutine,
   effectiveName,
-  END_COUNT_MAX,
   END_COUNT_MIN,
-  everyLabel,
+  END_COUNT_UNIT_MAX,
+  duringValueLabel,
+  everyPrefix,
   formTitle,
   initialDraft,
-  reminderLabel,
-  toggleWeekday,
+  reminderValueLabel,
+  repetitionLabel,
   toRoutineDraft,
   unitLabel,
   withEndCount,
   withEndDate,
-  withEndKind,
+  withEndUnit,
   withSelection,
   withStartDate,
   withUnit,
+  type EndUnit,
   type FormDraft,
   moveRow,
 } from "@/features/planning/planningDraft";
 import { gridIssues, rowMention, togglePoint, withCycle, type PlanningGrid } from "@/features/planning/planningGrid";
 import { occurrenceForm, occurrenceSessions, toggleOccurrencePoint, withOccurrenceSelection, type OccurrenceEditing } from "@/features/planning/occurrenceDraft";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
-import { postPlanningNotice, removedSlotsNotice } from "@/features/planning/planningNotice";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
-import { PlanningPopover, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
+import { SEGMENT_ZONE, Segmented } from "@/features/programs/ProgramStructureCard";
+import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "@/features/programs/PeriodDrawer";
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag, appUses24HourClock } from "@/shared/i18n/locale";
-import { DRAG_HANDLE_SIZE, DragHandleDots } from "@/features/activities/sheetTable";
-import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
-import type { Program } from "@/domain/programs/Program";
-import { maxEndCount, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
-import { OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
+import { programStatus, type Program } from "@/domain/programs/Program";
+import { endOnRhythm, maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
+import type { CollisionPair } from "@/domain/planning/collisions";
+import { CollisionDialog, overlapNotice } from "@/features/planning/CollisionDialog";
+import { postPlanningNotice } from "@/features/planning/planningNotice";
+import type { CollisionView } from "@/features/planning/PlanningService";
+
+import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
+import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit, releaseRoutineLevelsDraft, routineLevelsDraft, shareRoutineLevelsDraft } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import { levelsSummaryText } from "@/features/programs/levelMatrixPresentation";
+import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { Fade, FadeScope, FadeText } from "@/shared/ui/Fade";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+
+/** Lot 2b (B14, Hermann, 12/12/2026 : « Snackbar 2 s ») : durée du message de recouvrement. */
+const OVERLAP_NOTICE_MS = 2000;
 
 /**
  * Planifier un parcours / une séance (CE-UI-12, D-519 à D-526, RM-253 à RM-264 ; 18/11/2026). Figma « Prototype MVP » :
@@ -97,6 +122,18 @@ import { FadeText, FadeView } from "@/shared/ui/Fade";
  *
  * [Remplacés le 18/11/2026 (D-523) : interrupteurs Répétition et Rappel, unité segmentée Jour · Semaine · Mois, stepper du
  * nombre de semaines, « pendant », liste réordonnable et feuille « Fréquence » (CE-UI-11), récapitulatif protégé en bas.]
+ *
+ * D-697 (Hermann, 13/12/2026 ; Figma « P-Planifier une séance — Format en lignes » `14734:26662`, Répétition `14737:26984`, Fin
+ * `14737:27095`, Rappel `14737:27245`) : « Sections grises arrondies, une ligne par réglage : libellé à gauche, valeur en bleu à
+ * droite, sans pastille. Toucher une ligne la déplie sur place, avec la valeur sur fond bleu clair. Une seule ligne dépliée à la
+ * fois. Ordre : Programme, Début ; Répétition, Fin, Jours ; Séance par créneau ; Paliers, Rappel. » Modèle : la carte de la période
+ * du programme (`ProgramSheetScreen`, lignes de 44, tiroirs `PeriodDrawer`, calendrier intégré `DateCalendar`, roulettes natives
+ * `PlanningWheel`) et le segmenté natif de la carte de structure (`Segmented`). Seul le format change : contenu, règles, validation,
+ * calculs et enregistrement inchangés.
+ * [Phrases à valeurs en pastilles (« Début le … à … », « toutes les 2 semaines jusqu'au … »), sélecteurs en popover près du champ
+ * et rangée de boutons du Rappel (Sans / 15′ / 30′ / 1h / Autre) — remplacés par D-697.]
+ * À CLARIFIER (D-697) : « Paliers : synthèse ; ouvre la matrice existante » — aucune matrice de paliers n'existe encore dans le
+ * code : ligne non ajoutée (pas d'emplacement vide), à reprendre quand la matrice existera.
  */
 
 const t = strings.planning.form;
@@ -111,15 +148,45 @@ const TIME_MINUTES = Array.from({ length: 60 }, (_, index) => index);
 /** J1.8 (24/11/2026, norme iOS) : iPhone réglé sur 12 heures — heures 1 à 12 et colonne AM / PM. */
 const TIME_HOURS_12 = Array.from({ length: 12 }, (_, index) => index + 1);
 const TIME_PERIODS = [0, 1];
-const END_COUNTS = Array.from({ length: END_COUNT_MAX - END_COUNT_MIN + 1 }, (_, index) => END_COUNT_MIN + index);
+// Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : nombres proposés selon l'unité du « pendant » ; un nombre enregistré au-delà (ancienne routine, « jusqu'au » lointain)
+// reste proposé à sa place. [1 à 520 — remplacé.]
+function endCountsFor(unit: EndUnit, current: number): number[] {
+  const values = Array.from({ length: END_COUNT_UNIT_MAX[unit] - END_COUNT_MIN + 1 }, (_, index) => END_COUNT_MIN + index);
+  return current > END_COUNT_UNIT_MAX[unit] ? [...values, current] : values;
+}
+/** Unités de la roulette du « pendant », dans l'ordre jours, semaines, mois. */
+const END_UNITS: readonly EndUnit[] = ["DAY", "WEEK", "MONTH"];
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 /** D-524 : délai présélectionné quand les notifications sont déjà autorisées (recette du 18/11/2026, k12 « Remettre 15' par défaut »). */
 const DEFAULT_REMINDER_MINUTES = 15;
-/** Rappel « Autre » : heures 0..24, minutes par pas de 5 (grille de l'ancienne feuille), 24 h au plus (D-243). */
-const REMINDER_HOURS = Array.from({ length: 25 }, (_, index) => index);
-const REMINDER_MINUTES_STEP = Array.from({ length: 12 }, (_, index) => index * 5);
+/*
+ * [Rappel « Autre » : roulette heures 0..24 et minutes par pas de 5 (`REMINDER_HOURS`, `REMINDER_MINUTES_STEP`) — retirée par la
+ * recette du 14/12/2026 (Hermann, KO « Rappel ») : « Retirer Autre (et la modale associée) ».]
+ */
 const POINT_SIZE = 18;
 const COLUMN_WIDTH = 26;
+/**
+ * Roulette du Rappel : valeur 0 = « Sans », sinon le délai en minutes. Recette du 14/12/2026 (KO « Rappel ») : Sans, 5 min, 15 min,
+ * 30 min, 1 h, 2 h, 4 h, 24 h ; un délai enregistré hors de la liste (ancien « Autre ») y est ajouté à sa place dans l'ordre, pour que
+ * la sélection reste exacte [interprétation retenue : la ligne affiche la valeur enregistrée telle quelle].
+ * [D-697 : « Sans » (index 0), délais proposés, « Autre… » (dernier index) — remplacé.]
+ * Colonne gauche de la Répétition : « Aucune » (0) ou le préfixe accordé (1). Unité : jours (0), semaines (1).
+ * À CLARIFIER (D-697) : la roulette de Figma propose aussi « mois » ; l'unité Mois est retirée du modèle (D-526, `Routine.ts`) et
+ * D-697 garde le même contenu qu'avant — seules les unités du modèle (jours, semaines) sont proposées.
+ */
+export function reminderWheelValues(current: number | null): number[] {
+  const presets: number[] = [...REMINDER_PRESETS];
+  if (current !== null && !presets.includes(current)) presets.push(current);
+  return [0, ...presets.sort((a, b) => a - b)];
+}
+// Recette du 14/12/2026 (constat b, 14 h) : « retirer Aucune de la roulette » — colonne gauche réduite au préfixe accordé.
+// [`REPETITION_KINDS` = [0 (« Aucune »), 1 (préfixe)] — remplacé.]
+const REPETITION_PREFIX = [1];
+const REPETITION_UNITS = [0, 1];
+/** Largeurs des colonnes de la roulette Répétition (« Toutes les », nombre) et de la roulette du Rappel. */
+const PREFIX_WHEEL_WIDTH = 116;
+const NUMBER_WHEEL_WIDTH = 56;
+const REMINDER_WHEEL_WIDTH = 120;
 
 /** `addTo` + `date` (D-554, DSF Plan § 7) : ajouter à la routine `addTo` un créneau ce jour-là, hors de sa répétition. */
 /** `programId` (PROG-CAT-01, D-549) : « + Planifier une séance » depuis un programme — programme présélectionné, non modifiable. */
@@ -136,10 +203,27 @@ type Params = {
 /** `occurrence` : modification d'une occurrence seule depuis l'Agenda (D-536, point 4, 20/11/2026). */
 type Mode = { readonly kind: "create" } | { readonly kind: "edit"; readonly routineId: string } | { readonly kind: "occurrence"; readonly editing: OccurrenceEditing };
 
-type Popover = { readonly kind: "EVERY" | "END_COUNT" | "REMINDER" | "TIME" | "START" | "END"; readonly anchor: PopoverAnchor };
+/**
+ * D-697 : ligne dépliée (une seule à la fois). Début porte deux valeurs touchables séparément : la date (calendrier) et l'heure
+ * (roulette). [Popovers près du champ (`EVERY`, `END_COUNT`, `REMINDER`, `TIME`, `START`, `END`) — remplacés.]
+ */
+// PLANIF-PENDANT-JUSQUAU (14/12/2026) : lignes « Pendant » (`FOR`) et « Jusqu'au » (`UNTIL`). [Ligne « Fin » (`END`) — remplacée.]
+/** D-698 : largeur de la roulette des échéances (« Début de Retour à la course »). */
+const MILESTONE_WHEEL_WIDTH = 280;
+
+type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "FOR" | "UNTIL" | "REMINDER";
+
+/** Recette du 14/12/2026 (KO « Format ») : lignes visibles au plus dans le tiroir de la ligne Programme (au-delà : défilement). */
+const PROGRAM_DRAWER_ROWS = 6;
+const ROW_HEIGHT = 44;
 
 function todayLocal(): LocalDate {
   return formatLocalDate(new Date());
+}
+
+/** D-706 : routine commencée (`start` non nul) — le début reste `start` après un recadrage des dates ; la fin est gardée. */
+function keptStart(form: FormDraft, start: LocalDate | null): FormDraft {
+  return start === null || form.startDate === start ? form : withStartDate(form, start);
 }
 
 function timeToDate(date: LocalDate, time: LocalTime): Date {
@@ -166,67 +250,104 @@ export function slotDurationLabel(
   return exact ? formatPhraseDuration(seconds) : `${strings.shared.durationNature.lowerBoundPrefix}${formatPhraseDuration(seconds)}`;
 }
 
-function measure(ref: RefObject<View | null>, then: (anchor: PopoverAnchor) => void) {
-  const node = ref.current;
-  if (node === null) return;
-  node.measureInWindow((x, y, width, height) => then({ x, y, width, height }));
-}
+/** Constat h (18/12/2026) : identifiant provisoire de la routine en création, pour l'écran Paliers (rien n'est enregistré sous ce nom). */
+const NEW_ROUTINE_LEVELS_ID = "planning-new-routine";
 
 export function PlanningScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const planning = usePlanningService();
-  const { state: catalogue, reload } = useSessionCatalogue();
+  // KO `d697-format` (14/12/2026, 14 h : page blanche à l'ouverture d'une routine) : le Catalogue déjà lu (Journal, Agenda…) est
+  // affiché d'emblée ; la relecture suit.
+  const { state: catalogue, reload } = useSessionCatalogue({ fromLastRead: true });
   // Nouvelle planification : brouillon immédiat ; modification et duplication : brouillon lu ci-dessous.
   const fresh = params.routineId === undefined && params.duplicateOf === undefined && params.addTo === undefined;
+  // Recette du 14/12/2026, 15 h 40 (Hermann : « Le problème de la page blanche n'est pas résolu ») : routine et programme déjà lus
+  // par le Journal, déposés à l'ouverture (`routineOpeningRelay`) — le formulaire est prêt dès la première image de la feuille ;
+  // aucune lecture de la routine ni de son programme n'est attendue. Absents : lecture comme avant.
+  const [opening] = useState(() =>
+    params.routineId !== undefined &&
+    params.occurrenceKey === undefined &&
+    params.programId === undefined &&
+    pendingBoundedRoutineEdit(params.routineId) === null
+      ? takeRoutineOpening(params.routineId)
+      : null,
+  );
+  // D-706 : routine commencée connue du Journal — formulaire sans échéance de début.
+  const [openedForm] = useState(() => (opening === null ? null : opening.startedOn != null ? { ...draftFromRoutine(opening.routine), startMilestone: null } : draftFromRoutine(opening.routine)));
   const [initialEntries] = useState(() =>
     fresh && params.sessionId !== undefined ? applySelection([], [params.sessionId], () => Crypto.randomUUID()) : [],
   );
-  const [mode, setMode] = useState<Mode | null>(() => (fresh ? { kind: "create" } : null));
-  const [form, setForm] = useState<FormDraft | null>(() =>
-    fresh ? initialDraft(params.date !== undefined && params.date >= todayLocal() ? params.date : todayLocal(), initialEntries, new Date()) : null,
+  const [mode, setMode] = useState<Mode | null>(() =>
+    fresh ? { kind: "create" } : opening !== null ? { kind: "edit", routineId: opening.routine.id } : null,
   );
-  // « Autre » choisi : la valeur personnalisée remplace le libellé « Autre », même si elle vaut un délai proposé.
-  const [customChosen, setCustomChosen] = useState(false);
-  const [popover, setPopover] = useState<Popover | null>(null);
+  const [form, setForm] = useState<FormDraft | null>(() =>
+    fresh ? initialDraft(params.date !== undefined && params.date >= todayLocal() ? params.date : todayLocal(), initialEntries, new Date()) : openedForm,
+  );
+  // [« Autre » choisi (`customChosen`) — retiré par la recette du 14/12/2026 (KO « Rappel »).]
+  // Recette du 14/12/2026 (Hermann, KO « Format » : « un texte rouge "Nom obligatoire" apparaît et disparaît ») : le message ne
+  // s'affiche qu'après une saisie de l'utilisateur dans le champ du nom.
+  const [nameTouched, setNameTouched] = useState(false);
+  const reduceMotion = useReduceMotion();
+  // D-697 : une seule ligne dépliée à la fois.
+  const [openRow, setOpenRow] = useState<OpenRow | null>(null);
+  const calendarWidth = usePeriodCalendarWidth();
   // Une ligne du tableau est portée (réordonnancement) : le formulaire fige son défilement.
   const [reordering, setReordering] = useState(false);
   // Recette du 22/11/2026 (constat d) : message « nom du parcours changé ».
   const [notice, setNotice] = useState<string | null>(null);
-  // D-563 nom (Hermann, 23/11/2026) : noms des routines actives (création : proposition du premier nom libre, nom saisi déjà
-  // pris) ; message « Ce nom est déjà utilisé » rendu par l'enregistrement ; nom saisi dans cet écran (`nameTyped`) — un nom
-  // saisi n'est jamais remplacé, un nom non saisi (par défaut ou enregistré) reçoit le premier nom libre.
-  const [activeNames, setActiveNames] = useState<readonly string[] | null>(null);
-  const [nameTakenShown, setNameTakenShown] = useState(false);
-  // D-563 nom (Hermann, 23/11/2026, réponse 3 : « Non, pendant la saisie ») : en modification, la routine modifiée est-elle
-  // active (contrôle en direct du nom saisi contre les autres routines actives) ?
-  const [editedActive, setEditedActive] = useState(false);
-  // Même information que `nameTyped`, lisible au rendu (contrôle en direct).
-  const [nameTypedShown, setNameTypedShown] = useState(false);
-  const nameTyped = useRef(false);
+  // D-695 (Hermann, 13/12/2026) : « Noms des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées.
+  // Deux routines de même nom se distinguent par leur programme. » [D-563 nom (23/11/2026) : noms des routines actives lus à
+  // l'ouverture, premier nom libre proposé (« Tabata (2) »), message « Ce nom est déjà utilisé » pendant la saisie et à
+  // l'enregistrement — remplacé et retiré.]
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   // Constat E (Hermann, 20/11/2026) : « Modification dans le Journal : « N créneaux à venir seront modifiés. » ».
   const [modifyCount, setModifyCount] = useState<number | null>(null);
-  // D-566 (23/11/2026) : routine d'un programme modifiée depuis le Journal — créneaux à venir hors de la période ; « Supprimer »
-  // retire ces créneaux après l'enregistrement.
-  const [outsideCount, setOutsideCount] = useState<number | null>(null);
+  // D-566 / lot 2 (D-635) : routine d'un programme modifiée depuis le Journal — créneaux à venir hors de la période (`before` :
+  // avant le début, B04) ; « Ajuster les dates » retire ces créneaux après l'enregistrement. B21 : aucune séance dans la période.
+  const [outsideCount, setOutsideCount] = useState<{ readonly count: number; readonly before: number } | null>(null);
+  // Lot 2b (B15) : collisions présentées avant l'écriture (voir `commit`).
+  const [collisionView, setCollisionView] = useState<CollisionView | null>(null);
+  const [noneInPeriod, setNoneInPeriod] = useState(false);
   const removeOutsideRef = useRef(false);
+  // Lot 2 (D-635, B21) : planification ouverte par « Modifier les dates » depuis « Rattacher » — dates bornées par la période,
+  // rattachement rendu à la modale du programme après l'enregistrement.
+  const [boundedEdit] = useState(() => pendingBoundedRoutineEdit(params.routineId));
+  useEffect(() => {
+    const routineId = boundedEdit?.routineId;
+    return () => {
+      if (routineId !== undefined) releaseBoundedRoutineEdit(routineId);
+    };
+  }, [boundedEdit]);
   // RM-259 : la synthèse dont les jours ne tenaient pas, mémorisée pour passer à « X jours par semaine ».
   const [overflowing, setOverflowing] = useState<string | null>(null);
   const savingRef = useRef(false);
   // Recette du 21/11/2026 (Journal, Hermann : « Si la routine n'a pas été modifiée, valider n'affiche pas le message de
   // confirmation de modification ») : brouillon lu à l'ouverture d'une modification depuis le Journal.
-  const loadedForm = useRef<FormDraft | null>(null);
+  const loadedForm = useRef<FormDraft | null>(openedForm);
+  // D-711 : réglage daté des semaines allégées de la routine ouverte (les jours passés gardent le leur).
+  const [storedDeload, setStoredDeload] = useState(() => opening?.routine.deload);
+  // D-706 : date de la première séance réalisée de la routine modifiée (`null` : pas commencée ; `undefined` : pas encore lue).
+  const [startedOn, setStartedOn] = useState<LocalDate | null | undefined>(() => (opening !== null ? opening.startedOn : null));
+  useEffect(() => {
+    if (opening === null || opening.startedOn !== undefined) return undefined;
+    let cancelled = false;
+    planning.firstRealizedDate(opening.routine.id).then(
+      (date) => {
+        if (!cancelled) setStartedOn(date);
+      },
+      () => {
+        if (!cancelled) setStartedOn(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [opening, planning]);
   const reminderTouched = useRef(false);
   // Délai choisi pendant que les notifications étaient refusées : appliqué au retour de Réglages s'il est autorisé.
   const pendingReminder = useRef<(() => void) | null>(null);
-  const everyRef = useRef<View>(null);
-  const endCountRef = useRef<View>(null);
-  const reminderRef = useRef<View>(null);
-  const startDateRef = useRef<View>(null);
-  const timeRef = useRef<View>(null);
-  const endDateRef = useRef<View>(null);
   // L'écran se ferme par la navigation ; son identité ne doit pas relancer la lecture du brouillon.
   const routerRef = useRef(router);
   useEffect(() => {
@@ -318,18 +439,22 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setMode({ kind: "occurrence", editing: built.editing });
         setForm(built.form);
       }, () => routerRef.current.back());
-    } else if (params.routineId !== undefined) {
+    } else if (params.routineId !== undefined && opening === null) {
       const routineId = params.routineId;
-      planning.getRoutine(routineId).then((routine) => {
+      Promise.all([planning.getRoutine(routineId), planning.firstRealizedDate(routineId)]).then(([routine, started]) => {
         if (cancelled) return;
         if (routine === null) {
           routerRef.current.back();
           return;
         }
         setMode({ kind: "edit", routineId });
-        const loaded = draftFromRoutine(routine);
+        // D-706 : routine commencée — début gardé, sans échéance de début.
+        setStartedOn(started);
+        const loaded = started === null ? draftFromRoutine(routine) : { ...draftFromRoutine(routine), startMilestone: null };
         loadedForm.current = loaded;
-        setForm(loaded);
+        setStoredDeload(routine.deload);
+        // B21 : dates ramenées dans la période dès l'ouverture (D-706 : début d'une routine commencée inchangé).
+        setForm(boundedEdit === null ? loaded : keptStart(reframedInWindow(loaded, boundedEdit.period, todayLocal()), started === null ? null : loaded.startDate));
       }, () => routerRef.current.back());
     } else if (params.duplicateOf !== undefined) {
       planning.prepareDuplicate(params.duplicateOf).then((draft) => {
@@ -345,34 +470,72 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning]);
+  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning, boundedEdit, opening]);
 
   // PROG-CAT-01 (Hermann, 21/11/2026, point 5) : programme présélectionné (création depuis un programme) ou programme de la
   // routine modifiée ; ses dates bornent « Début le », « jusqu'au » et « pendant ». Sans service (tests isolés) : aucun.
   const programs = useOptionalProgramService();
-  const [program, setProgram] = useState<Program | null>(null);
-  const [routineProgramId, setRoutineProgramId] = useState<string | null>(null);
+  const [program, setProgram] = useState<Program | null>(() => opening?.program ?? null);
+  // `undefined` : programme de la routine pas encore lu (recette du 14/12/2026, KO « Format » : le formulaire attend cette lecture).
+  const [routineProgramId, setRoutineProgramId] = useState<string | null | undefined>(() =>
+    params.routineId === undefined || params.programId !== undefined ? null : opening !== null ? (opening.routine.programId ?? null) : undefined,
+  );
   useEffect(() => {
-    if (params.routineId === undefined || params.programId !== undefined) return undefined;
+    if (params.routineId === undefined || params.programId !== undefined || opening !== null) return undefined;
     let cancelled = false;
     planning.getRoutine(params.routineId).then(
       (routine) => {
         if (!cancelled) setRoutineProgramId(routine?.programId ?? null);
+      },
+      () => {
+        if (!cancelled) setRoutineProgramId(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [params.routineId, params.programId, planning, opening]);
+  const programId = params.programId ?? routineProgramId ?? null;
+  // Recette du 23/11/2026 (h, g2 — Hermann : « Journal : je dois pouvoir attacher / détacher un programme d'une routine » ;
+  // « Agenda : je dois pouvoir attacher / détacher un programme de l'occurrence d'une routine ») : programme choisi dans le menu
+  // de la ligne Programme — `undefined` : inchangé ; `null` : aucun. Appliqué à l'enregistrement. Programmes proposés : ceux qui
+  // ne sont pas terminés (D-545).
+  // Recette du 14/12/2026 (Hermann, KO « Format » : « Planifier une nouvelle séance : Programme n'ouvre pas la liste des programmes
+  // (ouverture du tiroir vers le bas avec la liste d'une ligne par programme) ») : le programme se choisit aussi à la création (sans
+  // programme imposé) ; en modification depuis le Journal comme avant. x18 : jamais depuis l'Agenda (occurrence seule).
+  // [Choix réservé à la modification d'une routine (`params.routineId`) — remplacé.]
+  const [chosenProgramId, setChosenProgramId] = useState<string | null | undefined>(undefined);
+  // Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine enregistrée rattachée à un programme ;
+  // la toucher ouvre la matrice (PROG 14). Synthèse relue au retour de la matrice.
+  const levelsRoutineId = params.routineId !== undefined && params.occurrenceKey === undefined && routineProgramId != null ? params.routineId : null;
+  const [levelsSummary, setLevelsSummary] = useState<RoutineLevelSummary | null>(null);
+  const loadLevels = useCallback(() => {
+    const service = programs?.routineLevels ?? null;
+    if (levelsRoutineId === null || service === null || programs === null) return undefined;
+    let cancelled = false;
+    service.summary(levelsRoutineId, programs.today()).then(
+      (summary) => {
+        if (!cancelled) setLevelsSummary(summary);
       },
       () => undefined,
     );
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.programId, planning]);
-  const programId = params.programId ?? routineProgramId;
-  // Recette du 23/11/2026 (h, g2 — Hermann : « Journal : je dois pouvoir attacher / détacher un programme d'une routine » ;
-  // « Agenda : je dois pouvoir attacher / détacher un programme de l'occurrence d'une routine ») : programme choisi dans le menu
-  // de la ligne Programme — `undefined` : inchangé ; `null` : aucun. Appliqué à l'enregistrement. Programmes proposés : ceux qui
-  // ne sont pas terminés (D-545).
-  const [chosenProgramId, setChosenProgramId] = useState<string | null | undefined>(undefined);
+  }, [levelsRoutineId, programs]);
+  useEffect(loadLevels, [loadLevels]);
+  useFocusEffect(loadLevels);
+  // Constat h (18/12/2026) : paliers d'une routine pas encore créée, validés dans l'écran Paliers et enregistrés à sa création.
+  const [pendingLevelsSummary, setPendingLevelsSummary] = useState<RoutineLevelSummary | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const pendingMatrix = routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null;
+      setPendingLevelsSummary(pendingMatrix === null ? null : { count: pendingMatrix.levels.length, activeRank: null, nature: pendingMatrix.nature });
+    }, []),
+  );
+  useEffect(() => releaseRoutineLevelsDraft, []);
   const [programList, setProgramList] = useState<readonly Program[]>([]);
-  const programChoosable = programs !== null && params.routineId !== undefined && params.programId === undefined;
+  const programChoosable = programs !== null && params.programId === undefined && params.occurrenceKey === undefined && params.addTo === undefined;
   useEffect(() => {
     if (!programChoosable || programs === null) return undefined;
     let cancelled = false;
@@ -386,29 +549,117 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       cancelled = true;
     };
   }, [programChoosable, programs]);
-  const programChanged = chosenProgramId !== undefined && chosenProgramId !== routineProgramId;
+  const programChanged = chosenProgramId !== undefined && chosenProgramId !== (routineProgramId ?? null);
+  // Programme dont la lecture est terminée (trouvé ou non) : le formulaire n'apparaît qu'ensuite (KO « Format »).
+  // Programme déposé par le Journal : déjà lu.
+  const [programReadId, setProgramReadId] = useState<string | null>(() =>
+    opening !== null && opening.program !== undefined ? (opening.routine.programId ?? null) : null,
+  );
   useEffect(() => {
     if (programs === null || programId === null) return undefined;
     let cancelled = false;
     programs.getProgram(programId).then(
       (found) => {
-        if (!cancelled) setProgram(found);
+        if (cancelled) return;
+        setProgram(found);
+        setProgramReadId(programId);
       },
-      () => undefined,
+      () => {
+        if (!cancelled) setProgramReadId(programId);
+      },
     );
     return () => {
       cancelled = true;
     };
   }, [programs, programId]);
-  const programWindow: ProgramWindow | null = program === null ? null : { start: program.startDate, end: program.endDate };
+  const programResolved = routineProgramId !== undefined && (programs === null || programId === null || programReadId === programId);
+  // Recette du 15/12/2026, point 101 : ouverte depuis la modale d'un programme, la planification lit la structure en cours de
+  // modification (période, phases) ; sinon, celle qui est enregistrée.
+  const periodOf = (item: Program): ProgramWindow => programDraftStructure(item.id)?.period ?? { start: item.startDate, end: item.endDate };
+  const programWindow: ProgramWindow | null = program === null ? null : periodOf(program);
   // Programme affiché et appliqué à l'enregistrement : le choix du menu, sinon celui de la routine (ou de la création).
   const selectedProgram: Program | null =
     chosenProgramId === undefined ? program : chosenProgramId === null ? null : (programList.find((item) => item.id === chosenProgramId) ?? null);
   // Nouvelle routine d'un programme : le brouillon reste dans la fenêtre (une routine existante n'est jamais réécrite d'office).
-  const boundCreation = params.programId !== undefined && mode?.kind === "create";
+  // Recette du 14/12/2026 (KO « Format ») : aussi pour le programme choisi dans le tiroir à la création [interprétation : même effet
+  // que la création depuis un programme, PROG-CAT-01 — dates bornées par sa période].
+  const creationProgramId: string | null = params.programId ?? (mode?.kind === "create" && typeof chosenProgramId === "string" ? chosenProgramId : null);
+  const boundCreation = creationProgramId !== null && mode?.kind === "create";
+  // Constat h (18/12/2026) : nouvelle routine d'un programme — ligne « Paliers » dès la création, avant de valider.
+  const newLevelsProgramId = mode?.kind === "create" && params.occurrenceKey === undefined && params.addTo === undefined ? creationProgramId : null;
+  const creationWindow: ProgramWindow | null =
+    params.programId !== undefined ? programWindow : selectedProgram === null ? null : periodOf(selectedProgram);
+  // D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : calendrier du programme (dates des phases) pour les échéances du
+  // début et de la fin ; sans calendrier lisible, les seules dates du programme (début et fin du programme).
+  const structureProgramId = chosenProgramId === undefined ? programId : chosenProgramId;
+  const [programStructure, setProgramStructure] = useState<{
+    readonly programId: string;
+    readonly calendar: MilestoneCalendar | null;
+    readonly phases: readonly PhaseSetting[];
+    readonly periodDays?: number;
+  } | null>(null);
+  useEffect(() => {
+    if (programs === null || structureProgramId === null) return undefined;
+    let cancelled = false;
+    programs.calendarVersions(structureProgramId).then(
+      (versions) => {
+        if (cancelled) return;
+        if (versions.length === 0) {
+          setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
+          return;
+        }
+        const last = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)!;
+        setProgramStructure({ programId: structureProgramId, calendar: computeProgramCalendar(versions), phases: last.setting.phases, periodDays: last.setting.periodDays });
+      },
+      () => {
+        if (!cancelled) setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programs, structureProgramId]);
+  // Le formulaire attend le calendrier du programme de la routine (aucun libellé d'échéance ne change pendant l'ouverture).
+  const structureResolved = programs === null || programId === null || programStructure?.programId === programId;
+  const draftStructure = programDraftStructure(selectedProgram?.id);
+  const milestoneContext: { readonly calendar: MilestoneCalendar; readonly phases: readonly PhaseSetting[] } | null =
+    selectedProgram === null
+      ? null
+      : draftStructure !== null
+        ? { calendar: programMilestoneCalendar(draftStructure.calendar, draftStructure.period.start), phases: draftStructure.phases }
+        : programStructure?.programId === selectedProgram.id && programStructure.calendar !== null
+        ? { calendar: programMilestoneCalendar(programStructure.calendar, selectedProgram.startDate), phases: programStructure.phases }
+        : { calendar: { start: selectedProgram.startDate, end: selectedProgram.endDate, phases: [] }, phases: [] };
+  // D-698 : une nouvelle routine rattachée finit par défaut « À une échéance, Fin du programme » (une seule fois par programme
+  // choisi ; une routine dupliquée garde les siennes).
+  const [milestoneDefaultFor, setMilestoneDefaultFor] = useState<string | null>(null);
+  /*
+   * D-711 (registre ch. 07 ; Hermann, 20/12/2026 ; Figma « P-Planifier une séance — Format en lignes, Semaines allégées ») : programme
+   * « Cycles avec allègement » — « La planification s'ouvre préréglée : Programme fixé ; Début « Début de Charge 1 », grisé, non
+   * modifiable (l'heure reste modifiable) ; Pendant et Jusqu'au « Fin du programme », grisés, non modifiables » ; « Routine créée en cours
+   * de programme : Début = aujourd'hui, verrouillé » ; « Semaines allégées » : Séries −50 % par défaut.
+   */
+  const cycleProgram = selectedProgram !== null && milestoneContext !== null && isCycleSetting({ phases: milestoneContext.phases });
+  const [cycleDefaultFor, setCycleDefaultFor] = useState<string | null>(null);
+  const [deloadSize, setDeloadSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   // Ajustement pendant le rendu (état dérivé du programme lu) : `withinWindow` rend le même objet une fois dans la fenêtre.
-  if (boundCreation && programWindow !== null && form !== null) {
-    const next = withinWindow(form, programWindow, todayLocal());
+  if (boundCreation && creationWindow !== null && form !== null) {
+    let next = withinWindow(form, creationWindow, todayLocal());
+    if (params.duplicateOf === undefined && creationProgramId !== milestoneDefaultFor) {
+      setMilestoneDefaultFor(creationProgramId);
+      next = { ...withEndDate(next, creationWindow.end), startMilestone: null, endMilestone: PROGRAM_END };
+    }
+    if (cycleProgram && milestoneContext !== null && creationProgramId !== cycleDefaultFor) {
+      setCycleDefaultFor(creationProgramId);
+      const firstLoad = milestoneContext.phases.find(isLoadPhase);
+      const loadMilestone: ProgramMilestone | null = firstLoad === undefined ? null : { kind: "PHASE_START", phaseId: firstLoad.id };
+      const loadStart = loadMilestone === null ? null : milestoneDate(loadMilestone, milestoneContext.calendar);
+      const startsLater = loadStart !== null && loadStart >= todayLocal();
+      next = withEndDate(
+        { ...next, startDate: startsLater ? loadStart : todayLocal(), startMilestone: startsLater ? loadMilestone : null, endMilestone: PROGRAM_END, deloadMode: next.deloadMode ?? DEFAULT_DELOAD_MODE, repetitionOn: true },
+        milestoneContext.calendar.end,
+      );
+    }
     if (next !== form) setForm(next);
   }
 
@@ -423,27 +674,15 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   );
   // CE-UI-03 : « + Planifier » ouvre d'abord la sélection à cases, dans cette même feuille (recette du 18/11/2026).
   const [selecting, setSelecting] = useState(() => fresh && initialEntries.length === 0);
-  // D-563 nom : noms des routines actives, lus à l'ouverture d'une création (nouvelle routine, programme, Agenda, duplication)
-  // ou d'une modification depuis le Journal (autres routines actives, hors la routine modifiée).
-  const creating = mode?.kind === "create";
-  const editedRoutineId = mode?.kind === "edit" ? mode.routineId : null;
-  useEffect(() => {
-    if (!creating && editedRoutineId === null) return undefined;
-    let cancelled = false;
-    planning.activeRoutines().then(
-      (routines) => {
-        if (cancelled) return;
-        setActiveNames(routines.filter((routine) => routine.id !== editedRoutineId).map((routine) => routine.name));
-        setEditedActive(editedRoutineId !== null && routines.some((routine) => routine.id === editedRoutineId));
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [creating, editedRoutineId, planning]);
+  // [D-563 nom : noms des routines actives lus à l'ouverture d'une création ou d'une modification — retiré par D-695
+  // (13/12/2026).]
 
   if (form === null || mode === null) return <ScreenShell>{null}</ScreenShell>;
+
+  // Recette du 14/12/2026 (Hermann, KO « Format » : « Ouvrir une routine existante : le nom du programme s'ajoute pendant
+  // l'ouverture, la synthèse de la zone de contexte change pendant l'ouverture ») : le formulaire n'est rendu qu'une fois la routine,
+  // son programme et les séances (noms, durées) lus — rien ne change pendant l'ouverture.
+  const formReady = catalogue.status !== "loading" && programResolved && structureResolved && startedOn !== undefined;
 
   const update = (patch: Partial<FormDraft>) => setForm((current) => (current === null ? current : { ...current, ...patch }));
   const close = () => router.back();
@@ -465,31 +704,28 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     );
   }
 
+  if (!formReady) return <ScreenShell>{null}</ScreenShell>;
+
   // Contenus indisponibles (Séance archivée ou supprimée) : retirés à l'enregistrement, jamais de référence fantôme.
   const available = (entry: RoutineEntry) => catalogue.status !== "ready" || projections.get(entry.sessionId)?.status === "ACTIVE";
   const rows = form.entries.flatMap((entry, row) => (available(entry) ? [{ entry, points: form.grid.points[row] ?? [] }] : []));
   const shown: FormDraft = { ...form, entries: rows.map((item) => item.entry), grid: { cycle: form.grid.cycle, points: rows.map((item) => item.points) } };
   const removed = form.entries.length - rows.length;
-  // D-563 nom (Hermann, 23/11/2026) : à la création, le nom par défaut (D-553) déjà pris par une routine active est remplacé par
-  // le premier nom libre (« Tabata (2) »), modifiable ; ce nom proposé est enregistré comme nom personnalisé (fixe), un nom
-  // suffixé ne pouvant pas suivre la composition. Le nom par défaut libre reste généré. [Interprétation technique : le mode du
-  // nom proposé.]
-  const isTaken = (value: string) => activeNames !== null && value.trim() !== "" && activeNames.some((other) => routineNameKey(other) === routineNameKey(value));
-  const defaultName = effectiveName(shown, nameOf);
-  const proposal = mode.kind === "create" && !shown.nameEdited && activeNames !== null && isTaken(defaultName) ? firstFreeRoutineName(defaultName, activeNames) : null;
-  const named: FormDraft = proposal === null ? shown : { ...shown, name: proposal, nameEdited: true };
-  const name = effectiveName(named, nameOf);
-  const draft = toRoutineDraft(named, name);
+  // D-695 (Hermann, 13/12/2026) : le nom par défaut (D-553) est gardé tel quel, même porté par une autre routine — une routine
+  // dupliquée garde le nom de l'originale. [D-563 nom (23/11/2026) : nom par défaut pris remplacé par le premier nom libre
+  // (« Tabata (2) ») ; nom saisi pris signalé « Ce nom est déjà utilisé » et bloquant — remplacé.]
+  const name = effectiveName(shown, nameOf);
+  // D-711 : réglage des semaines allégées, à partir d'aujourd'hui (« modifiable à tout moment pour les semaines à venir »).
+  const cycleRoutine = cycleProgram && mode.kind !== "occurrence";
+  const draft = {
+    ...toRoutineDraft(shown, name),
+    ...(cycleRoutine ? { deload: withDeloadMode(storedDeload, shown.deloadMode ?? DEFAULT_DELOAD_MODE, todayLocal()) } : {}),
+  };
   // Occurrence seule : le nom reste celui de la routine (ni saisie ni contrôle) ; au moins une séance active dans le créneau.
   const editing = mode.kind === "occurrence" ? mode.editing : null;
-  const nameMissing = editing === null && name.trim() === "";
-  // D-563 nom : nom saisi déjà pris — message sous le champ pendant la saisie, rien n'est enregistré. En modification (Hermann,
-  // 23/11/2026 : « pendant la saisie »), le nom saisi d'une routine active est comparé aux autres routines actives ; une routine
-  // terminée que la modification réactive reste contrôlée par le service à l'enregistrement (`nameTakenShown`). [Contrôle à
-  // la coche seulement en modification — remplacé.]
-  const typedNameTaken =
-    editing === null && shown.nameEdited && isTaken(name) && (mode.kind === "create" || (mode.kind === "edit" && nameTypedShown && editedActive));
-  const nameTaken = editing === null && !nameMissing && (typedNameTaken || nameTakenShown);
+  // KO « Format » (14/12/2026) : « Nom obligatoire » seulement après une saisie qui vide le nom. [Dès que le nom effectif est vide,
+  // y compris pendant la lecture des séances — remplacé.]
+  const nameMissing = editing === null && nameTouched && name.trim() === "";
   const blocking =
     editing === null
       ? [...validateRoutineDraft(draft), ...gridIssues(shown.grid)]
@@ -500,21 +736,23 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           ...validateRoutineDraft(draft).filter((issue) => issue !== "NAME_REQUIRED" && issue !== "INVALID_FREQUENCY"),
           ...(shown.grid.points.some((row) => row[editing.column] === true) ? [] : ["EMPTY_SLOT" as const]),
         ];
-  const canSave = blocking.length === 0 && !typedNameTaken && !saving && catalogue.status === "ready";
-  // Recette du 23/11/2026 (d4) : en modification depuis le Journal, les dates ne sont plus bornées par la période du programme —
-  // D-566 : la routine n'est pas coupée, des créneaux peuvent rester hors programme (question posée à l'enregistrement).
-  // [Bornes du programme en modification (PROG-CAT-01, point 5) — remplacé ; conservées pour la création depuis un programme et
-  // pour une occurrence seule.]
+  const canSaveForm = blocking.length === 0 && !saving && catalogue.status === "ready";
+  // Lot 2 (D-635 ; D-669 A11, O2 ; B13) : en modification depuis le Journal, les dates sont bornées par la période du programme
+  // de la routine (ou du programme choisi), comme à la création. Une routine qui déborde déjà (A-E3) reçoit « Ajuster les dates »
+  // à l'enregistrement. [Recette du 23/11/2026 (d4) : dates non bornées en modification, créneaux gardés hors programme (D-566)
+  // — remplacé.]
   // D-564 / D-567 (lot 4, x10 — Hermann : « les créneaux en dehors de la période du programme sont toujours affectés au programme
   // dans l'agenda : il faut que la valeur soit "Aucun" et qu'ils ne soient plus affectés au programme ») : une occurrence de
   // l'Agenda datée hors de la période n'appartient pas au programme — valeur « Aucun », dates non bornées par le programme.
   const occurrenceOutside = mode.kind === "occurrence" && selectedProgram !== null && !withinProgramPeriod(selectedProgram, form.startDate);
   const shownProgram = occurrenceOutside ? null : selectedProgram;
-  const boundWindow = mode.kind === "edit" || occurrenceOutside ? null : programWindow;
+  const editWindow: ProgramWindow | null =
+    boundedEdit !== null ? boundedEdit.period : selectedProgram === null ? null : periodOf(selectedProgram);
+  const boundWindow = occurrenceOutside ? null : mode.kind === "edit" ? editWindow : mode.kind === "create" ? creationWindow : programWindow;
   // Routine modifiée (au-delà du seul programme) : recette du 21/11/2026, sans changement rien n'est enregistré.
   const routineChanged = () => {
     const before = loadedForm.current;
-    return before === null || JSON.stringify(toRoutineDraft(before, before.name)) !== JSON.stringify(toRoutineDraft(form, form.name));
+    return before === null || JSON.stringify(toRoutineDraft(before, before.name)) !== JSON.stringify(toRoutineDraft(form, form.name)) || (cycleRoutine && before.deloadMode !== form.deloadMode);
   };
   const routineIdOf = (current: Mode) =>
     current.kind === "edit" ? current.routineId : current.kind === "occurrence" && current.editing.adding !== true ? current.editing.routineId : null;
@@ -543,27 +781,25 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       }
       const routineId = mode.routineId;
       const confirmEdit = () => {
-        // D-566 : routine d'un programme (actuel ou choisi) — créneaux à venir hors de sa période, brouillon compris.
+        // D-566 / lot 2 (D-635) : routine d'un programme (actuel ou choisi) — créneaux à venir hors de sa période, brouillon
+        // compris ; aucun dans la période : B21.
         if (selectedProgram !== null) {
-          planning.outsidePeriodSlotCount(routineId, selectedProgram.startDate, selectedProgram.endDate, draft).then(
-            (count) => (count > 0 ? setOutsideCount(count) : askModify(routineId)),
+          planning.draftPeriodCounts(routineId, selectedProgram.startDate, selectedProgram.endDate, draft).then(
+            (counts) =>
+              counts.inside === 0 && counts.outside > 0
+                ? setNoneInPeriod(true)
+                : counts.outside > 0
+                  ? setOutsideCount({ count: counts.outside, before: counts.before })
+                  : askModify(routineId),
             () => askModify(routineId),
           );
           return;
         }
         askModify(routineId);
       };
-      // D-563 nom (Hermann, 23/11/2026) : la routine réécrite (restée ou redevenue active) vérifie son nom avant toute
-      // confirmation ; nom pris : l'écran reste ouvert (`applyNameTaken`). Seul le programme change : la routine n'est pas
-      // réécrite, rien à vérifier.
-      if (!routineChanged()) {
-        confirmEdit();
-        return;
-      }
-      planning.routineNameProposal(draft, routineId).then(
-        (taken) => (taken === null ? confirmEdit() : applyNameTaken(taken)),
-        () => confirmEdit(),
-      );
+      // [D-563 nom (23/11/2026) : la routine réécrite vérifiait son nom avant toute confirmation (`routineNameProposal`) —
+      // retiré par D-695 (13/12/2026) : homonymes autorisés.]
+      confirmEdit();
       return;
     }
     // [Recette du 23/11/2026 (g2) : programme choisi depuis une occurrence de l'Agenda, question D-566 au rattachement — retiré
@@ -576,15 +812,21 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * cas, il ne faut pas afficher la deuxième fenêtre ») : la question tient lieu de confirmation. [Confirmation D-536
    * « N créneaux à venir seront modifiés » à la suite — remplacée.]
    */
-  const answerOutside = (removeOutside: boolean) => {
+  const answerOutside = () => {
     setOutsideCount(null);
-    removeOutsideRef.current = removeOutside;
+    removeOutsideRef.current = true;
     commit();
   };
 
+  /** B21 : « Modifier les dates » — le brouillon est ramené dans la période ; l'écran reste ouvert. */
+  const editDatesInPeriod = () => {
+    setNoneInPeriod(false);
+    if (editWindow !== null) setForm((current) => (current === null ? current : keptStart(reframedInWindow(current, editWindow, todayLocal()), startedOn === null ? null : current.startDate)));
+  };
+
   /**
-   * Après l'enregistrement : programme choisi (h, g2), puis D-566 « Supprimer » — snackbar du nombre de créneaux supprimés (d3),
-   * affichée par l'écran qui reprend le focus (`planningNotice`).
+   * Après l'enregistrement : programme choisi (h, g2), puis D-566 « Supprimer » (« Ajuster les dates »). [Snackbar du nombre de
+   * créneaux supprimés (d3) — remplacée le 11/12/2026, recette du lot 2.]
    */
   const afterSave = async <T extends { readonly status: string }>(result: T): Promise<T> => {
     const routineId = routineIdOf(mode);
@@ -595,29 +837,59 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     }
     const periodProgram = selectedProgram;
     if (removeOutsideRef.current && periodProgram !== null) {
-      const removedCount = await planning.removeOutsidePeriod(routineId, periodProgram.startDate, periodProgram.endDate);
-      if (removedCount > 0) postPlanningNotice(removedSlotsNotice(removedCount));
+      // [Snackbar du nombre de créneaux supprimés (d3) — remplacée le 11/12/2026, recette du lot 2 : le nombre figure déjà dans la
+      // fenêtre « Ajuster les dates ».]
+      await planning.removeOutsidePeriod(routineId, periodProgram.startDate, periodProgram.endDate);
     }
+    boundedEdit?.onSaved();
     return result;
   };
 
   /**
-   * D-563 nom (Hermann, 23/11/2026) : nom pris par une routine active — l'écran reste ouvert, message « Ce nom est déjà utilisé »
-   * sous le champ, rien n'est enregistré. Un nom non saisi dans cet écran (nom par défaut, ou nom enregistré d'une routine
-   * réactivée) est remplacé par le premier nom libre ; un nom saisi est gardé tel quel.
+   * Lot 2b des programmes (B14, B15, B22, B23 ; arbitrages de Hermann du 12/12/2026) : avant d'écrire une routine créée ou
+   * modifiée, collisions effectives (même séance, même jour, O3) — fenêtre « Garder les deux » / « Modifier » — et recouvrement
+   * informatif (même séance, jamais le même jour) — snackbar de 2 s après l'enregistrement. Une occurrence seule, ou une
+   * modification du seul programme, n'est pas contrôlée [interprétation : le contrôle porte sur la routine].
    */
-  const applyNameTaken = (taken: string) => {
-    setNameTakenShown(true);
-    if (!nameTyped.current) update({ name: taken, nameEdited: true });
+  const commit = () => {
+    if (savingRef.current) return;
+    setModifyCount(null);
+    const checked = mode.kind === "create" || (mode.kind === "edit" && routineChanged());
+    if (!checked) {
+      write([], null);
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    const checkedDraft = mode.kind === "create" && creationProgramId !== null ? { ...draft, programId: creationProgramId } : draft;
+    planning.draftCollisions(mode.kind === "edit" ? mode.routineId : null, checkedDraft).then(
+      (view) => {
+        savingRef.current = false;
+        setSaving(false);
+        if (view.collisions.length > 0) setCollisionView(view);
+        else write([], overlapNotice(view));
+      },
+      () => {
+        savingRef.current = false;
+        setSaving(false);
+        write([], null);
+      },
+    );
   };
 
-  const commit = () => {
+  const keepBoth = () => {
+    const view = collisionView;
+    setCollisionView(null);
+    if (view !== null) write(view.collisions.flatMap((entry) => entry.pairs), overlapNotice(view));
+  };
+
+  const write = (kept: readonly CollisionPair[], overlap: string | null) => {
     if (savingRef.current) return;
     setModifyCount(null);
     savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
-    const write: Promise<{ readonly status: string; readonly proposal?: string }> =
+    const writing: Promise<{ readonly status: string }> =
       mode.kind === "occurrence"
         ? (mode.editing.adding === true ? planning.addOccurrence(mode.editing.routineId, {
               date: form.startDate,
@@ -635,14 +907,38 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             routineChanged()
             ? planning.updateRoutine(mode.routineId, draft)
             : Promise.resolve({ status: "SAVED" })
-          : planning.createRoutine(params.programId !== undefined ? { ...draft, programId: params.programId } : draft);
-    const request = mode.kind === "create" ? write : write.then(afterSave);
+          : planning.createRoutine(creationProgramId !== null ? { ...draft, programId: creationProgramId } : draft);
+    const saved = mode.kind === "create" ? writing : writing.then(afterSave);
+    // Lot 2b (B16) : paires gardées mémorisées après l'écriture ; B14 : snackbar lue par l'écran qui reprend le focus.
+    const request = saved.then(async (result) => {
+      if (result.status !== "SAVED") return result;
+      const created = (result as { readonly routine?: { readonly id: string } }).routine?.id;
+      // Constat h : paliers validés avant la création de la routine, enregistrés maintenant.
+      const pendingMatrix = mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : null;
+      const levelService = programs?.routineLevels ?? null;
+      // D-711 : programme en cycles, aucun palier validé avant la création — paliers créés d'office (un par phase de charge).
+      if (pendingMatrix === null && cycleRoutine && created !== undefined && levelService !== null && programs !== null) await levelService.createCycleLevels(created, programs.currentStamp(), (programId) => programDraftStructure(programId)?.versions ?? null);
+      if (pendingMatrix !== null && created !== undefined && levelService !== null && programs !== null) {
+        await levelService.saveMatrix(
+          created,
+          {
+            ...pendingMatrix,
+            levels: pendingMatrix.levels.map((level) => ({ ...level, routineId: created })),
+            parameters: pendingMatrix.parameters.map((parameter) => ({ ...parameter, routineId: created })),
+          },
+          programs.currentStamp(),
+        );
+      }
+      await planning.acceptCollisions(kept, created);
+      if (overlap !== null) postPlanningNotice(overlap, Date.now(), OVERLAP_NOTICE_MS);
+      return result;
+    });
     request.then(
       (result) => {
         savingRef.current = false;
         setSaving(false);
         if (result.status === "SAVED") router.back();
-        else if (result.status === "NAME_TAKEN" && result.proposal !== undefined) applyNameTaken(result.proposal);
+        // [D-563 nom : « NAME_TAKEN » — écran ouvert, premier nom libre — retiré par D-695 (13/12/2026).]
         else setSaveFailed(true);
       },
       (error: unknown) => {
@@ -660,6 +956,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     requestPlanningSheet({
       kind: "selection",
       initial: form.entries.map((entry) => entry.sessionId),
+      // Recette du 14/12/2026 (Hermann, constat f : le catalogue des séances « apparaît parfois en s'assemblant en direct pendant
+      // l'ouverture ») : séances déjà lues par ce formulaire, transmises à la feuille — rien n'est lu pendant son ouverture.
+      ...(catalogue.status === "ready" ? { sessions: activeSessions } : {}),
       onValidate: (selected) => {
         if (editing !== null) {
           // Occurrence seule : les séances de la routine restent (désactivables) ; ajout ou retrait des séances ajoutées.
@@ -674,11 +973,18 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     router.push("/planning-selection");
   };
 
-  // D-545 : modale « Rattacher un programme » — le programme affiché y est sélectionné ; le choix (ou « Aucun ») est appliqué à
-  // l'enregistrement, avec la question D-566 si des créneaux à venir tombent hors de la période du programme choisi.
-  const openProgramChoice = () => {
-    requestPlanningSheet({ kind: "program", selectedId: selectedProgram?.id ?? null, onChoose: setChosenProgramId });
-    router.push("/planning-program");
+  /**
+   * Recette du 14/12/2026 (Hermann, KO « Format ») : la ligne Programme ouvre un tiroir (comme les autres lignes) — « Aucun » puis une
+   * ligne par programme non terminé (D-545), le programme affiché coché. Le choix est appliqué à l'enregistrement, avec la question
+   * D-566 si des créneaux à venir d'une routine existante tombent hors de la période du programme choisi (inchangé).
+   * [D-545 (23/11/2026) : modale « Rattacher un programme » (route `/planning-program`, cartes du catalogue) — remplacée ici ; la
+   * route reste en place.]
+   */
+  const chooseProgram = (id: string | null) => {
+    setChosenProgramId(id);
+    setOpenRow(null);
+    // D-698 : les échéances d'un autre programme ne s'appliquent pas ; les dates restent (création : défaut du nouveau programme).
+    if (id !== (selectedProgram?.id ?? null)) update({ startMilestone: null, endMilestone: null });
   };
 
   /**
@@ -714,41 +1020,432 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     );
   };
 
-  const chooseReminder = (minutes: number | null, custom: boolean) => {
+  const chooseReminder = (minutes: number | null) => {
     reminderTouched.current = true;
     if (minutes === null) {
-      setCustomChosen(false);
       update({ reminderMinutes: null });
       return;
     }
-    withReminderPermission(() => {
-      setCustomChosen(custom);
-      update({ reminderMinutes: minutes });
-    });
+    withReminderPermission(() => update({ reminderMinutes: minutes }));
   };
 
-  const openReminderWheel = () => {
-    reminderTouched.current = true;
-    const start = form.reminderMinutes ?? DEFAULT_REMINDER_MINUTES;
-    withReminderPermission(() => {
-      setCustomChosen(true);
-      update({ reminderMinutes: start });
-      measure(reminderRef, (rect) => setPopover({ kind: "REMINDER", anchor: { x: rect.x + (rect.width * 4) / 5, y: rect.y, width: rect.width / 5, height: rect.height } }));
-    });
-  };
+  // [« Autre… » (D-697, D-524) : délai personnalisé par la roulette heures / minutes sous la roulette des délais
+  // (`chooseCustomReminder`) — retiré par la recette du 14/12/2026 (KO « Rappel ») : « Retirer Autre (et la modale associée) ».]
 
-  const openPopover = (kind: Popover["kind"], ref: RefObject<View | null>) => measure(ref, (anchor) => setPopover({ kind, anchor }));
+  const toggleRow = (row: OpenRow) => setOpenRow((current) => (current === row ? null : row));
   const changeStartDate = (startDate: LocalDate) => setForm((current) => (current === null ? current : withStartDate(current, startDate)));
-  const multiplierBounds = form.unit === "WEEK" ? [WEEK_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX] : [DAY_MULTIPLIER_MIN, DAY_MULTIPLIER_MAX];
+  const boundsOf = (unit: FormDraft["unit"]) => (unit === "WEEK" ? [WEEK_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX] : [DAY_MULTIPLIER_MIN, DAY_MULTIPLIER_MAX]);
+  const multiplierBounds = boundsOf(form.unit);
   const everyValues = Array.from({ length: multiplierBounds[1]! - multiplierBounds[0]! + 1 }, (_, index) => multiplierBounds[0]! + index);
   const reminder = form.reminderMinutes;
-  const customReminder = reminder !== null && (customChosen || !(REMINDER_PRESETS as readonly number[]).includes(reminder));
-  const fullSynthesis = formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections));
-  const synthesis = overflowing === fullSynthesis ? formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections), true) : fullSynthesis;
-  const setReminderParts = (hours: number, minutes: number) =>
-    update({ reminderMinutes: Math.max(5, Math.min(REMINDER_MAX_MINUTES, hours * 60 + (hours === 24 ? 0 : minutes))) });
+  // KO « Fin » (14/12/2026) : « pendant » borné par le programme. PLANIF-PENDANT-JUSQUAU : dans l'unité de la répétition ; une date
+  // « jusqu'au » en cours de dernière semaine compte cette semaine (RM-047a) — son nombre reste proposé.
+  const endCounts = endCountsFor(form.endUnit, form.endCount);
+  const endCountValues =
+    boundWindow === null ? endCounts : endCounts.filter((count) => count <= Math.max(form.endCount, maxEndCount(form.endUnit, form.startDate, boundWindow.end)));
+  /**
+   * PLANIF-PENDANT-JUSQUAU : roulette « Pendant » tournée — la date « jusqu'au » suit (RM-047a). Au-delà de la fin du programme
+   * (semaine entamée par la fin du programme), la borne devient « jusqu'à la fin du programme », qui ne peut être dépassée.
+   */
+  // Hermann, 19/12/2026 (autres constats, b) : rythme des phases du programme de la routine (brouillon du programme s'il est ouvert).
+  const rhythmDays: number | null =
+    shownProgram === null
+      ? null
+      : (draftStructure?.versions?.at(-1)?.setting.periodDays ?? (programStructure?.programId === shownProgram.id ? programStructure.periodDays : undefined) ?? null);
+  /**
+   * Hermann, 19/12/2026 (autres constats, b) : « Pendant » en mois dans un programme — fin ramenée au multiple du rythme des phases
+   * le plus proche, enregistrée « jusqu'au » cette date ; la roulette garde les mois choisis, la ligne « Pendant » affiche la durée
+   * réelle (`duringShown`). Hors programme : décompte des mois seul.
+   */
+  const onRhythm = (next: FormDraft): FormDraft =>
+    rhythmDays === null || rhythmDays < 1 || next.endUnit !== "MONTH" ? next : { ...next, endKind: "UNTIL", endDate: endOnRhythm(next.startDate, next.endDate, rhythmDays) };
+  const duringShown = (shownForm: FormDraft): string =>
+    rhythmDays !== null && shownForm.endUnit === "MONTH" && shownForm.endKind === "UNTIL" ? duringValueLabel(withEndDate({ ...shownForm, endUnit: "DAY" }, shownForm.endDate)) : duringValueLabel(shownForm);
+  const changeEndCount = (count: number) =>
+    setForm((current) => {
+      if (current === null) return current;
+      // Recette du 15/12/2026 (Hermann : « Si une échéance est sélectionnée pour la fin, le Pendant […] doit rester actif. Si on change
+      // pendant, Fin est recalculé avec la date exacte ») : la fin passe « À une date ».
+      const next = onRhythm(withEndCount({ ...current, endMilestone: null }, count));
+      return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
+    });
+  /** Recette du 14/12/2026, 15 h 45 (Hermann … : unité du « pendant » tournée ; bornée par le programme comme le nombre. */
+  const changeEndUnit = (unit: EndUnit) =>
+    setForm((current) => {
+      if (current === null) return current;
+      const next = onRhythm(withEndUnit({ ...current, endMilestone: null }, unit));
+      return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
+    });
+  const showEndAndDays = editing === null && form.repetitionOn;
+  const synthesisInput = { ...draft, deloadMode: cycleRoutine ? (shown.deloadMode ?? DEFAULT_DELOAD_MODE) : null };
+  const fullSynthesis = formatPlanningSynthesis(synthesisInput, slotDurationLabel(shown.entries, shown.grid, projections));
+  const synthesis = overflowing === fullSynthesis ? formatPlanningSynthesis(synthesisInput, slotDurationLabel(shown.entries, shown.grid, projections), true) : fullSynthesis;
+  // Constats b et k (14/12/2026) : fondus à la durée de la règle des mouvements ; « Réduire les animations » : immédiat.
+  const fadeMs = reduceMotion ? 0 : MOTION_FADE_MS;
+  // KO « Format » : programmes du tiroir — « Aucun », puis les programmes non terminés (D-545) ; le programme affiché reste proposé.
+  const today = todayLocal();
+  const drawerPrograms = programList.filter((item) => programStatus(item, today) === "ACTIVE" || item.id === selectedProgram?.id);
 
+  /*
+   * D-698 (Hermann, 14/12/2026 ; Figma « Début à une échéance » 14821:26824, « Fin à une échéance » 14820:26788) : routine
+   * rattachée — Début et Fin « À une date | À une échéance » (segmenté natif de la carte de structure). Échéance : ligne
+   * « Échéance » (roulette des échéances, noms seuls), puis « Heure » pour le début ; Pendant et Jusqu'au calculés, grisés, non
+   * modifiables pour la fin. Hors programme et occurrence seule : rien ne change.
+   */
+  const milestonesShown = editing === null && shownProgram !== null && milestoneContext !== null;
+  // D-711 : routine d'un programme en cycles — Début, Pendant et Jusqu'au verrouillés, à la création comme après.
+  const cycleMode = milestonesShown && cycleProgram;
+  // D-706 : début verrouillé (modification d'une routine commencée).
+  const startLocked = (mode.kind === "edit" && startedOn != null) || cycleMode;
+  const startFollows = milestonesShown && !startLocked && form.startMilestone !== null;
+  const endFollows = milestonesShown && form.repetitionOn && form.endMilestone !== null;
+  const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? []);
+  const startChoices: readonly MilestoneChoice[] =
+    milestoneContext === null ? [] : milestoneChoices(milestoneContext.calendar, "START", today, form.startMilestone === null ? {} : { keep: form.startMilestone });
+  /*
+   * Recette du 15/12/2026 (Hermann : « il faut que la modale Fin n'affiche que les phases postérieures à celle choisie dans début si
+   * une a été choisie » ; « Il faut mettre une valeur par défaut, par exemple "À redéfinir" si la valeur actuelle n'est plus
+   * compatible ») : fin compatible — jamais avant le début, et, avec un début « Début de <phase> », la fin de cette phase ou d'une
+   * phase suivante, ou la fin du programme. Une fin à une échéance devenue incompatible s'affiche aussitôt « À redéfinir » ;
+   * l'enregistrement attend un nouveau choix.
+   */
+  const phaseIndexOf = (milestone: ProgramMilestone | null): number | null => {
+    if (milestone === null || milestoneContext === null) return null;
+    const shown = withFallback(milestone, milestoneContext.calendar.phases);
+    return shown.kind === "PHASE_START" || shown.kind === "PHASE_END" ? milestoneContext.calendar.phases.findIndex((phase) => phase.id === shown.phaseId) : null;
+  };
+  const startPhaseIndex = startFollows ? phaseIndexOf(form.startMilestone) : null;
+  const endAllowed = (milestone: ProgramMilestone) => {
+    if (milestoneContext === null) return true;
+    if (milestoneDate(milestone, milestoneContext.calendar) < form.startDate) return false;
+    const index = phaseIndexOf(milestone);
+    return startPhaseIndex === null || index === null || index >= startPhaseIndex;
+  };
+  const endToRedefine = endFollows && !endAllowed(form.endMilestone!);
+  const endChoices: readonly MilestoneChoice[] =
+    milestoneContext === null
+      ? []
+      : milestoneChoices(milestoneContext.calendar, "END", today, {
+          notBefore: form.startDate,
+          ...(form.endMilestone === null || endToRedefine ? {} : { keep: form.endMilestone }),
+        }).filter((choice) => endAllowed(choice.milestone));
+  const canSave = canSaveForm && !endToRedefine;
+  /** Date de fin d'une échéance : jamais avant le début, jamais après la fin du programme (D-698). */
+  const endDateOf = (milestone: ProgramMilestone, startDate: LocalDate, calendar: MilestoneCalendar) => {
+    const date = milestoneDate(milestone, calendar);
+    return date < startDate ? startDate : date > calendar.end ? calendar.end : date;
+  };
+  /** Début à une échéance (`null` : « À une date », date gardée) ; jamais avant aujourd'hui ; une fin à une échéance suit. */
+  const chooseStartMilestone = (milestone: ProgramMilestone | null) =>
+    setForm((current) => {
+      if (current === null || milestoneContext === null) return current;
+      if (milestone === null) return { ...current, startMilestone: null };
+      const date = milestoneDate(milestone, milestoneContext.calendar);
+      const moved = withStartDate(current, date < today ? today : date);
+      const next = current.endMilestone === null ? moved : withEndDate(moved, endDateOf(current.endMilestone, moved.startDate, milestoneContext.calendar));
+      return { ...next, startMilestone: milestone };
+    });
+  /** Fin à une échéance (`null` : « À une date », Pendant et Jusqu'au gardés) ; la borne enregistrée devient « jusqu'au ». */
+  const chooseEndMilestone = (milestone: ProgramMilestone | null) =>
+    setForm((current) => {
+      if (current === null || milestoneContext === null) return current;
+      if (milestone === null) return { ...current, endMilestone: null };
+      return { ...withEndDate(current, endDateOf(milestone, current.startDate, milestoneContext.calendar)), endMilestone: milestone };
+    });
+  /** `redefine` : première position « À redéfinir » (valeur incompatible), sélectionnée ; tourner la roulette choisit une échéance. */
+  const milestoneColumn = (
+    choices: readonly MilestoneChoice[],
+    current: ProgramMilestone | null,
+    onPick: (milestone: ProgramMilestone) => void,
+    testID: string,
+    redefine = false,
+  ): WheelColumn => ({
+    values: [...(redefine ? [-1] : []), ...choices.map((_, index) => index)],
+    // Écart du 17/12/2026 : début de la première phase = « Début du programme » (une seule ligne).
+    selected: redefine ? -1 : Math.max(0, choices.findIndex((choice) => current !== null && sameMilestone(choice.milestone, canonicalMilestone(current, milestoneContext?.calendar.phases ?? [])))),
+    onChange: (index) => {
+      const choice = choices[index];
+      if (choice !== undefined) onPick(choice.milestone);
+    },
+    format: (index) => (index === -1 ? t.toRedefine : choices[index] === undefined ? "" : milestoneLabel(choices[index]!.milestone)),
+    width: MILESTONE_WHEEL_WIDTH,
+    accessibilityLabel: t.milestoneWheel,
+    testID,
+  });
+  /** Segmenté du tiroir de la ligne Début : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
+  const changeStartBound = (value: "DATE" | "MILESTONE") =>
+    chooseStartMilestone(value === "DATE" ? null : (form.startMilestone ?? startChoices[0]?.milestone ?? null));
+  /** Première valeur de la ligne Début : la date, ou le nom de l'échéance (D-698). */
+  // D-711 : routine d'un programme en cycles — « Début de Charge 1 » grisé (ou la date, routine créée en cours de programme).
+  // D-711 demande « Début de Charge 1 » même pour la première phase (la règle du 17/12/2026, « Début du programme », reste ailleurs).
+  const cycleStartPhase = cycleMode && form.startMilestone?.kind === "PHASE_START" ? milestoneContext?.phases.find((phase) => phase.id === (form.startMilestone as { readonly phaseId: string }).phaseId) : undefined;
+  const startValue =
+    cycleStartPhase !== undefined && (cycleStartPhase.name ?? "").trim() !== ""
+      ? fillTemplate(t.milestonePhaseStart, { name: cycleStartPhase.name! })
+      : startFollows || (cycleMode && form.startMilestone !== null)
+        ? milestoneLabel(form.startMilestone!)
+        : formatShortDate(form.startDate);
+  /** Segmenté du tiroir de la ligne Fin : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
+  const changeEndBound = (value: "DATE" | "MILESTONE") => chooseEndMilestone(value === "DATE" ? null : (form.endMilestone ?? PROGRAM_END));
+  /** Valeur de la ligne Fin (routine rattachée) : la date, ou le nom de l'échéance (D-698). */
+  const endValue = endToRedefine ? t.toRedefine : endFollows ? milestoneLabel(form.endMilestone!) : formatShortDate(form.endDate);
+
+  /** D-697 : changement d'unité (roulette) ; le nombre est ramené dans les bornes de la nouvelle unité (1..12 semaines, 1..31 jours). */
+  const changeUnit = (unit: FormDraft["unit"]) =>
+    setForm((current) => {
+      if (current === null || current.unit === unit) return current;
+      const next = withUnit(current, unit);
+      const [min, max] = boundsOf(unit);
+      return { ...next, every: Math.max(min!, Math.min(max!, next.every)) };
+    });
+  /** D-697 : valeur bleue d'une ligne, sur fond bleu clair quand sa ligne est dépliée (comme `row` de `ProgramSheetScreen`). */
+  /**
+   * `crossFade` — recette du 14/12/2026 (Hermann, constat k : « idem pour les textes qui sont mis à jour ») : le nouveau texte apparaît
+   * en fondu pendant que l'ancien disparaît en fondu, à sa place (élément re-créé à chaque texte, `entering` / `exiting`).
+   */
+  const rowValue = (text: string, open: boolean, crossFade = false) => (
+    <View style={[styles.rowValue, open ? styles.rowValueSelected : null]}>
+      {crossFade ? (
+        <Reanimated.Text
+          key={text}
+          entering={FadeIn.duration(fadeMs)}
+          exiting={FadeOut.duration(fadeMs)}
+          style={styles.rowValueText}
+          numberOfLines={1}
+          testID="planning-row-value-crossfade"
+        >
+          {text}
+        </Reanimated.Text>
+      ) : (
+        <Text style={styles.rowValueText} numberOfLines={1}>
+          {text}
+        </Text>
+      )}
+    </View>
+  );
+  /** D-697 : ligne de 44 — libellé à gauche, valeur à droite ; la toucher la déplie sur place, ou la replie. */
+  const row = (key: OpenRow, label: string, text: string, testID: string, crossFade = false) => (
+    <Pressable
+      onPress={() => toggleRow(key)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${text}`}
+      accessibilityState={{ expanded: openRow === key }}
+      style={styles.row}
+      testID={testID}
+    >
+      <Text style={styles.rowLabel}>{label}</Text>
+      {rowValue(text, openRow === key, crossFade)}
+    </Pressable>
+  );
+  const separator = <View style={styles.separator} />;
+  // D-711 : ligne grisée, non modifiable (Pendant, Jusqu'au d'une routine d'un programme en cycles).
+  const lockedRow = (label: string, text: string, testID: string) => (
+    <View style={styles.row} accessible accessibilityLabel={`${label}, ${text}`} accessibilityState={{ disabled: true }} testID={testID}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowValue}>
+        <Text style={[styles.rowValueText, styles.rowValueLocked]} numberOfLines={1}>
+          {text}
+        </Text>
+      </View>
+    </View>
+  );
+  /*
+   * D-711 : « Ligne « Semaines allégées » — dans le cadre Répétition, après « Jusqu'au ». Menu natif : Séries −30 %, −40 %, −50 % (par
+   * défaut), −60 %, Pause. » iOS : `Menu` SwiftUI posé sur la valeur (même procédé que le choix du mode des paliers) ; Android : liste du
+   * système.
+   */
+  const deloadValue: DeloadMode = form.deloadMode ?? DEFAULT_DELOAD_MODE;
+  const chooseDeload = (value: DeloadMode) => update({ deloadMode: value });
+  const deloadLabel = `${t.deloadRow}, ${t.deloadChoices[deloadValue]}`;
+  const deloadRow = (
+    <View style={styles.row} testID="planning-deload-row">
+      <Text style={styles.rowLabel}>{t.deloadRow}</Text>
+      {Platform.OS === "ios" ? (
+        <View
+          collapsable={false}
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setDeloadSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+          }}
+        >
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {rowValue(t.deloadChoices[deloadValue], false, true)}
+          </View>
+          <Host key={String(deloadValue)} style={StyleSheet.absoluteFill} testID="planning-deload">
+            <Menu
+              label={
+                <SwiftUIText modifiers={[...(deloadSize === null ? [] : [swiftUIFrame({ width: deloadSize.width, height: deloadSize.height })]), swiftUIContentShape(swiftUIShapes.rectangle())]}>
+                  {" "}
+                </SwiftUIText>
+              }
+              modifiers={[swiftUIAccessibilityLabel(deloadLabel)]}
+            >
+              {DELOAD_MODES.map((value) => (
+                <SwiftUIButton key={String(value)} onPress={() => chooseDeload(value)} testID={`planning-deload-${value}`}>
+                  {value === deloadValue
+                    ? [<SwiftUIText key="title">{t.deloadChoices[value]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
+                    : [<SwiftUIText key="title">{t.deloadChoices[value]}</SwiftUIText>]}
+                </SwiftUIButton>
+              ))}
+            </Menu>
+          </Host>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() =>
+            Alert.alert(t.deloadRow, undefined, [
+              ...DELOAD_MODES.map((value) => ({ text: t.deloadChoices[value], onPress: () => chooseDeload(value) })),
+              { text: tReminder.cancel, style: "cancel" as const },
+            ])
+          }
+          accessibilityRole="button"
+          accessibilityLabel={deloadLabel}
+          testID="planning-deload"
+        >
+          {rowValue(t.deloadChoices[deloadValue], false, true)}
+        </Pressable>
+      )}
+    </View>
+  );
+  // D-711 : nouvelle routine d'un programme en cycles — « Paliers » annoncés avant la création (un par phase de charge traversée).
+  const cycleLevelsPreview: RoutineLevelSummary | null =
+    cycleMode && mode.kind === "create" && milestoneContext !== null
+      ? {
+          count: milestoneContext.phases.filter((phase) => {
+            if (!isLoadPhase(phase)) return false;
+            const span = milestoneContext.calendar.phases.find((candidate) => candidate.id === phase.id);
+            return span === undefined || span.bandEnd === null || span.bandEnd >= form.startDate;
+          }).length,
+          activeRank: null,
+          nature: "PHASE_TRANSITION",
+        }
+      : null;
+  const calendar = (value: LocalDate, minimum: LocalDate, maximum: LocalDate | undefined, onPick: (date: LocalDate) => void, testID: string) => (
+    <View style={styles.calendar}>
+      <DateCalendar
+        value={value}
+        minimum={minimum}
+        {...(maximum === undefined ? {} : { maximum })}
+        width={calendarWidth}
+        height={CALENDAR_HEIGHT}
+        compact
+        onChange={onPick}
+        testID={testID}
+      />
+    </View>
+  );
+  // Heure (recette du 19/11/2026, k19 ; J1.8) : roulette native heures / minutes, ou 1-12 et AM / PM.
+  const timeColumns: WheelColumn[] = appUses24HourClock
+    ? [
+        {
+          values: TIME_HOURS,
+          selected: Math.floor(timeToDuration(form.time) / 60),
+          onChange: (hours) => update({ time: durationToTime(hours * 60 + (timeToDuration(form.time) % 60)) }),
+          format: twoDigits,
+          unit: tReminder.hours,
+          accessibilityLabel: tReminder.hours,
+          testID: "planning-time-hours",
+        },
+        {
+          values: TIME_MINUTES,
+          selected: timeToDuration(form.time) % 60,
+          onChange: (minutes) => update({ time: durationToTime(Math.floor(timeToDuration(form.time) / 60) * 60 + minutes) }),
+          format: twoDigits,
+          unit: tReminder.minutes,
+          accessibilityLabel: tReminder.minutes,
+          testID: "planning-time-minutes",
+        },
+      ]
+    : twelveHourColumns(timeToDuration(form.time), (minutes) => update({ time: durationToTime(minutes) }));
+  /**
+   * D-697 : « Répétition dépliée : une roulette à trois colonnes. À gauche : « Aucune », ou le préfixe « Tous les », accordé
+   * automatiquement (« Toutes les » avec semaines). L'accord n'est jamais un choix proposé. Au centre : le nombre. À droite :
+   * l'unité. « Aucune » masque le nombre, l'unité et les lignes Fin et Jours. » [Pastilles « aucune / toutes les », nombre (roulette
+   * en popover) et unité (bascule) — remplacées.]
+   * Recette du 14/12/2026 (Hermann, constat b : « lorsqu'on passe de Aucune à Toutes les, les transitions doivent se faire en
+   * fondu ») : le nombre et l'unité restent à leur place et s'effacent ou apparaissent en fondu (`hidden`). [Colonnes retirées de la
+   * roulette avec « Aucune » — remplacé.]
+   */
+  // Recette du 14/12/2026 (Hermann, 14 h) — constat b : « Mettre un contrôle segmenté Aucune - Programmée, retirer Aucune de la
+  // roulette » ; constat a : « lorsqu'on passe de Aucune à Toutes les, la transition se fait après un temps de latence de presque
+  // 1 seconde » (la roulette ne rend son choix qu'à l'arrêt ; le segmenté, au toucher). La roulette ne règle plus que le rythme.
+  const repetitionColumns: WheelColumn[] = [
+    {
+      values: REPETITION_PREFIX,
+      selected: 1,
+      format: () => everyPrefix(form.unit),
+      width: PREFIX_WHEEL_WIDTH,
+      onChange: () => undefined,
+      accessibilityLabel: t.repetition,
+      testID: "planning-repetition-kind-wheel",
+    },
+    {
+      values: everyValues,
+      selected: form.every,
+      width: NUMBER_WHEEL_WIDTH,
+      onChange: (every: number) => update({ every }),
+      accessibilityLabel: `${form.every} ${unitLabel(form.unit, form.every)}`,
+      testID: "planning-every-wheel",
+    },
+    {
+      values: REPETITION_UNITS,
+      selected: form.unit === "WEEK" ? 1 : 0,
+      format: (value: number) => unitLabel(value === 1 ? "WEEK" : "DAY", form.every),
+      width: UNIT_WHEEL_WIDTH,
+      onChange: (value: number) => changeUnit(value === 1 ? "WEEK" : "DAY"),
+      accessibilityLabel: t.unitWheel,
+      testID: "planning-unit-wheel",
+    },
+  ];
+  /**
+   * Roulette du Rappel — recette du 14/12/2026 (KO « Rappel ») : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h (et un ancien délai
+   * personnalisé enregistré, à sa place). [D-697 : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… — remplacé.]
+   */
+  const reminderColumns: WheelColumn[] = [
+    {
+      values: reminderWheelValues(reminder),
+      selected: reminder ?? 0,
+      format: (value) => (value === 0 ? tReminder.none : reminderValueLabel(value)),
+      width: REMINDER_WHEEL_WIDTH,
+      onChange: (value) => chooseReminder(value === 0 ? null : value),
+      accessibilityLabel: tReminder.wheel,
+      testID: "planning-reminder-wheel",
+    },
+  ];
+  // [Rappel « Autre » (D-524) : roulette heures / minutes (`customReminderColumns`) — retirée par la recette du 14/12/2026.]
+  /**
+   * Roulette du « pendant » — PLANIF-PENDANT-JUSQUAU (14/12/2026, D-520) : « roulette native du nombre, de 1 à 520, sans unité » ;
+   * l'unité est celle de la répétition (valeur de la ligne). [Recette du 14/12/2026, KO « Fin » : nombre et unité (jours | semaines)
+   * — remplacé.]
+   * Recette du 14/12/2026, 15 h 45 : nombre (31 jours, 52 semaines, 18 mois au plus) et unité. [Nombre seul, de 1 à 520, dans l'unité
+   * de la répétition — remplacé.]
+   */
+  const endCountColumns: WheelColumn[] = [
+    {
+      values: endCountValues,
+      selected: form.endCount,
+      width: NUMBER_WHEEL_WIDTH,
+      onChange: changeEndCount,
+      accessibilityLabel: fillTemplate(t.endCountAccessibility, { count: String(form.endCount), unit: unitLabel(form.endUnit, form.endCount) }),
+      testID: "planning-end-count-wheel",
+    },
+    // Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : colonne des unités jours, semaines, mois.
+    {
+      values: [0, 1, 2],
+      selected: END_UNITS.indexOf(form.endUnit),
+      format: (value: number) => unitLabel(END_UNITS[value]!, form.endCount),
+      width: UNIT_WHEEL_WIDTH,
+      onChange: (value: number) => changeEndUnit(END_UNITS[value]!),
+      accessibilityLabel: t.unitWheel,
+      testID: "planning-end-unit-wheel",
+    },
+  ];
+  const startMinimum = boundWindow === null ? todayLocal() : windowStartMinimum(boundWindow, todayLocal());
+
+  // `FadeScope` : les éléments présents quand le formulaire apparaît (après la lecture, KO « Format ») ne fondent pas ; seuls les
+  // changements pendant l'usage fondent (règle des mouvements, `Fade.tsx`).
   return (
+    <FadeScope>
     <ScreenShell>
       <NativeSheetTop
         title={formTitle(rows.length)}
@@ -763,10 +1460,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             <TextInput
               value={name}
               onChangeText={(value) => {
-                // D-563 nom : nom saisi — jamais remplacé par une proposition ; le message de l'enregistrement précédent s'efface.
-                nameTyped.current = true;
-                setNameTypedShown(true);
-                setNameTakenShown(false);
+                setNameTouched(true);
                 update({ name: value, nameEdited: true });
               }}
               placeholder={t.namePlaceholder}
@@ -778,11 +1472,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               returnKeyType="done"
               testID="planning-name"
             />
-            {/* D-553 (21/11/2026) : nom vidé → « Nom obligatoire ». D-563 nom (Hermann, 23/11/2026) : nom pris par une routine
-                active → « Ce nom est déjà utilisé ». [D-553 : doublons autorisés — remplacé pour les routines actives.] */}
-            {nameMissing || nameTaken ? (
+            {/* D-553 (21/11/2026) : nom vidé → « Nom obligatoire ». D-695 (Hermann, 13/12/2026) : homonymes autorisés. [D-563 nom
+                (23/11/2026) : nom pris par une routine active → « Ce nom est déjà utilisé » — remplacé.] */}
+            {nameMissing ? (
               <FadeText style={styles.nameError} accessibilityLiveRegion="polite" testID="planning-name-error">
-                {nameMissing ? t.nameRequired : t.nameTaken}
+                {t.nameRequired}
               </FadeText>
             ) : null}
             {/* RM-259 : synthèse en 14 ; « X jours par semaine » quand les jours ne tiennent pas. */}
@@ -814,132 +1508,318 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               </FadeText>
             ) : null}
 
-            {/* Carte 1 (D-521) : Programme ; Début le [date] à [heure]. Programme : aucune notion de programme dans KODJO. */}
-            <View style={styles.card} testID="planning-slot">
-              <View style={styles.line}>
-                <Text style={styles.label}>{t.program}</Text>
-                {/* D-545 (Hermann, 23/11/2026) : en modification depuis le Journal, la ligne ouvre la modale « Rattacher un
-                    programme » (feuille native). [Menu SwiftUI natif (recette du 23/11/2026, h) — remplacé ; sa largeur, mesurée
-                    une fois par `Host matchContents`, tronquait le nom après un changement de répétition (constat b).]
-                    x18 (Hermann : « On ne doit pas pouvoir modifier le programme depuis l'agenda. Le champ doit être visible mais
-                    non éditable. ») : occurrence de l'Agenda — valeur fixe. [Menu depuis l'Agenda (g2) — remplacé.] */}
-                {programChoosable && mode.kind === "edit" ? (
-                  <Pill
-                    label={selectedProgram?.name ?? t.programNone}
-                    onPress={openProgramChoice}
+            {/* Section 1 (D-697) : Programme, Début. [Carte 1 (D-521) : « Début le [date] à [heure] » en pastilles — remplacé.] */}
+            <View style={styles.section} testID="planning-slot">
+              {/* D-697 : « Programme : ouvre le choix du programme existant (D-579) ». Recette du 14/12/2026 (KO « Format ») : tiroir
+                  vers le bas, une ligne par programme, en création comme en modification depuis le Journal. x18 (Hermann : « On ne doit
+                  pas pouvoir modifier le programme depuis l'agenda. Le champ doit être visible mais non éditable. ») et programme
+                  imposé (création depuis un programme) : valeur fixe. [Modale « Rattacher un programme » (D-545), en modification
+                  seulement — remplacée.] */}
+              {programChoosable && (mode.kind === "edit" || mode.kind === "create") ? (
+                <>
+                  <Pressable
+                    onPress={() => toggleRow("PROGRAM")}
+                    accessibilityRole="button"
                     accessibilityLabel={fillTemplate(t.programMenuAccessibility, { value: selectedProgram?.name ?? t.programNone })}
+                    accessibilityState={{ expanded: openRow === "PROGRAM" }}
+                    style={styles.row}
                     testID="planning-program"
-                  />
-                ) : (
-                  <View style={styles.pill} accessible accessibilityLabel={`${t.program} : ${shownProgram?.name ?? t.programNone}`} testID="planning-program">
-                    <Text style={styles.pillText}>{shownProgram?.name ?? t.programNone}</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.line}>
-                <Text style={styles.label}>{t.start}</Text>
-                <Text style={styles.label}>{t.on}</Text>
-                <View ref={startDateRef} collapsable={false}>
-                  <Pill label={formatShortDate(form.startDate)} onPress={() => openPopover("START", startDateRef)} accessibilityLabel={`${t.datePicker}, ${formatShortDate(form.startDate)}`} testID="planning-start-date" />
-                </View>
-                <Text style={styles.label}>{t.at}</Text>
-                <View ref={timeRef} collapsable={false}>
-                  <Pill label={form.time} onPress={() => openPopover("TIME", timeRef)} accessibilityLabel={`${t.timePicker}, ${form.time}`} testID="planning-start-time" />
-                </View>
-              </View>
-            </View>
-
-            {/* Carte 2 (D-520, RM-257) : Répétition sans interrupteur. Absente pour une occurrence seule : la récurrence ne se
-                change pas depuis l'Agenda (D-536, point 4). */}
-            {editing !== null ? null : (
-            <View style={styles.card} testID="planning-repetition">
-              <View style={styles.repetition}>
-                <Text style={[styles.label, styles.repetitionLabel]}>{t.repetition}</Text>
-                <View style={styles.repetitionValues}>
-                  <View style={styles.wrapLine}>
-                    <Pill
-                      label={form.repetitionOn ? everyLabel(form.unit) : t.none}
-                      onPress={() => update({ repetitionOn: !form.repetitionOn })}
-                      accessibilityLabel={fillTemplate(t.repetitionKindAccessibility, { value: form.repetitionOn ? everyLabel(form.unit) : t.none })}
-                      testID="planning-repetition-kind"
-                    />
-                    {form.repetitionOn ? (
-                      <>
-                        <View ref={everyRef} collapsable={false}>
-                          <Pill
-                            label={String(form.every)}
-                            onPress={() => openPopover("EVERY", everyRef)}
-                            accessibilityLabel={`${form.every} ${unitLabel(form.unit, form.every)}`}
-                            testID="planning-every"
-                          />
-                        </View>
-                        <Pill
-                          label={unitLabel(form.unit, form.every)}
-                          onPress={() => setForm((current) => (current === null ? current : withUnit(current, current.unit === "WEEK" ? "DAY" : "WEEK")))}
-                          accessibilityLabel={fillTemplate(t.unitAccessibility, { value: unitLabel(form.unit, form.every) })}
-                          testID="planning-unit"
-                        />
-                      </>
-                    ) : null}
-                  </View>
-                  {form.repetitionOn ? (
-                    <FadeView style={styles.wrapLine}>
-                      {/* Recette du 19/11/2026 (d4) : « jusqu'au » ↔ « pendant » (D-331), pour les semaines et, depuis la recette
-                          du 19/11/2026 au soir, pour les jours. */}
-                      <Pill
-                        label={form.endKind === "UNTIL" ? t.until : t.during}
-                        onPress={() => setForm((current) => (current === null ? current : withEndKind(current)))}
-                        accessibilityLabel={fillTemplate(t.endKindAccessibility, { value: form.endKind === "UNTIL" ? t.until : t.during })}
-                        testID="planning-end-kind"
-                      />
-                      {form.endKind === "FOR" ? (
-                        <>
-                          <View ref={endCountRef} collapsable={false}>
-                            <Pill
-                              label={String(form.endCount)}
-                              onPress={() => openPopover("END_COUNT", endCountRef)}
-                              accessibilityLabel={fillTemplate(t.endCountAccessibility, { count: String(form.endCount), unit: unitLabel(form.unit, form.endCount) })}
-                              testID="planning-end-count"
-                            />
-                          </View>
-                          <Text style={[styles.pillText, styles.untilWord]}>{unitLabel(form.unit, form.endCount)}</Text>
-                        </>
-                      ) : (
-                        <View ref={endDateRef} collapsable={false}>
-                          <Pill label={formatShortDate(form.endDate)} onPress={() => openPopover("END", endDateRef)} accessibilityLabel={`${t.endDatePicker}, ${formatShortDate(form.endDate)}`} testID="planning-end-date" />
-                        </View>
-                      )}
-                    </FadeView>
-                  ) : null}
-                  {/* D-520 : jours de la semaine pour l'unité semaines seulement, de « toutes les » au bord droit. */}
-                  {form.repetitionOn && form.unit === "WEEK" ? (
-                    <FadeView style={styles.weekdays} testID="planning-weekdays">
-                      {WEEKDAYS.map((day: Weekday) => {
-                        const selected = form.weekdays.includes(day);
+                  >
+                    <Text style={styles.rowLabel}>{t.program}</Text>
+                    {rowValue(selectedProgram?.name ?? t.programNone, openRow === "PROGRAM")}
+                  </Pressable>
+                  <PeriodDrawer
+                    open={openRow === "PROGRAM"}
+                    height={Math.min(drawerPrograms.length + 1, PROGRAM_DRAWER_ROWS) * ROW_HEIGHT}
+                    separator={separator}
+                    testID="planning-program-drawer"
+                  >
+                    <ScrollView nestedScrollEnabled accessibilityLabel={t.programDrawer} testID="planning-program-list">
+                      {[null, ...drawerPrograms].map((item, index) => {
+                        const id = item?.id ?? null;
+                        const checked = id === (selectedProgram?.id ?? null);
                         return (
                           <Pressable
-                            key={day}
-                            onPress={() => update({ weekdays: toggleWeekday(form.weekdays, day) })}
-                            accessibilityRole="checkbox"
-                            accessibilityLabel={strings.planning.weekdayNames[day - 1]}
-                            accessibilityState={{ checked: selected }}
-                            style={[styles.weekday, selected ? styles.weekdaySelected : null]}
-                            testID={`planning-weekday-${day}`}
+                            key={id ?? "none"}
+                            onPress={() => chooseProgram(id)}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: checked }}
+                            accessibilityLabel={item?.name ?? t.programNone}
+                            style={[styles.programOption, index > 0 ? styles.programOptionSeparator : null]}
+                            testID={`planning-program-option-${id ?? "none"}`}
                           >
-                            <Text style={[styles.weekdayLabel, selected ? styles.weekdayLabelSelected : null]}>{strings.planning.weekdayLetters[day - 1]}</Text>
+                            <Text style={styles.programOptionLabel} numberOfLines={1}>
+                              {item?.name ?? t.programNone}
+                            </Text>
+                            {checked ? <KodjoIcon name="check-sound-chosen" testID={`planning-program-option-${id ?? "none"}-check`} /> : null}
                           </Pressable>
                         );
                       })}
-                    </FadeView>
-                  ) : null}
+                    </ScrollView>
+                  </PeriodDrawer>
+                </>
+              ) : (
+                <View style={styles.row} accessible accessibilityLabel={`${t.program} : ${shownProgram?.name ?? t.programNone}`} testID="planning-program">
+                  <Text style={styles.rowLabel}>{t.program}</Text>
+                  {rowValue(shownProgram?.name ?? t.programNone, false)}
+                </View>
+              )}
+              {separator}
+              {/* D-697 : « Début : la date et l'heure, deux valeurs touchables séparément. La date ouvre le calendrier intégré, l'heure
+                  la roulette. » */}
+              {/* Recette du 15/12/2026 (Hermann : « Fusionne les lignes début et Date : première valeur […], quand on clique le
+                  contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette, en fonction de ce
+                  qu'on a choisi ») : une seule ligne « Début » — date ou échéance, puis l'heure ; la première valeur déplie le segmenté
+                  « À une date | À une échéance » (routine rattachée), puis le calendrier ou la roulette des échéances.
+                  [D-698 : ligne « Début » portant le segmenté, puis « Date » (date et heure) ou « Échéance » et « Heure » — remplacé.] */}
+              {/* D-706 (Hermann, 17/12/2026 : « on ne peut pas déplacer le début d'une routine qui a déjà commencé ») : routine commencée —
+                  la date de début grisée, non modifiable, avec l'explication ; ni calendrier ni échéance. L'heure reste modifiable
+                  (Hermann, 17/12/2026 : « Heure modifiable »). */}
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>{t.start}</Text>
+                <View style={styles.rowValues}>
+                  {startLocked ? (
+                    <View style={styles.rowValue} accessible accessibilityLabel={`${t.datePicker}, ${startValue}`} accessibilityState={{ disabled: true }} testID="planning-start-date-locked">
+                      <Text style={[styles.rowValueText, styles.rowValueLocked]} numberOfLines={1}>
+                        {startValue}
+                      </Text>
+                    </View>
+                  ) : (
+                  <Pressable
+                    onPress={() => toggleRow("START_DATE")}
+                    accessibilityRole="button"
+                    accessibilityLabel={startFollows ? `${t.milestone}, ${startValue}` : `${t.datePicker}, ${startValue}`}
+                    accessibilityState={{ expanded: openRow === "START_DATE" }}
+                    testID="planning-start-date"
+                  >
+                    {rowValue(startValue, openRow === "START_DATE", true)}
+                  </Pressable>
+                  )}
+                  <Pressable
+                    onPress={() => toggleRow("START_TIME")}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.timePicker}, ${form.time}`}
+                    accessibilityState={{ expanded: openRow === "START_TIME" }}
+                    testID="planning-start-time"
+                  >
+                    {rowValue(form.time, openRow === "START_TIME")}
+                  </Pressable>
                 </View>
               </View>
-            </View>
-            )}
+              {startLocked && startedOn != null ? (
+                <Text style={[styles.notice, styles.startedNotice]} testID="planning-start-locked-notice">
+                  {fillTemplate(t.startedOn, { date: formatShortDate(startedOn!) })}
+                </Text>
+              ) : null}
+              <PeriodDrawer
+                open={openRow === "START_DATE" && !startLocked}
+                height={(milestonesShown ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
+                heightDurationMs={fadeMs}
+                separator={separator}
+                testID="planning-start-date-drawer"
+              >
+                {milestonesShown ? (
+                  <View style={styles.segmentZone}>
+                    <Segmented
+                      options={[
+                        { value: "DATE", label: t.boundDate, available: true },
+                        { value: "MILESTONE", label: t.boundMilestone, available: true },
+                      ]}
+                      value={startFollows ? "MILESTONE" : "DATE"}
+                      onChange={(next) => changeStartBound(next === "MILESTONE" ? "MILESTONE" : "DATE")}
+                      testID="planning-start-bound"
+                    />
+                  </View>
+                ) : null}
+                {startFollows ? (
+                  <View style={styles.wheel}>
+                    <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(startChoices, form.startMilestone, chooseStartMilestone, "planning-start-milestone-wheel")]} android={null} />
+                  </View>
+                ) : (
+                  calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
+                )}
+              </PeriodDrawer>
+              <PeriodDrawer open={openRow === "START_TIME"} height={WHEEL_HEIGHT} separator={separator} testID="planning-start-time-drawer">
+                <View style={styles.wheel}>
+                  <PlanningWheel
+                    height={WHEEL_HEIGHT}
+                    columns={timeColumns}
+                    android={
+                      <DurationWheelPicker
+                        totalSeconds={timeToDuration(form.time)}
+                        maxTotalSeconds={TIME_MAX_MINUTES}
+                        units={TIME_UNITS}
+                        minutesAccessibilityLabel={tReminder.hours}
+                        secondsAccessibilityLabel={tReminder.minutes}
+                        cancelAccessibilityLabel={tReminder.cancel}
+                        validateAccessibilityLabel={tReminder.validate}
+                        onCancel={() => setOpenRow(null)}
+                        onValidate={(minutes) => {
+                          setOpenRow(null);
+                          update({ time: durationToTime(minutes) });
+                        }}
+                      />
+                    }
+                  />
+                </View>
+              </PeriodDrawer>
 
-            {/* Carte 3 (D-519, RM-253 à RM-256) : Séance par créneau. */}
+            {/* Section 2 (D-697) : Répétition, Jours, Fin. Absente pour une occurrence seule : la récurrence ne se change pas depuis
+                l'Agenda (D-536, point 4). [Carte 2 (D-520, RM-257) : phrase « toutes les 2 semaines jusqu'au … » en pastilles —
+                remplacée.]
+                Recette du 14/12/2026 (Hermann) — constat a : « mettre la ligne des jours avant la ligne Fin » [ordre D-697 Répétition,
+                Fin, Jours — remplacé] ; constat b : Jours et Fin apparaissent et disparaissent en fondu avec « Aucune » ; constat c :
+                « lorsqu'on passe de Jours à Semaine, la ligne jour doit apparaître et disparaître en tiroir ». */}
+            {editing !== null ? null : (
+              // Recette du 15/12/2026 (Hermann : « Un seul cadre de Programme à Fin ») : Répétition, Jours, Pendant et Fin dans le cadre
+              // de Programme et Début. [Deux cadres (D-697) — remplacé.]
+              <View testID="planning-repetition">
+                {separator}
+                {row("REPETITION", t.repetition, repetitionLabel(form), "planning-repetition-row")}
+                {/* Recette du 14/12/2026 (constats a et b, 14 h) : segmenté natif « Aucune | Programmée » en tête du tiroir ; la
+                    roulette (préfixe accordé, nombre, unité) suit seulement « Programmée », la hauteur du tiroir s'ajuste au même
+                    rythme que les fondus. [Roulette seule, « Aucune » dans sa colonne gauche — remplacé.] */}
+                <PeriodDrawer
+                  open={openRow === "REPETITION"}
+                  height={SEGMENT_ZONE + (form.repetitionOn ? WHEEL_HEIGHT : 0)}
+                  heightDurationMs={fadeMs}
+                  separator={separator}
+                  testID="planning-repetition-drawer"
+                >
+                  <View style={styles.segmentZone}>
+                    <Segmented
+                      options={[
+                        { value: "NONE", label: t.repetitionNone, available: true },
+                        { value: "ON", label: t.repetitionScheduled, available: true },
+                      ]}
+                      value={form.repetitionOn ? "ON" : "NONE"}
+                      onChange={(value) => update({ repetitionOn: value === "ON" })}
+                      testID="planning-repetition-segmented"
+                    />
+                  </View>
+                  {/* Roulette toujours montée (aucun délai d'apparition) : sous « Aucune », hors du tiroir, sans touchers ni VoiceOver. */}
+                  <View
+                    style={styles.wheel}
+                    pointerEvents={form.repetitionOn ? "auto" : "none"}
+                    accessibilityElementsHidden={!form.repetitionOn}
+                    importantForAccessibility={form.repetitionOn ? "auto" : "no-hide-descendants"}
+                    testID="planning-repetition-wheel-zone"
+                  >
+                    <PlanningWheel height={WHEEL_HEIGHT} columns={repetitionColumns} fadeMs={fadeMs} android={null} />
+                  </View>
+                </PeriodDrawer>
+                {showEndAndDays ? (
+                  <Fade testID="planning-end-and-days">
+                    {/* D-697 : « Jours : les pastilles L M M J V S D directement dans la ligne, sans dépliage. Ligne affichée seulement
+                        pour l'unité semaines (règle inchangée, D-520). » Constat c : tiroir de la hauteur d'une ligne (`PeriodDrawer`),
+                        ouvert pour l'unité semaines ; son séparateur suit le tiroir. */}
+                    <PeriodDrawer open={form.unit === "WEEK"} height={ROW_HEIGHT} separator={separator} testID="planning-weekdays-drawer">
+                      <View style={styles.row} testID="planning-weekdays-row">
+                        <Text style={styles.rowLabel}>{t.weekdays}</Text>
+                        {/* D-713 : pastilles extraites (`WeekdayPills`), reprises par la ligne Jours des paliers ; rendu inchangé. */}
+                        <WeekdayPills selected={form.weekdays} onChange={(weekdays) => update({ weekdays })} testID="planning-weekdays" dayTestID={(day) => `planning-weekday-${day}`} />
+                      </View>
+                    </PeriodDrawer>
+                    {separator}
+                    {/* PLANIF-PENDANT-JUSQUAU (14/12/2026, classe A : D-520, RM-047a, RM-257 ; Figma « P-Planifier une séance — Format en
+                        lignes, Jusqu’au déplié » et « …, Pendant déplié ») : deux lignes toujours affichées et liées — « Pendant »
+                        (« 2 semaines », roulette native du nombre) puis « Jusqu’au » (« 11 oct. 2026 », calendrier) ; une seule dépliée à la
+                        fois ; modifier l'une met l'autre à jour aussitôt, même dépliée. Textes en fondu enchaîné (constat k).
+                        [D-697 : ligne unique « Fin » (« Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ») dépliant un segmenté natif
+                        « Pendant | Jusqu'au », le calendrier ou la roulette en fondu enchaîné — remplacé.] */}
+                    {/* Recette du 15/12/2026 (Hermann : « Même chose pour les lignes Fin et Jusqu'à », après la ligne Début fusionnée) :
+                        routine rattachée — une seule ligne « Fin » (date ou nom de l'échéance) ; elle déplie le segmenté « À une date | À
+                        une échéance » en haut, puis le calendrier ou la roulette des fins. Hors programme : Pendant et Jusqu'au inchangés.
+                        [D-698 : ligne « Fin » portant le segmenté, puis « Échéance », Pendant et Jusqu'au — remplacé.]
+                        Recette du 15/12/2026, suite (Hermann : « Remet la ligne pendant avant la ligne fin. Si une échéance est sélectionnée
+                        pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date
+                        exacte ») : Pendant, puis Fin ; Pendant toujours modifiable — le tourner fait passer la fin « À une date », à la date
+                        exacte. [Fin avant Pendant ; Pendant grisé et calculé à une échéance — remplacé.] */}
+                    {cycleMode ? lockedRow(t.duringOption, duringShown(form), "planning-for-row") : row("FOR", t.duringOption, duringShown(form), "planning-for-row", true)}
+                    <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
+                      <View style={styles.wheel}>
+                        <PlanningWheel
+                          height={WHEEL_HEIGHT}
+                          columns={endCountColumns}
+                          android={
+                            <NumberWheelPicker
+                              value={form.endCount}
+                              accessibilityLabel={t.during}
+                              onCancel={() => setOpenRow(null)}
+                              onValidate={(count) => {
+                                setOpenRow(null);
+                                changeEndCount(count);
+                              }}
+                              cancelAccessibilityLabel={tReminder.cancel}
+                              validateAccessibilityLabel={tReminder.validate}
+                            />
+                          }
+                        />
+                      </View>
+                    </PeriodDrawer>
+                    {separator}
+                    {cycleMode ? (
+                      <>
+                        {lockedRow(t.end, milestoneLabel(PROGRAM_END), "planning-until-row")}
+                        {separator}
+                        {deloadRow}
+                      </>
+                    ) : milestonesShown ? (
+                      <>
+                        {row("UNTIL", t.end, endValue, "planning-until-row", true)}
+                        <PeriodDrawer
+                          open={openRow === "UNTIL"}
+                          height={SEGMENT_ZONE + (endFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
+                          heightDurationMs={fadeMs}
+                          separator={separator}
+                          testID="planning-until-drawer"
+                        >
+                          <View style={styles.segmentZone}>
+                            <Segmented
+                              options={[
+                                { value: "DATE", label: t.boundDate, available: true },
+                                { value: "MILESTONE", label: t.boundMilestone, available: true },
+                              ]}
+                              value={endFollows ? "MILESTONE" : "DATE"}
+                              onChange={(next) => changeEndBound(next === "MILESTONE" ? "MILESTONE" : "DATE")}
+                              testID="planning-end-bound"
+                            />
+                          </View>
+                          {endFollows ? (
+                            <View style={styles.wheel}>
+                              <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(endChoices, form.endMilestone, chooseEndMilestone, "planning-end-milestone-wheel", endToRedefine)]} android={null} />
+                            </View>
+                          ) : (
+                            calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")
+                          )}
+                        </PeriodDrawer>
+                      </>
+                    ) : (
+                      <>
+                        {row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
+                        <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
+                          {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
+                        </PeriodDrawer>
+                      </>
+                    )}
+                  </Fade>
+                ) : null}
+              </View>
+            )}
+            </View>
+
+            {cycleMode ? (
+              <Text style={styles.cycleNotice} testID="planning-cycle-notice">
+                {t.cycleNotice}
+              </Text>
+            ) : null}
+            {/* Carte 3 (D-519, RM-253 à RM-256) : Séance par créneau. Recette du 14/12/2026 (Hermann, constat j : « Écran Planifier un
+                parcours : mettre « Séances par créneau » et non pas « Séance par créneau » ») : pluriel pour un parcours (plusieurs
+                séances), singulier pour une séance seule. */}
             <View style={styles.card} testID="planning-grid">
-              <Text style={styles.label}>{t.slotsTitle}</Text>
+              <Text style={styles.label} testID="planning-slots-title">
+                {rows.length > 1 ? t.slotsTitlePlural : t.slotsTitle}
+              </Text>
               <SlotGrid
                 grid={shown.grid}
                 names={shown.entries.map((entry) => nameOf(entry.sessionId) ?? "—")}
@@ -972,25 +1852,43 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               ) : null}
             </View>
 
-            {/* Carte 4 (D-524) : Rappel sans interrupteur — Sans / 15' / 30' / 1h / Autre, de même largeur. */}
-            <View style={[styles.card, styles.reminderCard]} testID="planning-reminder">
-              <Text style={styles.label}>{tReminder.title}</Text>
-              <View ref={reminderRef} collapsable={false} style={styles.reminderOptions}>
-                <SegmentedControl
-                  options={[
-                    { value: "NONE", label: tReminder.none },
-                    ...REMINDER_PRESETS.map((minutes) => ({ value: String(minutes), label: reminderLabel(minutes) })),
-                    { value: "OTHER", label: customReminder ? reminderLabel(reminder) : tReminder.other, accessibilityLabel: tReminder.customTitle },
-                  ]}
-                  value={reminder === null ? "NONE" : customReminder ? "OTHER" : String(reminder)}
-                  onChange={(value) => {
-                    if (value === "OTHER") openReminderWheel();
-                    else chooseReminder(value === "NONE" ? null : Number(value), false);
-                  }}
-                  labelStyle={styles.reminderOption}
-                  testID="planning-reminder-options"
-                />
-              </View>
+            {/* Section 4 (D-697) : Rappel — valeur « 15 min », « Sans »… ; dépliée, une roulette. Recette du 14/12/2026 (KO
+                « Rappel ») : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h, sans « Autre… » ni roulette heures / minutes ; un
+                ancien délai personnalisé s'affiche tel quel et figure dans la roulette à sa place. [D-697 : « Autre… » ouvrait la
+                roulette heures / minutes (D-524) sous la première — retiré. Carte 4 (D-524) : rangée de boutons Sans / 15' / 30' / 1h /
+                Autre — remplacée.] */}
+            <View style={styles.section} testID="planning-reminder">
+              {/* D-697 : « Ordre : … ; Paliers, Rappel » ; « Paliers : ouvre la matrice existante » (lot 5, étape 5D). */}
+              {programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevelsProgramId !== null) ? (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      // Constats g et h (18/12/2026) : l'écran Paliers lit la routine telle que réglée ici, même non validée.
+                      const id = levelsRoutineId ?? NEW_ROUTINE_LEVELS_ID;
+                      const stamp = programs.currentStamp();
+                      shareRoutineLevelsDraft(
+                        { ...draft, id, programId: levelsRoutineId !== null ? routineProgramId : newLevelsProgramId, exclusions: draft.exclusions ?? [], reminderMinutes: draft.reminderMinutes ?? null, createdAt: stamp, updatedAt: stamp },
+                        levelsRoutineId === null,
+                      );
+                      router.push({ pathname: "/routine-levels", params: { routineId: id } });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? levelsSummary : (pendingLevelsSummary ?? cycleLevelsPreview)) })}
+                    style={styles.row}
+                    testID="planning-levels"
+                  >
+                    <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
+                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? levelsSummary : (pendingLevelsSummary ?? cycleLevelsPreview)), false)}
+                  </Pressable>
+                  {separator}
+                </>
+              ) : null}
+              {row("REMINDER", tReminder.title, reminderValueLabel(reminder), "planning-reminder-row")}
+              <PeriodDrawer open={openRow === "REMINDER"} height={WHEEL_HEIGHT} separator={separator} testID="planning-reminder-drawer">
+                <View style={styles.wheel}>
+                  <PlanningWheel height={WHEEL_HEIGHT} columns={reminderColumns} android={null} />
+                </View>
+              </PeriodDrawer>
             </View>
 
             {saveFailed ? (
@@ -1004,17 +1902,23 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
 
       {outsideCount !== null ? (
         <OutsidePeriodDialog
-          count={outsideCount}
+          confirmTone="primary"
+          count={outsideCount.count}
+          before={outsideCount.before}
+          after={outsideCount.count - outsideCount.before}
           // Lot 4 (x9, x10) : programme choisi dans la modale = rattachement (« de ce programme ») ; sinon modification depuis
           // le Journal (« du programme »).
           context={programChanged ? "ATTACH" : "JOURNAL"}
-          onKeep={() => answerOutside(false)}
-          onDelete={() => answerOutside(true)}
+          onAdjust={answerOutside}
           onCancel={() => setOutsideCount(null)}
           // Lot 6 (y2) : modification depuis le Journal — titre « Modifier la routine », la question en texte.
           title={strings.planning.modifyRoutine.outsideTitle}
           testIDPrefix="planning-outside"
         />
+      ) : null}
+      {noneInPeriod ? <NoSessionInPeriodDialog onEdit={editDatesInPeriod} onCancel={() => setNoneInPeriod(false)} testIDPrefix="planning-none" /> : null}
+      {collisionView !== null ? (
+        <CollisionDialog view={collisionView} onKeep={keepBoth} onModify={() => setCollisionView(null)} testIDPrefix="planning-collision" />
       ) : null}
       {modifyCount !== null ? (
         <DecisionDialog
@@ -1038,162 +1942,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           testIDPrefix="planning-modify"
         />
       ) : null}
-
-      {/* D-520 : roulettes natives en popover près du champ — fond grisé, ni titre, ni bouton. */}
-      <PlanningWheelPopover
-        anchor={popover?.kind === "EVERY" ? popover.anchor : null}
-        columns={[{ values: everyValues, selected: form.every, onChange: (every) => update({ every }), accessibilityLabel: t.repetition, testID: "planning-every-wheel" }]}
-        onDismiss={() => setPopover(null)}
-        android={
-          <NumberWheelPicker
-            value={form.every}
-            accessibilityLabel={t.repetition}
-            onCancel={() => setPopover(null)}
-            onValidate={(every) => {
-              setPopover(null);
-              update({ every: Math.max(multiplierBounds[0]!, Math.min(multiplierBounds[1]!, every)) });
-            }}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-          />
-        }
-        testID="planning-every-popover"
-      />
-      <PlanningWheelPopover
-        anchor={popover?.kind === "END_COUNT" ? popover.anchor : null}
-        columns={[
-          {
-            values: boundWindow === null ? END_COUNTS : END_COUNTS.filter((count) => count <= maxEndCount(form.unit, form.startDate, boundWindow.end)),
-            selected: form.endCount,
-            onChange: (count) => setForm((current) => (current === null ? current : withEndCount(current, count))),
-            accessibilityLabel: t.during,
-            testID: "planning-end-count-wheel",
-          },
-        ]}
-        onDismiss={() => setPopover(null)}
-        android={
-          <NumberWheelPicker
-            value={form.endCount}
-            accessibilityLabel={t.during}
-            onCancel={() => setPopover(null)}
-            onValidate={(count) => {
-              setPopover(null);
-              setForm((current) => (current === null ? current : withEndCount(current, count)));
-            }}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-          />
-        }
-        testID="planning-end-count-popover"
-      />
-      <PlanningWheelPopover
-        anchor={popover?.kind === "REMINDER" ? popover.anchor : null}
-        columns={[
-          {
-            values: REMINDER_HOURS,
-            selected: Math.floor((reminder ?? DEFAULT_REMINDER_MINUTES) / 60),
-            onChange: (hours) => setReminderParts(hours, (reminder ?? DEFAULT_REMINDER_MINUTES) % 60),
-            unit: tReminder.hours,
-            accessibilityLabel: tReminder.hours,
-            testID: "planning-reminder-hours",
-          },
-          {
-            values: REMINDER_MINUTES_STEP,
-            selected: ((reminder ?? DEFAULT_REMINDER_MINUTES) % 60) - (((reminder ?? DEFAULT_REMINDER_MINUTES) % 60) % 5),
-            onChange: (minutes) => setReminderParts(Math.floor((reminder ?? DEFAULT_REMINDER_MINUTES) / 60), minutes),
-            format: twoDigits,
-            unit: tReminder.minutes,
-            accessibilityLabel: tReminder.minutes,
-            testID: "planning-reminder-minutes",
-          },
-        ]}
-        onDismiss={() => setPopover(null)}
-        android={
-          <DurationWheelPicker
-            totalSeconds={reminder ?? DEFAULT_REMINDER_MINUTES}
-            valueGrid={Array.from({ length: REMINDER_MAX_MINUTES / 5 }, (_, index) => (index + 1) * 5)}
-            units={TIME_UNITS}
-            minutesAccessibilityLabel={tReminder.hours}
-            secondsAccessibilityLabel={tReminder.minutes}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-            onCancel={() => setPopover(null)}
-            onValidate={(minutes) => {
-              setPopover(null);
-              update({ reminderMinutes: minutes });
-            }}
-          />
-        }
-        testID="planning-reminder-popover"
-      />
-
-      {/* Heure (recette du 19/11/2026, k19) : roulette native heures / minutes en popover, sans titre ni bouton. */}
-      <PlanningWheelPopover
-        anchor={popover?.kind === "TIME" ? popover.anchor : null}
-        columns={appUses24HourClock ? [
-          {
-            values: TIME_HOURS,
-            selected: Math.floor(timeToDuration(form.time) / 60),
-            onChange: (hours) => update({ time: durationToTime(hours * 60 + (timeToDuration(form.time) % 60)) }),
-            format: twoDigits,
-            unit: tReminder.hours,
-            accessibilityLabel: tReminder.hours,
-            testID: "planning-time-hours",
-          },
-          {
-            values: TIME_MINUTES,
-            selected: timeToDuration(form.time) % 60,
-            onChange: (minutes) => update({ time: durationToTime(Math.floor(timeToDuration(form.time) / 60) * 60 + minutes) }),
-            format: twoDigits,
-            unit: tReminder.minutes,
-            accessibilityLabel: tReminder.minutes,
-            testID: "planning-time-minutes",
-          },
-        ] : twelveHourColumns(timeToDuration(form.time), (minutes) => update({ time: durationToTime(minutes) }))}
-        onDismiss={() => setPopover(null)}
-        android={
-          <DurationWheelPicker
-            totalSeconds={timeToDuration(form.time)}
-            maxTotalSeconds={TIME_MAX_MINUTES}
-            units={TIME_UNITS}
-            minutesAccessibilityLabel={tReminder.hours}
-            secondsAccessibilityLabel={tReminder.minutes}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-            onCancel={() => setPopover(null)}
-            onValidate={(minutes) => {
-              setPopover(null);
-              update({ time: durationToTime(minutes) });
-            }}
-          />
-        }
-        testID="planning-time-popover"
-      />
-      {/* Dates (recette du 19/11/2026, k19) : calendrier natif en popover, sans titre ni bouton ; le jour touché s'applique. */}
-      <PlanningPopover
-        anchor={popover?.kind === "START" || popover?.kind === "END" ? popover.anchor : null}
-        width={DATE_PANEL_WIDTH}
-        onDismiss={() => setPopover(null)}
-        testID="planning-date-popover"
-      >
-        {popover?.kind === "START" || popover?.kind === "END" ? (
-          <DateCalendar
-            value={popover.kind === "START" ? form.startDate : form.endDate}
-            minimum={
-              popover.kind === "START" ? (boundWindow === null ? todayLocal() : windowStartMinimum(boundWindow, todayLocal())) : form.startDate
-            }
-            {...(boundWindow !== null ? { maximum: boundWindow.end } : {})}
-            onChange={(value) => {
-              if (popover.kind === "START") changeStartDate(value);
-              else setForm((current) => (current === null ? current : withEndDate(current, value)));
-            }}
-          />
-        ) : null}
-      </PlanningPopover>
       <View pointerEvents="none" style={[styles.noticeAnchor, { bottom: insets.bottom + spacing[16] }]}>
         <TransientNotification message={notice} onDismiss={() => setNotice(null)} durationMs={RENAMED_NOTICE_MS} testID="planning-renamed-notice" />
       </View>
     </ScreenShell>
+    </FadeScope>
   );
 }
 
@@ -1326,29 +2079,29 @@ function SlotGrid({
             style={[styles.gridRow, row > 0 ? styles.gridSeparator : null, dy !== 0 ? { transform: [{ translateY: dy }] } : null, drag?.index === row ? styles.rowDragging : null]}
             testID={`planning-row-${row}`}
           >
-            {reorderable ? (
-              <View
-                accessible
-                accessibilityRole="adjustable"
-                accessibilityLabel={fillTemplate(t.reorderHandle, { name })}
-                accessibilityActions={[
-                  ...(row > 0 ? [{ name: "moveUp", label: t.moveUp }] : []),
-                  ...(row < names.length - 1 ? [{ name: "moveDown", label: t.moveDown }] : []),
-                ]}
-                onAccessibilityAction={(event) => {
-                  if (event.nativeEvent.actionName === "moveUp") onMove(row, row - 1);
-                  if (event.nativeEvent.actionName === "moveDown") onMove(row, row + 1);
-                }}
-                hitSlop={8}
-                style={styles.rowHandle}
-                testID={`planning-row-${row}-handle`}
-              >
-                <View style={styles.rowHandleDots}>
-                  <DragHandleDots />
-                </View>
-              </View>
-            ) : null}
-            <View style={styles.gridNames}>
+            {/* Recette du 14/12/2026 (Hermann, constat g : « Planifier un parcours : retire les symboles de déplacement devant le nom
+                des séances ») : plus de poignée visible. Le déplacement reste : appui long sur la ligne (geste porté par toute la
+                ligne, `useRowDrag`) ; VoiceOver : actions Monter / Descendre sur le nom. [D-697 : « poignée de déplacement devant
+                chaque séance » (six points, `DragHandleDots`) — remplacé.] */}
+            <View
+              style={styles.gridNames}
+              {...(reorderable
+                ? {
+                    accessible: true,
+                    accessibilityRole: "adjustable" as const,
+                    accessibilityLabel: fillTemplate(t.reorderHandle, { name }),
+                    accessibilityActions: [
+                      ...(row > 0 ? [{ name: "moveUp", label: t.moveUp }] : []),
+                      ...(row < names.length - 1 ? [{ name: "moveDown", label: t.moveDown }] : []),
+                    ],
+                    onAccessibilityAction: (event: { readonly nativeEvent: { readonly actionName: string } }) => {
+                      if (event.nativeEvent.actionName === "moveUp") onMove(row, row - 1);
+                      if (event.nativeEvent.actionName === "moveDown") onMove(row, row + 1);
+                    },
+                  }
+                : {})}
+              testID={`planning-row-${row}-name`}
+            >
               <Text style={styles.rowName} numberOfLines={1}>
                 {name}
               </Text>
@@ -1415,30 +2168,37 @@ const styles = StyleSheet.create({
   notice: { ...type.label, color: colors.textSecondary },
   // D-521 : fond et trait de la carte du Profil (`GuidanceSettingsForm`, variante écran), rayon 12, marges 12.
   card: { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.background, borderRadius: 12, padding: spacing[12], gap: spacing[12] },
-  line: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing[8] },
-  wrapLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing[8] },
-  // Figma `12650:27854` : libellés 16 regular, valeurs 16 semi-bold.
+  // D-697 : sections grises arrondies (même fond et même trait que la carte de la grille), lignes de 44 séparées d'un trait,
+  // comme la carte de la période du programme (PROG 13c / 13d, `ProgramSheetScreen`). [Pastilles grises à valeur bleue
+  // (`pill`, `pillText`), phrases sur plusieurs lignes (`line`, `wrapLine`, `repetition`) — remplacées.]
+  section: { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.background, borderRadius: 12, overflow: "hidden" },
+  row: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
+  // Recette du 14/12/2026 (Hermann, constat i : « Ligne Programme : la valeur du champ de texte n'est pas alignée à droite ») : le
+  // libellé garde sa largeur, la valeur est poussée à droite (`marginLeft: "auto"`) et son texte aligné à droite, même raccourci
+  // dans une valeur rétrécie (nom de programme long). [Valeur rétrécie au texte calé à gauche — remplacé.]
+  rowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary, flexShrink: 0 },
+  rowValues: { flexDirection: "row", alignItems: "center", gap: spacing[4] },
+  rowValue: { flexShrink: 1, marginLeft: "auto", paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
+  // D-697 : « la valeur sur fond bleu clair » quand sa ligne est dépliée.
+  rowValueSelected: { backgroundColor: colors.contextBand },
+  rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
+  // D-706 : date de début verrouillée, grisée (gris des valeurs non modifiables de la feuille de copie).
+  rowValueLocked: { color: "#9E9EA6" },
+  // D-711 (Figma, planification « Semaines allégées ») : phrase grise sous le cadre Répétition.
+  cycleNotice: { ...type.caption, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], marginBottom: spacing[8] },
+  startedNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
+  // KO « Format » (14/12/2026) : lignes du tiroir Programme — nom à gauche, coche à droite pour le programme affiché.
+  programOption: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
+  programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },
+  programOptionLabel: { ...type.body, fontSize: 15, color: colors.textPrimary, flexShrink: 1 },
+  // Constat k : calendrier et roulette de la Fin superposés en haut de la zone, en fondu enchaîné.
+  segmentZone: { height: SEGMENT_ZONE },
+  separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
+  calendar: { flex: 1, alignItems: "center" },
+  wheel: { height: WHEEL_HEIGHT, alignItems: "center", justifyContent: "center" },
+  // Figma `12650:27854` : libellés 16 regular (titre « Séance par créneau »).
   label: { ...type.body, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
-  pill: { minHeight: 32, paddingHorizontal: spacing[8], borderRadius: 8, backgroundColor: colors.border, justifyContent: "center" },
-  pillText: { ...type.segmentedLabel, color: colors.primary },
-  untilWord: { paddingHorizontal: spacing[8] },
-  repetition: { flexDirection: "row", alignItems: "flex-start", gap: spacing[8] },
-  repetitionLabel: { paddingTop: 6 },
-  repetitionValues: { flex: 1, gap: spacing[12] },
-  weekdays: { flexDirection: "row", justifyContent: "space-between" },
-  weekday: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.border,
-    borderWidth: 1,
-    borderColor: colors.cardsBorder,
-  },
-  weekdaySelected: { backgroundColor: colors.selection, borderColor: colors.selection },
-  weekdayLabel: { ...type.label, color: colors.textSecondary },
-  weekdayLabelSelected: { color: colors.background },
+  // [Pastilles L M M J V S D (D-697) : styles déplacés dans `WeekdayPills` (D-713), inchangés.]
   gridHeader: { flexDirection: "row", alignItems: "center", minHeight: 32 },
   gridNames: { flex: 1, paddingRight: spacing[4] },
   gridColumn: { width: COLUMN_WIDTH, alignItems: "center", justifyContent: "center", minHeight: 32 },
@@ -1447,10 +2207,7 @@ const styles = StyleSheet.create({
   columnInactive: { color: colors.textSecondary, opacity: 0.6 },
   gridRow: { flexDirection: "row", alignItems: "center", paddingVertical: spacing[4] },
   gridSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.cardsBorder },
-  // Poignée de réordonnancement (`icon/poignee`, comme les lignes de la Composition), devant le nom.
-  rowHandle: { width: 20, alignItems: "flex-start", justifyContent: "center" },
-  // r20-ordre (20/11/2026) : six points de la modale des paramètres d'exécution, même taille et même répartition.
-  rowHandleDots: { ...DRAG_HANDLE_SIZE, justifyContent: "space-between", paddingVertical: 2 },
+  // [Poignée de réordonnancement devant le nom (`rowHandle`, `rowHandleDots`) — retirée par la recette du 14/12/2026, constat g.]
   rowDragging: { zIndex: 1, opacity: 0.9, backgroundColor: colors.background },
   rowName: { ...type.supporting, fontFamily: type.listCardTitle.fontFamily, color: colors.textPrimary },
   rowMention: { ...type.supporting, fontSize: 10, lineHeight: 13, color: colors.textSecondary },
@@ -1458,9 +2215,6 @@ const styles = StyleSheet.create({
   pointPlayed: { backgroundColor: colors.selection, borderColor: colors.selection },
   // Créneaux autres que celui de l'occurrence ouverte : grisés (D-536, point 4). [Opacité : choix technique, sans maquette.]
   pointMuted: { opacity: 0.3 },
-  reminderCard: { flexDirection: "row", alignItems: "center" },
-  reminderOptions: { flex: 1 },
-  reminderOption: { ...type.listCardTitle },
   error: { ...type.label, color: colors.danger },
 });
 

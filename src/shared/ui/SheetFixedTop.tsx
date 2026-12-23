@@ -54,6 +54,7 @@ export function NativeSheetTop({
   bandPadding,
   band,
   below,
+  topInset = 0,
   renderScroll,
 }: {
   readonly title: string;
@@ -68,6 +69,11 @@ export function NativeSheetTop({
   readonly band: ReactNode;
   /** Contenu fixe sous la zone de contexte (au-dessus de la liste qui défile), facultatif. */
   readonly below?: ReactNode;
+  /**
+   * Marge haute de l'en-tête. Défaut 0 : feuille native, sous la poignée. Écran plein écran (`fullScreenModal`) : zone sûre
+   * du haut (recette du 12/12/2026, écran du programme : « il y a un composant standard à utiliser »).
+   */
+  readonly topInset?: number;
   readonly renderScroll: (topHeight: number) => ReactNode;
 }) {
   return (
@@ -76,7 +82,7 @@ export function NativeSheetTop({
         <>
           {/* Recette du 24/11/2026 (entete-cercle-blanc) : au-dessus de la zone de contexte, ombre du cercle non coupée. */}
           <View style={{ backgroundColor: headerBackground, zIndex: 2 }}>
-            <FixedHeader title={title} closeIcon topInset={0} onBack={onClose} backAccessibilityLabel={closeAccessibilityLabel} {...(validate !== undefined ? { validate } : {})} />
+            <FixedHeader title={title} closeIcon topInset={topInset} onBack={onClose} backAccessibilityLabel={closeAccessibilityLabel} {...(validate !== undefined ? { validate } : {})} />
           </View>
           <ContextBand
             fadeToTransparent

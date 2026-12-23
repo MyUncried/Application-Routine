@@ -44,10 +44,17 @@ export type UseSessionCatalogueResult = {
   cancelPending: () => void;
 };
 
-export function useSessionCatalogue(): UseSessionCatalogueResult {
+/**
+ * Recette du 14/12/2026 (Hermann, KO `d697-format` : « Ouvrir une routine existante : une page blanche s'ouvre avant d'afficher le
+ * contenu ») : dernier Catalogue lu, par service — chaque lecture réussie le met à jour. Un écran qui le demande
+ * (`fromLastRead`, la planification) démarre sur lui au lieu de « loading », puis le relit comme d'habitude.
+ */
+const lastRead = new WeakMap<object, SessionCatalogueState>();
+
+export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean }): UseSessionCatalogueResult {
   const sessionService = useSessionService();
   const referentials = useContext(ReferentialServiceContext);
-  const [state, setState] = useState<SessionCatalogueState>({ status: "loading" });
+  const [state, setState] = useState<SessionCatalogueState>(() => (options?.fromLastRead === true ? lastRead.get(sessionService) : undefined) ?? { status: "loading" });
 
   // Identifiant de la dernière requête déclenchée : toute résolution dont
   // l'identifiant capturé ne correspond plus à cette valeur au moment où
@@ -91,11 +98,12 @@ export function useSessionCatalogue(): UseSessionCatalogueResult {
         if (requestIdRef.current !== requestId || !isMountedRef.current) {
           return;
         }
-        setState(
+        const next: SessionCatalogueState =
           records.length === 0
             ? { status: "empty" }
-            : { status: "ready", sessions: records.map((record) => projectSessionForCatalogue(record, categoriesById)) },
-        );
+            : { status: "ready", sessions: records.map((record) => projectSessionForCatalogue(record, categoriesById)) };
+        lastRead.set(sessionService, next);
+        setState(next);
       },
       (error: unknown) => {
         if (requestIdRef.current !== requestId || !isMountedRef.current) {

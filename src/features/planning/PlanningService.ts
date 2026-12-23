@@ -1,12 +1,12 @@
+import { resolveRoutineMilestones, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import {
   addDays,
   endDateForCount,
+  forEndUnit,
   formatLocalDate,
   isLocalDate,
-  firstFreeRoutineName,
   isLocalTime,
   mondayOf,
-  routineNameKey,
   occurrenceInstant,
   REMINDER_MAX_MINUTES,
   validateRoutineDraft,
@@ -29,7 +29,15 @@ import {
   type IsOccurrenceStarted,
   type Occurrence,
 } from "@/domain/planning/occurrences";
-import { occurrenceExecutionKey, type AgendaExecution, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
+import { firstRealizedDates, occurrenceExecutionKey, type AgendaExecution, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
+import {
+  EMPTY_COLLISION_REPORT,
+  mergeCollisionReports,
+  routineCollisions,
+  type CollisionAcceptanceRepository,
+  type CollisionPair,
+  type CollisionReport,
+} from "@/domain/planning/collisions";
 import { readSessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { appLocaleTag } from "@/shared/i18n/locale";
 
@@ -58,9 +66,9 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 export type SaveRoutineResult =
   | { readonly status: "SAVED"; readonly routine: Routine }
   | { readonly status: "INVALID"; readonly issues: readonly RoutineValidationIssue[] }
-  // D-563 nom (Hermann, 23/11/2026) : nom déjà pris par une routine active — rien n'est enregistré ; `proposal` : premier nom
-  // libre (« Tabata (2) »). [D-553 (21/11/2026) : plus de contrôle d'unicité du nom — remplacé pour les routines actives.]
-  | { readonly status: "NAME_TAKEN"; readonly proposal: string }
+  // D-695 (Hermann, 13/12/2026) : « Noms des routines : aucun suffixe ni index. Deux routines de même nom se distinguent par
+  // leur programme. » — un homonyme s'enregistre. [D-563 nom (23/11/2026) : nom déjà pris par une routine active, rien n'est
+  // enregistré, statut « NAME_TAKEN » et premier nom libre (« Tabata (2) ») — remplacé.]
   | { readonly status: "NOT_FOUND" };
 
 /** Modification d'une occurrence seule (Agenda, D-536 point 4) : valeurs voulues pour chaque groupe. */
@@ -85,8 +93,19 @@ export type PlanningReminders = {
   readonly permissionStatus?: () => Promise<"granted" | "denied" | "undetermined">;
 };
 
+/**
+ * Lot 2b des programmes : identité provisoire d'une routine en création, dans les paires en collision ; remplacée par l'identité
+ * enregistrée quand « Garder les deux » est mémorisé (`acceptCollisions`).
+ */
+export const DRAFT_ROUTINE_ID = "__draft__";
+
+/** Lot 2b : rapport de collisions avec le nom des autres routines (fenêtre et snackbar). */
+export type CollisionView = CollisionReport & { readonly names: ReadonlyMap<string, string> };
+
 export type PlanningServiceDeps = {
   readonly repository: RoutineRepository;
+  /** Lot 2b (B16) : paires gardées. Absent (tests) : aucune paire gardée, rien n'est mémorisé. */
+  readonly collisionAcceptances?: CollisionAcceptanceRepository;
   readonly reminders?: PlanningReminders;
   /** Exécutions rattachées aux occurrences (migration 033) ; absent : aucune (tests, statut « non exécutée »). */
   readonly occurrenceExecutions?: () => Promise<readonly OccurrenceExecution[]>;
@@ -100,7 +119,19 @@ export type PlanningServiceDeps = {
 
 /** Routine enregistrée telle que le brouillon la réécrirait (dates, heure, répétition, séances), avant enregistrement. */
 function withDraft(stored: Routine, draft: RoutineDraft): Routine {
-  return { ...stored, startDate: draft.startDate, time: draft.time, repetition: draft.repetition, entries: draft.entries };
+  const { startMilestone: _start, endMilestone: _end, ...base } = stored;
+  return { ...base, startDate: draft.startDate, time: draft.time, repetition: draft.repetition, entries: draft.entries, ...withoutNull(draftMilestones(stored, draft)) };
+}
+
+/**
+ * D-698 : échéances du brouillon (formulaire de planification) ; un brouillon qui ne les porte pas garde celles de la routine.
+ * Seulement pour une routine rattachée ; la fin, seulement avec une répétition.
+ */
+function draftMilestones(stored: Pick<Routine, "startMilestone" | "endMilestone"> | null, draft: RoutineDraft): Pick<Routine, "startMilestone" | "endMilestone"> {
+  const attached = draft.programId != null || (draft.programId === undefined && stored !== null);
+  const start = "startMilestone" in draft ? draft.startMilestone : stored?.startMilestone;
+  const end = "endMilestone" in draft ? draft.endMilestone : stored?.endMilestone;
+  return { startMilestone: attached ? (start ?? null) : null, endMilestone: attached && draft.repetition !== null ? (end ?? null) : null };
 }
 
 /**
@@ -120,7 +151,7 @@ function withinProgramDates(stored: Routine, removed: ReadonlySet<string>, start
     .filter((occurrence) => !removed.has(occurrence.key))
     .reduce<LocalDate>((last, occurrence) => (originDay(occurrence) > last ? originDay(occurrence) : last), stored.startDate);
   const cut = lastKept > end ? lastKept : end;
-  const lastDate = repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(repetition.unit, stored.startDate, repetition.end.count);
+  const lastDate = repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), stored.startDate, repetition.end.count);
   const endDate = cut < lastDate ? cut : lastDate;
   const shortened: Routine = cut < lastDate ? { ...stored, repetition: { ...repetition, end: { kind: "UNTIL", date: cut } } } : stored;
   // Début : inchangé si la routine commence dans la période ou si une séance a été réalisée avant le début du programme.
@@ -142,6 +173,25 @@ function withinProgramDates(stored: Routine, removed: ReadonlySet<string>, start
     if (inPeriod(moved) === reference) return moved;
   }
   return shortened;
+}
+
+/** Échéances absentes plutôt que nulles (forme d'une routine sans échéance inchangée). */
+function withoutNull(milestones: Pick<Routine, "startMilestone" | "endMilestone">): Pick<Routine, "startMilestone" | "endMilestone"> {
+  return { ...(milestones.startMilestone != null ? { startMilestone: milestones.startMilestone } : {}), ...(milestones.endMilestone != null ? { endMilestone: milestones.endMilestone } : {}) };
+}
+
+/** Période d'un programme (bornes incluses). */
+export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: LocalDate };
+
+/**
+ * D-698 (15/12/2026) : routine telle qu'elle sera dans la nouvelle période du programme — ses échéances recalculées
+ * (`resolveRoutineMilestones`). Avec `calendar` : calendrier complet (phases comprises) ; sans : bornes de la période seules, les
+ * échéances de phase ne bougent pas (aperçu). [Lot 2 (D-635, bornes liées ; B09, B12, B19) : une borne égale à celle du programme
+ * avant la modification le suivait quand la période s'étendait — remplacé le 15/12/2026 par les échéances explicites (Hermann :
+ * « une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée et ambiguë »).]
+ */
+function followedProgramPeriod(stored: Routine, after: ProgramPeriodBounds, today: LocalDate, calendar?: MilestoneCalendar, startedOn: LocalDate | null = null): Routine {
+  return resolveRoutineMilestones(stored, calendar ?? { start: after.start, end: after.end, phases: [] }, today, { phasesKnown: calendar !== undefined, startedOn });
 }
 
 export class PlanningService {
@@ -197,6 +247,14 @@ export class PlanningService {
     return this.deps.occurrenceExecutions?.() ?? Promise.resolve([]);
   }
 
+  /**
+   * D-706 (Hermann, 17/12/2026) : date de la première séance réalisée de la routine (`null` : pas commencée) — au-delà, son début
+   * n'est plus modifiable.
+   */
+  async firstRealizedDate(routineId: string): Promise<LocalDate | null> {
+    return firstRealizedDates(await this.listOccurrenceExecutions()).get(routineId) ?? null;
+  }
+
   listRoutines(): Promise<readonly Routine[]> {
     return this.deps.repository.list();
   }
@@ -211,8 +269,7 @@ export class PlanningService {
 
   /** Occurrences commencées connues par leurs Exécutions (D-536, point 1). */
   private async startedTest(): Promise<IsOccurrenceStarted> {
-    const keys = new Set((await this.listOccurrenceExecutions()).map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
-    return (routineId, occurrenceKey) => keys.has(occurrenceExecutionKey(routineId, occurrenceKey));
+    return startedTestOf(await this.listOccurrenceExecutions());
   }
 
   /**
@@ -436,15 +493,19 @@ export class PlanningService {
    * blanc avant affichage du contenu ») : routines, état actif / terminé (D-540) et test des créneaux commencés (constat c du
    * 22/11/2026), identiques à `listRoutines`, `routineActivity` et `occurrenceStartedTest`. [Avant : ces trois lectures en
    * parallèle, soit les routines et les Exécutions liées lues deux fois chacune — choix technique.]
+   * D-695 (Hermann, 13/12/2026) : les Exécutions liées sont aussi rendues (`executions`), pour la barre d'avancement des cartes
+   * (créneaux complétés) — même lecture unique.
    */
   async journalData(): Promise<{
     readonly routines: readonly Routine[];
     readonly activity: ReadonlyMap<string, boolean>;
     readonly isStarted: IsOccurrenceStarted;
+    readonly executions: readonly OccurrenceExecution[];
   }> {
-    const [routines, isStarted] = await Promise.all([this.deps.repository.list(), this.startedTest()]);
+    const [routines, executions] = await Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]);
+    const isStarted = startedTestOf(executions);
     const now = this.deps.now();
-    return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted };
+    return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted, executions };
   }
 
   /**
@@ -495,7 +556,7 @@ export class PlanningService {
     routines: readonly Routine[],
     start: LocalDate,
     end: LocalDate,
-  ): Promise<ReadonlyMap<string, { readonly inside: number; readonly outside: number; readonly unstartedInside: number }>> {
+  ): Promise<ReadonlyMap<string, { readonly inside: number; readonly outside: number; readonly before: number; readonly unstartedInside: number }>> {
     const isStarted = await this.startedTest();
     const within = (date: LocalDate) => date >= start && date <= end;
     return new Map(
@@ -504,7 +565,9 @@ export class PlanningService {
         const inside = upcoming.filter((occurrence) => within(occurrence.date)).length;
         // D-564 : créneaux non commencés de la période, passés compris (règle du Journal appliquée à la période).
         const unstartedInside = routineOccurrences(routine, isStarted).filter((occurrence) => !occurrence.started && within(occurrence.date)).length;
-        return [routine.id, { inside, outside: upcoming.length - inside, unstartedInside }] as const;
+        // Lot 2 (D-635, B04) : créneaux à venir avant le début, comptés à part de ceux d’après la fin.
+        const before = upcoming.filter((occurrence) => occurrence.date < start).length;
+        return [routine.id, { inside, outside: upcoming.length - inside, before, unstartedInside }] as const;
       }),
     );
   }
@@ -528,6 +591,13 @@ export class PlanningService {
    * D-566 : créneaux à venir hors de [`start`, `end`] d'une routine modifiée depuis le Journal, avant enregistrement (`draft`) ;
    * sans brouillon, la routine enregistrée.
    */
+  /** Lot 2 (D-635 ; B04, B21) : créneaux à venir du brouillon dans [`start`, `end`], hors de la période et avant son début. */
+  async draftPeriodCounts(routineId: string, start: LocalDate, end: LocalDate, draft: RoutineDraft): Promise<{ readonly inside: number; readonly outside: number; readonly before: number }> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return { inside: 0, outside: 0, before: 0 };
+    return (await this.periodSlotCountsFor([withDraft(stored, draft)], start, end)).get(routineId) ?? { inside: 0, outside: 0, before: 0 };
+  }
+
   async outsidePeriodSlotCount(routineId: string, start: LocalDate, end: LocalDate, draft?: RoutineDraft): Promise<number> {
     const stored = await this.deps.repository.get(routineId);
     if (stored === null) return 0;
@@ -577,6 +647,70 @@ export class PlanningService {
   }
 
   /**
+   * Lot 2 des programmes (D-635, bornes liées) : routines telles qu'elles seront après le changement de période de leur programme
+   * (`followedProgramPeriod`), sans écriture — base des décomptes de la confirmation.
+   */
+  async followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds, calendar?: MilestoneCalendar): Promise<readonly Routine[]> {
+    if (calendar === undefined && before.start === after.start && before.end === after.end) return routines;
+    const today = formatLocalDate(this.deps.now());
+    // D-706 : une routine commencée garde son début ; seule sa fin suit encore son échéance.
+    const started = firstRealizedDates(await this.listOccurrenceExecutions());
+    return routines.map((routine) => followedProgramPeriod(routine, after, today, calendar, started.get(routine.id) ?? null));
+  }
+
+  /**
+   * Lot 2b des programmes (B14, B15, B22, B23 ; O3) : collisions et recouvrements de `candidates` avec toutes les autres routines,
+   * dans l'état `replacing` pour celles qui changent dans la même édition. Lecture seule.
+   */
+  private async collisionsOf(candidates: readonly Routine[], replacing: ReadonlyMap<string, Routine> = new Map()): Promise<CollisionView> {
+    if (candidates.length === 0) return { ...EMPTY_COLLISION_REPORT, names: new Map() };
+    const stored = await this.deps.repository.list();
+    const known = new Set(stored.map((routine) => routine.id));
+    const others = [...stored.map((routine) => replacing.get(routine.id) ?? routine), ...candidates.filter((routine) => !known.has(routine.id))];
+    const isStarted = await this.startedTest();
+    const today = formatLocalDate(this.deps.now());
+    const accepted = (await this.deps.collisionAcceptances?.acceptedIds()) ?? new Set<string>();
+    const report = mergeCollisionReports(candidates.map((candidate) => routineCollisions(candidate, others, today, isStarted, accepted)));
+    return { ...report, names: new Map(others.map((routine) => [routine.id, routine.name])) };
+  }
+
+  /**
+   * Lot 2b : collisions de la routine telle que le brouillon l'écrirait — création (`routineId` `null`) ou modification des dates,
+   * de la fréquence ou de la composition (B22, B23).
+   */
+  async draftCollisions(routineId: string | null, draft: RoutineDraft): Promise<CollisionView> {
+    if (routineId === null) return this.collisionsOf([this.newRoutine(draft, DRAFT_ROUTINE_ID)]);
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return { ...EMPTY_COLLISION_REPORT, names: new Map() };
+    return this.collisionsOf([withDraft(stored, draft)]);
+  }
+
+  /** Lot 2b (B09, B12) : collisions des routines dont les bornes liées suivent la nouvelle période du programme. */
+  async periodCollisions(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<CollisionView> {
+    const followed = await this.followedRoutines(routines, before, after);
+    const changed = followed.filter((routine, index) => routine !== routines[index]);
+    return this.collisionsOf(changed, new Map(followed.map((routine) => [routine.id, routine])));
+  }
+
+  /** B16 « Garder les deux » : paires mémorisées ; `createdId` remplace l'identité provisoire d'une routine créée. */
+  async acceptCollisions(pairs: readonly CollisionPair[], createdId?: string): Promise<void> {
+    const store = this.deps.collisionAcceptances;
+    if (store === undefined || pairs.length === 0) return;
+    const resolve = (routineId: string) => (routineId === DRAFT_ROUTINE_ID && createdId !== undefined ? createdId : routineId);
+    const resolved = pairs.map((pair) => ({ ...pair, own: { ...pair.own, routineId: resolve(pair.own.routineId) }, other: { ...pair.other, routineId: resolve(pair.other.routineId) } }));
+    await store.accept(resolved, this.deps.now().toISOString());
+  }
+
+  /** D-698 : échéances de la routine recalculées (période, structure, phases) ; rien n'est écrit si elle ne change pas. */
+  async followProgramPeriod(routineId: string, before: ProgramPeriodBounds, after: ProgramPeriodBounds, calendar?: MilestoneCalendar): Promise<void> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return;
+    const [next] = await this.followedRoutines([stored], before, after, calendar);
+    if (next === undefined || next === stored) return;
+    await this.deps.repository.save({ ...next, updatedAt: this.deps.now().toISOString() });
+  }
+
+  /**
    * D-566 « Supprimer » (créneaux hors période) et D-564 « Supprimer avec ses routines » (créneaux de la période) : retire les
    * créneaux à venir de la routine dont la date vérifie `remove`. Les créneaux commencés ou passés ne sont jamais touchés. Rend
    * le nombre de créneaux retirés.
@@ -608,63 +742,28 @@ export class PlanningService {
     return { history: occurrences.some((occurrence) => occurrence.started), count: occurrences.filter((occurrence) => !occurrence.started).length };
   }
 
+  /**
+   * Hermann, 18/12/2026 (croix du programme) : une routine modifiée depuis le programme est rétablie telle qu'elle était à l'ouverture
+   * du programme (instantané pris par l'écran), rappels compris.
+   */
+  async restoreRoutine(routine: Routine): Promise<void> {
+    await this.deps.repository.save(routine);
+    await this.refreshReminders();
+  }
+
   getRoutine(routineId: string): Promise<Routine | null> {
     return this.deps.repository.get(routineId);
   }
 
   /**
-   * D-553 (21/11/2026) : validations du brouillon ; un nom vide bloque (« Nom obligatoire »). [« les doublons sont autorisés » —
-   * remplacé par D-563 nom (Hermann, 23/11/2026) : unicité parmi les routines actives, contrôlée par `takenNameProposal`.]
+   * D-553 (21/11/2026) : validations du brouillon ; un nom vide bloque (« Nom obligatoire »). D-695 (Hermann, 13/12/2026) : « Noms
+   * des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées. Deux routines de même nom se
+   * distinguent par leur programme. » — les homonymes sont autorisés. [D-563 nom (23/11/2026) : unicité parmi les routines
+   * actives, contrôlée par `takenNameProposal`, et premier nom libre proposé (`routineNameProposal`, `activeRoutineNames`,
+   * `activeRoutines`) — remplacé et retiré.]
    */
   private issuesOf(draft: RoutineDraft): RoutineValidationIssue[] {
     return [...validateRoutineDraft(draft)];
-  }
-
-  /**
-   * D-563 nom (Hermann, 23/11/2026) : le nom d'une routine est unique parmi les routines actives (D-540 : au moins un créneau à
-   * venir ou rattrapable, `isRoutineActiveAt`), sans distinguer majuscules, minuscules, accents ni espaces de bord
-   * (`routineNameKey`). Une routine terminée garde son nom et n'entre pas dans le contrôle : ni ses homonymes ne la bloquent, ni
-   * elle ne bloque ses homonymes. Le contrôle porte sur le nom enregistré (`Routine.name`), généré ou personnalisé. `candidate` :
-   * la routine telle qu'elle serait enregistrée ; elle n'est contrôlée que si elle est (ou redevient) active. Rend le premier nom
-   * libre si le nom est pris, `null` sinon. Les homonymes actifs déjà en base ne sont pas renommés : le contrôle joue à leur
-   * prochaine modification.
-   */
-  private async takenNameProposal(candidate: Routine): Promise<string | null> {
-    if (candidate.name.trim() === "") return null;
-    const isStarted = await this.startedTest();
-    const now = this.deps.now();
-    if (!isRoutineActiveAt(candidate, now, isStarted)) return null;
-    const others = (await this.deps.repository.list())
-      .filter((routine) => routine.id !== candidate.id && isRoutineActiveAt(routine, now, isStarted))
-      .map((routine) => routine.name);
-    const key = routineNameKey(candidate.name);
-    return others.some((name) => routineNameKey(name) === key) ? firstFreeRoutineName(candidate.name, others) : null;
-  }
-
-  /**
-   * D-563 nom : contrôle du nom avant enregistrement (création, ou modification de `routineId` depuis le Journal) — premier nom
-   * libre si le nom du brouillon est pris par une routine active, `null` sinon. Même règle que `createRoutine` / `updateRoutine`.
-   */
-  async routineNameProposal(draft: RoutineDraft, routineId?: string): Promise<string | null> {
-    if (routineId === undefined) return this.takenNameProposal(this.newRoutine(draft, ""));
-    const stored = await this.deps.repository.get(routineId);
-    if (stored === null) return null;
-    return this.takenNameProposal({ ...withDraft(stored, draft), name: draft.name.trim() });
-  }
-
-  /** D-563 nom : noms enregistrés des routines actives (proposition du premier nom libre à la création). */
-  async activeRoutineNames(): Promise<readonly string[]> {
-    return (await this.activeRoutines()).map((routine) => routine.name);
-  }
-
-  /**
-   * D-563 nom, 23/11/2026 (Hermann : contrôle « pendant la saisie » en modification) : identifiant et nom des routines actives,
-   * pour exclure la routine modifiée et savoir si elle est active.
-   */
-  async activeRoutines(): Promise<readonly { readonly id: string; readonly name: string }[]> {
-    const isStarted = await this.startedTest();
-    const now = this.deps.now();
-    return (await this.deps.repository.list()).filter((routine) => isRoutineActiveAt(routine, now, isStarted)).map((routine) => ({ id: routine.id, name: routine.name }));
   }
 
   private newRoutine(draft: RoutineDraft, id: string): Routine {
@@ -681,6 +780,9 @@ export class PlanningService {
       reminderMinutes: draft.reminderMinutes ?? null,
       // PROG-CAT-01 (D-549) : « + Planifier une séance » depuis un programme crée une routine rattachée.
       ...(draft.programId !== undefined && draft.programId !== null ? { programId: draft.programId } : {}),
+      ...withoutNull(draftMilestones(null, draft)),
+      // D-711 : semaines allégées d'une routine d'un programme en cycles.
+      ...(draft.programId != null && draft.deload !== undefined && draft.deload.length > 0 ? { deload: draft.deload } : {}),
       createdAt: at,
       updatedAt: at,
     };
@@ -707,9 +809,8 @@ export class PlanningService {
   async createRoutine(draft: RoutineDraft): Promise<SaveRoutineResult> {
     const issues = this.issuesOf(draft);
     if (issues.length > 0) return { status: "INVALID", issues };
-    // D-563 nom (Hermann, 23/11/2026) : nom pris par une routine active — rien n'est enregistré (aucune identité consommée).
-    const proposal = await this.takenNameProposal(this.newRoutine(draft, ""));
-    if (proposal !== null) return { status: "NAME_TAKEN", proposal };
+    // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : nom pris par une routine active, rien n'est
+    // enregistré — remplacé.]
     const routine = this.newRoutine(draft, this.deps.newId());
     await this.deps.repository.save(routine);
     return this.written({ status: "SAVED", routine } as const);
@@ -722,24 +823,28 @@ export class PlanningService {
     if (stored === null) return { status: "NOT_FOUND" };
     // D-536 : les occurrences commencées gardent la séquence de leur lancement.
     const existing = await this.frozen(stored, { expired: true });
-    const { nameGenerated: _previousMode, ...rest } = existing;
+    // D-706 : routine commencée — début gardé (au plus tard sa première séance réalisée), sans échéance de début.
+    const startedOn = await this.firstRealizedDate(routineId);
+    const startDate = startedOn === null ? draft.startDate : stored.startDate > startedOn ? startedOn : stored.startDate;
+    const { nameGenerated: _previousMode, startMilestone: _previousStart, endMilestone: _previousEnd, ...rest } = existing;
     const routine: Routine = {
       ...rest,
       name: draft.name.trim(),
       // D-553 : le mode du nom suit le formulaire (nom généré, ou personnalisé dès qu'il est saisi).
       ...(draft.nameGenerated === true ? { nameGenerated: true } : {}),
-      startDate: draft.startDate,
+      startDate,
       time: draft.time,
       repetition: draft.repetition,
       entries: draft.entries,
       exclusions: existing.exclusions,
       reminderMinutes: draft.reminderMinutes ?? null,
+      ...withoutNull(draftMilestones(existing, startedOn === null ? draft : { ...draft, startMilestone: null })),
+      // D-711 : réglage des semaines allégées porté par le brouillon (daté par le formulaire) ; absent : celui de la routine.
+      ...(draft.deload !== undefined ? { deload: draft.deload } : {}),
       updatedAt: this.deps.now().toISOString(),
     };
-    // D-563 nom (Hermann, 23/11/2026) : une modification qui laisse ou rend active la routine (réactivation d'une routine
-    // terminée : période étendue, créneaux ajoutés) vérifie le nom ; pris par une routine active : rien n'est enregistré.
-    const proposal = await this.takenNameProposal(routine);
-    if (proposal !== null) return { status: "NAME_TAKEN", proposal };
+    // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la
+    // routine vérifie le nom ; pris par une routine active, rien n'est enregistré — remplacé.]
     await this.deps.repository.save(withoutStaleTraces(routine, await this.startedTest()));
     return this.written({ status: "SAVED", routine } as const);
   }
@@ -1046,6 +1151,12 @@ export class PlanningService {
  */
 function keepsTrace(routine: Routine, occurrence: Occurrence): boolean {
   return routine.repetition !== null && occurrence.added !== true;
+}
+
+/** Occurrences commencées connues par leurs Exécutions liées (D-536, point 1). */
+function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrenceStarted {
+  const keys = new Set(executions.map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
+  return (routineId, occurrenceKey) => keys.has(occurrenceExecutionKey(routineId, occurrenceKey));
 }
 
 /** D-568 : clés des traces non commencées de la routine qui vérifient `select` (à retirer sans trace). */

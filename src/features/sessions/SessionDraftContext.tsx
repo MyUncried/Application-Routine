@@ -66,7 +66,7 @@ export type SessionDraftContextValue = {
    * `sessionId` déjà chargé ; un changement d'identifiant repart d'un
    * brouillon vierge et invalide toute réponse en vol de l'ancien.
    */
-  readonly hydrateFromSession?: (sessionId: string | null) => void;
+  readonly hydrateFromSession?: (sessionId: string | null, options?: { readonly consult?: boolean }) => void;
   /** T01-S10 : relance la dernière réhydratation ayant échoué (`"error"`). */
   readonly retryHydration?: () => void;
   /**

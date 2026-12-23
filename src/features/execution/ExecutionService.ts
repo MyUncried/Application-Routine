@@ -24,6 +24,7 @@
 
 import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import type { ExecutionRepository } from "@/domain/execution/ExecutionRepository";
+import { applyLevel, reduceVolume, type LevelAssignment, type LevelParameterRef } from "@/domain/planning/levelApplication";
 import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
   createInitialState,
@@ -126,9 +127,37 @@ export type PreparedExecution =
       readonly stored?: AnySessionSnapshot;
       readonly plan: ExecutablePlan;
       readonly projection: ExecutionProjection;
+      /** Lot 5 (P5-A) : contexte de lancement résolu avant le figement (lien, palier appliqué, paramètres écartés). */
+      readonly context?: LaunchContext;
     }
   | { readonly status: "not-found" }
   | { readonly status: "not-launchable"; readonly launchability: Exclude<Launchability, { status: "launchable" }> };
+
+/**
+ * Lot 5 des programmes, étape 5B (plan détaillé § 1.2) : contexte de lancement — lien d'occurrence (Agenda, parcours ou rattachement
+ * automatique résolu avant le figement), palier appliqué et ses valeurs. La séance préparée le porte : `start` n'utilise que ce lien,
+ * un lancement pour une autre occurrence est impossible par construction (P5A-9).
+ */
+export type LaunchLevel = { readonly levelId: string; readonly assignments: readonly LevelAssignment[] };
+
+export type LaunchContext = {
+  readonly link: OccurrenceLink | null;
+  readonly level: LaunchLevel | null;
+  /** Paramètres suivis inapplicables à la séance actuelle (A-P3) : confirmation « Lancer sans ce paramètre », tracée. */
+  readonly dropped: readonly LevelParameterRef[];
+  /**
+   * D-711 : créneau d'une phase allégée d'un programme en cycles — réduction des séries, tableaux et tours (30 à 60 %), appliquée après
+   * le palier. Absent ou `null` : aucune.
+   */
+  readonly deloadPercent?: number | null;
+};
+
+/** Empreinte d'un contexte (P5A-5) : lien et palier ; un écart au départ impose une nouvelle préparation. */
+export function launchContextKey(context: Pick<LaunchContext, "link" | "level"> | undefined): string {
+  if (context === undefined) return "";
+  const link = context.link === null ? null : [context.link.routineId, context.link.occurrenceKey, context.link.rank];
+  return JSON.stringify([link, context.level?.levelId ?? null, context.level?.assignments ?? [], (context as { readonly deloadPercent?: number | null }).deloadPercent ?? null]);
+}
 
 export type RecoveryCandidate = { readonly executionId: string; readonly sessionName: string; readonly continuity: boolean };
 
@@ -221,9 +250,16 @@ export class ExecutionService {
   // —————————————————————————————————————————— préparation et lancement
 
   /** Fige la Séance et compile son plan sans rien persister : l'Exécution n'existe qu'au démarrage (ch09). */
-  async prepare(sessionId: string): Promise<PreparedExecution> {
-    const session = await this.deps.loadSession(sessionId);
-    if (session === null) return { status: "not-found" };
+  async prepare(sessionId: string, context?: Omit<LaunchContext, "dropped">): Promise<PreparedExecution> {
+    const loaded = await this.deps.loadSession(sessionId);
+    if (loaded === null) return { status: "not-found" };
+    // Lot 5 (§ 2.3) : les valeurs du palier remplacent celles de la référence pour les seuls paramètres suivis, avant le figement ; la
+    // séance de référence n'est pas modifiée.
+    const application = context?.level != null ? applyLevel(loaded, context.level.assignments) : null;
+    // D-711 : semaine allégée — « séries réduites du pourcentage, arrondies au supérieur, au moins 1 » (après le palier de charge en cours).
+    const levelled = application?.session ?? loaded;
+    const session = context?.deloadPercent != null ? reduceVolume(levelled, context.deloadPercent) : levelled;
+    const launch: LaunchContext | undefined = context === undefined ? undefined : { ...context, dropped: application?.dropped ?? [] };
     const distanceUnitSystem = (await this.deps.loadDistanceUnitSystem?.()) ?? null;
     const snapshot = createSessionSnapshot(session, distanceUnitSystem);
     // Lot « Format objet », étape 3 : le plan est compilé depuis l'instantané d'exécution (v2, structure à Formats).
@@ -231,14 +267,16 @@ export class ExecutionService {
     const launchability = launchabilityOf(stored);
     if (launchability.status !== "launchable") return { status: "not-launchable", launchability };
     const plan = compileExecutablePlan(stored);
-    return { status: "ready", snapshot, stored, plan, projection: projectExecution(plan, createInitialState("preview"), 0) };
+    return { status: "ready", snapshot, stored, plan, projection: projectExecution(plan, createInitialState("preview"), 0), ...(launch !== undefined ? { context: launch } : {}) };
   }
 
   /**
    * Démarrer : crée l'Exécution (instantané figé) puis lance le Compte à rebours initial. `occurrence` : séance lancée
    * depuis une occurrence de routine, enregistrée avec l'Exécution (statut de l'occurrence, recette du 19/11/2026).
    */
-  start(prepared: Extract<PreparedExecution, { status: "ready" }>, occurrence?: OccurrenceLink): Promise<void> {
+  start(prepared: Extract<PreparedExecution, { status: "ready" }>, explicitOccurrence?: OccurrenceLink): Promise<void> {
+    // Lot 5 (P5A-9) : une séance préparée avec un contexte est lancée avec son lien (l'écran le transmet, revalidé au départ).
+    const occurrence = explicitOccurrence ?? prepared.context?.link ?? undefined;
     return this.enqueue(async () => {
       if (this.active !== null && this.active.state.status !== "FINISHED") throw new ExecutionBlockedError("An execution is already active.");
       if ((await this.deps.repository.findUnfinished()) !== null) throw new ExecutionBlockedError("An unfinished execution must be resumed or stopped first.");

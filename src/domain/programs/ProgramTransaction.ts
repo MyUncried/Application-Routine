@@ -1,3 +1,4 @@
+import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
 
 import type { ProgramRepository } from "./ProgramRepository";
@@ -6,7 +7,12 @@ import type { ProgramRepository } from "./ProgramRepository";
  * Lot 1 des programmes (11/12/2026 ; plan directeur PR #475, T3) : écritures d'une édition du programme dans une seule transaction.
  * Les dépôts fournis écrivent dans cette transaction ; le verrou d'écriture est pris avant toute lecture. Une erreur annule tout.
  */
-export type ProgramWriteScope = { readonly programs: ProgramRepository; readonly routines: RoutineRepository };
+export type ProgramWriteScope = {
+  readonly programs: ProgramRepository;
+  readonly routines: RoutineRepository;
+  /** Lot 5 : paliers des routines, pour consolider les passages avant une nouvelle version du calendrier (T3). */
+  readonly levels?: RoutineLevelRepository;
+};
 
 export type ProgramTransaction = <T>(work: (scope: ProgramWriteScope) => Promise<T>) => Promise<T>;
 

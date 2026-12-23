@@ -25,6 +25,16 @@ import { projectSnapshotForCatalogue, type CatalogueCategoryRef, type SessionCat
  *   Séance suivante d'un parcours non lancé → aucune ; Séance non exécutée d'un créneau commencé → « Rattraper » pour elle
  *   seule jusqu'au créneau suivant de la routine (10 jours pour le dernier), puis « Expirée » (arbitrage 8).
  *
+ * D-714 (Hermann, 23/12/2026) : deux listes calculées par la même fonction (`view`).
+ * - **Agenda** (`"agenda"`) — ce qui est prévu, à la date prévue : créneaux à venir, exécutés ou non, et créneaux passés encore
+ *   exécutables (rattrapage) jusqu'à leur expiration ; une Séance exécutée y reste sur son créneau (séance seule comme parcours),
+ *   avec « faite le <date> » quand elle l'a été avant le jour du créneau ; plus d'Exécution hors planification.
+ * - **Historique** (`"history"`) — ce qui s'est passé, à la date réelle : Séances exécutées au jour et à l'heure de leur lancement
+ *   (« prévue le <date> » pour une Séance faite avant le jour de son créneau), créneaux expirés sans exécution à leur date prévue,
+ *   Exécutions hors planification ; un parcours est groupé au jour de son lancement (passage de minuit compris).
+ * [D-553 : « Séance seule exécutée : carte placée à sa date et heure réelles » et « parcours sous le jour du créneau » dans une seule
+ * liste — remplacé le 23/12/2026 par D-714.]
+ *
  * [Choix techniques : ordre des cartes d'un parcours = ordre des Séances du créneau ; groupe d'un parcours placé à l'heure de sa
  * première carte ; durée réelle = fin − début de l'Exécution (pauses comprises) ; Exécution non terminée : la carte reste non
  * exécutée et aucune carte « Hors planification » n'est montrée tant qu'elle n'est pas terminée.]
@@ -67,7 +77,14 @@ export type AgendaCard = {
    * comprise. [Créneau unique non marqué (D-560, choix de Claude) — remplacé le 23/11/2026]
    */
   readonly addedSlot?: true;
+  /** D-714 : Agenda — jour réel d'une Séance faite avant le jour de son créneau (« faite le <date> »). */
+  readonly doneOn?: LocalDate;
+  /** D-714 : Historique — jour prévu d'une Séance faite avant le jour de son créneau (« prévue le <date> »). */
+  readonly plannedOn?: LocalDate;
 };
+
+/** D-714 : liste calculée — Agenda (prévu, date prévue) ou Historique (passé, date réelle). */
+export type AgendaListView = "agenda" | "history";
 
 export type AgendaGroup = {
   readonly key: string;
@@ -173,6 +190,11 @@ export type AgendaBuildInput = {
    * hors répétition (`addedSlot`). Absent : seuls les créneaux ajoutés à la main (`added`) le sont.
    */
   readonly singleSlotRoutines?: ReadonlySet<string>;
+  /**
+   * D-714 : liste calculée. Absent : toutes les cartes à leur placement D-553 (Séance exécutée à sa date réelle, parcours sous le
+   * jour du créneau, hors planification compris) — calcul du Plan (frise à la date réelle, D-706), inchangé.
+   */
+  readonly view?: AgendaListView;
 };
 
 /**
@@ -200,6 +222,8 @@ export function executedProjections(
 /** Groupes de l'Agenda, par jour, dans l'ordre chronologique. */
 export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, AgendaGroup[]> {
   const { occurrences, executions, projections, isPlannable, routineFilter, now } = input;
+  const history = input.view === "history";
+  const legacy = input.view === undefined;
   const executed = (execution: AgendaExecution | undefined) => (execution === undefined ? undefined : input.executionProjections?.get(execution.executionId));
   const byOccurrence = new Map<string, AgendaExecution[]>();
   for (const execution of executions) {
@@ -274,19 +298,55 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
         : [...active, ...traces]
             .sort((a, b) => (a.sessionIndex ?? 0) - (b.sessionIndex ?? 0))
             .map((card, index) => (card.deleted === true ? { ...card, timeLabel: index === 0 ? formatAgendaTime(occurrence.time) : "—" } : card));
+    if (legacy) {
+      if (!parcours) {
+        const card = cards[0]!;
+        groups.push({ key: `${occurrenceKey}`, day: card.day, sortTime: card.sortTime, routineId: occurrence.routineId, parcours: false, cards });
+        continue;
+      }
+      // Arbitrage 2 : les cartes d'un parcours restent groupées sous le jour du créneau, chacune à son heure.
+      const grouped = cards.map((card) => ({ ...card, day: occurrence.date }));
+      groups.push({ key: occurrenceKey, day: occurrence.date, sortTime: grouped[0]!.sortTime, routineId: occurrence.routineId, parcours: true, cards: grouped });
+      continue;
+    }
+    if (history) {
+      // D-714 : Historique — Séances exécutées (date réelle) et Séances expirées sans exécution (date prévue) ; ni Séance encore
+      // exécutable, ni trace « Supprimée ».
+      const past = active
+        .filter((card) => card.executed || card.status === "EXPIRED")
+        .map((card) => (card.executed && card.day < occurrence.date ? { ...card, plannedOn: occurrence.date } : card));
+      if (past.length === 0) continue;
+      if (!parcours) {
+        const card = past[0]!;
+        groups.push({ key: occurrenceKey, day: card.day, sortTime: card.sortTime, routineId: occurrence.routineId, parcours: false, cards: past });
+        continue;
+      }
+      // Parcours : groupé au jour du lancement (première Séance exécutée), passage de minuit compris ; sans exécution, jour prévu.
+      const launched = past.filter((card) => card.executed).sort((a, b) => (a.day === b.day ? (a.sortTime < b.sortTime ? -1 : 1) : a.day < b.day ? -1 : 1))[0];
+      const day = launched?.day ?? occurrence.date;
+      const grouped = past.map((card) => ({ ...card, day }));
+      groups.push({ key: occurrenceKey, day, sortTime: launched?.sortTime ?? grouped[0]!.sortTime, routineId: occurrence.routineId, parcours: true, cards: grouped });
+      continue;
+    }
+    // D-714 : Agenda — créneau à venir, ou passé encore exécutable (Séance à venir ou à rattraper) ; sinon, seules ses traces
+    // « Supprimée » restent (D-568, inchangé). Chaque carte reste sous le jour du créneau, Séance seule comprise.
+    const pending = planned >= now || active.some((card) => !card.executed && (card.status === "UPCOMING" || card.status === "MISSED"));
+    const listed = (pending ? cards : cards.filter((card) => card.deleted === true)).map((card) =>
+      card.executed ? { ...card, day: occurrence.date, ...(card.day < occurrence.date ? { doneOn: card.day } : {}) } : card,
+    );
+    if (listed.length === 0) continue;
     if (!parcours) {
-      const card = cards[0]!;
-      groups.push({ key: `${occurrenceKey}`, day: card.day, sortTime: card.sortTime, routineId: occurrence.routineId, parcours: false, cards });
+      const card = listed[0]!;
+      groups.push({ key: `${occurrenceKey}`, day: occurrence.date, sortTime: card.executed ? occurrence.time : card.sortTime, routineId: occurrence.routineId, parcours: false, cards: listed });
       continue;
     }
     // Arbitrage 2 : les cartes d'un parcours restent groupées sous le jour du créneau, chacune à son heure.
-    const grouped = cards.map((card) => ({ ...card, day: occurrence.date }));
-    groups.push({ key: occurrenceKey, day: occurrence.date, sortTime: grouped[0]!.sortTime, routineId: occurrence.routineId, parcours: true, cards: grouped });
+    groups.push({ key: occurrenceKey, day: occurrence.date, sortTime: occurrence.time, routineId: occurrence.routineId, parcours: true, cards: listed });
   }
 
   // D-568 / RM-276 : créneaux entièrement supprimés avec trace — carte grise à l'heure prévue ; parcours : toutes ses Séances
   // supprimées, le créneau entier apparaît supprimé (ligne « Ⓟ » et cartes).
-  for (const occurrence of input.deletedOccurrences ?? []) {
+  for (const occurrence of history ? [] : (input.deletedOccurrences ?? [])) {
     if (routineFilter !== null && !routineFilter.has(occurrence.routineId)) continue;
     const occurrenceKey = `${occurrence.routineId}|${occurrence.key}`;
     const parcours = occurrence.sessions.length > 1 || input.parcoursRoutines?.has(occurrence.routineId) === true;
@@ -296,7 +356,8 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
   }
 
   // § 4 : Exécutions hors planification, à leur heure réelle ; masquées quand un filtre par routine est actif (§ 5).
-  if (routineFilter === null) {
+  // D-714 : Historique seulement.
+  if (routineFilter === null && !(input.view === "agenda")) {
     for (const execution of executions) {
       if (execution.link !== null || execution.businessStatus === null) continue;
       const { day, time } = localParts(execution.startedAt);

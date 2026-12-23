@@ -116,14 +116,14 @@ async function flush() {
   });
 }
 
-async function renderCalendar() {
+async function renderCalendar(list: "agenda" | "history" = "agenda") {
   const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
   render(
     <TestSafeAreaProvider>
       <SessionServiceContext.Provider value={new SessionService(sessions)}>
         <ReferentialServiceContext.Provider value={referentials}>
           <PlanningServiceContext.Provider value={planning}>
-            <CalendarWeekScreen initialDay={MONDAY} />
+            <CalendarWeekScreen initialDay={MONDAY} list={list} />
           </PlanningServiceContext.Provider>
         </ReferentialServiceContext.Provider>
       </SessionServiceContext.Provider>
@@ -181,13 +181,14 @@ describe("Calendrier Semaine", () => {
     spy.mockRestore();
   });
 
+  // D-714 (23/12/2026) : cas de l'Historique (passé, date réelle). [Agenda (D-553) — remplacé.]
   it("D-540 : créneau manqué au-delà du délai de rattrapage — cadre rouge, étiquette « Expirée », ni Rattraper ni Démarrer", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     // Lundi de la semaine en cours (heure passée pour l'écran) ; le service est au 1er janvier 2030 : plus de 10 jours après.
     const now = new Date();
     const monday = mondayOf(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
     const routine = await plan({ entries: [entry(created.id)], startDate: monday, time: "00:01" });
-    await renderCalendar();
+    await renderCalendar("history");
     fireEvent.press(screen.getByTestId("calendar-today"));
     await flush();
     const id = card(routine.id, monday, "00:01");
@@ -533,6 +534,7 @@ describe("Calendrier Semaine", () => {
     expect(screen.queryByText("Supprimer cette séance")).toBeNull();
   });
 
+  // D-714 (23/12/2026) : cas de l'Historique (passé, date réelle). [Agenda (D-553) — remplacé.]
   it("Séance seule rattrapée plus tard : carte à sa date et heure réelles, même si le créneau est avant la période (D-553, § 3)", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     const routine = await plan({ startDate: addDays(MONDAY, -3), time: "08:00", entries: [entry(created.id)] });
@@ -542,7 +544,7 @@ describe("Calendrier Semaine", () => {
     everything = [
       { executionId: "c1", sessionId: created.id, sessionName: "Gainage", startedAt: started, endedAt: new Date(2030, 7, 6, 18, 30).toISOString(), businessStatus: "COMPLETED", link: { routineId: routine.id, occurrenceKey: key, rank: 1 } },
     ];
-    await renderCalendar();
+    await renderCalendar("history");
     expect(sectionDays()).toEqual([addDays(MONDAY, 1)]);
     expect(timeOf(`calendar-item-${routine.id}|${key}-card-time`)).toBe("18h20*");
     expect(screen.getByTestId(`calendar-item-${routine.id}|${key}-card-status-COMPLETED`)).toBeTruthy();
@@ -576,6 +578,7 @@ describe("Calendrier Semaine", () => {
 
   // D-560 (22/11/2026), développé le 23/11/2026 : l'Exécution hors planification porte la spécialité comme les autres cartes et une
   // astérisque à l'heure. [« Hors planification » en ligne 2 (D-553) — remplacé.]
+  // D-714 (23/12/2026) : cas de l'Historique (passé, date réelle). [Agenda (D-553) — remplacé.]
   it("Exécution hors planification : carte à l'heure réelle avec astérisque, spécialité comme les autres cartes ; masquée par un filtre actif (D-553, § 4 et § 5 ; D-560)", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     const other = await sessions.createStructured(input("Dos"));
@@ -588,25 +591,27 @@ describe("Calendrier Semaine", () => {
       // Exécution non terminée : pas de carte.
       { executionId: "f3", sessionId: created.id, sessionName: "Gainage", startedAt: at(20, 0), endedAt: null, businessStatus: null, link: null },
     ];
-    await renderCalendar();
+    await renderCalendar("history");
     expect(timeOf("calendar-item-free|f1-card-time")).toBe("17h05*");
     expect(screen.getByTestId("calendar-item-free|f1-card-name").props.children).toBe("Gainage");
     expect(screen.queryByTestId("calendar-item-free|f1-card-detail-prefix")).toBeNull();
     expect(screen.queryByText(/Hors planification/)).toBeNull();
-    expect(screen.getByTestId("calendar-item-free|f1-card-detail").props.children).toBe(screen.getByTestId(`${card(routine.id, MONDAY)}-detail`).props.children);
+    // D-714 : le créneau à venir de la routine n'est pas dans l'Historique ; la spécialité de la carte hors planification reste affichée.
+    expect(screen.queryByTestId(`${card(routine.id, MONDAY)}-detail`)).toBeNull();
+    expect(screen.getByTestId("calendar-item-free|f1-card-detail")).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId("calendar-item-free|f1-card-time-mark").props.style)).toMatchObject({ fontSize: 11 });
     expect(screen.getByTestId("calendar-item-free|f1-swipe-card").props.accessibilityLabel).toContain(", hors planification");
     expect(screen.getByTestId("calendar-item-free|f2-card-status-PARTIAL")).toBeTruthy();
     expect(screen.queryByTestId("calendar-item-free|f3-card")).toBeNull();
-    // Ordre chronologique du jour : 8h00 planifiée, 17h05 puis 19h00.
-    expect(items()).toEqual([`calendar-item-${routine.id}|${MONDAY}T08:00-swipe`, "calendar-item-free|f1-swipe", "calendar-item-free|f2-swipe"]);
+    // Ordre chronologique du jour : 17h05 puis 19h00. [8h00 planifiée en tête (Agenda, D-553) — remplacé le 23/12/2026 par D-714.]
+    expect(items()).toEqual(["calendar-item-free|f1-swipe", "calendar-item-free|f2-swipe"]);
     // Ni modification, ni action glissée.
     mockPush.mockClear();
     fireEvent.press(screen.getByTestId("calendar-item-free|f1-card-frame"));
     expect(mockPush).not.toHaveBeenCalled();
     // Filtre actif : seules les Séances des routines choisies.
     setAgendaRoutineFilter(new Set([routine.id]));
-    await renderCalendar();
+    await renderCalendar("history");
     expect(screen.queryAllByTestId("calendar-item-free|f1-swipe")).toHaveLength(0);
   });
 
@@ -957,8 +962,16 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId("calendar-view-row-day-label").props.children).toBe("Routines");
     expect(screen.getByTestId("calendar-view-row-week-label").props.children).toBe("Agenda");
     expect(screen.getByTestId("calendar-view-row-plan-label").props.children).toBe("Plan");
+    // D-714 (23/12/2026) : Routines · Historique · Agenda · Plan.
+    expect(screen.getByTestId("calendar-view-row-history-label").props.children).toBe("Historique");
+    const order = screen
+      .getByTestId("calendar-view-row")
+      .findAll((node) => typeof node.props.testID === "string" && /^calendar-view-row-[a-z]+-label$/u.test(node.props.testID))
+      .map((node) => node.props.children as string)
+      .filter((label, index, all) => all.indexOf(label) === index);
+    expect(order).toEqual(["Routines", "Historique", "Agenda", "Plan"]);
     expect(screen.queryByText("Vue d’ensemble")).toBeNull();
-    // Trois emplacements égaux sur toute la largeur, comme les Catalogues.
+    // Emplacements égaux (quatre depuis D-714) sur toute la largeur, comme les Catalogues.
     expect(StyleSheet.flatten(screen.getByTestId("calendar-view-row").props.style).justifyContent).toBeUndefined();
     const slot = StyleSheet.flatten(screen.getByTestId("calendar-view-row-plan-slot").props.style);
     expect(slot).toMatchObject({ flex: 1, flexBasis: 0 });
@@ -968,6 +981,8 @@ describe("Calendrier Semaine", () => {
     expect(onChangeView).toHaveBeenLastCalledWith("plan");
     fireEvent.press(tab("day"));
     expect(onChangeView).toHaveBeenLastCalledWith("journal");
+    fireEvent.press(tab("history"));
+    expect(onChangeView).toHaveBeenLastCalledWith("history");
   });
 
   // D-555 (21/11/2026) : mois centré sur la rangée des jours ; entonnoir au-dessus de la flèche de semaine suivante, centré sur

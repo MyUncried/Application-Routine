@@ -128,6 +128,8 @@ export function SessionDraftProvider({ children }: SessionDraftProviderProps) {
     setEditStatus("creating");
   }, [setEditStatus]);
 
+  // Recette du 17/12/2026 (autres remarques, c) : Séance active ouverte en lecture seule depuis le catalogue de la planification.
+  const consultRef = useRef(false);
   const runHydration = useCallback(
     (sessionId: string) => {
       const seq = (requestSeq.current += 1);
@@ -166,7 +168,7 @@ export function SessionDraftProvider({ children }: SessionDraftProviderProps) {
           const hydrated = toSessionDraft(result.session);
           setDraft(hydrated);
           setHydratedBaseline(hydrated);
-          setEditStatus("ready");
+          setEditStatus(consultRef.current ? "consulting" : "ready");
         })
         .catch(() => {
           if (seq !== requestSeq.current) {
@@ -179,7 +181,8 @@ export function SessionDraftProvider({ children }: SessionDraftProviderProps) {
   );
 
   const hydrateFromSession = useCallback(
-    (sessionId: string | null) => {
+    (sessionId: string | null, options?: { readonly consult?: boolean }) => {
+      consultRef.current = options?.consult === true;
       if (sessionId === null) {
         if (currentSessionId.current === null && statusRef.current === "creating") {
           return; // Déjà en création vierge : aucun effet.

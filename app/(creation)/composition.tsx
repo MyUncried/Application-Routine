@@ -25,7 +25,7 @@ import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
  * brouillon vierge (création) ou de la Séance (`sessionId`), et le brouillon est remis à zéro quand la Composition se ferme.
  */
 export default function CompositionRoute() {
-  const params = useLocalSearchParams<{ sessionId?: string; keepDraft?: string; presentation?: string }>();
+  const params = useLocalSearchParams<{ sessionId?: string; keepDraft?: string; presentation?: string; consult?: string }>();
   const { hydrateFromSession, resetDraft } = useSessionDraft();
   const sessionId =
     typeof params.sessionId === "string" && params.sessionId.length > 0 ? params.sessionId : null;
@@ -33,12 +33,17 @@ export default function CompositionRoute() {
   // PRE-9 C.2, puis règle du 06/11/2026 : ouverte après une validation de la modale de création, la Composition reprend le
   // brouillon rempli au lieu d'en créer un nouveau.
   const keepDraft = params.keepDraft === "1" && sessionId === null;
+  // Recette du 17/12/2026 (autres remarques, c — Hermann : « catalogue des séances lors de la planification d'un parcours / d'une
+  // séance : quand on appui sur le bouton c'est la séance qu'il faut ouvrir en lecture seule, pas le fiche de mouvement ») :
+  // `consult=1`, Séance ouverte en consultation seule.
+  const consult = params.consult === "1" && sessionId !== null;
 
   useEffect(() => {
     if (keepDraft) return;
     if (sessionId === null) resetDraft();
+    else if (consult) hydrateFromSession?.(sessionId, { consult });
     else hydrateFromSession?.(sessionId);
-  }, [keepDraft, sessionId, hydrateFromSession, resetDraft]);
+  }, [keepDraft, sessionId, consult, hydrateFromSession, resetDraft]);
   // Brouillon partagé au niveau de l'application : la Composition fermée ne le laisse pas à la suivante.
   useEffect(() => () => resetDraft(), [resetDraft]);
 
@@ -49,5 +54,5 @@ export default function CompositionRoute() {
   // défaut le temps d'une frame, avant que `editStatus` ne passe à
   // `"loading"`. Voir `CompositionScreenProps.sessionId`.
   // D-602 : ouverte depuis une carte du catalogue des séances, la Composition est en modale (feuille native).
-  return <CompositionScreen sessionId={sessionId} modal={isModalCompositionRoute(params)} />;
+  return <CompositionScreen sessionId={sessionId} modal={isModalCompositionRoute(params)} consult={consult} />;
 }

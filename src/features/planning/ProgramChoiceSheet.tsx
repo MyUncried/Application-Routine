@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { programStatus as statusOf, type ProgramStatus } from "@/domain/programs/Program";
 import { strings } from "@/shared/i18n";
 import { PROGRAM_RADIO_SIZE, ProgramCard, ProgramContext, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
-import { cardCountsLine, cardStatusLine, programCounts, visiblePrograms } from "@/features/programs/programPresentation";
+import { cardStatusLine, programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import type { ProgramService } from "@/features/programs/ProgramService";
 import { catalogueColors, CONTEXT_ZONE_GEOMETRY } from "@/shared/ui/catalogueContext";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
@@ -85,7 +85,7 @@ export function ProgramChoiceSheet({
                   onPress={() => onChoose(selected ? null : id)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}, ${cardCountsLine(summary)}, ${selected ? t.selected : t.unselected}`}
+                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}, ${selected ? t.selected : t.unselected}`}
                   accessibilityHint={selected ? t.selectedHint : t.unselectedHint}
                   testID={`program-choice-${id}`}
                 >

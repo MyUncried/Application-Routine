@@ -19,6 +19,11 @@ export function ordinalSuffix(rank: number, total: number): string {
 
 export const execution = {
   start: "Démarrer",
+  // Lot 5 des programmes (A-P3, choix C35) : paramètre du palier inapplicable à la séance, confirmation native.
+  levelDroppedTitle: "Palier incomplet",
+  levelDroppedMessage: "Une valeur du palier ne correspond plus à la séance. Elle sera ignorée pour cette séance.",
+  levelDroppedLaunch: "Lancer sans ce paramètre",
+  levelDroppedCancel: "Annuler",
   back: "Retour",
   close: "Fermer",
   soundOn: "Sons activés",
@@ -157,6 +162,7 @@ export const execution = {
     feelings: { VERY_BAD: "Très mal", BAD: "Mal", NEUTRAL: "Neutre", GOOD: "Bien", VERY_GOOD: "Très bien" },
     painLabel: "Douleur ressentie",
     commentsQuestion: "Des commentaires ?",
+    passLevel: (rank: number) => `Passer au palier ${rank}`,
     commentPlaceholder: "Ajouter un commentaire…",
     commentTooLong: (length: number) => `${length} / 200 caractères : raccourcissez le commentaire.`,
     photo: "Prendre une photo",

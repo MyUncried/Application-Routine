@@ -1,5 +1,7 @@
 import type { LocalDate } from "@/domain/planning/Routine";
 
+import { DEFAULT_PHASE_THEME, type PhaseTheme } from "./phaseThemes";
+
 /**
  * Programme (PROG-CAT-01, 21/11/2026 ; spécification `docs/KODJO-Programme-catalogue-creation-configuration-2026-11-20.md` ;
  * D-543 à D-552 ; décisions de Hermann du 21/11/2026).
@@ -10,6 +12,9 @@ import type { LocalDate } from "@/domain/planning/Routine";
  *   date de fin est passée ; sinon Actif (en cours ou à venir, D-545).
  * - Suivi de la douleur (D-551) : interrupteur par programme ; l'accord est porté par l'utilisateur.
  */
+/** Unité de la durée choisie dans la roue (migration 070, Hermann, 19/12/2026). */
+export type ProgramDurationUnit = "DAY" | "WEEK" | "MONTH";
+
 export type Program = {
   readonly id: string;
   readonly name: string;
@@ -23,6 +28,13 @@ export type Program = {
    */
   readonly endFixed: boolean;
   readonly painTracking: boolean;
+  /** D-694 (migration 057) : thème de couleurs des phases ; « Doux » par défaut, programmes existants compris. */
+  readonly phaseTheme: PhaseTheme;
+  /**
+   * Migration 070 (Hermann, 19/12/2026 : « Pour les 3 mois, si le choix de l'utilisateur est en mois et que ça tombe juste, oui ») :
+   * unité choisie dans la roue de la durée ; `null` : aucun choix (programmes existants), durée réelle affichée.
+   */
+  readonly durationUnit: ProgramDurationUnit | null;
   /** Programme terminé par une suppression avec historique (D-547) ; `null` sinon. */
   readonly terminatedAt: string | null;
   readonly createdAt: string;
@@ -36,6 +48,15 @@ export type ProgramDraft = {
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
   readonly painTracking: boolean;
+  /**
+   * Lot 3 (D-673, A-E2) : « Date de fin fixe ». Absent : valeur enregistrée inchangée (non ferme pour un nouveau programme,
+   * D-669 A01).
+   */
+  readonly endFixed?: boolean;
+  /** D-694 : thème de couleurs des phases ; absent : valeur enregistrée inchangée (« Doux » pour un nouveau programme). */
+  readonly phaseTheme?: PhaseTheme;
+  /** Migration 070 : unité choisie dans la roue de la durée ; absent : valeur enregistrée inchangée (aucune pour un nouveau programme). */
+  readonly durationUnit?: ProgramDurationUnit | null;
 };
 
 export type ProgramStatus = "ACTIVE" | "TERMINATED";
@@ -64,7 +85,7 @@ export function validateProgramDraft(draft: ProgramDraft): ProgramValidationIssu
 }
 
 export function emptyProgramDraft(): ProgramDraft {
-  return { name: "", objective: "", startDate: null, endDate: null, painTracking: false };
+  return { name: "", objective: "", startDate: null, endDate: null, painTracking: false, phaseTheme: DEFAULT_PHASE_THEME };
 }
 
 export function draftFromProgram(program: Program): ProgramDraft {
@@ -74,23 +95,14 @@ export function draftFromProgram(program: Program): ProgramDraft {
     startDate: program.startDate,
     endDate: program.endDate,
     painTracking: program.painTracking,
+    endFixed: program.endFixed,
+    phaseTheme: program.phaseTheme,
+    durationUnit: program.durationUnit,
   };
 }
 
-/** Suffixe de la copie (mission PROG-CAT-01 : « nom suivi de « (copie) » »). */
-export const PROGRAM_COPY_SUFFIX = " (copie)";
-
-/**
- * Dupliquer (décision de Hermann du 21/11/2026, classe B : « Dupliquer » crée une copie sans dates ni routines) : nom suivi de
- * « (copie) », objectif et suivi de la douleur repris. [Interprétation technique : les dates étant obligatoires en base, la
- * copie est un brouillon ouvert dans la modale et enregistré par la coche, comme la duplication d'une routine (RM-123).]
+/*
+ * [Dupliquer (décision de Hermann du 21/11/2026, classe B : « Dupliquer » crée une copie sans dates ni routines) : nom suivi de
+ * « (copie) » (`PROGRAM_COPY_SUFFIX`), objectif et suivi de la douleur repris, brouillon ouvert dans la modale du programme
+ * (`duplicateProgramDraft`) — remplacé par D-696 (Hermann, 13/12/2026) : `programCopy.ts`.]
  */
-export function duplicateProgramDraft(program: Program): ProgramDraft {
-  return {
-    name: `${program.name}${PROGRAM_COPY_SUFFIX}`,
-    objective: program.objective ?? "",
-    startDate: null,
-    endDate: null,
-    painTracking: program.painTracking,
-  };
-}

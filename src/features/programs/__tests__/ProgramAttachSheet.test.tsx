@@ -1,10 +1,13 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
+import { StyleSheet } from "react-native";
 
 import type { Routine } from "@/domain/planning/Routine";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import { attachChoiceDimmed, ProgramAttachSheet } from "@/features/programs/ProgramAttachSheet";
 import type { AttachChoice, ProgramService } from "@/features/programs/ProgramService";
+import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit, type AttachedRoutine } from "@/features/programs/programSheetRelay";
+import { colors } from "@/shared/ui/tokens";
 
 /**
  * Contre-recette du 23/11/2026 (c) — modale de rattachement d'un programme : la date d'une carte ouvre la planification en
@@ -16,6 +19,7 @@ type SheetProps = {
   readonly choices: readonly RoutineFilterChoice[];
   readonly onPressDate?: (choice: RoutineFilterChoice) => void;
   readonly dimmed?: (choice: RoutineFilterChoice) => boolean;
+  readonly onValidate?: (ids: readonly string[]) => void;
 };
 const mockSheetProps: SheetProps[] = [];
 jest.mock("@/features/planning/RoutineFilterSheet", () => ({
@@ -35,8 +39,8 @@ jest.mock("expo-router", () => ({
 }));
 
 const routine = (id: string): Routine => ({ id, name: id }) as unknown as Routine;
-const choice = (id: string, inside: number, outside: number): AttachChoice =>
-  ({ routine: routine(id), upcoming: inside + outside, period: { inside, outside } }) as AttachChoice;
+const choice = (id: string, inside: number, outside: number, before = 0): AttachChoice =>
+  ({ routine: routine(id), upcoming: inside + outside, period: { inside, outside, before } }) as AttachChoice;
 
 describe("ProgramAttachSheet — contre-recette du 23/11/2026 (c)", () => {
   it("cadre grisé sans créneau sur la période", () => {
@@ -66,5 +70,63 @@ describe("ProgramAttachSheet — contre-recette du 23/11/2026 (c)", () => {
     expect(onEditRoutine).toHaveBeenCalledWith("b");
     expect(props.dimmed?.(choices[0]!)).toBe(true);
     expect(props.dimmed?.(choices[1]!)).toBe(false);
+  });
+});
+
+describe("ProgramAttachSheet — lot 2 des programmes (D-635)", () => {
+  const PERIOD = { start: "2030-08-01", end: "2030-09-30" } as const;
+  async function open(choices: readonly AttachChoice[], extra: Partial<ProgramService> = {}) {
+    const attached: (readonly AttachedRoutine[])[] = [];
+    const onClose = jest.fn();
+    const onEditRoutine = jest.fn();
+    const service = { attachChoices: jest.fn(async () => choices), ...extra } as unknown as ProgramService;
+    const view = render(
+      <ProgramAttachSheet
+        service={service}
+        request={{ kind: "attach", period: PERIOD, excluded: new Set(), released: new Set(), onAttach: (list) => attached.push(list) }}
+        onClose={onClose}
+        onEditRoutine={onEditRoutine}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return { view, attached, onClose, onEditRoutine, props: mockSheetProps[mockSheetProps.length - 1]! };
+  }
+
+  it("B04, B05, O6 : débordement des deux côtés — « Ajuster les dates » / « Annuler », nombres séparés ; Ajuster rend la routine avec la période", async () => {
+    const { view, attached, onClose, props } = await open([choice("c", 2, 3, 1)]);
+    act(() => props.onValidate?.(["c"]));
+    expect(view.getByText("3 créneaux sont en dehors de la période de ce programme")).toBeTruthy();
+    expect(view.getByText("1 avant le début, 2 après la fin")).toBeTruthy();
+    expect(view.queryByText("Les garder dans le calendrier")).toBeNull();
+    fireEvent.press(view.getByTestId("program-attach-outside-cancel"));
+    expect(attached).toEqual([]);
+    act(() => props.onValidate?.(["c"]));
+    fireEvent.press(view.getByTestId("program-attach-outside-confirm"));
+    expect(attached).toEqual([[{ routine: routine("c"), period: PERIOD }]]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("B21 : aucune séance dans la période — « Modifier les dates » ouvre la planification bornée ; l'enregistrement rattache", async () => {
+    const routinesByIds = jest.fn(async () => [routine("a")]);
+    const { view, attached, onClose, onEditRoutine, props } = await open([choice("a", 0, 2)], { routinesByIds } as unknown as Partial<ProgramService>);
+    act(() => props.onValidate?.(["a"]));
+    expect(view.getByText("Aucune séance de cette routine ne tombe dans le programme")).toBeTruthy();
+    // Recette du lot 2 (11/12/2026) : « Modifier les dates » en bleu (action non destructive).
+    expect(StyleSheet.flatten(view.getByTestId("program-attach-none-confirm").props.style).backgroundColor).toBe(colors.primary);
+    fireEvent.press(view.getByTestId("program-attach-none-confirm"));
+    expect(onEditRoutine).toHaveBeenCalledWith("a");
+    const bounded = pendingBoundedRoutineEdit("a");
+    expect(bounded?.period).toEqual(PERIOD);
+    await act(async () => {
+      bounded?.onSaved();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(attached).toEqual([[{ routine: routine("a"), period: PERIOD }]]);
+    expect(onClose).toHaveBeenCalled();
+    releaseBoundedRoutineEdit("a");
+    expect(pendingBoundedRoutineEdit("a")).toBeNull();
   });
 });

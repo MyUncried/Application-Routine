@@ -201,6 +201,16 @@ export default function RootLayout() {
               {/* Planification (CE-UI-04/05) — recette du 17/11/2026 (f/g) : feuilles natives iOS, sans geste de fermeture
                   (abandon par ✕) ; « Catalogue des séances » posé dessus. [Modale plein écran, sélection dans le même
                   écran — remplacées.] */}
+              {/* Recette du 14/12/2026 (Hermann, constat h : « Ouvre la modale Planifier un parcours en plein écran ») : plein écran,
+                  sans geste de fermeture (✕ / ✓), comme la modale du programme (D-633). Interprétation : la même modale sert à une
+                  séance et à un parcours, et une séance devient un parcours dans la modale ouverte (« Changer ») — une présentation
+                  ne change pas après l'ouverture : plein écran dans les deux cas. [Feuille native (`NATIVE_SHEET_OPTIONS`) —
+                  remplacée.] */}
+              {/* Recette du 14/12/2026, 02:40 (Hermann : « Ouverture de la modale du catalogue des séances, lorsqu'on planifie une séance,
+                  elle monte tout en haut, le bouton annuler et valider ne sont plus atteignables ») : la feuille « Catalogue des séances »
+                  posée sur cette modale plein écran monte jusqu'en haut de l'écran, même avec son détent. Retour à la feuille native,
+                  dernier état où le catalogue s'ouvrait à la bonne hauteur ; constat h rouvert (À CLARIFIER). [Plein écran
+                  (`fullScreenModal`, constat h) — retiré.] */}
               <Stack.Screen name="planning" options={NATIVE_SHEET_OPTIONS} />
               <Stack.Screen name="planning-selection" options={NATIVE_SHEET_OPTIONS} />
               {/* D-545 (23/11/2026) : modale « Rattacher un programme » ouverte par la ligne Programme, feuille native. */}
@@ -210,8 +220,37 @@ export default function RootLayout() {
               {/* PROG-CAT-01 (CE-PROG-02, D-548) : « Créer ou configurer un programme », feuille native avec poignée au-dessus du
                   catalogue ; « Rattacher une routine existante » posée dessus ; consentement au suivi de la douleur (« PROG —
                   13b », D-551), feuille ajustée à son contenu, fermée par le geste comme par « Annuler ». */}
-              <Stack.Screen name="program-sheet" options={{ ...NATIVE_SHEET_OPTIONS, sheetGrabberVisible: true }} />
+              {/* Lot 3 des programmes (D-633 : « la modale ne prend pas tout l’écran, il me semble qu’elle devrait ») : plein écran,
+                  gabarit de la composition. [Feuille native avec poignée — remplacée.] */}
+              {/* D-704 : page « Nouveau programme » et liste « Partir d’un de mes programmes », plein écran sous l’écran du programme. */}
+              {/* Recette du 22/12/2026 (Hermann : « Rien. Juste la page des catalogues. », puis « un voile gris pendant le fondu ») :
+                  posée par-dessus le catalogue (qui reste affiché derrière, contrairement au plein écran) ; fermée en fondu, transparente,
+                  avec l'écran du programme créé depuis un format. [Plein écran — remplacé.] */}
+              <Stack.Screen
+                name="program-new"
+                options={({ route }) =>
+                  (route.params as { closeFade?: string } | undefined)?.closeFade !== undefined
+                    ? { presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }
+                    : { presentation: "transparentModal" }
+                }
+              />
+              <Stack.Screen name="program-copy-source" options={{ presentation: "fullScreenModal" }} />
+              {/* Recette du 20/12/2026 (Hermann : « Il faut ouvrir la modale sur l'écran du choix du format, puis basculer sur l'écran
+                  du programme formaté. ») : depuis un format, écran transparent en fondu par-dessus la page des formats ; l'écran du
+                  programme y apparaît en fondu à la validation de la carte. [Plein écran ouvert d'abord, puis la carte — remplacé.] */}
+              <Stack.Screen
+                name="program-sheet"
+                options={({ route }) =>
+                  (route.params as { format?: string } | undefined)?.format !== undefined
+                    ? // Hermann, 20/12/2026 (délai avant la carte) : ouverture sans fondu d'écran (écran invisible, la carte garde son fondu) ;
+                      // fondu rétabli par l'écran une fois la carte affichée, pour les fermetures. [animation « fade » à l'ouverture — remplacé.]
+                      { presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }
+                    : { presentation: "fullScreenModal" }
+                }
+              />
               <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
+              {/* Lot 5 des programmes : paliers d'une routine (PROG 14, PROG 14b). */}
+              <Stack.Screen name="routine-levels" options={NATIVE_SHEET_OPTIONS} />
               <Stack.Screen
                 name="pain-consent"
                 options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: "fitToContents", contentStyle: { backgroundColor: "#FFFFFF" } }}

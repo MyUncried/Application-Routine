@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Alert,
   Animated,
   AppState,
   BackHandler,
@@ -25,7 +26,7 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming 
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { formatLocalDate } from "@/domain/planning/Routine";
+import { deloadPercentOn, formatLocalDate } from "@/domain/planning/Routine";
 import { formatSkippable, type Frame } from "@/domain/execution/kernel";
 import type { EmomScopeConfig } from "@/domain/execution/plan";
 import { executionEnv } from "@/domain/execution/policies";
@@ -57,7 +58,9 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { ExecutionDialog } from "./ExecutionDialog";
 import {
   ExecutionBlockedError,
+  launchContextKey,
   type ActiveExecution,
+  type LaunchContext,
   type PreparedExecution,
 } from "./ExecutionService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
@@ -77,6 +80,7 @@ import { deleteSessionPhoto, storeSessionPhoto } from "@/infrastructure/media/Se
 import { sessionPhotoRecipients } from "./sessionPhotoSharing";
 import { startScreenStore } from "./startScreenStore";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import { manualLevelPassOffer, type ManualLevelPassOffer } from "@/features/programs/manualLevelPass";
 import { formatClock } from "./executionStrings";
 import { useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { exerciseMediaOf, mediaExerciseIdOf } from "./media/executionMedia";
@@ -257,25 +261,61 @@ export function ExecutionScreen({
       ((active.state.status === "RUNNING" && active.state.leaf?.spec.kind === "STOP_POINT") ||
         (active.state.status === "PAUSED" && active.state.pause?.reason !== "DIALOG")),
   );
+  const programService = useOptionalProgramService();
+  /**
+   * Lot 5 des programmes, étape 5B (P5-A, plan détaillé § 1.2) : contexte de lancement résolu **avant** le figement — lien explicite
+   * (Agenda, parcours), sinon rattachement automatique (mêmes règles, D-553 ; déplacé du départ à la préparation), puis palier
+   * applicable de la routine du lien. Revalidé au départ.
+   */
+  const originRoutine = origin?.routineId ?? null;
+  const originKey = origin?.occurrenceKey ?? null;
+  const originRank = origin?.rank ?? null;
+  const originDate = origin?.date ?? null;
+  const chainSessionRank = chain?.rank ?? null;
+  const hasChain = chain !== null;
+  const resolveLaunch = useCallback(async (): Promise<Omit<LaunchContext, "dropped">> => {
+    if (sessionId === null) return { link: null, level: null };
+    const at = new Date(service.now());
+    const link =
+      originRoutine !== null && originKey !== null
+        ? {
+            routineId: originRoutine,
+            occurrenceKey: originKey,
+            rank: chainSessionRank ?? originRank ?? 1,
+            ...(originDate !== null ? { expectedDate: originDate } : {}),
+          }
+        : !hasChain && planning !== null
+          ? await planning.autoAttachment(sessionId, at).catch(() => null)
+          : null;
+    const levels = programService?.routineLevels ?? null;
+    const level = levels === null ? null : await levels.launchLevel(link, sessionId, at.toISOString()).catch(() => null);
+    // D-711 : créneau d'une phase allégée — réduction du volume selon le réglage de la routine à la date du créneau.
+    const routine = link === null || planning === null ? null : await planning.getRoutine(link.routineId).catch(() => null);
+    const deloadPercent = link === null || routine == null ? null : deloadPercentOn(routine, link.expectedDate ?? link.occurrenceKey.slice(0, 10));
+    return { link, level, ...(deloadPercent !== null ? { deloadPercent } : {}) };
+  }, [sessionId, service, originRoutine, originKey, originRank, originDate, chainSessionRank, hasChain, planning, programService]);
   useEffect(() => {
     if (active !== null || sessionId === null) return;
     let cancelled = false;
-    service.prepare(sessionId).then(
-      (result) => {
-        if (!cancelled) setPrepared(result);
-      },
-      () => undefined,
-    );
+    // Sans service des paliers (tests qui ne les concernent pas) : préparation sans contexte, rattachement au départ (inchangé).
+    const withLevels = programService?.routineLevels != null;
+    (withLevels ? resolveLaunch() : Promise.resolve(undefined))
+      .then((context) => service.prepare(sessionId, context))
+      .then(
+        (result) => {
+          if (!cancelled) setPrepared(result);
+        },
+        () => undefined,
+      );
     return () => {
       cancelled = true;
     };
-  }, [active, service, sessionId]);
+  }, [active, service, sessionId, resolveLaunch, programService]);
 
   // —————————————————————————————— écran « Avant la séance » (D-577, D-427, 27/11/2026)
   // Option douleur : lancement depuis une occurrence de routine rattachée à un Programme dont le suivi est actif (D-427). Avant la
   // séance, elle n'est demandée que sur la première séance d'un parcours (`startScreenMode`) ; à la fin de la séance (D-578), à
   // chaque séance concernée. `null` : en cours de lecture.
-  const programService = useOptionalProgramService();
   const chainRankOrOne = chain?.rank ?? 1;
   const [painLookup, setPainLookup] = useState<boolean | null>(null);
   const originRoutineId = origin?.routineId ?? null;
@@ -480,6 +520,24 @@ export function ExecutionScreen({
   // préparée (état initial du moteur, sans démarrage).
   const projection = frozen ? frozenView : capFrozen ? capView : (live ?? preview);
   const liveTarget = typeof live?.target === "string" ? live.target : null;
+  // D-710 (Hermann, 18/12/2026 ; recette, constat a) : à l'écran de fin, passage manuel au palier suivant offert si la routine de la
+  // séance est en mode « Manuellement » et qu'un palier suit le palier actif.
+  const endedExecutionId = active !== null && (projection === null || projection.status === "FINISHED") ? active.executionId : null;
+  const [levelPassOffer, setLevelPassOffer] = useState<ManualLevelPassOffer | null>(null);
+  useEffect(() => {
+    const levels = programService?.routineLevels ?? null;
+    if (endedExecutionId === null || levels === null || programService === null) return undefined;
+    let cancelled = false;
+    manualLevelPassOffer(levels, endedExecutionId, programService.today()).then(
+      (offer) => {
+        if (!cancelled) setLevelPassOffer(offer);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [endedExecutionId, programService]);
   const skipSessionEnd = capFrozen && live?.status === "RUNNING" && live.phase === "SESSION_END" && liveTarget !== null;
   useEffect(() => {
     if (!skipSessionEnd || liveTarget === null) return;
@@ -510,18 +568,50 @@ export function ExecutionScreen({
     try {
       // D-553 (21/11/2026, spécification § 4) : une séance lancée hors Agenda (ni occurrence ni chaîne) est rattachée au créneau
       // autonome éligible du jour ; sinon elle reste « Hors planification ». Le moteur est inchangé : seul le lien change.
-      const link =
-        origin !== null
-          ? {
-              routineId: origin.routineId,
-              occurrenceKey: origin.occurrenceKey,
-              rank: chain?.rank ?? origin.rank ?? 1,
-              ...(origin.date !== undefined ? { expectedDate: origin.date } : {}),
-            }
-          : chain === null && planning !== null
-            ? await planning.autoAttachment(prepared.snapshot.sessionId, new Date(service.now())).catch(() => null)
-            : null;
-      await service.start(prepared, link ?? undefined);
+      // Lot 5 (P5A-5, choix C34) : contexte relu au départ ; palier changé depuis l'aperçu → rien n'est lancé, l'aperçu est recalculé
+      // et l'utilisateur relance ; seul le lien a changé (minuit, créneau commencé ailleurs) → même instantané, nouveau lien.
+      const previous = prepared.context;
+      if (previous === undefined) {
+        const link =
+          origin !== null
+            ? {
+                routineId: origin.routineId,
+                occurrenceKey: origin.occurrenceKey,
+                rank: chain?.rank ?? origin.rank ?? 1,
+                ...(origin.date !== undefined ? { expectedDate: origin.date } : {}),
+              }
+            : chain === null && planning !== null
+              ? await planning.autoAttachment(prepared.snapshot.sessionId, new Date(service.now())).catch(() => null)
+              : null;
+        await service.start(prepared, link ?? undefined);
+      } else {
+      const fresh = await resolveLaunch();
+      let ready = prepared;
+      {
+        const levelKey = (context: Pick<LaunchContext, "level">) => launchContextKey({ link: null, level: context.level });
+        if (levelKey(fresh) !== levelKey(previous)) {
+          if (sessionId !== null) setPrepared(await service.prepare(sessionId, fresh));
+          return;
+        }
+        if (launchContextKey(fresh) !== launchContextKey(previous)) ready = { ...prepared, context: { ...previous, link: fresh.link } };
+        // A-P3 (choix C35) : paramètre du palier inapplicable — confirmation native, tracée au départ.
+        if (previous.dropped.length > 0) {
+          const confirmed = await new Promise<boolean>((resolve) =>
+            Alert.alert(t.levelDroppedTitle, t.levelDroppedMessage, [
+              { text: t.levelDroppedCancel, style: "cancel", onPress: () => resolve(false) },
+              { text: t.levelDroppedLaunch, onPress: () => resolve(true) },
+            ]),
+          );
+          if (!confirmed) return;
+        }
+      }
+      await service.start(ready, ready.context?.link ?? undefined);
+      const launched = service.current()?.executionId ?? null;
+      if (launched !== null && ready.context !== undefined && programService?.routineLevels != null)
+        await programService.routineLevels
+          .recordLaunch(launched, ready.context, new Date(service.now()).toISOString())
+          .catch((error: unknown) => console.error("Le palier n'a pas pu être enregistré.", error));
+      }
       // D-427 / D-577 (réponse de Hermann du 27/11/2026, « Oui il faut la stocker ») : douleur avant la séance enregistrée sur
       // l'Exécution démarrée ; dans un parcours, la valeur saisie sur la première séance l'est sur l'Exécution de chaque séance.
       const pain = chosenPain.current;
@@ -539,7 +629,7 @@ export function ExecutionScreen({
     } finally {
       starting.current = false;
     }
-  }, [prepared, service, origin, chain, planning, programService, router]);
+  }, [prepared, service, origin, chain, planning, programService, router, resolveLaunch, sessionId]);
 
   /**
    * D-577 : départ depuis l'écran « Avant la séance ». La douleur (option du Programme, D-427) est retenue pour la chaîne et
@@ -825,7 +915,8 @@ export function ExecutionScreen({
           onTakePhoto={takeSessionPhoto}
           onDiscardPhoto={deleteSessionPhoto}
           recipients={photoRecipients}
-          onSave={async ({ photoUri, repetitions, distances, ...input }) => {
+          levelPass={levelPassOffer}
+          onSave={async ({ photoUri, repetitions, distances, passLevel, ...input }) => {
             // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,
             // ou valeur corrigée), écrites dans le résultat de chaque série, avec le reste ; statut, durées et exercices terminés inchangés.
             const seriesRepetitions = seriesRepetitionWrites(values, repetitions);
@@ -834,6 +925,11 @@ export function ExecutionScreen({
             // Photo (point 4) : copie privée compressée, rattachée à l'enregistrement de la séance ; le fichier pris est ensuite effacé.
             const photoPath = photoUri === null ? null : await storeSessionPhoto(photoUri, executionId);
             if (programService !== null) await programService.finalizeExecution({ executionId, ...input, photoPath, seriesRepetitions, seriesDistances });
+            // D-710 : passage au palier suivant appliqué à l'enregistrement ; il vaut dès la séance suivante.
+            if (passLevel === true && levelPassOffer !== null && programService?.routineLevels != null)
+              await programService.routineLevels.passManually(levelPassOffer.routineId, programService.currentStamp());
+            // D-713 : séance terminée — passage « Après N séances » consolidé, créneaux à venir recalculés au passage.
+            else if (programService?.routineLevels != null) await programService.routineLevels.consolidateAfterExecution(executionId, programService.currentStamp());
             if (photoUri !== null && photoUri !== photoPath) deleteSessionPhoto(photoUri);
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;

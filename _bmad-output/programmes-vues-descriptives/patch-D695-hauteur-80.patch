@@ -1,0 +1,13 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+index b1e904e..9c91c82 100644
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md	
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md	
+@@ -3873,7 +3873,7 @@ Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans pro
+ - **Ligne 2** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, séparés par un point centré (« Squat · Fentes · Pont fessier + »), tronquée par « + », 12 Regular gris, sans symbole. Les zones corporelles ne sont plus affichées sur la carte.
+ - **Ligne 3** : la fréquence en toutes lettres, sans abréviation (« Tous les jours », « Tous les 2 jours », « 3 fois par semaine », « Toutes les 2 semaines », « 1 fois par mois »), 12 Regular gris comme les exercices, sans couleur.
+ - **Espacement** : le nom est détaché des deux lignes suivantes (9 points sous le nom, 3 points entre les lignes 2 et 3) ; l'ensemble est centré verticalement.
+-- **Hauteur** : 84 (trois lignes).
++- **Hauteur** : 80 (trois lignes), dans un emplacement de 84 : 2 au-dessus et 2 au-dessous de la carte, soit 8 entre deux cartes de la liste [Recette du 14/12/2026, Hermann : « diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des cartes tel qu'il est, cela va augmenter l'espace entre les cartes ». Texte d'origine : « 84 (trois lignes) » — remplacé.]
+ - **Alignement** : les lignes 2 et 3 commencent au même bord que le nom (après le chevron).
+ - **Typographie** : date de début en 14 Semi Bold (au lieu de 15).
+ - **Repère d'état** : repères épais à gauche et à droite, inchangés.

@@ -968,6 +968,8 @@ export type CompositionScreenProps = {
    * 25/11/2026 (Hermann) : Démarrer dans l'action finale.
    */
   readonly modal?: boolean;
+  /** Recette du 17/12/2026 (autres remarques, c) : Séance active en consultation seule (catalogue de la planification). */
+  readonly consult?: boolean;
 };
 
 /**
@@ -1033,7 +1035,7 @@ export type CompositionScreenProps = {
  * interceptée par `useCompositionExitGuard` exactement comme le geste
  * système.
  */
-export function CompositionScreen({ sessionId = null, modal = false }: CompositionScreenProps = {}) {
+export function CompositionScreen({ sessionId = null, modal = false, consult = false }: CompositionScreenProps = {}) {
   const router = useRouter();
   // Recette du 25/11/2026 (Hermann : « je ne vois pas le bouton démarrer sur la modale en mode modification, pour pouvoir lancer
   // l'exécution directement de la modale ») : Démarrer enregistre d'abord les modifications éventuelles, puis lance l'exécution.
@@ -5393,7 +5395,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       <FixedHeader
         // CE-T03-08 ; recette du 25/11/2026 (Hermann : « le titre doit être "Modifier une séance" et non "Composer une séance" ») :
         // une Séance existante s'ouvre en modification. [« Composer une séance » en modification — remplacé.]
-        title={readOnly ? composition.consultation.title : sessionId !== null ? composition.editTitle : composition.title}
+        title={readOnly ? (consult ? composition.consultation.activeTitle : composition.consultation.title) : sessionId !== null ? composition.editTitle : composition.title}
         // Décision de Hermann du 27/11/2026 (D-602, modale plein écran) : la modale couvre tout l'écran, l'en-tête garde la
         // réserve de la barre d'état comme un écran plein. [Recette du 25/11/2026 : en feuille native, `topInset: 0` — remplacé.]
         // PRE-6 (story 4.1) : pendant le placement, le X annule d'abord le placement (sans mutation).
@@ -6184,7 +6186,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             {saveState === "nameTaken" ? composition.nameTakenError : composition.saveError}
           </FadeText>
         ) : null}
-        {readOnly ? (
+        {readOnly && !consult ? (
           <Text style={styles.readOnlyNotice} accessibilityLiveRegion="polite" testID="composition-read-only-notice">
             {composition.consultation.notice}
           </Text>

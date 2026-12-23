@@ -1,4 +1,4 @@
-import { parseLocalDate, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
+import { endDateForCount, forEndUnit, parseLocalDate, type DeloadMode, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { clockTime } from "@/shared/i18n/format";
@@ -46,7 +46,10 @@ export function formatCompactTime(time: LocalTime): string {
     : clockTime(hours!, String(minutes).padStart(2, "0"), t.time.compact(hours!, String(minutes).padStart(2, "0")));
 }
 
-export type SynthesisInput = Pick<RoutineDraft, "startDate" | "time" | "repetition">;
+export type SynthesisInput = Pick<RoutineDraft, "startDate" | "time" | "repetition"> & {
+  /** D-711 : semaines allégées choisies (programme en cycles) ; absent ou `null` : rien. */
+  readonly deloadMode?: DeloadMode | null;
+};
 
 /**
  * RM-259 : synthèse. `duration` : libellé de durée du premier créneau (vide : omis) ; `compactDays` : jours remplacés
@@ -76,10 +79,14 @@ export function formatPlanningSynthesis(draft: SynthesisInput, duration: string,
       );
     }
     segments.push(`${t.summary.at} ${time}`);
-    if (repetition.end.kind === "UNTIL") segments.push(fillTemplate(t.summary.until, { date: formatLongDate(repetition.end.date) }));
-    else segments.push(duringLabel(repetition.unit, repetition.end.count));
+    // PLANIF-PENDANT-JUSQUAU (14/12/2026) : « Phrase de synthèse en haut : date de fin à jour » — la date « jusqu'au », aussi pour
+    // une borne « pendant » (date équivalente, RM-047a). [« pendant N semaines » pour une borne « pendant » — remplacé.]
+    const endDate = repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), draft.startDate, repetition.end.count);
+    segments.push(fillTemplate(t.summary.until, { date: formatLongDate(endDate) }));
     parts.push(segments.join(", "));
   }
+  // D-711 : « … ; semaines allégées : séries −50 % » (Figma, planification d'une routine d'un programme en cycles).
+  if (draft.deloadMode != null) parts.push(draft.deloadMode === "PAUSE" ? t.synthesis.deloadPause : fillTemplate(t.synthesis.deloadSeries, { n: String(draft.deloadMode) }));
   return duration === "" ? parts.join("") : `${duration} ${parts.join("")}`;
 }
 
@@ -97,7 +104,7 @@ export function formatRecurrence(routine: Pick<RoutineDraft, "repetition">): str
 }
 
 /** Borne « pendant » : « pendant 6 semaines », « pendant 10 jours ». */
-export function duringLabel(unit: "WEEK" | "DAY", count: number): string {
-  const units = unit === "DAY" ? t.dayUnit : t.weekUnit;
+export function duringLabel(unit: "WEEK" | "DAY" | "MONTH", count: number): string {
+  const units = unit === "DAY" ? t.dayUnit : unit === "MONTH" ? t.monthUnit : t.weekUnit;
   return fillTemplate(t.summary.during, { count: String(count), unit: count === 1 ? units.singular : units.plural });
 }

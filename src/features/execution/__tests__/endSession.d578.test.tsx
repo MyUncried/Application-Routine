@@ -360,3 +360,21 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     expect(screen.getByTestId("end-session-comment").props.value).toBe("ok");
   });
 });
+
+describe("D-710 (18/12/2026) — « Passer au palier N » dans la synthèse", () => {
+  it("sans offre : aucune ligne ; avec offre : dernière ligne, interrupteur éteint par défaut, ce qui change dessous, choix transmis à l'enregistrement", async () => {
+    renderEnd();
+    expect(screen.queryByTestId("end-session-level-pass")).toBeNull();
+    screen.unmount();
+    const { onSave } = renderEnd({ levelPass: { rank: 3, detail: "Pont fessier : 18 → 20 rép." } });
+    expect(screen.getByText("Passer au palier 3")).toBeTruthy();
+    expect(screen.getByText("Pont fessier : 18 → 20 rép.")).toBeTruthy();
+    expect(screen.getByTestId("end-session-level-pass-switch").props.value).toBe(false);
+    fireEvent(screen.getByTestId("end-session-level-pass-switch"), "valueChange", true);
+    fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("end-session-save"));
+    });
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ passLevel: true }));
+  });
+});

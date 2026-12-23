@@ -1,6 +1,8 @@
 import {
   addDays,
+  deloadPausedOn,
   endDateForCount,
+  forEndUnit,
   mondayOf,
   occurrenceInstant,
   occurrenceKey,
@@ -11,6 +13,7 @@ import {
   type Routine,
 } from "./Routine";
 import { dayNumber, fromDayNumber } from "./dayNumber";
+import { effectivePlanning, referencePlanning, samePlanning, weekdayOf, type PlanningValues } from "./levelPlanning";
 
 /**
  * API-ROU-05 — calcul des occurrences d'une période : génération par le créneau, puis filtrage par le motif de
@@ -100,6 +103,8 @@ const NEVER_STARTED: IsOccurrenceStarted = () => false;
 function producedDates(routine: Routine): LocalDate[] {
   const repetition = routine.repetition;
   if (repetition === null) return [routine.startDate];
+  const schedule = routine.levelSchedule ?? [];
+  if (schedule.length > 0) return scheduledDates(routine, repetition);
   const start = dayNumber(routine.startDate);
   const last = dayNumber(lastPossibleDate(routine));
   const dates: LocalDate[] = [];
@@ -109,7 +114,8 @@ function producedDates(routine: Routine): LocalDate[] {
   }
   const monday = dayNumber(mondayOf(routine.startDate));
   const weekdays = [...repetition.weekdays].sort((a, b) => a - b);
-  const weekLimit = repetition.end.kind === "FOR" ? repetition.end.count : Number.POSITIVE_INFINITY;
+  // Recette du 14/12/2026 (KO « Fin ») : « pendant N jours » d'une routine en semaines est borné par sa dernière date seule.
+  const weekLimit = repetition.end.kind === "FOR" && forEndUnit(repetition) === "WEEK" ? repetition.end.count : Number.POSITIVE_INFINITY;
   for (let week = 0; week < weekLimit && monday + week * 7 <= last; week += repetition.every) {
     for (const weekday of weekdays) {
       const day = monday + week * 7 + weekday - 1;
@@ -119,12 +125,56 @@ function producedDates(routine: Routine): LocalDate[] {
   return dates;
 }
 
+/**
+ * D-713 (Hermann, 21/12/2026 : « Les créneaux à venir suivent la planification du palier en vigueur à leur date ») : dates produites
+ * tranche par tranche de la planification datée (`levelSchedule`) ; avant la première tranche, planification de la routine. Une tranche
+ * égale à la planification de la routine garde son ancrage (cadence inchangée) ; sinon elle part de son premier jour [choix technique].
+ */
+function scheduledDates(routine: Routine, repetition: NonNullable<Routine["repetition"]>): LocalDate[] {
+  const start = dayNumber(routine.startDate);
+  const last = dayNumber(lastPossibleDate(routine));
+  const reference = referencePlanning(repetition)!;
+  const fallback = weekdayOf(routine.startDate);
+  const segments = [...(routine.levelSchedule ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+  const tranches: { readonly from: number; readonly planning: PlanningValues }[] = [{ from: start, planning: reference }];
+  for (const segment of segments) {
+    const planning = effectivePlanning({ repetition: segment.unit !== undefined && segment.every !== undefined ? { unit: segment.unit, every: segment.every } : null, weekdays: segment.weekdays ?? null }, repetition, fallback)!;
+    const from = Math.max(start, dayNumber(segment.from));
+    if (tranches[tranches.length - 1]!.from >= from) tranches[tranches.length - 1] = { from, planning };
+    else tranches.push({ from, planning });
+  }
+  const weekLimit = repetition.end.kind === "FOR" && forEndUnit(repetition) === "WEEK" ? repetition.end.count : Number.POSITIVE_INFINITY;
+  const dates: LocalDate[] = [];
+  tranches.forEach((tranche, index) => {
+    const low = tranche.from;
+    const high = Math.min(last, (tranches[index + 1]?.from ?? Number.POSITIVE_INFINITY) - 1);
+    if (high < low) return;
+    const anchored = samePlanning(tranche.planning, reference);
+    const anchor = anchored ? start : low;
+    const { unit, every, weekdays } = tranche.planning;
+    if (unit === "DAY") {
+      for (let day = anchor + Math.max(0, Math.ceil((low - anchor) / every)) * every; day <= high; day += every) dates.push(fromDayNumber(day));
+      return;
+    }
+    const monday = dayNumber(mondayOf(fromDayNumber(anchor)));
+    const limit = anchored ? weekLimit : Number.POSITIVE_INFINITY;
+    const firstWeek = Math.max(0, Math.floor((low - monday) / 7 / every)) * every;
+    for (let week = firstWeek; week < limit && monday + week * 7 <= high; week += every) {
+      for (const weekday of weekdays) {
+        const day = monday + week * 7 + weekday - 1;
+        if (day >= low && day <= high) dates.push(fromDayNumber(day));
+      }
+    }
+  });
+  return dates;
+}
+
 /** Dernière date que le créneau peut produire (toute Routine livrée est bornée). */
 function lastPossibleDate(routine: Routine): LocalDate {
   const repetition = routine.repetition;
   if (repetition === null) return routine.startDate;
   if (repetition.end.kind === "UNTIL") return repetition.end.date;
-  return endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+  return endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }
 
 /** Séances que la routine place dans l'occurrence de rang `index` (grille créneaux × rotation, D-519). */
@@ -248,6 +298,7 @@ function collectOccurrences(routine: Routine, isStarted: IsOccurrenceStarted, tr
   for (const saved of routine.overrides ?? []) if (saved.added !== true) savedByDay.set(saved.key.slice(0, 10), saved);
   const excluded = new Set(routine.exclusions);
   const rests = restContext(routine);
+  const paused = routine.programDeloadDays !== undefined && (routine.deload ?? []).some((change) => change.mode === "PAUSE") ? new Set(routine.programDeloadDays) : null;
   const lastDay = dayNumber(lastPossibleDate(routine));
   const result: Occurrence[] = [];
   const matched = new Set<LocalDate>();
@@ -280,6 +331,9 @@ function collectOccurrences(routine: Routine, isStarted: IsOccurrenceStarted, tr
     const occurrence = effectiveOccurrence(routine, key, origin, index, saved, isStarted, traces);
     if (occurrence === null) continue;
     if (rests !== null && !keeps && (dayNumber(effective) > lastDay || rests.integrated.has(occurrence.date))) continue;
+    // D-711 : semaines allégées en Pause — aucun créneau généré pendant une phase allégée (filtre, comme un repos intégré ; une
+    // occurrence commencée ou placée à la main garde sa date).
+    if (paused !== null && !keepsItsDate(saved, started) && paused.has(occurrence.date) && deloadPausedOn(routine, occurrence.date)) continue;
     result.push(occurrence);
   }
   for (const [day, saved] of savedByDay) {
