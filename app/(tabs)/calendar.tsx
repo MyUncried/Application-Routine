@@ -68,6 +68,8 @@ export default function CalendarScreen() {
   // D-554 (21/11/2026) : troisième onglet « Plan ».
   if (view === "journal") return <JournalScreen onChangeView={setView} />;
   if (view === "plan") return <PlanScreen onChangeView={setView} />;
+  // D-714 (23/12/2026) : onglet « Historique » — même écran que l'Agenda, liste à la date réelle.
+  if (view === "history") return <CalendarWeekScreen key={`history|${tabPress.count}`} list="history" onChangeView={setView} />;
   return (
     <CalendarWeekScreen
       key={`${tabPress.count}|${pendingDay !== undefined ? at : ""}`}

@@ -73,13 +73,18 @@ export const planning = {
     // onglet « Vue d’ensemble », indisponible — retiré.]
     // D-554 (21/11/2026) : troisième onglet « Plan ».
     // Hermann, 02/12/2026 : « Écrans du calendrier : Modifie le Titre "Journal" par "Routines" ». [« Journal » — remplacé.]
-    views: { day: "Routines", week: "Agenda", plan: "Plan" },
+    // D-714 (23/12/2026) : onglet « Historique ».
+    views: { day: "Routines", history: "Historique", week: "Agenda", plan: "Plan" },
     today: "Aujourd’hui",
     // [plan : « Planifier » (bouton de la zone de contexte du Journal, de l'Agenda et du Plan) — retiré le 24/11/2026, UI-FAB-01.]
     previousWeek: "Semaine précédente",
     nextWeek: "Semaine suivante",
     planned: { one: "{count} prévue", other: "{count} prévues" },
     emptyWeek: "Aucune séance planifiée cette semaine.",
+    // D-714 (23/12/2026) : Historique — liste vide de la semaine ; mentions des séances faites en avance (« 29 déc. »).
+    emptyHistoryWeek: "Aucune séance réalisée cette semaine.",
+    doneOn: "faite le {date}",
+    plannedOn: "prévue le {date}",
     loadError: "Le calendrier n’a pas pu être chargé.",
     actionError: "L’action n’a pas pu être effectuée.",
     duplicate: "Dupliquer",
