@@ -385,7 +385,8 @@ export function MovementPhasesEditor({
               onLayout={(event) => recordRowLayout(phase.id, event.nativeEvent.layout)}
               testID={`${testID}-row-${rank}`}
             >
-              {cardedReading ? null : (
+              {/* Hermann, 23/12/2026 : même liste que la fiche importée, sans numéro, aussi en saisie dans la nouvelle fiche. */}
+              {carded ? null : (
                 <Text style={styles.number} accessible={false} importantForAccessibility="no-hide-descendants">
                   {`${shownRank}.`}
                 </Text>
@@ -518,9 +519,11 @@ export function MovementPhasesEditor({
             onLayout={(event) => recordRowLayout("invite", event.nativeEvent.layout)}
             testID={`${testID}-invite-row`}
           >
-            <Text style={[styles.number, styles.promptNumber]} accessible={false} importantForAccessibility="no-hide-descendants">
-              {`${position + 1}.`}
-            </Text>
+            {carded ? null : (
+              <Text style={[styles.number, styles.promptNumber]} accessible={false} importantForAccessibility="no-hide-descendants">
+                {`${position + 1}.`}
+              </Text>
+            )}
             <BarTextInput
               active={barField === "invite"}
               inputRef={(node) => {

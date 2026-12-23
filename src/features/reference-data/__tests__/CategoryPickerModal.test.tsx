@@ -1,3 +1,4 @@
+import { BottomSheet } from "@expo/ui/swift-ui";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -7,11 +8,12 @@ import { describe, expect, it, jest } from "@jest/globals";
 
 import type { Category } from "@/domain/categories/Category";
 import { CategoryPickerModal } from "@/features/reference-data/CategoryPickerModal";
+import { fittedPickerMaxHeight } from "@/features/reference-data/FittedPickerSheet";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { SESSION_COLORS } from "@/domain/sessions/Session";
 import { strings } from "@/shared/i18n";
-import { AccessibilityInfo, Modal, ScrollView, StyleSheet } from "react-native";
+import { AccessibilityInfo, Modal, ScrollView, StyleSheet, Dimensions } from "react-native";
 
 function aCategory(overrides: Partial<Category> = {}): Category {
   return {
@@ -323,10 +325,14 @@ describe("CategoryPickerModal — PRE-3", () => {
     // [« feuille ancrée en bas, voile #1F2129 à 34 % » — remplacé le 06/11/2026 (x-dedans, Hermann : « Ouvrir toutes les modales
     // de filtre comme une modale iOS, pareil pour les modales de catégorie, d'étiquette et de zone corporelle ») :] feuille
     // native iOS (voile et montée du système), racine blanche sur toute sa hauteur.
-    expect(screen.UNSAFE_getByType(Modal).props).toMatchObject({ presentationStyle: "formSheet", animationType: "slide", allowSwipeDismissal: false });
-    expect(screen.UNSAFE_getByType(Modal).props.transparent).toBeUndefined();
+    // [`Modal` `formSheet` à grande hauteur — remplacé le 23/12/2026 (Hermann : « ne doivent remonter que de la hauteur
+    // nécessaire à l'affichage du contenu ») :] feuille native SwiftUI ajustée à son contenu, bornée, défilante au-delà.
+    expect(screen.UNSAFE_getByType(BottomSheet).props).toMatchObject({ isPresented: true, fitToContents: true });
     const backdrop = StyleSheet.flatten(screen.getByTestId("category-picker-backdrop").props.style);
-    expect(backdrop).toMatchObject({ flex: 1, backgroundColor: "#FFFFFF" });
+    expect(backdrop).toMatchObject({ maxHeight: fittedPickerMaxHeight(Dimensions.get("window").height, 0), backgroundColor: "#FFFFFF" });
+    expect(backdrop.flex).toBeUndefined();
+    expect(backdrop.height).toBeUndefined();
+    expect(backdrop.minHeight).toBeUndefined();
     expect(screen.getByTestId("category-picker-header")).toBeTruthy();
     expect(screen.getByTestId("category-picker-close")).toBeTruthy();
     // D-8 (12/10) : la coche de validation de la maquette devient la règle — ✓ confirme le choix.
@@ -394,18 +400,25 @@ describe("CategoryPickerModal — PRE-3", () => {
 
 describe("CategoryPickerModal — recette 1 F-03 (clavier)", () => {
   it("la feuille évite le clavier iOS et ramène le formulaire en vue à son ouverture et à l'apparition du clavier", async () => {
-    const { Keyboard, KeyboardAvoidingView, Platform, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
+    const { Keyboard, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
     const scrollToEnd = jest.spyOn(ScrollView.prototype, "scrollToEnd");
-    const listeners: Record<string, () => void> = {};
+    const listeners: Record<string, (event?: unknown) => void> = {};
     const addListener = jest.spyOn(Keyboard, "addListener").mockImplementation(((event: string, listener: () => void) => {
-      listeners[event] = listener;
+      // Plusieurs abonnés au même évènement (feuille et formulaire) : tous prévenus.
+      const previous = listeners[event];
+      listeners[event] = (payload) => {
+        previous?.(payload);
+        (listener as (value?: unknown) => void)(payload);
+      };
       return { remove: jest.fn() };
     }) as unknown as typeof Keyboard.addListener);
     renderModal(fakeReferentialService());
 
     await screen.findByTestId("category-picker-backdrop");
-    expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.testID).toBe("category-picker-backdrop");
-    expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe(Platform.OS === "ios" ? "padding" : undefined);
+    // [`KeyboardAvoidingView` — remplacé le 23/12/2026 : le système relève la feuille,] sa hauteur maximale exclut le clavier.
+    const windowHeight = Dimensions.get("window").height;
+    act(() => listeners.keyboardWillShow!({ endCoordinates: { height: 336 } }));
+    expect(StyleSheet.flatten(screen.getByTestId("category-picker-backdrop").props.style).maxHeight).toBe(fittedPickerMaxHeight(windowHeight, 336));
 
     scrollToEnd.mockClear();
     fireEvent.press(screen.getByTestId("category-picker-create-action"));
@@ -502,11 +515,9 @@ describe("category-picker — recette 2 (N-01/N-02 : clavier)", () => {
     renderModal(fakeReferentialService());
     fireEvent.press(await screen.findByTestId("category-picker-create-action"));
     const content = () => StyleSheet.flatten(screen.getByTestId("category-picker-card").props.contentContainerStyle);
-    const sheet = () => StyleSheet.flatten(screen.getByTestId("category-picker-sheet").props.style);
     expect(content().paddingBottom ?? content().padding).toBe(24);
     act(() => listeners.keyboardWillShow!());
     expect(content().paddingBottom).toBe(8);
-    expect(sheet().paddingBottom).toBe(0);
     act(() => listeners.keyboardWillHide!());
     expect(content().paddingBottom ?? content().padding).toBe(24);
     spy.mockRestore();
@@ -557,14 +568,15 @@ describe("CategoryPickerModal — recette 3 (N-01 : appui long avec clavier, Mod
     fireEvent.press(await screen.findByTestId("category-picker-create-action"));
     const createInput = screen.getByTestId("category-picker-new-name-input");
     fireEvent.changeText(createInput, "Provisoire");
-    const modalsBefore = screen.UNSAFE_getAllByType(Modal).length;
     const target = screen.getByTestId("category-picker-tag-cardio");
 
     await act(async () => {
       fireEvent(target, "longPress");
     });
     expect(screen.getByTestId("category-picker-long-press-card")).toBeTruthy();
-    expect(screen.UNSAFE_getAllByType(Modal)).toHaveLength(modalsBefore);
+    expect(screen.UNSAFE_queryAllByType(Modal)).toHaveLength(0);
+    // Feuille courte : place garantie pour le menu et sa confirmation (23/12/2026).
+    expect(StyleSheet.flatten(screen.getByTestId("category-picker-backdrop").props.style).minHeight).toBe(340);
     // Le champ reste monté et inchangé derrière le menu (masqué à VoiceOver, accessibilityViewIsModal).
     expect(screen.getByTestId("category-picker-new-name-input", { includeHiddenElements: true })).toBe(createInput);
 
@@ -699,7 +711,8 @@ describe("CategoryPickerModal — PRE-4 story 4.3", () => {
     renderModal(fakeReferentialService({ listCategories: jest.fn(async () => many) }), { selectedId: "c0" });
     await screen.findByTestId("category-picker-tag-c29");
     // [Feuille bornée à 90 % — remplacé le 06/11/2026 (x-dedans) :] la carte remplit la feuille native ; la liste défile.
-    expect(StyleSheet.flatten(screen.getByTestId("category-picker-sheet").props.style)).toMatchObject({ flex: 1 });
+    // [23/12/2026 : hauteur du contenu, bornée par la feuille (« category-picker-backdrop ») ; la carte se resserre.]
+    expect(StyleSheet.flatten(screen.getByTestId("category-picker-sheet").props.style)).toMatchObject({ flexShrink: 1 });
     expect(screen.UNSAFE_getByType(ScrollView).props.testID).toBe("category-picker-card");
     // Clavier ouvert (formulaire de création) : ✕ et ✓ restent dans l'en-tête, hors de la zone défilante.
     fireEvent.press(screen.getByTestId("category-picker-create-action"));

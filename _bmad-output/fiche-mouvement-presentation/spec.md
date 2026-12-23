@@ -40,6 +40,17 @@ Puis, pendant le développement, sur la portée :
 
 > La nouvelle fiche sera affichée non seulement à la création et du catalogue, mais partout où on affiche la fiche de mouvement (composition de séance, catalogue de sélection)
 
+Puis, le même jour, après essai (corrections de recette) :
+
+> Corrections à apporter :
+> - la photo ne doit pas glisser vers le haut, c'est la zone de texte qui doit glisser au dessus de la photo
+> - l'affichage des numéros de liste est différent entre une fiche créée et une fiche importée, garder à l'affichage le format de la fiche importée
+> - il faut une ombre autour des boutons pour qu'ils ressortent de la photo
+> - les modales de catégorie et de zone corporelle ne doivent remonter que de la hauteur nécessaire à l'affichage du contenu, ne pas laisser de large espace vide dessous.
+> - retirer du cadre déplié des données techniques les champs qui sont affichés sur la fiche : matériel, consigne de sécurité, spécialité, famille gestuelle
+
+Développées le 23/12/2026 (classe B ; DSF Mouvements « Présentation de la fiche », contrat CE-MVT-01, registre). Rapport : `.github/orchestration/reports/2026-12-23_FICHE-MOUVEMENT-CORRECTIONS-RECETTE-1.md`.
+
 ## Lecture pour le développement
 
 - **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.

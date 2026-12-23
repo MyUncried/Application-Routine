@@ -2,9 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,7 +19,7 @@ import { CATEGORY_NAME_MAX_LENGTH, validateCategoryName } from "@/domain/categor
 import { SESSION_COLORS } from "@/domain/sessions/Session";
 import { recordKeyboardJournal, startKeyboardJournal } from "@/features/diagnostics/keyboardJournal";
 import { ReferenceValueDialog } from "@/features/reference-data/ReferenceValueDialog";
-import { NATIVE_PICKER_MODAL, nativePickerKeyboardOffset } from "@/features/reference-data/nativePickerSheet";
+import { FittedPickerSheet } from "@/features/reference-data/FittedPickerSheet";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { strings } from "@/shared/i18n";
 import { ENTRY_MENU_ACTION } from "@/shared/ui/entryMenuAction";
@@ -314,20 +311,32 @@ export function CategoryPickerModal({
   }
 
   return (
-    // Recette du 06/11/2026 (x-dedans) : feuille native iOS (`NATIVE_PICKER_MODAL`). [Modale transparente en fondu — remplacée.]
-    <Modal visible={visible} {...NATIVE_PICKER_MODAL} onRequestClose={onClose} onDismiss={onDismissed}>
-      {/* Recette 1 (F-03) : le clavier ne recouvre jamais la feuille ; le champ actif
-          et ses actions restent visibles (spéc. 06 : « le champ actif et l'action finale
-          restent accessibles »). */}
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={nativePickerKeyboardOffset()}
-        testID="category-picker-backdrop"
-      >
-        {/* [Sortie animée à la validation et poignée dessinée — remplacées par la descente du système (06/11/2026).] */}
+    // Hermann, 23/12/2026 : feuille native ajustée à la hauteur du contenu (`FittedPickerSheet`), au-dessus du clavier (F-03).
+    // [`Modal` à grande hauteur et `KeyboardAvoidingView` (x-dedans, 06/11/2026) — remplacés sur iOS.]
+    <FittedPickerSheet
+      visible={visible}
+      onClose={onClose}
+      onDismissed={onDismissed}
+      testID="category-picker-backdrop"
+      dialog={longPressTarget ? (
+        <ReferenceValueDialog
+          // Revue 4.6 : une autre entrée remonte le dialogue (jamais l'étape `delete` d'une autre).
+          key={longPressTarget.id}
+          focusOnOpen
+          inFittedSheet
+          name={longPressTarget.name}
+          isUsed={deleteTargetUsed}
+          usedMessage={strings.referenceData.deleteConfirm.categoryUsedMessage}
+          onCancel={() => setLongPressTarget(null)}
+          onModify={() => openEdit(longPressTarget)}
+          onDelete={handleDelete}
+          testIDPrefix="category-picker-long-press"
+          returnFocusRef={tagRowRef}
+        />
+      ) : null}
+    >
         <View
-          style={[styles.card, isKeyboardShown ? styles.cardWithKeyboard : null]}
+          style={styles.card}
           accessibilityViewIsModal
           testID="category-picker-sheet"
         >
@@ -517,24 +526,7 @@ export function CategoryPickerModal({
 
         </ScrollView>
         </View>
-      </KeyboardAvoidingView>
-
-      {longPressTarget ? (
-        <ReferenceValueDialog
-          // Revue 4.6 : une autre entrée remonte le dialogue (jamais l'étape `delete` d'une autre).
-          key={longPressTarget.id}
-          focusOnOpen
-          name={longPressTarget.name}
-          isUsed={deleteTargetUsed}
-          usedMessage={strings.referenceData.deleteConfirm.categoryUsedMessage}
-          onCancel={() => setLongPressTarget(null)}
-          onModify={() => openEdit(longPressTarget)}
-          onDelete={handleDelete}
-          testIDPrefix="category-picker-long-press"
-          returnFocusRef={tagRowRef}
-        />
-      ) : null}
-    </Modal>
+    </FittedPickerSheet>
   );
 }
 
@@ -590,10 +582,6 @@ const styles = StyleSheet.create({
   // [PRE-3 (Figma « Modale — … de l'exercice ») : feuille ancrée en bas, poignée, voile commun — remplacés le 06/11/2026
   // (x-dedans) par la feuille native du système :] racine blanche sur toute la hauteur de la feuille ; en-tête ✕ / titre / ✓
   // séparé par un trait.
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   sheetHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -636,15 +624,13 @@ const styles = StyleSheet.create({
     // R4 (§4.10 L133 ; CE-UI-09 L2808) : la liste des Catégories et la carte de création/modification défilent toujours,
     // quel que soit le nombre d'entrées ou l'ouverture du clavier. [Hauteur bornée à 90 %, coins arrondis — remplacés le
     // 06/11/2026 (x-dedans) : la carte remplit la feuille native.]
-    flex: 1,
+    // [23/12/2026 : carte à la hauteur de son contenu, resserrée (défilement) à la hauteur maximale de la feuille.]
+    flexGrow: 1,
+    flexShrink: 1,
     backgroundColor: colors.background,
-    paddingBottom: spacing[24],
   },
   cardContentWithKeyboard: {
     paddingBottom: spacing[8],
-  },
-  cardWithKeyboard: {
-    paddingBottom: 0,
   },
   cardContent: {
     padding: spacing[24],

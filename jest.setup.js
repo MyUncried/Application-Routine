@@ -53,3 +53,17 @@ jest.mock("expo-localization", () => ({
   getLocales: () => [{ languageTag: "fr-FR", languageCode: "fr", regionCode: "FR" }],
   getCalendars: () => [{ calendar: "gregory", firstWeekday: 2, timeZone: "Europe/Paris", uses24hourClock: true }],
 }));
+
+// Hermann, 23/12/2026 (feuilles Catégorie et Zones ajustées à leur contenu) : sur l'appareil, le contenu d'une `BottomSheet`
+// SwiftUI est présenté par le système hors du `Host`, qui reste sans toucher (`pointerEvents="none"`, montage de la
+// bibliothèque). Sous Jest, tout est dans le même arbre : le `Host` ne bloque pas les appuis, et une feuille fermée ne rend plus
+// son contenu, comme le simulacre du `Modal` React Native (sur l'appareil, il disparaît à la fin de la descente).
+jest.mock("@expo/ui/swift-ui", () => {
+  const actual = jest.requireActual("@expo/ui/swift-ui");
+  const { createElement } = require("react");
+  return {
+    ...actual,
+    Host: ({ pointerEvents: _pointerEvents, ...props }) => createElement(actual.Host, props),
+    BottomSheet: ({ children, ...props }) => createElement(actual.BottomSheet, props, props.isPresented ? children : null),
+  };
+});

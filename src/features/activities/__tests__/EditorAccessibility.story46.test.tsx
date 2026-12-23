@@ -1,7 +1,8 @@
+import { BottomSheet } from "@expo/ui/swift-ui";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
-import { AccessibilityInfo, Dimensions, Modal, Platform, StyleSheet } from "react-native";
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from "react-native";
 import type { ReactTestInstance } from "react-test-renderer";
 
 import { numberTarget, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
@@ -233,7 +234,8 @@ describe("Éditeur — PRE-4 story 4.6", () => {
     const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent").mockImplementation(() => undefined);
     const focusTargets = () =>
       focus.mock.calls.filter(([, type]) => type === "focus").map(([node]) => (node as unknown as { props: { testID: string } }).props.testID);
-    const zonesModal = () => screen.UNSAFE_queryAllByType(Modal).filter((modal) => modal.props.onDismiss !== undefined);
+    // [`Modal` — feuille SwiftUI ajustée à son contenu depuis le 23/12/2026 ; Android garde le `Modal`.]
+    const zonesModal = () => screen.UNSAFE_queryAllByType(BottomSheet);
     const original = Platform.OS;
     try {
       render(<Harness />);
@@ -242,13 +244,13 @@ describe("Éditeur — PRE-4 story 4.6", () => {
           fireEvent.press(screen.getByTestId("exercise-body-zones-open"));
         });
         await screen.findByTestId("body-zone-selector-tag-cou");
-        expect(zonesModal()[0]!.props.visible).toBe(true);
+        expect(zonesModal()[0]!.props.isPresented).toBe(true);
         focus.mockClear();
         fireEvent.press(screen.getByTestId(close));
         // iOS : fermeture en cours (fondu) — feuille invisible, encore montée, focus non envoyé.
         expect(focusTargets()).toEqual([]);
         expect(zonesModal()).toHaveLength(1);
-        expect(zonesModal()[0]!.props.visible).toBe(false);
+        expect(zonesModal()[0]!.props.isPresented).toBe(false);
         // L'icône revient au contour dès la fermeture demandée (4.3, inchangé).
         expect(screen.getByTestId("exercise-body-zones-icon")).toBeTruthy();
         await act(async () => {

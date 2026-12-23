@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StylePr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
-import { CloseCircleAction, HEADER_CIRCLE, HEADER_ICON_TINT } from "@/shared/ui/HeaderCircleAction";
+import { CloseCircleAction, HEADER_CIRCLE, HEADER_ICON_TINT, PHOTO_ACTION_SHADOW } from "@/shared/ui/HeaderCircleAction";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { colors, dimensions, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
@@ -106,6 +106,8 @@ export type FixedHeaderProps = {
    * chevron Retour standard (`control-back`) à gauche, même avec la coche `validate` ou `closeIcon`. Absent : rendu inchangé.
    */
   backIcon?: boolean;
+  /** En-tête posé sur une photo (fiche Mouvement, Hermann, 23/12/2026) : ombre marquée des boutons. Absent : rendu inchangé. */
+  raisedActions?: boolean;
 };
 
 /**
@@ -145,6 +147,7 @@ export function FixedHeader({
   validate,
   centeredTitle,
   backIcon = false,
+  raisedActions = false,
 }: FixedHeaderProps) {
   const insets = useSafeAreaInsets();
   const top = topInset ?? insets.top;
@@ -177,7 +180,7 @@ export function FixedHeader({
           accessibilityRole="button"
           accessibilityLabel={backAccessibilityLabel}
           hitSlop={backHitSlop}
-          style={styles.backCircle}
+          style={[styles.backCircle, raisedActions ? PHOTO_ACTION_SHADOW : null]}
           testID="screen-header-back"
           {...(centered
             ? { onLayout: (event: LayoutChangeEvent) => setLeftEdge(event.nativeEvent.layout.x + event.nativeEvent.layout.width + backHitSlop) }
@@ -231,6 +234,7 @@ export function FixedHeader({
               onPress={validate.onPress}
               enabled={validate.enabled}
               accessibilityLabel={validate.accessibilityLabel}
+              {...(raisedActions ? { style: PHOTO_ACTION_SHADOW } : {})}
               testID="screen-header-validate"
             />
           ) : null}

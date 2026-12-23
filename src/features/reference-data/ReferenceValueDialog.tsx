@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { AccessibilityInfo, findNodeHandle, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { initialWindowMetrics } from "react-native-safe-area-context";
 
 import { recordKeyboardJournal } from "@/features/diagnostics/keyboardJournal";
 import { strings } from "@/shared/i18n";
@@ -40,6 +41,11 @@ export type ReferenceValueDialogProps = {
    * Absent (Étiquette, Composition) : aucun focus envoyé, comportement PRE-3 inchangé.
    */
   focusOnOpen?: boolean;
+  /**
+   * Feuille ajustée à son contenu (`FittedPickerSheet`, 23/12/2026) : elle est déjà au-dessus du clavier, qui n'est donc plus
+   * réservé ici ; le voile descend jusqu'au bas de la feuille, sous la barre d'accueil. Absent (Étiquette) : inchangé.
+   */
+  inFittedSheet?: boolean;
 };
 
 /**
@@ -71,6 +77,7 @@ export function ReferenceValueDialog({
   testIDPrefix,
   returnFocusRef,
   focusOnOpen = false,
+  inFittedSheet = false,
 }: ReferenceValueDialogProps) {
   const [step, setStep] = useState<"actions" | "delete">("actions");
   const keyboardHeight = useKeyboardHeight();
@@ -119,7 +126,10 @@ export function ReferenceValueDialog({
 
   return (
     <View
-      style={[styles.backdrop, { paddingBottom: spacing[24] + keyboardHeight }]}
+      style={[
+        styles.backdrop,
+        inFittedSheet ? { bottom: -SHEET_BOTTOM_INSET, paddingBottom: spacing[24] + SHEET_BOTTOM_INSET } : { paddingBottom: spacing[24] + keyboardHeight },
+      ]}
       accessibilityViewIsModal
       testID={step === "delete" ? `${testIDPrefix}-delete-confirm-backdrop` : `${testIDPrefix}-backdrop`}
     >
@@ -186,7 +196,7 @@ export function ReferenceValueDialog({
 }
 
 /** Hauteur du clavier affiché (0 s'il est fermé) — la carte se centre au-dessus de lui. */
-function useKeyboardHeight(): number {
+export function useKeyboardHeight(): number {
   const [height, setHeight] = useState(() => Keyboard.metrics?.()?.height ?? 0);
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardWillShow", (event) => setHeight(event?.endCoordinates?.height ?? 0));
@@ -202,6 +212,9 @@ function useKeyboardHeight(): number {
   }, []);
   return height;
 }
+
+/** Marge de la barre d'accueil, que la feuille native ajoute sous son contenu. */
+const SHEET_BOTTOM_INSET = initialWindowMetrics?.insets.bottom ?? 0;
 
 /** ✕ rond standard des feuilles (38). */
 const CLOSE_SIZE = 38;

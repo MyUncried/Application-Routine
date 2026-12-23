@@ -279,7 +279,7 @@ export function DescriptionSteps({
           >
             {/* AC6 : le numéro est porté par le nom du champ (« Étape n ») ; il n'est pas lu en double. */}
             <Text
-              style={[styles.number, isEmpty ? styles.promptNumber : null, badges ? styles.badge : null]}
+              style={[styles.number, isEmpty ? styles.promptNumber : null, badges ? styles.badge : null, badges && isEmpty ? styles.promptBadge : null]}
               accessible={false}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
@@ -362,6 +362,7 @@ const styles = StyleSheet.create({
     color: colors.background,
     backgroundColor: colors.primary,
   },
+  promptBadge: { backgroundColor: STEP_PROMPT_COLOR },
   textBadges: { lineHeight: 18, marginTop: 3 },
   promptNumber: {
     color: STEP_PROMPT_COLOR,

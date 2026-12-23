@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   AccessibilityInfo,
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +14,8 @@ import {
   findNodeHandle,
   useWindowDimensions,
   type Insets,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -851,6 +854,10 @@ export function ActivityEditorForm({
   const sheetNameTop = sheetName.panel + sheetName.card + nameLayout.y;
   const [sheetViewport, setSheetViewport] = useState(0);
   const sheetScrollY = useSharedValue(0);
+  // Hermann, 23/12/2026 : « la photo ne doit pas glisser vers le haut, c'est la zone de texte qui doit glisser au dessus de la
+  // photo » — la photo reste dans le défilement (glissement horizontal, ajout et Niveau inchangés), ramenée à sa place par le
+  // pilote natif ; le panneau, dessiné après elle, la recouvre. [Photo défilée avec la page — remplacée.]
+  const [photoScrollY] = useState(() => new Animated.Value(0));
   const sheetAssistStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -sheetScrollY.get() }] }));
   // Nom remonté sous l'en-tête tant que des mouvements sont proposés, puis jusqu'à la fin de sa saisie (la liste peut
   // disparaître et revenir d'une frappe à l'autre) ; la fiche reprend ensuite sa position.
@@ -879,6 +886,38 @@ export function ActivityEditorForm({
     photoPassed.current = passed;
     presentation?.onPhotoPassed?.(passed);
   }
+  // Le pilote natif déplace la photo ; l'écouteur garde le dernier décalage connu et le passage à la barre pleine.
+  const onSheetScrollRef = useRef<(y: number) => void>(() => undefined);
+  const handleSheetScroll = useCallback((y: number) => {
+    movementKeyboardRef.current.scrollY = y;
+    onSheetScrollRef.current(y);
+  }, []);
+  const sheetScrollEvent = useMemo(
+    () =>
+      // eslint-disable-next-line react-hooks/refs -- références lues par l'écouteur, à l'évènement, jamais pendant le rendu.
+      Animated.event([{ nativeEvent: { contentOffset: { y: photoScrollY } } }], {
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => handleSheetScroll(event.nativeEvent.contentOffset.y),
+      }),
+    [photoScrollY, handleSheetScroll],
+  );
+  const hasMediaTiles = value.media.length > 0 || media.pending.some((item) => item.state !== "READY");
+  // Hauteur de la photo de la fiche (fiche existante) : avec médias, ou place réduite sans média.
+  const fullPhotoHeight = hasMediaTiles
+    ? movementPhotoHeight
+    : presentation?.mode === "consult"
+      ? EMPTY_CONSULT_PHOTO_HEIGHT
+      : EMPTY_EDIT_PHOTO_HEIGHT;
+  const photoShift = useMemo(
+    () => photoScrollY.interpolate({ inputRange: [0, fullPhotoHeight], outputRange: [0, fullPhotoHeight], extrapolate: "clamp" }),
+    [photoScrollY, fullPhotoHeight],
+  );
+  useEffect(() => {
+    onSheetScrollRef.current = (y) => {
+      sheetScrollY.set(y);
+      if (presentation !== null && presentation.mode !== "create") reportPhotoPassed(y, fullPhotoHeight);
+    };
+  });
 
   function openSheet() {
     Keyboard.dismiss();
@@ -1052,7 +1091,9 @@ export function ActivityEditorForm({
           onChange={(steps) => onChange({ instructionSteps: steps })}
           editable={!isBodyLocked}
           autoFocus={opened.description}
-          badges={presentation?.mode === "consult"}
+          // Hermann, 23/12/2026 : « garder à l'affichage le format de la fiche importée » — mêmes pastilles en consultation, en
+          // modification et en création. [Numéros « 1. » hors consultation — remplacés.]
+          badges={presentation !== null}
           onFocusChange={onDescriptionFocusChange}
           onActiveRowBottomChange={(bottom) => {
             descriptionLayoutRef.current.activeRowBottom = bottom;
@@ -1255,9 +1296,7 @@ export function ActivityEditorForm({
     const text = strings.screens.movement.sheet;
     const isCreate = presentation.mode === "create";
     const isConsult = presentation.mode === "consult";
-    const hasMediaTiles = value.media.length > 0 || media.pending.some((item) => item.state !== "READY");
     const contentWidth = windowSize.width - 2 * sideMargin;
-    const fullPhotoHeight = hasMediaTiles ? movementPhotoHeight : isConsult ? EMPTY_CONSULT_PHOTO_HEIGHT : EMPTY_EDIT_PHOTO_HEIGHT;
     const frameHeight = hasMediaTiles
       ? Math.round((contentWidth * MOVEMENT_PHOTO_TEMPLATE.height) / MOVEMENT_PHOTO_TEMPLATE.width)
       : EMPTY_MEDIA_HEIGHT;
@@ -1373,7 +1412,7 @@ export function ActivityEditorForm({
         >
           <View ref={editableLayerRef} style={styles.flex} onLayout={measureEditableLayer}>
             <View style={[styles.flex, { paddingBottom: keyboardInset }]} testID="editor-keyboard-reserve">
-              <ScrollView
+              <Animated.ScrollView
                 ref={bodyScrollRef}
                 style={styles.body}
                 contentContainerStyle={[
@@ -1384,12 +1423,7 @@ export function ActivityEditorForm({
                 scrollIndicatorInsets={{ bottom: bodyBottomReserve }}
                 keyboardShouldPersistTaps={isNameFocused ? "never" : "always"}
                 scrollEnabled={!hasNameAssist}
-                onScroll={(event) => {
-                  const y = event.nativeEvent.contentOffset.y;
-                  movementKeyboardRef.current.scrollY = y;
-                  sheetScrollY.set(y);
-                  if (!isCreate) reportPhotoPassed(y, fullPhotoHeight);
-                }}
+                onScroll={sheetScrollEvent}
                 scrollEventThrottle={16}
                 onLayout={(event) => {
                   bodyHeightRef.current = event.nativeEvent.layout.height;
@@ -1401,7 +1435,15 @@ export function ActivityEditorForm({
                 testID="exercise-body"
               >
                 {isCreate ? null : (
-                  <View style={[styles.sheetPhoto, { minHeight: fullPhotoHeight }]} testID="movement-photo-template">
+                  <Animated.View
+                    style={[
+                      styles.sheetPhoto,
+                      { minHeight: fullPhotoHeight },
+                      // Immobile jusqu'à être recouverte ; tirée vers le bas, elle suit la page.
+                      { transform: [{ translateY: photoShift }] },
+                    ]}
+                    testID="movement-photo-template"
+                  >
                     {hasMediaTiles || !isConsult
                       ? renderMediaList(
                           { width: windowSize.width, height: fullPhotoHeight },
@@ -1430,7 +1472,7 @@ export function ActivityEditorForm({
                       </View>
                     ) : null}
                     {renderKeyboardShield("movement-photo-keyboard-shield")}
-                  </View>
+                  </Animated.View>
                 )}
                 <View
                   style={[styles.sheetPanel, isCreate ? styles.sheetPanelCreate : null, { paddingHorizontal: sideMargin }]}
@@ -1619,7 +1661,7 @@ export function ActivityEditorForm({
                     {renderKeyboardShield("movement-classification-keyboard-shield")}
                   </MovementCard>
                 </View>
-              </ScrollView>
+              </Animated.ScrollView>
             </View>
           </View>
         </View>
