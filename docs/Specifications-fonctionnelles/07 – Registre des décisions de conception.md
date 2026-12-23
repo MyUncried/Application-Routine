@@ -4221,6 +4221,6 @@ Décision de Hermann du 23/12/2026 : « séparer l'historique de l'agenda » ; �
 - **Agenda = ce qui est prévu, à la date prévue.** Toutes les séances des créneaux à venir, exécutées ou non ; une séance faite en avance reste sur son créneau, statut fait, mention « faite le <date> ». Les créneaux passés non expirés, encore exécutables (rattrapage), y restent jusqu'à leur expiration ; expirés, ils ne figurent plus que dans l'Historique, comme manqués.
 - Séance seule et parcours suivent la même règle. [Remplace la date d'affichage de D-553 (21/11/2026) : séance seule exécutée affichée à sa date réelle dans l'Agenda ; parcours groupé sous le jour du créneau.]
 - Séances exécutées hors planification : Historique seulement, à leur date réelle.
-- Emplacement de l'Historique dans l'application et présentation : à concevoir (écran à valider avant développement).
+- Emplacement (Hermann, 23/12/2026 : « Oui je valide, on changera plus tard ; il faut juste les afficher ») : onglet « Historique » du Calendrier, entre Routines et Agenda (Routines · Historique · Agenda · Plan). Présentation minimale : mêmes cartes, même navigation par semaine et même filtre que l'Agenda ; aucun nouvel écran Figma.
 
 Classe B.
