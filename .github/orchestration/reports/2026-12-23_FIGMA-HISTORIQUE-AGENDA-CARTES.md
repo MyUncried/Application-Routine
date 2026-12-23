@@ -87,3 +87,10 @@ Demande de Hermann (verbatim) : « Bien centrer verticalement l'icône du statut
 
 ## Complément du 23/12/2026 — rail jusqu'au cercle du parcours
 Demande de Hermann (verbatim) : « Faire remonter le rail sur le cercle du parcours ». Rail du composant `15714:28421` prolongé vers le haut jusqu'au bord du cercle Ⓟ. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — programme en bas de carte
+Demande de Hermann (résumé fidèle) : séance d'un programme faite à l'heure → icône et nom du programme, phase possible ; faite en avance → « Prépa Hyrox · Prévue le jeu. 24 déc. à 8h00 » sur une seule ligne, date abrégée si le nom est long ; hors programme → « Prévue le… », ou rien si faite comme prévu ; hors planification → « Hors planification » en gris doux.
+- Composant « Pied de carte » (`15714:28394`) : icône calendrier KODJO 14 px, programme, séparateur, mention, chacun affichable. Mentions en #64748B.
+- Planche des six cas : `15744:28825`. Écrans : Push press (les deux), Cardio léger (Agenda), carte « Force du bas du corps » ajoutée à la veille dans l'Historique.
+- Choix de Claude : date abrégée plutôt que badge (l'icône d'état occupe la droite) ; phase affichée seulement sans mention de date ; nom tronqué en dernier recours, jamais la date ; même règle appliquée à l'Agenda.
+- À clarifier : séance faite le jour prévu à une autre heure ; séance rattrapée après la date prévue. Aucun document normatif modifié. Aucun test applicatif applicable.
