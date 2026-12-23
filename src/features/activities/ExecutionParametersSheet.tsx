@@ -205,7 +205,7 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
-import { FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
+import { FREE_CARD_MARGIN, FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
@@ -4521,9 +4521,10 @@ export function ExecutionParametersSheet({
   const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - 10 : undefined;
   const freeDrawerBody = (
     <View
-      style={styles.freeDrawer}
+      style={[styles.freeDrawer, styles.freeDrawerRoot]}
       onLayout={(event) => {
-        const width = Math.round(event.nativeEvent.layout.width);
+        // Largeur utile des cadres : marges de la carte retirées.
+        const width = Math.round(event.nativeEvent.layout.width) - 2 * FREE_CARD_MARGIN;
         setFreeDrawerWidth((current) => (current === width ? current : width));
       }}
       testID="execution-sheet-free-drawer"
@@ -7412,6 +7413,9 @@ const styles = StyleSheet.create({
   // comme Durée de l'exercice — pastille fermée et stepper ouvert sur le même bord droit.
   // Exercice libre (présentation du 23/12/2026) : tiroir du mouvement — 8 entre tous les cadres (règle 1).
   freeDrawer: { gap: FREE_DRAWER_GAP },
+  // Hermann, 23/12/2026 : « Il n'y a pas de marge entre le contenu de l'exercice et son cadre global, il faut une marge. Il faut une
+  // marge avant le contrôle du choix des modes. » Présentation seule (classe D).
+  freeDrawerRoot: { padding: FREE_CARD_MARGIN },
   // Règle 2 : 6 au-dessus du Mode, 6 entre le Mode et la ligne, 6 en dessous (liseré compris).
   freeModeFrame: { paddingVertical: FREE_MODE_INSET - 1 },
   freeModeRow: { height: 28, paddingHorizontal: FREE_MODE_INSET - 1, alignItems: "flex-start", justifyContent: "center" },

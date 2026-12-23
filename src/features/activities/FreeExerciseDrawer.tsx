@@ -10,6 +10,8 @@ import { colors } from "@/shared/ui/tokens";
  * repris tels quels (compléments de Hermann du 23/12/2026 : « Mission de présentation uniquement » ; « réutiliser, ne pas créer »).
  */
 export const FREE_DRAWER_GAP = 8;
+/** Marge entre le contenu du tiroir et le cadre de la carte d'exercice (Hermann, 23/12/2026), dessus compris (avant le Mode). */
+export const FREE_CARD_MARGIN = 10;
 /** Liseré des cadres blancs (règle 6) : 1 px intérieur, gris-bleu. */
 export const FREE_DRAWER_BORDER = "#D6DBEB";
 const RADIUS = 10;

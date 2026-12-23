@@ -195,3 +195,12 @@ Aucun. Une seule contradiction : la marge basse des cadres de 76 (10 ou 14) ; le
 ## État Git
 
 Voir le compte rendu de clôture : hash du commit de livraison, branche poussée, fusion `--no-ff` dans `integration/fortime-programmes-20261211`.
+
+## Correction de présentation : marges de la carte (23/12/2026)
+
+- Demande de Hermann (textuelle) : « Il n'y a pas de marge entre le contenu de l'exercice et son cadre global, il faut une marge. Il faut une marge avant le contrôle du choix des modes. » Rien de fonctionnel : cahier de recette non modifié (consigne de Hermann).
+- PRESERVE : cadres, contrôles, espaces de 8, comportements. CHANGE : marge de 10 tout autour du contenu du tiroir de l'exercice libre (`FREE_CARD_MARGIN`), dessus compris (avant le Mode) ; la largeur utile des cadres retire ces marges. FORBIDDEN : autres cartes et formats.
+- Valeur 10 : aucune valeur écrite ; retenue parce que deux cadres de 171 et un espace de 8 tiennent dans la carte avec 10 de chaque côté. À juger sur iPhone.
+- Synchronisation code / documentation : classe D (présentation), aucun document modifié.
+- Fichiers : `src/features/activities/FreeExerciseDrawer.tsx`, `src/features/activities/ExecutionParametersSheet.tsx`, ce rapport.
+- Tests : tsc sans erreur ; suites de l'exercice libre (3 suites, 36 tests) vertes.
