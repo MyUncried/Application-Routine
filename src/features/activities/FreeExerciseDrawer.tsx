@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { colors } from "@/shared/ui/tokens";
+import { colors, type } from "@/shared/ui/tokens";
 
 /**
  * Exercice libre — présentation du tiroir du mouvement (prompt du 23/12/2026 ; spec `KODJO-Composition-formats-dans-le-rail-2026-12-20.md`
@@ -132,7 +132,8 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",
-    fontSize: 12,
+    // Hermann, 23/12/2026 : « Mets les textes de titres de champs à la même taille que Durée » — taille des options (13). [12 — remplacé.]
+    fontSize: type.parametersText.fontSize,
     color: "#121217",
     flexShrink: 1,
   },
