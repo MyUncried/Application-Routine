@@ -111,3 +111,20 @@ Contrôles réutilisés tels quels (primitives inchangées) : `SegmentedControl`
 
 1. Exercice libre inchangé, en séries identiques et variables.
 2. Mouvement dans un For time ou un AMRAP : même présentation que l'exercice libre, avec seulement les paramètres autorisés.
+
+## Fichiers modifiés
+
+- `src/features/activities/MovementDrawerKit.tsx` (renommé depuis `FreeExerciseDrawer.tsx`)
+- `src/features/activities/ExecutionParametersSheet.tsx`
+- `src/features/sessions/__tests__/CompositionScreen.mouvementsFormats0612.test.tsx`
+- `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md`
+- `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md`
+- ce rapport
+
+## Commit final et état Git
+
+- Commit de code et de documentation : `8ac1b7c80` sur `feat/composition-formats-rail-20261221`, poussé.
+- Intégration : `8a91a3b95` sur `integration/fortime-programmes-20261211`, poussé ; Metro 8081 se recharge automatiquement.
+- Ce paragraphe est livré dans un commit documentaire qui suit `8ac1b7c80`.
+- Worktree temporaire `C:\Dev\KODJO-BASE-LOT1` : jonction `node_modules` supprimée d'abord, puis worktree retiré.
+- Cahier de recette : non modifié. Les deux vérifications iPhone portent sur la présentation, que Hermann contrôle en direct.
