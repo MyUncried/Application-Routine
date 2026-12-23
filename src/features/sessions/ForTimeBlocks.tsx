@@ -213,6 +213,11 @@ export type RowKit = {
    * mouvement déployés sous SA ligne, pleine largeur du bloc (`null` : ligne non déployée). Absent : rendu du bloc inchangé.
    */
   readonly expanded?: (index: number) => React.ReactNode | null;
+  /**
+   * Hermann, 23/12/2026 (Formats — Lot 1, Figma `15170:27366`) : « Déjà au minimum reproduit l'emplacement des cartes sur l'écran par rapport aux rails » — réglages déployés DANS la carte miroir du mouvement (même retrait que les cartes : rail de la boucle à gauche, 6 du bord
+   * droit), qui s'allonge sous la ligne ; sans filet. Absent : réglages pleine largeur sous la ligne (rendu inchangé, autres formats).
+   */
+  readonly expandedInCard?: boolean;
 };
 
 /**
@@ -382,6 +387,7 @@ export function ForTimeBlocks({
   onReveal,
   cell,
   expanded,
+  expandedInCard,
 }: {
   readonly movements: readonly ModelMovement[];
   readonly answers: ModelAnswers;
@@ -402,12 +408,15 @@ export function ForTimeBlocks({
   readonly cell: CellBinding;
   /** D-645 (03/12/2026) : mouvement déployé sous sa ligne (format déplié dans la Composition). */
   readonly expanded?: (index: number) => React.ReactNode | null;
+  /** Réglages déployés dans la carte miroir du mouvement (voir `RowKit.expandedInCard`). */
+  readonly expandedInCard?: boolean;
 }) {
   const inlineTable = useContext(InlineTableContext);
   const kit: RowKit = {
     movementOf,
     mode: (item) => item.values.mode,
     ...(expanded !== undefined ? { expanded } : {}),
+    ...(expandedInCard === true ? { expandedInCard } : {}),
     onOpenParameters,
     onOpenSheet,
     onRemove,
@@ -653,19 +662,47 @@ function OpenedRowFill({
   opened,
   top,
   height = BLOCK.rowHeight,
+  card = null,
 }: {
   readonly inlineTable: string | null;
   readonly opened: boolean;
   readonly top: number;
   readonly height?: number;
+  /** Réglages dans la carte : haut de la carte miroir (retrait gauche supplémentaire du bloc), prolongée par `OpenedAfter`. */
+  readonly card?: { readonly left: number } | null;
 }) {
   if (inlineTable === null || !opened) return null;
+  if (card !== null) {
+    return (
+      <View
+        pointerEvents="none"
+        style={[styles.openedCardTop, { left: MIRROR_CARD_INSET + card.left, top: top + MIRROR_CARD_GAP / 2, height: height - MIRROR_CARD_GAP / 2 }]}
+        testID="format-opened-row-fill"
+      />
+    );
+  }
   return <View pointerEvents="none" style={[styles.openedFill, { top, height }]} testID="format-opened-row-fill" />;
 }
 
-function OpenedAfter({ inlineTable, children }: { readonly inlineTable: string | null; readonly children: React.ReactNode }) {
+function OpenedAfter({
+  inlineTable,
+  card = null,
+  children,
+}: {
+  readonly inlineTable: string | null;
+  /** Hermann, 23/12/2026 (Formats — Lot 1, Figma `15170:27366`) : « Déjà au minimum reproduit l'emplacement des cartes sur l'écran par rapport aux rails » : bas de la carte miroir du mouvement, sous sa ligne, sans filet. [Fond blanc pleine largeur et filet — remplacés.] */
+  readonly card?: { readonly left: number } | null;
+  readonly children: React.ReactNode;
+}) {
   if (children === null) return null;
   if (inlineTable === null) return <>{children}</>;
+  if (card !== null) {
+    return (
+      <View style={[styles.openedCardBottom, { marginLeft: MIRROR_CARD_INSET + card.left }]} testID="format-opened-parameters">
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={styles.openedAfter} testID="format-opened-parameters">
       {children}
@@ -883,6 +920,7 @@ export function SeriesBlock({
         <OpenedRowFill
           inlineTable={inlineTable}
           opened={segment.after !== null && segment.rows.length > 0}
+          card={kit.expandedInCard === true ? { left: loopInset } : null}
           top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item) + cardSpacing, 0)}
           height={segment.rows.length > 0 ? heightOf(segment.rows[segment.rows.length - 1]!.item) : BLOCK.rowHeight}
         />
@@ -970,7 +1008,7 @@ export function SeriesBlock({
           <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(({ item }) => heightOf(item))} last={s === segments.length - 1} openedAfter={segment.after !== null} spacing={cardSpacing} testID={testID} />
         ) : null}
       </View>
-      <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
+      <OpenedAfter inlineTable={inlineTable} card={kit.expandedInCard === true ? { left: loopInset } : null}>{segment.after}</OpenedAfter>
       </Fragment>
       ))}
     </View>
@@ -1032,6 +1070,7 @@ export function DimensionBlock({
         <OpenedRowFill
           inlineTable={inlineTable}
           opened={segment.after !== null && segment.rows.length > 0}
+          card={kit.expandedInCard === true ? { left: loopInset } : null}
           top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * (BLOCK.rowHeight + cardSpacing)}
         />
         <MirrorCardFills
@@ -1083,7 +1122,7 @@ export function DimensionBlock({
           <LoopArrows color={inlineTable} header={s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : null} heights={segment.rows.map(() => BLOCK.rowHeight)} last={s === segments.length - 1} openedAfter={segment.after !== null} spacing={cardSpacing} testID={testID} />
         ) : null}
       </View>
-      <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
+      <OpenedAfter inlineTable={inlineTable} card={kit.expandedInCard === true ? { left: loopInset } : null}>{segment.after}</OpenedAfter>
       </Fragment>
       ))}
     </View>
@@ -1201,7 +1240,7 @@ function NameRow({
       >
         {/* D-720 : format déplié en place — fond du nom transparent, la carte miroir (`MirrorCardFills`) passe dessous ; un fond argenté
             propre, à la même place que la carte, masque les actions du glissement. [Fond du tableau (`inlineTable`) — remplacé.] */}
-        <View style={[styles.nameContent, geometry !== null ? { height: geometry.height } : null, inlineTable !== null ? styles.nameContentInline : null, inlineTable !== null && opened ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
+        <View style={[styles.nameContent, geometry !== null ? { height: geometry.height } : null, inlineTable !== null ? styles.nameContentInline : null, inlineTable !== null && opened && kit.expandedInCard !== true ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
           {inlineTable !== null && !opened && !lifted ? <View pointerEvents="none" style={styles.mirrorCardName} /> : null}
           <Pressable
             onPress={movement === null ? undefined : () => kit.onOpenSheet(movement)}
@@ -1456,6 +1495,21 @@ const styles = StyleSheet.create({
   // D-646 : mouvement ouvert et ses réglages, un seul bloc blanc.
   openedFill: { position: "absolute", left: 0, right: 0, height: BLOCK.rowHeight, backgroundColor: colors.background },
   openedAfter: { backgroundColor: colors.background },
+  // Hermann, 23/12/2026 (Formats — Lot 1, Figma `15170:27366`) : « Déjà au minimum reproduit l'emplacement des cartes sur l'écran par rapport aux rails » : carte miroir du mouvement ouvert, en deux parties (ligne, réglages), fond uni de la carte miroir.
+  openedCardTop: {
+    position: "absolute",
+    right: MIRROR_CARD_INSET,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    backgroundColor: MIRROR_CARD_COLOR,
+  },
+  openedCardBottom: {
+    marginRight: MIRROR_CARD_INSET,
+    marginBottom: MIRROR_CARD_GAP / 2,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    backgroundColor: MIRROR_CARD_COLOR,
+  },
   nameOpened: { backgroundColor: colors.background },
   separator: { position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: ROW_SEPARATOR },
   // Figma `14442:1365` : filet #E3E6EE.

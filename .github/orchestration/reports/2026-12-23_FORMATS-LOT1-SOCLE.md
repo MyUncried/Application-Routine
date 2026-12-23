@@ -128,3 +128,16 @@ Contrôles réutilisés tels quels (primitives inchangées) : `SegmentedControl`
 - Ce paragraphe est livré dans un commit documentaire qui suit `8ac1b7c80`.
 - Worktree temporaire `C:\Dev\KODJO-BASE-LOT1` : jonction `node_modules` supprimée d'abord, puis worktree retiré.
 - Cahier de recette : non modifié. Les deux vérifications iPhone portent sur la présentation, que Hermann contrôle en direct.
+
+## Reprise : placement par rapport aux rails (23/12/2026, après la recette)
+
+- Demande de Hermann : « Ton développement ne respecte pas Figma, pourquoi ? Conserve les espacements définis mais Déjà au minimum reproduit l'emplacement des cartes sur l'écran par rapport aux rails ».
+- Cause : le lot avait changé le contenu du tiroir, mais pas son contenant. Les réglages restaient posés pleine largeur du bloc, sur fond blanc, sous un filet. Dans Figma `15170:27366`, ils sont dans la carte miroir du mouvement, entre le rail de la boucle et le bord droit.
+- Correction (classe A) : `ForTimeBlocks.tsx`, `expandedInCard`, activé pour le For time et l'AMRAP par `FormatModelScreen.tsx`.
+  - Haut de la carte miroir sous la ligne ouverte (`OpenedRowFill`, mode carte), bas de la carte autour des réglages (`OpenedAfter`, mode carte).
+  - Même retrait que les cartes (6 + rail de la boucle), rayon 12, pas de filet, nom sur le fond de la carte.
+  - Autres formats inchangés.
+- Tests :
+  - `tsc` sans erreur ;
+  - suites `mouvementsFormats0612`, `FormatModel`, `forTime`, `ForTime` et `amrap` : 462 tests verts ;
+  - `src/features/sessions` : 12 suites en échec, les mêmes qu'au départ (44 tests).

@@ -74,6 +74,11 @@ Sur l'Exercice libre, le choix du mode et la ligne « Autre résultat mesuré »
 - Mêmes paramètres et mêmes conditions qu'avant ; valeurs par tour toujours sur la carte du mouvement.
 - [« Autres paramètres » repliable (D-673 (2), D-677, D-679 (2)) — remplacé pour ces mouvements.]
 - Autres formats et départs rapides : inchangés, ils seront traités dans les lots suivants.
+- Placement (Hermann, 23/12/2026 : « Ton développement ne respecte pas Figma, pourquoi ? Conserve les espacements définis mais Déjà au minimum reproduit l'emplacement des cartes sur l'écran par rapport aux rails ») :
+  - les réglages se déploient dans la carte miroir du mouvement, qui s'allonge sous sa ligne, avec le même retrait que les autres cartes : rail de la boucle à gauche, 6 du bord droit ;
+  - pas de filet ;
+  - marges intérieures (10) et écarts (8) inchangés.
+  - [Réglages pleine largeur du bloc sur fond blanc, filet entre la ligne et les réglages (03/12/2026) — remplacés pour le For time et l'AMRAP.]
 
 - **Résultat mesuré** (Durée) : sélecteur « Aucune | Nombre de répétitions | Distance parcourue » et bouton GPS ; sur Tabata, 30/30 et HIIT il porte l'objectif de répétitions facultatif et le résultat saisi après l'exécution.
 - **Superset, tours variables** : le lien « + Personnaliser chaque tour » ouvre un tableau Tour | Objectif | Charge | Pause (valeurs par tour, « Égaliser » dans les cadres) ; « Regrouper les tours » revient aux valeurs identiques.
