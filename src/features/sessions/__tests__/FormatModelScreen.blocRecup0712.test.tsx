@@ -184,7 +184,9 @@ describe("Récupération entre les blocs (07/12/2026) — données du format", (
 });
 
 describe("Récupération entre les blocs (07/12/2026) — format déplié en place dans la Composition", () => {
-  it.each(MODELS)("%s : « Récupération » en dernière ligne du cadre des paramètres, « — » sans valeur", async (key) => {
+  // [For time — remplacé le 23/12/2026, Hermann : « Reprends Figma pour les paramètres globaux et des mouvements du For Time » : tiroir global
+  // de Figma `15316:28139` (Nombre de tours, Temps limite, Mouvements exécutés), sans ligne « Récupération ».]
+  it.each(MODELS.filter((key) => key !== "FOR_TIME"))("%s : « Récupération » en dernière ligne du cadre des paramètres, « — » sans valeur", async (key) => {
     const { draft, cardId } = draftWithCard(key);
     await openInComposition(draft, cardId);
     const rows = parameterRowIds();
