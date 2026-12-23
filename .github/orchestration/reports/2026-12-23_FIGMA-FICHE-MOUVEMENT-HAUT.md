@@ -19,6 +19,10 @@ Phases à la création, même jour (Hermann : « juste la zone de création quan
 - `15763:29252` (vue haute de création, proposition) supprimé : devenu identique à `15763:29427` ; cadres suivants décalés d'un cran à gauche ;
 - consultation : carte des phases inchangée. Elle avait été retirée par erreur de `15767:29149` pendant ce travail, puis remise.
 
+Description à la création, même jour (Hermann : « Même + Ajouter pour la description il me semble. Appuyer dessus active la liste ou le tableau en dessous ») :
+- `15763:29427`, `15763:29504`, `15763:29673` : « + Ajouter » à la place du chevron ;
+- `15771:29058` (nouveau) : description et phases activées, avec les lignes de saisie existantes (copies de l'écran `10415:21706`). La durée d'une phase apparaît, comme aujourd'hui, une fois la phase nommée ; elle n'est pas dessinée.
+
 ## Constats et écarts à l'image
 
 - Photo moins haute que sur l'image (329 au lieu d'environ 380) : les illustrations KODJO (1206 × 987) ont exactement ce format ; plus haut, les pieds et les mains seraient coupés.
