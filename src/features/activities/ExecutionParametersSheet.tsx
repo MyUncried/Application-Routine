@@ -690,6 +690,10 @@ const FREE_SIDES_OPTION_WIDTH = 60;
 const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
 /** Ordre fixe des options des deux côtés : Alterné à gauche, Par côté à droite (Hermann, 23/12/2026 : « le cadre alterné reste à gauche »). */
 const FREE_SIDE_ORDER_TILES: readonly SideOrder[] = ["BY_SERIES", "BY_SIDE"];
+/** Largeur d'Alterné en tuile, quand Par côté est choisi. */
+const FREE_SIDE_TILE_WIDTH = 44;
+/** Pastille « gauche » (contour) : teinte foncée de l'exercice libre atténuée, lisible sur les deux fonds. */
+const FREE_SIDE_DOT_LIGHT_OPACITY = 0.35;
 /** Changements de largeur et de place des cadres des deux côtés (« morphing ») ; apparitions en fondu (règle des mouvements). */
 const FREE_SIDES_LAYOUT = LinearTransition.duration(MOTION_MOVE_MS).reduceMotion(ReduceMotion.System);
 const FREE_SIDES_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
@@ -4542,6 +4546,13 @@ export function ExecutionParametersSheet({
   // Règle 4 : « Pause entre les côtés » alignée à gauche sur le cadre de droite (colonne de 171), à 10 du bord droit de la carte.
   const freeColumnWidth = freeDrawerWidth > 0 ? (freeDrawerWidth - FREE_DRAWER_GAP) / 2 : 0;
   const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - 10 : undefined;
+  // Bande des deux côtés : largeur du cadre moins liseré (2) et marges (9 + 9) ; écart de 6 entre les cadres.
+  const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 - 18 : 0;
+  const freeSideSlotWidth = (order: SideOrder): number | undefined => {
+    if (freeSidesBandWidth <= 0 || freeSideRecoveryWidth === undefined) return undefined;
+    if (sideOrder === "BY_SERIES") return (freeSidesBandWidth - 6) / 2;
+    return order === "BY_SERIES" ? FREE_SIDE_TILE_WIDTH : freeSidesBandWidth - FREE_SIDE_TILE_WIDTH - freeSideRecoveryWidth - 12;
+  };
   const freeDrawerBody = (
     <View
       style={[styles.freeDrawer, styles.freeDrawerRoot]}
@@ -4754,16 +4765,23 @@ export function ExecutionParametersSheet({
                 {FREE_SIDE_ORDER_TILES.map((order) => {
                   const selected = order === sideOrder;
                   const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
-                  // Alterné sélectionné : deux cadres de même largeur ; Par côté sélectionné : Alterné en tuile, la pause à droite.
-                  const shared = sideOrder === "BY_SERIES";
+                  // Hermann, 23/12/2026 : « la hauteur du cadre des options Par côté et alterné doit être celle de Charge » ; « lorsque Alterné
+                  // est sélectionné les deux cadre doivent faire la même largeur » — largeurs calculées (`freeSideSlotWidth`), hauteur 76.
+                  const slotWidth = freeSideSlotWidth(order);
                   return (
-                    <Reanimated.View key={order} layout={FREE_SIDES_LAYOUT} style={selected || shared ? styles.freeSideOrderSlotWide : styles.freeSideOrderSlotTile}>
+                    <Reanimated.View key={order} layout={FREE_SIDES_LAYOUT} style={slotWidth === undefined ? styles.freeSideOrderSlotWide : { width: slotWidth }}>
                       <Pressable
                         onPress={() => chooseNativeSideOrder(order)}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         accessibilityLabel={`${t.freeDrawer.sideOrders[order]}, ${t.sideOrders[order]}`}
-                        style={selected ? styles.freeSideOrderSelected : shared ? styles.freeSideOrderIdleWide : styles.freeSideOrderIdle}
+                        style={[
+                          selected ? styles.freeSideOrderSelected : styles.freeSideOrderIdle,
+                          // Hermann, 23/12/2026 : « La couleur de fond du cadre des options d'exécution des deux côtés, et des pastille n'est
+                          // pas conforme au ton de l'exercice libre » — teinte de l'exercice libre (option choisie : `tint`, autre : `light`,
+                          // comme les options du Mode). [#F8C6C6 et #E8EBF0 — remplacés.]
+                          formatTint === null ? null : { backgroundColor: selected ? formatTint.tint : formatTint.light },
+                        ]}
                         testID={`execution-sheet-side-order-${order}`}
                       >
                         <View style={selected ? styles.freeSideDots : styles.freeSideDotsSmall}>
@@ -4771,6 +4789,8 @@ export function ExecutionParametersSheet({
                             <KodjoIcon
                               key={index}
                               name={selected ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
+                              // Pastilles au ton de l'exercice libre (`dark`) : pleine (droite) opaque, contour (gauche) atténuée.
+                              {...(formatTint === null ? {} : { tintColor: formatTint.dark, opacity: filled ? 1 : FREE_SIDE_DOT_LIGHT_OPACITY })}
                             />
                           ))}
                         </View>
@@ -7505,9 +7525,6 @@ const styles = StyleSheet.create({
   freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 9, paddingRight: 9, paddingBottom: 7 },
   // Partie A.4 : option sélectionnée de 76 de haut (pictogramme et libellé), option non sélectionnée 44 × 44 (pictogramme seul).
   freeSideOrderSlotWide: { flex: 1 },
-  freeSideOrderSlotTile: { width: 44 },
-  // Alterné sélectionné : Par côté en cadre de même largeur qu'Alterné (pictogramme seul).
-  freeSideOrderIdleWide: { height: 44, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
   // Une série : ligne de la pause sous l'en-tête, séparée par un trait ; stepper à 14 du bord droit, comme les autres.
   freeSidesDivider: { height: 1, backgroundColor: FREE_DRAWER_BORDER, marginHorizontal: FREE_INSET - 1 },
   freeSidesRecoveryLine: {
@@ -7518,8 +7535,9 @@ const styles = StyleSheet.create({
     paddingLeft: FREE_INSET - 1,
     paddingRight: FREE_INSET - 1,
   },
-  freeSideOrderSelected: { flex: 1, height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
-  freeSideOrderIdle: { width: 44, height: 44, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
+  freeSideOrderSelected: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
+  // Option non choisie : hauteur de Charge (76), largeur de son emplacement. [44 × 44 — remplacé.]
+  freeSideOrderIdle: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
   freeSideDots: { flexDirection: "row", gap: 4 },
   freeSideDotsSmall: { flexDirection: "row", gap: 2 },
   freeSideOrderLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 11, color: colors.primary, textAlign: "center" },
