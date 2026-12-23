@@ -1051,6 +1051,48 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId(`calendar-day-${addDays(MONDAY, -7)}`).props.accessibilityState).toMatchObject({ selected: true });
   });
 
+  // Hermann, 23/12/2026 : « continuer le mouvement de glissement doit continuer de faire défiler la liste ».
+  it.each(["agenda", "history"] as const)("%s : remonter la liste ajoute les semaines précédentes, même au-delà de semaines vides, et la bande suit", async (list) => {
+    const created = await sessions.createStructured(input("Gainage"));
+    const free = (id: string, day: string) => {
+      const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+      const at = (minutes: number) => new Date(year, month - 1, date, 9, minutes).toISOString();
+      return { executionId: id, sessionId: created.id, sessionName: "Gainage", startedAt: at(0), endedAt: at(5), businessStatus: "COMPLETED" as const, link: null };
+    };
+    const near = addDays(MONDAY, -3);
+    const far = addDays(MONDAY, -80);
+    everything = [free("a", MONDAY), free("c", near), free("d", far)];
+    if (list === "agenda") {
+      // L'Agenda ne montre pas le passé « hors planification » : un créneau par jour.
+      everything = [];
+      for (const day of [MONDAY, near, far]) await plan({ name: day, startDate: day, entries: [entry((await sessions.createStructured(input(day))).id)] });
+    }
+    await renderCalendar(list);
+    const reads = jest.spyOn(planning, "agendaData");
+    const view = screen.getByTestId("calendar-week-list");
+    const scrollTo = async (y: number) => {
+      fireEvent.scroll(view, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 400, height: 5000 }, layoutMeasurement: { width: 400, height: 600 } } });
+      await flush();
+    };
+    expect(allSectionDays()).toEqual([MONDAY]);
+    expect(view.props.maintainVisibleContentPosition).toEqual({ minIndexForVisible: 0 });
+    fireEvent(view, "scrollBeginDrag");
+    await scrollTo(-20);
+    // Jours dessinés un par image.
+    await waitFor(() => expect(allSectionDays()).toEqual([near, MONDAY]));
+    // Les quatre semaines d'avant sont vides : une seule lecture de plus va jusqu'à la séance suivante.
+    await scrollTo(-40);
+    await waitFor(() => expect(allSectionDays()).toEqual([far, near, MONDAY]));
+    expect(reads.mock.calls.length).toBeLessThanOrEqual(3);
+    // Jour en tête de liste : la bande passe à sa semaine.
+    [far, near, MONDAY].forEach((day, index) =>
+      fireEvent(screen.getByTestId(`calendar-section-${day}`), "layout", { nativeEvent: { layout: { x: 0, y: index * 300, width: 400, height: 300 } } }),
+    );
+    await scrollTo(310);
+    expect(screen.getByTestId(`calendar-day-${near}`).props.accessibilityState).toMatchObject({ selected: true });
+    reads.mockRestore();
+  });
+
   it("séance d'un programme : nom et phase en bas de carte ; faite en avance : carte atténuée à l'heure prévue, « Faite le … »", async () => {
     const created = await sessions.createStructured(input("Push press"));
     const routine = await plan({ entries: [entry(created.id)] });
