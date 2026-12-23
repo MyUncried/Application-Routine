@@ -89,7 +89,8 @@ export function copiedPeriod(
   return { versions: copied, endDate: computeProgramCalendar(copied).end, prescribedDays: setting.prescribedDays };
 }
 
-function shiftedRepetition(repetition: RoutineRepetition | null, offset: number): RoutineRepetition | null {
+/** Fin « jusqu'au » décalée de `offset` jours ; « pendant » inchangé (copie d'un programme ou d'une routine). */
+export function shiftedRepetition(repetition: RoutineRepetition | null, offset: number): RoutineRepetition | null {
   if (repetition === null || repetition.end.kind === "FOR") return repetition;
   return { ...repetition, end: { kind: "UNTIL", date: addDays(repetition.end.date, offset) } };
 }

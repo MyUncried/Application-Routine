@@ -10,6 +10,7 @@ import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { withNewVersion } from "@/domain/programs/programCalendar";
 import type { ProgramDraft } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { backupPathOf } from "@/infrastructure/database/backupDatabase";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -215,8 +216,8 @@ describe("repos du programme dans les routines chargées (T2)", () => {
   it("rempli au chargement, ignoré à l'écriture ; une routine sans programme n'en a pas", async () => {
     const created = await programs.createProgram(programDraft({ startDate: "2030-08-11", endDate: "2030-08-31" }));
     if (created.status !== "SAVED") throw new Error(created.status);
-    const attached = await planning.createRoutine(routineDraft({ startDate: "2030-08-11", programId: created.program.id }));
-    const free = await planning.createRoutine(routineDraft({ name: "Libre", entries: [{ id: "e-b", sessionId: "s-a", frequency: EVERY_TIME }] }));
+    const attached = await createRoutineBeforeStart(planning, routineDraft({ startDate: "2030-08-11", programId: created.program.id }));
+    const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Libre", entries: [{ id: "e-b", sessionId: "s-a", frequency: EVERY_TIME }] }));
     if (attached.status !== "SAVED" || free.status !== "SAVED") throw new Error("routine");
     await setRest(created.program.id, 2, 5, "INTEGRATED");
     const loaded = (await planning.getRoutine(attached.routine.id))!;
@@ -233,7 +234,7 @@ describe("repos du programme dans les routines chargées (T2)", () => {
   it("D-674 B2 : une séance déplacée à la main sur un repos y reste, même avec le repos ajouté ensuite", async () => {
     const created = await programs.createProgram(programDraft({ startDate: "2030-08-11", endDate: "2030-08-31" }));
     if (created.status !== "SAVED") throw new Error(created.status);
-    const routine = await planning.createRoutine(routineDraft({ startDate: "2030-08-11", repetition: { unit: "DAY", every: 2, weekdays: [], end: { kind: "UNTIL", date: "2030-08-31" } }, programId: created.program.id }));
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ startDate: "2030-08-11", repetition: { unit: "DAY", every: 2, weekdays: [], end: { kind: "UNTIL", date: "2030-08-31" } }, programId: created.program.id }));
     if (routine.status !== "SAVED") throw new Error("routine");
     const id = routine.routine.id;
     const found = await planning.getOccurrence(id, "2030-08-13T08:00");
@@ -272,7 +273,7 @@ describe("édition transactionnelle (T3)", () => {
   it("lancement validé avant l'édition : l'empreinte diverge, rien n'est écrit (CONFLICT)", async () => {
     const created = await programs.createProgram(programDraft());
     if (created.status !== "SAVED") throw new Error(created.status);
-    const routine = await planning.createRoutine(routineDraft({ programId: created.program.id }));
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id }));
     if (routine.status !== "SAVED") throw new Error("routine");
     const fingerprint = await programs.editFingerprint(created.program.id, [routine.routine.id]);
     await launch(routine.routine.id, "2030-08-10T08:00", "exec-1", "2030-08-10");
@@ -291,7 +292,7 @@ describe("édition transactionnelle (T3)", () => {
   it("empreinte identique : programme, rattachement et créneaux raccourcis écrits ensemble, rappels rafraîchis après", async () => {
     const created = await programs.createProgram(programDraft());
     if (created.status !== "SAVED") throw new Error(created.status);
-    const routine = await planning.createRoutine(routineDraft({ programId: created.program.id }));
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id }));
     if (routine.status !== "SAVED") throw new Error("routine");
     const fingerprint = await programs.editFingerprint(created.program.id, [routine.routine.id]);
     refreshes = 0;
@@ -310,7 +311,7 @@ describe("édition transactionnelle (T3)", () => {
   it("D-543 et compensation inchangées : discardModalWork supprime la routine provisoire et rafraîchit les rappels", async () => {
     const created = await programs.createProgram(programDraft());
     if (created.status !== "SAVED") throw new Error(created.status);
-    const routine = await planning.createRoutine(routineDraft({ programId: created.program.id }));
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id }));
     if (routine.status !== "SAVED") throw new Error("routine");
     refreshes = 0;
     await programs.discardModalWork([routine.routine.id], created.program.id);
@@ -324,7 +325,7 @@ describe("revalidation du lancement (T3, L1-P6)", () => {
   it("édition validée avant : une occurrence retirée par un repos ne se lance pas ; rien n'est créé", async () => {
     const created = await programs.createProgram(programDraft({ startDate: "2030-08-11", endDate: "2030-08-31" }));
     if (created.status !== "SAVED") throw new Error(created.status);
-    const routine = await planning.createRoutine(routineDraft({ startDate: "2030-08-11", programId: created.program.id }));
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ startDate: "2030-08-11", programId: created.program.id }));
     if (routine.status !== "SAVED") throw new Error("routine");
     await setRest(created.program.id, 2, 5, "INTEGRATED");
     await expect(launch(routine.routine.id, "2030-08-14T08:00", "exec-1", "2030-08-14")).rejects.toBeInstanceOf(OccurrenceUnavailableError);
@@ -337,7 +338,7 @@ describe("revalidation du lancement (T3, L1-P6)", () => {
   it("occurrence décalée qui existe encore : la date présentée est vérifiée, pas seulement la clé", async () => {
     const created = await programs.createProgram(programDraft({ startDate: "2030-08-11", endDate: "2030-08-31" }));
     if (created.status !== "SAVED") throw new Error(created.status);
-    const routine = await planning.createRoutine(routineDraft({ startDate: "2030-08-11", programId: created.program.id }));
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ startDate: "2030-08-11", programId: created.program.id }));
     if (routine.status !== "SAVED") throw new Error("routine");
     await setRest(created.program.id, 2, 5, "INSERTED");
     // Clé nominale du 14 : décalée au 16 par le repos inséré des 14 et 15.
@@ -352,7 +353,7 @@ describe("revalidation du lancement (T3, L1-P6)", () => {
   });
 
   it("routine sans programme : lancement inchangé", async () => {
-    const routine = await planning.createRoutine(routineDraft());
+    const routine = await createRoutineBeforeStart(planning, routineDraft());
     if (routine.status !== "SAVED") throw new Error("routine");
     await launch(routine.routine.id, "2030-08-10T08:00", "exec-1");
     expect(await database.getFirstAsync("SELECT program_id FROM executions WHERE id = 'exec-1'")).toEqual({ program_id: null });

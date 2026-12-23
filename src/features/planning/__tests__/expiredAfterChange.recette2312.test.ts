@@ -41,27 +41,30 @@ describe("Historique — créneaux expirés après une modification de la routin
     expect(data.occurrences.map((item) => item.date)).toEqual([...before, "2030-08-21", "2030-08-22", "2030-08-23", "2030-08-24"]);
   });
 
-  // Hermann, 23/12/2026 : « Oui, ne plus créer de séance expirée ».
-  it("création avec un début passé : aucun créneau expiré, le dernier passé reste rattrapable", async () => {
-    const planning = serviceAt({ value: new Date(2030, 7, 21, 12, 0) });
-    expect((await planning.createRoutine(draft([1]))).status).toBe("SAVED");
-    const { occurrences } = await planning.agendaData("2030-08-05", "2030-08-31");
-    expect(occurrences.map((item) => [item.date, item.expired === true])).toEqual([["2030-08-19", false], ["2030-08-26", false]]);
+  // Hermann, 23/12/2026 : « IL ne doit pas être possible de créer une routine avec une planification dans le passé. »
+  it("création : début avant aujourd'hui, ou seul créneau déjà passé aujourd'hui → refusée, rien n'est enregistré", async () => {
+    const planning = serviceAt({ value: new Date(2030, 7, 6, 12, 0) });
+    expect(await planning.createRoutine(draft([1]))).toEqual({ status: "INVALID", issues: ["IN_PAST"] });
+    const single = { ...draft([1]), startDate: "2030-08-06", repetition: null };
+    expect(await planning.createRoutine(single)).toEqual({ status: "INVALID", issues: ["IN_PAST"] });
+    expect(await planning.listRoutines()).toEqual([]);
+    expect((await planning.createRoutine({ ...single, time: "12:00" })).status).toBe("SAVED");
   });
 
-  it("duplication : la copie reprend le début d'origine sans créneau expiré", async () => {
+  it("création répétée aujourd'hui à une heure passée : elle commence au créneau suivant", async () => {
+    const planning = serviceAt({ value: new Date(2030, 7, 6, 12, 0) });
+    expect((await planning.createRoutine({ ...draft([2, 4]), startDate: "2030-08-06" })).status).toBe("SAVED");
+    expect((await planning.agendaData("2030-08-01", "2030-08-14")).occurrences.map((item) => item.date)).toEqual(["2030-08-08", "2030-08-13"]);
+  });
+
+  // Hermann, 23/12/2026 : « la date de début doit être rapportée à aujourd'hui par défaut » — « quelle qu'elle soit ».
+  it("duplication : début aujourd'hui et même durée, que la routine soit passée ou à venir", async () => {
     const now = { value: new Date(2030, 7, 5, 7, 0) };
     const planning = serviceAt(now);
     await planning.createRoutine(draft([1]));
-    now.value = new Date(2030, 7, 21, 12, 0);
-    const copy = await planning.prepareDuplicate("r");
-    await planning.createRoutine({ ...copy!, name: "Copie" });
-    expect((await planning.agendaData("2030-08-05", "2030-08-31")).occurrences.map((item) => item.date)).toEqual(["2030-08-19", "2030-08-26"]);
-  });
-
-  it("création dont tous les créneaux seraient expirés : refusée, rien n'est enregistré", async () => {
-    const planning = serviceAt({ value: new Date(2030, 10, 30, 12, 0) });
-    expect(await planning.createRoutine(draft([1]))).toEqual({ status: "INVALID", issues: ["ALL_EXPIRED"] });
-    expect(await planning.listRoutines()).toEqual([]);
+    now.value = new Date(2030, 10, 30, 12, 0);
+    expect(await planning.prepareDuplicate("r")).toMatchObject({ startDate: "2030-11-30", repetition: { end: { kind: "UNTIL", date: "2031-01-25" } } });
+    now.value = new Date(2030, 7, 1, 12, 0);
+    expect(await planning.prepareDuplicate("r")).toMatchObject({ startDate: "2030-08-01", repetition: { end: { kind: "UNTIL", date: "2030-09-26" } } });
   });
 });

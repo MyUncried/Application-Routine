@@ -253,8 +253,8 @@ export function slotDurationLabel(
 /** Constat h (18/12/2026) : identifiant provisoire de la routine en création, pour l'écran Paliers (rien n'est enregistré sous ce nom). */
 const NEW_ROUTINE_LEVELS_ID = "planning-new-routine";
 
-/** Création refusée : tous les créneaux seraient déjà expirés (Hermann, 23/12/2026). */
-const allExpired = (result: { readonly status: string; readonly issues?: readonly string[] }): boolean => result.issues?.includes("ALL_EXPIRED") === true;
+/** Création refusée : planification dans le passé (Hermann, 23/12/2026). */
+const inPast = (result: { readonly status: string; readonly issues?: readonly string[] }): boolean => result.issues?.includes("IN_PAST") === true;
 
 export function PlanningScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
@@ -304,7 +304,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // l'enregistrement — remplacé et retiré.]
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState<false | "ERROR" | "ALL_EXPIRED">(false);
+  const [saveFailed, setSaveFailed] = useState<false | "ERROR" | "IN_PAST">(false);
   // Constat E (Hermann, 20/11/2026) : « Modification dans le Journal : « N créneaux à venir seront modifiés. » ».
   const [modifyCount, setModifyCount] = useState<number | null>(null);
   // D-566 / lot 2 (D-635) : routine d'un programme modifiée depuis le Journal — créneaux à venir hors de la période (`before` :
@@ -942,7 +942,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setSaving(false);
         if (result.status === "SAVED") router.back();
         // [D-563 nom : « NAME_TAKEN » — écran ouvert, premier nom libre — retiré par D-695 (13/12/2026).]
-        else setSaveFailed(allExpired(result) ? "ALL_EXPIRED" : "ERROR");
+        else setSaveFailed(inPast(result) ? "IN_PAST" : "ERROR");
       },
       (error: unknown) => {
         console.error("La planification n'a pas pu être enregistrée.", error);
@@ -1896,7 +1896,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
 
             {saveFailed ? (
               <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="planning-save-error">
-                {saveFailed === "ALL_EXPIRED" ? t.allExpiredError : t.saveError}
+                {saveFailed === "IN_PAST" ? t.pastError : t.saveError}
               </FadeText>
             ) : null}
           </ScrollView>

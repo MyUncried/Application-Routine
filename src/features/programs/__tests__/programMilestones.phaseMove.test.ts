@@ -3,6 +3,7 @@ import { addDays, EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routin
 import type { CalendarSetting, RestSetting } from "@/domain/programs/ProgramStructure";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
@@ -80,10 +81,10 @@ describe.each([
     const program = await commit(null, start, setting(2));
     const before = computeProgramCalendar(await programs.calendarVersions(program.id));
     const [bandA, bandB] = before.phases;
-    const inB = await planning.createRoutine(
+    const inB = await createRoutineBeforeStart(planning, 
       routine(program.id, bandB!.bandStart!, bandB!.bandEnd!, { startMilestone: { kind: "PHASE_START", phaseId: "b" }, endMilestone: { kind: "PHASE_END", phaseId: "b" } }),
     );
-    const untilA = await planning.createRoutine(routine(program.id, "2030-09-02" > start ? start : "2030-08-10", bandA!.bandEnd!, { endMilestone: { kind: "PHASE_END", phaseId: "a" } }));
+    const untilA = await createRoutineBeforeStart(planning, routine(program.id, "2030-09-02" > start ? start : "2030-08-10", bandA!.bandEnd!, { endMilestone: { kind: "PHASE_END", phaseId: "a" } }));
     if (inB.status !== "SAVED" || untilA.status !== "SAVED") throw new Error("routine");
     expect(restDays(before)[0]).toBe(bandB!.bandStart);
 

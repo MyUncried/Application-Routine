@@ -448,14 +448,15 @@ describe("Planifier (CE-UI-12)", () => {
     expect((await planning.listRoutines()).map((routine) => routine.name)).toEqual(["Alpha", "Alpha"]);
   });
 
-  // Hermann, 23/12/2026 : « Oui, ne plus créer de séance expirée ».
-  it("duplication d'une routine entièrement passée : message, formulaire ouvert, rien d'enregistré", async () => {
+  // Hermann, 23/12/2026 : pas de planification dans le passé ; la copie commence aujourd'hui (ici à une heure déjà passée).
+  it("copie d'une séance unique à une heure passée : message, formulaire ouvert, rien d'enregistré", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const old = await createRoutineBeforeStart(planning, { name: "Alpha", nameGenerated: true, startDate: "2029-11-05", time: "07:00", repetition: null, entries: [{ id: "x-old", sessionId: a.id, frequency: EVERY_TIME }] });
     if (old.status !== "SAVED") throw new Error(old.status);
+    (planning as unknown as { readonly deps: { now: () => Date } }).deps.now = () => new Date(2030, 0, 1, 12, 0);
     await renderPlanning({ duplicateOf: old.routine.id });
     await save();
-    expect(screen.getByTestId("planning-save-error").props.children).toBe("Tous les créneaux sont déjà passés. Choisissez une date plus récente.");
+    expect(screen.getByTestId("planning-save-error").props.children).toBe("Il n’est pas possible de planifier une séance dans le passé. Choisissez une date ou une heure à venir.");
     expect(mockBack).not.toHaveBeenCalled();
     expect(await planning.listRoutines()).toHaveLength(1);
   });

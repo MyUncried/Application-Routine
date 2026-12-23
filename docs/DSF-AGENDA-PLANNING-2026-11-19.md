@@ -233,8 +233,9 @@ Agenda, séance déjà faite en avance : heure prévue, photo et textes atténu�
 **Décisions de Hermann du 23/12/2026** :
 
 - Séances expirées dans l’Historique : « Les garder par défaut ». D-714 inchangée.
-- « Oui, ne plus créer de séance expirée » : même règle à la création et à la duplication d’une routine (D-540 complétée). La copie garde la date de début d’origine ; ses créneaux déjà expirés ne sont pas créés. Un créneau passé encore rattrapable est créé.
-- Tous les créneaux déjà expirés : la routine n’est pas créée et le formulaire affiche « Tous les créneaux sont déjà passés. Choisissez une date plus récente. » [Refus et texte : interprétation, à confirmer.]
+- « Oui, ne plus créer de séance expirée » (D-540 complétée). [Copie gardant la date de début d’origine, créneau passé rattrapable créé, message « Tous les créneaux sont déjà passés… » — remplacés le même jour par les deux règles suivantes.]
+- « IL ne doit pas être possible de créer une routine avec une planification dans le passé. » : début au plus tôt aujourd’hui ; aucun créneau n’est créé dans le passé. S’il n’en reste aucun, rien n’est enregistré, le formulaire reste ouvert et affiche « Il n’est pas possible de planifier une séance dans le passé. Choisissez une date ou une heure à venir. » [Interprétation : une routine répétée qui commence aujourd’hui, à une heure déjà passée, commence au créneau suivant, sans message.]
+- « Si on copie une routine qui, quelle qu’elle soit, la date de début doit être rapportée à aujourd’hui par défaut. » ; « et décaler en effet la fin pour garder la même durée. » : la date « jusqu’au » est décalée du même nombre de jours ; « pendant » et l’heure restent inchangés. Une routine à venir est ramenée à aujourd’hui aussi.
 - « Afficher la photo de la séance, pas du mouvement. » : la carte montre le visuel de la séance (mosaïque, D-600), sans aller chercher la photo actuelle d’un mouvement. Sans visuel de séance : vignette du format.
 
 **À clarifier** (choix de développement, non arbitrés) :

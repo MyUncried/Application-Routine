@@ -11,6 +11,7 @@ import type { ProgramDraft } from "@/domain/programs/Program";
 import { serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { DATABASE_VERSION } from "@/infrastructure/database/constants";
@@ -95,7 +96,7 @@ function build(db: NodeSqliteDatabase, movements: Pick<ConstructorParameters<typ
 async function attachedRoutine(services: ReturnType<typeof build>) {
   const program = await services.programs.createProgram(programDraft());
   if (program.status !== "SAVED") throw new Error(program.status);
-  const routine = await services.planning.createRoutine(routineDraft({ programId: program.program.id }));
+  const routine = await createRoutineBeforeStart(services.planning, routineDraft({ programId: program.program.id }));
   if (routine.status !== "SAVED") throw new Error("routine");
   return routine.routine.id;
 }
@@ -165,7 +166,7 @@ describe("paliers en base réelle", () => {
     const services = build(database);
     const program = await services.programs.createProgram(programDraft());
     if (program.status !== "SAVED") throw new Error(program.status);
-    const created = await services.planning.createRoutine(routineDraft({ programId: program.program.id, startDate: "2030-08-20" }));
+    const created = await createRoutineBeforeStart(services.planning, routineDraft({ programId: program.program.id, startDate: "2030-08-20" }));
     if (created.status !== "SAVED") throw new Error("routine");
     const routineId = created.routine.id;
     await services.levels.saveMatrix(
@@ -185,7 +186,7 @@ describe("paliers en base réelle", () => {
     const services = build(database);
     const program = await services.programs.createProgram(programDraft());
     if (program.status !== "SAVED") throw new Error(program.status);
-    const created = await services.planning.createRoutine(routineDraft({ programId: program.program.id, startDate: "2030-08-20" }));
+    const created = await createRoutineBeforeStart(services.planning, routineDraft({ programId: program.program.id, startDate: "2030-08-20" }));
     if (created.status !== "SAVED") throw new Error("routine");
     const routineId = created.routine.id;
     await services.levels.saveMatrix(
