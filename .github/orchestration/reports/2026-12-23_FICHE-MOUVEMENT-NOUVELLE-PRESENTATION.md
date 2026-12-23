@@ -60,6 +60,7 @@
   - `pre4Story11Controls.test.ts` : 1
   - `visualAssets.test.ts` : 1
 - `tsc --noEmit` : aucune erreur. ESLint sur les fichiers modifiés : aucune erreur.
+- Fusion d'essai avec `integration/fortime-programmes-20261211` (`bea69b989`), non conservée : aucun conflit, `tsc` sans erreur, fiche Mouvement 59 tests réussis ; Composition, fiche de l'exercice et exercice libre 34 réussis, 2 échecs dans `CompositionMovementFlow`, présents à l'identique sur l'intégration seule.
 
 Les tests n'affichent rien : ils ne prouvent ni le rendu, ni le clavier, ni les gestes. Le calcul de position au clavier n'est pas couvert par une assertion de valeur (mesures natives absentes sous Jest).
 
@@ -82,5 +83,5 @@ Les tests n'affichent rien : ils ne prouvent ni le rendu, ni le clavier, ni les 
 ## Livraison
 
 - Fichiers : liste exacte dans le commit qui contient ce rapport (code, tests, documents et rapport ensemble).
-- Commit final : celui qui contient ce rapport ; hash communiqué dans la conversation.
+- Commits : `9aff07dd2` (livraison), puis `b02736b31` (déplacements sans effet, pour éviter deux conflits de fusion) et celui qui met à jour ce rapport ; hash communiqué dans la conversation.
 - État Git : arbre propre après commit, branche poussée ; aucune fusion faite.
