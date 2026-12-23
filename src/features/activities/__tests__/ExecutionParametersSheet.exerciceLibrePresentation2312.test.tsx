@@ -156,6 +156,22 @@ describe("Exercice libre — carte « Exécution des deux côtés ? » (règle 4
   });
 });
 
+describe("Exercice libre — Séries en stepper (arbitrage de Hermann du 23/12/2026, point 4)", () => {
+  it("− / + par 1, minimum 1 ; à 2 séries, Par côté | Alterné réapparaissent avec le choix conservé", () => {
+    renderInline(uniform({ series: { kind: "UNIFORM", count: 2, target: numberTarget(40), pauseSeconds: 45, loadKg: 0, workPhases: [] }, sideMode: "RIGHT_LEFT", sideOrder: "BY_SERIES" }));
+    expect(text("execution-sheet-uniform-count-value")).toBe("2");
+    expect(get("execution-sheet-side-order-BY_SERIES").props.accessibilityState).toMatchObject({ selected: true });
+    step("execution-sheet-series-stepper-decrement");
+    expect(text("execution-sheet-uniform-count-value")).toBe("1");
+    expect(query("execution-sheet-side-order-BY_SERIES")).toBeNull();
+    step("execution-sheet-series-stepper-decrement");
+    expect(text("execution-sheet-uniform-count-value")).toBe("1");
+    step("execution-sheet-series-stepper-increment");
+    expect(text("execution-sheet-uniform-count-value")).toBe("2");
+    expect(get("execution-sheet-side-order-BY_SERIES").props.accessibilityState).toMatchObject({ selected: true });
+  });
+});
+
 describe("Exercice libre — carte des deux côtés à N > 1 : Par côté | Alterné (partie A.4)", () => {
   it("Oui : options Par côté | Alterné ; pause entre les côtés seulement avec Par côté ; Non : titre et bascule seuls", () => {
     renderInline();
