@@ -396,9 +396,8 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
 
   const byDay = new Map<LocalDate, AgendaGroup[]>();
   for (const group of groups) byDay.set(group.day, [...(byDay.get(group.day) ?? []), group]);
-  // Historique : du plus récent au plus ancien (maquette du 23/12/2026) ; Agenda et Plan : ordre chronologique.
-  const direction = history ? -1 : 1;
-  for (const list of byDay.values()) list.sort((a, b) => (a.sortTime === b.sortTime ? 0 : a.sortTime < b.sortTime ? -direction : direction));
+  // Ordre chronologique partout (Hermann, 23/12/2026). [Historique du plus récent au plus ancien — remplacé.]
+  for (const list of byDay.values()) list.sort((a, b) => (a.sortTime === b.sortTime ? 0 : a.sortTime < b.sortTime ? -1 : 1));
   return byDay;
 }
 

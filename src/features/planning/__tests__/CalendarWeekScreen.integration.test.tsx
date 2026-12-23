@@ -637,8 +637,8 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId("calendar-item-free|f1-swipe-card").props.accessibilityLabel).toContain(", hors planification");
     expect(screen.getByTestId("calendar-item-free|f2-card-status-PARTIAL")).toBeTruthy();
     expect(screen.queryByTestId("calendar-item-free|f3-card")).toBeNull();
-    // Du plus récent au plus ancien : 19h00 puis 17h05 (maquette du 23/12/2026). [Ordre chronologique — remplacé.]
-    expect(items()).toEqual(["calendar-item-free|f2-swipe", "calendar-item-free|f1-swipe"]);
+    // Ordre chronologique, comme l'Agenda (Hermann, 23/12/2026). [Du plus récent au plus ancien — remplacé.]
+    expect(items()).toEqual(["calendar-item-free|f1-swipe", "calendar-item-free|f2-swipe"]);
     // Ni modification, ni action glissée.
     mockPush.mockClear();
     fireEvent.press(screen.getByTestId("calendar-item-free|f1-card-frame"));
@@ -1023,7 +1023,7 @@ describe("Calendrier Semaine", () => {
   });
 
   // Maquettes du 23/12/2026 (Figma `15714:28800`, `15714:29221`).
-  it("Historique : du plus récent au plus ancien, sans « + » ; prolongé vers le passé ; semaine précédente sur son dimanche", async () => {
+  it("Historique : même tri et même défilement que l'Agenda, sans « + » ; semaine précédente par la flèche, sur son lundi", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     const free = (id: string, day: string) => {
       const [year, month, date] = day.split("-").map(Number) as [number, number, number];
@@ -1040,21 +1040,15 @@ describe("Calendrier Semaine", () => {
     everything = [free("a", MONDAY), free("b", THURSDAY), free("c", addDays(MONDAY, -3)), free("d", addDays(MONDAY, -20))];
     await renderCalendar("history");
     expect(screen.queryByTestId("floating-create-glyph-calendar")).toBeNull();
-    expect(allSectionDays()).toEqual([THURSDAY, MONDAY, addDays(MONDAY, -3)]);
+    // Même logique que l'Agenda (Hermann, 23/12/2026) : depuis la semaine affichée, ordre chronologique. [Inversé — remplacé.]
+    expect(allSectionDays()).toEqual([MONDAY, THURSDAY]);
     expect(StyleSheet.flatten(screen.getByTestId(`calendar-day-${MONDAY}`).props.style)).toMatchObject({ backgroundColor: "#CCEDD9" });
     expect(StyleSheet.flatten(screen.getByTestId(`calendar-day-${THURSDAY}-dot`).props.style)).toMatchObject({ backgroundColor: "#1A995C" });
-    // Fin de liste : semaines précédentes.
-    fireEvent(screen.getByTestId("calendar-week-list"), "scrollBeginDrag");
-    fireEvent.scroll(screen.getByTestId("calendar-week-list"), {
-      nativeEvent: { contentOffset: { x: 0, y: 10 }, contentSize: { width: 400, height: 900 }, layoutMeasurement: { width: 400, height: 600 } },
-    });
-    await flush();
-    expect(allSectionDays()).toEqual([THURSDAY, MONDAY, addDays(MONDAY, -3), addDays(MONDAY, -20)]);
-    // 2030 est à venir pour l'écran : la semaine précédente se place sur son dernier jour.
+    // Semaine précédente : la flèche, qui choisit le lundi, comme l'Agenda ; la liste continue vers les semaines suivantes.
     fireEvent.press(screen.getByTestId("calendar-previous-week"));
     await flush();
-    expect(allSectionDays()[0]).toBe(addDays(MONDAY, -3));
-    expect(screen.getByTestId(`calendar-day-${addDays(MONDAY, -1)}`).props.accessibilityState).toMatchObject({ selected: true });
+    expect(allSectionDays()).toEqual([addDays(MONDAY, -3), MONDAY, THURSDAY]);
+    expect(screen.getByTestId(`calendar-day-${addDays(MONDAY, -7)}`).props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it("séance d'un programme : nom et phase en bas de carte ; faite en avance : carte atténuée à l'heure prévue, « Faite le … »", async () => {
