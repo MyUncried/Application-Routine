@@ -78,3 +78,9 @@ Demandes de Hermann (verbatim) : « Passer le padding externe de la carte à 14 
 ## Complément du 23/12/2026 — rail du parcours
 Demande de Hermann (verbatim) : « Fais descendre la ligne verticale du parcours jusqu'au milieu de la dernière photo, mets un petit cercle gris sur le rail au niveau du milieu de chaque photo ».
 - Composant « Carte de parcours » (`15714:28421`) : rail jusqu'au milieu de la dernière photo, cercle gris de 8 px au milieu de chaque photo. Repris par les deux écrans. Aucun test applicatif applicable.
+
+## Complément du 23/12/2026 — centrage des icônes d'état
+Demande de Hermann (verbatim) : « Bien centrer verticalement l'icône du statut avec sa photo ».
+- Mesure sur les dix lignes des deux écrans : écart entre le centre de l'icône et celui de la photo = 0,00 px avant toute correction.
+- Corrigé : coche « Complétée » 0,5 px trop basse dans son disque ; ombre du bouton de lecture rognée dans la carte de parcours.
+- À confirmer par Hermann : l'écart perçu est-il celui-là ? Aucun test applicatif applicable.
