@@ -4574,8 +4574,23 @@ export function ExecutionParametersSheet({
           ) : (
             <>
               <FreeColumns testID="execution-sheet-free-series-row">
+                {/* Arbitrage de Hermann du 23/12/2026 (point 4) : Séries en stepper − / +, pas de 1, minimum 1 ; un appui sur la valeur ouvre
+                    toujours le clavier. Bornes et transition du code (`EXECUTION_BOUNDS.seriesCount`, `setSeriesCount`). */}
                 <FreeFrame title={t.series} testID="execution-sheet-free-frame-series">
-                  {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inFrame: true, testID: "execution-sheet-uniform-count" })}
+                  {freeStepper({
+                    value: draft.count,
+                    min: EXECUTION_BOUNDS.seriesCount.min,
+                    max: EXECUTION_BOUNDS.seriesCount.max,
+                    stepRule: (current, direction) => {
+                      const next = Math.min(EXECUTION_BOUNDS.seriesCount.max, Math.max(EXECUTION_BOUNDS.seriesCount.min, current + direction));
+                      return next === current ? "unavailable" : next;
+                    },
+                    onStep: (next) => stepDraft((base) => (base.inheritedSeriesCount ? base : setSeriesCount(base, next))),
+                    valueNode: scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inFrame: true, testID: "execution-sheet-uniform-count" }),
+                    accessibilityLabel: t.seriesCountRow,
+                    width: freeStepperWidth(freeColumnWidth),
+                    testID: "execution-sheet-series-stepper",
+                  })}
                 </FreeFrame>
                 <FreeFrame title={t.columns[effective.mode ?? "REPETITIONS"]} testID="execution-sheet-free-frame-target">
                   {effective.mode === null ? null : scalarField("uniformTarget", {

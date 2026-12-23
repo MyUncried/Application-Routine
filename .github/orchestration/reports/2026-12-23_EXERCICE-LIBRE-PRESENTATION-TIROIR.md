@@ -124,6 +124,14 @@ Ces écarts sont décidés dans Figma ou dans la spec, mais je ne les ai pas rep
    - fermeture du clavier après un raccourci.
 6. **« Récupération après l'exercice »** : non dessinée, conservée en dernier (règle 7 : rien d'existant n'est retiré).
 
+## Arbitrages de Hermann (23/12/2026, après livraison)
+
+Les écarts 1, 2, 3 et 5 sont acceptés tels quels (classe A). Point 4 (classe B) :
+- Séries passe en stepper − / + (pas de 1, minimum 1), et un appui sur la valeur ouvre toujours le clavier ;
+- Durée garde le clavier seul.
+
+Ces arbitrages sont recopiés dans la spec du lot, `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md` §4. Le stepper Séries est développé (`execution-sheet-series-stepper`) : bornes `EXECUTION_BOUNDS.seriesCount`, transition `setSeriesCount`, nombre hérité inchangé. Un test le couvre : pas de 1, plancher à 1, Par côté | Alterné réapparaissant à 2 séries avec le choix conservé.
+
 ## À CLARIFIER
 
 Aucun. Une seule contradiction : la marge basse des cadres de 76 (10 ou 14) ; le prompt l'a tranchée (14).
