@@ -26,7 +26,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import Reanimated, { FadeIn, FadeOut, ReduceMotion, scrollTo, useAnimatedKeyboard, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Reanimated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, scrollTo, useAnimatedKeyboard, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -205,14 +205,14 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
-import { FREE_CARD_MARGIN, FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_LINE_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
+import { FREE_CARD_MARGIN, FREE_DRAWER_BORDER, FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_LINE_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
-import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { Fade, FADE_ENTERING, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
@@ -688,6 +688,12 @@ const FREE_SIDES_SEGMENTED_SIZE = FREE_MODE_SEGMENTED_SIZE_VALUE;
 const FREE_SIDES_OPTION_WIDTH = 60;
 /** Pictogrammes des options (Figma `15613:28533`…`15613:28541`) : Par côté D D G G, Alterné D G D G (plein = droite). */
 const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
+/** Ordre fixe des options des deux côtés : Alterné à gauche, Par côté à droite (Hermann, 23/12/2026 : « le cadre alterné reste à gauche »). */
+const FREE_SIDE_ORDER_TILES: readonly SideOrder[] = ["BY_SERIES", "BY_SIDE"];
+/** Changements de largeur et de place des cadres des deux côtés (« morphing ») ; apparitions en fondu (règle des mouvements). */
+const FREE_SIDES_LAYOUT = LinearTransition.duration(MOTION_MOVE_MS).reduceMotion(ReduceMotion.System);
+const FREE_SIDES_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
+const FREE_SIDES_EXITING = FadeOut.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
 const FREE_DOTS_BY_SERIES = [true, false, true, false] as const;
 /** Stepper du Bip de cadence (Figma `15442:28340`, 146 de large). */
 const FREE_BEEP_STEPPER_WIDTH = 146;
@@ -4508,7 +4514,6 @@ export function ExecutionParametersSheet({
     }
     return null;
   })();
-  const freeSideOrderTiles: readonly SideOrder[] = sideOrder === "BY_SIDE" ? ["BY_SERIES", "BY_SIDE"] : ["BY_SIDE", "BY_SERIES"];
   const freeStepperWidth = (frameWidth: number | undefined) => (frameWidth === undefined || frameWidth <= 0 ? undefined : frameWidth - 2 * FREE_INSET);
   const freeModeOptionsCount = (distanceContext === undefined ? 0 : 1) + 1 + (durationRefused ? 0 : 1);
   const freeModeGap = 4;
@@ -4683,6 +4688,8 @@ export function ExecutionParametersSheet({
               options Par côté | Alterné (données de côté existantes : `RIGHT_LEFT` + `BY_SIDE` / `BY_SERIES`, transitions `chooseSide`
               et `chooseNativeSideOrder`) ; « Pause entre les côtés » à droite seulement avec Par côté, dans la condition actuelle
               (`sideSettingsShown`). L'ordre n'existe qu'à N > 1 (`sideOrderShown`, inchangé). */}
+          {/* Le cadre des deux côtés et la ligne du bip suivent en douceur les changements de hauteur (`FREE_SIDES_LAYOUT`). */}
+          <Reanimated.View layout={FREE_SIDES_LAYOUT}>
           <FreeBlock testID="execution-sheet-frame-sides">
             <View
               style={styles.freeSidesHead}
@@ -4709,70 +4716,106 @@ export function ExecutionParametersSheet({
                 />
               </InlineSegmentedSizeContext.Provider>
             </View>
-            {sideSettingsShown ? (
-              <View style={styles.freeSidesBand}>
-                {sideOrderShown ? (
-                  <View style={styles.freeSideOrders}>
-                    {freeSideOrderTiles.map((order) => {
-                      const selected = order === sideOrder;
-                      const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
-                      return (
-                        <Pressable
-                          key={order}
-                          onPress={() => chooseNativeSideOrder(order)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          accessibilityLabel={`${t.freeDrawer.sideOrders[order]}, ${t.sideOrders[order]}`}
-                          style={selected ? styles.freeSideOrderSelected : styles.freeSideOrderIdle}
-                          testID={`execution-sheet-side-order-${order}`}
-                        >
-                          <View style={selected ? styles.freeSideDots : styles.freeSideDotsSmall}>
-                            {dots.map((filled, index) => (
-                              <KodjoIcon
-                                key={index}
-                                name={selected ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
-                              />
-                            ))}
-                          </View>
-                          {selected ? <Text style={styles.freeSideOrderLabel}>{t.freeDrawer.sideOrders[order]}</Text> : null}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                ) : null}
-                {!sideOrderShown || sideOrder === "BY_SIDE" ? (
-                  <FreeFrame
-                    title={t.sideRecovery}
-                    style={[styles.freeSideRecovery, freeSideRecoveryWidth === undefined ? null : { width: freeSideRecoveryWidth }]}
-                    testID="execution-sheet-row-side-recovery"
-                  >
-                    {freeStepper({
-                      value: draft.sideRecoverySeconds,
-                      min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
-                      max: EXECUTION_BOUNDS.sideRecoverySeconds.max,
-                      stepRule: gridStep(EXECUTION_BOUNDS.sideRecoverySeconds),
-                      onStep: (next) => stepDraft((base) => setSideRecovery(base, next)),
-                      valueNode: scalarField("sideRecovery", {
-                        inFrame: true,
-                        display: pauseLabel(draft.sideRecoverySeconds),
-                        accessibilityLabel: t.sideRecovery,
-                        testID: "execution-sheet-side-recovery",
-                        profileDefault: openedPendingDefaults && !openedBilateral,
-                      }),
+            {/* Hermann, 23/12/2026 (organisation de l'exécution entre les côtés) : « Lorsqu'il n'y a qu'une série, la pause […] n'est pas
+                dans un cadre mais une ligne en dessous de la première, séparée par un trait horizontal, avec les steppers à droite alignés
+                avec les autres » ; « lorsqu'il y a plus d'une série, si "par côté" est sélectionné, la pause devient le cadre tel que
+                définit actuellement, pas de changement mais une transition douce » ; « quand on appuie sur le symbole "alterné", il reste
+                deux cadres de largeur identique, le cadre alterné reste à gauche. La transition ne doit pas être brusque mais par morphing ».
+                Alterné toujours à gauche, Par côté à droite : les cadres changent de largeur sur place (`FREE_SIDES_LAYOUT`), la pause
+                apparaît et disparaît en fondu. [Une série : cadre de pause dans la bande ; Alterné sélectionné : à droite, Par côté en
+                tuile de 44 à gauche — remplacé.] */}
+            {sideSettingsShown && !sideOrderShown ? (
+              <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT} testID="execution-sheet-row-side-recovery">
+                <View style={styles.freeSidesDivider} />
+                <View style={styles.freeSidesRecoveryLine}>
+                  <FreeTitle>{t.sideRecovery}</FreeTitle>
+                  {freeStepper({
+                    value: draft.sideRecoverySeconds,
+                    min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
+                    max: EXECUTION_BOUNDS.sideRecoverySeconds.max,
+                    stepRule: gridStep(EXECUTION_BOUNDS.sideRecoverySeconds),
+                    onStep: (next) => stepDraft((base) => setSideRecovery(base, next)),
+                    valueNode: scalarField("sideRecovery", {
+                      inFrame: true,
+                      display: pauseLabel(draft.sideRecoverySeconds),
                       accessibilityLabel: t.sideRecovery,
-                      width: freeStepperWidth(freeSideRecoveryWidth),
-                      testID: "execution-sheet-side-recovery-stepper",
-                    })}
-                  </FreeFrame>
+                      testID: "execution-sheet-side-recovery",
+                      profileDefault: openedPendingDefaults && !openedBilateral,
+                    }),
+                    accessibilityLabel: t.sideRecovery,
+                    width: freeStepperWidth(freeColumnWidth),
+                    testID: "execution-sheet-side-recovery-stepper",
+                  })}
+                </View>
+              </Reanimated.View>
+            ) : null}
+            {sideSettingsShown && sideOrderShown ? (
+              <Reanimated.View style={styles.freeSidesBand} entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT}>
+                {FREE_SIDE_ORDER_TILES.map((order) => {
+                  const selected = order === sideOrder;
+                  const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
+                  // Alterné sélectionné : deux cadres de même largeur ; Par côté sélectionné : Alterné en tuile, la pause à droite.
+                  const shared = sideOrder === "BY_SERIES";
+                  return (
+                    <Reanimated.View key={order} layout={FREE_SIDES_LAYOUT} style={selected || shared ? styles.freeSideOrderSlotWide : styles.freeSideOrderSlotTile}>
+                      <Pressable
+                        onPress={() => chooseNativeSideOrder(order)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`${t.freeDrawer.sideOrders[order]}, ${t.sideOrders[order]}`}
+                        style={selected ? styles.freeSideOrderSelected : shared ? styles.freeSideOrderIdleWide : styles.freeSideOrderIdle}
+                        testID={`execution-sheet-side-order-${order}`}
+                      >
+                        <View style={selected ? styles.freeSideDots : styles.freeSideDotsSmall}>
+                          {dots.map((filled, index) => (
+                            <KodjoIcon
+                              key={index}
+                              name={selected ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
+                            />
+                          ))}
+                        </View>
+                        {selected ? <Text style={styles.freeSideOrderLabel}>{t.freeDrawer.sideOrders[order]}</Text> : null}
+                      </Pressable>
+                    </Reanimated.View>
+                  );
+                })}
+                {sideOrder === "BY_SIDE" ? (
+                  <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT}>
+                    <FreeFrame
+                      title={t.sideRecovery}
+                      style={[styles.freeSideRecovery, freeSideRecoveryWidth === undefined ? null : { width: freeSideRecoveryWidth }]}
+                      testID="execution-sheet-row-side-recovery"
+                    >
+                        {freeStepper({
+                          value: draft.sideRecoverySeconds,
+                          min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
+                          max: EXECUTION_BOUNDS.sideRecoverySeconds.max,
+                          stepRule: gridStep(EXECUTION_BOUNDS.sideRecoverySeconds),
+                          onStep: (next) => stepDraft((base) => setSideRecovery(base, next)),
+                          valueNode: scalarField("sideRecovery", {
+                            inFrame: true,
+                            display: pauseLabel(draft.sideRecoverySeconds),
+                            accessibilityLabel: t.sideRecovery,
+                            testID: "execution-sheet-side-recovery",
+                            profileDefault: openedPendingDefaults && !openedBilateral,
+                          }),
+                          accessibilityLabel: t.sideRecovery,
+                          width: freeStepperWidth(freeSideRecoveryWidth),
+                          testID: "execution-sheet-side-recovery-stepper",
+                        })}
+                    </FreeFrame>
+                  </Reanimated.View>
                 ) : null}
-              </View>
+              </Reanimated.View>
             ) : null}
           </FreeBlock>
+          </Reanimated.View>
           {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
               bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
           {/* Hermann, 23/12/2026 : « Déplace le symbole du bip en dehors du stepper et mets le juste à droite de cadence » ; « Aligne le
               stepper gauche de cadence avec celui de Pause » — stepper de la largeur de celui de Pause, aligné à droite comme lui.
               [Symbole devant la valeur, stepper de 146 — remplacé.] */}
+          <Reanimated.View layout={FREE_SIDES_LAYOUT}>
           <FreeLine title={t.freeDrawer.beep} titleIcon={<KodjoIcon name="cadence-speaker" />} testID="execution-sheet-row-beep">
             {freeStepper({
               value: draft.cadenceBeepIntervalSeconds,
@@ -4794,6 +4837,7 @@ export function ExecutionParametersSheet({
               testID: "execution-sheet-beep-stepper",
             })}
           </FreeLine>
+          </Reanimated.View>
           {/* Règle 5 : Phases du mouvement, cadre blanc pleine largeur ; sélecteur et tableau existants. */}
           {phasesGroup === null ? null : (
             <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-phases">
@@ -7460,7 +7504,20 @@ const styles = StyleSheet.create({
   },
   freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 9, paddingRight: 9, paddingBottom: 7 },
   // Partie A.4 : option sélectionnée de 76 de haut (pictogramme et libellé), option non sélectionnée 44 × 44 (pictogramme seul).
-  freeSideOrders: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  freeSideOrderSlotWide: { flex: 1 },
+  freeSideOrderSlotTile: { width: 44 },
+  // Alterné sélectionné : Par côté en cadre de même largeur qu'Alterné (pictogramme seul).
+  freeSideOrderIdleWide: { height: 44, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
+  // Une série : ligne de la pause sous l'en-tête, séparée par un trait ; stepper à 14 du bord droit, comme les autres.
+  freeSidesDivider: { height: 1, backgroundColor: FREE_DRAWER_BORDER, marginHorizontal: FREE_INSET - 1 },
+  freeSidesRecoveryLine: {
+    height: FREE_LINE_HEIGHT - 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: FREE_INSET - 1,
+    paddingRight: FREE_INSET - 1,
+  },
   freeSideOrderSelected: { flex: 1, height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
   freeSideOrderIdle: { width: 44, height: 44, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
   freeSideDots: { flexDirection: "row", gap: 4 },
