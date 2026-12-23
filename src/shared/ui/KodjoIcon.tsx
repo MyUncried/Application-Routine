@@ -326,8 +326,10 @@ const sizes = {
   "label-outline": [20, 20],
   // Boîtes intrinsèques des glyphes exportés (centrés par l'appelant dans
   // le cercle `28 × 28` du stepper).
-  "stepper-minus": [8, 2],
-  "stepper-plus": [8, 8],
+  // Hermann, 23/12/2026 : « les symboles plus et moins doivent être plus gros dans le cercle » — tous les steppers. [8 × 2 et 8 × 8 —
+  // remplacé.]
+  "stepper-minus": [12, 3],
+  "stepper-plus": [12, 12],
   // Exercice libre (23/12/2026) : cadres des `viewBox` exacts.
   "load-weight": [12, 12],
   "cadence-speaker": [17, 17],

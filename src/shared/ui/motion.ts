@@ -27,3 +27,10 @@ export const MOTION_ZONE_MS = 800;
  * inversement), un seul mouvement continu. Exception explicite à `MOTION_ZONE_MS` pour ce seul mouvement.
  */
 export const MOTION_MORPH_MS = 300;
+/**
+ * Hermann, 23/12/2026 (boutons − / + des steppers de l'exercice libre) : « Il faudrait que lorsqu'on appuie dessus ils grossissent et
+ * reviennent à leur taille immédiatement ». Retour d'appui, exception explicite : chaque moitié (grossir, revenir) dure cette valeur.
+ */
+export const MOTION_PRESS_POP_MS = 90;
+/** Agrandissement du bouton au sommet du retour d'appui. */
+export const MOTION_PRESS_POP_SCALE = 1.2;

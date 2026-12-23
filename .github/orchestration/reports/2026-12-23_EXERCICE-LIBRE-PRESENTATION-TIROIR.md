@@ -225,3 +225,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - CHANGE : titres des cadres du tiroir libre 12 → 13 (`type.parametersText`) ; bascule Non | Oui 20 → 28 de haut (constante commune avec le Mode), largeur 35 conservée. Steppers : déjà 28 (hauteur des options), zone de toucher 44 ; aucun changement.
 - Synchronisation : classe B (spec §4, puce « hauteurs et récupération », points 3 et 4 ; « Semi Bold 12 » annoté). Cahier non modifié.
 - Tests : tsc sans erreur ; 4 suites (58 tests) vertes.
+
+## Steppers de toute l'application : effet d'appui et signes (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Il faudrait que lorsqu'on appuie dessus ils grossissent et reviennent à leur taille immédiatement » ; « Tu peux standardiser cet effet à tous les écrans ou un stepper est utilisé » ; « La forme et l'effet, ce doit être standard. D'ailleurs les symboles plus et moins doivent être plus gros dans le cercle ».
+- CHANGE : crochet partagé `src/shared/ui/usePressPop.ts` (× 1,2 puis retour, 90 + 90 ms, durées dans `motion.ts` : `MOTION_PRESS_POP_MS`, `MOTION_PRESS_POP_SCALE` ; rien si « Réduire les animations ») appliqué aux trois steppers : `InlineStepper` et `ProfileStepper` (`ProfileStepper.tsx`), compteur du Circuit (`CircuitHeader.tsx`). Signes `stepper-plus` / `stepper-minus` 8 → 12 de large (`KodjoIcon.tsx`). Cercles : 28 partout (inchangé). PRESERVE : couleurs de fond par écran, répétition à l'appui long, zones de toucher, accessibilité.
+- Synchronisation : classe B, spec §4 (point 6). Cahier non modifié (présentation).
+- Tests : tsc sans erreur ; 14 suites (210 tests : steppers, Profil, Circuit, exercice libre) vertes.

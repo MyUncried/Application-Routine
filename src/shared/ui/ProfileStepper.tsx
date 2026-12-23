@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import Reanimated from "react-native-reanimated";
 
 import { stepWithinBounds } from "@/domain/activities/ExecutionParameters";
 import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
@@ -8,6 +9,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
 import { FadeText } from "@/shared/ui/Fade";
+import { usePressPop } from "@/shared/ui/usePressPop";
 
 /**
  * Alignement DSF 07/10 — `DSF / Controls / Stepper / Profil` (`5544:4732`) :
@@ -287,6 +289,13 @@ export function InlineStepper({
   testID,
 }: InlineStepperProps) {
   const t = strings.screens.profile.stepper;
+  // Retour d'appui standard des − / + (`usePressPop`, Hermann, 23/12/2026).
+  const decrementPop = usePressPop();
+  const incrementPop = usePressPop();
+  const popDecrement = decrementPop.pop;
+  const popIncrement = incrementPop.pop;
+  const decrementPopStyle = decrementPop.style;
+  const incrementPopStyle = incrementPop.style;
   const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
   // Recette 2 (T-10 / F-02) : le répéteur est créé au PREMIER appui et garde la
@@ -390,9 +399,13 @@ export function InlineStepper({
       }}
       testID={testID}
     >
+      <Reanimated.View style={decrementPopStyle}>
       <Pressable
         disabled={atMin}
-        onPressIn={() => repeater().start(-1)}
+        onPressIn={() => {
+          popDecrement();
+          repeater().start(-1);
+        }}
         onPressOut={() => repeater().stop()}
         accessibilityRole="button"
         accessibilityLabel={
@@ -405,6 +418,7 @@ export function InlineStepper({
       >
         <KodjoIcon name="stepper-minus" tintColor={atMin ? colors.disabled : colors.primary} />
       </Pressable>
+      </Reanimated.View>
       {valueNode !== undefined ? (
         <View style={styles.valueNode}>{valueNode}</View>
       ) : onValuePress ? (
@@ -427,9 +441,13 @@ export function InlineStepper({
         </Text>
       )}
       {accessory}
+      <Reanimated.View style={incrementPopStyle}>
       <Pressable
         disabled={atMax}
-        onPressIn={() => repeater().start(1)}
+        onPressIn={() => {
+          popIncrement();
+          repeater().start(1);
+        }}
         onPressOut={() => repeater().stop()}
         accessibilityRole="button"
         accessibilityLabel={
@@ -442,6 +460,7 @@ export function InlineStepper({
       >
         <KodjoIcon name="stepper-plus" tintColor={atMax ? colors.disabled : colors.primary} />
       </Pressable>
+      </Reanimated.View>
     </View>
   );
 }
@@ -478,6 +497,9 @@ export function ProfileStepper({
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasChangedRef = useRef(false);
   const t = strings.screens.profile.stepper;
+  // Retour d'appui standard des − / + (`usePressPop`, Hermann, 23/12/2026).
+  const profileDecrementPop = usePressPop();
+  const profileIncrementPop = usePressPop();
 
   useEffect(() => {
     return () => {
@@ -574,9 +596,13 @@ export function ProfileStepper({
       <View style={styles.openLine}>
         <Text style={styles.label}>{label}</Text>
         <View style={styles.controls}>
+          <Reanimated.View style={profileDecrementPop.style}>
           <Pressable
             disabled={atMin}
-            onPressIn={() => startRepeating(-1)}
+            onPressIn={() => {
+              profileDecrementPop.pop();
+              startRepeating(-1);
+            }}
             onPressOut={stopRepeating}
             accessibilityRole="button"
             accessibilityLabel={atMin ? `${t.decrementAccessibilityLabel} — ${t.minimumReachedSuffix}` : t.decrementAccessibilityLabel}
@@ -591,6 +617,7 @@ export function ProfileStepper({
               testID={`${testID}-decrement-icon`}
             />
           </Pressable>
+          </Reanimated.View>
           <Text
             style={styles.openValue}
             accessibilityLabel={boundsLabel}
@@ -599,9 +626,13 @@ export function ProfileStepper({
           >
             {valueText}
           </Text>
+          <Reanimated.View style={profileIncrementPop.style}>
           <Pressable
             disabled={atMax}
-            onPressIn={() => startRepeating(1)}
+            onPressIn={() => {
+              profileIncrementPop.pop();
+              startRepeating(1);
+            }}
             onPressOut={stopRepeating}
             accessibilityRole="button"
             accessibilityLabel={atMax ? `${t.incrementAccessibilityLabel} — ${t.maximumReachedSuffix}` : t.incrementAccessibilityLabel}
@@ -616,6 +647,7 @@ export function ProfileStepper({
               testID={`${testID}-increment-icon`}
             />
           </Pressable>
+          </Reanimated.View>
         </View>
       </View>
       {errorMessage ? (

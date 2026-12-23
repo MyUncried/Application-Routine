@@ -28,6 +28,7 @@ import { CircuitNatureMenu } from "@/features/sessions/CircuitNatureMenu";
 import { LONG_PRESS_DELAY_MS } from "@/features/sessions/compositionGesture";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { usePressPop } from "@/shared/ui/usePressPop";
 import {
   EXECUTION_UNIT_HOLD_POLICY,
   createHoldRepeater,
@@ -1502,11 +1503,16 @@ function StepButton({
   onPress: () => void;
   testID: string;
 }) {
+  // Retour d'appui standard des − / + (`usePressPop`, Hermann, 23/12/2026).
+  const press = usePressPop();
   return (
     <Pressable
       disabled={disabled}
       unstable_pressDelay={STEP_PRESS_DELAY_MS}
-      onPressIn={onPressIn}
+      onPressIn={() => {
+        press.pop();
+        onPressIn();
+      }}
       onPressOut={onPressOut}
       onPress={onPress}
       accessibilityRole="button"
@@ -1515,13 +1521,13 @@ function StepButton({
       style={direction === -1 ? styles.minusTarget : styles.plusTarget}
       testID={testID}
     >
-      <View style={styles.stepCircle} testID={`${testID}-circle`}>
+      <Reanimated.View style={[styles.stepCircle, press.style]} testID={`${testID}-circle`}>
         <KodjoIcon
           name={direction === -1 ? "stepper-minus" : "stepper-plus"}
           tintColor={disabled ? colors.disabled : colors.primary}
           testID={`${testID}-icon`}
         />
-      </View>
+      </Reanimated.View>
     </Pressable>
   );
 }
