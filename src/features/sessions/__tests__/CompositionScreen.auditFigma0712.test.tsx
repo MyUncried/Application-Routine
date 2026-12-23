@@ -265,8 +265,9 @@ describe("Écrans 4 à 6 — Exercice libre déplié (13531:24738 / 13543:24368 
       "execution-sheet-customize-series",
       "execution-sheet-frame-sides",
       "execution-sheet-row-beep",
-      "execution-sheet-frame-recovery",
     ].map(at);
+    // Hermann, 23/12/2026 : plus de cadre de récupération dans le tiroir de l'exercice libre. [Dernier cadre « Récupération » — remplacé.]
+    expect(at("execution-sheet-frame-recovery")).toBe(-1);
     expect(order[0]).toBeGreaterThanOrEqual(0);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(at("execution-sheet-row-advanced")).toBe(-1);
