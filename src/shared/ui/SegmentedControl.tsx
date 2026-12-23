@@ -417,7 +417,10 @@ export function SegmentedControl<T extends string>({
     return {
       opacity: indicatorOpacity.get(),
       transform: [{ translateX: valueAtPosition(position, indicatorOffsets) }],
-      ...(ownWidths ? { width: valueAtPosition(position, indicatorWidths) } : null),
+      // Largeur toujours rendue en `inline` : passer de largeurs propres à des largeurs communes ne laisse plus au cadre la largeur de
+      // l'option précédente (Reanimated conserve une propriété qu'un style animé cesse de rendre). Défaut signalé par Hermann le
+      // 23/12/2026 (« Corrige le défaut d'affichage introduit sur le mode »).
+      ...(inline ? { width: valueAtPosition(position, indicatorWidths) } : null),
     };
   });
 
