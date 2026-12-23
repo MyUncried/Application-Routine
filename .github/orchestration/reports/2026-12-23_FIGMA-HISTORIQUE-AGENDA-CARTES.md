@@ -44,3 +44,11 @@ Lisibilité des quatre onglets et de la carte sur iPhone, après développement.
 
 ## Fichiers modifiés, commit final, état Git
 Ce rapport seul. Le commit est celui qui le contient ; hash et état Git donnés au compte rendu.
+
+## Complément du 23/12/2026 — navigation semaine / jour
+Demande de Hermann (verbatim) : « Reprend la présentation de la navigation semaine / jour de la proposition initiale ».
+- Appliqué aux deux écrans : « Semaine du 21 au 27 déc. » entre deux flèches, filet, sept jours sur toute la largeur, filet. Jour sélectionné sur fond clair (vert dans l'Historique, blanc dans l'Agenda).
+- Conséquences : mois et doubles flèches de mois retirés, points des jours retirés (le point « points des jours » du § À clarifier, 7, devient sans objet).
+- Conservés, absents ou différents dans la proposition initiale : bouton « Aujourd'hui », entonnoir, fond lilas de la zone de contexte.
+- Diverge de D-538 / D-555 (rangée et ligne du mois) : proposition, aucun document normatif modifié. À clarifier : saut de mois en mois ; extension éventuelle au Plan.
+- Preuve : captures Figma relues. Aucun test applicatif applicable.
