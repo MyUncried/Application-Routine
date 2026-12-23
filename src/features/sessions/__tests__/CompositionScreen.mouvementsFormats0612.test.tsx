@@ -161,12 +161,13 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
   it.each<[FormatModelKey, readonly string[], readonly string[]]>([
     // Hermann, 17/12/2026 (AMRAP en boucle) : ni Rôle, ni Objectif, ni Incrément par tour (au tableau) ; Cadence en deuxième ligne des
     // « Autres paramètres ». [Mode, Rôle, Nombre de répétitions, Incrément par tour, Charge ; De chaque côté seul — remplacé.]
-    ["AMRAP", ["Mode", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    // [AMRAP : Mode, Charge, Autres paramètres ; De chaque côté, Cadence — remplacé par le tiroir du socle (Formats — Lot 1 (Hermann, 23/12/2026), ci-dessous).]
     // Hermann, 10/12/2026 (For time) : « Retire la ligne Rôle » ; « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ».
     // D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : « └ De chaque côté », « └ Pause entre les séries » (Sans / Avec), « └ Cadence ».
     // [« Pause entre les séries » en première ligne, durée unique (D-680 (2)) — remplacé.]
     // Hermann, 11/12/2026 (For time, en boucle : tours). [« Séries » — remplacé.]
-    ["FOR_TIME", ["Mode", "Tours", "Charge", "Autres paramètres"], ["De chaque côté", "Pause entre les tours", "Cadence"]],
+    // [FOR_TIME : Mode, Tours, Charge, Autres paramètres ; De chaque côté, Pause entre les tours, Cadence — remplacé par le tiroir du
+    // socle (Formats — Lot 1 (Hermann, 23/12/2026), ci-dessous).]
     ["EMOM", ["Mode", "Charge", "Autres paramètres"], ["De chaque côté"]],
     ["DEATH_BY", ["Mode", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).
@@ -193,6 +194,35 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
       .filter((item) => /^execution-sheet-.*row.*-(line|label)$/.test(item.id))
       .map((item) => item.text);
     expect(unfolded).toEqual([...expected, ...advanced]);
+  });
+});
+
+/** Identifiants des lignes du tiroir (`execution-sheet-row-*`, `-frame-sides`), dans l'ordre de l'arbre, sans doublon. */
+function drawerRows(): string[] {
+  const out: string[] = [];
+  const walk = (node: unknown) => {
+    const json = node as Json;
+    if (typeof json !== "object" || json === null) return;
+    const id = json.props?.testID;
+    if (typeof id === "string" && /^execution-sheet-(row-[a-z-]+|frame-sides)$/.test(id) && !/-(line|label|content|selection|value|indent-mark|absorb)$/.test(id) && !out.includes(id)) out.push(id);
+    for (const child of json.children ?? []) walk(child);
+  };
+  walk(screen.getByTestId("execution-sheet-format-drawer", hidden));
+  return out.map((id) => id.replace("execution-sheet-", ""));
+}
+
+describe("Formats — Lot 1 (Hermann, 23/12/2026) — mouvement d'un For time ou d'un AMRAP : tiroir du socle, seuls les paramètres autorisés", () => {
+  it.each<[FormatModelKey, readonly string[]]>([
+    // Mêmes paramètres qu'avant le lot (Mode, Charge ; De chaque côté, Cadence), sans « Autres paramètres » repliable.
+    ["AMRAP", ["row-mode", "row-load", "frame-sides", "row-side", "row-beep"]],
+    // Mêmes paramètres qu'avant le lot (Mode, Tours, Charge ; De chaque côté, Pause entre les tours, Cadence) ; Charge | Pause côte à côte.
+    ["FOR_TIME", ["row-mode", "row-series-type", "row-load", "row-series-pause", "frame-sides", "row-side", "row-beep"]],
+  ])("%s", async (key, rows) => {
+    await openFormat(key);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    expect(drawerRows()).toEqual(rows);
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-advanced-disclosure" })).toHaveLength(0);
   });
 });
 
@@ -307,7 +337,7 @@ describe("For time déplié — ligne Séries sans tableau (Hermann, 10/12/2026)
       expect(within(inline).queryByTestId("execution-sheet-uniform-table", hidden)).toBeNull();
       expect(within(inline).queryByTestId("execution-sheet-add-series", hidden)).toBeNull();
     };
-    expect(within(inline).getByTestId("execution-sheet-row-series-type-line", hidden)).toBeTruthy();
+    expect(within(inline).getByTestId("execution-sheet-row-series-type", hidden)).toBeTruthy();
     none();
     fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-series-type-control-UNIFORM" })[0]!);
     await act(async () => undefined);
@@ -350,7 +380,6 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await openFormat("FOR_TIME", 1);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
     expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" })).toHaveLength(0);
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
@@ -359,7 +388,6 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
     expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" }).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
@@ -400,7 +428,6 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(topOf(1)).toBe(12);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
     // Filet au-dessus de la ligne Pause (Hermann, 11/12/2026 ; Figma `14442:1365`) : la pause descend de 2.
     // Recette du 16/12/2026 : la Pause ne déplace pas la valeur (6, comme avant). [Groupe recentré, valeur à 5 — remplacé.]
@@ -417,13 +444,11 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(topOf(1)).toBe(12);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
     expect(topOf(1)).toBe(12);
     const withoutCharge = pauseTopOf(1);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
     expect(topOf(0)).toBe(6);
     expect(pauseTopOf(0)).toBe(withoutCharge);
@@ -440,24 +465,23 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull();
   });
 
-  it("Avec / Sans ne referme pas « Autres paramètres » (Hermann, 11/12/2026)", async () => {
+  // [Formats — Lot 1 (Hermann, 23/12/2026)] : plus de « Autres paramètres » repliable — Avec / Sans laisse le tiroir et ses cadres en place.
+  it("Avec / Sans laisse en place les cadres des deux côtés et du bip (Hermann, 11/12/2026 ; tiroir du socle, 23/12/2026)", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
-    const expanded = () => screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!.props.expanded;
-    expect(expanded()).toBe(true);
+    const shown = () => drawerRows().includes("frame-sides") && drawerRows().includes("row-beep");
+    expect(shown()).toBe(true);
     await press("execution-sheet-series-pause-control-WITH");
-    expect(expanded()).toBe(true);
+    expect(shown()).toBe(true);
     await press("execution-sheet-series-pause-control-WITHOUT");
-    expect(expanded()).toBe(true);
+    expect(shown()).toBe(true);
   });
 
   it("séries Identiques : seule « Tour 1 » est active ; les autres, grisées, héritent de sa valeur, de sa charge et de sa pause (Hermann, 11/12/2026)", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
     await press("execution-sheet-series-type-control-UNIFORM");
     // Hermann, 11/12/2026 : en Identiques, pas de ligne « Nombre de répétitions » / « Objectif de durée » (valeur saisie au Tour 1).

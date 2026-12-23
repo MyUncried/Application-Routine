@@ -205,7 +205,22 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
-import { FREE_CARD_MARGIN, FREE_DRAWER_BORDER, FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_LINE_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
+import {
+  DRAWER_BORDER,
+  DRAWER_CARD_MARGIN,
+  DRAWER_CONTROL_INSET,
+  DRAWER_FRAME_HEIGHT,
+  DRAWER_GAP,
+  DRAWER_INSET,
+  DRAWER_LINE_HEIGHT,
+  DrawerBlock,
+  DrawerColumns,
+  DrawerFrame,
+  DrawerLine,
+  DrawerLink,
+  DrawerTitle,
+  MOVEMENT_DRAWER_LAYOUT,
+} from "@/features/activities/MovementDrawerKit";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
@@ -677,23 +692,23 @@ const COMPACT_SEGMENTED_SIZE = { height: 26, optionHeight: 26, padding: 0 } as c
 const COMPACT_PILL_HEIGHT = 24;
 /** Exercice libre (présentation du 23/12/2026, règle 2) : options du Mode de 28 de haut, sans marge propre. */
 /** Exercice libre (règle 3) : fond des boutons − et + (Figma `15278:27604`). */
-const FREE_STEP_BUTTON = { backgroundColor: "#E8EBF0" } as const;
+const FREE_STEP_BUTTON = { backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground } as const;
 /** Hauteur des options du Mode du tiroir libre (28), reprise par la bascule Non | Oui des deux côtés. */
-const FREE_MODE_SEGMENTED_SIZE_VALUE = { height: 28, optionHeight: 28, padding: 0 } as const;
+const FREE_MODE_SEGMENTED_SIZE_VALUE = MOVEMENT_DRAWER_LAYOUT.segmentedSize;
 /** Partie A.4 : bascule Non | Oui de la carte des deux côtés, options 35 × 20 (Figma `15613:28542`, `15613:28543`). */
 // Hermann, 23/12/2026 : « Mets les cadres Non / Oui d'exécution des deux côtés à la même taille que celui de durée » — hauteur des
 // options du Mode (28). [35 × 20 — hauteur remplacée ; largeur conservée, celle de Durée ne tient pas à côté du titre.]
 const FREE_SIDES_SEGMENTED_SIZE = FREE_MODE_SEGMENTED_SIZE_VALUE;
 // Hermann, 23/12/2026 : « Augmente la largeur des cadres Oui et Non de "exécution des deux côtés" ». [35 — remplacé.]
-const FREE_SIDES_OPTION_WIDTH = 60;
+const FREE_SIDES_OPTION_WIDTH = MOVEMENT_DRAWER_LAYOUT.yesNoOptionWidth;
 /** Pictogrammes des options (Figma `15613:28533`…`15613:28541`) : Par côté D D G G, Alterné D G D G (plein = droite). */
 const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
 /** Ordre fixe des options des deux côtés : Alterné à gauche, Par côté à droite (Hermann, 23/12/2026 : « le cadre alterné reste à gauche »). */
 const FREE_SIDE_ORDER_TILES: readonly SideOrder[] = ["BY_SERIES", "BY_SIDE"];
 /** Largeur d'Alterné en tuile, quand Par côté est choisi. */
-const FREE_SIDE_TILE_WIDTH = 44;
+const FREE_SIDE_TILE_WIDTH = MOVEMENT_DRAWER_LAYOUT.sideTileWidth;
 /** Place du bouton GPS à la fin de l'option Distance : carré de 28 et écart de 4 (écart des options du Mode). */
-const FREE_GPS_SLOT = 28 + 4;
+const FREE_GPS_SLOT = MOVEMENT_DRAWER_LAYOUT.gpsSlot;
 /** Pastille « gauche » (contour) : teinte foncée de l'exercice libre atténuée, lisible sur les deux fonds. */
 const FREE_SIDE_DOT_LIGHT_OPACITY = 0.35;
 /** Changements de largeur et de place des cadres des deux côtés (« morphing ») ; apparitions en fondu (règle des mouvements). */
@@ -1081,6 +1096,17 @@ export function ExecutionParametersSheet({
    * lignes Bip de cadence et Phases du mouvement), contrôles existants repris tels quels. Formats et feuille hors Composition inchangés.
    */
   const freeDrawer = advancedInline && !freeFormat && quickFormatName === undefined && format === undefined;
+  /**
+   * Formats — Lot 1 (Hermann, 23/12/2026) : « Brancher le tiroir d'un mouvement dans un format sur ces composants, en ne conservant que les paramètres autorisés
+   * par le format » ; « mouvement dans un For time ou un AMRAP : même présentation que l'exercice libre, seuls les paramètres autorisés »
+   * (Figma `15170:27366`). Mouvement d'un For time ou d'un AMRAP déplié en place : corps du tiroir de l'exercice libre (`freeDrawerBody`),
+   * les lignes propres au format gardant leurs contrôles et leurs conditions d'affichage. Autres formats et départs rapides : inchangés
+   * (lots suivants). Clavier (ordre, raccourcis) : celui du format, inchangé.
+   */
+  const formatDrawer =
+    inlineMode && !freeFormat && quickFormatName === undefined && format !== undefined && (format.key === "FOR_TIME" || format.key === "AMRAP");
+  /** Présentation du tiroir partagée (socle `MovementDrawerKit`) : exercice libre ou mouvement d'un format. */
+  const movementDrawer = freeDrawer || formatDrawer;
   // Largeur mesurée du tiroir (colonnes de 171 sur 350, règle 1) : alignement de « Pause entre les côtés » sur la colonne de droite.
   const [freeDrawerWidth, setFreeDrawerWidth] = useState(0);
   // Hermann, 10/12/2026 (For time : « séries variables : mettre le tableau au format d'exercice libre ; séries identiques : mettre un tableau
@@ -3176,7 +3202,7 @@ export function ExecutionParametersSheet({
     if (mode !== draft.mode && modeRefused?.(mode) === true) return;
     // Tiroir libre (Hermann, 23/12/2026 : « Sépare en deux boutons Distance et le symbole GPS ») : le GPS a son propre bouton ; toucher
     // Distance déjà choisie ne fait rien.
-    if (freeDrawer && mode === "DISTANCE" && draft.mode === "DISTANCE") return;
+    if (movementDrawer && mode === "DISTANCE" && draft.mode === "DISTANCE") return;
     if (distanceContext !== undefined && mode === "DISTANCE" && draft.mode === "DISTANCE") {
       // D-658 : toucher l'option déjà sélectionnée bascule le GPS ; message temporaire à chaque bascule.
       chooseInline((base) => toggleDistanceMeasurement(base));
@@ -3226,7 +3252,7 @@ export function ExecutionParametersSheet({
     // hauteur des options du Mode (28). [Hauteur des options en place (`INLINE_OPTION_CONTENT_HEIGHT`) — remplacée dans le tiroir libre.]
     // Le tiroir libre est aussi `frameless` : sa hauteur passe avant la hauteur compacte (26). [Hauteur compacte dans le tiroir libre —
     // remplacée après la vérification iPhone de Hermann du 23/12/2026 : « les cadres durée et autre ne font PAS la même hauteur ».]
-    const size = freeDrawer
+    const size = movementDrawer
       ? FREE_MODE_SEGMENTED_SIZE
       : frameless
         ? COMPACT_SEGMENTED_SIZE
@@ -3234,8 +3260,8 @@ export function ExecutionParametersSheet({
     // Hermann, 23/12/2026 (exercice libre) : « Le cadre de l'option Autre résultat... doit être au minimum égal à celui de durée, et sinon
     // il doit aller à gauche jusqu'à Répétition » — largeur de l'option Durée du Mode ; plus large, jusqu'au bord gauche de Répétitions
     // (deux options et leur écart). [Largeurs des Séries dans le tiroir libre — remplacées.]
-    const optionWidth = freeDrawer ? freeModeOptionWidth : seriesOptionWidth;
-    const pair = freeDrawer ? 2 * freeModeOptionWidth + freeModeGap : 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
+    const optionWidth = movementDrawer ? freeModeOptionWidth : seriesOptionWidth;
+    const pair = movementDrawer ? 2 * freeModeOptionWidth + freeModeGap : 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
     const triggerWidth =
       resultChoice === "NONE" ? optionWidth : resultChoice === "REPETITIONS" ? pair : pair - RESULT_GPS_GAP - size.optionHeight;
     return (
@@ -3970,7 +3996,7 @@ export function ExecutionParametersSheet({
   // Règle 2 : contrôle à 6 de chaque bord du cadre (liseré compris), options de même largeur espacées de 4.
   const freeModeOptionWidth =
     freeDrawerWidth > 0
-      ? Math.floor((freeDrawerWidth - 2 * FREE_MODE_INSET - freeModeGap * (freeModeOptionsCount - 1)) / freeModeOptionsCount)
+      ? Math.floor((freeDrawerWidth - 2 * DRAWER_CONTROL_INSET - freeModeGap * (freeModeOptionsCount - 1)) / freeModeOptionsCount)
       : EXECUTION_OPTION_WIDTH;
   const phasesControl = (
     <SegmentedControl<PhaseChoice>
@@ -3982,7 +4008,7 @@ export function ExecutionParametersSheet({
           label: phaseCountLabel(draft.workPhases.length),
           // Hermann, 23/12/2026 (exercice libre) : « Mets le bouton "N phases" à la bonne largeur (cadre de Durée) » — largeur d'une
           // option du Mode. [`PHASE_OPTION_CLOSED_WIDTH` dans le tiroir libre — remplacé.]
-          width: freeDrawer ? freeModeOptionWidth : PHASE_OPTION_CLOSED_WIDTH,
+          width: movementDrawer ? freeModeOptionWidth : PHASE_OPTION_CLOSED_WIDTH,
           // Contrôle de la recette n° 2 (cr2-phases-rouge) et contre-recette n° 3 (cr4-rouge, cr4-verifier) : seul le cadre du champ
           // « n phases » est rouge (durée manquante) ou orange (à vérifier), le rouge prime.
           invalid: isPhaseCountIncomplete,
@@ -4260,18 +4286,18 @@ export function ExecutionParametersSheet({
       appear={false}
       // Hermann, 23/12/2026 (exercice libre) : « Intègre le tableau des phases dans le cadre, il déborde » — dans le tiroir libre, groupe
       // sans marges négatives, contenu à 14 du bord du cadre comme les autres titres. [Marges du groupe de la feuille (−12) — remplacées.]
-      style={[freeDrawer ? styles.freePhasesGroup : styles.variableGroup, isDraggingRow ? null : styles.variableGroupClip]}
+      style={[movementDrawer ? styles.freePhasesGroup : styles.variableGroup, isDraggingRow ? null : styles.variableGroupClip]}
       testID="execution-sheet-phases-group"
     >
       <Row
         label={t.workPhases}
         // Hermann, 23/12/2026 : « Met le texte Phases du mouvement au bon format » — titre des cadres du tiroir (Semi Bold 13).
-        {...(freeDrawer ? { labelNode: <FreeTitle>{t.workPhases}</FreeTitle> } : {})}
+        {...(movementDrawer ? { labelNode: <DrawerTitle>{t.workPhases}</DrawerTitle> } : {})}
         selected={phaseCountOpen}
         testID="execution-sheet-row-phases"
       >
         {/* Hermann, 23/12/2026 : cadres intérieurs à 6 du bord, symétriques (« oui, et ce doit être symétrique à gauche »). */}
-        {freeDrawer ? <View style={styles.freeInnerRight}>{phasesControl}</View> : phasesControl}
+        {movementDrawer ? <View style={styles.freeInnerRight}>{phasesControl}</View> : phasesControl}
       </Row>
       {/* Contre-recette iPhone du 30/10 (Hermann : « il ne faut pas de trait de
           séparation entre la ligne de paramètres et son tableau ») : le tableau
@@ -4279,7 +4305,7 @@ export function ExecutionParametersSheet({
       {/* Hermann, 23/12/2026 (exercice libre) : « pour le tableau des phases, la disparition est brutale, alors que le tiroir doit faire
           disparaître le tableau de bas en haut » — tableau en tiroir (`DrawerReveal`, mouvement signalé à la carte), comme « Autre
           résultat mesuré ». [Fondu — remplacé dans le tiroir libre.] */}
-      {freeDrawer && hasWorkPhases ? (
+      {movementDrawer && hasWorkPhases ? (
         // Rappel lu à l'appel (défini plus bas ; `DrawerReveal` le garde par référence).
         <DrawerMotionContext.Provider value={(moving: boolean) => reportAdvancedMotion(moving)}>
         <DrawerReveal open={!isPhasesFolded} flowOpening testID="execution-sheet-phases-drawer">
@@ -4304,7 +4330,7 @@ export function ExecutionParametersSheet({
           structureLocked={structureLocked}
           // Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : « Phase » / « Phase n » dans l'exercice libre déplié.
           labelled={advancedInline}
-          removable={!freeDrawer}
+          removable={!movementDrawer}
           // Recette iPhone du 26/11/2026 (soir), ligne d607-phases, Hermann : « Remettre les symboles de croix inactifs à chaque ligne,
           // ils ont été remplacés par des symboles paramétrage » — croix indisponible (structure fixée, D-608) à chaque ligne.
           // [Interrupteur du son de chaque phase à la place de la croix (D-608, D-573 point 6, `onToggleSound` →
@@ -4314,7 +4340,7 @@ export function ExecutionParametersSheet({
         </DrawerReveal>
         </DrawerMotionContext.Provider>
       ) : null}
-      {!freeDrawer && hasWorkPhases && !isPhasesFolded ? (
+      {!movementDrawer && hasWorkPhases && !isPhasesFolded ? (
         <Fade>
         <WorkPhasesTable
           phases={draft.workPhases}
@@ -4337,7 +4363,7 @@ export function ExecutionParametersSheet({
           structureLocked={structureLocked}
           // Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : « Phase » / « Phase n » dans l'exercice libre déplié.
           labelled={advancedInline}
-          removable={!freeDrawer}
+          removable={!movementDrawer}
           // Recette iPhone du 26/11/2026 (soir), ligne d607-phases, Hermann : « Remettre les symboles de croix inactifs à chaque ligne,
           // ils ont été remplacés par des symboles paramétrage » — croix indisponible (structure fixée, D-608) à chaque ligne.
           // [Interrupteur du son de chaque phase à la place de la croix (D-608, D-573 point 6, `onToggleSound` →
@@ -4603,7 +4629,7 @@ export function ExecutionParametersSheet({
     }
     return null;
   })();
-  const freeStepperWidth = (frameWidth: number | undefined) => (frameWidth === undefined || frameWidth <= 0 ? undefined : frameWidth - 2 * FREE_INSET);
+  const freeStepperWidth = (frameWidth: number | undefined) => (frameWidth === undefined || frameWidth <= 0 ? undefined : frameWidth - 2 * DRAWER_INSET);
   const freeModeControl = (
     <SegmentedControl<ExecutionMode>
       variant="inline"
@@ -4633,28 +4659,104 @@ export function ExecutionParametersSheet({
     />
   );
   // Règle 4 : « Pause entre les côtés » alignée à gauche sur le cadre de droite (colonne de 171), à 10 du bord droit de la carte.
-  const freeColumnWidth = freeDrawerWidth > 0 ? (freeDrawerWidth - FREE_DRAWER_GAP) / 2 : 0;
+  const freeColumnWidth = freeDrawerWidth > 0 ? (freeDrawerWidth - DRAWER_GAP) / 2 : 0;
   // Hermann, 23/12/2026 : bord droit à 6 du bord du cadre, comme le Mode. [À 10 — remplacé.]
-  const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - FREE_MODE_INSET : undefined;
+  const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - DRAWER_CONTROL_INSET : undefined;
   // Bande des deux côtés : largeur du cadre moins liseré (2) et marges (9 + 9) ; écart de 6 entre les cadres.
-  const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 * FREE_MODE_INSET : 0;
+  const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 * DRAWER_CONTROL_INSET : 0;
   const freeSideSlotWidth = (order: SideOrder): number | undefined => {
     if (freeSidesBandWidth <= 0 || freeSideRecoveryWidth === undefined) return undefined;
     if (sideOrder === "BY_SERIES") return (freeSidesBandWidth - 6) / 2;
     return order === "BY_SERIES" ? FREE_SIDE_TILE_WIDTH : freeSidesBandWidth - FREE_SIDE_TILE_WIDTH - freeSideRecoveryWidth - 12;
   };
+  // D-681 : « Pause entre les séries » Sans / Avec du For time (pauses saisies par tour) — même contrôle dans la ligne de la feuille et
+  // dans le cadre Pause du tiroir d'un mouvement de format.
+  const seriesPauseControl = (
+    <SegmentedControl<"WITH" | "WITHOUT">
+      variant="inline"
+      optionWidth={INLINE_OPTION_WIDTHS.narrow}
+      options={[
+        { value: "WITH", label: t.loadWith },
+        { value: "WITHOUT", label: t.loadWithout },
+      ]}
+      value={seriesPauseOn ? "WITH" : "WITHOUT"}
+      onChange={(choice) => {
+        if ((choice === "WITH") === seriesPauseOnRef.current) return;
+        seriesPauseOnRef.current = choice === "WITH";
+        setSeriesPauseOn(choice === "WITH");
+        seriesPauseRef.current?.onChange(choice === "WITH");
+      }}
+      accessibilityLabel={t.seriesPause}
+      testID="execution-sheet-series-pause-control"
+    />
+  );
+  /*
+   * Formats — Lot 1 (Hermann, 23/12/2026) : lignes propres au mouvement d'un format, dans les gabarits du socle — mêmes contrôles et mêmes conditions que la feuille
+   * (Nombre de séries / tours des Buy-in et Buy-out, Type de série, Charge Avec / Sans, Pause entre les séries Sans / Avec du For time,
+   * messages de refus). Valeurs par tour : sur la carte du mouvement (inchangé). [« Paramètres avancés » repliable (10/12/2026) — remplacé
+   * dans ce tiroir : cadres des deux côtés et Bip de cadence toujours visibles, comme l'exercice libre et Figma `15170:27366`.]
+   */
+  const formatLoadTitle = <KodjoIcon name="load-weight" />;
+  const formatMovementRows = (
+    <>
+      {loopWithoutRepetitions ? (
+        <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
+          {strings.screens.formatModel.loopWithoutRepetitions}
+        </FadeText>
+      ) : null}
+      {failureRefused ? (
+        <FadeText style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-max-refused">
+          {strings.screens.formatModel.maxLocked}
+        </FadeText>
+      ) : null}
+      {forTimeBlockCountRow ? (
+        <DrawerLine title={blockCountLabel} testID="execution-sheet-row-block-count">
+          {scalarField("count", { inFrame: true, display: String(draft.count), accessibilityLabel: blockCountLabel, testID: "execution-sheet-block-count" })}
+        </DrawerLine>
+      ) : null}
+      {deathBySeriesRow ? (
+        <DrawerLine title={seriesTypeLabel} testID="execution-sheet-row-series-type">
+          <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
+            {single ? (
+              <Pressable onPress={ignorePress} accessible={false} testID="execution-sheet-series-type-absorb">
+                {seriesTypeControl}
+              </Pressable>
+            ) : (
+              seriesTypeControl
+            )}
+          </InlineSegmentedSizeContext.Provider>
+        </DrawerLine>
+      ) : null}
+      <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
+        {forTimeInlineNoTable && seriesPause !== undefined ? (
+          <DrawerColumns testID="execution-sheet-format-load-row">
+            <DrawerFrame title={t.columns.load} titleIcon={formatLoadTitle} testID="execution-sheet-row-load">
+              {loadControl}
+            </DrawerFrame>
+            <DrawerFrame title={t.freeDrawer.seriesPause} testID="execution-sheet-row-series-pause">
+              {seriesPauseControl}
+            </DrawerFrame>
+          </DrawerColumns>
+        ) : (
+          <DrawerLine title={t.columns.load} titleIcon={formatLoadTitle} testID="execution-sheet-row-load">
+            {loadControl}
+          </DrawerLine>
+        )}
+      </InlineSegmentedSizeContext.Provider>
+    </>
+  );
   const freeDrawerBody = (
     <View
       style={[styles.freeDrawer, styles.freeDrawerRoot]}
       onLayout={(event) => {
         // Largeur utile des cadres : marges de la carte retirées.
-        const width = Math.round(event.nativeEvent.layout.width) - 2 * FREE_CARD_MARGIN;
+        const width = Math.round(event.nativeEvent.layout.width) - 2 * DRAWER_CARD_MARGIN;
         setFreeDrawerWidth((current) => (current === width ? current : width));
       }}
-      testID="execution-sheet-free-drawer"
+      testID={formatDrawer ? "execution-sheet-format-drawer" : "execution-sheet-free-drawer"}
     >
       {/* Règle 2 : un seul cadre blanc pour le Mode et « Autre résultat mesuré », sans filet de séparation. */}
-      <FreeBlock style={styles.freeModeFrame} testID="execution-sheet-frame-execution">
+      <DrawerBlock style={styles.freeModeFrame} testID="execution-sheet-frame-execution">
         <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
           <View style={styles.freeModeRow} testID="execution-sheet-row-mode">
             {freeModeControl}
@@ -4662,7 +4764,7 @@ export function ExecutionParametersSheet({
               <Reanimated.View
                 entering={FREE_SIDES_ENTERING}
                 exiting={FREE_SIDES_EXITING}
-                style={[styles.freeModeGps, { left: FREE_MODE_INSET - 1 + freeModeOptionWidth - FREE_MODE_SEGMENTED_SIZE.optionHeight }]}
+                style={[styles.freeModeGps, { left: DRAWER_CONTROL_INSET - 1 + freeModeOptionWidth - FREE_MODE_SEGMENTED_SIZE.optionHeight }]}
               >
                 <Pressable
                   onPress={() => {
@@ -4689,49 +4791,48 @@ export function ExecutionParametersSheet({
           <DrawerMotionContext.Provider value={reportAdvancedMotion}>
             <DrawerReveal open={resultMeasureShown} appearOpen flowOpening testID="execution-sheet-result-measure-drawer">
               <View style={styles.freeResultRow} testID="execution-sheet-row-result-measure">
-                <FreeTitle>{t.distance.resultMeasure}</FreeTitle>
+                <DrawerTitle>{t.distance.resultMeasure}</DrawerTitle>
                 {resultMeasureControl()}
               </View>
             </DrawerReveal>
           </DrawerMotionContext.Provider>
         ) : null}
-      </FreeBlock>
+      </DrawerBlock>
       {modeDrawer(
         <View style={styles.freeDrawer}>
           {/* Hermann, 23/12/2026 (vidéo) : « Revois l'animation du passage de séries, variables à des séries identiques, les fondus ne sont
               pas synchronisés » — tableau et cadres en fondu enchaîné sur la durée du déplacement des cadres du dessous (`MOTION_ZONE_MS`,
               celle de la transition de place de la feuille). [Remplacement instantané — remplacé.] */}
-          {showVariableTable ? (
+          {formatDrawer ? formatMovementRows : showVariableTable ? (
             <Reanimated.View key="free-series-variable" entering={FREE_SERIES_ENTERING} exiting={FREE_SERIES_EXITING} style={styles.freeDrawer}>
-              <FreeBlock style={styles.freeTableFrame} testID="execution-sheet-free-table">
+              <DrawerBlock style={styles.freeTableFrame} testID="execution-sheet-free-table">
                 {seriesTable({ uniformRow: null, switching: seriesSwitch, bare: true })}
-              </FreeBlock>
+              </DrawerBlock>
               <View style={styles.freeLinks}>
-                <Pressable
+                <DrawerLink
+                  label={t.addSeries}
                   onPress={() => updateInTable(setSeriesCount(keyboard.flush(draft), draft.count + 1))}
                   disabled={draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max }}
-                  hitSlop={8}
+                  dimmed={draft.inheritedSeriesCount}
                   testID="execution-sheet-add-series"
-                >
-                  <Text style={[styles.freeLinkText, draft.inheritedSeriesCount ? { color: colors.disabled } : null]}>{t.addSeries}</Text>
-                </Pressable>
+                />
                 {/* Même commande que l'option « Identiques » du Type de série (`chooseSeriesType`), présentée en lien. */}
                 {/* Hermann, 23/12/2026 : « Ajoute le symbole de regroupement devant le texte "Regrouper les séries" » (Figma `15275:27623`). */}
-                <Pressable onPress={() => chooseSeriesType("UNIFORM")} accessibilityRole="button" hitSlop={8} style={styles.freeLinkWithIcon} testID="execution-sheet-group-series">
-                  <KodjoIcon name="group-series" testID="execution-sheet-group-series-icon" />
-                  <Text style={styles.freeLinkText}>{t.freeDrawer.groupSeries}</Text>
-                </Pressable>
+                <DrawerLink
+                  label={t.freeDrawer.groupSeries}
+                  icon={<KodjoIcon name="group-series" testID="execution-sheet-group-series-icon" />}
+                  onPress={() => chooseSeriesType("UNIFORM")}
+                  testID="execution-sheet-group-series"
+                />
               </View>
               {adjustment?.kind === "removal" ? adjustmentMessage : null}
             </Reanimated.View>
           ) : (
             <Reanimated.View key="free-series-uniform" entering={FREE_SERIES_ENTERING} exiting={FREE_SERIES_EXITING} style={styles.freeDrawer}>
-              <FreeColumns testID="execution-sheet-free-series-row">
+              <DrawerColumns testID="execution-sheet-free-series-row">
                 {/* Arbitrage de Hermann du 23/12/2026 (point 4) : Séries en stepper − / +, pas de 1, minimum 1 ; un appui sur la valeur ouvre
                     toujours le clavier. Bornes et transition du code (`EXECUTION_BOUNDS.seriesCount`, `setSeriesCount`). */}
-                <FreeFrame title={t.series} testID="execution-sheet-free-frame-series">
+                <DrawerFrame title={t.series} testID="execution-sheet-free-frame-series">
                   {freeStepper({
                     value: draft.count,
                     min: EXECUTION_BOUNDS.seriesCount.min,
@@ -4746,8 +4847,8 @@ export function ExecutionParametersSheet({
                     width: freeStepperWidth(freeColumnWidth),
                     testID: "execution-sheet-series-stepper",
                   })}
-                </FreeFrame>
-                <FreeFrame title={t.columns[effective.mode ?? "REPETITIONS"]} testID="execution-sheet-free-frame-target">
+                </DrawerFrame>
+                <DrawerFrame title={t.columns[effective.mode ?? "REPETITIONS"]} testID="execution-sheet-free-frame-target">
                   {effective.mode === null ? null : scalarField("uniformTarget", {
                     inFrame: true,
                     display: uniformTargetText,
@@ -4756,12 +4857,12 @@ export function ExecutionParametersSheet({
                     invalidHint: uniformTargetHint,
                     testID: "execution-sheet-target",
                   })}
-                </FreeFrame>
-              </FreeColumns>
-              <FreeColumns testID="execution-sheet-free-load-row">
+                </DrawerFrame>
+              </DrawerColumns>
+              <DrawerColumns testID="execution-sheet-free-load-row">
                 {/* Hermann, 23/12/2026 : « Déplace le symbole de la charge juste à droite du texte Charge ». [Symbole dans le stepper,
                     devant la valeur — remplacé.] */}
-                <FreeFrame title={t.columns.load} titleIcon={<KodjoIcon name="load-weight" />} testID="execution-sheet-row-load">
+                <DrawerFrame title={t.columns.load} titleIcon={<KodjoIcon name="load-weight" />} testID="execution-sheet-row-load">
                   {freeStepper({
                     value: freeLoadValue,
                     min: -1,
@@ -4780,8 +4881,8 @@ export function ExecutionParametersSheet({
                     width: freeStepperWidth(freeColumnWidth),
                     testID: "execution-sheet-load-stepper",
                   })}
-                </FreeFrame>
-                <FreeFrame title={t.freeDrawer.seriesPause} testID="execution-sheet-row-pause">
+                </DrawerFrame>
+                <DrawerFrame title={t.freeDrawer.seriesPause} testID="execution-sheet-row-pause">
                   {freeStepper({
                     value: effectiveFirst.pauseSeconds,
                     min: EXECUTION_BOUNDS.pauseSeconds.min,
@@ -4798,23 +4899,18 @@ export function ExecutionParametersSheet({
                     width: freeStepperWidth(freeColumnWidth),
                     testID: "execution-sheet-pause-stepper",
                   })}
-                </FreeFrame>
-              </FreeColumns>
+                </DrawerFrame>
+              </DrawerColumns>
               {/* Même commande que l'option « Variables » du Type de série (`chooseSeriesType`), présentée en lien sous Charge. */}
               <View style={styles.freeLinks}>
-                <Pressable
+                {/* Hermann, 23/12/2026 : symbole « personnaliser » (inverse de Regrouper) à la place du « + ». */}
+                <DrawerLink
+                  label={t.freeDrawer.customizeSeries}
+                  icon={<KodjoIcon name="customize-series" {...(variableUnavailable ? { tintColor: colors.disabled } : {})} testID="execution-sheet-customize-series-icon" />}
                   onPress={() => chooseSeriesType("VARIABLE")}
                   disabled={variableUnavailable}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: variableUnavailable }}
-                  hitSlop={8}
-                  style={styles.freeLinkWithIcon}
                   testID="execution-sheet-customize-series"
-                >
-                  {/* Hermann, 23/12/2026 : symbole « personnaliser » (inverse de Regrouper) à la place du « + ». */}
-                  <KodjoIcon name="customize-series" {...(variableUnavailable ? { tintColor: colors.disabled } : {})} testID="execution-sheet-customize-series-icon" />
-                  <Text style={[styles.freeLinkText, variableUnavailable ? { color: colors.disabled } : null]}>{t.freeDrawer.customizeSeries}</Text>
-                </Pressable>
+                />
               </View>
             </Reanimated.View>
           )}
@@ -4825,7 +4921,7 @@ export function ExecutionParametersSheet({
           {/* Hermann, 23/12/2026 (2e vidéo, après rechargement) : les cadres des deux côtés et du bip restaient en retard sur le reste de la
               carte. Même enveloppe que les phases (`SheetMotionView`, transition de place de la feuille, qui suit le tiroir). */}
           <SheetMotionView appear={false} testID="execution-sheet-motion-sides">
-          <FreeBlock testID="execution-sheet-frame-sides">
+          <DrawerBlock testID="execution-sheet-frame-sides">
             <View
               style={styles.freeSidesHead}
               onLayout={(event) => {
@@ -4834,7 +4930,7 @@ export function ExecutionParametersSheet({
               }}
               testID="execution-sheet-row-side"
             >
-              <FreeTitle>{t.freeDrawer.sidesTitle}</FreeTitle>
+              <DrawerTitle>{t.freeDrawer.sidesTitle}</DrawerTitle>
               <InlineSegmentedSizeContext.Provider value={FREE_SIDES_SEGMENTED_SIZE}>
                 <SegmentedControl<SideChoice>
                   variant="inline"
@@ -4869,7 +4965,7 @@ export function ExecutionParametersSheet({
               <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} testID="execution-sheet-row-side-recovery">
                 <View style={styles.freeSidesDivider} />
                 <View style={styles.freeSidesRecoveryLine}>
-                  <FreeTitle>{t.sideRecovery}</FreeTitle>
+                  <DrawerTitle>{t.sideRecovery}</DrawerTitle>
                   {freeStepper({
                     value: draft.sideRecoverySeconds,
                     min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
@@ -4945,7 +5041,7 @@ export function ExecutionParametersSheet({
                 })}
                 {sideOrder === "BY_SIDE" ? (
                   <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT}>
-                    <FreeFrame
+                    <DrawerFrame
                       title={t.sideRecovery}
                       style={[styles.freeSideRecovery, freeSideRecoveryWidth === undefined ? null : { width: freeSideRecoveryWidth }]}
                       testID="execution-sheet-row-side-recovery"
@@ -4967,14 +5063,14 @@ export function ExecutionParametersSheet({
                           width: freeStepperWidth(freeSideRecoveryWidth),
                           testID: "execution-sheet-side-recovery-stepper",
                         })}
-                    </FreeFrame>
+                    </DrawerFrame>
                   </Reanimated.View>
                 ) : null}
               </Reanimated.View>
             )}
             </DrawerReveal>
             </DrawerMotionContext.Provider>
-          </FreeBlock>
+          </DrawerBlock>
           </SheetMotionView>
           {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
               bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
@@ -4982,7 +5078,7 @@ export function ExecutionParametersSheet({
               stepper gauche de cadence avec celui de Pause » — stepper de la largeur de celui de Pause, aligné à droite comme lui.
               [Symbole devant la valeur, stepper de 146 — remplacé.] */}
           <SheetMotionView appear={false} testID="execution-sheet-motion-beep">
-          <FreeLine title={t.freeDrawer.beep} titleIcon={<KodjoIcon name="cadence-speaker" />} testID="execution-sheet-row-beep">
+          <DrawerLine title={t.freeDrawer.beep} titleIcon={<KodjoIcon name="cadence-speaker" />} testID="execution-sheet-row-beep">
             {freeStepper({
               value: draft.cadenceBeepIntervalSeconds,
               min: EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.min,
@@ -5002,13 +5098,13 @@ export function ExecutionParametersSheet({
               width: freeStepperWidth(freeColumnWidth) ?? FREE_BEEP_STEPPER_WIDTH,
               testID: "execution-sheet-beep-stepper",
             })}
-          </FreeLine>
+          </DrawerLine>
           </SheetMotionView>
           {/* Règle 5 : Phases du mouvement, cadre blanc pleine largeur ; sélecteur et tableau existants. */}
           {phasesGroup === null ? null : (
-            <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-phases">
+            <DrawerBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-phases">
               {phasesGroup}
-            </FreeBlock>
+            </DrawerBlock>
           )}
           {/* Message existant du cycle des phases (décision du 09/11/2026), sous les phases. */}
           {phaseBelow && phaseIssues.cycleSeconds !== null ? (
@@ -5293,7 +5389,7 @@ export function ExecutionParametersSheet({
                     Mouvement et phases ») : le mouvement et ses phases dans un même cadre, en tête. « Changer » : aucun parcours de
                     changement du mouvement d'un exercice existant — action non rendue, À CLARIFIER. [Intitulé « Paramètres d'exécution »
                     au-dessus des cadres (D-606, Figma `13242:26255`) — remplacé le 26/11/2026 par D-608 (Figma `13269:26160`).] */}
-                {freeDrawer ? freeDrawerBody : (<>
+                {movementDrawer ? freeDrawerBody : (<>
                 {freeFormat ? (
                   <SheetMotionView
                     appear={false}
@@ -5848,23 +5944,7 @@ export function ExecutionParametersSheet({
                     <>
                       <Separator />
                       <Row indentMark={alignedInline} label={t.seriesPause} longLabel testID="execution-sheet-row-series-pause">
-                        <SegmentedControl<"WITH" | "WITHOUT">
-                          variant="inline"
-                          optionWidth={INLINE_OPTION_WIDTHS.narrow}
-                          options={[
-                            { value: "WITH", label: t.loadWith },
-                            { value: "WITHOUT", label: t.loadWithout },
-                          ]}
-                          value={seriesPauseOn ? "WITH" : "WITHOUT"}
-                          onChange={(choice) => {
-                            if ((choice === "WITH") === seriesPauseOnRef.current) return;
-                            seriesPauseOnRef.current = choice === "WITH";
-                            setSeriesPauseOn(choice === "WITH");
-                            seriesPauseRef.current?.onChange(choice === "WITH");
-                          }}
-                          accessibilityLabel={t.seriesPause}
-                          testID="execution-sheet-series-pause-control"
-                        />
+                        {seriesPauseControl}
                       </Row>
                     </>
                   ) : null}
@@ -7587,7 +7667,7 @@ const styles = StyleSheet.create({
   // DSF Séries variables : ligne « Type de série » (ex-« Séries », story 3.3) + tableau. Q40 (Hermann, 2026-10-17, E-14)
   // remplace le cadre fixe X-3 (contour 1,5 + fond 6665:24616) : état normal sans
   // fond ni contour ; marges négatives compensées, aucun texte ne bouge.
-  freePhasesGroup: { paddingHorizontal: FREE_INSET - 1, borderRadius: fixedRadii[12] },
+  freePhasesGroup: { paddingHorizontal: DRAWER_INSET - 1, borderRadius: fixedRadii[12] },
   variableGroup: {
     marginHorizontal: -GROUP_PADDING,
     paddingHorizontal: GROUP_PADDING,
@@ -7637,20 +7717,20 @@ const styles = StyleSheet.create({
   // zone de toucher d'au moins 44 de haut). PRE-7 B.1 (D-447, B6) : contenu aligné à droite,
   // comme Durée de l'exercice — pastille fermée et stepper ouvert sur le même bord droit.
   // Exercice libre (présentation du 23/12/2026) : tiroir du mouvement — 8 entre tous les cadres (règle 1).
-  freeDrawer: { gap: FREE_DRAWER_GAP },
+  freeDrawer: { gap: DRAWER_GAP },
   // Hermann, 23/12/2026 : « Il n'y a pas de marge entre le contenu de l'exercice et son cadre global, il faut une marge. Il faut une
   // marge avant le contrôle du choix des modes. » Présentation seule (classe D).
-  freeDrawerRoot: { padding: FREE_CARD_MARGIN },
+  freeDrawerRoot: { padding: DRAWER_CARD_MARGIN },
   // Règle 2 : 6 au-dessus du Mode, 6 entre le Mode et la ligne, 6 en dessous (liseré compris).
   // Hauteur de référence des lignes du tiroir (Hermann, 23/12/2026 : « Je trouve que la hauteur du Mode est la référence ») : 40.
-  freeModeFrame: { paddingVertical: FREE_MODE_INSET - 1 },
+  freeModeFrame: { paddingVertical: DRAWER_CONTROL_INSET - 1 },
   freeModeGps: { position: "absolute", top: 0 },
-  freeModeRow: { height: 28, paddingHorizontal: FREE_MODE_INSET - 1, alignItems: "flex-start", justifyContent: "center" },
+  freeModeRow: { height: 28, paddingHorizontal: DRAWER_CONTROL_INSET - 1, alignItems: "flex-start", justifyContent: "center" },
   freeResultRow: {
-    height: 28 + FREE_MODE_INSET,
-    paddingTop: FREE_MODE_INSET,
-    paddingLeft: FREE_INSET - 1,
-    paddingRight: FREE_MODE_INSET - 1,
+    height: 28 + DRAWER_CONTROL_INSET,
+    paddingTop: DRAWER_CONTROL_INSET,
+    paddingLeft: DRAWER_INSET - 1,
+    paddingRight: DRAWER_CONTROL_INSET - 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -7658,10 +7738,8 @@ const styles = StyleSheet.create({
   freeTableFrame: { overflow: "hidden" },
   // Tableau des séries dans le cadre blanc du tiroir libre : un seul cadre (celui du tiroir). [Cadre du tableau dans le cadre — remplacé.]
   freeTableBare: { borderWidth: 0, marginHorizontal: 0, marginVertical: 0, borderRadius: 0, backgroundColor: "transparent" },
-  freeRowsFrame: { paddingHorizontal: FREE_INSET - 1 - spacing[12] < 0 ? 0 : FREE_INSET - 1 - spacing[12] },
-  freeLinks: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: FREE_INSET },
-  freeLinkWithIcon: { flexDirection: "row", alignItems: "center", gap: 6 },
-  freeLinkText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10.5, color: colors.primary },
+  freeRowsFrame: { paddingHorizontal: DRAWER_INSET - 1 - spacing[12] < 0 ? 0 : DRAWER_INSET - 1 - spacing[12] },
+  freeLinks: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: DRAWER_INSET },
   // Règle 4 : titre et contrôle sur la première ligne, contrôle à 5 du haut et du bas de la ligne.
   // Hermann, 23/12/2026 : « Harmonise la hauteur des cadres blancs du Mode d'exécution, de l'exécution des deux côtés, du bip de
   // cadence » ; « la hauteur du Mode est la référence » — en-tête à 40, liseré compris. [4 au-dessus et au-dessous de la bascule
@@ -7670,29 +7748,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    height: FREE_LINE_HEIGHT - 2,
-    paddingLeft: FREE_INSET - 1,
+    height: DRAWER_LINE_HEIGHT - 2,
+    paddingLeft: DRAWER_INSET - 1,
     // Hermann, 23/12/2026 : « Tous les cadres ne sont pas alignés à gauche ni à droite » — réponse : « oui [à 6 du bord, comme le
     // Mode], et ce doit être symétrique à gauche ». [Marges de 10 (liseré compris) — remplacées.]
-    paddingRight: FREE_MODE_INSET - 1,
+    paddingRight: DRAWER_CONTROL_INSET - 1,
   },
-  freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: FREE_MODE_INSET - 1, paddingRight: FREE_MODE_INSET - 1, paddingBottom: 7 },
-  freeInnerRight: { marginRight: FREE_MODE_INSET - FREE_INSET },
+  freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: DRAWER_CONTROL_INSET - 1, paddingRight: DRAWER_CONTROL_INSET - 1, paddingBottom: 7 },
+  freeInnerRight: { marginRight: DRAWER_CONTROL_INSET - DRAWER_INSET },
   // Partie A.4 : option sélectionnée de 76 de haut (pictogramme et libellé), option non sélectionnée 44 × 44 (pictogramme seul).
   freeSideOrderSlotWide: { flex: 1 },
   // Une série : ligne de la pause sous l'en-tête, séparée par un trait ; stepper à 14 du bord droit, comme les autres.
-  freeSidesDivider: { height: 1, backgroundColor: FREE_DRAWER_BORDER, marginHorizontal: FREE_INSET - 1 },
+  freeSidesDivider: { height: 1, backgroundColor: DRAWER_BORDER, marginHorizontal: DRAWER_INSET - 1 },
   freeSidesRecoveryLine: {
-    height: FREE_LINE_HEIGHT - 2,
+    height: DRAWER_LINE_HEIGHT - 2,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingLeft: FREE_INSET - 1,
-    paddingRight: FREE_INSET - 1,
+    paddingLeft: DRAWER_INSET - 1,
+    paddingRight: DRAWER_INSET - 1,
   },
-  freeSideOrderSelected: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
+  freeSideOrderSelected: { height: DRAWER_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
   // Option non choisie : hauteur de Charge (76), largeur de son emplacement. [44 × 44 — remplacé.]
-  freeSideOrderIdle: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
+  freeSideOrderIdle: { height: DRAWER_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
   freeSideDots: { flexDirection: "row", alignItems: "center", gap: 4 },
   // Pause entre les côtés : cercle gris au milieu de l'illustration Par côté (taille des cercles voisins).
   freeSidePauseDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.disabled },
