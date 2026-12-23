@@ -71,6 +71,11 @@ export type SegmentedControlOption<T extends string> = {
    * de sélection glisse et prend la largeur de l'option choisie.
    */
   readonly width?: number;
+  /**
+   * Variante `inline` seulement, ajout additif (Hermann, 23/12/2026, exercice libre : « Sépare en deux boutons Distance et le symbole
+   * GPS ») : espace laissé libre après l'option, où l'appelant pose un bouton voisin. Absent : aucun espace.
+   */
+  readonly trailingSpace?: number;
   /** Variante `inline` seulement (RC-6) : police réduite pour cette seule option (notation de l'Enchainement). */
   readonly compact?: boolean;
   /**
@@ -292,13 +297,17 @@ export function SegmentedControl<T extends string>({
   // Hermann, 03/12/2026 : options calées sur le bord droit — la largeur suit la marge effective (0 en place) [INLINE_PADDING seul].
   const inlineFramePadding = inlineSize?.padding ?? INLINE_PADDING;
   const inlineWidths = options.map((option) => option.width ?? optionWidth);
+  const inlineTrailing = options.map((option) => (inline ? (option.trailingSpace ?? 0) : 0));
   const inlineOffsets = inlineWidths.map((_, index) =>
-    inlineWidths.slice(0, index).reduce((sum, width) => sum + width + inlineGap, 0),
+    inlineWidths.slice(0, index).reduce((sum, width, previous) => sum + width + inlineGap + (inlineTrailing[previous] ?? 0), 0),
   );
-  const inlineUniform = inlineWidths.every((width) => width === optionWidth);
+  const inlineUniform = inlineWidths.every((width) => width === optionWidth) && inlineTrailing.every((space) => space === 0);
   const inlineWidth =
     options.length > 0
-      ? inlineWidths.reduce((sum, width) => sum + width, 0) + inlineGap * (options.length - 1) + inlineFramePadding * 2
+      ? inlineWidths.reduce((sum, width) => sum + width, 0) +
+        inlineTrailing.reduce((sum, space) => sum + space, 0) +
+        inlineGap * (options.length - 1) +
+        inlineFramePadding * 2
       : inlineFramePadding * 2;
   const containerWidth = inline ? inlineWidth : containerSize.width;
   const foundIndex = value === null ? -1 : options.findIndex((option) => option.value === value);
@@ -510,7 +519,10 @@ export function SegmentedControl<T extends string>({
           ) : null;
           const chevronInteractive = Boolean(option.chevron && onChevronPress && !readOnly && !option.disabled);
           return (
-            <View key={option.value} style={[styles.inlineOption, { width: option.width ?? optionWidth, height: inlineOptionHeight }]}>
+            <View
+              key={option.value}
+              style={[styles.inlineOption, { width: option.width ?? optionWidth, height: inlineOptionHeight }, option.trailingSpace ? { marginRight: option.trailingSpace } : null]}
+            >
               {flag !== null && !option.ownSurface ? (
                 <FadeView
                   pointerEvents="none"
