@@ -2902,7 +2902,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         onChange={updateValues}
         onOpenParameters={openParametersOf}
         // D-645 (03/12/2026 ; Figma `13685:1333`, `13685:1528`) : déplié en place, le mouvement se déploie sous sa ligne.
-        {...(inline !== undefined ? { expanded: inlineExpanded } : {})}
+        {...(inline !== undefined ? { expanded: inlineExpanded, expandedInCard: true } : {})}
         onOpenSheet={openSheet}
         onRemove={(index) => setMovements((current) => current.filter((_, at) => at !== index))}
         onMove={(index, direction) =>
@@ -2950,6 +2950,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       onOpenParameters: openParametersOf,
       // D-645 (03/12/2026 ; Figma `13650:24348`, `13608:24324`, `13705:24401`) : déplié en place, le mouvement se déploie sous sa ligne.
       ...(inline !== undefined ? { expanded: inlineExpanded } : {}),
+      // Formats — Lot 1 (Hermann, 23/12/2026) : AMRAP — réglages dans la carte du mouvement, comme le For time.
+      ...(inline !== undefined && model === "AMRAP" ? { expandedInCard: true } : {}),
       // Recette du 16/11/2026 (Autres constats c, Hermann : « Death by - Il faut le même principe d'affichage du texte "Paramètres à compléter" de la modale des paramètres d'exécution. ») : Départ ou
       // Incrément encore vide (mêmes valeurs que les cases du tableau).
       ...(model === "DEATH_BY"
