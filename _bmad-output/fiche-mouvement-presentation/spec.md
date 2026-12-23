@@ -19,6 +19,11 @@ Puis, le même jour, sur les niveaux :
 
 > pour les niveau, on a des numéros 1, 2, 3... et pas de libellé
 
+Puis, le même jour, sur les phases :
+
+> pour ce qui est des phases du mouvements, cela fait beaucoup de place alors que la plupart des fois il n'y aura pas de phase, peut-on optimiser l'espace par défaut ?
+> juste la zone de création quand il n'y a rien
+
 ## Lecture pour le développement
 
 - **Conserver** : mécanismes de la liste des étapes et du tableau des phases, tels quels, intégrés dans les nouvelles cartes.
@@ -26,11 +31,13 @@ Puis, le même jour, sur les niveaux :
 - Repères sur une seule ligne, une étiquette par zone corporelle (texte seul, sans silhouette), défilement horizontal si la place manque.
 - Consigne de sécurité : symbole et texte ; aucun cadre sans consigne.
 - Niveau : règle existante du rang dans la famille (« Niveau 2 »), jamais de libellé de difficulté.
+- Phases à la création, tant qu'il n'y en a aucune : une seule ligne « Phases du mouvement · + Ajouter ». Consultation : présentation des phases inchangée.
 
 Interprétations, non décidées par Hermann :
 - hauteur de photo de 329, celle du gabarit actuel, qui montre les illustrations KODJO en entier ;
 - barre « Mouvement » rétablie une fois la photo défilée (première maquette) ;
 - libellé « Consignes de sécurité » conservé pour VoiceOver ;
+- à la création, toucher « + Ajouter » ouvre sur place le tableau des phases existant ;
 - pas de ligne Niveau à la création d'un mouvement indépendant (il n'a pas encore de rang) ;
 - pas de pastille ni de ligne Niveau en consultation pour un mouvement sans famille.
 

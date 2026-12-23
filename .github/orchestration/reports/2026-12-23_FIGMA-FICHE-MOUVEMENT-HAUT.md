@@ -14,6 +14,11 @@ Correction des niveaux, même jour (Hermann : « pour les niveau, on a des numé
 - consultation (trois écrans) : « Niveau 2 » avec l'icône de niveau KODJO, et « 2 » dans Classification ;
 - création et modales (`15763:29252`, `15763:29427`, `15763:29504`, `15763:29673`) : sélecteur Déb. / Inter. / Avancé / Tous retiré, car le rang est calculé dans la famille et non saisi. Classe A : règle existante (`levelMenu`, « Niveau {rank} »).
 
+Phases à la création, même jour (Hermann : « juste la zone de création quand il n'y a rien ») :
+- `15763:29427`, `15763:29504`, `15763:29673` : carte des phases remplacée par une ligne « + Ajouter » sous la description ; cadre du média réduit de 180 à 172 ; tout le formulaire tient sans défiler ;
+- `15763:29252` (vue haute de création, proposition) supprimé : devenu identique à `15763:29427` ; cadres suivants décalés d'un cran à gauche ;
+- consultation : carte des phases inchangée. Elle avait été retirée par erreur de `15767:29149` pendant ce travail, puis remise.
+
 ## Constats et écarts à l'image
 
 - Photo moins haute que sur l'image (329 au lieu d'environ 380) : les illustrations KODJO (1206 × 987) ont exactement ce format ; plus haut, les pieds et les mains seraient coupés.

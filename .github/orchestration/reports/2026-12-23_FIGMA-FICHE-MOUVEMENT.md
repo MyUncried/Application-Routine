@@ -13,7 +13,7 @@
 | --- | --- |
 | Consultation, vue haute | `15763:28943` |
 | Consultation, vue basse | `15763:29145` |
-| Création, état vide, vue haute (**proposition**, absente des maquettes) | `15763:29252` |
+| Création, état vide, vue haute (**proposition**, absente des maquettes) | `15763:29252` [supprimé le 23/12/2026, identique à `15763:29427`] |
 | Création, état vide, vue basse | `15763:29427` |
 | Modale à choix unique, Catégorie | `15763:29504` |
 | Modale à choix multiple, Zones corporelles | `15763:29673` |
