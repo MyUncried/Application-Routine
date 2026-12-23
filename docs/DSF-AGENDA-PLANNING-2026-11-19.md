@@ -218,7 +218,7 @@ Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« 
 | Hors programme, faite en avance | « Prévue le jeu. 24 déc. à 8h00 » ; Agenda : « Faite le mer. 23 déc. à 10h42 » |
 | Hors programme, faite comme prévu | Rien |
 | Hors planification | « Hors planification », gris doux |
-| Créneau expiré | « Créneau non réalisé » |
+| Créneau expiré | Rien, ou programme et phase : l’icône suffit (Hermann, 23/12/2026 : « Sur les cartes expirées, l'information "Créneau non réalisé" est redondante avec le symbole et sans intérêt, il me semble. »). [« Créneau non réalisé » — retiré.] |
 
 Agenda, séance déjà faite en avance : heure prévue, photo et textes atténués, icône d’état inchangée.
 
