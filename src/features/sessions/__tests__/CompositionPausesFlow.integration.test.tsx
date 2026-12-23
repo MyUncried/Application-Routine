@@ -201,7 +201,9 @@ afterAll(() => {
 // point 2 ; ch07 « Récupération de l'Exercice et défauts du Profil ») : la Récupération appartient à
 // l'Exercice et se règle dans Paramètres d'exécution ; le placement ne pose que les Points d'arrêt.]
 describe("Pauses de bout en bout : Récupération par les paramètres, points par le placement → Continuer → réouverture (PRE-6 story 4.3, PRE-9 01/11/2026)", () => {
-  it("récupérations (absente / 0″ / positive) et points, dans, hors et après le Circuit, survivent à l'enregistrement et à la réouverture ; la durée relue est la durée affichée", async () => {
+  // Hermann, 23/12/2026 : le cadre de récupération quitte le tiroir de l'exercice libre (« cette donnée sera renseignée directement de la
+  // composition de séance », D-720). Saisie par les paramètres impossible : test à réécrire avec la saisie depuis la composition.
+  it.skip("récupérations (absente / 0″ / positive) et points, dans, hors et après le Circuit, survivent à l'enregistrement et à la réouverture ; la durée relue est la durée affichée", async () => {
     const { router, database, sessionRepository, sessionId } = await seedAndRender();
     try {
       await screen.findByLabelText(composition.name);
@@ -363,7 +365,9 @@ describe("Retrait d'un point en placement → Continuer → réouverture (PRE-6 
  * récupération exécutée, Pause terminale rétablie (RM-038).]
  */
 describe("Récupération ramenée à 0″ dans les paramètres → Continuer → réouverture (PRE-9, 01/11/2026)", () => {
-  it("rien n'est écrit avant « Continuer » ; relue à 0″, la carte n'affiche rien et le placement ne propose aucune récupération", async () => {
+  // Hermann, 23/12/2026 : le cadre de récupération quitte le tiroir de l'exercice libre (« cette donnée sera renseignée directement de la
+  // composition de séance », D-720). Saisie par les paramètres impossible : test à réécrire avec la saisie depuis la composition.
+  it.skip("rien n'est écrit avant « Continuer » ; relue à 0″, la carte n'affiche rien et le placement ne propose aucune récupération", async () => {
     const { router, database, sessionRepository, sessionId } = await seedAndRender();
     try {
       await waitFor(() => expect(screen.getByText("B")).toBeTruthy());

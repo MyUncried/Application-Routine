@@ -17,8 +17,12 @@ export const FREE_DRAWER_BORDER = "#D6DBEB";
 const RADIUS = 10;
 /** Cadres Séries, Durée, Charge, Pause (règle 3). */
 export const FREE_FRAME_HEIGHT = 76;
-/** Lignes Bip de cadence, Phases du mouvement (règle 5). */
-export const FREE_LINE_HEIGHT = 38;
+/**
+ * Ligne Bip de cadence (règle 5), à la hauteur de la ligne du Mode (Hermann, 23/12/2026 : « Harmonise la hauteur des cadres blancs du
+ * Mode d'exécution, de l'exécution des deux côtés, du bip de cadence » ; « Je trouve que la hauteur du Mode est la référence »).
+ * [38 — remplacé.]
+ */
+export const FREE_LINE_HEIGHT = 40;
 /** Marges intérieures gauche, droite et basse du contrôle d'un cadre de 76 ; titre à 14 du bord gauche. */
 export const FREE_INSET = 14;
 /** Hauteur du contrôle d'un cadre de 76 (boutons de 28 du stepper dessiné). */

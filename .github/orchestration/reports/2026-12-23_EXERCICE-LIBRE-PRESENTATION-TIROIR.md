@@ -204,3 +204,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Synchronisation code / documentation : classe D (présentation), aucun document modifié.
 - Fichiers : `src/features/activities/FreeExerciseDrawer.tsx`, `src/features/activities/ExecutionParametersSheet.tsx`, ce rapport.
 - Tests : tsc sans erreur ; suites de l'exercice libre (3 suites, 36 tests) vertes.
+
+## Correction de présentation : hauteurs et récupération (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Harmonise à l'hauteur des cadres blancs du Mode d'exécution, de l'exécution des deux côtés, du bip de cadence. Retire le cadre de la récupération entre deux exercices, cette donnée sera renseignée directement de la composition de séance » ; puis « Je trouve que la hauteur du Mode est la référence ». Cahier de recette non modifié (consigne de Hermann).
+- PRESERVE : ligne du Mode (40), autres cadres, valeur de récupération enregistrée et son effet. CHANGE : en-tête « Exécution des deux côtés ? » 30 → 40 ; ligne Bip de cadence 38 → 40 (`FREE_LINE_HEIGHT`) ; cadre « Récupération » retiré du tiroir de l'exercice libre. FORBIDDEN : formats, données.
+- Synchronisation : hauteurs classe B (spec §4, nouvelle puce « hauteurs et récupération », 38 annoté remplacé) ; récupération classe A (§5, D-720) ; marges classe D.
+- Tests : tsc sans erreur ; 5 suites ciblées vertes (59 tests). `auditFigma0712` vérifie l'absence du cadre. Deux tests de `CompositionPausesFlow` saisissaient la récupération par le tiroir : passés en `it.skip`, à réécrire quand la saisie se fera depuis la composition. Les 6 suites de composition en échec (rail, dépose, r7…) échouaient déjà avant.

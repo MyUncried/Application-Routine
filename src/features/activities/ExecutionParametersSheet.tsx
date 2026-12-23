@@ -205,7 +205,7 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
-import { FREE_CARD_MARGIN, FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
+import { FREE_CARD_MARGIN, FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_LINE_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
@@ -4792,11 +4792,9 @@ export function ExecutionParametersSheet({
             </FadeText>
           ) : null}
           {/* Récupération après l'exercice : ligne existante, conservée (règle 7 : rien d'existant n'est retiré). */}
-          {recoveryRow === null ? null : (
-            <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-recovery">
-              {recoveryRow}
-            </FreeBlock>
-          )}
+          {/* Hermann, 23/12/2026 : « Retire le cadre de la récupération entre deux exercices, cette donnée sera renseignée directement
+              de la composition de séance » (D-720 : la récupération quitte les paramètres ; valeur enregistrée conservée).
+              [Cadre « Récupération » en bas du tiroir — remplacé.] */}
         </View>,
         "execution-sheet-mode-drawer-free",
       )}
@@ -7417,6 +7415,7 @@ const styles = StyleSheet.create({
   // marge avant le contrôle du choix des modes. » Présentation seule (classe D).
   freeDrawerRoot: { padding: FREE_CARD_MARGIN },
   // Règle 2 : 6 au-dessus du Mode, 6 entre le Mode et la ligne, 6 en dessous (liseré compris).
+  // Hauteur de référence des lignes du tiroir (Hermann, 23/12/2026 : « Je trouve que la hauteur du Mode est la référence ») : 40.
   freeModeFrame: { paddingVertical: FREE_MODE_INSET - 1 },
   freeModeRow: { height: 28, paddingHorizontal: FREE_MODE_INSET - 1, alignItems: "flex-start", justifyContent: "center" },
   freeResultRow: {
@@ -7433,11 +7432,14 @@ const styles = StyleSheet.create({
   freeLinks: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: FREE_INSET },
   freeLinkText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10.5, color: colors.primary },
   // Règle 4 : titre et contrôle sur la première ligne, contrôle à 5 du haut et du bas de la ligne.
+  // Hermann, 23/12/2026 : « Harmonise la hauteur des cadres blancs du Mode d'exécution, de l'exécution des deux côtés, du bip de
+  // cadence » ; « la hauteur du Mode est la référence » — en-tête à 40, liseré compris. [4 au-dessus et au-dessous de la bascule
+  // (30) — remplacé.]
   freeSidesHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 4,
+    height: FREE_LINE_HEIGHT - 2,
     paddingLeft: FREE_INSET - 1,
     paddingRight: 9,
   },
