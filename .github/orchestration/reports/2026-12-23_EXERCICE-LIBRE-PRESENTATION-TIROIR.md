@@ -302,3 +302,9 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - CHANGE : marges intérieures à `FREE_MODE_INSET` (en-tête et bande des deux côtés, largeurs calculées de la bande et de la pause entre les côtés, bouton « N phases ») ; tableau des séries sans cadre propre dans le tiroir libre (`bare`) ; icône `group-series` (SVG Figma `15275:27623`) ; `WorkPhasesTable` : nouvelle prop `removable` (faux dans le tiroir libre : ni croix ni colonne, Libellé `flexGrow: 2`). Spec §4 points 17 à 20.
 - FORBIDDEN respecté : croix des phases inchangées hors du tiroir de l'exercice libre ; steppers et titres non déplacés.
 - Tests : tsc sans erreur ; deux tests ajoutés (icône, aucune croix) ; 10 suites (138 tests) puis la suite de présentation (12) vertes. Rendu à vérifier sur iPhone.
+
+## Symbole « Personnaliser chaque série » (23/12/2026)
+
+- Demande de Hermann (textuelle) : « Peux-tu faire un petit symbole pour personnaliser les séries, qui soit l'inverse de celui du regroupement des séries ? Une flèche qui part dans trois directions différentes. Imposer à la place du plus de personnaliser chaque série. »
+- CHANGE : SVG dessiné `icon-personnaliser-series.svg` (14 × 12, trait 1,3, même bleu que Regrouper), icône `customize-series`, grisée quand le lien est indisponible ; « + » retiré du libellé (fr, en). Spec §4 point 21 (classe B).
+- Tests : tsc sans erreur ; 15 suites (147 tests) vertes.

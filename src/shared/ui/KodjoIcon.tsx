@@ -93,6 +93,8 @@ const sources = {
   "cadence-speaker": require("../../../assets/icons/icon-cadence-haut-parleur.svg"),
   // Hermann, 23/12/2026 : « Ajoute le symbole de regroupement devant le texte "Regrouper les séries" » (Figma `15275:27623`).
   "group-series": require("../../../assets/icons/icon-regrouper-series.svg"),
+  // Hermann, 23/12/2026 : « Peux-tu faire un petit symbole pour personnaliser les séries, qui soit l'inverse de celui du regroupement des séries ? Une flèche qui part dans trois directions différentes. Imposer à la place du plus de personnaliser chaque série. »
+  "customize-series": require("../../../assets/icons/icon-personnaliser-series.svg"),
   "sides-dot-filled": require("../../../assets/icons/icon-cotes-point-plein.svg"),
   "sides-dot-outline": require("../../../assets/icons/icon-cotes-point-contour.svg"),
   "sides-dot-small-filled": require("../../../assets/icons/icon-cotes-point-petit-plein.svg"),
@@ -336,6 +338,7 @@ const sizes = {
   "load-weight": [12, 12],
   "cadence-speaker": [17, 17],
   "group-series": [14, 12],
+  "customize-series": [14, 12],
   "sides-dot-filled": [10, 10],
   "sides-dot-outline": [10, 10],
   "sides-dot-small-filled": [6, 6],

@@ -4747,8 +4747,11 @@ export function ExecutionParametersSheet({
                   accessibilityRole="button"
                   accessibilityState={{ disabled: variableUnavailable }}
                   hitSlop={8}
+                  style={styles.freeLinkWithIcon}
                   testID="execution-sheet-customize-series"
                 >
+                  {/* Hermann, 23/12/2026 : symbole « personnaliser » (inverse de Regrouper) à la place du « + ». */}
+                  <KodjoIcon name="customize-series" {...(variableUnavailable ? { tintColor: colors.disabled } : {})} testID="execution-sheet-customize-series-icon" />
                   <Text style={[styles.freeLinkText, variableUnavailable ? { color: colors.disabled } : null]}>{t.freeDrawer.customizeSeries}</Text>
                 </Pressable>
               </View>

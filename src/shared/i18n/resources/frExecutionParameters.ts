@@ -254,7 +254,8 @@ export const executionParameters = {
       sidesYes: "Oui",
       sideOrders: { BY_SIDE: "Par côté", BY_SERIES: "Alterné" },
       sidesTitle: "Exécution des deux côtés ?",
-      customizeSeries: "+ Personnaliser chaque série",
+      // Hermann, 23/12/2026 : « Peux-tu faire un petit symbole pour personnaliser les séries, qui soit l'inverse de celui du regroupement des séries ? Une flèche qui part dans trois directions différentes. Imposer à la place du plus de personnaliser chaque série. » [« + » en tête du texte — remplacé.]
+      customizeSeries: "Personnaliser chaque série",
       groupSeries: "Regrouper les séries",
       // Hermann, 23/12/2026 : « Écrire "Pause entre les séries" à la place de Pause » (cadre du tiroir de l'exercice libre).
       seriesPause: "Pause entre les séries",
