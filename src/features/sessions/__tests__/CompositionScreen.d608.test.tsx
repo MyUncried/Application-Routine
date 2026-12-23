@@ -204,7 +204,9 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
     expect(screen.queryByTestId("execution-sheet-frame-movement")).toBeNull();
     // Audit Figma du 07/12/2026 (13531:24738, D-627) : « De chaque côté » est dans « Paramètres avancés », replié par défaut.
     // [Avant : `execution-sheet-row-side` visible dès le dépliage — remplacé.]
-    for (const id of ["execution-sheet-row-mode", "execution-sheet-row-load", "execution-sheet-row-advanced"]) {
+    // [« Paramètres avancés » (`execution-sheet-row-advanced`) — remplacé le 23/12/2026 (Figma 15249:27521) par la carte « Exécution
+    // des deux côtés ? », toujours affichée.]
+    for (const id of ["execution-sheet-row-mode", "execution-sheet-row-load", "execution-sheet-frame-sides"]) {
       expect(screen.getByTestId(id, { includeHiddenElements: true })).toBeTruthy();
     }
   });

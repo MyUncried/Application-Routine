@@ -1968,6 +1968,78 @@
       "usage": [
         "Exercice libre — mesure GPS désactivée, distance saisie (D-658)"
       ]
+    },
+    {
+      "key": "freeDrawer.load",
+      "file": "icon-charge",
+      "figmaNodeId": "15442:28335",
+      "figmaName": "Charge — icône",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 12,
+      "height": 12,
+      "usage": [
+        "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.cadence",
+      "file": "icon-cadence-haut-parleur",
+      "figmaNodeId": "15442:28344",
+      "figmaName": "Cadence — icône haut-parleur",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 17,
+      "height": 17,
+      "usage": [
+        "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.sideDot",
+      "file": "icon-cotes-point-plein",
+      "figmaNodeId": "15613:28533",
+      "figmaName": "Bilatéralité — point Par côté 1",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 10,
+      "height": 10,
+      "usage": [
+        "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.sideDotOutline",
+      "file": "icon-cotes-point-contour",
+      "figmaNodeId": "15613:28535",
+      "figmaName": "Bilatéralité — point Par côté 3",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 10,
+      "height": 10,
+      "usage": [
+        "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.sideDotSmall",
+      "file": "icon-cotes-point-petit-plein",
+      "figmaNodeId": "15613:28538",
+      "figmaName": "Bilatéralité — point Alterné 1",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 6,
+      "height": 6,
+      "usage": [
+        "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.sideDotSmallOutline",
+      "file": "icon-cotes-point-petit-contour",
+      "figmaNodeId": "15613:28539",
+      "figmaName": "Bilatéralité — point Alterné 2",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 6,
+      "height": 6,
+      "usage": [
+        "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
+      ]
     }
   ],
   "branding": {

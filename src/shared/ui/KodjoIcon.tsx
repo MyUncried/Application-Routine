@@ -86,6 +86,15 @@ const sources = {
   // glyphes (`SVG_STRING`, `svgOutlineText`), jamais redessinés.
   "stepper-minus": require("../../../assets/icons/stepper-minus.svg"),
   "stepper-plus": require("../../../assets/icons/stepper-plus.svg"),
+  // Exercice libre (présentation du 23/12/2026, Figma `15249:27521`) : icônes du stepper de la Charge (`15442:28335`) et du Bip de
+  // cadence (`15442:28344`), pictogrammes des options Par côté (`15613:28533`, `15613:28535`) et Alterné (`15613:28538`,
+  // `15613:28539`) — exports SVG de l'outil MCP Figma, attributs racine preserveAspectRatio/overflow/style et identifiants retirés.
+  "load-weight": require("../../../assets/icons/icon-charge.svg"),
+  "cadence-speaker": require("../../../assets/icons/icon-cadence-haut-parleur.svg"),
+  "sides-dot-filled": require("../../../assets/icons/icon-cotes-point-plein.svg"),
+  "sides-dot-outline": require("../../../assets/icons/icon-cotes-point-contour.svg"),
+  "sides-dot-small-filled": require("../../../assets/icons/icon-cotes-point-petit-plein.svg"),
+  "sides-dot-small-outline": require("../../../assets/icons/icon-cotes-point-petit-contour.svg"),
   // PRE-6 story 2.1 (D-303, Figma `8328:41087` « Sablier — Récupération ») : couche
   // vectorielle servie par l’outil MCP Figma en lecture seule (`download_assets`, svgAssets),
   // attributs racine preserveAspectRatio/overflow/style retirés, identifiant de groupe réparé.
@@ -319,6 +328,13 @@ const sizes = {
   // le cercle `28 × 28` du stepper).
   "stepper-minus": [8, 2],
   "stepper-plus": [8, 8],
+  // Exercice libre (23/12/2026) : cadres des `viewBox` exacts.
+  "load-weight": [12, 12],
+  "cadence-speaker": [17, 17],
+  "sides-dot-filled": [10, 10],
+  "sides-dot-outline": [10, 10],
+  "sides-dot-small-filled": [6, 6],
+  "sides-dot-small-outline": [6, 6],
   // Cadre 13 × 13 du `viewBox` exact (ligne structurelle de récupération).
   "recovery-hourglass": [13, 13],
   // Cadres 16 × 16 des `viewBox` exacts.

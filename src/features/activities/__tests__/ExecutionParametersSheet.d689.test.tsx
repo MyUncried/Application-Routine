@@ -54,22 +54,25 @@ describe("D-689 — carte dépliée sans Mode : la ligne Mode seule, le reste en
     expect(present("execution-sheet-row-mode")).toBe(true);
     expect(selected("REPETITIONS")).toBe(false);
     expect(selected("DURATION")).toBe(false);
-    expect(present("execution-sheet-frame-series")).toBe(false);
-    expect(present("execution-sheet-row-advanced")).toBe(false);
+    // Présentation du tiroir de l'exercice libre (23/12/2026) : cadres Séries | Durée et carte des deux côtés. [Cadre Séries et ligne
+    // « Paramètres avancés » — remplacés.]
+    expect(present("execution-sheet-free-series-row")).toBe(false);
+    expect(present("execution-sheet-frame-sides")).toBe(false);
     await act(async () => {
       fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS", hidden));
     });
     expect(selected("REPETITIONS")).toBe(true);
-    expect(present("execution-sheet-mode-drawer")).toBe(true);
-    expect(present("execution-sheet-frame-series")).toBe(true);
-    expect(present("execution-sheet-row-advanced")).toBe(true);
+    expect(present("execution-sheet-mode-drawer-free")).toBe(true);
+    expect(present("execution-sheet-free-series-row")).toBe(true);
+    expect(present("execution-sheet-frame-sides")).toBe(true);
   });
 
   it("avec un Mode : rendu inchangé, sans tiroir de Mode", () => {
     renderSheet("REPETITIONS");
     expect(present("execution-sheet-mode-drawer")).toBe(false);
     expect(present("execution-sheet-mode-drawer-execution")).toBe(false);
-    expect(present("execution-sheet-frame-series")).toBe(true);
+    expect(present("execution-sheet-mode-drawer-free")).toBe(false);
+    expect(present("execution-sheet-free-series-row")).toBe(true);
   });
 
   it("modale (hors carte dépliée) sans Mode : toutes les lignes, comme avant", () => {

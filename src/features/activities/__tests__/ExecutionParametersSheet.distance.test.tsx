@@ -71,11 +71,12 @@ describe("option Distance du Mode (D-656, D-658)", () => {
   it("à l'échec : tableaux des séries identiques et variables visibles, valeur « à l’échec » (recette du 08/12/2026)", () => {
     const failure = { kind: "FAILURE" as const };
     renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: failure, pauseSeconds: 45, loadKg: 0, workPhases: [] } }), "METRIC", true, true);
-    expect(query("execution-sheet-uniform-table")).not.toBeNull();
+    // Présentation du 23/12/2026 : cadres Séries | Distance (Durée, Répétitions). [Tableau d'une ligne — remplacé.]
+    expect(query("execution-sheet-free-series-row")).not.toBeNull();
     expect(screen.getAllByText("à l’échec", hidden).length).toBeGreaterThan(0);
     screen.unmount();
     renderSheet(params({ series: { kind: "VARIABLE", rows: [{ target: failure, pauseSeconds: 0, loadKg: 0 }, { target: failure, pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }), "METRIC", true, true);
-    expect(query("execution-sheet-variable-group")).not.toBeNull();
+    expect(query("execution-sheet-free-table")).not.toBeNull();
     expect(query("execution-sheet-table-row-1-target")).not.toBeNull();
   });
 
@@ -102,12 +103,12 @@ describe("option Distance du Mode (D-656, D-658)", () => {
 });
 
 describe("exercice libre déplié en place (Composition)", () => {
-  it("séries identiques en Distance : le tableau « Séries | Distance | Charge | Pause » reste affiché, avec « 400 m » (recette du 07/12/2026)", () => {
+  it("séries identiques en Distance : cadres Séries | Distance, avec « 400 m » (présentation du 23/12/2026)", () => {
     renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "UNIFORM", count: 3, target: numberTarget(400 * M), pauseSeconds: 45, loadKg: 0, workPhases: [] } }), "METRIC", true, true);
-    expect(query("execution-sheet-uniform-table")).not.toBeNull();
-    // Recette du 07/12/2026 : titre « Nb séries », colonnes et croix placées comme dans le tableau des séries variables.
-    expect(String(get("execution-sheet-uniform-header-count").props.children)).toBe("Nb séries");
-    expect(query("execution-sheet-uniform-remove")).not.toBeNull();
+    // [Recette du 07/12/2026 : tableau « Séries | Distance | Charge | Pause », titre « Nb séries », croix inactive — remplacé le
+    // 23/12/2026 par les cadres Séries | Distance et Charge | Pause.]
+    expect(query("execution-sheet-free-series-row")).not.toBeNull();
+    expect(query("execution-sheet-free-load-row")).not.toBeNull();
     expect(screen.getAllByText("Distance", hidden).length).toBeGreaterThan(0);
     expect(String(get("execution-sheet-target-value").props.children)).toBe("400 m");
   });

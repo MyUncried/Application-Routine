@@ -26,3 +26,37 @@
 - 22/12/2026 : carte compacte, trait horizontal reliant les mini photos : Figma, spec §2, prompt.
 - 22/12/2026 : transition compacte/dépliée en un seul mouvement continu (remplace les deux tiroirs) : spec §2 et prompt.
 - 22/12/2026 : ordre des zones de la carte (tiroir global au-dessus de la seconde partie compacte) : spec §2.
+- 22/12/2026 : Death by, carte Mouvements exécutés avec « À la suite » : bande des autres modes, carte choisie, récupération sur la même ligne (Figma + spec §3).
+- 22/12/2026 : carte Mouvements exécutés en bande étendue à Tabata, For time (À la suite), Renforcement, Progression, À l'échec ; cadres Intervalle (Death by) et Durée (AMRAP) pleine largeur sur une ligne : Figma + spec §3.
+- 22/12/2026 : Exercice libre, ligne « Pause entre les côtés » ajoutée aux deux tiroirs (omission corrigée) : Figma + spec §4.
+- 22/12/2026 : Tabata, mouvement déployé, ligne « Résultat mesuré » remontée en première ligne (Figma + spec §4).
+- 22/12/2026 : Tabata, mouvement déployé : Intervalle · Pause à la place de Par côté, Par côté à droite de Pause entre les côtés (Figma + spec §4).
+- 22/12/2026 : Tabata, mouvement déployé : carte « Exécution des deux côtés ? » (Non | Oui ; si Oui : Par côté | Alterné) en bande avec Pause entre les côtés quand Par côté est sélectionné (Figma + spec §4).
+- 22/12/2026 : carte « Exécution des deux côtés ? » (hauteur d'un cadre, 76) étendue à Tabata, Death by, Progression, À l'échec, Renforcement, Superset (×2), For time et Exercice libre (×2) ; anciens cadres Par côté et Pause entre les côtés retirés ; Cadence en bas à droite ; spec §4 réécrite (Figma + spec).
+- 22/12/2026 : carte « Exécution des deux côtés ? » : cadre de l'option sélectionnée à 76 de haut (hauteur d'un cadre Charge), carte de 114 ; reprise sur les 10 écrans (Figma + spec §4).
+- 22/12/2026 : For time, carte « Exécution des deux côtés ? » : sans pause (Alterné), les deux options occupent toute la largeur de la bande (Figma + spec §4).
+- 22/12/2026 : Cadence en ligne fine pleine largeur (38) en bas du tiroir, sur tous les formats ; Charge reste seul à gauche sur Death by, Progression et À l'échec (Figma + spec §4).
+- 22/12/2026 : « Bip de cadence » et Pause sans contrôle segmenté (trait ou valeur sur le stepper, raccourcis au clavier) ; pastilles de la Pause retirées du cadre (Figma + spec §4).
+- 22/12/2026 : Charge sans segmenté Sans | Avec (stepper seul, Égaliser en état de la valeur), aligné sur Pause et Pause entre les séries ; 10 écrans (Figma + spec §4).
+- 22/12/2026 : Exercice libre : lien « Personnaliser chaque série » sous Charge ; séries variables sans cadres Charge et Pause (Figma + spec §4).
+- 22/12/2026 : Exercice libre (×2) : Mode et Autre résultat mesuré sous un même cadre blanc, filet retiré (Figma + spec §4).
+- 22/12/2026 : liseré fin ton sur ton (1 px) sur tous les cadres blancs des 10 écrans de tiroir (Figma + spec §4).
+- 22/12/2026 : marges de 14 à gauche et à droite autour des contrôles de « Mouvements exécutés » (8 écrans) et de « Exécution des deux côtés ? » (10 écrans) (Figma + spec §4).
+- 22/12/2026 : espacement de 14 entre les trois options de « Mouvements exécutés » (6 écrans, Figma + spec §4).
+- 22/12/2026 : carte « Exécution des deux côtés ? » rétablie à ses marges d'origine (10) ; les marges de 14 ne concernent que « Mouvements exécutés ».
+- 22/12/2026 : « Mouvements exécutés » rétablie à sa géométrie d'origine (8 écrans) ; règle de marges de 14 retirée de la spec §4.
+- 22/12/2026 : marges de 6 de chaque côté du contrôle Mode (Distance | Répétitions | Durée) dans le cadre Mode et Résultat mesuré, Exercice libre (2 écrans, Figma + spec §4).
+- 22/12/2026 : cadre « Pause entre les côtés » élargi et aligné à gauche sur le cadre de droite de la ligne au-dessus (9 écrans, Figma + spec §4).
+- 22/12/2026 : ligne « Phases du mouvement » placée dans un cadre blanc pleine largeur, Exercice libre (2 écrans, Figma + spec §4).
+- 22/12/2026 : libellé « Pause entre les côtés » écrit sur une seule ligne (9 écrans, Figma).
+- 22/12/2026 : espaces uniformisés à 8 sur les 2 écrans Exercice libre (Charge | Pause 4→8, Phases 6→8, Pause entre les côtés réalignée) ; autres formats à traiter après arbitrage (4 à l'horizontale, 8 à la verticale).
+- 22/12/2026 : marges intérieures des cadres blancs du mouvement alignées (14 G/D, 10 H/B, lignes de 38 centrées) sur les 10 écrans de tiroir ; puces Personnaliser | Global de Tabata et ligne Résultat mesuré ajustées (Figma + spec §4). Non traité : cadres du tiroir global (Nombre de séries, Mouvements exécutés).
+- 23/12/2026 : steppers harmonisés sur les 10 écrans de tiroir (boutons 28×28, signes centrés, écart 6, marges 14/10) ; cadres Séries et Durée d'Exercice libre portés à 76 de haut (Figma + spec §4).
+- 23/12/2026 : signes − et + remontés de ~2 pour être centrés dans leur bouton ; marge basse des steppers portée à 14 (= marges gauche et droite) dans les cadres de 76 (Figma + spec §4).
+- 23/12/2026 : titres des cadres de paramètres alignés à gauche (44 titres + Récupération entre les mouvements) ; Résultat mesuré, Autre résultat mesuré et Phases du mouvement passés en Semi Bold 12 (Figma + spec §4).
+- 23/12/2026 : bascule Non | Oui de « Exécution des deux côtés ? » à 5 au-dessus et 5 en dessous (10 écrans, Figma).
+- 23/12/2026 : « Autre résultat mesuré » aligné à gauche sur les autres titres (14 du bord du cadre), Exercice libre (2 écrans, Figma).
+- 23/12/2026 : cadre Mode et Résultat mesuré (Exercice libre) ramené de 82 à 74 de haut : 6 au-dessus du contrôle Mode, 6 entre Mode et la ligne Autre résultat mesuré, 6 en dessous (2 écrans, Figma).
+- 23/12/2026 : prompt Claude Code limité à l'Exercice libre (tiroir du mouvement) : docs/PROMPT-CLAUDE-CODE-EXERCICE-LIBRE-PRESENTATION-2026-12-23.md.
+- 23/12/2026 : prompt Exercice libre précisé : mission de présentation uniquement, comportements non redéveloppés.
+- 23/12/2026 : prompt Exercice libre réécrit en une version unique après lecture du code (ExecutionParametersSheet, ProfileStepper) : le stepper trait/valeur, les raccourcis clavier, « Égaliser » et la carte des deux côtés n'existent pas dans le code, ils sont à développer (spec §4, décisions du 22/12) ; le reste est de la présentation. Aucun test applicable (documentation).

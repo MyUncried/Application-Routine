@@ -287,6 +287,7 @@ export function KeyboardAccessoryBar({
   units = null,
   sign = null,
   option = null,
+  shortcuts = null,
   distanceUnit = null,
   unitMenu = null,
   animated = false,
@@ -303,6 +304,12 @@ export function KeyboardAccessoryBar({
    * d'option du clavier à gauche de "Précédent" »). Ignorée si des unités ou le signe occupent cet emplacement.
    */
   option?: { readonly label: string; readonly selected: boolean; readonly onPress: () => void; readonly testID: string } | null;
+  /**
+   * Spec Composition des formats §4 (Hermann, 22/12/2026 : « on peut mettre les raccourcis sur le clavier ») — ajout additif, absent par
+   * défaut : rangée de raccourcis de valeurs courantes au-dessus de la barre (par exemple « Sans », 15″, 30″, 45″, 1′ pour une pause).
+   * Absente ou vide : barre inchangée.
+   */
+  shortcuts?: readonly { readonly label: string; readonly spoken: string; readonly onPress: () => void; readonly testID: string }[] | null;
   /**
    * Lot 1 Distance / GPS (conception § 3, Figma « Distance : clavier numérique ») : bouton d'unité à gauche de « Précédent » — unité de
    * la distance en cours de saisie ; chaque appui passe à l'unité suivante (`unitCycle`). Barre des tableaux : premier emplacement.
@@ -643,6 +650,24 @@ export function KeyboardAccessoryBar({
       onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
       testID={tid("execution-sheet-keyboard-bar-host")}
     >
+      {shortcuts !== null && shortcuts.length > 0 ? (
+        <View style={[styles.shortcuts, glass ? styles.barGlass : null]} testID={tid("execution-sheet-keyboard-shortcuts")}>
+          {shortcuts.map((shortcut) => (
+            <BarPressable
+              key={shortcut.testID}
+              glass={glass}
+              onPress={shortcut.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={shortcut.spoken}
+              hitSlop={BAR_BUTTON_HIT_SLOP}
+              style={[styles.slot, styles.button]}
+              testID={tid(shortcut.testID)}
+            >
+              <Text style={styles.label}>{shortcut.label}</Text>
+            </BarPressable>
+          ))}
+        </View>
+      ) : null}
       <View
         style={[styles.bar, glass ? styles.barGlass : null]}
         onLayout={(event) => {
@@ -810,6 +835,14 @@ const styles = StyleSheet.create({
     backgroundColor: BAR_BACKGROUND,
   },
   // B9 : emplacement de largeur égale (base nulle, même part de la ligne), bouton ou réserve.
+  // Raccourcis de valeurs (spec §4, 22/12/2026) : même fond, mêmes marges et mêmes boutons que la barre.
+  shortcuts: {
+    flexDirection: "row",
+    gap: BAR_SLOT_GAP,
+    paddingHorizontal: BAR_SIDE_INSET,
+    paddingTop: BAR_VERTICAL_INSET,
+    backgroundColor: BAR_BACKGROUND,
+  },
   slot: {
     flexGrow: 1,
     flexShrink: 1,

@@ -242,6 +242,12 @@ export type InlineStepperProps = {
    * `onValuePress` (qui reste celui du toucher). Absent : « activer » appelle `onValuePress`.
    */
   readonly onValueActivate?: () => void;
+  /**
+   * Exercice libre (présentation du 23/12/2026 ; spec Composition des formats §4 : « Au toucher sur la valeur (bleue, éditable), le
+   * clavier numérique s'ouvre ») — ajout additif, absent par défaut : élément rendu entre − et + à la place du texte de la valeur (champ
+   * au clavier de la feuille). Mécanisme des ± et accessibilité ajustable inchangés.
+   */
+  readonly valueNode?: ReactNode;
   readonly testID: string;
 };
 
@@ -277,6 +283,7 @@ export function InlineStepper({
   frameStyle,
   closeAction,
   onValueActivate,
+  valueNode,
   testID,
 }: InlineStepperProps) {
   const t = strings.screens.profile.stepper;
@@ -398,7 +405,9 @@ export function InlineStepper({
       >
         <KodjoIcon name="stepper-minus" tintColor={atMin ? colors.disabled : colors.primary} />
       </Pressable>
-      {onValuePress ? (
+      {valueNode !== undefined ? (
+        <View style={styles.valueNode}>{valueNode}</View>
+      ) : onValuePress ? (
         // Story 3.6 : la valeur seule est tactile ; 44 de haut par `hitSlop`, sans agrandir le dessin.
         // Réglage désactivé : la valeur n'ouvre rien. Des ± indisponibles par la règle de pas
         // (échec, borne) ne désactivent pas la valeur, qui reste touchable.
@@ -619,6 +628,8 @@ export function ProfileStepper({
 }
 
 const styles = StyleSheet.create({
+  // Exercice libre (23/12/2026) : champ au clavier entre − et +, centré dans la place restante.
+  valueNode: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Figma `1992:684` : ligne de 42 (`size-control-height`). [minTouchTarget et marges de 8 — remplacés le 11/11/2026.]
   closedRow: {
     flexDirection: "row",

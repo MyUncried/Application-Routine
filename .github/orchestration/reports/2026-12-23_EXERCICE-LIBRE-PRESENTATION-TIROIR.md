@@ -1,0 +1,189 @@
+# 2026-12-23 — EXERCICE-LIBRE-PRESENTATION-TIROIR
+
+## Identifiant et objectif
+
+Mission « Exercice libre — tiroir du mouvement, mise en conformité avec Figma et la spec §4 ». Elle a d'abord suivi le prompt initial et les compléments de Hermann du 23/12/2026. Elle suit ensuite la **version unique** du prompt `docs/PROMPT-CLAUDE-CODE-EXERCICE-LIBRE-PRESENTATION-2026-12-23.md` (commit `23f3c5f96`), qui fait foi.
+
+Elle présente le tiroir du mouvement de l'exercice libre déplié dans la Composition comme Figma `15249:27521` (séries identiques) et `15271:27562` (séries variables). Elle développe les contrôles nouveaux de la spec `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md` §4 (partie A du prompt).
+
+- Branche : `feat/composition-formats-rail-20261221`.
+- Commit de départ : `096d7a03b`.
+- Commit final : voir « État Git ».
+
+## Périmètre demandé et traité
+
+**Partie A — à développer :**
+1. Stepper à trait ou valeur pour Charge, Pause entre les séries et Bip de cadence.
+2. Clavier avec raccourcis.
+3. « Égaliser ».
+4. Carte « Exécution des deux côtés ? » : Non | Oui, puis Par côté | Alterné, et Pause entre les côtés avec Par côté.
+
+**Partie B — à présenter seulement :**
+- Mode, « Autre résultat mesuré » et GPS ;
+- Séries, Durée ;
+- Phases ;
+- tableau des séries variables.
+
+Tout le reste est hors périmètre : les autres formats et la feuille modale.
+
+**Traité :** A.1, A.2, A.4 et la partie B. A.3 (« Égaliser ») n'a pas de cas : voir « Écarts code / Figma ». Le drapeau `freeDrawer` vaut : en ligne, sans format, sans format rapide.
+
+## PRESERVE / CHANGE / FORBIDDEN
+
+**PRESERVE**
+- Transitions du Brouillon : `setSeriesCount`, `setUniformTarget`, `setUniformPause`, `setSideRecovery`, `setLoadEnabled`, `setLoadValue`, `setSideMode`, `setSideOrder`, `setCadenceBeep`, `setVariable`.
+- Bornes `EXECUTION_BOUNDS`, défauts du Profil, calculs, GPS, phases.
+- Condition `sideSettingsShown`, et l'ordre seulement à N > 1.
+- Tableau des séries variables.
+- Clavier (`useSheetKeyboard`, `KeyboardField`).
+- Feuille modale et tous les formats.
+- Comportement par défaut d'`InlineStepper`, de `SegmentedControl` et de `KeyboardAccessoryBar`.
+- Aucune donnée nouvelle, aucune migration.
+
+**CHANGE**
+- Mise en page du tiroir (`freeDrawerBody`) et gabarits `FreeExerciseDrawer.tsx`.
+- Steppers Charge, Pause, Pause entre les côtés et Bip de cadence.
+- Raccourcis du clavier.
+- Carte des deux côtés.
+- Icônes Figma : charge, haut-parleur, points des pictogrammes.
+- Libellés i18n `freeDrawer`.
+- Props additives :
+  - `SegmentedControl` : `fixedOrder`, `inlineGap` ;
+  - `InlineStepper` : `valueNode` ;
+  - `KeyboardAccessoryBar` : `shortcuts`.
+
+**FORBIDDEN**
+- Nouvelle règle de calcul, de borne, de défaut ou de pas non décrite.
+- Stepper pour Séries et Durée (partie B : champs existants).
+- Toute modification hors exercice libre.
+
+**Preuve PRESERVE**
+- Les suites des formats, de la feuille modale et de la Composition n'ont aucun échec nouveau (voir « Tests »).
+- Les props ajoutées valent `undefined` ou `null` par défaut. Sans elles, le rendu suit l'ancien chemin.
+
+## Constats et modifications
+
+1. **Mode** : bloc de 74 de haut, marges 6, trois options égales espacées de 4, ordre fixe Distance | Répétitions | Durée. « Autre résultat mesuré » apparaît dessous, avec la même règle qu'avant.
+2. **Séries identiques**, cadres de 76 en deux colonnes séparées de 8 :
+   - Séries | Durée : champs au clavier existants ;
+   - Charge | Pause : stepper.
+   Le lien « + Personnaliser chaque série » passe en séries variables (`chooseSeriesType`, existant).
+3. **Séries variables** : le tableau existant est dans un cadre. Dessous : « + Ajouter une série » et « Regrouper les séries ».
+4. **Stepper** (`freeStepper`, sur `InlineStepper` `appearance="bare"`, boutons − / + de 28) :
+   - valeur Bold 18 bleue ; la toucher ouvre le clavier existant ;
+   - « — » signifie « sans ».
+   Réglages par contrôle :
+   - **Pause** : grille des pauses du Profil, bornes du code, « — » à 0.
+   - **Charge** :
+     - « — » si la charge est désactivée ;
+     - + l'active ; − sous 1 kg revient au trait ;
+     - toucher le trait active la charge et ouvre le clavier (`chooseLoad`) ;
+     - icône de charge devant la valeur.
+   - **Bip de cadence** : de 0 à 10, pas de 1 s, 0 = « — », icône haut-parleur, largeur 146.
+   - **Pause entre les côtés** : grille des pauses, de 0 à 300.
+5. **Raccourcis** (barre au-dessus du clavier) ; un raccourci applique sa valeur, puis le clavier se ferme :
+   - Pause : « Sans », 15″, 30″, 45″, 1′ ;
+   - Bip : « Sans », 1″, 2″, 3″, 5″ ;
+   - Charge : « Sans ».
+6. **Carte « Exécution des deux côtés ? »** :
+   - première ligne : titre et bascule Non | Oui (`SegmentedControl` partagé, options 35 × 20, ordre fixe) ;
+   - Oui écrit `RIGHT_LEFT` avec la pause du Profil (`chooseSide`, existant) ; Non : titre et bascule seuls.
+   - Avec Oui et N > 1, deux options :
+     - l'option choisie fait 76 de haut, avec son pictogramme (points D D G G ou D G D G) et son libellé ;
+     - l'autre fait 44 × 44, pictogramme seul ;
+     - Par côté = `BY_SIDE`, Alterné = `BY_SERIES` (`chooseNativeSideOrder`, existant).
+   - Pause entre les côtés : à droite, seulement avec Par côté, et dans la condition actuelle `sideSettingsShown`. Avec Alterné, l'option prend toute la largeur.
+
+## Synchronisation code / documentation
+
+**Classe A — conformité.**
+- Spec Composition des formats §4 et décisions de Hermann du 22/12/2026, déjà écrites : « un stepper seul (trait « — » pour sans, valeur sinon) … clavier avec raccourcis. Plus de segmenté Sans | Avec sur Charge » ; raccourcis « cadence : 1″, 2″, 3″, 5″ ; pause : 15″, 30″, 45″, 1′ » et « Sans ».
+- Carte des deux côtés : prompt, partie A.4.
+- Figma `15249:27521` et `15271:27562`.
+- Aucune spécification modifiée.
+- Tests remplacés annotés `[… — remplacé le 23/12/2026]`.
+
+## Écarts code / Figma
+
+Ces écarts sont décidés dans Figma ou dans la spec, mais je ne les ai pas reproduits. Hermann décide de la suite.
+
+1. **« Égaliser »** (spec §4 ; prompt A.3) : non développé, faute de cas.
+   - En séries identiques, le Brouillon n'a qu'une charge et une pause communes (`toUniform` garde la première ligne) : les valeurs ne peuvent jamais différer dans ces cadres.
+   - En séries variables, chaque ligne du tableau porte sa valeur, et Figma `15271:27562` ne dessine aucun cadre global Charge ou Pause.
+2. **Couleurs de la carte des deux côtés** :
+   - Figma : Oui choisi en rose `#ECCCCC`, texte 10 ;
+   - code : la bascule Non | Oui utilise le `SegmentedControl` partagé, donc ses couleurs et sa police de sélection standards ;
+   - les tuiles suivent Figma (`#F8C6C6`, `#E8EBF0`).
+3. **Ordre à N = 1** : avec une seule série, le code n'a pas d'ordre des côtés (`sideOrderShown`, inchangé). La carte affiche alors Oui et la Pause entre les côtés, sans Par côté | Alterné.
+4. **Séries | Durée** : Figma dessine des steppers − / +. Le code garde les champs au clavier (partie B : comportements existants).
+5. **Détails de stepper non décrits par la spec** (strict minimum) :
+   - pas de la charge : 1 kg, plafond 999 ;
+   - charge activée à 1 kg quand aucune valeur n'existe ;
+   - raccourcis de la charge : « Sans » seul (« selon la spec », qui n'en donne pas) ;
+   - pause entre les côtés : aucun raccourci ;
+   - fermeture du clavier après un raccourci.
+6. **« Récupération après l'exercice »** : non dessinée, conservée en dernier (règle 7 : rien d'existant n'est retiré).
+
+## À CLARIFIER
+
+Aucun. Une seule contradiction : la marge basse des cadres de 76 (10 ou 14) ; le prompt l'a tranchée (14).
+
+## Preuves et tests
+
+- `npx tsc --noEmit -p .` : propre.
+- ESLint sur `ExecutionParametersSheet.tsx` : mêmes 7 signalements qu'au commit de départ (vérifié par `git show 096d7a03b:… | eslint --stdin`). Aucun nouveau.
+- Nouvelle suite `ExecutionParametersSheet.exerciceLibrePresentation2312.test.tsx`, 10 tests PASS :
+  - ordre des blocs dans les deux variantes ;
+  - Mode en ordre fixe et changement de Mode ;
+  - Charge : trait ↔ valeur, et « Sans » au clavier ;
+  - Pause : grille, trait à 0, raccourcis ;
+  - Bip : trait, +, raccourcis 1″, 2″, 3″, 5″ et « Sans » ;
+  - carte des deux côtés :
+    - Non / Oui à N = 1 ;
+    - Oui + Par côté (pause visible) ;
+    - Oui + Alterné (pause masquée) ;
+    - retour à Non ;
+  - ajout de série en séries variables.
+- Tests adaptés à la nouvelle présentation, chacun annoté :
+  - `d689`, `distance`, `drawerFollow.r0912`, `tableauFluide0812`, `variablesN1.0412` ;
+  - `CompositionScreen.arbitrages0312`, `CompositionScreen.auditFigma0712`, `CompositionScreen.d608` ;
+  - `src/shared/i18n/index.test.ts` : « Bip de cadence » n'est plus interdit, puisque Figma en fait le titre de la ligne.
+- `src/shared/ui/__tests__/visualAssets.test.ts` : les 6 icônes sont ajoutées au manifeste `assets/icons/manifest.json` ; PASS.
+- Suites voisines (`--maxWorkers=2`) : `src/features/activities`, `composition`, `execution`, `preferences`, `sessions` et `src/shared`, soit 4 062 tests.
+  - Après correction, il reste 36 échecs. Tous existaient déjà au commit de départ `096d7a03b` : je les ai relancés dans un worktree temporaire à ce commit, avec les mêmes résultats (worktree retiré ensuite).
+  - Suites concernées :
+    - `ExecutionParametersSheet.test` (D-434, PRE4-3.8/AC7) ;
+    - `pre4Story11Controls` ;
+    - `CompositionScreen.test`, `CompositionScreen.deposeFormat0412`, `CompositionScreen.r7` ;
+    - `ExerciseScreen.test` ;
+    - `CompositionMovementFlow`, `movementPhaseDurations.a2b` ;
+    - `CatalogueLifecycle.e7`, `ExerciseRecovery` ;
+    - `FormatsWindow.tints` (12 tests), `compositionRail` (6 tests), `compositionDeletion`.
+  - Aucun échec nouveau.
+
+## Hypothèses non démontrées
+
+- Le rendu (marges, tailles, couleurs, pictogrammes) se juge sur iPhone. Jest ne mesure aucune géométrie.
+
+## Vérifications restant à faire sur iPhone
+
+- Rendu des deux variantes comparé à Figma.
+- Toucher de la valeur des steppers et ouverture du clavier.
+- Raccourcis au-dessus du clavier.
+- Maintien des boutons − / +.
+- Tuiles Par côté et Alterné.
+
+## Fichiers modifiés
+
+- `src/features/activities/FreeExerciseDrawer.tsx` (nouveau)
+- `src/features/activities/ExecutionParametersSheet.tsx`
+- `src/features/activities/KeyboardAccessoryBar.tsx`
+- `src/shared/ui/ProfileStepper.tsx`, `src/shared/ui/SegmentedControl.tsx`, `src/shared/ui/KodjoIcon.tsx`
+- `assets/icons/manifest.json` ; `assets/icons/icon-charge.svg`, `icon-cadence-haut-parleur.svg`, `icon-cotes-point-{plein,contour,petit-plein,petit-contour}.svg` (nouveaux)
+- `src/shared/i18n/resources/frExecutionParameters.ts`, `enExecutionParameters.ts`
+- Tests listés plus haut, et la nouvelle suite.
+- Ce rapport.
+
+## État Git
+
+Voir le compte rendu de clôture : hash du commit de livraison, branche poussée, fusion `--no-ff` dans `integration/fortime-programmes-20261211`.

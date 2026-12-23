@@ -124,7 +124,8 @@ Corrections apportées :
 - **Tests.**
   - Valeurs partagées persistantes dans le simulacre de Reanimated de `FormatCard.d713.test.tsx` : le simulacre livré les recréait à chaque rendu.
   - Nouveaux tests : même courbe dans les deux sens, fondus répartis sur le temps, reprise sans saut.
-- **Résultats.** Carte de format 27/27, composition 11/11, `tsc` propre.
+- **Résultats.** Carte de format 27/27, composition 11/11, `arbitrages0312` 20/20 (le test du repli attend désormais la fin du mouvement par `waitFor`). Les 14 suites voisines n'ont pas d'autre échec que `deposeFormat0412`, déjà présent avant. `tsc` propre.
+- **Commits.** Code `36f5b680c` (branche de mission, poussé), fusionné dans l'intégration par `ec781928f` (poussé).
 - **iPhone.** Rien n'a encore été vu sur l'appareil.
 
 ## Commit final et état Git

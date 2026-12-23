@@ -72,6 +72,7 @@ import {
   setDistanceCellUnit,
   toggleDistanceMeasurement,
   setLoadEnabled,
+  setLoadValue,
   setSeriesCount,
   setSideMode,
   setSideOrder,
@@ -202,6 +203,9 @@ import {
   useInlineSelectedChevronColor,
   useInlineSelectedLabelStyle,
 } from "@/shared/ui/SegmentedControl";
+import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
+import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
+import { FREE_DRAWER_GAP, FREE_FRAME_HEIGHT, FREE_INSET, FREE_MODE_INSET, FreeBlock, FreeColumns, FreeFrame, FreeLine, FreeTitle } from "@/features/activities/FreeExerciseDrawer";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
@@ -671,6 +675,18 @@ const COMPACT_ROW_HEIGHT = 30;
 // globaux (`chip`, 26), cadre sans marge [cadre 26, options 20 — remplacé].
 const COMPACT_SEGMENTED_SIZE = { height: 26, optionHeight: 26, padding: 0 } as const;
 const COMPACT_PILL_HEIGHT = 24;
+/** Exercice libre (présentation du 23/12/2026, règle 2) : options du Mode de 28 de haut, sans marge propre. */
+/** Exercice libre (règle 3) : fond des boutons − et + (Figma `15278:27604`). */
+const FREE_STEP_BUTTON = { backgroundColor: "#E8EBF0" } as const;
+/** Partie A.4 : bascule Non | Oui de la carte des deux côtés, options 35 × 20 (Figma `15613:28542`, `15613:28543`). */
+const FREE_SIDES_SEGMENTED_SIZE = { height: 20, optionHeight: 20, padding: 0 } as const;
+const FREE_SIDES_OPTION_WIDTH = 35;
+/** Pictogrammes des options (Figma `15613:28533`…`15613:28541`) : Par côté D D G G, Alterné D G D G (plein = droite). */
+const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
+const FREE_DOTS_BY_SERIES = [true, false, true, false] as const;
+/** Stepper du Bip de cadence (Figma `15442:28340`, 146 de large). */
+const FREE_BEEP_STEPPER_WIDTH = 146;
+const FREE_MODE_SEGMENTED_SIZE = { height: 28, optionHeight: 28, padding: 0 } as const;
 // [`PHASE_OPTION_OPEN_WIDTH` (150, réglage − | n phases | chevron | + ouvert) — retiré le 06/11/2026 :
 // la saisie au clavier garde la largeur de repos.]
 
@@ -1033,6 +1049,15 @@ export function ExecutionParametersSheet({
   // pour l'exercice libre ; feuille et formats inchangés.]
   // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
   const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
+  /**
+   * Exercice libre, présentation du tiroir du mouvement (prompt de Hermann du 23/12/2026 et ses compléments : « Mission de présentation
+   * uniquement » ; « réutiliser, ne pas créer » ; spec §4, Figma `15249:27521` et `15271:27562`) : exercice libre déplié dans la
+   * Composition — cadres blancs (Mode et Autre résultat mesuré ; Séries | Durée ; Charge | Pause ; carte « Exécution des deux côtés ? » ;
+   * lignes Bip de cadence et Phases du mouvement), contrôles existants repris tels quels. Formats et feuille hors Composition inchangés.
+   */
+  const freeDrawer = advancedInline && !freeFormat && quickFormatName === undefined && format === undefined;
+  // Largeur mesurée du tiroir (colonnes de 171 sur 350, règle 1) : alignement de « Pause entre les côtés » sur la colonne de droite.
+  const [freeDrawerWidth, setFreeDrawerWidth] = useState(0);
   // Hermann, 10/12/2026 (For time : « séries variables : mettre le tableau au format d'exercice libre ; séries identiques : mettre un tableau
   // au format d'exercice libre ») : tableau des séries de l'exercice libre déplié pour un mouvement de For time déplié. Déclaré après
   // `format` (voir `freeSeriesInline` plus bas).
@@ -2560,7 +2585,17 @@ export function ExecutionParametersSheet({
   ];
   // Décision du 06/11/2026 : champs hors tableau dans l'ordre de la Feuille, parcourus par Précédent /
   // Suivant (`keyboardFieldOrder`) ; la charge commune y garde sa place (cadre Séries).
-  const outsideFields: readonly KeyboardFieldId[] = [
+  const outsideFields: readonly KeyboardFieldId[] = freeDrawer ? [
+    // Exercice libre (présentation du 23/12/2026) : ordre des cadres du tiroir, de haut en bas ; mêmes champs qu'avant.
+    ...(draft.inheritedSeriesCount || showVariableTable ? [] : [scalarKeyboardField("count")]),
+    ...(uniformTargetEditable && !showVariableTable ? [scalarKeyboardField("uniformTarget")] : []),
+    ...(uniformLoadShown ? [UNIFORM_LOAD_FIELD] : []),
+    ...(showVariableTable || noPauseRow ? [] : [scalarKeyboardField("pause")]),
+    ...(sideSettingsShown ? [scalarKeyboardField("sideRecovery")] : []),
+    ...(beepFieldShown ? [scalarKeyboardField("beep")] : []),
+    ...(hasWorkPhases && !structureLocked ? [scalarKeyboardField("phaseCount")] : []),
+    ...(recoveryShown && !recoveryLocked ? [scalarKeyboardField("recovery")] : []),
+  ] : [
     // Recette du 30/11/2026 (constat G) : À l'échec — Nombre de séries sous Mode, avant les phases.
     ...(quickFailureRows && !draft.inheritedSeriesCount ? [scalarKeyboardField("count")] : []),
     ...(hasWorkPhases && !structureLocked ? [scalarKeyboardField("phaseCount")] : []),
@@ -2865,9 +2900,12 @@ export function ExecutionParametersSheet({
       profileDefault = false,
       pendingOptional = false,
       inTable = false,
+      inFrame = false,
       testID,
     }: {
       readonly display: string;
+      /** Exercice libre (présentation du 23/12/2026) : valeur dans un cadre de 76, à la place du stepper dessiné (même champ). */
+      readonly inFrame?: boolean;
       /** Cellule d'un tableau des séries au rendu du format déplié (`formatLook`) : cadre de cellule, sans la largeur de la pastille. */
       readonly inTable?: boolean;
       readonly accessibilityLabel: string;
@@ -2881,7 +2919,7 @@ export function ExecutionParametersSheet({
   ) => {
     const keyboardField = scalarKeyboardField(field);
     return (
-      <View style={inTable ? styles.formatTableCellSlot : [styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
+      <View style={inTable ? styles.formatTableCellSlot : inFrame ? styles.freeFrameValueSlot : [styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
         <KeyboardField
           mode={
             field === "uniformTarget" && effective.mode === "DISTANCE" ? "cellDecimal" : scalarEntryOf(field, draft).kind === "duration" ? "cellDuration" : "cellInteger"
@@ -2901,8 +2939,8 @@ export function ExecutionParametersSheet({
           hitSlop={VALUE_PILL_HIT_SLOP}
           // Recette iPhone du 07/12/2026 (Hermann : « laisser suffisamment de largeur à ce champ pour accueillir 1500 m ») : exercice libre
           // déplié — la valeur peut déborder de sa colonne de 60 de part et d'autre (80), centrée.
-          style={inTable ? [styles.formatTableCell, freeSeriesInline ? styles.figmaCell : null] : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
-          valueStyle={inTable ? tableCellValueStyle : styles.valuePillText}
+          style={inTable ? [styles.formatTableCell, freeSeriesInline ? styles.figmaCell : null] : inFrame ? [styles.valuePill, styles.freeStepperField] : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
+          valueStyle={inTable ? tableCellValueStyle : inFrame ? styles.freeStepperValue : styles.valuePillText}
           entryGeneration={keyboard.entryGeneration}
           // Recette du 08/12/2026 (autres remarques, b et c) : Cible commune à l'échec — « À l'échec » affiché aussitôt, clavier ouvert.
           {...(field === "uniformTarget" && effectiveFirst.target.kind === "FAILURE" ? { focusedEmptyDisplay: t.failureTarget } : {})}
@@ -4100,24 +4138,8 @@ export function ExecutionParametersSheet({
     </Row>
   );
   // PRE-5 story 2.2 (FR-23) — ligne « Charge » (recette du 30/11/2026, constat c : rendue sous la valeur de la série dans l’exercice libre).
-  const loadRow = (
-    <Row label={t.load} testID="execution-sheet-row-load">
-      <SegmentedControl<LoadChoice>
-        variant="inline"
-        optionWidth={INLINE_OPTION_WIDTHS.narrow}
-        options={[
-          {
-            value: "WITH",
-            label: t.loadWith,
-            width: uniformLoadShown ? uniformLoadWidth : undefined,
-            // Le segment sous le champ annonce aussi la valeur affichée.
-            accessibilityLabel: uniformLoadShown
-              ? `${t.loadWith}, ${spokenValue(uniformLoadText)}`
-              : undefined,
-            invalid: uniformLoadShown && loadPending,
-            // Recette du 16/11/2026 (mq-charge-rouge) : fond rouge, sans liseré.
-            invalidWithoutFrame: true,
-            selectedContent: uniformLoadShown ? (
+  // Champ de la charge commune (FR-23), dans l'option Avec du segmenté, ou entre − et + du stepper de l'exercice libre (23/12/2026).
+  const uniformLoadInput = (free: boolean) => (
               <KeyboardField
                 mode="cellDecimal"
                 displayValue={uniformLoadText}
@@ -4142,13 +4164,30 @@ export function ExecutionParametersSheet({
                 hitSlop={LOAD_SEGMENT_HIT_SLOP}
                 // Recette iPhone du 10/12/2026 (Hermann : « La taille de ce cadre lors du focus n'est pas standard ») : sans cadre, hauteur
                 // compacte du champ, comme la Cadence. [Hauteur des options en cadre — remplacée sans cadre.]
-                style={[styles.loadSegmentInput, { width: uniformLoadWidth }, frameless ? styles.cadenceInputCompact : null]}
+                style={free ? [styles.valuePill, styles.freeStepperField] : [styles.loadSegmentInput, { width: uniformLoadWidth }, frameless ? styles.cadenceInputCompact : null]}
                 // Charge à renseigner (fond rouge clair, 16/11/2026) : « — » en texte primaire, lisible comme sur le champ actif.
-                valueStyle={[selectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
+                valueStyle={free ? styles.freeStepperValue : [selectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
                 entryGeneration={keyboard.entryGeneration}
                 testID="execution-sheet-load-input"
               />
-            ) : undefined,
+  );
+  const loadControl = (
+      <SegmentedControl<LoadChoice>
+        variant="inline"
+        optionWidth={INLINE_OPTION_WIDTHS.narrow}
+        options={[
+          {
+            value: "WITH",
+            label: t.loadWith,
+            width: uniformLoadShown ? uniformLoadWidth : undefined,
+            // Le segment sous le champ annonce aussi la valeur affichée.
+            accessibilityLabel: uniformLoadShown
+              ? `${t.loadWith}, ${spokenValue(uniformLoadText)}`
+              : undefined,
+            invalid: uniformLoadShown && loadPending,
+            // Recette du 16/11/2026 (mq-charge-rouge) : fond rouge, sans liseré.
+            invalidWithoutFrame: true,
+            selectedContent: uniformLoadShown ? uniformLoadInput(false) : undefined,
           },
           { value: "WITHOUT", label: t.loadWithout },
         ]}
@@ -4157,6 +4196,10 @@ export function ExecutionParametersSheet({
         accessibilityLabel={t.load}
         testID="execution-sheet-load-control"
       />
+  );
+  const loadRow = (
+    <Row label={t.load} testID="execution-sheet-row-load">
+      {loadControl}
     </Row>
   );
   const phasesGroup = !hasWorkPhases ? null : (
@@ -4336,6 +4379,414 @@ export function ExecutionParametersSheet({
     outerDrawerMotion?.(moving);
     if (!moving) measureContainerBottom();
   };
+  /*
+   * Exercice libre — tiroir du mouvement (prompt du 23/12/2026, règles 1 à 7 ; présentation seulement). Ordre : cadre Mode + Autre
+   * résultat mesuré ; séries identiques : Séries | Durée, Charge | Pause et « + Personnaliser chaque série » ; séries variables : tableau,
+   * « + Ajouter une série » et « Regrouper les séries » ; puis carte « Exécution des deux côtés ? », ligne Bip de cadence, ligne Phases du
+   * mouvement. Contrôles et comportements : ceux du code (Mode, Résultat mesuré, champs au clavier, Charge Sans | Avec, De chaque côté,
+   * Cadence, phases, Récupération), repris tels quels — écarts code / Figma listés au rapport de mission.
+   */
+  /*
+   * Spec Composition des formats §4 (Hermann, 22/12/2026) — Charge, Pause et Pause entre les côtés de l'exercice libre : un stepper
+   * seul (boutons − / + existants d'`InlineStepper`), trait « — » pour « sans » ou une valeur ; au toucher de la valeur, le clavier
+   * numérique existant (`KeyboardField`) avec les raccourcis de valeurs courantes et « Sans ». Valeurs, bornes et défauts : ceux du code.
+   * Pas des ± non décrits par la spec : grille des pauses du Profil (0..5, 10..120 par 5, 150..300 par 30) ; charge par 1 kg.
+   */
+  const freeStepper = (
+    {
+      value,
+      min,
+      max,
+      stepRule,
+      onStep,
+      valueNode,
+      accessibilityLabel,
+      width,
+      testID,
+    }: {
+      readonly value: number;
+      readonly min: number;
+      readonly max: number;
+      readonly stepRule: (value: number, direction: 1 | -1) => number | "unavailable";
+      readonly onStep: (next: number) => void;
+      readonly valueNode: ReactNode;
+      readonly accessibilityLabel: string;
+      readonly width: number | undefined;
+      readonly testID: string;
+    },
+  ) => (
+    <InlineStepper
+      appearance="bare"
+      value={value}
+      min={min}
+      max={max}
+      policy={EXECUTION_UNIT_HOLD_POLICY}
+      formatValue={() => ""}
+      stepRule={(current, direction) => stepRule(current ?? min, direction)}
+      onChange={onStep}
+      accessibilityLabel={accessibilityLabel}
+      stepButtonStyle={FREE_STEP_BUTTON}
+      {...(width === undefined ? {} : { width })}
+      valueNode={valueNode}
+      testID={testID}
+    />
+  );
+  const gridStep = (bounds: CellBounds) => (current: number, direction: 1 | -1): number | "unavailable" => {
+    const next = direction === 1 ? nextGridValue(current) : previousGridValue(current);
+    const bounded = Math.min(bounds.max, Math.max(bounds.min, next));
+    return bounded === current ? "unavailable" : bounded;
+  };
+  // Pas d'un stepper : saisie en cours appliquée d'abord (AD-27), puis la transition existante du Brouillon.
+  const stepDraft = (transition: (base: ExecutionSheetDraft) => ExecutionSheetDraft) => {
+    const base = keyboard.flush(draft);
+    const next = transition(base);
+    if (next !== draft) update(next);
+  };
+  const FREE_LOAD_MAX = 999;
+  // Charge : −1 = trait « — » (Sans) ; + depuis le trait active la charge (valeurs restaurées, ou 1 kg si aucune) ; − sous 1 kg : Sans.
+  const freeLoadValue = draft.loadEnabled ? effectiveFirst.loadKg : -1;
+  const freeLoadStep = (current: number, direction: 1 | -1): number | "unavailable" => {
+    if (direction === 1) return current >= FREE_LOAD_MAX ? "unavailable" : current < 0 ? 0 : Math.min(FREE_LOAD_MAX, Math.floor(current) + 1);
+    if (current < 0) return "unavailable";
+    const next = Math.ceil(current) - 1;
+    return next <= 0 ? -1 : next;
+  };
+  const applyFreeLoad = (next: number) =>
+    stepDraft((base) => {
+      if (next < 0) return setLoadEnabled(base, false);
+      if (!base.loadEnabled) {
+        const enabled = setLoadEnabled(base, true);
+        return loadToFill(effectiveParameters(enabled)) ? setLoadValue(enabled, "uniform", 1) : enabled;
+      }
+      return setLoadValue(base, "uniform", next);
+    });
+  // Raccourcis du clavier (spec §4) : pause 15″, 30″, 45″, 1′ et « Sans » ; charge « Sans » (valeurs courantes non décrites).
+  const freeShortcuts = (() => {
+    if (!freeDrawer || activeKeyboardField === null) return null;
+    const pauseShortcut = (seconds: number) => ({
+      label: seconds === 0 ? t.loadWithout : pauseLabel(seconds),
+      spoken: seconds === 0 ? t.loadWithout : spokenValue(pauseLabel(seconds)),
+      // Raccourci : valeur appliquée, puis le clavier se ferme (non décrit par la spec : strict minimum, signalé au rapport).
+      onPress: () => {
+        chooseInline((base) => setUniformPause(base, seconds));
+        keyboard.close();
+      },
+      testID: `execution-sheet-shortcut-pause-${seconds}`,
+    });
+    if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "pause") return [0, 15, 30, 45, 60].map(pauseShortcut);
+    if (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "beep") {
+      return [0, 1, 2, 3, 5].map((seconds) => ({
+        label: seconds === 0 ? t.loadWithout : beepLabel(seconds),
+        spoken: seconds === 0 ? t.loadWithout : spokenValue(beepLabel(seconds)),
+        onPress: () => {
+          chooseInline((base) => (base.cadenceBeepIntervalSeconds === seconds ? base : setCadenceBeep(base, seconds)));
+          keyboard.close();
+        },
+        testID: `execution-sheet-shortcut-beep-${seconds}`,
+      }));
+    }
+    if (activeKeyboardField.kind === "load" && activeKeyboardField.row === "uniform") {
+      return [{ label: t.loadWithout, spoken: t.loadWithout, onPress: () => { chooseLoad("WITHOUT"); keyboard.close(); }, testID: "execution-sheet-shortcut-load-none" }];
+    }
+    return null;
+  })();
+  const freeSideOrderTiles: readonly SideOrder[] = sideOrder === "BY_SIDE" ? ["BY_SERIES", "BY_SIDE"] : ["BY_SIDE", "BY_SERIES"];
+  const freeStepperWidth = (frameWidth: number | undefined) => (frameWidth === undefined || frameWidth <= 0 ? undefined : frameWidth - 2 * FREE_INSET);
+  const freeModeOptionsCount = (distanceContext === undefined ? 0 : 1) + 1 + (durationRefused ? 0 : 1);
+  const freeModeGap = 4;
+  // Règle 2 : contrôle à 6 de chaque bord du cadre (liseré compris), options de même largeur espacées de 4.
+  const freeModeOptionWidth =
+    freeDrawerWidth > 0
+      ? Math.floor((freeDrawerWidth - 2 * FREE_MODE_INSET - freeModeGap * (freeModeOptionsCount - 1)) / freeModeOptionsCount)
+      : EXECUTION_OPTION_WIDTH;
+  const freeModeControl = (
+    <SegmentedControl<ExecutionMode>
+      variant="inline"
+      fixedOrder
+      inlineGap={freeModeGap}
+      optionWidth={freeModeOptionWidth}
+      options={[
+        ...distanceOption.map(({ width: _width, ...option }) => option),
+        { value: "REPETITIONS", label: t.modes.REPETITIONS },
+        ...(durationRefused ? [] : [{ value: "DURATION" as const, label: t.modes.DURATION }]),
+      ]}
+      value={draft.mode}
+      onChange={chooseMode}
+      accessibilityLabel={t.mode}
+      testID="execution-sheet-mode-control"
+    />
+  );
+  // Règle 4 : « Pause entre les côtés » alignée à gauche sur le cadre de droite (colonne de 171), à 10 du bord droit de la carte.
+  const freeColumnWidth = freeDrawerWidth > 0 ? (freeDrawerWidth - FREE_DRAWER_GAP) / 2 : 0;
+  const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - 10 : undefined;
+  const freeDrawerBody = (
+    <View
+      style={styles.freeDrawer}
+      onLayout={(event) => {
+        const width = Math.round(event.nativeEvent.layout.width);
+        setFreeDrawerWidth((current) => (current === width ? current : width));
+      }}
+      testID="execution-sheet-free-drawer"
+    >
+      {/* Règle 2 : un seul cadre blanc pour le Mode et « Autre résultat mesuré », sans filet de séparation. */}
+      <FreeBlock style={styles.freeModeFrame} testID="execution-sheet-frame-execution">
+        <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
+          <View style={styles.freeModeRow} testID="execution-sheet-row-mode">
+            {freeModeControl}
+          </View>
+        </InlineSegmentedSizeContext.Provider>
+        {distanceContext !== undefined ? (
+          <DrawerMotionContext.Provider value={reportAdvancedMotion}>
+            <DrawerReveal open={resultMeasureShown} appearOpen flowOpening testID="execution-sheet-result-measure-drawer">
+              <View style={styles.freeResultRow} testID="execution-sheet-row-result-measure">
+                <FreeTitle>{t.distance.resultMeasure}</FreeTitle>
+                {resultMeasureControl()}
+              </View>
+            </DrawerReveal>
+          </DrawerMotionContext.Provider>
+        ) : null}
+      </FreeBlock>
+      {modeDrawer(
+        <View style={styles.freeDrawer}>
+          {showVariableTable ? (
+            <>
+              <FreeBlock style={styles.freeTableFrame} testID="execution-sheet-free-table">
+                {seriesTable({ uniformRow: null, switching: seriesSwitch })}
+              </FreeBlock>
+              <View style={styles.freeLinks}>
+                <Pressable
+                  onPress={() => updateInTable(setSeriesCount(keyboard.flush(draft), draft.count + 1))}
+                  disabled={draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max }}
+                  hitSlop={8}
+                  testID="execution-sheet-add-series"
+                >
+                  <Text style={[styles.freeLinkText, draft.inheritedSeriesCount ? { color: colors.disabled } : null]}>{t.addSeries}</Text>
+                </Pressable>
+                {/* Même commande que l'option « Identiques » du Type de série (`chooseSeriesType`), présentée en lien. */}
+                <Pressable onPress={() => chooseSeriesType("UNIFORM")} accessibilityRole="button" hitSlop={8} testID="execution-sheet-group-series">
+                  <Text style={styles.freeLinkText}>{t.freeDrawer.groupSeries}</Text>
+                </Pressable>
+              </View>
+              {adjustment?.kind === "removal" ? adjustmentMessage : null}
+            </>
+          ) : (
+            <>
+              <FreeColumns testID="execution-sheet-free-series-row">
+                <FreeFrame title={t.series} testID="execution-sheet-free-frame-series">
+                  {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inFrame: true, testID: "execution-sheet-uniform-count" })}
+                </FreeFrame>
+                <FreeFrame title={t.columns[effective.mode ?? "REPETITIONS"]} testID="execution-sheet-free-frame-target">
+                  {effective.mode === null ? null : scalarField("uniformTarget", {
+                    inFrame: true,
+                    display: uniformTargetText,
+                    accessibilityLabel: effective.mode === "REPETITIONS" ? t.repetitionsTarget : effective.mode === "DISTANCE" ? t.distance.goal : t.durationGoal,
+                    invalid: uniformTargetInvalid || emomOverflow || phaseBelow,
+                    invalidHint: uniformTargetHint,
+                    testID: "execution-sheet-target",
+                  })}
+                </FreeFrame>
+              </FreeColumns>
+              <FreeColumns testID="execution-sheet-free-load-row">
+                <FreeFrame title={t.columns.load} testID="execution-sheet-row-load">
+                  {freeStepper({
+                    value: freeLoadValue,
+                    min: -1,
+                    max: FREE_LOAD_MAX,
+                    stepRule: freeLoadStep,
+                    onStep: applyFreeLoad,
+                    // Trait « — » : toucher active la charge et ouvre le clavier (commande « Avec » existante, `chooseLoad`).
+                    valueNode: uniformLoadShown ? (
+                      <View style={styles.freeIconValue}>
+                        <KodjoIcon name="load-weight" />
+                        {uniformLoadInput(true)}
+                      </View>
+                    ) : (
+                      <Pressable onPress={() => chooseLoad("WITH")} accessibilityRole="button" accessibilityLabel={`${t.load}, ${t.loadWithout}`} hitSlop={VALUE_PILL_HIT_SLOP} testID="execution-sheet-load-none">
+                        <Text style={styles.freeStepperValue}>{t.unset}</Text>
+                      </Pressable>
+                    ),
+                    accessibilityLabel: t.load,
+                    width: freeStepperWidth(freeColumnWidth),
+                    testID: "execution-sheet-load-stepper",
+                  })}
+                </FreeFrame>
+                <FreeFrame title={t.columns.pause} testID="execution-sheet-row-pause">
+                  {freeStepper({
+                    value: effectiveFirst.pauseSeconds,
+                    min: EXECUTION_BOUNDS.pauseSeconds.min,
+                    max: EXECUTION_BOUNDS.pauseSeconds.max,
+                    stepRule: gridStep(EXECUTION_BOUNDS.pauseSeconds),
+                    onStep: (next) => stepDraft((base) => setUniformPause(base, next)),
+                    valueNode: scalarField("pause", {
+                      inFrame: true,
+                      display: effectiveFirst.pauseSeconds === 0 ? t.unset : pauseLabel(effectiveFirst.pauseSeconds),
+                      accessibilityLabel: t.pause,
+                      testID: "execution-sheet-pause",
+                    }),
+                    accessibilityLabel: t.pause,
+                    width: freeStepperWidth(freeColumnWidth),
+                    testID: "execution-sheet-pause-stepper",
+                  })}
+                </FreeFrame>
+              </FreeColumns>
+              {/* Même commande que l'option « Variables » du Type de série (`chooseSeriesType`), présentée en lien sous Charge. */}
+              <View style={styles.freeLinks}>
+                <Pressable
+                  onPress={() => chooseSeriesType("VARIABLE")}
+                  disabled={variableUnavailable}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: variableUnavailable }}
+                  hitSlop={8}
+                  testID="execution-sheet-customize-series"
+                >
+                  <Text style={[styles.freeLinkText, variableUnavailable ? { color: colors.disabled } : null]}>{t.freeDrawer.customizeSeries}</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+          {/* Règle 4 et partie A.4 du prompt (spec §4) : carte « Exécution des deux côtés ? » — titre et bascule Non | Oui ; avec Oui,
+              options Par côté | Alterné (données de côté existantes : `RIGHT_LEFT` + `BY_SIDE` / `BY_SERIES`, transitions `chooseSide`
+              et `chooseNativeSideOrder`) ; « Pause entre les côtés » à droite seulement avec Par côté, dans la condition actuelle
+              (`sideSettingsShown`). L'ordre n'existe qu'à N > 1 (`sideOrderShown`, inchangé). */}
+          <FreeBlock testID="execution-sheet-frame-sides">
+            <View
+              style={styles.freeSidesHead}
+              onLayout={(event) => {
+                const { y, height } = event.nativeEvent.layout;
+                setSideRowBox((current) => (current !== null && sameBox(current, y, height) ? current : { y, height }));
+              }}
+              testID="execution-sheet-row-side"
+            >
+              <FreeTitle>{t.freeDrawer.sidesTitle}</FreeTitle>
+              <InlineSegmentedSizeContext.Provider value={FREE_SIDES_SEGMENTED_SIZE}>
+                <SegmentedControl<SideChoice>
+                  variant="inline"
+                  fixedOrder
+                  optionWidth={FREE_SIDES_OPTION_WIDTH}
+                  options={[
+                    { value: "WITHOUT", label: t.freeDrawer.sidesNo },
+                    { value: "WITH", label: t.freeDrawer.sidesYes },
+                  ]}
+                  value={sideChoice}
+                  onChange={chooseSide}
+                  accessibilityLabel={t.freeDrawer.sidesTitle}
+                  testID="execution-sheet-side-control"
+                />
+              </InlineSegmentedSizeContext.Provider>
+            </View>
+            {sideSettingsShown ? (
+              <View style={styles.freeSidesBand}>
+                {sideOrderShown ? (
+                  <View style={styles.freeSideOrders}>
+                    {freeSideOrderTiles.map((order) => {
+                      const selected = order === sideOrder;
+                      const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
+                      return (
+                        <Pressable
+                          key={order}
+                          onPress={() => chooseNativeSideOrder(order)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`${t.freeDrawer.sideOrders[order]}, ${t.sideOrders[order]}`}
+                          style={selected ? styles.freeSideOrderSelected : styles.freeSideOrderIdle}
+                          testID={`execution-sheet-side-order-${order}`}
+                        >
+                          <View style={selected ? styles.freeSideDots : styles.freeSideDotsSmall}>
+                            {dots.map((filled, index) => (
+                              <KodjoIcon
+                                key={index}
+                                name={selected ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
+                              />
+                            ))}
+                          </View>
+                          {selected ? <Text style={styles.freeSideOrderLabel}>{t.freeDrawer.sideOrders[order]}</Text> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+                {!sideOrderShown || sideOrder === "BY_SIDE" ? (
+                  <FreeFrame
+                    title={t.sideRecovery}
+                    style={[styles.freeSideRecovery, freeSideRecoveryWidth === undefined ? null : { width: freeSideRecoveryWidth }]}
+                    testID="execution-sheet-row-side-recovery"
+                  >
+                    {freeStepper({
+                      value: draft.sideRecoverySeconds,
+                      min: EXECUTION_BOUNDS.sideRecoverySeconds.min,
+                      max: EXECUTION_BOUNDS.sideRecoverySeconds.max,
+                      stepRule: gridStep(EXECUTION_BOUNDS.sideRecoverySeconds),
+                      onStep: (next) => stepDraft((base) => setSideRecovery(base, next)),
+                      valueNode: scalarField("sideRecovery", {
+                        inFrame: true,
+                        display: pauseLabel(draft.sideRecoverySeconds),
+                        accessibilityLabel: t.sideRecovery,
+                        testID: "execution-sheet-side-recovery",
+                        profileDefault: openedPendingDefaults && !openedBilateral,
+                      }),
+                      accessibilityLabel: t.sideRecovery,
+                      width: freeStepperWidth(freeSideRecoveryWidth),
+                      testID: "execution-sheet-side-recovery-stepper",
+                    })}
+                  </FreeFrame>
+                ) : null}
+              </View>
+            ) : null}
+          </FreeBlock>
+          {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
+              bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
+          <FreeLine title={t.freeDrawer.beep} testID="execution-sheet-row-beep">
+            {freeStepper({
+              value: draft.cadenceBeepIntervalSeconds,
+              min: EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.min,
+              max: EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.max,
+              stepRule: (current, direction) => {
+                const next = Math.min(EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.max, Math.max(EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.min, current + direction));
+                return next === current ? "unavailable" : next;
+              },
+              onStep: (next) => stepDraft((base) => setCadenceBeep(base, next)),
+              valueNode: (
+                <View style={styles.freeIconValue}>
+                  <KodjoIcon name="cadence-speaker" />
+                  {scalarField("beep", {
+                    inFrame: true,
+                    display: draft.cadenceBeepIntervalSeconds === 0 ? t.unset : beepLabel(draft.cadenceBeepIntervalSeconds),
+                    accessibilityLabel: t.cadence,
+                    testID: "execution-sheet-beep",
+                  })}
+                </View>
+              ),
+              accessibilityLabel: t.cadence,
+              width: FREE_BEEP_STEPPER_WIDTH,
+              testID: "execution-sheet-beep-stepper",
+            })}
+          </FreeLine>
+          {/* Règle 5 : Phases du mouvement, cadre blanc pleine largeur ; sélecteur et tableau existants. */}
+          {phasesGroup === null ? null : (
+            <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-phases">
+              {phasesGroup}
+            </FreeBlock>
+          )}
+          {/* Message existant du cycle des phases (décision du 09/11/2026), sous les phases. */}
+          {phaseBelow && phaseIssues.cycleSeconds !== null ? (
+            <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-phase-cycle-below">
+              {t.phaseCycleBelow.replace("{cycle}", formatPhraseDuration(phaseIssues.cycleSeconds))}
+            </FadeText>
+          ) : null}
+          {/* Récupération après l'exercice : ligne existante, conservée (règle 7 : rien d'existant n'est retiré). */}
+          {recoveryRow === null ? null : (
+            <FreeBlock style={styles.freeRowsFrame} testID="execution-sheet-frame-recovery">
+              {recoveryRow}
+            </FreeBlock>
+          )}
+        </View>,
+        "execution-sheet-mode-drawer-free",
+      )}
+    </View>
+  );
+
   // D-608 (D-573 point 5) : page « Exercice libre » — contenu posé dans l'écran hôte, sans `Modal` ni voile.
   const frame = (content: ReactNode) =>
     inlineMode ? (
@@ -4401,6 +4852,7 @@ export function ExecutionParametersSheet({
         onPrevious={keyboardChain !== undefined ? () => chainPrevious?.() : keyboard.previous}
         onNext={keyboardChain !== undefined ? () => chainNext?.() : keyboard.next}
         onClose={keyboard.close}
+        shortcuts={freeShortcuts}
         failure={keyboard.failureAvailable && cellFailureAllowed ? { selected: keyboard.failureSelected, onPress: keyboard.toggleFailure } : null}
         // Recette du 08/12/2026 (autres remarques, c) : Cible commune — « À l'échec » au premier emplacement de la barre des champs.
         option={uniformFailureButton === null ? null : { ...uniformFailureButton, label: strings.executionParameters.sheet.keyboardBar.failure, testID: "execution-sheet-keyboard-failure" }}
@@ -4602,6 +5054,7 @@ export function ExecutionParametersSheet({
                     Mouvement et phases ») : le mouvement et ses phases dans un même cadre, en tête. « Changer » : aucun parcours de
                     changement du mouvement d'un exercice existant — action non rendue, À CLARIFIER. [Intitulé « Paramètres d'exécution »
                     au-dessus des cadres (D-606, Figma `13242:26255`) — remplacé le 26/11/2026 par D-608 (Figma `13269:26160`).] */}
+                {freeDrawer ? freeDrawerBody : (<>
                 {freeFormat ? (
                   <SheetMotionView
                     appear={false}
@@ -5241,6 +5694,7 @@ export function ExecutionParametersSheet({
                   </FadeText>
                 ) : null}
                 </>, "execution-sheet-mode-drawer")}
+                </>)}
 
                 {/* Recette iPhone du 07/11/2026 (constat C, Hermann : « Paramètre d’exécution : la dernière ligne Récupération ne s’affiche
                     pas entièrement au dessus de la barre d’option du clavier ») : la course ajoutée par iOS sous le clavier
@@ -6941,6 +7395,47 @@ const styles = StyleSheet.create({
   // Story 3.3 : cadre d'un champ ± hors tableau, fermé comme ouvert (même largeur, même place ;
   // zone de toucher d'au moins 44 de haut). PRE-7 B.1 (D-447, B6) : contenu aligné à droite,
   // comme Durée de l'exercice — pastille fermée et stepper ouvert sur le même bord droit.
+  // Exercice libre (présentation du 23/12/2026) : tiroir du mouvement — 8 entre tous les cadres (règle 1).
+  freeDrawer: { gap: FREE_DRAWER_GAP },
+  // Règle 2 : 6 au-dessus du Mode, 6 entre le Mode et la ligne, 6 en dessous (liseré compris).
+  freeModeFrame: { paddingVertical: FREE_MODE_INSET - 1 },
+  freeModeRow: { height: 28, paddingHorizontal: FREE_MODE_INSET - 1, alignItems: "flex-start", justifyContent: "center" },
+  freeResultRow: {
+    height: 28 + FREE_MODE_INSET,
+    paddingTop: FREE_MODE_INSET,
+    paddingLeft: FREE_INSET - 1,
+    paddingRight: FREE_MODE_INSET - 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  freeTableFrame: { overflow: "hidden" },
+  freeRowsFrame: { paddingHorizontal: FREE_INSET - 1 - spacing[12] < 0 ? 0 : FREE_INSET - 1 - spacing[12] },
+  freeLinks: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: FREE_INSET },
+  freeLinkText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10.5, color: colors.primary },
+  // Règle 4 : titre et contrôle sur la première ligne, contrôle à 5 du haut et du bas de la ligne.
+  freeSidesHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 4,
+    paddingLeft: FREE_INSET - 1,
+    paddingRight: 9,
+  },
+  freeSidesBand: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 9, paddingRight: 9, paddingBottom: 7 },
+  // Partie A.4 : option sélectionnée de 76 de haut (pictogramme et libellé), option non sélectionnée 44 × 44 (pictogramme seul).
+  freeSideOrders: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  freeSideOrderSelected: { flex: 1, height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
+  freeSideOrderIdle: { width: 44, height: 44, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
+  freeSideDots: { flexDirection: "row", gap: 4 },
+  freeSideDotsSmall: { flexDirection: "row", gap: 2 },
+  freeSideOrderLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 11, color: colors.primary, textAlign: "center" },
+  freeIconValue: { flexDirection: "row", alignItems: "center", gap: 5 },
+  freeSideRecovery: { flex: 0, backgroundColor: "#F3F4F7", borderWidth: 0, borderRadius: 6 },
+  freeFrameValueSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
+  // Règle 3 : valeur du stepper Bold 18 bleue, sans pastille au repos (fonds de saisie, à renseigner et à vérifier conservés).
+  freeStepperField: { backgroundColor: "transparent", paddingHorizontal: 4 },
+  freeStepperValue: { fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: 18, color: colors.primary },
   stepperFrame: {
     minHeight: SHEET_ROW_MIN_HEIGHT,
     alignItems: "flex-end",

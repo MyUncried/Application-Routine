@@ -232,7 +232,10 @@ describe("Écran 11 — Format For time déplié (13677:24309)", () => {
 });
 
 describe("Écrans 4 à 6 — Exercice libre déplié (13531:24738 / 13543:24368 / 13574:24318 ; D-627)", () => {
-  it("Récupération sous le tableau des séries, puis « Paramètres avancés » replié ; dépliés : De chaque côté et Cadence", async () => {
+  // [Recette du 07/12/2026 : Récupération sous le tableau des séries, puis « Paramètres avancés » replié (De chaque côté, Cadence) —
+  // remplacé le 23/12/2026 (Figma 15249:27521, prompt « Exercice libre : nouvelle présentation du tiroir du mouvement ») : ordre des
+  // cadres Mode, Séries | Durée, Charge | Pause, carte « Exécution des deux côtés ? », Bip de cadence ; Récupération conservée en dernier.]
+  it("ordre du tiroir : Mode, Séries | Durée, Charge | Pause, Exécution des deux côtés, Bip de cadence, Récupération", async () => {
     let n = 0;
     const newId = () => `x${++n}`;
     const free = { ...exercise("e1"), postActivityRecoverySeconds: 30 };
@@ -255,16 +258,18 @@ describe("Écrans 4 à 6 — Exercice libre déplié (13531:24738 / 13543:24368 
     const expanded = screen.getByTestId("composition-exercise-expanded-e1", hidden);
     const ids = expanded.findAll((node) => typeof node.props.testID === "string").map((node) => node.props.testID as string);
     const at = (id: string) => ids.indexOf(id);
-    expect(at("execution-sheet-frame-series")).toBeGreaterThanOrEqual(0);
-    expect(at("execution-sheet-frame-recovery")).toBeGreaterThan(at("execution-sheet-frame-series"));
-    expect(at("execution-sheet-row-advanced")).toBeGreaterThan(at("execution-sheet-frame-recovery"));
-    expect(at("execution-sheet-row-side")).toBe(-1);
-    expect(at("execution-sheet-row-beep")).toBe(-1);
-    await act(async () => {
-      fireEvent.press(screen.getByLabelText("Afficher les autres paramètres", hidden));
-    });
-    expect(screen.getByTestId("execution-sheet-row-side", hidden)).toBeTruthy();
-    expect(screen.getByTestId("execution-sheet-row-beep", hidden)).toBeTruthy();
+    const order = [
+      "execution-sheet-frame-execution",
+      "execution-sheet-free-series-row",
+      "execution-sheet-free-load-row",
+      "execution-sheet-customize-series",
+      "execution-sheet-frame-sides",
+      "execution-sheet-row-beep",
+      "execution-sheet-frame-recovery",
+    ].map(at);
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(at("execution-sheet-row-advanced")).toBe(-1);
   });
 });
 
@@ -296,8 +301,9 @@ describe("Écran 4 — Exercice libre déplié, séries variables (13531:24738)"
   });
 });
 
-describe("Écran 5 — Exercice libre déplié, séries identiques (13543:24368)", () => {
-  it("tableau d'une ligne terminé par une croix inactive", async () => {
+// [Écran 5 (13543:24368) : tableau d'une ligne terminé par une croix inactive — remplacé le 23/12/2026 (Figma 15249:27521) : cadres.]
+describe("Exercice libre déplié, séries identiques (Figma 15249:27521)", () => {
+  it("cadres Séries | Durée et Charge | Pause, sans tableau", async () => {
     let n = 0;
     const newId = () => `u${++n}`;
     const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, [{ kind: "EXERCISE", exercise: exercise("e1") }], newId);
@@ -316,13 +322,18 @@ describe("Écran 5 — Exercice libre déplié, séries identiques (13543:24368)
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
     });
-    const cross = screen.getByTestId("execution-sheet-uniform-remove", hidden);
-    expect(cross.props.accessibilityState).toMatchObject({ disabled: true });
+    const titles = textsOf(screen.getByTestId("execution-sheet-free-series-row", hidden)).map((item) => item.text);
+    expect(titles).toEqual(expect.arrayContaining(["Séries", "Durée"]));
+    const load = textsOf(screen.getByTestId("execution-sheet-free-load-row", hidden)).map((item) => item.text);
+    expect(load).toEqual(expect.arrayContaining(["Charge", "Pause"]));
+    expect(screen.queryByTestId("execution-sheet-uniform-remove", hidden)).toBeNull();
   });
 });
 
 describe("Écran 4 — Exercice libre déplié, séries variables : option et ajout (13531:24738)", () => {
-  it("« Identiques | Variables » (choisie à droite, sans nombre) ; « + Ajouter une série » ajoute une ligne", async () => {
+  // [« Identiques | Variables » (choisie à droite, sans nombre) — remplacé le 23/12/2026 (Figma 15271:27562) : liens « + Ajouter une
+  // série » et « Regrouper les séries » sous le tableau.]
+  it("« + Ajouter une série » ajoute une ligne ; « Regrouper les séries » à côté", async () => {
     let n = 0;
     const newId = () => `w${++n}`;
     const free = { ...exercise("e1"), executionParameters: variableParameters({ mode: "REPETITIONS", rows: [[10, 60], [12, 60], [14, 90]] }) };
@@ -342,8 +353,8 @@ describe("Écran 4 — Exercice libre déplié, séries variables : option et aj
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
     });
-    const options = textsOf(screen.getByTestId("execution-sheet-series-type-control", hidden)).map((item) => item.text);
-    expect(options).toEqual(["Identiques", "Variables"]);
+    expect(screen.queryByTestId("execution-sheet-series-type-control", hidden)).toBeNull();
+    expect(textsOf(screen.getByTestId("execution-sheet-group-series", hidden)).map((item) => item.text)).toEqual(["Regrouper les séries"]);
     await act(async () => {
       fireEvent.press(screen.getByTestId("execution-sheet-add-series", hidden));
     });

@@ -22,8 +22,6 @@ const hidden = { includeHiddenElements: true } as const;
 const get = (testID: string) => screen.getByTestId(testID, hidden);
 const query = (testID: string) => screen.queryByTestId(testID, hidden);
 const rows = () => screen.queryAllByTestId(/^execution-sheet-table-row-\d+$/u, hidden).length;
-/** Cadres de tableau des séries montés (identiques ou variables). */
-const frames = () => [...screen.queryAllByTestId("execution-sheet-uniform-table", hidden), ...screen.queryAllByTestId("execution-sheet-table", hidden)];
 
 const parent: ExecutionParametersInput = {
   version: 6,
@@ -77,52 +75,33 @@ describe("Clavier du tableau des séries identiques (autres remarques b et c du 
   });
 });
 
-describe("Tableau des séries de l'exercice libre déplié — bascule Identiques ↔ Variables fluide (recette du 08/12/2026)", () => {
-  it("un seul cadre de tableau, le même, au travers de la bascule ; en-tête des colonnes communes et valeurs de la première ligne conservés", () => {
+/*
+ * [Recette du 08/12/2026 : « un seul cadre de tableau, le même, au travers de la bascule » — remplacé le 23/12/2026 (présentation du
+ * tiroir de l'exercice libre, Figma 15249:27521 / 15271:27562) : en séries identiques, cadres Séries | Durée et Charge | Pause, sans
+ * tableau ; le tableau n'existe qu'en séries variables. Les valeurs passent de l'un à l'autre comme avant.]
+ */
+describe("Exercice libre déplié — séries identiques ↔ variables (présentation du 23/12/2026)", () => {
+  it("« + Personnaliser chaque série » ouvre le tableau avec les valeurs des cadres ; « Regrouper les séries » revient aux cadres", () => {
     renderInline();
-    const frame = get("execution-sheet-uniform-table");
-    const loadHeader = get("execution-sheet-table-header-load");
-    const pauseHeader = get("execution-sheet-table-header-pause");
-    const leadGap = get("execution-sheet-table-header-lead-gap");
-    expect(frames()).toHaveLength(1);
-    expect(String(get("execution-sheet-uniform-header-count").props.children)).toBe("Nb séries");
-    expect(query("execution-sheet-uniform-count")).not.toBeNull();
-    expect(rows()).toBe(0);
+    expect(query("execution-sheet-free-series-row")).not.toBeNull();
+    expect(query("execution-sheet-table")).toBeNull();
     const uniformTarget = String(get("execution-sheet-target-value").props.children);
     const uniformPause = String(get("execution-sheet-pause-value").props.children);
 
-    // Identiques → Variables : même cadre (testID du tableau des séries variables), même en-tête ; trois lignes « Série n ».
-    fireEvent.press(get("execution-sheet-series-type-control-VARIABLE"));
-    expect(frames()).toHaveLength(1);
-    expect(get("execution-sheet-table")).toBe(frame);
-    expect(query("execution-sheet-uniform-table")).toBeNull();
-    expect(get("execution-sheet-table-header-load")).toBe(loadHeader);
-    expect(get("execution-sheet-table-header-pause")).toBe(pauseHeader);
-    expect(get("execution-sheet-table-header-lead-gap")).toBe(leadGap);
-    expect(String(get("execution-sheet-table-header-series").props.children)).toBe("#");
-    expect(query("execution-sheet-uniform-header-count")).toBeNull();
+    fireEvent.press(get("execution-sheet-customize-series"));
+    expect(query("execution-sheet-table")).not.toBeNull();
+    expect(query("execution-sheet-free-series-row")).toBeNull();
+    expect(query("execution-sheet-free-load-row")).toBeNull();
     expect(rows()).toBe(3);
-    expect(screen.getAllByText(/^Série [123]$/u, hidden)).toHaveLength(3);
-    // Valeurs de la première ligne : celles des séries identiques.
     expect(String(get("execution-sheet-table-row-1-target-value").props.children)).toBe(uniformTarget);
     expect(String(get("execution-sheet-table-row-1-pause-value").props.children)).toBe(uniformPause);
-    // « + Ajouter une série » et le séparateur qui le suit, dans le groupe, sous le tableau.
     expect(query("execution-sheet-add-series")).not.toBeNull();
-    expect(query("execution-sheet-add-series-divider")).not.toBeNull();
+    expect(query("execution-sheet-group-series")).not.toBeNull();
 
-    // Variables → Identiques (deux rendus : sortie des lignes posée, puis passage) : toujours le même cadre et le même en-tête.
-    fireEvent.press(get("execution-sheet-series-type-control-UNIFORM"));
-    expect(frames()).toHaveLength(1);
-    expect(get("execution-sheet-uniform-table")).toBe(frame);
+    fireEvent.press(get("execution-sheet-group-series"));
     expect(query("execution-sheet-table")).toBeNull();
-    expect(get("execution-sheet-table-header-load")).toBe(loadHeader);
-    expect(get("execution-sheet-table-header-pause")).toBe(pauseHeader);
-    expect(String(get("execution-sheet-uniform-header-count").props.children)).toBe("Nb séries");
-    expect(query("execution-sheet-table-header-series")).toBeNull();
-    expect(rows()).toBe(0);
+    expect(query("execution-sheet-free-series-row")).not.toBeNull();
     expect(String(get("execution-sheet-target-value").props.children)).toBe(uniformTarget);
     expect(String(get("execution-sheet-pause-value").props.children)).toBe(uniformPause);
-    expect(query("execution-sheet-add-series")).toBeNull();
-    expect(query("execution-sheet-add-series-divider")).toBeNull();
   });
 });

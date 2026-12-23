@@ -26,7 +26,12 @@ const cellValue = (row: number, column: "target" | "pause" = "target") =>
 const cellBackground = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, hidden).props.style).backgroundColor;
 const rowCount = () => screen.queryAllByTestId(/^execution-sheet-table-row-\d+$/, hidden).length;
 const seriesValue = () => String(screen.getByTestId("execution-sheet-series-value", hidden).props.children);
-const choose = (value: "VARIABLE" | "UNIFORM") => fireEvent.press(screen.getByTestId(`${SERIES_TYPE}-${value}`));
+// Exercice libre déplié (présentation du 23/12/2026, Figma 15249:27521 / 15271:27562) : liens « + Personnaliser chaque série » et
+// « Regrouper les séries ». [Segmenté Identiques | Variables en place — remplacé.] La modale garde le segmenté.
+const FREE_LINK = { VARIABLE: "execution-sheet-customize-series", UNIFORM: "execution-sheet-group-series" } as const;
+let inlineChoice = false;
+const choose = (value: "VARIABLE" | "UNIFORM") =>
+  fireEvent.press(screen.getByTestId(inlineChoice ? FREE_LINK[value] : `${SERIES_TYPE}-${value}`, hidden));
 
 function single(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
@@ -58,15 +63,20 @@ function renderSheet(parent: ExecutionParametersInput, presentation: "default" |
       />
     </TestSafeAreaProvider>,
   );
+  inlineChoice = presentation === "inline";
   return { onApply };
 }
 
 describe.each(["default", "inline"] as const)("Variables à 1 série identique (%s)", (presentation) => {
   it("Variables actif à N = 1 ; appui : tableau à deux séries, la première reprend la série, la deuxième « — » sur fond rouge", () => {
     renderSheet(single(), presentation);
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
+    if (presentation === "default") {
+      expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
+    } else {
+      expect(screen.getByTestId(FREE_LINK.VARIABLE, hidden).props.accessibilityState?.disabled ?? false).toBe(false);
+    }
     choose("VARIABLE");
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: true });
+    if (presentation === "default") expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: true });
     expect(rowCount()).toBe(2);
     expect(cellValue(1)).toBe("1′30″");
     expect(cellValue(1, "pause")).toBe("15″");

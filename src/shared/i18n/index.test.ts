@@ -779,7 +779,8 @@ describe("strings — PRE-5 story 2.5", () => {
     }
     // Aucune désignation anatomique ni « Durée totale » dans les libellés de la Feuille.
     const labels = JSON.stringify(sheet);
-    expect(labels).not.toMatch(/Droite puis|Gauche puis|Sans changement|Bip de cadence|Durée totale|Ordre des côtés/u);
+    // [« Bip de cadence » interdit — remplacé le 23/12/2026 : titre de la ligne du tiroir de l'exercice libre (Figma 15249:27521).]
+    expect(labels).not.toMatch(/Droite puis|Gauche puis|Sans changement|Durée totale|Ordre des côtés/u);
     // Identifiants techniques non renommés : `sideOrders` garde ses clés `SideOrder`.
     expect(Object.keys(sheet.sideOrders)).toEqual(["BY_SIDE", "BY_SERIES"]);
   });

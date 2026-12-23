@@ -248,6 +248,16 @@ export const executionParameters = {
     // Résumé du groupe replié (« Chaque côté · cadence 10″ »). [« De chaque côté » — remplacé le 10/12/2026 ; ligne inchangée.]
     advancedSummarySides: "Chaque côté",
     addSeries: "+ Ajouter une série",
+    // Exercice libre, présentation du tiroir (prompt du 23/12/2026 ; Figma 15249:27521 et 15271:27562).
+    freeDrawer: {
+      sidesNo: "Non",
+      sidesYes: "Oui",
+      sideOrders: { BY_SIDE: "Par côté", BY_SERIES: "Alterné" },
+      sidesTitle: "Exécution des deux côtés ?",
+      customizeSeries: "+ Personnaliser chaque série",
+      groupSeries: "Regrouper les séries",
+      beep: "Bip de cadence",
+    },
     showAdvancedParameters: "Afficher les autres paramètres",
     hideAdvancedParameters: "Masquer les autres paramètres",
     sideModeChoices: { WITH: "Avec", WITHOUT: "Sans" },
