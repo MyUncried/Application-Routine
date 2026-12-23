@@ -692,6 +692,8 @@ const FREE_DOTS_BY_SIDE = [true, true, false, false] as const;
 const FREE_SIDE_ORDER_TILES: readonly SideOrder[] = ["BY_SERIES", "BY_SIDE"];
 /** Largeur d'Alterné en tuile, quand Par côté est choisi. */
 const FREE_SIDE_TILE_WIDTH = 44;
+/** Place du bouton GPS à la fin de l'option Distance : carré de 28 et écart de 4 (écart des options du Mode). */
+const FREE_GPS_SLOT = 28 + 4;
 /** Pastille « gauche » (contour) : teinte foncée de l'exercice libre atténuée, lisible sur les deux fonds. */
 const FREE_SIDE_DOT_LIGHT_OPACITY = 0.35;
 /** Changements de largeur et de place des cadres des deux côtés (« morphing ») ; apparitions en fondu (règle des mouvements). */
@@ -3163,6 +3165,9 @@ export function ExecutionParametersSheet({
     // Recette du 08/12/2026 (Hermann, f) : « Il faut que durée ne soit pas sélectionné » — mode refusé : Brouillon inchangé, le segmenté
     // (contrôlé par `draft.mode`) reste sur le mode d'avant, ou sans sélection.
     if (mode !== draft.mode && modeRefused?.(mode) === true) return;
+    // Tiroir libre (Hermann, 23/12/2026 : « Sépare en deux boutons Distance et le symbole GPS ») : le GPS a son propre bouton ; toucher
+    // Distance déjà choisie ne fait rien.
+    if (freeDrawer && mode === "DISTANCE" && draft.mode === "DISTANCE") return;
     if (distanceContext !== undefined && mode === "DISTANCE" && draft.mode === "DISTANCE") {
       // D-658 : toucher l'option déjà sélectionnée bascule le GPS ; message temporaire à chaque bascule.
       chooseInline((base) => toggleDistanceMeasurement(base));
@@ -4171,7 +4176,9 @@ export function ExecutionParametersSheet({
               <KeyboardField
                 mode="cellDecimal"
                 displayValue={uniformLoadText}
-                invalid={loadPending}
+                // Hermann, 23/12/2026 (exercice libre) : « Retire la Couleur de fond rouge au champ Charge ». [Fond rouge « à renseigner »
+                // dans le tiroir libre — remplacé ; conservé ailleurs.]
+                invalid={free ? false : loadPending}
                 invalidWhileEmpty
                 editText={keyboard.editText(UNIFORM_LOAD_FIELD)}
                 active={uniformLoadActive}
@@ -4533,7 +4540,18 @@ export function ExecutionParametersSheet({
       inlineGap={freeModeGap}
       optionWidth={freeModeOptionWidth}
       options={[
-        ...distanceOption.map(({ width: _width, ...option }) => option),
+        // Hermann, 23/12/2026 : « Sépare en deux boutons Distance et le symbole GPS, comme pour le contrôle Autre résultat mesuré / Distance
+        // parcourue » — Distance choisie : option raccourcie, le bouton GPS (carré de 28) occupe la fin de sa place. [GPS dans l'option,
+        // basculé par un second toucher — remplacé dans le tiroir libre.]
+        ...(distanceContext === undefined
+          ? []
+          : [
+              {
+                value: "DISTANCE" as const,
+                label: t.modes.DISTANCE,
+                ...(draft.mode === "DISTANCE" ? { width: freeModeOptionWidth - FREE_GPS_SLOT, trailingSpace: FREE_GPS_SLOT } : {}),
+              },
+            ]),
         { value: "REPETITIONS", label: t.modes.REPETITIONS },
         ...(durationRefused ? [] : [{ value: "DURATION" as const, label: t.modes.DURATION }]),
       ]}
@@ -4568,6 +4586,31 @@ export function ExecutionParametersSheet({
         <InlineSegmentedSizeContext.Provider value={FREE_MODE_SEGMENTED_SIZE}>
           <View style={styles.freeModeRow} testID="execution-sheet-row-mode">
             {freeModeControl}
+            {distanceContext !== undefined && draft.mode === "DISTANCE" ? (
+              <Reanimated.View
+                entering={FREE_SIDES_ENTERING}
+                exiting={FREE_SIDES_EXITING}
+                style={[styles.freeModeGps, { left: FREE_MODE_INSET - 1 + freeModeOptionWidth - FREE_MODE_SEGMENTED_SIZE.optionHeight }]}
+              >
+                <Pressable
+                  onPress={() => {
+                    chooseInline((base) => toggleDistanceMeasurement(base));
+                    distanceContext.onNotice?.(gpsOn ? t.distance.gpsOffNotice : t.distance.gpsOnNotice);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.distance.gpsToggleSpoken.replace("{state}", gpsOn ? t.distance.on : t.distance.off)}
+                  hitSlop={RESULT_GPS_HIT_SLOP}
+                  style={[
+                    styles.resultGpsButton,
+                    { width: FREE_MODE_SEGMENTED_SIZE.optionHeight, height: FREE_MODE_SEGMENTED_SIZE.optionHeight },
+                    formatTint !== null ? { backgroundColor: formatTint.tint } : styles.resultGpsButtonPlain,
+                  ]}
+                  testID="execution-sheet-mode-gps"
+                >
+                  <KodjoIcon name={gpsOn ? "gps-on" : "gps-off"} size={DISTANCE_GPS_ICON_SIZE} tintColor={colors.primary} testID={gpsOn ? "execution-sheet-mode-gps-on" : "execution-sheet-mode-gps-off"} />
+                </Pressable>
+              </Reanimated.View>
+            ) : null}
           </View>
         </InlineSegmentedSizeContext.Provider>
         {distanceContext !== undefined ? (
@@ -4790,12 +4833,23 @@ export function ExecutionParametersSheet({
                             les petits cercles sans texte. [Petits cercles sans libellé — remplacé.] */}
                         <View style={selected || wide ? styles.freeSideDots : styles.freeSideDotsSmall}>
                           {dots.map((filled, index) => (
+                            <Fragment key={index}>
+                            {/* Hermann, 23/12/2026 : « Lorsqu'il y a une pause entre les côtés, un cercle gris doit apparaître au milieu des
+                                quatre cercles de l'illustration Par côté, il disparaît s'il n'y a pas de pause. » */}
+                            {order === "BY_SIDE" && index === 2 && draft.sideRecoverySeconds > 0 ? (
+                              <Reanimated.View
+                                entering={FREE_SIDES_ENTERING}
+                                exiting={FREE_SIDES_EXITING}
+                                style={[styles.freeSidePauseDot, selected || wide ? null : styles.freeSidePauseDotSmall]}
+                                testID="execution-sheet-side-pause-dot"
+                              />
+                            ) : null}
                             <KodjoIcon
-                              key={index}
                               name={selected || wide ? (filled ? "sides-dot-filled" : "sides-dot-outline") : filled ? "sides-dot-small-filled" : "sides-dot-small-outline"}
                               // Pastilles au ton de l'exercice libre (`dark`) : pleine (droite) opaque, contour (gauche) atténuée.
                               {...(formatTint === null ? {} : { tintColor: formatTint.dark, opacity: filled ? 1 : FREE_SIDE_DOT_LIGHT_OPACITY })}
                             />
+                            </Fragment>
                           ))}
                         </View>
                         {selected || wide ? <Text style={[styles.freeSideOrderLabel, selected ? null : styles.freeSideOrderLabelIdle]}>{t.freeDrawer.sideOrders[order]}</Text> : null}
@@ -7500,6 +7554,7 @@ const styles = StyleSheet.create({
   // Règle 2 : 6 au-dessus du Mode, 6 entre le Mode et la ligne, 6 en dessous (liseré compris).
   // Hauteur de référence des lignes du tiroir (Hermann, 23/12/2026 : « Je trouve que la hauteur du Mode est la référence ») : 40.
   freeModeFrame: { paddingVertical: FREE_MODE_INSET - 1 },
+  freeModeGps: { position: "absolute", top: 0 },
   freeModeRow: { height: 28, paddingHorizontal: FREE_MODE_INSET - 1, alignItems: "flex-start", justifyContent: "center" },
   freeResultRow: {
     height: 28 + FREE_MODE_INSET,
@@ -7542,7 +7597,10 @@ const styles = StyleSheet.create({
   freeSideOrderSelected: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#F8C6C6", alignItems: "center", paddingTop: 22, gap: 10 },
   // Option non choisie : hauteur de Charge (76), largeur de son emplacement. [44 × 44 — remplacé.]
   freeSideOrderIdle: { height: FREE_FRAME_HEIGHT, borderRadius: 6, backgroundColor: "#E8EBF0", alignItems: "center", justifyContent: "center" },
-  freeSideDots: { flexDirection: "row", gap: 4 },
+  freeSideDots: { flexDirection: "row", alignItems: "center", gap: 4 },
+  // Pause entre les côtés : cercle gris au milieu de l'illustration Par côté (taille des cercles voisins).
+  freeSidePauseDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.disabled },
+  freeSidePauseDotSmall: { width: 6, height: 6, borderRadius: 3 },
   freeSideDotsSmall: { flexDirection: "row", gap: 2 },
   // Hermann, 23/12/2026 : « Augmente la taille du texte de ces deux contrôles à celle des autres contrôles » — 13 (`type.parametersText`),
   // comme les options du Mode. [11 — remplacé.]

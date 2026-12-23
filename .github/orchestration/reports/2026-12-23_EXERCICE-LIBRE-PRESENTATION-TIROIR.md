@@ -261,3 +261,10 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - CHANGE : Par côté non choisi en cadre large : grands cercles et libellé (regular, #4A4A52) ; libellés 11 → 13. `EXECUTION_BOUNDS.sideRecoverySeconds` 0..300 → 0..5 400 s (même borne que `pauseSeconds`) ; valeurs enregistrées inchangées (élargissement seul).
 - Synchronisation : classe B ; spec §4 point 11, « 0 à 300 s » annoté ; chapitre 09 (D-232) annoté pour l'inter-côtés. Cahier non modifié (consigne de Hermann).
 - Tests : tsc sans erreur ; test de borne du domaine mis à jour (5 400 / 5 401). Échecs préexistants, identiques sur la ligne d'intégration avant ce changement : `ExecutionParametersSheet.test` (2), `mfnPersistence.a12`, `mfnServices.a13`, `SqliteSessionRepository` (duplication des copies).
+
+## Pause dans l'illustration Par côté, bouton GPS séparé, Charge sans fond rouge (23/12/2026)
+
+- Demandes de Hermann (textuelles) recopiées dans la spec §4, point 12.
+- CHANGE : cercle gris (`colors.disabled`, taille des pastilles) au milieu de l'illustration Par côté si `sideRecoverySeconds > 0`, en fondu. `SegmentedControl` : option `trailingSpace` (ajout additif, variante inline, absent ailleurs) ; tiroir libre : Distance choisie raccourcie de 32, bouton GPS séparé de 28 posé dans cet espace (bascule `toggleDistanceMeasurement`, message existant) ; second toucher de Distance sans effet dans le tiroir libre. Charge : `invalid` neutralisé dans le tiroir libre. PRESERVE : comportements hors du tiroir libre, données.
+- Synchronisation : classe B (spec §4, point 12 ; D-658 annoté pour le tiroir libre). Cahier non modifié (consigne de Hermann).
+- Tests : tsc sans erreur ; 19 suites (173 tests, dont contrôles segmentés et distance) vertes.
