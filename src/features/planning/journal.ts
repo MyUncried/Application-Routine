@@ -61,8 +61,8 @@ export function creationDateParts(createdAt: string): { readonly day: string; re
   return { day: shortDayMonth(date), year: String(date.getFullYear()) };
 }
 
-/** « 28 déc. » ; l'année s'ajoute quand elle diffère de celle d'aujourd'hui. */
-function shortDate(day: LocalDate, today: LocalDate): string {
+/** « 28 déc. » ; l'année s'ajoute quand elle diffère de celle d'aujourd'hui. D-714 : aussi pour les mentions de l'Agenda. */
+export function shortDate(day: LocalDate, today: LocalDate): string {
   const date = parseLocalDate(day);
   if (day.slice(0, 4) === today.slice(0, 4)) return shortDayMonth(date);
   return fillTemplate(t.dates.dayMonthYear, { day: String(date.getDate()), month: t.monthsShort[date.getMonth()]!, year: String(date.getFullYear()) });
