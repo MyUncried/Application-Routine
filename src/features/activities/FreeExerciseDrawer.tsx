@@ -55,32 +55,52 @@ export function FreeColumns({ children, testID }: { readonly children: ReactNode
  */
 export function FreeFrame({
   title,
+  titleIcon,
   children,
   style,
   testID,
 }: {
   readonly title: string;
+  /** Pictogramme juste à droite du titre (Hermann, 23/12/2026 : symbole de la charge à droite du texte Charge). */
+  readonly titleIcon?: ReactNode;
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }) {
   return (
     <View style={[styles.block, styles.frame, style]} testID={testID}>
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {titleIcon}
+      </View>
       <View style={styles.frameControl}>{children}</View>
     </View>
   );
 }
 
 /** Ligne de 38 pleine largeur (règle 5) : titre à 14 de la gauche, contrôle à 14 de la droite, centrés verticalement. */
-export function FreeLine({ title, children, testID }: { readonly title: string; readonly children: ReactNode; readonly testID?: string }) {
+export function FreeLine({
+  title,
+  titleIcon,
+  children,
+  testID,
+}: {
+  readonly title: string;
+  /** Pictogramme juste à droite du titre (Hermann, 23/12/2026 : symbole du bip juste à droite de « cadence »). */
+  readonly titleIcon?: ReactNode;
+  readonly children: ReactNode;
+  readonly testID?: string;
+}) {
   return (
     <View style={[styles.block, styles.line]} testID={testID}>
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {titleIcon}
+      </View>
       {children}
     </View>
   );
@@ -129,6 +149,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: FREE_INSET - 1,
   },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
   title: {
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",

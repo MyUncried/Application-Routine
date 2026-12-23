@@ -4623,7 +4623,9 @@ export function ExecutionParametersSheet({
                 </FreeFrame>
               </FreeColumns>
               <FreeColumns testID="execution-sheet-free-load-row">
-                <FreeFrame title={t.columns.load} testID="execution-sheet-row-load">
+                {/* Hermann, 23/12/2026 : « Déplace le symbole de la charge juste à droite du texte Charge ». [Symbole dans le stepper,
+                    devant la valeur — remplacé.] */}
+                <FreeFrame title={t.columns.load} titleIcon={<KodjoIcon name="load-weight" />} testID="execution-sheet-row-load">
                   {freeStepper({
                     value: freeLoadValue,
                     min: -1,
@@ -4632,10 +4634,7 @@ export function ExecutionParametersSheet({
                     onStep: applyFreeLoad,
                     // Trait « — » : toucher active la charge et ouvre le clavier (commande « Avec » existante, `chooseLoad`).
                     valueNode: uniformLoadShown ? (
-                      <View style={styles.freeIconValue}>
-                        <KodjoIcon name="load-weight" />
-                        {uniformLoadInput(true)}
-                      </View>
+                      uniformLoadInput(true)
                     ) : (
                       <Pressable onPress={() => chooseLoad("WITH")} accessibilityRole="button" accessibilityLabel={`${t.load}, ${t.loadWithout}`} hitSlop={VALUE_PILL_HIT_SLOP} testID="execution-sheet-load-none">
                         <Text style={styles.freeStepperValue}>{t.unset}</Text>
@@ -4771,7 +4770,10 @@ export function ExecutionParametersSheet({
           </FreeBlock>
           {/* Règle 5 et partie A.1 (spec §4) : Bip de cadence, ligne de 38 ; stepper à trait (0 = Sans) ou valeur, pas de 1 s dans les
               bornes du code, icône haut-parleur ; clavier existant (`beep`) avec raccourcis. [Segmenté Autre / 1″ / Sans — remplacé.] */}
-          <FreeLine title={t.freeDrawer.beep} testID="execution-sheet-row-beep">
+          {/* Hermann, 23/12/2026 : « Déplace le symbole du bip en dehors du stepper et mets le juste à droite de cadence » ; « Aligne le
+              stepper gauche de cadence avec celui de Pause » — stepper de la largeur de celui de Pause, aligné à droite comme lui.
+              [Symbole devant la valeur, stepper de 146 — remplacé.] */}
+          <FreeLine title={t.freeDrawer.beep} titleIcon={<KodjoIcon name="cadence-speaker" />} testID="execution-sheet-row-beep">
             {freeStepper({
               value: draft.cadenceBeepIntervalSeconds,
               min: EXECUTION_BOUNDS.cadenceBeepIntervalSeconds.min,
@@ -4781,19 +4783,14 @@ export function ExecutionParametersSheet({
                 return next === current ? "unavailable" : next;
               },
               onStep: (next) => stepDraft((base) => setCadenceBeep(base, next)),
-              valueNode: (
-                <View style={styles.freeIconValue}>
-                  <KodjoIcon name="cadence-speaker" />
-                  {scalarField("beep", {
-                    inFrame: true,
-                    display: draft.cadenceBeepIntervalSeconds === 0 ? t.unset : beepLabel(draft.cadenceBeepIntervalSeconds),
-                    accessibilityLabel: t.cadence,
-                    testID: "execution-sheet-beep",
-                  })}
-                </View>
-              ),
+              valueNode: scalarField("beep", {
+                inFrame: true,
+                display: draft.cadenceBeepIntervalSeconds === 0 ? t.unset : beepLabel(draft.cadenceBeepIntervalSeconds),
+                accessibilityLabel: t.cadence,
+                testID: "execution-sheet-beep",
+              }),
               accessibilityLabel: t.cadence,
-              width: FREE_BEEP_STEPPER_WIDTH,
+              width: freeStepperWidth(freeColumnWidth) ?? FREE_BEEP_STEPPER_WIDTH,
               testID: "execution-sheet-beep-stepper",
             })}
           </FreeLine>
@@ -7469,7 +7466,6 @@ const styles = StyleSheet.create({
   freeSideDots: { flexDirection: "row", gap: 4 },
   freeSideDotsSmall: { flexDirection: "row", gap: 2 },
   freeSideOrderLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 11, color: colors.primary, textAlign: "center" },
-  freeIconValue: { flexDirection: "row", alignItems: "center", gap: 5 },
   freeSideRecovery: { flex: 0, backgroundColor: "#F3F4F7", borderWidth: 0, borderRadius: 6 },
   freeFrameValueSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Règle 3 : valeur du stepper Bold 18 bleue, sans pastille au repos (fonds de saisie, à renseigner et à vérifier conservés).

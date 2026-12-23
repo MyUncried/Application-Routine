@@ -239,3 +239,9 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Demandes de Hermann (textuelles) : « Le cadre de l'option Autre résultat... doit être au minimum égal à celui de durée, et sinon il doit aller à gauche jusqu'à Répétition » ; « Augmente la largeur des cadres Oui et Non de "exécution des deux côtés" ».
 - CHANGE (tiroir libre) : menu à la largeur de l'option Durée (aucun), ou jusqu'au bord gauche de Répétitions (Répétitions ; Distance avec le bouton GPS) ; bascule Non | Oui 35 → 60 de large. Classe B (spec §4, points 3 et 7). Cahier non modifié.
 - Tests : tsc sans erreur ; 3 suites (36 tests) vertes.
+
+## Symboles du bip et de la charge, stepper du bip (23/12/2026)
+
+- Demandes de Hermann (textuelles) : « Déplace le symbole du bip en dehors du stepper et mets le juste à droite de cadence » ; « Aligne le stepper gauche de cadence avec celui de Pause » ; « Déplace le symbole de la charge juste à droite du texte Charge ».
+- CHANGE : `FreeFrame` / `FreeLine` acceptent un pictogramme à droite du titre (`titleIcon`) ; haut-parleur et poids sortis des steppers ; stepper du bip de la largeur de celui de Pause (colonne − 28), aligné à 14 du bord droit comme lui. Classe B (spec §4, point 8). Cahier non modifié.
+- Tests : tsc sans erreur ; 4 suites (58 tests) vertes.
