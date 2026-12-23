@@ -253,3 +253,4 @@ Voir le compte rendu de clôture : hash du commit de livraison, branche poussée
 - Hypothèse : dans « la pause entre les séries », Hermann désigne la « Pause entre les côtés » (seule pause de cette carte).
 - Synchronisation : classe B (spec §4, point 9 ; règle d'Alterné à droite annotée). Cahier non modifié.
 - Tests : tsc sans erreur ; 4 suites (58 tests) vertes. Rendu des transitions à juger sur iPhone.
+- Retour de Hermann (spec §4, point 10) : cadres Par côté / Alterné à 76 (Charge), choisis ou non ; largeurs calculées (Alterné choisi : moitiés égales ; Par côté choisi : tuile Alterné de 44, Par côté, pause) ; fonds `tint` / `light` de l'exercice libre (`InlineFormatTintContext`), pastilles `dark` (contour à 35 %). tsc sans erreur ; 4 suites (58 tests) vertes.
