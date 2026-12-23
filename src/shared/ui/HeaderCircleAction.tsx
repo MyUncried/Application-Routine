@@ -18,6 +18,18 @@ export const HEADER_CIRCLE = { surface: "#FCFCFE", shadow: "#1A1A26" } as const;
 export const HEADER_ICON_TINT = "#14141A";
 export const HEADER_CIRCLE_HIT_SLOP = (minTouchTarget - dimensions.backAction.visualCircle) / 2;
 
+/**
+ * Bouton posé sur une photo — Hermann, 23/12/2026 : « il faut une ombre autour des boutons pour qu'ils ressortent de la photo ».
+ * Ombre plus marquée que celle du cercle standard, sur tout le tour du bouton ; en-tête posé sur la photo seulement.
+ */
+export const PHOTO_ACTION_SHADOW = {
+  shadowColor: "#000000",
+  shadowOpacity: 0.35,
+  shadowOffset: { width: 0, height: 1 },
+  shadowRadius: 6,
+  elevation: 6,
+} as const satisfies ViewStyle;
+
 export const headerCircleStyles = StyleSheet.create({
   circle: {
     width: dimensions.backAction.visualCircle,

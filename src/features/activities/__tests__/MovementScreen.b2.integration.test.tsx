@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
+import { Animated, Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { disabled as swiftUIDisabled } from "@expo/ui/swift-ui/modifiers";
 import type { Movement } from "@/domain/activities/Movement";
@@ -27,6 +27,7 @@ import { SqliteMovementRepository } from "@/infrastructure/database/repositories
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { strings } from "@/shared/i18n";
+import { encodeInstructionSteps } from "@/domain/activities/instructionSteps";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
 
@@ -1329,7 +1330,7 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       equipment: "Kettlebell", safetyNotes: "Sans douleur.",
       classification: {
         specialties: [{ catalogueId: "kodjo.pilote-60", id: "crossfit", label: "CrossFit" }],
-        gesturalFamilies: [], anatomicalTargets: [], clinicalProblems: [],
+        gesturalFamilies: [], anatomicalTargets: [{ catalogueId: "kodjo.pilote-60", id: "base", label: "Exercices de base" }], clinicalProblems: [],
       },
     } : null);
     try {
@@ -1344,10 +1345,13 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       expect(screen.getByText("hermann")).toBeTruthy();
       const info = within(screen.getByTestId("movement-imported-info", anyNode));
       // Format 3.0.0 (18/11/2026) : informations utilisateur accessibles ; ayant droit = propriétaire ; pas d'« Éditeur ».
-      expect(info.getByText("Kettlebell")).toBeTruthy();
-      expect(screen.getByText("Consignes de sécurité")).toBeTruthy();
-      expect(info.getByText("Sans douleur.")).toBeTruthy();
-      expect(info.getByText("CrossFit")).toBeTruthy();
+      // Hermann, 23/12/2026 : matériel, consignes de sécurité, spécialité et famille gestuelle, lisibles sur la fiche, retirés
+      // du cadre. [Présents dans le cadre — remplacé.]
+      expect(info.queryByText("Kettlebell")).toBeNull();
+      expect(info.queryByText("Consignes de sécurité")).toBeNull();
+      expect(info.queryByText("Sans douleur.")).toBeNull();
+      expect(info.queryByText("CrossFit")).toBeNull();
+      expect(info.getByText("Exercices de base")).toBeTruthy();
       expect(screen.getByText("CC BY 4.0")).toBeTruthy();
       expect(screen.getAllByText("pc-admin")).toHaveLength(2);
       expect(screen.queryByText("Éditeur")).toBeNull();
@@ -1421,6 +1425,49 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     expect(screen.getByTestId("movement-description-add", anyNode)).toBeTruthy();
     expect(screen.getByTestId("movement-phases-add", anyNode)).toBeTruthy();
     expect(screen.getByTestId("screen-header-validate", anyNode)).toBeTruthy();
+  });
+
+  it("corrections du 23/12/2026 : listes au format de la fiche importée en modification ; boutons ombrés tant que l'en-tête est sur la photo", async () => {
+    await movements().create(movement("m1", "Pompes", { description: encodeInstructionSteps(["Mains au sol", "Descendre"]) }));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    const number = screen.getByTestId("exercise-instruction-step-number-1", anyNode);
+    expect(number.props.children).toBe("1");
+    expect(StyleSheet.flatten(number.props.style)).toMatchObject({ backgroundColor: colors.primary, color: colors.background, borderRadius: 12 });
+    await press("movement-phases-add");
+    expect(within(screen.getByTestId("movement-phases-invite-row", anyNode)).queryByText("1.")).toBeNull();
+
+    const shadow = (id: string) => StyleSheet.flatten(screen.getByTestId(id, anyNode).props.style).shadowOpacity;
+    expect(shadow("screen-header-back")).toBe(0.35);
+    expect(shadow("screen-header-validate")).toBe(0.35);
+    await act(async () => {
+      fireEvent.scroll(screen.getByTestId("exercise-body", anyNode), { nativeEvent: { contentOffset: { x: 0, y: 400 } } });
+    });
+    expect(shadow("screen-header-back")).toBe(0.08);
+    expect(shadow("screen-header-validate")).toBeUndefined();
+  });
+
+  it("photo fixe (23/12/2026) : déplacée d'autant que la page défile, jusqu'à être recouverte par le panneau", async () => {
+    // Le pilote natif n'existe pas sous Jest : seuls le branchement et la correspondance défilement → décalage sont contrôlés.
+    const event = jest.spyOn(Animated, "event");
+    const interpolate = jest.spyOn(Animated.Value.prototype, "interpolate");
+    try {
+      await movements().create(movement("m1", "Pompes"));
+      await renderSheet({ movementId: "m1", mode: "edit" });
+      const photo = StyleSheet.flatten(screen.getByTestId("movement-photo-template", anyNode).props.style);
+      const height = photo.minHeight as number;
+      expect(height).toBeGreaterThan(0);
+      expect(photo.transform).toEqual([{ translateY: 0 }]);
+      const shift = interpolate.mock.calls.findIndex(([config]) => config.extrapolate === "clamp" && config.inputRange[1] === height);
+      expect(interpolate.mock.calls[shift]![0]).toEqual({ inputRange: [0, height], outputRange: [0, height], extrapolate: "clamp" });
+      const scrollY = interpolate.mock.contexts[shift];
+      const branched = event.mock.calls.filter(
+        ([mapping]) => (mapping[0] as { nativeEvent?: { contentOffset?: { y?: unknown } } } | null)?.nativeEvent?.contentOffset?.y === scrollY,
+      );
+      expect(branched[0]![1]).toMatchObject({ useNativeDriver: true, listener: expect.any(Function) });
+    } finally {
+      event.mockRestore();
+      interpolate.mockRestore();
+    }
   });
 
   it("nom sur plusieurs lignes : un collage avec sauts de ligne n'en garde aucun", async () => {

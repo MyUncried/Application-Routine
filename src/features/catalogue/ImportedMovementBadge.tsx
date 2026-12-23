@@ -4,6 +4,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { ImportedMovementInfo } from "@/features/catalogue/importedMovements";
 import { strings } from "@/shared/i18n";
 import { formatShortDate } from "@/shared/i18n/format";
+import { PHOTO_ACTION_SHADOW } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
@@ -19,7 +20,12 @@ import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 const FRAME = { width: 40, height: 32, radius: 10, background: "#F3F4F9" } as const;
 const L = strings.libraries.importedBadge;
 
-export function ImportedMovementAction({ open, onPress }: { readonly open: boolean; readonly onPress: () => void }) {
+export function ImportedMovementAction({ open, onPress, raised = false }: {
+  readonly open: boolean;
+  readonly onPress: () => void;
+  /** Posé sur la photo (Hermann, 23/12/2026) : ombre `PHOTO_ACTION_SHADOW`. */
+  readonly raised?: boolean;
+}) {
   return (
     <Pressable
       onPress={onPress}
@@ -33,7 +39,7 @@ export function ImportedMovementAction({ open, onPress }: { readonly open: boole
         left: (minTouchTarget - FRAME.width) / 2,
         right: (minTouchTarget - FRAME.width) / 2,
       }}
-      style={[styles.action, open ? styles.actionOpen : null]}
+      style={[styles.action, open ? styles.actionOpen : null, raised ? PHOTO_ACTION_SHADOW : null]}
       testID="movement-imported-badge"
     >
       <KodjoIcon name="library-book-source" tintColor={open ? colors.background : undefined} />
@@ -56,8 +62,6 @@ export function licenseText(license: ImportedMovementInfo["license"]): string {
 }
 
 const CLASSIFICATION_ROWS: readonly (readonly [keyof ImportedMovementInfo["classification"], string])[] = [
-  ["specialties", L.rows.specialties],
-  ["gesturalFamilies", L.rows.gesturalFamilies],
   ["anatomicalTargets", L.rows.anatomicalTargets],
   ["clinicalProblems", L.rows.clinicalProblems],
 ];
@@ -68,10 +72,11 @@ const CLASSIFICATION_ROWS: readonly (readonly [keyof ImportedMovementInfo["class
  * classifications conservées, ajoutés quand ils sont renseignés ; ayant droit = propriétaire par défaut ; licence à
  * deux choix ; aucune note interne. [Ligne « Éditeur » (diffuseur, éditeurs de Bibliothèque) — remplacée : champs
  * supprimés par MOUV-ADM n° 13 et 21.]
+ * Hermann, 23/12/2026 : « retirer du cadre déplié des données techniques les champs qui sont affichés sur la fiche : matériel,
+ * consigne de sécurité, spécialité, famille gestuelle ». [Ces quatre lignes — retirées, elles se lisent sur la fiche.]
  */
 export function importedInfoRows(info: ImportedMovementInfo): readonly (readonly [string, string])[] {
   const unknown = L.unknown;
-  const filled = (value: string | null) => value !== null && value.trim() !== "";
   return [
     [L.rows.library, info.libraries.join(", ") || "—"],
     [L.rows.catalogue, info.catalogueId],
@@ -82,8 +87,6 @@ export function importedInfoRows(info: ImportedMovementInfo): readonly (readonly
     [L.rows.author, info.author ?? unknown],
     [L.rows.rightsHolder, info.rightsHolder ?? info.owner ?? unknown],
     [L.rows.license, licenseText(info.license)],
-    ...(filled(info.equipment) ? [[L.rows.equipment, info.equipment as string] as const] : []),
-    ...(filled(info.safetyNotes) ? [[L.rows.safetyNotes, info.safetyNotes as string] as const] : []),
     ...CLASSIFICATION_ROWS.flatMap(([axis, label]) => info.classification[axis].length === 0
       ? []
       : [[label, info.classification[axis].map((value) => value.label).join(", ")] as const]),

@@ -704,8 +704,8 @@ export function MovementSheet({
         {...(overlay !== undefined ? { backIcon: true } : {})}
         trailing={
           loadState === "ready" && importedFrom !== null
-            ? <ImportedMovementAction open={importedInfoOpen} onPress={() => setImportedInfoOpen((open) => !open)} />
-            : loadState === "ready" && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction onPress={() => setMode("edit")} /> : null
+            ? <ImportedMovementAction open={importedInfoOpen} raised={isHeaderBare} onPress={() => setImportedInfoOpen((open) => !open)} />
+            : loadState === "ready" && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction raised={isHeaderBare} onPress={() => setMode("edit")} /> : null
         }
         topInset={headerTopInset}
         // Demande de Hermann du 05/11/2026 (soir) : « fiche modifier un mouvement : retirer le bouton d'action en bas, mettre un

@@ -1,10 +1,11 @@
+import { BottomSheet } from "@expo/ui/swift-ui";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, Dimensions, Modal, ScrollView, StyleSheet } from "react-native";
+import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from "react-native";
 
 import {
   durationParameters,
@@ -1064,7 +1065,8 @@ describe("ExerciseScreen — PRE-4 story 4.3", () => {
     const focusTargets = () =>
       focus.mock.calls.filter(([, type]) => type === "focus").map(([node]) => (node as unknown as { props: { testID: string } }).props.testID);
     // Seule feuille de l'écran à attendre `onDismiss` : celle de la Catégorie (aucune autre ouverte).
-    const categoryModal = () => screen.UNSAFE_queryAllByType(Modal).filter((modal) => modal.props.onDismiss !== undefined);
+    // [`Modal` — feuille SwiftUI ajustée à son contenu depuis le 23/12/2026.]
+    const categoryModal = () => screen.UNSAFE_queryAllByType(BottomSheet);
     try {
       for (const route of [
         {},
@@ -1076,7 +1078,7 @@ describe("ExerciseScreen — PRE-4 story 4.3", () => {
           fireEvent.press(screen.getByTestId("activity-editor-category-button"));
           fireEvent.press(await screen.findByTestId("category-picker-tag-cardio"));
           expect(categoryModal()).toHaveLength(1);
-          expect(categoryModal()[0]!.props.visible).toBe(true);
+          expect(categoryModal()[0]!.props.isPresented).toBe(true);
           focus.mockClear();
           await act(async () => {
             fireEvent.press(screen.getByTestId(close));
@@ -1084,7 +1086,7 @@ describe("ExerciseScreen — PRE-4 story 4.3", () => {
           await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull());
           // Fondu en cours : feuille invisible mais montée, aucun focus envoyé.
           expect(categoryModal()).toHaveLength(1);
-          expect(categoryModal()[0]!.props.visible).toBe(false);
+          expect(categoryModal()[0]!.props.isPresented).toBe(false);
           expect(focusTargets()).toEqual([]);
           await act(async () => {
             (categoryModal()[0]!.props.onDismiss as () => void)();

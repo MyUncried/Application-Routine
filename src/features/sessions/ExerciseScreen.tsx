@@ -75,6 +75,7 @@ import { SessionServiceContext } from "@/features/sessions/SessionServiceContext
 import { ExerciseExitConfirmModal } from "@/features/sessions/ExerciseExitConfirmModal";
 import { useCompositionExitGuard } from "@/features/sessions/useCompositionExitGuard";
 import { strings } from "@/shared/i18n";
+import { PHOTO_ACTION_SHADOW } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
@@ -234,7 +235,7 @@ export function EditorHeader({
   validate?: { readonly onPress: () => void; readonly enabled: boolean; readonly accessibilityLabel: string };
   /** Feuille : marge haute de l'en-tête (`FixedHeader.topInset`). */
   topInset?: number;
-  /** Fiche Mouvement (23/12/2026) : en-tête posé sur la photo — titre lu par VoiceOver, sans rendu tant qu'elle est visible. */
+  /** Fiche Mouvement (23/12/2026) : en-tête posé sur la photo — titre lu par VoiceOver, sans rendu tant qu'elle est visible ; boutons ombrés. */
   titleHidden?: boolean;
 }) {
   const { width } = useWindowDimensions();
@@ -248,6 +249,7 @@ export function EditorHeader({
       // PRE-5 story 3.2, arbitrage G-1 de Hermann du 19/10 : en-tête de l'Éditeur selon Figma
       // `5544:4503` (✕ à 12 du bord, titre Inter Medium 17), sans changer les autres écrans.
       layoutStyle={{ paddingLeft: EDITOR_HEADER.paddingLeft, gap: EDITOR_HEADER.gap }}
+      raisedActions={titleHidden}
       titleStyle={titleHidden ? [EDITOR_HEADER.title, styles.headerTitleHidden] : EDITOR_HEADER.title}
       trailing={trailing}
       {...(topInset !== undefined ? { topInset } : {})}
@@ -308,8 +310,9 @@ const EDIT_MOVEMENT_ACTION = { width: 40, height: 32, radius: 10, background: "#
  * occurrence de Séance : le crayon reste affiché, à l'état actif (`accessibilityState.selected`,
  * fond `colors.primary` et crayon `colors.background`, jetons existants ; rendu `NON VÉRIFIABLE`,
  * Figma ne dessine pas cet état). Le toucher alors quitte l'édition (`CompositionExerciseEditor`).
+ * `raised` (Hermann, 23/12/2026) : posé sur la photo, ombre `PHOTO_ACTION_SHADOW`.
  */
-export function EditMovementAction({ onPress, active = false }: { onPress: () => void; active?: boolean }) {
+export function EditMovementAction({ onPress, active = false, raised = false }: { onPress: () => void; active?: boolean; raised?: boolean }) {
   const label = strings.screens.activities.editor.editMovement;
   return (
     <Pressable
@@ -324,7 +327,7 @@ export function EditMovementAction({ onPress, active = false }: { onPress: () =>
         left: (minTouchTarget - EDIT_MOVEMENT_ACTION.width) / 2,
         right: (minTouchTarget - EDIT_MOVEMENT_ACTION.width) / 2,
       }}
-      style={[styles.editMovementAction, active ? styles.editMovementActionActive : null]}
+      style={[styles.editMovementAction, active ? styles.editMovementActionActive : null, raised ? PHOTO_ACTION_SHADOW : null]}
       testID="activity-editor-edit-movement"
     >
       <KodjoIcon

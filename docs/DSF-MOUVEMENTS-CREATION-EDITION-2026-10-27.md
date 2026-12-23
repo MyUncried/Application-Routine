@@ -80,13 +80,23 @@ Refonte de la présentation seule, demandée par Hermann : « c'est une refonte 
 
 Règles décidées :
 
-- Photo sur toute la largeur en haut de la fiche, boutons posés dessus ; le contenu commence dans un panneau à coins arrondis qui recouvre le bas de la photo. Tout défile ensemble. Aucune pastille de phase sur la photo.
+- Photo sur toute la largeur en haut de la fiche, boutons posés dessus ; le contenu commence dans un panneau à coins arrondis qui recouvre le bas de la photo. [« Tout défile ensemble. » — remplacé le 23/12/2026, corrections de recette :] la photo reste en place ; le panneau glisse par-dessus et la recouvre. Aucune pastille de phase sur la photo.
 - Catégorie, zones corporelles et matériel : étiquettes sur une seule ligne, qui défile à gauche et à droite si la place manque ; une étiquette par zone, sans silhouette.
 - Consigne de sécurité : symbole et texte, sans titre ; aucun cadre sans consigne.
 - Niveau : numéro du rang dans la famille, jamais de libellé de difficulté.
 - Description et Phases vides : une ligne chacune, avec « + Ajouter », qui active la liste des étapes ou le tableau des phases existants.
 - Création : aucune commande d'enregistrement en haut à droite ; « Créer le mouvement », en bas, est la seule. [La coche en haut à la création (m-valider, r-creer, 05/11/2026) est remplacée ; elle reste la commande de la modification.]
 - Carte Classification : Catégorie et Zones corporelles ouvrent les choix existants. Matériel, Spécialité et Familles gestuelles sont affichés grisés, sans action, « pour l'instant » (pas encore développés).
+
+Corrections de recette, Hermann, 23/12/2026 : « la photo ne doit pas glisser vers le haut, c'est la zone de texte qui doit glisser au dessus de la photo » ; « l'affichage des numéros de liste est différent entre une fiche créée et une fiche importée, garder à l'affichage le format de la fiche importée » ; « il faut une ombre autour des boutons pour qu'ils ressortent de la photo » ; « les modales de catégorie et de zone corporelle ne doivent remonter que de la hauteur nécessaire à l'affichage du contenu, ne pas laisser de large espace vide dessous. » ; « retirer du cadre déplié des données techniques les champs qui sont affichés sur la fiche : matériel, consigne de sécurité, spécialité, famille gestuelle ». Règles :
+
+- Photo fixe : seul le contenu défile, par-dessus la photo.
+- Étapes de la description numérotées par une pastille ronde bleue, en consultation, modification et création ; phases sans numéro partout sur la fiche. [Numéros « 1. » hors consultation — remplacés.]
+- Boutons de l'en-tête (fermer ou retour, crayon, livre, coche) ombrés tant qu'ils sont posés sur la photo ; rendu habituel sur la barre pleine.
+- Feuilles Catégorie et Zones corporelles : hauteur du contenu, sans espace vide ; au-delà de la hauteur disponible, la liste défile. Règle valable aussi depuis l'éditeur d'un Exercice, qui ouvre les mêmes feuilles. Feuille native iOS conservée.
+- Cadre d'informations du livre : Matériel, Consignes de sécurité, Spécialités et Familles gestuelles n'y figurent plus, ils se lisent sur la fiche. Cibles anatomiques et problématiques cliniques y restent.
+
+Choix de mise en œuvre de ces corrections, à confirmer sur iPhone : photo du formulaire de création, dans un cadre sous l'en-tête, toujours défilée avec le formulaire ; phases sans numéro aussi en saisie ; pastille Niveau et compteur de photos sans ombre ; feuille agrandie, si elle est courte, le temps du menu d'appui long ; feuille Étiquette inchangée.
 
 Choix de mise en œuvre, non décidés par Hermann, à confirmer sur iPhone : menu Niveau porté par la pastille de la photo ; Classification affichée en plus du livre ; titre masqué tant que la photo est visible, puis barre pleine ; blocs vides absents en consultation ; photo réduite sans média ; valeurs connues d'un mouvement importé affichées en gris dans les trois lignes ; bloc activé puis laissé vide replié ; fiche ramenée sur le Nom pendant les suggestions.
 
