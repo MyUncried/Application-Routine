@@ -40,6 +40,8 @@ export function calendarTabs(value: CalendarView, onChange: (view: CalendarView)
       const view = views.find((item) => item.value === next)?.view;
       if (view !== undefined) onChange(view);
     },
+    // Hermann, 23/12/2026 (Figma `15714:28800`) : quatre onglets à la largeur de leur libellé. [Emplacements égaux — remplacé.]
+    fitLabels: true,
     testID: "calendar-view-row",
   };
 }

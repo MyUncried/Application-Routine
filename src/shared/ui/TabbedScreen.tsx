@@ -44,6 +44,8 @@ export type TabbedScreenTabs<T extends string> = {
   readonly testID: string;
   /** D-542 : emplacements de cette part de la largeur, centrés (Calendrier à deux onglets). Absent : Catalogues, inchangé. */
   readonly slotFraction?: number;
+  /** Calendrier (23/12/2026) : largeur des onglets selon leur libellé. */
+  readonly fitLabels?: boolean;
 };
 
 /**
@@ -81,6 +83,8 @@ export type TabbedScreenContext =
        * verticalement dans la bande (DSF Agenda § 2 : « Trois lignes centrées verticalement »).
        */
       readonly layout?: "catalogue" | "centered";
+      /** Bande pleine, sans fondu bas (Historique et Agenda, Figma `15714:28800`) : la liste commence sous elle. */
+      readonly opaque?: boolean;
     };
 
 export function TabbedScreen<T extends string>({
@@ -115,6 +119,7 @@ export function TabbedScreen<T extends string>({
               onChange={tabs.onChange}
               selectedColor={palette.context}
               {...(tabs.slotFraction !== undefined ? { slotFraction: tabs.slotFraction } : {})}
+              {...(tabs.fitLabels !== undefined ? { fitLabels: tabs.fitLabels } : {})}
               testID={tabs.testID}
             />
           </View>
@@ -124,7 +129,7 @@ export function TabbedScreen<T extends string>({
         <TabBand color={palette.context} background={palette.background} />
       ) : (
         <ContextBand
-          fadeToTransparent
+          fadeToTransparent={!(context.kind === "custom" && context.opaque === true)}
           color={palette.context}
           padding={centered ? { top: 0, bottom: 0 } : { top: CONTEXT_ZONE_GEOMETRY.paddingTop, bottom: CONTEXT_ZONE_GEOMETRY.paddingBottom }}
         >

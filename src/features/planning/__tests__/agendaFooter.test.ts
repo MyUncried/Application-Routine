@@ -1,0 +1,65 @@
+import { describe, expect, it } from "@jest/globals";
+
+import type { AgendaCard } from "@/features/planning/agendaCards";
+import { agendaFooter, cardProgramLabels, dayPrefix, historyWeekDay } from "@/features/planning/agendaFooter";
+import { cardDurationLabel, formatWeekLabel } from "@/features/planning/agendaFormat";
+
+/** Bas de carte, en-têtes de jour et formats des listes Historique et Agenda (Hermann, 23/12/2026 ; Figma `15744:28825`). */
+
+const TODAY = "2026-12-23";
+const card = (patch: Partial<AgendaCard>) => ({ planned: true, executed: true, status: "COMPLETED", occurrence: { date: "2026-12-24", time: "08:00" }, ...patch }) as unknown as AgendaCard;
+const program = { name: "Prépa Hyrox", phase: "Phase Intensité" };
+const footer = (cards: readonly AgendaCard[], parcours = false, of: typeof program | null = null) => agendaFooter({ cards, parcours, program: of, today: TODAY });
+
+describe("bas de carte", () => {
+  it("séance d'un programme faite comme prévu : programme et phase ; en avance : programme et date", () => {
+    expect(footer([card({})], false, program)).toEqual({ program: "Prépa Hyrox · Phase Intensité", mention: null, shortMention: null });
+    expect(footer([card({ plannedOn: "2026-12-24" })], false, program)).toEqual({ program: "Prépa Hyrox", mention: "Prévue le jeu. 24 déc. à 8h00", shortMention: "Prévue 24 déc." });
+  });
+
+  it("hors programme : date en avance, rien comme prévu ; hors planification ; créneau non réalisé", () => {
+    expect(footer([card({ plannedOn: "2026-12-24" })])?.mention).toBe("Prévue le jeu. 24 déc. à 8h00");
+    expect(footer([card({})])).toBeNull();
+    expect(footer([card({ planned: false })])?.mention).toBe("Hors planification");
+    expect(footer([card({ executed: false, status: "EXPIRED" })])?.mention).toBe("Créneau non réalisé");
+  });
+
+  it("Agenda : « Faite le » ; parcours : « Fait le » au premier lancement, « Commencé le » s'il reste une séance", () => {
+    const first = card({ doneOn: "2026-12-23", doneTime: "08:18" });
+    const second = card({ doneOn: "2026-12-23", doneTime: "08:28" });
+    expect(footer([first])?.mention).toBe("Faite le mer. 23 déc. à 8h18");
+    expect(footer([first, second], true)?.mention).toBe("Fait le mer. 23 déc. à 8h18");
+    expect(footer([first, card({ executed: false, status: "UPCOMING" })], true)?.mention).toBe("Commencé le mer. 23 déc. à 8h18");
+    expect(footer([card({ plannedOn: "2026-12-24" }), card({ plannedOn: "2026-12-24" })], true)?.mention).toBe("Prévu le jeu. 24 déc. à 8h00");
+  });
+
+  it("phase : sans nom propre, déjà nommée « Phase … », ou jour hors du programme", () => {
+    const of = (name: string) => ({ name: "Prépa Hyrox", startDate: "2026-12-01", endDate: "2026-12-31", phases: [{ name, start: "2026-12-01", days: 31 }] });
+    expect(cardProgramLabels(of("Intensité"), TODAY)).toEqual(program);
+    expect(cardProgramLabels(of("Phase 2"), TODAY)?.phase).toBe("Phase 2");
+    expect(cardProgramLabels(of("Prépa Hyrox"), TODAY)?.phase).toBeNull();
+    expect(cardProgramLabels(of("Intensité"), "2027-01-02")).toBeNull();
+    expect(cardProgramLabels(undefined, TODAY)).toBeNull();
+  });
+});
+
+describe("jours, semaine et durées", () => {
+  it("préfixe du jour", () => {
+    expect(dayPrefix(TODAY, TODAY, true)).toBe("Aujourd’hui");
+    expect(dayPrefix("2026-12-22", TODAY, false)).toBe("Hier");
+    expect(dayPrefix("2026-12-22", TODAY, true)).toBe("À rattraper");
+    expect(dayPrefix("2026-12-24", TODAY, false)).toBe("Demain");
+    expect(dayPrefix("2026-12-20", TODAY, false)).toBe("");
+  });
+
+  it("semaine : « Semaine du 21 au 27 déc. » ; jour choisi de l'Historique", () => {
+    expect(formatWeekLabel("2026-12-21", TODAY)).toBe("Semaine du 21 au 27 déc.");
+    expect(formatWeekLabel("2026-12-28", TODAY)).toBe("Semaine du 28 au 3 janv. 2027");
+    expect(historyWeekDay("2026-12-21", TODAY)).toBe(TODAY);
+    expect(historyWeekDay("2026-12-14", TODAY)).toBe("2026-12-20");
+  });
+
+  it("durées des cartes", () => {
+    expect(["5′00″", "2′09″", "45″", "1h\u00A015′", "≈ 6′00″", "Sans limite", ""].map(cardDurationLabel)).toEqual(["5 min", "2 min 09", "45 s", "1h15", "≈ 6 min", "Sans limite", ""]);
+  });
+});

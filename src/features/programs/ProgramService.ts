@@ -99,6 +99,13 @@ export type ProgramSummary = {
   readonly phases: readonly ProgramSummaryPhase[];
 };
 
+export type CardProgram = {
+  readonly name: string;
+  readonly startDate: LocalDate;
+  readonly endDate: LocalDate;
+  readonly phases: readonly Pick<ProgramSummaryPhase, "name" | "start" | "days">[];
+};
+
 export type ProgramSummaryPhase = { readonly id: string; readonly name: string; readonly start: LocalDate; readonly days: number; readonly color: string };
 
 /**
@@ -194,6 +201,22 @@ export class ProgramService {
         const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
         return { program, routineCount: inPeriod.size, sessionCount: sessions.size, phases: summaryPhases(program, await this.deps.repository.calendarVersions(program.id)) };
       }),
+    );
+  }
+
+  /**
+   * Bas des cartes de l'Historique et de l'Agenda (Hermann, 23/12/2026) : nom, période et phases datées des programmes demandés.
+   */
+  async cardPrograms(programIds: ReadonlySet<string>): Promise<ReadonlyMap<string, CardProgram>> {
+    if (programIds.size === 0) return new Map();
+    const programs = (await this.deps.repository.list()).filter((program) => programIds.has(program.id));
+    return new Map(
+      await Promise.all(
+        programs.map(async (program) => {
+          const phases = summaryPhases(program, await this.deps.repository.calendarVersions(program.id));
+          return [program.id, { name: program.name, startDate: program.startDate, endDate: program.endDate, phases }] as const;
+        }),
+      ),
     );
   }
 

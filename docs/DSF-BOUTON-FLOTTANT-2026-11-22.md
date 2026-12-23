@@ -30,7 +30,7 @@ Les actions de création ne sont plus dans la zone de contexte. Un bouton rond f
 | Variante | Écrans | Action |
 |---|---|---|
 | Calendrier (calendrier « + ») | Journal | Créer une routine (planification habituelle) |
-| Calendrier (calendrier « + ») | Agenda | Créer un créneau unique au jour sélectionné (planification pré-remplie, sans répétition) |
+| Calendrier (calendrier « + ») | Agenda | Créer un créneau unique au jour sélectionné (planification pré-remplie, sans répétition) [23/12/2026 : absent de la liste Historique] |
 | Mouvement (silhouette « + ») | Catalogue des mouvements | Créer un mouvement |
 | Séance (liste « + », symbole existant de la séance) | Catalogue des séances | Créer une séance |
 | Programme (carnet « + ») | Catalogue des programmes | Créer un programme |

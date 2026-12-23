@@ -287,6 +287,11 @@ export const colors = {
   agendaIconRaisedBottom: "#E3E5F0",
   agendaIconRaisedStroke: "#D6D9E3",
   agendaIconPressed: "#E8EBF5",
+  // Cartes de l'Historique et de l'Agenda (Hermann, 23/12/2026 ; Figma `15714:28800`, `15714:29221`) : troisième ligne et mentions
+  // (« un gris légèrement plus doux (#64748B) »), rail du parcours, jour sélectionné de l'Historique.
+  agendaCardDetail: "#64748B",
+  agendaParcoursRail: "#A5A9B4",
+  historyDaySelected: "#CCEDD9",
 } as const;
 
 /**

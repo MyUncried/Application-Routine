@@ -69,3 +69,23 @@ export function zonesLine(zoneNames: readonly string[]): string {
   if (unique.length <= 2) return unique.join(", ");
   return `${unique.slice(0, 2).join(", ")} +`;
 }
+
+/**
+ * Durée d'une carte de l'Historique ou de l'Agenda (Hermann, 23/12/2026 : « Écrire simplement 10h42 · 5 min ») : « 5 min »,
+ * « 2 min 09 », « 45 s », « 1h15 » ; « ≥ », « ≈ » et « Sans limite » conservés. Les autres écrans gardent « M′SS″ ».
+ */
+export function cardDurationLabel(duration: string): string {
+  return duration
+    .replace(/(\d+)h\u00A0(\d{2})′/gu, "$1h$2")
+    .replace(/(\d+)′(\d{2})″/gu, (_, minutes: string, seconds: string) => (seconds === "00" ? `${minutes} min` : `${minutes} min ${seconds}`))
+    .replace(/(\d+)″/gu, "$1 s");
+}
+
+/** « Semaine du 21 au 27 déc. » ; à cheval sur deux mois, seul le mois de fin (règle de `formatAgendaWeek`) ; année si différente. */
+export function formatWeekLabel(monday: LocalDate, today: LocalDate): string {
+  const start = parseLocalDate(monday);
+  const end = parseLocalDate(addDays(monday, 6));
+  const day = (date: Date) => (date.getDate() === 1 ? t.firstOfMonth : String(date.getDate()));
+  const label = fillTemplate(t.calendar.weekOf, { start: day(start), end: day(end), month: t.monthsShort[end.getMonth()]! });
+  return end.getFullYear() === Number(today.slice(0, 4)) ? label : `${label} ${end.getFullYear()}`;
+}
