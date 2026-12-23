@@ -237,3 +237,4 @@ Communiqués dans le compte rendu de livraison.
 - 22/12/2026 — D-702 : durée d'un repos liée à la fréquence (intégré) ou libre (inséré, semaine en hebdomadaire) ; D-690 annoté (classe B).
 - 22/12/2026 — D-704 : carte Cycles avec allègement (Période, Semaines de charge, ordre), « Durée du programme » dans toutes les cartes ; Figma PROG 13i, 13j, 13k, 13l, 13m (classe B).
 - 22/12/2026 — D-704 : « Fin du programme » remplace « Date de fin » dans les cartes de création (classe B).
+- 23/12/2026 — D-714 : Historique (date réelle) et Agenda (date prévue) séparés ; D-064 et D-553 annotés (classe B).

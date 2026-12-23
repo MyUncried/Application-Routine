@@ -410,7 +410,7 @@ Les identifiants suivants ne correspondent à aucune décision active et ne doiv
 | D-061 | Dans le MVP, l’utilisateur peut ordonner les Exercices avant le Circuit, dans le Circuit ou après le Circuit. Les positions liées au Cycle technique ne sont pas exposées. | Révisée post-Figma | Oui |
 | D-062 | **Historique remplacé par D-330 le 08/10.** Le mode de planification récurrent est nommé `Périodique` ; seule la périodicité hebdomadaire est disponible dans le MVP. | Supersédée par D-330 | Oui |
 | D-063 | Après interruption technique d’une Exécution `En cours`, l’utilisateur doit choisir Reprendre ou Arrêter avant toute nouvelle Exécution. | Validée | Oui |
-| D-064 | Une occurrence future exécutée en avance est persistée immédiatement avec sa date/heure planifiées et son lien vers l’Exécution réelle. | Validée | Oui |
+| D-064 | Une occurrence future exécutée en avance est persistée immédiatement avec sa date/heure planifiées et son lien vers l’Exécution réelle. [Précisé le 23/12/2026 par D-714 : l’Agenda la montre à sa date prévue, faite ; l’Historique à sa date réelle.] | Validée | Oui |
 | D-065 | L’Instantané est un JSON immuable ; les champs nécessaires à l’affichage chronologique du Suivi MVP sont accessibles efficacement. Les index spécifiques à la recherche, au tri et aux filtres avancés sont reportés avec ces fonctions. | Révisée post-Figma | Oui |
 | D-066 | La duplication réutilise un même fichier physique immuable ; retirer un média supprime son association sans supprimer les Exercices/Séances. | Report post-MVP remplacé par D-333 ; règles de copie/conservation maintenues au MVP PRE-3 | Oui |
 | D-067 | Les rappels périodiques utilisent une fenêtre glissante de notifications locales. | Validée | Oui |
@@ -4210,5 +4210,17 @@ Décisions de Hermann du 21/12/2026 : « lot 6 réduit avec la fréquence et le 
 - Répétition en jours : la ligne Jours suit la même dépendance que dans la planification de la routine (sans objet quand la répétition est en jours ; la case affiche « — »).
 - Cycles avec allègement : même fenêtre, mode « Par phase », Déclenchement « Charge 1 », « Charge 2 »…, rappel gris « Semaines allégées : séries −50 % du palier en cours. » (D-711).
 - Figma : « PROG 14 Paliers d'une routine — Matrice » (13973:25338, case Jours de P3 sélectionnée) ; « PROG 14c Paliers d'une routine — Cycles avec allègement » (15491:28371) ; PROG 18b, 18e et 18f supprimés.
+
+Classe B.
+
+### D-714 — Historique et Agenda séparés : date réelle pour l'un, date prévue pour l'autre
+
+Décision de Hermann du 23/12/2026 : « séparer l'historique de l'agenda » ; « On peut trancher ce point et acter la décision, puis scinder les deux listes », sur la proposition suivante.
+
+- **Historique = ce qui s'est passé, à la date réelle.** Toutes les séances passées : exécutées (complètes, partielles, interrompues) et manquées (créneau expiré sans exécution). Les séances de créneaux futurs exécutées en avance y figurent, au jour et à l'heure de leur lancement, avec la mention « prévue le <date> ». Un parcours exécuté y est groupé au jour de son lancement (passage de minuit compris : le jour du lancement fait foi).
+- **Agenda = ce qui est prévu, à la date prévue.** Toutes les séances des créneaux à venir, exécutées ou non ; une séance faite en avance reste sur son créneau, statut fait, mention « faite le <date> ». Les créneaux passés non expirés, encore exécutables (rattrapage), y restent jusqu'à leur expiration ; expirés, ils ne figurent plus que dans l'Historique, comme manqués.
+- Séance seule et parcours suivent la même règle. [Remplace la date d'affichage de D-553 (21/11/2026) : séance seule exécutée affichée à sa date réelle dans l'Agenda ; parcours groupé sous le jour du créneau.]
+- Séances exécutées hors planification : Historique seulement, à leur date réelle.
+- Emplacement de l'Historique dans l'application et présentation : à concevoir (écran à valider avant développement).
 
 Classe B.

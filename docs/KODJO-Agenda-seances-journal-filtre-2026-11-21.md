@@ -32,7 +32,7 @@
 - La durée estimée reste affichée pour les Séances non exécutées ; pour les Séances exécutées, afficher la durée réelle conformément aux données de l'Exécution.
 - Statut par Séance uniquement (complétée, partielle, arrêtée, non commencée, rattrapable, expirée selon règles applicables) ; aucun statut d'exécution propre au Parcours. Ne pas compter le Parcours comme une Exécution.
 - Le rail indique l'appartenance à une même occurrence de Parcours, non son achèvement.
-- **Parcours à cheval sur minuit** : ses cartes restent groupées sous le jour du créneau ; une Séance exécutée après minuit affiche son heure réelle.
+- **Parcours à cheval sur minuit** : ses cartes restent groupées sous le jour du créneau ; une Séance exécutée après minuit affiche son heure réelle. [Remplacé le 23/12/2026 par D-714 : Agenda à la date prévue, Historique à la date réelle (jour du lancement).]
 - **Séance suivante d'un Parcours** :
   - non commencée, Parcours non lancé : aucune action sur sa carte ; on lance le Parcours depuis sa première Séance ;
   - non exécutée alors que le Parcours a été commencé (créneau figé, D-536) : « Rattraper » reste possible pour cette Séance seule, jusqu'au créneau suivant de la Routine (même délai que D-540, 10 jours pour le dernier créneau), puis « Expirée ». Le reste du Parcours n'est pas modifié.
