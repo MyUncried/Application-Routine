@@ -81,8 +81,8 @@ export function dayPrefix(day: LocalDate, today: LocalDate, late: boolean): stri
   return day === addDays(today, 1) ? texts.tomorrow : "";
 }
 
-/** Dernier jour d'une semaine de l'Historique à placer en tête : dimanche, ou aujourd'hui dans la semaine en cours. */
-export function historyWeekDay(monday: LocalDate, today: LocalDate): LocalDate {
-  const sunday = addDays(monday, 6);
-  return today >= monday && today < sunday ? today : sunday;
+/** Jour placé en tête pour `day` : le premier rempli à partir de lui ; à défaut (Historique : rien après aujourd'hui), le dernier avant. */
+export function dayToPlace(days: readonly LocalDate[], day: LocalDate, filled: (candidate: LocalDate) => boolean, history: boolean): LocalDate | undefined {
+  const next = days.find((candidate) => candidate >= day && filled(candidate));
+  return next ?? (history ? [...days].reverse().find((candidate) => candidate < day && filled(candidate)) : undefined);
 }

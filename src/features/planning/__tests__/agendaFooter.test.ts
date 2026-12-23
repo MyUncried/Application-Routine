@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import type { AgendaCard } from "@/features/planning/agendaCards";
-import { agendaFooter, cardProgramLabels, dayPrefix, historyWeekDay } from "@/features/planning/agendaFooter";
+import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace } from "@/features/planning/agendaFooter";
 import { cardDurationLabel, formatWeekLabel } from "@/features/planning/agendaFormat";
 
 /** Bas de carte, en-têtes de jour et formats des listes Historique et Agenda (Hermann, 23/12/2026 ; Figma `15744:28825`). */
@@ -52,11 +52,17 @@ describe("jours, semaine et durées", () => {
     expect(dayPrefix("2026-12-20", TODAY, false)).toBe("");
   });
 
-  it("semaine : « Semaine du 21 au 27 déc. » ; jour choisi de l'Historique", () => {
+  it("semaine : « Semaine du 21 au 27 déc. »", () => {
     expect(formatWeekLabel("2026-12-21", TODAY)).toBe("Semaine du 21 au 27 déc.");
     expect(formatWeekLabel("2026-12-28", TODAY)).toBe("Semaine du 28 au 3 janv. 2027");
-    expect(historyWeekDay("2026-12-21", TODAY)).toBe(TODAY);
-    expect(historyWeekDay("2026-12-14", TODAY)).toBe("2026-12-20");
+  });
+
+  it("jour placé en tête : le premier rempli à partir du jour choisi ; Historique sans séance après : le dernier avant", () => {
+    const days = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
+    const filled = (...list: string[]) => (day: string) => list.includes(day);
+    for (const history of [false, true]) expect(dayToPlace(days, "2026-12-22", filled("2026-12-21", "2026-12-23"), history)).toBe("2026-12-23");
+    expect(dayToPlace(days, TODAY, filled("2026-12-21", "2026-12-22"), true)).toBe("2026-12-22");
+    expect(dayToPlace(days, TODAY, filled("2026-12-21", "2026-12-22"), false)).toBeUndefined();
   });
 
   it("durées des cartes", () => {

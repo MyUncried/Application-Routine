@@ -12,7 +12,7 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
-import { agendaFooter, cardProgramLabels, dayPrefix, historyWeekDay } from "@/features/planning/agendaFooter";
+import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace } from "@/features/planning/agendaFooter";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover } from "@/features/planning/PlanningWheelPopover";
 import { CALENDAR_HEIGHT, usePeriodCalendarWidth } from "@/features/programs/PeriodDrawer";
@@ -140,14 +140,12 @@ const DaySection = memo(
   (before, after) => sameValue(before.shown, after.shown),
 );
 type AgendaRange = { readonly start: LocalDate; readonly weeks: number };
-/** Fenêtre ouverte sur la semaine `week` : l'Agenda se prolonge vers la suite, l'Historique vers le passé. */
-function rangeFrom(week: LocalDate, weeks: number, history: boolean): AgendaRange {
-  return { start: history ? addDays(week, -7 * (weeks - 1)) : week, weeks };
-}
-/** Jours dans l'ordre de la liste : du plus ancien au plus récent (Agenda), l'inverse (Historique). */
-function daysOf(range: AgendaRange, history: boolean): LocalDate[] {
-  const days = Array.from({ length: range.weeks * 7 }, (_, index) => addDays(range.start, index));
-  return history ? days.reverse() : days;
+/**
+ * Jours de la liste, du plus ancien au plus récent, dans l'Agenda et l'Historique (Hermann, 23/12/2026 : « Utilise la même logique de
+ * défilement et de tri des séances de l'agenda dans l'historique des séances »). [Historique inversé, prolongé vers le passé — remplacé.]
+ */
+function daysOf(range: AgendaRange): LocalDate[] {
+  return Array.from({ length: range.weeks * 7 }, (_, index) => addDays(range.start, index));
 }
 /** Écart entre la bande et l'en-tête du jour placé en tête (14, dont 8 portés par la section). */
 const LIST_TOP = spacing[6];
@@ -181,7 +179,7 @@ export function CalendarWeekScreen({
   // la semaine. Elle doit continuer à la semaine suivante, et le carrousel de jours se mettre à jour. ») : la liste couvre
   // `range.weeks` semaines depuis `range.start`, prolongée en fin de défilement ; `monday` (carrousel) suit le défilement.
   // [Liste limitée à la semaine du carrousel — remplacé.]
-  const [range, setRange] = useState<AgendaRange>(() => rangeFrom(mondayOf(initialDay ?? todayLocal()), AGENDA_WEEKS_INITIAL, history));
+  const [range, setRange] = useState<AgendaRange>(() => ({ start: mondayOf(initialDay ?? todayLocal()), weeks: AGENDA_WEEKS_INITIAL }));
   const rangeRef = useRef(range);
   const [selectedDay, setSelectedDay] = useState<LocalDate>(() => initialDay ?? todayLocal());
   // D-539 (20/11/2026) : filtre par routine — `null` sans filtre. Il reste actif en changeant de semaine, de mois, avec
@@ -277,7 +275,7 @@ export function CalendarWeekScreen({
           setAllExecutions(everything);
           setSnapshots(executed);
           setLoadedAt(Date.now());
-          setLoadedStart(history ? addDays(window.start, 7 * (window.weeks - 1)) : window.start);
+          setLoadedStart(window.start);
           setLoadFailed(false);
         },
         (error: unknown) => {
@@ -288,7 +286,7 @@ export function CalendarWeekScreen({
         },
       );
     },
-    [planning, history],
+    [planning],
   );
 
   useFocusEffect(
@@ -442,9 +440,7 @@ export function CalendarWeekScreen({
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(monday, index)), [monday]);
   /** Jours de la liste continue (constat C). */
-  const listDays = useMemo(() => daysOf(range, history), [range, history]);
-  /** Jour choisi, ou le premier qui le suit dans l'ordre de la liste. */
-  const fromDay = (candidate: LocalDate, day: LocalDate) => (history ? candidate <= day : candidate >= day);
+  const listDays = useMemo(() => daysOf(range), [range]);
 
   const bodyZones = useBodyZonesReferential();
   const zoneName = useMemo(() => new Map(bodyZones.map((zone) => [zone.id, zone.name])), [bodyZones]);
@@ -459,7 +455,7 @@ export function CalendarWeekScreen({
   };
 
   const changeWeek = (next: LocalDate, day: LocalDate) => {
-    const window = rangeFrom(next, AGENDA_WEEKS_INITIAL, history);
+    const window = { start: next, weeks: AGENDA_WEEKS_INITIAL };
     if (window.start !== rangeRef.current.start) setMountLimit(DAYS_AT_ONCE);
     rangeRef.current = window;
     setMonday(next);
@@ -472,9 +468,7 @@ export function CalendarWeekScreen({
     // jour choisi reste tenu en tête jusqu'au défilement de l'utilisateur. [Positions effacées à chaque changement de semaine
     // — remplacé : une semaine inchangée ne les remesurait pas, et la liste restait figée.]
     setPendingScrollDay(day);
-    const known = daysOf(window, history).find(
-      (candidate) => fromDay(candidate, day) && (groupsByDay.get(candidate)?.length ?? 0) > 0 && sectionOffsets.current.has(candidate),
-    );
+    const known = dayToPlace(daysOf(window), day, (candidate) => (groupsByDay.get(candidate)?.length ?? 0) > 0 && sectionOffsets.current.has(candidate), history);
     if (known !== undefined) setPendingScrollY({ y: sectionOffsets.current.get(known)! });
     else scrollRef.current?.scrollTo({ y: 0, animated: false });
     load(window);
@@ -485,9 +479,11 @@ export function CalendarWeekScreen({
     const current = rangeRef.current;
     // Recette du 23/12/2026 : chaque événement de défilement redemandait des semaines pendant la lecture, jusqu'à 52 d'un coup.
     if (current.weeks >= AGENDA_WEEKS_MAX || extending.current || mounting) return;
+    // Historique : rien après aujourd'hui, aucune semaine à venir n'est lue.
+    if (history && addDays(current.start, 7 * current.weeks) > todayLocal()) return;
     extending.current = true;
     const weeks = Math.min(AGENDA_WEEKS_MAX, current.weeks + AGENDA_WEEKS_STEP);
-    const window = history ? { start: addDays(current.start, -7 * (weeks - current.weeks)), weeks } : { start: current.start, weeks };
+    const window = { start: current.start, weeks };
     rangeRef.current = window;
     setRange(window);
     load(window);
@@ -498,9 +494,7 @@ export function CalendarWeekScreen({
     awaitingScrollTrace.current = true;
     setSelectedDay(day);
     // RM-046 : la section du jour (ou la suivante s'il est vide) passe en tête de liste.
-    const target = listDays
-      .filter((candidate) => fromDay(candidate, day) && (groupsByDay.get(candidate)?.length ?? 0) > 0)
-      .find((candidate) => sectionOffsets.current.has(candidate));
+    const target = dayToPlace(listDays, day, (candidate) => (groupsByDay.get(candidate)?.length ?? 0) > 0 && sectionOffsets.current.has(candidate), history);
     const y = target === undefined ? undefined : sectionOffsets.current.get(target);
     // Recette du 23/11/2026 : le jour touché reste tenu en tête si la liste se remet en page (chargement, semaines ajoutées).
     setPendingScrollDay(day);
@@ -601,7 +595,7 @@ export function CalendarWeekScreen({
   const calendarWidth = usePeriodCalendarWidth();
   const shiftWeek = (weeks: -1 | 1) => {
     const next = addDays(monday, 7 * weeks);
-    changeWeek(next, history ? historyWeekDay(next, todayLocal()) : next);
+    changeWeek(next, next);
   };
 
   /**
@@ -826,7 +820,7 @@ export function CalendarWeekScreen({
    */
   /** Jour à placer en tête (recette du 22/11/2026) : sa section, ou la première qui le suit, dès sa mise en page. */
   const pendingTarget = useMemo(
-    () => (pendingScrollDay === null ? undefined : listDays.find((candidate) => (history ? candidate <= pendingScrollDay : candidate >= pendingScrollDay) && (groupsByDay.get(candidate)?.length ?? 0) > 0)),
+    () => (pendingScrollDay === null ? undefined : dayToPlace(listDays, pendingScrollDay, (candidate) => (groupsByDay.get(candidate)?.length ?? 0) > 0, history)),
     [pendingScrollDay, listDays, groupsByDay, history],
   );
   // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Agenda, passage d'un jour à l'autre : décalage entre le moment où on
@@ -1103,7 +1097,7 @@ export function CalendarWeekScreen({
             {t.calendar.actionError}
           </FadeText>
         ) : null}
-        {!loadFailed && catalogueRead && !anyItem && loadedStart === (history ? addDays(range.start, 7 * (range.weeks - 1)) : range.start) ? (
+        {!loadFailed && catalogueRead && !anyItem && loadedStart === range.start ? (
           <FadeText style={styles.message} testID="calendar-week-empty">
             {list === "history" ? t.calendar.emptyHistoryWeek : t.calendar.emptyWeek}
           </FadeText>

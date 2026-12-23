@@ -222,7 +222,7 @@ Demandes de Hermann du 23/12/2026, dessinées dans Figma puis développées (« 
 
 Agenda, séance déjà faite en avance : heure prévue, photo et textes atténués, icône d’état inchangée.
 
-**Listes.** En-têtes « Aujourd’hui · Mercredi 23 décembre », « Hier · … », « Demain · … », « À rattraper · … ». Historique du plus récent au plus ancien, sans bouton « + » ; Agenda chronologique, bouton « + » conservé.
+**Listes.** En-têtes « Aujourd’hui · Mercredi 23 décembre », « Hier · … », « Demain · … », « À rattraper · … ». Historique sans bouton « + » ; Agenda, bouton « + » conservé. Tri et défilement identiques dans les deux listes (Hermann, 23/12/2026 : « Utilise la même logique de défilement et de tri des séances de l’agenda dans l’historique des séances ») : ordre chronologique depuis le lundi de la semaine affichée, suite vers les semaines suivantes, semaines précédentes par la flèche. L’Historique s’arrête à aujourd’hui ; sans séance au jour choisi ni après, la dernière séance qui le précède est placée en tête [interprétation]. [Historique du plus récent au plus ancien, prolongé vers le passé — remplacé.]
 
 **Recette du 23/12/2026** (Hermann : défilement saccadé, photos absentes ou lentes, « très nombreuses séances expirées ») :
 
