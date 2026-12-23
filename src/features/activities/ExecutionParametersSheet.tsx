@@ -3192,7 +3192,12 @@ export function ExecutionParametersSheet({
     // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « Reprendre la largeur de champ tel qu'on l'utilise dans l'exercice
     // libre ») : mêmes largeurs que l'exercice libre déplié. [Largeur des Séries sans cadre — remplacée pour ces formats.]
     const seriesOptionWidth = quickProgression || freeSeriesInline || quickResultMeasure ? EXECUTION_OPTION_WIDTH : frameless ? seriesOtherFramelessWidth : seriesUnselectedWidth;
-    const size = frameless ? COMPACT_SEGMENTED_SIZE : { optionHeight: INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
+    // Hermann, 23/12/2026 (exercice libre) : « Harmonise la hauteur du cadre des options (autre résultat mesuré, …) à la hauteur du cadre
+    // de Durée » ; « Je parle du cadre des options de Autre résultat mesuré, il n'est pas à la même hauteur que Durée » — menu à la
+    // hauteur des options du Mode (28). [Hauteur des options en place (`INLINE_OPTION_CONTENT_HEIGHT`) — remplacée dans le tiroir libre.]
+    const size = frameless
+      ? COMPACT_SEGMENTED_SIZE
+      : { optionHeight: freeDrawer ? FREE_MODE_SEGMENTED_SIZE.optionHeight : INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
     const pair = 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
     const triggerWidth =
       resultChoice === "NONE" ? seriesOptionWidth : resultChoice === "REPETITIONS" ? pair : pair - RESULT_GPS_GAP - size.optionHeight;
