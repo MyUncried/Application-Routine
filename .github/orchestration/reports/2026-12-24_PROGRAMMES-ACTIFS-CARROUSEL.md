@@ -153,3 +153,7 @@ Aucune correction documentaire n'est à préparer : le code rejoint cette source
 ## Commit final et état Git
 
 Voir le message de clôture : commit de livraison sur la branche, fusion dans `integration/fortime-programmes-20261211`, poussés.
+
+## Recette du 24/12/2026 — contenu fixe et abaissé
+
+Demande de Hermann (vidéo) : « baisser le contenu de l'écran et qu'il soit fixe ». Le défilement vertical du carrousel est retiré (conteneur fixe à la place du ScrollView) et la ligne « Actifs (N) » est abaissée (marge haute 8 → 24). Classe D (présentation). Tests : tsc 0 ; carrousel + Catalogue 80/80.

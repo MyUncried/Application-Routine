@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
@@ -152,7 +152,8 @@ export function ProgramActiveCarousel({ service, summaries, today, view, onChang
   };
   const now = new Date();
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomInset + 24 }} testID="program-carousel">
+    // Recette du 24/12/2026 (Hermann) : contenu fixe, sans défilement vertical, et abaissé sous les onglets.
+    <View style={[styles.screen, { paddingBottom: bottomInset + 24 }]} testID="program-carousel">
       <View style={styles.header} testID="program-carousel-header">
         <Text style={styles.headerTitle} testID="program-carousel-active">
           {fillTemplate(t.active, { count: String(actives.length) })}
@@ -205,7 +206,7 @@ export function ProgramActiveCarousel({ service, summaries, today, view, onChang
           </View>
         </>
       )}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -450,7 +451,8 @@ const styles = StyleSheet.create({
   toggleRight: { left: 39, width: 36 },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 12 },
   // Figma : « Actifs (N) » Inter Semi Bold 20 ; pastille #E9ECF2, rayon 15, 12 / 8 de marge, texte Medium 12 #4D525C.
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: layout.screenGutter, paddingTop: 8, minHeight: 32 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: layout.screenGutter, paddingTop: 24, minHeight: 32 },
+  screen: { flex: 1 },
   headerTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 20, color: DARK },
   finished: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#E9ECF2", borderRadius: 15, paddingLeft: 12, paddingRight: 8, paddingVertical: 6 },
   finishedLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: "#4D525C" },
