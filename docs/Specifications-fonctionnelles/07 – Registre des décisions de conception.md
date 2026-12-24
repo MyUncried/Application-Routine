@@ -4165,6 +4165,6 @@ Demande de Hermann du 24/12/2026 (maquette de référence, puis ajustements en c
 - Vue supplémentaire du même écran (onglet Programmes) : la vue en liste du catalogue est conservée. Les programmes actifs se présentent en carrousel horizontal, une carte par programme, la carte suivante dépassant à droite ; ligne « Actifs (N) » et pastille « Terminés (N) › » ; ni recherche, ni filtre, ni tri.
 - Carte : photo du format avec statut, symbole de la douleur et trait de progression ; nom ; « dates · durée · Semaine N sur M » ; frise des phases ; cadre « Tableau de bord & suivi » ; « Prochaine séance » (libellé et date en ligne 1, nom de la séance en ligne 2) ; bouton « Gérer le plan et les phases ».
 - Cadre « Tableau de bord & suivi » : anneau d'avancement des séances (pas une ligne : la frise en est déjà une) ; douleur en colonnes, une par séance, de la couleur de l'échelle de douleur, avec pastille d'évolution ; l'évolution n'est écrite qu'une fois. Quand la douleur n'est pas suivie, ce bloc est remplacé par le ressenti (même présentation en colonnes).
-- À clarifier : couleurs du ressenti (proposition au document), emplacement du contrôle « Liste | Carrousel » à dessiner, chevron du tableau de bord inactif jusqu'à son développement (reporté après le MVP).
+- À clarifier : couleurs du ressenti (proposition au document), contrôle « Liste | Carrousel » dessiné sur PROG 7f et 7g (emplacements au document), chevron du tableau de bord inactif jusqu'à son développement (reporté après le MVP).
 
 Classe B, cible de conception. Pas de modification du code.

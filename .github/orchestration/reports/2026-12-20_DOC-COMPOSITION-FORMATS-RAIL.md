@@ -68,3 +68,4 @@
 - 24/12/2026 (suite) : précision de Hermann : la liste du catalogue des programmes est conservée, le carrousel est un écran supplémentaire (spec, D-721, CE-PROG-01 et prompt corrigés). Classe B. Aucun test applicable.
 - 24/12/2026 (suite) : précision de Hermann : vue supplémentaire du même écran (onglet Programmes), non un écran distinct ; docs et prompt ajustés. Classe B. Aucun test applicable.
 - 24/12/2026 (suite) : bascule Liste | Carrousel retenue (contrôle segmenté visible, option sélectionnée à droite) ; emplacement à dessiner ; prompt précisé (vue en liste ni remplacée ni refactorée). Classe B. Aucun test applicable.
+- 24/12/2026 (suite) : Figma : PROG 7e supprimé ; PROG 7f et 7g côte à côte ; contrôle « Liste | Carrousel » dessiné sur 7f et 7g ; docs et prompt ajustés. Classe B. Aucun test applicable.
