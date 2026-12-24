@@ -44,3 +44,11 @@ Teintes lisibles des pastilles, sélection, durée en gras.
 
 ## Commit final / état Git
 Voir le message de livraison.
+
+## Correction (2) — étiquette des photos, pastilles de contexte rétablies
+Hermann : « C'est la pastille sur les photos que je voulais de couleur transparente ».
+- CHANGE : étiquette de format posée sur chaque photo de la carte : fond = teinte foncée du format (`formatModelTint(...).dark`, libre → exercice libre) à 80 % d'opacité, libellé blanc. [Fond noir à 50 % — remplacé.]
+- Rétabli à l'identique de `58d0c55c6` : `Chip` (prop `tone` retirée), `SessionCatalogueContextBand`, `CatalogueScreen.cat1.test.tsx`. Pastilles de la zone de contexte neutres.
+- Durée en gras : conservée.
+- Doc (classe B) : contrats d'écran, annotation des pastilles marquée « remplacé », étiquette des photos précisée.
+- Tests : tsc 0, eslint propre ; jest `--maxWorkers=2` SessionCatalogue*, CatalogueScreen*, EmptySessionOpenFlow : 12 suites, 128 passés (teintes Tabata et Libre vérifiées).

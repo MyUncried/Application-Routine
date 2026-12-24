@@ -171,28 +171,19 @@ export function TwoLineCatalogueContext({
   );
 }
 
-/**
- * Teinte facultative d'une pastille (Hermann, 24/12/2026, catalogue des séances : « que les pastilles soient du ton du code couleur du
- * format ») : `color` = fond et contour au repos, `selected` = fond et contour sélectionnée (libellé blanc). Sans teinte : inchangée.
- */
-export type ChipTone = { readonly color: string; readonly selected: string };
-
 export function Chip({
   label,
   selected,
   onPress,
   hint,
-  tone,
   testID,
 }: {
   readonly label: string;
   readonly selected: boolean;
   readonly onPress: () => void;
   readonly hint: string | undefined;
-  readonly tone?: ChipTone;
   readonly testID: string;
 }) {
-  const toneStyle = tone === undefined ? null : { borderColor: selected ? tone.selected : tone.color, backgroundColor: selected ? tone.selected : tone.color };
   return (
     <Pressable
       onPress={onPress}
@@ -201,7 +192,7 @@ export function Chip({
       accessibilityState={{ selected }}
       accessibilityHint={hint}
       hitSlop={CHIP_SLOP}
-      style={[styles.chip, selected ? styles.chipSelected : null, toneStyle]}
+      style={[styles.chip, selected ? styles.chipSelected : null]}
       testID={testID}
     >
       <Text style={[styles.chipText, selected ? styles.chipTextSelected : null]} testID={`${testID}-label`}>

@@ -44,6 +44,9 @@ describe("un ou deux mouvements", () => {
     expect(column.getByText("M2 (1 × 20″)")).toBeTruthy();
     expect(screen.getByTestId("session-card-s-photo-0-format")).toHaveTextContent("Tabata");
     expect(screen.getByTestId("session-card-s-photo-1-format")).toHaveTextContent("Libre");
+    // Hermann, 24/12/2026 : étiquette dans la teinte foncée du format, transparente (80 %) ; libre en brun-taupe.
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-photo-0-format-badge").props.style).backgroundColor).toBe("#B03636CC");
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-photo-1-format-badge").props.style).backgroundColor).toBe("#7A5C45CC");
   });
 
   it("un seul mouvement : nom puis volume sur la ligne suivante", () => {
