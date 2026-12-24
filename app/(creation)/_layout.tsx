@@ -96,7 +96,8 @@ export default function CreationLayout() {
         {/* Recette iPhone du 04/11/2026 (décision de Hermann) : appui court sur la photo d'une carte d'Exercice de
             la Composition — fiche de l'Exercice en lecture seule, « au format de la modale iOS, apparition et
             disparition par le bas » ; feuille native sans poignée, fond blanc, hauteur ajustée par la route. */}
-        <Stack.Screen name="exercise-sheet" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: SHEET_CONTENT }} />
+        {/* Hermann, 24/12/2026 : la fiche tirée vers le bas depuis sa photo se ferme (geste natif ; lecture seule, rien à perdre). */}
+        <Stack.Screen name="exercise-sheet" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: SHEET_CONTENT, gestureEnabled: true }} />
         {/* Demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS (mode d'apparition identique à la fiche des
             mouvements du questionnaire par exemple) […] Catalogue des mouvements : Filtres ») : Filtres du Catalogue des
             mouvements ouvert par Créer (`movement-selection`), même feuille native que dans le Catalogue (cohérence).

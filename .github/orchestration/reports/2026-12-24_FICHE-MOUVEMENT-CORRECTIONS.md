@@ -131,3 +131,18 @@ Tests : suite complète (12 parties, 705 fichiers) : 8 864 réussis, 49 ignorés
 Fichiers : `ActivityEditorForm.tsx`, `MovementScreen.tsx`, `MovementSheetCards.tsx`, `MovementPhasesEditor.tsx`, `DescriptionSteps.tsx`, `ExerciseSheet.tsx`, `MovementScreen.b2.integration.test.tsx`, DSF Mouvements, registre des décisions, ce rapport.
 
 Commit : celui qui contient cette section. Branche poussée, arbre propre après le push, aucune fusion effectuée.
+
+---
+
+# Geste de fermeture (24/12/2026)
+
+Départ : `9f0bf361c`. Demande : « quand on déplace la modale vers le bas à partir de la zone de la photo, la modale doit se fermer vers le bas. » Classe **B**.
+
+- Constat : les fiches de mouvement sont des modales natives iOS dont le geste de fermeture était désactivé (`gestureEnabled: false`).
+- Modification : geste natif activé pour `/movement`, `movement-sheet` et `exercise-sheet`. Un brouillon modifié passe par la garde existante (`usePreventRemove`), donc par la confirmation d'abandon : chemin lu dans le code de `react-native-screens` et d'expo-router, non essayé sur appareil.
+- Exception : fiche d'un mouvement choisi posée sur une création, geste inactif (il fermerait aussi la création).
+- Effet associé, non demandé : le geste natif agit aussi depuis le reste de la fiche quand elle est en haut de sa course.
+- Tests : suite complète (705 fichiers) : 8 864 réussis, 49 ignorés, 1 échec, celui volontairement conservé. Ensuite, contrôle de l'exception ajouté dans `MovementScreen.b2`, fichier relancé seul : 63 réussis sur 63. `tsc` et ESLint sans erreur. Le geste lui-même n'est pas testable sans iPhone.
+- À vérifier sur iPhone : fermeture depuis la photo, avec et sans média, à une ou plusieurs photos ; confirmation avec une modification en cours ; défilement normal de la fiche inchangé.
+- Fichiers : `app/_layout.tsx`, `app/(creation)/_layout.tsx`, `app/movement.tsx`, `movementRoutePresentation.ts`, `MovementScreen.tsx`, tests `rootLayoutGesture`, `creationLayout`, `MovementScreen.b2`, DSF Mouvements, registre, ce rapport.
+- Commit : celui qui contient cette section ; branche poussée, arbre propre après le push, aucune fusion.

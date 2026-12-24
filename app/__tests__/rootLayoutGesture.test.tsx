@@ -128,7 +128,8 @@ describe("RootLayout — geste horizontal natif du navigateur PARENT (T02-S02)",
 
     const movement = screenCalls.find((call) => call.name === "movement");
     const options = movement?.options as unknown as (props: { route: { params?: object } }) => Record<string, unknown>;
-    const sheet = { presentation: "formSheet", sheetGrabberVisible: false, contentStyle: { backgroundColor: "#FFFFFF" }, gestureEnabled: false };
+    const sheet = { presentation: "formSheet", sheetGrabberVisible: false, contentStyle: { backgroundColor: "#FFFFFF" }, gestureEnabled: true };
+    // Hermann, 24/12/2026 : tirée vers le bas, la fiche se ferme. [Geste désactivé — remplacé.]
     expect(options({ route: {} })).toMatchObject(sheet);
     // Création depuis la Composition : même route, même écran (cohérence).
     expect(options({ route: { params: { context: "session" } } })).toMatchObject(sheet);
@@ -149,7 +150,8 @@ describe("RootLayout — geste horizontal natif du navigateur PARENT (T02-S02)",
     // [« format-questionnaire » — supprimé le 15/11/2026 : écran unique de chaque Format (décision de Hermann, registre ch07).]
     expect(sheet("format-questionnaire")).toBeUndefined();
     expect(sheet("format-summary")).toMatchObject({ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: { backgroundColor: "#FFFFFF" }, gestureEnabled: false });
-    expect(sheet("movement-sheet")).toMatchObject({ presentation: "formSheet", gestureEnabled: false });
+    // Hermann, 24/12/2026 : tirée vers le bas, la fiche se ferme.
+    expect(sheet("movement-sheet")).toMatchObject({ presentation: "formSheet", gestureEnabled: true });
   });
 
   // Recette du 26/11/2026 (après-midi, Hermann : « j'appuie sur Démarrer - La séance s'exécute mais pas en plein écran, mais en

@@ -61,6 +61,7 @@ const mockExitGuard = jest.fn((_shouldBlock: boolean) => ({ isPendingExit: false
 jest.mock("@/features/sessions/useCompositionExitGuard", () => ({
   useCompositionExitGuard: (shouldBlock: boolean) => mockExitGuard(shouldBlock),
 }));
+const mockCovered = jest.fn();
 const lastShouldBlock = () => mockExitGuard.mock.calls.at(-1)![0];
 
 const NOW = "2026-10-27T09:00:00.000Z";
@@ -143,7 +144,7 @@ async function renderSheet(params: Record<string, string> = {}) {
       <ActivityDefinitionServiceContext.Provider value={service()}>
         <ReferentialServiceContext.Provider value={fakeReferential()}>
           <ProfileServiceContext.Provider value={fakeProfile()}>
-            <MovementScreen />
+            <MovementScreen onCoveredChange={mockCovered} />
           </ProfileServiceContext.Provider>
         </ReferentialServiceContext.Provider>
       </ActivityDefinitionServiceContext.Provider>
@@ -612,6 +613,7 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
       fireEvent.press(within(overlay).getByTestId("screen-header-back", anyNode));
     });
     expect(screen.queryByTestId("movement-chosen-overlay", anyNode)).toBeNull();
+    expect(mockCovered).toHaveBeenLastCalledWith(false);
     expect(screen.getByTestId("exercise-name-input", anyNode).props.value).toBe("Squats");
     expect(mockBack).not.toHaveBeenCalled();
   });
@@ -629,6 +631,8 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     await press("movement-suggestion-result-squat-summary");
     const overlay = await screen.findByTestId("movement-chosen-overlay", anyNode);
     // Résultats retirés ; la croix devient Retour ; coche Valider et crayon d'édition présents.
+    // Hermann, 24/12/2026 (fiche tirée vers le bas) : geste retiré tant que cette fiche recouvre la création, qu'il fermerait aussi.
+    expect(mockCovered).toHaveBeenLastCalledWith(true);
     const back = within(overlay).getByTestId("screen-header-back", anyNode);
     expect(back.props.accessibilityLabel).toBe(t.back);
     expect(within(overlay).getByTestId("activity-editor-edit-movement", anyNode)).toBeTruthy();
