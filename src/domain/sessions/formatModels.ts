@@ -1227,7 +1227,10 @@ function buildFormatElements(
         // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour du mouvement (`forTimeParameters`).
         // Hermann, 11/12/2026 (« Oui ») : en tour, le choix Identiques est gardé avec le mouvement (`identicalSeries`), relu à la réouverture.
         const identical: FormatSettings = role === "TOUR" && movement.values.seriesKind === "UNIFORM" ? { identicalSeries: 1 } : {};
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role, followedInBlock), 0, withCircuitRole({ key: "FOR_TIME", settings: identical }, role));
+        // Hermann, 24/12/2026 : « La récupération entre les mouvements doit continuer d'exister, ce qui n'existe pas c'est la récupération après l'exercice » (Figma `15533:28309`) : « À la suite », récupération entre les mouvements de la boucle, après chacun sauf le dernier
+        // (comme `inSequence` des autres formats) ; aucune récupération après l'exercice sinon (0, inchangé).
+        const between = sequence && role === "TOUR" && followedInBlock ? (answers.recoveryBetweenSeconds ?? 0) : 0;
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role, followedInBlock), between, withCircuitRole({ key: "FOR_TIME", settings: identical }, role));
       });
       return [
         carrierCircuit(

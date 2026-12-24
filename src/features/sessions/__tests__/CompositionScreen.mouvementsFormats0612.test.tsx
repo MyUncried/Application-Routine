@@ -535,6 +535,17 @@ describe("For time — tiroirs selon Figma (Hermann, 23/12/2026 : « Reprends Fi
     expect(selected("ALTERNATED")).toBe(false);
     await press("format-execution-ALTERNATED");
     expect(selected("ALTERNATED")).toBe(true);
+    // Hermann, 24/12/2026 : « La récupération entre les mouvements doit continuer d'exister » — seulement avec « À la suite » (Figma
+    // `15533:28309`) ; ni récupération après l'exercice, ni ligne « Récupération ».
+    expect(screen.queryByTestId("format-row-recoveryBetweenSeconds", hidden)).toBeNull();
+    await press("format-execution-SEQUENCE");
+    expect(screen.getByTestId("format-row-recoveryBetweenSeconds", hidden)).toBeTruthy();
+    await act(async () => {
+      fireEvent(screen.getByTestId("format-recoveryBetweenSeconds", hidden), "focus");
+      fireEvent.changeText(screen.getByTestId("format-recoveryBetweenSeconds", hidden), "30");
+      fireEvent(screen.getByTestId("format-recoveryBetweenSeconds", hidden), "blur");
+    });
+    expect(screen.getByTestId("format-recoveryBetweenSeconds", hidden).props.value).toBe("30″");
   });
   it("mouvement (Figma `15170:27366`) : « Égaliser » quand les pauses des tours diffèrent ; au toucher, toutes reprennent la première", async () => {
     await openFormat("FOR_TIME");
