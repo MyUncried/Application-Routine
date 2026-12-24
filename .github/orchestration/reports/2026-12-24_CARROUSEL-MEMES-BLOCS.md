@@ -75,3 +75,9 @@ Rien n'a été essayé sur iPhone. À regarder : tous les blocs visibles jusqu'a
 - Tests : écrans concernés seulement, avec l'accord de Hermann (réponse 3) : 13 fichiers, 201 réussis ; tsc et ESLint sans erreur. Suite complète non relancée.
 - À vérifier sur iPhone : catalogue des programmes, « Terminés », un programme arrêté avant sa fin.
 - Commit : celui qui contient ce complément ; arbre propre ensuite.
+
+## Complément : fusion et spécification du carrousel (24/12/2026)
+
+- À la demande de Hermann, `integration/fortime-programmes-20261211` avancée sans conflit à `58d0c55c6`.
+- À la demande de Hermann, correctif de la spécification **appliqué** et poussé sur `feat/composition-formats-rail-20261221` : commit `120c51e99`. [« Préparé, non appliqué » plus haut : remplacé.]
+- Documentation seule : aucun test applicable.
