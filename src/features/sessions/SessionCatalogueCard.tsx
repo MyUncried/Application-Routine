@@ -11,8 +11,10 @@ import {
   movementFormatLabel,
   type CatalogueMosaicImage,
   type CatalogueMovement,
+  type CatalogueMovementFormat,
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
+import { formatModelTint } from "@/features/sessions/FormatsWindow";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormat } from "@/features/sessions/sessionFormats";
 import { strings } from "@/shared/i18n";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
@@ -165,7 +167,14 @@ export function SessionCatalogueCard({
   );
 }
 
-type Photo = { readonly image: CatalogueMosaicImage; readonly format: string };
+type Photo = { readonly image: CatalogueMosaicImage; readonly format: string; readonly tone: string };
+/**
+ * Hermann, 24/12/2026 : « c'est la pastille sur les photos que je voulais de couleur transparente » (du ton du code couleur du format) :
+ * fond de l'étiquette = teinte foncée du format (jetons D-646 ; libre : brun-taupe de l'exercice libre), opacité 80 %, libellé blanc.
+ * [Fond noir à 50 % — remplacé.]
+ */
+const FORMAT_LABEL_ALPHA = "CC";
+const formatLabelTone = (format: CatalogueMovementFormat) => `${formatModelTint(format === "FREE" ? "FREE_EXERCISE" : format).dark}${FORMAT_LABEL_ALPHA}`;
 const photoId = (image: CatalogueMosaicImage) => `${image.key}|${image.uri}`;
 
 function Photos({ id, movements }: { readonly id: string; readonly movements: readonly CatalogueMovement[] }) {
@@ -178,7 +187,7 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
   const [unavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
   const markUnavailable = useCallback((key: string) => setUnavailable((current) => (current.has(key) ? current : new Set([...current, key]))), []);
   const photos = movements.flatMap((movement): Photo[] =>
-    movement.image !== null && !unavailable.has(photoId(movement.image)) ? [{ image: movement.image, format: movementFormatLabel(movement.format) }] : [],
+    movement.image !== null && !unavailable.has(photoId(movement.image)) ? [{ image: movement.image, format: movementFormatLabel(movement.format), tone: formatLabelTone(movement.format) }] : [],
   );
   if (photos.length === 0) {
     const format = illustrationOf(movements);
@@ -192,7 +201,7 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
   const hidden = photos.length > MAX_PHOTOS ? photos.length - (MAX_PHOTOS - 1) : 0;
   return (
     <View style={styles.photos} testID={`session-card-${id}-photos`}>
-      {photos.slice(0, MAX_PHOTOS).map(({ image, format }, index) => (
+      {photos.slice(0, MAX_PHOTOS).map(({ image, format, tone }, index) => (
         <View key={image.key} style={[styles.photo, box]} testID={`session-card-${id}-photo-cell-${index}`}>
           <MediaPreview
             uri={resolveUri(image.uri)}
@@ -209,7 +218,7 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
               <Text style={styles.overflowLabel}>{fillTemplate(t.mosaicOverflow, { count: String(hidden) })}</Text>
             </View>
           ) : (
-            <View style={styles.format}>
+            <View style={[styles.format, { backgroundColor: tone }]} testID={`session-card-${id}-photo-${index}-format-badge`}>
               <Text style={styles.formatLabel} numberOfLines={1} testID={`session-card-${id}-photo-${index}-format`}>
                 {format}
               </Text>
@@ -261,7 +270,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing[6],
     borderRadius: 6,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
   },
   formatLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, color: colors.background },
   overflow: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0, 0, 0, 0.6)" },

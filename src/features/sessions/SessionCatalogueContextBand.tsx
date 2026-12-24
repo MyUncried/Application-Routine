@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 
-import { Chip, TwoLineCatalogueContext, type ChipTone } from "@/features/activities/MovementCatalogueContext";
-import { formatModelTint } from "@/features/sessions/FormatsWindow";
+import { Chip, TwoLineCatalogueContext } from "@/features/activities/MovementCatalogueContext";
 import { strings } from "@/shared/i18n";
 import { CatalogueSearchField, CommandCircle } from "@/shared/ui/CatalogueCommands";
 
 import type { SessionCatalogueContext, SessionChips } from "./sessionCatalogueContext";
-import { movementFormatLabel, type CatalogueMovementFormat } from "./sessionCatalogueProjection";
+import { movementFormatLabel } from "./sessionCatalogueProjection";
 
 /**
  * Zone de contexte du catalogue des séances (Hermann, 24/12/2026) : recherche, Filtre et Tri sur la première ligne ; étiquettes à
@@ -15,12 +14,6 @@ import { movementFormatLabel, type CatalogueMovementFormat } from "./sessionCata
  */
 
 const t = strings.screens.sessions;
-
-/** Pastille d'un format : teinte du format au repos, sa teinte foncée sélectionnée (Hermann, 24/12/2026 ; jetons D-646). */
-export function formatChipTone(format: CatalogueMovementFormat): ChipTone {
-  const tint = formatModelTint(format === "FREE" ? "FREE_EXERCISE" : format);
-  return { color: tint.tint, selected: tint.dark };
-}
 const tContext = strings.screens.catalogueContext;
 
 export function SessionCatalogueContextBand({
@@ -88,7 +81,6 @@ export function SessionCatalogueContextBand({
               selected={chips.format === format}
               onPress={() => onChangeChips({ ...chips, format: chips.format === format ? null : format })}
               hint={hint(chips.format === format)}
-              tone={formatChipTone(format)}
               testID={`session-catalogue-chip-${format}`}
             />
           ))}
