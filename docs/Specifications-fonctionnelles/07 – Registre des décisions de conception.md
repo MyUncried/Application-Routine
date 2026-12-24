@@ -2902,7 +2902,13 @@ Classe B (évolution validée ; rendu à valider sur iPhone). Demande de Hermann
 - **Symboles.** Plus de symbole de la douleur sur la photo du carrousel [D-721 — remplacé] ; la carte de la liste garde le sien. Calendrier de 24, celui de la barre de navigation ; réglages de 20, taille de Filtre et Tri. Chevrons « Aller » de l'application (7,8 × 13,8, gris), à la même distance du bord.
 - **Conséquences.** Tous les blocs sont toujours affichés : photo, nom, dates, frise, « Tableau de bord & suivi », « Prochaine séance », « Gérer le plan et les phases ». Sans séance à venir : « Aucune séance planifiée ». Pastille « Semaine x sur y » en bas à gauche de la photo. Ligne 2 : « 21 déc. – 21 mars · 13 sem. ».
 - **Remplace.** Bloc « Prochaine séance » masqué sans séance à venir ; pas de colonnes ni de semaine avant le début ; « dates · durée · Semaine N sur M » (DSF § 1) ; durée sur une ligne à part et photo de 190 (recette du 24/12/2026) ; écart photo → nom de 20.
-- **Choix techniques, non arbitrés.** (1) Avant le début : « Semaine 0 sur y ». (2) Toujours huit colonnes ; celles sans mesure sont grises et basses. (3) La photo prend la hauteur que laissent les autres blocs, 110 au moins ; si l'écran est trop petit ou le texte très agrandi, la carte défile. (4) « Aucune séance planifiée » s'écrit aussi en fin de programme, quand il ne reste aucune séance à faire.
+- **Choix techniques, non arbitrés.** (1) Avant le début : « Semaine 0 sur y » [validé par Hermann le 24/12/2026]. (2) Toujours huit colonnes ; celles sans mesure sont grises et basses. (3) La photo prend la hauteur que laissent les autres blocs, 110 au moins ; si l'écran est trop petit ou le texte très agrandi, la carte défile. (4) « Aucune séance planifiée » s'écrit aussi en fin de programme, quand il ne reste aucune séance à faire.
+- **Réponses de Hermann (24/12/2026)**, aux questions : « Semaine 0 sur 13 » avant le début ; ne rien écrire pour les programmes sans type ; tests des seuls écrans concernés pour les retouches d'affichage, suite complète pour les changements de fond.
+
+> « 1. Oui 2. Pourquoi pas ? Le type de programme et le nombre de semaine où le programme c'est arrêté, sinon rien. 3. Oui »
+
+- **Programme arrêté avant la fin.** Sur la carte de la liste, seule vue des programmes terminés : « 8/13 sem. » (arrêté à la semaine 8 sur 13) au lieu de « 13 sem. ». Mené à son terme : « 13 sem. ». Semaine tirée du jour où le programme a été terminé ; format « 8/13 sem. » non arbitré.
+- **Type inconnu.** Carrousel : rien. Carte de la liste : « Programme libre », selon la demande précédente de Hermann, conservée.
 - **Document mis à jour.** Chapitre 13, CE-PROG-01.
 
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)

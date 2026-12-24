@@ -67,6 +67,9 @@ export const programs = {
     phaseDaysOne: "{count} jour",
     phaseDaysMany: "{count} jours",
     phaseWeeksShort: "{count} sem.",
+    /** Hermann, 24/12/2026 : programme arrêté avant la fin. */
+    stoppedShort: "{week}/{total} sem.",
+    stoppedAccessibility: "arrêté à la semaine {week} sur {total}",
     phaseDaysShort: "{count} j",
     /** Figma PROG 7f (24/12/2026) : durée dans la frise. */
     phaseWeeksMark: "{count}S",

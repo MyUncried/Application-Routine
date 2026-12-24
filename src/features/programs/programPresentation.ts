@@ -1,5 +1,5 @@
 import { routineOccurrences } from "@/domain/planning/occurrences";
-import { daysBetween, parseLocalDate, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, formatLocalDate, parseLocalDate, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { programPhase, programStatus, type Program, type ProgramStatus } from "@/domain/programs/Program";
 import { routineLastDate } from "@/features/planning/journal";
@@ -75,17 +75,36 @@ export function programDurationShort(program: Pick<Program, "startDate" | "endDa
   return fillTemplate(strings.programs.catalogue.phaseWeeksShort, { count: String(programWeek(program, program.startDate).total) });
 }
 
+/**
+ * Semaine où un programme terminé avant sa date de fin s'est arrêté (Hermann, 24/12/2026 : « le nombre de semaine où le programme c'est
+ * arrêté ») ; `null` s'il est allé jusqu'à sa dernière semaine, ou s'il n'est pas terminé.
+ */
+export function programStopWeek(program: Pick<Program, "startDate" | "endDate" | "terminatedAt">): { readonly week: number; readonly total: number } | null {
+  if (program.terminatedAt === null) return null;
+  const stop = programWeek(program, formatLocalDate(new Date(program.terminatedAt)));
+  return stop.week < stop.total ? stop : null;
+}
+
+/** Durée sur la photo de la carte : « 13 sem. », ou « 8/13 sem. » pour un programme arrêté avant la fin. */
+export function programDurationLabel(program: Pick<Program, "startDate" | "endDate" | "terminatedAt">): string {
+  const stop = programStopWeek(program);
+  return stop === null ? programDurationShort(program) : fillTemplate(strings.programs.catalogue.stoppedShort, { week: String(stop.week), total: String(stop.total) });
+}
+
 /** Carte du catalogue lue par VoiceOver (Hermann, 24/12/2026) : ce que montre la carte, dans l'ordre, sauf la frise. */
 export function catalogueCardLabel(summary: Pick<ProgramSummary, "program" | "progress">, today: LocalDate, formatLabel: string | null): string {
   const t = strings.programs.catalogue;
   const { program, progress } = summary;
   const { total } = programWeek(program, today);
+  const stop = programStopWeek(program);
   return [
     program.name,
     program.painTracking ? strings.programs.painSymbol.active : null,
     t.phase[programPhase(program, today)],
     formatPeriod(program),
-    fillTemplate(total === 1 ? t.phaseWeeksOne : t.phaseWeeksMany, { count: String(total) }),
+    stop === null
+      ? fillTemplate(total === 1 ? t.phaseWeeksOne : t.phaseWeeksMany, { count: String(total) })
+      : fillTemplate(t.stoppedAccessibility, { week: String(stop.week), total: String(stop.total) }),
     formatLabel,
     progress === null ? null : fillTemplate(t.progressAccessibility, { done: String(progress.done), total: String(progress.total) }),
   ]

@@ -12,6 +12,7 @@ import {
   formatDayMonth,
   formatDayMonthYear,
   phaseDurationMark,
+  programDurationLabel,
   programDurationShort,
   programCounts,
   routineSlotLine,
@@ -65,6 +66,16 @@ describe("cartes du catalogue (CE-PROG-01, Figma « PROG — 7 »)", () => {
       "Rééducation genou, Suivi de la douleur activé, En cours, 15 sept. – 15 déc., 13 semaines, Reprise, séances faites : 9 sur 39",
     );
     expect(catalogueCardLabel({ program: program(), progress: null }, "2026-08-01", null)).toBe("Rééducation genou, À venir, 15 sept. – 15 déc., 13 semaines");
+  });
+
+  it("programme arrêté avant la fin : semaine de l'arrêt (Hermann, 24/12/2026) ; mené à son terme : durée seule", () => {
+    const stopped = program({ terminatedAt: "2026-11-05T12:00:00.000Z" });
+    expect(programDurationLabel(stopped)).toBe("8/13 sem.");
+    expect(catalogueCardLabel({ program: stopped, progress: null }, "2026-12-01", "Reprise")).toBe(
+      "Rééducation genou, Terminé, 15 sept. – 15 déc., arrêté à la semaine 8 sur 13, Reprise",
+    );
+    expect(programDurationLabel(program())).toBe("13 sem.");
+    expect(programDurationLabel(program({ terminatedAt: "2026-12-20T12:00:00.000Z" }))).toBe("13 sem.");
   });
 
   it("Actifs par défaut ; recherche sur le nom et l'objectif, sans accents", () => {

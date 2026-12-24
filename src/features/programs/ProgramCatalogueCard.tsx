@@ -11,7 +11,7 @@ import { colors } from "@/shared/ui/tokens";
 import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { ProgramCatalogueFrieze } from "./ProgramCatalogueFrieze";
 import { formatName, formatPhoto } from "./ProgramNewScreen";
-import { formatPeriod, programDurationShort } from "./programPresentation";
+import { formatPeriod, programDurationLabel } from "./programPresentation";
 import type { ProgramSummary } from "./ProgramService";
 
 /**
@@ -69,7 +69,7 @@ export function ProgramCatalogueCard({ summary, today, silhouette, accessory }: 
           </Svg>
           <View style={[styles.figures, progress === null ? styles.figuresAlone : null]}>
             <Text maxFontSizeMultiplier={PHOTO_TEXT_SCALE} style={styles.duration} testID={`${id}-duration`}>
-              {programDurationShort(program)}
+              {programDurationLabel(program)}
             </Text>
             {progress === null ? null : <Text maxFontSizeMultiplier={PHOTO_TEXT_SCALE} style={styles.count} testID={`${id}-progress`}>{`${progress.done}/${progress.total}`}</Text>}
           </View>

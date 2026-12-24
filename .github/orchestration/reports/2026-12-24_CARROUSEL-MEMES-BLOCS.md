@@ -63,3 +63,15 @@ Rien n'a été essayé sur iPhone. À regarder : tous les blocs visibles jusqu'a
 ## Livraison
 
 - Fichiers : ci-dessus. Commit de code : `6f9ee79b7` ; résultat final des tests ajouté dans un commit documentaire. Arbre propre ensuite, aucune pull request.
+
+## Complément : réponses de Hermann (24/12/2026)
+
+> « 1. Oui 2. Pourquoi pas ? Le type de programme et le nombre de semaine où le programme c'est arrêté, sinon rien. 3. Oui »
+
+- Départ : `8ed880944`. Classe B ; chapitres 07 et 13 mis à jour.
+- « Semaine 0 sur y » avant le début : validé, inchangé.
+- Carte de la liste, programme arrêté avant la fin : « 8/13 sem. », et « arrêté à la semaine 8 sur 13 » pour VoiceOver. Fichiers : `programPresentation.ts`, `ProgramCatalogueCard.tsx`, `frPrograms.ts`, `enPrograms.ts`, `programPresentation.test.ts`.
+- Interprétation : l'arrêt concerne les programmes terminés, visibles seulement dans la liste. Un type inconnu y reste « Programme libre » (demande précédente) ; dans le carrousel, rien.
+- Tests : écrans concernés seulement, avec l'accord de Hermann (réponse 3) : 13 fichiers, 201 réussis ; tsc et ESLint sans erreur. Suite complète non relancée.
+- À vérifier sur iPhone : catalogue des programmes, « Terminés », un programme arrêté avant sa fin.
+- Commit : celui qui contient ce complément ; arbre propre ensuite.

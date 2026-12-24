@@ -51,6 +51,8 @@ export const programs: Widen<typeof frPrograms> = {
     phaseDaysOne: "{count} day",
     phaseDaysMany: "{count} days",
     phaseWeeksShort: "{count} wk",
+    stoppedShort: "{week}/{total} wk",
+    stoppedAccessibility: "stopped in week {week} of {total}",
     phaseDaysShort: "{count} d",
     phaseWeeksMark: "{count}W",
     phaseDaysMark: "{count}D",
