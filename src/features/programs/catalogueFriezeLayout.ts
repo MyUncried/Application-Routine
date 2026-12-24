@@ -8,11 +8,16 @@ import { estimateTextWidth } from "./dayStripLayout";
  * peut déborder sur les bandes suivantes (Figma : « Récupération »). Aucune légende.
  */
 
-export const CATALOGUE_FRIEZE_BAR_HEIGHT = 12;
-/** Nom : grande capitale de 9, petites capitales de 7. */
-export const CATALOGUE_FRIEZE_NAME_SIZE = 9;
-export const CATALOGUE_FRIEZE_SMALL_SIZE = 7;
-export const CATALOGUE_FRIEZE_DURATION_SIZE = 7;
+/**
+ * Hermann, 24/12/2026 : « Augmente un peu la hauteur des cadres et la taille du texte à l'intérieur et du nom des phases (utilise la taille
+ * de la date) » — bandes de 16 [12 — remplacé] ; durée et grande capitale du nom à 12, taille des dates de la carte [7 et 9 — remplacé] ;
+ * petites capitales à 10 [7 — remplacé], même rapport qu'avant [interprétation].
+ */
+export const CATALOGUE_FRIEZE_BAR_HEIGHT = 16;
+/** Nom : grande capitale de 12, petites capitales de 10. */
+export const CATALOGUE_FRIEZE_NAME_SIZE = 12;
+export const CATALOGUE_FRIEZE_SMALL_SIZE = 10;
+export const CATALOGUE_FRIEZE_DURATION_SIZE = 12;
 /** Marge du texte de la durée, à gauche dans la bande. */
 export const CATALOGUE_FRIEZE_TEXT_LEFT = 3;
 /** Écart minimal entre deux noms. */

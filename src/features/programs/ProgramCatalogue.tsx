@@ -358,7 +358,7 @@ export function ProgramCatalogueBody({
                   onPress={() => {
                     if (revealed !== id) onOpen(id);
                   }}
-                  accessibilityLabel={catalogueCardLabel(summary, today, summary.format === null ? null : formatName(summary.format))}
+                  accessibilityLabel={catalogueCardLabel(summary, today, formatName(summary.format ?? "FREE"))}
                   accessibilityHint={t.openAccessibility}
                   actionWidth={PROGRAM_ACTION_WIDTH}
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).

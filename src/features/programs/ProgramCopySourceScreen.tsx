@@ -81,7 +81,7 @@ export function ProgramCopySourceScreen() {
             <Pressable
               onPress={() => ask(summary.program.id)}
               accessibilityRole="button"
-              accessibilityLabel={catalogueCardLabel(summary, today, summary.format === null ? null : formatName(summary.format))}
+              accessibilityLabel={catalogueCardLabel(summary, today, formatName(summary.format ?? "FREE"))}
               testID={`program-copy-source-${summary.program.id}`}
             >
               <ProgramCatalogueCard summary={summary} today={today} silhouette={silhouette} />

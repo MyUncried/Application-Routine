@@ -2870,6 +2870,13 @@ Classe B (évolution validée ; rendu à valider sur iPhone). Demande de Hermann
 - **« Rattacher un programme » et « Partir d'un de mes programmes »** reçoivent la même carte. Décision de Hermann du 24/12/2026 (« Oui », à « Faut-il y mettre aussi la nouvelle ? »). Dans « Rattacher un programme », le bouton radio est à droite, centré sur la hauteur de la photo [placement non dessiné]. [Remplace : « gardent la carte précédente ».]
 - **Choix techniques.** Les points (1) et (3) sont validés par Hermann le 24/12/2026 (« Ok ») ; les autres ne sont pas arbitrés. (1) Une séance est faite quand sa dernière exécution est complète ou partielle ; une séance arrêtée ne compte pas. (2) Programme créé avant cette version : format inconnu, donc photo du programme libre et pas de ligne de format, sauf « Cycles avec allègement », reconnu à ses phases. (3) Programme terminé, non dessiné : pastille grise, sans séances faites. (4) Un nom de phase s'affiche en entier ou pas du tout, comme dans la maquette ; la première phase garde toujours le sien.
 - **Documents mis à jour.** Chapitres 09, 12 et 13, DSF des programmes, « Programme — catalogue, création et configuration ».
+- **Retouches du 24/12/2026 (Hermann, recette sur iPhone).** Classe B. Demande recopiée :
+
+  > « Écran catalogue du programme : - Augmente un peu la hauteur des cadres et la taille du texte à l'intérieur et du nom des phases (utilise la taille de la date) - mets "Programme Libre" lorsqu'il n'y a pas de format - il faut repositionner la pastille sur la deuxième ligne sous le nom du programme, on ne la voit pas où elle est »
+
+  - Frise : bandes de 16 [12 — remplacé] ; durée dans la bande et grande capitale du nom à 12, taille des dates [7 et 9 — remplacé] ; petites capitales à 10 [7 — remplacé ; rapport conservé, interprétation]. Le triangle d'aujourd'hui garde sa pointe 4 sous les bandes.
+  - Format inconnu : ligne « Programme libre » (libellé existant du format) [pas de ligne de format — remplacé, y compris au point (2) des choix techniques].
+  - Pastille du statut : sur la deuxième ligne, devant les dates, sous le nom [sur la photo, en haut à gauche — remplacé]. Elle suit le réglage du texte agrandi, comme les autres textes de droite.
 
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)
 

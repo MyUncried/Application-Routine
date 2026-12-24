@@ -29,9 +29,10 @@ import type { ProgramSummaryPhase } from "./ProgramService";
 const t = strings.programs.catalogue;
 const TODAY_WIDTH = 9;
 const TODAY_HEIGHT = 7;
-const NAME_LINE = 11;
-/** Haut des bandes : 14 sous le haut des noms. */
-const BAR_TOP = 14;
+const NAME_LINE = 15;
+/** Haut des bandes : 3 sous la ligne des noms (Figma : 14 sous le haut des noms de 9). */
+const BAR_TOP = NAME_LINE + 3;
+const DURATION_LINE = 14;
 const TEXT_DARK = "#333840";
 
 type Props = { readonly programId: string; readonly phases: readonly ProgramSummaryPhase[]; readonly today: LocalDate; readonly inProgress: boolean };
@@ -87,8 +88,8 @@ const styles = StyleSheet.create({
   name: { position: "absolute", top: 0, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: CATALOGUE_FRIEZE_NAME_SIZE, lineHeight: NAME_LINE, color: TEXT_DARK },
   nameSmall: { fontSize: CATALOGUE_FRIEZE_SMALL_SIZE },
   bar: { position: "absolute", top: BAR_TOP, height: CATALOGUE_FRIEZE_BAR_HEIGHT, borderRadius: 3, paddingLeft: CATALOGUE_FRIEZE_TEXT_LEFT, justifyContent: "center", overflow: "hidden" },
-  duration: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: CATALOGUE_FRIEZE_DURATION_SIZE, lineHeight: 8, color: TEXT_DARK },
+  duration: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: CATALOGUE_FRIEZE_DURATION_SIZE, lineHeight: DURATION_LINE, color: TEXT_DARK },
   onDark: { color: "#FFFFFF" },
-  // Figma : 9 sous le haut des bandes, 4 sous leur bas.
-  today: { position: "absolute", top: BAR_TOP + 9 },
+  // Figma : pointe 4 sous le bas des bandes.
+  today: { position: "absolute", top: BAR_TOP + CATALOGUE_FRIEZE_BAR_HEIGHT + 4 - TODAY_HEIGHT },
 });
