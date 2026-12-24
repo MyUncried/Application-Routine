@@ -170,10 +170,10 @@ export function SessionCatalogueCard({
 type Photo = { readonly image: CatalogueMosaicImage; readonly format: string; readonly tone: string };
 /**
  * Hermann, 24/12/2026 : « c'est la pastille sur les photos que je voulais de couleur transparente » (du ton du code couleur du format) :
- * fond de l'étiquette = teinte foncée du format (jetons D-646 ; libre : brun-taupe de l'exercice libre), opacité 80 %, libellé blanc.
- * [Fond noir à 50 % — remplacé.]
+ * fond de l'étiquette = teinte foncée du format (jetons D-646 ; libre : brun-taupe de l'exercice libre), opacité 70 % (Hermann, 25/12/2026 : « 70% »), libellé blanc.
+ * [Fond noir à 50 % — remplacé. Opacité 80 % — remplacé.]
  */
-const FORMAT_LABEL_ALPHA = "CC";
+const FORMAT_LABEL_ALPHA = "B3";
 const formatLabelTone = (format: CatalogueMovementFormat) => `${formatModelTint(format === "FREE" ? "FREE_EXERCISE" : format).dark}${FORMAT_LABEL_ALPHA}`;
 const photoId = (image: CatalogueMosaicImage) => `${image.key}|${image.uri}`;
 

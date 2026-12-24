@@ -52,3 +52,6 @@ Hermann : « C'est la pastille sur les photos que je voulais de couleur transpar
 - Durée en gras : conservée.
 - Doc (classe B) : contrats d'écran, annotation des pastilles marquée « remplacé », étiquette des photos précisée.
 - Tests : tsc 0, eslint propre ; jest `--maxWorkers=2` SessionCatalogue*, CatalogueScreen*, EmptySessionOpenFlow : 12 suites, 128 passés (teintes Tabata et Libre vérifiées).
+
+## Correction (3) — opacité 70 % (25/12/2026)
+Hermann : « 70% ». Opacité de l'étiquette des photos 80 % → 70 % (`B3`) ; test et contrats d'écran ajustés.

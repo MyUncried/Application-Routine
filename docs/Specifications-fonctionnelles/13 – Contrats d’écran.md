@@ -741,7 +741,7 @@ Contrat CE-T03-01 conservé, révisé le 27/10/2026. Source : [Carte et catalogu
 - Nom de la séance, puis les mouvements distincts dans l'ordre de la composition.
 - **Un ou deux mouvements** : photos à gauche ; à droite, « nom (volume) » par mouvement ; pour un seul, le volume est sous le nom. Le volume compte les tours et les passages (« 8 × 20″ »).
 - **Trois ou plus** : jusqu'à quatre photos ; au-delà, trois photos et « +N ». Dessous, noms séparés par « • », deux lignes au plus.
-- **Format** : étiquette sur chaque photo, « Libre » hors format. [Précisé le 24/12/2026 — Hermann : « c'est la pastille sur les photos que je voulais de couleur transparente » (du ton du code couleur du format) : fond de l'étiquette dans la teinte foncée de son format, transparent (80 %), libellé blanc ; « Libre » dans le brun-taupe de l'exercice libre. Ancien fond noir à 50 % remplacé.]
+- **Format** : étiquette sur chaque photo, « Libre » hors format. [Précisé le 24/12/2026 — Hermann : « c'est la pastille sur les photos que je voulais de couleur transparente » (du ton du code couleur du format) : fond de l'étiquette dans la teinte foncée de son format, transparent (80 % — remplacé le 25/12/2026, Hermann : « 70% » : opacité 70 %), libellé blanc ; « Libre » dans le brun-taupe de l'exercice libre. Ancien fond noir à 50 % remplacé.]
 - **Aucune photo** : illustration du format de la séance, sinon Libre.
 - **Ligne basse** : durée • zones • matériel, sans doublon ; « Sans matériel » si aucun ; Démarrer rond de 28 en bas à droite. [Précisé le 24/12/2026 — Hermann : « mettre en gras la durée » : seule la durée est en gras.]
 - **Archivée** : fond gris, sans Démarrer. **Actions glissées** : à la hauteur de la carte. [Hauteur 72 — remplacée.]
