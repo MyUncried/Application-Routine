@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NavigationContext } from "expo-router/react-navigation";
 import {
   clearDisplayedNewMovements,
@@ -377,6 +377,20 @@ export function CatalogueScreen() {
   };
   const today = programService?.today() ?? "";
   const shownPrograms = programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, programStatus, programQuery, today);
+  // Carrousel : programmes actifs, avec la recherche de la zone de contexte (même référence tant que rien ne change : cartes non relues).
+  const carouselPrograms = useMemo(
+    () => (programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, "ACTIVE", programQuery, today)),
+    [programCatalogue.summaries, programQuery, today],
+  );
+  // Le carrousel ne montre que les actifs : « Terminés » repasse à la liste ; passer au carrousel sélectionne « Actifs ».
+  const changeProgramStatus = (status: ProgramStatus) => {
+    setProgramStatus(status);
+    if (status !== "ACTIVE") setProgramView("LIST");
+  };
+  const changeProgramView = (view: ProgramView) => {
+    setProgramView(view);
+    if (view === "CAROUSEL") setProgramStatus("ACTIVE");
+  };
   const programCountsValue =
     programCatalogue.summaries === null ? null : programCounts(programCatalogue.summaries.map((summary) => summary.program), today);
 
@@ -421,11 +435,10 @@ export function CatalogueScreen() {
         onChange: changeSegment,
         testID: "catalogue-content-type-row",
       }}
-      // D-721 : le carrousel n'a ni recherche, ni filtre, ni tri — pas de zone de contexte (bande courte sous les onglets, Figma PROG 7g).
+      // Recette du 24/12/2026 (Hermann) : zone de contexte de la liste conservée pour les deux vues des programmes. [D-721 : carrousel sans zone
+      // de contexte, bande courte sous les onglets (Figma PROG 7g) — remplacé.]
       context={
-        programCarousel
-          ? undefined
-          : activeSegment === "movements"
+        activeSegment === "movements"
           ? {
               // Nouvelle présentation du 23/12/2026 (Hermann) : deux lignes propres aux Mouvements, posées sur toute la bande.
               kind: "custom",
@@ -502,13 +515,13 @@ export function CatalogueScreen() {
                 activeSegment === "programs" ? (
                   <ProgramContext
                     status={programStatus}
-                    onChangeStatus={setProgramStatus}
+                    onChangeStatus={changeProgramStatus}
                     counts={programCountsValue}
                     query={programQuery}
                     onChangeQuery={setProgramQuery}
                     widenSearch
                     // D-721 (Figma PROG 7f) : bascule « Liste | Carrousel » à droite de la ligne 1.
-                    viewToggle={<ProgramViewToggle value={programView} onChange={setProgramView} />}
+                    viewToggle={<ProgramViewToggle value={programView} onChange={changeProgramView} />}
                   />
                 ) : null,
             }
@@ -570,16 +583,11 @@ export function CatalogueScreen() {
         {programCarousel && programService !== null && programCatalogue.summaries !== null ? (
           <ProgramActiveCarousel
             service={programService}
-            summaries={programCatalogue.summaries}
+            summaries={carouselPrograms}
             today={today}
-            view={programView}
-            onChangeView={setProgramView}
+            topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
             onOpen={(programId) => openProgram({ programId })}
-            onShowFinished={() => {
-              setProgramStatus("TERMINATED");
-              setProgramView("LIST");
-            }}
           />
         ) : null}
         {activeSegment === "programs" && !programCarousel && programService !== null ? (
