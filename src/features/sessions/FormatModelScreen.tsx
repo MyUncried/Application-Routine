@@ -4178,7 +4178,8 @@ const styles = StyleSheet.create({
   executionLeft: { flex: 1, gap: 8 },
   executionOptions: { flexDirection: "row", gap: 6, alignItems: "stretch" },
   executionSlot: { flex: 1 },
-  executionOption: { flex: 1, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 14 },
+  // Pas de `flex: 1` : dans un emplacement à largeur calculée (sans hauteur), il ramenait l'option à 0 de haut (recette du 24/12/2026).
+  executionOption: { height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 14 },
   executionPictogram: { flexDirection: "row", gap: 4 },
   executionPictogramMini: { gap: 2 },
   executionSquare: { width: 10, height: 10, borderRadius: 2 },
