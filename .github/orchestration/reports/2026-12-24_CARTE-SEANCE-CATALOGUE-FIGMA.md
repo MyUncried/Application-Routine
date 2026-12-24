@@ -7,7 +7,7 @@
 
 ## Réalisé dans Figma (`G6RY5Ebhgwb4AHIOYDwwvg`)
 
-- Composant `15797:31248` « DSF / Cards / Séance — catalogue, photos », variantes 1, 2, 3 mouvements ou plus. 370 de large ; 169,5 de haut, ou 219,5 avec 3 mouvements ou plus.
+- Composant `15797:31248` « DSF / Cards / Séance — catalogue, photos », variantes 1, 2, 3 mouvements ou plus. 370 de large ; 172,5 de haut, ou 222,5 avec 3 mouvements ou plus.
 - Écran `1992:9910` : cinq anciennes cartes remplacées par trois nouvelles (2, 5 et 1 mouvements) ; fond sous la barre de navigation prolongé.
 - Ancien composant `5544:6426` inchangé : d'autres écrans l'utilisent. Version du fichier enregistrée avant et après.
 
@@ -30,3 +30,8 @@ Captures Figma du composant et de l'écran relues. Aucun test applicable : aucun
 ## État Git
 
 Fichier modifié : ce rapport. Commit : celui qui le contient. Branche poussée, arbre propre après le push, aucune fusion.
+
+## Complément du 24/12/2026
+
+- Demande : « mettre le bouton démarrer en bas plutôt qu'en haut ». Bouton placé en bas à droite, sur la ligne de la durée, dans les trois variantes ; écran `1992:9910` réajusté. Écart avec l'image fournie, où il est en haut.
+- Emplois de l'ancienne carte, vérifiés : 8 écrans du prototype. Repliée : `4168:11149`, `1992:10014`, `1992:10628`, `1992:10518`, `4592:6217`, `1992:10937`, `4593:6285` ; Sélection : `7599:14197` (planification). Aucun modifié.
