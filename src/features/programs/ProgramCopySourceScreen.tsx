@@ -9,9 +9,11 @@ import { FadeText } from "@/shared/ui/Fade";
 import { FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { ProgramCard, useProgramSummaries } from "./ProgramCatalogue";
+import { useProgramSummaries } from "./ProgramCatalogue";
+import { ProgramCatalogueCard } from "./ProgramCatalogueCard";
 import { ProgramCopySheet, type ProgramCopySource } from "./ProgramCopySheet";
-import { cardStatusLine } from "./programPresentation";
+import { formatName, useProfileSilhouette } from "./ProgramNewScreen";
+import { catalogueCardLabel } from "./programPresentation";
 import { useProgramService } from "./ProgramServiceContext";
 
 const t = strings.programs.newProgram;
@@ -28,6 +30,7 @@ export function ProgramCopySourceScreen() {
   const { summaries, failed, reload } = useProgramSummaries(service);
   useEffect(() => reload(), [reload]);
   const today = service.today();
+  const silhouette = useProfileSilhouette();
   const [source, setSource] = useState<ProgramCopySource | null>(null);
   const [saving, setSaving] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -78,10 +81,10 @@ export function ProgramCopySourceScreen() {
             <Pressable
               onPress={() => ask(summary.program.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}`}
+              accessibilityLabel={catalogueCardLabel(summary, today, summary.format === null ? null : formatName(summary.format))}
               testID={`program-copy-source-${summary.program.id}`}
             >
-              <ProgramCard summary={summary} today={today} />
+              <ProgramCatalogueCard summary={summary} today={today} silhouette={silhouette} />
             </Pressable>
           </View>
         ))}

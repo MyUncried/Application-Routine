@@ -473,6 +473,8 @@ describe("D-704 — « Partir d'un de mes programmes »", () => {
     render(wrap(<ProgramCopySourceScreen />));
     await flush();
     expect(screen.getByTestId(`program-card-${created.program.id}`)).toBeTruthy();
+    // Hermann, 24/12/2026 : même carte que le catalogue (PROG 7f).
+    expect(screen.getByTestId(`program-card-${created.program.id}-photo`)).toBeTruthy();
     fireEvent.press(screen.getByTestId(`program-copy-source-${created.program.id}`));
     await flush();
     expect(screen.getByTestId("program-copy-sheet")).toBeTruthy();

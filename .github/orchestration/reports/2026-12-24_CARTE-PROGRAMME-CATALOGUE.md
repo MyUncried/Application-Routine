@@ -59,3 +59,14 @@ Rien n'a été essayé sur iPhone.
 - Fichiers : liste ci-dessus, tests associés et ce rapport.
 - Commit final : celui qui contient ce rapport, sur `claude/zealous-feynman-kv9ge9`.
 - État Git : arbre propre après le commit ; aucune pull request.
+
+## Suite du 24/12/2026 — réponses de Hermann
+
+- **Départ** : `8af1fe1bd`, même branche. Classe B.
+- **Réponses, textuelles** : « 1. Ok 2. Ok 3. Oui 4. Oui ». Donc : séance arrêtée non comptée ; programme terminé en gris, sans nombre ; nouvelle carte aussi dans « Rattacher un programme » et « Partir d'un de mes programmes » ; quatre choix du catalogue des séances confirmés.
+- **Modifié** : `ProgramCatalogueCard` (place du bouton radio), `ProgramChoiceSheet`, `ProgramCopySourceScreen`, leurs tests ; chapitres 07, 12 et 13, DSF des programmes. Remplace, plus haut, la mention « carte précédente » pour ces deux écrans et les choix 1 et 3 « à confirmer ».
+- **Non dessiné** : le bouton radio est placé à droite, centré sur la hauteur de la photo.
+- **Conservé sans usage** : `ProgramCard`, `ProgramCardFrieze` et leur mise en page.
+- **Tests** : suite complète, 711 fichiers, 8896 réussis, 49 ignorés, 1 échec (le même, connu avant la mission) ; TypeScript et ESLint sans erreur.
+- **À vérifier sur iPhone** : les deux écrans, en particulier la place du bouton radio et un nom long avec suivi de la douleur.
+- **Commit** : celui qui contient cette section ; arbre propre ensuite.

@@ -6438,7 +6438,7 @@ Classe B, D-543 à D-552. Référence : [spécification](../KODJO-Programme-cata
   - **Suivi de la douleur** : symbole de 22 en haut à droite, à 12 du bord, seulement s'il est activé.
   - **Frise** à 16 des bords : bandes de 12, rayon 3, largeur proportionnelle à la durée ; durée « 4S » (semaines) ou « 10J » (jours) dans la bande ; nom au-dessus en petites capitales, entier ou absent ; triangle d'aujourd'hui si le programme est en cours ; pas de légende.
   - **VoiceOver** : nom, suivi de la douleur, statut, dates, durée, format, séances faites.
-  - « Rattacher un programme » et « Partir d'un de mes programmes » gardent la carte précédente.
+  - « Rattacher un programme » et « Partir d'un de mes programmes » ont la même carte ; dans la première, bouton radio de 20 à droite, à 12 du bord, centré sur la hauteur de la photo, et symbole de la douleur à sa gauche.
 - **États :** liste des actifs par défaut ; vide : « Actifs 0 · Terminés 0 », contrôles visibles, texte d'état vide. [Confirmé le 23/11/2026, D-592.]
 - **Interactions :** toucher une carte ouvre CE-PROG-02 en configuration ; « Actifs » / « Terminés » filtrent ; glisser une carte à gauche révèle Enregistrer comme modèle (violet), Dupliquer (gris), Supprimer (rouge, ouvre CE-PROG-03).
 - **Recette :** la liste par défaut ne montre aucun programme terminé ; les trois actions glissées sont présentes, dans cet ordre ; aucune action Archiver. [21/11/2026 — D-570 : « Enregistrer comme modèle » grisé et inactif ; D-571 : « Dupliquer » ouvre la modale sur une copie sans dates ni routines.]

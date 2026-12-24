@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
 
+import { createDefaultProfile } from "@/domain/preferences/Profile";
 import type { Program } from "@/domain/programs/Program";
+import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
+import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProgramChoiceSheet } from "@/features/planning/ProgramChoiceSheet";
 import type { ProgramService, ProgramSummary } from "@/features/programs/ProgramService";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -16,10 +19,12 @@ function program(id: string, name: string, startDate: string, endDate: string): 
 }
 
 const SUMMARIES: readonly ProgramSummary[] = [
-  { program: program("p-genou", "Rééducation genou", "2030-09-15", "2030-12-15"), routineCount: 3, sessionCount: 4, phases: [], format: null, progress: null },
+  { program: program("p-genou", "Rééducation genou", "2030-09-15", "2030-12-15"), routineCount: 3, sessionCount: 4, phases: [], format: "RECOVERY", progress: { done: 9, total: 39 } },
   { program: program("p-trail", "Préparation trail", "2030-11-01", "2031-02-15"), routineCount: 2, sessionCount: 3, phases: [], format: null, progress: null },
   { program: program("p-ancien", "Ancien", "2029-01-01", "2029-03-31"), routineCount: 1, sessionCount: 1, phases: [], format: null, progress: null },
 ];
+
+const profiles = { getProfile: async () => createDefaultProfile("profile-1", "2030-10-01T00:00:00.000Z") } as unknown as ProfileService;
 
 function service(): ProgramService {
   return { listSummaries: jest.fn(async () => SUMMARIES), today: () => "2030-10-01" } as unknown as ProgramService;
@@ -30,7 +35,9 @@ async function renderSheet(selectedId: string | null) {
   const onCancel = jest.fn();
   render(
     <TestSafeAreaProvider>
-      <ProgramChoiceSheet service={service()} selectedId={selectedId} onCancel={onCancel} onChoose={onChoose} />
+      <ProfileServiceContext.Provider value={profiles}>
+        <ProgramChoiceSheet service={service()} selectedId={selectedId} onCancel={onCancel} onChoose={onChoose} />
+      </ProfileServiceContext.Provider>
     </TestSafeAreaProvider>,
   );
   await act(async () => {
@@ -59,6 +66,15 @@ describe("ProgramChoiceSheet (D-545)", () => {
     expect(screen.queryByTestId("program-choice-p-ancien")).toBeNull();
     fireEvent.press(screen.getByTestId("program-choice-p-trail"));
     expect(onChoose).toHaveBeenCalledWith("p-trail");
+  });
+
+  it("carte du catalogue « PROG 7f » (Hermann, 24/12/2026) : format, séances faites, bouton radio dans la carte ; VoiceOver dit la sélection", async () => {
+    await renderSheet("p-genou");
+    const card = within(screen.getByTestId("program-card-p-genou"));
+    expect(card.getByText("Reprise")).toBeTruthy();
+    expect(card.getByText("9/39")).toBeTruthy();
+    expect(within(screen.getByTestId("program-card-p-genou-accessory", { includeHiddenElements: true })).getByTestId("program-choice-p-genou-selected")).toBeTruthy();
+    expect(screen.getByTestId("program-choice-p-genou").props.accessibilityLabel).toMatch(/^Rééducation genou, En cours, .*, Reprise, séances faites : 9 sur 39, /);
   });
 
   it("programme actuel sélectionné à l'ouverture ; toucher sa carte rend « Aucun »", async () => {

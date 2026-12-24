@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
@@ -16,8 +17,8 @@ import type { ProgramSummary } from "./ProgramService";
 /**
  * Carte d'un programme dans le catalogue, « bloc photo en coin » (Figma PROG 7f `15819:29032` ; Hermann, 24/12/2026) : photo du format
  * en haut à gauche (statut, durée et, pour un programme en cours, séances faites / prévues et leur barre), nom, dates et format à droite,
- * frise des phases sur toute la largeur. Remplace, dans le catalogue seulement, `ProgramCard` (PROG 7), gardée par « Rattacher un
- * programme » et « Partir d'un de mes programmes ».
+ * frise des phases sur toute la largeur. Aussi dans « Rattacher un programme » (avec `accessory`) et « Partir d'un de mes programmes »
+ * (Hermann, 24/12/2026 : « Oui »).
  */
 
 const PHOTO_WIDTH = 120;
@@ -34,9 +35,19 @@ const STATUS: Readonly<Record<ProgramPhase, { readonly background: string; reado
   TERMINATED: { background: "rgba(236, 238, 242, 0.6)", text: "#333840" },
 };
 
-type Props = { readonly summary: ProgramSummary; readonly today: string; /** Jeu de photos (D-704) ; `null` : jeu homme. */ readonly silhouette: Silhouette | null };
+type Props = {
+  readonly summary: ProgramSummary;
+  readonly today: string;
+  /** Jeu de photos (D-704) ; `null` : jeu homme. */
+  readonly silhouette: Silhouette | null;
+  /** « Rattacher un programme » : bouton radio à droite, centré sur la hauteur de la photo ; les textes et le symbole de la douleur s'arrêtent avant lui. */
+  readonly accessory?: ReactNode;
+};
 
-export function ProgramCatalogueCard({ summary, today, silhouette }: Props) {
+/** Place du bouton radio (20) et de son écart avec le contenu (12). */
+const ACCESSORY_SPACE = 32;
+
+export function ProgramCatalogueCard({ summary, today, silhouette, accessory }: Props) {
   const { program, format, progress, phases } = summary;
   const phase = programPhase(program, today);
   const id = `program-card-${program.id}`;
@@ -73,7 +84,7 @@ export function ProgramCatalogueCard({ summary, today, silhouette }: Props) {
             </View>
           )}
         </View>
-        <View style={styles.texts}>
+        <View style={[styles.texts, accessory === undefined ? null : styles.textsWithAccessory]}>
           <Text style={[styles.name, program.painTracking ? styles.nameWithPain : null]} numberOfLines={1} testID={`${id}-name`}>
             {program.name}
           </Text>
@@ -87,10 +98,15 @@ export function ProgramCatalogueCard({ summary, today, silhouette }: Props) {
           )}
         </View>
         {program.painTracking ? (
-          <View style={styles.pain} testID={`${id}-pain-place`}>
+          <View style={[styles.pain, accessory === undefined ? null : styles.painWithAccessory]} testID={`${id}-pain-place`}>
             <PainTrackingSymbol size={22} announced testID={`${id}-pain`} />
           </View>
         ) : null}
+        {accessory === undefined ? null : (
+          <View style={styles.accessory} pointerEvents="none" testID={`${id}-accessory`}>
+            {accessory}
+          </View>
+        )}
       </View>
       {phases.length === 0 ? null : (
         <View style={styles.frieze}>
@@ -132,5 +148,8 @@ const styles = StyleSheet.create({
   period: { marginTop: 3, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: "#9499A8" },
   format: { marginTop: 5, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: "#4D525C" },
   pain: { position: "absolute", right: 12, top: 10 },
+  textsWithAccessory: { paddingRight: 12 + ACCESSORY_SPACE },
+  painWithAccessory: { right: 12 + ACCESSORY_SPACE },
+  accessory: { position: "absolute", right: 12, top: 0, height: PHOTO_HEIGHT, justifyContent: "center" },
   frieze: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
 });

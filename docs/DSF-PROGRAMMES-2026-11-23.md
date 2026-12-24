@@ -38,7 +38,7 @@ Carte « Planifications » de l'écran « PROG — 13 Créer ou configurer un pr
 La ligne « Programme » de l'écran « P-Planifier une séance — Création » ouvre une **modale « Rattacher un programme »** (écran Figma « P-Planifier une séance — Choix du programme (proposition) »), à la place du menu iOS.
 
 - Feuille modale iOS sur la zone de contexte du catalogue des programmes : bouton ✕ Annuler en haut à gauche avec son halo (courbure de la zone de contexte), titre centré « Rattacher un programme », **pas de bouton Valider**.
-- Contenu : champ Rechercher, filtre et tri, libellé « Actifs 2 · Terminés 1 », puis les cartes du « PROG — 7 Catalogue des programmes — Liste » (nom, période · état, nombre de planifications et de séances). [24/12/2026 : le catalogue a une nouvelle carte (PROG 7f, voir la fin de ce document) ; cette feuille garde la carte précédente.]
+- Contenu : champ Rechercher, filtre et tri, libellé « Actifs 2 · Terminés 1 », puis les cartes du « PROG — 7 Catalogue des programmes — Liste » (nom, période · état, nombre de planifications et de séances). [24/12/2026 : le catalogue a une nouvelle carte (PROG 7f, voir la fin de ce document) ; cette feuille a la même, avec le bouton radio.]
 - **Sélection unique** : un bouton radio (composant DSF / Controls / Radio) à droite de chaque carte. Toucher une carte non sélectionnée la sélectionne et ferme la modale. Toucher la carte déjà sélectionnée retire le rattachement (valeur « Aucun », D-332) et ferme la modale. À l'ouverture, le programme actuel est sélectionné.
 - Le Programme reste facultatif ; sa période borne les dates (D-332).
 
