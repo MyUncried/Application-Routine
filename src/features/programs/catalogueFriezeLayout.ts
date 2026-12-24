@@ -40,7 +40,15 @@ export function catalogueFriezeNameWidth(name: string): number {
   return letters.reduce((sum, letter, index) => sum + (index === 0 ? CATALOGUE_FRIEZE_NAME_SIZE : CATALOGUE_FRIEZE_SMALL_SIZE) * (LETTER_WIDTH[letter] ?? DEFAULT_LETTER_WIDTH), 0);
 }
 
-export function catalogueFriezeLayout(phases: readonly FriezePhase[], width: number, duration: (days: number) => string): readonly CatalogueFriezeCell[] {
+/** Phase de la frise ; `cycle` : charge ou allègement d'un programme « Cycles avec allègement » (D-711). */
+export type CatalogueFriezePhase = FriezePhase & { readonly cycle?: "LOAD" | "DELOAD" };
+
+/**
+ * Cycles avec allègement (Hermann, 24/12/2026) : « les cycles de charges doivent être identifiés avec le texte (actuellement tu écris la
+ * charge, ou l'allègement, puis l'allègement, à cause de la place) » — seules les charges portent un nom ; un allègement, reconnu à sa
+ * couleur plus claire, n'en a jamais et ne prend pas la place d'un nom [interprétation : nom de l'allègement retiré].
+ */
+export function catalogueFriezeLayout(phases: readonly CatalogueFriezePhase[], width: number, duration: (days: number) => string): readonly CatalogueFriezeCell[] {
   const widths = friezeWidths(
     phases.map((phase) => phase.days),
     width,
@@ -52,7 +60,7 @@ export function catalogueFriezeLayout(phases: readonly FriezePhase[], width: num
     const cellWidth = widths[index]!;
     const end = left + catalogueFriezeNameWidth(phase.name);
     // La première phase garde toujours son nom, tronqué s'il est plus long que la frise.
-    const showName = index === 0 || (left >= nameEnd + CATALOGUE_FRIEZE_NAME_GAP && end <= width);
+    const showName = phase.cycle !== "DELOAD" && (index === 0 || (left >= nameEnd + CATALOGUE_FRIEZE_NAME_GAP && end <= width));
     if (showName) nameEnd = end;
     const showDuration = estimateTextWidth(duration(phase.days), CATALOGUE_FRIEZE_DURATION_SIZE, 0.62) + CATALOGUE_FRIEZE_TEXT_LEFT <= cellWidth;
     const cell: CatalogueFriezeCell = { ...phase, left, width: cellWidth, showName, showDuration };

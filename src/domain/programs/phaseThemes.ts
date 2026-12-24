@@ -36,11 +36,59 @@ export function phaseColor(theme: PhaseTheme, index: number): string {
   return colors[at]!;
 }
 
-/** Couleur de chaque phase, dans l'ordre donné des phases. */
-export function phaseColorMap(theme: PhaseTheme, phaseIds: readonly string[]): ReadonlyMap<string, string> {
+/** Thèmes d'une seule teinte, du plus clair au plus soutenu (planche D-694) ; les autres ont six couleurs différentes. */
+export const MONOCHROME_PHASE_THEMES: ReadonlySet<PhaseTheme> = new Set(["BLEU", "VIOLET", "ROSE", "SAUGE", "ARDOISE", "TERRACOTTA"]);
+
+/**
+ * Cycles avec allègement (Hermann, 24/12/2026) : « la couleur des cycles d'allègement doit être celle du cycle de charge mais en plus
+ * clair […] si c'est un thème avec des couleurs différentes, alors chaque cycle de charge à sa couleur, et l'allégement à la même couleur
+ * en plus clair, si c'est un thème de couleur monochrome il faut choisir une couleur pour le cycle de charge et une couleur plus claire
+ * pour l'allègement. » [Une couleur par phase, allègements compris (D-694) — remplacé pour ce format.]
+ * Choix [interprétation] : thème monochrome, charge = 4e couleur, allègement = 2e ; autre thème, allègement = couleur de la charge
+ * mêlée à 50 % de blanc.
+ */
+const MONOCHROME_LOAD_INDEX = 3;
+const MONOCHROME_DELOAD_INDEX = 1;
+const DELOAD_WHITE_SHARE = 0.5;
+
+/** Version plus claire d'une couleur de phase : mélange avec du blanc. */
+export function phaseLightColor(hex: string, whiteShare = DELOAD_WHITE_SHARE): string {
+  const hexOf = (value: number) => Math.round(value + (255 - value) * whiteShare).toString(16).padStart(2, "0").toUpperCase();
+  return `#${channels(hex).map(hexOf).join("")}`;
+}
+
+/**
+ * Couleur de chaque phase, dans l'ordre donné des phases. `roles` : rôle des phases d'un programme « Cycles avec allègement » (D-711) ;
+ * dès qu'une phase en a un, les charges prennent les couleurs du thème dans l'ordre et chaque allègement la couleur plus claire de la
+ * charge qui le précède.
+ */
+export function phaseColorMap(theme: PhaseTheme, phaseIds: readonly string[], roles?: ReadonlyMap<string, "LOAD" | "DELOAD">): ReadonlyMap<string, string> {
   const map = new Map<string, string>();
-  for (const id of phaseIds) if (!map.has(id)) map.set(id, phaseColor(theme, map.size));
+  if (roles === undefined || roles.size === 0) {
+    for (const id of phaseIds) if (!map.has(id)) map.set(id, phaseColor(theme, map.size));
+    return map;
+  }
+  const monochrome = MONOCHROME_PHASE_THEMES.has(theme);
+  let loads = 0;
+  let lastLoad: string | null = null;
+  for (const id of phaseIds) {
+    if (map.has(id)) continue;
+    if (roles.get(id) === "DELOAD") {
+      map.set(id, monochrome ? phaseColor(theme, MONOCHROME_DELOAD_INDEX) : phaseLightColor(lastLoad ?? phaseColor(theme, loads)));
+      continue;
+    }
+    lastLoad = monochrome ? phaseColor(theme, MONOCHROME_LOAD_INDEX) : phaseColor(theme, loads);
+    loads += 1;
+    map.set(id, lastLoad);
+  }
   return map;
+}
+
+/** Rôles « charge / allègement » des phases de réglages (D-711), pour `phaseColorMap`. */
+export function phaseCycleRoles(settings: readonly { readonly phases: readonly { readonly id: string; readonly cycle?: "LOAD" | "DELOAD" }[] }[]): ReadonlyMap<string, "LOAD" | "DELOAD"> {
+  const roles = new Map<string, "LOAD" | "DELOAD">();
+  for (const setting of settings) for (const phase of setting.phases) if (phase.cycle !== undefined) roles.set(phase.id, phase.cycle);
+  return roles;
 }
 
 /** Texte foncé de référence (planche D-694 : #141414 sur les couleurs claires) ; blanc sur les plus soutenues. */

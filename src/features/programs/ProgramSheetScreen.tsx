@@ -54,7 +54,7 @@ import {
   type PeriodDuration,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
-import { DEFAULT_PHASE_THEME, phaseColorMap, phaseDarkColor } from "@/domain/programs/phaseThemes";
+import { DEFAULT_PHASE_THEME, phaseColorMap, phaseCycleRoles, phaseDarkColor } from "@/domain/programs/phaseThemes";
 import { PHASE_THEME_LIST_HEIGHT, PhaseThemeDots, PhaseThemeList, themeName } from "./PhaseThemePicker";
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
@@ -1741,7 +1741,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
   // D-694 : couleur de chaque phase, dans l'ordre des phases du réglage en cours (puis celles des réglages précédents, à la suite).
-  const phaseColors = phaseColorMap(draft.phaseTheme ?? DEFAULT_PHASE_THEME, [...phaseItems.map((phase) => phase.id), ...(planCalendar?.phases.map((span) => span.id) ?? [])]);
+  // Cycles avec allègement (Hermann, 24/12/2026) : allègement de la couleur de sa charge, en plus clair (`phaseColorMap`).
+  const phaseColors = phaseColorMap(
+    draft.phaseTheme ?? DEFAULT_PHASE_THEME,
+    [...phaseItems.map((phase) => phase.id), ...(planCalendar?.phases.map((span) => span.id) ?? [])],
+    phaseCycleRoles([current, ...versions.map((version) => version.setting)]),
+  );
   // Liste et tableau (D-692, essai) : volumes prévus séance par séance — composition de la séance aujourd'hui ; palier du jour au lot 5.
   const descriptiveShown = planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view);
   const descriptivePlan =
@@ -2671,7 +2676,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   <View style={styles.separator} />
                   <View style={styles.structureFrieze} testID="program-format-structure">
                     {current.phases.map((phase, index) => {
-                      const background = phaseColorMap(phaseTheme, current.phases.map((item) => item.id)).get(phase.id) ?? colors.border;
+                      const background = phaseColorMap(phaseTheme, current.phases.map((item) => item.id), phaseCycleRoles([current])).get(phase.id) ?? colors.border;
                       return (
                         <View key={phase.id} style={[styles.structureChip, { flex: phase.periods, backgroundColor: background }]} testID={`program-format-structure-${index}`}>
                           <Text style={[styles.structureChipText, { color: phaseDarkColor(background) }]} numberOfLines={1}>

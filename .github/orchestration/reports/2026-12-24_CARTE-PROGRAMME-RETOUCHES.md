@@ -50,3 +50,15 @@ Classe B. Documents annotés : registre (chapitre 07, entrée « Catalogue des p
 ## Commit final et état Git
 
 Voir le commit de livraison sur la branche et la fusion dans l'intégration (compte rendu de la session).
+
+## Complément — cycles avec allègement (24/12/2026)
+
+Demande de Hermann : identifier les cycles de charge par leur nom dans la frise ; allègement de la couleur de sa charge en plus clair (thème à couleurs différentes), ou une couleur de charge et une plus claire pour l'allègement (thème monochrome).
+
+- **PRESERVE** : couleurs des autres formats ; règles de la frise pour les autres formats ; thèmes eux-mêmes.
+- **CHANGE** : `phaseColorMap` reçoit les rôles charge / allègement (D-711) ; nouveaux `phaseLightColor`, `phaseCycleRoles`, `MONOCHROME_PHASE_THEMES` ; écran du programme, frise de création et carte du catalogue les utilisent ; frise du catalogue : allègements sans nom.
+- **FORBIDDEN** : couleur du programme dans le Journal (non citée, inchangée).
+- Choix non arbitrés : monochrome, charge = 4e couleur et allègement = 2e ; autre thème, allègement = charge + 50 % de blanc.
+- Classe B : registre, entrée « Cycles avec allègement — noms et couleurs des phases (24/12/2026) ».
+- Tests : `cyclesAllegement2412.test.ts` (4 tests) ; `npx jest --maxWorkers=2 src/features/programs src/domain/programs src/features/planning` : 89 suites, 967 tests verts (1 ignoré) ; `tsc` propre.
+- À vérifier sur iPhone : contraste de l'allègement clair sur le fond de la carte (thèmes Doux et Océan surtout).
