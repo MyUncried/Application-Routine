@@ -30,6 +30,7 @@ import type { MovementLevelPosition } from "@/domain/activities/movementSuggesti
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { VariantPlacement } from "@/features/activities/MovementResultCard";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
+import { categoryPillColors } from "@/features/activities/categoryPillColors";
 import { CardChevron } from "@/features/activities/CardChevron";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { preloadPhotoThumbnails } from "@/features/activities/photoThumbnails";
@@ -1746,9 +1747,11 @@ function VariantChoice({
 
 /**
  * Carte d'un Mouvement — présentation compacte du 23/12/2026 (Hermann ; Figma « Carte — Mouvement — Liste compacte »
- * `15780:31050`) : 72 de haut, photo de 54 à 9 du bord (rayon 10), pastille de la couleur de la catégorie en bas à gauche de
- * la photo, nom, « Catégorie • zones » sur une ligne, Niveau bleu à droite du nom, chevron (droite : ouvre la fiche ; bas :
- * déploie la pile ; case à sa place en sélection). La description n'y figure plus. Fond, liseré, ombre et hauteur : D-508.
+ * `15780:31050`) : 72 de haut, photo de 54 à 9 du bord (rayon 10), Niveau (« Niv. N ») en pastille sur la photo, nom, puis
+ * Catégorie en pastille teintée et zones séparées par « • » sur une ligne, bloc centré en hauteur, chevron (droite : ouvre la
+ * fiche ; bas : déploie la pile ; case à sa place en sélection).
+ * [Point de couleur au coin de la photo, « Catégorie • zones » en texte et Niveau bleu à droite du nom — remplacés le 24/12/2026.]
+ * La description n'y figure plus. Fond, liseré, ombre et hauteur : D-508.
  * [Photo de 64 à 4 du bord, deux étapes de la description, Niveau noir (D-508) — remplacés.]
  *
  * D-508 (Hermann, 06/11/2026 ; Figma « Carte — Mouvement » `10124:21979`) : 72 de haut, photo 64 à 4
@@ -1789,8 +1792,8 @@ function MovementCatalogueCard({
   const resolveUri = useMediaUriResolver();
   const { movement } = entry;
   const preview = firstMediaPreviewSource(movement.media);
-  const details = [labels.category?.name, labels.zones.join(", ")].filter(Boolean).join(" • ");
-  const levelLabel = level !== null ? levelPastilleLabel(level) : null;
+  const zones = labels.zones.join(" • ");
+  const pill = labels.category !== null ? categoryPillColors(labels.category.color ?? colors.disabled) : null;
   const badge = newState === "NO" ? null : NEW_BADGES[newState];
   return (
     <View
@@ -1810,33 +1813,36 @@ function MovementCatalogueCard({
         ) : (
           <View style={[styles.thumbnailImage, styles.thumbnailFallback]} testID={`movement-card-empty-${movement.id}`} />
         )}
-      </View>
-      {labels.category !== null ? (
-        <View
-          style={[styles.categoryDot, { backgroundColor: labels.category.color ?? colors.disabled }, highlighted ? styles.categoryDotHighlighted : null]}
-          accessible={false}
-          testID={`movement-card-category-${movement.id}`}
-        />
-      ) : null}
-      <View style={[styles.texts, entry.archived ? styles.faded : null]}>
-        <View style={styles.titleRow} testID={`movement-card-title-${movement.id}`}>
-          <Text style={styles.name} numberOfLines={1} testID={`movement-card-name-${movement.id}`}>
-            {movement.name}
-          </Text>
-          {levelLabel ? (
-            <Text style={styles.level} testID={`movement-card-level-${movement.id}`}>
-              {levelLabel}
+        {level !== null ? (
+          <View style={styles.levelPill} testID={`movement-card-level-pill-${movement.id}`}>
+            <Text style={styles.level} numberOfLines={1} testID={`movement-card-level-${movement.id}`}>
+              {fillTemplate(t.cardLevel, { rank: String(level.rank) })}
             </Text>
-          ) : null}
-        </View>
-        {details.length > 0 ? (
-          <Text
+          </View>
+        ) : null}
+      </View>
+      <View style={[styles.texts, entry.archived ? styles.faded : null]} testID={`movement-card-texts-${movement.id}`}>
+        <Text style={styles.name} numberOfLines={1} testID={`movement-card-name-${movement.id}`}>
+          {movement.name}
+        </Text>
+        {pill !== null || zones.length > 0 ? (
+          <View
             style={[styles.details, badge !== null ? { marginRight: badge.detailsInset } : null]}
-            numberOfLines={1}
             testID={`movement-card-details-${movement.id}`}
           >
-            {details}
-          </Text>
+            {pill !== null ? (
+              <View style={[styles.categoryPill, { backgroundColor: pill.surface }]} testID={`movement-card-category-${movement.id}`}>
+                <Text style={[styles.categoryPillText, { color: pill.text }]} numberOfLines={1} testID={`movement-card-category-name-${movement.id}`}>
+                  {labels.category?.name}
+                </Text>
+              </View>
+            ) : null}
+            {zones.length > 0 ? (
+              <Text style={styles.zones} numberOfLines={1} testID={`movement-card-zones-${movement.id}`}>
+                {zones}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
       </View>
       <View style={styles.trailing}>
@@ -1880,7 +1886,7 @@ export type NewState = "NO" | "YES" | "IN_PILE";
 /**
  * D-510 (Figma `11762:2205`, `11765:2101`) : onglet vert `color/status/positive-text` de 32 de haut (corps de 24, raccord
  * inversé de rayon 8 au-dessus), 55 de large pour « New », 69 pour « New ↓ » ; libellé à 18,5 du bord gauche de l'onglet, 12
- * du haut. « Catégorie • zones » arrêtée à 8 de l'onglet (depuis le 23/12/2026 ; avant : la description).
+ * du haut. Ligne catégorie et zones arrêtée à 8 de l'onglet (depuis le 23/12/2026 ; avant : la description).
  */
 export const NEW_BADGES = {
   YES: {
@@ -1907,8 +1913,11 @@ const FOLDED_CORNER_SIZE = 18;
 const CARD_BORDER = 0.5;
 const CARD_INSET = 9;
 const CARD_PADDING = CARD_INSET - CARD_BORDER;
-/** Pastille de la catégorie : 14, anneau blanc de 2 compris, à (5, 53) du coin de la carte. */
-const CATEGORY_DOT = { size: 14, ring: 2, left: 5, top: 53 } as const;
+/** Niveau sur la photo : pastille de 46 × 16 à 4 du bas et de la gauche, noir à 50 % (sans jeton d'opacité). */
+const LEVEL_PILL = { width: 46, height: 16, inset: 4, surface: "rgba(0, 0, 0, 0.5)" } as const;
+/** Pastille de la Catégorie : 20 de haut ; un nom très long laisse au moins 40 % de la ligne aux zones. */
+const CATEGORY_PILL_HEIGHT = 20;
+const CATEGORY_PILL_MAX_WIDTH = "60%";
 const HIGHLIGHT_BORDER = 1.5;
 /** D-508 : liseré existant (`color/cards/border`, #CCD1E0) à 50 % d'opacité, carte et feuilles de pile. */
 const CARD_BORDER_COLOR = "rgba(204, 209, 224, 0.5)";
@@ -2126,21 +2135,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: 4,
   },
-  categoryDot: {
-    position: "absolute",
-    left: CATEGORY_DOT.left - CARD_BORDER,
-    top: CATEGORY_DOT.top - CARD_BORDER,
-    width: CATEGORY_DOT.size,
-    height: CATEGORY_DOT.size,
-    borderRadius: CATEGORY_DOT.size / 2,
-    borderWidth: CATEGORY_DOT.ring,
-    borderColor: colors.background,
-  },
-  // Contour de sélection plus épais (1,5) : même place depuis le bord extérieur.
-  categoryDotHighlighted: {
-    left: CATEGORY_DOT.left - HIGHLIGHT_BORDER,
-    top: CATEGORY_DOT.top - HIGHLIGHT_BORDER,
-  },
   cardArchived: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -2170,31 +2164,57 @@ const styles = StyleSheet.create({
   thumbnailFallback: {
     backgroundColor: colors.surface,
   },
-  // Nom à 16 du haut de la carte et à 13 de la photo ; « Catégorie • zones » à 5 sous le nom.
+  // Bloc centré dans la carte : nom (18) à 15 du haut, 4 d'écart, ligne 2 (20) à 37 ; à 13 de la photo.
   texts: {
     flex: 1,
+    alignSelf: "stretch",
+    justifyContent: "center",
+    gap: spacing[4],
     marginLeft: 13,
-    paddingTop: 16 - CARD_INSET,
-  },
-  // Niveau sur la ligne de base du nom, à droite (D-508).
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: spacing[8],
-    marginBottom: 5,
   },
   name: {
     ...type.compactCardTitle,
-    flex: 1,
     color: colors.textPrimary,
   },
-  // Niveau en bleu KODJO (23/12/2026). [D-508 : `#141414` — remplacé.]
+  // Dimensions minimales : à la taille de texte standard, exactement celles de Figma.
+  levelPill: {
+    position: "absolute",
+    left: LEVEL_PILL.inset,
+    bottom: LEVEL_PILL.inset,
+    minWidth: LEVEL_PILL.width,
+    minHeight: LEVEL_PILL.height,
+    borderRadius: LEVEL_PILL.height / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: LEVEL_PILL.surface,
+  },
   level: {
     ...type.movementCardLevel,
-    color: colors.primary,
+    fontSize: 10,
+    lineHeight: 12,
+    color: colors.background,
   },
   details: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[8],
+  },
+  categoryPill: {
+    minHeight: CATEGORY_PILL_HEIGHT,
+    maxWidth: CATEGORY_PILL_MAX_WIDTH,
+    flexShrink: 0,
+    justifyContent: "center",
+    paddingHorizontal: spacing[8],
+    borderRadius: CATEGORY_PILL_HEIGHT / 2,
+  },
+  categoryPillText: {
+    ...type.movementCardLevel,
+    fontSize: 11,
+    lineHeight: 13,
+  },
+  zones: {
     ...type.movementCardDescription,
+    flex: 1,
     color: colors.textSecondary,
   },
   // D-510 : l'onglet couvre le liseré et suit l'arrondi du coin bas droit de la carte (découpe propre au badge : l'ombre de

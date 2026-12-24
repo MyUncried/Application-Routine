@@ -2137,7 +2137,7 @@ Classe B. Registre ch07, même titre ; CE-CAT-CTX-01 et CE-MVT-03. Aucun jeton, 
 - **Zone de contexte** : `MovementCatalogueContext` (`src/features/activities`), posée dans `TabbedScreen` par `kind: "custom"`, `layout: "centered"` ; `CatalogueContextZone` reste celle des autres écrans. `CatalogueSearchField` reçoit `appearance="ROUNDED"`, `ListGridToggle` reçoit `size="LARGE"` (70 × 30) ; formats par défaut inchangés.
 - **« Tous (N) »** : `allMovementsCount`, transmis dans le champ facultatif `all` du résumé de la liste et de la grille. Une catégorie écrit dans le même filtre `categoryIds` que le panneau ; `onApply` transmet en plus les libellés hors catégories.
 - **Repères des cartes** : `useMovementLabels` lit catégories et zones une fois par liste, et les relit avec elle.
-- **Carte de liste** : `MovementCatalogueCard`, hauteur de 72 et pas de liste inchangés (déplacement et filet en dépendent) ; chevron tracé en vues (`CardChevron`).
+- **Carte de liste** : `MovementCatalogueCard`, hauteur de 72 et pas de liste inchangés (déplacement et filet en dépendent) ; chevron tracé en vues (`CardChevron`). Depuis le 24/12/2026, les couleurs de la pastille de catégorie viennent de `categoryPillColors` (fond à 14 %, texte × 0,7), sans jeton : elles dépendent de la couleur choisie pour la catégorie.
 - **Grille** : `MOVEMENT_GRID`, `FlatList` à deux colonnes, largeur calculée par `movementGridCardWidth` ; hauteur selon le contenu, d'où un positionnement sur la fiche créée par `scrollToIndex`. Les jetons `movementGridCardName` ne sont plus utilisés, et sont conservés.
 
 ## Catalogue des Mouvements — grille à quatre colonnes (16/11/2026)

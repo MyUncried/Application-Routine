@@ -337,7 +337,7 @@ describe("y-pile (recette iPhone du 07/11) : dans une pile ouverte, les cartes s
     expect(translateY("movement-card-assist-slot")).toBe(76);
     expect(translateY("movement-card-jump-slot")).toBe(0);
     // Niveaux provisoires annoncés sans arrêt.
-    expect(screen.getByTestId("movement-card-level-tirage").props.children).toBe("Niveau 3");
+    expect(screen.getByTestId("movement-card-level-tirage").props.children).toBe("Niv. 3");
     // Relâchée sans s'arrêter : entrée à la place annoncée.
     act(() => {
       fireEvent(items(), "touchEnd", { nativeEvent: { pageX: 100, pageY: 0 } });

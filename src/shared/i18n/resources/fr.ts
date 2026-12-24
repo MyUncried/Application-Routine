@@ -1998,6 +1998,8 @@ export const fr = {
         archivedAccessibility: "archivé",
         // D-510 (Hermann, 06/11/2026) : badge d'une fiche créée — « New », seule la première lettre en majuscule ; « New ↓ » sur la
         // tête d'une pile repliée dont un niveau caché est nouveau. [Recette du 06/11 (t-niveau) : « NEW » — remplacé.]
+        /** Pastille du Niveau sur la photo de la carte (24/12/2026). */
+        cardLevel: "Niv. {rank}",
         newBadge: "New",
         newInPileBadge: "New ↓",
         newAccessibility: "nouveau",

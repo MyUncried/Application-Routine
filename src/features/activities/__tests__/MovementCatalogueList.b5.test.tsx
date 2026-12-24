@@ -6,6 +6,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
+import { categoryPillColors } from "@/features/activities/categoryPillColors";
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
 import { EMPTY_MOVEMENT_FILTERS, type MovementCatalogueFilters } from "@/features/activities/movementCatalogueView";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -132,12 +133,12 @@ describe("PRE-8 B.5 à B.8 — Catalogue des Mouvements", () => {
     await seed();
     const { onOpen } = await renderList();
     expect(names()).toEqual(["Fentes avant", "Squats sautés"]);
-    expect(screen.getByTestId("movement-card-level-jump").props.children).toBe("Niveau 3");
+    expect(screen.getByTestId("movement-card-level-jump").props.children).toBe("Niv. 3");
     expect(screen.queryByTestId("movement-card-level-fentes")).toBeNull();
     await press("movement-card-jump-card");
     expect(onOpen).not.toHaveBeenCalled();
     expect(names()).toEqual(["Fentes avant", "Squats sautés", "Squats", "Squats assistés"]);
-    expect(screen.getByTestId("movement-card-level-assist").props.children).toBe("Niveau 1");
+    expect(screen.getByTestId("movement-card-level-assist").props.children).toBe("Niv. 1");
     await press("movement-card-squat-card");
     expect(onOpen).toHaveBeenCalledWith("squat");
     const pileKey = (await movements().findById("squat"))!.levelGroup!.groupId;
@@ -215,14 +216,22 @@ describe("PRE-8 B.5 à B.8 — Catalogue des Mouvements", () => {
     expect(screen.getByTestId("movement-card-jump-actions")).toBeTruthy();
   });
 
-  it("carte compacte (23/12/2026) : pastille de la catégorie, « Catégorie • zones » sur une ligne, sans description ; chevron selon l'appui", async () => {
+  it("carte compacte (24/12/2026) : catégorie en pastille teintée, zones séparées par « • » à 8, bloc centré, sans point sur la photo ni description ; chevron selon l'appui", async () => {
     await seed();
     await movements().create(movement("pont", "Pont fessier", { description: "Allongé sur le dos", bodyZoneIds: ["cuisses", "dos"] }));
     await renderList();
-    expect(screen.getByTestId("movement-card-details-pont").props).toMatchObject({ children: "Cardio • Cuisses, Dos", numberOfLines: 1 });
+    // [Texte « Cardio • Cuisses, Dos » et point de couleur au coin de la photo (23/12/2026) — remplacés.]
+    const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+    expect(screen.getByTestId("movement-card-category-name-pont").props).toMatchObject({ children: "Cardio", numberOfLines: 1 });
+    expect(screen.getByTestId("movement-card-zones-pont").props).toMatchObject({ children: "Cuisses • Dos", numberOfLines: 1 });
+    const pill = categoryPillColors("#8E8E93");
+    expect(styleOf("movement-card-category-pont")).toMatchObject({ minHeight: 20, paddingHorizontal: 8, borderRadius: 10, backgroundColor: pill.surface });
+    expect(styleOf("movement-card-category-pont").borderWidth).toBeUndefined();
+    expect(styleOf("movement-card-category-name-pont")).toMatchObject({ color: pill.text, fontFamily: "Inter_500Medium", fontSize: 11 });
+    expect(styleOf("movement-card-details-pont")).toMatchObject({ flexDirection: "row", alignItems: "center", gap: 8 });
+    // Nom (18) + 4 + ligne 2 (20) = 42, centrés dans 72 : 15 et 37 du haut.
+    expect(styleOf("movement-card-texts-pont")).toMatchObject({ alignSelf: "stretch", justifyContent: "center", gap: 4 });
     expect(screen.queryByText("Allongé sur le dos")).toBeNull();
-    // Pastille en bas à gauche de la photo : (5, 53) depuis le coin de la carte, bordure de 0,5 déduite.
-    expect(StyleSheet.flatten(screen.getByTestId("movement-card-category-pont").props.style)).toMatchObject({ left: 4.5, top: 52.5, width: 14, height: 14 });
     expect(screen.getByTestId("movement-card-chevron-pont-right")).toBeTruthy();
     // Pile repliée : chevron vers le bas ; déployée, ses cartes ouvrent leur fiche.
     expect(screen.getByTestId("movement-card-chevron-jump-down")).toBeTruthy();
@@ -293,7 +302,7 @@ describe("PRE-8 B.5 à B.8 — Catalogue des Mouvements", () => {
     expect(screen.getByTestId("movement-catalogue-notice-message").props.children).toBe(t.archived);
     // Rang le plus haut ACTIF en tête, rang de la famille complète conservé : « Niveau 2 ».
     expect(names()).toEqual(["Fentes avant", "Squats", "Squats assistés"]);
-    expect(screen.getByTestId("movement-card-level-squat").props.children).toBe("Niveau 2");
+    expect(screen.getByTestId("movement-card-level-squat").props.children).toBe("Niv. 2");
     await press("movement-catalogue-notice-action");
     expect(names()).toEqual(["Fentes avant", "Squats sautés", "Squats", "Squats assistés"]);
     expect(await movements().listArchivedIds()).toEqual(new Set());
@@ -368,7 +377,7 @@ describe("PRE-8 B.5 à B.8 — Catalogue des Mouvements", () => {
     await movements().archive("squat");
     await renderList({ ...EMPTY_MOVEMENT_FILTERS, statuses: new Set(["ARCHIVED"]) });
     expect(names()).toEqual(["Fentes avant", "Squats"]);
-    expect(screen.getByTestId("movement-card-level-squat").props.children).toBe("Niveau 2");
+    expect(screen.getByTestId("movement-card-level-squat").props.children).toBe("Niv. 2");
     await action("squat", "restore");
     expect(screen.getByTestId("movement-catalogue-notice-message").props.children).toBe(t.restored);
     expect(names()).toEqual(["Fentes avant"]);
