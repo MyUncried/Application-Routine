@@ -126,7 +126,7 @@ describe("D-510 : badge « New » — états Non / Oui / Dans la pile", () => {
     expect(screen.queryByTestId("movement-card-new-fentes")).toBeNull();
   });
 
-  it("badge absent : « Catégorie • zones » garde toute sa largeur", async () => {
+  it("badge absent : la ligne catégorie et zones garde toute sa largeur", async () => {
     await seedThree();
     await renderList({ newMovementIds: new Set() });
     expect(screen.queryByTestId("movement-card-new-gainage")).toBeNull();
@@ -217,7 +217,7 @@ describe("D-510, règles 7 et 8 : défilement vers la fiche créée", () => {
 });
 
 describe("D-508 : carte Mouvement et feuilles de pile", () => {
-  it("carte de 72, fond blanc, liseré à 50 % ; depuis le 23/12/2026, photo à 9 du bord et Niveau bleu, aligné sur le nom", async () => {
+  it("carte de 72, fond blanc, liseré à 50 % ; photo à 9 du bord ; depuis le 24/12/2026, Niveau blanc en pastille sur la photo", async () => {
     await seedPile();
     await renderList();
     await press("movement-card-squat-card");
@@ -228,9 +228,20 @@ describe("D-508 : carte Mouvement et feuilles de pile", () => {
       borderColor: "rgba(204, 209, 224, 0.5)",
       backgroundColor: colors.background,
     });
-    expect(StyleSheet.flatten(screen.getByTestId("movement-card-level-assist").props.style).color).toBe(colors.primary);
-    expect(StyleSheet.flatten(screen.getByTestId("movement-card-title-assist").props.style)).toMatchObject({
-      alignItems: "baseline",
+    // [Niveau bleu à droite du nom (23/12/2026) — remplacé.]
+    expect(screen.getByTestId("movement-card-level-assist").props.children).toBe("Niv. 1");
+    expect(StyleSheet.flatten(screen.getByTestId("movement-card-level-assist").props.style)).toMatchObject({
+      color: colors.background,
+      fontFamily: "Inter_500Medium",
+      fontSize: 10,
+    });
+    expect(StyleSheet.flatten(screen.getByTestId("movement-card-level-pill-assist").props.style)).toMatchObject({
+      position: "absolute",
+      left: 4,
+      bottom: 4,
+      minWidth: 46,
+      minHeight: 16,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
     });
   });
 

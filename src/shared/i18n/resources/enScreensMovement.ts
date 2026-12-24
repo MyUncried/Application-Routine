@@ -540,6 +540,7 @@ export const enScreensMovement: Pick<
       archivedAccessibility: "archived",
       // D-510 (Hermann, 06/11/2026) : badge d'une fiche créée — « New », seule la première lettre en majuscule ; « New ↓ » sur la
       // tête d'une pile repliée dont un niveau caché est nouveau. [Recette du 06/11 (t-niveau) : « NEW » — remplacé.]
+      cardLevel: "Lv. {rank}",
       newBadge: "New",
       newInPileBadge: "New ↓",
       newAccessibility: "new",

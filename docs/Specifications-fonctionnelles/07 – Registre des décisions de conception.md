@@ -2835,6 +2835,16 @@ Classe B (évolution validée ; rendu à valider sur iPhone). Décisions de Herm
 - **Remplace.** La grille à quatre colonnes (16/11/2026) ; pour la carte Mouvement, la photo, la description et le niveau noir de D-508 ; pour l'écran des Mouvements, la ligne « N familles · N mouvements » (30/10/2026, D-503). « Mouvements » dépliait toutes les piles ; « Tous » ne les déplie pas.
 - **Documents mis à jour (classe B).** Chapitres 12 et 13 ; interprétations à confirmer listées au chapitre 13, CE-CAT-CTX-01.
 
+### Carte de liste — catégorie en pastille, niveau sur la photo (24/12/2026)
+
+Classe B (évolution validée ; rendu à valider sur iPhone). Demande de Hermann, recopiée ; référence Figma « Carte — Mouvement — Liste compacte » (`15780:31050`) :
+
+> « Ligne 2 : la Catégorie devient une pastille de 20 de haut, avec marges de 8, fond à la couleur de la Catégorie à 14 %, texte de cette couleur assombrie (× 0,7), sans liseré ni point. Les Zones suivent à 8, séparées par « • » au lieu de « , ». Le bloc nom + ligne 2 est centré verticalement (nom à 15 du haut, ligne 2 à 37). » — « Le point de couleur au coin de la photo est supprimé. » — « Le Niveau passe sur la photo : « Niv. N », blanc, Medium 10, dans une pastille 46 × 16 de fond noir à 50 %, à 4 du bas et à 4 de la gauche. Le Niveau bleu à droite du nom est supprimé. »
+
+- **Remplace**, pour la carte de liste seulement : le point de couleur, « Catégorie • zones » en texte et le niveau bleu (23/12/2026). Grille, piles, gestes, badge « New » et carte « Mouvement sélectionné » inchangés.
+- **Choix techniques.** La pastille de catégorie occupe au plus 60 % de la ligne (nom tronqué au-delà), pour laisser de la place aux zones. Les pastilles grandissent avec le texte agrandi d'iOS. VoiceOver annonce toujours « Niveau N » en entier.
+- **Document mis à jour.** Chapitre 13, CE-MVT-03 ; chapitre 12.
+
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)
 
 Classe B (évolution validée). Décisions de Hermann, recopiées :

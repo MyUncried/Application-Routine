@@ -139,14 +139,14 @@ describe("PRE-8 familles — geste dans le Catalogue des Mouvements", () => {
     await moveBy(-110);
     await rest();
     expect(screen.getByTestId("movement-card-gainage-formation-rail")).toBeTruthy();
-    expect(level("mob")).toBe("Niveau 2");
-    expect(level("gainage")).toBe("Niveau 1");
+    expect(level("mob")).toBe("Niv. 2");
+    expect(level("gainage")).toBe("Niv. 1");
     expect(screen.queryByTestId("movement-card-fentes-formation-rail")).toBeNull();
     // Passer de l'autre côté : les niveaux provisoires s'inversent (C4).
     await moveBy(-70);
     await rest();
-    expect(level("mob")).toBe("Niveau 1");
-    expect(level("gainage")).toBe("Niveau 2");
+    expect(level("mob")).toBe("Niv. 1");
+    expect(level("gainage")).toBe("Niv. 2");
     await moveBy(-110);
     await rest();
     await release();
@@ -200,8 +200,8 @@ describe("PRE-8 familles — geste dans le Catalogue des Mouvements", () => {
     await layOut([{ key: group, members: ["jump", "squat", "assist"] }]);
     await grab("jump");
     await moveBy(84);
-    expect(level("jump")).toBe("Niveau 2");
-    expect(level("squat")).toBe("Niveau 3");
+    expect(level("jump")).toBe("Niv. 2");
+    expect(level("squat")).toBe("Niv. 3");
     expect(StyleSheet.flatten(screen.getByTestId(`movement-pile-${group}-rail`).props.style).bottom).toBe(36);
     await release();
     expect(notice()).toBeNull();
@@ -225,12 +225,12 @@ describe("PRE-8 familles — geste dans le Catalogue des Mouvements", () => {
     await grab("assist");
     await moveBy(100);
     expect(level("assist")).toBeNull();
-    expect(level("jump")).toBe("Niveau 2");
-    expect(level("squat")).toBe("Niveau 1");
+    expect(level("jump")).toBe("Niv. 2");
+    expect(level("squat")).toBe("Niv. 1");
     expect(StyleSheet.flatten(screen.getByTestId(`movement-pile-${group}-rail`).props.style).bottom).toBe(36 + 76);
     // B4 : de retour dans le filet, la sortie est annulée.
     await moveBy(10);
-    expect(level("assist")).toBe("Niveau 1");
+    expect(level("assist")).toBe("Niv. 1");
     expect(StyleSheet.flatten(screen.getByTestId(`movement-pile-${group}-rail`).props.style).bottom).toBe(36);
     // Sortie vers le haut, au-dessus de « Fentes avant » : acceptée comme partout (B1, B5) ; aucune pose sur une autre carte (C6).
     await moveBy(-290);
@@ -284,9 +284,9 @@ describe("PRE-8 familles — geste dans le Catalogue des Mouvements", () => {
     // Moitié basse de « Squats » (92 à 172) : niveau juste en dessous.
     await moveBy(100 + 40);
     await rest();
-    expect(level("gainage")).toBe("Niveau 2");
-    expect(level("squat")).toBe("Niveau 3");
-    expect(level("assist")).toBe("Niveau 1");
+    expect(level("gainage")).toBe("Niv. 2");
+    expect(level("squat")).toBe("Niv. 3");
+    expect(level("assist")).toBe("Niv. 1");
     await release();
     expect(notice()).toBe("Mouvement ajouté à la famille");
     expect((await movements().listGroup(group)).map((member) => member.id)).toEqual(["assist", "gainage", "squat"]);
