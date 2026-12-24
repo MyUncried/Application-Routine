@@ -1,6 +1,6 @@
 # DSF — Programmes actifs en carrousel (24/12/2026)
 
-Écran Figma : « PROG 7g Programmes actifs — Carrousel des programmes en cours » (`15825:29106`, page « Prototype MVP »). Demande de Hermann du 24/12/2026, sur une maquette de référence. Décision : [D-721](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md). Écran **supplémentaire** : le catalogue des programmes en liste (PROG 7, 7f) est conservé tel quel, avec ses actions glissées.
+Écran Figma : « PROG 7g Programmes actifs — Carrousel des programmes en cours » (`15825:29106`, page « Prototype MVP »). Demande de Hermann du 24/12/2026, sur une maquette de référence. Décision : [D-721](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md). **Vue supplémentaire du même écran** (onglet Programmes) : la vue en liste du catalogue (PROG 7, 7f) est conservée telle quelle, avec ses actions glissées.
 
 ## 1. Écran
 
@@ -28,6 +28,6 @@ Une rangée de deux blocs de même hauteur (42), séparés par un trait vertical
 ## 3. Reste à valider ou à décider
 
 - **Ressenti** : cinq niveaux (Très mal, Mal, Neutre, Bien, Très bien) sans couleur dans le fichier Figma. Proposition : Très bien = vert #2EA85C, Bien = #80B74B, Neutre = #FACC33, Mal = #E87030, Très mal = #DB332E (cinq valeurs de l'échelle de douleur). Écran Figma du ressenti non dessiné.
-- **Accès au carrousel** : le carrousel s'ajoute à la liste, qui reste l'écran du catalogue ; le moyen de passer de l'un à l'autre (contrôle visible, pas de geste caché) reste à décider. « Terminés (N) › » ouvre la liste filtrée sur Terminés.
+- **Accès au carrousel** : le carrousel est une seconde vue de l'onglet Programmes, à côté de la liste ; le contrôle qui permet de passer de l'une à l'autre (visible, pas de geste caché) reste à décider. « Terminés (N) › » ouvre la liste filtrée sur Terminés.
 - **Chevron du tableau de bord** : le tableau de bord est reporté après le MVP ; le cadre n'ouvre rien tant qu'il n'existe pas.
 - Contenus des deuxièmes cartes (textes « Prochaine séance », données de douleur) : exemples de la maquette.

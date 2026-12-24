@@ -6400,7 +6400,7 @@ Classe B, D-543 à D-552. Référence : [spécification](../KODJO-Programme-cata
 - **États :** liste des actifs par défaut ; vide : « Actifs 0 · Terminés 0 », contrôles visibles, texte d'état vide. [Confirmé le 23/11/2026, D-592.]
 - **Interactions :** toucher une carte ouvre CE-PROG-02 en configuration ; « Actifs » / « Terminés » filtrent ; glisser une carte à gauche révèle Enregistrer comme modèle (violet), Dupliquer (gris), Supprimer (rouge, ouvre CE-PROG-03).
 - **Recette :** la liste par défaut ne montre aucun programme terminé ; les trois actions glissées sont présentes, dans cet ordre ; aucune action Archiver. [21/11/2026 — D-570 : « Enregistrer comme modèle » grisé et inactif ; D-571 : « Dupliquer » ouvre la modale sur une copie sans dates ni routines.]
-- **Complément 24/12/2026 (D-721) :** écran supplémentaire : vue des programmes actifs en carrousel (Figma « PROG 7g »), la liste (PROG 7, 7f) est conservée ; voir [DSF — Programmes actifs en carrousel](../DSF-PROGRAMMES-ACTIFS-CARROUSEL-2026-12-24.md).
+- **Complément 24/12/2026 (D-721) :** vue supplémentaire du même écran : programmes actifs en carrousel (Figma « PROG 7g »), la vue en liste (PROG 7, 7f) est conservée ; voir [DSF — Programmes actifs en carrousel](../DSF-PROGRAMMES-ACTIFS-CARROUSEL-2026-12-24.md).
 
 ### CE-PROG-02 — Créer ou configurer un programme
 
