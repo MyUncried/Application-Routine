@@ -23,7 +23,7 @@ Figma `15780:31050` relu avant codage : ses mesures sont celles de la demande. R
 ## Tests
 
 - Ciblés (catalogue en liste et couleurs) : 54 réussis sur 54. `tsc` et ESLint sans erreur.
-- Suite complète (12 parties) : en cours au moment de ce commit ; résultat ajouté dans un commit documentaire suivant.
+- Suite complète (12 parties) : 706 fichiers, 8866 réussis, 49 ignorés, 1 échec : « texte agrandi » (`ExecutionParametersSheet`), déjà présent avant ce lot et en attente d'une décision de Hermann.
 - Ces tests ne prouvent pas le rendu ; aucun navigateur ni contrôle visuel automatique.
 
 ## Hypothèse non démontrée
@@ -43,4 +43,4 @@ Le contraste du texte × 0,7 n'est pas garanti pour une couleur de catégorie tr
 
 `MovementCatalogueList.tsx`, `categoryPillColors.ts` (nouveau), `fr.ts`, `enScreensMovement.ts`, tests `MovementCatalogueList.{b5,d510,fam,r0611}` et `categoryPillColors`, chapitres 07, 12 et 13, ce rapport.
 
-Commit : celui qui contient ce rapport. Branche poussée, arbre propre après le push, aucune fusion effectuée.
+Commit du code : `23a02a98f` ; résultat de la suite complète ajouté par le commit documentaire suivant. Branche poussée, arbre propre après le push, aucune fusion effectuée.
