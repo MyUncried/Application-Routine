@@ -547,6 +547,12 @@ describe("For time — tiroirs selon Figma (Hermann, 23/12/2026 : « Reprends Fi
     const slotWidth = (option: string) => StyleSheet.flatten(screen.getByTestId(`format-execution-slot-${option}`, hidden).props.style).width;
     expect(slotWidth("ALTERNATED")).toBe(162);
     expect(slotWidth("SEQUENCE")).toBe(162);
+    // Recette du 24/12/2026 : dans un emplacement à largeur calculée, chaque option garde ses 64 de haut (un `flex` la ramenait à 0).
+    for (const option of ["ALTERNATED", "SEQUENCE"]) {
+      const style = StyleSheet.flatten(screen.getByTestId(`format-execution-${option}`, hidden).props.style) as { height?: number; flex?: number };
+      expect(style.height).toBe(64);
+      expect(style.flex).toBeUndefined();
+    }
     await press("format-execution-SEQUENCE");
     expect(slotWidth("ALTERNATED")).toBe(44);
     expect(slotWidth("SEQUENCE")).toBe(112);
