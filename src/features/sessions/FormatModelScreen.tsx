@@ -461,6 +461,8 @@ const GLOBAL_STEPPER_WIDTH = 146;
 const GLOBAL_STEP_BUTTON = { backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground } as const;
 const MINUTE_SECONDS = 60;
 /** Carte « Mouvements exécutés » : glissement latéral des options (durée de déplacement de `motion.ts`), fondu du champ de récupération. */
+const EXECUTION_GAP = 6;
+const EXECUTION_TILE_WIDTH = MOVEMENT_DRAWER_LAYOUT.sideTileWidth;
 const EXECUTION_LAYOUT = LinearTransition.duration(MOTION_MOVE_MS).reduceMotion(ReduceMotion.System);
 const EXECUTION_FIELD_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
 const EXECUTION_FIELD_EXITING = FadeOut.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
@@ -1401,6 +1403,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // barre. Déclarées avant les lignes, qui s'y branchent.
   const cellInputs = useRef(new Map<string, TextInput | null>());
   const [focusedCell, setFocusedCell] = useState<string | null>(null);
+  /** Largeur de la carte « Mouvements exécutés » du For time (moins ses marges) : largeurs calculées de ses cadres. */
+  const [executionWidth, setExecutionWidth] = useState(0);
   const [unitPicking, setUnitPicking] = useState(false);
   const [cellSigns, setCellSigns] = useState<Readonly<Record<string, 1 | -1>>>({});
   const focusCell = (key: string | undefined) => {
@@ -1507,6 +1511,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           format={(entered) => (options.format !== undefined ? options.format(entered) : isSeconds ? formatDuration(entered) : String(entered))}
           placeholder={isVariable ? t().variable : missingNow ? "" : (options.placeholder ?? (restRow ? t().dash : t().noLimit))}
           badge={options.bare !== true}
+          compact={options.bare === true}
           durationMin={bounds.min}
           missing={missingNow || options.missing === true || (id === "intervalSeconds" && stage === "summary" && emomOverflow.length > 0) || (model === "DEATH_BY" && (id === "startRepetitions" || id === "increment") && numeric === null)}
           onChange={(entered) => {
@@ -2540,7 +2545,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const rounds = answerBounds("roundCount");
     const cap = answerBounds("timeCapSeconds");
     const capValue = answers.timeCapSeconds ?? null;
-    const executionOrder = (["SEQUENCE", "ALTERNATED"] as const).filter((option) => options.includes(option));
+    // Hermann, 24/12/2026 (correction du For time, paramètres globaux) : En alternance à gauche, À la suite à droite.
+    const executionOrder = (["ALTERNATED", "SEQUENCE"] as const).filter((option) => options.includes(option));
+    // Largeurs calculées sur la largeur de la carte (moins ses marges) : deux moitiés (écart de 6) ; À la suite choisi : récupération sur
+    // la moitié droite, tuile de 44 et À la suite sur la moitié gauche.
+    const half = executionWidth > 0 ? (executionWidth - EXECUTION_GAP) / 2 : undefined;
+    const executionRecoveryWidth = half;
+    const executionSlotWidth = (option: "SEQUENCE" | "ALTERNATED"): number | undefined => {
+      if (half === undefined) return undefined;
+      if (execution !== "SEQUENCE") return half;
+      return option === "SEQUENCE" ? half - EXECUTION_TILE_WIDTH - EXECUTION_GAP : EXECUTION_TILE_WIDTH;
+    };
     return (
       <View style={styles.globalFrames} testID="format-parameters">
         <View style={styles.globalColumns}>
@@ -2590,37 +2605,52 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           </DrawerFrame>
         </View>
         {showExecution ? (
+          /* Hermann, 24/12/2026 (correction du For time, paramètres globaux) : « Mettre à la suite à droite, et en alternance à gauche » ; « quand on revient sur la sélection En alternance, les
+              deux cadres doivent avoir la même largeur » ; « faire monter le cadre de récupération entre les mouvements jusqu'en haut du
+              cadre en respectant la marge » ; « reprendre l'animation déjà faite pour l'exercice libre » — même mécanique que la carte des
+              deux côtés de l'exercice libre : largeurs calculées (plus de `flex`), changement de largeur sur place en 500 ms, cadre de
+              récupération en fondu de 600 ms. En alternance : deux options à parts égales. À la suite : En alternance en tuile de 44
+              (pictogramme seul), À la suite, puis la récupération sur la moitié de la carte, du haut au bas de la carte (marges de la
+              carte). [Ordre À la suite | En alternance, `flex`, récupération sous le titre — remplacés.] */
           <DrawerBlock style={[styles.executionCard, frameTint]} testID="format-row-execution">
-            <Text style={MOVEMENT_DRAWER_TEXT.title}>{t().executedMovements}</Text>
-            {/* Hermann, 24/12/2026 : « La récupération entre les mouvements doit continuer d'exister, ce qui n'existe pas c'est la récupération après l'exercice » (Figma `15533:28309` ; spec §3) : « À la suite » choisi — à gauche une miniature de l'autre mode (pictogramme
-                seul, un appui le choisit), la carte du mode choisi, puis le cadre « Récupération entre les mouvements » sur la moitié de
-                la largeur (champ de saisie centré sous le libellé, sans stepper). Glissement latéral et fondu du cadre. */}
-            <View style={styles.executionOptions}>
-              {executionOrder.map((option) => {
-                const selected = option === execution;
-                const mini = execution === "SEQUENCE" && !selected;
-                return (
-                  <Reanimated.View key={option} layout={EXECUTION_LAYOUT} style={mini ? styles.executionMiniSlot : styles.executionSlot}>
-                  <Pressable
-                    onPress={() => setAnswers((current) => (current.execution === option ? current : { ...current, execution: option }))}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={t().executions[option]}
-                    style={[styles.executionOption, mini ? styles.executionOptionMini : null, { backgroundColor: selected ? tint.tint : MOVEMENT_DRAWER_LAYOUT.stepButtonBackground }]}
-                    testID={`format-execution-${option}`}
-                  >
-                    <View style={[styles.executionPictogram, mini ? styles.executionPictogramMini : null]}>
-                      {(option === "SEQUENCE" ? [true, true, false, false] : [true, false, true, false]).map((first, at) => (
-                        <View key={at} style={[styles.executionSquare, mini ? styles.executionSquareMini : null, { backgroundColor: tint.dark, opacity: first ? 1 : 0.4 }]} />
-                      ))}
-                    </View>
-                    {mini ? null : <Text style={[styles.executionLabel, selected ? styles.executionLabelSelected : null]}>{t().executions[option]}</Text>}
-                  </Pressable>
-                  </Reanimated.View>
-                );
-              })}
+            <View style={styles.executionBody} onLayout={(event) => setExecutionWidth(event.nativeEvent.layout.width)} testID="format-execution-body">
+              <Reanimated.View layout={EXECUTION_LAYOUT} style={styles.executionLeft}>
+                <Text style={MOVEMENT_DRAWER_TEXT.title}>{t().executedMovements}</Text>
+                <View style={styles.executionOptions}>
+                  {executionOrder.map((option) => {
+                    const selected = option === execution;
+                    const mini = execution === "SEQUENCE" && !selected;
+                    const width = executionSlotWidth(option);
+                    return (
+                      <Reanimated.View key={option} layout={EXECUTION_LAYOUT} style={width === undefined ? styles.executionSlot : { width }} testID={`format-execution-slot-${option}`}>
+                        <Pressable
+                          onPress={() => setAnswers((current) => (current.execution === option ? current : { ...current, execution: option }))}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={t().executions[option]}
+                          style={[styles.executionOption, { backgroundColor: selected ? tint.tint : MOVEMENT_DRAWER_LAYOUT.stepButtonBackground }]}
+                          testID={`format-execution-${option}`}
+                        >
+                          <View style={[styles.executionPictogram, mini ? styles.executionPictogramMini : null]}>
+                            {(option === "SEQUENCE" ? [true, true, false, false] : [true, false, true, false]).map((first, at) => (
+                              <View key={at} style={[styles.executionSquare, mini ? styles.executionSquareMini : null, { backgroundColor: tint.dark, opacity: first ? 1 : 0.4 }]} />
+                            ))}
+                          </View>
+                          {mini ? null : <Text style={[styles.executionLabel, selected ? styles.executionLabelSelected : null]}>{t().executions[option]}</Text>}
+                        </Pressable>
+                      </Reanimated.View>
+                    );
+                  })}
+                </View>
+              </Reanimated.View>
               {execution === "SEQUENCE" ? (
-                <Reanimated.View entering={EXECUTION_FIELD_ENTERING} exiting={EXECUTION_FIELD_EXITING} layout={EXECUTION_LAYOUT} style={styles.executionRecovery} testID="format-row-recoveryBetweenSeconds">
+                <Reanimated.View
+                  entering={EXECUTION_FIELD_ENTERING}
+                  exiting={EXECUTION_FIELD_EXITING}
+                  layout={EXECUTION_LAYOUT}
+                  style={[styles.executionRecovery, executionRecoveryWidth === undefined ? null : { width: executionRecoveryWidth }]}
+                  testID="format-row-recoveryBetweenSeconds"
+                >
                   <Text style={[MOVEMENT_DRAWER_TEXT.title, styles.executionRecoveryTitle]} numberOfLines={2}>
                     {r.recoveryBetweenSeconds}
                   </Text>
@@ -4143,19 +4173,18 @@ const styles = StyleSheet.create({
   globalFrames: { paddingHorizontal: 5, paddingVertical: 8, gap: 8 },
   globalColumns: { flexDirection: "row", gap: 4 },
   globalFrame: { borderRadius: 12 },
-  executionCard: { borderRadius: 12, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 8, gap: 8 },
+  executionCard: { borderRadius: 12, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 8 },
+  executionBody: { flexDirection: "row", gap: 6 },
+  executionLeft: { flex: 1, gap: 8 },
   executionOptions: { flexDirection: "row", gap: 6, alignItems: "stretch" },
   executionSlot: { flex: 1 },
-  // Figma `15533:28309` : miniature de 44 (pictogramme seul, réduit), centrée verticalement.
-  executionMiniSlot: { width: 44, justifyContent: "center" },
   executionOption: { flex: 1, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 14 },
-  executionOptionMini: { flex: 0, height: 44 },
   executionPictogram: { flexDirection: "row", gap: 4 },
   executionPictogramMini: { gap: 2 },
   executionSquare: { width: 10, height: 10, borderRadius: 2 },
   executionSquareMini: { width: 6, height: 6, borderRadius: 1.5 },
   // Cadre « Récupération entre les mouvements » : moitié de la largeur, libellé au-dessus, champ centré dessous.
-  executionRecovery: { width: "50%", minHeight: 64, borderRadius: 8, backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground, paddingHorizontal: 8, paddingVertical: 6, alignItems: "center", justifyContent: "space-between" },
+  executionRecovery: { minHeight: 64, borderRadius: 8, backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground, paddingHorizontal: 8, paddingVertical: 6, alignItems: "center", justifyContent: "space-between" },
   executionRecoveryTitle: { textAlign: "center" },
   executionRecoveryField: { alignItems: "center" },
   executionLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, color: "#6B6B72" },

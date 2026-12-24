@@ -234,6 +234,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
       seriesPause: "Rest between sets",
       // For time: tour values differ; tap sets them all to the same value.
       equalize: "Equalize",
+      seriesPauseShort: "Pause (sets)",
       beep: "Cadence beep",
     },
     showAdvancedParameters: "Show other settings",

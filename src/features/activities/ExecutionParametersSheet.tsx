@@ -2361,7 +2361,10 @@ export function ExecutionParametersSheet({
   // Recette du 07/12/2026 (Hermann : « Si le changement de côté est activé, la pause au changement de côté est une variable avec une ligne visible, pourquoi a-t-elle disparu ? ») — régression de D-604 (25/11, commit 7d68c994c) corrigée : « De chaque côté » sur Avec montre toujours sa ligne Pause entre les côtés, dans tous les formats, sauf les deux
   // retraits écrits (For time, 17/11 ; EMOM en Répétitions, 18/11). [`format === undefined && (quickFormatName === undefined ||
   // quickFormatKey === "UNTIL_FAILURE")` (D-604, 25/11, puis lot 24, 29/11) — remplacé : la valeur comptait dans la durée sans ligne.]
-  const sideSettingsShown = bilateral && !forTimeSheet && !(emomSheet && draft.mode === "REPETITIONS");
+  // Hermann, 24/12/2026 (correction du For time, paramètres des mouvements) : « exécution des deux côtés : il manque l'apparition de la pause entre les côtés lorsque "oui" est sélectionné, 1 séries et
+  // plusieurs séries. Reprendre ce qui est fait pour l'exercice libre » — tiroir du mouvement d'un For time. [Pas de pause entre les côtés au
+  // For time (17/11/2026, spec §4) — remplacé dans ce tiroir ; feuille d'un For time inchangée.]
+  const sideSettingsShown = bilateral && (!forTimeSheet || formatDrawer) && !(emomSheet && draft.mode === "REPETITIONS");
   const sideOrderShown = !single;
   // AC3 : tant que la saisie de la Cadence est ouverte (Autre touché), l'option affichée est Autre.
   // [Décision du 06/11/2026 : la valeur se saisit au clavier, dans le champ révélé sous la ligne — remplacé le 26/11/2026 (recette
@@ -4676,12 +4679,11 @@ export function ExecutionParametersSheet({
   const freeSideRecoveryWidth = freeColumnWidth > 0 ? freeColumnWidth - DRAWER_CONTROL_INSET : undefined;
   // Bande des deux côtés : largeur du cadre moins liseré (2) et marges (9 + 9) ; écart de 6 entre les cadres.
   const freeSidesBandWidth = freeDrawerWidth > 0 ? freeDrawerWidth - 2 * DRAWER_CONTROL_INSET : 0;
-  // Spec §4 (« Au For time, où la pause entre les côtés est absente, la carte est dessinée avec Alterné sélectionné (deux options à parts
-  // égales, sans cadre de pause) », Figma `15170:27366`) : For time — Par côté à gauche, Alterné à droite, à parts égales, jamais de pause.
-  const forTimeSides = formatDrawer && forTimeSheet;
+  // [Spec §4 (For time : Par côté à gauche, Alterné à droite, à parts égales, jamais de pause) — remplacé le 24/12/2026 : Hermann, 24/12/2026 (correction du For time, paramètres des mouvements),
+  // « Reprendre ce qui est fait pour l'exercice libre ».]
   const freeSideSlotWidth = (order: SideOrder): number | undefined => {
     if (freeSidesBandWidth <= 0 || freeSideRecoveryWidth === undefined) return undefined;
-    if (sideOrder === "BY_SERIES" || forTimeSides) return (freeSidesBandWidth - 6) / 2;
+    if (sideOrder === "BY_SERIES") return (freeSidesBandWidth - 6) / 2;
     return order === "BY_SERIES" ? FREE_SIDE_TILE_WIDTH : freeSidesBandWidth - FREE_SIDE_TILE_WIDTH - freeSideRecoveryWidth - 12;
   };
   // D-681 : « Pause entre les séries » Sans / Avec du For time (pauses saisies par tour) — même contrôle dans la ligne de la feuille et
@@ -4732,7 +4734,7 @@ export function ExecutionParametersSheet({
     const all = (list: readonly (number | null)[], value: number) => list.map(() => value);
     const equalize = (onPress: () => void, testID: string) => (
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t.freeDrawer.equalize} hitSlop={VALUE_PILL_HIT_SLOP} style={styles.forTimeEqualize} testID={testID}>
-        <KodjoIcon name="load-weight" />
+        {/* Hermann, 24/12/2026 (correction du For time, paramètres des mouvements) : « retirer le signe de charge entre les steppers ». [Signe de la charge devant « Égaliser » — remplacé.] */}
         <Text style={styles.forTimeEqualizeText}>{t.freeDrawer.equalize}</Text>
       </Pressable>
     );
@@ -4769,9 +4771,29 @@ export function ExecutionParametersSheet({
             testID: "execution-sheet-load-stepper",
           })}
         </DrawerFrame>
-        {/* Une pause par tour sauf le dernier : un seul tour, pas de cadre Pause (règle du 11/12/2026, inchangée). */}
-        {pauses.length > 0 ? (
-          <DrawerFrame title={t.pause} testID="execution-sheet-row-series-pause">
+        {/* Une pause par tour sauf le dernier (règle du 11/12/2026, inchangée). Hermann, 24/12/2026 (correction du For time, paramètres des mouvements) : « conserver le cadre de la pause entre les séries même
+            quand il n'y a qu'une série, mettre un trait au niveau de la valeur, et désactiver la saisie » ; « remplacer "Pause entre les séries"
+            par "Pause (séries)" ». [Un seul tour : pas de cadre Pause — remplacé.] */}
+        {pauses.length === 0 ? (
+          <DrawerFrame title={t.freeDrawer.seriesPauseShort} testID="execution-sheet-row-series-pause">
+            {freeStepper({
+              value: -1,
+              min: -1,
+              max: -1,
+              stepRule: () => "unavailable",
+              onStep: () => undefined,
+              valueNode: (
+                <Text style={styles.freeStepperValue} accessibilityLabel={`${t.freeDrawer.seriesPauseShort}, ${t.unsetSpoken}`} testID="execution-sheet-pause-disabled">
+                  {t.unset}
+                </Text>
+              ),
+              accessibilityLabel: t.freeDrawer.seriesPauseShort,
+              width: freeStepperWidth(freeColumnWidth),
+              testID: "execution-sheet-pause-stepper",
+            })}
+          </DrawerFrame>
+        ) : (
+          <DrawerFrame title={t.freeDrawer.seriesPauseShort} testID="execution-sheet-row-series-pause">
             {freeStepper({
               // Pause activée sans valeur (cases à saisir sur la carte) : 0, que − ramène au trait (Sans).
               value: pause.kind === "none" ? (pauseOn ? 0 : -1) : pause.value,
@@ -4801,8 +4823,6 @@ export function ExecutionParametersSheet({
               testID: "execution-sheet-pause-stepper",
             })}
           </DrawerFrame>
-        ) : (
-          <View style={styles.forTimeFrameSpacer} />
         )}
       </DrawerColumns>
     );
@@ -5073,7 +5093,7 @@ export function ExecutionParametersSheet({
                 Oui s'ouvre et se ferme en tiroir (`DrawerReveal`, mouvement suivi par la carte). [`LinearTransition` sur le cadre des deux
                 côtés et la ligne du bip — remplacé.] */}
             <DrawerMotionContext.Provider value={reportAdvancedMotion}>
-            <DrawerReveal open={sideSettingsShown || (forTimeSides && bilateral && sideOrderShown)} appearOpen flowOpening testID="execution-sheet-sides-drawer">
+            <DrawerReveal open={sideSettingsShown} appearOpen flowOpening testID="execution-sheet-sides-drawer">
             {!sideOrderShown ? (
               <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} testID="execution-sheet-row-side-recovery">
                 <View style={styles.freeSidesDivider} />
@@ -5100,13 +5120,13 @@ export function ExecutionParametersSheet({
               </Reanimated.View>
             ) : (
               <Reanimated.View style={styles.freeSidesBand} entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING}>
-                {(forTimeSides ? [...FREE_SIDE_ORDER_TILES].reverse() : FREE_SIDE_ORDER_TILES).map((order) => {
+                {FREE_SIDE_ORDER_TILES.map((order) => {
                   const selected = order === sideOrder;
                   const dots = order === "BY_SIDE" ? FREE_DOTS_BY_SIDE : FREE_DOTS_BY_SERIES;
                   // Hermann, 23/12/2026 : « la hauteur du cadre des options Par côté et alterné doit être celle de Charge » ; « lorsque Alterné
                   // est sélectionné les deux cadre doivent faire la même largeur » — largeurs calculées (`freeSideSlotWidth`), hauteur 76.
                   const slotWidth = freeSideSlotWidth(order);
-                  const wide = sideOrder === "BY_SERIES" || order === "BY_SIDE" || forTimeSides;
+                  const wide = sideOrder === "BY_SERIES" || order === "BY_SIDE";
                   return (
                     <Reanimated.View key={order} layout={FREE_SIDES_LAYOUT} style={slotWidth === undefined ? styles.freeSideOrderSlotWide : { width: slotWidth }}>
                       <Pressable
@@ -5131,7 +5151,7 @@ export function ExecutionParametersSheet({
                             <Fragment key={index}>
                             {/* Hermann, 23/12/2026 : « Lorsqu'il y a une pause entre les côtés, un cercle gris doit apparaître au milieu des
                                 quatre cercles de l'illustration Par côté, il disparaît s'il n'y a pas de pause. » */}
-                            {order === "BY_SIDE" && index === 2 && draft.sideRecoverySeconds > 0 && !forTimeSides ? (
+                            {order === "BY_SIDE" && index === 2 && draft.sideRecoverySeconds > 0 ? (
                               <Reanimated.View
                                 entering={FREE_SIDES_ENTERING}
                                 exiting={FREE_SIDES_EXITING}
@@ -5152,7 +5172,7 @@ export function ExecutionParametersSheet({
                     </Reanimated.View>
                   );
                 })}
-                {sideOrder === "BY_SIDE" && !forTimeSides ? (
+                {sideOrder === "BY_SIDE" ? (
                   <Reanimated.View entering={FREE_SIDES_ENTERING} exiting={FREE_SIDES_EXITING} layout={FREE_SIDES_LAYOUT}>
                     <DrawerFrame
                       title={t.sideRecovery}

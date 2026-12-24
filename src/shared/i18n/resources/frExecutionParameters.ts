@@ -259,6 +259,8 @@ export const executionParameters = {
       groupSeries: "Regrouper les séries",
       // Hermann, 23/12/2026 : « Écrire "Pause entre les séries" à la place de Pause » (cadre du tiroir de l'exercice libre).
       seriesPause: "Pause entre les séries",
+      // Hermann, 24/12/2026 (correction du For time, paramètres des mouvements) : « remplacer "Pause entre les séries" par "Pause (séries)" » — cadre Pause du mouvement d'un For time.
+      seriesPauseShort: "Pause (séries)",
       // Spec §3 et §4 (For time, Figma `15438:28331`) : valeurs des tours différentes ; au toucher, toutes à la même valeur.
       equalize: "Égaliser",
       beep: "Bip de cadence",

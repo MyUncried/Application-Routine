@@ -402,6 +402,7 @@ export function TableCell({
   load = false,
   pending = false,
   fit = false,
+  compact = false,
   alignRight = false,
   distanceUnit,
   testID,
@@ -423,6 +424,8 @@ export function TableCell({
    * (c-emom-recap, 08/11 après-midi), puis de 80 — remplacés le 08/11/2026 soir.]
    */
   readonly fit?: boolean;
+  /** Hermann, 24/12/2026 (correction du For time, paramètres globaux) : « Le texte sans limite dans le cadre est rogné à droite » : marge horizontale réduite (4) — valeur d'un stepper du tiroir global du For time (90 entre les boutons). */
+  readonly compact?: boolean;
   /**
    * Recette du 06/11/2026 (t-coche-direct, Hermann : « après activation des charges, le cadre de valeur de la charge doit être orange ») :
    * charge facultative à renseigner, cadre orange. [Liseré orange — retiré (remarque e : « Pas de liseré, dans aucune situation » ;
@@ -516,6 +519,7 @@ export function TableCell({
     fit && (active || focused) ? styles.tableChargeFocus : null,
     focused && kind === "duration" && entry.text === "" ? styles.cellGuide : null,
     alignRight ? styles.cellAlignRight : null,
+    compact ? styles.cellCompact : null,
   ];
   const sizerText = shown === "" ? (placeholder ?? t().dash) : shown;
   // Recette iPhone du 27/11/2026 (matin), Hermann : « Appliquer le même principe d'affichage des champs qui ont le focus, clavier ouvert
@@ -1545,6 +1549,7 @@ const styles = StyleSheet.create({
   fieldSlot: { alignItems: "center" },
   cellAlignRight: { textAlign: "right" },
   // Cellule de tableau : cadre de 44 × 24, rayon 10, marge horizontale 0, sans fond une fois remplie (A §4.5, B §4.5).
+  cellCompact: { paddingHorizontal: 4 },
   tableField: { height: TABLE_LAYOUT.cellHeight, minHeight: TABLE_LAYOUT.cellHeight, paddingHorizontal: 0, backgroundColor: "transparent" },
   // Charge : « (12 kg) », Inter Regular 11, bleu, hauteur 13, sans cadre (A §4.4, B §4.4).
   tableCharge: {
