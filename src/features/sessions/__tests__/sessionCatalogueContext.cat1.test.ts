@@ -17,7 +17,7 @@ import { strings } from "@/shared/i18n";
  */
 
 const projection = (id: string, name: string, exerciseCount: number, status: "ACTIVE" | "ARCHIVED" = "ACTIVE") =>
-  ({ id, name, exerciseCount, status, labelId: null, categories: [], bodyZoneIds: [], format: "FREE", tree: [] }) as unknown as SessionCatalogueProjection;
+  ({ id, name, exerciseCount, status, labelId: null, categories: [], bodyZoneIds: [], format: "FREE", tree: [], movementNames: [] }) as unknown as SessionCatalogueProjection;
 
 const SESSIONS = [
   projection("a", "Renforcement du genou", 5),
@@ -71,7 +71,7 @@ describe("PRE-9 CAT.1 — zone de contexte du Catalogue des Séances", () => {
     expect(ids(searched.visible)).toEqual(["d"]);
     expect(searched).toMatchObject({ singleCount: 0, multipleCount: 1 });
     const none = sessionCatalogueContext(SESSIONS, { query: "zzz", filters: archived, view: null });
-    expect(none).toEqual({ visible: [], singleCount: 0, multipleCount: 0 });
+    expect(none).toMatchObject({ all: 0, visible: [], singleCount: 0, multipleCount: 0 });
   });
 
   it("état filtré ou archivé : au moins un critère du panneau Filtre", () => {

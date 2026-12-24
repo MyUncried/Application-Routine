@@ -8,6 +8,7 @@ import type { BodyZoneRepository } from "@/domain/body-zones/BodyZoneRepository"
 import type { Category } from "@/domain/categories/Category";
 import type { CategoryRepository } from "@/domain/categories/CategoryRepository";
 import type { LabelRepository } from "@/domain/labels/LabelRepository";
+import type { EquipmentRepository } from "@/domain/equipment/EquipmentRepository";
 import { createDefaultProfile, type Profile } from "@/domain/preferences/Profile";
 import type { ProfileIdentityInput, ProfileRepository } from "@/domain/preferences/ProfileRepository";
 import type { Session, SessionSummary } from "@/domain/sessions/Session";
@@ -207,6 +208,7 @@ function SessionServiceTestWrapper({ children }: { children: ReactNode }) {
                 new NoopCategoryRepository(),
                 new NoopBodyZoneRepository(),
                 new NoopLabelRepository() as unknown as LabelRepository,
+                { listAll: async () => [] } as unknown as EquipmentRepository,
               )
             }
           >

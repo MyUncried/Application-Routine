@@ -60,7 +60,7 @@ const record = (id: string, exercises: readonly Activity[], status: "ACTIVE" | "
 });
 
 const RECORDS = [
-  record("genou", [exercise("mobilite", ["dos"]), exercise("renfo", ["genoux"])]),
+  record("genou", [exercise("mobilite", ["dos"]), exercise("renfo", ["genoux"]), exercise("renfo", ["genoux"])]),
   record("seul", [exercise("renfo", ["dos"])]),
   record("archivee", [exercise("mobilite", ["genoux"])], "ARCHIVED"),
 ];
@@ -139,10 +139,10 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     expect(screen.getByTestId("catalogue-filter-action-summary")).toHaveTextContent("Archivées");
   });
 
-  it("Catégorie Mobilité ET Zone Genoux (exercices différents) ; réinitialiser en un toucher conserve la vue", async () => {
+  it("Catégorie Mobilité ET Zone Genoux (exercices différents) ; réinitialiser en un toucher conserve les étiquettes", async () => {
     renderScreen();
     await focus();
-    fireEvent.press(screen.getByTestId("catalogue-session-view-MULTIPLE"));
+    fireEvent.press(screen.getByTestId("session-catalogue-chip-MANY"));
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-section-CATEGORIES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-category-mobilite"));
@@ -154,14 +154,14 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
 
     fireEvent.press(screen.getByTestId("catalogue-filter-action-clear"));
     expect(screen.queryByTestId("catalogue-filter-action-summary")).toBeNull();
-    expect(screen.getByTestId("catalogue-session-view-MULTIPLE").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("session-catalogue-chip-MANY").props.accessibilityState).toEqual({ selected: true });
     expect(shown()).toEqual(["genou"]);
   });
 
-  it("filtres combinés à la vue : aucun résultat, message distinct (Q-E6)", async () => {
+  it("filtres combinés aux étiquettes : aucun résultat, message distinct (Q-E6)", async () => {
     renderScreen();
     await focus();
-    fireEvent.press(screen.getByTestId("catalogue-session-view-SINGLE"));
+    fireEvent.press(screen.getByTestId("session-catalogue-chip-FEW"));
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-zone-genoux"));

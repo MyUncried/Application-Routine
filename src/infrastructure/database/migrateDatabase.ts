@@ -74,6 +74,7 @@ import { applyMigration071 } from "./migrations/migration071";
 import { applyMigration072 } from "./migrations/migration072";
 import { applyMigration073 } from "./migrations/migration073";
 import { applyMigration074 } from "./migrations/migration074";
+import { applyMigration075 } from "./migrations/migration075";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -674,6 +675,12 @@ export async function migrateDatabase(
     if (pending(73)) {
       await applyMigration074(transaction, now());
       version = 74;
+    }
+
+    // Hermann, 24/12/2026 (« Je veux l'ajouter aux mouvements ») : référentiel Matériel et liens des mouvements. Un échec laisse `user_version` à 74.
+    if (pending(74)) {
+      await applyMigration075(transaction, now());
+      version = 75;
     }
 
     if (version !== targetVersion) {

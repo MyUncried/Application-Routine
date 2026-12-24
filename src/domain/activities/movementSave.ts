@@ -11,7 +11,7 @@
  * | Nom inchangé, contenu modifié, ni autre exercice ni exécution | `SILENT` : même Mouvement |
  * | Aucun changement de contenu (paramètres seuls) | `NONE` |
  *
- * Contenu : nom, alias, description, médias (ordre compris), Catégorie, Zones (ensemble) et
+ * Contenu : nom, alias, description, médias (ordre compris), Catégorie, Zones (ensemble), Matériel (ensemble, 24/12/2026) et
  * structure des phases (identités, libellés, ordre). Les durées de phase et les autres paramètres
  * d'exécution n'en font jamais partie. « Autres exercices » : définitions du Catalogue et
  * occurrences de Séance persistées, hors objet édité, chacune comptée une fois ; les exécutions
@@ -40,6 +40,8 @@ export type MovementContentSnapshot = {
   readonly mediaAssetIds: readonly string[];
   readonly categoryId: string | null;
   readonly bodyZoneIds: readonly string[];
+  /** Matériel ; absent de la saisie : non modifié par ce contexte. */
+  readonly equipmentIds?: readonly string[];
   readonly phases: readonly MovementPhase[];
 };
 
@@ -58,6 +60,7 @@ export function movementContentOf(movement: Movement): MovementContentSnapshot {
     mediaAssetIds: movement.media.map((item) => item.assetId),
     categoryId: movement.categoryId,
     bodyZoneIds: movement.bodyZoneIds,
+    ...(movement.equipmentIds !== undefined ? { equipmentIds: movement.equipmentIds } : {}),
     phases: movement.phases,
   };
 }
@@ -106,6 +109,7 @@ export function movementContentChanged(before: MovementContentSnapshot, after: M
     !sameList(before.mediaAssetIds, after.mediaAssetIds) ||
     (before.categoryId ?? null) !== (after.categoryId ?? null) ||
     !sameSet(before.bodyZoneIds, after.bodyZoneIds) ||
+    (after.equipmentIds !== undefined && !sameSet(before.equipmentIds ?? [], after.equipmentIds)) ||
     !samePhases(before.phases, after.phases)
   );
 }

@@ -52,3 +52,24 @@ export function useBodyZonesReferentialVersion(): number {
   }, []);
   return version;
 }
+
+/** Même signal pour le Matériel des mouvements (24/12/2026) : émis par sa feuille, lu par la fiche. */
+let equipmentReferentialVersion = 0;
+const equipmentReferentialVersionListeners = new Set<() => void>();
+
+export function notifyEquipmentReferentialChanged(): void {
+  equipmentReferentialVersion += 1;
+  equipmentReferentialVersionListeners.forEach((listener) => listener());
+}
+
+export function useEquipmentReferentialVersion(): number {
+  const [version, setVersion] = useState(equipmentReferentialVersion);
+  useEffect(() => {
+    const handleChange = () => setVersion(equipmentReferentialVersion);
+    equipmentReferentialVersionListeners.add(handleChange);
+    return () => {
+      equipmentReferentialVersionListeners.delete(handleChange);
+    };
+  }, []);
+  return version;
+}

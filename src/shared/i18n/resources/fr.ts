@@ -207,10 +207,14 @@ export const fr = {
       },
       // PRE-8 (epic E, Q-E6) : liste sans résultat après filtrage, distincte du Catalogue vide.
       noMatch: "Aucune séance ne correspond aux filtres.",
+      // 24/12/2026 : étiquettes de la zone de contexte.
+      chips: { all: "Toutes", allHint: "Retire les étiquettes actives", FEW: "1-2 mouv.", MANY: "3+ mouv." },
       // PRE-9 CAT.1 (zones de contexte, 30/10/2026) : recherche du Catalogue des Séances.
       noResult: "Aucune séance ne correspond à la recherche.",
       search: {
         placeholder: "Rechercher",
+        placeholderSession: "Rechercher une séance…",
+        placeholderShort: "Rechercher…",
         accessibilityLabel: "Rechercher une séance",
         clear: "Effacer la recherche",
       },
@@ -234,6 +238,9 @@ export const fr = {
       },
       // PRE-8 (epic E, E.2 et E.3) : carte unique du Catalogue des séances (spécification du 27/10).
       catalogueCard: {
+        repetitions: "répétitions",
+        noEquipment: "Sans matériel",
+        movementWithVolume: "{name} ({volume})",
         categoriesOverflow: "+{count}",
         // D-600 / D-601 (25/11/2026) : carte de séance — séparateur des formats et des mouvements, « +N » des mouvements
         // (ligne 3) et de la mosaïque (5 images et plus).
@@ -2162,6 +2169,20 @@ export const fr = {
       jambes: "Jambes",
       "chevilles-pieds": "Chevilles et pieds",
     },
+    predefinedEquipment: {
+      tapis: "Tapis",
+      halteres: "Haltères",
+      kettlebell: "Kettlebell",
+      barre: "Barre",
+      elastique: "Élastique",
+      banc: "Banc",
+      box: "Box",
+      chaise: "Chaise",
+      "corde-a-sauter": "Corde à sauter",
+      "medecine-ball": "Médecine-ball",
+      "swiss-ball": "Swiss ball",
+      "barre-de-traction": "Barre de traction",
+    },
     category: {
       title: "Catégorie",
       createAction: "Créer une catégorie",
@@ -2186,6 +2207,21 @@ export const fr = {
       // Q53 : nom accessible d'une Zone retirée encore affectée à l'Exercice — l'état n'est pas
       // porté par la seule couleur de fond (aucune mention visible, décision de Hermann).
       retiredAccessibilityLabel: "{name}, retirée de la liste des choix",
+    },
+    // Matériel des mouvements (Hermann, 24/12/2026) : même feuille que les Zones corporelles, choix facultatif.
+    equipment: {
+      title: "Matériel",
+      createAction: "Créer un matériel",
+      newEntry: {
+        placeholder: "Nom du matériel",
+        cancelAccessibilityLabel: "Annuler",
+        addAccessibilityLabel: "Ajouter",
+      },
+      confirmAction: "Confirmer",
+      closeAccessibilityLabel: "Fermer",
+      retiredAccessibilityLabel: "{name}, retiré de la liste des choix",
+      selectedOne: "{count} sélectionné",
+      selectedMany: "{count} sélectionnés",
     },
     label: {
       title: "Étiquettes",
@@ -2227,6 +2263,8 @@ export const fr = {
         "Cette catégorie ne sera plus proposée. Les exercices qui l’utilisent actuellement la conserveront.",
       bodyZoneUsedMessage:
         "Cette zone corporelle ne sera plus proposée. Les exercices qui l’utilisent actuellement la conserveront.",
+      equipmentUsedMessage:
+        "Ce matériel ne sera plus proposé. Les mouvements qui l’utilisent actuellement le conserveront.",
       confirm: "Supprimer",
       cancel: "Annuler",
     },

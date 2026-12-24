@@ -114,6 +114,11 @@ export async function importedMovementInfo(movementId: string): Promise<Imported
   };
 }
 
+/** Matériel de chaque Mouvement importé dont la fiche en indique un (carte de séance du catalogue, 24/12/2026). */
+export async function importedMovementEquipment(): Promise<ReadonlyMap<string, string>> {
+  return (await sharedCatalogueRegistry()).installedEquipment();
+}
+
 /**
  * Classifications de tous les Mouvements importés et valeurs proposables par axe, pour les filtres validés
  * (MOUV-UX-20261117). Aucune interface : le parcours de filtre sera défini dans Figma.

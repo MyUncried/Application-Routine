@@ -45,11 +45,18 @@ Toute valeur initialisée depuis un défaut du Profil est présentée dans son c
 - [Interprétations, à confirmer par Hermann : plusieurs catégories choisies dans le panneau sont toutes actives dans la ligne, et en toucher une ne garde qu'elle ; le résumé du bouton Filtre ne répète pas les catégories ; « N résultats » reste affiché en état filtré, avant le Tri ; place du Tri.]
 - [Remplacé sur cet écran : première ligne « N familles · N mouvements », dont le compteur « mouvements » dépliait toutes les piles.]
 
+**Révision du 24/12/2026 (Hermann) — Séances, dans l'écran Catalogue :** bande, dégradé, hauteur 115 et onglets inchangés. Figma `1992:9910`. Choix d'une séance dans la planification : zone inchangée.
+- **Ligne 1** (`y=106`, 34 pt) : recherche arrondie « Rechercher une séance… » (« Rechercher… » avec un filtre), Filtre, Tri.
+- **Ligne 2** (`y=147`, 30 pt, défilement horizontal) : « Toutes (N) », « 1-2 mouv. », « 3+ mouv. », puis les formats présents dans les séances du statut affiché, dans l'ordre des Formats.
+- **« Toutes »** : active sans autre étiquette ; la toucher retire les étiquettes et garde la recherche et les filtres. N = séances après recherche et filtres, hors étiquettes.
+- **Nombre et format** : un seul de chaque à la fois, cumulables entre eux, avec la recherche et les filtres ; touchée de nouveau, une étiquette se retire. Le nombre porte sur les mouvements distincts ; une séance sans mouvement n'est que dans « Toutes ».
+- [Remplacés sur cet écran : « Un exercice N · Plusieurs N » et « N résultats ».]
+
 - Bande lilas « Recherche et création » pleine largeur : `y=92..207`, référence écran **402 × 874 pt**, marge latérale **16 pt**. Ligne 1 à `x=24, y=118` ; ligne 2 : champ Rechercher `x=16, y=155`, `216 × 44 pt`, placeholder « Rechercher » 15 pt, `#7A7A80`. En état filtré ou archivé, champ `107 × 44 pt`. [Remplacé le 06/11/2026 : couleur du catalogue, ligne 1 à 16 pt des boutons, champ 34 pt centré — voir révision ci-dessus.]
 - Contrôles **Filtre**, **Tri**, **Créer** de **34 pt** à `y=160`, respectivement `x=260`, `306`, `352` ; chaque cible tactile mesure **44 × 44 pt** à partir de `y=155`. Titre individuel de page masqué ; conserver la navigation des Catalogues. [Remplacé le 06/11/2026 (D-503) : rangée centrée entre la première ligne et le bas de la zone, champ et boutons de 34 pt alignés, cibles de 44 pt.]
 - **Mouvements** : première ligne « N familles · N mouvements », 14 pt Regular `#333333`, séparateur « · ». Les deux compteurs sont activables séparément, mutuellement exclusifs, désélectionnables au second toucher. Actif : bleu `#0508E5`, Semi Bold ou Bold ; inactif : `#333333`, Regular. Le choix se cumule avec filtres et recherche. Familles = celles ayant **au moins une carte visible** ; Mouvements = **cartes visibles** (sans inclure les membres cachés dans une pile repliée).
-- **Séances** : première ligne « Un exercice N | Plusieurs N ». Les libellés conservent **exactement leur bascule existante**, actif bleu `#0508E5` et gras, inactif `#595E66` Regular ; compteurs `N` purement informatifs, 14 pt `#333333` ; séparateur « | » `#9499A8` à `x=127`. Chaque `N` est le nombre réel de Séances de la vue ; les valeurs 2/3 de Figma sont des exemples. [Remplacé le 06/11/2026 : séparateur « · » à 8 pt de part et d’autre — D-503.]
-- **États filtrés/archivés** : « N résultats » bord droit `x=378`, 14 pt Regular `#333333`, nombre d'éléments **après tous les filtres et la recherche**, actualisé en direct. « 1 résultat » ; « 0 résultat » et « 2 résultats ».
+- **Séances** : première ligne « Un exercice N | Plusieurs N ». Les libellés conservent **exactement leur bascule existante**, actif bleu `#0508E5` et gras, inactif `#595E66` Regular ; compteurs `N` purement informatifs, 14 pt `#333333` ; séparateur « | » `#9499A8` à `x=127`. Chaque `N` est le nombre réel de Séances de la vue ; les valeurs 2/3 de Figma sont des exemples. [Remplacé le 06/11/2026 : séparateur « · » à 8 pt de part et d’autre — D-503.] [Remplacé le 24/12/2026 dans l'écran Catalogue — voir révision ci-dessus.]
+- **États filtrés/archivés** : « N résultats » bord droit `x=378`, 14 pt Regular `#333333`, nombre d'éléments **après tous les filtres et la recherche**, actualisé en direct. « 1 résultat » ; « 0 résultat » et « 2 résultats ». [Retiré le 24/12/2026 pour les Séances : nombre dans « Toutes (N) ».]
 - Recherche, vue et filtres s'appliquent conjointement à la même liste. Les chiffres ne sont jamais des données stockées ni des commandes, à l'exception des deux compteurs activables de Mouvements. Aucune nouvelle règle de tri, de cartes ou d'archivage.
 
 **Critères de validation :** dimensions à 402 pt, exclusion/désélection des compteurs Mouvements, bascule Séances non régressée, calculs en listes vides/repliées/filtrées/archivées, recherche combinée, accord des résultats et absence de chevauchement tactile. Réalisation **dès PRE-9**.
@@ -728,6 +735,17 @@ Aucun de ces constats ne suspend globalement la création/composition. Seule une
 #### 1. Identification
 
 Contrat CE-T03-01 conservé, révisé le 27/10/2026. Source : [Carte et catalogue des séances](../KODJO-Spec-Carte-et-catalogue-seances-2026-10-27.md). [Douze écrans, trois variantes et copies contrôlées](../DSF-CATALOGUE-SEANCES-2026-10-27.md). D-449 §5/§6 ; D-260/D-261 remplacées dans le seul contexte Catalogue. Navigation CE-UI-05. Les anciens états du catalogue autonome d’exercices ne sont plus cibles.
+
+**Carte du catalogue — révision du 24/12/2026 (Hermann).** Registre, « Catalogue des séances — nouvelle présentation et matériel des mouvements (24/12/2026) ». Remplace, dans cet écran, les §§ 7 à 12 pour la zone de contexte, le contenu, les dimensions et le déploiement de la carte ; la planification garde l'ancienne carte. Figma `15797:31248`.
+
+- Nom de la séance, puis les mouvements distincts dans l'ordre de la composition.
+- **Un ou deux mouvements** : photos à gauche ; à droite, « nom (volume) » par mouvement ; pour un seul, le volume est sous le nom. Le volume compte les tours et les passages (« 8 × 20″ »).
+- **Trois ou plus** : jusqu'à quatre photos ; au-delà, trois photos et « +N ». Dessous, noms séparés par « • », deux lignes au plus.
+- **Format** : étiquette sur chaque photo, « Libre » hors format.
+- **Aucune photo** : illustration du format de la séance, sinon Libre.
+- **Ligne basse** : durée • zones • matériel, sans doublon ; « Sans matériel » si aucun ; Démarrer rond de 28 en bas à droite.
+- **Archivée** : fond gris, sans Démarrer. **Actions glissées** : à la hauteur de la carte. [Hauteur 72 — remplacée.]
+- Toucher la carte ouvre la composition ; Démarrer exécute la séance (inchangé).
 
 #### 2. Finalité fonctionnelle
 

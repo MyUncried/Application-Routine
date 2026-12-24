@@ -18,6 +18,7 @@ import { DATABASE_VERSION } from "@/infrastructure/database/constants";
 import type { Database } from "@/infrastructure/database/Database";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { applyMigration046 } from "@/infrastructure/database/migrations/migration046";
+import { applyMigration075 } from "@/infrastructure/database/migrations/migration075";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { insertLegacySession } from "@/infrastructure/database/testing/legacySession";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -206,11 +207,17 @@ async function dump(database: Database, tables: readonly string[] = TREE, sessio
   return result;
 }
 
+/** Version 49, avec les tables du matériel (075) : le dépôt courant des mouvements les lit toujours. */
+async function migrateTo49(database: NodeSqliteDatabase) {
+  await migrateDatabase(database, () => T, 49);
+  await applyMigration075(database, T);
+}
+
 /** Lecture de référence (« avant ») : mêmes séances écrites dans l'ancienne forme, relues par le dépôt (chemin de lecture inchangé). */
 async function referenceReads(all: readonly Fixture[]) {
   const reference = NodeSqliteDatabase.openInMemory();
   opened.push(reference);
-  await migrateDatabase(reference, () => T, 49);
+  await migrateTo49(reference);
   await populate(reference, all);
   const repository = new SqliteSessionRepository(reference);
   return new Map(await Promise.all(all.map(async (fixture) => [fixture.id, (await repository.findStructuredById(fixture.id))!] as const)));
@@ -237,7 +244,7 @@ async function migrated(all: readonly Fixture[]) {
   await migrateDatabase(database, () => T, 45);
   await populate(database, all);
   const before = await dump(database);
-  await migrateDatabase(database, () => T, 49);
+  await migrateTo49(database);
   return { database, before };
 }
 
@@ -246,7 +253,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     const all = fixtures();
     const { database, before } = await migrated(all);
     // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
-    expect(DATABASE_VERSION).toBe(74);
+    expect(DATABASE_VERSION).toBe(75);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect((await database.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM activities"))?.n).toBe((before.activities as unknown[]).length);
@@ -355,7 +362,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
       await applyMigration046(transaction, { now: () => "2030-01-01T00:00:00.000Z" });
     });
     expect(await dump(database, tables)).toEqual(first);
-    await migrateDatabase(database, () => T, 49);
+    await migrateTo49(database);
     expect(await dump(database, tables)).toEqual(first);
 
     let counter = 0;
@@ -381,7 +388,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
 
   it("écriture du dépôt : une séance For time à la suite à charges différentes reste dans l'ancienne forme ; une séance neuve est écrite en Formats", async () => {
     const database = open();
-    await migrateDatabase(database, () => T, 49);
+    await migrateTo49(database);
     const all = fixtures();
     await seedMovements(database, all);
     let counter = 0;
@@ -411,7 +418,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
       );
     }
     const beforeExecutions = await database.getAllAsync("SELECT * FROM executions ORDER BY rowid");
-    await migrateDatabase(database, () => T, 49);
+    await migrateTo49(database);
     expect(await database.getAllAsync("SELECT * FROM executions ORDER BY rowid")).toEqual(beforeExecutions);
     for (const [sessionId, json] of snapshots) {
       const row = await database.getFirstAsync<{ snapshot_json: string }>("SELECT snapshot_json FROM executions WHERE id = ?", [`exec-${sessionId}`]);
@@ -455,7 +462,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     opened.push(database);
     await migrateDatabase(database, () => T, 45);
     await populate(database, fixtures());
-    await migrateDatabase(database, () => T, 49);
+    await migrateTo49(database);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
   });
 });

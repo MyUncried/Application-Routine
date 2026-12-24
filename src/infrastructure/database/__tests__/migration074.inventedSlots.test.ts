@@ -15,13 +15,13 @@ const addRoutine = (database: NodeSqliteDatabase, id: string) =>
   );
 
 describe("migration 074 — créneaux antérieurs à la création de leur routine", () => {
-  it("base sans ces routines : rien ne change ; version 74", async () => {
+  it("base sans ces routines : rien ne change ; version courante", async () => {
     const database = NodeSqliteDatabase.openInMemory();
     await migrateDatabase(database, () => "2026-12-23T00:00:00.000Z", 73);
     await addRoutine(database, "autre");
     await migrateDatabase(database);
     expect(await exclusions(database)).toEqual([]);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 74 });
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 75 });
     database.close();
   });
 

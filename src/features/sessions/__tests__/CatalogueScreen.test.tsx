@@ -181,11 +181,11 @@ describe("CatalogueScreen — cadre commun", () => {
     // (auparavant : séparateur présent, de couleur distincte du fond).
     expect(screen.queryByTestId("screen-header-separator")).toBeNull();
 
-    // Bande Context : fond distinct du fond général ; première ligne (bascule) et deuxième ligne
-    // (Rechercher, Filtre, Tri ; UI-FAB-01 : Créer est le bouton flottant, hors de la bande).
+    // Bande Context : fond distinct du fond général ; première ligne (Rechercher, Filtre, Tri) et deuxième ligne
+    // (étiquettes, 24/12/2026 ; UI-FAB-01 : Créer est le bouton flottant, hors de la bande).
     const contextBand = screen.getByTestId("screen-context-band");
     expect(StyleSheet.flatten(contextBand.props.style).backgroundColor).not.toBe(colors.background);
-    expect(within(contextBand).getByTestId("catalogue-context-line1")).toBeTruthy();
+    expect(within(contextBand).getByTestId("session-catalogue-context-line1")).toBeTruthy();
     expect(within(contextBand).getByTestId("session-catalogue-search")).toBeTruthy();
     expect(within(contextBand).queryByLabelText(strings.shared.floatingCreate.createSession)).toBeNull();
     expect(screen.getByLabelText(strings.shared.floatingCreate.createSession)).toBeTruthy();
@@ -520,11 +520,9 @@ describe("CatalogueScreen — cadre commun", () => {
       expect(flattened.width + hitSlop.left + hitSlop.right).toBeGreaterThanOrEqual(44);
       expect(flattened.height + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(44);
     }
-    // PRE-9 CAT.1 (CE-CAT-CTX-01) : deuxième ligne de 44 (cibles 44 × 44 à y = 155), écart 12 entre
-    // les commandes (x = 260 / 306 / 352 à 402 pt).
-    const row = StyleSheet.flatten(screen.getByTestId("catalogue-command-row").props.style);
-    expect(row).toMatchObject({ height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" });
-    expect(StyleSheet.flatten(screen.getByTestId("catalogue-context-commands").props.style).gap).toBe(12);
+    // 24/12/2026 : même ligne que la recherche, écart 10. [Deuxième ligne, écart 12 — remplacé.]
+    const row = StyleSheet.flatten(screen.getByTestId("session-catalogue-context-line1").props.style);
+    expect(row).toMatchObject({ height: 44, flexDirection: "row", alignItems: "center", gap: 10 });
   });
 
   it("shows the Mouvements Rechercher (distinct from the Séances one) in the context command row, with a clear cross once text is typed (recette PRE-8 A/B D02, D03)", async () => {

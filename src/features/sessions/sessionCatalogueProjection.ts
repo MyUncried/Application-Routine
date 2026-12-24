@@ -5,17 +5,18 @@ import { SESSION_COLORS, type Activity } from "@/domain/sessions/Session";
 import type { CatalogueSessionRecord, SessionStatus } from "@/domain/sessions/SessionRepository";
 import { computeStructureDuration, cycleExercises, mapStructure, structureCircuits, structureExercises, type StructureCircuit, type StructureElement } from "@/domain/sessions/structure";
 import type { SessionSnapshot, SessionSnapshotExercise } from "@/domain/sessions/sessionSnapshot";
+import { circuitMemberViews } from "@/domain/sessions/nestedFormats";
 import type { CircuitNature } from "@/domain/sessions/circuit";
 import type { FormatModelKey } from "@/domain/sessions/formatModels";
 import type { MediaView } from "@/domain/media/MediaAsset";
 import { firstMediaPreviewSource, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { isDisplayableRecovery } from "@/features/sessions/ActivityRecoveryLine";
 import { circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
-import { formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
+import { formatOccurrencePrescription, formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
 import { strings } from "@/shared/i18n";
 
 import { sessionExerciseVolumes, type ExerciseVolume } from "./sessionExerciseVolumes";
-import { FREE_SESSION_FORMAT, type SessionFormatKey } from "./sessionFormats";
+import { FREE_SESSION_FORMAT, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
 
 /**
  * PRE-8 (epic E, story E.1 ; spécification « Carte de séance et catalogue des séances » du 27/10,
@@ -75,6 +76,26 @@ export type CatalogueTreeLine =
   | { readonly kind: "EXERCISE"; readonly key: string; readonly depth: number; readonly name: string; readonly volume: string }
   | { readonly kind: "RECOVERY"; readonly key: string; readonly depth: number; readonly seconds: number };
 
+/** Format d'un mouvement dans la séance : Format ou modèle d'origine de son Circuit, sinon le sien, sinon Libre. */
+export type CatalogueMovementFormat = FormatModelKey | "FREE";
+
+export type CatalogueMovement = {
+  readonly key: string;
+  readonly name: string;
+  /** « 8 × 20″ » ; `null` : paramètres à compléter ou à vérifier. */
+  readonly volume: string | null;
+  /** `null` : mouvement sans photo. */
+  readonly image: CatalogueMosaicImage | null;
+  readonly format: CatalogueMovementFormat;
+};
+
+/** Noms lus à part (référentiels) pour la carte du catalogue ; absents : zones et matériel vides. */
+export type CatalogueCardReferences = {
+  readonly zoneNames: ReadonlyMap<string, string>;
+  /** Noms du matériel par Mouvement. */
+  readonly equipmentNames: ReadonlyMap<string, readonly string[]>;
+};
+
 export type SessionCatalogueProjection = {
   readonly id: string;
   readonly name: string;
@@ -98,6 +119,15 @@ export type SessionCatalogueProjection = {
   readonly mosaic: readonly CatalogueMosaicImage[];
   /** D-601 / D-602 : ligne 3 — noms des mouvements distincts, dans l'ordre de la composition. */
   readonly movementNames: readonly string[];
+  /**
+   * Nouvelle carte du catalogue des séances (Hermann, 24/12/2026) : mouvements distincts, avec leur volume, leur image et le nom du
+   * format dans lequel ils sont joués. Facultatifs, comme les champs suivants : absents d'une projection d'une autre origine.
+   */
+  readonly movements?: readonly CatalogueMovement[];
+  /** Zones corporelles de la séance, dans l'ordre de la composition (noms du référentiel). */
+  readonly zoneNames?: readonly string[];
+  /** Matériel des mouvements de la séance, sans doublon. */
+  readonly equipmentNames?: readonly string[];
   /** D-601 / D-602 : ligne 2 — noms des formats de la séance, distincts, dans l'ordre de la composition (vide : « Libre »). */
   readonly formatNames: readonly string[];
   /**
@@ -356,6 +386,75 @@ export function distinctMovementsOf(exercises: readonly Activity[]): { mosaic: C
   return { mosaic, movementNames };
 }
 
+/** Nom affiché d'un format de mouvement. */
+export function movementFormatLabel(format: CatalogueMovementFormat): string {
+  return format === "FREE" ? sessionFormatOf(FREE_SESSION_FORMAT).label : strings.screens.sessionModels.cards[format].title;
+}
+
+/**
+ * Volume d'un mouvement sur la carte du catalogue : séries et cible. Une cible unique jouée à chaque tour d'un Circuit ou passage d'un
+ * Cycle compte ses tours (« 8 × 20″ ») ; un format aux tours indéterminés (AMRAP, Death by) garde la prescription seule.
+ */
+function movementVolume(exercise: Activity, times: number, undetermined: boolean): string | null {
+  const facts = { executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify, format: exercise.format };
+  const prescription = formatOccurrencePrescription(facts);
+  if (isIncompleteSummary(prescription) || isToVerifySummary(prescription)) return null;
+  if (undetermined) return prescription;
+  const parameters = exercise.executionParameters;
+  const rows = seriesRowsOf(parameters);
+  if (seriesCountOf(parameters) === 1 && parameters.series.kind === "UNIFORM" && rows[0]?.target.kind === "NUMBER") {
+    return strings.screens.composition.occurrenceCard.seriesTimes.replace("{n}", String(times)).replace("{target}", prescription);
+  }
+  return prescription;
+}
+
+/** Mouvements distincts de la séance, dans l'ordre de la composition ; un mouvement repris avec un autre volume les additionne (« 8 × 20″ + 3 × 10 rép. »). */
+export function catalogueMovementsOf(elements: readonly StructureElement<Activity>[]): readonly CatalogueMovement[] {
+  const found = new Map<string, { name: string; volumes: string[]; image: CatalogueMosaicImage | null; format: CatalogueMovementFormat }>();
+  const undeterminedFormat = (key: FormatModelKey | null | undefined) => key === "AMRAP" || key === "DEATH_BY";
+  const add = (exercise: Activity, carrier: FormatModelKey | null, times: number, undetermined: boolean) => {
+    if (!isExercise(exercise)) return;
+    const key = movementKeyOf(exercise);
+    const format = carrier ?? exercise.format?.key ?? "FREE";
+    const volume = movementVolume(exercise, times, undetermined || undeterminedFormat(exercise.format?.key));
+    const known = found.get(key);
+    if (known) {
+      if (volume !== null && !known.volumes.includes(volume)) known.volumes.push(volume);
+      return;
+    }
+    const first = exercise.media?.[0];
+    const source = firstMediaPreviewSource(exercise.media);
+    found.set(key, {
+      name: exercise.name,
+      volumes: volume === null ? [] : [volume],
+      image: first && source ? { key, uri: source.uri, isVideo: source.isVideo, view: first.asset.view ?? null } : null,
+      format,
+    });
+  };
+  const circuit = (value: StructureCircuit<Activity>, times: number, outer: FormatModelKey | null) => {
+    const carrier = value.format?.key ?? value.originModel ?? outer;
+    const undetermined = undeterminedFormat(value.format?.key);
+    const rounds = Math.max(1, value.repeatCount);
+    for (const member of circuitMemberViews(value)) {
+      if (member.kind === "FORMAT") circuit(member.format, times * rounds, carrier);
+      // Circuit de Séries : les séries de l'exercice comptent déjà les tours.
+      else add(member.exercise, carrier, value.nature === "SERIES" ? times : times * rounds, undetermined);
+    }
+  };
+  for (const element of elements) {
+    if (element.kind === "EXERCISE") add(element.exercise, null, 1, false);
+    else if (element.kind === "CIRCUIT") circuit(element.circuit, 1, null);
+    else {
+      const passes = Math.max(1, element.cycle.repeatCount);
+      for (const member of element.cycle.members) {
+        if (member.kind === "EXERCISE") add(member.exercise, null, passes, false);
+        else circuit(member.circuit, passes, null);
+      }
+    }
+  }
+  return [...found].map(([key, value]) => ({ key, name: value.name, volume: value.volumes.length > 0 ? value.volumes.join(" + ") : null, image: value.image, format: value.format }));
+}
+
 /**
  * D-601 / D-602 : noms des formats de la séance — Format porté par un Circuit (ou son modèle d'origine) ou par un Exercice,
  * distincts, dans l'ordre de la composition.
@@ -384,6 +483,7 @@ export function formatNamesOf(elements: readonly StructureElement<Activity>[]): 
 export function projectSessionForCatalogue(
   record: CatalogueSessionRecord,
   categoriesById: ReadonlyMap<string, CatalogueCategoryRef>,
+  references?: CatalogueCardReferences,
 ): SessionCatalogueProjection {
   const exercises = structureExercises(record.structure).filter(isExercise);
   const exerciseCount = exercises.length;
@@ -425,6 +525,13 @@ export function projectSessionForCatalogue(
     mosaic,
     movementNames,
     formatNames,
+    movements: catalogueMovementsOf(record.structure.elements),
+    ...(references
+      ? {
+          zoneNames: bodyZoneIds.flatMap((id) => references.zoneNames.get(id) ?? []),
+          equipmentNames: [...new Set(exercises.flatMap((exercise) => (exercise.sourceMovementId ? (references.equipmentNames.get(exercise.sourceMovementId) ?? []) : [])))],
+        }
+      : {}),
     shownCircuitCount: shownCircuitCountOf(record.structure),
     duration,
     ...(forTimeBound !== undefined ? { forTimeBound } : {}),

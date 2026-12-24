@@ -580,6 +580,16 @@ export class SqliteCatalogueRegistry {
     return row ? toInstalled(row) : null;
   }
 
+  /** Texte Matériel des fiches installées qui en portent un, par Mouvement (carte de séance du catalogue). */
+  async installedEquipment(): Promise<ReadonlyMap<string, string>> {
+    const found = new Map<string, string>();
+    for (const { movementId, sheet } of await this.allInstalledSheets()) {
+      const text = sheet.content.equipment?.trim();
+      if (text) found.set(movementId, text);
+    }
+    return found;
+  }
+
   /** Toutes les fiches installées, tous catalogues confondus (lecture fraîche). */
   async allInstalledSheets(): Promise<readonly InstalledSheetRecord[]> {
     let rows: InstalledRow[] = [];

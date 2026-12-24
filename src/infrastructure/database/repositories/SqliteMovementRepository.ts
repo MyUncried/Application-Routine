@@ -36,6 +36,7 @@ import type { Database } from "@/infrastructure/database/Database";
 import type {
   MovementAliasRow,
   MovementBodyZoneRow,
+  MovementEquipmentRow,
   MovementMediaRow,
   MovementPhaseRow,
   MovementRow,
@@ -173,6 +174,12 @@ async function insertBodyZones(transaction: Database, movementId: string, bodyZo
   }
 }
 
+async function insertEquipment(transaction: Database, movementId: string, equipmentIds: readonly string[]): Promise<void> {
+  for (const equipmentId of equipmentIds) {
+    await transaction.runAsync("INSERT INTO movement_equipment (movement_id, equipment_id) VALUES (?, ?)", [movementId, equipmentId]);
+  }
+}
+
 /**
  * Remplace les liens de médias du Mouvement (position = rang du tableau). Les
  * assets ne sont jamais supprimés ; un asset invalide ou absent annule la
@@ -231,6 +238,7 @@ export async function insertMovement(
   await replaceAliases(transaction, movement.id, movement.aliases);
   await insertPhases(transaction, movement.id, movement.phases);
   await insertBodyZones(transaction, movement.id, movement.bodyZoneIds);
+  await insertEquipment(transaction, movement.id, movement.equipmentIds ?? []);
   await replaceMovementMediaLinks(transaction, movement.id, movement.media, mediaId);
 }
 
@@ -287,6 +295,11 @@ export async function updateMovementContent(
   );
   await transaction.runAsync("DELETE FROM movement_body_zones WHERE movement_id = ?", [movement.id]);
   await insertBodyZones(transaction, movement.id, movement.bodyZoneIds);
+  // Matériel (24/12/2026) : absent du contenu, celui du Mouvement est conservé.
+  if (movement.equipmentIds !== undefined) {
+    await transaction.runAsync("DELETE FROM movement_equipment WHERE movement_id = ?", [movement.id]);
+    await insertEquipment(transaction, movement.id, movement.equipmentIds);
+  }
   if (content.media !== undefined) {
     await replaceMovementMediaLinks(transaction, movement.id, content.media, mediaId);
   }
@@ -379,6 +392,10 @@ async function assembleRecords(
     `SELECT movement_id, body_zone_id FROM movement_body_zones WHERE movement_id IN (${placeholders(ids)})`,
     ids,
   );
+  const equipmentRows = await database.getAllAsync<MovementEquipmentRow>(
+    `SELECT movement_id, equipment_id FROM movement_equipment WHERE movement_id IN (${placeholders(ids)})`,
+    ids,
+  );
   const mediaRows = await database.getAllAsync<MovementMediaRow>(
     `SELECT
        movement_media.id AS id,
@@ -400,6 +417,7 @@ async function assembleRecords(
   const aliasesById = groupBy(aliasRows, (row) => row.movement_id);
   const phasesById = groupBy(phaseRows, (row) => row.movement_id);
   const zonesById = groupBy(zoneRows, (row) => row.movement_id);
+  const equipmentById = groupBy(equipmentRows, (row) => row.movement_id);
   const mediaById = groupBy(mediaRows, (row) => row.movement_id);
   for (const row of rows) {
     const mediaLinks = (mediaById.get(row.id) ?? []).map((media) => ({
@@ -416,6 +434,7 @@ async function assembleRecords(
       media,
       categoryId: row.category_id,
       bodyZoneIds: (zonesById.get(row.id) ?? []).map((zone) => zone.body_zone_id),
+      ...(equipmentById.has(row.id) ? { equipmentIds: equipmentById.get(row.id)!.map((item) => item.equipment_id) } : {}),
       // PRE-9 A.2b : durée par défaut portée seulement si elle est renseignée (absente sinon).
       phases: (phasesById.get(row.id) ?? []).map((phase) =>
         phase.duration_seconds === null

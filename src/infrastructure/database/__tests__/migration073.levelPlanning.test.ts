@@ -23,7 +23,7 @@ describe("migration 073 — répétition et jours par palier", () => {
     expect(await database.getAllAsync("SELECT * FROM routine_level_schedules")).toEqual([]);
     const routine = await new SqliteRoutineRepository(database).get("r");
     expect(routine?.levelSchedule ?? []).toEqual([]);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(74);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(75);
     await migrateDatabase(database);
     expect((await database.getAllAsync<{ name: string }>("PRAGMA table_info(routine_levels)")).filter((column) => column.name === "repetition_json")).toHaveLength(1);
     // Suppression de la routine : planification datée supprimée avec elle.

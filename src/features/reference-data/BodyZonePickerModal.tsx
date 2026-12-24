@@ -16,6 +16,7 @@ import type { Silhouette } from "@/domain/preferences/Profile";
 import { recordKeyboardJournal, startKeyboardJournal } from "@/features/diagnostics/keyboardJournal";
 import { FittedPickerSheet } from "@/features/reference-data/FittedPickerSheet";
 import { ReferenceValueDialog } from "@/features/reference-data/ReferenceValueDialog";
+import type { ReferentialPickerSource } from "@/features/reference-data/ReferentialPickerSource";
 import {
   notifyBodyZonesReferentialChanged,
   useReferentialService,
@@ -54,6 +55,27 @@ export type BodyZonePickerModalProps = {
   onZoneRetired?: (zoneId: string) => void;
 };
 
+const BODY_ZONE_SOURCE: ReferentialPickerSource = {
+  testIDPrefix: "body-zone-picker",
+  selectorTestID: "body-zone-selector",
+  journalName: "zones",
+  texts: strings.referenceData.bodyZone,
+  createLabel: strings.executionParameters.referenceSheets.zoneCreateAction,
+  usedMessage: strings.referenceData.deleteConfirm.bodyZoneUsedMessage,
+  atLeastOneRequired: strings.referenceData.bodyZone.atLeastOneRequired,
+  list: (service) => service.listBodyZones(),
+  create: (service, name) => service.createBodyZone({ name }),
+  rename: (service, id, name) => service.renameBodyZone(id, name),
+  retire: (service, id) => service.retireBodyZone(id),
+  isUsed: (service, id) => service.isBodyZoneUsed(id),
+  notifyChanged: notifyBodyZonesReferentialChanged,
+};
+
+/** Feuille des Zones corporelles. */
+export function BodyZonePickerModal(props: BodyZonePickerModalProps) {
+  return <ReferentialPickerModal {...props} source={BODY_ZONE_SOURCE} />;
+}
+
 /**
  * Modale de sélection des Zones corporelles (V2-PRE-2, plan §6.5 ; CE-UI-09
  * L2769-2857, §4.10 L128-145) : sélection multiple, validée explicitement
@@ -61,14 +83,15 @@ export type BodyZonePickerModalProps = {
  * Création, renommage et suppression logique par appui long (D4/D-259) ;
  * aucune couleur n'est jamais proposée ni stockée pour une Zone.
  */
-export function BodyZonePickerModal({
+export function ReferentialPickerModal({
+  source,
   selectedIds,
   onConfirm,
   onClose,
   visible = true,
   onDismissed,
   onZoneRetired,
-}: BodyZonePickerModalProps) {
+}: BodyZonePickerModalProps & { readonly source: ReferentialPickerSource }) {
   const referentialService = useReferentialService();
   const [zones, setZones] = useState<readonly BodyZone[] | null>(null);
   const [working, setWorking] = useState<readonly string[]>(selectedIds);
@@ -88,14 +111,14 @@ export function BodyZonePickerModal({
   useEffect(() => {
     // Recette 3 (N-01) : journal observateur clavier / focus, lu par routine://diagnostic-updates.
     startKeyboardJournal();
-    recordKeyboardJournal("Zones : feuille ouverte");
+    recordKeyboardJournal(`${source.journalName} : feuille ouverte`);
     const shown = Keyboard.addListener("keyboardWillShow", () => setIsKeyboardShown(true));
     const hidden = Keyboard.addListener("keyboardWillHide", () => setIsKeyboardShown(false));
     return () => {
       shown.remove();
       hidden.remove();
     };
-  }, []);
+  }, [source.journalName]);
   function revealEntryForm() {
     if (isEntryFormOpen) scrollRef.current?.scrollToEnd({ animated: true });
   }
@@ -116,7 +139,8 @@ export function BodyZonePickerModal({
   // champ du formulaire (focus après `Modifier`).
   const menuTargetIdRef = useRef<string | null>(null);
   const entryInputRef = useRef<TextInput>(null);
-  const t = strings.referenceData.bodyZone;
+  const t = source.texts;
+  const prefix = source.testIDPrefix;
 
   // Q53 : Zones DÉJÀ retirées à l'ouverture de la feuille et affectées à cet Exercice —
   // relevées à la première lecture du référentiel, jamais recalculées. Une Zone supprimée
@@ -124,7 +148,7 @@ export function BodyZonePickerModal({
   const [retiredAtOpeningIds, setRetiredAtOpeningIds] = useState<readonly string[] | null>(null);
 
   function reload() {
-    referentialService.listBodyZones().then((list) => {
+    source.list(referentialService).then((list) => {
       setZones(list);
       setRetiredAtOpeningIds(
         (current) =>
@@ -144,7 +168,7 @@ export function BodyZonePickerModal({
   // réussie (D2/D4).
   function reloadAndNotify() {
     reload();
-    notifyBodyZonesReferentialChanged();
+    source.notifyChanged();
   }
 
   // PRE-4, décision Q53 de Hermann (2026-10-18, remplace Q49 b pour les Zones) : une Zone
@@ -163,7 +187,7 @@ export function BodyZonePickerModal({
     setAtLeastOneNotice(false);
     setWorking((current) => {
       if (current.includes(zoneId)) {
-        if (current.length <= 1) {
+        if (source.atLeastOneRequired !== null && current.length <= 1) {
           setAtLeastOneNotice(true);
           return current;
         }
@@ -189,7 +213,7 @@ export function BodyZonePickerModal({
     setWriteError(false);
     isCreateInFlightRef.current = true;
     try {
-      const result = await referentialService.createBodyZone({ name: validated.value });
+      const result = await source.create(referentialService, validated.value);
       if (result.status === "DUPLICATE") {
         setDuplicateError(true);
         return;
@@ -213,7 +237,7 @@ export function BodyZonePickerModal({
   }
 
   function openEdit(zone: BodyZone) {
-    recordKeyboardJournal("Zones : Modifier");
+    recordKeyboardJournal(`${source.journalName} : Modifier`);
     setEditTarget(zone);
     setEditName(zone.name);
     setDuplicateError(false);
@@ -222,7 +246,7 @@ export function BodyZonePickerModal({
   }
 
   async function handleSaveEdit() {
-    recordKeyboardJournal("Zones : Enregistrer");
+    recordKeyboardJournal(`${source.journalName} : Enregistrer`);
     if (!editTarget) {
       return;
     }
@@ -232,7 +256,7 @@ export function BodyZonePickerModal({
     }
     setWriteError(false);
     try {
-      const renamed = await referentialService.renameBodyZone(editTarget.id, validated.value);
+      const renamed = await source.rename(referentialService, editTarget.id, validated.value);
       if (renamed.status === "DUPLICATE") {
         setDuplicateError(true);
         return;
@@ -247,7 +271,7 @@ export function BodyZonePickerModal({
   }
 
   async function openDeleteConfirm(zone: BodyZone) {
-    const used = await referentialService.isBodyZoneUsed(zone.id);
+    const used = await source.isUsed(referentialService, zone.id);
     // Revue 4.6 : un résultat arrivé après le changement de cible (autre entrée) est périmé.
     if (menuTargetIdRef.current !== zone.id) return;
     setDeleteTargetUsed(used);
@@ -255,7 +279,7 @@ export function BodyZonePickerModal({
 
   /** Menu d'appui long D-354, ouvert par l'appui long ou par son action accessible (story 4.6, AC8). */
   function openEntryMenu(zone: BodyZone) {
-    recordKeyboardJournal(`Zones : appui long « ${zone.name} »`);
+    recordKeyboardJournal(`${source.journalName} : appui long « ${zone.name} »`);
     menuTargetIdRef.current = zone.id;
     setDeleteTargetUsed(false);
     setLongPressTarget(zone);
@@ -284,7 +308,7 @@ export function BodyZonePickerModal({
       return;
     }
     try {
-      await referentialService.retireBodyZone(longPressTarget.id);
+      await source.retire(referentialService, longPressTarget.id);
       reloadAndNotify();
       // Q53 (7), précision de Hermann du 2026-10-18 : dans l'Exercice depuis lequel la
       // suppression est faite, la Zone disparaît immédiatement de la liste et de la sélection
@@ -294,7 +318,7 @@ export function BodyZonePickerModal({
       const retiredId = longPressTarget.id;
       const remaining = working.filter((id) => id !== retiredId);
       setWorking(remaining);
-      if (remaining.length === 0 && working.length > 0) {
+      if (source.atLeastOneRequired !== null && remaining.length === 0 && working.length > 0) {
         setAtLeastOneNotice(true);
       }
       onZoneRetired?.(retiredId);
@@ -314,7 +338,7 @@ export function BodyZonePickerModal({
       ready={zones !== null}
       onClose={onClose}
       onDismissed={onDismissed}
-      testID="body-zone-picker-backdrop"
+      testID={`${prefix}-backdrop`}
       dialog={longPressTarget ? (
         <ReferenceValueDialog
           // Revue 4.6 : une autre entrée remonte le dialogue (jamais l'étape `delete` d'une autre).
@@ -325,19 +349,19 @@ export function BodyZonePickerModal({
           isUsed={deleteTargetUsed}
           // PRE-4 story 4.3 (FR-20-09, bilan §4.3) : message propre à une Zone utilisée ;
           // le reste de la suppression garde le comportement PRE-3 validé.
-          usedMessage={strings.referenceData.deleteConfirm.bodyZoneUsedMessage}
+          usedMessage={source.usedMessage}
           onCancel={() => setLongPressTarget(null)}
           onModify={() => openEdit(longPressTarget)}
           onDelete={handleDelete}
-          testIDPrefix="body-zone-picker-long-press"
+          testIDPrefix={`${prefix}-long-press`}
           returnFocusRef={listRef}
         />
       ) : null}
     >
-        <View style={styles.card} accessibilityViewIsModal testID="body-zone-picker-sheet">
-          <View style={styles.sheetHeader} testID="body-zone-picker-header">
+        <View style={styles.card} accessibilityViewIsModal testID={`${prefix}-sheet`}>
+          <View style={styles.sheetHeader} testID={`${prefix}-header`}>
             {/* D-593 (Hermann, 24/11/2026 : « Ces boutons doivent utiliser le même composant que les autres ») : cercle blanc standard. [Croix grise sur fond gris — remplacée.] */}
-            <CloseCircleAction onPress={onClose} accessibilityLabel={t.closeAccessibilityLabel} testID="body-zone-picker-close" />
+            <CloseCircleAction onPress={onClose} accessibilityLabel={t.closeAccessibilityLabel} testID={`${prefix}-close`} />
             <Text style={styles.sheetTitle} accessibilityRole="header">
               {t.title}
             </Text>
@@ -347,7 +371,7 @@ export function BodyZonePickerModal({
               accessibilityLabel={t.confirmAction}
               hitSlop={5}
               style={styles.sheetValidate}
-              testID="body-zone-picker-confirm"
+              testID={`${prefix}-confirm`}
             >
               <KodjoIcon name="wheel-action-validate" />
             </Pressable>
@@ -357,19 +381,25 @@ export function BodyZonePickerModal({
           onContentSizeChange={revealEntryForm}
           contentContainerStyle={[styles.cardContent, isKeyboardShown ? styles.cardContentWithKeyboard : null]}
           keyboardShouldPersistTaps="handled"
-          testID="body-zone-picker-card"
+          testID={`${prefix}-card`}
         >
 
           {writeError ? (
-            <FadeText style={styles.errorText} testID="body-zone-picker-write-error">
+            <FadeText style={styles.errorText} testID={`${prefix}-write-error`}>
               {strings.referenceData.writeError}
             </FadeText>
           ) : null}
 
           {atLeastOneNotice ? (
-            <FadeText style={styles.notice} testID="body-zone-picker-at-least-one-notice">
-              {t.atLeastOneRequired}
+            <FadeText style={styles.notice} testID={`${prefix}-at-least-one-notice`}>
+              {source.atLeastOneRequired}
             </FadeText>
+          ) : null}
+
+          {source.selectedCountLabel ? (
+            <Text style={styles.selectedCount} testID={`${prefix}-selected-count`}>
+              {source.selectedCountLabel(working.length)}
+            </Text>
           ) : null}
 
           {/* Story 4.6 (FR-22-10, AC9) : menu ouvert, la liste est retirée de l'accessibilité sur
@@ -382,6 +412,8 @@ export function BodyZonePickerModal({
               accessibilityLabel={t.title}
               onLongPressZone={openEntryMenu}
               onEntryMenuAction={runEntryMenuAction}
+              testIDPrefix={source.selectorTestID}
+              retiredAccessibilityLabel={t.retiredAccessibilityLabel}
             />
           </View>
 
@@ -391,7 +423,7 @@ export function BodyZonePickerModal({
               création, dont le texte est conservé et revient ensuite. « Saisie inline » 4683:6336 : ↑ dans
               le champ en création ; en modification, Annuler / Enregistrer sous le champ. */}
           {isEntryFormOpen ? (
-            <FadeView style={styles.newEntryContainer} testID={editTarget ? "body-zone-picker-edit-row" : "body-zone-picker-new-row"}>
+            <FadeView style={styles.newEntryContainer} testID={editTarget ? `${prefix}-edit-row` : `${prefix}-new-row`}>
               <View style={styles.inlineField}>
                 <TextInput
                   ref={entryInputRef}
@@ -409,10 +441,10 @@ export function BodyZonePickerModal({
                   accessibilityLabel={editTarget ? strings.referenceData.renameDialog.nameLabel : t.newEntry.placeholder}
                   maxLength={BODY_ZONE_NAME_MAX_LENGTH}
                   autoFocus
-                  onFocus={() => recordKeyboardJournal("Zones : champ focus")}
-                  onBlur={() => recordKeyboardJournal("Zones : champ blur")}
+                  onFocus={() => recordKeyboardJournal(`${source.journalName} : champ focus`)}
+                  onBlur={() => recordKeyboardJournal(`${source.journalName} : champ blur`)}
                   style={[styles.newEntryInput, editTarget ? null : styles.inlineFieldInput]}
-                  testID={editTarget ? "body-zone-picker-edit-name-input" : "body-zone-picker-new-name-input"}
+                  testID={editTarget ? `${prefix}-edit-name-input` : `${prefix}-new-name-input`}
                 />
                 {editTarget ? null : (
                   <Pressable
@@ -423,14 +455,14 @@ export function BodyZonePickerModal({
                     accessibilityLabel={t.newEntry.addAccessibilityLabel}
                     hitSlop={(minTouchTarget - INLINE_SEND_SIZE) / 2}
                     style={[styles.inlineSend, !canAddZone ? styles.inlineSendDisabled : null]}
-                    testID="body-zone-picker-new-add"
+                    testID={`${prefix}-new-add`}
                   >
                     <Text style={styles.inlineSendSymbol}>↑</Text>
                   </Pressable>
                 )}
               </View>
               {duplicateError ? (
-                <FadeText style={styles.errorText} testID={editTarget ? "body-zone-picker-edit-error" : "body-zone-picker-new-error"}>
+                <FadeText style={styles.errorText} testID={editTarget ? `${prefix}-edit-error` : `${prefix}-new-error`}>
                   {strings.referenceData.renameDialog.duplicateError}
                 </FadeText>
               ) : null}
@@ -438,7 +470,7 @@ export function BodyZonePickerModal({
                 <FadeView style={styles.newEntryActionsRow}>
                   <Pressable
                     onPress={() => {
-                      recordKeyboardJournal("Zones : Annuler la modification");
+                      recordKeyboardJournal(`${source.journalName} : Annuler la modification`);
                       setEditTarget(null);
                       setDuplicateError(false);
                       setWriteError(false);
@@ -446,7 +478,7 @@ export function BodyZonePickerModal({
                     accessibilityRole="button"
                     accessibilityLabel={strings.referenceData.renameDialog.cancelAction}
                     style={styles.neutralAction}
-                    testID="body-zone-picker-edit-cancel"
+                    testID={`${prefix}-edit-cancel`}
                   >
                     <Text style={styles.neutralActionLabel}>{strings.referenceData.renameDialog.cancelAction}</Text>
                   </Pressable>
@@ -457,7 +489,7 @@ export function BodyZonePickerModal({
                     accessibilityState={{ disabled: !canSaveEdit }}
                     accessibilityLabel={strings.referenceData.renameDialog.saveAction}
                     style={[styles.primaryAction, !canSaveEdit ? styles.primaryActionDisabled : null]}
-                    testID="body-zone-picker-edit-save"
+                    testID={`${prefix}-edit-save`}
                   >
                     <Text style={styles.primaryActionLabel}>{strings.referenceData.renameDialog.saveAction}</Text>
                   </Pressable>
@@ -471,10 +503,10 @@ export function BodyZonePickerModal({
               accessibilityLabel={t.createAction}
               hitSlop={CREATE_ACTION_HIT_SLOP}
               style={styles.createAction}
-              testID="body-zone-picker-create-action"
+              testID={`${prefix}-create-action`}
             >
-              <KodjoIcon name="action-add" size={16} testID="body-zone-picker-create-icon" />
-              <Text style={styles.createActionLabel}>{strings.executionParameters.referenceSheets.zoneCreateAction}</Text>
+              <KodjoIcon name="action-add" size={16} testID={`${prefix}-create-icon`} />
+              <Text style={styles.createActionLabel}>{source.createLabel}</Text>
             </Pressable>
           )}
 
@@ -549,6 +581,7 @@ const styles = StyleSheet.create({
     padding: spacing[24],
     gap: spacing[16],
   },
+  selectedCount: { ...type.button, color: colors.textPrimary },
   notice: {
     ...type.body,
     color: colors.danger,

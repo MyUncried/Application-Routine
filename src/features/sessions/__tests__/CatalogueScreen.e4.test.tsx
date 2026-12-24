@@ -11,6 +11,7 @@ import { CatalogueScreen } from "@/features/sessions/CatalogueScreen";
 import { SessionCommandRow } from "@/features/sessions/SessionCommandRow";
 import type { SessionService } from "@/features/sessions/SessionService";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
+import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 /**
@@ -88,33 +89,23 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
-describe("PRE-8 E.4 — vues du segment Séances", () => {
-  it("aucune option : collection complète ; Un exercice ; Plusieurs ; toucher l'option active la désélectionne", async () => {
-    renderScreen([record("un", 1), record("deux", 2), record("vide", 0)]);
+// 24/12/2026 : étiquettes. [Bascule « Un exercice | Plusieurs » — remplacée dans le catalogue des séances.]
+describe("PRE-8 E.4 — étiquettes du segment Séances", () => {
+  it("aucune étiquette : collection complète ; 1-2 mouv. ; 3+ mouv. ; toucher l'étiquette active la retire", async () => {
+    renderScreen([record("un", 1), record("deux", 3), record("vide", 0)]);
     await focus();
     expect(shown()).toEqual(["catalogue-session-item-un", "catalogue-session-item-deux", "catalogue-session-item-vide"]);
-    const single = screen.getByTestId("catalogue-session-view-SINGLE");
-    const multiple = screen.getByTestId("catalogue-session-view-MULTIPLE");
+    const single = screen.getByTestId("session-catalogue-chip-FEW");
+    const multiple = screen.getByTestId("session-catalogue-chip-MANY");
     expect(single.props.accessibilityState).toEqual({ selected: false });
     fireEvent.press(single);
     expect(shown()).toEqual(["catalogue-session-item-un"]);
-    expect(screen.getByTestId("catalogue-session-view-SINGLE").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId("catalogue-session-view-SINGLE").props.accessibilityHint).toBe("Touchez de nouveau pour afficher toutes les séances");
+    expect(screen.getByTestId("session-catalogue-chip-FEW").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("session-catalogue-chip-FEW").props.accessibilityHint).toBe(strings.screens.catalogueContext.counterDeselectHint);
     fireEvent.press(multiple);
     expect(shown()).toEqual(["catalogue-session-item-deux"]);
-    fireEvent.press(screen.getByTestId("catalogue-session-view-MULTIPLE"));
+    fireEvent.press(screen.getByTestId("session-catalogue-chip-MANY"));
     expect(shown()).toHaveLength(3);
-  });
-
-  it("libellés Un exercice / Plusieurs, aucune option Toutes, cibles de 44 de haut", async () => {
-    renderScreen([record("un", 1)]);
-    await focus();
-    expect(screen.getByText("Un exercice")).toBeTruthy();
-    expect(screen.getByText("Plusieurs")).toBeTruthy();
-    expect(screen.queryByText("Toutes")).toBeNull();
-    const option = screen.getByTestId("catalogue-session-view-SINGLE");
-    const height = StyleSheet.flatten(option.props.style).minHeight as number;
-    expect(height + option.props.hitSlop.top + option.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
   });
 
   it("Catalogue réellement vide : message existant ; liste sans résultat : message distinct (Q-E6)", async () => {
@@ -122,9 +113,9 @@ describe("PRE-8 E.4 — vues du segment Séances", () => {
     await focus();
     expect(screen.getByText("Vous verrez ici la liste de vos séances dès que vous aurez commencé à les créer.")).toBeTruthy();
     unmount();
-    renderScreen([record("deux", 2)]);
+    renderScreen([record("deux", 3)]);
     await focus();
-    fireEvent.press(screen.getByTestId("catalogue-session-view-SINGLE"));
+    fireEvent.press(screen.getByTestId("session-catalogue-chip-FEW"));
     expect(screen.getByTestId("catalogue-session-no-match")).toHaveTextContent("Aucune séance ne correspond aux filtres.");
   });
 
@@ -135,25 +126,25 @@ describe("PRE-8 E.4 — vues du segment Séances", () => {
   });
 
   it("retour d'un parcours : vue conservée, liste relue sans état de chargement ; relance : collection complète", async () => {
-    const { listCatalogueSessions, unmount } = renderScreen([record("un", 1), record("deux", 2)]);
+    const { listCatalogueSessions, unmount } = renderScreen([record("un", 1), record("deux", 3)]);
     await focus();
-    fireEvent.press(screen.getByTestId("catalogue-session-view-MULTIPLE"));
+    fireEvent.press(screen.getByTestId("session-catalogue-chip-MANY"));
     const list = screen.getByTestId("catalogue-session-list");
     await focus();
     expect(listCatalogueSessions).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("catalogue-session-list")).toBe(list);
     expect(shown()).toEqual(["catalogue-session-item-deux"]);
     unmount();
-    renderScreen([record("un", 1), record("deux", 2)]);
+    renderScreen([record("un", 1), record("deux", 3)]);
     await focus();
-    expect(screen.getByTestId("catalogue-session-view-MULTIPLE").props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId("session-catalogue-chip-MANY").props.accessibilityState).toEqual({ selected: false });
     expect(shown()).toHaveLength(2);
   });
 
   it("la vue ne modifie aucune donnée (seule la lecture est appelée)", async () => {
     const { listCatalogueSessions } = renderScreen([record("un", 1)]);
     await focus();
-    fireEvent.press(screen.getByTestId("catalogue-session-view-SINGLE"));
+    fireEvent.press(screen.getByTestId("session-catalogue-chip-FEW"));
     expect(listCatalogueSessions).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
   });

@@ -206,8 +206,11 @@ export const enCore: Omit<FrResource, "screens"> & {
       noMatch: "No workouts match the filters.",
       // PRE-9 CAT.1 (zones de contexte, 30/10/2026) : recherche du Catalogue des Séances.
       noResult: "No workouts match your search.",
+      chips: { all: "All", allHint: "Clears the active tags", FEW: "1-2 moves", MANY: "3+ moves" },
       search: {
         placeholder: "Search",
+        placeholderSession: "Search for a workout…",
+        placeholderShort: "Search…",
         accessibilityLabel: "Search for a workout",
         clear: "Clear search",
       },
@@ -231,6 +234,9 @@ export const enCore: Omit<FrResource, "screens"> & {
       },
       // PRE-8 (epic E, E.2 et E.3) : carte unique du Catalogue des séances (spécification du 27/10).
       catalogueCard: {
+        repetitions: "reps",
+        noEquipment: "No equipment",
+        movementWithVolume: "{name} ({volume})",
         categoriesOverflow: "+{count}",
         // D-600 / D-601 (25/11/2026) : carte de séance — séparateur des formats et des mouvements, « +N » des mouvements
         // (ligne 3) et de la mosaïque (5 images et plus).
@@ -359,6 +365,20 @@ export const enCore: Omit<FrResource, "screens"> & {
       jambes: "Legs",
       "chevilles-pieds": "Ankles and feet",
     },
+    predefinedEquipment: {
+      tapis: "Mat",
+      halteres: "Dumbbells",
+      kettlebell: "Kettlebell",
+      barre: "Barbell",
+      elastique: "Resistance band",
+      banc: "Bench",
+      box: "Box",
+      chaise: "Chair",
+      "corde-a-sauter": "Jump rope",
+      "medecine-ball": "Medicine ball",
+      "swiss-ball": "Swiss ball",
+      "barre-de-traction": "Pull-up bar",
+    },
     category: {
       title: "Category",
       createAction: "Create a category",
@@ -383,6 +403,21 @@ export const enCore: Omit<FrResource, "screens"> & {
       // Q53 : nom accessible d'une Zone retirée encore affectée à l'Exercice — l'état n'est pas
       // porté par la seule couleur de fond (aucune mention visible, décision de Hermann).
       retiredAccessibilityLabel: "{name}, removed from the choices",
+    },
+    // Matériel des mouvements (Hermann, 24/12/2026) : même feuille que les Zones corporelles, choix facultatif.
+    equipment: {
+      title: "Equipment",
+      createAction: "Create equipment",
+      newEntry: {
+        placeholder: "Equipment name",
+        cancelAccessibilityLabel: "Cancel",
+        addAccessibilityLabel: "Add",
+      },
+      confirmAction: "Confirm",
+      closeAccessibilityLabel: "Close",
+      retiredAccessibilityLabel: "{name}, removed from the choices",
+      selectedOne: "{count} selected",
+      selectedMany: "{count} selected",
     },
     label: {
       title: "Tags",
@@ -424,6 +459,8 @@ export const enCore: Omit<FrResource, "screens"> & {
         "This category will no longer be offered. Exercises currently using it will keep it.",
       bodyZoneUsedMessage:
         "This body focus will no longer be offered. Exercises currently using it will keep it.",
+      equipmentUsedMessage:
+        "This equipment will no longer be offered. Movements currently using it will keep it.",
       confirm: "Delete",
       cancel: "Cancel",
     },

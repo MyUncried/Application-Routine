@@ -15,6 +15,7 @@ import { SqliteMigrationNoticeRepository } from "@/infrastructure/database/repos
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { SqliteProfileRepository } from "@/infrastructure/database/repositories/SqliteProfileRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
+import { SqliteEquipmentRepository } from "@/infrastructure/database/repositories/SqliteEquipmentRepository";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { SqliteCollisionAcceptanceRepository } from "@/infrastructure/database/repositories/SqliteCollisionAcceptanceRepository";
@@ -270,6 +271,7 @@ function SessionServiceInitializer({
       new SqliteCategoryRepository(database),
       new SqliteBodyZoneRepository(database),
       new SqliteLabelRepository(database),
+      new SqliteEquipmentRepository(database),
     );
   }, [nativeDatabase]);
 

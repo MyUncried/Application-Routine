@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import { decodeInstructionSteps } from "@/domain/activities/instructionSteps";
 import type { MovementPhaseList } from "@/domain/activities/movementPhaseList";
@@ -22,6 +22,8 @@ import {
 } from "@/features/sessions/ExerciseScreen";
 import { formatCompactDuration } from "@/features/sessions/compositionPresentation";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { equipmentNamesOf, useEquipmentReferential } from "@/features/reference-data/useEquipmentReferential";
 import { strings } from "@/shared/i18n";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { dimensions, spacing } from "@/shared/ui/tokens";
@@ -119,6 +121,23 @@ export function ExerciseSheet({
       cancelled = true;
     };
   }, [importedId]);
+  // Matériel propre du mouvement enregistré (24/12/2026) : lu à part, l'occurrence de la séance ne le porte pas.
+  const equipment = useEquipmentReferential();
+  const referentials = useContext(ReferentialServiceContext);
+  const [ownEquipment, setOwnEquipment] = useState<{ readonly id: string; readonly ids: readonly string[] } | null>(null);
+  useEffect(() => {
+    if (importedId === null || !referentials || typeof referentials.listMovementEquipment !== "function") return;
+    let cancelled = false;
+    referentials.listMovementEquipment().then(
+      (byMovement) => {
+        if (!cancelled) setOwnEquipment({ id: importedId, ids: byMovement.get(importedId) ?? [] });
+      },
+      (error: unknown) => console.error("Le matériel du mouvement n'a pas pu être lu.", error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [importedId, referentials]);
   const importedFrom = imported !== null && imported.id === importedId ? imported.info : null;
   const levels = loaded !== null && loaded.id === lookupId ? loaded.levels : null;
   const levelPending = lookupId !== null && levels === null;
@@ -188,7 +207,7 @@ export function ExerciseSheet({
             mode: "consult",
             aliases: [],
             safetyNotes: importedFrom?.safetyNotes ?? null,
-            equipment: importedFrom?.equipment ?? null,
+            equipment: equipmentNamesOf(ownEquipment?.id === importedId ? ownEquipment?.ids : undefined, equipment) ?? importedFrom?.equipment ?? null,
             specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
             headerOverlap: spacing[8] + dimensions.header.contentHeight,

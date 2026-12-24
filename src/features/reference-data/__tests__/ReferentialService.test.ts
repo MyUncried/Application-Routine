@@ -1,5 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 
+import type { CreateEquipmentInput, Equipment } from "@/domain/equipment/Equipment";
+import type { EquipmentMutationResult, EquipmentRepository } from "@/domain/equipment/EquipmentRepository";
 import type { BodyZone, CreateBodyZoneInput } from "@/domain/body-zones/BodyZone";
 import type { BodyZoneMutationResult, BodyZoneRepository } from "@/domain/body-zones/BodyZoneRepository";
 import type { Category, CategoryColor } from "@/domain/categories/Category";
@@ -44,12 +46,22 @@ class FakeLabelRepository implements LabelRepository {
   isUsed = jest.fn(async (_id: string): Promise<boolean> => false);
 }
 
+class FakeEquipmentRepository implements EquipmentRepository {
+  listAll = jest.fn(async (): Promise<readonly Equipment[]> => []);
+  create = jest.fn(async (_input: CreateEquipmentInput): Promise<EquipmentMutationResult> => ({ status: "DUPLICATE" }));
+  rename = jest.fn(async (_id: string, _name: string): Promise<EquipmentMutationResult> => ({ status: "NOT_FOUND" }));
+  retire = jest.fn(async (_id: string): Promise<EquipmentMutationResult> => ({ status: "NOT_FOUND" }));
+  isUsed = jest.fn(async (_id: string): Promise<boolean> => false);
+  listByMovement = jest.fn(async (): Promise<ReadonlyMap<string, readonly string[]>> => new Map());
+}
+
 function makeService() {
   const categoryRepository = new FakeCategoryRepository();
   const bodyZoneRepository = new FakeBodyZoneRepository();
   const labelRepository = new FakeLabelRepository();
-  const service = new ReferentialService(categoryRepository, bodyZoneRepository, labelRepository);
-  return { service, categoryRepository, bodyZoneRepository, labelRepository };
+  const equipmentRepository = new FakeEquipmentRepository();
+  const service = new ReferentialService(categoryRepository, bodyZoneRepository, labelRepository, equipmentRepository);
+  return { service, equipmentRepository, categoryRepository, bodyZoneRepository, labelRepository };
 }
 
 describe("ReferentialService — Catégorie", () => {
@@ -118,5 +130,23 @@ describe("ReferentialService — Étiquette", () => {
 
     await service.isLabelUsed("label-1");
     expect(labelRepository.isUsed).toHaveBeenCalledWith("label-1");
+  });
+});
+
+describe("ReferentialService — Matériel", () => {
+  it("délègue la lecture, la création, le renommage, le retrait et les liens des mouvements", async () => {
+    const { service, equipmentRepository } = makeService();
+    await service.listEquipment();
+    await service.createEquipment({ name: "Tapis" });
+    await service.renameEquipment("tapis", "Tapis de sol");
+    await service.retireEquipment("tapis");
+    await service.isEquipmentUsed("tapis");
+    await service.listMovementEquipment();
+    expect(equipmentRepository.listAll).toHaveBeenCalledTimes(1);
+    expect(equipmentRepository.create).toHaveBeenCalledWith({ name: "Tapis" });
+    expect(equipmentRepository.rename).toHaveBeenCalledWith("tapis", "Tapis de sol");
+    expect(equipmentRepository.retire).toHaveBeenCalledWith("tapis");
+    expect(equipmentRepository.isUsed).toHaveBeenCalledWith("tapis");
+    expect(equipmentRepository.listByMovement).toHaveBeenCalledTimes(1);
   });
 });

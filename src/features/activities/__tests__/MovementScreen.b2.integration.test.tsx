@@ -23,6 +23,7 @@ import { ReferentialServiceContext } from "@/features/reference-data/Referential
 import { takeFormatsWindowCloseRequest, takeMovementHandedToFreeExercise, takeMovementsHandedToComposition } from "@/features/sessions/movementExercises";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
+import { SqliteEquipmentRepository } from "@/infrastructure/database/repositories/SqliteEquipmentRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -123,6 +124,7 @@ function fakeReferential(): ReferentialService {
   return {
     listBodyZones: jest.fn(async () => new SqliteBodyZoneRepository(database).listAll()),
     listCategories: jest.fn(async () => [CARDIO]),
+    listEquipment: jest.fn(async () => new SqliteEquipmentRepository(database).listAll()),
     isBodyZoneUsed: jest.fn(async () => false),
   } as unknown as ReferentialService;
 }
@@ -1499,9 +1501,9 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
  * mouvement revient à cet écran (qui ouvre la page de l'exercice libre) ; la modale « Créer un exercice » reste en place.
  */
 describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
-  it("création : Matériel, Spécialité et Famille gestuelle affichés grisés, sans action ; Catégorie et Zones ouvrent les choix existants", async () => {
+  it("création : Spécialité et Famille gestuelle affichées grisées, sans action ; Matériel (24/12/2026), Catégorie et Zones ouvrent les choix existants", async () => {
     await renderSheet();
-    for (const row of ["equipment", "specialty", "gestural-families"]) {
+    for (const row of ["specialty", "gestural-families"]) {
       const line = screen.getByTestId(`movement-row-${row}`, anyNode);
       expect(line.props.onPress).toBeUndefined();
       expect(line.props.onClick).toBeUndefined();
@@ -1511,6 +1513,18 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     expect(screen.getByTestId("activity-editor-category-button", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
     await press("exercise-body-zones-open");
     expect(screen.getByTestId("exercise-body-zones-open", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
+  });
+
+  it("Matériel (24/12/2026) : choisi dans sa feuille, enregistré avec le mouvement, affiché à la réouverture", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    await press("movement-row-equipment");
+    await press("equipment-selector-tag-tapis");
+    await press("equipment-picker-confirm");
+    expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText("Tapis")).toBeTruthy();
+    await press("screen-header-validate");
+    await settle();
+    expect((await movements().findById("m1"))?.equipmentIds).toEqual(["tapis"]);
   });
 
   it("consultation : ni consigne ni cartes Description et Phases quand rien n'est renseigné ; modification : « + Ajouter »", async () => {

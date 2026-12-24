@@ -6,12 +6,14 @@ import type {
   CategoryRepository,
   CreateCategoryReferentialInput,
 } from "@/domain/categories/CategoryRepository";
+import type { CreateEquipmentInput, Equipment } from "@/domain/equipment/Equipment";
+import type { EquipmentMutationResult, EquipmentRepository } from "@/domain/equipment/EquipmentRepository";
 import type { CreateLabelInput, Label, LabelColor } from "@/domain/labels/Label";
 import type { LabelMutationResult, LabelRepository } from "@/domain/labels/LabelRepository";
 
 /**
- * Orchestration applicative des trois référentiels (Catégorie, Zone,
- * Étiquette — V2-PRE-2, plan §6.3) : listes et opérations explicites
+ * Orchestration applicative des référentiels (Catégorie, Zone, Étiquette, Matériel
+ * depuis le 24/12/2026 — V2-PRE-2, plan §6.3) : listes et opérations explicites
  * (créer/renommer/recolorer/retirer, avec réactivation D2). Ne dépend que
  * du Domaine et des interfaces de Repository, jamais de React, Expo ou
  * d'une implémentation concrète (même patron que `SessionService`).
@@ -21,6 +23,7 @@ export class ReferentialService {
     private readonly categoryRepository: CategoryRepository,
     private readonly bodyZoneRepository: BodyZoneRepository,
     private readonly labelRepository: LabelRepository,
+    private readonly equipmentRepository: EquipmentRepository,
   ) {}
 
   listCategories(): Promise<readonly Category[]> {
@@ -65,6 +68,31 @@ export class ReferentialService {
 
   isBodyZoneUsed(id: string): Promise<boolean> {
     return this.bodyZoneRepository.isUsed(id);
+  }
+
+  listEquipment(): Promise<readonly Equipment[]> {
+    return this.equipmentRepository.listAll();
+  }
+
+  createEquipment(input: CreateEquipmentInput): Promise<EquipmentMutationResult> {
+    return this.equipmentRepository.create(input);
+  }
+
+  renameEquipment(id: string, name: string): Promise<EquipmentMutationResult> {
+    return this.equipmentRepository.rename(id, name);
+  }
+
+  retireEquipment(id: string): Promise<EquipmentMutationResult> {
+    return this.equipmentRepository.retire(id);
+  }
+
+  isEquipmentUsed(id: string): Promise<boolean> {
+    return this.equipmentRepository.isUsed(id);
+  }
+
+  /** Matériels de chaque mouvement qui en a (carte de séance). */
+  listMovementEquipment(): Promise<ReadonlyMap<string, readonly string[]>> {
+    return this.equipmentRepository.listByMovement();
   }
 
   listLabels(): Promise<readonly Label[]> {
