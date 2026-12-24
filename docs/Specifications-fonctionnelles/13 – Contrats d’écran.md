@@ -47,7 +47,7 @@ Toute valeur initialisée depuis un défaut du Profil est présentée dans son c
 
 **Révision du 24/12/2026 (Hermann) — Séances, dans l'écran Catalogue :** bande, dégradé, hauteur 115 et onglets inchangés. Figma `1992:9910`. Choix d'une séance dans la planification : zone inchangée.
 - **Ligne 1** (`y=106`, 34 pt) : recherche arrondie « Rechercher une séance… » (« Rechercher… » avec un filtre), Filtre, Tri.
-- **Ligne 2** (`y=147`, 30 pt, défilement horizontal) : « Toutes (N) », « 1-2 mouv. », « 3+ mouv. », puis les formats présents dans les séances du statut affiché, dans l'ordre des Formats.
+- **Ligne 2** (`y=147`, 30 pt, défilement horizontal) : « Toutes (N) », « 1-2 mouv. », « 3+ mouv. », puis les formats présents dans les séances du statut affiché, dans l'ordre des Formats. [Précisé le 24/12/2026 — Hermann : « que les pastilles soient du ton du code couleur du format » : la pastille d'un format prend la teinte de son format (fond et contour), et sa teinte foncée une fois sélectionnée, libellé blanc (jetons de teinte D-646 ; exercice libre : brun-taupe). « Toutes (N) » et les pastilles de nombre restent inchangées.]
 - **« Toutes »** : active sans autre étiquette ; la toucher retire les étiquettes et garde la recherche et les filtres. N = séances après recherche et filtres, hors étiquettes.
 - **Nombre et format** : un seul de chaque à la fois, cumulables entre eux, avec la recherche et les filtres ; touchée de nouveau, une étiquette se retire. Le nombre porte sur les mouvements distincts ; une séance sans mouvement n'est que dans « Toutes ».
 - [Remplacés sur cet écran : « Un exercice N · Plusieurs N » et « N résultats ».]
@@ -743,7 +743,7 @@ Contrat CE-T03-01 conservé, révisé le 27/10/2026. Source : [Carte et catalogu
 - **Trois ou plus** : jusqu'à quatre photos ; au-delà, trois photos et « +N ». Dessous, noms séparés par « • », deux lignes au plus.
 - **Format** : étiquette sur chaque photo, « Libre » hors format.
 - **Aucune photo** : illustration du format de la séance, sinon Libre.
-- **Ligne basse** : durée • zones • matériel, sans doublon ; « Sans matériel » si aucun ; Démarrer rond de 28 en bas à droite.
+- **Ligne basse** : durée • zones • matériel, sans doublon ; « Sans matériel » si aucun ; Démarrer rond de 28 en bas à droite. [Précisé le 24/12/2026 — Hermann : « mettre en gras la durée » : seule la durée est en gras.]
 - **Archivée** : fond gris, sans Démarrer. **Actions glissées** : à la hauteur de la carte. [Hauteur 72 — remplacée.]
 - Toucher la carte ouvre la composition ; Démarrer exécute la séance (inchangé).
 

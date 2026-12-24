@@ -236,6 +236,17 @@ describe("Catalogue des Séances — zone de contexte (24/12/2026)", () => {
     expect(sessionsShown()).toHaveLength(4);
   });
 
+  it("pastille d'un format : teinte du format au repos, sa teinte foncée sélectionnée ; « Toutes » et les nombres inchangés (24/12/2026)", async () => {
+    renderScreen([formatted("a", 3, "AMRAP"), formatted("t1", 1, "TABATA")]);
+    await focus();
+    const background = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
+    expect(background("session-catalogue-chip-AMRAP")).toBe("#D0DAF7");
+    expect(background("session-catalogue-chip-TABATA")).toBe("#F8C6C6");
+    expect(background("session-catalogue-chip-FEW")).toBe(background("session-catalogue-chip-MANY"));
+    await press("session-catalogue-chip-AMRAP");
+    expect(background("session-catalogue-chip-AMRAP")).toBe("#4D5898");
+  });
+
   it("recherche et filtre cumulés aux étiquettes ; « Toutes » suit la recherche ; champ « Rechercher… » avec un filtre", async () => {
     renderScreen();
     await focus();

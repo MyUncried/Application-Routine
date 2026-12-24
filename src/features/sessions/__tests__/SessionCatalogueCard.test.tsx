@@ -94,12 +94,21 @@ describe("photos absentes", () => {
   });
 });
 
+/** Texte brut de la ligne basse, durée (texte imbriqué en gras) comprise. */
+function detailsText(): string {
+  const flat = (node: unknown): string =>
+    typeof node === "string" ? node : Array.isArray(node) ? node.map(flat).join("") : node !== null && typeof node === "object" && "props" in node ? flat((node as { props: { children?: unknown } }).props.children) : "";
+  return flat(screen.getByTestId("session-card-s-details-text").props.children);
+}
+
 describe("ligne basse et Démarrer", () => {
   it("durée • zones • matériel, sans doublon ; Démarrer ne se confond pas avec l'ouverture", () => {
     const onStart = jest.fn();
     const onOpen = jest.fn();
     render(<SessionCatalogueCard projection={flat([exercise("M1", { bodyZoneIds: ["cuisses"] }), exercise("M2", { bodyZoneIds: ["cuisses", "tronc"] })])} onStart={onStart} onOpen={onOpen} />);
-    expect(screen.getByTestId("session-card-s-details-text").props.children).toMatch(/ {2}• {2}Cuisses, Tronc {2}• {2}Tapis, Banc$/);
+    expect(detailsText()).toMatch(/ {2}• {2}Cuisses, Tronc {2}• {2}Tapis, Banc$/);
+    // Hermann, 24/12/2026 : la durée, seule, en gras.
+    expect(screen.getByTestId("session-card-s-duration")).toHaveStyle({ fontWeight: "700" });
     fireEvent.press(screen.getByTestId("session-card-s-start"));
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
@@ -108,7 +117,7 @@ describe("ligne basse et Démarrer", () => {
   it("aucun matériel : « Sans matériel » ; aucune zone : rien entre les deux", () => {
     const projection = flat([exercise("M3")]);
     render(<SessionCatalogueCard projection={projection} />);
-    expect((screen.getByTestId("session-card-s-details-text").props.children as string).split("  •  ")).toHaveLength(2);
+    expect(detailsText().split("  •  ")).toHaveLength(2);
     expect(sessionCatalogueCardAccessibilityLabel(projection)).toContain("Sans matériel");
   });
 
