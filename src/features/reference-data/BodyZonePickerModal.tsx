@@ -307,10 +307,11 @@ export function BodyZonePickerModal({
   }
 
   return (
-    // Hermann, 23/12/2026 : feuille native ajustée à la hauteur du contenu (`FittedPickerSheet`), au-dessus du clavier (F-03).
+    // Hermann, 23 et 24/12/2026 : feuille à la hauteur du contenu, posée sur l’écran sans le déplacer (`FittedPickerSheet`), au-dessus du clavier (F-03).
     // [`Modal` à grande hauteur et `KeyboardAvoidingView` (x-dedans, 06/11/2026) — remplacés sur iOS.]
     <FittedPickerSheet
       visible={visible}
+      ready={zones !== null}
       onClose={onClose}
       onDismissed={onDismissed}
       testID="body-zone-picker-backdrop"

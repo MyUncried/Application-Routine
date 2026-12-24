@@ -1936,7 +1936,7 @@ export const fr = {
       // Fiche Mouvement, nouvelle présentation (Hermann, 23/12/2026 ; Figma `15763:28943`, `15763:29145`, `15763:29427`).
       sheet: {
         createTitle: "Nouveau mouvement",
-        createFinish: "Créer le mouvement",
+        createFinish: "Enregistrer",
         add: "Ajouter",
         addDescription: "Ajouter une description",
         addPhases: "Ajouter des phases",

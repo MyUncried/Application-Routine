@@ -21,7 +21,8 @@ const GEOMETRY = railGeometryFor(CIRCUIT_HEADER_HEIGHT);
  * (PB = 4, règle de la contre-recette du 30/10). [Carte de 80, média à 8 (M = 8, PB = 8) — remplacé le 08/11/2026.]
  */
 const CARD = OCCURRENCE_CARD_HEIGHT;
-const M = OCCURRENCE_CARD_MEDIA.top;
+// Hermann, 03/12/2026 : « le rail ne doit pas traverser la carte » — le lien s'arrête au bord haut de la carte. [`OCCURRENCE_CARD_MEDIA.top` (haut du média, D-435) — remplacé.]
+const M = 0;
 // 08/11/2026 au soir (Hermann : « Dernière carte → bas du cadre : 10 ») : PB = 10. [OCCURRENCE_CARD_HEIGHT - OCCURRENCE_CARD_MEDIA.bottom (4) — remplacé.]
 const PB = spacing[10];
 
@@ -44,7 +45,7 @@ describe("resolveRailLinks (rail segmenté, story 5.2)", () => {
     expect(GEOMETRY.circuitPaddingBottom).toBe(PB);
     expect(GEOMETRY.circuitPaddingBottom).toBe(10);
     // D-582 (29/11/2026) : carte de 56. [72 (D-511) — remplacé.]
-    expect([CARD, M, PB]).toEqual([56, 4, 10]);
+    expect([CARD, OCCURRENCE_CARD_MEDIA.top, PB]).toEqual([56, 4, 10]);
     expect(GEOMETRY.circuitPadding).toBe(14);
   });
 
@@ -145,7 +146,7 @@ describe("resolveRailLinks (rail segmenté, story 5.2)", () => {
       skipped: { key: railRowKey("b1"), height: CARD },
     });
     expect(result.has(railRowKey("b1"))).toBe(false);
-    // Écart 8 + carte (place d'origine) + écart 8 + haut du média.
+    // Écart 8 + carte (place d'origine) + écart 8 + entrée de la carte (son bord haut).
     expect(result.get(railRowKey("b2"))).toEqual({ prevKey: RAIL_KEYS.start, length: 8 + CARD + 8 + M });
     // La suite de la chaîne est inchangée.
     expect(result.get(RAIL_KEYS.circuitHeader)).toEqual({ prevKey: railRowKey("b2"), length: 8 + 14 + 4 });

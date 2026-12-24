@@ -316,7 +316,7 @@ describe("Référentiels — PRE-4 story 4.6", () => {
     expect(screen.getByTestId("body-zone-picker-new-add").props.accessibilityState).toEqual({ disabled: true });
   });
 
-  it("PRE4-4.6/AC4 — cibles des feuilles de référentiel : ✕ et ✓ 48, ↑ 48, `Créer…` 44 sans agrandir la pilule de 32, Zones ≥ 48 de haut, menu et confirmation 48 ; exceptions consignées (options de Catégorie 30, nuancier, Annuler / Enregistrer de la modification 30)", async () => {
+  it("PRE4-4.6/AC4 — cibles des feuilles de référentiel : ✕ 48, ↑ 48, `Créer…` 44 sans agrandir la pilule de 32, Zones ≥ 48 de haut, menu et confirmation 48 ; exceptions consignées (options de Catégorie 30, nuancier, Annuler / Enregistrer de la modification 30)", async () => {
     await renderCategories("cardio");
     const atLeast44 = (testID: string) => {
       const { height, width } = effectiveTarget(screen.getByTestId(testID));
@@ -324,7 +324,6 @@ describe("Référentiels — PRE-4 story 4.6", () => {
       if (width !== undefined) expect({ testID, width: width >= 44 }).toEqual({ testID, width: true });
     };
     atLeast44("category-picker-close");
-    atLeast44("category-picker-confirm");
     atLeast44("category-picker-create-action");
     // La pilule garde son dessin PRE-3 (32) ; seule la cible grandit, sous la pilule.
     expect(StyleSheet.flatten(screen.getByTestId("category-picker-create-action").props.style).height).toBe(32);

@@ -232,7 +232,7 @@ describe("PRE-7 A1.3 — services MFN (NodeSqliteDatabase REAL)", () => {
     return { ...draft, exercises: duplicateActivity(draft.exercises, exercise.id, copyId) };
   }
 
-  it("occurrence locale dupliquée avant le premier enregistrement : un seul Mouvement, références égales, numéro de copie ; source retirée → Mouvement du brouillon créé pour la copie", async () => {
+  it("occurrence locale dupliquée avant le premier enregistrement : un seul Mouvement, références égales, sans numéro de copie (D-124 révisée le 09/12/2026) ; source retirée → Mouvement du brouillon créé pour la copie", async () => {
     const local: SessionDraftExercise = {
       ...createExerciseDraft("occ-local"),
       name: "Gainage",
@@ -241,9 +241,10 @@ describe("PRE-7 A1.3 — services MFN (NodeSqliteDatabase REAL)", () => {
       executionParameters: phased(phases(20, 10)),
     };
     const session = await save(localWithCopy(local, "occ-copy", "Gainage"));
+    // Hermann, 09/12/2026 (D-124 révisée) : la copie d'un Exercice garde le titre de sa source, sans numéro de copie. [Numéro 1 — remplacé.]
     expect(occurrencesOf(session).map((item) => [item.id, item.sourceMovementId, item.copyNumber, item.name])).toEqual([
       ["occ-local", "occ-local", null, "Gainage"],
-      ["occ-copy", "occ-local", 1, "Gainage"],
+      ["occ-copy", "occ-local", null, "Gainage"],
     ]);
     expect(await database.getAllAsync("SELECT id, name FROM movements")).toEqual([{ id: "occ-local", name: "Gainage" }]);
 
@@ -255,11 +256,11 @@ describe("PRE-7 A1.3 — services MFN (NodeSqliteDatabase REAL)", () => {
     expect(await database.getFirstAsync("SELECT COUNT(*) AS count FROM movements WHERE id = 'occ-b2'")).toEqual({ count: 0 });
 
     // Source retirée du brouillon avant l'enregistrement : le Mouvement du brouillon, encore référencé par
-    // la copie, est créé ; son nom n'est jamais suffixé (le suffixe est le numéro de copie).
+    // la copie, est créé ; son nom n'est jamais suffixé.
     const lone: SessionDraftExercise = { ...local, id: "occ-c", name: "Gainage lent" };
     const loneDraft = localWithCopy(lone, "occ-c2", "Seule");
     const saved = await save({ ...loneDraft, exercises: loneDraft.exercises.filter((item) => item.id !== "occ-c") });
-    expect(occurrencesOf(saved).map((item) => [item.sourceMovementId, item.copyNumber])).toEqual([["occ-c", 1]]);
+    expect(occurrencesOf(saved).map((item) => [item.sourceMovementId, item.copyNumber])).toEqual([["occ-c", null]]);
     expect(await database.getFirstAsync("SELECT id, name FROM movements WHERE id = 'occ-c'")).toEqual({ id: "occ-c", name: "Gainage lent" });
   });
 
@@ -328,7 +329,7 @@ describe("PRE-7 A1.3 — services MFN (NodeSqliteDatabase REAL)", () => {
     expect(await database.getFirstAsync("SELECT id, name FROM movements WHERE id = 'occ-lone'")).toEqual({ id: "occ-lone", name: "Planche latérale" });
     const final = await sessionService().getSession(session.id);
     const copy = occurrencesOf(final!).find((item) => item.id === "occ-lone-copy");
-    expect([copy?.sourceMovementId, copy?.copyNumber, copy?.name]).toEqual(["occ-lone", 1, "Planche latérale"]);
+    expect([copy?.sourceMovementId, copy?.copyNumber, copy?.name]).toEqual(["occ-lone", null, "Planche latérale"]);
   });
 
   it("duplication d'une Séance archivée → NOT_FOUND, rien créé", async () => {

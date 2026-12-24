@@ -152,12 +152,25 @@ describe("PRE4-1.1/AC4 — garde de cantonnement de l'ancien mode et de readV1",
     );
   });
 
+  /**
+   * Variables locales nommées `target` sans rapport avec une Cible, retirées du code lu par leur texte exact : toute autre
+   * comparaison dans ces fichiers reste signalée. Paliers d'une routine : position de défilement, saisie du passage ouverte.
+   */
+  const HOMONYMS: Readonly<Record<string, readonly string[]>> = {
+    "src/features/programs/RoutineLevelsSheet.tsx": [
+      "if (target !== null) levelsScroll.current?.scrollTo({ x: target, animated: true });",
+      "const target = passWheel;\n    setPassWheel(null);\n    if (target === null) return;",
+    ],
+  };
+  const withoutHomonyms = (file: { readonly path: string; readonly code: string }) =>
+    (HOMONYMS[file.path] ?? []).reduce((code, text) => code.replace(text, ""), file.code);
+
   it("PRE4-1.1/AC1 — aucun module de production ne teste une Cible par null ni ne lui substitue une sentinelle", () => {
     const offenders = FILES.filter(
       (file) =>
         !isTest(file.path) &&
         !file.path.includes("/testing/") &&
-        TARGET_SENTINEL.test(file.code),
+        TARGET_SENTINEL.test(withoutHomonyms(file)),
     ).map((file) => file.path);
     expect(offenders).toEqual([]);
   });

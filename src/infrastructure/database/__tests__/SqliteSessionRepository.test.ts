@@ -2568,7 +2568,8 @@ describe("SqliteSessionRepository — PRE-3 (NodeSqliteDatabase REAL)", () => {
     expect(copy?.media?.map((item) => item.assetId)).toEqual(source?.media?.map((item) => item.assetId));
     expect(copy?.media?.map((item) => item.id)).toEqual(source?.media?.map((item) => item.id));
     expect(copy?.sourceMovementId).toBe(source?.sourceMovementId);
-    expect([source?.copyNumber, copy?.copyNumber]).toEqual([null, 1]);
+    // Hermann, 09/12/2026 (D-124 révisée) : la copie d'un Exercice garde le titre de sa source, sans numéro de copie. [Numéro 1 — remplacé.]
+    expect([source?.copyNumber, copy?.copyNumber]).toEqual([null, null]);
     expect(copy?.name).toBe(source?.name);
     expect(await database.getFirstAsync("SELECT COUNT(*) AS n FROM movements")).toEqual({ n: 1 });
     expect(await database.getFirstAsync("SELECT COUNT(*) AS n FROM movement_media")).toEqual({ n: 2 });
@@ -2586,7 +2587,24 @@ describe("SqliteSessionRepository — PRE-3 (NodeSqliteDatabase REAL)", () => {
     expect(finalSource?.executionParameters).toEqual(parameters());
     expect(finalCopy?.executionParameters).toEqual(parameters({ cadenceBeepIntervalSeconds: 7 }));
     expect(finalSource?.media?.map((item) => item.assetId)).toEqual(["v1", "p1"]);
-    expect(finalCopy?.copyNumber).toBe(1);
+    expect(finalCopy?.copyNumber).toBeNull();
+  });
+
+  it("copie faite avant le 09/12/2026 : son numéro de copie est conservé à la lecture et à la mise à jour (D-124 révisée : « les copies existantes gardent le leur »)", async () => {
+    const repository = new ViewedSessionRepository(database, ids("ses"));
+    const created = await repository.create(sessionInput([occurrence()]));
+    const sourceId = created.cycle.tour.exercises[0]!.id;
+    const existing = await repository.update(
+      created.id,
+      updateFromDraft(created, (draft) => ({
+        ...draft,
+        exercises: duplicateActivity(draft.exercises, sourceId, "copy-1").map((exercise) => (exercise.id === "copy-1" ? { ...exercise, copyNumber: 1 } : exercise)),
+      })),
+    );
+    if (existing.status !== "UPDATED") throw new Error("expected an updated session");
+    expect(existing.session.cycle.tour.exercises.map((exercise) => exercise.copyNumber)).toEqual([null, 1]);
+    const renamed = await repository.update(created.id, updateFromDraft(existing.session, (draft) => ({ ...draft, name: "Renommée" })));
+    expect(renamed.status === "UPDATED" && renamed.session.cycle.tour.exercises.map((exercise) => exercise.copyNumber)).toEqual([null, 1]);
   });
 
   it("P3-23/file-preservation — retirer un lien ou une occurrence ne supprime jamais l'asset référencé ailleurs", async () => {

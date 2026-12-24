@@ -139,9 +139,10 @@ describe("PRE-8 E.7 — raccordements sur SQLite réelle", () => {
     const repository = new SqliteSessionRepository(database);
     const created = await repository.createStructured(input("Gainage", 2));
     await renderCatalogue();
+    // D-600 à D-602 (25/11/2026) : la Séance s'ouvre en modale.
     // Recette iPhone n° 3 du 03/11/2026 : le visuel ouvre la Séance (le reste de la carte déploie).
     fireEvent.press(screen.getByTestId(`session-card-${cardFor("Gainage").id}-visual-open`));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/composition", params: { sessionId: created.id } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/composition", params: { sessionId: created.id, presentation: "modal" } });
     // UI-FAB-01 (D-558) : bouton flottant « Créer une séance ».
     fireEvent.press(screen.getByTestId("floating-create"));
     // Référence Formats du 02/11/2026 (§7) : Créer ouvre la Composition.

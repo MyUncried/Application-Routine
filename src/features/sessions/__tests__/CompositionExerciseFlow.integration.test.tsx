@@ -227,8 +227,7 @@ async function fillNewExercise(name: string) {
   fireEvent.changeText(screen.getByLabelText(exercise.name), name);
   fireEvent.press(screen.getByTestId("activity-editor-category-button"));
   fireEvent.press(await screen.findByTestId("category-picker-tag-renforcement"));
-  // Décision propriétaire D-8 (12/10) : le toucher marque la Catégorie, ✓ confirme et ferme.
-  fireEvent.press(screen.getByTestId("category-picker-confirm"));
+  // Hermann, 24/12/2026 : le toucher d'une Catégorie l'affecte et ferme. [D-8 (12/10) : marquée, puis ✓ — remplacé.]
   // Fermeture progressive (220 ms) : marge d’attente adaptée aux suites lourdes.
   await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 3000 });
   fireEvent.press(screen.getByTestId("exercise-body-zones-open"));

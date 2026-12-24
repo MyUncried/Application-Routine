@@ -143,9 +143,11 @@ export function ExerciseSheet({
 
   return (
     <ScreenShell>
-      <MovementSheetHeader floating bare={!isPhotoPassed}>
+      <MovementSheetHeader bare={!isPhotoPassed}>
       <EditorHeader
-        titleHidden={!isPhotoPassed}
+        // Hermann, 24/12/2026 : l'ancien titre ne réapparaît plus quand le contenu monte.
+        titleHidden
+        raisedActions={!isPhotoPassed}
         // Titre de consultation de la fiche d'un Exercice existant (`CompositionExerciseEditor`, Figma
         // `10419:22924` « Mouvement — Repris (lecture seule) ») ; le nom de l'Exercice suit, en tête de fiche.
         // Complément du 5 novembre 2026 (§10, Figma `11580:21528`) : titre « Fiche de l'exercice ».

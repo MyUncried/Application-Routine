@@ -24,9 +24,7 @@ const PHOTO_PILL_SURFACE = "rgba(20, 23, 31, 0.62)";
 export const MOVEMENT_PANEL_OVERLAP = 20;
 /** Pastilles posées sur la photo : 12 au-dessus du panneau. */
 export const PHOTO_PILL_BOTTOM = MOVEMENT_PANEL_OVERLAP + spacing[12];
-/** Cadre média d'une création sans média (Figma 370 × 172). */
-export const EMPTY_MEDIA_HEIGHT = 172;
-/** Place de la photo en modification, tant qu'aucun média n'est ajouté. */
+/** Place de la photo en création et en modification, tant qu'aucun média n'est ajouté. */
 export const EMPTY_EDIT_PHOTO_HEIGHT = 212;
 /** Place de la photo en consultation d'un mouvement sans média. */
 export const EMPTY_CONSULT_PHOTO_HEIGHT = 132;
@@ -247,7 +245,7 @@ export function ClassificationRow({
   );
 }
 
-/** Tuile « Ajouter un média » : cadre pointillé en création. */
+/** Tuile « Ajouter un média ». */
 export function AddMediaContent() {
   return (
     <View style={styles.addMedia}>
@@ -263,12 +261,12 @@ const SAFETY_ICON_SIZE = 18;
 
 /** Styles posés sur les composants partagés (pastille Niveau, compteur, tuile d'ajout). */
 /**
- * En-tête des fiches de mouvement (Hermann, 23/12/2026) : posé sur la photo (`floating`), sans fond tant qu'elle est visible
+ * En-tête des fiches de mouvement (Hermann, 23/12/2026) : posé sur la photo, sans fond tant qu'elle est visible
  * (`bare`), puis barre pleine avec son filet. Contenu : l'en-tête existant, inchangé.
  */
-export function MovementSheetHeader({ floating, bare, children }: { floating: boolean; bare: boolean; children: ReactNode }) {
+export function MovementSheetHeader({ bare, children }: { bare: boolean; children: ReactNode }) {
   return (
-    <View style={[floating ? styles.floatingHeader : null, bare ? null : styles.solidHeader]} testID="movement-header">
+    <View style={[styles.floatingHeader, bare ? null : styles.solidHeader]} testID="movement-header">
       {children}
     </View>
   );
@@ -303,8 +301,6 @@ export const movementSheetStyles = StyleSheet.create({
     paddingHorizontal: spacing[12],
     paddingVertical: spacing[6],
   },
-  frameCounter: { right: spacing[12], bottom: spacing[12] },
-  addMediaFrame: { borderRadius: fixedRadii[16], borderWidth: 1, borderStyle: "dashed", borderColor: colors.disabled, backgroundColor: colors.surfaceSubtle },
   addMediaPlain: { backgroundColor: colors.surfaceSubtle },
   levelRowValue: { flexDirection: "row", alignItems: "center", gap: spacing[6] },
   levelRowText: { ...type.body, color: colors.textPrimary },

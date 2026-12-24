@@ -163,10 +163,11 @@ describe("PRE-7 A1.2 — persistance MFN des définitions et des copies (NodeSql
 
     // Duplication (D-124, par étalement) et réécriture des occurrences à la mise à jour.
     const duplicated = await update(session, (draft) => ({ ...draft, exercises: duplicateActivity(draft.exercises, "occ-1", "occ-2") }));
-    // PRE-7 (R-3, Q3) : la copie porte son numéro de copie, le nom reste celui du Mouvement.
+    // Hermann, 09/12/2026 (D-124 révisée) : la copie d'un Exercice garde le titre de sa source, sans numéro de copie.
+    // [PRE-7 (R-3, Q3) : la copie portait son numéro de copie — remplacé.]
     expect(occurrencesOf(duplicated).map((item) => [item.id, item.sourceMovementId, item.copyNumber, item.name])).toEqual([
       ["occ-1", definition.movementId, null, "Squat"],
-      ["occ-2", definition.movementId, 1, "Squat"],
+      ["occ-2", definition.movementId, null, "Squat"],
     ]);
     // Immuable : une entrée qui tenterait de la changer sur une occurrence existante est sans effet.
     const tampered = toUpdateSessionInput(toSessionDraft(duplicated));

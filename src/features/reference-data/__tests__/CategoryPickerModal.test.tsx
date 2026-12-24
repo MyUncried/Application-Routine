@@ -1,4 +1,3 @@
-import { BottomSheet } from "@expo/ui/swift-ui";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -13,6 +12,7 @@ import { ReferentialServiceContext } from "@/features/reference-data/Referential
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { SESSION_COLORS } from "@/domain/sessions/Session";
 import { strings } from "@/shared/i18n";
+import { colors } from "@/shared/ui/tokens";
 import { AccessibilityInfo, Modal, ScrollView, StyleSheet, Dimensions } from "react-native";
 
 function aCategory(overrides: Partial<Category> = {}): Category {
@@ -58,26 +58,22 @@ function renderModal(
 }
 
 describe("CategoryPickerModal — selection (AC873C19CD5A9)", () => {
-  // Décision propriétaire D-8 (12/10) : remplace « sélection et fermeture au toucher »
-  // (AC873C19CD5A9, D-222) pour la Catégorie — le toucher marque, ✓ confirme.
-  it("D-8 — a tap MARKS the Category without closing; ✓ confirms the assignment then closes", async () => {
+  // Hermann, 24/12/2026 : « catégorie : retirer la coche en haut à droite, appuyer sur une catégorie doit fermer la modale ».
+  // [D-8 (12/10) : le toucher marque, ✓ confirme — remplacé.]
+  it("24/12/2026 — le toucher affecte la Catégorie et ferme ; aucune coche dans l'en-tête", async () => {
     const onSelect = jest.fn();
     const onClose = jest.fn();
     const service = fakeReferentialService();
     renderModal(service, { onSelect, onClose });
 
     await screen.findByTestId("category-picker-tag-cardio");
-    expect(screen.getByTestId("category-picker-confirm").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByTestId("category-picker-confirm")).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByTestId("category-picker-tag-cardio"));
     });
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTestId("category-picker-tag-cardio").props.accessibilityState).toMatchObject({ selected: true });
-
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("cardio"), { timeout: 3000 });
+    expect(onSelect).toHaveBeenCalledWith("cardio");
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("category-picker-tag-cardio").props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it("announces each Category's name and selected state, color always accompanied by the name", async () => {
@@ -91,7 +87,7 @@ describe("CategoryPickerModal — selection (AC873C19CD5A9)", () => {
 });
 
 describe("CategoryPickerModal — create (D2 reactivation)", () => {
-  it("D-8 — ↑ creates the Category and MARKS it as chosen without closing; ✓ then assigns it", async () => {
+  it("↑ crée la Catégorie sans fermer ni l'affecter ; elle rejoint la liste, où un toucher la choisit (24/12/2026) [D-8 : marquée, puis ✓ — remplacé]", async () => {
     const onSelect = jest.fn();
     const onClose = jest.fn();
     const service = fakeReferentialService({
@@ -100,9 +96,12 @@ describe("CategoryPickerModal — create (D2 reactivation)", () => {
         value: aCategory({ id: "new-cat", name: "Danse", isPredefined: false, displayOrder: null }),
       })),
     });
+    const listed = [aCategory()];
+    service.listCategories = jest.fn(async () => [...listed]) as never;
     renderModal(service, { onSelect, onClose });
 
     await screen.findByTestId("category-picker-create-action");
+    listed.push(aCategory({ id: "new-cat", name: "Danse", canonicalKey: "danse", isPredefined: false, displayOrder: null }));
     fireEvent.press(screen.getByTestId("category-picker-create-action"));
     fireEvent.changeText(screen.getByTestId("category-picker-new-name-input"), "Danse");
     await act(async () => {
@@ -112,11 +111,11 @@ describe("CategoryPickerModal — create (D2 reactivation)", () => {
     expect(service.createCategory).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Danse" }),
     );
-    // D-8 : créée dans le référentiel et marquée ; ni affectée ni fermée avant ✓.
+    // Créée dans le référentiel ; ni affectée ni fermée avant le toucher.
     expect(onSelect).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("new-cat"), { timeout: 3000 });
+    fireEvent.press(await screen.findByTestId("category-picker-tag-new-cat"));
+    expect(onSelect).toHaveBeenCalledWith("new-cat");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -319,7 +318,7 @@ describe("CategoryPickerModal — PRE-3", () => {
     expect(screen.getByTestId("category-picker-new-add").props.accessibilityState).toMatchObject({ disabled: false });
   });
 
-  it("P3-20/all-surfaces — feuille ancrée en bas, voile #1F2129 à 34 %, en-tête ✕ / titre / ✓ (D-8), pastilles 30 rayon 16, action Créer 32", async () => {
+  it("P3-20/all-surfaces — feuille ancrée en bas, voile #1F2129 à 34 %, en-tête ✕ / titre (coche retirée le 24/12/2026), pastilles 30 rayon 16, action Créer 32", async () => {
     renderModal(fakeReferentialService(), { selectedId: "cardio" });
     const tag = await screen.findByTestId("category-picker-tag-cardio");
     // [« feuille ancrée en bas, voile #1F2129 à 34 % » — remplacé le 06/11/2026 (x-dedans, Hermann : « Ouvrir toutes les modales
@@ -327,7 +326,11 @@ describe("CategoryPickerModal — PRE-3", () => {
     // native iOS (voile et montée du système), racine blanche sur toute sa hauteur.
     // [`Modal` `formSheet` à grande hauteur — remplacé le 23/12/2026 (Hermann : « ne doivent remonter que de la hauteur
     // nécessaire à l'affichage du contenu ») :] feuille native SwiftUI ajustée à son contenu, bornée, défilante au-delà.
-    expect(screen.UNSAFE_getByType(BottomSheet).props).toMatchObject({ isPresented: true, fitToContents: true });
+    // [Feuille native SwiftUI — remplacée le 24/12/2026 (Hermann : « la modale de la fiche de mouvement ne doit pas se fermer ») :]
+    // couche transparente posée sur la fiche, voile en fondu, feuille arrondie en bas.
+    expect(screen.UNSAFE_getByType(Modal).props).toMatchObject({ visible: true, transparent: true, animationType: "none" });
+    expect(StyleSheet.flatten(screen.getByTestId("category-picker-backdrop-veil").props.style).backgroundColor).toBe(colors.overlayScrim);
+    expect(StyleSheet.flatten(screen.getByTestId("category-picker-backdrop-panel").props.style)).toMatchObject({ borderTopLeftRadius: 24, borderTopRightRadius: 24 });
     const backdrop = StyleSheet.flatten(screen.getByTestId("category-picker-backdrop").props.style);
     expect(backdrop).toMatchObject({ maxHeight: fittedPickerMaxHeight(Dimensions.get("window").height, 0), backgroundColor: "#FFFFFF" });
     expect(backdrop.flex).toBeUndefined();
@@ -335,13 +338,8 @@ describe("CategoryPickerModal — PRE-3", () => {
     expect(backdrop.minHeight).toBeUndefined();
     expect(screen.getByTestId("category-picker-header")).toBeTruthy();
     expect(screen.getByTestId("category-picker-close")).toBeTruthy();
-    // D-8 (12/10) : la coche de validation de la maquette devient la règle — ✓ confirme le choix.
-    expect(StyleSheet.flatten(screen.getByTestId("category-picker-confirm").props.style)).toMatchObject({
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      backgroundColor: "#0508E5",
-    });
+    // [Coche ✓ (D-8, 12/10) — retirée le 24/12/2026.]
+    expect(screen.queryByTestId("category-picker-confirm")).toBeNull();
     expect(screen.getByText("Catégorie de l’exercice")).toBeTruthy();
     const pill = StyleSheet.flatten(tag.props.style);
     expect(pill).toMatchObject({ height: 30, borderRadius: 16, backgroundColor: "#E5F0FF", borderColor: "#8283F2" });
@@ -368,7 +366,7 @@ describe("CategoryPickerModal — PRE-3", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("INTERACTION/category — sélection marquée au toucher puis confirmée par ✓ (D-8) ; ✕ ferme sans sélectionner", async () => {
+  it("INTERACTION/category — ✕ ferme sans sélectionner ; le toucher sélectionne et ferme (24/12/2026)", async () => {
     const onSelect = jest.fn();
     const onClose = jest.fn();
     renderModal(fakeReferentialService(), { selectedId: null, onSelect, onClose });
@@ -379,19 +377,16 @@ describe("CategoryPickerModal — PRE-3", () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId("category-picker-tag-cardio"));
     });
-    expect(onSelect).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("cardio"), { timeout: 3000 });
+    expect(onSelect).toHaveBeenCalledWith("cardio");
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("ACCESSIBILITY/category — nom et état sélectionné, ✕ et ✓ nommés (D-8), titre en-tête, Ajouter annoncé désactivé sans erreur", async () => {
+  it("ACCESSIBILITY/category — nom et état sélectionné, ✕ nommé, titre en-tête, Ajouter annoncé désactivé sans erreur", async () => {
     renderModal(fakeReferentialService(), { selectedId: "cardio" });
     const tag = await screen.findByTestId("category-picker-tag-cardio");
     expect(tag.props.accessibilityLabel).toContain("Cardio");
     expect(tag.props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId("category-picker-close").props.accessibilityLabel.length).toBeGreaterThan(0);
-    expect(screen.getByTestId("category-picker-confirm").props.accessibilityLabel).toBe("Confirmer la catégorie");
     expect(screen.getByRole("header").props.children).toBe("Catégorie de l’exercice");
     fireEvent.press(screen.getByTestId("category-picker-create-action"));
     expect(screen.getByTestId("category-picker-new-add").props.accessibilityState).toMatchObject({ disabled: true });
@@ -490,15 +485,14 @@ describe("CategoryPickerModal — recette 1 (T-34/T-59 : Envoyer ↑ et bandeau 
   });
 });
 
-describe("CategoryPickerModal — D-8 et « Réduire les animations »", () => {
-  it("✓ affecte puis ferme immédiatement, sans animation, quand « Réduire les animations » est actif", async () => {
+describe("CategoryPickerModal — « Réduire les animations »", () => {
+  it("le toucher affecte puis ferme immédiatement quand « Réduire les animations » est actif", async () => {
     const { AccessibilityInfo } = jest.requireActual<typeof import("react-native")>("react-native");
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValueOnce(true);
     const onSelect = jest.fn();
     const onClose = jest.fn();
     renderModal(fakeReferentialService(), { onSelect, onClose });
     fireEvent.press(await screen.findByTestId("category-picker-tag-cardio"));
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
     expect(onSelect).toHaveBeenCalledWith("cardio");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -574,7 +568,8 @@ describe("CategoryPickerModal — recette 3 (N-01 : appui long avec clavier, Mod
       fireEvent(target, "longPress");
     });
     expect(screen.getByTestId("category-picker-long-press-card")).toBeTruthy();
-    expect(screen.UNSAFE_queryAllByType(Modal)).toHaveLength(0);
+    // Seul `Modal` : celui de la feuille.
+    expect(screen.UNSAFE_queryAllByType(Modal)).toHaveLength(1);
     // Feuille courte : place garantie pour le menu et sa confirmation (23/12/2026).
     expect(StyleSheet.flatten(screen.getByTestId("category-picker-backdrop").props.style).minHeight).toBe(340);
     // Le champ reste monté et inchangé derrière le menu (masqué à VoiceOver, accessibilityViewIsModal).
@@ -703,7 +698,7 @@ describe("CategoryPickerModal — PRE-4 story 4.3", () => {
     expect(screen.getByTestId("category-picker-sheet")).toBeTruthy();
   });
 
-  it("PRE4-4.3/AC7 — trente Catégories : feuille bornée (90 %), liste défilante, en-tête ✕ / ✓ hors de la liste (visible clavier ouvert) ; nom long lisible en entier", async () => {
+  it("PRE4-4.3/AC7 — trente Catégories : feuille bornée (90 %), liste défilante, en-tête ✕ hors de la liste (visible clavier ouvert) ; nom long lisible en entier", async () => {
     const longName = "Renforcement musculaire du tronc, gainage et respiration";
     const many = Array.from({ length: 30 }, (_, index) =>
       aCategory({ id: `c${index}`, name: index === 29 ? longName : `Catégorie ${index}`, displayOrder: index }),
@@ -714,11 +709,10 @@ describe("CategoryPickerModal — PRE-4 story 4.3", () => {
     // [23/12/2026 : hauteur du contenu, bornée par la feuille (« category-picker-backdrop ») ; la carte se resserre.]
     expect(StyleSheet.flatten(screen.getByTestId("category-picker-sheet").props.style)).toMatchObject({ flexShrink: 1 });
     expect(screen.UNSAFE_getByType(ScrollView).props.testID).toBe("category-picker-card");
-    // Clavier ouvert (formulaire de création) : ✕ et ✓ restent dans l'en-tête, hors de la zone défilante.
+    // Clavier ouvert (formulaire de création) : ✕ reste dans l'en-tête, hors de la zone défilante.
     fireEvent.press(screen.getByTestId("category-picker-create-action"));
     const list = screen.getByTestId("category-picker-card");
-    expect(within(list).queryByTestId("category-picker-confirm")).toBeNull();
-    expect(within(screen.getByTestId("category-picker-header")).getByTestId("category-picker-confirm")).toBeTruthy();
+    expect(within(list).queryByTestId("category-picker-close")).toBeNull();
     expect(within(screen.getByTestId("category-picker-header")).getByTestId("category-picker-close")).toBeTruthy();
     const tag = screen.getByTestId("category-picker-tag-c29");
     expect(tag.props.accessibilityLabel).toBe(longName);
@@ -743,8 +737,8 @@ describe("CategoryPickerModal — PRE-4 story 4.3", () => {
   });
 
   // Q53 (8), règle de Hermann (2026-10-18) : la Catégorie affectée supprimée depuis la feuille
-  // de l'Exercice quitte aussi sa sélection — ✓ applique une autre Catégorie choisie ensuite.
-  it("PRE4-4.3/AC11 — après suppression confirmée de la Catégorie affectée : feuille ouverte sans l'entrée ; Q53 (8) : elle quitte la sélection, ✓ applique la Catégorie choisie ensuite", async () => {
+  // de l'Exercice quitte aussi sa sélection — un toucher en applique une autre.
+  it("PRE4-4.3/AC11 — après suppression confirmée de la Catégorie affectée : feuille ouverte sans l'entrée ; Q53 (8) : elle quitte la sélection, le toucher applique la Catégorie choisie ensuite", async () => {
     const reduceMotion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
     let active = true;
     const service = fakeReferentialService({
@@ -770,11 +764,7 @@ describe("CategoryPickerModal — PRE-4 story 4.3", () => {
     expect(screen.queryByTestId("category-picker-tag-cardio")).toBeNull();
     expect(screen.getByTestId("category-picker-sheet")).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTestId("category-picker-confirm").props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(screen.getByTestId("category-picker-tag-yoga"));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("category-picker-confirm"));
-    });
     expect(onSelect).toHaveBeenCalledWith("yoga");
     reduceMotion.mockRestore();
   });
@@ -790,9 +780,11 @@ describe("CategoryPickerModal — PRE-4 story 4.3", () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
     renderModal(service, { selectedId: "cardio", onSelect, onClose });
     const tag = await screen.findByTestId("category-picker-tag-cardio");
-    // Simple sélection : jamais de suppression.
+    // Simple sélection : jamais de suppression (elle affecte et ferme, 24/12/2026).
     fireEvent.press(tag);
     expect(service.retireCategory).not.toHaveBeenCalled();
+    onSelect.mockClear();
+    onClose.mockClear();
     await act(async () => {
       fireEvent(tag, "longPress");
     });
@@ -870,7 +862,7 @@ describe("CategoryPickerModal — PRE-4 Q53 (8)", () => {
 
   // Règle de Hermann : dans l'Exercice d'où la suppression est faite, la Catégorie disparaît du
   // sélecteur et de la sélection, même si d'autres objets l'utilisent ; une autre se choisit.
-  it("PRE4-Q53/category-delete-current-used — supprimée depuis l'Exercice courant, utilisée ailleurs : quitte aussi la liste et la sélection, ✓ inactif, « Choisissez-en une autre » ; une autre Catégorie se choisit", async () => {
+  it("PRE4-Q53/category-delete-current-used — supprimée depuis l'Exercice courant, utilisée ailleurs : quitte aussi la liste et la sélection, « Choisissez-en une autre » ; une autre Catégorie se choisit", async () => {
     const onCategoryRetired = jest.fn();
     renderModal(retiringService(true), { selectedId: "cardio", onCategoryRetired });
     await deleteCategory("cardio");
@@ -879,12 +871,11 @@ describe("CategoryPickerModal — PRE-4 Q53 (8)", () => {
     expect(screen.getByTestId("category-picker-retired-notice").props.children).toBe(
       "Cette valeur a été retirée. Choisissez-en une autre.",
     );
-    expect(screen.getByTestId("category-picker-confirm").props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(screen.getByTestId("category-picker-tag-force"));
-    expect(screen.getByTestId("category-picker-confirm").props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.getByTestId("category-picker-tag-force").props.accessibilityState).toMatchObject({ selected: true });
   });
 
-  it("PRE4-Q53/category-delete-current-unused — supprimée depuis l'Exercice courant, utilisée nulle part : quitte la liste et la sélection, ✓ inactif, « Choisissez-en une autre »", async () => {
+  it("PRE4-Q53/category-delete-current-unused — supprimée depuis l'Exercice courant, utilisée nulle part : quitte la liste et la sélection, « Choisissez-en une autre »", async () => {
     const onCategoryRetired = jest.fn();
     renderModal(retiringService(false), { selectedId: "cardio", onCategoryRetired });
     await deleteCategory("cardio");
@@ -893,6 +884,6 @@ describe("CategoryPickerModal — PRE-4 Q53 (8)", () => {
     expect(screen.getByTestId("category-picker-retired-notice").props.children).toBe(
       "Cette valeur a été retirée. Choisissez-en une autre.",
     );
-    expect(screen.getByTestId("category-picker-confirm").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId("category-picker-sheet")).toBeTruthy();
   });
 });

@@ -1,11 +1,10 @@
-import { BottomSheet } from "@expo/ui/swift-ui";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from "react-native";
+import { AccessibilityInfo, Dimensions, Modal, ScrollView, StyleSheet } from "react-native";
 
 import {
   durationParameters,
@@ -293,8 +292,7 @@ function renderRoute(options: {
 async function chooseCategory() {
   fireEvent.press(screen.getByTestId("activity-editor-category-button"));
   fireEvent.press(await screen.findByTestId("category-picker-tag-cardio"));
-  // Décision propriétaire D-8 (12/10) : le toucher marque la Catégorie, ✓ confirme et ferme.
-  fireEvent.press(screen.getByTestId("category-picker-confirm"));
+  // Hermann, 24/12/2026 : le toucher d'une Catégorie l'affecte et ferme. [D-8 (12/10) : marquée, puis ✓ — remplacé.]
   // Fermeture progressive (220 ms). Recette 3 : dans cette suite, chaque image du rendu de
   // test est coûteuse ; la fermeture mesurée se termine ({ finished: true }) en ≈ 7 s réelles.
   await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 20000 });
@@ -1065,8 +1063,8 @@ describe("ExerciseScreen — PRE-4 story 4.3", () => {
     const focusTargets = () =>
       focus.mock.calls.filter(([, type]) => type === "focus").map(([node]) => (node as unknown as { props: { testID: string } }).props.testID);
     // Seule feuille de l'écran à attendre `onDismiss` : celle de la Catégorie (aucune autre ouverte).
-    // [`Modal` — feuille SwiftUI ajustée à son contenu depuis le 23/12/2026.]
-    const categoryModal = () => screen.UNSAFE_queryAllByType(BottomSheet);
+    // [Feuille SwiftUI (23/12/2026) — `Modal` transparent depuis le 24/12/2026.]
+    const categoryModal = () => screen.UNSAFE_queryAllByType(Modal).filter((node) => node.props.testID === "category-picker-backdrop-modal");
     try {
       for (const route of [
         {},
@@ -1074,19 +1072,20 @@ describe("ExerciseScreen — PRE-4 story 4.3", () => {
       ] as Parameters<typeof renderRoute>[0][]) {
         renderRoute(route);
         await screen.findByTestId("activity-editor-category-icon");
-        for (const close of ["category-picker-close", "category-picker-confirm"]) {
+        // [✕ puis ✓ — le toucher d'une Catégorie remplace ✓ depuis le 24/12/2026.]
+        for (const close of ["category-picker-close", "category-picker-tag-cardio"]) {
           fireEvent.press(screen.getByTestId("activity-editor-category-button"));
-          fireEvent.press(await screen.findByTestId("category-picker-tag-cardio"));
+          await screen.findByTestId("category-picker-tag-cardio");
           expect(categoryModal()).toHaveLength(1);
-          expect(categoryModal()[0]!.props.isPresented).toBe(true);
+          expect(categoryModal()[0]!.props.visible).toBe(true);
           focus.mockClear();
           await act(async () => {
             fireEvent.press(screen.getByTestId(close));
           });
           await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull());
-          // Fondu en cours : feuille invisible mais montée, aucun focus envoyé.
+          // Feuille descendue mais encore montée, aucun focus envoyé.
           expect(categoryModal()).toHaveLength(1);
-          expect(categoryModal()[0]!.props.isPresented).toBe(false);
+          expect(categoryModal()[0]!.props.visible).toBe(false);
           expect(focusTargets()).toEqual([]);
           await act(async () => {
             (categoryModal()[0]!.props.onDismiss as () => void)();
@@ -1125,8 +1124,9 @@ describe("ExerciseScreen — PRE-4 story 4.3", () => {
       phrase: phraseBefore,
     });
     fireEvent.press(screen.getByTestId("activity-editor-category-button"));
-    fireEvent.press(await screen.findByTestId("category-picker-tag-cardio"));
+    await screen.findByTestId("category-picker-tag-cardio");
     fireEvent.press(screen.getByTestId("category-picker-close"));
+    await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull());
     expect(snapshot()).toEqual(before);
     expect(screen.getByText("Cardio")).toBeTruthy();
     await chooseCategory();
@@ -1182,20 +1182,20 @@ describe("ExerciseScreen — PRE-4 story 4.3 (AC12)", () => {
     // Référentiel écrit seul ; l'Exercice n'est pas enregistré.
     expect(createCategory).toHaveBeenCalledTimes(1);
     expect(updateDraft).not.toHaveBeenCalled();
-    expect((await screen.findByTestId("category-picker-tag-danse")).props.accessibilityState).toEqual({ selected: true });
+    expect((await screen.findByTestId("category-picker-tag-danse")).props.accessibilityState).toEqual({ selected: false });
     // Échec injecté à la création suivante : message du code de départ, feuille ouverte,
-    // « Danse » toujours marquée, Brouillon de l'Éditeur intact, aucun Exercice enregistré.
+    // « Danse » toujours proposée, Brouillon de l'Éditeur intact, aucun Exercice enregistré.
     fireEvent.changeText(screen.getByTestId("category-picker-new-name-input"), "Boxe");
     await act(async () => {
       fireEvent.press(screen.getByTestId("category-picker-new-add"));
     });
     expect(screen.getByTestId("category-picker-write-error").props.children).toBe(strings.referenceData.writeError);
-    expect(screen.getByTestId("category-picker-tag-danse").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("category-picker-tag-danse").props.accessibilityState).toEqual({ selected: false });
     expect(draft()).toEqual(before);
     expect(updateDraft).not.toHaveBeenCalled();
-    // ✓ affecte « Danse » ; `Terminer` enregistre l'Exercice avec la Catégorie créée.
+    // Le toucher affecte « Danse » (24/12/2026) ; `Terminer` enregistre l'Exercice avec la Catégorie créée.
     await act(async () => {
-      fireEvent.press(screen.getByTestId("category-picker-confirm"));
+      fireEvent.press(screen.getByTestId("category-picker-tag-danse"));
     });
     await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull());
     expect(draft()).toEqual(before);
@@ -1487,8 +1487,9 @@ describe("ExerciseScreen — Feuille des paramètres MFN (PRE-7, story A2.1)", (
     expect(screen.getByTestId("execution-sheet-phases-table")).toBeTruthy();
   };
   // [Croix et option Sans indisponibles — remplacé le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans) : ni croix, ni option Sans ; poignée et libellé indisponibles.]
+  // [Aucune croix — remplacé, recette iPhone du 26/11/2026 au soir (Hermann : « Remettre les symboles de croix inactifs à chaque ligne ») : croix présente, indisponible.]
   const isStructureLocked = () =>
-    screen.queryByTestId("execution-sheet-phase-row-1-remove") === null &&
+    screen.getByTestId("execution-sheet-phase-row-1-remove").props.accessibilityState?.disabled === true &&
     screen.queryByTestId("execution-sheet-phases-control-WITHOUT") === null &&
     screen.getByTestId("execution-sheet-phase-row-1-handle").props.accessibilityState?.disabled === true &&
     screen.getByTestId("execution-sheet-phase-row-1-label").props.editable === false;

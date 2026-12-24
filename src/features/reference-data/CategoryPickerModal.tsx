@@ -33,7 +33,7 @@ export type CategoryPickerModalProps = {
   selectedId: string | null;
   /**
    * Décision propriétaire D-8 (12/10, remplace AC873C19CD5A9 et D-222 pour la
-   * Catégorie) : appelé UNIQUEMENT par ✓, avec la Catégorie marquée dans la feuille.
+   * Catégorie), remplacée le 24/12/2026 : appelé par le toucher d'une Catégorie, qui ferme aussi la feuille.
    */
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -72,8 +72,7 @@ export function CategoryPickerModal({
 }: CategoryPickerModalProps) {
   const referentialService = useReferentialService();
   const [categories, setCategories] = useState<readonly Category[] | null>(null);
-  // D-8 : le toucher (ou ↑ en création) MARQUE le choix, sans fermer ; ✓ confirme
-  // l’affectation, ✕ abandonne et conserve la Catégorie précédente de l’Exercice.
+  // Catégorie surlignée : l’affectée, puis celle touchée pendant la fermeture. ✕ conserve la Catégorie précédente de l’Exercice.
   const [chosenId, setChosenId] = useState<string | null>(selectedId);
   const [isCreating, setIsCreating] = useState(false);
   // Recette 3 (N-01/N-02) : une seule création en vol ; des appuis répétés sur ↑
@@ -154,19 +153,14 @@ export function CategoryPickerModal({
   const canAddCategory = validateCategoryName(newName).ok;
   const canSaveEdit = validateCategoryName(editName).ok;
 
+  /**
+   * Hermann, 24/12/2026 : « catégorie : retirer la coche en haut à droite, appuyer sur une catégorie doit fermer la modale (l'appui
+   * long permet toujours de modifier la pastille) » — le toucher affecte la Catégorie et ferme.
+   * [D-8 (12/10) : le toucher marquait, ✓ confirmait puis fermait — remplacé.]
+   */
   function handleSelect(category: Category) {
     setChosenId(category.id);
-  }
-
-  /**
-   * D-8 : ✓ confirme l’affectation puis ferme. [« ferme progressivement (immédiatement si « Réduire les animations ») » —
-   * remplacé le 06/11/2026 (x-dedans) : la feuille native descend à la vitesse du système.]
-   */
-  function handleConfirm() {
-    if (chosenId === null) {
-      return;
-    }
-    onSelect(chosenId);
+    onSelect(category.id);
     onClose();
   }
 
@@ -191,11 +185,7 @@ export function CategoryPickerModal({
       // le focus, donc le clavier reste affiché ; le nom est vidé comme avant.
       setNewName("");
       setDuplicateError(false);
-      if (result.status === "OK") {
-        // D-8 : la nouvelle Catégorie est créée dans le référentiel et MARQUÉE comme
-        // choisie ; seule ✓ l’affecte. ✕ ne la supprime pas du référentiel.
-        setChosenId(result.value.id);
-      }
+      // 24/12/2026 : la nouvelle Catégorie rejoint la liste, où un toucher la choisit. [D-8 : marquée, puis ✓ — remplacé.]
     } catch (error) {
       console.error("La Catégorie n'a pas pu être créée.", error);
       setWriteError(true);
@@ -282,7 +272,6 @@ export function CategoryPickerModal({
       return;
     }
     const wasSelected = selectedId === longPressTarget.id;
-    const wasChosen = chosenId === longPressTarget.id;
     const target = longPressTarget;
     try {
       await referentialService.retireCategory(target.id);
@@ -298,11 +287,6 @@ export function CategoryPickerModal({
         setChosenId((current) => (current === target.id ? null : current));
         onCategoryRetired?.(target.id);
       }
-      // Un choix non confirmé qui disparaît revient à l’affectation actuelle de l’Exercice
-      // (une affectation existante retirée reste conservable, CE-UI-09 §5).
-      if (wasChosen && !wasSelected) {
-        setChosenId(selectedId);
-      }
     } catch (error) {
       console.error("La Catégorie n'a pas pu être supprimée.", error);
       setLongPressTarget(null);
@@ -311,10 +295,11 @@ export function CategoryPickerModal({
   }
 
   return (
-    // Hermann, 23/12/2026 : feuille native ajustée à la hauteur du contenu (`FittedPickerSheet`), au-dessus du clavier (F-03).
+    // Hermann, 23 et 24/12/2026 : feuille à la hauteur du contenu, posée sur l’écran sans le déplacer (`FittedPickerSheet`), au-dessus du clavier (F-03).
     // [`Modal` à grande hauteur et `KeyboardAvoidingView` (x-dedans, 06/11/2026) — remplacés sur iOS.]
     <FittedPickerSheet
       visible={visible}
+      ready={categories !== null}
       onClose={onClose}
       onDismissed={onDismissed}
       testID="category-picker-backdrop"
@@ -346,18 +331,8 @@ export function CategoryPickerModal({
             <Text style={styles.sheetTitle} accessibilityRole="header">
               {strings.executionParameters.referenceSheets.categoryTitle}
             </Text>
-            <Pressable
-              onPress={handleConfirm}
-              disabled={chosenId === null}
-              accessibilityRole="button"
-              accessibilityLabel={strings.executionParameters.referenceSheets.categoryConfirmAction}
-              accessibilityState={{ disabled: chosenId === null }}
-              hitSlop={5}
-              style={[styles.sheetValidate, chosenId === null ? styles.sheetValidateDisabled : null]}
-              testID="category-picker-confirm"
-            >
-              <KodjoIcon name="wheel-action-validate" />
-            </Pressable>
+            {/* Titre centré : place de la croix. [Coche ✓ — retirée le 24/12/2026.] */}
+            <View style={styles.sheetHeaderSpacer} />
           </View>
         <ScrollView
           ref={scrollRef}
@@ -607,18 +582,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceSubtle,
   },
-  // D-8 : ✓ de confirmation (même rendu que la feuille Zones).
-  sheetValidate: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-  sheetValidateDisabled: {
-    backgroundColor: colors.disabled,
-  },
+  sheetHeaderSpacer: { width: 38 },
   card: {
     width: "100%",
     // R4 (§4.10 L133 ; CE-UI-09 L2808) : la liste des Catégories et la carte de création/modification défilent toujours,

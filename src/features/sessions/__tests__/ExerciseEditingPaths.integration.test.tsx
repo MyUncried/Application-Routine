@@ -334,7 +334,6 @@ async function fillNewExercise(name: string) {
   fireEvent.press(screen.getByTestId("activity-editor-category-button"));
   const [firstCategory] = await screen.findAllByTestId(/^category-picker-tag-(?!row$)/);
   fireEvent.press(firstCategory!);
-  fireEvent.press(screen.getByTestId("category-picker-confirm"));
   await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 3000 });
   fireEvent.press(screen.getByTestId("exercise-body-zones-open"));
   fireEvent.press(await screen.findByTestId("body-zone-selector-tag-dos"));

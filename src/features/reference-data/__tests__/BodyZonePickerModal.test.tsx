@@ -1,4 +1,3 @@
-import { BottomSheet } from "@expo/ui/swift-ui";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
 
@@ -239,7 +238,10 @@ describe("BodyZonePickerModal — PRE-3", () => {
     // native iOS (voile et montée du système), racine blanche sur toute sa hauteur.
     // [`Modal` `formSheet` à grande hauteur — remplacé le 23/12/2026 (Hermann : « ne doivent remonter que de la hauteur
     // nécessaire à l'affichage du contenu ») :] feuille native SwiftUI ajustée à son contenu, bornée, défilante au-delà.
-    expect(screen.UNSAFE_getByType(BottomSheet).props).toMatchObject({ isPresented: true, fitToContents: true });
+    // [Feuille native SwiftUI — remplacée le 24/12/2026 (Hermann : « la modale de la fiche de mouvement ne doit pas se fermer ») :]
+    // couche transparente posée sur la fiche, voile en fondu, feuille arrondie en bas.
+    expect(screen.UNSAFE_getByType(Modal).props).toMatchObject({ visible: true, transparent: true, animationType: "none" });
+    expect(StyleSheet.flatten(screen.getByTestId("body-zone-picker-backdrop-panel").props.style)).toMatchObject({ borderTopLeftRadius: 24, borderTopRightRadius: 24 });
     const backdrop = StyleSheet.flatten(screen.getByTestId("body-zone-picker-backdrop").props.style);
     expect(backdrop).toMatchObject({ maxHeight: fittedPickerMaxHeight(Dimensions.get("window").height, 0), backgroundColor: "#FFFFFF" });
     expect(backdrop.flex).toBeUndefined();
@@ -416,7 +418,8 @@ describe("BodyZonePickerModal — recette 3 (N-01 : appui long avec clavier, Mod
       fireEvent(target, "longPress");
     });
     expect(screen.getByTestId("body-zone-picker-long-press-card")).toBeTruthy();
-    expect(screen.UNSAFE_queryAllByType(Modal)).toHaveLength(0);
+    // Seul `Modal` : celui de la feuille.
+    expect(screen.UNSAFE_queryAllByType(Modal)).toHaveLength(1);
     // Feuille courte : place garantie pour le menu et sa confirmation (23/12/2026).
     expect(StyleSheet.flatten(screen.getByTestId("body-zone-picker-backdrop").props.style).minHeight).toBe(340);
     // Le champ reste monté et inchangé derrière le menu (masqué à VoiceOver, accessibilityViewIsModal).

@@ -263,7 +263,7 @@ MVT-12 : ouvrir les actions, toucher Ajouter un niveau, vérifier absence de nav
 
 ## CE-MVT-01 — Fiche, création et modification d'un mouvement
 
-> **[Hermann, 23/12/2026, nouvelle présentation.]** La structure (§§ 6, 7 et 9) et la remontée du contenu devant le média, clavier ouvert (§ 10), sont remplacées pour la fiche et la création d'un Mouvement par « Présentation de la fiche — 23/12/2026 » de `docs/DSF-MOUVEMENTS-CREATION-EDITION-2026-10-27.md` : plus de zone de contexte ; photo fixe, recouverte par le contenu qui défile [« photo et contenu défilent ensemble » — remplacé le même jour, corrections de recette ; feuilles Catégorie et Zones à la hauteur de leur contenu, même document] ; clavier ouvert, seul le défilement pose le bas des Phases (ou la ligne en saisie) au-dessus du clavier ; photo et Classification touchées clavier ouvert : fermeture du clavier seulement. Création : « Créer le mouvement » en bas, sans coche en haut ; modification : coche en haut ; consultation : aucune commande d'enregistrement. Matériel, Spécialité et Familles gestuelles : lignes grisées, sans action. Textes d'origine conservés ci-dessous. Données, validations, protections du brouillon et mécanismes (médias, catégories, zones, étapes, phases, niveaux) inchangés.
+> **[Hermann, 23/12/2026, nouvelle présentation.]** La structure (§§ 6, 7 et 9) et la remontée du contenu devant le média, clavier ouvert (§ 10), sont remplacées pour la fiche et la création d'un Mouvement par « Présentation de la fiche — 23/12/2026 » de `docs/DSF-MOUVEMENTS-CREATION-EDITION-2026-10-27.md` : plus de zone de contexte ; photo fixe, recouverte par le contenu qui défile [« photo et contenu défilent ensemble » — remplacé le même jour, corrections de recette ; feuilles Catégorie et Zones à la hauteur de leur contenu, même document] ; clavier ouvert, seul le défilement pose le bas des Phases (ou la ligne en saisie) au-dessus du clavier ; photo et Classification touchées clavier ouvert : fermeture du clavier seulement. Création : « Créer le mouvement » en bas, sans coche en haut [remplacé le 24/12/2026 : « Enregistrer », affiché seulement quand le nom, la catégorie et une zone sont renseignés ; aucun titre visible ; même photo que la fiche ; voir « Corrections de recette — 24/12/2026 » du même document] ; modification : coche en haut ; consultation : aucune commande d'enregistrement. Matériel, Spécialité et Familles gestuelles : lignes grisées, sans action. Textes d'origine conservés ci-dessous. Données, validations, protections du brouillon et mécanismes (médias, catégories, zones, étapes, phases, niveaux) inchangés.
 
 ### 1. Identification
 
@@ -5307,7 +5307,7 @@ Accès Catégorie ou Zones depuis éditeur persistant/local, avec brouillon cons
 
 #### 4. Contexte de sortie / destinations
 
-Catégorie marquée au toucher (ou créée par ↑ et marquée), confirmée par ✓ → éditeur ; ✕ conserve la Catégorie précédente, une Catégorie créée reste dans le référentiel (D-343) ; Zones sélection multiple puis validation de la modale → éditeur ; fermer sans validation restaure sélection antérieure. Création/suppression restent dans la famille de sélection.
+Catégorie marquée au toucher (ou créée par ↑ et marquée), confirmée par ✓ → éditeur ; ✕ conserve la Catégorie précédente, une Catégorie créée reste dans le référentiel (D-343) [Catégorie : remplacé le 24/12/2026 (Hermann) — le toucher choisit et ferme, sans coche ; voir registre, « Fiche Mouvement et choix de la catégorie — 24/12/2026 ».] ; Zones sélection multiple puis validation de la modale → éditeur ; fermer sans validation restaure sélection antérieure. Création/suppression restent dans la famille de sélection.
 
 #### 5. Données affichées et source de vérité
 
@@ -5345,7 +5345,7 @@ Liste vide/initiale/enrichie ; aucune/une Catégorie ; zéro/N Zones ; création
 
 #### 12. Contrôles et interactions
 
-Catégorie tap marque sans fermer, ✓ confirme et ferme (D-343) ; Zones tap toggle puis confirmer. Appui long ouvre le dialogue Modifier/Supprimer sans sélectionner (D-259). Créer/renommer conserve identité de référence ; changer couleur Catégorie se propage aux objets courants, pas aux instantanés.
+Catégorie tap marque sans fermer, ✓ confirme et ferme (D-343) [Catégorie : remplacé le 24/12/2026 (Hermann) — le toucher choisit et ferme, sans coche ; voir registre, « Fiche Mouvement et choix de la catégorie — 24/12/2026 ».] ; Zones tap toggle puis confirmer. Appui long ouvre le dialogue Modifier/Supprimer sans sélectionner (D-259). Créer/renommer conserve identité de référence ; changer couleur Catégorie se propage aux objets courants, pas aux instantanés.
 
 #### 13. Gestes
 
@@ -5470,7 +5470,7 @@ Avancement vers l’écran suivant : cible entre depuis la droite, écran couran
 
 Les modales `Étiquettes`, `Catégorie` et `Zones corporelles` partagent le même contrat :
 
-- appui court : Étiquette marquée au toucher (nouveau toucher : démarquée) puis confirmée par ✓ (D-355) ; Catégorie d’Exercice marquée au toucher puis confirmée par ✓ (D-343) ; choix multiple Zones sélectionné/désélectionné puis confirmé ;
+- appui court : Étiquette marquée au toucher (nouveau toucher : démarquée) puis confirmée par ✓ (D-355) ; Catégorie d’Exercice marquée au toucher puis confirmée par ✓ (D-343) [Catégorie : remplacé le 24/12/2026 (Hermann) — le toucher choisit et ferme, sans coche ; voir registre, « Fiche Mouvement et choix de la catégorie — 24/12/2026 ».] ; choix multiple Zones sélectionné/désélectionné puis confirmé ;
 - appui long : aucun changement de sélection ni désaffectation ; ouverture d’un `Overlay / Decision Dialog` proposant `Modifier` (renommer ; couleur pour Catégorie et Étiquette) et `Supprimer` (D-259), dans la fenêtre de la feuille, sans masquer le clavier déjà affiché (D-354) ;
 - titre dynamique : `Supprimer « {nom} » ?` ;
 - message dynamique : si la valeur est utilisée, préciser qu’elle disparaît des nouveaux choix mais reste attachée aux objets existants, avec son nom et sa dernière couleur ; l’historique reste inchangé ;
