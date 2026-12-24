@@ -21,13 +21,12 @@ import { SqliteCategoryRepository } from "@/infrastructure/database/repositories
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
-import { colors } from "@/shared/ui/tokens";
 
 /**
  * PRE-9 CAT.1 (spécification « Zones de contexte des Catalogues » du 30/10/2026 ; CE-CAT-CTX-01 ;
  * Figma `10266:20575`, `10465:23141`, `10495:24099`, `1992:9910`, `4549:6742`) — zones de contexte
  * dans l'écran : géométrie de la bande, ligne « Tous (N) · Familles (N) · catégories » des Mouvements (nouvelle
- * présentation du 23/12/2026 ; compteurs « N familles · N mouvements » — remplacés sur cet écran), « Un exercice N | Plusieurs N » informatifs, « N résultats » en état filtré ou archivé,
+ * présentation du 23/12/2026 ; compteurs « N familles · N mouvements » — remplacés sur cet écran), étiquettes des Séances (24/12/2026),
  * recherche combinée, données réelles (Mouvements sur une base SQLite réelle).
  */
 
@@ -164,24 +163,6 @@ const sessionsShown = () =>
   screen.queryAllByTestId(/^catalogue-session-item-(?!.*-content$)/).map((node) => (node.props.testID as string).replace("catalogue-session-item-", ""));
 const movementsShown = () => screen.queryAllByTestId(/^movement-card-name-/).map((node) => node.props.children as string);
 const text = (testID: string) => screen.getByTestId(testID).props.children as string;
-const searchWidth = (testID: string) => StyleSheet.flatten(screen.getByTestId(`${testID}-field`).props.style).width;
-/** UI-FAB-01 (D-558) : sans Créer dans la zone, le champ Rechercher s'élargit jusqu'aux commandes. [216 — remplacé.] */
-const expectWidenedSearch = (testID: string) =>
-  expect(StyleSheet.flatten(screen.getByTestId(`${testID}-field`).props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
-/**
- * Recette iPhone du 30/10/2026 (Hermann, cat-commandes : « le champ de la zone de recherche est trop
- * raccourci, il faut qu'il conserve le même espace qu'entre deux boutons d'action ») : en état filtré
- * ou archivé, le champ s'étend jusqu'à la commande Filtre, à l'écart 12 des commandes, sans descendre
- * sous 107.
- */
-function expectSearchFillsToFilter(testID: string) {
-  // Recette CAT.1 du 31/10 (cat1r-champ) : la pilule Filtre garde sa largeur, le champ prend le reste.
-  expect(StyleSheet.flatten(screen.getByTestId(`${testID}-field`).props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 0 });
-  expect(StyleSheet.flatten(screen.getByTestId("catalogue-context-commands").props.style).flexShrink).toBe(0);
-  expect(searchWidth(testID)).toBeUndefined();
-  expect(StyleSheet.flatten(screen.getByTestId("catalogue-command-row").props.style).gap).toBe(12);
-  expect(StyleSheet.flatten(screen.getByTestId("catalogue-context-commands").props.style).gap).toBe(12);
-}
 
 beforeEach(async () => {
   mockPush.mockClear();
@@ -193,134 +174,93 @@ afterEach(() => {
   database.close();
 });
 
-describe("PRE-9 CAT.1 — géométrie de la zone de contexte (référence 402 × 874)", () => {
-  // D-503 (Hermann, 06/11/2026 ; KODJO-Catalogues-cartes-modales-2026-11-06 §4 ; Figma `10266:20575`, `1992:9910`) :
-  // hauteur inchangée ; ligne 1 à 21 sous le haut (y = 113) ; cibles de 44 à 22 du bas (y = 141..185), visuels 34 à y = 146.
-  // [Avant : ligne 1 à 26 (y = 118), cibles à 8 du bas (y = 155) — remplacé.]
-  it("bande de 115, ligne 1 à 21 sous son haut (y = 113) et retrait de 8 (x = 24) ; ligne 2 de 44 à 22 du bas (y = 141) ; titre masqué", async () => {
-    renderScreen();
-    await focus();
-    const band = StyleSheet.flatten(screen.getByTestId("screen-context-band").props.style);
-    expect(band).toMatchObject({ height: 115, paddingTop: 21, paddingBottom: 22, paddingHorizontal: 16 });
-    expect(StyleSheet.flatten(screen.getByTestId("catalogue-context-zone").props.style)).toMatchObject({
-      flex: 1,
-      justifyContent: "space-between",
-    });
-    expect(StyleSheet.flatten(screen.getByTestId("catalogue-context-line1").props.style)).toMatchObject({
-      height: 17,
-      paddingHorizontal: 8,
-    });
-    expect(StyleSheet.flatten(screen.getByTestId("catalogue-command-row").props.style)).toMatchObject({ height: 44, gap: 12 });
-    expect(screen.queryByText("Catalogue des séances")).toBeNull();
-    expect(within(screen.getByTestId("screen-header")).getByTestId("catalogue-content-type-row")).toBeTruthy();
+// Nouvelle présentation du catalogue des séances (Hermann, 24/12/2026) : recherche, Filtre et Tri à y = 106 ; étiquettes à y = 147.
+// [Bascule « Un exercice N · Plusieurs N », « N résultats » et rangée de commandes à y = 141 (CE-CAT-CTX-01) — remplacés sur cet écran,
+// conservés par la sélection de la Planification (`SessionCommandRow`).]
+describe("Catalogue des Séances — zone de contexte (24/12/2026)", () => {
+  const chipLabel = (chip: string) => text(`session-catalogue-chip-${chip}-label`);
+  const active = (chip: string) => screen.getByTestId(`session-catalogue-chip-${chip}`).props.accessibilityState.selected as boolean;
+  const chips = () => screen.queryAllByTestId(/^session-catalogue-chip-(?!.*-label$)/).map((node) => (node.props.testID as string).replace("session-catalogue-chip-", ""));
+  const formatted = (id: string, count: number, key: "TABATA" | "AMRAP"): CatalogueSessionRecord => ({
+    ...record(id, id, 0),
+    structure: {
+      elements: [{ kind: "CIRCUIT", circuit: { id: `c-${id}`, repeatCount: 1, nature: "TOURS", format: { key, settings: {} }, exercises: Array.from({ length: count }, exercise) } }],
+      stopPoints: [],
+    } as unknown as CatalogueSessionRecord["structure"],
   });
 
-  it("champ Rechercher élargi (UI-FAB-01) × 44, placeholder « Rechercher » 15 pt #7A7A80 ; Filtre, Tri 34 avec cibles 44 × 44", async () => {
+  it("géométrie : bande inchangée ; recherche, Filtre, Tri sur la ligne 1 ; étiquettes de 30 sur la ligne 2 ; ni bascule ni « N résultats »", async () => {
     renderScreen();
     await focus();
-    expectWidenedSearch("session-catalogue-search");
-    const field = screen.getByTestId("session-catalogue-search");
-    expect(field.props.placeholder).toBe("Rechercher");
-    expect(field.props.placeholderTextColor).toBe("#7A7A80");
-    expect(StyleSheet.flatten(field.props.style)).toMatchObject({ fontSize: 15, height: 44 });
-    expect(StyleSheet.flatten(screen.getByTestId("session-catalogue-search-field").props.style).height).toBe(44);
-    // D-503 : dessin du champ de 34, comme Filtre, Tri et Créer, centré dans la cible de 44 (5 de part et d'autre).
-    expect(StyleSheet.flatten(screen.getByTestId("session-catalogue-search-surface").props.style)).toMatchObject({
-      position: "absolute",
-      top: 5,
-      height: 34,
-      borderRadius: 12,
-    });
-    for (const testID of ["catalogue-filter-action", "catalogue-sort-action"]) {
-      const action = screen.getByTestId(testID);
-      const style = StyleSheet.flatten(action.props.style);
-      expect(style).toMatchObject({ width: 34, height: 34 });
-      expect(style.width + action.props.hitSlop.left + action.props.hitSlop.right).toBe(44);
-      expect(style.height + action.props.hitSlop.top + action.props.hitSlop.bottom).toBe(44);
-    }
-    // Écart 12 entre commandes = 2 × 5 de débord de cible + 2 : aucun recouvrement des cibles voisines.
-    expect(StyleSheet.flatten(screen.getByTestId("catalogue-context-commands").props.style).gap).toBe(12);
-  });
-});
-
-describe("PRE-9 CAT.1 — Catalogue des Séances", () => {
-  it("« Un exercice N · Plusieurs N » : nombres réels, informatifs, hors de la cible ; bascule et désélection inchangées", async () => {
-    renderScreen();
-    await focus();
-    expect(text("catalogue-session-view-SINGLE-count")).toBe("2");
-    expect(text("catalogue-session-view-MULTIPLE-count")).toBe("1");
-    // Les nombres ne sont pas des commandes : texte simple, hors du `Pressable` du libellé.
-    const count = screen.getByTestId("catalogue-session-view-SINGLE-count");
-    expect(count.props.onPress).toBeUndefined();
-    expect(count.props.accessibilityRole).toBeUndefined();
-    expect(within(screen.getByTestId("catalogue-session-view-SINGLE")).queryByTestId("catalogue-session-view-SINGLE-count")).toBeNull();
-    expect(StyleSheet.flatten(count.props.style)).toMatchObject({ fontSize: 14, color: "#333333" });
-    const label = () => screen.getByTestId("catalogue-session-view-SINGLE");
-    expect(StyleSheet.flatten(within(label()).getByText("Un exercice").props.style)).toMatchObject({ fontSize: 14, color: "#595E66" });
-    // D-503 : séparateur « · » #333333 à 8 pt de part et d'autre. [Avant : « | » #9499A8 à 10 — remplacé.]
-    const separator = screen.getByTestId("catalogue-session-view-separator");
-    expect(separator.props.children).toBe("·");
-    expect(StyleSheet.flatten(separator.props.style)).toMatchObject({ color: "#333333", marginHorizontal: 8 });
-
-    await press("catalogue-session-view-SINGLE");
-    expect(sessionsShown()).toEqual(["emom", "tabata"]);
-    expect(label().props.accessibilityState).toEqual({ selected: true });
-    expect(StyleSheet.flatten(within(label()).getByText("Un exercice").props.style)).toMatchObject({
-      color: colors.primary,
-      fontFamily: "Inter_600SemiBold",
-    });
-    // Le choix de vue ne change pas les nombres ; aucun « N résultats » sans filtre.
-    expect(text("catalogue-session-view-SINGLE-count")).toBe("2");
+    expect(StyleSheet.flatten(screen.getByTestId("screen-context-band").props.style)).toMatchObject({ height: 115, paddingHorizontal: 16 });
+    const line1 = screen.getByTestId("session-catalogue-context-line1");
+    expect(StyleSheet.flatten(line1.props.style)).toMatchObject({ top: 9, height: 44, gap: 10 });
+    for (const testID of ["session-catalogue-search", "catalogue-filter-action", "catalogue-sort-action"]) expect(within(line1).getByTestId(testID)).toBeTruthy();
+    expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher une séance…");
+    expect(StyleSheet.flatten(screen.getByTestId("session-catalogue-chip-all").props.style)).toMatchObject({ height: 30, borderRadius: 15 });
+    expect(screen.queryByTestId("catalogue-session-view-SINGLE")).toBeNull();
     expect(screen.queryByTestId("catalogue-results")).toBeNull();
-    await press("catalogue-session-view-MULTIPLE");
+  });
+
+  it("« Toutes (N) », « 1-2 mouv. », « 3+ mouv. » : une étiquette de nombre à la fois ; touchée de nouveau, ou « Toutes », elle se retire", async () => {
+    renderScreen();
+    await focus();
+    expect(["all", "FEW", "MANY"].map(chipLabel)).toEqual(["Toutes (3)", "1-2 mouv.", "3+ mouv."]);
+    expect(active("all")).toBe(true);
+    await press("session-catalogue-chip-FEW");
+    expect(sessionsShown()).toEqual(["emom", "tabata"]);
+    expect(chipLabel("all")).toBe("Toutes (3)");
+    await press("session-catalogue-chip-MANY");
+    expect(active("FEW")).toBe(false);
     expect(sessionsShown()).toEqual(["genou"]);
-    await press("catalogue-session-view-MULTIPLE");
+    await press("session-catalogue-chip-MANY");
+    expect(active("all")).toBe(true);
+    await press("session-catalogue-chip-FEW");
+    await press("session-catalogue-chip-all");
     expect(sessionsShown()).toEqual(["genou", "emom", "tabata"]);
   });
 
-  it("recherche combinée à la vue ; les nombres suivent la collection recherchée", async () => {
+  it("formats : seuls ceux des séances affichables, dans l'ordre des Formats ; un format et un nombre se combinent", async () => {
+    renderScreen([formatted("a", 3, "AMRAP"), formatted("t1", 1, "TABATA"), formatted("t3", 3, "TABATA"), record("libre", "Libre", 3)]);
+    await focus();
+    expect(chips()).toEqual(["all", "FEW", "MANY", "TABATA", "AMRAP"]);
+    await press("session-catalogue-chip-TABATA");
+    expect(sessionsShown()).toEqual(["t1", "t3"]);
+    await press("session-catalogue-chip-MANY");
+    expect(sessionsShown()).toEqual(["t3"]);
+    expect([active("TABATA"), active("MANY"), active("all")]).toEqual([true, true, false]);
+    await press("session-catalogue-chip-AMRAP");
+    expect(active("TABATA")).toBe(false);
+    expect(sessionsShown()).toEqual(["a"]);
+    await press("session-catalogue-chip-all");
+    expect(sessionsShown()).toHaveLength(4);
+  });
+
+  it("recherche et filtre cumulés aux étiquettes ; « Toutes » suit la recherche ; champ « Rechercher… » avec un filtre", async () => {
     renderScreen();
     await focus();
     await act(async () => {
       fireEvent.changeText(screen.getByTestId("session-catalogue-search"), "matin");
     });
-    expect(sessionsShown()).toEqual(["emom"]);
-    expect(text("catalogue-session-view-SINGLE-count")).toBe("1");
-    expect(text("catalogue-session-view-MULTIPLE-count")).toBe("0");
-    await press("catalogue-session-view-MULTIPLE");
+    expect(chipLabel("all")).toBe("Toutes (1)");
+    await press("session-catalogue-chip-MANY");
     expect(screen.getByTestId("catalogue-session-no-match")).toHaveTextContent("Aucune séance ne correspond à la recherche.");
-  });
-
-  it("archivées : champ étendu jusqu'à Filtre (≥ 107) et « N résultats » recalculé en direct après recherche et vue (2, 1, 0)", async () => {
-    renderScreen();
-    await focus();
     await press("catalogue-filter-action");
-    // Demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS […] Catalogue des séances : Filtres ») : route en feuille native.
     expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
     fireEvent.press(screen.getByTestId("session-filter-status-archived"));
     await press("session-filter-apply");
-    expect(sessionsShown()).toEqual(["mobilite", "etirements"]);
-    expectSearchFillsToFilter("session-catalogue-search");
-    expect(text("catalogue-results")).toBe("2 résultats");
-    expect(StyleSheet.flatten(screen.getByTestId("catalogue-results").props.style)).toMatchObject({ fontSize: 14, color: "#333333" });
-    await press("catalogue-session-view-SINGLE");
-    expect(text("catalogue-results")).toBe("1 résultat");
-    await act(async () => {
-      fireEvent.changeText(screen.getByTestId("session-catalogue-search"), "zzz");
-    });
-    expect(text("catalogue-results")).toBe("0 résultat");
-    // Réinitialiser les filtres : champ pleine largeur, plus de « N résultats » ; recherche et vue conservées.
+    expect(sessionsShown()).toEqual(["mobilite"]);
+    expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher…");
     await press("catalogue-filter-action-clear");
-    expect(screen.queryByTestId("catalogue-results")).toBeNull();
-    expectWidenedSearch("session-catalogue-search");
-    expect(screen.getByTestId("session-catalogue-search").props.value).toBe("zzz");
+    expect(active("MANY")).toBe(true);
+    expect(screen.getByTestId("session-catalogue-search").props.value).toBe("matin");
   });
 
-  it("Catalogue vide : nombres à 0", async () => {
+  it("Catalogue vide : « Toutes (0) », aucun format", async () => {
     renderScreen([]);
     await focus();
-    expect(text("catalogue-session-view-SINGLE-count")).toBe("0");
-    expect(text("catalogue-session-view-MULTIPLE-count")).toBe("0");
+    expect(chipLabel("all")).toBe("Toutes (0)");
+    expect(chips()).toEqual(["all", "FEW", "MANY"]);
   });
 });
 

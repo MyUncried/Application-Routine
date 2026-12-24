@@ -2130,6 +2130,17 @@ Dans « Design system — Fondations », « DSF V2 / Actions » présente « Fic
 
 [DSF / Controls / Interrupteur](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=5544-4632) utilise le vert #34C759 en État=Actif et le gris en État=Inactif dans toute l’application. Les instances de « Profil — Préférences » et « Préférences — Choix d’un son (modale) » héritent de ces couleurs.
 
+## Catalogue des séances — nouvelle présentation et matériel des mouvements (24/12/2026)
+
+Classe B. Registre ch07, même titre.
+
+- **Schéma 075** (`migration075.ts`), additif : `equipment` (forme de `body_zones`, 12 valeurs fournies) et `movement_equipment` (cascade avec le mouvement, `RESTRICT` côté matériel). `SqliteEquipmentRepository`, quatrième référentiel de `ReferentialService`.
+- **`Movement.equipmentIds`** facultatif : absent d'une mise à jour, les liens sont conservés ; liste vide, ils sont retirés. Une correction faite depuis une séance ne le transmet pas et conserve donc le matériel.
+- **Feuille** : `EquipmentPickerModal`, même composant que les Zones (`ReferentialPickerModal`).
+- **Carte** : `SessionCatalogueCard`, hauteur selon le contenu. `projectSessionForCatalogue` fournit `movements` (mouvements distincts, volume, photo, format) ; zones et matériel viennent de `useSessionCatalogue({ forCatalogue: true })`, dont l'échec n'empêche pas l'affichage de la liste.
+- **Zone de contexte** : `SessionCatalogueContextBand`, cadre à deux lignes partagé avec les Mouvements.
+- **Planification** : `SessionCard`, `SessionCommandRow` et `CatalogueContextZone` conservés.
+
 ## Catalogue des Mouvements — nouvelle présentation (23/12/2026)
 
 Classe B. Registre ch07, même titre ; CE-CAT-CTX-01 et CE-MVT-03. Aucun jeton, aucune table ni règle de famille modifiés.

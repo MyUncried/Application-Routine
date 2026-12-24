@@ -6,6 +6,8 @@ Décisions de Hermann du 24/11/2026 et du 25/11/2026 (D-600, D-601, D-602). Elle
 
 Figma : composant `DSF / Cards / Séance — catalogue` (variantes Repliée, Sélection et Déployée) et composant `DSF / Cards / Séance — mosaïque` (1, 2, 3, 4 et « 5 et plus » images) ; cartes déployées dans les écrans « Catalogue des séances » du prototype et dans la modale « Planifier une séance — Sélectionner une séance ».
 
+[Remplacé le 24/12/2026 dans le catalogue des séances par une nouvelle carte (registre, « Catalogue des séances — nouvelle présentation et matériel des mouvements (24/12/2026) » ; contrat CE-T03-01). Le texte ci-dessous reste applicable au choix d'une séance dans la planification.]
+
 ## 1. Visuel (D-600)
 
 Le carré de 64 pt à gauche devient une **mosaïque des images des mouvements de la séance**.

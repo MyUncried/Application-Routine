@@ -223,6 +223,21 @@ export type MovementBodyZoneRow = {
   body_zone_id: string;
 };
 
+/** Matériel d'un Mouvement (`migration075`). */
+export type MovementEquipmentRow = {
+  movement_id: string;
+  equipment_id: string;
+};
+
+/** Référentiel du Matériel (`migration075`). */
+export type EquipmentRow = {
+  id: string;
+  name: string;
+  canonical_key: string;
+  is_active: 0 | 1;
+  created_at: string;
+};
+
 /** PRE-7 (A1.2) : lien ordonné de média d'un Mouvement, joint à son asset. */
 export type MovementMediaRow = JoinedMediaAssetColumns & {
   id: string;

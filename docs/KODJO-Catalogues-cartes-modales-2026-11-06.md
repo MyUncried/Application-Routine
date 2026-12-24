@@ -59,6 +59,8 @@ La Composition, la fiche Mouvement et les autres écrans à zone de contexte ne 
 
 [Remplacé le 25/11/2026 pour la carte repliée du catalogue des séances (D-600, D-601, D-602) : mosaïque, trois lignes sans chevron, Démarrer en icône ronde — [DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24](DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24.md). Texte d’origine conservé ci-dessous.]
 
+[Remplacé de nouveau le 24/12/2026 dans le catalogue des séances : carte à photos, actions glissées à la hauteur de la carte, étiquettes à la place de la bascule — registre, « Catalogue des séances — nouvelle présentation et matériel des mouvements (24/12/2026) ». Planification inchangée.]
+
 Composant « DSF / Cards / Séance », variantes Catalogue repliée, archivée et dépliée.
 
 | Élément | Règle |

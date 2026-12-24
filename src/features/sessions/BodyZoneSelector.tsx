@@ -43,6 +43,9 @@ export type BodyZoneSelectorProps = {
    * `undefined` sinon (aucune action).
    */
   onEntryMenuAction?: (zone: BodyZone) => void;
+  /** Autre référentiel de même forme (Matériel, 24/12/2026) : identifiants de test et nom accessible d'une valeur retirée. */
+  testIDPrefix?: string;
+  retiredAccessibilityLabel?: string;
 };
 
 /**
@@ -69,9 +72,11 @@ export function BodyZoneSelector({
   silhouette,
   onLongPressZone,
   onEntryMenuAction,
+  testIDPrefix = "body-zone-selector",
+  retiredAccessibilityLabel = strings.referenceData.bodyZone.retiredAccessibilityLabel,
 }: BodyZoneSelectorProps) {
   return (
-    <View style={styles.container} accessibilityLabel={accessibilityLabel} testID="body-zone-selector">
+    <View style={styles.container} accessibilityLabel={accessibilityLabel} testID={testIDPrefix}>
       {zones.map((zone) => {
         const isSelected = selectedIds.includes(zone.id);
         // PRE-4, décision Q53 : une Zone retirée n'est listée par l'appelant que si elle est
@@ -89,7 +94,7 @@ export function BodyZoneSelector({
             accessibilityState={{ checked: isSelected }}
             accessibilityLabel={
               isRetired
-                ? strings.referenceData.bodyZone.retiredAccessibilityLabel.replace("{name}", () => zone.name)
+                ? retiredAccessibilityLabel.replace("{name}", () => zone.name)
                 : zone.name
             }
             // PRE-4 story 4.6 (FR-22-09, AC8) : avec `onEntryMenuAction` (feuille de référentiel
@@ -109,10 +114,10 @@ export function BodyZoneSelector({
             }
             hitSlop={TAG_HIT_SLOP}
             style={[styles.tag, isSelected ? styles.tagSelected : null, isRetired ? styles.tagRetired : null]}
-            testID={`body-zone-selector-tag-${zone.id}`}
+            testID={`${testIDPrefix}-tag-${zone.id}`}
           >
             {silhouette !== undefined ? (
-              <BodyZoneIcon silhouette={silhouette} size={16} testID={`body-zone-selector-icon-${zone.id}`} />
+              <BodyZoneIcon silhouette={silhouette} size={16} testID={`${testIDPrefix}-icon-${zone.id}`} />
             ) : null}
             <Text style={[styles.tagLabel, isSelected ? styles.tagLabelSelected : null]}>
               {zone.name}

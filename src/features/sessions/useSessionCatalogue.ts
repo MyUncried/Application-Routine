@@ -1,8 +1,11 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
+import { importedMovementEquipment } from "@/features/catalogue/importedMovements";
+import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import {
   projectSessionForCatalogue,
+  type CatalogueCardReferences,
   type CatalogueCategoryRef,
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
@@ -51,9 +54,36 @@ export type UseSessionCatalogueResult = {
  */
 const lastRead = new WeakMap<object, SessionCatalogueState>();
 
-export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean }): UseSessionCatalogueResult {
+/**
+ * Zones et matériel de la carte du catalogue (24/12/2026, `forCatalogue`) : noms des Zones, matériel de chaque Mouvement — le sien, sinon
+ * celui de sa fiche importée. Une lecture en échec laisse sa donnée vide, sans bloquer la liste.
+ */
+async function readCardReferences(referentials: ReferentialService): Promise<CatalogueCardReferences> {
+  const safely = async <T,>(read: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await read();
+    } catch (error) {
+      console.error("Les zones ou le matériel des séances n'ont pas pu être lus.", error);
+      return fallback;
+    }
+  };
+  const has = (name: keyof ReferentialService) => typeof referentials[name] === "function";
+  const [zones, equipment, byMovement, imported] = await Promise.all([
+    has("listBodyZones") ? safely(() => referentials.listBodyZones(), []) : [],
+    has("listEquipment") ? safely(() => referentials.listEquipment(), []) : [],
+    has("listMovementEquipment") ? safely(() => referentials.listMovementEquipment(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
+    safely(() => importedMovementEquipment(), new Map<string, string>()),
+  ]);
+  const names = new Map(equipment.map((item) => [item.id, item.name]));
+  const equipmentNames = new Map<string, readonly string[]>([...imported].map(([movementId, text]) => [movementId, [text]]));
+  for (const [movementId, ids] of byMovement) equipmentNames.set(movementId, ids.flatMap((id) => names.get(id) ?? []));
+  return { zoneNames: new Map(zones.map((zone) => [zone.id, zone.name])), equipmentNames };
+}
+
+export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean; readonly forCatalogue?: boolean }): UseSessionCatalogueResult {
   const sessionService = useSessionService();
   const referentials = useContext(ReferentialServiceContext);
+  const forCatalogue = options?.forCatalogue === true;
   const [state, setState] = useState<SessionCatalogueState>(() => (options?.fromLastRead === true ? lastRead.get(sessionService) : undefined) ?? { status: "loading" });
 
   // Identifiant de la dernière requête déclenchée : toute résolution dont
@@ -93,15 +123,17 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean 
           )
         : Promise.resolve(new Map());
 
-    Promise.all([sessionService.listCatalogueSessions(), categories]).then(
-      ([records, categoriesById]) => {
+    const references = forCatalogue && referentials ? readCardReferences(referentials) : Promise.resolve(undefined);
+
+    Promise.all([sessionService.listCatalogueSessions(), categories, references]).then(
+      ([records, categoriesById, cardReferences]) => {
         if (requestIdRef.current !== requestId || !isMountedRef.current) {
           return;
         }
         const next: SessionCatalogueState =
           records.length === 0
             ? { status: "empty" }
-            : { status: "ready", sessions: records.map((record) => projectSessionForCatalogue(record, categoriesById)) };
+            : { status: "ready", sessions: records.map((record) => projectSessionForCatalogue(record, categoriesById, cardReferences)) };
         lastRead.set(sessionService, next);
         setState(next);
       },
@@ -116,7 +148,7 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean 
         setState({ status: "error", error });
       },
     );
-  }, [sessionService, referentials]);
+  }, [sessionService, referentials, forCatalogue]);
 
   return { state, reload, cancelPending };
 }

@@ -1,6 +1,7 @@
 import { normalizeSearchText } from "@/domain/activities/movementSuggestion";
+import { FORMAT_MODEL_KEYS, type FormatModelKey } from "@/domain/sessions/formatModels";
 
-import { countActiveSessionFilters, matchesSessionFilters, type SessionCatalogueFilters } from "./sessionCatalogueFilters";
+import { countActiveSessionFilters, EMPTY_SESSION_FILTERS, matchesSessionFilters, type SessionCatalogueFilters } from "./sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "./sessionCatalogueProjection";
 import { matchesView, type SessionCatalogueView } from "./sessionCatalogueView";
 
@@ -29,7 +30,30 @@ export function matchesSessionQuery(projection: SessionCatalogueProjection, quer
   return projection.tree.some((line) => line.kind === "EXERCISE" && normalizeSearchText(line.name).includes(needle));
 }
 
+/**
+ * Étiquettes du catalogue des séances (Hermann, 24/12/2026) : un nombre de mouvements distincts et un format, combinables. Remplacent la
+ * bascule « Un exercice | Plusieurs », conservée par la sélection de la Planification.
+ */
+export type SessionSizeChip = "FEW" | "MANY";
+export type SessionChips = { readonly size: SessionSizeChip | null; readonly format: FormatModelKey | null };
+export const NO_SESSION_CHIPS: SessionChips = { size: null, format: null };
+
+/** « 1-2 mouv. » / « 3+ mouv. » ; une séance sans mouvement n'est dans aucun des deux. */
+function matchesSize(session: SessionCatalogueProjection, size: SessionSizeChip): boolean {
+  const count = session.movements?.length ?? session.movementNames.length;
+  return size === "FEW" ? count === 1 || count === 2 : count >= 3;
+}
+
+const hasFormat = (session: SessionCatalogueProjection, format: FormatModelKey) => session.movements?.some((movement) => movement.format === format) === true;
+
+const matchesChips = (session: SessionCatalogueProjection, { size, format }: SessionChips) =>
+  (size === null || matchesSize(session, size)) && (format === null || hasFormat(session, format));
+
 export type SessionCatalogueContext = {
+  /** Séances après recherche et filtres, avant les étiquettes : nombre de « Toutes ». */
+  readonly all: number;
+  /** Formats des séances du catalogue ayant le statut affiché, dans l'ordre des Formats, et celui de l'étiquette active. */
+  readonly formats: readonly FormatModelKey[];
   readonly visible: readonly SessionCatalogueProjection[];
   readonly singleCount: number;
   readonly multipleCount: number;
@@ -37,13 +61,17 @@ export type SessionCatalogueContext = {
 
 export function sessionCatalogueContext(
   sessions: readonly SessionCatalogueProjection[],
-  criteria: { readonly query: string; readonly filters: SessionCatalogueFilters; readonly view: SessionCatalogueView | null },
+  criteria: { readonly query: string; readonly filters: SessionCatalogueFilters; readonly view: SessionCatalogueView | null; readonly chips?: SessionChips },
 ): SessionCatalogueContext {
   const base = sessions.filter(
     (session) => matchesSessionFilters(session, criteria.filters) && matchesSessionQuery(session, criteria.query),
   );
+  const chips = criteria.chips ?? NO_SESSION_CHIPS;
+  const shownStatus = sessions.filter((session) => matchesSessionFilters(session, { ...EMPTY_SESSION_FILTERS, statuses: criteria.filters.statuses }));
   return {
-    visible: base.filter((session) => matchesView(session, criteria.view)),
+    all: base.length,
+    formats: FORMAT_MODEL_KEYS.filter((format) => format === chips.format || shownStatus.some((session) => hasFormat(session, format))),
+    visible: base.filter((session) => matchesView(session, criteria.view) && matchesChips(session, chips)),
     singleCount: base.filter((session) => matchesView(session, "SINGLE")).length,
     multipleCount: base.filter((session) => matchesView(session, "MULTIPLE")).length,
   };

@@ -18,7 +18,7 @@ describe("migration 072 — semaines allégées", () => {
     expect(columns.map((column) => column.name)).toContain("deload_json");
     const routine = await new SqliteRoutineRepository(database).get("r");
     expect(routine?.deload).toBeUndefined();
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(74);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(75);
     await migrateDatabase(database);
     expect((await database.getAllAsync<{ name: string }>("PRAGMA table_info(routines)")).filter((column) => column.name === "deload_json")).toHaveLength(1);
     database.close();

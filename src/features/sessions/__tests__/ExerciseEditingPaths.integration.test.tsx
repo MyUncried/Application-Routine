@@ -28,6 +28,7 @@ import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteLabelRepository } from "@/infrastructure/database/repositories/SqliteLabelRepository";
+import { SqliteEquipmentRepository } from "@/infrastructure/database/repositories/SqliteEquipmentRepository";
 import { SqliteMediaRepository } from "@/infrastructure/database/repositories/SqliteMediaRepository";
 import { SqliteProfileRepository } from "@/infrastructure/database/repositories/SqliteProfileRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
@@ -263,6 +264,7 @@ function renderApp(options: { readonly picker?: MediaPickerPort } = {}) {
     new SqliteCategoryRepository(database),
     new SqliteBodyZoneRepository(database),
     new SqliteLabelRepository(database),
+    new SqliteEquipmentRepository(database),
   );
   const profileService = new ProfileService(new SqliteProfileRepository(database));
 

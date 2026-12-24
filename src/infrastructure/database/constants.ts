@@ -343,7 +343,7 @@ export const DATABASE_NAME = "kodjo.db";
  * **Créneaux antérieurs à la création de leur routine (version 74, `migration074`, 23/12/2026)** : retrait ponctuel de 10 créneaux
  * nommés (Hermann : « Oui supprime. ») ; aucune table ni colonne nouvelle. 001..073 inchangées.
  */
-export const DATABASE_VERSION = 74;
+export const DATABASE_VERSION = 75;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

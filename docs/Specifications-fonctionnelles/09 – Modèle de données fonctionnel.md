@@ -1323,6 +1323,10 @@ Un nouvel Exercice valide référence une ou plusieurs Zones corporelles. Une zo
 - La suppression d’une Zone utilisée demande confirmation, la retire des choix futurs, conserve ses associations aux Exercices existants et ne modifie pas les Instantanés/Exécutions historiques.
 - Créer une Zone dont le nom normalisé correspond à une Zone retirée réactive celle-ci (même identifiant, associations conservées) (D-257).
 
+### Entité Matériel (24/12/2026)
+
+Un **Matériel** désigne un équipement utilisé par un Mouvement (Tapis, Haltères…). Référentiel utilisateur aux mêmes règles que les Zones corporelles : nom unique sans tenir compte de la casse ni des accents ; créer, renommer, supprimer ; la suppression le retire des choix futurs et conserve ses associations ; recréer un nom retiré réactive l'entrée. Différence : il est **facultatif**, un Mouvement référence zéro, un ou plusieurs Matériels. Il se choisit sur la fiche du Mouvement ; l'Exercice d'une Séance ne le porte pas. À défaut, un Mouvement importé affiche le texte de sa fiche d'origine.
+
 #### Valeurs initiales du référentiel (D-093, révisée par D-199)
 
 1. Cou

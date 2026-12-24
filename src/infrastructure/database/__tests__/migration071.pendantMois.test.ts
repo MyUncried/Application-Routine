@@ -28,7 +28,7 @@ describe("migration 071 — pendant en mois comptés depuis le début", () => {
     expect((await routines.get("premier"))?.repetition?.end).toEqual({ kind: "FOR", count: 1, unit: "MONTH" });
     expect((await routines.get("semaines"))?.repetition?.end).toEqual({ kind: "FOR", count: 2 });
     expect((await routines.get("jours"))?.repetition?.end).toEqual({ kind: "FOR", count: 10, unit: "DAY" });
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(74);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(75);
     await migrateDatabase(database);
     expect((await routines.get("mois"))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2031-01-31" });
     database.close();

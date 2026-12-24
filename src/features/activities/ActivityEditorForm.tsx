@@ -307,8 +307,11 @@ export type MovementPresentation = {
   readonly mode: "create" | "consult" | "edit";
   readonly aliases: readonly string[];
   readonly safetyNotes: string | null;
-  /** Champs pas encore développés : affichés grisés, valeur connue d'un mouvement importé comprise. */
+  /** Matériel : noms du référentiel, ou texte de la fiche d'un mouvement importé. */
   readonly equipment: string | null;
+  /** Ouverture de la feuille Matériel (24/12/2026) ; absente : lecture seule (fiche ouverte de la Composition). */
+  readonly equipmentAccess?: { readonly ref: RefObject<View | null>; readonly isOpen: boolean; readonly open: () => void };
+  /** Champs pas encore développés : affichés grisés, valeur connue d'un mouvement importé comprise. */
   readonly specialties: readonly string[];
   readonly gesturalFamilies: readonly string[];
   /** Hauteur de l'en-tête posé sur la photo. */
@@ -1366,13 +1369,25 @@ export function ActivityEditorForm({
       </View>
     ) : null;
     const missing = isConsult ? text.unset : text.optional;
+    const equipmentAccess = presentation.equipmentAccess;
     const equipmentRow = (
       <ClassificationRow
         label={text.equipment}
         value={presentation.equipment}
         placeholder={isConsult ? text.unset : text.none}
         consult={isConsult}
-        unavailable
+        {...(equipmentAccess === undefined
+          ? {}
+          : {
+              onPress: () => {
+                Keyboard.dismiss();
+                equipmentAccess.open();
+              },
+              expanded: equipmentAccess.isOpen,
+              pressableRef: equipmentAccess.ref,
+            })}
+        disabled={isBodyLocked}
+        accessibilityLabel={`${text.equipment} ${presentation.equipment ?? (isConsult ? text.unset : text.none)}`}
         testID="movement-row-equipment"
       />
     );

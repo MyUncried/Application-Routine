@@ -6,7 +6,8 @@ import { spokenDurations } from "@/domain/activities/durationFormat";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "@/features/activities/SheetMotion";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
-import { SESSION_CARD_HEADER_HEIGHT, SessionCard, sessionFormatsLabel } from "@/features/sessions/SessionCard";
+import { sessionFormatsLabel } from "@/features/sessions/SessionCard";
+import { SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionLifecycleOutcome } from "@/domain/sessions/SessionRepository";
@@ -45,7 +46,7 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  * E.5 (spécification §5, CE-T03-01 révisé) : glissé sur toute la carte, repliée ou déployée, par le
  * mécanisme des Mouvements (`SwipeActionsRow`) ; bloc d'actions de 80, aligné en haut, jointif sur la
  * marge droite, carte arrêtée à 8 du bloc ; une seule carte ouverte à la fois. [Hauteur 80 — remplacée
- * le 06/11/2026 par D-504 : actions glissées hautes de 72 (`SESSION_CARD_HEADER_HEIGHT`).]
+ * le 06/11/2026 par D-504 : actions glissées hautes de 72 ; puis le 24/12/2026 par la hauteur de la carte.]
  * - Active : Planifier (présent, grisé : aucune planification), Dupliquer, Archiver.
  * - Archivée : Restaurer puis Supprimer.
  * - Archiver : immédiat (aucune Routine), snackbar « Séance archivée » avec Annuler ; Restaurer :
@@ -58,6 +59,7 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
 const t = strings.screens.sessions;
 const tCard = t.catalogueCard;
 
+/** Nom accessible de `SessionCard` (sélection de la Planification). */
 export function sessionCardAccessibilityLabel(projection: SessionCatalogueProjection): string {
   // Accessibilité (08/11/2026 au soir) : durées lues en toutes lettres, pas les primes.
   // D-601 (25/11/2026) : les trois lignes de la carte — nom, durée et formats, mouvements. [Avant : catégories, « N circuits ·
@@ -246,14 +248,14 @@ export function SessionCatalogueList({
                   // D-602 (Hermann, 25/11/2026) : toucher la carte (hors Démarrer) ouvre la composition en modale ; plus de
                   // synthèse dépliée dans la liste. [Toucher → déployer / replier, chevron — remplacé.]
                   onPress={open}
-                  accessibilityLabel={sessionCardAccessibilityLabel(projection)}
+                  accessibilityLabel={sessionCatalogueCardAccessibilityLabel(projection)}
                   accessibilityHint={t.card.openAccessibilityLabel}
-                  actionsHeight={SESSION_CARD_HEADER_HEIGHT}
+                  // Actions de la hauteur de la carte, qui varie avec son contenu (24/12/2026). [72 fixe — remplacé.]
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
                   nativeGesture
                   testID={`session-card-${projection.id}-swipe`}
                 >
-                  <SessionCard
+                  <SessionCatalogueCard
                     projection={projection}
                     onOpen={open}
                     {...(onStartSession !== undefined && projection.status !== "ARCHIVED" ? { onStart: () => onStartSession(projection.id) } : {})}

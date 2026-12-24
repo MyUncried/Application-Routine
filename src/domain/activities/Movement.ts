@@ -104,6 +104,11 @@ export type Movement = {
   readonly categoryId: string;
   /** Zones corporelles : au moins une, sans doublon. */
   readonly bodyZoneIds: readonly string[];
+  /**
+   * Matériel (Hermann, 24/12/2026) : facultatif, sans doublon. Lu : absent si le Mouvement n'en a aucun. Écrit : absent, le matériel
+   * enregistré est conservé (contextes qui ne le connaissent pas, comme une Séance) ; liste vide, il est retiré.
+   */
+  readonly equipmentIds?: readonly string[];
   /** Structure ordonnée des phases ; `[]` = sans phases. */
   readonly phases: readonly MovementPhase[];
   /**
@@ -130,6 +135,7 @@ export type MovementValidationField =
   | "movement.media"
   | "movement.category"
   | "movement.bodyZoneIds"
+  | "movement.equipmentIds"
   | "movement.phases"
   | "movement.nextPhaseId"
   | "movement.aliases"
@@ -235,6 +241,9 @@ export function validateMovement(movement: Movement): MovementValidationResult {
     violations.push({ code: "REQUIRED", field: "movement.bodyZoneIds" });
   } else if (new Set(movement.bodyZoneIds).size !== movement.bodyZoneIds.length) {
     violations.push({ code: "DUPLICATE", field: "movement.bodyZoneIds" });
+  }
+  if (movement.equipmentIds !== undefined && new Set(movement.equipmentIds).size !== movement.equipmentIds.length) {
+    violations.push({ code: "DUPLICATE", field: "movement.equipmentIds" });
   }
   const phasesValid = movementPhasesProblem(movement.phases) === null;
   if (!phasesValid) {

@@ -66,40 +66,37 @@ export function MovementCatalogueContext({
   const numbered = (label: string, count: number | null) => (count === null ? label : `${label} (${count})`);
   const allActive = !familiesActive && categoryIds.size === 0;
   return (
-    <View style={styles.zone} pointerEvents="box-none" testID="movement-catalogue-context">
-      <View style={styles.line1} testID="movement-catalogue-context-line1">
-        <CatalogueSearchField
-          value={query}
-          onChangeText={onChangeQuery}
-          placeholder={
-            all === null
-              ? t.searchPlaceholder
-              : t.searchPlaceholderCount.replace("{movements}", countLabel(all, { one: tContext.movementsOne, many: tContext.movementsMany }))
-          }
-          accessibilityLabel={t.searchAccessibilityLabel}
-          clearLabel={t.searchClear}
-          appearance="ROUNDED"
-          testID="movement-catalogue-search"
-        />
-        {filter}
-        <ListGridToggle
-          value={view}
-          onChange={onChangeView}
-          listLabel={t.viewList}
-          gridLabel={t.viewGrid}
-          size="LARGE"
-          testID="movement-catalogue-view-toggle"
-        />
-      </View>
-      <View style={styles.line2} pointerEvents="box-none">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={styles.chipsFrame}
-          contentContainerStyle={styles.chips}
-          testID="movement-catalogue-chips"
-        >
+    <TwoLineCatalogueContext
+      testID="movement-catalogue-context"
+      chipsTestID="movement-catalogue-chips"
+      line1={
+        <>
+          <CatalogueSearchField
+            value={query}
+            onChangeText={onChangeQuery}
+            placeholder={
+              all === null
+                ? t.searchPlaceholder
+                : t.searchPlaceholderCount.replace("{movements}", countLabel(all, { one: tContext.movementsOne, many: tContext.movementsMany }))
+            }
+            accessibilityLabel={t.searchAccessibilityLabel}
+            clearLabel={t.searchClear}
+            appearance="ROUNDED"
+            testID="movement-catalogue-search"
+          />
+          {filter}
+          <ListGridToggle
+            value={view}
+            onChange={onChangeView}
+            listLabel={t.viewList}
+            gridLabel={t.viewGrid}
+            size="LARGE"
+            testID="movement-catalogue-view-toggle"
+          />
+        </>
+      }
+      chips={
+        <>
           <Chip label={numbered(t.all, all)} selected={allActive} onPress={onAll} hint={allActive ? undefined : t.allHint} testID="movement-catalogue-chip-all" />
           <Chip
             label={numbered(t.families, summary?.families ?? null)}
@@ -121,19 +118,60 @@ export function MovementCatalogueContext({
               />
             );
           })}
+        </>
+      }
+      trailing={
+        <>
+          {results !== null && results.length > 0 ? (
+            <FadeText style={styles.results} numberOfLines={1} testID="catalogue-results">
+              {results}
+            </FadeText>
+          ) : null}
+          <CommandCircle label={strings.screens.sessions.sortAction} icon="sort" disabled testID="catalogue-sort-action" />
+        </>
+      }
+    />
+  );
+}
+
+/** Cadre à deux lignes des catalogues des Mouvements et des Séances : commandes, puis étiquettes à défilement horizontal. */
+export function TwoLineCatalogueContext({
+  line1,
+  chips,
+  trailing,
+  testID,
+  chipsTestID,
+}: {
+  readonly line1: ReactNode;
+  readonly chips: ReactNode;
+  /** Au bout de la ligne 2, fixe. */
+  readonly trailing?: ReactNode;
+  readonly testID: string;
+  readonly chipsTestID: string;
+}) {
+  return (
+    <View style={styles.zone} pointerEvents="box-none" testID={testID}>
+      <View style={styles.line1} testID={`${testID}-line1`}>
+        {line1}
+      </View>
+      <View style={[styles.line2, trailing === undefined ? styles.line2Full : null]} pointerEvents="box-none">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.chipsFrame}
+          contentContainerStyle={[styles.chips, trailing === undefined ? styles.chipsFull : null]}
+          testID={chipsTestID}
+        >
+          {chips}
         </ScrollView>
-        {results !== null && results.length > 0 ? (
-          <FadeText style={styles.results} numberOfLines={1} testID="catalogue-results">
-            {results}
-          </FadeText>
-        ) : null}
-        <CommandCircle label={strings.screens.sessions.sortAction} icon="sort" disabled testID="catalogue-sort-action" />
+        {trailing}
       </View>
     </View>
   );
 }
 
-function Chip({
+export function Chip({
   label,
   selected,
   onPress,
@@ -198,6 +236,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing[8],
   },
+  // Sans commande au bout : les pastilles défilent aussi jusqu'au bord droit.
+  line2Full: { right: -layout.screenGutter },
+  chipsFull: { paddingRight: layout.screenGutter },
   chipsFrame: { flex: 1 },
   chips: { alignItems: "center", gap: spacing[6], paddingLeft: layout.screenGutter, paddingVertical: CHIPS_MARGIN },
   chip: {

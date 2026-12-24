@@ -107,12 +107,13 @@ describe("PRE-8 E.5 — actions selon l'état", () => {
 
   // [Bloc de 80 — remplacé le 06/11/2026 par D-504 : actions glissées hautes de 72, alignées sur la carte.]
   // D-602 (25/11/2026) : plus de carte déployée dans la liste. [« même sur une carte déployée » — remplacé.]
-  it("bloc de 72, aligné en haut (D-504)", () => {
+  // 24/12/2026 : bloc de la hauteur de la carte, qui varie avec son contenu. [Bloc de 72 — remplacé.]
+  it("bloc de la hauteur de la carte", () => {
     renderList([session("a")]);
     reveal("a");
     const style = StyleSheet.flatten(screen.getByTestId("session-card-a-swipe-actions").props.style);
-    expect(style).toMatchObject({ top: 0, right: 0, height: 72, width: 3 * 68 });
-    expect(style.bottom).toBeUndefined();
+    expect(style).toMatchObject({ top: 0, bottom: 0, right: 0, width: 3 * 68 });
+    expect(style.height).toBeUndefined();
   });
 
   it("actions accessibles : Planifier absent (indisponible), Dupliquer et Archiver présents", () => {

@@ -28,11 +28,10 @@ import {
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { SessionCatalogueList } from "@/features/sessions/SessionCatalogueList";
-import { isSessionCatalogueFiltered, sessionCatalogueContext } from "@/features/sessions/sessionCatalogueContext";
+import { NO_SESSION_CHIPS, sessionCatalogueContext, type SessionChips } from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { toggledView, type SessionCatalogueView } from "@/features/sessions/sessionCatalogueView";
 import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
-import { SessionCommandRow } from "@/features/sessions/SessionCommandRow";
+import { SessionCatalogueContextBand } from "@/features/sessions/SessionCatalogueContextBand";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 import { catalogueColors, countLabel } from "@/shared/ui/catalogueContext";
@@ -99,15 +98,15 @@ export function CatalogueScreen() {
   // normale du segment pendant l'aller-retour courant (édition d'une
   // Activité, sélection multiple…) n'est jamais affectée.
   const params = useLocalSearchParams<{ catalogueSegment?: string }>();
-  const sessionCatalogue = useSessionCatalogue();
+  const sessionCatalogue = useSessionCatalogue({ forCatalogue: true });
   // T01-S10/V2-CAT-01 (D-108) : `Séances` sélectionné par défaut à
   // l'ouverture et après relance complète — aucun segment n'est persisté.
   const [activeSegment, setActiveSegment] = useState<CatalogueContentType>("sessions");
   // D-562 (23/11/2026) : segment affiché, pour l'onglet ouvert en arrivant dans le calendrier (Programmes → Plan).
   useEffect(() => noteCatalogueSegment(activeSegment), [activeSegment]);
-  // E.4 : vue « Un exercice | Plusieurs » (aucune = collection complète), état de l'écran conservé au
-  // retour d'un parcours, jamais persisté (relance : collection complète).
-  const [sessionView, setSessionView] = useState<SessionCatalogueView | null>(null);
+  // Étiquettes des Séances (24/12/2026) : état de l'écran, conservé au retour, jamais persisté. [Vue « Un exercice | Plusieurs » —
+  // remplacée sur cet écran.]
+  const [sessionChips, setSessionChips] = useState<SessionChips>(NO_SESSION_CHIPS);
   // E.6 : filtres des Séances, état de l'écran (conservé au retour, perdu au relancement) ; aucun
   // filtre : Actives. Réinitialiser ne touche pas la vue (Q-E3, Q-E4).
   const [sessionFilters, setSessionFilters] = useState<SessionCatalogueFilters>(EMPTY_SESSION_FILTERS);
@@ -118,16 +117,6 @@ export function CatalogueScreen() {
       : sessionFilterLabels.length === 1
         ? sessionFilterLabels[0]!
         : fillTemplate(strings.screens.sessions.catalogueFilters.activeSummary, { count: String(sessionFilterLabels.length) });
-  // Recette du 28/10/2026 (q4-02) : nombre de filtres affiché quand le résumé ne tient pas.
-  const sessionFilterCount =
-    sessionFilterLabels.length === 0
-      ? null
-      : fillTemplate(
-          sessionFilterLabels.length === 1
-            ? strings.screens.sessions.catalogueFilters.activeSummarySingular
-            : strings.screens.sessions.catalogueFilters.activeSummary,
-          { count: String(sessionFilterLabels.length) },
-        );
   // PRE-4 story 4.1 (AC1) : verrou synchrone contre le double appui sur
   // l'ouverture de l'Éditeur, en création (`Créer`, option `Un nouvel
   // exercice`) comme en modification (carte Exercice). Armé au premier appui,
@@ -304,21 +293,15 @@ export function CatalogueScreen() {
   const t = strings.screens.sessions;
   const tContext = strings.screens.catalogueContext;
   const resultsLabel = (count: number) => countLabel(count, { one: tContext.resultsOne, many: tContext.resultsMany });
-  // PRE-9 CAT.1 (§4, §5) : liste des Séances, nombres de vue et « N résultats » d'une même dérivation.
+  // PRE-9 CAT.1 (§4, §5) : liste des Séances, nombre de « Toutes » et formats des étiquettes d'une même dérivation.
   const sessionContext =
     sessionCatalogueContext(sessionCatalogue.state.status === "ready" ? sessionCatalogue.state.sessions : [], {
       query: sessionQuery,
       filters: sessionFilters,
-      view: sessionView,
+      view: null,
+      chips: sessionChips,
     });
   const sessionCountsKnown = sessionCatalogue.state.status === "ready" || sessionCatalogue.state.status === "empty";
-  // État filtré ou archivé : critère du panneau Filtre (Statut Archivés compris). Liste pas encore
-  // chargée : place réservée (champ réduit), aucun nombre.
-  const sessionResults = !isSessionCatalogueFiltered(sessionFilters)
-    ? null
-    : sessionCountsKnown
-      ? resultsLabel(sessionContext.visible.length)
-      : "";
   const movementResults =
     countActiveFilters(movementFilters) === 0 ? null : movementSummary !== null ? resultsLabel(movementSummary.displayed) : "";
   // T01-S10/V2-CAT-01 (D-108, plan §4.1) : le titre suit le segment actif —
@@ -475,29 +458,41 @@ export function CatalogueScreen() {
                 />
               ),
             }
-          : {
-              kind: "custom",
-              content:
-                activeSegment === "sessions" ? (
-                  <SessionCommandRow
-                    view={sessionView}
-                    onToggleView={(touched) => setSessionView((current) => toggledView(current, touched))}
-                    counts={
-                      sessionCountsKnown ? { SINGLE: sessionContext.singleCount, MULTIPLE: sessionContext.multipleCount } : null
-                    }
-                    results={sessionResults}
+          : activeSegment === "sessions"
+            ? {
+                // Nouvelle présentation du 24/12/2026 (Hermann) : deux lignes, comme les Mouvements.
+                kind: "custom",
+                layout: "centered",
+                content: (
+                  <SessionCatalogueContextBand
+                    context={sessionCountsKnown ? sessionContext : null}
+                    chips={sessionChips}
+                    onChangeChips={setSessionChips}
                     query={sessionQuery}
                     onChangeQuery={setSessionQuery}
-                    filterSummary={sessionFilterSummary}
-                    filterCount={sessionFilterCount}
-                    onOpenFilters={openSessionFilters}
-                    onResetFilters={() => {
-                      setSessionFilters(EMPTY_SESSION_FILTERS);
-                      setSessionFilterLabels([]);
-                    }}
-                    widenSearch
+                    filterActive={sessionFilterSummary !== null}
+                    filter={
+                      <FilterCommand
+                        label={t.filterAction}
+                        title={t.catalogueFilters.command}
+                        summary={sessionFilterSummary}
+                        clearLabel={t.catalogueFilters.clearAccessibility}
+                        editLabel={t.catalogueFilters.editAccessibility}
+                        onOpen={openSessionFilters}
+                        onClear={() => {
+                          setSessionFilters(EMPTY_SESSION_FILTERS);
+                          setSessionFilterLabels([]);
+                        }}
+                        testID="catalogue-filter-action"
+                      />
+                    }
                   />
-                ) : activeSegment === "programs" ? (
+                ),
+              }
+            : {
+              kind: "custom",
+              content:
+                activeSegment === "programs" ? (
                   <ProgramContext
                     status={programStatus}
                     onChangeStatus={setProgramStatus}
