@@ -13,6 +13,7 @@ import {
   type MovementPhaseList,
 } from "@/domain/activities/movementPhaseList";
 import { cellDurationSeconds, mmssDigitsOf } from "@/features/activities/cellEntry";
+import { numberBadgeStyles } from "@/features/activities/DescriptionSteps";
 import { useAttachedKeyboardBar } from "@/features/activities/KeyboardAccessoryBar";
 import { KeyboardField } from "@/features/activities/KeyboardField";
 import { codePointLength } from "@/domain/sessions/validation";
@@ -381,16 +382,13 @@ export function MovementPhasesEditor({
           const row = (
             <View
               key={phase.id}
-              style={[styles.row, cardedReading ? styles.rowCarded : null, cardedReading && index > 0 ? styles.rowCardedNext : null]}
+              style={[styles.row, carded ? styles.rowBadges : null, cardedReading ? styles.rowCarded : null, cardedReading && index > 0 ? styles.rowCardedNext : null]}
               onLayout={(event) => recordRowLayout(phase.id, event.nativeEvent.layout)}
               testID={`${testID}-row-${rank}`}
             >
-              {/* Hermann, 23/12/2026 : même liste que la fiche importée, sans numéro, aussi en saisie dans la nouvelle fiche. */}
-              {carded ? null : (
-                <Text style={styles.number} accessible={false} importantForAccessibility="no-hide-descendants">
-                  {`${shownRank}.`}
-                </Text>
-              )}
+              {/* Hermann, 24/12/2026 : « il manque le numéro de la phase avant le libellé » — même pastille que les étapes, en
+                  consultation comme en saisie. [Sans numéro, 23/12/2026 — remplacé.] */}
+              {renderNumber(shownRank, false)}
               {editable ? (
                 <BarTextInput
                   active={barField === `label:${phase.id}`}
@@ -451,7 +449,7 @@ export function MovementPhasesEditor({
         </Text>
       )}
       <View
-        style={[styles.list, cardedReading ? styles.listCarded : null]}
+        style={[styles.list, carded ? styles.listBadges : null, cardedReading ? styles.listCarded : null]}
         onLayout={(event) => {
           listY.current = event.nativeEvent.layout.y;
         }}
@@ -510,20 +508,31 @@ export function MovementPhasesEditor({
     );
   }
 
+  /** Rang affiché avant le libellé ; non lu en double (le nom du champ le porte). */
+  function renderNumber(rank: string, prompt: boolean) {
+    return (
+      <Text
+        style={carded ? [numberBadgeStyles.badge, prompt ? numberBadgeStyles.promptBadge : null] : [styles.number, prompt ? styles.promptNumber : null]}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        testID={prompt ? `${testID}-invite-number` : `${testID}-number-${rank}`}
+      >
+        {carded ? rank : `${rank}.`}
+      </Text>
+    );
+  }
+
   function renderInvite() {
     const position = inviteIndex === null ? phases.length : inviteIndex + 1;
     return (
           <View
             key="invite"
-            style={styles.row}
+            style={[styles.row, carded ? styles.rowBadges : null]}
             onLayout={(event) => recordRowLayout("invite", event.nativeEvent.layout)}
             testID={`${testID}-invite-row`}
           >
-            {carded ? null : (
-              <Text style={[styles.number, styles.promptNumber]} accessible={false} importantForAccessibility="no-hide-descendants">
-                {`${position + 1}.`}
-              </Text>
-            )}
+            {renderNumber(String(position + 1), true)}
             <BarTextInput
               active={barField === "invite"}
               inputRef={(node) => {
@@ -593,6 +602,9 @@ const styles = StyleSheet.create({
     minWidth: NUMBER_WIDTH,
     textAlign: "right",
   },
+  // Nouvelle fiche Mouvement : pastille centrée sur la ligne, mêmes écarts que les étapes.
+  listBadges: { gap: spacing[14] },
+  rowBadges: { alignItems: "center", gap: spacing[12] },
   promptNumber: {
     color: PROMPT_COLOR,
   },

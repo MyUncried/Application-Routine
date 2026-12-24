@@ -24,8 +24,6 @@ const PHOTO_PILL_SURFACE = "rgba(20, 23, 31, 0.62)";
 export const MOVEMENT_PANEL_OVERLAP = 20;
 /** Pastilles posées sur la photo : 12 au-dessus du panneau. */
 export const PHOTO_PILL_BOTTOM = MOVEMENT_PANEL_OVERLAP + spacing[12];
-/** Place de la photo en création et en modification, tant qu'aucun média n'est ajouté. */
-export const EMPTY_EDIT_PHOTO_HEIGHT = 212;
 /** Place de la photo en consultation d'un mouvement sans média. */
 export const EMPTY_CONSULT_PHOTO_HEIGHT = 132;
 
@@ -261,8 +259,10 @@ const SAFETY_ICON_SIZE = 18;
 
 /** Styles posés sur les composants partagés (pastille Niveau, compteur, tuile d'ajout). */
 /**
- * En-tête des fiches de mouvement (Hermann, 23/12/2026) : posé sur la photo, sans fond tant qu'elle est visible
- * (`bare`), puis barre pleine avec son filet. Contenu : l'en-tête existant, inchangé.
+ * En-tête des fiches de mouvement (Hermann, 23/12/2026) : boutons posés sur la photo, puis sur le contenu qui monte, sans fond
+ * (`bare`). Barre pleine avec son filet pour la seule erreur de chargement, sans photo.
+ * [Barre pleine une fois la photo recouverte — remplacé le 24/12/2026, Hermann : « une zone blanche apparaît toujours lorsqu'on
+ * déplace le contenu vers le haut ».]
  */
 export function MovementSheetHeader({ bare, children }: { bare: boolean; children: ReactNode }) {
   return (
@@ -272,7 +272,7 @@ export function MovementSheetHeader({ bare, children }: { bare: boolean; childre
   );
 }
 
-/** Filet sous l'en-tête, absent tant que celui-ci est posé sur la photo. */
+/** Filet sous la barre pleine. */
 export function MovementSheetHeaderSeparator({ bare }: { bare: boolean }) {
   return bare ? null : <HeaderSeparator />;
 }

@@ -91,8 +91,8 @@ Règles décidées :
 Corrections de recette, Hermann, 23/12/2026 : « la photo ne doit pas glisser vers le haut, c'est la zone de texte qui doit glisser au dessus de la photo » ; « l'affichage des numéros de liste est différent entre une fiche créée et une fiche importée, garder à l'affichage le format de la fiche importée » ; « il faut une ombre autour des boutons pour qu'ils ressortent de la photo » ; « les modales de catégorie et de zone corporelle ne doivent remonter que de la hauteur nécessaire à l'affichage du contenu, ne pas laisser de large espace vide dessous. » ; « retirer du cadre déplié des données techniques les champs qui sont affichés sur la fiche : matériel, consigne de sécurité, spécialité, famille gestuelle ». Règles :
 
 - Photo fixe : seul le contenu défile, par-dessus la photo.
-- Étapes de la description numérotées par une pastille ronde bleue, en consultation, modification et création ; phases sans numéro partout sur la fiche. [Numéros « 1. » hors consultation — remplacés.]
-- Boutons de l'en-tête (fermer ou retour, crayon, livre, coche) ombrés tant qu'ils sont posés sur la photo ; rendu habituel sur la barre pleine.
+- Étapes de la description numérotées par une pastille ronde bleue, en consultation, modification et création ; phases sans numéro partout sur la fiche [phases : remplacé le 24/12/2026, numérotées par la même pastille, voir plus bas]. [Numéros « 1. » hors consultation — remplacés.]
+- Boutons de l'en-tête (fermer ou retour, crayon, livre, coche) ombrés tant qu'ils sont posés sur la photo ; rendu habituel sur la barre pleine [remplacé le 24/12/2026 : plus de barre pleine, boutons toujours ombrés].
 - Feuilles Catégorie et Zones corporelles : hauteur du contenu, sans espace vide ; au-delà de la hauteur disponible, la liste défile. Règle valable aussi depuis l'éditeur d'un Exercice, qui ouvre les mêmes feuilles. Feuille native iOS conservée [remplacé le 24/12/2026, voir plus bas].
 - Cadre d'informations du livre : Matériel, Consignes de sécurité, Spécialités et Familles gestuelles n'y figurent plus, ils se lisent sur la fiche. Cibles anatomiques et problématiques cliniques y restent.
 
@@ -101,6 +101,9 @@ Corrections de recette, Hermann, 23/12/2026 : « la photo ne doit pas glisser ve
 Demandes de Hermann, recopiées textuellement au registre (« Fiche Mouvement et choix de la catégorie — 24/12/2026 »). Règles :
 
 - Aucun titre visible sur la fiche, ni en haut ni quand le contenu monte ; en création non plus. Le titre reste lu par VoiceOver. [Titre rendu avec la barre pleine ; « Nouveau mouvement » en création — remplacés.]
+- En-tête sans fond ni filet, aussi quand le contenu monte : il passe sous les boutons, qui restent ombrés (Hermann, seconde recette du 24/12/2026 : « l'ancien titre ne réapparaît plus mais une zone blanche apparaît toujours lorsqu'on déplace le contenu vers le haut »). [Barre pleine une fois la photo recouverte — remplacée ; elle ne subsiste que pour l'erreur de chargement.]
+- Zone « Ajouter un média » : hauteur d'un média chargé (329 pour 402 de large), en création et en modification (même recette : « la hauteur du gabarit "Ajouter un média" est plus petite que celle qui est prise lorsque le média est chargé »). [212 — remplacé.]
+- Phases : numéro avant le libellé, dans la même pastille ronde bleue que les étapes, en consultation, modification et création ; ligne « Phase suivante » en pastille grise (même recette : « il manque le numéro de le phase avant le libellé »). [Phases sans numéro — remplacé.]
 - Rebond vers le bas : la photo s'étire depuis son bord bas et reste collée au haut de la fiche ; sans photo, le fond de la zone média est prolongé. Aucune zone vide.
 - Création : photo ou zone « Ajouter un média » de même taille et à la même place que sur la fiche en modification ; le contenu la recouvre de la même façon. [Cadre pointillé de 172 dans la page — remplacé.]
 - Nom en création : dès le premier caractère, taille, graisse et couleur du nom de la fiche ; champ vide, invite inchangée.
@@ -109,7 +112,7 @@ Demandes de Hermann, recopiées textuellement au registre (« Fiche Mouvement et
 - Choix des zones corporelles : inchangé (plusieurs zones, puis coche).
 - Ces deux feuilles se posent sur la fiche, qui ne bouge plus ; elles montent une fois leurs pastilles en place, à la hauteur de leur contenu, voile en fondu (durées générales de l'application). Choix technique : couche transparente au lieu de la feuille native iOS, qui abaisse toujours la feuille ouverte dessous.
 
-Choix de mise en œuvre de ces corrections, à confirmer sur iPhone : photo du formulaire de création, dans un cadre sous l'en-tête, toujours défilée avec le formulaire ; phases sans numéro aussi en saisie ; pastille Niveau et compteur de photos sans ombre ; feuille agrandie, si elle est courte, le temps du menu d'appui long ; feuille Étiquette inchangée.
+Choix de mise en œuvre de ces corrections, à confirmer sur iPhone : photo du formulaire de création, dans un cadre sous l'en-tête, toujours défilée avec le formulaire ; phases sans numéro aussi en saisie [remplacé le 24/12/2026] ; pastille Niveau et compteur de photos sans ombre ; feuille agrandie, si elle est courte, le temps du menu d'appui long ; feuille Étiquette inchangée.
 
 Choix de mise en œuvre, non décidés par Hermann, à confirmer sur iPhone : menu Niveau porté par la pastille de la photo ; Classification affichée en plus du livre ; titre masqué tant que la photo est visible, puis barre pleine ; blocs vides absents en consultation ; photo réduite sans média ; valeurs connues d'un mouvement importé affichées en gris dans les trois lignes ; bloc activé puis laissé vide replié ; fiche ramenée sur le Nom pendant les suggestions.
 

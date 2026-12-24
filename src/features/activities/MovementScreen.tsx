@@ -314,7 +314,6 @@ export function MovementSheet({
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   // Fiche existante : la photo est défilée derrière l'en-tête (23/12/2026).
-  const [isPhotoPassed, setIsPhotoPassed] = useState(false);
   const service = useActivityDefinitionService();
   // Une seule instance par service : le chargement ne doit pas se relancer à chaque rendu.
   const catalogue = useMemo(() => service.movementCatalogue, [service]);
@@ -683,11 +682,11 @@ export function MovementSheet({
     bodyZoneIds: draft.bodyZoneIds,
     media: draft.media,
   };
-  // Nouvelle présentation (Hermann, 23/12/2026) : en-tête posé sur la photo, puis barre pleine une fois la photo recouverte.
+  // Nouvelle présentation (Hermann, 23/12/2026) : boutons posés sur la photo, puis sur le contenu qui monte, sans barre (24/12/2026).
   // Hermann, 24/12/2026 : « l'ancien titre réapparaît lorsqu'on déplace le contenu vers le haut » et « nouveau mouvement : supprimer
   // le titre Nouveau mouvement » — aucun titre visible, création comprise ; il reste lu par VoiceOver.
   // [Titre rendu avec la barre pleine ; création : en-tête au-dessus du corps, « Nouveau mouvement » — remplacés.]
-  const isHeaderBare = loadState !== "error" && !isPhotoPassed;
+  const isHeaderBare = loadState !== "error";
   // Fiche en feuille : boutons à 8 du bord de la photo.
   const headerTopInset = readOnly || inSheet ? spacing[8] : insets.top;
   const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
@@ -804,7 +803,6 @@ export function MovementSheet({
             specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
             headerOverlap: headerTopInset + dimensions.header.contentHeight,
-            onPhotoPassed: setIsPhotoPassed,
           }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}
           finishSlotTestID="movement-finish-slot"

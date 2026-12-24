@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { Animated, Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
+import { Dimensions, Animated, Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { disabled as swiftUIDisabled } from "@expo/ui/swift-ui/modifiers";
 import type { Movement } from "@/domain/activities/Movement";
@@ -447,15 +447,16 @@ describe("PRE-8 — recette A/B : fiche et formulaire Mouvement", () => {
     expect(StyleSheet.flatten(screen.getByTestId("movement-header", anyNode).props.style)).toMatchObject({ position: "absolute", zIndex: 3 });
     const titleColor = () => StyleSheet.flatten(screen.getByRole("header", { name: t.titles.consult }).props.style).color;
     expect(titleColor()).toBe("transparent");
-    // Photo défilée : barre pleine, toujours sans titre (Hermann, 24/12/2026 : « l'ancien titre réapparaît lorsqu'on déplace le contenu
-    // vers le haut ») [titre rendu avec la barre — remplacé] ; retour en haut : photo seule.
+    // Contenu monté : ni titre, ni barre pleine, ni filet (Hermann, 24/12/2026 : « l'ancien titre ne réapparaît plus mais une zone blanche
+    // apparaît toujours lorsqu'on déplace le contenu vers le haut ») [barre pleine et filet — remplacés].
     const scroll = (y: number) =>
       act(() => {
         fireEvent.scroll(screen.getByTestId("exercise-body", anyNode), { nativeEvent: { contentOffset: { x: 0, y } } });
       });
     scroll(400);
     expect(titleColor()).toBe("transparent");
-    expect(screen.getByTestId("screen-header-separator", anyNode)).toBeTruthy();
+    expect(screen.queryByTestId("screen-header-separator", anyNode)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("movement-header", anyNode).props.style).backgroundColor).toBeUndefined();
     scroll(0);
     expect(titleColor()).toBe("transparent");
     expect(screen.queryByTestId("screen-header-separator", anyNode)).toBeNull();
@@ -473,12 +474,34 @@ describe("PRE-8 — recette A/B : fiche et formulaire Mouvement", () => {
     };
     await renderSheet();
     const created = read();
-    expect(created).toMatchObject({ photo: 212, panel: -20, header: "absolute", above: 1000 });
+    // Hauteur du média chargé (402 × 329 en référence), sans média non plus. [212 — remplacé.]
+    expect(created.photo).toBeCloseTo((Dimensions.get("window").width * 329) / 402, 0);
+    expect(created).toMatchObject({ panel: -20, header: "absolute", above: 1000 });
     expect(StyleSheet.flatten(screen.getByText(t.sheet.createTitle).props.style).color).toBe("transparent");
     cleanupRender();
     await movements().create(movement("m1", "Pompes"));
     await renderSheet({ movementId: "m1", mode: MOVEMENT_EDIT_MODE_PARAM });
     expect(read()).toEqual(created);
+  });
+
+  it("phases (Hermann, 24/12/2026 : « il manque le numéro de la phase avant le libellé ») : pastille numérotée en consultation et en modification, invite au rang suivant", async () => {
+    await movements().create(movement("m1", "Pompes", { phases: [{ id: 1, label: "Descente" }, { id: 2, label: "Montée" }], nextPhaseId: 3 }));
+    const expectNumbers = () => {
+      for (const rank of ["1", "2"]) {
+        const number = screen.getByTestId(`movement-phases-number-${rank}`, anyNode);
+        expect(number.props.children).toBe(rank);
+        expect(StyleSheet.flatten(number.props.style)).toMatchObject({ width: 24, borderRadius: 12, backgroundColor: colors.primary });
+        expect(screen.getByTestId(`movement-phases-row-${rank}`, anyNode).children[0]).toHaveProperty("props.testID", `movement-phases-number-${rank}`);
+      }
+    };
+    await renderSheet({ movementId: "m1" });
+    expectNumbers();
+    await press("activity-editor-edit-movement");
+    expectNumbers();
+    await act(async () => {
+      fireEvent(screen.getByTestId("movement-phases-label-2", anyNode), "focus");
+    });
+    expect(screen.getByTestId("movement-phases-invite-number", anyNode).props.children).toBe("3");
   });
 
   it("création (Hermann, 24/12/2026) : le nom prend la taille, la graisse et la couleur du titre dès qu'il est saisi, sans changer de champ", async () => {
@@ -1498,7 +1521,7 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     expect(screen.getByTestId("screen-header-validate", anyNode)).toBeTruthy();
   });
 
-  it("corrections du 23/12/2026 : listes au format de la fiche importée en modification ; boutons ombrés tant que l'en-tête est sur la photo", async () => {
+  it("corrections du 23/12/2026 : listes au format de la fiche importée en modification ; boutons toujours ombrés, contenu monté compris (24/12/2026)", async () => {
     await movements().create(movement("m1", "Pompes", { description: encodeInstructionSteps(["Mains au sol", "Descendre"]) }));
     await renderSheet({ movementId: "m1", mode: "edit" });
     const number = screen.getByTestId("exercise-instruction-step-number-1", anyNode);
@@ -1513,8 +1536,9 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await act(async () => {
       fireEvent.scroll(screen.getByTestId("exercise-body", anyNode), { nativeEvent: { contentOffset: { x: 0, y: 400 } } });
     });
-    expect(shadow("screen-header-back")).toBe(0.08);
-    expect(shadow("screen-header-validate")).toBeUndefined();
+    // Plus de barre pleine : les boutons restent posés sur le contenu. [Ombre habituelle sur la barre — remplacé.]
+    expect(shadow("screen-header-back")).toBe(0.35);
+    expect(shadow("screen-header-validate")).toBe(0.35);
   });
 
   it("photo fixe (23/12/2026) : déplacée d'autant que la page défile, jusqu'à être recouverte par le panneau", async () => {
