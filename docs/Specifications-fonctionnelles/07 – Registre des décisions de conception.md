@@ -2903,6 +2903,8 @@ Décision de Hermann, recopiée (seconde recette iPhone du 17/11/2026, puis comp
 
 > « Temps de repos supprimés en For time : Pause après chaque série. Pause de changement de côté. Repos entre les tours. Repos entre les séries (mode « À la suite »). Récupération après un exercice. »
 
+[« Pause de changement de côté » — remplacé le 24/12/2026, Hermann : « exécution des deux côtés : il manque l'apparition de la pause entre les côtés lorsque "oui" est sélectionné, 1 séries et plusieurs séries. Reprendre ce qui est fait pour l'exercice libre » (tiroir du mouvement d'un For time déplié). Récupération entre les mouvements « À la suite » : voir D-680 (2), annotation du 24/12/2026.]
+
 > « Ces lignes n'apparaissent ni dans les paramètres d'exécution, ni dans le questionnaire, ni dans le récapitulatif du For time. Les valeurs déjà saisies sont ignorées, sans être effacées ni modifiées dans les autres formats. À l'exécution, aucun décompte de repos ne s'intercale. Un exercice en durée démarre dès que le moment est connu : début du For time, après « + Tour », après un autre exercice en durée, ou après le premier côté d'un exercice à deux côtés. Le changement de côté reste un enchaînement sans attente : second côté immédiat en durée, aucun écran propre en répétitions. Le temps total est donc la somme des temps de travail, sans durée de repos ajoutée. »
 
 > Complément : « en For time, supprimer tous les temps de repos imposés […] en répétitions, le changement de côté n'a ni écran ni compteur. Les autres formats sont inchangés. »

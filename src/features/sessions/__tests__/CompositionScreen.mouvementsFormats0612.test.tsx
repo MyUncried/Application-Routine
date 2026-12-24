@@ -393,11 +393,16 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await act(async () => undefined);
     await act(async () => undefined);
   };
-  it("un seul tour : ni ligne « Pause entre les séries », ni pause au tableau (Hermann, 11/12/2026)", async () => {
+  // Hermann, 24/12/2026 : « conserver le cadre de la pause entre les séries même quand il n'y a qu'une série, mettre un trait au niveau de
+  // la valeur, et désactiver la saisie ». [Ni cadre Pause — remplacé ; pas de pause au tableau, inchangé.]
+  it("un seul tour : cadre « Pause (séries) » à trait, saisie désactivée ; ni pause au tableau (Hermann, 11/12/2026)", async () => {
     await openFormat("FOR_TIME", 1);
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
-    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-row-series-pause" })).toHaveLength(0);
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-row-series-pause" }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("execution-sheet-pause-disabled", hidden).props.children).toBe("—");
+    expect(screen.getByTestId("execution-sheet-pause-stepper-decrement", hidden).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId("execution-sheet-pause-stepper-increment", hidden).props.accessibilityState.disabled).toBe(true);
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
   });
@@ -530,6 +535,22 @@ describe("For time — tiroirs selon Figma (Hermann, 23/12/2026 : « Reprends Fi
     await stepPress("format-timeCapSeconds-stepper-decrement");
     expect(screen.getByTestId("format-timeCapSeconds", hidden).props.value).toBe("");
     const selected = (option: string) => screen.getByTestId(`format-execution-${option}`, hidden).props.accessibilityState?.selected;
+    // Hermann, 24/12/2026 (correction du For time, paramètres globaux) : En alternance à gauche, À la suite à droite ; en alternance, deux
+    // cadres de même largeur ; À la suite : tuile de 44, récupération sur la moitié droite.
+    const options = screen.UNSAFE_queryAllByProps({ accessibilityRole: "button" }).map((node) => node.props.testID).filter((id) => /^format-execution-(SEQUENCE|ALTERNATED)$/.test(id));
+    expect([...new Set(options)]).toEqual(["format-execution-ALTERNATED", "format-execution-SEQUENCE"]);
+    await act(async () => {
+      fireEvent(screen.getByTestId("format-execution-body", hidden), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 330, height: 90 } } });
+    });
+    const slotWidth = (option: string) => StyleSheet.flatten(screen.getByTestId(`format-execution-slot-${option}`, hidden).props.style).width;
+    expect(slotWidth("ALTERNATED")).toBe(162);
+    expect(slotWidth("SEQUENCE")).toBe(162);
+    await press("format-execution-SEQUENCE");
+    expect(slotWidth("ALTERNATED")).toBe(44);
+    expect(slotWidth("SEQUENCE")).toBe(112);
+    await press("format-execution-ALTERNATED");
+    expect(slotWidth("ALTERNATED")).toBe(162);
+    expect(slotWidth("SEQUENCE")).toBe(162);
     await press("format-execution-SEQUENCE");
     expect(selected("SEQUENCE")).toBe(true);
     expect(selected("ALTERNATED")).toBe(false);
@@ -565,10 +586,33 @@ describe("For time — tiroirs selon Figma (Hermann, 23/12/2026 : « Reprends Fi
     await press("execution-sheet-pause-equalize");
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("45″");
     expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" })).toHaveLength(0);
+    // Hermann, 24/12/2026 : « remplacer "Pause entre les séries" par "Pause (séries)" ».
+    expect(textsOf(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-row-series-pause" })[0]!).map((item) => item.text)).toContain("Pause (séries)");
     // + : tous les tours avancent ensemble (grille des pauses).
     await stepPress("execution-sheet-pause-stepper-increment");
     expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("50″");
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("50″");
+  });
+});
+
+describe("For time — pause entre les côtés (Hermann, 24/12/2026 : « Reprendre ce qui est fait pour l'exercice libre »)", () => {
+  const press = async (testID: string) => {
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+  };
+  it.each<[string, number | undefined]>([
+    ["un tour", 1],
+    ["plusieurs tours", undefined],
+  ])("%s : Oui fait apparaître la pause entre les côtés, Non la retire", async (_label, rounds) => {
+    await openFormat("FOR_TIME", rounds);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-side-control-WITHOUT");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-side-recovery-stepper" })).toHaveLength(0);
+    await press("execution-sheet-side-control-WITH");
+    if (rounds === undefined) await press("execution-sheet-side-order-BY_SIDE");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-side-recovery-stepper" }).length).toBeGreaterThan(0);
   });
 });
 

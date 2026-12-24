@@ -182,3 +182,28 @@ Le champ n'est donc pas affiché, et la carte garde ses deux options côte à c�
 - **Correction** (`FormatModelScreen.tsx`) : la ligne n'est plus affichée quand les cadres du For time sont présents. AMRAP et EMOM sont inchangés.
 - **Classe B.** La spec §4 est annotée.
 - **Tests :** `arbitrages0312`, `auditFigma0712` et `mouvementsFormats0612` passent, sauf l'échec déjà présent avant la mission (`arbitrages0312`, exercice déplié D-642). `tsc` : aucune erreur.
+
+## Correction du 24/12/2026 — paramètres globaux et des mouvements
+
+- **Demandes de Hermann :** citées dans la spec §4. **Classe B** : spec §4 (tableau et paragraphe), registre (règle du 17/11 : « Pause de changement de côté » annotée).
+- **Paramètres globaux :**
+  - « Sans limite » rogné : il n'y a que 90 entre les boutons, et la marge du champ (10) faisait déborder le texte. `TableCell` reçoit `compact` (marge 4), utilisé seulement dans les steppers du For time.
+  - Carte « Mouvements exécutés » : même mécanique que la carte des deux côtés de l'exercice libre :
+    - En alternance à gauche, À la suite à droite ;
+    - largeurs calculées sur la largeur mesurée de la carte : deux moitiés en alternance ;
+    - À la suite : tuile de 44 pour En alternance, le reste de la moitié gauche pour À la suite, la moitié droite pour la récupération, du haut au bas de la carte (marges conservées) ;
+    - changement de largeur en 500 ms, fondu en 600 ms.
+- **Paramètres des mouvements :**
+  - signe de la charge retiré devant « Égaliser » ;
+  - titre du cadre : « Pause (séries) » ;
+  - un seul tour : le cadre reste, avec un trait et les boutons − / + désactivés ;
+  - pause entre les côtés : même rendu que l'exercice libre (`sideSettingsShown` ouvert au tiroir du mouvement d'un For time) — une ligne avec une seule série ; avec plusieurs séries, Par côté, le cadre de la pause et sa pastille. La pause reste dans les paramètres du mouvement, et l'exécution la joue comme pour tout exercice.
+- **Tests (`mouvementsFormats0612`) :**
+  - ordre des options et largeurs (162 / 162, puis 44 / 112, retour à 162 / 162) ;
+  - titre « Pause (séries) » ;
+  - un seul tour : trait et boutons désactivés ;
+  - pause entre les côtés avec un tour et avec plusieurs tours.
+- **Résultats** (`src/features/activities` et suites `CompositionScreen*` / `FormatModelScreen*`) : 6 suites en échec.
+  - 5 échouaient déjà au départ : `ExecutionParametersSheet.test`, `arbitrages0312`, `deposeFormat0412`, `r7`, `CompositionScreen.test`.
+  - `formatsRail0720` échoue seulement sous la charge de la suite complète : lancé seul, il passe deux fois (11/11).
+  - Conclusion : aucune régression. `tsc` : aucune erreur.
