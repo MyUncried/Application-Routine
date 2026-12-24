@@ -142,6 +142,7 @@ export function copyProgram(input: {
     painTracking: source.painTracking,
     phaseTheme: draft.phaseTheme,
     durationUnit: source.durationUnit,
+    format: source.format ?? null,
     terminatedAt: null,
     createdAt: at,
     updatedAt: at,

@@ -15,8 +15,10 @@ import type { ProgramCopyDraft } from "@/domain/programs/programCopy";
 
 import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { ProgramCardFrieze } from "./ProgramCardFrieze";
+import { ProgramCatalogueCard } from "./ProgramCatalogueCard";
 import { ProgramCopySheet, type ProgramCopySource } from "./ProgramCopySheet";
-import { cardStatusLine, type ProgramCounts } from "./programPresentation";
+import { formatName, useProfileSilhouette } from "./ProgramNewScreen";
+import { cardStatusLine, catalogueCardLabel, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
 import { FadeText } from "@/shared/ui/Fade";
 
@@ -131,6 +133,8 @@ export function ProgramContext({
 /**
  * Carte d'un programme (Figma « PROG — 7 ») : nom ; « période · statut » ; frise des phases (D-694, Hermann, 13/12/2026), à la place de
  * la ligne « N planifications · N séances » [retirée].
+ * Hermann, 24/12/2026 : remplacée dans le catalogue par `ProgramCatalogueCard` (PROG 7f) ; reste celle de « Rattacher un programme » et de
+ * « Partir d'un de mes programmes ».
  */
 export function ProgramCard({
   summary,
@@ -212,6 +216,8 @@ export function ProgramCatalogueBody({
   readonly onRetry: () => void;
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
+  // Relue avec la liste : la préférence peut changer pendant que le catalogue reste ouvert derrière le Profil.
+  const silhouette = useProfileSilhouette(summaries);
   const [deleteCandidate, setDeleteCandidate] = useState<DeleteCandidate | null>(null);
   // D-696 : programme copié (feuille ouverte), enregistrement en cours, échec affiché dans la feuille.
   const [copySource, setCopySource] = useState<ProgramCopySource | null>(null);
@@ -352,14 +358,14 @@ export function ProgramCatalogueBody({
                   onPress={() => {
                     if (revealed !== id) onOpen(id);
                   }}
-                  accessibilityLabel={`${summary.program.name}, ${summary.program.painTracking ? `${strings.programs.painSymbol.active}, ` : ""}${cardStatusLine(summary.program, today)}`}
+                  accessibilityLabel={catalogueCardLabel(summary, today, summary.format === null ? null : formatName(summary.format))}
                   accessibilityHint={t.openAccessibility}
                   actionWidth={PROGRAM_ACTION_WIDTH}
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
                   nativeGesture
                   testID={`program-item-${id}-swipe`}
                 >
-                  <ProgramCard summary={summary} today={today} />
+                  <ProgramCatalogueCard summary={summary} today={today} silhouette={silhouette} />
                 </SwipeActionsRow>
               </View>
             );

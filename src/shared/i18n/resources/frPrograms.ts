@@ -68,6 +68,10 @@ export const programs = {
     phaseDaysMany: "{count} jours",
     phaseWeeksShort: "{count} sem.",
     phaseDaysShort: "{count} j",
+    /** Figma PROG 7f (24/12/2026) : durée dans la frise. */
+    phaseWeeksMark: "{count}S",
+    phaseDaysMark: "{count}J",
+    progressAccessibility: "séances faites : {done} sur {total}",
     friezeAccessibility: "Phases : {phases}",
     todayAccessibility: "Aujourd’hui",
   },

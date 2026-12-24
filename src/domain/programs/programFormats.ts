@@ -6,7 +6,8 @@ import { FIRST_PHASE_ID, type CalendarSetting, type PhaseSetting } from "./Progr
 
 /**
  * D-704 (Hermann, 15/12/2026) : formats proposés par la page « Nouveau programme ». Un format initialise seulement la création :
- * aucun lien n'est gardé entre le programme et son format. Hermann, 19/12/2026 : « on peut développer ce qui existe (libre et
+ * aucun lien n'est gardé entre le programme et son format [remplacé le 24/12/2026 : le format est enregistré avec le programme, pour la
+ * carte du catalogue seulement]. Hermann, 19/12/2026 : « on peut développer ce qui existe (libre et
  * décharge), et laisser désactiver le reste en attendant que je les spécifie » — Blocs et Objectif date affichés, inactifs.
  */
 // D-704 (20/12/2026) : Reprise ajoutée, juste sous Programme libre ; Blocs et Objectif date spécifiés, donc proposés.

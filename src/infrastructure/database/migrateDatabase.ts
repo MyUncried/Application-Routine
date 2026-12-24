@@ -75,6 +75,7 @@ import { applyMigration072 } from "./migrations/migration072";
 import { applyMigration073 } from "./migrations/migration073";
 import { applyMigration074 } from "./migrations/migration074";
 import { applyMigration075 } from "./migrations/migration075";
+import { applyMigration076 } from "./migrations/migration076";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -681,6 +682,12 @@ export async function migrateDatabase(
     if (pending(74)) {
       await applyMigration075(transaction, now());
       version = 75;
+    }
+
+    // Hermann, 24/12/2026 (carte « PROG 7f ») : format utilisé d'un programme. Un échec laisse `user_version` à 75.
+    if (pending(75)) {
+      await applyMigration076(transaction);
+      version = 76;
     }
 
     if (version !== targetVersion) {

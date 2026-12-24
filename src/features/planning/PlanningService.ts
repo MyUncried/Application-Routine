@@ -590,6 +590,35 @@ export class PlanningService {
   }
 
   /**
+   * Carte du catalogue des programmes (Hermann, 24/12/2026, « 9/39 ») : séances des créneaux de [`start`, `end`], et parmi elles les
+   * séances faites — dernière Exécution terminée menée au bout, complète ou partielle ; une séance arrêtée n'est pas comptée.
+   */
+  async periodProgress(routines: readonly Routine[], start: LocalDate, end: LocalDate): Promise<{ readonly done: number; readonly total: number }> {
+    const executions = await this.listOccurrenceExecutions();
+    const latest = new Map<string, OccurrenceExecution>();
+    for (const execution of executions) {
+      if (execution.businessStatus === null) continue;
+      const key = `${occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)}|${execution.rank}`;
+      const current = latest.get(key);
+      if (current === undefined || current.startedAt < execution.startedAt) latest.set(key, execution);
+    }
+    const isStarted = startedTestOf(executions);
+    let done = 0;
+    let total = 0;
+    for (const routine of routines) {
+      for (const occurrence of routineOccurrences(routine, isStarted)) {
+        if (occurrence.date < start || occurrence.date > end) continue;
+        for (const content of occurrence.contents) {
+          total += 1;
+          const status = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`)?.businessStatus;
+          if (status === "COMPLETED" || status === "PARTIAL") done += 1;
+        }
+      }
+    }
+    return { done, total };
+  }
+
+  /**
    * D-566 : créneaux à venir hors de [`start`, `end`] d'une routine modifiée depuis le Journal, avant enregistrement (`draft`) ;
    * sans brouillon, la routine enregistrée.
    */

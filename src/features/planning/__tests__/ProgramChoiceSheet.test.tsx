@@ -16,9 +16,9 @@ function program(id: string, name: string, startDate: string, endDate: string): 
 }
 
 const SUMMARIES: readonly ProgramSummary[] = [
-  { program: program("p-genou", "Rééducation genou", "2030-09-15", "2030-12-15"), routineCount: 3, sessionCount: 4, phases: [] },
-  { program: program("p-trail", "Préparation trail", "2030-11-01", "2031-02-15"), routineCount: 2, sessionCount: 3, phases: [] },
-  { program: program("p-ancien", "Ancien", "2029-01-01", "2029-03-31"), routineCount: 1, sessionCount: 1, phases: [] },
+  { program: program("p-genou", "Rééducation genou", "2030-09-15", "2030-12-15"), routineCount: 3, sessionCount: 4, phases: [], format: null, progress: null },
+  { program: program("p-trail", "Préparation trail", "2030-11-01", "2031-02-15"), routineCount: 2, sessionCount: 3, phases: [], format: null, progress: null },
+  { program: program("p-ancien", "Ancien", "2029-01-01", "2029-03-31"), routineCount: 1, sessionCount: 1, phases: [], format: null, progress: null },
 ];
 
 function service(): ProgramService {

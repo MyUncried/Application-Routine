@@ -352,6 +352,8 @@ describe("D-704 — carte de création", () => {
     // Recette du 22/12/2026 (choix A) : la page « Nouveau programme » se ferme en fondu avec l'écran.
     expect(mockDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "SET_PARAMS", payload: { params: { closeFade: "1" } }, source: "pn-1" }));
     const [summary] = await programs.listSummaries();
+    // Hermann, 24/12/2026 : le format choisi est enregistré, pour la carte du catalogue.
+    expect(summary!.program.format).toBe("DELOAD");
     const versions = await programs.calendarVersions(summary!.program.id);
     expect(versions[0]!.setting.phases.map((phase) => `${phase.name}:${phase.periods}`)).toEqual([
       "Charge 1:3",

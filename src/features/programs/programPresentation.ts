@@ -70,6 +70,29 @@ export function cardStatusLine(program: Program, today: LocalDate): string {
   return `${line}${CARD_SEPARATOR}${fillTemplate(strings.programs.catalogue.week, { week: String(week), total: String(total) })}`;
 }
 
+/** Durée du programme sur la photo de la carte (Figma PROG 7f : « 13 sem. ») : semaines arrondies comme « semaine N sur M » (D-590). */
+export function programDurationShort(program: Pick<Program, "startDate" | "endDate">): string {
+  return fillTemplate(strings.programs.catalogue.phaseWeeksShort, { count: String(programWeek(program, program.startDate).total) });
+}
+
+/** Carte du catalogue lue par VoiceOver (Hermann, 24/12/2026) : ce que montre la carte, dans l'ordre, sauf la frise. */
+export function catalogueCardLabel(summary: Pick<ProgramSummary, "program" | "progress">, today: LocalDate, formatLabel: string | null): string {
+  const t = strings.programs.catalogue;
+  const { program, progress } = summary;
+  const { total } = programWeek(program, today);
+  return [
+    program.name,
+    program.painTracking ? strings.programs.painSymbol.active : null,
+    t.phase[programPhase(program, today)],
+    formatPeriod(program),
+    fillTemplate(total === 1 ? t.phaseWeeksOne : t.phaseWeeksMany, { count: String(total) }),
+    formatLabel,
+    progress === null ? null : fillTemplate(t.progressAccessibility, { done: String(progress.done), total: String(progress.total) }),
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
+}
+
 /** Ligne 3 de la carte : « N planifications · N séances » (Hermann, 21/11/2026, point 2). */
 export function cardCountsLine(summary: Pick<ProgramSummary, "routineCount" | "sessionCount">): string {
   const t = strings.programs.catalogue;
@@ -172,6 +195,12 @@ export function usedByLine(programs: readonly Pick<Program, "name">[]): string {
   if (programs.length === 0) return t.usedByNone;
   const names = programs.map((program) => program.name).join(", ");
   return fillTemplate(programs.length === 1 ? t.usedByOne : t.usedByMany, { count: String(programs.length), names });
+}
+
+/** Durée d'une phase dans la frise de la carte du catalogue (Figma PROG 7f) : « 4S », « 10J ». */
+export function phaseDurationMark(days: number): string {
+  const t = strings.programs.catalogue;
+  return days % 7 === 0 ? fillTemplate(t.phaseWeeksMark, { count: String(days / 7) }) : fillTemplate(t.phaseDaysMark, { count: String(days) });
 }
 
 /** D-694 : durée d'une phase sur la carte du catalogue — « 4 semaines » ou « 10 jours » ; abrégée : « 4 sem. » ou « 10 j ». */
