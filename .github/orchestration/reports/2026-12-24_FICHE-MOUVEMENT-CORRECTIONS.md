@@ -105,3 +105,44 @@ Registre des décisions (07 : D-343, D-350, entrée du 24/12/2026), processus (1
 ## Commit final et état Git
 
 Code et documents : `a3d8e9a60`. Dernier test adapté et rapport : commit documentaire suivant (son hash est communiqué dans la réponse et visible par `git log -- <ce fichier>`). Branche poussée, arbre de travail propre après le push. Aucune fusion effectuée.
+
+---
+
+# Seconde recette du 24/12/2026
+
+Départ : `129db1e5d`, même branche. Classe **B**. Vidéo fournie : `ScreenRecording_12-24-2026_02-11-19_1.mp4` (4,9 s).
+
+> - l'ancien titre ne réapparaît plus mais une zone blanche apparaît toujours lorsqu'on déplace le contenu vers le haut
+> - nouveau mouvement : la hauteur du gabarit "Ajouter un média" est plus petite que celle qui est prise lorsque le média est chargé. Quand on écrit le nom du mouvement,
+> - Phases du mouvement : il manque le numéro de le phase avant le libellé
+
+| Constat | Correction |
+|---|---|
+| La vidéo montre une barre blanche et son filet en haut, dès que la photo est presque recouverte : la barre de l'ancien titre, dont la première correction n'avait retiré que le texte | Plus de barre ; le contenu passe sous les boutons, toujours ombrés. Aussi pour la fiche ouverte depuis une Séance |
+| Gabarit de 212, média de 329 (pour 402 de large) | Même hauteur, en création et en modification |
+| Phases sans numéro (décision du 23/12/2026) | Pastille numérotée des étapes, en consultation, modification et création |
+
+Non traité : la phrase « Quand on écrit le nom du mouvement, » est incomplète ; précision demandée à Hermann.
+
+Tests : suite complète (12 parties, 705 fichiers) : 8 864 réussis, 49 ignorés, 1 échec, celui volontairement conservé (« texte agrandi »). `tsc` et ESLint sans erreur. Test ajouté pour les numéros des phases ; tests du titre, du gabarit et de l'ombre adaptés.
+
+À vérifier sur iPhone : contenu monté sans zone blanche, lisibilité sous les boutons ; gabarit puis média ajouté sans changement de hauteur ; numéros des phases en consultation et en saisie, clavier ouvert.
+
+Fichiers : `ActivityEditorForm.tsx`, `MovementScreen.tsx`, `MovementSheetCards.tsx`, `MovementPhasesEditor.tsx`, `DescriptionSteps.tsx`, `ExerciseSheet.tsx`, `MovementScreen.b2.integration.test.tsx`, DSF Mouvements, registre des décisions, ce rapport.
+
+Commit : celui qui contient cette section. Branche poussée, arbre propre après le push, aucune fusion effectuée.
+
+---
+
+# Geste de fermeture (24/12/2026)
+
+Départ : `9f0bf361c`. Demande : « quand on déplace la modale vers le bas à partir de la zone de la photo, la modale doit se fermer vers le bas. » Classe **B**.
+
+- Constat : les fiches de mouvement sont des modales natives iOS dont le geste de fermeture était désactivé (`gestureEnabled: false`).
+- Modification : geste natif activé pour `/movement`, `movement-sheet` et `exercise-sheet`. Un brouillon modifié passe par la garde existante (`usePreventRemove`), donc par la confirmation d'abandon : chemin lu dans le code de `react-native-screens` et d'expo-router, non essayé sur appareil.
+- Exception : fiche d'un mouvement choisi posée sur une création, geste inactif (il fermerait aussi la création).
+- Effet associé, non demandé : le geste natif agit aussi depuis le reste de la fiche quand elle est en haut de sa course.
+- Tests : suite complète (705 fichiers) : 8 864 réussis, 49 ignorés, 1 échec, celui volontairement conservé. Ensuite, contrôle de l'exception ajouté dans `MovementScreen.b2`, fichier relancé seul : 63 réussis sur 63. `tsc` et ESLint sans erreur. Le geste lui-même n'est pas testable sans iPhone.
+- À vérifier sur iPhone : fermeture depuis la photo, avec et sans média, à une ou plusieurs photos ; confirmation avec une modification en cours ; défilement normal de la fiche inchangé.
+- Fichiers : `app/_layout.tsx`, `app/(creation)/_layout.tsx`, `app/movement.tsx`, `movementRoutePresentation.ts`, `MovementScreen.tsx`, tests `rootLayoutGesture`, `creationLayout`, `MovementScreen.b2`, DSF Mouvements, registre, ce rapport.
+- Commit : celui qui contient cette section ; branche poussée, arbre propre après le push, aucune fusion.

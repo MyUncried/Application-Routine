@@ -61,7 +61,6 @@ import {
   CardSeparator,
   ClassificationRow,
   EMPTY_CONSULT_PHOTO_HEIGHT,
-  EMPTY_EDIT_PHOTO_HEIGHT,
   MOVEMENT_PANEL_OVERLAP,
   MovementCard,
   MovementSafetyNote,
@@ -312,10 +311,8 @@ export type MovementPresentation = {
   readonly equipment: string | null;
   readonly specialties: readonly string[];
   readonly gesturalFamilies: readonly string[];
-  /** Hauteur de l'en-tête posé sur la photo ; 0 : en-tête au-dessus du corps (création). */
+  /** Hauteur de l'en-tête posé sur la photo. */
   readonly headerOverlap: number;
-  /** La photo est (ou n'est plus) derrière l'en-tête. */
-  readonly onPhotoPassed?: (passed: boolean) => void;
 };
 
 /** PRE-8 (B.2, CE-MVT-01 §9) : gabarit photo de référence, 402 × 329, mis à la largeur du terminal. */
@@ -878,14 +875,7 @@ export function ActivityEditorForm({
     }
     wasNameRaised.current = isNameRaised;
   }, [isNameRaised, raisedScrollY, reduceMotion]);
-  const photoPassed = useRef(false);
-  function reportPhotoPassed(scrollY: number, photoHeight: number) {
-    const passed = scrollY > photoHeight - MOVEMENT_PANEL_OVERLAP - headerOverlap;
-    if (passed === photoPassed.current) return;
-    photoPassed.current = passed;
-    presentation?.onPhotoPassed?.(passed);
-  }
-  // Le pilote natif déplace la photo ; l'écouteur garde le dernier décalage connu et le passage à la barre pleine.
+  // Le pilote natif déplace la photo ; l'écouteur garde le dernier décalage connu.
   const onSheetScrollRef = useRef<(y: number) => void>(() => undefined);
   const handleSheetScroll = useCallback((y: number) => {
     movementKeyboardRef.current.scrollY = y;
@@ -901,12 +891,9 @@ export function ActivityEditorForm({
     [photoScrollY, handleSheetScroll],
   );
   const hasMediaTiles = value.media.length > 0 || media.pending.some((item) => item.state !== "READY");
-  // Hauteur de la photo de la fiche (fiche existante) : avec médias, ou place réduite sans média.
-  const fullPhotoHeight = hasMediaTiles
-    ? movementPhotoHeight
-    : presentation?.mode === "consult"
-      ? EMPTY_CONSULT_PHOTO_HEIGHT
-      : EMPTY_EDIT_PHOTO_HEIGHT;
+  // Hermann, 24/12/2026 : « la hauteur du gabarit "Ajouter un média" est plus petite que celle qui est prise lorsque le média est
+  // chargé » — même hauteur, avec ou sans média. [Gabarit de 212 — remplacé.] Consultation sans média : place réduite, sans gabarit.
+  const fullPhotoHeight = !hasMediaTiles && presentation?.mode === "consult" ? EMPTY_CONSULT_PHOTO_HEIGHT : movementPhotoHeight;
   const photoShift = useMemo(
     () => photoScrollY.interpolate({ inputRange: [0, fullPhotoHeight], outputRange: [0, fullPhotoHeight], extrapolate: "clamp" }),
     [photoScrollY, fullPhotoHeight],
@@ -922,7 +909,6 @@ export function ActivityEditorForm({
   useEffect(() => {
     onSheetScrollRef.current = (y) => {
       sheetScrollY.set(y);
-      if (presentation !== null) reportPhotoPassed(y, fullPhotoHeight);
     };
   });
 

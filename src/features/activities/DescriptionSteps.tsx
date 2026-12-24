@@ -279,7 +279,7 @@ export function DescriptionSteps({
           >
             {/* AC6 : le numéro est porté par le nom du champ (« Étape n ») ; il n'est pas lu en double. */}
             <Text
-              style={[styles.number, isEmpty ? styles.promptNumber : null, badges ? styles.badge : null, badges && isEmpty ? styles.promptBadge : null]}
+              style={[styles.number, isEmpty ? styles.promptNumber : null, badges ? numberBadgeStyles.badge : null, badges && isEmpty ? numberBadgeStyles.promptBadge : null]}
               accessible={false}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
@@ -331,6 +331,24 @@ export function DescriptionSteps({
   );
 }
 
+/** Pastille ronde des numéros de la fiche Mouvement : étapes de la description et phases. */
+export const numberBadgeStyles = StyleSheet.create({
+  badge: {
+    ...type.supporting,
+    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
+    width: STEP_BADGE_SIZE,
+    minWidth: STEP_BADGE_SIZE,
+    lineHeight: STEP_BADGE_SIZE,
+    borderRadius: STEP_BADGE_SIZE / 2,
+    overflow: "hidden",
+    textAlign: "center",
+    color: colors.background,
+    backgroundColor: colors.primary,
+  },
+  promptBadge: { backgroundColor: STEP_PROMPT_COLOR },
+});
+
 const styles = StyleSheet.create({
   // Sans contenant (§9-2) : ni fond, ni contour, ni padding.
   list: {
@@ -349,20 +367,6 @@ const styles = StyleSheet.create({
   },
   listBadges: { gap: spacing[14] },
   rowBadges: { gap: spacing[12] },
-  badge: {
-    ...type.supporting,
-    fontFamily: "Inter_600SemiBold",
-    fontWeight: "600",
-    width: STEP_BADGE_SIZE,
-    minWidth: STEP_BADGE_SIZE,
-    lineHeight: STEP_BADGE_SIZE,
-    borderRadius: STEP_BADGE_SIZE / 2,
-    overflow: "hidden",
-    textAlign: "center",
-    color: colors.background,
-    backgroundColor: colors.primary,
-  },
-  promptBadge: { backgroundColor: STEP_PROMPT_COLOR },
   textBadges: { lineHeight: 18, marginTop: 3 },
   promptNumber: {
     color: STEP_PROMPT_COLOR,

@@ -176,7 +176,15 @@ export const MOVEMENT_FREE_EXERCISE_CONTEXT = "free";
  * `inSheet` — demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS […] Catalogue des mouvements : Créer un
  * mouvement ») : création présentée en feuille native iOS (route `/movement`), en-tête sans marge de zone sûre haute.
  */
-export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean } = {}) {
+export function MovementScreen({
+  inSheet = false,
+  onCoveredChange,
+}: {
+  readonly inSheet?: boolean;
+  /** La fiche d'un mouvement choisi recouvre (ou non) la création. */
+  readonly onCoveredChange?: (covered: boolean) => void;
+} = {}) {
+  const covered = onCoveredChange !== undefined ? { onCoveredChange } : {};
   const params = useLocalSearchParams<{ movementId?: string; variantOf?: string; placement?: string; mode?: string; context?: string; returnDepth?: string; name?: string }>();
   const placement: VariantPlacement = params.placement === "BEFORE_ORIGIN" ? "BEFORE_ORIGIN" : "AFTER_ORIGIN";
   const openInEdit = params.mode === MOVEMENT_EDIT_MODE_PARAM;
@@ -189,6 +197,7 @@ export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean
         variantOf={null}
         variantPlacement="AFTER_ORIGIN"
         inSheet={inSheet}
+        {...covered}
         onMovementChosen={(movement) => handMovementsToComposition([movement])}
       />
     );
@@ -201,6 +210,7 @@ export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean
         variantOf={null}
         variantPlacement="AFTER_ORIGIN"
         inSheet={inSheet}
+        {...covered}
         initialName={params.name ?? ""}
         closesFormatsWindow={false}
         catalogueAccess={false}
@@ -216,6 +226,7 @@ export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean
       variantPlacement={placement}
       openInEdit={openInEdit}
       inSheet={inSheet}
+        {...covered}
       returnDepth={params.returnDepth === "2" ? 2 : 1}
     />
   );
@@ -243,6 +254,7 @@ export function MovementSheet({
   openInEdit = false,
   readOnly = false,
   inSheet = false,
+  onCoveredChange,
   onBodyMeasure,
   onMovementChosen,
   overlay,
@@ -283,6 +295,8 @@ export function MovementSheet({
   };
   /** Demande de Hermann du 04/11/2026 : création en feuille native iOS — en-tête sans marge de zone sûre haute. */
   readonly inSheet?: boolean;
+  /** Fiche d'un mouvement choisi posée par-dessus, ou retirée. */
+  readonly onCoveredChange?: (covered: boolean) => void;
   readonly movementId: string | null;
   readonly variantOf: string | null;
   readonly variantPlacement: VariantPlacement;
@@ -314,7 +328,6 @@ export function MovementSheet({
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   // Fiche existante : la photo est défilée derrière l'en-tête (23/12/2026).
-  const [isPhotoPassed, setIsPhotoPassed] = useState(false);
   const service = useActivityDefinitionService();
   // Une seule instance par service : le chargement ne doit pas se relancer à chaque rendu.
   const catalogue = useMemo(() => service.movementCatalogue, [service]);
@@ -343,6 +356,8 @@ export function MovementSheet({
   // touché s'affiche par-dessus la fiche de création, conservée dessous. [Demande du 05/11 (soir) : remplacement de la route par
   // la fiche du mouvement — remplacé.]
   const [chosen, setChosen] = useState<Movement | null>(null);
+  const isCovered = chosen !== null;
+  useEffect(() => onCoveredChange?.(isCovered), [isCovered, onCoveredChange]);
   // Sortie vers la Composition (contexte Séance) : la garde d'abandon est levée avant la navigation (le nom tapé servait à chercher).
   const [leaving, setLeaving] = useState(false);
   const isSessionContext = onMovementChosen !== undefined;
@@ -683,11 +698,11 @@ export function MovementSheet({
     bodyZoneIds: draft.bodyZoneIds,
     media: draft.media,
   };
-  // Nouvelle présentation (Hermann, 23/12/2026) : en-tête posé sur la photo, puis barre pleine une fois la photo recouverte.
+  // Nouvelle présentation (Hermann, 23/12/2026) : boutons posés sur la photo, puis sur le contenu qui monte, sans barre (24/12/2026).
   // Hermann, 24/12/2026 : « l'ancien titre réapparaît lorsqu'on déplace le contenu vers le haut » et « nouveau mouvement : supprimer
   // le titre Nouveau mouvement » — aucun titre visible, création comprise ; il reste lu par VoiceOver.
   // [Titre rendu avec la barre pleine ; création : en-tête au-dessus du corps, « Nouveau mouvement » — remplacés.]
-  const isHeaderBare = loadState !== "error" && !isPhotoPassed;
+  const isHeaderBare = loadState !== "error";
   // Fiche en feuille : boutons à 8 du bord de la photo.
   const headerTopInset = readOnly || inSheet ? spacing[8] : insets.top;
   const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
@@ -804,7 +819,6 @@ export function MovementSheet({
             specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
             headerOverlap: headerTopInset + dimensions.header.contentHeight,
-            onPhotoPassed: setIsPhotoPassed,
           }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}
           finishSlotTestID="movement-finish-slot"

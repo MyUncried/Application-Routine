@@ -8,7 +8,7 @@ import type { MovementLevels } from "@/features/activities/ActivityDefinitionSer
 import { ActivityEditorForm, type ActivityEditorFormValue } from "@/features/activities/ActivityEditorForm";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { EditorLevel } from "@/features/activities/MovementLevelMenu";
-import { MovementSheetHeader, MovementSheetHeaderSeparator } from "@/features/activities/MovementSheetCards";
+import { MovementSheetHeader } from "@/features/activities/MovementSheetCards";
 import { importedMovementInfo, type ImportedMovementInfo } from "@/features/catalogue/importedMovements";
 import {
   EditorHeader,
@@ -77,7 +77,6 @@ export function ExerciseSheet({
   const [mediaDraftId] = useState(() => `exercise-sheet:${exerciseId ?? "none"}`);
 
   // Nouvelle présentation (23/12/2026) : la photo est défilée derrière l'en-tête.
-  const [isPhotoPassed, setIsPhotoPassed] = useState(false);
 
   // Pastille de Niveau de la zone de contexte, comme l'éditeur d'un Exercice existant (sans menu : lecture seule).
   const movementId = (exercise?.sourceMovementId ?? "").trim();
@@ -143,11 +142,11 @@ export function ExerciseSheet({
 
   return (
     <ScreenShell>
-      <MovementSheetHeader bare={!isPhotoPassed}>
+      <MovementSheetHeader bare>
       <EditorHeader
         // Hermann, 24/12/2026 : l'ancien titre ne réapparaît plus quand le contenu monte.
         titleHidden
-        raisedActions={!isPhotoPassed}
+        raisedActions
         // Titre de consultation de la fiche d'un Exercice existant (`CompositionExerciseEditor`, Figma
         // `10419:22924` « Mouvement — Repris (lecture seule) ») ; le nom de l'Exercice suit, en tête de fiche.
         // Complément du 5 novembre 2026 (§10, Figma `11580:21528`) : titre « Fiche de l'exercice ».
@@ -156,7 +155,6 @@ export function ExerciseSheet({
         accessibilityLabel={strings.screens.movement.close}
         topInset={spacing[8]}
       />
-      <MovementSheetHeaderSeparator bare={!isPhotoPassed} />
       </MovementSheetHeader>
       {value !== null && exercise !== null && !levelPending ? (
         <ActivityEditorForm
@@ -194,7 +192,6 @@ export function ExerciseSheet({
             specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
             headerOverlap: spacing[8] + dimensions.header.contentHeight,
-            onPhotoPassed: setIsPhotoPassed,
           }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}
           finishSlotTestID="exercise-sheet-finish-slot"

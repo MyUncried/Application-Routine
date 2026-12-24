@@ -185,7 +185,8 @@ export default function RootLayout() {
               <Stack.Screen name="formats-window" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: CREATION_SHEET_CONTENT, sheetAllowedDetents: "fitToContents", gestureEnabled: false }} />
               {/* [format-questionnaire — supprimé le 15/11/2026 : écran unique de chaque Format, décision de Hermann (registre ch07).] */}
               <Stack.Screen name="format-summary" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: CREATION_SHEET_CONTENT, gestureEnabled: false }} />
-              <Stack.Screen name="movement-sheet" options={{ presentation: "formSheet", gestureEnabled: false }} />
+              {/* Hermann, 24/12/2026 : la fiche tirée vers le bas depuis sa photo se ferme (geste natif). */}
+              <Stack.Screen name="movement-sheet" options={{ presentation: "formSheet", gestureEnabled: true }} />
               {/* Recette du 15/11/2026 (bp-zone-contexte : « il doit apparaître comme une modale ») et arbitrage du même jour
                   (feuille plein écran fermée par ✕) : Créer une bibliothèque et Ma bibliothèque. [Avant : pile, entrée par la
                   droite — remplacé.] */}

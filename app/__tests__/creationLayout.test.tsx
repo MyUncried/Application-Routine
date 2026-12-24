@@ -87,10 +87,12 @@ describe("CreationLayout — geste horizontal natif de changement d'écran (T02-
       // Fin de PRE-10 (spec `spec-guidage-reglages` §3.2) : « Guidage de la séance », feuille native ouverte par l'élément Guidage.
       "session-guidance",
     ]);
-    // Aucune route ne RÉACTIVE le geste par une option locale : la
+    // Seule exception (Hermann, 24/12/2026 : « quand on déplace la modale vers le bas à partir de la zone de la photo, la modale doit se
+    // fermer vers le bas ») : la fiche d'un Exercice, en lecture seule.
+    // Aucune autre route ne RÉACTIVE le geste par une option locale : la
     // désactivation héritée reste donc effective partout.
     for (const call of screenCalls) {
-      expect(call.options?.gestureEnabled).not.toBe(true);
+      expect(call.options?.gestureEnabled === true).toBe(call.name === "exercise-sheet");
     }
   });
 
