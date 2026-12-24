@@ -28,6 +28,6 @@ Une rangée de deux blocs de même hauteur (42), séparés par un trait vertical
 ## 3. Reste à valider ou à décider
 
 - **Ressenti** : cinq niveaux (Très mal, Mal, Neutre, Bien, Très bien) sans couleur dans le fichier Figma. Proposition : Très bien = vert #2EA85C, Bien = #80B74B, Neutre = #FACC33, Mal = #E87030, Très mal = #DB332E (cinq valeurs de l'échelle de douleur). Écran Figma du ressenti non dessiné.
-- **Accès au carrousel** : le carrousel est une seconde vue de l'onglet Programmes, à côté de la liste ; le contrôle qui permet de passer de l'une à l'autre (visible, pas de geste caché) reste à décider. « Terminés (N) › » ouvre la liste filtrée sur Terminés.
+- **Accès au carrousel** : le carrousel est une seconde vue de l'onglet Programmes, à côté de la liste ; la bascule se fait par un contrôle segmenté visible à deux options « Liste | Carrousel » (option sélectionnée à droite, pas de geste caché), présent dans les deux vues ; son emplacement reste à dessiner dans Figma. « Terminés (N) › » ouvre la liste filtrée sur Terminés.
 - **Chevron du tableau de bord** : le tableau de bord est reporté après le MVP ; le cadre n'ouvre rien tant qu'il n'existe pas.
 - Contenus des deuxièmes cartes (textes « Prochaine séance », données de douleur) : exemples de la maquette.
