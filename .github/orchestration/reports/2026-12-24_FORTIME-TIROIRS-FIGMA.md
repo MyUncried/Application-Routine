@@ -174,3 +174,11 @@ Le champ n'est donc pas affiché, et la carte garde ses deux options côte à c�
   - test « tiroirs selon Figma » complété (champ présent seulement avec « À la suite », saisie de 30″).
 - Titre du cadre « Temps limite » aligné sur Figma (« Temps limite (optionnel) » reste dans les autres écrans) ; `CompositionScreen.auditFigma0712` ajusté (annotation).
 - **Résultats** (`src/domain` + `src/features/sessions`) : 14 suites en échec avant ajustement, dont `auditFigma0712` (titre, corrigé : 22/22) ; les 13 autres sont celles déjà en échec au départ (12 de la base du Lot 1 et `recette1`, vérifiée au commit `960d18237`). Aucune régression.
+
+## Correction du 24/12/2026 — ligne « Temps limite » en doublon
+
+- **Demande :** Hermann, 24/12/2026 : « Retirer la ligne Temps limite, elle fait doublon avec le cadre » ; « Pourquoi est-elle là ? ».
+- **Cause :** la Composition ajoute en tête de tout tiroir global la ligne du réglage de durée du format porteur (`globalHead`, D-720 §3). Le cadre « Temps limite » ajouté le 23/12 la remplace pour le For time, mais cette ligne n'avait pas été retirée.
+- **Correction** (`FormatModelScreen.tsx`) : la ligne n'est plus affichée quand les cadres du For time sont présents. AMRAP et EMOM sont inchangés.
+- **Classe B.** La spec §4 est annotée.
+- **Tests :** `arbitrages0312`, `auditFigma0712` et `mouvementsFormats0612` passent, sauf l'échec déjà présent avant la mission (`arbitrages0312`, exercice déplié D-642). `tsc` : aucune erreur.

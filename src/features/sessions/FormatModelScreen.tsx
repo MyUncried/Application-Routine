@@ -2674,7 +2674,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             <Reanimated.View style={globalDrawer.style} onLayout={globalDrawer.onLayout}>
               <Reanimated.View onLayout={globalDrawer.onContentLayout} style={[globalDrawer.contentStyle, globalDrawer.contentAnimatedStyle]}>
                 <View style={{ backgroundColor: formatModelTint(model).params }} testID={globalDrawerOpen ? "format-inline-global" : undefined}>
-                  {inline.globalHead ?? null}
+                  {/* Hermann, 24/12/2026 : « Retirer la ligne Temps limite, elle fait doublon avec le cadre » — For time : le cadre « Temps limite »
+                      (Figma `15316:28139`) remplace la ligne de tête du tiroir (D-720 §3). [Ligne de tête au For time — remplacée.] */}
+                  {forTimeGlobalFrames !== null ? null : (inline.globalHead ?? null)}
                   {globalPanel}
                 </View>
               </Reanimated.View>
