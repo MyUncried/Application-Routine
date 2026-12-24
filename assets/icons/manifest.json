@@ -2052,6 +2052,42 @@
       "usage": [
         "Exercice libre — tiroir du mouvement (présentation du 23/12/2026)"
       ]
+    },
+    {
+      "key": "program.painTracking",
+      "file": "icon-suivi-douleur",
+      "figmaNodeId": "15429:3470",
+      "figmaName": "icon/suivi-douleur",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Programmes — suivi de la douleur (20/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.groupSeries",
+      "file": "icon-regrouper-series",
+      "figmaNodeId": "15275:27623",
+      "figmaName": "Regrouper les séries — symbole",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 14,
+      "height": 12,
+      "usage": [
+        "Exercice libre — « Regrouper les séries » (23/12/2026)"
+      ]
+    },
+    {
+      "key": "freeDrawer.customizeSeries",
+      "file": "icon-personnaliser-series",
+      "figmaNodeId": "15275:27623",
+      "figmaName": "Personnaliser chaque série — symbole dessiné comme l'inverse de « Regrouper les séries » (nœud du modèle ; aucun calque propre dans Figma)",
+      "figmaStatus": "DRAWN_FROM_MODEL",
+      "width": 14,
+      "height": 12,
+      "usage": [
+        "Exercice libre — « Personnaliser chaque série » (23/12/2026)"
+      ]
     }
   ],
   "branding": {

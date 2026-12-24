@@ -170,8 +170,9 @@ function sheetPhaseDurations(): unknown[] {
   const texts = within(screen.getByTestId("execution-sheet-phases-table"))
     .queryAllByText(/./)
     .map((node) => node.props.children);
-  // En-têtes « Libellé », « Durée », puis, par phase : numéro, durée.
-  return texts.slice(2).filter((_, index) => index % 2 === 1);
+  // Carte dépliée (audit Figma du 07/12/2026) : en-têtes « Phase », « Libellé », « Durée », puis, par phase : « Phase n », durée.
+  // [Deux en-têtes, numéro seul — remplacé.]
+  return texts.slice(3).filter((_, index) => index % 2 === 1);
 }
 
 describe("PRE-9 A.2b — durées des phases du Mouvement reprises dans un nouvel Exercice de Séance", () => {
@@ -199,6 +200,11 @@ describe("PRE-9 A.2b — durées des phases du Mouvement reprises dans un nouvel
       fireEvent.press(screen.getByTestId("body-zone-picker-confirm"));
     });
     await settle(300);
+    // Nouvelle fiche (Hermann, 23/12/2026) : « + Ajouter des phases » ouvre le bloc ; « Créer le mouvement » en bas enregistre. [Ligne d'invite toujours affichée, coche de l'en-tête — remplacées.]
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-phases-add"));
+    });
+    await settle();
     // Deux phases ; durée de 30 s sur la première seulement.
     await act(async () => {
       fireEvent.changeText(screen.getByTestId("movement-phases-invite"), "Descente");
@@ -222,7 +228,7 @@ describe("PRE-9 A.2b — durées des phases du Mouvement reprises dans un nouvel
       fireEvent(durationInput(), "blur");
     });
     await act(async () => {
-      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      fireEvent.press(screen.getByTestId("movement-finish-action"));
     });
     await settle(300);
 

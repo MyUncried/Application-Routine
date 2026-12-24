@@ -77,7 +77,8 @@ describe("resolveRailLinks — plusieurs éléments sortis de la chaîne (story 
     });
     expect(links.has(railRowKey("a"))).toBe(false);
     expect(links.has(railStopKey("p"))).toBe(false);
-    // Écart 8 + carte 72, écart 8 + point 22, écart 8, puis haut du média 4 (D-511, 08/11/2026). [Carte 80, média 8 — remplacé.]
-    expect(links.get(railRowKey("b"))).toEqual({ prevKey: RAIL_KEYS.start, length: 8 + 72 + 8 + 22 + 8 + 4 });
+    // Écart 8 + carte 72, écart 8 + point 22, écart 8, jusqu'au bord haut de la carte (Hermann, 03/12/2026 : « le rail ne doit pas traverser la carte »).
+    // [Puis haut du média 4 (D-511, 08/11/2026) — remplacé ; carte 80, média 8 — remplacé.]
+    expect(links.get(railRowKey("b"))).toEqual({ prevKey: RAIL_KEYS.start, length: 8 + 72 + 8 + 22 + 8 });
   });
 });

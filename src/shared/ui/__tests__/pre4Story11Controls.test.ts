@@ -30,9 +30,14 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf8").replace(/\
  * puis par `borderWidths.exerciseCard` (0,5) et `borderWidths.exerciseCardSessionLevel` (0,75) — Hermann, 08/11/2026 au soir :
  * « Centralise la valeur dans une constante de thème » (liseré de la carte d'exercice directement dans la Séance ; ch07, ch12) ;
  * puis par la grille du catalogue des Mouvements à quatre colonnes (décisions de Hermann du 16/11/2026, CE-MVT-03, chapitre 12) :
- * `colors.movementGridCardName`, `colors.movementGridRail`, `type.movementGridCardName`.
+ * `colors.movementGridCardName`, `colors.movementGridRail`, `type.movementGridCardName` ;
+ * puis, ajouts seuls, par l'Agenda (D-599, 24/11/2026 : `agenda*Frame`, `agenda*Bar`, `agendaIcon*`), la mosaïque des Séances (D-600,
+ * 25/11/2026 : `sessionMosaicCounter*`), les modales de paramètres (recette du 28/11/2026 : `type.parametersText`,
+ * `dimensions.parametersSheet`), les en-têtes de Circuit et de Cycle (D-638, D-640, 02/12/2026 : `type.containerCount`,
+ * `circuitDurationMuted`, `cycleDurationMuted`) et les cartes de l'Historique et de l'Agenda (23/12/2026 : `agendaCardDetail`,
+ * `agendaParcoursRail`, `historyDaySelected`) : `814fde0b…edc9` → `ffea67f9…1142`.
  */
-const TOKENS_BASELINE_SHA256 = "814fde0be74d783da64f0cc005918df6c19f979d968bf29001daa519ba29edc9";
+const TOKENS_BASELINE_SHA256 = "ffea67f96929a03553f8fc5eca2b0ca555ab139d2d21a12b267fc4dfd0651142";
 
 function sources(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {

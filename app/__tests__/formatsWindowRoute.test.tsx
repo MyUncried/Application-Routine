@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render } from "@testing-library/react-native";
 import type { ComponentType } from "react";
 
-import { requestFormatsWindowClose, takeFormatsWindowCloseRequest, takeMovementsHandedToComposition } from "@/features/sessions/movementExercises";
+import { requestFormatsWindowClose, takeFormatHandedToComposition, takeFormatsWindowCloseRequest, takeMovementsHandedToComposition } from "@/features/sessions/movementExercises";
 
 /**
  * Modale « Créer un exercice » — feuille de la pile racine, au-dessus de l'écran qui l'ouvre. Règle de Hermann du 06/11/2026
@@ -75,6 +75,7 @@ describe("modale « Créer un exercice » (règle du 06/11/2026)", () => {
     mockSheetOptions.length = 0;
     takeMovementsHandedToComposition();
     takeFormatsWindowCloseRequest();
+    takeFormatHandedToComposition();
   });
 
   // [« un Format ouvre son questionnaire » — remplacé le 15/11/2026 : écran unique de chaque Format (décision de Hermann, registre ch07).]
@@ -102,31 +103,36 @@ describe("modale « Créer un exercice » (règle du 06/11/2026)", () => {
   });
 
   /*
-   * D-605 (Hermann, 25/11/2026 ; Formats § 9.7) : à l'ouverture d'un format depuis la modale « Formats d'entraînement », la modale du
-   * format la recouvre entièrement — l'écran du format remplace le contenu de la même feuille native (aucune seconde feuille empilée,
-   * aucune navigation), haut de la feuille porté à celui des modales de format ; la croix du format rend le contenu de la fenêtre,
-   * de nouveau ajustée à son contenu. Les dix formats, sans exception.
+   * D-645 (Hermann, 03/12/2026 : « Poser et définir un format sans quitter la composition ») : un format choisi est remis à la
+   * Composition, qui le pose déplié ; la feuille se retire. Les dix formats, sans exception. [D-605 (25/11/2026) : l'écran du format
+   * remplaçait le contenu de la feuille — remplacé.]
    */
   it.each(["TABATA", "INTERVALS_30_30", "STRENGTH", "PROGRESSION", "UNTIL_FAILURE", "SUPERSET", "EMOM", "AMRAP", "DEATH_BY", "FOR_TIME"] as const)(
-    "D-605 — %s : l'écran du format remplace le contenu de la feuille (aucune feuille empilée) ; croix : retour à la fenêtre des formats",
+    "D-645 — %s : remis à la Composition ouverte dessous, la feuille se retire ; aucun écran de format",
     (model) => {
       mockRoutes = FROM_COMPOSITION;
       render(<FormatsWindowRoute />);
       expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: "fitToContents" });
-      const opener = windowProps!;
-      windowProps = null;
-      act(() => opener.onSelect(model));
+      act(() => windowProps!.onSelect(model));
+      expect(takeFormatHandedToComposition()).toBe(model);
+      // Remis une seule fois.
+      expect(takeFormatHandedToComposition()).toBeNull();
+      expect(modelProps).toBeNull();
+      expect(mockDismiss).toHaveBeenCalledTimes(1);
+      expect(mockDismiss).toHaveBeenCalledWith(1);
       expect(mockPush).not.toHaveBeenCalled();
-      expect(windowProps).toBeNull();
-      expect(modelProps).toMatchObject({ model, stage: "summary" });
-      expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: [0.9] });
-      act(() => modelProps!.onClose!());
       expect(mockBack).not.toHaveBeenCalled();
-      expect(windowProps).not.toBeNull();
-      expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: "fitToContents" });
-      expect(mockPush).not.toHaveBeenCalled();
     },
   );
+
+  it("D-645 — format choisi depuis le Catalogue : la feuille se retire, puis la Composition s'ouvre avec le format", () => {
+    mockRoutes = FROM_CATALOGUE;
+    render(<FormatsWindowRoute />);
+    act(() => windowProps!.onSelect("AMRAP"));
+    expect(mockDismiss).toHaveBeenCalledWith(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/composition", params: { keepDraft: "1" } });
+    expect(takeFormatHandedToComposition()).toBe("AMRAP");
+  });
 
   it("croix : retour à l'écran qui a ouvert la modale (Catalogue ou Composition), sans autre écran", () => {
     for (const routes of [FROM_CATALOGUE, FROM_COMPOSITION]) {

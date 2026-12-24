@@ -6643,7 +6643,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("barre : « À l'échec » | « ← Précédent » | « Suivant → » | « Fermer », sur une ligne ; « À l'échec » seulement pour une cellule Cible, jamais pour une Pause ni une Charge", () => {
+  it("barre (D-684 (5), 12/12/2026) : flèches à gauche | « À l'échec » | « Fermer », sur une ligne [« À l'échec » d'abord — remplacé] ; « À l'échec » seulement pour une cellule Cible, jamais pour une Pause ni une Charge", () => {
     renderSheet(variable([[numberTarget(45), 20], [numberTarget(30), 10]], "DURATION", true));
     focus(target(1));
     showExecutionSheetKeyboard();
@@ -6651,9 +6651,9 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ flexDirection: "row", minHeight: 52 });
     const order = bar.findAll((node) => typeof node.props.testID === "string" && /^execution-sheet-keyboard-(failure|previous|next|close)$/.test(node.props.testID) && typeof node.type === "string");
     expect([...new Set(order.map((node) => node.props.testID))]).toEqual([
-      "execution-sheet-keyboard-failure",
       "execution-sheet-keyboard-previous",
       "execution-sheet-keyboard-next",
+      "execution-sheet-keyboard-failure",
       "execution-sheet-keyboard-close",
     ]);
     expect(within(get("execution-sheet-keyboard-failure")).getByText("À l’échec", hidden)).toBeTruthy();
@@ -6662,16 +6662,20 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     // arrondis sur le blanc des touches ; Fermer bleu KODJO, texte blanc ; fond de barre conservé.
     // Décision de Hermann du 07/12/2026 : « ← Précédent » et « Suivant → » remplacés par les chevrons ⌃ ⌄, côte à côte dans un
     // emplacement ; l'emplacement libéré (2e) reçoit le bouton d'unité d'une distance. [Quatre boutons égaux — remplacé.]
-    const slotIDs = ["execution-sheet-keyboard-failure", "execution-sheet-keyboard-unit-slot", "execution-sheet-keyboard-close"];
+    // D-684 (1), 11/12/2026 : bouton d'unité (« Durée ») à la saisie de tout objectif. [Emplacement vide hors distance — remplacé.]
+    const slotIDs = ["execution-sheet-keyboard-failure", "keyboard-unit", "execution-sheet-keyboard-close"];
+    expect(query("execution-sheet-keyboard-unit-slot")).toBeNull();
     for (const id of slotIDs) {
       expect(styleOf(id)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 44, minHeight: 36 });
     }
     for (const id of ["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next"]) {
-      expect(styleOf(id)).toMatchObject({ height: 36, borderRadius: 8 });
+      // Capsules de la barre (12/12/2026) : rayon = moitié de la hauteur. [Rayon 8 — remplacé.]
+      expect(styleOf(id)).toMatchObject({ height: 36, borderRadius: 18 });
     }
-    expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ backgroundColor: "#E1E4E8", gap: 6, paddingHorizontal: 8 });
-    expect(styleOf("execution-sheet-keyboard-previous").backgroundColor).toBe("#FFFFFF");
-    expect(styleOf("execution-sheet-keyboard-close").backgroundColor).toBe("#0508E5");
+    // Décision de Hermann du 12/12/2026 (essai A′) : barre transparente, capsules translucides. [Fond `#E1E4E8`, boutons pleins — remplacés.]
+    expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ backgroundColor: "transparent", gap: 6, paddingHorizontal: 8 });
+    expect(styleOf("execution-sheet-keyboard-previous").backgroundColor).toBe("rgba(255, 255, 255, 0.8)");
+    expect(styleOf("execution-sheet-keyboard-close").backgroundColor).toBe("#0508E5E6");
     expect(StyleSheet.flatten(within(get("execution-sheet-keyboard-close")).getByText("Fermer", hidden).props.style).color).toBe("#FFFFFF");
     expect(within(get("execution-sheet-keyboard-next")).queryByText(/Suivant|→/u, hidden)).toBeNull();
     expect(query("execution-sheet-keyboard-failure-slot")).toBeNull();
@@ -6679,8 +6683,8 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     blur(target(1));
     focus(pause(1));
     expect(failureButton()).toBeNull();
-    // Pause : emplacement 1 réservé, vide et non accessible ; Précédent et Suivant aux emplacements
-    // 2 et 3, de même largeur que Fermer.
+    // Pause : emplacement d'« À l'échec » réservé, vide et non accessible, après les flèches (D-684 (5)).
+    // [Emplacement 1, avant Précédent et Suivant — remplacé.]
     const reserved = get("execution-sheet-keyboard-failure-slot");
     expect(reserved.props.accessible).toBe(false);
     expect(reserved.props.children).toBeUndefined();
@@ -6689,14 +6693,16 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
       (node) => typeof node.props.testID === "string" && /^execution-sheet-keyboard-(failure-slot|previous|next|close)$/.test(node.props.testID) && typeof node.type === "string",
     );
     expect([...new Set(ordered.map((node) => node.props.testID))]).toEqual([
-      "execution-sheet-keyboard-failure-slot",
       "execution-sheet-keyboard-previous",
       "execution-sheet-keyboard-next",
+      "execution-sheet-keyboard-failure-slot",
       "execution-sheet-keyboard-close",
     ]);
     // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ dans un emplacement ; l'emplacement d'unité (vide hors distance) a la largeur de
     // Fermer. [Précédent de même largeur que Fermer — remplacé.]
-    const { backgroundColor: _closeBackground, paddingHorizontal: _closePadding, borderRadius: _closeRadius, alignItems: _a, justifyContent: _j, ...closeSlot } = styleOf("execution-sheet-keyboard-close");
+    // L'ombre des capsules (12/12/2026) n'appartient pas à l'emplacement vide : seules les mesures sont comparées.
+    const { flexGrow, flexShrink, flexBasis, minWidth, minHeight } = styleOf("execution-sheet-keyboard-close");
+    const closeSlot = { flexGrow, flexShrink, flexBasis, minWidth, minHeight };
     expect(styleOf("execution-sheet-keyboard-unit-slot")).toMatchObject(closeSlot);
     fireEvent.press(get("execution-sheet-keyboard-next"));
     blur(pause(1));

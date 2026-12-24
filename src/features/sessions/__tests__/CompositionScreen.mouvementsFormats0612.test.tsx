@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, TextInput } from "react-native";
 
@@ -485,9 +485,11 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
     await act(async () => undefined);
     await press("execution-sheet-load-none");
-    expect(screen.getByTestId("format-for-time-1-0-load", hidden)).toBeTruthy();
+    // Le tiroir remonte la valeur au bloc avec un léger différé : attendre l'état affiché avant de continuer.
+    await waitFor(() => expect(screen.getByTestId("format-for-time-1-0-load", hidden)).toBeTruthy());
+    await waitFor(() => expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-load-empty" }).length).toBeGreaterThan(0));
     await stepToNone("load");
-    expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull());
   });
 
   // [Formats — Lot 1 (Hermann, 23/12/2026)] : plus de « Autres paramètres » repliable — Avec / Sans laisse le tiroir et ses cadres en place.
@@ -550,10 +552,11 @@ describe("For time — tiroirs selon Figma (Hermann, 23/12/2026 : « Reprends Fi
       });
     await enter(0, "45");
     await enter(1, "100");
-    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" }).length).toBeGreaterThan(0);
+    // Le tiroir relit les pauses du bloc avec un léger différé.
+    await waitFor(() => expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" }).length).toBeGreaterThan(0));
     await press("execution-sheet-pause-equalize");
-    expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("45″");
-    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" })).toHaveLength(0);
+    await waitFor(() => expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("45″"));
+    await waitFor(() => expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-pause-equalize" })).toHaveLength(0));
     // + : tous les tours avancent ensemble (grille des pauses).
     await stepPress("execution-sheet-pause-stepper-increment");
     expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("50″");

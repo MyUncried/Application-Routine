@@ -321,7 +321,8 @@ describe("Lot 51 (06/12/2026) — aucune sortie d'un mouvement par le tableau d'
     await renderComposition(tabata());
     fireEvent.press(screen.getByTestId("composition-layout-circuit-tb-format-card-row", hidden));
     await act(async () => undefined);
-    dragRow(0, 50);
+    // D-720 (décembre 2026) : cartes miroir de 48 espacées de 4 dans le format déplié ; le geste franchit une ligne. [50 — remplacé.]
+    dragRow(0, 60);
     await act(async () => undefined);
     expect(shape()).toEqual(["e1", "tb[t2,t1]"]);
   });

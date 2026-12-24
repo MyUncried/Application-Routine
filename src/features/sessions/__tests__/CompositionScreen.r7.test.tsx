@@ -13,6 +13,7 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { FREE_EXERCISE_HEADER } from "@/features/sessions/FormatsWindow";
 import { SessionDraftContext, type SessionDraftContextValue } from "@/features/sessions/SessionDraftContext";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -124,11 +125,14 @@ describe("R-7 — Composition : occurrence incomplète après un changement de n
     await renderComposition([complete, leveled]);
 
     expect(cardStyle("changed").backgroundColor).toBe(colors.dangerSurface);
-    expect(cardStyle("complete").backgroundColor).toBe(colors.background);
+    // Hermann, 03/12/2026 (D-646, « oui » au brun-taupe) : en-tête de la carte d'exercice libre. [Blanc `colors.background` — remplacé.]
+    expect(cardStyle("complete").backgroundColor).toBe(FREE_EXERCISE_HEADER);
 
-    const [completeSummary, incompleteSummary] = summaries();
+    // Hermann, 23/12/2026 : la carte complète porte des pastilles, la carte à compléter garde son texte. [Texte sur les deux — remplacé.]
+    const [incompleteSummary, ...others] = summaries();
+    expect(others).toEqual([]);
     expect(String(incompleteSummary!.props.children)).toBe(strings.executionParameters.card.incomplete);
     expect(StyleSheet.flatten(incompleteSummary!.props.style).color).toBe(colors.danger);
-    expect(StyleSheet.flatten(completeSummary!.props.style).color).not.toBe(colors.danger);
+    expect(screen.getAllByTestId("composition-exercise-chips", hidden)).toHaveLength(1);
   });
 });

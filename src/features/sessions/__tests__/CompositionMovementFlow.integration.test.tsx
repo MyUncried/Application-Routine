@@ -1,6 +1,6 @@
-import { router as expoRouter } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { router as expoRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 
@@ -224,7 +224,8 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     await submitFreeName("Burpees");
     expect(router.getPathname()).toBe("/movement");
     expect(router.getSearchParams()).toMatchObject({ context: "free", name: "Burpees" });
-    expect(within(screen.getByTestId("screen-header")).getAllByText("Choisir ou créer un mouvement").length).toBeGreaterThan(0);
+    // D-687 (3) (Hermann, 12/12/2026) : titre « Créer un mouvement », sans accès au catalogue des mouvements. [« Choisir ou créer un mouvement » — remplacé.]
+    expect(within(screen.getByTestId("screen-header")).getAllByText("Créer un mouvement").length).toBeGreaterThan(0);
     expect(screen.getByTestId("exercise-name-input").props.value).toBe("Burpees");
 
     fireEvent.press(screen.getByTestId("activity-editor-category-button"));
@@ -320,13 +321,29 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
   // superposition réelle des couches (zIndex) et le fondu restent à contrôler par Hermann.
   // D-608 (26/11/2026) : la fiche de création s'ouvre désormais par un nom inexistant validé sur le choix du mouvement ; son Valider
   // ouvre la page « Exercice libre », dont le ✓ remet l'exercice. [Fiche ouverte directement par la carte Libre — remplacé.]
-  it("Exercice libre (fiche de création ouverte par un nom inexistant) : toucher un résultat — résultats retirés, bouton Retour, fiche complète du mouvement choisi ; Retour restaure la saisie ; Valider → page « Exercice libre » → Composition avec l'exercice (t-fiche-choix)", async () => {
+  // D-687 (3) (Hermann, 12/12/2026 : « l'accès au catalogue des mouvements doit être désactivé sur cet écran ») : plus de résultats sur la
+  // fiche ouverte par l'exercice libre. Le mécanisme du choix reste celui de la fiche au contexte Séance (`/movement?context=session`).
+  it("D-687 — fiche ouverte par l'exercice libre : aucun mouvement existant proposé pendant la saisie du nom", async () => {
+    await movements().create(movement("pompes", "Pompes"));
+    const router = renderApp();
+    await settle();
+    await openMenuAction(addToSession.newActivity);
+    await submitFreeName("Traction");
+    expect(router.getSearchParams()).toMatchObject({ context: "free" });
+    fireEvent.changeText(screen.getByTestId("exercise-name-input"), "Pompe");
+    await settle(300);
+    expect(screen.queryByTestId("movement-suggestion-panel")).toBeNull();
+    expect(screen.queryByTestId("movement-suggestion-result-pompes")).toBeNull();
+  }, 40000);
+
+  it("fiche de création au contexte Séance [ouverte par un nom inexistant de l'exercice libre — remplacé, D-687 (3)] : toucher un résultat — résultats retirés, bouton Retour, fiche complète du mouvement choisi ; Retour restaure la saisie ; Valider → page « Exercice libre » → Composition avec l'exercice (t-fiche-choix)", async () => {
     await movements().create(movement("pompes", "Pompes", { description: "Mains au sol" }));
     await movements().createVariant(movement("pompes-genoux", "Pompes sur les genoux"), "pompes", "BEFORE_ORIGIN");
     const router = renderApp();
     await settle();
-    await openMenuAction(addToSession.newActivity);
-    await submitFreeName("Pomp");
+    await openMenuAction(addToSession.newActivity); // Feuille « Créer un exercice » ouverte : elle se retire après la remise.
+    act(() => expoRouter.push("/movement?context=session"));
+    await settle(300);
     expect(router.getPathname()).toBe("/movement");
     fireEvent.changeText(screen.getByTestId("exercise-name-input"), "Pomp");
     await settle();
@@ -375,9 +392,7 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
       fireEvent.press(within(await screen.findByTestId("movement-chosen-overlay")).getByTestId("screen-header-validate"));
     });
     await settle(300);
-    // Recette du 04/12/2026 (remarque b) : le mouvement choisi est posé, déplié, dans la Composition.
-    expect(router.getPathname()).toBe("/composition");
-    await validateFreePage();
+    // Choix au contexte Séance (même remise que la sélection) : carte posée repliée. [Posé déplié par l'exercice libre — remplacé, D-687 (3).]
     expect(router.getPathname()).toBe("/composition");
     expect(cardNames()).toEqual(["Pompes - N2"]);
     expect(await database.getAllAsync("SELECT id FROM movements")).toHaveLength(2);

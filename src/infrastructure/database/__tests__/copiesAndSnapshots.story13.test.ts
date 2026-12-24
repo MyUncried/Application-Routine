@@ -488,11 +488,15 @@ describe("PRE-4 story 1.3 — copies, duplications, Instantanés et Médias (Nod
     ]);
     // Aucun repository, aucune migration, aucun SQL ne mentionne un Instantané. [Remplacé par PRE-10 (09/11/2026) : seule
     // la persistance de l'Exécution stocke l'instantané de Séance, en JSON immuable écrit une seule fois à la création
-    // (ch09 « Instantané de source », ch12 §12.15) — jamais une enveloppe d'Exercice v1, jamais réécrit.]
+    // (ch09 « Instantané de source », ch12 §12.15) — jamais une enveloppe d'Exercice v1, jamais réécrit.] Paliers des routines
+    // (décembre 2026) : `snapshot` y désigne l'état des tables de paliers repris par une annulation, sans aucun Instantané.
     expect(production.filter((file) => file.path.startsWith("src/infrastructure/") && /snapshot/i.test(file.code)).map((file) => file.path).sort()).toEqual([
       "src/infrastructure/database/migrations/migration024.ts",
       "src/infrastructure/database/repositories/SqliteExecutionRepository.ts",
+      "src/infrastructure/database/repositories/SqliteRoutineLevelRepository.ts",
     ]);
+    const levels = production.find((file) => file.path === "src/infrastructure/database/repositories/SqliteRoutineLevelRepository.ts")!;
+    expect(levels.code).not.toMatch(/snapshot_json|SessionSnapshot|ExerciseSnapshot/);
     const repository = production.find((file) => file.path === "src/infrastructure/database/repositories/SqliteExecutionRepository.ts")!;
     expect(repository.code).not.toMatch(/UPDATE executions SET[^`]*snapshot_json/);
   });

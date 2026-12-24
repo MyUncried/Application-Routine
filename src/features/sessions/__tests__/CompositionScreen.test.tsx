@@ -308,6 +308,12 @@ function renderScreenWithDraft(
 
 const composition = strings.screens.composition;
 
+/** Hermann, 23/12/2026 (« Mets les pastilles sous le nom de l'exercice ») : textes des pastilles de la carte d'exercice libre. [« N × prescription » en texte — remplacé hors « à compléter » / « à vérifier ».] */
+const cardChips = (row: Pick<typeof screen, "getByTestId"> = screen) =>
+  within(row.getByTestId("composition-exercise-chips"))
+    .queryAllByText(/./u)
+    .map((node) => node.props.children as string);
+
 /**
  * `Platform.OS` par défaut dans cet environnement Jest (`jest-expo`) est
  * déjà `"ios"` — forcé ici explicitement, par robustesse. `DurationWheelPicker`
@@ -870,8 +876,8 @@ describe("CompositionScreen — ligne Exercice (T01-S08)", () => {
     ]);
 
     expect(screen.getByText("Gainage")).toBeTruthy();
-    // PRE-6 (story 2.2, D-238) : « N × cible », aucun texte de pause.
-    expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("3 × 1′30″");
+    // PRE-6 (story 2.2, D-238) : aucun texte de pause. Hermann, 23/12/2026 (« Mets les pastilles sous le nom de l'exercice ») : pastilles. [« 3 × 1′30″ » — remplacé.]
+    expect(cardChips()).toEqual(["3 séries", "1′30″"]);
     expect(screen.queryByText(/pause/)).toBeNull();
     expect(screen.queryByText("Ne pas creuser le dos")).toBeNull();
   });
@@ -1422,19 +1428,20 @@ describe("CompositionScreen — REWORK04 (`[ChatGPT] REWORK04 IMPLEMENTATION AUT
   it("D-511 — the prescription is Inter Semi Bold 12 text-primary, last on line 2, with no stopwatch [Semi Bold 12 text-primary, dernière de la ligne 2 — remplacé le 29/11/2026 par D-582 : Regular 13 #3F434F, en tête de la ligne 2]", () => {
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45) }]);
 
-    const summary = within(screen.getByTestId("composition-exercise-row-ex-1")).getByText("45″");
+    // Hermann, 23/12/2026 (« Mets les pastilles sous le nom de l'exercice ») : prescription dans une pastille (Regular 11, comme la carte de format). [Texte seul, Regular 13 — remplacé.]
+    const summary = within(screen.getByTestId("composition-exercise-chips")).getByText("45″");
     expect(summary.props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(summary.props.style)).toMatchObject({
       fontFamily: "Inter_400Regular",
       fontWeight: "400",
-      fontSize: 13,
+      fontSize: 11,
       color: "#3F434F",
     });
     expect(screen.queryByTestId("composition-exercise-work-symbol")).toBeNull();
     const row = screen.getByTestId("composition-exercise-work-row");
     expect(within(row).getByTestId("composition-exercise-prescription-group")).toBeTruthy();
     expect(screen.queryByTestId("composition-exercise-zones-line")).toBeNull();
-    expect(within(row).getByTestId("composition-exercise-summary").props.children).toBe("45″");
+    expect(cardChips(within(row) as unknown as typeof screen)).toEqual(["1 série", "45″"]);
   });
 
   // PRE-6 (story 3.1, Figma `8328:28667`) : l'en-tête du Circuit n'a plus d'icône Tour (R4-11 /
@@ -1867,7 +1874,9 @@ describe("CompositionScreen — états de réhydratation en modification (T01-S1
     expect(screen.getByTestId("composition-start-icon")).toBeTruthy();
     // Recette 25/11 : cercle de 48 collé au bout droit, liseré blanc translucide de 2 à l'extérieur (52, décalé de 2).
     expect(StyleSheet.flatten(start.props.style)).toMatchObject({ width: 52, height: 52, borderRadius: 26, marginRight: -2, borderWidth: 2, borderColor: "#FFFFFF80" });
-    expect(screen.getByTestId("composition-save-action").props.accessibilityState).toMatchObject({ disabled: false });
+    // Hermann, 26/11/2026 (remarques b et g) : « Fermer » tant que rien n'a été modifié. [« Enregistrer » — remplacé dans ce cas.]
+    expect(screen.queryByTestId("composition-save-action")).toBeNull();
+    expect(screen.getByTestId("composition-close-action")).toBeTruthy();
     fireEvent.press(start);
     expect(value.resetDraft).toHaveBeenCalled();
     expect(mockDismissTo).toHaveBeenCalledWith({ pathname: "/", params: { catalogueSegment: "sessions" } });
@@ -2177,7 +2186,7 @@ describe("CompositionScreen — Zones corporelles de la ligne Activité (correct
     // référentiel, jamais l'ordre de sélection de l'utilisateur.
     bodyZoneIds: ["dos", "epaules"],
   };
-  const summaryText = "3 × 1′30″";
+  const summaryChips = ["3 séries", "1′30″"];
   /**
    * D-582 (Hermann, 29/11/2026 ; DSF Carte d'exercice à deux lignes) : ni zones corporelles, ni catégorie sur la carte. Laisse se
    * résoudre les chargements asynchrones des référentiels avant de constater l'absence (sans quoi l'absence serait triviale).
@@ -2220,8 +2229,9 @@ describe("CompositionScreen — Zones corporelles de la ligne Activité (correct
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
     expect(within(within(row).getByTestId("composition-exercise-name-row")).getByText("Gainage")).toBeTruthy();
-    expect(within(within(row).getByTestId("composition-exercise-work-row")).getByTestId("composition-exercise-summary").props.children).toBe(summaryText);
-    expect(textOrder(screen.toJSON(), ["Gainage", summaryText])).toEqual(["Gainage", summaryText]);
+    // Hermann, 23/12/2026 (« Mets les pastilles sous le nom de l'exercice ») : pastilles sur la ligne 2. [Texte « 3 × 1′30″ » — remplacé.]
+    expect(cardChips(within(within(row).getByTestId("composition-exercise-work-row")) as unknown as typeof screen)).toEqual(summaryChips);
+    expect(textOrder(screen.toJSON(), ["Gainage", ...summaryChips])).toEqual(["Gainage", ...summaryChips]);
     expectNoClassificationOnCard(row);
   });
 
@@ -2235,7 +2245,7 @@ describe("CompositionScreen — Zones corporelles de la ligne Activité (correct
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
     expectNoClassificationOnCard(row);
-    expect(within(within(row).getByTestId("composition-exercise-work-row")).getByTestId("composition-exercise-summary").props.children).toBe(summaryText);
+    expect(cardChips(within(within(row).getByTestId("composition-exercise-work-row")) as unknown as typeof screen)).toEqual(summaryChips);
   });
 
   it("without a body zone nor a Category, both lines stay (empty), without badge, and the card height does not change [deux lignes vides, carte de 72 — remplacé le 29/11/2026 par D-582 : deux lignes, carte de 56]", () => {
@@ -3139,8 +3149,9 @@ describe("CompositionScreen — actions glissées Dupliquer/Supprimer (T02-S01, 
     ]);
     // La source reste intacte, et la copie reprend ses paramètres. [D-582, 29/11/2026 : preuve par la prescription de la carte, les
     // zones n'y étant plus affichées — « deux libellés de zones » remplacé le 29/11/2026.]
-    const summaryOf = (id: string) => within(screen.getByTestId(`composition-exercise-row-${id}`)).getByTestId("composition-exercise-summary").props.children;
-    expect(summaryOf("generated-copy-id")).toBe(summaryOf("ex-1"));
+    const summaryOf = (id: string) => cardChips(within(screen.getByTestId(`composition-exercise-row-${id}`)) as unknown as typeof screen);
+    expect(summaryOf("ex-1").length).toBeGreaterThan(0);
+    expect(summaryOf("generated-copy-id")).toEqual(summaryOf("ex-1"));
     // Les actions se referment après l'opération.
     settleMotion();
     expect(screen.queryByTestId("composition-activity-actions-ex-1")).toBeNull();
@@ -3432,7 +3443,7 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
       }),
     ]);
 
-    expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("10 rép.");
+    expect(cardChips()).toEqual(["1 série", "10 rép."]);
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
     // [« Aucune durée estimée (≈) sur la carte » — remplacé le 03/12/2026 par D-643 corrigée (Hermann : « contenu des cartes […]
     // compris » ; Figma 13531:24258, « ≈ 2’30’’ » à droite du nom) : la durée estimée est affichée à droite du nom.]
@@ -3469,13 +3480,14 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
     expect(within(row).queryByTestId("composition-exercise-category")).toBeNull();
     expect(within(row).queryByTestId("composition-exercise-body-zones")).toBeNull();
 
-    for (const testID of ["composition-exercise-name", "composition-exercise-summary", "composition-recovery-line-label"]) {
+    for (const testID of ["composition-exercise-name", "composition-recovery-line-label"]) {
       expect(within(row).getByTestId(testID).props.numberOfLines).toBe(1);
     }
     expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-name").props.style)).toMatchObject({ flex: 1 });
-    // Le groupe de la prescription prend le reste avant la récupération ; la prescription ne s'abrège pas.
+    // Le groupe de la prescription prend le reste avant la récupération. Hermann, 23/12/2026 (« Mets les pastilles sous le nom de l'exercice ») : pastilles d'une ligne.
+    // [Prescription en texte, jamais abrégée — remplacé ; vérifié ci-dessous pour une carte « à compléter ».]
+    for (const chip of within(within(row).getByTestId("composition-exercise-chips")).queryAllByText(/./u)) expect(chip.props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-prescription-group").props.style)).toMatchObject({ flex: 1, minWidth: 0 });
-    expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-summary").props.style).flexShrink).toBe(0);
     const textLeft = OCCURRENCE_CARD_MEDIA.bottom + 8;
     for (const testID of ["composition-exercise-name-row", "composition-exercise-work-row"]) {
       const line = StyleSheet.flatten(within(row).getByTestId(testID).props.style);
@@ -3557,19 +3569,32 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
         }),
       }),
     ]);
-    const summary = screen.getByTestId("composition-exercise-summary");
-    // D-582 (29/11/2026) : la carte préfixe les séries variables de « N × » (`formatOccurrenceCardPrescription`).
-    // [« 10 · 12 · 14 … rép. » — remplacé le 29/11/2026.]
-    expect(summary.props.children).toBe("4 × 10 · 12 · 14 … rép.");
+    // Hermann, 23/12/2026 (« Mets les pastilles sous le nom de l'exercice ») : une pastille « séries variables ». [« 4 × 10 · 12 · 14 … rép. » (D-582) — remplacé sur la carte.]
+    expect(cardChips()).toEqual([strings.executionParameters.summary.variableSeries.replace("{n}", "4")]);
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
-    expect(summary.props.numberOfLines).toBe(1);
     view.unmount();
 
     renderScreenWithDraft([
       anActivity("ex-1", "BEFORE_TOUR", { name: "Pompes", executionParameters: allFailureParameters(3) }),
     ]);
-    expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("3 séries à l’échec");
+    expect(cardChips()).toEqual(["3 séries", "À l’échec"]);
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
+    screen.unmount();
+
+    // Carte à compléter : la prescription reste un texte d'une ligne, jamais abrégé.
+    const base = durationParameters(45);
+    if (base.series.kind !== "UNIFORM") throw new Error("expected uniform series");
+    // Durée absente d'une phase : état de brouillon non enregistrable, hors du type persisté.
+    const workPhases = [
+      { id: 1, label: "Descente", durationSeconds: 5 },
+      { id: 2, label: "Montée", durationSeconds: null },
+    ] as unknown as typeof base.series.workPhases;
+    renderScreenWithDraft([
+      { ...createExerciseDraft("ex-1"), name: "Pompes", executionParameters: { ...base, series: { ...base.series, workPhases } } },
+    ]);
+    expect(screen.queryByTestId("composition-exercise-chips")).toBeNull();
+    expect(screen.getByTestId("composition-exercise-summary").props.children).toBe(strings.executionParameters.card.incomplete);
+    expect(screen.getByTestId("composition-exercise-summary").props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(screen.getByTestId("composition-exercise-summary").props.style).flexShrink).toBe(0);
   });
 
@@ -4454,8 +4479,8 @@ describe("CompositionScreen — icône neutre de changement de côté et synthè
     const group = within(workRow).getByTestId("composition-exercise-prescription-group");
     expect(within(group).getByTestId("composition-activity-side-mode-ex-1").props.testID).toBe(indicator.props.testID);
     expect(StyleSheet.flatten(group.props.style)).toMatchObject({ flexDirection: "row", gap: 6 });
-    expect(testIdOrder(screen.toJSON(), ["composition-exercise-summary", "composition-activity-side-mode-ex-1"])).toEqual([
-      "composition-exercise-summary",
+    expect(testIdOrder(screen.toJSON(), ["composition-exercise-chips", "composition-activity-side-mode-ex-1"])).toEqual([
+      "composition-exercise-chips",
       "composition-activity-side-mode-ex-1",
     ]);
   });
@@ -4481,7 +4506,7 @@ describe("CompositionScreen — icône neutre de changement de côté et synthè
       },
     ]);
 
-    expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("3 × 1′30″");
+    expect(cardChips()).toEqual(["3 séries", "1′30″"]);
     expect(screen.queryByText(/par côté/)).toBeNull();
     expect(screen.queryByText(/à droite, puis à gauche/)).toBeNull();
     expect(screen.queryByText(/à gauche, puis à droite/)).toBeNull();
@@ -6334,7 +6359,7 @@ describe("CompositionScreen — mode placement et sous-brouillon (PRE-6 story 4.
       expect(box(card).opacity).toBeUndefined();
       expect(box(content()).opacity).toBe(0.45);
       // D-513 : aucun cadre « Récupération » en pointillés sur la carte.
-      for (const node of card.findAll((n) => typeof n.type === "string")) expect(box(node).borderStyle).not.toBe("dashed");
+      for (const node of card.findAll((n) => typeof n.type === "string")) expect(box(node)?.borderStyle).not.toBe("dashed");
       expect(card.props.accessible).toBe(false);
       fireEvent.press(card);
       fireEvent(card, "longPress");

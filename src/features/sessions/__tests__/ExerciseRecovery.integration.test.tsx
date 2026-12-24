@@ -8,6 +8,7 @@ import { ActivityDefinitionService } from "@/features/activities/ActivityDefinit
 import { ActivityDefinitionServiceProvider } from "@/features/activities/ActivityDefinitionServiceProvider";
 import { chooseExecutionMode, enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
 import { ProfileService } from "@/features/preferences/ProfileService";
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
@@ -79,7 +80,7 @@ const movement = (id: string, name: string): Movement => ({
 });
 
 
-function renderApp() {
+function renderApp(initialUrl = "/composition") {
   const service = new ActivityDefinitionService(
     new SqliteCategoryRepository(database),
     new SqliteBodyZoneRepository(database),
@@ -116,7 +117,7 @@ function renderApp() {
       "formats-window": require("../../../../app/formats-window").default,
       "(creation)/exercise": require("../../../../app/(creation)/exercise").default,
     },
-    { initialUrl: "/composition", wrapper: Wrapper },
+    { initialUrl, wrapper: Wrapper },
   );
   /* eslint-enable @typescript-eslint/no-require-imports */
 }
@@ -146,10 +147,10 @@ async function useExistingMovement(id: string) {
     fireEvent.press(screen.getByTestId("free-exercise-add"));
   });
   await settle(300);
+  // Recette du 04/12/2026 (remarque b) : le mouvement est posé dans la Composition, carte dépliée, et se règle là ; un toucher la
+  // replie. [Page « Exercice libre » validée par ✓ — remplacée.]
+  expect(screen.getByTestId("execution-sheet-inline", hidden)).toBeTruthy();
   setDuration45();
-  await act(async () => {
-    fireEvent.press(screen.getByTestId("execution-sheet-validate"));
-  });
   await settle(300);
 }
 
@@ -161,19 +162,31 @@ async function tapCard(name: string) {
   await settle(300);
 }
 
-// [`execution-sheet-recovery-text` (pastille de la roulette) — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier (`-value` du champ).]
-const recoveryText = () => String(screen.getByTestId("execution-sheet-recovery-value", hidden).props.children);
-const recoveryBackground = () => StyleSheet.flatten(screen.getByTestId("execution-sheet-recovery", hidden).props.style).backgroundColor;
-
-/** Récupération de la page « Exercice libre » (30″ par défaut, D-608). [« 0″ » (aucune valeur par défaut, 14/11/2026) — remplacé pour l'exercice libre.] */
-const RECOVERY_PAGE = "30″";
-
-async function closeSheet(testID: "execution-sheet-validate" | "execution-sheet-cancel") {
-  await act(async () => {
-    fireEvent.press(screen.getByTestId(testID));
+/** Séance enregistrée d'exercices libres de 45 s, chacun avec sa Récupération. */
+async function savedSession(items: readonly (readonly [movementId: string, recoverySeconds: number])[]): Promise<string> {
+  const session = await new SqliteSessionRepository(database).createStructured({
+    name: "Séance",
+    labelId: null,
+    initialCountdownSeconds: 10,
+    finalPhaseSeconds: 5,
+    structure: {
+      elements: items.map(([movementId, postActivityRecoverySeconds]) => ({
+        kind: "EXERCISE" as const,
+        exercise: {
+          id: `ex-${movementId}`,
+          type: "EXERCISE" as const,
+          executionParameters: durationParameters(45),
+          postActivityRecoverySeconds,
+          sourceMovementId: movementId,
+        },
+      })),
+      stopPoints: [],
+    },
   });
-  await settle(300);
+  return session.id;
 }
+
+const isUnfolded = () => screen.queryByTestId("execution-sheet-inline", hidden) !== null;
 
 /** Mode Durée, 45 s (Cible à renseigner d'un nouvel Exercice). */
 function setDuration45() {
@@ -182,74 +195,60 @@ function setDuration45() {
   enterExecutionSheetValue("execution-sheet-target", 45);
 }
 
-/** Récupération : 1 min (60 s). [Roulette (minute 1, première valeur de la grille) — remplacée le 06/11/2026, décision de Hermann (constat c) : saisie au clavier.] */
-function setRecoveryOneMinute() {
-  enterExecutionSheetValue("execution-sheet-recovery", 60);
-}
-
 // [PRE-9 (01/11/2026, point 2) : le nouvel Exercice reprenait « Récupération après un exercice » du Profil, sur fond orange
 // jusqu'au premier ✓ — remplacé le 14/11/2026.] Correction de Hermann du 14/11/2026 : plus de Récupération par défaut reprise du Profil (« plus de valeur par défaut pour la récupération ») : le nouvel
 // Exercice naît sans Récupération, quelle que soit la valeur enregistrée au Profil ; la ligne Récupération n'est plus un défaut
 // du Profil (pas de fond orange).
-describe("Récupération de l'Exercice : aucune reprise du Profil (14/11/2026) ; 30″ de la page « Exercice libre » (D-608)", () => {
+describe("Récupération de l'Exercice : aucune reprise du Profil (14/11/2026) ; aucune valeur par défaut (04/12/2026) ; valeur enregistrée conservée (23/12/2026)", () => {
   // D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : l'exercice créé par la page « Exercice libre » a une Récupération de
   // 30″ par défaut, propre à cette page — jamais la valeur du Profil. [« nouvel Exercice : aucune Récupération ; feuille à 0 » — remplacé
   // le 26/11/2026 pour l'exercice libre ; la règle du 14/11 (aucune reprise du Profil) reste vérifiée.]
-  it("exercice libre créé : Récupération 30″ de la page, pas celle du Profil (45″) ; sans orange ; ✓ sans changement : conservée ; valeur saisie conservée ; Profil changé ensuite sans effet", async () => {
+  // Recette du 04/12/2026 (remarques b et m) : exercice réglé dans sa carte dépliée, sans Récupération par défaut. Hermann, 23/12/2026
+  // (Composition — formats dans le rail, §4 et §5) : « Retire le cadre de la récupération entre deux exercices » — plus de champ
+  // Récupération dans le tiroir de l'exercice libre ; la valeur enregistrée est conservée. [30″ de la page « Exercice libre » ; champ
+  // Récupération, ✕ et ✓ de la modale commune — remplacés.]
+  it("exercice libre créé : aucune Récupération, pas celle du Profil (45″) ; aucun champ Récupération dans la carte dépliée ; repliée : toujours aucune", async () => {
     await profiles().setDefault("postActivityRecoverySecondsDefault", 45);
     await movements().create(movement("abdos", "Abdos"));
     renderApp();
     await settle();
     await useExistingMovement("abdos");
 
-    // La carte annonce la Récupération de la page, pas celle du Profil.
-    expect(cardLabel("Abdos")).toContain("récupération 30 secondes");
-    expect(cardLabel("Abdos")).not.toContain("45");
-
-    // Ouverture de la modale commune : Récupération 30″, sans fond orange. ✕ : rien ne change.
+    expect(cardLabel("Abdos")).not.toMatch(/récupération/u);
+    expect(screen.queryByTestId("execution-sheet-frame-recovery", hidden)).toBeNull();
+    expect(screen.queryByTestId("execution-sheet-recovery", hidden)).toBeNull();
     await tapCard("Abdos");
-    expect(recoveryText()).toBe(RECOVERY_PAGE);
-    expect(recoveryBackground()).not.toBe(ORANGE);
-    await closeSheet("execution-sheet-cancel");
-    expect(cardLabel("Abdos")).toContain("récupération 30 secondes");
-    await tapCard("Abdos");
-    expect(recoveryBackground()).not.toBe(ORANGE);
+    expect(isUnfolded()).toBe(false);
+    expect(cardLabel("Abdos")).not.toMatch(/récupération/u);
+  }, 60000);
 
-    // ✓ sans toucher la Récupération : conservée.
-    await closeSheet("execution-sheet-validate");
-    expect(cardLabel("Abdos")).toContain("récupération 30 secondes");
-    await tapCard("Abdos");
-    expect(recoveryText()).toBe(RECOVERY_PAGE);
-    expect(recoveryBackground()).not.toBe(ORANGE);
-
-    // Modification par la feuille (seul accès) : la carte suit exactement la valeur.
-    setRecoveryOneMinute();
-    await closeSheet("execution-sheet-validate");
-    expect(cardLabel("Abdos")).toContain("récupération 1 minute"); // Accessibilité : durée lue (08/11/2026 au soir).
-
-    // Le Profil change ensuite : l'Exercice existant garde sa valeur.
+  it("Récupération enregistrée (1 min) : conservée quand la carte est réglée, quelle que soit la valeur du Profil", async () => {
     await profiles().setDefault("postActivityRecoverySecondsDefault", 20);
-    await tapCard("Abdos");
-    expect(recoveryText()).toBe("1′00″");
-    expect(recoveryBackground()).not.toBe(ORANGE);
-    await closeSheet("execution-sheet-cancel");
+    await movements().create(movement("abdos", "Abdos"));
+    const sessionId = await savedSession([["abdos", 60]]);
+    renderApp(`/composition?sessionId=${sessionId}`);
+    await settle(300);
     expect(cardLabel("Abdos")).toContain("récupération 1 minute"); // Accessibilité : durée lue (08/11/2026 au soir).
+    await tapCard("Abdos");
+    expect(isUnfolded()).toBe(true);
+    enterExecutionSheetValue("execution-sheet-target", 50);
+    await settle(300);
+    await tapCard("Abdos");
+    expect(within(screen.getByTestId("composition-exercise-chips")).getByText("50″")).toBeTruthy();
+    expect(cardLabel("Abdos")).toContain("récupération 1 minute");
   }, 60000);
 
   it("le mode Placement (« Ajouter un arrêt ») ne propose aucune zone de récupération et ne modifie pas celle de l'Exercice", async () => {
-    // [Récupération de 30 s reprise du Profil — remplacé le 14/11/2026 : saisie dans la feuille.]
+    // [Récupération de 30 s reprise du Profil, puis saisie dans la feuille — remplacé : séance enregistrée avec 30 s (plus de champ
+    // Récupération dans l'exercice libre, 23/12/2026).]
     await movements().create(movement("abdos", "Abdos"));
     await movements().create(movement("gainage", "Gainage"));
-    renderApp();
-    await settle();
-    await useExistingMovement("abdos");
-    await useExistingMovement("gainage");
-    for (const name of ["Abdos", "Gainage"]) {
-      await tapCard(name);
-      setDuration45();
-      enterExecutionSheetValue("execution-sheet-recovery", 30);
-      await closeSheet("execution-sheet-validate");
-    }
+    const sessionId = await savedSession([
+      ["abdos", 30],
+      ["gainage", 30],
+    ]);
+    renderApp(`/composition?sessionId=${sessionId}`);
+    await settle(300);
 
     fireEvent.press(screen.getByTestId("composition-floating-create"));
     fireEvent.press(screen.getByTestId("composition-add-activity-tree-stop"));

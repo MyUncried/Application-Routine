@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
-import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 
 /**
@@ -23,13 +22,18 @@ describe("migration 069 — pendant en semaines de 7 jours", () => {
     await insert("jours", "2030-08-14", 10, "DAY");
     await insert("mois", "2030-08-14", 2, "MONTH");
     await migrateDatabase(database, () => "2026-12-18T00:00:00.000Z", 69);
-    const routines = new SqliteRoutineRepository(database);
-    expect((await routines.get("mercredi"))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-25" });
-    expect((await routines.get("lundi"))?.repetition?.end).toEqual({ kind: "FOR", count: 2 });
-    expect((await routines.get("jours"))?.repetition?.end).toEqual({ kind: "FOR", count: 10, unit: "DAY" });
-    expect((await routines.get("mois"))?.repetition?.end).toEqual({ kind: "FOR", count: 2, unit: "MONTH" });
+    // Lecture directe des colonnes : le dépôt courant lit aussi des tables créées après la version 69 (paliers, migration 073).
+    const end = (id: string) =>
+      database.getFirstAsync<{ end_kind: string; end_date: string | null; end_count: number | null; end_count_unit: string | null }>(
+        "SELECT end_kind, end_date, end_count, end_count_unit FROM routines WHERE id = ?",
+        [id],
+      );
+    expect(await end("mercredi")).toEqual({ end_kind: "UNTIL", end_date: "2030-08-25", end_count: null, end_count_unit: null });
+    expect(await end("lundi")).toEqual({ end_kind: "FOR", end_date: null, end_count: 2, end_count_unit: null });
+    expect(await end("jours")).toEqual({ end_kind: "FOR", end_date: null, end_count: 10, end_count_unit: "DAY" });
+    expect(await end("mois")).toEqual({ end_kind: "FOR", end_date: null, end_count: 2, end_count_unit: "MONTH" });
     await migrateDatabase(database, () => "2026-12-18T00:00:00.000Z", 69);
-    expect((await routines.get("mercredi"))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-25" });
+    expect(await end("mercredi")).toEqual({ end_kind: "UNTIL", end_date: "2030-08-25", end_count: null, end_count_unit: null });
     database.close();
   });
 });

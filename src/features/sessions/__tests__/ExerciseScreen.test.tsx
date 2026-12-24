@@ -1487,8 +1487,9 @@ describe("ExerciseScreen — Feuille des paramètres MFN (PRE-7, story A2.1)", (
     expect(screen.getByTestId("execution-sheet-phases-table")).toBeTruthy();
   };
   // [Croix et option Sans indisponibles — remplacé le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans) : ni croix, ni option Sans ; poignée et libellé indisponibles.]
+  // [Aucune croix — remplacé, recette iPhone du 26/11/2026 au soir (Hermann : « Remettre les symboles de croix inactifs à chaque ligne ») : croix présente, indisponible.]
   const isStructureLocked = () =>
-    screen.queryByTestId("execution-sheet-phase-row-1-remove") === null &&
+    screen.getByTestId("execution-sheet-phase-row-1-remove").props.accessibilityState?.disabled === true &&
     screen.queryByTestId("execution-sheet-phases-control-WITHOUT") === null &&
     screen.getByTestId("execution-sheet-phase-row-1-handle").props.accessibilityState?.disabled === true &&
     screen.getByTestId("execution-sheet-phase-row-1-label").props.editable === false;
