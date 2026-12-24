@@ -39,7 +39,7 @@
 ## Tests
 
 - Carte du carrousel : 12 tests réussis. tsc et ESLint : aucune erreur.
-- Suite complète relancée sur le code final, 8 parties sur 12 terminées au moment de la livraison : 477 fichiers, 5567 tests réussis, 41 ignorés, 0 en échec. Échec connu et conservé : `ExecutionParametersSheet`, « PRE4-3.8/AC7 — texte agrandi ».
+- Suite complète sur le code final (terminée juste après la livraison `6f9ee79b7`) : 714 fichiers, 8 917 tests réussis, 49 ignorés, 1 échec connu et conservé (`ExecutionParametersSheet`, « PRE4-3.8/AC7 — texte agrandi »).
 - Passage complet précédent, pendant les retouches : 714 fichiers, 8 916 réussis, 49 ignorés, le même échec.
 
 ## Choix à confirmer
@@ -62,4 +62,4 @@ Rien n'a été essayé sur iPhone. À regarder : tous les blocs visibles jusqu'a
 
 ## Livraison
 
-- Fichiers : ci-dessus. Commit final : celui qui contient ce rapport. Arbre propre ensuite, aucune pull request.
+- Fichiers : ci-dessus. Commit de code : `6f9ee79b7` ; résultat final des tests ajouté dans un commit documentaire. Arbre propre ensuite, aucune pull request.
