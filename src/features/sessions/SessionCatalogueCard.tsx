@@ -93,11 +93,10 @@ export function SessionCatalogueCard({
   const border = incomplete || toVerify ? FLAGGED_BORDER : CARD_BORDER;
   const movements = movementsOf(projection);
   const sideBySide = movements.length <= SIDE_BY_SIDE_MAX;
-  const details = [
-    formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
-    (projection.zoneNames ?? []).join(t.listSeparator),
-    equipmentLabel(projection),
-  ].filter((part) => part.length > 0);
+  // Hermann, 24/12/2026 : « mettre en gras la durée » — seule la durée de la ligne basse passe en gras.
+  const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
+  const rest = [(projection.zoneNames ?? []).join(t.listSeparator), equipmentLabel(projection)].filter((part) => part.length > 0);
+  const restText = rest.join(`  ${BULLET}  `);
   return (
     <View
       style={[
@@ -143,7 +142,12 @@ export function SessionCatalogueCard({
       <View style={[styles.details, archived ? null : styles.detailsWithStart]} testID={`session-card-${id}-details`}>
         <Image source={CHRONOMETER_ICON} style={styles.chronometer} contentFit="contain" accessible={false} />
         <Text style={styles.detailsText} numberOfLines={1} testID={`session-card-${id}-details-text`}>
-          {details.join(`  ${BULLET}  `)}
+          {duration.length > 0 ? (
+            <Text style={styles.detailsDuration} testID={`session-card-${id}-duration`}>
+              {duration}
+            </Text>
+          ) : null}
+          {duration.length > 0 && restText.length > 0 ? `  ${BULLET}  ${restText}` : restText}
         </Text>
       </View>
       {archived ? null : (
@@ -272,5 +276,6 @@ const styles = StyleSheet.create({
   detailsWithStart: { minHeight: AGENDA_ICON_SIZE, paddingRight: AGENDA_ICON_SIZE + spacing[8] },
   chronometer: { width: 14, height: 14 },
   detailsText: { ...type.supporting, flex: 1, color: colors.textSecondary },
+  detailsDuration: { fontFamily: "Inter_700Bold", fontWeight: "700" },
   start: { position: "absolute" },
 });
