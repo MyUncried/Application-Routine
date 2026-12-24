@@ -28,6 +28,8 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, {
   Easing as ReanimatedEasing,
+  FadeIn,
+  FadeOut,
   LinearTransition,
   ReduceMotion,
   useAnimatedStyle,
@@ -151,7 +153,7 @@ import { DrawerBlock, DrawerFrame, MOVEMENT_DRAWER_LAYOUT, MOVEMENT_DRAWER_TEXT 
 import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileStepper";
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
-import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
@@ -458,6 +460,10 @@ const FOR_TIME_ROW_HEIGHT = 31;
 const GLOBAL_STEPPER_WIDTH = 146;
 const GLOBAL_STEP_BUTTON = { backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground } as const;
 const MINUTE_SECONDS = 60;
+/** Carte « Mouvements exécutés » : glissement latéral des options (durée de déplacement de `motion.ts`), fondu du champ de récupération. */
+const EXECUTION_LAYOUT = LinearTransition.duration(MOTION_MOVE_MS).reduceMotion(ReduceMotion.System);
+const EXECUTION_FIELD_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
+const EXECUTION_FIELD_EXITING = FadeOut.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
 /**
  * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : Lignes, […] ») : format déplié en place —
  * lignes des paramètres du format agrandies de 2 en haut et en bas, comme celles de l'exercice libre déplié (recette du 08/12/2026 :
@@ -2085,7 +2091,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             .filter((field) => field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep" || (model === "FOR_TIME" && field.field === "pause")))
             .map(sheetFieldKey),
         );
-  const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...chainedCells];
+  // Tiroir global du For time déplié (Figma `15316:28139`, `15533:28309`) : Nombre de tours, Temps limite, puis Récupération entre les
+  // mouvements avec « À la suite » (Hermann, 24/12/2026) ; plus de ligne « Récupération » (récupération entre les blocs).
+  const forTimeGlobalFields =
+    inline !== undefined && model === "FOR_TIME"
+      ? [answerFieldKey("roundCount"), answerFieldKey("timeCapSeconds"), ...(showExecution && execution === "SEQUENCE" ? [answerFieldKey("recoveryBetweenSeconds")] : [])]
+      : null;
+  const fieldOrder = [
+    ...(forTimeGlobalFields ?? [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : [])]),
+    ...deathBySingleFields,
+    ...chainedCells,
+  ];
   const focusedAt = focusedCell === null ? -1 : fieldOrder.indexOf(focusedCell);
   // Recette iPhone du 16/11/2026 (Hermann, fmt-entree : « après le choix de l'unité, le focus doit aller directement sur le premier champ
   // éditable de la ligne ») : une fois la ligne rendue dans sa nouvelle unité, le clavier s'ouvre sur sa première case (Death by à un
@@ -2548,7 +2564,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               testID="format-roundCount-stepper"
             />
           </DrawerFrame>
-          <DrawerFrame centered title={r.timeCapSeconds} style={[styles.globalFrame, frameTint]} testID="format-frame-timeCapSeconds">
+          <DrawerFrame centered title={t().timeCapFrame} style={[styles.globalFrame, frameTint]} testID="format-frame-timeCapSeconds">
             {/* Pas d'une minute ; « Sans limite » sous la borne basse, + depuis « Sans limite » : la borne basse. */}
             <InlineStepper
               appearance="bare"
@@ -2576,28 +2592,41 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {showExecution ? (
           <DrawerBlock style={[styles.executionCard, frameTint]} testID="format-row-execution">
             <Text style={MOVEMENT_DRAWER_TEXT.title}>{t().executedMovements}</Text>
+            {/* Hermann, 24/12/2026 : « La récupération entre les mouvements doit continuer d'exister, ce qui n'existe pas c'est la récupération après l'exercice » (Figma `15533:28309` ; spec §3) : « À la suite » choisi — à gauche une miniature de l'autre mode (pictogramme
+                seul, un appui le choisit), la carte du mode choisi, puis le cadre « Récupération entre les mouvements » sur la moitié de
+                la largeur (champ de saisie centré sous le libellé, sans stepper). Glissement latéral et fondu du cadre. */}
             <View style={styles.executionOptions}>
               {executionOrder.map((option) => {
                 const selected = option === execution;
+                const mini = execution === "SEQUENCE" && !selected;
                 return (
+                  <Reanimated.View key={option} layout={EXECUTION_LAYOUT} style={mini ? styles.executionMiniSlot : styles.executionSlot}>
                   <Pressable
-                    key={option}
                     onPress={() => setAnswers((current) => (current.execution === option ? current : { ...current, execution: option }))}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     accessibilityLabel={t().executions[option]}
-                    style={[styles.executionOption, { backgroundColor: selected ? tint.tint : MOVEMENT_DRAWER_LAYOUT.stepButtonBackground }]}
+                    style={[styles.executionOption, mini ? styles.executionOptionMini : null, { backgroundColor: selected ? tint.tint : MOVEMENT_DRAWER_LAYOUT.stepButtonBackground }]}
                     testID={`format-execution-${option}`}
                   >
-                    <View style={styles.executionPictogram}>
+                    <View style={[styles.executionPictogram, mini ? styles.executionPictogramMini : null]}>
                       {(option === "SEQUENCE" ? [true, true, false, false] : [true, false, true, false]).map((first, at) => (
-                        <View key={at} style={[styles.executionSquare, { backgroundColor: tint.dark, opacity: first ? 1 : 0.4 }]} />
+                        <View key={at} style={[styles.executionSquare, mini ? styles.executionSquareMini : null, { backgroundColor: tint.dark, opacity: first ? 1 : 0.4 }]} />
                       ))}
                     </View>
-                    <Text style={[styles.executionLabel, selected ? styles.executionLabelSelected : null]}>{t().executions[option]}</Text>
+                    {mini ? null : <Text style={[styles.executionLabel, selected ? styles.executionLabelSelected : null]}>{t().executions[option]}</Text>}
                   </Pressable>
+                  </Reanimated.View>
                 );
               })}
+              {execution === "SEQUENCE" ? (
+                <Reanimated.View entering={EXECUTION_FIELD_ENTERING} exiting={EXECUTION_FIELD_EXITING} layout={EXECUTION_LAYOUT} style={styles.executionRecovery} testID="format-row-recoveryBetweenSeconds">
+                  <Text style={[MOVEMENT_DRAWER_TEXT.title, styles.executionRecoveryTitle]} numberOfLines={2}>
+                    {r.recoveryBetweenSeconds}
+                  </Text>
+                  <View style={styles.executionRecoveryField}>{stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds, { bare: true })}</View>
+                </Reanimated.View>
+              ) : null}
             </View>
           </DrawerBlock>
         ) : null}
@@ -4113,10 +4142,20 @@ const styles = StyleSheet.create({
   globalColumns: { flexDirection: "row", gap: 4 },
   globalFrame: { borderRadius: 12 },
   executionCard: { borderRadius: 12, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 8, gap: 8 },
-  executionOptions: { flexDirection: "row", gap: 6 },
+  executionOptions: { flexDirection: "row", gap: 6, alignItems: "stretch" },
+  executionSlot: { flex: 1 },
+  // Figma `15533:28309` : miniature de 44 (pictogramme seul, réduit), centrée verticalement.
+  executionMiniSlot: { width: 44, justifyContent: "center" },
   executionOption: { flex: 1, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 14 },
+  executionOptionMini: { flex: 0, height: 44 },
   executionPictogram: { flexDirection: "row", gap: 4 },
+  executionPictogramMini: { gap: 2 },
   executionSquare: { width: 10, height: 10, borderRadius: 2 },
+  executionSquareMini: { width: 6, height: 6, borderRadius: 1.5 },
+  // Cadre « Récupération entre les mouvements » : moitié de la largeur, libellé au-dessus, champ centré dessous.
+  executionRecovery: { width: "50%", minHeight: 64, borderRadius: 8, backgroundColor: MOVEMENT_DRAWER_LAYOUT.stepButtonBackground, paddingHorizontal: 8, paddingVertical: 6, alignItems: "center", justifyContent: "space-between" },
+  executionRecoveryTitle: { textAlign: "center" },
+  executionRecoveryField: { alignItems: "center" },
   executionLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, color: "#6B6B72" },
   executionLabelSelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: tokenColors.primary },
   forTimeRow: { minHeight: FOR_TIME_ROW_HEIGHT, height: FOR_TIME_ROW_HEIGHT, paddingVertical: 0, borderBottomWidth: 1, borderBottomColor: SEPARATOR },

@@ -227,7 +227,9 @@ describe("Écran 11 — Format For time déplié (13677:24309)", () => {
     // Spec D-720 §2 du 22/12/2026 : la surface Réglages ouvre le seul tiroir global (Temps limite), carte repliée.
   fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-settings`, hidden));
     await act(async () => undefined);
-    expect(textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text)).toContain("Temps limite (optionnel)");
+    // Figma `15316:28139` (Hermann, 23/12/2026 : « Reprends Figma pour les paramètres globaux… du For Time ») : cadre « Temps limite ».
+    // [« Temps limite (optionnel) » — remplacé au For time déplié.]
+    expect(textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text)).toContain("Temps limite");
   });
 });
 

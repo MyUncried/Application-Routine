@@ -158,3 +158,19 @@ Le champ n'est donc pas affiché, et la carte garde ses deux options côte à c�
 - `src/features/sessions/__tests__/FormatModelScreen.blocRecup0712.test.tsx`
 - `docs/KODJO-Composition-formats-dans-le-rail-2026-12-20.md`
 - `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md`
+
+## Reprise du 24/12/2026 — récupération entre les mouvements
+
+- **Demande :** Hermann, 24/12/2026 : « La récupération entre les mouvements doit continuer d'exister, ce qui n'existe pas c'est la récupération après l'exercice ».
+- **Classe B.** Le point À CLARIFIER est levé. La spec §4 et le registre (D-680 (2)) sont annotés.
+- **Construction** (`formatModels.ts`) : avec « À la suite », chaque mouvement de la boucle, sauf le dernier, reçoit `recoveryBetweenSeconds` (0 sans valeur). Buy-in, Buy-out, dernier mouvement et « En alternance » restent à 0 : aucune récupération après l'exercice.
+- **Réouverture** (`formatReedit.ts`) : la valeur est relue sur les mouvements de la boucle ; une valeur nulle laisse la case vide.
+- **Tiroir global** (`FormatModelScreen.tsx`, Figma `15533:28309`) :
+  - avec « À la suite », la miniature de l'autre mode (pictogramme seul, un appui la choisit), la carte du mode choisi et le cadre « Récupération entre les mouvements » (champ de saisie, sans stepper) ;
+  - glissement en 500 ms et fondu en 600 ms (`motion.ts`) ;
+  - le champ entre dans l'ordre du clavier, après le Temps limite.
+- **Tests :**
+  - `formatModels.forTimeRecovery2412` (nouveau, 3 tests) ;
+  - test « tiroirs selon Figma » complété (champ présent seulement avec « À la suite », saisie de 30″).
+- Titre du cadre « Temps limite » aligné sur Figma (« Temps limite (optionnel) » reste dans les autres écrans) ; `CompositionScreen.auditFigma0712` ajusté (annotation).
+- **Résultats** (`src/domain` + `src/features/sessions`) : 14 suites en échec avant ajustement, dont `auditFigma0712` (titre, corrigé : 22/22) ; les 13 autres sont celles déjà en échec au départ (12 de la base du Lot 1 et `recette1`, vérifiée au commit `960d18237`). Aucune régression.

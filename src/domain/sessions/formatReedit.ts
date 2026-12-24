@@ -296,6 +296,12 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
       // Interrupteurs Buy-in / Buy-out du questionnaire (recette du 04/11/2026) : déduits des Rôles.
       answers.buyIn = roles.includes("BUY_IN");
       answers.buyOut = roles.includes("BUY_OUT");
+      // Hermann, 24/12/2026 : « La récupération entre les mouvements doit continuer d'exister, ce qui n'existe pas c'est la récupération après l'exercice » : « À la suite », récupération entre les mouvements relue sur les mouvements de la boucle (sauf le dernier).
+      // D-675 (pas de repos par défaut) : 0 partout — rien à relire, la case reste « — ».
+      if (circuit.nature === "TOURS" && tours.length > 1) {
+        const between = common(tours.slice(0, -1).map((exercise) => exercise.postActivityRecoverySeconds ?? 0));
+        if (between !== 0) set("recoveryBetweenSeconds", between);
+      }
       // Correction 2 du 14/11/2026 : nombre de séries de chaque bloc, lu dans ses exercices (le plus grand si des données
       // antérieures divergent : rien n'est perdu).
       for (const [role, key] of [["BUY_IN", "buyInSeriesCount"], ["BUY_OUT", "buyOutSeriesCount"]] as const) {
