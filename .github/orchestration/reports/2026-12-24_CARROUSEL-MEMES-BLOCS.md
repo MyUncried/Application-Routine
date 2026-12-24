@@ -1,0 +1,65 @@
+# Carrousel des programmes, mêmes blocs pour tous — 24/12/2026
+
+## Mission
+
+- **Identifiant** : CARROUSEL-MEMES-BLOCS.
+- **Demande de Hermann, textuelle** :
+
+> « Écran catalogue des programmes carrousel : - l'écran doit toujours présenter les mêmes informations, dans les mêmes blocs sur le programme ait ou pas commencé. S'il n'y a aucune séance planifiée, écrire : aucune séance planifiée (ce qui ne devrait pas exister) - tous les blocs d'information doivent apparaître à l'écran. - rapprocher le nom du programme de la photo - mettre en pastille en bas à gauche le nombre de semaine en cours (semaine x sur y) - mettre le nombre de semaine sur la deuxième ligne après les dates, séparée par un point. »
+
+- **Demandes reçues pendant la mission, textuelles** :
+
+> « Le suivi de la douleur est déjà dans les indicateurs, retire le symbole en haut à droite de la photo » — « Les symboles de de calendrier dans le cadre de la prochaine séance et des réglages dans le cadre de la gestion du programme sont trop petits, leur donner une vraie taille standard pour ce type de symbole » — « Les deux chevrons à droite doivent être alignés et être de vrais chevrons tel qu'on en utilise déjà dans l'application »
+
+> « Il manque l'information du type de programme, à mettre en bas à gauche de la photo, écrit en blanc »
+
+- **Départ** : `claude/zealous-feynman-kv9ge9` à `0410c6beb`, avancée sans conflit sur `origin/integration/fortime-programmes-20261211` (`fed625cb1`), qui la contenait déjà et porte le carrousel.
+- **Périmètre demandé et traité** : la carte du carrousel, les cinq points et les quatre demandes suivantes. La liste, la bascule et la zone de contexte ne changent pas.
+
+## Constats
+
+- La carte avait une hauteur imposée et coupait ce qui dépassait. Calcul, pour un écran de 874 : environ 575 points demandés avec la photo de 190. La capture de Hermann (19:31, version précédente) le confirme : carte de 528 points, bouton du bas coupé. Avec la correction, la photo y ferait environ 170.
+- Même capture : « 0 / 34 séanc… » coupé. Le bloc des séances est élargi, et le texte se réduit au besoin.
+- Le bloc « Prochaine séance » disparaissait sans séance à venir ; la semaine et les colonnes disparaissaient avant le début.
+
+## Modifications
+
+- `ProgramActiveCarousel.tsx` : blocs toujours présents, pastille « Semaine x sur y », durée après les dates, nom à 8 de la photo, photo à hauteur variable, défilement de secours.
+- Même fichier : type de programme en blanc sous la pastille de la semaine, dégradé sombre.
+- Même fichier : symbole de la douleur retiré de la photo ; calendrier de 24, réglages de 20 ; chevrons « Aller » de l'application, alignés.
+- `programCarousel.ts` : huit colonnes, grises sans mesure.
+- `frPrograms.ts`, `enPrograms.ts` : « Prochaine séance », « Aucune séance planifiée ».
+- Tests de la carte adaptés et complétés.
+
+## Contrôle code / documentation : classe B
+
+- Mis à jour : chapitre 07 (section datée), chapitre 13 (CE-PROG-01).
+- **Préparé, non appliqué** : `.github/orchestration/reports/patches/2026-12-24_CARROUSEL-DSF-D721.patch`, pour le DSF du carrousel, présent seulement sur `feat/composition-formats-rail-20261221`. Contrôlé avec `git apply --check` sur un index temporaire.
+
+## Tests
+
+- Carte du carrousel : 12 tests réussis. tsc et ESLint : aucune erreur.
+- Suite complète relancée sur le code final, 8 parties sur 12 terminées au moment de la livraison : 477 fichiers, 5567 tests réussis, 41 ignorés, 0 en échec. Échec connu et conservé : `ExecutionParametersSheet`, « PRE4-3.8/AC7 — texte agrandi ».
+- Passage complet précédent, pendant les retouches : 714 fichiers, 8 916 réussis, 49 ignorés, le même échec.
+
+## Choix à confirmer
+
+1. Avant le début : « Semaine 0 sur y ».
+2. Colonnes grises tant qu'il manque des mesures.
+3. « Aucune séance planifiée » s'écrit aussi quand toutes les séances d'un programme sont passées.
+
+4. Pastille de la semaine au-dessus du type de programme, les deux étant demandés en bas à gauche.
+5. Type inconnu (programmes anciens) : rien n'est écrit.
+
+## À vérifier sur iPhone
+
+Rien n'a été essayé sur iPhone. À regarder : tous les blocs visibles jusqu'au bouton du bas ; hauteur de la photo ; pastille de la semaine sur la photo ; carte d'un programme à venir ; bouton flottant « Créer », qui peut couvrir le bout droit du bouton du bas ; passage d'une carte à l'autre.
+
+## Non traité
+
+- La carte de la liste garde le symbole de la douleur.
+- Maquette Figma « PROG 7g » non modifiée.
+
+## Livraison
+
+- Fichiers : ci-dessus. Commit final : celui qui contient ce rapport. Arbre propre ensuite, aucune pull request.

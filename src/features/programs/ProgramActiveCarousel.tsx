@@ -1,17 +1,18 @@
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
 import { programPhase, programStatus, type ProgramPhase } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors } from "@/shared/ui/tokens";
 
-import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import {
   CAROUSEL_COLUMNS_HEIGHT,
+  dashboardColumns,
   dashboardTracking,
   evolutionLabel,
   evolutionTone,
@@ -20,7 +21,7 @@ import {
   type DashboardTracking,
 } from "./programCarousel";
 import { ProgramCatalogueFrieze } from "./ProgramCatalogueFrieze";
-import { formatPhoto, useProfileSilhouette } from "./ProgramNewScreen";
+import { formatName, formatPhoto, useProfileSilhouette } from "./ProgramNewScreen";
 import { formatPeriod, programDurationShort, programWeek } from "./programPresentation";
 import type { ProgramCarouselDetails, ProgramService, ProgramSummary } from "./ProgramService";
 
@@ -38,8 +39,12 @@ const CARD_WIDTH = 354;
 const CARD_GAP = 12;
 /** Carte centrée : les voisines dépassent d'au moins 12 de chaque côté ; écran plus étroit, la carte se réduit [interprétation]. */
 const MIN_PEEK = 12;
-/** Recette du 24/12/2026 : photo agrandie (170 au DSF). */
-const PHOTO_HEIGHT = 190;
+/**
+ * Hermann, 24/12/2026 (« tous les blocs d'information doivent apparaître à l'écran ») : la photo prend la hauteur que laissent les autres
+ * blocs, au moins celle-ci. [Hauteur fixe de 190, qui repoussait le bouton du bas hors de la carte — remplacée.]
+ */
+const PHOTO_MIN_HEIGHT = 110;
+const SHADE_HEIGHT = 64;
 /** Recette du 24/12/2026 : bandes de la frise plus hautes que sur la carte de la liste (16). */
 const FRIEZE_BAR_HEIGHT = 24;
 const BLUE = colors.primary;
@@ -229,12 +234,13 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
   const phase = programPhase(program, today);
   const id = `program-carousel-card-${program.id}`;
   const progress = details?.progress ?? null;
-  const week = phase === "IN_PROGRESS" ? fillTemplate(t.week, { week: String(programWeek(program, today).week), total: String(programWeek(program, today).total) }) : null;
-  // Recette du 24/12/2026 : la durée passe sous les dates, sur une ligne à part.
-  const duration = [programDurationShort(program), week].filter((part) => part !== null).join(" · ");
+  // Hermann, 24/12/2026 : mêmes informations, dans les mêmes blocs, que le programme ait commencé ou non ; avant le début : « Semaine 0 sur N ».
+  const { week, total } = programWeek(program, today);
+  const next = details?.next ?? null;
   return (
     <View style={[styles.cardShadow, { width }]} testID={id} accessibilityLabel={fillTemplate(t.pageAccessibility, { index: String(position.index), total: String(position.total) })}>
-      <View style={styles.card}>
+      {/* Contenu fixe quand il tient ; défile seulement si l'écran est trop petit ou le texte très agrandi, pour qu'aucun bloc ne soit coupé. */}
+      <ScrollView style={styles.card} contentContainerStyle={styles.cardContent} bounces={false} showsVerticalScrollIndicator={false}>
         <View style={styles.photo}>
           <Image source={formatPhoto(format ?? "FREE", silhouette)} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID={`${id}-photo`} />
           <View style={styles.status}>
@@ -243,12 +249,31 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
               {strings.programs.catalogue.phase[phase]}
             </Text>
           </View>
-          {program.painTracking ? (
-            <View style={styles.pain}>
-              <PainTrackingSymbol size={20} announced testID={`${id}-pain`} />
+          {/* Symbole de la douleur retiré de la photo (Hermann, 24/12/2026 : « déjà dans les indicateurs »). */}
+          {/* Dégradé de la carte de la liste (PROG 7f) : le type, en blanc, reste lisible sur toutes les photos. */}
+          <Svg style={styles.shade} width="100%" height={SHADE_HEIGHT}>
+            <Defs>
+              <LinearGradient id={`${id}-shade`} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#000000" stopOpacity={0} />
+                <Stop offset="1" stopColor="#000000" stopOpacity={0.65} />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height={SHADE_HEIGHT} fill={`url(#${id}-shade)`} />
+          </Svg>
+          {/* En bas à gauche : semaine en pastille, puis type de programme en blanc (Hermann, 24/12/2026) ; type inconnu : ligne absente. */}
+          <View style={styles.photoFoot}>
+            <View style={styles.week}>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.statusText, styles.weekText]} testID={`${id}-week`}>
+                {fillTemplate(t.week, { week: String(phase === "UPCOMING" ? 0 : week), total: String(total) })}
+              </Text>
             </View>
-          ) : null}
-          {phase === "IN_PROGRESS" && progress !== null && progress.total > 0 ? (
+            {format === null ? null : (
+              <Text maxFontSizeMultiplier={1.2} style={styles.format} numberOfLines={1} testID={`${id}-format`}>
+                {formatName(format)}
+              </Text>
+            )}
+          </View>
+          {phase !== "UPCOMING" && progress !== null && progress.total > 0 ? (
             <View style={[styles.progressLine, { width: (width * progress.done) / progress.total }]} testID={`${id}-progress-line`} />
           ) : null}
         </View>
@@ -257,43 +282,35 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
             {program.name}
           </Text>
           <Text style={styles.subtitle} numberOfLines={1} testID={`${id}-subtitle`}>
-            {formatPeriod(program)}
-          </Text>
-          <Text style={styles.subtitle} numberOfLines={1} testID={`${id}-duration`}>
-            {duration}
+            {`${formatPeriod(program)} · ${programDurationShort(program)}`}
           </Text>
           {phases.length === 0 ? null : (
             <View style={styles.frieze}>
               <ProgramCatalogueFrieze programId={`carousel-${program.id}`} phases={phases} today={today} inProgress={phase === "IN_PROGRESS"} barHeight={FRIEZE_BAR_HEIGHT} />
             </View>
           )}
-          {/* DSF §2 : programme non commencé — anneau vide, pas de colonnes. */}
+          {/* DSF §2 : programme non commencé — anneau vide ; colonnes grises (Hermann, 24/12/2026 : mêmes blocs). */}
           <Dashboard id={id} details={details} painTracking={program.painTracking} started={phase !== "UPCOMING"} />
-          {details?.next == null ? null : (
-            <View style={styles.next} testID={`${id}-next`}>
-              <CalendarIcon />
-              <View style={styles.nextTexts}>
-                <Text style={styles.nextWhen} numberOfLines={1} testID={`${id}-next-when`}>
-                  {fillTemplate(t.next, { when: nextSessionWhen(details.next, now) })}
-                </Text>
-                {details.next.sessionName === null ? null : (
-                  <Text style={styles.nextName} numberOfLines={1} testID={`${id}-next-name`}>
-                    {details.next.sessionName}
-                  </Text>
-                )}
-              </View>
-              <Chevron size={14} color={BLUE} />
+          {/* Toujours présent (Hermann, 24/12/2026) ; « — » pendant la lecture. */}
+          <View style={styles.next} testID={`${id}-next`}>
+            <KodjoIcon name="nav5-calendar-inactive" tintColor={BLUE} testID={`${id}-next-icon`} />
+            <View style={styles.nextTexts}>
+              <Text style={styles.nextWhen} numberOfLines={1} testID={`${id}-next-when`}>
+                {next === null ? t.nextLabel : fillTemplate(t.next, { when: nextSessionWhen(next, now) })}
+              </Text>
+              <Text style={styles.nextName} numberOfLines={1} testID={`${id}-next-name`}>
+                {details !== null && next === null ? t.nextNone : (next?.sessionName ?? "—")}
+              </Text>
             </View>
-          )}
-          {/* Recette du 24/12/2026 : la carte occupe toute la hauteur ; le bouton est posé en bas, sans blanc sous le liseré. */}
-          <View style={styles.fill} />
+            <KodjoIcon name="chevron-aller" />
+          </View>
           <Pressable onPress={onManage} accessibilityRole="button" style={({ pressed }) => [styles.manage, pressed ? styles.pressed : null]} testID={`${id}-manage`}>
             <SettingsIcon />
             <Text style={styles.manageLabel}>{t.manage}</Text>
-            <Chevron size={12} color={BLUE} />
+            <KodjoIcon name="chevron-aller-modale" tintColor={BLUE} />
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -310,13 +327,13 @@ function Dashboard({ id, details, painTracking, started }: { readonly id: string
     <View style={styles.dashboard} testID={`${id}-dashboard`}>
       <View style={styles.dashboardTitleRow}>
         <Text style={styles.dashboardTitle}>{t.dashboard}</Text>
-        <Chevron size={14} color={BLUE} />
+        <KodjoIcon name="chevron-aller" />
       </View>
       <View style={styles.indicators}>
         <View style={styles.sessionsBlock} testID={`${id}-sessions`}>
           <ProgressRing ratio={progress.total === 0 ? 0 : progress.done / progress.total} testID={`${id}-ring`} />
           <View style={styles.sessionsTexts}>
-            <Text style={styles.indicatorValue} numberOfLines={1} testID={`${id}-sessions-count`}>
+            <Text style={styles.indicatorValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID={`${id}-sessions-count`}>
               {fillTemplate(t.sessions, { done: String(progress.done), total: String(progress.total) })}
             </Text>
             <Text style={styles.indicatorNote} numberOfLines={1} testID={`${id}-sessions-percent`}>
@@ -345,7 +362,7 @@ function TrackingBlock({ id, tracking }: { readonly id: string; readonly trackin
   return (
     <View style={styles.trackingBlock} testID={`${id}-${tracking.kind === "PAIN" ? "pain" : "feeling"}-block`}>
       <View style={styles.trackingHead}>
-        <Text style={styles.indicatorValue} numberOfLines={1} testID={`${id}-tracking-label`}>
+        <Text style={styles.indicatorValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID={`${id}-tracking-label`}>
           {label}
         </Text>
         {evolution === null || tone === null ? null : (
@@ -354,13 +371,11 @@ function TrackingBlock({ id, tracking }: { readonly id: string; readonly trackin
           </View>
         )}
       </View>
-      {tracking.columns.length === 0 ? null : (
-        <View style={styles.columns} testID={`${id}-columns`}>
-          {tracking.columns.map((column) => (
-            <View key={column.key} style={[styles.column, { height: column.height, backgroundColor: column.color }]} testID={`${id}-column`} />
-          ))}
-        </View>
-      )}
+      <View style={styles.columns} testID={`${id}-columns`}>
+        {dashboardColumns(tracking.columns).map((column) => (
+          <View key={column.key} style={[styles.column, { height: column.height, backgroundColor: column.color }]} testID={`${id}-${column.empty ? "empty-column" : "column"}`} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -397,37 +412,10 @@ function ProgressRing({ ratio, testID }: { readonly ratio: number; readonly test
   );
 }
 
-function Chevron({ size, color }: { readonly size: number; readonly color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 14 14" accessible={false}>
-      <Path d="M5.25 10.5L8.75 7L5.25 3.5" stroke={color} strokeWidth={1.33333} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </Svg>
-  );
-}
-
-function CalendarIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 14 14" accessible={false}>
-      <Path
-        d="M2.91667 2.91667H11.0833C11.7277 2.91667 12.25 3.439 12.25 4.08333V11.0833C12.25 11.7277 11.7277 12.25 11.0833 12.25H2.91667C2.27233 12.25 1.75 11.7277 1.75 11.0833V4.08333C1.75 3.439 2.27233 2.91667 2.91667 2.91667Z"
-        stroke={BLUE}
-        strokeWidth={1.2}
-        fill="none"
-      />
-      <Path
-        d="M1.75 5.83333H12.25M4.66667 1.75V4.08333M9.33333 1.75V4.08333M4.08333 8.16667H5.25M6.41667 8.16667H7.58333M8.75 8.16667H9.91667M4.08333 9.91667H5.25M6.41667 9.91667H7.58333"
-        stroke={BLUE}
-        strokeWidth={1.2}
-        strokeLinecap="round"
-        fill="none"
-      />
-    </Svg>
-  );
-}
-
+/** Réglages : 20, taille des symboles Filtre et Tri (Hermann, 24/12/2026 : « vraie taille standard »). [13 — remplacé.] */
 function SettingsIcon() {
   return (
-    <Svg width={13} height={13} viewBox="0 0 13 13" accessible={false}>
+    <Svg width={20} height={20} viewBox="0 0 13 13" accessible={false}>
       <Path d="M1.625 3.25H7.04167M9.20833 3.25H11.375M1.625 6.5H3.79167M5.95833 6.5H11.375M1.625 9.75H8.125M10.2917 9.75H11.375" stroke={BLUE} strokeWidth={1.2} strokeLinecap="round" fill="none" />
       <Circle cx={8.125} cy={3.25} r={1.08333} stroke={BLUE} strokeWidth={1.2} fill="none" />
       <Circle cx={4.875} cy={6.5} r={1.08333} stroke={BLUE} strokeWidth={1.2} fill="none" />
@@ -449,15 +437,20 @@ const styles = StyleSheet.create({
   // (couper l'enveloppe de l'ombre la supprimerait sur iPhone).
   cardShadow: { flex: 1, borderRadius: 10, backgroundColor: "#FFFFFF", shadowColor: "#1A1A26", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
   card: { flex: 1, borderRadius: 10, borderWidth: 0.5, borderColor: colors.cardsBorder, backgroundColor: "#FFFFFF", overflow: "hidden" },
-  photo: { height: PHOTO_HEIGHT },
+  cardContent: { flexGrow: 1 },
+  photo: { flexGrow: 1, minHeight: PHOTO_MIN_HEIGHT },
   status: { position: "absolute", left: 8, top: 9, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 11, paddingLeft: 8, paddingRight: 9, paddingVertical: 4 },
+  shade: { position: "absolute", left: 0, bottom: 0 },
+  photoFoot: { position: "absolute", left: 8, right: 8, bottom: 9, alignItems: "flex-start", gap: 5 },
+  // Pastille de la semaine : même forme que le statut.
+  week: { backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 11, paddingHorizontal: 9, paddingVertical: 4 },
+  format: { marginLeft: 2, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, lineHeight: 18, color: "#FFFFFF" },
+  weekText: { color: "#333840" },
   statusDot: { width: 5, height: 5, borderRadius: 2.5 },
   statusText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11 },
-  pain: { position: "absolute", right: 8, top: 9, width: 26, height: 26, borderRadius: 13, backgroundColor: "rgba(255, 255, 255, 0.85)", alignItems: "center", justifyContent: "center" },
   progressLine: { position: "absolute", left: 0, bottom: 0, height: 2, backgroundColor: BLUE },
-  // DSF §1 : photo → nom 20 ; marge intérieure 16.
-  content: { flex: 1, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
-  fill: { flex: 1 },
+  // Marge intérieure 16 ; photo → nom 8 (Hermann, 24/12/2026 : « rapprocher le nom du programme de la photo »). [20 — remplacé.]
+  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
   name: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 20, lineHeight: 28, color: DARK },
   subtitle: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 13, color: MUTED },
   frieze: { paddingVertical: 14 },
@@ -466,22 +459,24 @@ const styles = StyleSheet.create({
   dashboardTitle: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 13, color: DARK },
   // DSF §2 : deux blocs de même hauteur (42).
   indicators: { flexDirection: "row", alignItems: "stretch", gap: 12, minHeight: 42 },
-  sessionsBlock: { width: 135, flexDirection: "row", alignItems: "center", gap: 10 },
+  // Capture de Hermann du 24/12/2026 : « 0 / 34 séanc… » était coupé ; 101 pour le texte au lieu de 93, et taille réduite au besoin.
+  sessionsBlock: { width: 141, flexDirection: "row", alignItems: "center", gap: 8 },
   sessionsTexts: { flex: 1, gap: 2 },
   indicatorValue: { flexShrink: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: DARK },
   indicatorNote: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 10, color: MUTED },
   separator: { width: 1, backgroundColor: "#D9DEEC" },
   trackingBlock: { flex: 1, gap: 6, justifyContent: "center" },
-  trackingHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  evolution: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+  trackingHead: { flexDirection: "row", alignItems: "center", gap: 4 },
+  evolution: { borderRadius: 4, paddingHorizontal: 4, paddingVertical: 2 },
   evolutionText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10 },
   columns: { height: CAROUSEL_COLUMNS_HEIGHT, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   column: { width: 12, borderRadius: 3 },
-  next: { marginTop: 12, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#EBF0FC", borderRadius: 8, padding: 12 },
+  // Liseré de la couleur du fond : chevron à la même distance du bord que celui du tableau de bord.
+  next: { borderWidth: 0.75, borderColor: "#EBF0FC", marginTop: 12, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#EBF0FC", borderRadius: 8, padding: 12 },
   nextTexts: { flex: 1, gap: 2 },
   nextWhen: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 10, color: MUTED },
   nextName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: DARK },
-  // Figma : contour bleu 1, rayon 7, 40 de haut ; réglages 13, texte Medium 13, chevron 12, écart 7.
+  // Figma : contour bleu 1, rayon 7, 40 de haut ; texte Medium 13, écart 7.
   manage: { marginTop: 12, height: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1, borderColor: BLUE, borderRadius: 7, backgroundColor: "#FFFFFF" },
   manageLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 13, color: BLUE },
   pressed: { opacity: 0.6 },

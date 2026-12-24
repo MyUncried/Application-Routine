@@ -48,6 +48,18 @@ export type DashboardTracking =
     }
   | { readonly kind: "FEELING"; readonly last: FeedbackFeeling | null; readonly columns: readonly DashboardColumn[] };
 
+/** Colonne sans mesure : grise, à la hauteur minimale. */
+const EMPTY_COLUMN = { height: 4, color: "#D9DEEC" } as const;
+
+/**
+ * Hermann, 24/12/2026 (mêmes blocs avant et après le début) : toujours huit colonnes ; celles qui n'ont pas encore de mesure sont grises,
+ * à droite [interprétation].
+ */
+export function dashboardColumns(columns: readonly DashboardColumn[]): readonly (DashboardColumn & { readonly empty: boolean })[] {
+  const missing = Math.max(0, CAROUSEL_MAX_COLUMNS - columns.length);
+  return [...columns.map((column) => ({ ...column, empty: false })), ...Array.from({ length: missing }, (_, index) => ({ ...EMPTY_COLUMN, key: `empty-${index}`, empty: true }))];
+}
+
 /** Figma : 2 → 10,8 ; 5 → 18 (pente 2,4). Ramené à la rangée de 20 sur toute l'échelle : 0 → 4, 10 → 20 [interprétation]. */
 export function painColumnHeight(value: number): number {
   return 4 + 1.6 * value;

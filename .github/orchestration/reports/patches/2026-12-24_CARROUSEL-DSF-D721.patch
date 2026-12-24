@@ -1,0 +1,33 @@
+--- a/docs/DSF-PROGRAMMES-ACTIFS-CARROUSEL-2026-12-24.md
++++ b/docs/DSF-PROGRAMMES-ACTIFS-CARROUSEL-2026-12-24.md
+@@ -5,16 +5,16 @@
+ ## 1. Écran
+ 
+ - Onglets Mouvements · Séances · Programmes (Programmes sélectionné), bouton flottant « Créer » et navigation du catalogue conservés.
+-- Ligne « Actifs (N) » à gauche (20, Semi Bold), pastille « Terminés (N) › » à droite. Ni recherche, ni filtre, ni tri : peu de programmes actifs.
++- Ligne « Actifs (N) » à gauche (20, Semi Bold), pastille « Terminés (N) › » à droite. Ni recherche, ni filtre, ni tri : peu de programmes actifs. [24/12/2026, recette de Hermann : remplacé par la zone de contexte de la liste, commune aux deux vues.]
+ - Carrousel horizontal, une carte par programme actif : cartes de 354 aux marges de 16, écart de 12, la carte suivante dépasse à droite. Pagination par points sous la carte (le point du programme affiché est allongé).
+ - Carte (hauteur 520 à 540 selon le contenu, au-dessus du bouton flottant), de haut en bas :
+-  1. **Photo** du format (170 de haut) : pastille de statut (En cours, À venir) en haut à gauche, symbole du suivi de la douleur en haut à droite, trait de progression en bas (séances faites / prévues, programme en cours seulement).
+-  2. **Nom** (20, Semi Bold) puis « dates · durée · Semaine N sur M » (13, gris).
++  1. **Photo** du format (170 de haut) [24/12/2026, Hermann : la photo prend la hauteur que laissent les autres blocs, 110 au moins ; pastille « Semaine x sur y » en bas à gauche, type de programme en blanc dessous] : pastille de statut (En cours, À venir) en haut à gauche, symbole du suivi de la douleur en haut à droite [retiré le 24/12/2026, Hermann], trait de progression en bas (séances faites / prévues, programme en cours seulement).
++  2. **Nom** (20, Semi Bold) puis « dates · durée · Semaine N sur M » (13, gris). [24/12/2026, Hermann : « dates · 13 sem. » ; la semaine passe en pastille sur la photo.]
+   3. **Frise des phases** sur toute la largeur : noms en petites majuscules au-dessus des bandes, durée « 4S » dans chaque bande, repère d'aujourd'hui sous la bande en cours.
+   4. **Cadre « Tableau de bord & suivi ›** (§2).
+-  5. **Prochaine séance** : ligne 1 « Prochaine séance · demain à 8h00 » (petit, gris), ligne 2 le nom de la séance (13, Semi Bold). Chevron à droite.
++  5. **Prochaine séance** : ligne 1 « Prochaine séance · demain à 8h00 » (petit, gris), ligne 2 le nom de la séance (13, Semi Bold). [24/12/2026, Hermann : bloc toujours présent ; sans séance, « Aucune séance planifiée ».] Chevron à droite.
+   6. **Bouton** « Gérer le plan et les phases › » (contour bleu, 40 de haut).
+-- Espacements : photo → nom 20 ; entre les blocs 12 à 16 ; marge intérieure de la carte 16.
++- Espacements : photo → nom 20 ; [24/12/2026, Hermann : 8] entre les blocs 12 à 16 ; marge intérieure de la carte 16.
+ 
+ ## 2. Cadre « Tableau de bord & suivi »
+ 
+@@ -23,7 +23,7 @@
+ - **Gauche — séances** : anneau d'avancement (séances faites / séances prévues, pas une ligne : la frise des phases en est déjà une), puis « 9 / 39 séances » et « 23 % réalisé ».
+ - **Droite — douleur** : « Douleur : 2/10 » suivi d'une pastille d'évolution (« -3 pts » : dernière mesure moins la première colonne affichée ; verte si la douleur baisse, rouge si elle monte, grise si stable) ; dessous, une colonne par séance récente (8 au plus, la plus ancienne à gauche, hauteur croissante avec la valeur), chacune de la couleur de la valeur sur l'échelle de douleur (0 vert #2EA85C → 10 rouge #DB332E). L'évolution n'est écrite qu'une fois (pastille).
+ - **Douleur non suivie** : le bloc de droite devient « Ressenti » (cinq niveaux, D-579) avec la même présentation en colonnes, une par séance, chacune de la couleur du ressenti choisi. Couleurs et libellé de la pastille : proposition au §3, à valider.
+-- Programme non commencé : anneau vide, « 0 / N séances », pas de colonnes.
++- Programme non commencé : anneau vide, « 0 / N séances », pas de colonnes. [24/12/2026, Hermann : mêmes blocs qu'un programme commencé ; colonnes grises, « Semaine 0 sur N ».]
+ 
+ ## 3. Reste à valider ou à décider
+ 

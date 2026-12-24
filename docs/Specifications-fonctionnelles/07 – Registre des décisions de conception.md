@@ -2888,6 +2888,23 @@ Classe B. Demande de Hermann, recopiée :
 - **Couleurs (tous les écrans, source unique `phaseThemes`).** Programme « Cycles avec allègement » : les charges prennent les couleurs du thème dans l'ordre ; chaque allègement prend la couleur de la charge qui le précède, en plus clair. Thème monochrome (Bleu, Violet, Rose, Sauge, Ardoise, Terracotta) : toutes les charges à la même couleur, tous les allègements à une couleur plus claire. [D-694 : une couleur du thème par phase, allègements compris — remplacé pour ce format ; inchangé pour les autres.]
 - **Choix non arbitrés.** Thème monochrome : charge = 4e couleur du thème, allègement = 2e. Autre thème : allègement = couleur de la charge mêlée à 50 % de blanc.
 
+## Catalogue des programmes — carrousel, mêmes blocs pour tous les programmes (24/12/2026)
+
+Classe B (évolution validée ; rendu à valider sur iPhone). Demande de Hermann, recopiée ; complète la vue en carrousel D-721 (branche `feat/composition-formats-rail-20261221`, Figma « PROG 7g » `15825:29106`) :
+
+> « Écran catalogue des programmes carrousel : - l'écran doit toujours présenter les mêmes informations, dans les mêmes blocs sur le programme ait ou pas commencé. S'il n'y a aucune séance planifiée, écrire : aucune séance planifiée (ce qui ne devrait pas exister) - tous les blocs d'information doivent apparaître à l'écran. - rapprocher le nom du programme de la photo - mettre en pastille en bas à gauche le nombre de semaine en cours (semaine x sur y) - mettre le nombre de semaine sur la deuxième ligne après les dates, séparée par un point. »
+
+> « Le suivi de la douleur est déjà dans les indicateurs, retire le symbole en haut à droite de la photo » — « Les symboles de de calendrier dans le cadre de la prochaine séance et des réglages dans le cadre de la gestion du programme sont trop petits, leur donner une vraie taille standard pour ce type de symbole » — « Les deux chevrons à droite doivent être alignés et être de vrais chevrons tel qu'on en utilise déjà dans l'application »
+
+> « Il manque l'information du type de programme, à mettre en bas à gauche de la photo, écrit en blanc »
+
+- **Type de programme.** En blanc, en bas à gauche de la photo ; la pastille « Semaine x sur y », demandée au même endroit, est juste au-dessus [disposition non arbitrée]. Léger dégradé sombre dessous. Type inconnu (programme créé avant le 24/12/2026) : ligne absente.
+- **Symboles.** Plus de symbole de la douleur sur la photo du carrousel [D-721 — remplacé] ; la carte de la liste garde le sien. Calendrier de 24, celui de la barre de navigation ; réglages de 20, taille de Filtre et Tri. Chevrons « Aller » de l'application (7,8 × 13,8, gris), à la même distance du bord.
+- **Conséquences.** Tous les blocs sont toujours affichés : photo, nom, dates, frise, « Tableau de bord & suivi », « Prochaine séance », « Gérer le plan et les phases ». Sans séance à venir : « Aucune séance planifiée ». Pastille « Semaine x sur y » en bas à gauche de la photo. Ligne 2 : « 21 déc. – 21 mars · 13 sem. ».
+- **Remplace.** Bloc « Prochaine séance » masqué sans séance à venir ; pas de colonnes ni de semaine avant le début ; « dates · durée · Semaine N sur M » (DSF § 1) ; durée sur une ligne à part et photo de 190 (recette du 24/12/2026) ; écart photo → nom de 20.
+- **Choix techniques, non arbitrés.** (1) Avant le début : « Semaine 0 sur y ». (2) Toujours huit colonnes ; celles sans mesure sont grises et basses. (3) La photo prend la hauteur que laissent les autres blocs, 110 au moins ; si l'écran est trop petit ou le texte très agrandi, la carte défile. (4) « Aucune séance planifiée » s'écrit aussi en fin de programme, quand il ne reste aucune séance à faire.
+- **Document mis à jour.** Chapitre 13, CE-PROG-01.
+
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)
 
 Classe B (évolution validée). Décisions de Hermann, recopiées :

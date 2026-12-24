@@ -103,11 +103,13 @@ describe("D-721 — carte du carrousel", () => {
     };
     renderCard(program(), details);
     expect(screen.getByTestId(`${ID}-status`)).toHaveTextContent("En cours");
-    expect(screen.getByTestId(`${ID}-pain`)).toBeTruthy();
+    // Hermann, 24/12/2026 : la douleur est déjà dans les indicateurs ; plus de symbole sur la photo.
+    expect(screen.queryByTestId(`${ID}-pain`)).toBeNull();
     expect(screen.getByTestId(`${ID}-progress-line`)).toBeTruthy();
-    // Recette du 24/12/2026 : la durée sous les dates, sur une ligne à part.
-    expect(screen.getByTestId(`${ID}-subtitle`).props.children).not.toMatch(/sem\./);
-    expect(screen.getByTestId(`${ID}-duration`).props.children).toMatch(/ · Semaine 2 sur 13$/);
+    // Hermann, 24/12/2026 : durée après les dates ; semaine en cours en pastille sur la photo.
+    expect(screen.getByTestId(`${ID}-subtitle`).props.children).toBe("1er août – 30 oct. · 13 sem.");
+    expect(screen.getByTestId(`${ID}-week`)).toHaveTextContent("Semaine 2 sur 13");
+    expect(screen.getByTestId(`${ID}-format`)).toHaveTextContent("Programme libre");
     expect(screen.getByTestId(`${ID}-sessions-count`)).toHaveTextContent("9 / 39 séances");
     expect(screen.getByTestId(`${ID}-sessions-percent`)).toHaveTextContent("23 % réalisé");
     expect(screen.getByTestId(`${ID}-ring-done`)).toBeTruthy();
@@ -133,10 +135,40 @@ describe("D-721 — carte du carrousel", () => {
       expect.arrayContaining([expect.objectContaining({ backgroundColor: FEELING_COLORS.BAD })]),
       expect.arrayContaining([expect.objectContaining({ backgroundColor: FEELING_COLORS.GOOD })]),
     ]);
-    expect(screen.queryByTestId(`${ID}-next`)).toBeNull();
+    // Colonnes sans mesure : grises, pour huit colonnes en tout.
+    expect(screen.getAllByTestId(`${ID}-empty-column`)).toHaveLength(6);
+    expect(screen.getByTestId(`${ID}-next-when`).props.children).toBe("Prochaine séance");
+    expect(screen.getByTestId(`${ID}-next-name`)).toHaveTextContent("Aucune séance planifiée");
   });
 
-  it("programme non commencé : « À venir », anneau vide, 0 / N séances, pas de colonnes ni de trait de progression ni de semaine", () => {
+  it("mêmes blocs que le programme ait commencé ou non (Hermann, 24/12/2026)", () => {
+    const blocks = ["photo", "status", "week", "name", "subtitle", "sessions", "ring", "tracking-label", "columns", "next-when", "next-name", "manage"];
+    for (const startDate of ["2030-08-01", "2030-09-01"]) {
+      const view = renderCard(program({ startDate }), { progress: { done: 0, total: 0 }, feedbacks: [], next: null });
+      for (const block of blocks) expect(screen.getByTestId(`${ID}-${block}`)).toBeTruthy();
+      expect(screen.getAllByTestId(`${ID}-empty-column`)).toHaveLength(8);
+      expect(screen.getByTestId(`${ID}-next-name`)).toHaveTextContent("Aucune séance planifiée");
+      view.unmount();
+    }
+  });
+
+  it("type de programme en blanc sur la photo (Hermann, 24/12/2026) ; type inconnu : ligne absente", () => {
+    const empty = { progress: { done: 0, total: 0 }, feedbacks: [], next: null };
+    const view = renderCard(program({ format: "RECOVERY" }), empty);
+    expect(screen.getByTestId(`${ID}-format`)).toHaveTextContent("Reprise");
+    expect(screen.getByTestId(`${ID}-format`).props.style).toMatchObject({ color: "#FFFFFF" });
+    view.unmount();
+    renderCard(program({ format: null }), empty);
+    expect(screen.queryByTestId(`${ID}-format`)).toBeNull();
+    expect(screen.getByTestId(`${ID}-week`)).toBeTruthy();
+  });
+
+  it("données en cours de lecture : bloc présent, sans annoncer l'absence de séance", () => {
+    render(<ActiveProgramCard summary={summary(program())} details={null} today={TODAY} now={NOW} silhouette={null} width={354} position={{ index: 1, total: 2 }} onManage={() => undefined} />);
+    expect(screen.getByTestId(`${ID}-next-name`)).toHaveTextContent("—");
+  });
+
+  it("programme non commencé : « À venir », anneau vide, 0 / N séances, colonnes grises, « Semaine 0 sur N », sans trait de progression", () => {
     renderCard(program({ startDate: "2030-09-01", endDate: "2030-11-23" }), {
       progress: { done: 0, total: 36 },
       // Exécution antérieure au début : jamais de colonne pour un programme non commencé.
@@ -148,9 +180,10 @@ describe("D-721 — carte du carrousel", () => {
     expect(screen.getByTestId(`${ID}-sessions-percent`)).toHaveTextContent("0 % réalisé");
     expect(screen.queryByTestId(`${ID}-ring-done`)).toBeNull();
     expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Douleur : —");
-    expect(screen.queryByTestId(`${ID}-columns`)).toBeNull();
+    expect(screen.queryByTestId(`${ID}-column`)).toBeNull();
+    expect(screen.getAllByTestId(`${ID}-empty-column`)).toHaveLength(8);
     expect(screen.queryByTestId(`${ID}-progress-line`)).toBeNull();
-    expect(screen.getByTestId(`${ID}-duration`).props.children).not.toMatch(/Semaine/);
+    expect(screen.getByTestId(`${ID}-week`)).toHaveTextContent("Semaine 0 sur 12");
     expect(screen.getByTestId(`${ID}-next-when`)).toHaveTextContent("Prochaine séance · lundi 2 sept. à 7 h 30");
   });
 });

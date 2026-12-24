@@ -77,6 +77,8 @@ export const programs: Widen<typeof frPrograms> = {
     evolutionOne: "{value} pt",
     evolutionMany: "{value} pts",
     next: "Next session · {when}",
+    nextLabel: "Next session",
+    nextNone: "No session planned",
     today: "today at {time}",
     tomorrow: "tomorrow at {time}",
     onDay: "{day} at {time}",

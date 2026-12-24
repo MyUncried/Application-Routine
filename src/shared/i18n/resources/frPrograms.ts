@@ -99,6 +99,9 @@ export const programs = {
     evolutionOne: "{value} pt",
     evolutionMany: "{value} pts",
     next: "Prochaine séance · {when}",
+    /** Hermann, 24/12/2026 : bloc toujours présent. */
+    nextLabel: "Prochaine séance",
+    nextNone: "Aucune séance planifiée",
     today: "aujourd’hui à {time}",
     tomorrow: "demain à {time}",
     onDay: "{day} à {time}",
