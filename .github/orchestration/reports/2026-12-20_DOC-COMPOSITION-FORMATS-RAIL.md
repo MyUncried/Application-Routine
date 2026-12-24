@@ -60,3 +60,7 @@
 - 23/12/2026 : prompt Claude Code limité à l'Exercice libre (tiroir du mouvement) : docs/PROMPT-CLAUDE-CODE-EXERCICE-LIBRE-PRESENTATION-2026-12-23.md.
 - 23/12/2026 : prompt Exercice libre précisé : mission de présentation uniquement, comportements non redéveloppés.
 - 23/12/2026 : prompt Exercice libre réécrit en une version unique après lecture du code (ExecutionParametersSheet, ProfileStepper) : le stepper trait/valeur, les raccourcis clavier, « Égaliser » et la carte des deux côtés n'existent pas dans le code, ils sont à développer (spec §4, décisions du 22/12) ; le reste est de la présentation. Aucun test applicable (documentation).
+- 24/12/2026 : Figma, composant « Carte — Mouvement — Liste compacte » (`15780:31050`) passé à 88 pt (nom, zones, pastille de catégorie + Niveau sur la 3e ligne) ; écrans « Piles » et « Pile déployée » recalés (cartes, feuilles de pile, filet des niveaux, recouvrement bas). Spec : KODJO-Catalogues-cartes-modales §7, classe B. Aucun test applicable (documentation et Figma).
+- 24/12/2026 (suite) : carte « Liste compacte » ramenée à 72 pt : point de couleur dans la pastille de catégorie, catégorie et zones sur une ligne, Niveau en « Niv. N » sur la photo (pastille grise transparente) ; écrans « Piles » et « Pile déployée » recalés. Classe B. Aucun test applicable.
+- 24/12/2026 (suite) : pastille de catégorie allégée (fond teinté, sans liseré ni point). Classe B. Aucun test applicable.
+- 24/12/2026 (suite) : zones corporelles séparées par un point médian sur la carte compacte. Classe B. Aucun test applicable.
