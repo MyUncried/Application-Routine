@@ -35,3 +35,4 @@ Fichier modifié : ce rapport. Commit : celui qui le contient. Branche poussée,
 
 - Demande : « mettre le bouton démarrer en bas plutôt qu'en haut ». Bouton placé en bas à droite, sur la ligne de la durée, dans les trois variantes ; écran `1992:9910` réajusté. Écart avec l'image fournie, où il est en haut.
 - Emplois de l'ancienne carte, vérifiés : 8 écrans du prototype. Repliée : `4168:11149`, `1992:10014`, `1992:10628`, `1992:10518`, `4592:6217`, `1992:10937`, `4593:6285` ; Sélection : `7599:14197` (planification). Aucun modifié.
+- Demande : « utiliser le bouton de l'écran "Catalogue des séances — Liste condensée — actions glissées — Dos et mobilité" ». Bouton bleu plein remplacé dans les trois variantes par une copie de « Bouton — Démarrer (icône) » (`13168:28151`, 28 × 28), celui de l'ancienne carte.
