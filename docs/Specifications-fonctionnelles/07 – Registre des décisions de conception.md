@@ -2878,6 +2878,16 @@ Classe B (évolution validée ; rendu à valider sur iPhone). Demande de Hermann
   - Format inconnu : ligne « Programme libre » (libellé existant du format) [pas de ligne de format — remplacé, y compris au point (2) des choix techniques].
   - Pastille du statut : sur la deuxième ligne, devant les dates, sous le nom [sur la photo, en haut à gauche — remplacé]. Elle suit le réglage du texte agrandi, comme les autres textes de droite.
 
+## Cycles avec allègement — noms et couleurs des phases (24/12/2026)
+
+Classe B. Demande de Hermann, recopiée :
+
+> « Sur la frise cycle avec allègement : - les cycles de charges doivent être identifiés avec le texte (actuellement tu écris la charge, oui l'allègement, puis l'allègement, cause de la place) - la couleur des cycles d'allègement doit être celle du cycle de charge mais en plus clair. Donc on peut choisir un thème, mais la répartition des couleurs est différente pour le cycle avec allégement : si c'est un thème avec des couleurs différentes, alors chaque cycle de charge à sa couleur, et l'allégement à la même couleur en plus clair, si c'est un thème de couleur monochrome il faut choisir une couleur pour le cycle de charge et une couleur plus claire pour l'allègement. »
+
+- **Noms (frise de la carte du catalogue).** Seules les phases de charge portent leur nom ; un allègement n'en affiche jamais et ne prend pas la place d'un nom [interprétation]. Les autres règles de la frise sont inchangées.
+- **Couleurs (tous les écrans, source unique `phaseThemes`).** Programme « Cycles avec allègement » : les charges prennent les couleurs du thème dans l'ordre ; chaque allègement prend la couleur de la charge qui le précède, en plus clair. Thème monochrome (Bleu, Violet, Rose, Sauge, Ardoise, Terracotta) : toutes les charges à la même couleur, tous les allègements à une couleur plus claire. [D-694 : une couleur du thème par phase, allègements compris — remplacé pour ce format ; inchangé pour les autres.]
+- **Choix non arbitrés.** Thème monochrome : charge = 4e couleur du thème, allègement = 2e. Autre thème : allègement = couleur de la charge mêlée à 50 % de blanc.
+
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)
 
 Classe B (évolution validée). Décisions de Hermann, recopiées :

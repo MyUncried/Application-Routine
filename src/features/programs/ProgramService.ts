@@ -10,7 +10,7 @@ import {
 import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
 import { programMilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
-import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
+import { DEFAULT_PHASE_THEME, phaseColorMap, phaseCycleRoles } from "@/domain/programs/phaseThemes";
 import type { ProgramFormat } from "@/domain/programs/programFormats";
 import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
@@ -115,7 +115,15 @@ export type CardProgram = {
   readonly phases: readonly Pick<ProgramSummaryPhase, "name" | "start" | "days">[];
 };
 
-export type ProgramSummaryPhase = { readonly id: string; readonly name: string; readonly start: LocalDate; readonly days: number; readonly color: string };
+export type ProgramSummaryPhase = {
+  readonly id: string;
+  readonly name: string;
+  readonly start: LocalDate;
+  readonly days: number;
+  readonly color: string;
+  /** D-711 : charge ou allègement d'un programme « Cycles avec allègement » ; absent pour les autres formats. */
+  readonly cycle?: "LOAD" | "DELOAD";
+};
 
 /**
  * Suppression (D-547, CE-PROG-03 ; Hermann, 21/11/2026, point 3) :
@@ -756,10 +764,20 @@ export function summaryPhases(program: Program, versions: readonly CalendarVersi
   const names = new Map<string, string>();
   for (const version of versions) for (const phase of version.setting.phases) if (phase.name !== undefined && phase.name.trim() !== "") names.set(phase.id, phase.name.trim());
   const last = versions[versions.length - 1]!.setting;
-  const colorOf = phaseColorMap(program.phaseTheme, [...last.phases.map((phase) => phase.id), ...calendar.phases.map((span) => span.id)]);
+  const roles = phaseCycleRoles(versions.map((version) => version.setting));
+  const colorOf = phaseColorMap(program.phaseTheme, [...last.phases.map((phase) => phase.id), ...calendar.phases.map((span) => span.id)], roles);
   return calendar.phases.flatMap((span) =>
     span.bandStart === null || span.bandEnd === null
       ? []
-      : [{ id: span.id, name: names.get(span.id) ?? program.name, start: span.bandStart, days: daysBetween(span.bandStart, span.bandEnd) + 1, color: colorOf.get(span.id)! }],
+      : [
+          {
+            id: span.id,
+            name: names.get(span.id) ?? program.name,
+            start: span.bandStart,
+            days: daysBetween(span.bandStart, span.bandEnd) + 1,
+            color: colorOf.get(span.id)!,
+            ...(roles.has(span.id) ? { cycle: roles.get(span.id)! } : {}),
+          },
+        ],
   );
 }
