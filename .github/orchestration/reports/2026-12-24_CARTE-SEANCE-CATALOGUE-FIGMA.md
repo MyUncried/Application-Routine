@@ -15,7 +15,7 @@
 
 - Couleurs, police, bouton flottant et barre de navigation de KODJO ; durées écrites comme dans l'application (12’).
 - Photos prises dans le fichier Figma ; noms d'exemple adaptés à ces photos.
-- Recherche, étiquettes « Toutes (45) », « 1-2 mouv. », « 3+ mouv. » et formats de l'image : non repris, la demande porte sur la carte.
+- Recherche et étiquettes de l'image : d'abord non reprises, puis ajoutées à la demande (voir complément).
 
 ## Constats pour le développement
 
@@ -36,3 +36,4 @@ Fichier modifié : ce rapport. Commit : celui qui le contient. Branche poussée,
 - Demande : « mettre le bouton démarrer en bas plutôt qu'en haut ». Bouton placé en bas à droite, sur la ligne de la durée, dans les trois variantes ; écran `1992:9910` réajusté. Écart avec l'image fournie, où il est en haut.
 - Emplois de l'ancienne carte, vérifiés : 8 écrans du prototype. Repliée : `4168:11149`, `1992:10014`, `1992:10628`, `1992:10518`, `4592:6217`, `1992:10937`, `4593:6285` ; Sélection : `7599:14197` (planification). Aucun modifié.
 - Demande : « utiliser le bouton de l'écran "Catalogue des séances — Liste condensée — actions glissées — Dos et mobilité" ». Bouton bleu plein remplacé dans les trois variantes par une copie de « Bouton — Démarrer (icône) » (`13168:28151`, 28 × 28), celui de l'ancienne carte.
+- Demande : « mettre aussi les filtre en deuxième ligne, la recherche en premier avec les boutons d'action ». Écran `1992:9910` : ligne 1, recherche arrondie, Filtre et Tri ; ligne 2, « Toutes (5) », « 1-2 mouv. », « 3+ mouv. », « Tabata », « For time », « AMRAP » en défilement horizontal. Champ et étiquettes repris de l'écran Mouvements (`10266:20575`). « Un exercice N · Plusieurs N » retiré de cet écran ; « AMRAP » ajouté pour montrer la suite de la ligne. Règles de cumul des étiquettes à arbitrer avant développement.
