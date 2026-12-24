@@ -99,6 +99,7 @@ Composant « Carte — Mouvement » (`10124:21979`), variantes sans sélection, 
 - **Petite carte « Mouvement sélectionné » des Formats (ajout du 08/11/2026, Hermann, recette b-cat-niveau ; classe B) :** Niveau en noir (`text-primary`, #141414), sur la ligne de base du nom, partout — mode catalogue d'un Format, questionnaire et récapitulatif. [07/11/2026 : noir et aligné dans le seul mode catalogue, « Les cartes des récapitulatifs gardent leur Niveau en bleu » (chapitre 07) — remplacé le 08/11/2026.]
 - **Feuilles de pile :** 72 pt, blanches, liseré 0,5 pt à 50 %, **même ombre que la carte** : chaque couche ombre la suivante et les bandes visibles sont identiques.
 - Cartes réempilées en gardant leurs écarts ; actions glissées et commandes « Plus facile / Plus difficile » alignées sur les nouvelles hauteurs.
+- **Carte de la liste compacte (écrans « Mouvement — Catalogue — Piles » et « Pile déployée »), Hermann, 24/12/2026 (classe B) :** composant « Carte — Mouvement — Liste compacte » (`15780:31050`), 88 pt. Ligne 1 : nom. Ligne 2 : zones corporelles seules. Ligne 3 : pastille portant le nom de la catégorie (fond blanc, liseré, 20 pt de haut), suivie à 8 pt du Niveau (Medium 12, bleu, aligné à gauche), présent seulement s'il existe. Photo de 54 centrée verticalement ; pastille de couleur de la catégorie à son coin bas gauche, inchangée. Feuilles de pile à 88 pt, mêmes décalages sous la carte. [Niveau à droite du nom, ligne 2 « Catégorie • zones » et hauteur de 72 pt — remplacés sur ces deux écrans le 24/12/2026.]
 
 ## 8. Écart du code à corriger (D-509)
 
