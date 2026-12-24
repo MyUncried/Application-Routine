@@ -24,7 +24,7 @@ Chapitres 07, 09, 12, 13, PRODUCT, DSF de la carte de séance, DSF de la fiche M
 
 ## Preuves et tests
 
-Compilation TypeScript et ESLint sans erreur. Première suite complète : 9 fichiers de tests en échec, tous corrigés sauf l'échec déjà connu (texte agrandi, `ExecutionParametersSheet`) et un test de `CompositionScreen` (D-442) qui réussit relancé seul. **Seconde suite complète en cours au moment de ce commit : résultat à ajouter.**
+Compilation TypeScript et ESLint sans erreur. Suite complète finale, sur le code du commit `013f6f21e` : 709 fichiers, 8 886 tests réussis, 49 ignorés (déjà présents), 1 échec déjà connu et sans lien avec ce lot (`ExecutionParametersSheet`, texte agrandi). Le test D-442 de `CompositionScreen`, en échec une fois dans la suite précédente, réussit seul et dans cette suite.
 
 Pendant la mise au point, deux tests qui rejouent d'anciennes migrations ont échoué sur la migration 075 (table déjà créée) : la migration est devenue rejouable sans effet, comme les précédentes. Les tests de l'ancienne présentation ont été adaptés aux nouvelles règles ; aucun n'a été ignoré.
 
@@ -44,4 +44,4 @@ Rien n'a été essayé sur iPhone.
 ## Fichiers et état Git
 
 - Code : `src/domain/equipment/`, `migration075.ts`, `SqliteEquipmentRepository.ts`, `EquipmentPickerModal.tsx`, `useEquipmentReferential.ts`, `SessionCatalogueCard.tsx`, `SessionCatalogueContextBand.tsx`, et les fichiers existants raccordés (liste complète dans le commit).
-- Commit : celui qui contient ce rapport. Branche poussée, aucune fusion.
+- Commit du code : `013f6f21e` ; résultat des tests ajouté par le commit suivant. Branche poussée, aucune fusion.
