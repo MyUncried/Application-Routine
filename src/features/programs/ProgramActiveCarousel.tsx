@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
@@ -7,7 +7,7 @@ import type { Silhouette } from "@/domain/preferences/Profile";
 import { programPhase, programStatus, type ProgramPhase } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
-import { colors, layout } from "@/shared/ui/tokens";
+import { colors } from "@/shared/ui/tokens";
 
 import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import {
@@ -36,9 +36,12 @@ const feelings = strings.execution.endSession.feelings;
 /** DSF §1 : cartes de 354 aux marges de 16, écart de 12, la suivante dépasse à droite. */
 const CARD_WIDTH = 354;
 const CARD_GAP = 12;
-/** Écran plus étroit que la maquette (402) : la carte se réduit pour que la suivante dépasse encore de 20 [interprétation]. */
-const MIN_PEEK = 20;
-const PHOTO_HEIGHT = 170;
+/** Carte centrée : les voisines dépassent d'au moins 12 de chaque côté ; écran plus étroit, la carte se réduit [interprétation]. */
+const MIN_PEEK = 12;
+/** Recette du 24/12/2026 : photo agrandie (170 au DSF). */
+const PHOTO_HEIGHT = 190;
+/** Recette du 24/12/2026 : bandes de la frise plus hautes que sur la carte de la liste (16). */
+const FRIEZE_BAR_HEIGHT = 24;
 const BLUE = colors.primary;
 const MUTED = "#5C6170";
 const DARK = "#141414";
@@ -130,21 +133,21 @@ type CarouselProps = {
   readonly service: ProgramService;
   readonly summaries: readonly ProgramSummary[];
   readonly today: string;
-  readonly view: ProgramView;
-  readonly onChangeView: (view: ProgramView) => void;
+  /** Haut du contenu sous la zone de contexte (même retrait que la liste). */
+  readonly topInset: number;
   readonly bottomInset: number;
   /** « Gérer le plan et les phases » : même destination qu'un appui sur une carte de la liste (configuration du programme). */
   readonly onOpen: (programId: string) => void;
-  /** « Terminés (N) › » : liste existante filtrée sur Terminés. */
-  readonly onShowFinished: () => void;
 };
 
-export function ProgramActiveCarousel({ service, summaries, today, view, onChangeView, bottomInset, onOpen, onShowFinished }: CarouselProps) {
-  const [actives, finishedCount] = useActives(summaries, today);
+export function ProgramActiveCarousel({ service, summaries, today, topInset, bottomInset, onOpen }: CarouselProps) {
+  const actives = useActives(summaries, today);
   const details = useCarouselDetails(service, actives);
   const silhouette = useProfileSilhouette(summaries);
   const { width: screenWidth } = useWindowDimensions();
-  const cardWidth = Math.min(CARD_WIDTH, screenWidth - layout.screenGutter - CARD_GAP - MIN_PEEK);
+  // Recette du 24/12/2026 : carte centrée sur l'écran ; les voisines dépassent des deux côtés.
+  const cardWidth = Math.min(CARD_WIDTH, screenWidth - 2 * (CARD_GAP + MIN_PEEK));
+  const sideInset = (screenWidth - cardWidth) / 2;
   const [page, setPage] = useState(0);
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const index = Math.round(event.nativeEvent.contentOffset.x / (cardWidth + CARD_GAP));
@@ -152,21 +155,8 @@ export function ProgramActiveCarousel({ service, summaries, today, view, onChang
   };
   const now = new Date();
   return (
-    // Recette du 24/12/2026 (Hermann) : contenu fixe, sans défilement vertical, et abaissé sous les onglets.
-    <View style={[styles.screen, { paddingBottom: bottomInset + 24 }]} testID="program-carousel">
-      <View style={styles.header} testID="program-carousel-header">
-        <Text style={styles.headerTitle} testID="program-carousel-active">
-          {fillTemplate(t.active, { count: String(actives.length) })}
-        </Text>
-        {/* Figma PROG 7g : bascule à gauche de « Terminés (N) › », écart 12. */}
-        <View style={styles.headerActions}>
-          <ProgramViewToggle value={view} onChange={onChangeView} />
-          <Pressable onPress={onShowFinished} accessibilityRole="button" accessibilityHint={t.finishedAccessibility} style={styles.finished} testID="program-carousel-finished">
-            <Text style={styles.finishedLabel}>{fillTemplate(t.finished, { count: String(finishedCount) })}</Text>
-            <Chevron size={14} color="#4D525C" />
-          </Pressable>
-        </View>
-      </View>
+    // Recette du 24/12/2026 (Hermann) : contenu fixe, sans défilement vertical ; zone de contexte de la liste, commune aux deux vues.
+    <View style={[styles.screen, { paddingTop: topInset, paddingBottom: bottomInset + 12 }]} testID="program-carousel">
       {actives.length === 0 ? (
         <Text style={styles.empty} testID="program-carousel-empty">
           {t.empty}
@@ -183,7 +173,7 @@ export function ProgramActiveCarousel({ service, summaries, today, view, onChang
             disableIntervalMomentum
             onScroll={onScroll}
             scrollEventThrottle={16}
-            contentContainerStyle={styles.track}
+            contentContainerStyle={[styles.track, { paddingHorizontal: sideInset }]}
             ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
             renderItem={({ item, index }) => (
               <ActiveProgramCard
@@ -210,12 +200,9 @@ export function ProgramActiveCarousel({ service, summaries, today, view, onChang
   );
 }
 
-function useActives(summaries: readonly ProgramSummary[], today: string): readonly [readonly ProgramSummary[], number] {
-  const actives = summaries.filter((summary) => programStatus(summary.program, today) === "ACTIVE");
+function useActives(summaries: readonly ProgramSummary[], today: string): readonly ProgramSummary[] {
   // Même référence tant que la liste lue ne change pas : les données des cartes ne sont pas relues à chaque rendu.
-  const memo = useRef<{ source: readonly ProgramSummary[]; today: string; actives: readonly ProgramSummary[] } | null>(null);
-  if (memo.current === null || memo.current.source !== summaries || memo.current.today !== today) memo.current = { source: summaries, today, actives };
-  return [memo.current.actives, summaries.length - memo.current.actives.length];
+  return useMemo(() => summaries.filter((summary) => programStatus(summary.program, today) === "ACTIVE"), [summaries, today]);
 }
 
 /** Statut sur la photo (Figma PROG 7g : point et texte sur pastille blanche ; « Terminé » non dessiné, absent du carrousel). */
@@ -243,7 +230,8 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
   const id = `program-carousel-card-${program.id}`;
   const progress = details?.progress ?? null;
   const week = phase === "IN_PROGRESS" ? fillTemplate(t.week, { week: String(programWeek(program, today).week), total: String(programWeek(program, today).total) }) : null;
-  const subtitle = [formatPeriod(program), programDurationShort(program), week].filter((part) => part !== null).join(" · ");
+  // Recette du 24/12/2026 : la durée passe sous les dates, sur une ligne à part.
+  const duration = [programDurationShort(program), week].filter((part) => part !== null).join(" · ");
   return (
     <View style={[styles.cardShadow, { width }]} testID={id} accessibilityLabel={fillTemplate(t.pageAccessibility, { index: String(position.index), total: String(position.total) })}>
       <View style={styles.card}>
@@ -269,11 +257,14 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
             {program.name}
           </Text>
           <Text style={styles.subtitle} numberOfLines={1} testID={`${id}-subtitle`}>
-            {subtitle}
+            {formatPeriod(program)}
+          </Text>
+          <Text style={styles.subtitle} numberOfLines={1} testID={`${id}-duration`}>
+            {duration}
           </Text>
           {phases.length === 0 ? null : (
             <View style={styles.frieze}>
-              <ProgramCatalogueFrieze programId={`carousel-${program.id}`} phases={phases} today={today} inProgress={phase === "IN_PROGRESS"} />
+              <ProgramCatalogueFrieze programId={`carousel-${program.id}`} phases={phases} today={today} inProgress={phase === "IN_PROGRESS"} barHeight={FRIEZE_BAR_HEIGHT} />
             </View>
           )}
           {/* DSF §2 : programme non commencé — anneau vide, pas de colonnes. */}
@@ -294,6 +285,8 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
               <Chevron size={14} color={BLUE} />
             </View>
           )}
+          {/* Recette du 24/12/2026 : la carte occupe toute la hauteur ; le bouton est posé en bas, sans blanc sous le liseré. */}
+          <View style={styles.fill} />
           <Pressable onPress={onManage} accessibilityRole="button" style={({ pressed }) => [styles.manage, pressed ? styles.pressed : null]} testID={`${id}-manage`}>
             <SettingsIcon />
             <Text style={styles.manageLabel}>{t.manage}</Text>
@@ -449,19 +442,13 @@ const styles = StyleSheet.create({
   toggleOption: { position: "absolute", top: 0, height: 32, alignItems: "center", justifyContent: "center" },
   toggleLeft: { left: 3, width: 36 },
   toggleRight: { left: 39, width: 36 },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 12 },
-  // Figma : « Actifs (N) » Inter Semi Bold 20 ; pastille #E9ECF2, rayon 15, 12 / 8 de marge, texte Medium 12 #4D525C.
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: layout.screenGutter, paddingTop: 24, minHeight: 32 },
   screen: { flex: 1 },
-  headerTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 20, color: DARK },
-  finished: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#E9ECF2", borderRadius: 15, paddingLeft: 12, paddingRight: 8, paddingVertical: 6 },
-  finishedLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: "#4D525C" },
   empty: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: "#9499A8", textAlign: "center", paddingVertical: 24 },
-  track: { paddingHorizontal: layout.screenGutter, paddingTop: 12, paddingBottom: 12 },
+  track: { paddingTop: 4, paddingBottom: 12 },
   // Figma : fond blanc, liseré 0,5 #CCD1E0, rayon 10, ombre 0 2 10 rgba(26,26,38,0.08) ; la découpe est portée par l'enveloppe intérieure
   // (couper l'enveloppe de l'ombre la supprimerait sur iPhone).
-  cardShadow: { borderRadius: 10, backgroundColor: "#FFFFFF", shadowColor: "#1A1A26", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
-  card: { borderRadius: 10, borderWidth: 0.5, borderColor: colors.cardsBorder, backgroundColor: "#FFFFFF", overflow: "hidden" },
+  cardShadow: { flex: 1, borderRadius: 10, backgroundColor: "#FFFFFF", shadowColor: "#1A1A26", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
+  card: { flex: 1, borderRadius: 10, borderWidth: 0.5, borderColor: colors.cardsBorder, backgroundColor: "#FFFFFF", overflow: "hidden" },
   photo: { height: PHOTO_HEIGHT },
   status: { position: "absolute", left: 8, top: 9, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 11, paddingLeft: 8, paddingRight: 9, paddingVertical: 4 },
   statusDot: { width: 5, height: 5, borderRadius: 2.5 },
@@ -469,7 +456,8 @@ const styles = StyleSheet.create({
   pain: { position: "absolute", right: 8, top: 9, width: 26, height: 26, borderRadius: 13, backgroundColor: "rgba(255, 255, 255, 0.85)", alignItems: "center", justifyContent: "center" },
   progressLine: { position: "absolute", left: 0, bottom: 0, height: 2, backgroundColor: BLUE },
   // DSF §1 : photo → nom 20 ; marge intérieure 16.
-  content: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
+  content: { flex: 1, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
+  fill: { flex: 1 },
   name: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 20, lineHeight: 28, color: DARK },
   subtitle: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 13, color: MUTED },
   frieze: { paddingVertical: 14 },

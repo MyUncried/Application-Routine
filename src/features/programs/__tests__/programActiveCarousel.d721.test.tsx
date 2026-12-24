@@ -105,7 +105,9 @@ describe("D-721 — carte du carrousel", () => {
     expect(screen.getByTestId(`${ID}-status`)).toHaveTextContent("En cours");
     expect(screen.getByTestId(`${ID}-pain`)).toBeTruthy();
     expect(screen.getByTestId(`${ID}-progress-line`)).toBeTruthy();
-    expect(screen.getByTestId(`${ID}-subtitle`).props.children).toMatch(/ · Semaine 2 sur 13$/);
+    // Recette du 24/12/2026 : la durée sous les dates, sur une ligne à part.
+    expect(screen.getByTestId(`${ID}-subtitle`).props.children).not.toMatch(/sem\./);
+    expect(screen.getByTestId(`${ID}-duration`).props.children).toMatch(/ · Semaine 2 sur 13$/);
     expect(screen.getByTestId(`${ID}-sessions-count`)).toHaveTextContent("9 / 39 séances");
     expect(screen.getByTestId(`${ID}-sessions-percent`)).toHaveTextContent("23 % réalisé");
     expect(screen.getByTestId(`${ID}-ring-done`)).toBeTruthy();
@@ -148,7 +150,7 @@ describe("D-721 — carte du carrousel", () => {
     expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Douleur : —");
     expect(screen.queryByTestId(`${ID}-columns`)).toBeNull();
     expect(screen.queryByTestId(`${ID}-progress-line`)).toBeNull();
-    expect(screen.getByTestId(`${ID}-subtitle`).props.children).not.toMatch(/Semaine/);
+    expect(screen.getByTestId(`${ID}-duration`).props.children).not.toMatch(/Semaine/);
     expect(screen.getByTestId(`${ID}-next-when`)).toHaveTextContent("Prochaine séance · lundi 2 sept. à 7 h 30");
   });
 });

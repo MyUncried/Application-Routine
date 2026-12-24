@@ -157,3 +157,20 @@ Voir le message de clôture : commit de livraison sur la branche, fusion dans `i
 ## Recette du 24/12/2026 — contenu fixe et abaissé
 
 Demande de Hermann (vidéo) : « baisser le contenu de l'écran et qu'il soit fixe ». Le défilement vertical du carrousel est retiré (conteneur fixe à la place du ScrollView) et la ligne « Actifs (N) » est abaissée (marge haute 8 → 24). Classe D (présentation). Tests : tsc 0 ; carrousel + Catalogue 80/80.
+
+## Recette du 24/12/2026 (2) — retouches de la carte et zone de contexte commune
+
+Demandes de Hermann (captures 17:01) et suites données :
+- **Durée sous les dates :** les dates sont sur une ligne, puis « 13 sem. · Semaine 1 sur 13 » sur la ligne suivante.
+- **Frise :** bandes de 24 de haut au lieu de 16. C'est une option `barHeight` de `ProgramCatalogueFrieze`, utilisée par le carrousel seul ; la carte de la liste est inchangée.
+- **Photo :** 190 de haut au lieu de 170.
+- **Centrage :** carte centrée horizontalement ; les voisines dépassent d'au moins 12 de chaque côté.
+- **Zone de contexte :** celle de la liste sert aux deux vues (« Actifs N · Terminés N », bascule, Rechercher, Filtre, Tri).
+  - La ligne propre au carrousel (« Actifs (N) », bascule, « Terminés (N) › ») est retirée. [D-721 : carrousel sans zone de contexte — remplacé.]
+  - En carrousel, la recherche filtre les programmes actifs.
+  - Choisir « Terminés » repasse à la liste filtrée sur Terminés ; passer au carrousel sélectionne « Actifs ».
+- **Bas de la carte :** elle occupe toute la hauteur, avec le bouton « Gérer le plan et les phases » posé en bas. Il n'y a plus de blanc sous le liseré.
+
+Classe B (décision explicite de Hermann). La source normative (DSF D-721 §1 : « Ni recherche, ni filtre, ni tri » ; photo de 170) est sur la branche de l'autre session et n'est pas fusionnée. Annotation à reporter : préparée dans ce rapport, non appliquée.
+
+Tests : `tsc` 0 ; eslint propre ; programmes et Catalogue : 545 tests réussis sur 545.

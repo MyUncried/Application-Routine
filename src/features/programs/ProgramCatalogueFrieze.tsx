@@ -35,9 +35,17 @@ const BAR_TOP = NAME_LINE + 3;
 const DURATION_LINE = 14;
 const TEXT_DARK = "#333840";
 
-type Props = { readonly programId: string; readonly phases: readonly ProgramSummaryPhase[]; readonly today: LocalDate; readonly inProgress: boolean };
+type Props = {
+  readonly programId: string;
+  readonly phases: readonly ProgramSummaryPhase[];
+  readonly today: LocalDate;
+  readonly inProgress: boolean;
+  /** Hauteur des bandes ; absente : celle de la carte de la liste (inchangée). Carrousel des programmes actifs : plus haute (recette du 24/12/2026). */
+  readonly barHeight?: number;
+};
 
-export function ProgramCatalogueFrieze({ programId, phases, today, inProgress }: Props) {
+export function ProgramCatalogueFrieze({ programId, phases, today, inProgress, barHeight }: Props) {
+  const custom = barHeight === undefined ? null : { frieze: { height: BAR_TOP + barHeight }, bar: { height: barHeight }, today: { top: BAR_TOP + barHeight + 4 - TODAY_HEIGHT } };
   const [width, setWidth] = useState(0);
   const cells = width > 0 ? catalogueFriezeLayout(phases, width, phaseDurationMark) : [];
   const current = inProgress ? phases.find((phase) => phase.start <= today && daysBetween(phase.start, today) < phase.days) : undefined;
@@ -46,7 +54,7 @@ export function ProgramCatalogueFrieze({ programId, phases, today, inProgress }:
   const id = `program-card-${programId}`;
   return (
     <View
-      style={styles.frieze}
+      style={[styles.frieze, custom?.frieze]}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessible
       accessibilityLabel={fillTemplate(t.friezeAccessibility, { phases: description })}
@@ -62,7 +70,7 @@ export function ProgramCatalogueFrieze({ programId, phases, today, inProgress }:
                 <Text style={styles.nameSmall}>{rest}</Text>
               </Text>
             ) : null}
-            <View style={[styles.bar, { left: cell.left, width: cell.width, backgroundColor: cell.color }]} testID={`${id}-phase-${cell.id}`}>
+            <View style={[styles.bar, custom?.bar, { left: cell.left, width: cell.width, backgroundColor: cell.color }]} testID={`${id}-phase-${cell.id}`}>
               {cell.showDuration ? (
                 <Text maxFontSizeMultiplier={1} style={[styles.duration, phaseTextTone(cell.color) === "LIGHT" ? styles.onDark : null]} numberOfLines={1} testID={`${id}-phase-${cell.id}-duration`}>
                   {phaseDurationMark(cell.days)}
@@ -73,7 +81,7 @@ export function ProgramCatalogueFrieze({ programId, phases, today, inProgress }:
         );
       })}
       {todayX === null ? null : (
-        <View style={[styles.today, { left: todayX - TODAY_WIDTH / 2 }]} testID={`${id}-today`}>
+        <View style={[styles.today, custom?.today, { left: todayX - TODAY_WIDTH / 2 }]} testID={`${id}-today`}>
           <Svg width={TODAY_WIDTH} height={TODAY_HEIGHT} viewBox="0 0 9 7">
             <Path d="M0 7H9L4.5 0L0 7Z" fill={colors.primary} />
           </Svg>
