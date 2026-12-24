@@ -216,9 +216,13 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     // 25 créneaux de deux séances, du 5 au 29 août ; aucune faite : barre vide.
     expect(screen.getByTestId(`program-card-${active.id}-progress`).props.children).toBe("0/50");
     expect(StyleSheet.flatten(screen.getByTestId(`program-card-${active.id}-progress-bar`).props.style)).toMatchObject({ width: 0 });
-    // Créé sans format : photo du programme libre, pas de ligne de format.
+    // Créé sans format : photo et nom du programme libre (Hermann, 24/12/2026 : « mets "Programme Libre" lorsqu'il n'y a pas de format »).
     expect(screen.getByTestId(`program-card-${active.id}-photo`).props.source).toEqual(expect.anything());
-    expect(screen.queryByTestId(`program-card-${active.id}-format`)).toBeNull();
+    expect(screen.getByTestId(`program-card-${active.id}-format`).props.children).toBe("Programme libre");
+    // La pastille du statut est sur la ligne des dates, sous le nom, plus sur la photo.
+    const statusLine = within(screen.getByTestId(`program-card-${active.id}-status-line`));
+    expect(statusLine.getByTestId(`program-card-${active.id}-status`)).toBeTruthy();
+    expect(statusLine.getByTestId(`program-card-${active.id}-period`)).toBeTruthy();
     fireEvent(screen.getByTestId(`program-card-${active.id}-frieze`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 338, height: 26 } } });
     const phase = screen.getByTestId(`program-card-${active.id}-phase-phase-1`);
     expect(StyleSheet.flatten(phase.props.style)).toMatchObject({ backgroundColor: "#E6E1FA", width: 338 });

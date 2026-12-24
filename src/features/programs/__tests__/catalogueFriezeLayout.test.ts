@@ -18,7 +18,8 @@ describe("frise de la carte du catalogue des programmes (PROG 7f)", () => {
 
   it("noms entiers ou absents : omis s'ils touchent le précédent ou dépassent le bord (Saison triathlon)", () => {
     const cells = layout([["Base", 4], ["Force", 3], ["Vitesse", 2], ["Récupération", 1], ["Spécifique", 4], ["Affûtage", 1], ["Course", 1], ["Transition", 2]]);
-    expect(cells.filter((cell) => cell.showName).map((cell) => cell.name)).toEqual(["Base", "Force", "Vitesse", "Récupération", "Affûtage"]);
+    // Noms à la taille des dates (Hermann, 24/12/2026) : « Récupération » touche désormais « Vitesse » [maquette : Récupération affiché, Spécifique omis — remplacé].
+    expect(cells.filter((cell) => cell.showName).map((cell) => cell.name)).toEqual(["Base", "Force", "Vitesse", "Spécifique", "Affûtage"]);
     expect(cells.every((cell) => cell.showDuration)).toBe(true);
   });
 

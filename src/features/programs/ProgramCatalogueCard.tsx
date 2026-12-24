@@ -56,7 +56,7 @@ export function ProgramCatalogueCard({ summary, today, silhouette, accessory }: 
     <View style={styles.card} testID={id}>
       <View style={styles.top}>
         <View style={styles.photo}>
-          {/* Format inconnu (programme créé avant la migration 076) : photo du programme libre, sans ligne de format. */}
+          {/* Format inconnu (programme créé avant la migration 076) : photo et nom du programme libre. */}
           <Image source={formatPhoto(format ?? "FREE", silhouette)} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID={`${id}-photo`} />
           <Svg style={styles.shade} width={PHOTO_WIDTH} height={SHADE_HEIGHT}>
             <Defs>
@@ -67,11 +67,6 @@ export function ProgramCatalogueCard({ summary, today, silhouette, accessory }: 
             </Defs>
             <Rect x="0" y="0" width={PHOTO_WIDTH} height={SHADE_HEIGHT} fill={`url(#${shadeId})`} />
           </Svg>
-          <View style={[styles.status, { backgroundColor: STATUS[phase].background }]}>
-            <Text maxFontSizeMultiplier={PHOTO_TEXT_SCALE} style={[styles.statusText, { color: STATUS[phase].text }]} testID={`${id}-status`}>
-              {strings.programs.catalogue.phase[phase]}
-            </Text>
-          </View>
           <View style={[styles.figures, progress === null ? styles.figuresAlone : null]}>
             <Text maxFontSizeMultiplier={PHOTO_TEXT_SCALE} style={styles.duration} testID={`${id}-duration`}>
               {programDurationShort(program)}
@@ -88,14 +83,22 @@ export function ProgramCatalogueCard({ summary, today, silhouette, accessory }: 
           <Text style={[styles.name, program.painTracking ? styles.nameWithPain : null]} numberOfLines={1} testID={`${id}-name`}>
             {program.name}
           </Text>
-          <Text style={styles.period} numberOfLines={1} testID={`${id}-period`}>
-            {formatPeriod(program)}
-          </Text>
-          {format === null ? null : (
-            <Text style={styles.format} numberOfLines={1} testID={`${id}-format`}>
-              {formatName(format)}
+          {/* Hermann, 24/12/2026 : « repositionner la pastille sur la deuxième ligne sous le nom du programme, on ne la voit pas où elle est »
+              — statut devant les dates [sur la photo — remplacé]. */}
+          <View style={styles.statusLine} testID={`${id}-status-line`}>
+            <View style={[styles.status, { backgroundColor: STATUS[phase].background }]}>
+              <Text style={[styles.statusText, { color: STATUS[phase].text }]} numberOfLines={1} testID={`${id}-status`}>
+                {strings.programs.catalogue.phase[phase]}
+              </Text>
+            </View>
+            <Text style={styles.period} numberOfLines={1} testID={`${id}-period`}>
+              {formatPeriod(program)}
             </Text>
-          )}
+          </View>
+          {/* Hermann, 24/12/2026 : « mets "Programme Libre" lorsqu'il n'y a pas de format » [ligne absente — remplacé]. */}
+          <Text style={styles.format} numberOfLines={1} testID={`${id}-format`}>
+            {formatName(format ?? "FREE")}
+          </Text>
         </View>
         {program.painTracking ? (
           <View style={[styles.pain, accessory === undefined ? null : styles.painWithAccessory]} testID={`${id}-pain-place`}>
@@ -134,7 +137,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "flex-start", minHeight: PHOTO_HEIGHT },
   photo: { width: PHOTO_WIDTH, height: PHOTO_HEIGHT, borderTopLeftRadius: 7.5, borderBottomRightRadius: 8, overflow: "hidden" },
   shade: { position: "absolute", left: 0, bottom: 0 },
-  status: { position: "absolute", left: 8, top: 8, height: 18, borderRadius: 9, paddingHorizontal: 8, justifyContent: "center" },
+  statusLine: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6 },
+  status: { minHeight: 18, borderRadius: 9, paddingHorizontal: 8, justifyContent: "center", flexShrink: 0 },
   statusText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10, lineHeight: 12 },
   figures: { position: "absolute", left: 8, right: 8, bottom: 17, flexDirection: "row", justifyContent: "space-between" },
   figuresAlone: { bottom: 11 },
@@ -145,7 +149,7 @@ const styles = StyleSheet.create({
   texts: { flex: 1, paddingLeft: 12, paddingRight: 12, paddingTop: 12 },
   name: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, lineHeight: 19, color: colors.textPrimary },
   nameWithPain: { marginRight: 28 },
-  period: { marginTop: 3, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: "#9499A8" },
+  period: { flexShrink: 1, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: "#9499A8" },
   format: { marginTop: 5, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: "#4D525C" },
   pain: { position: "absolute", right: 12, top: 10 },
   textsWithAccessory: { paddingRight: 12 + ACCESSORY_SPACE },

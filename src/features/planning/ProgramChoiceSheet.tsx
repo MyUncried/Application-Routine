@@ -88,7 +88,7 @@ export function ProgramChoiceSheet({
                   onPress={() => onChoose(selected ? null : id)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`${catalogueCardLabel(summary, today, summary.format === null ? null : formatName(summary.format))}, ${selected ? t.selected : t.unselected}`}
+                  accessibilityLabel={`${catalogueCardLabel(summary, today, formatName(summary.format ?? "FREE"))}, ${selected ? t.selected : t.unselected}`}
                   accessibilityHint={selected ? t.selectedHint : t.unselectedHint}
                   testID={`program-choice-${id}`}
                 >

@@ -57,4 +57,4 @@ D-668 : « À la transition de phase » fait passer au palier suivant à chaque 
 
 ## Carte du catalogue des programmes — 24/12/2026
 
-Figma « PROG 7f Catalogue des programmes — Liste, bloc photo en coin » (`15819:29032`), retenue par Hermann. Photo du format dans le coin haut gauche, avec le statut, la durée et les séances faites ; nom, dates et format à droite ; frise des phases dessous. Dimensions et textes : chapitre 13, CE-PROG-01. Décision et choix non arbitrés : registre, « Catalogue des programmes — carte « bloc photo en coin » (24/12/2026) ». Seule la carte est développée.
+Figma « PROG 7f Catalogue des programmes — Liste, bloc photo en coin » (`15819:29032`), retenue par Hermann. Photo du format dans le coin haut gauche, avec le statut, la durée et les séances faites ; nom, dates et format à droite ; [24/12/2026 : statut sur la ligne des dates, « Programme libre » si le format est inconnu, frise agrandie — remplacé] frise des phases dessous. Dimensions et textes : chapitre 13, CE-PROG-01. Décision et choix non arbitrés : registre, « Catalogue des programmes — carte « bloc photo en coin » (24/12/2026) ». Seule la carte est développée.
