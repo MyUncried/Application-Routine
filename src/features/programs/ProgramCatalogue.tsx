@@ -102,7 +102,10 @@ export function ProgramContext({
   query,
   onChangeQuery,
   widenSearch = false,
+  viewToggle,
 }: {
+  /** D-721 (Figma PROG 7f) : bascule « Liste | Carrousel » à droite de la ligne 1 ; absent : inchangé (« Rattacher un programme »). */
+  readonly viewToggle?: ReactNode;
   readonly status: ProgramStatus;
   readonly onChangeStatus: (status: ProgramStatus) => void;
   readonly counts: ProgramCounts | null;
@@ -126,6 +129,7 @@ export function ProgramContext({
       filter={<CommandCircle label={t.filter} icon="filter" disabled testID="program-filter-action" />}
       sortLabel={t.sort}
       widenSearch={widenSearch}
+      {...(viewToggle !== undefined ? { summaryAccessory: viewToggle } : {})}
     />
   );
 }

@@ -1,3 +1,5 @@
+import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
+
 import type { Program } from "./Program";
 import type { CalendarVersion } from "./ProgramStructure";
 
@@ -11,6 +13,14 @@ import type { CalendarVersion } from "./ProgramStructure";
  * la frise à la semaine (`WEEK`) est remplacée par la liste (`LIST`) et le tableau (`TABLE`).]
  */
 export type ProgramPlanView = "DAY" | "LIST" | "TABLE" | "MONTH";
+
+/** D-721 : ressenti (D-579) et douleur après la séance (D-427, `null` : non relevée) d'une exécution du programme. */
+export type ProgramExecutionFeedback = {
+  readonly executionId: string;
+  readonly startedAt: string;
+  readonly feeling: FeedbackFeeling;
+  readonly painAfter: number | null;
+};
 
 export interface ProgramRepository {
   list(): Promise<readonly Program[]>;
@@ -38,6 +48,11 @@ export interface ProgramRepository {
    * figée sur l'exécution (`executions.program_id`, Hermann, 21/11/2026, point 3).
    */
   executionCount(programId: string): Promise<number>;
+  /**
+   * D-721 (carrousel des programmes actifs, 24/12/2026) : ressenti et douleur après la séance des exécutions finalisées du programme,
+   * d'après la même référence figée (`executions.program_id`), de la plus ancienne à la plus récente.
+   */
+  executionFeedbacks(programId: string): Promise<readonly ProgramExecutionFeedback[]>;
   /** Date d'accord au suivi de la douleur (D-551) ; `null` : aucun accord. */
   painConsentAt(): Promise<string | null>;
   setPainConsentAt(at: string | null): Promise<void>;

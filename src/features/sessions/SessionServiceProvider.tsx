@@ -221,6 +221,8 @@ function SessionServiceInitializer({
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),
         planning: planningService,
+        // D-721 : nom de la prochaine séance (carrousel des programmes actifs), séances lues comme le catalogue.
+        sessionNames: async () => new Map((await sessionService.listCatalogueSessions()).map((record) => [record.id, record.name])),
         // Lot 1 des programmes (T3) : édition du programme en une seule transaction.
         transaction: sqliteProgramTransaction(new ExpoDatabase(nativeDatabase)),
         newId: () => Crypto.randomUUID(),

@@ -40,6 +40,7 @@ import { FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { type ListGridView } from "@/shared/ui/ListGridToggle";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import type { ProgramStatus } from "@/domain/programs/Program";
+import { ProgramActiveCarousel, ProgramViewToggle, type ProgramView } from "@/features/programs/ProgramActiveCarousel";
 import { ProgramCatalogueBody, ProgramContext, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
 import { programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
@@ -224,6 +225,9 @@ export function CatalogueScreen() {
   const programCatalogue = useProgramSummaries(programService);
   const [programStatus, setProgramStatus] = useState<ProgramStatus>("ACTIVE");
   const [programQuery, setProgramQuery] = useState("");
+  // D-721 (Hermann, 24/12/2026) : bascule « Liste | Carrousel » ; la liste reste la vue au lancement (comportement inchangé).
+  const [programView, setProgramView] = useState<ProgramView>("LIST");
+  const programCarousel = activeSegment === "programs" && programView === "CAROUSEL";
   const reloadPrograms = programCatalogue.reload;
   const movementFilterSummary =
     movementFilterLabels.length === 0
@@ -417,8 +421,11 @@ export function CatalogueScreen() {
         onChange: changeSegment,
         testID: "catalogue-content-type-row",
       }}
+      // D-721 : le carrousel n'a ni recherche, ni filtre, ni tri — pas de zone de contexte (bande courte sous les onglets, Figma PROG 7g).
       context={
-        activeSegment === "movements"
+        programCarousel
+          ? undefined
+          : activeSegment === "movements"
           ? {
               // Nouvelle présentation du 23/12/2026 (Hermann) : deux lignes propres aux Mouvements, posées sur toute la bande.
               kind: "custom",
@@ -500,6 +507,8 @@ export function CatalogueScreen() {
                     query={programQuery}
                     onChangeQuery={setProgramQuery}
                     widenSearch
+                    // D-721 (Figma PROG 7f) : bascule « Liste | Carrousel » à droite de la ligne 1.
+                    viewToggle={<ProgramViewToggle value={programView} onChange={setProgramView} />}
                   />
                 ) : null,
             }
@@ -558,7 +567,22 @@ export function CatalogueScreen() {
             ) : null}
           </>
         ) : null}
-        {activeSegment === "programs" && programService !== null ? (
+        {programCarousel && programService !== null && programCatalogue.summaries !== null ? (
+          <ProgramActiveCarousel
+            service={programService}
+            summaries={programCatalogue.summaries}
+            today={today}
+            view={programView}
+            onChangeView={setProgramView}
+            bottomInset={navigationBarTotalHeight()}
+            onOpen={(programId) => openProgram({ programId })}
+            onShowFinished={() => {
+              setProgramStatus("TERMINATED");
+              setProgramView("LIST");
+            }}
+          />
+        ) : null}
+        {activeSegment === "programs" && !programCarousel && programService !== null ? (
           <ProgramCatalogueBody
             service={programService}
             summaries={programCatalogue.summaries}
