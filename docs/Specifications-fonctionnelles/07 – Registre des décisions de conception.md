@@ -4157,3 +4157,14 @@ Demande de Hermann du 20/12/2026, complétée jusqu'au 21/12/2026 : améliorer l
 - Compléments du 21/12/2026 (Hermann) : choix du mode à ordre fixe, Répétitions à droite (« Non » au réordonnancement) ; « Récupération entre les mouvements » grisée hors « À la suite » (« Cette récupération n'est valable que dans l'option « à la suite », sinon elle est grisée ») ; « Pause entre les côtés » reprise dans le tiroir du mouvement (« On a oublié le champ « pause entre les côtés » »), condition d'affichage existante, emplacement à clarifier.
 
 Classe B, cible de conception. Pas de modification du code.
+
+### D-721 — Catalogue des programmes : vue des programmes actifs en carrousel
+
+Demande de Hermann du 24/12/2026 (maquette de référence, puis ajustements en conversation). Écran Figma « PROG 7g » (`15825:29106`). Spécification : [DSF — Programmes actifs en carrousel](../DSF-PROGRAMMES-ACTIFS-CARROUSEL-2026-12-24.md).
+
+- Les programmes actifs se présentent en carrousel horizontal, une carte par programme, la carte suivante dépassant à droite ; ligne « Actifs (N) » et pastille « Terminés (N) › » ; ni recherche, ni filtre, ni tri.
+- Carte : photo du format avec statut, symbole de la douleur et trait de progression ; nom ; « dates · durée · Semaine N sur M » ; frise des phases ; cadre « Tableau de bord & suivi » ; « Prochaine séance » (libellé et date en ligne 1, nom de la séance en ligne 2) ; bouton « Gérer le plan et les phases ».
+- Cadre « Tableau de bord & suivi » : anneau d'avancement des séances (pas une ligne : la frise en est déjà une) ; douleur en colonnes, une par séance, de la couleur de l'échelle de douleur, avec pastille d'évolution ; l'évolution n'est écrite qu'une fois. Quand la douleur n'est pas suivie, ce bloc est remplacé par le ressenti (même présentation en colonnes).
+- À clarifier : couleurs du ressenti (proposition au document), actions glissées de la liste (Enregistrer comme modèle, Dupliquer, Supprimer) à replacer, chevron du tableau de bord inactif jusqu'à son développement (reporté après le MVP).
+
+Classe B, cible de conception. Pas de modification du code.
