@@ -1,5 +1,6 @@
 import { daysBetween, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
+  programPhase,
   programStatus,
   validateProgramDraft,
   type Program,
@@ -10,6 +11,7 @@ import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, with
 import { programMilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
 import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
+import type { ProgramFormat } from "@/domain/programs/programFormats";
 import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
@@ -97,7 +99,14 @@ export type ProgramSummary = {
    * premier jour, nombre de jours (repos compris), couleur du thème.
    */
   readonly phases: readonly ProgramSummaryPhase[];
+  /** Hermann, 24/12/2026 (carte « PROG 7f ») : format utilisé ; `null` : inconnu (programme créé avant la migration 076). */
+  readonly format: ProgramFormat | null;
+  /** Même carte, programme en cours : séances faites et prévues dans la période ; `null` : programme non en cours, ou rien de prévu. */
+  readonly progress: ProgramProgress | null;
 };
+
+/** Séances faites / séances prévues dans la période d'un programme. */
+export type ProgramProgress = { readonly done: number; readonly total: number };
 
 export type CardProgram = {
   readonly name: string;
@@ -194,12 +203,22 @@ export class ProgramService {
    */
   async listSummaries(): Promise<readonly ProgramSummary[]> {
     const [programs, routines] = await Promise.all([this.deps.repository.list(), this.deps.planning.listRoutines()]);
+    const today = this.today();
     return Promise.all(
       programs.map(async (program) => {
         const own = routines.filter((routine) => routine.programId === program.id);
         const inPeriod = await this.deps.planning.periodSessionsFor(own, program.startDate, program.endDate);
         const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
-        return { program, routineCount: inPeriod.size, sessionCount: sessions.size, phases: summaryPhases(program, await this.deps.repository.calendarVersions(program.id)) };
+        const versions = await this.deps.repository.calendarVersions(program.id);
+        const progress = programPhase(program, today) === "IN_PROGRESS" ? await this.deps.planning.periodProgress(own, program.startDate, program.endDate) : null;
+        return {
+          program,
+          routineCount: inPeriod.size,
+          sessionCount: sessions.size,
+          phases: summaryPhases(program, versions),
+          format: programFormatOf(program, versions),
+          progress: progress === null || progress.total === 0 ? null : progress,
+        };
       }),
     );
   }
@@ -332,6 +351,7 @@ export class ProgramService {
           endFixed: draft.endFixed ?? base.endFixed,
           phaseTheme: draft.phaseTheme ?? base.phaseTheme,
           durationUnit: draft.durationUnit !== undefined ? draft.durationUnit : base.durationUnit,
+          format: draft.format !== undefined ? draft.format : (base.format ?? null),
           updatedAt: at,
         };
         if (stored !== null) await this.consolidateLevels((await this.routinesOf(stored.id)).map((routine) => routine.id), levels, at);
@@ -714,6 +734,16 @@ export class ProgramService {
     const now = this.deps.now();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
+}
+
+/**
+ * Format affiché par la carte : celui enregistré ; à défaut, « Cycles avec allègement » se reconnaît à ses phases (D-711). Les autres
+ * programmes créés avant la migration 076 n'ont pas de format connu.
+ */
+export function programFormatOf(program: Pick<Program, "format">, versions: readonly CalendarVersion[]): ProgramFormat | null {
+  if (program.format !== undefined && program.format !== null) return program.format;
+  const last = versions[versions.length - 1];
+  return last !== undefined && isCycleSetting(last.setting) ? "DELOAD" : null;
 }
 
 /**

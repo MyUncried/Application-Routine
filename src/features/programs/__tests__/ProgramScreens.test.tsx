@@ -7,7 +7,11 @@ import { ActionSheetIOS, Alert, Animated, Dimensions, Keyboard, ScrollView, Styl
 import { addDays, EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { ProgramDraft, ProgramStatus } from "@/domain/programs/Program";
+import { createDefaultProfile, type Silhouette } from "@/domain/preferences/Profile";
 import { PlanningService } from "@/features/planning/PlanningService";
+import type { ProfileService } from "@/features/preferences/ProfileService";
+import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
+import { formatPhoto } from "@/features/programs/ProgramNewScreen";
 import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramCatalogueBody, ProgramContext, programSwipeActions, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
 import { programCounts, visiblePrograms } from "@/features/programs/programPresentation";
@@ -164,9 +168,14 @@ function CatalogueHarness() {
   );
 }
 
+let silhouette: Silhouette | null = null;
+const profiles = { getProfile: async () => ({ ...createDefaultProfile("profile-1", NOW.toISOString()), silhouette }) } as unknown as ProfileService;
+
 const withService = (children: React.ReactNode) => (
   <TestSafeAreaProvider>
-    <ProgramServiceContext.Provider value={programs}>{children}</ProgramServiceContext.Provider>
+    <ProfileServiceContext.Provider value={profiles}>
+      <ProgramServiceContext.Provider value={programs}>{children}</ProgramServiceContext.Provider>
+    </ProfileServiceContext.Provider>
   </TestSafeAreaProvider>
 );
 
@@ -194,26 +203,52 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     expect(screen.queryByTestId("catalogue-create-action")).toBeNull();
   });
 
-  it("liste des actifs par défaut, aucun terminé ; cartes « période · statut » et frise des phases (D-694, ligne « N planifications · N séances » retirée)", async () => {
+  it("liste des actifs par défaut, aucun terminé ; carte « bloc photo en coin » (PROG 7f, 24/12/2026) : photo, statut, durée, séances faites, dates, frise des phases", async () => {
     const active = await createProgram();
     const finished = await createProgram({ name: "Ancien", startDate: "2030-06-01", endDate: "2030-07-31" });
     await createRoutineBeforeStart(planning, { ...routineDraft(), programId: active.id });
     render(withService(<CatalogueHarness />));
     await flush();
     expect(screen.getByTestId("program-status-ACTIVE").props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId(`program-card-${active.id}-status`).props.children).toBe("1er août – 30 sept.   ·   En cours   ·   semaine 2 sur 9");
-    // D-694 (PROG 7) : plus de ligne « N planifications · N séances » ; frise des phases à la couleur du thème, triangle d'aujourd'hui.
-    expect(screen.queryByTestId(`program-card-${active.id}-counts`)).toBeNull();
-    fireEvent(screen.getByTestId(`program-card-${active.id}-frieze-band`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 338, height: 42 } } });
+    expect(screen.getByTestId(`program-card-${active.id}-status`).props.children).toBe("En cours");
+    expect(screen.getByTestId(`program-card-${active.id}-period`).props.children).toBe("1er août – 30 sept.");
+    expect(screen.getByTestId(`program-card-${active.id}-duration`).props.children).toBe("9 sem.");
+    // 25 créneaux de deux séances, du 5 au 29 août ; aucune faite : barre vide.
+    expect(screen.getByTestId(`program-card-${active.id}-progress`).props.children).toBe("0/50");
+    expect(StyleSheet.flatten(screen.getByTestId(`program-card-${active.id}-progress-bar`).props.style)).toMatchObject({ width: 0 });
+    // Créé sans format : photo du programme libre, pas de ligne de format.
+    expect(screen.getByTestId(`program-card-${active.id}-photo`).props.source).toEqual(expect.anything());
+    expect(screen.queryByTestId(`program-card-${active.id}-format`)).toBeNull();
+    fireEvent(screen.getByTestId(`program-card-${active.id}-frieze`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 338, height: 26 } } });
     const phase = screen.getByTestId(`program-card-${active.id}-phase-phase-1`);
     expect(StyleSheet.flatten(phase.props.style)).toMatchObject({ backgroundColor: "#E6E1FA", width: 338 });
-    expect(screen.getByTestId(`program-card-${active.id}-phase-phase-1-duration`).props.children).toBe("61 jours");
+    expect(screen.getByTestId(`program-card-${active.id}-phase-phase-1-duration`).props.children).toBe("61J");
     expect(screen.getByTestId(`program-card-${active.id}-today`)).toBeTruthy();
-    expect(screen.queryByTestId(`program-card-${active.id}-legend`)).toBeNull();
     expect(screen.queryByTestId(`program-card-${finished.id}`)).toBeNull();
     fireEvent.press(screen.getByTestId("program-status-TERMINATED"));
     expect(screen.getByTestId(`program-card-${finished.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`program-card-${finished.id}-status`).props.children).toBe("Terminé");
+    expect(screen.queryByTestId(`program-card-${finished.id}-progress`)).toBeNull();
     expect(screen.queryByTestId(`program-card-${active.id}`)).toBeNull();
+  });
+
+  it("carte « PROG 7f » : photo du format selon la silhouette du profil, ligne « Format utilisé » ; programme à venir sans séances faites", async () => {
+    silhouette = "femme";
+    try {
+      const program = await createProgram({ name: "Trail", format: "TARGET_DATE", startDate: "2030-09-02", endDate: "2030-10-13" });
+      await createRoutineBeforeStart(planning, { ...routineDraft({ startDate: "2030-09-02", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-10" } } }), programId: program.id });
+      render(withService(<CatalogueHarness />));
+      await flush();
+      const card = `program-card-${program.id}`;
+      expect(within(screen.getByTestId(card)).getByText("Objectif date")).toBeTruthy();
+      const source = screen.getByTestId(`${card}-photo`).props.source as unknown;
+      expect([formatPhoto("TARGET_DATE", "femme"), [formatPhoto("TARGET_DATE", "femme")]]).toContainEqual(source);
+      expect(screen.getByTestId(`${card}-status`).props.children).toBe("À venir");
+      expect(screen.queryByTestId(`${card}-progress`)).toBeNull();
+      expect(screen.queryByTestId(`${card}-today`)).toBeNull();
+    } finally {
+      silhouette = null;
+    }
   });
 
   it("actions glissées dans l'ordre : Enregistrer comme modèle (grisé, inactif), Dupliquer, Terminer (13/12/2026, comme les routines) ; aucune action Archiver", async () => {
@@ -2821,7 +2856,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
 });
 
 describe("D-633 — écran du programme : suivi de la douleur et date de fin (Hermann, 20/12/2026)", () => {
-  it("symbole : jamais sur l'écran du programme ; liste des programmes : après le nom (22, à 6) seulement si le suivi est activé, annoncé par VoiceOver", async () => {
+  it("symbole : jamais sur l'écran du programme ; liste des programmes : en haut à droite de la carte (22, à 12 du bord ; PROG 7f, 24/12/2026) seulement si le suivi est activé, annoncé par VoiceOver", async () => {
     await programs.grantPainConsent();
     const followed = await createProgram({ painTracking: true });
     const plain = await createProgram({ name: "Dos" });
@@ -2830,7 +2865,7 @@ describe("D-633 — écran du programme : suivi de la douleur et date de fin (He
     const symbol = screen.getByTestId(`program-card-${followed.id}-pain`);
     expect(symbol.props.accessibilityLabel).toBe("Suivi de la douleur activé");
     expect(StyleSheet.flatten(screen.getByTestId(`program-card-${followed.id}-pain-icon`).props.style)).toMatchObject({ width: 22, height: 22 });
-    expect(StyleSheet.flatten(screen.getByTestId(`program-card-${followed.id}-name-row`).props.style)).toMatchObject({ flexDirection: "row", gap: 6 });
+    expect(StyleSheet.flatten(screen.getByTestId(`program-card-${followed.id}-pain-place`).props.style)).toMatchObject({ position: "absolute", right: 12, top: 10 });
     expect(screen.queryByTestId(`program-card-${plain.id}-pain`)).toBeNull();
     expect(screen.getByTestId(`program-item-${followed.id}-swipe`).props.accessibilityLabel ?? screen.getByTestId(`program-item-${followed.id}-swipe-card`).props.accessibilityLabel).toContain("Suivi de la douleur activé");
     screen.unmount();

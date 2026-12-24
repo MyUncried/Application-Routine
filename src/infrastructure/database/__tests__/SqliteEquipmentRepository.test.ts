@@ -40,7 +40,7 @@ describe("migration 075 — matériel", () => {
     await migrateDatabase(old);
     expect(await old.getFirstAsync("SELECT * FROM movements WHERE id = 'm'")).toEqual(before);
     expect(await old.getAllAsync("SELECT * FROM movement_equipment")).toEqual([]);
-    expect(await old.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 75 });
+    expect(await old.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 76 });
     old.close();
   });
 });

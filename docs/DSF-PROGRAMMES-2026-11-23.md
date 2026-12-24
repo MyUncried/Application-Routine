@@ -38,7 +38,7 @@ Carte « Planifications » de l'écran « PROG — 13 Créer ou configurer un pr
 La ligne « Programme » de l'écran « P-Planifier une séance — Création » ouvre une **modale « Rattacher un programme »** (écran Figma « P-Planifier une séance — Choix du programme (proposition) »), à la place du menu iOS.
 
 - Feuille modale iOS sur la zone de contexte du catalogue des programmes : bouton ✕ Annuler en haut à gauche avec son halo (courbure de la zone de contexte), titre centré « Rattacher un programme », **pas de bouton Valider**.
-- Contenu : champ Rechercher, filtre et tri, libellé « Actifs 2 · Terminés 1 », puis les cartes du « PROG — 7 Catalogue des programmes — Liste » (nom, période · état, nombre de planifications et de séances).
+- Contenu : champ Rechercher, filtre et tri, libellé « Actifs 2 · Terminés 1 », puis les cartes du « PROG — 7 Catalogue des programmes — Liste » (nom, période · état, nombre de planifications et de séances). [24/12/2026 : le catalogue a une nouvelle carte (PROG 7f, voir la fin de ce document) ; cette feuille a la même, avec le bouton radio.]
 - **Sélection unique** : un bouton radio (composant DSF / Controls / Radio) à droite de chaque carte. Toucher une carte non sélectionnée la sélectionne et ferme la modale. Toucher la carte déjà sélectionnée retire le rattachement (valeur « Aucun », D-332) et ferme la modale. À l'ouverture, le programme actuel est sélectionné.
 - Le Programme reste facultatif ; sa période borne les dates (D-332).
 
@@ -54,3 +54,7 @@ D-633 : écran du programme conçu (Figma PROG 13 et PROG 16 à 21), en plein é
 D-635 : bornage strict des routines d'un programme : aucune occurrence future hors période ; rattachement d'une routine qui déborde par « Ajuster » ou « Annuler », sans segmentation ; bornes de routine liées à celles du programme ; détection des recouvrements ; passé protégé. Scénarios B01 à B24 et points ouverts : [bornage des routines](KODJO-Programme-bornage-routines-2026-12-10.md).
 
 D-668 : « À la transition de phase » fait passer au palier suivant à chaque transition, sans nombre de transitions ; un palier identique au précédent permet d'en franchir une sans changement ; le dernier palier atteint est conservé jusqu'à la fin de la routine. [Libellés affichés remplacés le 14/12/2026 par D-699 : « Au début de chaque phase » pour la nature, « Au début de <phase> » pour un passage ; la règle est inchangée.]
+
+## Carte du catalogue des programmes — 24/12/2026
+
+Figma « PROG 7f Catalogue des programmes — Liste, bloc photo en coin » (`15819:29032`), retenue par Hermann. Photo du format dans le coin haut gauche, avec le statut, la durée et les séances faites ; nom, dates et format à droite ; frise des phases dessous. Dimensions et textes : chapitre 13, CE-PROG-01. Décision et choix non arbitrés : registre, « Catalogue des programmes — carte « bloc photo en coin » (24/12/2026) ». Seule la carte est développée.

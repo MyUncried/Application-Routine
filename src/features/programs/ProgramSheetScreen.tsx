@@ -249,7 +249,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const programs = useProgramService();
   const [draft, setDraft] = useState<ProgramDraft | null>(() => {
     if (params.programId !== undefined) return null;
-    const base = creationDraft(programs.today());
+    // Hermann, 24/12/2026 : format enregistré avec le programme (carte du catalogue).
+    const base = { ...creationDraft(programs.today()), ...(params.format === undefined ? {} : { format: params.format }) };
     if (params.format === undefined || params.format === "FREE" || base.startDate === null) return base;
     // D-704 : formats à phases — fin calculée par la structure de départ ; Objectif date : fin fixe (l'échéance), non désactivable.
     const start = base.startDate;

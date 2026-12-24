@@ -1,5 +1,6 @@
 import type { LocalDate } from "@/domain/planning/Routine";
 
+import type { ProgramFormat } from "./programFormats";
 import { DEFAULT_PHASE_THEME, type PhaseTheme } from "./phaseThemes";
 
 /**
@@ -35,6 +36,12 @@ export type Program = {
    * unité choisie dans la roue de la durée ; `null` : aucun choix (programmes existants), durée réelle affichée.
    */
   readonly durationUnit: ProgramDurationUnit | null;
+  /**
+   * Migration 076 (Hermann, 24/12/2026, carte « PROG 7f ») : format choisi à la création, repris par une copie ; affichage seulement
+   * (photo et ligne « Format utilisé » de la carte). Absent ou `null` : inconnu (programme créé avant). [D-704 : aucun lien gardé entre
+   * le programme et son format — remplacé ; le format n'impose toujours rien après la création.]
+   */
+  readonly format?: ProgramFormat | null;
   /** Programme terminé par une suppression avec historique (D-547) ; `null` sinon. */
   readonly terminatedAt: string | null;
   readonly createdAt: string;
@@ -57,6 +64,8 @@ export type ProgramDraft = {
   readonly phaseTheme?: PhaseTheme;
   /** Migration 070 : unité choisie dans la roue de la durée ; absent : valeur enregistrée inchangée (aucune pour un nouveau programme). */
   readonly durationUnit?: ProgramDurationUnit | null;
+  /** Migration 076 : format choisi à la création ; absent : valeur enregistrée inchangée (aucune pour un nouveau programme). */
+  readonly format?: ProgramFormat | null;
 };
 
 export type ProgramStatus = "ACTIVE" | "TERMINATED";

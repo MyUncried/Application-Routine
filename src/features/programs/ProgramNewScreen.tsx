@@ -41,8 +41,8 @@ export function formatPhoto(format: ProgramFormat, silhouette: Silhouette | null
   return PHOTOS[silhouette ?? "homme"][format];
 }
 
-/** Silhouette du profil (D-704) ; `null` tant qu'elle n'est pas lue, ou sans préférence (jeu homme). */
-export function useProfileSilhouette(): Silhouette | null {
+/** Silhouette du profil (D-704) ; `null` tant qu'elle n'est pas lue, ou sans préférence (jeu homme). Relue quand `refresh` change. */
+export function useProfileSilhouette(refresh?: unknown): Silhouette | null {
   const profiles = useProfileService();
   const [silhouette, setSilhouette] = useState<Silhouette | null>(null);
   useEffect(() => {
@@ -56,7 +56,7 @@ export function useProfileSilhouette(): Silhouette | null {
     return () => {
       live = false;
     };
-  }, [profiles]);
+  }, [profiles, refresh]);
   return silhouette;
 }
 

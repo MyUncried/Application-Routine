@@ -140,6 +140,32 @@ describe("création, rattachement et cartes du catalogue", () => {
     expect(await planning.getRoutine(first)).not.toBeNull();
   });
 
+  it("carte « PROG 7f » (24/12/2026) : séances faites / prévues dans la période d'un programme en cours — complètes ou partielles, dernière exécution ; arrêtées et non terminées exclues", async () => {
+    const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-20" });
+    expect((await programs.listSummaries())[0]!.progress).toBeNull();
+    const routine = await createRoutine({ programId: program.id, entries: [{ id: "e-a", sessionId: "s-a", frequency: EVERY_TIME }, { id: "e-b", sessionId: "s-b", frequency: EVERY_TIME }] } as Partial<RoutineDraft>);
+    // Lundis et jeudis à 8 h, du 5 au 29 août : 5, 8, 12, 15 et 19 dans la période, deux séances chacun.
+    expect((await programs.listSummaries())[0]!.progress).toEqual({ done: 0, total: 10 });
+    const finish = (id: string, status: string) => database.runAsync("UPDATE executions SET business_status = ? WHERE id = ?", [status, id]);
+    await launch(routine, "2030-08-05T08:00", "x-1");
+    expect((await programs.listSummaries())[0]!.progress).toEqual({ done: 0, total: 10 });
+    await finish("x-1", "COMPLETED");
+    await launch(routine, "2030-08-08T08:00", "x-2");
+    await finish("x-2", "PARTIAL");
+    await launch(routine, "2030-08-12T08:00", "x-3");
+    await finish("x-3", "INTERRUPTED");
+    expect((await programs.listSummaries())[0]!.progress).toEqual({ done: 2, total: 10 });
+  });
+
+  it("format utilisé (migration 076) : enregistré à la création, gardé par une modification, inconnu sinon", async () => {
+    const program = await createProgram({ format: "RECOVERY" });
+    expect((await programs.listSummaries())[0]!.format).toBe("RECOVERY");
+    await programs.updateProgram(program.id, programDraft({ name: "Genou" }));
+    expect((await programs.getProgram(program.id))?.format).toBe("RECOVERY");
+    const other = await createProgram({ name: "Sans format" });
+    expect((await programs.listSummaries()).find((item) => item.program.id === other.id)!.format).toBeNull();
+  });
+
   it("p4-rattacher, D-566 : routines proposées avec « X créneaux sur la période, Y en dehors » ; lot 2 (D-635) : « Ajuster les dates » retire les créneaux à venir hors période", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-20" });
     const free = await createRoutine({ name: "Libre" });

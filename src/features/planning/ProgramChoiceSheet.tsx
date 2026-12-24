@@ -5,8 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { programStatus as statusOf, type ProgramStatus } from "@/domain/programs/Program";
 import { strings } from "@/shared/i18n";
-import { PROGRAM_RADIO_SIZE, ProgramCard, ProgramContext, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
-import { cardStatusLine, programCounts, visiblePrograms } from "@/features/programs/programPresentation";
+import { PROGRAM_RADIO_SIZE, ProgramContext, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
+import { ProgramCatalogueCard } from "@/features/programs/ProgramCatalogueCard";
+import { formatName, useProfileSilhouette } from "@/features/programs/ProgramNewScreen";
+import { catalogueCardLabel, programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import type { ProgramService } from "@/features/programs/ProgramService";
 import { catalogueColors, CONTEXT_ZONE_GEOMETRY } from "@/shared/ui/catalogueContext";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
@@ -24,7 +26,7 @@ const RADIO_EMPTY = require("../../../assets/icons/radio-non-selectionne.svg");
  * - Feuille native sur le modèle de « Catalogue des séances » de la planification (`NativeSheetTop`) : ✕ Annuler à gauche avec
  *   son halo, titre centré, **pas de bouton Valider**.
  * - Zone de contexte du catalogue des programmes (`ProgramContext`, sans Créer) : « Actifs N · Terminés M », Rechercher, Filtre,
- *   Tri ; cartes du catalogue (`ProgramCard`), bouton radio à droite.
+ *   Tri ; cartes du catalogue (`ProgramCatalogueCard`, PROG 7f, 24/12/2026), bouton radio à droite.
  * - Sélection unique : toucher une carte non sélectionnée la choisit et ferme ; toucher la carte sélectionnée rend « Aucun »
  *   (D-332) et ferme. À l'ouverture, le programme actuel est sélectionné (et son statut, Actifs ou Terminés, est affiché).
  * Aucune écriture : le choix est appliqué par « Planifier » à l'enregistrement.
@@ -44,6 +46,7 @@ export function ProgramChoiceSheet({
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
   const today = service.today();
+  const silhouette = useProfileSilhouette();
   const { summaries, failed, reload } = useProgramSummaries(service);
   useEffect(() => {
     reload();
@@ -85,13 +88,14 @@ export function ProgramChoiceSheet({
                   onPress={() => onChoose(selected ? null : id)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}, ${selected ? t.selected : t.unselected}`}
+                  accessibilityLabel={`${catalogueCardLabel(summary, today, summary.format === null ? null : formatName(summary.format))}, ${selected ? t.selected : t.unselected}`}
                   accessibilityHint={selected ? t.selectedHint : t.unselectedHint}
                   testID={`program-choice-${id}`}
                 >
-                  <ProgramCard
+                  <ProgramCatalogueCard
                     summary={summary}
                     today={today}
+                    silhouette={silhouette}
                     accessory={
                       <Image
                         source={selected ? RADIO_CHECKED : RADIO_EMPTY}

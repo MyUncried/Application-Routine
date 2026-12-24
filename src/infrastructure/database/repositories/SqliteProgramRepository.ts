@@ -1,5 +1,6 @@
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
+import { isProgramFormat } from "@/domain/programs/programFormats";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
@@ -19,12 +20,14 @@ type ProgramRow = {
   phase_theme: string;
   /** Migration 070. */
   duration_unit: string | null;
+  /** Migration 076. */
+  format: string | null;
   terminated_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
-const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, terminated_at, created_at, updated_at";
+const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, format, terminated_at, created_at, updated_at";
 
 function toProgram(row: ProgramRow): Program {
   return {
@@ -37,6 +40,7 @@ function toProgram(row: ProgramRow): Program {
     painTracking: row.pain_tracking === 1,
     phaseTheme: isPhaseTheme(row.phase_theme) ? row.phase_theme : DEFAULT_PHASE_THEME,
     durationUnit: row.duration_unit === "DAY" || row.duration_unit === "WEEK" || row.duration_unit === "MONTH" ? row.duration_unit : null,
+    format: isProgramFormat(row.format) ? row.format : null,
     terminatedAt: row.terminated_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -68,11 +72,11 @@ export class SqliteProgramRepository implements ProgramRepository {
   async save(program: Program): Promise<void> {
     const owner = await this.ownerId();
     await this.database.runAsync(
-      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, terminated_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, format, terminated_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, objective = excluded.objective, start_date = excluded.start_date,
          end_date = excluded.end_date, end_fixed = excluded.end_fixed, pain_tracking = excluded.pain_tracking, phase_theme = excluded.phase_theme,
-         duration_unit = excluded.duration_unit, terminated_at = excluded.terminated_at, updated_at = excluded.updated_at`,
+         duration_unit = excluded.duration_unit, format = excluded.format, terminated_at = excluded.terminated_at, updated_at = excluded.updated_at`,
       [
         program.id,
         owner,
@@ -84,6 +88,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         program.painTracking ? 1 : 0,
         program.phaseTheme,
         program.durationUnit,
+        program.format ?? null,
         program.terminatedAt,
         program.createdAt,
         program.updatedAt,

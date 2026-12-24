@@ -1612,6 +1612,10 @@ Une occurrence peut être **ajoutée** à une routine en dehors de sa répétiti
 Une occurrence modifiée à la main enregistre, dans son groupe « séances », les séances actives **et leur ordre**. Cet ordre prime sur celui de la routine pour cette occurrence. Règle : RM-274.
 
 
+## Programme — format utilisé (24/12/2026)
+
+Un Programme conserve le **format** choisi à sa création : Programme libre, Reprise, Blocs, Cycles avec allègement ou Objectif date. Il est facultatif (inconnu pour les programmes créés avant le 24/12/2026), repris par une copie, et sert à la carte du catalogue seulement : il n'impose rien après la création. Registre, « Catalogue des programmes — carte « bloc photo en coin » (24/12/2026) ».
+
 ## Complément cible — programmes, phases, paliers et repos (09/12/2026)
 
 **Conception en cours, non implémentée — [D-628 à D-635, D-668](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** [Remplacé pour la cible le 10/12/2026 par D-633 et D-635 (Revue indépendante du 10/12/2026, B02) : les dates de début et de fin d'une routine sont des dates comprises dans le programme, liées à la borne du programme ou propres ; aucune borne de routine ne dépend d'une phase ou d'une transition ; les phases n'agissent que sur le passage des paliers ; la phase initiale n'est qu'un point d'entrée de création. Texte d'origine conservé.] Besoins de données cibles, sans schéma technique imposé : phases ordonnées et périodes effectives/prévisionnelles ; repos ponctuel ou périodique (durée, périodicité en semaines calendaires, choix d'intégration A/B pour le périodique) ; bornes de routine et dépendance de transition ; nature de franchissement portée par la routine et valeur par palier. Association phase/routine dérivée des occurrences, distincte d'une dépendance explicite. Préserver la prescription effective et l'historique des occurrences commencées ; ancrage et sémantique temporelle détaillée restent à préciser.

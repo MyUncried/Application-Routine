@@ -13,6 +13,7 @@
 | PROG — 8 Catalogue des programmes — État vide | `12848:47330` |
 | PROG — 13 Créer ou configurer un programme | `12848:47314` |
 | PROG — 7 Catalogue des programmes — Liste | `12848:47040` |
+| PROG 7f Catalogue des programmes — Liste, bloc photo en coin (carte en vigueur, 24/12/2026) | `15819:29032` |
 | PROG — 7b Catalogue des programmes — Actions glissées | `12863:490` |
 | PROG — 7c Modal — Supprimer un programme | `12872:610` |
 | PROG — 13b Suivi de la douleur — Consentement | `12848:47353` |
@@ -20,7 +21,7 @@
 
 ## 1. Principes
 
-1. **Le catalogue construit et configure ; le Suivi montre les résultats.** Ouvrir un programme depuis le catalogue sert à le configurer. Aucun indicateur de résultat n'y figure. Les écrans de résultats (indicateurs, volume, contenu semaine par semaine) sont rangés sur la ligne Suivi et seront conçus avec l'onglet Suivi.
+1. **Le catalogue construit et configure ; le Suivi montre les résultats.** Ouvrir un programme depuis le catalogue sert à le configurer. Aucun indicateur de résultat n'y figure. [24/12/2026 : sauf les séances faites sur les séances prévues, sur la carte d'un programme en cours.] Les écrans de résultats (indicateurs, volume, contenu semaine par semaine) sont rangés sur la ligne Suivi et seront conçus avec l'onglet Suivi.
 2. **Un programme contient des routines.** Une routine planifie des séances ou des exercices. Le rattachement d'une routine à un programme est facultatif. Le contenu d'un programme se lit en séances et en exercices ; un « parcours » n'a pas d'objet propre (ch04).
 3. **Les personnes ne sont pas affectées à un programme.** Le partage d'un programme passe par un Espace de la communauté (hors MVP) : l'espace gère les personnes, le programme reste personnel. Un espace en étoile à une seule personne couvre le suivi individuel.
 
@@ -31,7 +32,7 @@
 - Couleurs Programmes : contexte et onglet `#EFE8FF`, fond `#F9F6FF`, y compris derrière les onglets.
 - Première ligne **« Actifs N · Terminés N »**. Elle sert de filtre, comme la ligne « Actives · Terminées » du Journal du calendrier. Par défaut, la liste affiche les programmes **actifs**, en cours ou à venir.
 - Champ « Rechercher » à gauche ; boutons filtre, tri et créer alignés à droite, à 16 px du bord. [23/11/2026 — D-589 (Hermann : « Tri : la fonction n'est encore définie nulle part et le bouton est inactif. C'est reporté à quand je serai prêt. Filtre : par séance, avec / sans douleur. Mais on ne développe ni l'un ni l'autre pour l'instant. ») : Tri reporté ; critères du Filtre décidés (par séance ; avec / sans douleur), non développés ; les deux boutons restent inactifs.]
-- Cartes aux marges de 16 px. Chaque carte affiche le nom, la période et le statut, puis le nombre de planifications et d'exercices. [Précisé le 21/11/2026 — D-573 : « N planifications · N séances », séances distinctes des routines rattachées ; « exercices » remplacé.] [23/11/2026 — D-590 (Hermann : « ok ») : pour un programme en cours, « semaine N sur M » suit « En cours » ; M = jours de la période ÷ 7, arrondi au plus proche ; N = semaine en cours depuis le début, plafonnée à M (du 15 sept. au 15 déc., le 1er octobre : « semaine 3 sur 13 »).]
+- Cartes aux marges de 16 px. Chaque carte affiche le nom, la période et le statut, puis le nombre de planifications et d'exercices. [24/12/2026 — carte remplacée (PROG 7f) : photo du format, statut, durée, séances faites, nom, dates, format et frise des phases ; registre, « Catalogue des programmes — carte « bloc photo en coin » (24/12/2026) ».] [Précisé le 21/11/2026 — D-573 : « N planifications · N séances », séances distinctes des routines rattachées ; « exercices » remplacé.] [23/11/2026 — D-590 (Hermann : « ok ») : pour un programme en cours, « semaine N sur M » suit « En cours » ; M = jours de la période ÷ 7, arrondi au plus proche ; N = semaine en cours depuis le début, plafonnée à M (du 15 sept. au 15 déc., le 1er octobre : « semaine 3 sur 13 »).]
 
 **État vide** : même présentation, avec « Actifs 0 · Terminés 0 ». La recherche, le filtre et le tri restent visibles. [Confirmé le 23/11/2026 (D-592, Hermann : « ok ») ; le fond de « PROG — 13 » qui affiche « 0 programme » n’est pas la référence.]
 

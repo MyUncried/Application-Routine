@@ -7,9 +7,12 @@ import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow } from 
 import {
   cardCountsLine,
   cardStatusLine,
+  catalogueCardLabel,
   deletionMessage,
   formatDayMonth,
   formatDayMonthYear,
+  phaseDurationMark,
+  programDurationShort,
   programCounts,
   routineSlotLine,
   usedByLine,
@@ -50,10 +53,24 @@ describe("cartes du catalogue (CE-PROG-01, Figma « PROG — 7 »)", () => {
     expect(cardCountsLine({ routineCount: 0, sessionCount: 0 })).toBe("0 planifications   ·   0 séances");
   });
 
+  it("carte « PROG 7f » (24/12/2026) : durée en semaines arrondies, durée des phases « 4S » ou « 10J »", () => {
+    expect(programDurationShort(program())).toBe("13 sem.");
+    expect(programDurationShort(program({ startDate: "2026-11-01", endDate: "2027-02-15" }))).toBe("15 sem.");
+    expect(phaseDurationMark(28)).toBe("4S");
+    expect(phaseDurationMark(10)).toBe("10J");
+  });
+
+  it("carte « PROG 7f » : VoiceOver dit le suivi de la douleur, le statut, les dates, la durée, le format et les séances faites", () => {
+    expect(catalogueCardLabel({ program: program({ painTracking: true }), progress: { done: 9, total: 39 } }, "2026-10-01", "Reprise")).toBe(
+      "Rééducation genou, Suivi de la douleur activé, En cours, 15 sept. – 15 déc., 13 semaines, Reprise, séances faites : 9 sur 39",
+    );
+    expect(catalogueCardLabel({ program: program(), progress: null }, "2026-08-01", null)).toBe("Rééducation genou, À venir, 15 sept. – 15 déc., 13 semaines");
+  });
+
   it("Actifs par défaut ; recherche sur le nom et l'objectif, sans accents", () => {
     const summaries = [
-      { program: program(), routineCount: 0, sessionCount: 0, phases: [] },
-      { program: program({ id: "p2", name: "Trail", objective: null, endDate: "2026-09-30" }), routineCount: 0, sessionCount: 0, phases: [] },
+      { program: program(), routineCount: 0, sessionCount: 0, phases: [], format: null, progress: null },
+      { program: program({ id: "p2", name: "Trail", objective: null, endDate: "2026-09-30" }), routineCount: 0, sessionCount: 0, phases: [], format: null, progress: null },
     ];
     expect(programCounts(summaries.map((item) => item.program), "2026-10-01")).toEqual({ ACTIVE: 1, TERMINATED: 1 });
     expect(visiblePrograms(summaries, "ACTIVE", "", "2026-10-01").map((item) => item.program.id)).toEqual(["p1"]);

@@ -2130,6 +2130,15 @@ Dans « Design system — Fondations », « DSF V2 / Actions » présente « Fic
 
 [DSF / Controls / Interrupteur](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=5544-4632) utilise le vert #34C759 en État=Actif et le gris en État=Inactif dans toute l’application. Les instances de « Profil — Préférences » et « Préférences — Choix d’un son (modale) » héritent de ces couleurs.
 
+## Catalogue des programmes — carte « bloc photo en coin » (24/12/2026)
+
+Classe B. Registre ch07, même titre ; CE-PROG-01.
+
+- **Schéma 076** (`migration076.ts`), additif : `programs.format` (`FREE`, `RECOVERY`, `BLOCKS`, `DELOAD`, `TARGET_DATE` ; `NULL` : inconnu, dont tous les programmes existants). Écrit par la création depuis un format, conservé par une modification, copié par une duplication.
+- **`ProgramSummary`** reçoit `format` et `progress`. `PlanningService.periodProgress` compte les séances des créneaux de la période, et les séances faites d'après la dernière exécution terminée de chaque rang ; calculé pour les seuls programmes en cours.
+- **Carte** : `ProgramCatalogueCard`, hauteur selon le contenu (132 avec phases) ; photos de `formatPhoto`, selon la silhouette du profil. Même carte dans `ProgramChoiceSheet` (bouton radio par `accessory`) et `ProgramCopySourceScreen`. `ProgramCard` et `ProgramCardFrieze` (PROG 7) ne sont plus utilisées, et sont conservées.
+- **Frise** : `ProgramCatalogueFrieze` et `catalogueFriezeLayout.ts` ; largeurs de `friezeWidths`, largeur des noms estimée lettre par lettre.
+
 ## Catalogue des séances — nouvelle présentation et matériel des mouvements (24/12/2026)
 
 Classe B. Registre ch07, même titre.
