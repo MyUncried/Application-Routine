@@ -192,7 +192,6 @@ describe("PRE-9 A.2b — durées des phases du Mouvement reprises dans un nouvel
     fireEvent.press(screen.getByTestId("activity-editor-category-button"));
     const [firstCategory] = await screen.findAllByTestId(/^category-picker-tag-(?!row$)/);
     fireEvent.press(firstCategory!);
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
     await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 3000 });
     fireEvent.press(screen.getByTestId("exercise-body-zones-open"));
     fireEvent.press(await screen.findByTestId("body-zone-selector-tag-cuisses"));
@@ -200,7 +199,7 @@ describe("PRE-9 A.2b — durées des phases du Mouvement reprises dans un nouvel
       fireEvent.press(screen.getByTestId("body-zone-picker-confirm"));
     });
     await settle(300);
-    // Nouvelle fiche (Hermann, 23/12/2026) : « + Ajouter des phases » ouvre le bloc ; « Créer le mouvement » en bas enregistre. [Ligne d'invite toujours affichée, coche de l'en-tête — remplacées.]
+    // Nouvelle fiche (Hermann, 23/12/2026) : « + Ajouter des phases » ouvre le bloc ; « Enregistrer » en bas enregistre. [Ligne d'invite toujours affichée, coche de l'en-tête — remplacées.]
     await act(async () => {
       fireEvent.press(screen.getByTestId("movement-phases-add"));
     });

@@ -683,21 +683,24 @@ export function MovementSheet({
     bodyZoneIds: draft.bodyZoneIds,
     media: draft.media,
   };
-  // Nouvelle présentation (Hermann, 23/12/2026) : fiche existante — en-tête posé sur la photo, sans titre visible, puis barre
-  // pleine une fois la photo défilée ; création — en-tête au-dessus du corps, « Nouveau mouvement » (Figma `15763:29427`), les
-  // titres propres aux contextes de Séance restent ceux décidés.
-  const isFloatingHeader = mode !== "create";
-  const isHeaderBare = isFloatingHeader && loadState !== "error" && !isPhotoPassed;
-  // Création en feuille native : sans marge haute (04/11/2026, inchangé) ; fiche en feuille : boutons à 8 du bord de la photo.
-  const headerTopInset = readOnly || inSheet ? (isFloatingHeader ? spacing[8] : 0) : insets.top;
+  // Nouvelle présentation (Hermann, 23/12/2026) : en-tête posé sur la photo, puis barre pleine une fois la photo recouverte.
+  // Hermann, 24/12/2026 : « l'ancien titre réapparaît lorsqu'on déplace le contenu vers le haut » et « nouveau mouvement : supprimer
+  // le titre Nouveau mouvement » — aucun titre visible, création comprise ; il reste lu par VoiceOver.
+  // [Titre rendu avec la barre pleine ; création : en-tête au-dessus du corps, « Nouveau mouvement » — remplacés.]
+  const isHeaderBare = loadState !== "error" && !isPhotoPassed;
+  // Fiche en feuille : boutons à 8 du bord de la photo.
+  const headerTopInset = readOnly || inSheet ? spacing[8] : insets.top;
   const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
+  // Hermann, 24/12/2026 : « Retirer le bouton […] tant que toutes les informations obligatoires ne sont pas renseignées. »
+  const canSave = isValid && !originChoice.nameTaken;
 
   return (
     <ScreenShell>
-      <MovementSheetHeader floating={isFloatingHeader} bare={isHeaderBare}>
+      <MovementSheetHeader bare={isHeaderBare}>
       <EditorHeader
         title={shownTitle}
-        titleHidden={isHeaderBare}
+        titleHidden={loadState !== "error"}
+        raisedActions={isHeaderBare}
         onClose={closeSheet}
         // t-fiche-choix, t-cat-choix (06/11/2026) : « que la Croix se transforme en bouton retour » — fiche d'un mouvement choisi.
         accessibilityLabel={overlay !== undefined ? t.back : t.close}
@@ -723,7 +726,7 @@ export function MovementSheet({
                   onPress: () => {
                     void handleFinish();
                   },
-                  enabled: !(isSaving || !isValid || originChoice.nameTaken),
+                  enabled: !isSaving && canSave,
                   accessibilityLabel: t.validate,
                 },
               }
@@ -789,10 +792,10 @@ export function MovementSheet({
           onFinish={() => {
             void handleFinish();
           }}
-          isFinishDisabled={isSaving || !isValid || originChoice.nameTaken}
+          isFinishDisabled={isSaving || !canSave}
           errorMessage={saveError ? t.saveError : null}
           // Bouton du bas en création seulement (23/12/2026) ; modification : coche de l'en-tête ; consultation : aucune commande.
-          hideFinish={readOnly || mode !== "create"}
+          hideFinish={readOnly || mode !== "create" || !canSave}
           movementPresentation={{
             mode,
             aliases: draft.aliases,
@@ -800,7 +803,7 @@ export function MovementSheet({
             equipment: importedFrom?.equipment ?? null,
             specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
-            headerOverlap: isFloatingHeader ? headerTopInset + dimensions.header.contentHeight : 0,
+            headerOverlap: headerTopInset + dimensions.header.contentHeight,
             onPhotoPassed: setIsPhotoPassed,
           }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}

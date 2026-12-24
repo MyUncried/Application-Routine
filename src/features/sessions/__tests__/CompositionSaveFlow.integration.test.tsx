@@ -106,8 +106,7 @@ async function fillNewExercise(name: string, mode: "Durée" | "Répétitions", z
   fireEvent.press(screen.getByTestId("activity-editor-category-button"));
   const [firstCategory] = await screen.findAllByTestId(/^category-picker-tag-(?!row$)/);
   fireEvent.press(firstCategory!);
-  // Décision propriétaire D-8 (12/10) : le toucher marque la Catégorie, ✓ confirme et ferme.
-  fireEvent.press(screen.getByTestId("category-picker-confirm"));
+  // Hermann, 24/12/2026 : le toucher d'une Catégorie l'affecte et ferme. [D-8 (12/10) : marquée, puis ✓ — remplacé.]
   // Fermeture progressive (220 ms) : marge d’attente adaptée aux suites lourdes.
   await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 3000 });
   fireEvent.press(screen.getByTestId("exercise-body-zones-open"));

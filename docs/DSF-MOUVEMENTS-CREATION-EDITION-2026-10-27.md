@@ -85,7 +85,7 @@ Règles décidées :
 - Consigne de sécurité : symbole et texte, sans titre ; aucun cadre sans consigne.
 - Niveau : numéro du rang dans la famille, jamais de libellé de difficulté.
 - Description et Phases vides : une ligne chacune, avec « + Ajouter », qui active la liste des étapes ou le tableau des phases existants.
-- Création : aucune commande d'enregistrement en haut à droite ; « Créer le mouvement », en bas, est la seule. [La coche en haut à la création (m-valider, r-creer, 05/11/2026) est remplacée ; elle reste la commande de la modification.]
+- Création : aucune commande d'enregistrement en haut à droite ; « Créer le mouvement », en bas, est la seule [libellé et affichage remplacés le 24/12/2026, voir plus bas]. [La coche en haut à la création (m-valider, r-creer, 05/11/2026) est remplacée ; elle reste la commande de la modification.]
 - Carte Classification : Catégorie et Zones corporelles ouvrent les choix existants. Matériel, Spécialité et Familles gestuelles sont affichés grisés, sans action, « pour l'instant » (pas encore développés).
 
 Corrections de recette, Hermann, 23/12/2026 : « la photo ne doit pas glisser vers le haut, c'est la zone de texte qui doit glisser au dessus de la photo » ; « l'affichage des numéros de liste est différent entre une fiche créée et une fiche importée, garder à l'affichage le format de la fiche importée » ; « il faut une ombre autour des boutons pour qu'ils ressortent de la photo » ; « les modales de catégorie et de zone corporelle ne doivent remonter que de la hauteur nécessaire à l'affichage du contenu, ne pas laisser de large espace vide dessous. » ; « retirer du cadre déplié des données techniques les champs qui sont affichés sur la fiche : matériel, consigne de sécurité, spécialité, famille gestuelle ». Règles :
@@ -93,8 +93,21 @@ Corrections de recette, Hermann, 23/12/2026 : « la photo ne doit pas glisser ve
 - Photo fixe : seul le contenu défile, par-dessus la photo.
 - Étapes de la description numérotées par une pastille ronde bleue, en consultation, modification et création ; phases sans numéro partout sur la fiche. [Numéros « 1. » hors consultation — remplacés.]
 - Boutons de l'en-tête (fermer ou retour, crayon, livre, coche) ombrés tant qu'ils sont posés sur la photo ; rendu habituel sur la barre pleine.
-- Feuilles Catégorie et Zones corporelles : hauteur du contenu, sans espace vide ; au-delà de la hauteur disponible, la liste défile. Règle valable aussi depuis l'éditeur d'un Exercice, qui ouvre les mêmes feuilles. Feuille native iOS conservée.
+- Feuilles Catégorie et Zones corporelles : hauteur du contenu, sans espace vide ; au-delà de la hauteur disponible, la liste défile. Règle valable aussi depuis l'éditeur d'un Exercice, qui ouvre les mêmes feuilles. Feuille native iOS conservée [remplacé le 24/12/2026, voir plus bas].
 - Cadre d'informations du livre : Matériel, Consignes de sécurité, Spécialités et Familles gestuelles n'y figurent plus, ils se lisent sur la fiche. Cibles anatomiques et problématiques cliniques y restent.
+
+### Corrections de recette — 24/12/2026
+
+Demandes de Hermann, recopiées textuellement au registre (« Fiche Mouvement et choix de la catégorie — 24/12/2026 »). Règles :
+
+- Aucun titre visible sur la fiche, ni en haut ni quand le contenu monte ; en création non plus. Le titre reste lu par VoiceOver. [Titre rendu avec la barre pleine ; « Nouveau mouvement » en création — remplacés.]
+- Rebond vers le bas : la photo s'étire depuis son bord bas et reste collée au haut de la fiche ; sans photo, le fond de la zone média est prolongé. Aucune zone vide.
+- Création : photo ou zone « Ajouter un média » de même taille et à la même place que sur la fiche en modification ; le contenu la recouvre de la même façon. [Cadre pointillé de 172 dans la page — remplacé.]
+- Nom en création : dès le premier caractère, taille, graisse et couleur du nom de la fiche ; champ vide, invite inchangée.
+- « Enregistrer » [« Créer le mouvement » — remplacé] : absent tant que le nom, la catégorie et au moins une zone corporelle ne sont pas renseignés, ou que le nom est déjà pris ; il apparaît et disparaît en fondu. En contexte de Séance, même règle d'affichage ; son libellé « Créer un exercice » est inchangé.
+- Choix de la catégorie : sans coche ; toucher une catégorie la choisit et ferme. Appui long inchangé (modifier, supprimer). Une catégorie créée rejoint la liste, où un toucher la choisit. Même feuille depuis l'éditeur d'un Exercice.
+- Choix des zones corporelles : inchangé (plusieurs zones, puis coche).
+- Ces deux feuilles se posent sur la fiche, qui ne bouge plus ; elles montent une fois leurs pastilles en place, à la hauteur de leur contenu, voile en fondu (durées générales de l'application). Choix technique : couche transparente au lieu de la feuille native iOS, qui abaisse toujours la feuille ouverte dessous.
 
 Choix de mise en œuvre de ces corrections, à confirmer sur iPhone : photo du formulaire de création, dans un cadre sous l'en-tête, toujours défilée avec le formulaire ; phases sans numéro aussi en saisie ; pastille Niveau et compteur de photos sans ombre ; feuille agrandie, si elle est courte, le temps du menu d'appui long ; feuille Étiquette inchangée.
 

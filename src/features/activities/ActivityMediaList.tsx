@@ -74,7 +74,6 @@ export type ActivityMediaListProps = {
    * d'accès aux photos. Présentation seule ; ajout, consultation, retrait et ordre inchangés. Absent : rendu inchangé.
    */
   readonly templateStyles?: {
-    readonly frame?: StyleProp<ViewStyle>;
     readonly counter: StyleProp<TextStyle>;
     readonly addTile: StyleProp<ViewStyle>;
     readonly addContent: ReactNode;
@@ -131,7 +130,7 @@ export function ActivityMediaList({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={size ? null : styles.gallery}
-        style={size ? [styles.templateFrame, templateStyles?.frame] : styles.galleryFrame}
+        style={size ? styles.templateFrame : styles.galleryFrame}
         pagingEnabled={size !== null}
         accessibilityLabel={m.section}
         testID="media-gallery"

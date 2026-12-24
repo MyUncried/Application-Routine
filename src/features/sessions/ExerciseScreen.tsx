@@ -224,6 +224,7 @@ export function EditorHeader({
   validate,
   backIcon,
   titleHidden = false,
+  raisedActions = false,
 }: {
   title: string;
   onClose: () => void;
@@ -235,8 +236,10 @@ export function EditorHeader({
   validate?: { readonly onPress: () => void; readonly enabled: boolean; readonly accessibilityLabel: string };
   /** Feuille : marge haute de l'en-tête (`FixedHeader.topInset`). */
   topInset?: number;
-  /** Fiche Mouvement (23/12/2026) : en-tête posé sur la photo — titre lu par VoiceOver, sans rendu tant qu'elle est visible ; boutons ombrés. */
+  /** Fiche Mouvement (Hermann, 24/12/2026) : titre lu par VoiceOver, jamais rendu. */
   titleHidden?: boolean;
+  /** Fiche Mouvement (23/12/2026) : en-tête posé sur la photo, boutons ombrés. */
+  raisedActions?: boolean;
 }) {
   const { width } = useWindowDimensions();
   return (
@@ -249,7 +252,7 @@ export function EditorHeader({
       // PRE-5 story 3.2, arbitrage G-1 de Hermann du 19/10 : en-tête de l'Éditeur selon Figma
       // `5544:4503` (✕ à 12 du bord, titre Inter Medium 17), sans changer les autres écrans.
       layoutStyle={{ paddingLeft: EDITOR_HEADER.paddingLeft, gap: EDITOR_HEADER.gap }}
-      raisedActions={titleHidden}
+      raisedActions={raisedActions}
       titleStyle={titleHidden ? [EDITOR_HEADER.title, styles.headerTitleHidden] : EDITOR_HEADER.title}
       trailing={trailing}
       {...(topInset !== undefined ? { topInset } : {})}

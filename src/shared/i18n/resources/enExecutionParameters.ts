@@ -408,7 +408,6 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
   referenceSheets: {
     categoryTitle: "Exercise category",
     // Décision propriétaire D-8 (12/10) : confirmation explicite de la Catégorie.
-    categoryConfirmAction: "Confirm category",
     // Recette 3 (N-03, D-355) : confirmation explicite de l’Étiquette de séance.
     labelConfirmAction: "Confirm tag",
     zoneCreateAction: "Create a body focus",

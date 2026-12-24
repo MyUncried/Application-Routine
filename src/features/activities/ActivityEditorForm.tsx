@@ -62,7 +62,6 @@ import {
   ClassificationRow,
   EMPTY_CONSULT_PHOTO_HEIGHT,
   EMPTY_EDIT_PHOTO_HEIGHT,
-  EMPTY_MEDIA_HEIGHT,
   MOVEMENT_PANEL_OVERLAP,
   MovementCard,
   MovementSafetyNote,
@@ -912,10 +911,18 @@ export function ActivityEditorForm({
     () => photoScrollY.interpolate({ inputRange: [0, fullPhotoHeight], outputRange: [0, fullPhotoHeight], extrapolate: "clamp" }),
     [photoScrollY, fullPhotoHeight],
   );
+  // Au rebond, la photo grandit depuis son bas et reste collée au haut de la fiche.
+  const photoStretch = useMemo(
+    () => [
+      { translateY: photoScrollY.interpolate({ inputRange: [-fullPhotoHeight, 0], outputRange: [-fullPhotoHeight / 2, 0], extrapolateLeft: "extend", extrapolateRight: "clamp" }) },
+      { scale: photoScrollY.interpolate({ inputRange: [-fullPhotoHeight, 0], outputRange: [2, 1], extrapolateLeft: "extend", extrapolateRight: "clamp" }) },
+    ],
+    [photoScrollY, fullPhotoHeight],
+  );
   useEffect(() => {
     onSheetScrollRef.current = (y) => {
       sheetScrollY.set(y);
-      if (presentation !== null && presentation.mode !== "create") reportPhotoPassed(y, fullPhotoHeight);
+      if (presentation !== null) reportPhotoPassed(y, fullPhotoHeight);
     };
   });
 
@@ -1162,6 +1169,8 @@ export function ActivityEditorForm({
           PRE-6 story 7.10 (D-444, remplace FR-37 « 24 du bord de l'écran ») : zone d'action
           principale fixe (zone protégée, bouton centré, correctif J6f), dégradé blanc. */}
       {hideFinish ? null : (
+      // Fiche Mouvement : le bouton vient et repart pendant la saisie (24/12/2026), en fondu.
+      <FadeView pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID={finishSlotTestID}>
         {errorMessage ? (
           <FadeText style={styles.saveErrorText} accessibilityLiveRegion="polite" testID={errorTestID}>
@@ -1170,6 +1179,7 @@ export function ActivityEditorForm({
         ) : null}
         <PrimaryActionButton label={finishLabel} onPress={onFinish} disabled={finishDisabled} testID={finishActionTestID} />
       </PrimaryActionZone>
+      </FadeView>
       )}
       {/* Demande de Hermann du 05/11/2026 (soir) : fiche « Modifier un mouvement » validée par la coche de l’en-tête, sans bouton en
           bas — le message d’erreur d’enregistrement reste affiché en bas. */}
@@ -1296,10 +1306,6 @@ export function ActivityEditorForm({
     const text = strings.screens.movement.sheet;
     const isCreate = presentation.mode === "create";
     const isConsult = presentation.mode === "consult";
-    const contentWidth = windowSize.width - 2 * sideMargin;
-    const frameHeight = hasMediaTiles
-      ? Math.round((contentWidth * MOVEMENT_PHOTO_TEMPLATE.height) / MOVEMENT_PHOTO_TEMPLATE.width)
-      : EMPTY_MEDIA_HEIGHT;
     const hasDescription = value.instructionSteps.some((step) => step.trim().length > 0);
     const hasPhases = (movementPhases?.value.phases.length ?? 0) > 0;
     const isDescriptionOpen = hasDescription || (!isConsult && (opened.description || isDescriptionFocused));
@@ -1317,11 +1323,13 @@ export function ActivityEditorForm({
           testID={testID}
         />
       ) : null;
-    const nameStyle = isCreate ? styles.sheetNameCreate : styles.sheetName;
+    // Hermann, 24/12/2026 : « Quand on écrit le nom du mouvement, il faudrait que la taille, la grasse et la couleur devienne celle de la
+    // cible pendant qu'on écrit » — création : style du titre de la fiche dès le premier caractère, invite inchangée tant qu'il est vide.
+    const nameStyle = !isCreate ? styles.sheetName : value.name.length === 0 ? styles.sheetNameEmpty : [styles.sheetName, styles.sheetNameTyped];
     const nameBlock = (
       <View>
-        {renderNameInput(nameStyle, !isCreate)}
-        {renderNameHint(nameStyle, styles.sheetHint, !isCreate)}
+        {renderNameInput(nameStyle, true)}
+        {renderNameHint(nameStyle, styles.sheetHint, true)}
         {renderKeyboardShield("movement-context-keyboard-shield")}
       </View>
     );
@@ -1434,48 +1442,56 @@ export function ActivityEditorForm({
                 onContentSizeChange={onBodyMeasure !== undefined ? (_width, height) => reportBody({ content: height }) : undefined}
                 testID="exercise-body"
               >
-                {isCreate ? null : (
-                  <Animated.View
-                    style={[
-                      styles.sheetPhoto,
-                      { minHeight: fullPhotoHeight },
-                      // Immobile jusqu'à être recouverte ; tirée vers le bas, elle suit la page.
-                      { transform: [{ translateY: photoShift }] },
-                    ]}
-                    testID="movement-photo-template"
-                  >
-                    {hasMediaTiles || !isConsult
-                      ? renderMediaList(
-                          { width: windowSize.width, height: fullPhotoHeight },
-                          {
-                            counter: movementSheetStyles.photoCounter,
-                            addTile: movementSheetStyles.addMediaPlain,
-                            addContent: <AddMediaContent />,
-                            notice: { paddingHorizontal: sideMargin, paddingBottom: MOVEMENT_PANEL_OVERLAP + spacing[8] },
-                          },
-                        )
-                      : null}
-                    {level !== null && hasLevel ? (
-                      <View style={[styles.sheetLevel, { top: fullPhotoHeight - PHOTO_PILL_BOTTOM - LEVEL_PILL_HEIGHT }]}>
-                        {renderLevelMenu(
-                          level,
-                          {
-                            access: movementSheetStyles.photoPill,
-                            accessUnset: null,
-                            label: movementSheetStyles.photoPillText,
-                            labelSet: null,
-                            gaugeColor: colors.background,
-                            gaugeSize: 16,
-                          },
-                          LEVEL_PILL_HIT_SLOP,
-                        )}
-                      </View>
-                    ) : null}
-                    {renderKeyboardShield("movement-photo-keyboard-shield")}
-                  </Animated.View>
-                )}
+                {/* Hermann, 24/12/2026 : « la taille du gabarit pour le média n'est pas le même et ne prend pas la même place que la fiche
+                    lorsqu'elle est créée » — même photo, même place, dans tous les cas. [Création : cadre pointillé dans la page — remplacé.] */}
+                <Animated.View
+                  style={[
+                    styles.sheetPhoto,
+                    { minHeight: fullPhotoHeight },
+                    // Immobile jusqu'à être recouverte ; tirée vers le bas, elle suit la page.
+                    { transform: [{ translateY: photoShift }] },
+                  ]}
+                  testID="movement-photo-template"
+                >
+                  {/* « une zone blanche apparaît au moment du rebond » : fond du média prolongé au-dessus, photo étirée jusqu'au bord. */}
+                  <View
+                    pointerEvents="none"
+                    style={[styles.sheetPhotoAbove, hasMediaTiles || isConsult ? null : styles.sheetPhotoAboveEmpty]}
+                    testID="movement-photo-above"
+                  />
+                  {hasMediaTiles || !isConsult ? (
+                    <Animated.View style={hasMediaTiles ? { transform: photoStretch } : null} testID="movement-photo-stretch">
+                      {renderMediaList(
+                        { width: windowSize.width, height: fullPhotoHeight },
+                        {
+                          counter: movementSheetStyles.photoCounter,
+                          addTile: movementSheetStyles.addMediaPlain,
+                          addContent: <AddMediaContent />,
+                          notice: { paddingHorizontal: sideMargin, paddingBottom: MOVEMENT_PANEL_OVERLAP + spacing[8] },
+                        },
+                      )}
+                    </Animated.View>
+                  ) : null}
+                  {level !== null && hasLevel && !isCreate ? (
+                    <View style={[styles.sheetLevel, { top: fullPhotoHeight - PHOTO_PILL_BOTTOM - LEVEL_PILL_HEIGHT }]}>
+                      {renderLevelMenu(
+                        level,
+                        {
+                          access: movementSheetStyles.photoPill,
+                          accessUnset: null,
+                          label: movementSheetStyles.photoPillText,
+                          labelSet: null,
+                          gaugeColor: colors.background,
+                          gaugeSize: 16,
+                        },
+                        LEVEL_PILL_HIT_SLOP,
+                      )}
+                    </View>
+                  ) : null}
+                  {renderKeyboardShield("movement-photo-keyboard-shield")}
+                </Animated.View>
                 <View
-                  style={[styles.sheetPanel, isCreate ? styles.sheetPanelCreate : null, { paddingHorizontal: sideMargin }]}
+                  style={[styles.sheetPanel, { paddingHorizontal: sideMargin }]}
                   onLayout={(event) => {
                     const { y } = event.nativeEvent.layout;
                     sheetLayoutRef.current.panel = y;
@@ -1484,40 +1500,27 @@ export function ActivityEditorForm({
                   testID="movement-panel"
                 >
                   {isCreate ? (
-                    <>
-                      <View testID="movement-photo-template">
-                        {renderMediaList(
-                          { width: contentWidth, height: frameHeight },
-                          {
-                            frame: styles.sheetMediaFrame,
-                            counter: [movementSheetStyles.photoCounter, movementSheetStyles.frameCounter],
-                            addTile: movementSheetStyles.addMediaFrame,
-                            addContent: <AddMediaContent />,
-                          },
-                        )}
+                    <MovementCard
+                      onLayout={(event) => {
+                        const { y } = event.nativeEvent.layout;
+                        // Contenu décalé de la marge interne de la carte (`sheetCreateCard`).
+                        const inner = y + CREATE_CARD_INSET;
+                        sheetLayoutRef.current.descriptionCard = inner;
+                        sheetLayoutRef.current.phasesCard = inner;
+                        setSheetName((current) => (current.card === inner ? current : { ...current, card: inner }));
+                      }}
+                      testID="movement-content-card"
+                    >
+                      <View style={styles.sheetCreateCard}>
+                        {nameBlock}
+                        <CardSeparator />
+                        {descriptionHeader}
+                        {descriptionBlock}
+                        <CardSeparator />
+                        {phasesHeader}
+                        {phasesBlock}
                       </View>
-                      <MovementCard
-                        onLayout={(event) => {
-                          const { y } = event.nativeEvent.layout;
-                          // Contenu décalé de la marge interne de la carte (`sheetCreateCard`).
-                          const inner = y + CREATE_CARD_INSET;
-                          sheetLayoutRef.current.descriptionCard = inner;
-                          sheetLayoutRef.current.phasesCard = inner;
-                          setSheetName((current) => (current.card === inner ? current : { ...current, card: inner }));
-                        }}
-                        testID="movement-content-card"
-                      >
-                        <View style={styles.sheetCreateCard}>
-                          {nameBlock}
-                          <CardSeparator />
-                          {descriptionHeader}
-                          {descriptionBlock}
-                          <CardSeparator />
-                          {phasesHeader}
-                          {phasesBlock}
-                        </View>
-                      </MovementCard>
-                    </>
+                    </MovementCard>
                   ) : (
                     <>
                       <View
@@ -2187,6 +2190,8 @@ const PHRASE_LINE_HEIGHT = 20;
 /** Nouvelle fiche Mouvement (23/12/2026) : pastille Niveau sur la photo (28 de haut), cible portée à 44. */
 const LEVEL_PILL_HEIGHT = 28;
 const LEVEL_PILL_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
+/** Fond prolongé au-dessus de la photo : plus haut que tout rebond. */
+const PHOTO_ABOVE_HEIGHT = 1000;
 /** Carte du contenu en création : marge interne 16, moins la marge négative de `sheetCreateCard` (12). */
 const CREATE_CARD_INSET = spacing[16] - spacing[12];
 
@@ -2377,6 +2382,9 @@ const styles = StyleSheet.create({
   sheetBody: { backgroundColor: colors.surfaceSubtle },
   sheetContent: { flexGrow: 1 },
   sheetPhoto: { backgroundColor: colors.mediaSurface },
+  sheetPhotoAbove: { position: "absolute", left: 0, right: 0, bottom: "100%", height: PHOTO_ABOVE_HEIGHT, backgroundColor: colors.mediaSurface },
+  // Tuile « Ajouter un média » : même fond qu'elle.
+  sheetPhotoAboveEmpty: { backgroundColor: colors.surfaceSubtle },
   sheetLevel: { position: "absolute", left: spacing[16] },
   sheetPanel: {
     marginTop: -MOVEMENT_PANEL_OVERLAP,
@@ -2386,8 +2394,6 @@ const styles = StyleSheet.create({
     gap: spacing[16],
     backgroundColor: colors.surfaceSubtle,
   },
-  sheetPanelCreate: { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingTop: spacing[16] },
-  sheetMediaFrame: { borderRadius: fixedRadii[16], overflow: "hidden" },
   sheetTitleGroup: { gap: spacing[4] },
   sheetName: {
     fontFamily: "Inter_600SemiBold",
@@ -2402,7 +2408,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     borderRadius: 0,
   },
-  sheetNameCreate: { ...type.body, lineHeight: undefined, minHeight: minTouchTarget, paddingHorizontal: 0, borderRadius: 0 },
+  // Champ sur plusieurs lignes : texte centré par ses marges dans la hauteur tactile (44).
+  sheetNameEmpty: {
+    ...type.body,
+    lineHeight: undefined,
+    minHeight: minTouchTarget,
+    paddingTop: 13,
+    paddingBottom: 13,
+    paddingHorizontal: 0,
+    borderRadius: 0,
+  },
+  sheetNameTyped: { minHeight: minTouchTarget, paddingTop: 6, paddingBottom: 6 },
   sheetHint: { left: 0, right: 0, paddingHorizontal: 0 },
   sheetAliases: { ...type.body, color: colors.textSecondary },
   sheetCreateCard: { marginVertical: -spacing[12] },

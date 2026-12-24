@@ -231,7 +231,6 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     fireEvent.press(screen.getByTestId("activity-editor-category-button"));
     const [firstCategory] = await screen.findAllByTestId(/^category-picker-tag-(?!row$)/);
     fireEvent.press(firstCategory!);
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
     await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 3000 });
     fireEvent.press(screen.getByTestId("exercise-body-zones-open"));
     fireEvent.press(await screen.findByTestId("body-zone-selector-tag-dos"));
@@ -239,7 +238,7 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
       fireEvent.press(screen.getByTestId("body-zone-picker-confirm"));
     });
     await settle(300);
-    // « Créer le mouvement » en bas, sans coche en haut (Hermann, 23/12/2026).
+    // « Enregistrer » (24/12/2026) en bas, sans coche en haut (Hermann, 23/12/2026).
     await act(async () => {
       fireEvent.press(screen.getByTestId("movement-finish-action"));
     });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { Animated, Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { disabled as swiftUIDisabled } from "@expo/ui/swift-ui/modifiers";
@@ -190,6 +190,16 @@ function finishID(): string {
   return screen.queryByTestId("screen-header-validate", { includeHiddenElements: true }) !== null ? "screen-header-validate" : "movement-finish-action";
 }
 
+/**
+ * Enregistrement indisponible. Hermann, 24/12/2026 : « Retirer le bouton "Créer le mouvement" tant que toutes les informations
+ * obligatoires ne sont pas renseignées » — création : aucun bouton [bouton désactivé — remplacé] ; modification : coche désactivée.
+ */
+function expectNoSave() {
+  const check = screen.queryByTestId("screen-header-validate", { includeHiddenElements: true });
+  if (check !== null) expect(check.props.accessibilityState).toMatchObject({ disabled: true });
+  expect(screen.queryByTestId("movement-finish-action", { includeHiddenElements: true })).toBeNull();
+}
+
 describe("PRE-8 B.2 — fiche Mouvement", () => {
   it("MVT-11 : gabarit photo, description et phases ; aucune carte Paramètres ni accordéon Médias ; « + Ajouter » tant que Description et Phases sont vides", async () => {
     await renderSheet();
@@ -218,7 +228,7 @@ describe("PRE-8 B.2 — fiche Mouvement", () => {
     await type("exercise-name-input", "Burpees");
     // Catégorie et Zones sont exigées par les règles existantes : posées directement sur le brouillon
     // par les feuilles réelles serait long ; on vérifie ici le contrat de Terminer.
-    expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    expectNoSave();
     await type("movement-phases-invite", "Descente");
     // Le focus passe sur la phase créée ; l'invite suivante n'apparaît qu'en saisie dans le bloc.
     await act(async () => {
@@ -437,17 +447,76 @@ describe("PRE-8 — recette A/B : fiche et formulaire Mouvement", () => {
     expect(StyleSheet.flatten(screen.getByTestId("movement-header", anyNode).props.style)).toMatchObject({ position: "absolute", zIndex: 3 });
     const titleColor = () => StyleSheet.flatten(screen.getByRole("header", { name: t.titles.consult }).props.style).color;
     expect(titleColor()).toBe("transparent");
-    // Photo défilée : barre pleine et titre ; retour en haut : photo seule.
+    // Photo défilée : barre pleine, toujours sans titre (Hermann, 24/12/2026 : « l'ancien titre réapparaît lorsqu'on déplace le contenu
+    // vers le haut ») [titre rendu avec la barre — remplacé] ; retour en haut : photo seule.
     const scroll = (y: number) =>
       act(() => {
         fireEvent.scroll(screen.getByTestId("exercise-body", anyNode), { nativeEvent: { contentOffset: { x: 0, y } } });
       });
     scroll(400);
-    expect(titleColor()).not.toBe("transparent");
+    expect(titleColor()).toBe("transparent");
     expect(screen.getByTestId("screen-header-separator", anyNode)).toBeTruthy();
     scroll(0);
     expect(titleColor()).toBe("transparent");
     expect(screen.queryByTestId("screen-header-separator", anyNode)).toBeNull();
+  });
+
+  it("création (Hermann, 24/12/2026) : même photo et même place que la fiche en modification, aucun titre visible ; fond prolongé au-dessus pour le rebond", async () => {
+    const read = () => {
+      const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, anyNode).props.style);
+      return {
+        photo: styleOf("movement-photo-template").minHeight,
+        panel: styleOf("movement-panel").marginTop,
+        header: styleOf("movement-header").position,
+        above: styleOf("movement-photo-above").height,
+      };
+    };
+    await renderSheet();
+    const created = read();
+    expect(created).toMatchObject({ photo: 212, panel: -20, header: "absolute", above: 1000 });
+    expect(StyleSheet.flatten(screen.getByText(t.sheet.createTitle).props.style).color).toBe("transparent");
+    cleanupRender();
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1", mode: MOVEMENT_EDIT_MODE_PARAM });
+    expect(read()).toEqual(created);
+  });
+
+  it("création (Hermann, 24/12/2026) : le nom prend la taille, la graisse et la couleur du titre dès qu'il est saisi, sans changer de champ", async () => {
+    await renderSheet();
+    const name = () => screen.getByTestId("exercise-name-input", anyNode);
+    const styleOf = () => StyleSheet.flatten(name().props.style);
+    const field = name();
+    expect(styleOf().fontSize).toBe(14);
+    await type("exercise-name-input", "Burpees");
+    expect(styleOf()).toMatchObject({ fontFamily: "Inter_600SemiBold", fontSize: 26, lineHeight: 32, color: colors.textPrimary });
+    expect(name()).toBe(field);
+    await type("exercise-name-input", "");
+    expect(styleOf().fontSize).toBe(14);
+  });
+
+  it("création (Hermann, 24/12/2026) : « Enregistrer » apparaît une fois le nom, la catégorie et une zone renseignés", async () => {
+    await renderSheet();
+    await type("exercise-name-input", "Burpees");
+    expectNoSave();
+    await press("activity-editor-category-button");
+    const [firstCategory] = await screen.findAllByTestId(/^category-picker-tag-(?!row$)/);
+    await act(async () => {
+      fireEvent.press(firstCategory!);
+    });
+    await waitFor(() => expect(screen.queryByTestId("category-picker-sheet")).toBeNull(), { timeout: 3000 });
+    expectNoSave();
+    await press("exercise-body-zones-open");
+    const [firstZone] = await screen.findAllByTestId(/^body-zone-selector-tag-/);
+    await act(async () => {
+      fireEvent.press(firstZone!);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("body-zone-picker-confirm"));
+    });
+    expect(screen.getByTestId("movement-finish-action", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
+    expect(within(screen.getByTestId("movement-finish-action", anyNode)).getByText("Enregistrer", anyNode)).toBeTruthy();
+    await type("exercise-name-input", "");
+    await waitFor(() => expectNoSave());
   });
 
   it("A02 : titre de la fiche en Inter Medium 17", async () => {
@@ -482,10 +551,11 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     expect(screen.queryByTestId("movement-phases-invite", anyNode)).toBeNull();
     expect(screen.getByTestId("activity-editor-category-button", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
     expect(StyleSheet.flatten(screen.getByTestId("exercise-name-assist-host", anyNode).props.style)).toMatchObject({ zIndex: 2 });
-    expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    expectNoSave();
     // Nom disponible : la fiche redevient modifiable, Entrée termine de nouveau la saisie.
     await type("exercise-name-input", "Squats lents");
-    expect(screen.getByTestId("exercise-name-input", anyNode).props.submitBehavior).toBeUndefined();
+    expect(screen.getByTestId("exercise-name-input", anyNode).props.submitBehavior).toBe("blurAndSubmit");
+    // 24/12/2026 : même champ que la fiche (plusieurs lignes), Entrée quitte la saisie sans saut de ligne. [Champ d'une ligne — remplacé.]
     await openBlock("description");
     expect(screen.getByTestId("exercise-instruction-input", anyNode).props.editable).toBe(true);
     expect(screen.getByTestId("movement-phases-add", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
@@ -508,7 +578,7 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     expect(screen.queryByTestId("movement-suggestion-result-squat-use", anyNode)).toBeNull();
     // Nom déjà utilisé : message affiché, Terminer indisponible.
     expect(screen.getByTestId("movement-suggestion-message", anyNode)).toBeTruthy();
-    expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    expectNoSave();
     await press("movement-suggestion-result-squat-summary");
     // m-carte (recette du 05/11 au soir) : « Le mouvement sélectionner doit apparaître en fondu par dessus la fiche ouverte. Appuyer
     // sur annuler ramène à la fiche pour la création telle qu’elle était au changement de fiche. »
@@ -594,7 +664,7 @@ describe("Recette A/B B.10 — fiche Mouvement", () => {
     // Reste de la fiche verrouillé : « + Ajouter » indisponible, aucun champ ouvert.
     expect(screen.queryByTestId("exercise-instruction-input", anyNode)).toBeNull();
     expect(screen.getByTestId("movement-description-add", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    expectNoSave();
   });
 
   it("KBD (nouvelle fiche, 23/12/2026) : clavier — plus de remontée devant le média, le défilement seul pose la ligne en saisie au-dessus du clavier", async () => {
@@ -788,7 +858,7 @@ describe("Recette iPhone du 29/10/2026 — fiche « Créer un mouvement »", () 
     expect(StyleSheet.flatten(bold.props.style)).toMatchObject({ fontWeight: "700" });
     // Aucune carte : un Mouvement archivé n'est jamais proposé (B.8, Q6) ; Terminer indisponible.
     expect(screen.queryByTestId("movement-suggestion-result-squat", anyNode)).toBeNull();
-    expect(screen.getByTestId(finishID(), anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    expectNoSave();
     cleanupRender();
 
     await movements().create(movement("fente", "Fentes"));
@@ -896,7 +966,8 @@ describe("PRE-9 CAT.2 — cartes Résultat (Catalogue) et Composition (Séance)"
     await renderSheet({ context: "session" });
     expect((await screen.findAllByText("Choisir ou créer un mouvement", anyNode)).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("screen-header-validate", anyNode)).toBeNull();
-    expect(screen.getByTestId("movement-finish-action", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
+    // 24/12/2026 : bouton absent tant que la fiche est incomplète.
+    expectNoSave();
   });
 
   it("Catalogue : une pile par famille (ordre des Niveaux), au rang de son premier membre ; un seul filet", async () => {

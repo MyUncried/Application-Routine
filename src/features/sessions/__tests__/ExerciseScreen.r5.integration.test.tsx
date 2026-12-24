@@ -491,7 +491,6 @@ describe("PRE-7 R-5 — revue : disponibilité, reprise en Séance, réédition"
     await renderEditor({});
     fireEvent.press(screen.getByTestId("activity-editor-category-button"));
     fireEvent.press(await screen.findByTestId("category-picker-tag-cardio"));
-    fireEvent.press(screen.getByTestId("category-picker-confirm"));
     await settle(400);
     expect(screen.getByTestId("activity-editor-category-button").props.accessibilityLabel).toContain("Cardio");
     await typeName("Squat");

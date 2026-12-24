@@ -477,7 +477,7 @@ export const enScreensMovement: Pick<
     // Fiche Mouvement, nouvelle présentation (Hermann, 23/12/2026 ; Figma `15763:28943`, `15763:29145`, `15763:29427`).
     sheet: {
       createTitle: "New movement",
-      createFinish: "Create movement",
+      createFinish: "Save",
       add: "Add",
       addDescription: "Add a description",
       addPhases: "Add phases",
