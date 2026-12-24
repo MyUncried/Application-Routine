@@ -76,6 +76,36 @@ export const programs = {
     todayAccessibility: "Aujourd’hui",
   },
   /**
+   * D-721 (24/12/2026) : carrousel des programmes actifs (Figma « PROG 7g » `15825:29106`). Hermann, 24/12/2026 : bascule « Liste |
+   * Carrousel » (contrôle segmenté, option sélectionnée à droite).
+   */
+  carousel: {
+    viewList: "Liste",
+    viewCarousel: "Carrousel",
+    viewAccessibility: "Présentation des programmes",
+    active: "Actifs ({count})",
+    finished: "Terminés ({count})",
+    finishedAccessibility: "Voir les programmes terminés",
+    /** [interprétation] Aucun programme actif. */
+    empty: "Aucun programme actif.",
+    week: "Semaine {week} sur {total}",
+    dashboard: "Tableau de bord & suivi",
+    sessions: "{done} / {total} séances",
+    percent: "{percent} % réalisé",
+    pain: "Douleur : {value}/10",
+    painNone: "Douleur : —",
+    feeling: "Ressenti : {value}",
+    feelingNone: "Ressenti : —",
+    evolutionOne: "{value} pt",
+    evolutionMany: "{value} pts",
+    next: "Prochaine séance · {when}",
+    today: "aujourd’hui à {time}",
+    tomorrow: "demain à {time}",
+    onDay: "{day} à {time}",
+    manage: "Gérer le plan et les phases",
+    pageAccessibility: "Programme {index} sur {total}",
+  },
+  /**
    * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la
    * place d'« Annuler » (`cancel` : nom accessible de la croix), plus de message ; effets inchangés (D-547, D-574, D-592). [title :
    * « Supprimer ce programme » ; withRoutines : « Supprimer avec ses routines » ; keepRoutines : « Garder les routines dans le

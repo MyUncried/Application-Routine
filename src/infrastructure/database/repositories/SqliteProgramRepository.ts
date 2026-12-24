@@ -1,7 +1,8 @@
+import { FEEDBACK_FEELINGS, type FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
 import { isProgramFormat } from "@/domain/programs/programFormats";
-import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramExecutionFeedback, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
@@ -171,6 +172,19 @@ export class SqliteProgramRepository implements ProgramRepository {
   async executionCount(programId: string): Promise<number> {
     const row = await this.database.getFirstAsync<{ count: number }>("SELECT COUNT(*) AS count FROM executions WHERE program_id = ?", [programId]);
     return row?.count ?? 0;
+  }
+
+  async executionFeedbacks(programId: string): Promise<readonly ProgramExecutionFeedback[]> {
+    const rows = await this.database.getAllAsync<{ id: string; started_at: string; feeling: string; pain: number | null }>(
+      `SELECT e.id, e.started_at, f.feeling, p.value AS pain FROM executions e
+       JOIN execution_feedback f ON f.execution_id = e.id
+       LEFT JOIN execution_pain_readings p ON p.execution_id = e.id AND p.moment = 'AFTER'
+       WHERE e.program_id = ? ORDER BY e.started_at, e.id`,
+      [programId],
+    );
+    return rows
+      .filter((row) => (FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling))
+      .map((row) => ({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling, painAfter: row.pain ?? null }));
   }
 
   async painConsentAt(): Promise<string | null> {

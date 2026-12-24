@@ -1,0 +1,256 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+
+import type { EngineState } from "@/domain/execution/kernel";
+import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import type { Program } from "@/domain/programs/Program";
+import type { ProgramExecutionFeedback } from "@/domain/programs/ProgramRepository";
+import { DEFAULT_PHASE_THEME } from "@/domain/programs/phaseThemes";
+import { painColor } from "@/features/execution/beforeSession";
+import { PlanningService } from "@/features/planning/PlanningService";
+import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
+import { ActiveProgramCard, ProgramViewToggle } from "@/features/programs/ProgramActiveCarousel";
+import { dashboardTracking, evolutionLabel, evolutionTone, FEELING_COLORS, nextSessionWhen, progressPercent } from "@/features/programs/programCarousel";
+import { ProgramService, type ProgramCarouselDetails, type ProgramSummary } from "@/features/programs/ProgramService";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteExecutionFeedbackRepository } from "@/infrastructure/database/repositories/SqliteExecutionFeedbackRepository";
+import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
+import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+
+/**
+ * D-721 (24/12/2026) — carrousel des programmes actifs (DSF « Programmes actifs en carrousel », Figma « PROG 7g ») : données de la carte,
+ * ressenti à la place de la douleur, programme non commencé. Une suite verte ne remplace pas la recette sur iPhone.
+ */
+
+// 10 août 2030, midi.
+const NOW = new Date(2030, 7, 10, 12, 0);
+const TODAY = "2030-08-10";
+
+const program = (patch: Partial<Program> = {}): Program => ({
+  id: "p1",
+  name: "Rééducation genou droit",
+  objective: null,
+  startDate: "2030-08-01",
+  endDate: "2030-10-30",
+  endFixed: false,
+  painTracking: true,
+  phaseTheme: DEFAULT_PHASE_THEME,
+  durationUnit: null,
+  format: "FREE",
+  terminatedAt: null,
+  createdAt: "2030-07-01T00:00:00.000Z",
+  updatedAt: "2030-07-01T00:00:00.000Z",
+  ...patch,
+});
+
+const summary = (value: Program): ProgramSummary => ({ program: value, routineCount: 1, sessionCount: 2, phases: [], format: value.format ?? null, progress: null });
+
+const feedback = (index: number, painAfter: number | null, feeling: ProgramExecutionFeedback["feeling"] = "GOOD"): ProgramExecutionFeedback => ({
+  executionId: `x${index}`,
+  startedAt: `2030-08-0${index}T08:00:00.000Z`,
+  feeling,
+  painAfter,
+});
+
+function renderCard(value: Program, details: ProgramCarouselDetails) {
+  return render(
+    <ActiveProgramCard summary={summary(value)} details={details} today={TODAY} now={NOW} silhouette={null} width={354} position={{ index: 1, total: 2 }} onManage={() => undefined} />,
+  );
+}
+
+const ID = "program-carousel-card-p1";
+
+describe("D-721 — calculs du cadre « Tableau de bord & suivi »", () => {
+  it("douleur : 8 colonnes au plus (les plus récentes), couleur de l'échelle, dernière mesure et évolution depuis la première colonne", () => {
+    const feedbacks = [7, 5, 4, 4, 3, 3, 3, 2, 2].map((value, index) => feedback(index, value));
+    const tracking = dashboardTracking(true, [...feedbacks, feedback(9, null)]);
+    expect(tracking.kind).toBe("PAIN");
+    if (tracking.kind !== "PAIN") return;
+    expect(tracking.columns).toHaveLength(8);
+    expect(tracking.columns.map((column) => column.color)).toEqual([5, 4, 4, 3, 3, 3, 2, 2].map(painColor));
+    expect(tracking.columns[0]!.height).toBeGreaterThan(tracking.columns[7]!.height);
+    expect(tracking.last).toBe(2);
+    expect(tracking.evolution).toBe(-3);
+    expect([evolutionTone(-3), evolutionTone(2), evolutionTone(0)]).toEqual(["DOWN", "UP", "STABLE"]);
+    expect([evolutionLabel(-3), evolutionLabel(2), evolutionLabel(0)]).toEqual(["-3 pts", "+2 pts", "0 pt"]);
+  });
+
+  it("douleur non suivie : ressenti, une colonne par séance de la couleur du niveau, sans évolution", () => {
+    const tracking = dashboardTracking(false, [feedback(1, null, "VERY_BAD"), feedback(2, null, "NEUTRAL"), feedback(3, null, "VERY_GOOD")]);
+    expect(tracking).toMatchObject({ kind: "FEELING", last: "VERY_GOOD" });
+    expect(tracking.columns.map((column) => column.color)).toEqual([FEELING_COLORS.VERY_BAD, FEELING_COLORS.NEUTRAL, FEELING_COLORS.VERY_GOOD]);
+    expect(FEELING_COLORS).toEqual({ VERY_GOOD: "#2EA85C", GOOD: "#80B74B", NEUTRAL: "#FACC33", BAD: "#E87030", VERY_BAD: "#DB332E" });
+  });
+
+  it("pourcentage réalisé et date de la prochaine séance", () => {
+    expect(progressPercent({ done: 9, total: 39 })).toBe(23);
+    expect(progressPercent({ done: 0, total: 0 })).toBe(0);
+    expect(nextSessionWhen({ date: "2030-08-10", time: "18:00" }, NOW)).toBe("aujourd’hui à 18 h");
+    expect(nextSessionWhen({ date: "2030-08-11", time: "08:00" }, NOW)).toBe("demain à 8 h");
+    expect(nextSessionWhen({ date: "2030-08-12", time: "07:30" }, NOW)).toBe("lundi 12 août à 7 h 30");
+  });
+});
+
+describe("D-721 — carte du carrousel", () => {
+  it("programme en cours qui suit la douleur : séances, pourcentage, douleur, pastille, colonnes, prochaine séance, semaine", () => {
+    const details: ProgramCarouselDetails = {
+      progress: { done: 9, total: 39 },
+      feedbacks: [5, 4, 4, 3, 3, 3, 2, 2].map((value, index) => feedback(index, value)),
+      next: { date: "2030-08-11", time: "08:00", sessionName: "Mobilité genou" },
+    };
+    renderCard(program(), details);
+    expect(screen.getByTestId(`${ID}-status`)).toHaveTextContent("En cours");
+    expect(screen.getByTestId(`${ID}-pain`)).toBeTruthy();
+    expect(screen.getByTestId(`${ID}-progress-line`)).toBeTruthy();
+    expect(screen.getByTestId(`${ID}-subtitle`).props.children).toMatch(/ · Semaine 2 sur 13$/);
+    expect(screen.getByTestId(`${ID}-sessions-count`)).toHaveTextContent("9 / 39 séances");
+    expect(screen.getByTestId(`${ID}-sessions-percent`)).toHaveTextContent("23 % réalisé");
+    expect(screen.getByTestId(`${ID}-ring-done`)).toBeTruthy();
+    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Douleur : 2/10");
+    expect(screen.getByTestId(`${ID}-evolution`)).toHaveTextContent("-3 pts");
+    expect(screen.getAllByTestId(`${ID}-column`)).toHaveLength(8);
+    expect(screen.getByTestId(`${ID}-next-when`)).toHaveTextContent("Prochaine séance · demain à 8 h");
+    expect(screen.getByTestId(`${ID}-next-name`)).toHaveTextContent("Mobilité genou");
+    expect(screen.getByText("Gérer le plan et les phases")).toBeTruthy();
+  });
+
+  it("douleur non suivie : bloc du ressenti, colonnes du ressenti, sans pastille ni symbole de la douleur", () => {
+    renderCard(program({ painTracking: false }), {
+      progress: { done: 2, total: 20 },
+      feedbacks: [feedback(1, null, "BAD"), feedback(2, null, "GOOD")],
+      next: null,
+    });
+    expect(screen.getByTestId(`${ID}-feeling-block`)).toBeTruthy();
+    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Ressenti : Bien");
+    expect(screen.queryByTestId(`${ID}-evolution`)).toBeNull();
+    expect(screen.queryByTestId(`${ID}-pain`)).toBeNull();
+    expect(screen.getAllByTestId(`${ID}-column`).map((column) => column.props.style)).toEqual([
+      expect.arrayContaining([expect.objectContaining({ backgroundColor: FEELING_COLORS.BAD })]),
+      expect.arrayContaining([expect.objectContaining({ backgroundColor: FEELING_COLORS.GOOD })]),
+    ]);
+    expect(screen.queryByTestId(`${ID}-next`)).toBeNull();
+  });
+
+  it("programme non commencé : « À venir », anneau vide, 0 / N séances, pas de colonnes ni de trait de progression ni de semaine", () => {
+    renderCard(program({ startDate: "2030-09-01", endDate: "2030-11-23" }), {
+      progress: { done: 0, total: 36 },
+      // Exécution antérieure au début : jamais de colonne pour un programme non commencé.
+      feedbacks: [feedback(1, 3)],
+      next: { date: "2030-09-02", time: "07:30", sessionName: "Force bas du corps" },
+    });
+    expect(screen.getByTestId(`${ID}-status`)).toHaveTextContent("À venir");
+    expect(screen.getByTestId(`${ID}-sessions-count`)).toHaveTextContent("0 / 36 séances");
+    expect(screen.getByTestId(`${ID}-sessions-percent`)).toHaveTextContent("0 % réalisé");
+    expect(screen.queryByTestId(`${ID}-ring-done`)).toBeNull();
+    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Douleur : —");
+    expect(screen.queryByTestId(`${ID}-columns`)).toBeNull();
+    expect(screen.queryByTestId(`${ID}-progress-line`)).toBeNull();
+    expect(screen.getByTestId(`${ID}-subtitle`).props.children).not.toMatch(/Semaine/);
+    expect(screen.getByTestId(`${ID}-next-when`)).toHaveTextContent("Prochaine séance · lundi 2 sept. à 7 h 30");
+  });
+});
+
+describe("D-721 — bascule « Liste | Carrousel » (Hermann, 24/12/2026)", () => {
+  it("option sélectionnée à droite ; l'autre, à gauche, change de vue", () => {
+    const onChange = jest.fn();
+    const { rerender } = render(<ProgramViewToggle value="CAROUSEL" onChange={onChange} />);
+    expect(screen.getByTestId("program-view-toggle-carousel").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("program-view-toggle-carousel").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39 })]));
+    fireEvent.press(screen.getByTestId("program-view-toggle-list"));
+    expect(onChange).toHaveBeenLastCalledWith("LIST");
+    rerender(<ProgramViewToggle value="LIST" onChange={onChange} />);
+    expect(screen.getByTestId("program-view-toggle-list").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39 })]));
+    fireEvent.press(screen.getByTestId("program-view-toggle-carousel"));
+    expect(onChange).toHaveBeenLastCalledWith("CAROUSEL");
+  });
+});
+
+describe("D-721 — données lues par le service", () => {
+  let database: NodeSqliteDatabase;
+  let programs: ProgramService;
+  let executions: SqliteExecutionRepository;
+  let planning: PlanningService;
+  let ids = 0;
+
+  beforeEach(async () => {
+    database = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(database);
+    ids = 0;
+    const occurrenceExecutions = new SqliteOccurrenceExecutionRepository(database);
+    executions = new SqliteExecutionRepository(database);
+    planning = new PlanningService({ repository: new SqliteRoutineRepository(database), newId: () => `id-${++ids}`, now: () => NOW, occurrenceExecutions: () => occurrenceExecutions.list() });
+    programs = new ProgramService({
+      repository: new SqliteProgramRepository(database),
+      planning,
+      feedback: new SqliteExecutionFeedbackRepository(database),
+      sessionNames: async () => new Map([["s-a", "Mobilité genou"], ["s-b", "Gainage"]]),
+      newId: () => `p-${++ids}`,
+      now: () => NOW,
+    });
+  });
+
+  async function setUp(): Promise<{ readonly program: Program; readonly routineId: string }> {
+    const created = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-01", endDate: "2030-09-30", painTracking: false });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const draft: RoutineDraft = {
+      name: "Genou",
+      startDate: "2030-08-05",
+      time: "08:00",
+      // Lundis et jeudis du 5 au 29 août 2030 : 8 créneaux de deux séances.
+      repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-08-29" } },
+      entries: [
+        { id: "e-a", sessionId: "s-a", frequency: EVERY_TIME },
+        { id: "e-b", sessionId: "s-b", frequency: EVERY_TIME },
+      ],
+      reminderMinutes: null,
+      programId: created.program.id,
+    } as RoutineDraft;
+    const routine = await createRoutineBeforeStart(planning, draft);
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    return { program: created.program, routineId: routine.routine.id };
+  }
+
+  async function launch(routineId: string, occurrenceKey: string, executionId: string): Promise<void> {
+    await executions.create(
+      {
+        id: executionId,
+        origin: "SESSION",
+        sessionId: null,
+        snapshotJson: "{}",
+        snapshotVersion: 1,
+        planVersion: 1,
+        engineVersion: 1,
+        state: { status: "RUNNING" } as unknown as EngineState,
+        startedAt: `${occurrenceKey}:00.000Z`,
+        clockWallMs: 0,
+        occurrence: { routineId, occurrenceKey, rank: 1 },
+      },
+      [],
+    );
+  }
+
+  it("séances prévues dans la période, ressenti et douleur des exécutions du programme (de la plus ancienne à la plus récente), prochaine séance", async () => {
+    const { program: created, routineId } = await setUp();
+    await launch(routineId, "2030-08-08T08:00", "x2");
+    await launch(routineId, "2030-08-05T08:00", "x1");
+    await programs.finalizeExecution({ executionId: "x1", feeling: "BAD", comment: null, painAfter: 4 });
+    await programs.finalizeExecution({ executionId: "x2", feeling: "GOOD", comment: null, painAfter: null });
+    const details = await programs.carouselDetails(created);
+    expect(details.progress).toEqual({ done: 0, total: 16 });
+    expect(details.feedbacks.map(({ executionId, feeling, painAfter }) => ({ executionId, feeling, painAfter }))).toEqual([
+      { executionId: "x1", feeling: "BAD", painAfter: 4 },
+      { executionId: "x2", feeling: "GOOD", painAfter: null },
+    ]);
+    // Au 10 août à midi : prochain créneau le lundi 12 août à 8 h, première séance du créneau.
+    expect(details.next).toEqual({ date: "2030-08-12", time: "08:00", sessionName: "Mobilité genou" });
+  });
+
+  it("programme sans planification : 0 / 0, aucune donnée, aucune prochaine séance", async () => {
+    const created = await programs.createProgram({ name: "Vide", objective: "", startDate: "2030-09-01", endDate: "2030-09-30", painTracking: false });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    expect(await programs.carouselDetails(created.program)).toEqual({ progress: { done: 0, total: 0 }, feedbacks: [], next: null });
+  });
+});

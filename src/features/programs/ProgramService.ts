@@ -1,4 +1,5 @@
-import { daysBetween, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, formatLocalDate, occurrenceInstant, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
+import { routineOccurrences } from "@/domain/planning/occurrences";
 import {
   programPhase,
   programStatus,
@@ -13,7 +14,7 @@ import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCo
 import { DEFAULT_PHASE_THEME, phaseColorMap, phaseCycleRoles } from "@/domain/programs/phaseThemes";
 import type { ProgramFormat } from "@/domain/programs/programFormats";
 import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
-import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramExecutionFeedback, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
   hasInsertedRest,
   initialCalendarSetting,
@@ -108,6 +109,16 @@ export type ProgramSummary = {
 /** Séances faites / séances prévues dans la période d'un programme. */
 export type ProgramProgress = { readonly done: number; readonly total: number };
 
+/** D-721 : « Prochaine séance » de la carte du carrousel ; `sessionName` `null` : séance introuvable. */
+export type ProgramNextSession = { readonly date: LocalDate; readonly time: LocalTime; readonly sessionName: string | null };
+
+/** D-721 : données de la carte du carrousel des programmes actifs, en plus de `ProgramSummary`. */
+export type ProgramCarouselDetails = {
+  readonly progress: ProgramProgress;
+  readonly feedbacks: readonly ProgramExecutionFeedback[];
+  readonly next: ProgramNextSession | null;
+};
+
 export type CardProgram = {
   readonly name: string;
   readonly startDate: LocalDate;
@@ -175,6 +186,8 @@ export type ProgramServiceDeps = {
    * pas les paliers).
    */
   readonly levels?: RoutineLevelService;
+  /** D-721 : noms des séances (« Prochaine séance » du carrousel) ; absent : aucun nom (tests qui ne le concernent pas). */
+  readonly sessionNames?: () => Promise<ReadonlyMap<string, string>>;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -229,6 +242,32 @@ export class ProgramService {
         };
       }),
     );
+  }
+
+  /**
+   * D-721 (carrousel des programmes actifs, Figma PROG 7g) : séances faites / prévues dans la période (programme à venir compris : 0 / N),
+   * ressenti et douleur des exécutions du programme, et prochaine séance — premier créneau non commencé de la période, à l'heure courante
+   * ou après, première séance de ce créneau [interprétation].
+   */
+  async carouselDetails(program: Program): Promise<ProgramCarouselDetails> {
+    const [routines, feedbacks, names, isStarted] = await Promise.all([
+      this.routinesOf(program.id),
+      this.deps.repository.executionFeedbacks(program.id),
+      this.deps.sessionNames?.() ?? Promise.resolve(new Map<string, string>()),
+      this.deps.planning.occurrenceStartedTest(),
+    ]);
+    const progress = await this.deps.planning.periodProgress(routines, program.startDate, program.endDate);
+    const now = this.deps.now();
+    let next: ProgramNextSession | null = null;
+    for (const routine of routines)
+      for (const occurrence of routineOccurrences(routine, isStarted)) {
+        if (occurrence.started || occurrence.date < program.startDate || occurrence.date > program.endDate) continue;
+        if (occurrenceInstant(occurrence.date, occurrence.time) < now) continue;
+        if (next !== null && `${next.date}T${next.time}` <= `${occurrence.date}T${occurrence.time}`) continue;
+        const sessionId = occurrence.contents[0]?.sessionId;
+        next = { date: occurrence.date, time: occurrence.time, sessionName: sessionId === undefined ? null : (names.get(sessionId) ?? null) };
+      }
+    return { progress, feedbacks, next };
   }
 
   /**
