@@ -15,7 +15,7 @@ import { toggledView, type SessionCatalogueView } from "@/features/sessions/sess
 import { SessionCommandRow } from "@/features/sessions/SessionCommandRow";
 import { strings } from "@/shared/i18n";
 import { catalogueColors, CONTEXT_ZONE_GEOMETRY, countLabel } from "@/shared/ui/catalogueContext";
-import { ScreenShell } from "@/shared/ui/ScreenShell";
+import { CONTEXT_BAND_FADE_HEIGHT, ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { FadeText } from "@/shared/ui/Fade";
@@ -176,7 +176,11 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   list: { paddingHorizontal: layout.screenGutter, gap: spacing[12] },
   item: { position: "relative" },
-  pinned: { paddingHorizontal: layout.screenGutter, paddingTop: spacing[8], gap: spacing[12] },
+  // Recette du 25/12/2026 (Hermann : « quand on sélectionne une ou plusieurs séances, on voit encore des séances défiler dans un espace
+  // entre les séances sélectionnées et la zone de contexte ») : la part fondue de la zone de contexte (`ContextBand`, bas transparent)
+  // laissait voir la liste. La zone figée remonte sous cette part (fond opaque, la zone de contexte reste au-dessus) ; ses séances
+  // gardent leur place (8 sous la zone) et la hauteur du haut fixe est inchangée. [Zone figée posée sous la part fondue — remplacé.]
+  pinned: { paddingHorizontal: layout.screenGutter, marginTop: -CONTEXT_BAND_FADE_HEIGHT, paddingTop: CONTEXT_BAND_FADE_HEIGHT + spacing[8], gap: spacing[12] },
   // Recette du 17/11/2026 (Hermann : « la coche de sélection doit être centrée verticalement sur la carte » ; « doit être
   // ronde, sélectionnée elle a un fond bleu et un chiffre blanc à l'intérieur qui représente l'ordre de sélection des
   // séances et de leur planification ») : case ronde, centrée sur l'en-tête de 72 de la carte. [Case carrée en bas à

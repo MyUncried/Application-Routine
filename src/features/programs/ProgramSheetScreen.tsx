@@ -27,7 +27,7 @@ import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor, type PopoverScrollMetrics } from "@/features/planning/PlanningWheelPopover";
-import { CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
@@ -326,6 +326,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-704 (20/12/2026) : « Durée » de Reprise et de Blocs, en périodes.
   const [formatSpan, setFormatSpan] = useState(creationFormat === "BLOCKS" ? BLOCKS_DEFAULT_PERIODS : RECOVERY_DEFAULT_PERIODS);
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
+  /**
+   * Recette du 25/12/2026 (Hermann : « Modale Date du programme, appui sur thème couleur : le bas de la modale ne doit pas bouger,
+   * seul le haut s'élève en tiroir et redescend lorsque le thème est sélectionné ») : bas de la carte fixe (`PlanningPopover`
+   * `fixedBottom`) dès l'appui sur « Thème de couleurs », et jusqu'à ce que la carte soit revenue à sa hauteur d'avant — toutes les
+   * lignes refermées, fin du mouvement de fermeture du tiroir. Elle est alors de nouveau centrée, sans saut.
+   */
+  const [themeLift, setThemeLift] = useState(false);
+  if (selectedRow === "THEME" && cardOpen && !themeLift) setThemeLift(true);
+  if (!cardOpen && themeLift) setThemeLift(false);
+  useEffect(() => {
+    if (!themeLift || selectedRow !== null) return undefined;
+    const timer = setTimeout(() => setThemeLift(false), CIRCUIT_HIDE_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [themeLift, selectedRow]);
   /**
    * Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle
    * doivent s'ouvrir avec toutes les ligne repliées, et dans un second temps la ligne sélectionnée s'ouvre ») : ligne touchée
@@ -2293,6 +2307,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         centered
         // Recette du 20/12/2026 : carte d'un format, toute la hauteur utile (sans réserve pour l'en-tête).
         headerClearance={creationFormat === null}
+        // Recette du 25/12/2026 : bas fixe pendant le choix du thème de couleurs (`themeLift`).
+        fixedBottom={themeLift}
         // Recette du 20/12/2026 (Hermann : « la photo avec les boutons ne dois jamais disparaître ») : en-tête du format fixe, hors
         // de la zone qui défile.
         fixedHeader={

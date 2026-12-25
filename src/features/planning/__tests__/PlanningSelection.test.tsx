@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
+import { StyleSheet } from "react-native";
 
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 /**
@@ -79,6 +81,21 @@ describe("PlanningSelection", () => {
     expect(pinnedIds()).toEqual(["planning-selection-a"]);
     fireEvent.press(screen.getByTestId("planning-selection-a"));
     expect(screen.queryByTestId("planning-selection-pinned")).toBeNull();
+  });
+
+  // Recette du 25/12/2026 (Hermann : « quand on sélectionne une ou plusieurs séances, on voit encore des séances défiler dans un espace
+  // entre les séances sélectionnées et la zone de contexte »). Une suite verte ne valide pas le rendu.
+  it("zone figée opaque jusque sous la part fondue de la zone de contexte ; séances toujours à 8 sous la zone", () => {
+    render(
+      <TestSafeAreaProvider>
+        <PlanningSelection sessions={[projection("a", "Alpha"), projection("b", "Bravo")]} loading={false} failed={false} initial={["a"]} onCancel={jest.fn()} onValidate={jest.fn()} />
+      </TestSafeAreaProvider>,
+    );
+    const style = StyleSheet.flatten(screen.getByTestId("planning-selection-pinned").props.style);
+    expect(style.marginTop).toBe(-CONTEXT_BAND_FADE_HEIGHT);
+    expect(style.paddingTop).toBe(CONTEXT_BAND_FADE_HEIGHT + 8);
+    expect(style.backgroundColor).toEqual(expect.any(String));
+    expect(style.backgroundColor).not.toBe("transparent");
   });
 });
 
