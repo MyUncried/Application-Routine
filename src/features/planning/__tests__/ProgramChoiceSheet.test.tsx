@@ -27,7 +27,7 @@ const SUMMARIES: readonly ProgramSummary[] = [
 const profiles = { getProfile: async () => createDefaultProfile("profile-1", "2030-10-01T00:00:00.000Z") } as unknown as ProfileService;
 
 function service(): ProgramService {
-  return { listSummaries: jest.fn(async () => SUMMARIES), today: () => "2030-10-01" } as unknown as ProgramService;
+  return { listSummaries: jest.fn(async () => SUMMARIES), onProgramsChanged: () => () => undefined, today: () => "2030-10-01" } as unknown as ProgramService;
 }
 
 async function renderSheet(selectedId: string | null) {

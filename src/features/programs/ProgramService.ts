@@ -195,6 +195,24 @@ export type ProgramServiceDeps = {
 export class ProgramService {
   constructor(private readonly deps: ProgramServiceDeps) {}
 
+  /**
+   * Recette du 25/12/2026 (Hermann : création d'un programme, création d'une routine, croix — « le programme apparaît dans la liste des
+   * programmes actifs » jusqu'à sortir et revenir) : la croix annule en arrière-plan, après la fermeture de l'écran ; le catalogue, relu
+   * à son retour au premier plan, l'était avant la fin de l'annulation. Les listes abonnées sont relues une fois l'annulation terminée.
+   */
+  private readonly changeListeners = new Set<() => void>();
+
+  onProgramsChanged(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  private notifyProgramsChanged(): void {
+    for (const listener of [...this.changeListeners]) listener();
+  }
+
   private stamp(): string {
     return this.deps.now().toISOString();
   }
@@ -612,10 +630,14 @@ export class ProgramService {
    * créé dans la modale, enregistré avant « + Planifier une séance », est supprimé.
    */
   async discardModalWork(createdRoutineIds: readonly string[], createdProgramId: string | null): Promise<void> {
-    for (const routineId of createdRoutineIds) await this.deps.planning.deleteRoutine(routineId);
-    if (createdProgramId === null) return;
-    await this.deps.repository.detachAll(createdProgramId);
-    if ((await this.deps.repository.executionCount(createdProgramId)) === 0) await this.deps.repository.delete(createdProgramId);
+    try {
+      for (const routineId of createdRoutineIds) await this.deps.planning.deleteRoutine(routineId);
+      if (createdProgramId === null) return;
+      await this.deps.repository.detachAll(createdProgramId);
+      if ((await this.deps.repository.executionCount(createdProgramId)) === 0) await this.deps.repository.delete(createdProgramId);
+    } finally {
+      this.notifyProgramsChanged();
+    }
   }
 
   /**
