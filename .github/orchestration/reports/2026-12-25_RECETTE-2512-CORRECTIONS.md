@@ -70,3 +70,12 @@ Hermann : « Test 718 : je termine une phase qui doit se terminer dans le semain
 - Tests : tsc 0 (branche et intégration) ; `npx jest src/features/programs --maxWorkers=2` : 45 suites, 500 réussis.
 - Cahier version 1798221167-e238 : r2512-phase-terminee-v3 (ligne 718).
 - À vérifier sur iPhone : la ligne 718 v3.
+
+## Suite — croix d'une création avec routine (25/12)
+Hermann : « Création d'un programme de type cycle, création d'une routine, annulation de la création du programme avec le croix : la liste des programmes terminés est affichée au lieu du carrousel des programmes, le programme apparaît dans la liste des programmes actifs, sortir et revenir de l'écran, ou appuyer sur Terminés oui Actifs, fais disparaître le programme de la liste des programmes actifs. Je l'attends simplement à revenir sur le carrousel des programmes actifs, sans création du programme. »
+- Cause démontrée (test qui échoue sans la correction) : la croix annule en arrière-plan (`discardModalWork`, au démontage de l'écran), après que le catalogue a déjà relu la liste à son retour au premier plan ; le programme supprimé restait affiché.
+- Correction, classe A (p4-croix, « La croix doit tout annuler ») : fix/recette-2512-croix-creation @ bdca5a83f, fusion intégration bd2938672 (poussée). `ProgramService.onProgramsChanged`, émis à la fin de `discardModalWork` ; `useProgramSummaries` relit la liste. Fichiers : `ProgramService.ts`, `ProgramCatalogue.tsx`, `ProgramCreationAbandon.integration.test.tsx`, `ProgramChoiceSheet.test.tsx` (simulacre complété).
+- Non démontré : l'affichage en liste au lieu du carrousel. Aucun chemin du code ne change l'onglet ou la vue au retour ; non reproduit. À revoir sur iPhone ; capture demandée s'il persiste.
+- Tests : tsc 0 (branche et intégration) ; `npx jest src/features/programs src/features/planning src/features/sessions/__tests__/CatalogueScreen --maxWorkers=2` : 85 suites, 892 réussis, 1 ignoré.
+- Écart d'outillage : deux remplacements ponctuels faits avec `sed -i` (tests), contrairement à la consigne ; diff vérifié, fichiers sans résidu.
+- Cahier version 1798222484-b5c3 : ligne 725 r2512-croix-creation-routine.
