@@ -27,6 +27,10 @@
 3. L'utilisateur complète et valide ; rien n'est créé avant.
 4. Lot 1 : import d'un fichier structuré, sans IA dans l'application. Lot 2 : texte collé et IA appelée depuis le serveur (jamais de clé dans l'application).
 
+### Complément du 25/12/2026 — versions successives d'un même texte
+
+Le professionnel renvoie le même texte complet à chaque séance, avec quelques lignes changées (niveau fixé, exercice ajouté, mesure du jour). L'import devrait donc comparer le nouveau texte au programme déjà créé et proposer les seules différences, au lieu de recréer un programme. Proposition non arbitrée (classe C).
+
 ## Hypothèses non démontrées
 
 - Lecture des abréviations du professionnel : à confirmer par lui.
