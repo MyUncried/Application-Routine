@@ -735,7 +735,9 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("contre-recette du 23/11 (l) : toucher la ligne d'une routine l'ouvre en modification ; une routine rattachée dans l'écran est relue au retour", async () => {
+  // [La croix gardait la modification de la routine rattachée dans la modale — remplacé le 25/12/2026 (M, Hermann : « Oui, la croix
+  // d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du programme »).]
+  it("contre-recette du 23/11 (l) : toucher la ligne d'une routine l'ouvre en modification ; une routine rattachée dans l'écran est relue au retour ; recette du 25/12 (M) : elle s'ouvre rattachée, la croix annule sa modification", async () => {
     const requests: relay.ProgramSheetRequest[] = [];
     const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
       requests.push(request);
@@ -759,14 +761,23 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     openRoutineCard(free.routine.id);
     fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: free.routine.id } });
+    // Ouverte déjà rattachée à ce programme (ligne Paliers), sans rien écrire.
+    expect(takeRoutineOpening(free.routine.id)?.routine.programId).toBe(program.id);
+    expect((await planning.getRoutine(free.routine.id))?.programId ?? null).toBeNull();
     const edited = await planning.updateRoutine(free.routine.id, routineDraft({ name: "Hanche droite" }));
     if (edited.status !== "SAVED") throw new Error(edited.status);
     await runFocus();
     expect(screen.getByTestId("program-routine-card-name").props.children).toBe("Hanche droite");
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    const [, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
+    expect(message).toBe("Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant.");
+    act(() => buttons[1]!.onPress?.());
+    alertSpy.mockRestore();
     view.unmount();
     await flush();
-    expect((await planning.getRoutine(free.routine.id))?.name).toBe("Hanche droite");
+    expect((await planning.getRoutine(free.routine.id))?.name).toBe("Hanche");
+    expect((await planning.getRoutine(free.routine.id))?.programId ?? null).toBeNull();
     expect(await planning.getRoutine(own.routine.id)).not.toBeNull();
     spy.mockRestore();
   });
@@ -3103,6 +3114,44 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     const projected = (await starts.mock.results[starts.mock.calls.indexOf(call!)]!.value) as readonly unknown[] | null;
     expect(projected?.length ?? 0).toBeGreaterThan(0);
     expect((await planning.getRoutine(routineId))?.programId ?? null).toBeNull();
+    spy.mockRestore();
+  });
+
+  // M (Hermann : « Oui, la croix d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du programme »).
+  it("M : paliers d'une routine rattachée dans la modale modifiés depuis là — « Enregistrer » actif ; la croix confirmée les rétablit", async () => {
+    const levels = withLevels();
+    const requests: relay.ProgramSheetRequest[] = [];
+    const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
+      requests.push(request);
+    });
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const program = await createProgram();
+    const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Hanche" }));
+    if (free.status !== "SAVED") throw new Error("routine");
+    const routineId = free.routine.id;
+    const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: null, passUnit: null });
+    await levels.saveMatrix(routineId, { levels: [level(1)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T10:00:00.000Z");
+    const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openMenu();
+    fireEvent.press(screen.getByTestId("program-attach"));
+    const request = requests[0];
+    if (request?.kind !== "attach") throw new Error("attach");
+    act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
+    await flush();
+    // Routine > Paliers : un palier ajouté (écrit par la feuille des paliers), retour au programme.
+    await levels.saveMatrix(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T11:00:00.000Z");
+    await runFocus();
+    await flush();
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
+    expect([title, message]).toEqual(["Annuler les modifications ?", "Les paliers modifiés depuis le programme reviendront à leur état d’avant."]);
+    act(() => buttons[1]!.onPress?.());
+    view.unmount();
+    await flush();
+    expect((await new SqliteRoutineLevelRepository(database).load(routineId)).levels).toHaveLength(1);
+    alertSpy.mockRestore();
     spy.mockRestore();
   });
 

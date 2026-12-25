@@ -273,3 +273,60 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     expect(last.levels.map((level) => level.startPhaseId ?? null)).toEqual([setting.phases[0]!.id, setting.phases[4]!.id, "n1", "m1"]);
   });
 });
+
+describe("recette du 25/12/2026 (M) — routine existante rattachée à un programme en cycles", () => {
+  // Hermann : « Oui il faut l'étendre, il n'y a pas d'exception ».
+  it("routine plus courte rattachée par la coche : étendue à tout le programme (Début de Charge 1, Fin du programme)", async () => {
+    const services = build();
+    const program = await cycleProgram(services);
+    const short = await services.planning.createRoutine({
+      ...draft(program.id, "2030-09-02"),
+      programId: null,
+      repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-09-20" } },
+      endMilestone: null,
+    });
+    if (short.status !== "SAVED") throw new Error("routine");
+    const saved = await services.programs.commitEdit({
+      programId: program.id,
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
+      detach: [],
+      attach: [short.routine.id],
+      adjust: false,
+      fingerprint: null,
+      setting,
+    });
+    expect(saved.status).toBe("SAVED");
+    const routine = await services.planning.getRoutine(short.routine.id);
+    expect(routine?.programId).toBe(program.id);
+    expect(routine?.startDate).toBe(START);
+    expect(routine?.startMilestone).toEqual({ kind: "PHASE_START", phaseId: setting.phases[0]!.id });
+    expect(routine?.endMilestone).toEqual(PROGRAM_END);
+    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-11-03" });
+  });
+
+  it("programme en cours : début aujourd'hui (routine à venir) ; début déjà passé gardé", async () => {
+    const services = build();
+    const program = await cycleProgram(services);
+    clock = new Date(2030, 8, 4, 12, 0); // 4 septembre : Charge 1 commencée
+    const later = await services.planning.createRoutine({ ...draft(program.id, "2030-09-16"), programId: null, endMilestone: null, repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-09-30" } } });
+    const running = await services.planning.createRoutine({ ...draft(program.id, "2030-09-04"), programId: null, endMilestone: null, entries: [{ id: "e-b", sessionId: "s-a", frequency: EVERY_TIME }], repetition: { unit: "WEEK", every: 1, weekdays: [3], end: { kind: "UNTIL", date: "2030-09-30" } } });
+    if (later.status !== "SAVED" || running.status !== "SAVED") throw new Error("routine");
+    clock = new Date(2030, 8, 5, 12, 0);
+    const saved = await services.programs.commitEdit({
+      programId: program.id,
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
+      detach: [],
+      attach: [later.routine.id, running.routine.id],
+      adjust: false,
+      fingerprint: null,
+      setting,
+    });
+    expect(saved.status).toBe("SAVED");
+    const first = await services.planning.getRoutine(later.routine.id);
+    expect(first?.startDate).toBe("2030-09-05");
+    expect(first?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-11-03" });
+    const second = await services.planning.getRoutine(running.routine.id);
+    expect(second?.startDate).toBe("2030-09-04");
+    expect(second?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-11-03" });
+  });
+});

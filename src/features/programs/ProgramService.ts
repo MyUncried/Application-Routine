@@ -416,6 +416,12 @@ export class ProgramService {
         // explicite fait suivre le programme. [D-635, bornes liées par égalité de dates, période étendue seulement — remplacé le 15/12/2026.]
         // Écart du 17/12/2026 : échéances bornées au début du programme.
         const calendar = programMilestoneCalendar(computeProgramCalendar(nextVersions), program.startDate);
+        // Recette du 25/12/2026 (M, Hermann : « Oui il faut l'étendre, il n'y a pas d'exception ») : programme en cycles — une routine
+        // rattachée ici s'étend à tout le programme (D-711). [« Routine limitée à une partie du programme : hors de ce format » — remplacé.]
+        if (isCycleSetting(last)) {
+          const firstLoad = last.phases.find(isLoadPhase)?.id ?? null;
+          for (const routineId of edit.attach) await planning.extendToCycleProgram(routineId, firstLoad, calendar);
+        }
         // D-711 (Hermann, 22/12/2026) : cycle supprimé — les paliers à venir glissent d'une charge, valeurs gardées ; les derniers sans
         // charge restent sans phase (« Non atteint », ci-dessous). Paliers franchis et actif (passage enregistré) inchangés.
         if (stored !== null && levels !== undefined && isCycleSetting(last)) {
