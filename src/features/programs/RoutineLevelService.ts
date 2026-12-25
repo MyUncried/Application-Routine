@@ -365,9 +365,14 @@ export class RoutineLevelService {
     return { state, derivation, activeLevel, nature: natureOn(state.natures, today, hasPhases), pastIds: pastLevelIds(state.levels, derivation.activeLevelId) };
   }
 
-  /** Synthèse (ligne « Paliers », carte de routine, Journal, Agenda) : nombre de paliers et rang du palier actif ; lecture seule. */
-  async summary(routineId: string, today: LocalDate): Promise<RoutineLevelSummary | null> {
-    const view = await this.view(routineId, today);
+  /**
+   * Synthèse (ligne « Paliers », carte de routine, Journal, Agenda) : nombre de paliers et rang du palier actif ; lecture seule.
+   * Recette du 25/12/2026 (cahier, d711-ajout-cycle-v2 — Hermann : « La frise montre le palier. La description de la routine sous la
+   * frise ne le montre pas, la routine ne le montre pas ») : `draftVersions` = calendrier du programme ouvert dans sa modale, comme la
+   * frise (`levelStarts`) et la fenêtre Paliers — la charge ajoutée sans enregistrer compte déjà son palier (D-711).
+   */
+  async summary(routineId: string, today: LocalDate, draftVersions?: readonly CalendarVersion[] | null): Promise<RoutineLevelSummary | null> {
+    const view = await this.view(routineId, today, this.dependencies.levels, draftVersions);
     if (view === null) return null;
     return { count: view.state.levels.length, activeRank: view.activeLevel?.position ?? null, nature: view.nature };
   }
@@ -411,8 +416,13 @@ export class RoutineLevelService {
    * du programme ouvert dans sa modale (phases du brouillon, pas encore enregistrées), comme la fenêtre Paliers. [Calendrier enregistré
    * seul — P2 et suivants absents tant que les phases ne sont pas enregistrées.]
    */
-  async levelStarts(routineId: string, today: LocalDate, until: LocalDate, draftVersions?: readonly CalendarVersion[] | null): Promise<readonly LevelStart[] | null> {
-    const routine = await this.dependencies.routine(routineId);
+  /**
+   * Recette du 25/12/2026, M (Hermann : « Rattacher une routine […] : pas de paliers sur la frise, 2 paliers déjà existants affichés
+   * dans le cadre de la routine ») : `draftRoutine` = routine rattachée dans la modale, pas encore enregistrée dans le programme —
+   * ses paliers (gardés par une routine détachée, D-635) sont projetés comme ceux des routines enregistrées.
+   */
+  async levelStarts(routineId: string, today: LocalDate, until: LocalDate, draftVersions?: readonly CalendarVersion[] | null, draftRoutine?: Routine | null): Promise<readonly LevelStart[] | null> {
+    const routine = draftRoutine ?? (await this.dependencies.routine(routineId));
     if (routine === null) return null;
     const executions = await this.dependencies.occurrenceExecutions();
     const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions, draftVersions);

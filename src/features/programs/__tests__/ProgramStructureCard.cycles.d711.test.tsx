@@ -96,16 +96,25 @@ describe("D-711 — repos cycliques dans la modale des repos", () => {
     expect(screen.queryByTestId("program-structure-rest-rest-1-off-cycle")).toBeNull();
   });
 
-  it("cycles en personnalisé de 10 jours : tous les 10 jours ou tous les k × 10 jours ; passage aux semaines ramené à un multiple", async () => {
+  // Recette du 25/12/2026 (cycles-repos-perso-v2 — Hermann : « L'unité Semaine affiche aussi un multiple de 10 jours ») : jours seulement.
+  // [Passage aux semaines ramené à un multiple (10, 20… semaines) — remplacé.]
+  it("cycles en personnalisé de 10 jours : tous les 10 jours ou tous les k × 10 jours, sans unité « semaines »", async () => {
     const setting = { ...cycles(rollingBase(10)), rests: [custom(20)] };
     mount(setting);
     await openCadence();
     expect(cadenceWheel()[0]!.values).toEqual(multiples(10, 365));
+    expect(cadenceWheel()[1]!.values).toEqual([0]);
     act(() => cadenceWheel()[0]!.onChange(10));
     expect(current.rests[0]).toMatchObject({ cadenceDays: 10 });
-    act(() => cadenceWheel()[1]!.onChange(1));
-    expect(current.rests[0]).toMatchObject({ cadenceDays: 70, cadenceUnit: "WEEK" });
-    expect(cadenceWheel()[0]!.values).toEqual([10, 20, 30, 40, 50]);
+  });
+
+  it("cycles en personnalisé de 10 jours : un repos « Autre » enregistré en semaines s'affiche et se règle en jours", async () => {
+    const setting = { ...cycles(rollingBase(10)), rests: [custom(70, { cadenceUnit: "WEEK" })] };
+    mount(setting);
+    await openCadence();
+    expect(cadenceWheel()[1]!.values).toEqual([0]);
+    expect(cadenceWheel()[0]!.selected).toBe(70);
+    expect(cadenceWheel()[0]!.values).toEqual(multiples(10, 365));
   });
 
   it("passage à « Autre » en cycles : récurrence hors rythme ramenée au multiple suivant", async () => {

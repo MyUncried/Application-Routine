@@ -464,11 +464,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [planTop, setPlanTop] = useState<number | null>(null);
   // Hermann, 19/12/2026 (« Tu as bloqué le défilement vertical jusqu'au contrôle segmenté ») : hauteur visible de la page, pour que le
   // défilement atteigne toujours le point où le plan se fige (ligne du contrôle segmenté en haut), même quand le contenu tient à l'écran.
+  // [— remplacé le 25/12/2026 (Hermann : « Le contenu de l'écran ne doit pas défiler si tout le contenu tient sur l'écran ») : seulement
+  // quand le contenu dépasse la hauteur visible (`contentFits`).]
   const [pageViewport, setPageViewport] = useState(0);
   // Hermann, 19/12/2026 (vidéo : « quand tout tient on n'a pas besoin de ce rebond ») : contenu réduit à sa hauteur minimale (tout tient
   // sous le plan figé) → aucun rebond de la page.
   const pageMinHeight = useRef<number | null>(null);
   const [pageFits, setPageFits] = useState(false);
+  /*
+   * Recette du 25/12/2026, L (Hermann : « Le contenu de l'écran ne doit pas défiler si tout le contenu tient sur l'écran ») : bas naturel
+   * du contenu (repère posé après le dernier élément) ; tout tient dans la hauteur visible → ni défilement, ni rebond, ni hauteur
+   * minimale. [19/12/2026 : défilement jusqu'au plan figé même quand le contenu tient à l'écran — remplacé le 25/12/2026.]
+   */
+  const [contentBottom, setContentBottom] = useState<number | null>(null);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
@@ -671,6 +679,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       live = false;
     };
   }, [programs, storedId]);
+  // Recette du 25/12/2026, L (« l'écran est tronqué, on ne voit plus les phases en entier, le control segmenté coupe les vues ») : la page
+  // n'ajuste sa réserve au clavier que lorsqu'elle est au premier plan. Sous une feuille (Planifier, Paliers), le clavier de la feuille
+  // la faisait défiler de sa hauteur (primitive iOS : clavier « ouvert pour une autre raison »), sans retour à la fermeture (classe D).
+  const [pageFocused, setPageFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setPageFocused(true);
+      return () => setPageFocused(false);
+    }, []),
+  );
   // Retour de la planification ou de « Rattacher… » : la liste est relue.
   useFocusEffect(
     useCallback(() => {
@@ -726,7 +744,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const service = programs.routineLevels;
     if (selectedLevelsRoutineId === null || service === null) return undefined;
     let live = true;
-    service.summary(selectedLevelsRoutineId, programs.today()).then(
+    // Recette du 25/12/2026 (d711-ajout-cycle-v2) : phases du brouillon, comme la frise ci-dessous — un cycle ajouté sans enregistrer
+    // compte déjà le palier de sa charge.
+    service.summary(selectedLevelsRoutineId, programs.today(), programDraftStructure(storedId)?.versions ?? null).then(
       (summary) => {
         if (live) setSelectedLevels({ routineId: selectedLevelsRoutineId, summary });
       },
@@ -735,11 +755,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     return () => {
       live = false;
     };
-  }, [programs, selectedLevelsRoutineId, planReload]);
+  }, [programs, selectedLevelsRoutineId, planReload, storedId, setting, draft?.startDate]);
   // D-703, « Paliers sur la frise » (Hermann, 17/12/2026) : début de chaque palier des routines enregistrées, jusqu'à la fin du
   // programme, avec les règles de franchissement existantes ; relu au retour (lecture seule).
   const [levelStarts, setLevelStarts] = useState<ReadonlyMap<string, readonly LevelStart[]>>(new Map());
-  const levelRoutineIds = routines.map((routine) => routine.id).join(",");
+  // Recette du 25/12/2026, M : routines rattachées dans la modale (pas encore enregistrées) comprises — leurs paliers sur la frise, comme
+  // ceux qu'annonce leur carte.
+  const levelRoutineIds = [...routines, ...attaching.map((item) => item.routine).filter((routine) => !routines.some((saved) => saved.id === routine.id))].map((routine) => routine.id).join(",");
   useEffect(() => {
     const service = programs.routineLevels;
     if (service === null || planEnd === null || levelRoutineIds === "") return undefined;
@@ -747,7 +769,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const ids = levelRoutineIds.split(",");
     // Recette du 20/12/2026 : phases du brouillon (déposées pendant le rendu), pas seulement celles enregistrées.
     const draftVersions = programDraftStructure(storedId)?.versions ?? null;
-    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions).then((starts) => [id, starts ?? []] as const))).then(
+    // Routine rattachée dans la modale : lue telle qu'elle sera, dans ce programme (enregistré) ; sinon, telle qu'enregistrée.
+    const draftOf = (id: string): Routine | null => {
+      const routine = attaching.find((item) => item.routine.id === id)?.routine;
+      return routine === undefined ? null : storedId === null ? routine : { ...routine, programId: storedId };
+    };
+    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions, draftOf(id)).then((starts) => [id, starts ?? []] as const))).then(
       (entries) => {
         if (live) setLevelStarts(new Map(entries));
       },
@@ -756,7 +783,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     return () => {
       live = false;
     };
-  }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate]);
+  }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate, attaching]);
   // D-703 (22/12/2026) : « Terminer le programme » depuis la dernière phase en fin fixe (confirmation PROG 7c).
   const [endingProgram, setEndingProgram] = useState<ProgramDeletionPlan | null>(null);
   const endingRef = useRef(false);
@@ -1981,6 +2008,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // superposés, plus l'espacement standard — remplacé sur cet écran.]
   const saveShown = cardOpen || structureOpen ? canSaveAtOpen : canSave;
   const bottomReserve = saveShown ? actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top : 0;
+  // Recette du 25/12/2026, L : tout le contenu tient dans la hauteur visible de la page.
+  const contentFits = contentBottom !== null && pageViewport > 0 && contentBottom + bottomReserve <= pageViewport + 0.5;
 
   const summary = (label: string, value: string, row: PeriodRow, testID: string, trailing?: ReactNode, ref?: RefObject<View | null>) => (
     <Pressable
@@ -2144,20 +2173,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           style={styles.scroll}
-          bounces={!pageFits}
+          bounces={!pageFits && !contentFits}
           contentContainerStyle={[
             styles.content,
             { paddingTop: topHeight + spacing[8], paddingBottom: bottomReserve },
             // Défilement minimal jusqu'au plan figé (contrôle segmenté en haut) ; au-delà, le cadre ne glisse sous le plan que s'il
             // chevauche « Enregistrer » ou le bas de l'écran (réserve basse ci-dessus).
-            planTop !== null && pageViewport > 0 ? { minHeight: (pageMinHeight.current = pageViewport + Math.max(0, planTop - topHeight)) } : null,
+            planTop !== null && pageViewport > 0 && !contentFits ? { minHeight: (pageMinHeight.current = pageViewport + Math.max(0, planTop - topHeight)) } : null,
           ]}
           keyboardShouldPersistTaps="handled"
           // Hermann, 13/12/2026 (« quand on appuie sur la valeur du champ Nom, le champ doit monter en même temps, de manière
           // parfaitement synchronisée, et rester au dessus du clavier ») : primitive iOS — la vue défilante ajuste sa réserve au clavier
           // et amène le champ actif au-dessus de lui dans l'animation même du clavier.
-          automaticallyAdjustKeyboardInsets
-          scrollEnabled={!swipeLocked}
+          automaticallyAdjustKeyboardInsets={pageFocused}
+          scrollEnabled={!swipeLocked && !contentFits}
           testID="program-form"
         >
           {/* Phrase de réglage (D-633), toujours affichée, avec ou sans phase. */}
@@ -2285,6 +2314,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               {t.saveFailed}
             </FadeText>
           ) : null}
+          {/* Recette du 25/12/2026, L : repère du bas naturel du contenu (hauteur nulle ; écart du contenu annulé : hauteur inchangée). */}
+          <View
+            style={styles.formEnd}
+            pointerEvents="none"
+            accessible={false}
+            onLayout={(event) => {
+              const bottom = event.nativeEvent.layout.y;
+              setContentBottom((current) => (current !== null && Math.abs(current - bottom) < 0.5 ? current : bottom));
+            }}
+            testID="program-form-end"
+          />
         </Animated.ScrollView>
         {sessionService !== null ? <CatalogueProjections onChange={setProjections} /> : null}
       </SwipeScrollLockContext.Provider>
@@ -3165,6 +3205,7 @@ const styles = StyleSheet.create({
   // Contenu à 24 pt des bords (CE-PROG-02-C), cartes séparées de 12.
   // Marge haute : hauteur mesurée du haut fixe, plus 8 (comme la planification).
   content: { paddingHorizontal: layout.screenGutter, gap: spacing[12] },
+  formEnd: { height: 0, marginTop: -spacing[12] },
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
   // Dans le panneau de la modale (recette du 12/12/2026) : pleine largeur du panneau.
   periodCard: { alignSelf: "stretch" },

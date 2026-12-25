@@ -182,6 +182,26 @@ describe("paliers en base réelle", () => {
     expect((await services.repository.load(routineId)).passages.map((p) => p.effectiveOn)).toEqual(["2030-08-20"]);
   });
 
+  // Recette du 25/12/2026, M : routine rattachée dans la modale du programme, pas encore enregistrée — ses paliers (gardés, D-635) sur la
+  // frise, lus sur la routine telle qu'elle sera, sans écriture.
+  it("recette du 25/12/2026, M : paliers d'une routine lue telle qu'elle sera (rattachée dans la modale), sans réécriture", async () => {
+    const services = build(database);
+    const created = await createRoutineBeforeStart(services.planning, routineDraft({ startDate: "2030-08-20" }));
+    if (created.status !== "SAVED") throw new Error("routine");
+    const routineId = created.routine.id;
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    const program = await services.programs.createProgram(programDraft());
+    if (program.status !== "SAVED") throw new Error(program.status);
+    const attached = { ...created.routine, programId: program.program.id, startDate: "2030-08-15" };
+    expect(await services.levels.levelStarts(routineId, "2030-08-12", "2030-08-31", null, attached)).toEqual([{ rank: 1, date: "2030-08-15" }, { rank: 2, date: "2030-08-18" }]);
+    expect((await services.planning.getRoutine(routineId))?.programId ?? null).toBeNull();
+    expect((await services.repository.load(routineId)).passages.map((p) => p.effectiveOn)).toEqual(["2030-08-20"]);
+  });
+
   it("Hermann, 18/12/2026 : Manuellement — aucun palier sur la frise (on ne sait pas quand il sera déclenché)", async () => {
     const services = build(database);
     const program = await services.programs.createProgram(programDraft());

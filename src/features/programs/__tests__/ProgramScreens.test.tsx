@@ -3059,3 +3059,81 @@ describe("CE-PRF-01 — Profil › Confidentialité", () => {
     expect(await programs.painConsentAt()).toBeNull();
   });
 });
+
+/** Recette du 25/12/2026 (Paliers, rattachement, défilement de l'écran du programme). */
+describe("recette du 25/12/2026 — écran du programme", () => {
+  const withLevels = () => {
+    const levels = new RoutineLevelService({
+      levels: new SqliteRoutineLevelRepository(database),
+      transaction: sqliteLevelTransaction(database),
+      routine: (routineId) => planning.getRoutine(routineId),
+      calendarVersions: (programId) => new SqliteProgramRepository(database).calendarVersions(programId),
+      occurrenceExecutions: async () => [],
+    });
+    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
+    return levels;
+  };
+
+  // M (Hermann : « Rattacher une routine […] : pas de paliers sur la frise, 2 paliers déjà existants affichés dans le cadre de la routine ») :
+  // la frise projette aussi les paliers d'une routine rattachée dans la modale, lue telle qu'elle sera (dans ce programme).
+  it("M : routine rattachée dans la modale — ses paliers sont projetés sur la frise, routine lue dans ce programme ; rien n'est écrit", async () => {
+    const levels = withLevels();
+    const requests: relay.ProgramSheetRequest[] = [];
+    const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
+      requests.push(request);
+    });
+    const starts = jest.spyOn(levels, "levelStarts");
+    const program = await createProgram();
+    const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Hanche" }));
+    if (free.status !== "SAVED") throw new Error("routine");
+    const routineId = free.routine.id;
+    const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: position === 1 ? 0 : 3, passUnit: "DAY" as const });
+    await levels.saveMatrix(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openMenu();
+    fireEvent.press(screen.getByTestId("program-attach"));
+    const request = requests[0];
+    if (request?.kind !== "attach") throw new Error("attach");
+    act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
+    await flush();
+    const call = starts.mock.calls.find((args) => args[0] === routineId);
+    expect(call?.[4]).toMatchObject({ id: routineId, programId: program.id });
+    const projected = (await starts.mock.results[starts.mock.calls.indexOf(call!)]!.value) as readonly unknown[] | null;
+    expect(projected?.length ?? 0).toBeGreaterThan(0);
+    expect((await planning.getRoutine(routineId))?.programId ?? null).toBeNull();
+    spy.mockRestore();
+  });
+
+  // L (Hermann : « Le contenu de l'écran ne doit pas défiler si tout le contenu tient sur l'écran »).
+  it("L : tout le contenu tient dans la hauteur visible — ni défilement ni rebond ; contenu plus haut — défilement rétabli", async () => {
+    const program = await createProgram();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    const form = () => screen.getByTestId("program-form");
+    act(() => fireEvent(form(), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 700 } } }));
+    act(() => fireEvent(screen.getByTestId("program-form-end", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 420, width: 370, height: 0 } } }));
+    expect(form().props.scrollEnabled).toBe(false);
+    expect(form().props.bounces).toBe(false);
+    act(() => fireEvent(screen.getByTestId("program-form-end", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 1200, width: 370, height: 0 } } }));
+    expect(form().props.scrollEnabled).toBe(true);
+  });
+
+  // L (classe D) : sous une feuille (Planifier, Paliers), le clavier de la feuille ne fait plus défiler la page du programme.
+  it("L : réserve au clavier de la page seulement au premier plan (feuille posée dessus : aucune)", async () => {
+    const program = await createProgram();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(screen.getByTestId("program-form").props.automaticallyAdjustKeyboardInsets).toBe(true);
+    const cleanups: (() => void)[] = [];
+    await act(async () => {
+      for (const effect of focusEffects.splice(0)) {
+        const cleanup = effect();
+        if (typeof cleanup === "function") cleanups.push(cleanup);
+      }
+    });
+    act(() => cleanups.forEach((cleanup) => cleanup()));
+    expect(screen.getByTestId("program-form").props.automaticallyAdjustKeyboardInsets).toBe(false);
+  });
+});

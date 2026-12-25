@@ -516,7 +516,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     const service = programs?.routineLevels ?? null;
     if (levelsRoutineId === null || service === null || programs === null) return undefined;
     let cancelled = false;
-    service.summary(levelsRoutineId, programs.today()).then(
+    // Recette du 25/12/2026 (d711-ajout-cycle-v2) : ouverte depuis la modale d'un programme, phases du brouillon (cycle ajouté sans
+    // enregistrer : palier de sa charge compté, comme sur la frise et dans la fenêtre Paliers).
+    service.summary(levelsRoutineId, programs.today(), programDraftStructure(routineProgramId)?.versions ?? null).then(
       (summary) => {
         if (!cancelled) setLevelsSummary(summary);
       },
@@ -525,7 +527,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [levelsRoutineId, programs]);
+  }, [levelsRoutineId, programs, routineProgramId]);
   useEffect(loadLevels, [loadLevels]);
   useFocusEffect(loadLevels);
   // Constat h (18/12/2026) : paliers d'une routine pas encore créée, validés dans l'écran Paliers et enregistrés à sa création.
