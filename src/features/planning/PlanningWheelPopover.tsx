@@ -12,7 +12,7 @@ import {
   pickerStyle,
   tag,
 } from "@expo/ui/swift-ui/modifiers";
-import { useRef, useState, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -100,6 +100,7 @@ export function PlanningPopover({
   headerClearance = true,
   fixedHeader,
   fixedTop = false,
+  fixedBottom = false,
   onShow,
   dismissOnOutsidePress = true,
   scrollRef,
@@ -132,6 +133,14 @@ export function PlanningPopover({
    * défile. Sans effet hors du mode centré.
    */
   readonly fixedTop?: boolean;
+  /**
+   * Recette du 25/12/2026 (Hermann : « Modale Date du programme, appui sur thème couleur : le bas de la modale ne doit pas bouger,
+   * seul le haut s'élève en tiroir et redescend lorsque le thème est sélectionné ») : tant que vrai, le bas de la carte centrée reste
+   * où il était au passage à vrai ; la carte grandit et rétrécit par le haut (mise en page, à chaque image du tiroir), jusqu'à la
+   * limite haute ; au-delà, elle défile. Revenue à faux, la carte est de nouveau centrée (l'appelant ne le rend faux qu'une fois la
+   * carte revenue à sa hauteur d'avant : aucun saut). Sans effet hors du mode centré ni avec `fixedTop`.
+   */
+  readonly fixedBottom?: boolean;
   /** Modale affichée (fin du fondu d'apparition, `Modal.onShow`) : ouverture différée d'une ligne (recette du 15/12/2026). */
   readonly onShow?: () => void;
   /**
@@ -170,6 +179,16 @@ export function PlanningPopover({
     movingRef.current = moving;
     if (!moving && lastHeightRef.current !== null) setHeight(lastHeightRef.current);
   });
+  // Bas fixe (recette du 25/12/2026) : dernier cadre du panneau et hauteur du calque, relevés sans rendu ; écart sous le panneau
+  // figé au passage à vrai, avant l'affichage (aucune image où la carte grandirait encore par le bas).
+  const panelFrame = useRef<{ readonly y: number; readonly height: number } | null>(null);
+  const layerHeight = useRef(0);
+  const [bottomGap, setBottomGap] = useState<number | null>(null);
+  const bottomActive = centered && fixedBottom && !fixedTop && anchor !== null;
+  useLayoutEffect(() => {
+    const frame = panelFrame.current;
+    setBottomGap(bottomActive && frame !== null && layerHeight.current > 0 ? Math.max(0, layerHeight.current - frame.y - frame.height) : null);
+  }, [bottomActive]);
   if (anchor === null) return null;
   const panelWidth = Math.min(width, window.width - layout.screenGutter * 2);
   /**
@@ -191,6 +210,9 @@ export function PlanningPopover({
    * [Contenu seul : la carte se croyait entière et défilait dès l'ouverture — remplacé.]
    */
   const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (fixedHeaderHeight + contentHeight + 2 * PANEL_PADDING))) : 0;
+  const bottomPinned = bottomActive && bottomGap !== null;
+  // Cadre relevé en continu (refs, sans rendu) : `fixedBottom` peut passer à vrai à tout moment.
+  const trackFrame = !fixedTop;
   if (centered)
     return (
       <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} onShow={onShow} testID={testID}>
@@ -199,15 +221,45 @@ export function PlanningPopover({
           pointerEvents="box-none"
           style={[
             styles.centerLayer,
-            pinned ? { justifyContent: "flex-start", paddingTop: pinnedTop } : { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter },
+            pinned
+              ? { justifyContent: "flex-start", paddingTop: pinnedTop }
+              : bottomPinned
+                ? { justifyContent: "flex-end", paddingBottom: bottomGap }
+                : { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter },
           ]}
+          onLayout={
+            trackFrame
+              ? (event) => {
+                  layerHeight.current = event.nativeEvent.layout.height;
+                }
+              : undefined
+          }
           testID={`${testID}-layer`}
         >
           <View
             accessibilityViewIsModal
             onAccessibilityEscape={onDismiss}
-            onLayout={fixedTop && fixedY === null ? (event) => setFixedY(event.nativeEvent.layout.y) : undefined}
-            style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: pinned ? Math.max(0, window.height - pinnedTop - clearance) : centeredMaxHeight }]}
+            onLayout={
+              fixedTop && fixedY === null
+                ? (event) => setFixedY(event.nativeEvent.layout.y)
+                : trackFrame
+                  ? (event) => {
+                      panelFrame.current = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height };
+                    }
+                  : undefined
+            }
+            style={[
+              styles.panel,
+              styles.panelCentered,
+              {
+                width: panelWidth,
+                maxHeight: pinned
+                  ? Math.max(0, window.height - pinnedTop - clearance)
+                  : bottomPinned
+                    ? Math.max(0, window.height - (bottomGap ?? 0) - clearance)
+                    : centeredMaxHeight,
+              },
+            ]}
             testID={`${testID}-panel`}
           >
             {fixedTop && fixedHeader !== undefined ? <View onLayout={(event) => setFixedHeaderHeight(event.nativeEvent.layout.height)} testID={`${testID}-fixed-header`}>{fixedHeader}</View> : fixedHeader}

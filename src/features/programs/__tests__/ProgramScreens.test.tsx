@@ -22,6 +22,7 @@ import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastr
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { settingAsPhaseSum } from "@/domain/programs/phaseSumMigration";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
+import { CIRCUIT_HIDE_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
@@ -937,6 +938,33 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
       expect(scrollTo).not.toHaveBeenCalled();
     } finally {
       scrollTo.mockRestore();
+    }
+  });
+
+  // Recette du 25/12/2026 (Hermann : « Modale Date du programme, appui sur thème couleur : le bas de la modale ne doit pas bouger, seul
+  // le haut s'élève en tiroir et redescend lorsque le thème est sélectionné »). Une suite verte ne valide pas le rendu.
+  it("thème de couleurs : bas de la carte fixe pendant le choix, de nouveau centrée une fois la liste refermée", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    const layerStyle = () => StyleSheet.flatten(screen.getByTestId("program-period-popover-layer").props.style);
+    // Calque de 844, carte centrée de 140 à 640 : 204 sous la carte.
+    fireEvent(screen.getByTestId("program-period-popover-layer"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+    fireEvent(screen.getByTestId("program-period-popover-panel"), "layout", { nativeEvent: { layout: { x: 16, y: 140, width: 358, height: 500 } } });
+    expect(layerStyle().justifyContent).toBe("center");
+    jest.useFakeTimers();
+    try {
+      fireEvent.press(screen.getByTestId("program-period-theme"));
+      // Bas fixe : la carte grandit par le haut.
+      expect(layerStyle()).toEqual(expect.objectContaining({ justifyContent: "flex-end", paddingBottom: 204 }));
+      fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
+      // Liste en train de se refermer : bas toujours fixe, la carte redescend par le haut.
+      expect(layerStyle()).toEqual(expect.objectContaining({ justifyContent: "flex-end", paddingBottom: 204 }));
+      act(() => jest.advanceTimersByTime(CIRCUIT_HIDE_DURATION_MS));
+      expect(layerStyle().justifyContent).toBe("center");
+    } finally {
+      jest.useRealTimers();
     }
   });
 
