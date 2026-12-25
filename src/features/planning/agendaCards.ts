@@ -331,9 +331,11 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
       continue;
     }
     // D-714 : Agenda — créneau à venir, ou passé encore exécutable (Séance à venir ou à rattraper) ; sinon, seules ses traces
-    // « Supprimée » restent (D-568, inchangé). Chaque carte reste sous le jour du créneau, Séance seule comprise.
+    // « Supprimée » encore rétablissables restent (D-568). Chaque carte reste sous le jour du créneau, Séance seule comprise.
+    // [Recette du 25/12/2026 (ligne d714-expire) : traces passées gardées dans l'Agenda — remplacé ; une trace dont la date est
+    // passée n'est plus prévue (D-714) ; limite = celle de « Rétablir » (D-568), interprétation.]
     const pending = planned >= now || active.some((card) => !card.executed && (card.status === "UPCOMING" || card.status === "MISSED"));
-    const listed = (pending ? cards : cards.filter((card) => card.deleted === true)).map((card) =>
+    const listed = (pending ? cards : cards.filter((card) => card.deleted === true && card.restorable === true)).map((card) =>
       !card.executed
         ? card
         : card.day < occurrence.date
@@ -351,9 +353,11 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
   }
 
   // D-568 / RM-276 : créneaux entièrement supprimés avec trace — carte grise à l'heure prévue ; parcours : toutes ses Séances
-  // supprimées, le créneau entier apparaît supprimé (ligne « Ⓟ » et cartes).
+  // supprimées, le créneau entier apparaît supprimé (ligne « Ⓟ » et cartes). D-714 (recette du 25/12/2026) : Agenda — seulement
+  // tant que la date n'est pas passée (« Rétablir », D-568) ; le Plan (sans `view`) garde toutes les traces (D-586).
   for (const occurrence of history ? [] : (input.deletedOccurrences ?? [])) {
     if (routineFilter !== null && !routineFilter.has(occurrence.routineId)) continue;
+    if (input.view === "agenda" && occurrence.date < today) continue;
     const occurrenceKey = `${occurrence.routineId}|${occurrence.key}`;
     const parcours = occurrence.sessions.length > 1 || input.parcoursRoutines?.has(occurrence.routineId) === true;
     const cards = traceCards(occurrence, occurrenceKey, parcours);

@@ -117,6 +117,38 @@ describe("D-714 — répartition Historique / Agenda", () => {
     });
   });
 
+  // Recette du 25/12/2026 (ligne d714-expire) : trace « Supprimée » (D-568) d'un créneau passé — plus prévue, hors de l'Agenda.
+  it("trace « Supprimée » d'un créneau passé : ni Agenda ni Historique ; le Plan la garde ; trace du jour encore dans l'Agenda", () => {
+    const trace = () =>
+      routineOccurrences(routine({}), () => false).map((occurrence) => ({
+        ...occurrence,
+        deleted: true as const,
+        sessions: occurrence.sessions.map((session) => ({ ...session, deleted: true as const })),
+      }));
+    const run = (view: AgendaListView | undefined, nowAt: Date) =>
+      buildAgendaGroups({ occurrences: [], executions: [], projections, isPlannable: () => true, routineFilter: null, now: nowAt.getTime(), deletedOccurrences: trace(), ...(view === undefined ? {} : { view }) });
+    const later = at(6, 9);
+    expect(summary(run("agenda", later))).toEqual({});
+    expect(summary(run("history", later))).toEqual({});
+    expect(summary(run(undefined, later))).toEqual({ "2030-08-05": [["Échauffement", "DELETED", null, null]] });
+    const sameDay = at(5, 12);
+    expect(summary(run("agenda", sameDay))).toEqual({ "2030-08-05": [["Échauffement", "DELETED", null, null]] });
+    expect(run("agenda", sameDay).get("2030-08-05")![0]!.cards[0]!.restorable).toBe(true);
+  });
+
+  it("parcours passé, expiré, avec une Séance supprimée : ni la trace ni le créneau dans l'Agenda ; Historique : la Séance expirée", () => {
+    const base = routine({ entries: [entry("s-a"), entry("s-b")] });
+    const now = at(20, 12);
+    const occurrences = withExpiry(routineOccurrences(base, () => false), now).map((occurrence) => ({
+      ...occurrence,
+      contents: occurrence.contents.slice(0, 1),
+      sessions: occurrence.sessions.map((session, index) => (index === 1 ? { ...session, active: false, deleted: true as const } : session)),
+    }));
+    const run = (view: AgendaListView) => buildAgendaGroups({ occurrences, executions: [], projections, isPlannable: () => true, routineFilter: null, now: now.getTime(), view });
+    expect(summary(run("agenda"))).toEqual({});
+    expect(summary(run("history"))).toEqual({ "2030-08-05": [["Échauffement", "EXPIRED", null, null]] });
+  });
+
   it("séance hors planification : Historique seulement, à sa date réelle", () => {
     const executions = [execution({ executionId: "f", startedAt: iso(5, 17), endedAt: iso(5, 17, 10), link: null })];
     const now = at(5, 20);
