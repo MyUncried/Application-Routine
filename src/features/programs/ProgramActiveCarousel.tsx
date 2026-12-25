@@ -1,10 +1,10 @@
 import { Image } from "expo-image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
-import { programPhase, programStatus, type ProgramPhase } from "@/domain/programs/Program";
+import { programPhase, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -27,8 +27,9 @@ import type { ProgramCarouselDetails, ProgramService, ProgramSummary } from "./P
 
 /**
  * Programmes actifs en carrousel (D-721 ; DSF « Programmes actifs en carrousel » du 24/12/2026 ; Figma « PROG 7g » `15825:29106`). Vue
- * ajoutée à côté de la liste du catalogue des programmes (`ProgramCatalogueBody`), qui reste la vue au lancement et n'est pas modifiée ;
- * bascule « Liste | Carrousel » (`ProgramViewToggle`, Hermann, 24/12/2026).
+ * ajoutée à côté de la liste du catalogue des programmes (`ProgramCatalogueBody`), qui n'est pas modifiée ; bascule « Liste | Carrousel »
+ * (`ProgramViewToggle`, Hermann, 24/12/2026). Recette du 25/12/2026 : vue par défaut et vue choisie propres à chaque onglet
+ * (`useProgramViewByStatus`). [La liste, vue au lancement — remplacé.]
  */
 
 const t = strings.programs.carousel;
@@ -54,40 +55,55 @@ const DARK = "#141414";
 export type ProgramView = "LIST" | "CAROUSEL";
 
 /**
- * Bascule entre la liste et le carrousel (Hermann, 24/12/2026 : contrôle segmenté à deux options « Liste | Carrousel », option sélectionnée
- * à droite, présent dans les deux vues). Dessin Figma « Contrôle — Vue du catalogue » (PROG 7g `15861:29179`, PROG 7f) : 78 × 32, fond blanc à
- * 60 %, rayon 16 ; option sélectionnée à droite sur une pastille blanche 36 × 26 (rayon 13), pictogramme #12121A ; l'autre à gauche, #737885.
- * L'ordre des deux options s'inverse donc d'une vue à l'autre.
+ * Vue par défaut de chaque onglet (recette du 25/12/2026, Hermann : « l'affichage par défaut doit être le carrousel pour les actifs, la liste
+ * pour les terminés »). [D-721, 24/12/2026 : la liste, vue au lancement pour les deux onglets — remplacé.]
+ */
+export const DEFAULT_PROGRAM_VIEW: Readonly<Record<ProgramStatus, ProgramView>> = { ACTIVE: "CAROUSEL", TERMINATED: "LIST" };
+
+/**
+ * Vue choisie par onglet (recette du 25/12/2026, Hermann : « l'option actifs - terminés doit être indépendante du format d'affichage liste -
+ * carrousel ») : changer d'onglet ne change pas la vue choisie dans l'autre, et changer de vue ne change pas d'onglet. État de l'écran, jamais
+ * persisté. [D-721, 24/12/2026 : « Terminés » repassait à la liste, le carrousel sélectionnait « Actifs » — remplacé.]
+ */
+export function useProgramViewByStatus(status: ProgramStatus): readonly [ProgramView, (view: ProgramView) => void] {
+  const [views, setViews] = useState<Readonly<Record<ProgramStatus, ProgramView>>>(DEFAULT_PROGRAM_VIEW);
+  const change = (view: ProgramView) => setViews((current) => ({ ...current, [status]: view }));
+  return [views[status], change] as const;
+}
+
+/** Ordre fixe des options (recette du 25/12/2026, Hermann : « garder le carrousel en premier »). */
+const VIEW_ORDER: readonly ProgramView[] = ["CAROUSEL", "LIST"];
+
+/**
+ * Bascule entre la liste et le carrousel (Hermann, 24/12/2026 : contrôle segmenté à deux options « Liste | Carrousel », présent dans les deux
+ * vues). Dessin Figma « Contrôle — Vue du catalogue » (PROG 7g `15861:29179`, PROG 7f) : 78 × 32, fond blanc à 60 %, rayon 16 ; option
+ * sélectionnée sur une pastille blanche 36 × 26 (rayon 13), pictogramme #12121A ; l'autre #737885. Recette du 25/12/2026 (Hermann : « l'ordre
+ * des boutons d'action liste-carrousel ne doit pas s'inverser d'une vue à l'autre, garder le carrousel en premier ») : Carrousel à gauche,
+ * Liste à droite, la pastille suit l'option sélectionnée. [Option sélectionnée toujours à droite, ordre inversé d'une vue à l'autre — remplacé.]
  */
 export function ProgramViewToggle({ value, onChange }: { readonly value: ProgramView; readonly onChange: (value: ProgramView) => void }) {
-  const other: ProgramView = value === "LIST" ? "CAROUSEL" : "LIST";
   const label = (view: ProgramView) => (view === "LIST" ? t.viewList : t.viewCarousel);
   const icon = (view: ProgramView, color: string) => (view === "LIST" ? <ListSymbol color={color} /> : <CarouselSymbol color={color} />);
   return (
     <View style={styles.toggle} accessibilityRole="tablist" accessibilityLabel={t.viewAccessibility} testID="program-view-toggle">
-      <View pointerEvents="none" style={styles.toggleSelected} />
-      <Pressable
-        onPress={() => onChange(other)}
-        accessibilityRole="tab"
-        accessibilityLabel={label(other)}
-        accessibilityState={{ selected: false }}
-        hitSlop={{ top: 6, bottom: 6, left: 6 }}
-        style={[styles.toggleOption, styles.toggleLeft]}
-        testID={`program-view-toggle-${other === "LIST" ? "list" : "carousel"}`}
-      >
-        {icon(other, "#737885")}
-      </Pressable>
-      <Pressable
-        onPress={() => onChange(value)}
-        accessibilityRole="tab"
-        accessibilityLabel={label(value)}
-        accessibilityState={{ selected: true }}
-        hitSlop={{ top: 6, bottom: 6, right: 6 }}
-        style={[styles.toggleOption, styles.toggleRight]}
-        testID={`program-view-toggle-${value === "LIST" ? "list" : "carousel"}`}
-      >
-        {icon(value, "#12121A")}
-      </Pressable>
+      <View pointerEvents="none" style={[styles.toggleSelected, value === VIEW_ORDER[0] ? styles.toggleLeft : styles.toggleRight]} testID="program-view-toggle-pill" />
+      {VIEW_ORDER.map((view, index) => {
+        const selected = view === value;
+        return (
+          <Pressable
+            key={view}
+            onPress={() => onChange(view)}
+            accessibilityRole="tab"
+            accessibilityLabel={label(view)}
+            accessibilityState={{ selected }}
+            hitSlop={index === 0 ? { top: 6, bottom: 6, left: 6 } : { top: 6, bottom: 6, right: 6 }}
+            style={[styles.toggleOption, index === 0 ? styles.toggleLeft : styles.toggleRight]}
+            testID={`program-view-toggle-${view === "LIST" ? "list" : "carousel"}`}
+          >
+            {icon(view, selected ? "#12121A" : "#737885")}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -136,7 +152,13 @@ function useCarouselDetails(service: ProgramService, actives: readonly ProgramSu
 
 type CarouselProps = {
   readonly service: ProgramService;
+  /**
+   * Programmes de l'onglet affiché, recherche appliquée (recette du 25/12/2026 : onglet indépendant de la vue). Même référence tant que rien
+   * ne change : les données des cartes ne sont pas relues à chaque rendu. [Programmes actifs seulement — remplacé.]
+   */
   readonly summaries: readonly ProgramSummary[];
+  /** Texte de l'état vide de l'onglet affiché. */
+  readonly emptyLabel?: string;
   readonly today: string;
   /** Haut du contenu sous la zone de contexte (même retrait que la liste). */
   readonly topInset: number;
@@ -145,9 +167,8 @@ type CarouselProps = {
   readonly onOpen: (programId: string) => void;
 };
 
-export function ProgramActiveCarousel({ service, summaries, today, topInset, bottomInset, onOpen }: CarouselProps) {
-  const actives = useActives(summaries, today);
-  const details = useCarouselDetails(service, actives);
+export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty, today, topInset, bottomInset, onOpen }: CarouselProps) {
+  const details = useCarouselDetails(service, summaries);
   const silhouette = useProfileSilhouette(summaries);
   const { width: screenWidth } = useWindowDimensions();
   // Recette du 24/12/2026 : carte centrée sur l'écran ; les voisines dépassent des deux côtés.
@@ -156,21 +177,21 @@ export function ProgramActiveCarousel({ service, summaries, today, topInset, bot
   const [page, setPage] = useState(0);
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const index = Math.round(event.nativeEvent.contentOffset.x / (cardWidth + CARD_GAP));
-    setPage(Math.max(0, Math.min(actives.length - 1, index)));
+    setPage(Math.max(0, Math.min(summaries.length - 1, index)));
   };
   const now = new Date();
   return (
     // Recette du 24/12/2026 (Hermann) : contenu fixe, sans défilement vertical ; zone de contexte de la liste, commune aux deux vues.
     <View style={[styles.screen, { paddingTop: topInset, paddingBottom: bottomInset + 12 }]} testID="program-carousel">
-      {actives.length === 0 ? (
+      {summaries.length === 0 ? (
         <Text style={styles.empty} testID="program-carousel-empty">
-          {t.empty}
+          {emptyLabel}
         </Text>
       ) : (
         <>
           <FlatList
             horizontal
-            data={actives}
+            data={summaries}
             keyExtractor={(summary) => summary.program.id}
             showsHorizontalScrollIndicator={false}
             snapToInterval={cardWidth + CARD_GAP}
@@ -188,14 +209,14 @@ export function ProgramActiveCarousel({ service, summaries, today, topInset, bot
                 now={now}
                 silhouette={silhouette}
                 width={cardWidth}
-                position={{ index: index + 1, total: actives.length }}
+                position={{ index: index + 1, total: summaries.length }}
                 onManage={() => onOpen(item.program.id)}
               />
             )}
             testID="program-carousel-list"
           />
           <View style={styles.dots} accessible={false} importantForAccessibility="no-hide-descendants" testID="program-carousel-dots">
-            {actives.map((summary, index) => (
+            {summaries.map((summary, index) => (
               <View key={summary.program.id} style={[styles.dot, index === page ? styles.dotActive : null]} testID={index === page ? "program-carousel-dot-active" : undefined} />
             ))}
           </View>
@@ -205,12 +226,10 @@ export function ProgramActiveCarousel({ service, summaries, today, topInset, bot
   );
 }
 
-function useActives(summaries: readonly ProgramSummary[], today: string): readonly ProgramSummary[] {
-  // Même référence tant que la liste lue ne change pas : les données des cartes ne sont pas relues à chaque rendu.
-  return useMemo(() => summaries.filter((summary) => programStatus(summary.program, today) === "ACTIVE"), [summaries, today]);
-}
-
-/** Statut sur la photo (Figma PROG 7g : point et texte sur pastille blanche ; « Terminé » non dessiné, absent du carrousel). */
+/**
+ * Statut sur la photo (Figma PROG 7g : point et texte sur pastille blanche). « Terminé » non dessiné : gris, comme « À venir » ; affiché depuis
+ * la recette du 25/12/2026 (onglet « Terminés » en carrousel). [Absent du carrousel — remplacé.]
+ */
 const STATUS: Readonly<Record<ProgramPhase, { readonly dot: string; readonly text: string }>> = {
   IN_PROGRESS: { dot: "#2E9E5B", text: "#186E3C" },
   UPCOMING: { dot: "#8A8F9C", text: "#333840" },
@@ -426,7 +445,7 @@ function SettingsIcon() {
 
 const styles = StyleSheet.create({
   toggle: { width: 78, height: 32, borderRadius: 16, backgroundColor: "rgba(255, 255, 255, 0.6)" },
-  toggleSelected: { position: "absolute", left: 39, top: 3, width: 36, height: 26, borderRadius: 13, backgroundColor: "#FFFFFF" },
+  toggleSelected: { position: "absolute", top: 3, height: 26, borderRadius: 13, backgroundColor: "#FFFFFF" },
   toggleOption: { position: "absolute", top: 0, height: 32, alignItems: "center", justifyContent: "center" },
   toggleLeft: { left: 3, width: 36 },
   toggleRight: { left: 39, width: 36 },

@@ -40,7 +40,7 @@ import { FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { type ListGridView } from "@/shared/ui/ListGridToggle";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import type { ProgramStatus } from "@/domain/programs/Program";
-import { ProgramActiveCarousel, ProgramViewToggle, type ProgramView } from "@/features/programs/ProgramActiveCarousel";
+import { ProgramActiveCarousel, ProgramViewToggle, useProgramViewByStatus } from "@/features/programs/ProgramActiveCarousel";
 import { ProgramCatalogueBody, ProgramContext, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
 import { programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
@@ -225,8 +225,9 @@ export function CatalogueScreen() {
   const programCatalogue = useProgramSummaries(programService);
   const [programStatus, setProgramStatus] = useState<ProgramStatus>("ACTIVE");
   const [programQuery, setProgramQuery] = useState("");
-  // D-721 (Hermann, 24/12/2026) : bascule « Liste | Carrousel » ; la liste reste la vue au lancement (comportement inchangé).
-  const [programView, setProgramView] = useState<ProgramView>("LIST");
+  // D-721 (Hermann, 24/12/2026) : bascule « Liste | Carrousel ». Recette du 25/12/2026 : carrousel par défaut pour les actifs, liste pour les
+  // terminés ; vue choisie propre à chaque onglet. [La liste, vue au lancement — remplacé.]
+  const [programView, setProgramView] = useProgramViewByStatus(programStatus);
   const programCarousel = activeSegment === "programs" && programView === "CAROUSEL";
   const reloadPrograms = programCatalogue.reload;
   const movementFilterSummary =
@@ -376,21 +377,14 @@ export function CatalogueScreen() {
     router.push({ pathname: "/program-sheet", params });
   };
   const today = programService?.today() ?? "";
-  const shownPrograms = programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, programStatus, programQuery, today);
-  // Carrousel : programmes actifs, avec la recherche de la zone de contexte (même référence tant que rien ne change : cartes non relues).
-  const carouselPrograms = useMemo(
-    () => (programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, "ACTIVE", programQuery, today)),
-    [programCatalogue.summaries, programQuery, today],
+  // Liste et carrousel : programmes de l'onglet affiché, avec la recherche de la zone de contexte (même référence tant que rien ne change :
+  // cartes du carrousel non relues). Recette du 25/12/2026 (Hermann : « l'option actifs - terminés doit être indépendante du format
+  // d'affichage liste - carrousel »). [Carrousel : actifs seulement ; « Terminés » repassait à la liste, le carrousel sélectionnait
+  // « Actifs » — remplacé.]
+  const shownPrograms = useMemo(
+    () => (programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, programStatus, programQuery, today)),
+    [programCatalogue.summaries, programStatus, programQuery, today],
   );
-  // Le carrousel ne montre que les actifs : « Terminés » repasse à la liste ; passer au carrousel sélectionne « Actifs ».
-  const changeProgramStatus = (status: ProgramStatus) => {
-    setProgramStatus(status);
-    if (status !== "ACTIVE") setProgramView("LIST");
-  };
-  const changeProgramView = (view: ProgramView) => {
-    setProgramView(view);
-    if (view === "CAROUSEL") setProgramStatus("ACTIVE");
-  };
   const programCountsValue =
     programCatalogue.summaries === null ? null : programCounts(programCatalogue.summaries.map((summary) => summary.program), today);
 
@@ -515,13 +509,13 @@ export function CatalogueScreen() {
                 activeSegment === "programs" ? (
                   <ProgramContext
                     status={programStatus}
-                    onChangeStatus={changeProgramStatus}
+                    onChangeStatus={setProgramStatus}
                     counts={programCountsValue}
                     query={programQuery}
                     onChangeQuery={setProgramQuery}
                     widenSearch
                     // D-721 (Figma PROG 7f) : bascule « Liste | Carrousel » à droite de la ligne 1.
-                    viewToggle={<ProgramViewToggle value={programView} onChange={changeProgramView} />}
+                    viewToggle={<ProgramViewToggle value={programView} onChange={setProgramView} />}
                   />
                 ) : null,
             }
@@ -583,7 +577,14 @@ export function CatalogueScreen() {
         {programCarousel && programService !== null && programCatalogue.summaries !== null ? (
           <ProgramActiveCarousel
             service={programService}
-            summaries={carouselPrograms}
+            summaries={shownPrograms}
+            // Aucun programme : état vide du catalogue (PROG 8, D-592), le carrousel étant la vue par défaut des actifs depuis le 25/12/2026 ;
+            // « Terminés » vide : texte de la liste.
+            {...(programCatalogue.summaries.length === 0
+              ? { emptyLabel: strings.programs.catalogue.empty }
+              : programStatus === "TERMINATED"
+                ? { emptyLabel: strings.programs.catalogue.noMatch }
+                : {})}
             today={today}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
