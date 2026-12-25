@@ -327,7 +327,8 @@ export function terminatePhase(setting: CalendarSetting, phaseId: string, contex
   const reduction = total - consumed;
   if (reduction <= 0) return { status: "OK", setting };
   const phase = setting.phases[index]!;
-  const terminated = replacePhase(setting.phases, index, { ...phase, adjustDays: phase.adjustDays - reduction });
+  // Recette du 25/12/2026, point F : la phase garde la marque de sa fin manuelle (« Phase terminée manuellement »).
+  const terminated = replacePhase(setting.phases, index, { ...phase, adjustDays: phase.adjustDays - reduction, terminated: true });
   const next = setting.phases[index + 1];
   if (!context.endFixed) return totalled(setting, terminated, context);
   if (next === undefined) return refused("NO_NEXT_PHASE");

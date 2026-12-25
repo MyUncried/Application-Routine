@@ -35,6 +35,7 @@ import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqlite
 import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 import type { EngineState } from "@/domain/execution/kernel";
 
 /**
@@ -1771,7 +1772,7 @@ function lastAlert(spy: { mock: { calls: unknown[][] } }) {
  * Programme déjà découpé en phases depuis son début (enregistré directement : ajoutées à l'écran après le démarrage, les phases
  * commencent demain, P8).
  */
-async function programWithPhases(patch: Partial<ProgramDraft>, phases: readonly { id: string; periods: number; name: string }[]) {
+async function programWithPhases(patch: Partial<ProgramDraft>, phases: readonly { id: string; periods: number; name: string; cycle?: "LOAD" | "DELOAD" }[]) {
   const program = await createProgram(patch);
   const versions = await programs.calendarVersions(program.id);
   const { phasesHidden: _hidden, ...base } = versions[versions.length - 1]!.setting;
@@ -2533,6 +2534,52 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     act(() => draft.buttons[1]!.onPress!());
     expect(screen.getByTestId("program-name").props.value).toBe("Rééducation genou");
     expect(lastAlert(alertSpy).title).toBe("Terminer « Mobilité » ?");
+  });
+
+  // Recette du 25/12/2026, point F (Hermann : « quand on sélectionne la phase, l'option terminer la phase existe toujours alors qu'on a
+  // déjà appuyé sur Terminer la phase. Il faut que l'option soit « Phase terminée manuellement », grisée et inactive »).
+  it("phase déjà terminée : « Phase terminée manuellement », grisée et inactive ; une phase qui finit d'elle-même garde « Terminer la phase »", async () => {
+    const program = await programWithPhases({}, [
+      { id: "ph-a", periods: 4, name: "Mobilité" },
+      { id: "ph-b", periods: 4, name: "Force" },
+    ]);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    fireEvent.press(screen.getAllByTestId("program-phase-ph-a")[0]!);
+    fireEvent.press(screen.getByTestId("program-phase-terminate"));
+    act(() => lastAlert(alertSpy).buttons[0]!.onPress!());
+    await flush();
+    const versions = await programs.calendarVersions(program.id);
+    expect(versions[versions.length - 1]!.setting.phases.find((phase) => phase.id === "ph-a")?.terminated).toBe(true);
+    if (screen.queryByTestId("program-phase-card") === null) fireEvent.press(screen.getAllByTestId("program-phase-ph-a")[0]!);
+    expect(screen.queryByTestId("program-phase-terminate")).toBeNull();
+    const row = screen.getByTestId("program-phase-terminated");
+    expect(row).toHaveTextContent("Phase terminée manuellement");
+    expect(row.props.accessibilityState).toEqual({ disabled: true });
+    expect(StyleSheet.flatten(within(row).getByText("Phase terminée manuellement").props.style).color).toBe(valueFieldColors.disabled);
+    const calls = alertSpy.mock.calls.length;
+    fireEvent.press(row);
+    expect(alertSpy.mock.calls.length).toBe(calls);
+  });
+
+  // Recette du 25/12/2026, point N (Hermann : « programme en cycle, appui long sur une phase pour ajouter un cycle : remplacer « une
+  // phase » par « un cycle » dans le popover. »).
+  it("appui long sur une phase : « Ajouter un cycle avant / après » en cycles ; « Ajouter une phase avant / après » sinon", async () => {
+    const labels = async (phases: Parameters<typeof programWithPhases>[1]) => {
+      const program = await programWithPhases({ startDate: "2030-09-16", endDate: "2030-12-15" }, phases);
+      render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+      await flush();
+      fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+      const found = ["before", "after"].map((key) => screen.getAllByTestId(`program-phase-ph-a-menu-${key}`)[0]!.props.label as string);
+      screen.unmount();
+      return found;
+    };
+    expect(await labels([{ id: "ph-a", periods: 3, name: "Charge 1", cycle: "LOAD" }, { id: "ph-b", periods: 1, name: "Allégée 1", cycle: "DELOAD" }, { id: "ph-c", periods: 3, name: "Charge 2", cycle: "LOAD" }, { id: "ph-d", periods: 1, name: "Allégée 2", cycle: "DELOAD" }])).toEqual([
+      "Ajouter un cycle avant",
+      "Ajouter un cycle après",
+    ]);
+    expect(await labels([{ id: "ph-a", periods: 6, name: "Mobilité" }, { id: "ph-b", periods: 7, name: "Force" }])).toEqual(["Ajouter une phase avant", "Ajouter une phase après"]);
   });
 });
 

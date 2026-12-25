@@ -151,8 +151,8 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     expect(buttons.map((button) => button.props.testID)).toEqual(["planning-deload-30", "planning-deload-40", "planning-deload-50", "planning-deload-60", "planning-deload-PAUSE"]);
     expect(buttons[2]!.findAll((node) => node.type === SwiftUIImage)).toHaveLength(1);
     act(() => buttons[4]!.props.onPress());
-    expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Pause/);
-    expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : en pause$/);
+    expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Aucune séance/); // Recette du 25/12/2026, point G. [« Pause » — remplacé.]
+    expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : aucune séance$/);
     // L'utilisateur choisit les jours (lundi).
     fireEvent.press(screen.getByTestId("planning-weekday-1"));
     fireEvent.press(screen.getByTestId("screen-header-validate"));

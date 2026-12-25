@@ -5,6 +5,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { FadeText } from "@/shared/ui/Fade";
 import { colors, spacing, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * Phases de l'écran du programme (lot 3 ; D-633, D-670, CE-PROG-02-C ; Figma PROG 16 `14232:25861`, PROG 17 `14068:26247`).
@@ -120,6 +121,7 @@ export function PhaseCard({
   onTerminate,
   terminable = true,
   terminateLabel,
+  terminatedManually = false,
   onNameFocus,
   onNameBlur,
   onNamePressIn,
@@ -153,6 +155,11 @@ export function PhaseCard({
   readonly terminable?: boolean;
   /** D-703 (22/12/2026) : « Terminer le programme » sur la dernière phase en fin fixe ; par défaut « Terminer la phase ». */
   readonly terminateLabel?: string;
+  /**
+   * Recette du 25/12/2026, point F (Hermann : « Il faut que l'option soit « Phase terminée manuellement », grisée et inactive ») : phase
+   * en cours déjà terminée par « Terminer la phase ».
+   */
+  readonly terminatedManually?: boolean;
   /** Constat d (18/12/2026) : saisie du nom commencée / finie (le plan figé suit le clavier). */
   readonly onNameFocus?: () => void;
   readonly onNameBlur?: () => void;
@@ -214,6 +221,10 @@ export function PhaseCard({
             <Pressable onPress={onDelete} accessibilityRole="button" style={styles.cardRow} testID="program-phase-delete">
               <Text style={styles.destructive}>{t.delete}</Text>
             </Pressable>
+          ) : terminatedManually ? (
+            <View accessible accessibilityRole="button" accessibilityState={{ disabled: true }} style={styles.cardRow} testID="program-phase-terminated">
+              <Text style={styles.actionDisabled}>{t.terminatedManually}</Text>
+            </View>
           ) : (
             <Pressable onPress={onTerminate} accessibilityRole="button" style={styles.cardRow} testID="program-phase-terminate">
               <Text style={styles.action}>{terminateLabel ?? t.terminate}</Text>
@@ -253,5 +264,6 @@ const styles = StyleSheet.create({
   destructive: { ...type.body, fontSize: 15, color: colors.danger },
   nameError: { ...type.supporting, color: colors.danger, paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
   action: { ...type.body, fontSize: 15, color: colors.primary },
+  actionDisabled: { ...type.body, fontSize: 15, color: valueFieldColors.disabled },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
 });

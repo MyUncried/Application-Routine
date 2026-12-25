@@ -522,11 +522,19 @@ export const programs = {
     periodsUnit: "× {days} jours",
     delete: "Supprimer la phase",
     terminate: "Terminer la phase",
+    /** Recette du 25/12/2026, point F (Hermann) : phase déjà terminée, option grisée et inactive. */
+    terminatedManually: "Phase terminée manuellement",
     /** D-703 (Hermann, 22/12/2026) : dernière phase en fin fixe. */
     terminateProgram: "Terminer le programme",
     /** D-703 (Hermann, 15/12/2026) : menu contextuel d'une phase (appui long). */
     addBefore: "Ajouter une phase avant",
     addAfter: "Ajouter une phase après",
+    /**
+     * Recette du 25/12/2026, point N (Hermann : « programme en cycle, appui long sur une phase pour ajouter un cycle : remplacer « une
+     * phase » par « un cycle » dans le popover. »).
+     */
+    addCycleBefore: "Ajouter un cycle avant",
+    addCycleAfter: "Ajouter un cycle après",
     /** D-703 (Hermann, 18/12/2026) : fin fixe, suppression d'une phase — feuille d'actions native. */
     deleteTitle: "Supprimer la phase {name} ?",
     extendPhase: "Allonger {name}",

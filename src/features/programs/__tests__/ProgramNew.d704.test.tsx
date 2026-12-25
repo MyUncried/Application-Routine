@@ -365,6 +365,24 @@ describe("D-704 — carte de création", () => {
     ]);
     expect(summary!.program.name).toBe("Force");
   });
+
+  // Recette du 25/12/2026, point J (Hermann : « Programme cycle, semaine allégée en Pause : des séances restent planifiées sur les
+  // semaines allégées ») : « + » › Planifier une séance enregistre le programme avec ses phases, pour que les créneaux de la routine
+  // planifiée ignorent aussitôt les semaines allégées (D-711). [Programme enregistré sans ses phases jusqu'à la coche — remplacé.]
+  it("Cycles avec allègement : « Planifier une séance » enregistre le programme avec ses charges et ses allégées", async () => {
+    render(wrap(<ProgramSheetScreen params={{ format: "DELOAD" }} />));
+    await flush();
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Force");
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-floating-create"));
+    fireEvent.press(screen.getByTestId("program-plan"));
+    await flush();
+    const [summary] = await programs.listSummaries();
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { programId: summary!.program.id } });
+    const versions = await programs.calendarVersions(summary!.program.id);
+    expect(versions[versions.length - 1]!.setting.phases.map((phase) => phase.cycle)).toEqual(["LOAD", "DELOAD", "LOAD", "DELOAD", "LOAD", "DELOAD"]);
+  });
 });
 
 const picker = (drawer: string) => within(screen.getByTestId(drawer, { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker)[0]!;
