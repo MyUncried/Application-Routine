@@ -56,3 +56,9 @@ Réponses textuelles : « Oui, la croix d'un programme doit annuler tout ce qui 
 - Question 5 (expiration de créneaux uniques sur la même séance dans deux routines) : règle expliquée, choix laissé à Hermann.
 - Tests intégration @ f1ffe3677 : tsc 0 ; `npx jest src/features/programs src/features/planning src/domain --maxWorkers=2` : 245 suites, 3825 réussis, 0 échec.
 - Cahier version 1798211322-9870 : r2512-phase-terminee-v2, lignes 723 et 724.
+
+## Suite — question 5 tranchée (25/12)
+Réponse textuelle de Hermann : « l'expiration ne joue qu'entre créneaux d'une même routine. Deux routines qui contiennent la même séance restent indépendantes. »
+- Classe A : le code s'y conforme déjà. `withExpiry` (`src/domain/planning/occurrences.ts`) ne reçoit que les occurrences d'une routine (`routineOccurrences`) ; aucun lien entre routines par la séance. Aucun code modifié, aucun test ajouté.
+- Documentation : précision à porter dans D-540 avec le patch registre déjà préparé (non appliqué, chapitre 07 absent de la branche d'intégration).
+- Cahier : aucune ligne (comportement inchangé).
