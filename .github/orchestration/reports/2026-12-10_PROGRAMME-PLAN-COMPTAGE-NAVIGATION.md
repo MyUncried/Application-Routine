@@ -239,3 +239,4 @@ Communiqués dans le compte rendu de livraison.
 - 22/12/2026 — D-704 : « Fin du programme » remplace « Date de fin » dans les cartes de création (classe B).
 - 23/12/2026 — D-714 : Historique (date réelle) et Agenda (date prévue) séparés ; D-064 et D-553 annotés (classe B).
 - 23/12/2026 — D-714 : onglet Historique du Calendrier, présentation reprise de l'Agenda (classe B).
+- 25/12/2026 — D-540 précisé : expiration d'un créneau limitée à sa routine, sans effet d'une autre routine contenant la même Séance (classe A pour le code).
