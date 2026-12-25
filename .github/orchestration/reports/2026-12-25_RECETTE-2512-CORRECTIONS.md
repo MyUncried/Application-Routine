@@ -47,3 +47,12 @@ Voir les cinq branches ci-dessus ; ce rapport.
 
 ## Commit final / état Git
 Voir la fin de la conversation (commit de ce rapport sur feat/catalogue-seances-pastilles-format-20261224).
+
+## Suite — réponses de Hermann (25/12)
+Réponses textuelles : « Oui, la croix d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du programme. » ; « Oui il faut l'étendre, il n'y a pas d'exception. » ; « Oui tous les deux pour être cohérent. » ; « Oui, si la phase est déjà terminée. »
+- fix/recette-2512-cycles-phases @ 571843f78, fusion 3f200312f : F appui long « Phase terminée manuellement » grisée ; G carte de routine et rappel Paliers « aucune séance ». Classe B (patch registre complété, non appliqué).
+- fix/recette-2512-paliers @ 88f5b6d80, fusion f1ffe3677 : M routine rattachée ouverte rattachée (ligne Paliers), croix qui rétablit routine et paliers (remplace contre-recette 23/11 (l)) ; routine plus courte étendue à tout le programme en cycles (remplace D-711 point 7). Classe B (patch registre, non appliqué).
+- Décision technique à confirmer : routine sans répétition non étendue.
+- Question 5 (expiration de créneaux uniques sur la même séance dans deux routines) : règle expliquée, choix laissé à Hermann.
+- Tests intégration @ f1ffe3677 : tsc 0 ; `npx jest src/features/programs src/features/planning src/domain --maxWorkers=2` : 245 suites, 3825 réussis, 0 échec.
+- Cahier version 1798211322-9870 : r2512-phase-terminee-v2, lignes 723 et 724.
