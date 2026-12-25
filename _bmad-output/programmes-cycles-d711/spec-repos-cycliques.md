@@ -13,3 +13,5 @@ Source : `origin/docs/programmes-paliers-reconciliation-20261210` @ `678751ec7` 
 
 ## Synchronisation
 Classe A (règle écrite au registre D-711, branche docs @ `678751ec7`). Aucun document modifié.
+
+[Précisé le 25/12/2026 (recette, ligne cycles-repos-perso-v2 ; Hermann : « L'unité Semaine affiche aussi un multiple de 10 jours ») : en période personnalisée, « Autre » se règle en jours seulement, sans unité « semaines ». Classe B, voir `_bmad-output/recette-2512-paliers/spec-recette-2512-paliers.md`.]

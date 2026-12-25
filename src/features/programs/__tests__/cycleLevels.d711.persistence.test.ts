@@ -199,6 +199,25 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     expect((await services.repository.load(routineId)).levels).toHaveLength(3);
   });
 
+  // Recette du 25/12/2026 (cahier, d711-ajout-cycle-v2 — Hermann : « La frise montre le palier. La description de la routine sous la frise
+  // ne le montre pas, la routine ne le montre pas ») : la synthèse lit les phases du brouillon, comme la frise et la fenêtre Paliers.
+  it("cycle ajouté dans le brouillon : la synthèse (carte de routine, ligne Paliers) compte déjà le palier de la nouvelle charge ; rien d'écrit", async () => {
+    const services = build();
+    const program = await cycleProgram(services);
+    const created = await services.planning.createRoutine(draft(program.id, START));
+    if (created.status !== "SAVED") throw new Error("routine");
+    const routineId = created.routine.id;
+    await services.levels.createCycleLevels(routineId, clock.toISOString());
+    const context = (value: CalendarSetting) => ({ calendar: computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: value }]), today: "2030-08-10", endFixed: false, anchorDate: START });
+    const added = addCycle(setting, ["n1", "n2"], names, context(setting));
+    if (added.status !== "OK") throw new Error(added.status);
+    const draftVersions = [{ effectiveFrom: START, anchorDate: START, setting: added.setting }];
+    expect((await services.levels.summary(routineId, "2030-08-10"))?.count).toBe(3);
+    expect((await services.levels.summary(routineId, "2030-08-10", draftVersions))?.count).toBe(4);
+    expect((await services.levels.summary(routineId, "2030-08-10", draftVersions))?.nature).toBe("PHASE_TRANSITION");
+    expect((await services.repository.load(routineId)).levels).toHaveLength(3);
+  });
+
   // [Cycle supprimé : son palier sans phase (« Non atteint ») — remplacé le 22/12/2026 (D-711, Hermann) : les paliers à venir glissent.]
   it("cycle ajouté : palier copié du précédent ; cycle supprimé : paliers à venir glissés, le dernier « Non atteint » ; cycle rajouté : réaffecté", async () => {
     const services = build();

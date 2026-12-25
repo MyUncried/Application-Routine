@@ -1019,11 +1019,15 @@ export function RoutineLevelsSheet({
     commitOpenEdits();
     Keyboard.dismiss();
   };
-  // D-713 : bouton d'unité de la barre pendant la saisie de la répétition (liste « jours | semaines », modèle Distance).
+  // D-713 : bouton d'unité de la barre pendant la saisie de la répétition (liste « jours | semaines »). Recette du 25/12/2026, H
+  // (Hermann : « il faut retirer le cadre englobant et le texte distance, conserver les deux options chacune dans un cadre de même largeur
+  // mais ajustée au minimum, et centrés horizontalement sur l'écran ») : liste sans cadre (`bare`). [Modèle Distance (cadre « Distance »,
+  // libellé, deux unités) — remplacé.]
   const repetitionUnitMenu =
     repetitionEdit === null
       ? null
       : {
+          bare: true,
           label: repetitionEdit.unit === "WEEK" ? tp.unitWeeks : tp.unitDays,
           accessibilityLabel: fillTemplate(tp.unitSpoken, { unit: repetitionEdit.unit === "WEEK" ? tp.unitWeeks : tp.unitDays }),
           choices: (["DAY", "WEEK"] as const).map((unit) => ({
@@ -1428,7 +1432,12 @@ function TrackedParametersPage({
                     <Pressable
                       key={kind}
                       style={[styles.planningParameterRow, index > 0 ? styles.parameterRule : null]}
-                      onPress={() => setPlanning((current) => ({ ...current, [kind]: !current[kind] }))}
+                      // Recette du 25/12/2026, I (Hermann : « sélection du paramètre Répétition : la ligne jour devrait être sélectionnée par
+                      // défaut en même temps ») : cocher Répétition coche aussi Grille des séances (ligne « Jours » du tableau) ; chacune
+                      // reste décochable seule.
+                      onPress={() =>
+                        setPlanning((current) => (kind === "repetition" && !current.repetition ? { ...current, repetition: true, weekdays: true } : { ...current, [kind]: !current[kind] }))
+                      }
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked }}
                       testID={`tracked-planning-${kind}`}

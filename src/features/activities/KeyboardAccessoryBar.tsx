@@ -84,6 +84,8 @@ const DISTANCE_UNIT_IDLE_FILL = "rgba(92, 77, 255, 0.08)";
 const DISTANCE_UNIT_IDLE_BORDER = "rgba(92, 77, 255, 0.35)";
 // Cadre d'unité plus bas qu'un bouton (36 − 2 × 4 = 28 pt) : zone de toucher étendue jusqu'au bord de la barre.
 const DISTANCE_UNIT_HIT_SLOP = { top: 12, bottom: 12, left: 2, right: 2 } as const;
+// Recette du 25/12/2026, H : marge intérieure d'un cadre d'unité de la liste sans cadre (largeur « ajustée au minimum » autour du libellé).
+const BARE_UNIT_PADDING = 14;
 /** PRE-7 B.3 (B9) : nombre d'emplacements de la barre (D-434 : À l'échec, Précédent, Suivant, Fermer). */
 const BAR_SLOT_COUNT = 4;
 /** PRE-7 B.3 (B9) : marge verticale de la barre ; recette du 29/10/2026 : 8, boutons de 36 dans la ligne de 52. */
@@ -336,6 +338,12 @@ export function KeyboardAccessoryBar({
   unitMenu?: {
     /** Liste ouverte d'emblée (ligne sans unité). */
     readonly open?: boolean;
+    /**
+     * Recette du 25/12/2026, H (Hermann, écran Paliers, Répétition : « il faut retirer le cadre englobant et le texte distance, conserver
+     * les deux options chacune dans un cadre de même largeur mais ajustée au minimum, et centrés horizontalement sur l'écran ») : liste
+     * sans cadre « Distance » ni libellé ; chaque unité dans son cadre, tous de la largeur du plus long libellé, centrés. Absent : inchangé.
+     */
+    readonly bare?: boolean;
     readonly label: string;
     readonly accessibilityLabel: string;
     readonly choices: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly enabled: boolean; readonly onPick: () => void }[];
@@ -403,6 +411,9 @@ export function KeyboardAccessoryBar({
   // Recette du 11/12/2026 (autres remarques, b) : liste des unités ouverte par un appui court sur le bouton d'unité.
   const [unitListOpen, setUnitListOpen] = useState(false);
   if (unitListOpen && unitMenu === null) setUnitListOpen(false);
+  // Recette du 25/12/2026, H : largeur naturelle de chaque cadre d'unité de la liste sans cadre (`bare`) ; tous prennent la plus grande.
+  const [bareWidths, setBareWidths] = useState<Readonly<Record<string, number>>>({});
+  const bareWidth = Object.values(bareWidths).reduce((max, width) => Math.max(max, width), 0);
 
   // Barre des tableaux de Formats (`animated`) — Hermann, 04/11/2026 : « Appuyer sur Suivant / Précédent fait apparaître ou
   // disparaître l'unité choisie, active / désactive le bouton Précédent / Suivant. Toutes ces apparitions / disparitions,
@@ -603,8 +614,32 @@ export function KeyboardAccessoryBar({
    */
   const unitList =
     (unitListOpen || unitMenu?.open === true) && unitMenu !== null ? (
-      <Fade style={styles.unitList} testID={tid("keyboard-unit-list")}>
-        {distanceChoices.length > 0 ? (
+      <Fade style={[styles.unitList, unitMenu.bare === true ? styles.unitListBare : null]} testID={tid("keyboard-unit-list")}>
+        {unitMenu.bare === true
+          ? unitMenu.choices.map((choice) => (
+              <Pressable
+                key={choice.key}
+                onPress={pickUnit(choice)}
+                disabled={!choice.enabled}
+                accessibilityRole="button"
+                accessibilityLabel={choice.label}
+                accessibilityState={{ disabled: !choice.enabled, selected: choice.selected }}
+                hitSlop={DISTANCE_UNIT_HIT_SLOP}
+                onLayout={(event) => {
+                  // Largeur naturelle mesurée sans largeur minimale imposée : la plus grande est ensuite donnée à tous les cadres.
+                  const width = Math.ceil(event.nativeEvent.layout.width);
+                  setBareWidths((current) => (current[choice.key] === undefined && width > 0 ? { ...current, [choice.key]: width } : current));
+                }}
+                style={[styles.distanceUnit, styles.bareUnit, bareWidth > 0 ? { width: bareWidth } : null, choice.selected ? styles.distanceUnitSelected : styles.distanceUnitIdle]}
+                testID={tid(`keyboard-unit-choice-${choice.key}`)}
+              >
+                <Text style={[styles.label, choice.selected ? styles.labelSelected : null, choice.enabled ? null : styles.disabled]} numberOfLines={1}>
+                  {choice.label}
+                </Text>
+              </Pressable>
+            ))
+          : null}
+        {unitMenu.bare !== true && distanceChoices.length > 0 ? (
           <View style={styles.distanceCell} testID={tid("keyboard-unit-cell-distance")}>
           <View style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame]} testID={tid("keyboard-unit-distance")}>
             {glass ? <View pointerEvents="none" style={styles.glassRim} /> : null}
@@ -634,7 +669,7 @@ export function KeyboardAccessoryBar({
           </View>
         ) : null}
         {unitMenu.choices
-          .filter((choice) => choice.key === "REPETITIONS" || choice.key === "DURATION")
+          .filter((choice) => unitMenu.bare !== true && (choice.key === "REPETITIONS" || choice.key === "DURATION"))
           .map((choice) => (
             <View key={choice.key} style={styles.unitListCell} testID={tid(`keyboard-unit-cell-${choice.key}`)}>
               {button(choice.label, choice.label, choice.enabled, pickUnit(choice), `keyboard-unit-choice-${choice.key}`, { selected: choice.selected })}
@@ -966,6 +1001,19 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     gap: BAR_SLOT_GAP,
+  },
+  // Recette du 25/12/2026, H : liste sans cadre, cadres d'unité centrés horizontalement (la barre occupe toute la largeur de l'écran).
+  unitListBare: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  // Cadre d'unité de la liste sans cadre : hauteur du cadre d'unité de « Distance » (36 − 2 × 4), largeur ajustée à son libellé.
+  bareUnit: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: "auto",
+    height: BAR_BUTTON_HEIGHT - 2 * DISTANCE_UNIT_MARGIN,
+    paddingHorizontal: BARE_UNIT_PADDING,
   },
   // Figma 14479:25882 : cadre « Distance » de la largeur de deux emplacements et de l'écart entre eux (base = un écart, croissance 2).
   // Emplacement du cadre « Distance » : base d'un écart, deux parts (deux emplacements et leur écart) ; aucun rembourrage.

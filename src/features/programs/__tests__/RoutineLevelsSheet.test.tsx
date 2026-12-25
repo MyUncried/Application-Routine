@@ -879,6 +879,9 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
     expect(screen.getByText("Grille des séances")).toBeTruthy();
     expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(false);
     fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
+    // Recette du 25/12/2026, I : Grille des séances cochée en même temps ; décochée ici pour garder Répétition seule.
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
     fireEvent.press(screen.getByTestId("screen-header-validate"));
     expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
     expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
@@ -889,6 +892,26 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
     });
     expect(saveMatrix.mock.calls[0]![1].planningTracked).toEqual({ repetition: true, weekdays: false });
+  });
+
+  // Recette du 25/12/2026, I (Hermann : « sélection du paramètre Répétition : la ligne jour devrait être sélectionnée par défaut en même temps »).
+  it("Répétition cochée : Grille des séances cochée en même temps — lignes Répétition et Jours ; Répétition décochée : Jours inchangé", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
+    expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
+    expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(false);
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
+    expect(screen.getByTestId("levels-planning-weekdays-label")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    expect(saveMatrix.mock.calls[0]![1].planningTracked).toEqual({ repetition: true, weekdays: true });
   });
 
   it("Jours seuls suivis : ligne Jours sans Répétition ; décochés : valeurs propres des paliers non passés retirées, palier passé inchangé", async () => {

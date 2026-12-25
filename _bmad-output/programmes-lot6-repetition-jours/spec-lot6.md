@@ -126,3 +126,5 @@ plante » ; « Ça plante sans arriver au bout » ; « L'écran se ferme » (vid
 8. Seule la Planification suivie (aucun paramètre d'élément) : enregistrement possible (elle compte comme paramètre suivi pour le
    constat a du 19/12/2026).
 9. Routine sans répétition : Répétition et Grille des séances restent proposées (PROG 14b) ; les lignes suivies affichent « — ».
+
+[Remplacé le 25/12/2026 (recette, H et I) : liste des unités de la Répétition sans cadre « Distance » ni libellé, deux cadres de même largeur centrés ; cocher « Répétition » coche aussi « Grille des séances ». Voir `_bmad-output/recette-2512-paliers/spec-recette-2512-paliers.md`.]
