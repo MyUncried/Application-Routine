@@ -1,7 +1,7 @@
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { router as appRouter, Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, type ReactNode } from "react";
+import { router as appRouter, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { Pressable, Text } from "react-native";
 
 import { EVERY_TIME } from "@/domain/planning/Routine";
@@ -10,6 +10,7 @@ import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
+import { useProgramSummaries } from "@/features/programs/ProgramCatalogue";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -94,10 +95,20 @@ function RootStack() {
 /** Liste des programmes (écran d'origine) : « Créer un programme » ouvre la page des formats, comme le catalogue. */
 function ProgramList() {
   const router = useRouter();
+  // Liste relue au retour au premier plan, comme le catalogue (`CatalogueScreen`).
+  const { summaries, reload } = useProgramSummaries(programs);
+  useFocusEffect(useCallback(() => reload(), [reload]));
   return (
-    <Pressable onPress={() => router.push("/program-new")} testID="list-create">
-      <Text>Programmes</Text>
-    </Pressable>
+    <>
+      <Pressable onPress={() => router.push("/program-new")} testID="list-create">
+        <Text>Programmes</Text>
+      </Pressable>
+      {(summaries ?? []).map((summary) => (
+        <Text key={summary.program.id} testID={`list-program-${summary.program.id}`}>
+          {summary.program.name}
+        </Text>
+      ))}
+    </>
   );
 }
 
@@ -210,6 +221,22 @@ describe("recette du 20/12/2026 — création de programme abandonnée", () => {
     expect(screen.queryByTestId("program-floating-create")).toBeNull();
     expect(screen.queryByTestId("program-attach")).toBeNull();
     expect(screen.queryByTestId("program-plan")).toBeNull();
+  });
+
+  // Recette du 25/12/2026 (Hermann : « Création d'un programme de type cycle, création d'une routine, annulation de la création du programme
+  // avec la croix : […] le programme apparaît dans la liste des programmes actifs ; sortir et revenir de l'écran […] fait disparaître le
+  // programme »).
+  it("croix après une routine planifiée : la liste des programmes, relue à son retour, ne montre pas le programme abandonné", async () => {
+    const router = renderApp();
+    await flush();
+    await openNewProgram("Abandonné");
+    await planFromProgram();
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    await flush();
+    await flush();
+    expect(router.getPathname()).toBe("/");
+    expect(await programs.listSummaries()).toEqual([]);
+    expect(screen.queryByText("Abandonné")).toBeNull();
   });
 
   it("croix de la carte de création (avant validation) : retour à la page des formats, inchangé", async () => {

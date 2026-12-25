@@ -449,6 +449,8 @@ export function useProgramSummaries(service: ProgramService | null): {
   useEffect(() => () => {
     request.current += 1;
   }, []);
+  // Recette du 25/12/2026 : relue après l'annulation, par la croix, d'un programme créé (`ProgramService.onProgramsChanged`).
+  useEffect(() => (service === null ? undefined : service.onProgramsChanged(reload)), [service, reload]);
   return { summaries, failed, reload };
 }
 
