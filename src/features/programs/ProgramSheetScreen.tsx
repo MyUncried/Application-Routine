@@ -16,9 +16,9 @@ import {
   type Program,
   type ProgramDraft,
 } from "@/domain/programs/Program";
-import { programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
+import { cycleAttachedRoutine, programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
 import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalChoices, removePhase, resizePhase, terminatePhase, type FixedEndOption, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
-import { addCycle, cycleRemovalChoices, insertCycle, isCycleSetting, removeCycle } from "@/domain/programs/deloadCycles";
+import { addCycle, cycleRemovalChoices, insertCycle, isCycleSetting, isLoadPhase, removeCycle } from "@/domain/programs/deloadCycles";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -285,6 +285,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const routineSnapshotRef = useRef<readonly Routine[] | null>(null);
   const [routinesChanged, setRoutinesChanged] = useState(false);
   const routinesChangedRef = useRef<readonly Routine[]>([]);
+  // Recette du 25/12/2026 (M, Hermann : « Oui, la croix d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du
+  // programme ») : routine rattachée dans la modale — prise au rattachement (routine et paliers) ; modifiée depuis (planification,
+  // paliers), « Enregistrer » actif, la croix demande confirmation et la rétablit ; la coche garde les modifications.
+  const attachSnapshotsRef = useRef<Map<string, { readonly routine: Routine; levels: RoutineLevelsSnapshot | null }>>(new Map());
+  const attachChangedRef = useRef<{ readonly routines: readonly Routine[]; readonly levels: readonly RoutineLevelsSnapshot[] }>({ routines: [], levels: [] });
+  const [attachChanged, setAttachChanged] = useState({ routines: false, levels: false });
   const programsRef = useRef(programs);
   useEffect(() => {
     programsRef.current = programs;
@@ -296,13 +302,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       const service = programsRef.current;
       const levels = service.routineLevels;
       const restoreLevels = levelsChangedRef.current && snapshot !== null && levels !== null ? () => levels.restore(snapshot) : null;
-      const routinesToRestore = routinesChangedRef.current;
+      const routinesToRestore = [...routinesChangedRef.current, ...attachChangedRef.current.routines];
+      const attachLevelsToRestore = levels === null ? [] : attachChangedRef.current.levels;
       const routinesToDelete = [...createdRoutinesRef.current];
       const programToDelete = createdProgramRef.current;
       // Recette du 23/12/2026 (« database is locked ») : les trois annulations s'enchaînent, chacune après la fin de la précédente
       // — lancées ensemble, leurs transactions exclusives se chevauchaient.
       void (async () => {
         if (restoreLevels !== null) await restoreLevels().catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
+        for (const taken of attachLevelsToRestore)
+          await levels?.restore(taken).catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
         if (routinesToRestore.length > 0)
           await service.restoreRoutines(routinesToRestore).catch((error: unknown) => console.error("Les routines n'ont pas pu être rétablies.", error));
         if (routinesToDelete.length === 0 && programToDelete === null) return;
@@ -643,7 +652,27 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   useEffect(() => {
     attachingRef.current = attaching;
   }, [attaching]);
+  const checkAttachSnapshots = useCallback(async () => {
+    const entries = [...attachSnapshotsRef.current.values()];
+    if (entries.length === 0) return;
+    const current = new Map((await programs.routinesByIds(entries.map((entry) => entry.routine.id))).map((routine) => [routine.id, routine]));
+    const routines = entries.filter((entry) => {
+      const now = current.get(entry.routine.id);
+      return now !== undefined && routineKey(now) !== routineKey(entry.routine);
+    });
+    const levels: RoutineLevelsSnapshot[] = [];
+    const service = programs.routineLevels;
+    for (const entry of entries) {
+      const taken = entry.levels;
+      if (service === null || taken === null) continue;
+      const now = await service.snapshot(taken.routineIds);
+      if (now !== null && JSON.stringify(now.tables) !== JSON.stringify(taken.tables)) levels.push(taken);
+    }
+    attachChangedRef.current = { routines: routines.map((entry) => entry.routine), levels };
+    setAttachChanged({ routines: routines.length > 0, levels: levels.length > 0 });
+  }, [programs]);
   const refreshAttaching = useCallback(() => {
+    checkAttachSnapshots().catch(() => undefined);
     const requested = new Set(attachingRef.current.map((item) => item.routine.id));
     if (requested.size === 0) return;
     programs.routinesByIds([...requested]).then(
@@ -659,7 +688,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       },
       () => undefined,
     );
-  }, [programs]);
+  }, [programs, checkAttachSnapshots]);
   // Instantanés des routines et de leurs paliers, pris une fois au chargement du programme (Hermann, 18/12/2026).
   useEffect(() => {
     if (storedId === null || routineSnapshotRef.current !== null) return;
@@ -770,9 +799,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // Recette du 20/12/2026 : phases du brouillon (déposées pendant le rendu), pas seulement celles enregistrées.
     const draftVersions = programDraftStructure(storedId)?.versions ?? null;
     // Routine rattachée dans la modale : lue telle qu'elle sera, dans ce programme (enregistré) ; sinon, telle qu'enregistrée.
+    // Recette du 25/12/2026 (M) : en cycles, étendue à tout le programme (`cycleAttachedRoutine`, comme la frise).
+    const structure = programDraftStructure(storedId);
     const draftOf = (id: string): Routine | null => {
       const routine = attaching.find((item) => item.routine.id === id)?.routine;
-      return routine === undefined ? null : storedId === null ? routine : { ...routine, programId: storedId };
+      if (routine === undefined) return null;
+      if (storedId === null) return routine;
+      const attached = { ...routine, programId: storedId };
+      return structure !== null && isCycleSetting({ phases: structure.phases })
+        ? cycleAttachedRoutine(attached, structure.phases.find(isLoadPhase)?.id ?? null, structure.calendar, programs.today())
+        : attached;
     };
     Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions, draftOf(id)).then((starts) => [id, starts ?? []] as const))).then(
       (entries) => {
@@ -831,6 +867,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     plannedHere ||
     levelsChanged ||
     routinesChanged ||
+    attachChanged.routines ||
+    attachChanged.levels ||
     !sameDraft(draft, draftFromProgram(stored)) ||
     (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
   // Recette du 18/12/2026, constat c : deux phases d'un même programme ne portent pas le même nom (sans tenir compte des majuscules ni des
@@ -1000,10 +1038,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * pouvoir la modifier de là aussi : […] appuyer sur la ligne de la routine doit l'ouvrir en modification, en modale ») : même
    * feuille de planification que le Journal (`/planning`, `routineId`). La modification est enregistrée par la planification
    * elle-même, comme depuis le Journal : la croix de la modale du programme ne l'annule pas (seules les routines planifiées
-   * depuis la modale sont supprimées, p4-croix).
+   * depuis la modale sont supprimées, p4-croix). [Croix sans effet sur la modification — remplacé le 18/12/2026 (routines du
+   * programme) et le 25/12/2026 (routines rattachées dans la modale) : la croix annule tout ce qui a été fait depuis l'ouverture.]
    */
   const edit = (routineId: string) => {
     setRevealed(null);
+    // Recette du 25/12/2026 (M, Hermann : « Oui, la croix d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du
+    // programme ») : une routine rattachée dans la modale s'ouvre déjà rattachée à ce programme (ligne « Paliers » comprise), telle
+    // qu'elle sera ; ses modifications suivent l'annulation du programme (instantané pris au rattachement). Nouveau programme : d'abord
+    // enregistré, comme pour « + Planifier » (supprimé par la croix).
+    const pending = attaching.find((item) => item.routine.id === routineId)?.routine;
+    if (pending !== undefined) {
+      withStoredProgram((program) => {
+        primeRoutineOpening({ routine: attachedShown(pending, program.id), program, startedOn: startedOn.get(routineId) ?? null });
+        router.push({ pathname: "/planning", params: { routineId } });
+      });
+      return;
+    }
     // Correction acceptée le 17/12/2026 (diagnostic du 17/12, échéances « Début de Course » / « Fin de Course ») : une routine dont
     // les échéances sont recalculées dans le brouillon s'ouvre telle qu'elle sera (dates affichées), plus avec ses dates enregistrées.
     const shown = previewedIds.has(routineId) ? listed.find((routine) => routine.id === routineId) : undefined;
@@ -1026,6 +1077,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         setDetaching((current) => new Set([...current].filter((id) => !ids.has(id))));
         // Une routine retirée puis rattachée de nouveau redevient une routine enregistrée du programme.
         setAttaching((current) => [...current, ...added.filter((item) => !routines.some((routine) => routine.id === item.routine.id))]);
+        for (const item of added) {
+          if (routines.some((routine) => routine.id === item.routine.id) || attachSnapshotsRef.current.has(item.routine.id)) continue;
+          const entry: { readonly routine: Routine; levels: RoutineLevelsSnapshot | null } = { routine: item.routine, levels: null };
+          attachSnapshotsRef.current.set(item.routine.id, entry);
+          programs.routineLevels?.snapshot([item.routine.id]).then(
+            (taken) => {
+              entry.levels = taken;
+            },
+            () => undefined,
+          );
+        }
       },
     });
     router.push("/program-attach");
@@ -1056,6 +1118,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         createdRoutinesRef.current.delete(routine.id);
         if (routineSnapshotRef.current !== null) routineSnapshotRef.current = routineSnapshotRef.current.filter((item) => item.id !== routine.id);
         setAttaching((current) => current.filter((item) => item.routine.id !== routine.id));
+        attachSnapshotsRef.current.delete(routine.id);
         setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
         setSelectedRoutineId((current) => (current === routine.id ? null : current));
         loadRoutines();
@@ -1093,6 +1156,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const startedOn = firstRealizedDates((planData?.executions ?? []).map((execution) => ({ ...execution, routineId: execution.link?.routineId ?? null })));
   const withMilestones = (routine: Routine) =>
     milestoneCalendar === null ? routine : resolveRoutineMilestones(routine, milestoneCalendar, programs.today(), { startedOn: startedOn.get(routine.id) ?? null });
+  // Recette du 25/12/2026 (M, Hermann : « Oui il faut l'étendre, il n'y a pas d'exception ») : routine rattachée dans la modale, telle
+  // qu'elle sera dans ce programme — en cycles (D-711), étendue à tout le programme (`cycleAttachedRoutine`, écrit à la coche).
+  const firstLoadId = draftSetting.phases.find(isLoadPhase)?.id ?? null;
+  const attachedShown = (routine: Routine, programId: string): Routine => {
+    const attached = { ...routine, programId };
+    return !isCycleSetting(draftSetting) || milestoneCalendar === null
+      ? attached
+      : cycleAttachedRoutine(attached, firstLoadId, milestoneCalendar, programs.today(), startedOn.get(routine.id) ?? null);
+  };
   // Recette du 15/12/2026, point 101 : la planification ouverte depuis cette modale voit la structure du brouillon (nouvelle phase,
   // début déplacé), pas seulement celle qui est enregistrée.
   const sharedStructure =
@@ -1111,7 +1183,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         if (shown.startDate !== routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(routine.repetition)) previewedIds.add(routine.id);
         return shown;
       }),
-    ...attaching.map((item) => item.routine),
+    ...attaching.map((item) => {
+      const shown = { ...attachedShown(item.routine, storedId ?? DRAFT_PROGRAM_ID), programId: item.routine.programId ?? null };
+      if (shown.startDate !== item.routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(item.routine.repetition)) previewedIds.add(item.routine.id);
+      return shown;
+    }),
   ];
 
   // D-551 : activer sans accord ouvre la feuille de consentement ; Autoriser enregistre l'accord et active l'interrupteur ;
@@ -2124,11 +2200,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       <NativeSheetTop
         title={title}
         onClose={() => {
-          if (!levelsChanged && !routinesChanged) {
+          if (!levelsChanged && !routinesChanged && !attachChanged.routines && !attachChanged.levels) {
             leave();
             return;
           }
-          Alert.alert(t.discardTitle, routinesChanged ? t.discardRoutinesMessage : t.discardMessage, [
+          Alert.alert(t.discardTitle, routinesChanged || attachChanged.routines ? t.discardRoutinesMessage : t.discardMessage, [
             { text: t.discardKeep, style: "cancel" },
             { text: t.discardConfirm, style: "destructive", onPress: leave },
           ]);
@@ -3018,6 +3094,8 @@ const tph = strings.programs.phases;
 const tpl = strings.programs.plan;
 const EMPTY_PROJECTIONS: ReadonlyMap<string, SessionCatalogueProjection> = new Map();
 const EMPTY_SNAPSHOTS: PlanData["snapshots"] = new Map();
+/** Programme pas encore enregistré : identité provisoire pour lire une routine rattachée « dans le programme » (jamais écrite). */
+const DRAFT_PROGRAM_ID = "draft-program";
 
 type PlanData = {
   readonly occurrences: readonly Occurrence[];

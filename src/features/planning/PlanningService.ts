@@ -1,4 +1,4 @@
-import { resolveRoutineMilestones, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
+import { cycleAttachedRoutine, resolveRoutineMilestones, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import {
   addDays,
   endDateForCount,
@@ -738,6 +738,15 @@ export class PlanningService {
     if (stored === null) return;
     const [next] = await this.followedRoutines([stored], before, after, calendar);
     if (next === undefined || next === stored) return;
+    await this.deps.repository.save({ ...next, updatedAt: this.deps.now().toISOString() });
+  }
+
+  /** Recette du 25/12/2026 (M) : routine rattachée à un programme en cycles, étendue à tout le programme (`cycleAttachedRoutine`). */
+  async extendToCycleProgram(routineId: string, firstLoadPhaseId: string | null, calendar: MilestoneCalendar): Promise<void> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return;
+    const next = cycleAttachedRoutine(stored, firstLoadPhaseId, calendar, formatLocalDate(this.deps.now()), await this.firstRealizedDate(routineId));
+    if (next === stored) return;
     await this.deps.repository.save({ ...next, updatedAt: this.deps.now().toISOString() });
   }
 
