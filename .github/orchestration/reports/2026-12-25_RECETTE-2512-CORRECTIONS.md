@@ -1,0 +1,49 @@
+# 2026-12-25 — RECETTE-2512-CORRECTIONS
+
+## Mission
+Corriger les écarts KO du cahier « Recette Programmes » et les « Autres remarques » (A à N) saisis par Hermann le 25/12/2026. e1 et e2 exclus (« à traiter lorsque ce sera demandé explicitement »).
+
+## Départ
+Intégration `integration/fortime-programmes-20261211` @ f9c192368. Cinq branches créées depuis cette base, une par lot, travaillées en parallèle par des sous-agents, fusionnées une à une dans l'intégration (fetch + pull --ff-only avant chaque fusion).
+
+## PRESERVE / CHANGE / FORBIDDEN
+- PRESERVE : tout comportement non cité par Hermann ; composants partagés (changements par option désactivée par défaut) ; Historique et Plan pour d714 ; menu d'appui long « Terminer la phase » (F) ; libellés « en pause » non cités (G).
+- CHANGE : points A–N (hors e1/e2), lignes KO d711-ajout-cycle-v2, d714-expire, cycles-repos-perso-v2.
+- FORBIDDEN : merge vers main, rebase/reset/force-push, Metro 8081, données de l'iPhone.
+
+## Lots, constats et corrections
+| Lot | Branche @ commit | Fusion | Points |
+|---|---|---|---|
+| Expiration | fix/recette-2512-expiration @ aff4758b4 | d7fa7cbcf | d714-expire : les 3 cartes grises étaient des traces « Supprimée » (D-568) gardées sans limite par l'Agenda ; elles n'y restent plus que le jour même (rétablissables). Classe A (D-714). |
+| Date / sélection | fix/recette-2512-date-selection @ 11063656e | d360d9d35 | d : option `fixedBottom` de PlanningPopover, bas fixe pendant le thème. e : zone figée remontée sous le fondu de la ContextBand, fond opaque. Classe B (doc programme, ch. 13 CE-UI-04). |
+| Catalogue programmes | fix/recette-2512-catalogue-programmes @ 6a326769f | 3c2593af8 | a : onglet et vue découplés, carrousel aussi pour Terminés. b : vue par défaut par onglet (carrousel / liste), choix conservé par onglet pendant l'écran. c : ordre fixe Carrousel puis Liste. Classe B (ch. 07, ch. 13 CE-PROG-01 ; DSF D-721 préparé en patch, non appliqué). |
+| Cycles / phases | fix/recette-2512-cycles-phases @ 1abfc0484 | 9e3b5a80d | F : marque `terminated`, carte « Phase terminée manuellement » grisée. G : « Aucune séance » (menu + synthèse de la planification). N : « Ajouter un cycle avant/après » en cycles. J : phases enregistrées dès le « + » (cause plausible, non démontrée sur appareil). B pour F/G/N, A pour J ; registre préparé en patch, non appliqué. |
+| Paliers | fix/recette-2512-paliers @ 3c7d6900d | 3aaa62727 | H : `unitMenu.bare` (sans cadre ni « Distance », cadres égaux centrés). I : Répétition coche Jours. d711-ajout-cycle-v2 : synthèse des paliers lue sur le brouillon. M : frise avec les paliers d'une routine rattachée non enregistrée (partiel). L : réserve clavier seulement au premier plan, pas de défilement si tout tient. K : non reproduit. cycles-repos-perso-v2 : « Autre » en jours seulement. B pour H/I/L/repos, A pour d711/M ; registre préparé en patch, non appliqué. |
+
+## Hypothèses non démontrées
+- J : cause démontrée en test, attribution à l'iPhone plausible ; vidéo non lue (trop lourde pour l'outil).
+- L : cause probable (réserve clavier sous une feuille) ; K supposé de même cause.
+
+## Non corrigé / questions ouvertes
+- M : la routine ouverte avant enregistrement n'a pas de ligne Paliers (D-633) ; questions : doit-elle s'ouvrir déjà rattachée ? routine plus courte en cycles (D-711 « hors de ce format ») ?
+- G : « en pause » restant dans la carte de routine et le rappel de l'écran Paliers.
+- F : menu d'appui long inchangé.
+- d714 : séances identiques dans des routines différentes ; traces supprimées passées visibles seulement dans le Plan.
+- A : carrousel des terminés non dessiné dans Figma.
+- Registre ch. 07 (D-633, D-703, D-711, D-713, D-721) : corrections préparées en patch sous `_bmad-output/`, à appliquer sur `docs/programmes-paliers-reconciliation-20261210`.
+
+## Tests
+- Chaque lot : tsc 0, eslint propre, jest ciblé vert (détails dans les messages de commit).
+- Intégration @ 3aaa62727 : `npx tsc --noEmit -p .` 0 erreur ; `npx jest src/features/programs src/domain/programs src/features/planning src/features/activities src/features/sessions/__tests__/CatalogueScreen.test.tsx --maxWorkers=2` : 179 suites, 2177 réussis, 1 échec `ExecutionParametersSheet.test.tsx` › PRE4-3.8/AC7, qui échoue aussi sur la base f9c192368 (antérieur, hors périmètre).
+
+## À vérifier sur iPhone
+Toutes les corrections ; en priorité J, K, L (non reproduits sur appareil), le bas fixe de la modale (d), l'interstice (e), le centrage des unités (H).
+
+## Cahier
+« Recette Programmes » version 1798206620-5dcc : versions d714-expire-v2, d711-ajout-cycle-v3, cycles-repos-perso-v3 ; section « Corrections de la recette du 25/12 », lignes 716 à 722 (A, B, F, J, I, M, K). Points de présentation (C, D, E, G, H, L, N) sans ligne.
+
+## Fichiers modifiés
+Voir les cinq branches ci-dessus ; ce rapport.
+
+## Commit final / état Git
+Voir la fin de la conversation (commit de ce rapport sur feat/catalogue-seances-pastilles-format-20261224).
