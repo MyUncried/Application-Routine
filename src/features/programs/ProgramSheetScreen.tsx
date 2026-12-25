@@ -1566,6 +1566,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // [Entrée non proposée (blocage provisoire, À CLARIFIER) — remplacé.]
     else if (endsProgram(id))
       options.push({ key: "terminate-program", label: tph.terminateProgram, destructive: false, run: askEndProgram });
+    // Recette du 25/12/2026, point F (Hermann : « Oui, si la phase est déjà terminée. ») : même option grisée et inactive que la carte.
+    else if (item.time === "CURRENT" && stored !== null && terminatedManually(id))
+      options.push({ key: "terminated", label: tph.terminatedManually, destructive: false, disabled: true, run: () => undefined });
     else if (item.time === "CURRENT" && stored !== null && terminates(id)) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
     return options;
   };

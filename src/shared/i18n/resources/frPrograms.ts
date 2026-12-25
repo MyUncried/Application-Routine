@@ -466,7 +466,9 @@ export const programs = {
       separator: " · ",
       // D-711 (20/12/2026) : « la synthèse mentionne « semaines allégées : séries −50 % » ou « en pause pendant les phases Allégée » ».
       deloadSeries: "semaines allégées : séries −{n} %",
-      deloadPause: "en pause pendant les phases Allégée",
+      // Recette du 25/12/2026, point G (Hermann : « remplacer Pause par Aucune séance » ; « Oui tous les deux pour être cohérent. »).
+      // [« en pause pendant les phases Allégée » — remplacé.]
+      deloadPause: "aucune séance pendant les phases Allégée",
       // D-711 (PROG 18c) : badge de la semaine allégée sur la frise.
       deloadBadge: "−{n} %",
     },
@@ -800,7 +802,8 @@ export const programs = {
     legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
     // D-711 (20/12/2026) : rappel gris sous le tableau, programme en cycles.
     deloadSeries: "Semaines allégées : séries −{n} % du palier en cours.",
-    deloadPause: "Semaines allégées : en pause.",
+    // Recette du 25/12/2026, point G (Hermann : « Oui tous les deux pour être cohérent. »). [« Semaines allégées : en pause. » — remplacé.]
+    deloadPause: "Semaines allégées : aucune séance.",
     activeMark: " *",
     addLevel: "+ Ajouter un palier",
     /** D-705, Par phase : ajout grisé faute de phase. */
