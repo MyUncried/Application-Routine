@@ -2566,7 +2566,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
 
   // Recette du 25/12/2026, point F (Hermann : « quand on sélectionne la phase, l'option terminer la phase existe toujours alors qu'on a
   // déjà appuyé sur Terminer la phase. Il faut que l'option soit « Phase terminée manuellement », grisée et inactive »).
-  it("phase déjà terminée : « Phase terminée manuellement », grisée et inactive ; une phase qui finit d'elle-même garde « Terminer la phase »", async () => {
+  it("phase déjà terminée : « Phase terminée manuellement », grisée et inactive (carte et appui long) ; une phase qui finit d'elle-même garde « Terminer la phase »", async () => {
     const program = await programWithPhases({}, [
       { id: "ph-a", periods: 4, name: "Mobilité" },
       { id: "ph-b", periods: 4, name: "Force" },
@@ -2589,6 +2589,12 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const calls = alertSpy.mock.calls.length;
     fireEvent.press(row);
     expect(alertSpy.mock.calls.length).toBe(calls);
+    // Réponse de Hermann du 25/12/2026 (« Oui, si la phase est déjà terminée. ») : même option, grisée et inactive, dans l'appui long.
+    expect(screen.queryAllByTestId("program-phase-ph-a-menu-terminate")).toHaveLength(0);
+    const item = screen.getAllByTestId("program-phase-ph-a-menu-terminated")[0]!;
+    expect(item.props.label).toBe("Phase terminée manuellement");
+    expect(item.props.onPress).toBeUndefined();
+    expect(JSON.stringify(item.props.modifiers)).toContain("disabled");
   });
 
   // Recette du 25/12/2026, point N (Hermann : « programme en cycle, appui long sur une phase pour ajouter un cycle : remplacer « une

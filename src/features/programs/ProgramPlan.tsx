@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button as SwiftUIButton, ContextMenu, Host, RNHostView, Section } from "@expo/ui/swift-ui";
-import { contentShape, shapes } from "@expo/ui/swift-ui/modifiers";
+import { contentShape, disabled as swiftUIDisabled, shapes } from "@expo/ui/swift-ui/modifiers";
 import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -485,7 +485,14 @@ export type DayStripPhases = {
 };
 
 /** D-703 : option du menu contextuel d'une phase. */
-export type PhaseMenuOption = { readonly key: string; readonly label: string; readonly destructive: boolean; readonly run: () => void };
+export type PhaseMenuOption = {
+  readonly key: string;
+  readonly label: string;
+  readonly destructive: boolean;
+  readonly run: () => void;
+  /** Recette du 25/12/2026, point F : option grisée et inactive (« Phase terminée manuellement »). */
+  readonly disabled?: boolean;
+};
 
 /**
  * D-703, repères de début et de fin (Hermann, 15/12/2026 : « la première barre verticale devrait avoir un symbole pour indiquer le
@@ -869,7 +876,8 @@ function DayPhaseFrames({
                         key={option.key}
                         label={option.label}
                         role={option.destructive ? "destructive" : "default"}
-                        onPress={option.run}
+                        modifiers={option.disabled === true ? [swiftUIDisabled(true)] : []}
+                        onPress={option.disabled === true ? undefined : option.run}
                         testID={`program-phase-${item.id}-menu-${option.key}`}
                       />
                     ))}
@@ -951,12 +959,18 @@ function DayPhaseAdd({
 function openFallbackMenu(title: string, options: readonly PhaseMenuOption[]) {
   if (Platform.OS === "ios") {
     ActionSheetIOS.showActionSheetWithOptions(
-      { title, options: [...options.map((option) => option.label), strings.programs.phases.cancel], cancelButtonIndex: options.length, destructiveButtonIndex: options.findIndex((option) => option.destructive) },
-      (index) => options[index]?.run(),
+      {
+        title,
+        options: [...options.map((option) => option.label), strings.programs.phases.cancel],
+        cancelButtonIndex: options.length,
+        destructiveButtonIndex: options.findIndex((option) => option.destructive),
+        disabledButtonIndices: options.flatMap((option, index) => (option.disabled === true ? [index] : [])),
+      },
+      (index) => (options[index]?.disabled === true ? undefined : options[index]?.run()),
     );
     return;
   }
-  Alert.alert(title, undefined, [...options.map((option) => ({ text: option.label, style: option.destructive ? ("destructive" as const) : ("default" as const), onPress: option.run })), { text: strings.programs.phases.cancel, style: "cancel" as const }]);
+  Alert.alert(title, undefined, [...options.filter((option) => option.disabled !== true).map((option) => ({ text: option.label, style: option.destructive ? ("destructive" as const) : ("default" as const), onPress: option.run })), { text: strings.programs.phases.cancel, style: "cancel" as const }]);
 }
 
 /** Contenu de la frise au jour (tout le programme) ; mémorisé pour que le défilement ne le recalcule pas. */
