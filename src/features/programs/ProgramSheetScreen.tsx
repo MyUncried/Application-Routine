@@ -817,6 +817,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 
   /** Enregistre les champs du programme ; rend le programme enregistré, ou `null` en cas d'échec. */
   const persist = async (): Promise<Program | null> => {
+    // Recette du 25/12/2026, point J (Hermann : « Programme cycle, semaine allégée en Pause : des séances restent planifiées sur les
+    // semaines allégées ») : un programme en cycles créé par « + » est enregistré avec ses phases (charges et allégées). Enregistré sans
+    // elles, ses créneaux étaient générés sans les semaines allégées jusqu'à la coche (D-711, « Pause : aucun créneau »).
+    if (stored === null && setting !== null && isCycleSetting(setting)) {
+      const created = await programs.commitEdit({ programId: null, draft, detach: [], attach: [], adjust: false, fingerprint: null, setting });
+      if (created.status === "SAVED") {
+        setStored(created.program);
+        return created.program;
+      }
+    }
     const result = stored === null ? await programs.createProgram(draft) : await programs.updateProgram(stored.id, draft);
     if (result.status !== "SAVED") return null;
     setStored(result.program);
@@ -1505,6 +1515,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const result = terminatePhase(current, id, context);
     return result.status !== "REFUSED" && result.setting === current;
   };
+  // Recette du 25/12/2026, point F (Hermann : « l'option terminer la phase existe toujours alors qu'on a déjà appuyé sur Terminer la
+  // phase. Il faut que l'option soit « Phase terminée manuellement », grisée et inactive ») : phase terminée par l'utilisateur et que
+  // « Terminer la phase » ne changerait plus. Une phase qui finit d'elle-même cette semaine garde l'arbitrage du point 105.
+  const terminatedManually = (id: string) => current.phases.some((phase) => phase.id === id && phase.terminated === true) && terminatesNothing(id);
   const endsProgram = (id: string) =>
     stored !== null && draft.endFixed === true && phaseItems[phaseItems.length - 1]?.id === id && phaseItems.find((phase) => phase.id === id)?.time === "CURRENT";
   const phaseMenu = (id: string): readonly PhaseMenuOption[] => {
@@ -1512,8 +1526,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const item = phaseItems.find((phase) => phase.id === id);
     if (item === undefined) return [];
     const options: PhaseMenuOption[] = [];
-    if (offered(insertion("menu", id, "BEFORE", context))) options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
-    if (offered(insertion("menu", id, "AFTER", context))) options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
+    // Recette du 25/12/2026, point N : en cycles, « un cycle » à la place de « une phase » dans ce menu.
+    if (offered(insertion("menu", id, "BEFORE", context)))
+      options.push({ key: "before", label: cyclic ? tph.addCycleBefore : tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
+    if (offered(insertion("menu", id, "AFTER", context)))
+      options.push({ key: "after", label: cyclic ? tph.addCycleAfter : tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
     // D-711 : en cycles, la suppression retire le cycle entier ; proposée seulement si le cycle peut l'être (aucune de ses phases commencée).
     const deletable = cyclic ? item.time === "FUTURE" && removeCycle(current, id, deloadNames, context, "END").status !== "REFUSED" : item.time === "FUTURE" && current.phases.length > 1;
     if (deletable) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
@@ -2240,6 +2257,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onTerminate={() => (endsProgram(selectedPhase.id) ? askEndProgram() : terminate(selectedPhase.id))}
               terminable={endsProgram(selectedPhase.id) || terminates(selectedPhase.id)}
               terminateLabel={endsProgram(selectedPhase.id) ? tph.terminateProgram : undefined}
+              terminatedManually={!endsProgram(selectedPhase.id) && terminatedManually(selectedPhase.id)}
               onNamePressIn={() => {
                 phaseNameTouchedAt.current = effectiveWindow?.view === "DAY" ? Date.now() : 0;
               }}

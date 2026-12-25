@@ -57,7 +57,9 @@ export const planning = {
     daysPerWeek: "{count} jours par semaine",
     // D-711 (Figma « P-Planifier une séance — Format en lignes, Semaines allégées ») : « ; semaines allégées : séries −50 % ».
     deloadSeries: " ; semaines allégées : séries −{n} %",
-    deloadPause: " ; semaines allégées : en pause",
+    // Recette du 25/12/2026, point G (Hermann : « popover semaine allégée : remplacer Pause par Aucune séance, même chose pour le texte
+    // de synthèse. »). [« ; semaines allégées : en pause » — remplacé.]
+    deloadPause: " ; semaines allégées : aucune séance",
   },
   summary: {
     single: "Planifiée le {date} à {time}, sans répétition.",
@@ -296,7 +298,8 @@ export const planning = {
     startedOn: "La routine a commencé le {date}.",
     // D-711 (20/12/2026) : routine d'un programme « Cycles avec allègement ».
     deloadRow: "Semaines allégées",
-    deloadChoices: { 30: "Séries −30 %", 40: "Séries −40 %", 50: "Séries −50 %", 60: "Séries −60 %", PAUSE: "Pause" },
+    // Recette du 25/12/2026, point G (Hermann) : « remplacer Pause par Aucune séance ». [« Pause » — remplacé.]
+    deloadChoices: { 30: "Séries −30 %", 40: "Séries −40 %", 50: "Séries −50 %", 60: "Séries −60 %", PAUSE: "Aucune séance" },
     cycleNotice: "Dans un programme en cycles, la routine suit tous les cycles.",
     milestoneProgramEnd: "Fin du programme",
     // Recette du 15/12/2026 (Hermann) : fin à une échéance devenue incompatible avec le début.

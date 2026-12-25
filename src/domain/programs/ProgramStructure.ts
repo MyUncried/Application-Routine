@@ -102,6 +102,12 @@ export type PhaseSetting = {
    * réglage, aucune colonne.]
    */
   readonly cycle?: PhaseCycleRole;
+  /**
+   * Recette du 25/12/2026, point F (Hermann : « quand on sélectionne la phase, l'option terminer la phase existe toujours alors qu'on a
+   * déjà appuyé sur Terminer la phase. Il faut que l'option soit « Phase terminée manuellement », grisée et inactive ») : posé par
+   * `terminatePhase`. [Choix technique : marque dans le réglage, aucune colonne.]
+   */
+  readonly terminated?: true;
 };
 
 /** D-711 : phase de charge ou phase allégée d'un programme en cycles. */
@@ -315,6 +321,7 @@ export function parseCalendarSetting(value: string): CalendarSetting {
         adjustDays: Number(phase.adjustDays ?? 0),
         ...(typeof phase.name === "string" ? { name: phase.name } : {}),
         ...(phase.cycle === "LOAD" || phase.cycle === "DELOAD" ? { cycle: phase.cycle } : {}),
+        ...(phase.terminated === true ? { terminated: true as const } : {}),
       };
     }),
     ...(raw.phasesHidden === true ? { phasesHidden: true as const } : {}),

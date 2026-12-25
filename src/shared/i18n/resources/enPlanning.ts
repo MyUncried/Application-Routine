@@ -45,7 +45,7 @@ export const planning: Widen<typeof frPlanning> = {
     daysPerWeekOne: "{count} day a week",
     daysPerWeek: "{count} days a week",
     deloadSeries: "; lighter weeks: sets −{n}%",
-    deloadPause: "; lighter weeks: paused",
+    deloadPause: "; lighter weeks: no sessions",
   },
   summary: {
     single: "Scheduled on {date} at {time}, no repeat.",
@@ -216,7 +216,7 @@ export const planning: Widen<typeof frPlanning> = {
     milestoneProgramStart: "Program start",
     startedOn: "The routine started on {date}.",
     deloadRow: "Lighter weeks",
-    deloadChoices: { 30: "Sets −30%", 40: "Sets −40%", 50: "Sets −50%", 60: "Sets −60%", PAUSE: "Pause" },
+    deloadChoices: { 30: "Sets −30%", 40: "Sets −40%", 50: "Sets −50%", 60: "Sets −60%", PAUSE: "No sessions" },
     cycleNotice: "In a cycle program, the routine follows every cycle.",
     milestoneProgramEnd: "Program end",
     toRedefine: "To be redefined",
