@@ -1621,6 +1621,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Recette du 25/12/2026, point F (Hermann : « l'option terminer la phase existe toujours alors qu'on a déjà appuyé sur Terminer la
   // phase. Il faut que l'option soit « Phase terminée manuellement », grisée et inactive ») : phase terminée par l'utilisateur et que
   // « Terminer la phase » ne changerait plus. Une phase qui finit d'elle-même cette semaine garde l'arbitrage du point 105.
+  const markTerminated = (setting: CalendarSetting, id: string): CalendarSetting | null =>
+    setting.phases.some((phase) => phase.id === id && phase.terminated !== true)
+      ? { ...setting, phases: setting.phases.map((phase) => (phase.id === id ? { ...phase, terminated: true as const } : phase)) }
+      : null;
   const terminatedManually = (id: string) => current.phases.some((phase) => phase.id === id && phase.terminated === true) && terminatesNothing(id);
   const endsProgram = (id: string) =>
     stored !== null && draft.endFixed === true && phaseItems[phaseItems.length - 1]?.id === id && phaseItems.find((phase) => phase.id === id)?.time === "CURRENT";
@@ -1774,7 +1778,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const terminate = (id: string) => {
     if (stored === null) return;
     if (terminatesNothing(id)) {
-      Alert.alert(isWeeklyPeriod(current) ? tph.terminateAlreadyWeek : tph.terminateAlreadyTonight);
+      // Recette du 25/12/2026, test 718 (Hermann : « je termine une phase qui doit se terminer dans la semaine. Lorsque je fais un appui
+      // long, le popover affiche toujours l'option de terminer la phase, au lieu de mentionner que le cycle est déjà terminé ») : le
+      // message du point 105 est gardé ; la phase reçoit la marque de sa fin manuelle, sans changer de dates (« Phase terminée
+      // manuellement » ensuite). Brouillon modifié : message seul, aucune écriture partielle (A07) [interprétation].
+      const marked = changed ? null : markTerminated(current, id);
+      Alert.alert(isWeeklyPeriod(current) ? tph.terminateAlreadyWeek : tph.terminateAlreadyTonight, undefined, [
+        { text: tph.terminateAlreadyOk, onPress: () => (marked === null ? undefined : commitSetting(marked)) },
+      ]);
       return;
     }
     if (!changed) {
