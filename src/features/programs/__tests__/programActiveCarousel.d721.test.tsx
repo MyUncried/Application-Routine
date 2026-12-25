@@ -1,15 +1,20 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { useState } from "react";
+import { Pressable } from "react-native";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
-import type { Program } from "@/domain/programs/Program";
+import { createDefaultProfile } from "@/domain/preferences/Profile";
+import type { Program, ProgramStatus } from "@/domain/programs/Program";
 import type { ProgramExecutionFeedback } from "@/domain/programs/ProgramRepository";
 import { DEFAULT_PHASE_THEME } from "@/domain/programs/phaseThemes";
 import { painColor } from "@/features/execution/beforeSession";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
-import { ActiveProgramCard, ProgramViewToggle } from "@/features/programs/ProgramActiveCarousel";
+import type { ProfileService } from "@/features/preferences/ProfileService";
+import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
+import { ActiveProgramCard, DEFAULT_PROGRAM_VIEW, ProgramActiveCarousel, ProgramViewToggle, useProgramViewByStatus } from "@/features/programs/ProgramActiveCarousel";
 import { dashboardTracking, evolutionLabel, evolutionTone, FEELING_COLORS, nextSessionWhen, progressPercent } from "@/features/programs/programCarousel";
 import { ProgramService, type ProgramCarouselDetails, type ProgramSummary } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -188,18 +193,95 @@ describe("D-721 — carte du carrousel", () => {
   });
 });
 
-describe("D-721 — bascule « Liste | Carrousel » (Hermann, 24/12/2026)", () => {
-  it("option sélectionnée à droite ; l'autre, à gauche, change de vue", () => {
+describe("D-721 — bascule « Liste | Carrousel » (Hermann, 24/12/2026 ; recette du 25/12/2026)", () => {
+  const left = (testID: string) => screen.getByTestId(testID).props.style;
+  it("recette du 25/12/2026 (c) : Carrousel toujours en premier, Liste ensuite ; la pastille suit l'option sélectionnée", () => {
     const onChange = jest.fn();
     const { rerender } = render(<ProgramViewToggle value="CAROUSEL" onChange={onChange} />);
+    expect(left("program-view-toggle-carousel")).toEqual(expect.arrayContaining([expect.objectContaining({ left: 3 })]));
+    expect(left("program-view-toggle-list")).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39 })]));
+    expect(left("program-view-toggle-pill")).toEqual(expect.arrayContaining([expect.objectContaining({ left: 3, width: 36 })]));
     expect(screen.getByTestId("program-view-toggle-carousel").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId("program-view-toggle-carousel").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39 })]));
+    expect(screen.getByTestId("program-view-toggle-list").props.accessibilityState).toEqual({ selected: false });
     fireEvent.press(screen.getByTestId("program-view-toggle-list"));
     expect(onChange).toHaveBeenLastCalledWith("LIST");
     rerender(<ProgramViewToggle value="LIST" onChange={onChange} />);
-    expect(screen.getByTestId("program-view-toggle-list").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39 })]));
+    // Même ordre dans la vue en liste (Carrousel à gauche, Liste à droite) : seule la pastille change de côté.
+    expect(left("program-view-toggle-carousel")).toEqual(expect.arrayContaining([expect.objectContaining({ left: 3 })]));
+    expect(left("program-view-toggle-list")).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39 })]));
+    expect(left("program-view-toggle-pill")).toEqual(expect.arrayContaining([expect.objectContaining({ left: 39, width: 36 })]));
+    expect(screen.getByTestId("program-view-toggle-list").props.accessibilityState).toEqual({ selected: true });
     fireEvent.press(screen.getByTestId("program-view-toggle-carousel"));
     expect(onChange).toHaveBeenLastCalledWith("CAROUSEL");
+  });
+
+  /** Onglet et vue tels que `CatalogueScreen` les assemble. */
+  function ViewHarness() {
+    const [status, setStatus] = useState<ProgramStatus>("ACTIVE");
+    const [view, setView] = useProgramViewByStatus(status);
+    return (
+      <>
+        <Pressable testID="status-ACTIVE" onPress={() => setStatus("ACTIVE")} />
+        <Pressable testID="status-TERMINATED" onPress={() => setStatus("TERMINATED")} />
+        <Pressable testID={`shown-${status}-${view}`} />
+        <ProgramViewToggle value={view} onChange={setView} />
+      </>
+    );
+  }
+
+  it("recette du 25/12/2026 (b) : carrousel par défaut pour les actifs, liste pour les terminés", () => {
+    expect(DEFAULT_PROGRAM_VIEW).toEqual({ ACTIVE: "CAROUSEL", TERMINATED: "LIST" });
+    render(<ViewHarness />);
+    expect(screen.getByTestId("shown-ACTIVE-CAROUSEL")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("status-TERMINATED"));
+    expect(screen.getByTestId("shown-TERMINATED-LIST")).toBeTruthy();
+  });
+
+  it("recette du 25/12/2026 (a) : changer de vue ne change pas d'onglet ; le choix d'un onglet ne modifie pas l'autre", () => {
+    render(<ViewHarness />);
+    // Terminés en carrousel : l'onglet reste « Terminés ».
+    fireEvent.press(screen.getByTestId("status-TERMINATED"));
+    fireEvent.press(screen.getByTestId("program-view-toggle-carousel"));
+    expect(screen.getByTestId("shown-TERMINATED-CAROUSEL")).toBeTruthy();
+    // Retour aux actifs : leur vue (carrousel par défaut) ; liste choisie, l'onglet reste « Actifs ».
+    fireEvent.press(screen.getByTestId("status-ACTIVE"));
+    expect(screen.getByTestId("shown-ACTIVE-CAROUSEL")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-view-toggle-list"));
+    expect(screen.getByTestId("shown-ACTIVE-LIST")).toBeTruthy();
+    // Chaque onglet garde sa vue.
+    fireEvent.press(screen.getByTestId("status-TERMINATED"));
+    expect(screen.getByTestId("shown-TERMINATED-CAROUSEL")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("status-ACTIVE"));
+    expect(screen.getByTestId("shown-ACTIVE-LIST")).toBeTruthy();
+  });
+
+  it("recette du 25/12/2026 (a) : le carrousel montre les programmes de l'onglet affiché, terminés compris", async () => {
+    const terminated = program({ id: "p9", name: "Épaule", startDate: "2030-06-01", endDate: "2030-07-31" });
+    const service = { carouselDetails: async () => ({ progress: { done: 3, total: 4 }, feedbacks: [], next: null }) } as unknown as ProgramService;
+    const profiles = { getProfile: async () => createDefaultProfile("profile-1", NOW.toISOString()) } as unknown as ProfileService;
+    const onOpen = jest.fn();
+    render(
+      <ProfileServiceContext.Provider value={profiles}>
+        <ProgramActiveCarousel service={service} summaries={[summary(terminated)]} emptyLabel="Aucun programme." today={TODAY} topInset={0} bottomInset={0} onOpen={onOpen} />
+      </ProfileServiceContext.Provider>,
+    );
+    await act(async () => undefined);
+    expect(screen.getByTestId("program-carousel-card-p9-status")).toHaveTextContent("Terminé");
+    expect(screen.getByTestId("program-carousel-card-p9-next-name")).toHaveTextContent("Aucune séance planifiée");
+    fireEvent.press(screen.getByTestId("program-carousel-card-p9-manage"));
+    expect(onOpen).toHaveBeenCalledWith("p9");
+  });
+
+  it("onglet sans programme : texte d'état vide fourni par l'écran", async () => {
+    const service = { carouselDetails: async () => ({ progress: { done: 0, total: 0 }, feedbacks: [], next: null }) } as unknown as ProgramService;
+    const profiles = { getProfile: async () => createDefaultProfile("profile-1", NOW.toISOString()) } as unknown as ProfileService;
+    render(
+      <ProfileServiceContext.Provider value={profiles}>
+        <ProgramActiveCarousel service={service} summaries={[]} emptyLabel="Aucun programme." today={TODAY} topInset={0} bottomInset={0} onOpen={() => undefined} />
+      </ProfileServiceContext.Provider>,
+    );
+    await act(async () => undefined);
+    expect(screen.getByTestId("program-carousel-empty")).toHaveTextContent("Aucun programme.");
   });
 });
 

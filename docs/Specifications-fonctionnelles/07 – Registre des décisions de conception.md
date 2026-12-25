@@ -2907,9 +2907,25 @@ Classe B (évolution validée ; rendu à valider sur iPhone). Demande de Hermann
 
 > « 1. Oui 2. Pourquoi pas ? Le type de programme et le nombre de semaine où le programme c'est arrêté, sinon rien. 3. Oui »
 
-- **Programme arrêté avant la fin.** Sur la carte de la liste, seule vue des programmes terminés : « 8/13 sem. » (arrêté à la semaine 8 sur 13) au lieu de « 13 sem. ». Mené à son terme : « 13 sem. ». Semaine tirée du jour où le programme a été terminé ; format « 8/13 sem. » non arbitré.
+- **Programme arrêté avant la fin.** Sur la carte de la liste, seule vue des programmes terminés [— remplacé le 25/12/2026 : les terminés peuvent aussi s'afficher en carrousel, voir « Catalogue des programmes — onglet et vue indépendants (25/12/2026) »] : « 8/13 sem. » (arrêté à la semaine 8 sur 13) au lieu de « 13 sem. ». Mené à son terme : « 13 sem. ». Semaine tirée du jour où le programme a été terminé ; format « 8/13 sem. » non arbitré.
 - **Type inconnu.** Carrousel : rien. Carte de la liste : « Programme libre », selon la demande précédente de Hermann, conservée.
 - **Document mis à jour.** Chapitre 13, CE-PROG-01.
+
+## Catalogue des programmes — onglet et vue indépendants (25/12/2026)
+
+Classe B (évolution validée ; rendu à valider sur iPhone). Recette de Hermann du 25/12/2026, recopiée ; modifie la bascule « Liste | Carrousel » de D-721 (DSF « Programmes actifs en carrousel » § 3, branche `feat/composition-formats-rail-20261221`) :
+
+> « bascule actif - terminé : l'option actifs - terminés doit être indépendante du format d'affichage liste - carrousel »
+
+> « Écran Catalogue des programmes : l'affichage par défaut doit être le carrousel pour les actifs, la liste pour les terminés. »
+
+> « l'ordre des boutons d'action liste-carrousel ne doit pas s'inverser d'une vue à l'autre, garder le carrousel en premier »
+
+- **Indépendance.** Changer d'onglet (« Actifs » / « Terminés ») ne change pas de vue, et changer de vue ne change pas d'onglet. Le carrousel montre les programmes de l'onglet affiché, terminés compris (recherche appliquée, comme la liste). [« Terminés » repassait à la liste et le carrousel sélectionnait « Actifs » ; carrousel réservé aux actifs — remplacé.]
+- **Vue par défaut.** Carrousel pour « Actifs », liste pour « Terminés ». [D-721 : liste au lancement — remplacé.]
+- **Ordre de la bascule.** Carrousel à gauche, Liste à droite, dans les deux vues ; la pastille blanche suit l'option sélectionnée. [DSF § 3 : option sélectionnée à droite, ordre inversé d'une vue à l'autre — remplacé.]
+- **Interprétation, non arbitrée.** Les deux demandes se combinent ainsi : chaque onglet a sa vue par défaut ; un choix de vue fait dans un onglet est gardé pour cet onglet, tant que l'écran reste ouvert, sans modifier l'autre (jamais enregistré). Carrousel vide sur « Terminés » : « Aucun programme. » (texte existant de la liste) ; aucun programme du tout : texte d'état vide du catalogue (PROG 8, D-592), conservé malgré la nouvelle vue par défaut ; statut « Terminé » sur la photo en gris, comme « À venir » (non dessiné dans Figma).
+- **Documents mis à jour.** Chapitre 13, CE-PROG-01. DSF « Programmes actifs en carrousel » (§ 3) : correction préparée, non appliquée (document absent de cette branche).
 
 ## Formats — saisie par la modale des paramètres d’exécution (16/11/2026)
 
