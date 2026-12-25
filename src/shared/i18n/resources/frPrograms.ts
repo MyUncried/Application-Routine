@@ -561,6 +561,7 @@ export const programs = {
     /** Hermann, 16/12/2026 (point 105) ; version glissante [interprétation]. */
     terminateAlreadyWeek: "La phase se termine déjà dimanche.",
     terminateAlreadyTonight: "La phase se termine déjà ce soir.",
+    terminateAlreadyOk: "OK",
     draftTitle: "Modifications non enregistrées",
     draftMessage: "Enregistrez ou annulez les modifications avant de terminer la phase.",
     draftSave: "Enregistrer",

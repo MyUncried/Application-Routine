@@ -2556,6 +2556,35 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(alertSpy.mock.calls.some((call: unknown[]) => String(call[0]).startsWith("Terminer"))).toBe(false);
   });
 
+  // Recette du 25/12/2026, test 718 (Hermann : « je termine une phase qui doit se terminer dans la semaine. Lorsque je fais un appui long,
+  // le popover affiche toujours l'option de terminer la phase, au lieu de mentionner que le cycle est déjà terminé »).
+  it("phase qui finit d'elle-même : après « La phase se termine déjà ce soir. », « Phase terminée manuellement » grisée (carte et appui long), dates inchangées", async () => {
+    const program = await programWithPhases({ startDate: "2030-08-04", endDate: "2030-08-24" }, [
+      { id: "ph-a", periods: 1, name: "Mobilité" },
+      { id: "ph-b", periods: 2, name: "Force" },
+    ]);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    expect(screen.getAllByTestId("program-phase-ph-a-menu-terminate")).not.toHaveLength(0);
+    fireEvent.press(screen.getAllByTestId("program-phase-ph-a")[0]!);
+    fireEvent.press(screen.getByTestId("program-phase-terminate"));
+    const notice = lastAlert(alertSpy);
+    expect(notice.title).toBe("La phase se termine déjà ce soir.");
+    act(() => notice.buttons[0]!.onPress!());
+    await flush();
+    const versions = await programs.calendarVersions(program.id);
+    const phases = versions[versions.length - 1]!.setting.phases;
+    expect(phases.find((phase) => phase.id === "ph-a")?.terminated).toBe(true);
+    expect(phases.map((phase) => [phase.id, phase.periods, phase.adjustDays])).toEqual([["ph-a", 1, 0], ["ph-b", 2, 0]]);
+    expect((await programs.getProgram(program.id))?.endDate).toBe("2030-08-24");
+    if (screen.queryByTestId("program-phase-card") === null) fireEvent.press(screen.getAllByTestId("program-phase-ph-a")[0]!);
+    expect(screen.queryByTestId("program-phase-terminate")).toBeNull();
+    expect(screen.getByTestId("program-phase-terminated")).toHaveTextContent("Phase terminée manuellement");
+    expect(screen.queryAllByTestId("program-phase-ph-a-menu-terminate")).toHaveLength(0);
+    expect(screen.getAllByTestId("program-phase-ph-a-menu-terminated")[0]!.props.label).toBe("Phase terminée manuellement");
+  });
+
   it("A07 : modifications non enregistrées — « Terminer la phase » demande d'abord Enregistrer ou Annuler", async () => {
     const program = await programWithPhases({}, [
       { id: "ph-a", periods: 4, name: "Mobilité" },
@@ -2577,7 +2606,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
 
   // Recette du 25/12/2026, point F (Hermann : « quand on sélectionne la phase, l'option terminer la phase existe toujours alors qu'on a
   // déjà appuyé sur Terminer la phase. Il faut que l'option soit « Phase terminée manuellement », grisée et inactive »).
-  it("phase déjà terminée : « Phase terminée manuellement », grisée et inactive (carte et appui long) ; une phase qui finit d'elle-même garde « Terminer la phase »", async () => {
+  it("phase déjà terminée : « Phase terminée manuellement », grisée et inactive (carte et appui long)", async () => {
     const program = await programWithPhases({}, [
       { id: "ph-a", periods: 4, name: "Mobilité" },
       { id: "ph-b", periods: 4, name: "Force" },
