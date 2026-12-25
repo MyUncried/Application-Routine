@@ -62,3 +62,11 @@ Réponse textuelle de Hermann : « l'expiration ne joue qu'entre créneaux d'une
 - Classe A : le code s'y conforme déjà. `withExpiry` (`src/domain/planning/occurrences.ts`) ne reçoit que les occurrences d'une routine (`routineOccurrences`) ; aucun lien entre routines par la séance. Aucun code modifié, aucun test ajouté.
 - Documentation : précision à porter dans D-540 avec le patch registre déjà préparé (non appliqué, chapitre 07 absent de la branche d'intégration).
 - Cahier : aucune ligne (comportement inchangé).
+
+## Suite — test 718 KO (25/12)
+Hermann : « Test 718 : je termine une phase qui doit se terminer dans le semaine. Lorsque je fais un appui long, le popover affiche toujours l'option de terminer la phase, au lieux de mentionner que le cycle est déjà terminé. »
+- Cause démontrée : pour une phase qui finit d'elle-même cette semaine, `terminatePhase` ne réduit rien et ne pose pas la marque `terminated` ; l'écran affiche seulement le message du point 105 et rien n'est écrit.
+- Correction, classe B : fix/recette-2512-phase-terminee-semaine @ d8df9544a, fusion intégration 3472d6188 (poussée). Le message du point 105 est gardé ; à « OK », la marque est enregistrée sans changer de dates ; carte et appui long montrent « Phase terminée manuellement », grisée. Brouillon modifié : message seul [interprétation]. Fichiers : `ProgramSheetScreen.tsx`, `frPrograms.ts`, `enPrograms.ts`, `ProgramScreens.test.tsx`, `_bmad-output/programmes-cycles-d711/spec-cycles.md` (ancienne formulation annotée remplacée). Registre 07 : à reporter avec le patch préparé (non appliqué).
+- Tests : tsc 0 (branche et intégration) ; `npx jest src/features/programs --maxWorkers=2` : 45 suites, 500 réussis.
+- Cahier version 1798221167-e238 : r2512-phase-terminee-v3 (ligne 718).
+- À vérifier sur iPhone : la ligne 718 v3.
