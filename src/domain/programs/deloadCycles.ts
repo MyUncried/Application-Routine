@@ -134,16 +134,16 @@ export function deloadPhaseIds(versions: readonly Pick<CalendarVersion, "setting
  * D-719, position dans le cycle (Hermann, 26/12/2026) : cycles du programme — chacun du premier jour de sa charge au dernier jour de
  * l'allégée qui la suit (la charge seule si aucune allégée ne suit). Une phase sans jour dans le programme est ignorée.
  */
-export function cycleSpans(phases: readonly Pick<PhaseSetting, "id" | "cycle">[], calendar: Pick<ProgramCalendar, "phases">): { readonly start: LocalDate; readonly end: LocalDate }[] {
+export function cycleSpans(phases: readonly Pick<PhaseSetting, "id" | "cycle">[], calendar: Pick<ProgramCalendar, "phases">): { readonly start: LocalDate; readonly loadEnd: LocalDate; readonly end: LocalDate }[] {
   const span = (id: string) => calendar.phases.find((candidate) => candidate.id === id);
-  const result: { start: LocalDate; end: LocalDate }[] = [];
+  const result: { start: LocalDate; loadEnd: LocalDate; end: LocalDate }[] = [];
   phases.forEach((phase, index) => {
     if (!isLoadPhase(phase)) return;
     const load = span(phase.id);
     if (load?.bandStart == null || load.bandEnd == null) return;
     const next = phases[index + 1];
     const deload = next !== undefined && isDeloadPhase(next) ? span(next.id) : undefined;
-    result.push({ start: load.bandStart, end: deload?.bandEnd ?? load.bandEnd });
+    result.push({ start: load.bandStart, loadEnd: load.bandEnd, end: deload?.bandEnd ?? load.bandEnd });
   });
   return result;
 }

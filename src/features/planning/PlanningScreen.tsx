@@ -1260,7 +1260,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   /*
    * D-719, position dans le cycle (registre ch. 07, commit cca97c05d ; Hermann, 26/12/2026) : « Programme en cycles, planification d'une
    * routine : Début et Jusqu'au sont modifiables, en bleu, bornés par le cycle entier (charge et semaine allégée comprises). Par défaut :
-   * début et fin du cycle. L'heure reste modifiable. » « Cycle affiché pour ce réglage : le cycle en cours, ou le premier si le programme
+   * début et fin du cycle. L'heure reste modifiable. » Commit 9fa706da3 : « Bornes de Début et Jusqu'au : la phase de charge du cycle,
+   * pas la semaine allégée. Jusqu'au égal à la fin de la charge suit la fin de chaque charge, même allongée. » [Bornes : le cycle entier,
+   * charge et semaine allégée comprises — remplacé.] « Cycle affiché pour ce réglage : le cycle en cours, ou le premier si le programme
    * n'a pas commencé » [programme terminé : le dernier — interprétation]. La date enregistrée de la routine reste son premier jour
    * (aucune séance avant) ; Début et Jusqu'au règlent sa position, valable pour tous les cycles. [D-711 / D-719 : Début « Début du
    * cycle » et Jusqu'au « Fin du cycle », grisés — remplacé.]
@@ -1273,10 +1275,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const cycleWindow = form.cycleWindow ?? DEFAULT_CYCLE_WINDOW;
   const cycleDateOf = (offset: number) => {
     const date = addDays(shownCycle!.start, offset);
-    return date > shownCycle!.end ? shownCycle!.end : date;
+    return date > shownCycle!.loadEnd ? shownCycle!.loadEnd : date;
   };
   const cycleStartDate = shownCycle === null ? null : cycleDateOf(cycleWindow.start);
-  const cycleEndDate = shownCycle === null ? null : cycleWindow.end === "CYCLE_END" ? shownCycle.end : cycleDateOf(cycleWindow.end);
+  const cycleEndDate = shownCycle === null ? null : cycleWindow.end === "CYCLE_END" ? shownCycle.loadEnd : cycleDateOf(cycleWindow.end);
   const chooseCycleStart = (date: LocalDate) => {
     if (shownCycle === null) return;
     const start = dayNumber(date) - dayNumber(shownCycle.start);
@@ -1285,7 +1287,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   };
   const chooseCycleEnd = (date: LocalDate) => {
     if (shownCycle === null) return;
-    update({ cycleWindow: { start: cycleWindow.start, end: date >= shownCycle.end ? "CYCLE_END" : dayNumber(date) - dayNumber(shownCycle.start) } });
+    update({ cycleWindow: { start: cycleWindow.start, end: date >= shownCycle.loadEnd ? "CYCLE_END" : dayNumber(date) - dayNumber(shownCycle.start) } });
   };
   const cycleEdit = shownCycle !== null;
   // D-706 : début verrouillé (modification d'une routine commencée). D-719 : en cycle, Début est une position, toujours modifiable.
@@ -1845,7 +1847,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                     <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(startChoices, form.startMilestone, chooseStartMilestone, "planning-start-milestone-wheel")]} android={null} />
                   </View>
                 ) : cycleMode && shownCycle !== null && cycleStartDate !== null ? (
-                  calendar(cycleStartDate, shownCycle.start, shownCycle.end, chooseCycleStart, "planning-start-calendar")
+                  calendar(cycleStartDate, shownCycle.start, shownCycle.loadEnd, chooseCycleStart, "planning-start-calendar")
                 ) : (
                   calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
                 )}
@@ -1978,7 +1980,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                           <>
                             {row("UNTIL", t.end, formatShortDate(cycleEndDate), "planning-until-row", true)}
                             <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
-                              {calendar(cycleEndDate, cycleStartDate, shownCycle!.end, chooseCycleEnd, "planning-end-calendar")}
+                              {calendar(cycleEndDate, cycleStartDate, shownCycle!.loadEnd, chooseCycleEnd, "planning-end-calendar")}
                             </PeriodDrawer>
                           </>
                         ) : (
