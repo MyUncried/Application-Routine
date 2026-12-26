@@ -17,7 +17,7 @@ import {
 } from "@/domain/programs/Program";
 import { cycleAttachedRoutine, programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
 import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalChoices, removePhase, resizePhase, terminatePhase, type FixedEndOption, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
-import { addCycle, cycleRemovalChoices, insertCycle, isCycleSetting, isLoadPhase, removeCycle } from "@/domain/programs/deloadCycles";
+import { addCycle, cycleRemovalChoices, deloadDays, deloadPhaseIds, insertCycle, isCycleSetting, isLoadPhase, removeCycle } from "@/domain/programs/deloadCycles";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -1757,6 +1757,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // affichée, comme sa barre. [Créneaux de la routine enregistrée jusqu'à l'enregistrement du programme — remplacé.]
   const startedSlots = new Set((planData?.executions ?? []).flatMap((execution) => (execution.link === null ? [] : [`${execution.link.routineId}|${execution.link.occurrenceKey}`])));
   const slotStarted = (routineId: string, key: string) => startedSlots.has(`${routineId}|${key}`);
+  // Recette du 26/12/2026 (frise pause, Hermann : « si on change la semaine allégée en mode Aucune séance, les séances restent affichées.
+  // Si j'enregistre le programme et que je l'ouvre, les séances en trop ont disparu de la frise ») : créneaux d'une routine affichée
+  // telle qu'elle sera (D-716) calculés avec les jours allégés du brouillon (D-711, Pause : aucun créneau en phase allégée), comme le
+  // dépôt les fournit après l'enregistrement. [Jours allégés absents d'une routine rattachée non enregistrée — remplacé.]
+  const draftDeloadDays = draftCalendar === null || draftVersions === null || !isCycleSetting(draftSetting) ? null : deloadDays(draftCalendar, deloadPhaseIds(draftVersions));
+  const withDraftDeload = (routine: Routine): Routine => (draftDeloadDays === null || draftDeloadDays.length === 0 ? routine : { ...routine, programDeloadDays: draftDeloadDays });
   const planOccurrences: readonly Occurrence[] =
     planData === null || previewedIds.size === 0 || planStart === null || planEnd === null
       ? (planData?.occurrences ?? [])
@@ -1764,7 +1770,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           ...planData.occurrences.filter((occurrence) => !previewedIds.has(occurrence.routineId) || occurrence.date < today || slotStarted(occurrence.routineId, occurrence.key)),
           ...listed
             .filter((routine) => previewedIds.has(routine.id))
-            .flatMap((routine) => routineOccurrences(routine, slotStarted))
+            .flatMap((routine) => routineOccurrences(withDraftDeload(routine), slotStarted))
             .filter((occurrence) => occurrence.date >= today && occurrence.date >= planStart && occurrence.date <= planEnd && !slotStarted(occurrence.routineId, occurrence.key))
             .map((occurrence) => ({ ...occurrence, contents: occurrence.contents.filter((content) => projections.get(content.sessionId)?.status === "ACTIVE") }))
             .filter((occurrence) => occurrence.contents.length > 0),
