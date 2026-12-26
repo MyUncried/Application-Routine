@@ -177,9 +177,9 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     const parameter = base.parameters[0]!;
     const changed = setLevelValue(base, base.levels[3]!.id, parameter.id, 99);
     expect(base.levels.map((level) => changed.values.get(level.id)?.get(parameter.id))).toEqual([4, 4, 4, 99, 4, 4]);
-    // Critère d'un rang : le même dans chaque cycle.
+    // Hermann, 26/12/2026 : critère reporté au même palier des cycles suivants seulement. [Même critère dans chaque cycle — remplacé.]
     const criterion = setPassValue(base, base.levels[3]!.id, 5, "SESSION");
-    expect(criterion.levels.map((level) => level.passValue)).toEqual([0, 5, null, 5, null, 5]);
+    expect(criterion.levels.map((level) => level.passValue)).toEqual([0, 2, null, 5, null, 5]);
   });
 
   it("rattachement d'une routine à 2 paliers « Après N séances » : schéma du cycle, P1 au début de chaque charge, P2 après 4 séances", async () => {
