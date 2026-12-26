@@ -247,3 +247,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-718 : archivage d'une séance utilisée par des routines (confirmation, routine terminée, séance grisée dans un parcours) ; D-023 annoté (classe B).
 - 26/12/2026 — D-716 complété : visibilité du bouton « Enregistrer » sur le brouillon entier du programme (classe B).
 - 26/12/2026 — D-714 précisé : détail déplié, valeurs du palier (Agenda) et valeurs exécutées (Historique) (classe A).
+- 26/12/2026 — D-713 corrigé : projection des paliers N séances sur les créneaux planifiés, passage effectif sur l'exécuté (classe A).
