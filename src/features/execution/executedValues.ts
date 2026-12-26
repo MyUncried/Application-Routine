@@ -1,11 +1,15 @@
-import type { SeriesRow, SeriesTarget } from "@/domain/activities/ExecutionParameters";
+import type { ExecutionMode, SeriesRow, SeriesTarget } from "@/domain/activities/ExecutionParameters";
 import type { ResultChange, StepResult } from "@/domain/execution/kernel";
 import { compileExecutablePlan } from "@/domain/execution/plan";
-import { planLeafOf } from "@/domain/execution/projection";
+import { planLeafOf, planLeavesOf } from "@/domain/execution/projection";
 import { occurrenceResults } from "@/domain/execution/results";
 import { mapStructure } from "@/domain/sessions/structure";
 import { parseExecutionSnapshot, type SessionSnapshot, type SessionSnapshotExercise } from "@/domain/sessions/sessionSnapshot";
-import { capturedValues, type CapturedCell, type CapturedValue } from "@/features/execution/endSession";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { capturedValues, seriesKeyOf, type CapturedCell, type CapturedValue } from "@/features/execution/endSession";
+import { COMPACT_LIST_SEPARATOR, formatCompactDuration, OCCURRENCE_SUMMARY_MAX_VALUES } from "@/features/sessions/compositionPresentation";
+import type { CatalogueTreeLine, ExecutedVolume } from "@/features/sessions/sessionCatalogueProjection";
+import { strings } from "@/shared/i18n";
 
 /**
  * Répétitions saisies pour une série interrompue (Arrêt ou Durée maximum d'un For time, fenêtre EMOM ou Death by non terminée, bloc
@@ -56,4 +60,90 @@ export function withExecutedValues(snapshot: SessionSnapshot, values: readonly C
     return { ...item, executionParameters: { ...parameters, series: { kind: "VARIABLE", rows, workPhases: series.workPhases } } };
   });
   return { ...snapshot, structure };
+}
+
+/** Série d'un exercice : valeur réalisée (`null` : non faite) et cible prévue ; durées en secondes. */
+export type ExecutedSeries = { readonly done: number | null; readonly planned: SeriesTarget };
+export type ExecutedExercise = { readonly mode: ExecutionMode; readonly series: readonly ExecutedSeries[] };
+
+/**
+ * D-714 précisé (registre ch. 07, commit 33bcb8af7 ; Hermann, 26/12/2026 : « chaque valeur s'affiche « réalisé / prévu », le prévu en
+ * gris (valeur du palier appliqué à la séance) ») : séries prévues de chaque exercice, dans l'ordre du plan de l'instantané (palier
+ * appliqué au lancement), avec la valeur réalisée de chacune ; une série jamais atteinte (séance partielle ou abandonnée) n'a pas de
+ * valeur. Répétitions et durées seulement ; un exercice dont une série exécutée n'est pas dans le plan (tours de boucle AMRAP) est laissé
+ * de côté (valeurs exécutées seules, comme avant).
+ */
+export function executedComparison(snapshotJson: string, results: readonly ResultChange[]): ReadonlyMap<string, ExecutedExercise> {
+  const plan = compileExecutablePlan(parseExecutionSnapshot(JSON.parse(snapshotJson)));
+  const steps = results.flatMap((change) => (change.type === "STEP" ? [change.result as StepResult] : []));
+  const values = capturedValues(plan, occurrenceResults(steps), partialRepetitionsOf(results), (key) => planLeafOf(plan, key));
+  const planned = new Map<string, { mode: ExecutionMode; keys: string[]; targets: Map<string, SeriesTarget> }>();
+  for (const leaf of planLeavesOf(plan)) {
+    if (leaf.kind !== "ACTIVITY" || leaf.exerciseId === undefined || leaf.occurrenceKey === undefined || leaf.target === undefined) continue;
+    if (leaf.mode !== "REPETITIONS" && leaf.mode !== "DURATION") continue;
+    const entry = planned.get(leaf.exerciseId) ?? { mode: leaf.mode, keys: [] as string[], targets: new Map<string, SeriesTarget>() };
+    const key = seriesKeyOf(leaf.occurrenceKey, leaf.series ?? 1);
+    if (!entry.targets.has(key)) {
+      entry.keys.push(key);
+      entry.targets.set(key, leaf.target);
+    }
+    planned.set(leaf.exerciseId, entry);
+  }
+  const doneOf = new Map<string, ReadonlyMap<string, CapturedCell>>(values.map((value) => [value.exerciseId, new Map(value.cells.map((cell) => [cell.seriesKey, cell] as const))] as const));
+  const found = new Map<string, ExecutedExercise>();
+  for (const [exerciseId, entry] of planned) {
+    const cells = doneOf.get(exerciseId) ?? new Map<string, CapturedCell>();
+    if ([...cells.keys()].some((key) => !entry.targets.has(key))) continue;
+    found.set(exerciseId, {
+      mode: entry.mode,
+      series: entry.keys.map((key) => {
+        const cell = cells.get(key);
+        const value = cell === undefined || cell.value === null || cell.mode !== entry.mode ? null : cell.mode === "DURATION" ? Math.round(cell.value / 1000) : cell.value;
+        return { done: value, planned: entry.targets.get(key)! };
+      }),
+    });
+  }
+  return found;
+}
+
+const card = strings.screens.sessions.catalogueCard;
+
+/** Valeur d'une série telle que la composition l'écrit (« 12 », « 45″ », « à l'échec »). */
+function seriesValue(mode: ExecutionMode, target: SeriesTarget): string {
+  if (target.kind !== "NUMBER") return strings.screens.composition.exerciseRow.toFailure;
+  return mode === "DURATION" ? formatCompactDuration(target.value) : String(target.value);
+}
+
+/** Texte d'une ligne « réalisé / prévu » (accessibilité et volume de la ligne). */
+export function executedVolumeText(volume: ExecutedVolume): string {
+  const values = volume.values.map(({ done, planned }) => {
+    const shown = done ?? card.executedMissing;
+    return planned === null ? shown : fillTemplate(card.executedValue, { done: shown, planned });
+  });
+  return `${values.join(COMPACT_LIST_SEPARATOR)}${volume.overflow}${volume.unit}`;
+}
+
+/**
+ * D-714 précisé (Hermann, 26/12/2026) : lignes d'exercice de la composition avec leurs valeurs « réalisé / prévu » — réalisé égal au
+ * prévu : la valeur seule ; série non faite : « — / prévu » ; exercice sans aucune série faite : ligne en gris (`missed`). Mêmes
+ * séparateur, nombre de valeurs et unité que le volume de la composition. Exercice absent de `comparison` : ligne inchangée.
+ */
+export function withExecutedComparison(tree: readonly CatalogueTreeLine[], comparison: ReadonlyMap<string, ExecutedExercise>): readonly CatalogueTreeLine[] {
+  return tree.map((line) => {
+    if (line.kind !== "EXERCISE") return line;
+    const exercise = comparison.get(line.key);
+    if (exercise === undefined || exercise.series.length === 0) return line;
+    const shown = exercise.series.slice(0, OCCURRENCE_SUMMARY_MAX_VALUES);
+    const executed: ExecutedVolume = {
+      values: shown.map(({ done, planned }) => {
+        const plannedText = seriesValue(exercise.mode, planned);
+        const doneText = done === null ? null : seriesValue(exercise.mode, { kind: "NUMBER", value: done });
+        return { done: doneText, planned: doneText === plannedText ? null : plannedText };
+      }),
+      overflow: exercise.series.length > OCCURRENCE_SUMMARY_MAX_VALUES ? ` ${strings.screens.composition.occurrenceCard.valuesOverflow}` : "",
+      unit: exercise.mode === "REPETITIONS" ? ` ${strings.executionParameters.sheet.repetitionsUnit}` : "",
+      missed: exercise.series.every((series) => series.done === null),
+    };
+    return { ...line, volume: executedVolumeText(executed), executed };
+  });
 }

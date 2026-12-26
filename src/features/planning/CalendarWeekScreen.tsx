@@ -30,6 +30,7 @@ import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { formatWeekLabel } from "@/features/planning/agendaFormat";
 import { AGENDA_STATUS_COLOR, AgendaCardFooter, AgendaCardFrame, ParcoursRailStart, ParcoursStep, RoutineAgendaCard } from "@/features/planning/RoutineAgendaCard";
 import { executionParams } from "@/features/execution/executionChain";
+import { withExecutedComparison } from "@/features/execution/executedValues";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
 import { projectSessionTree, projectSnapshotForCatalogue, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -399,8 +400,10 @@ export function CalendarWeekScreen({
     const categories = new Map<string, CatalogueCategoryRef>();
     for (const projection of projections.values()) for (const category of projection.categories) categories.set(category.id, category);
     planning.executedSnapshot(executionId).then(
-      (snapshot) => {
-        if (snapshot !== null) setExecutedTrees((current) => new Map(current).set(executionId, projectSnapshotForCatalogue(snapshot, categories).tree));
+      (executed) => {
+        // D-714 précisé (Hermann, 26/12/2026) : valeurs « réalisé / prévu », le prévu en gris. [Valeurs réalisées seules — remplacé.]
+        if (executed !== null)
+          setExecutedTrees((current) => new Map(current).set(executionId, withExecutedComparison(projectSnapshotForCatalogue(executed.snapshot, categories).tree, executed.comparison)));
       },
       (error: unknown) => {
         requestedExecutions.current.delete(executionId);
