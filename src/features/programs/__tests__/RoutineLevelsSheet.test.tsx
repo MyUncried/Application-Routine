@@ -82,14 +82,14 @@ function planned(tracked = { repetition: true, weekdays: true }): RoutineLevelEd
 let ids = 0;
 const newId = () => `new-${(ids += 1)}`;
 
-async function renderSheet(load: () => RoutineLevelEditor = editor) {
+async function renderSheet(load: () => RoutineLevelEditor = editor, consultation = false) {
   ids = 0;
   const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
   const onClose = jest.fn();
   const service = { editor: jest.fn(async () => load()), saveMatrix } as unknown as RoutineLevelService;
   render(
     <TestSafeAreaProvider>
-      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} />
+      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} consultation={consultation} />
     </TestSafeAreaProvider>,
   );
   await act(async () => {
@@ -696,6 +696,19 @@ describe("constat e (18/12/2026) — tableau défilé vers le palier actif à l'
     expect(activeLevelOffset(ids, "L1", 80, 240, 240)).toBe(0);
     expect(activeLevelOffset(["L1", "L2", "L3", "L4"], "L3", 80, 240, 80)).toBe(80);
     expect(activeLevelOffset(ids, null, 80, 240, 240)).toBe(0);
+  });
+});
+
+describe("test 756 suite (26/12/2026) — routine terminée : Paliers en consultation seule", () => {
+  it("ni « + Paramètre », ni « + Ajouter un palier », ni coche ; en-têtes des paliers inactifs ; la croix ferme", async () => {
+    const { saveMatrix, onClose } = await renderSheet(editor, true);
+    expect(screen.queryByTestId("routine-levels-add-parameter")).toBeNull();
+    expect(screen.queryByTestId("routine-levels-add-level")).toBeNull();
+    expect(screen.queryByTestId("screen-header-validate")).toBeNull();
+    expect(screen.getByTestId("levels-header-1").props.accessibilityState?.disabled).toBe(true);
+    fireEvent.press(screen.getByLabelText("Annuler"));
+    expect(onClose).toHaveBeenCalled();
+    expect(saveMatrix).not.toHaveBeenCalled();
   });
 });
 

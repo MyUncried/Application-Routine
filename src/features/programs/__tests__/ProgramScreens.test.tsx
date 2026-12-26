@@ -531,7 +531,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect((await planning.getRoutine(created.routine.id))?.programId).toBeUndefined();
   });
 
-  it("Hermann, 19/12/2026 (autres constats, c) : glisser la carte de la routine — « Supprimer » rouge après « Retirer » ; confirmation native ; suppression aussitôt", async () => {
+  it("Hermann, 19/12/2026 (autres constats, c) : glisser la carte de la routine — « Supprimer » rouge après « Retirer » ; confirmation native ; suppression écrite par « Enregistrer » (test 764, 26/12/2026)", async () => {
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -559,9 +559,34 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     answer = 0;
     fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
     await flush();
-    expect(await planning.getRoutine(created.routine.id)).toBeNull();
-    expect(screen.queryByTestId("program-routine-card")).toBeNull();
     sheet.mockRestore();
+    // Test 764 (Hermann, 26/12/2026) : la suppression est une modification du brouillon — carte retirée, « Enregistrer » actif, rien
+    // d'écrit avant la coche. [Suppression aussitôt — remplacé.]
+    expect(screen.queryByTestId("program-routine-card")).toBeNull();
+    expect(await planning.getRoutine(created.routine.id)).not.toBeNull();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(saveButton());
+    await flush();
+    expect(await planning.getRoutine(created.routine.id)).toBeNull();
+  });
+
+  it("test 764 (26/12/2026) : routine supprimée puis croix — la suppression est annulée", async () => {
+    const program = await createProgram();
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openRoutineCard(created.routine.id);
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_options, callback) => callback(0));
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    await flush();
+    sheet.mockRestore();
+    expect(screen.queryByTestId("program-routine-card")).toBeNull();
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    view.unmount();
+    await flush();
+    expect((await planning.getRoutine(created.routine.id))?.programId).toBe(program.id);
   });
 
   it("Hermann, 26/12/2026 : routine commencée — « Terminer la routine ? », terminée à la date du jour, toujours dans le programme", async () => {
@@ -583,6 +608,16 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     expect(sheet.mock.calls[0]![0]).toMatchObject({ title: "Terminer la routine ?", message: "Ses séances réalisées restent dans le programme.", options: ["Terminer", "Annuler"] });
     sheet.mockRestore();
+    // Test 764 (Hermann, 26/12/2026) : terminaison écrite par « Enregistrer » seulement — routine arrêtée à la date du jour, toujours dans
+    // le programme.
+    expect((await planning.getRoutine(created.routine.id))?.repetition?.end).toEqual(created.routine.repetition?.end);
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    // Séance réalisée simulée par l'affichage seulement : l'écriture est vérifiée par l'appel (la date du jour est fixée par le service).
+    const ending = jest.spyOn(programs, "deleteRoutine");
+    fireEvent.press(saveButton());
+    await flush();
+    expect(ending).toHaveBeenCalledWith(created.routine.id);
+    ending.mockRestore();
     planData.mockRestore();
   });
 

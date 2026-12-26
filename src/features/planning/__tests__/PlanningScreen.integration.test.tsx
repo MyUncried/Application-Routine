@@ -231,6 +231,22 @@ const save = async () => {
 };
 
 describe("Planifier (CE-UI-12)", () => {
+  it("test 756 suite (26/12/2026) : routine terminée ouverte depuis le programme — planification en consultation seule, sans coche, valeurs non modifiables", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const saved = await planning.createRoutine({ name: "Matin", startDate: START, time: "07:00", repetition: null, entries: [{ id: "x-matin", sessionId: a.id, frequency: EVERY_TIME }] });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    jest.spyOn(planning, "routineActivity").mockResolvedValue(new Map([[saved.routine.id, false]]));
+    // Ouverte depuis le programme (n° 764) ; depuis le Journal, la réactivation reste possible (DSF Journal).
+    requestProgramRoutineEdit({ programId: "prog", routineId: saved.routine.id, change: null, onValidate: () => undefined });
+    await renderPlanning({ routineId: saved.routine.id });
+    expect(screen.queryByTestId("screen-header-validate")).toBeNull();
+    expect(screen.getByTestId("planning-name").props.editable).toBe(false);
+    expect(screen.getByTestId("planning-start-date-locked")).toBeTruthy();
+    expect(screen.getByTestId("planning-repetition-row").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("planning-start-time").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("planning-grid-consultation").props.pointerEvents).toBe("none");
+  });
+
   it("lot 2b (B15, B16 ; arbitrage du 12/12/2026) : même séance le même jour qu'une autre routine — « Modifier » n'enregistre rien, « Garder les deux » enregistre", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const existing = await planning.createRoutine({ name: "Matin", startDate: START, time: "07:00", repetition: null, entries: [{ id: "x-matin", sessionId: a.id, frequency: EVERY_TIME }] });

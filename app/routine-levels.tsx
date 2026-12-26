@@ -9,7 +9,7 @@ export default function RoutineLevelsRoute() {
   const router = useRouter();
   const service = useProgramService();
   const detent = useTitleCappedSheetDetent(null);
-  const { routineId } = useLocalSearchParams<{ routineId?: string }>();
+  const { routineId, consultation } = useLocalSearchParams<{ routineId?: string; consultation?: string }>();
   const levels = service.routineLevels;
   if (levels === null || typeof routineId !== "string") return null;
   return (
@@ -22,6 +22,7 @@ export default function RoutineLevelsRoute() {
         now={() => service.currentStamp()}
         newId={() => service.nextId()}
         onClose={() => router.back()}
+        consultation={consultation === "1"}
       />
     </>
   );
