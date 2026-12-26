@@ -1103,7 +1103,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       }),
     ...attaching.map((item) => {
       const changed = routineChanges.get(item.routine.id)?.routine;
-      const shown = { ...(changed ?? attachedShown(item.routine, storedId ?? DRAFT_PROGRAM_ID)), programId: item.routine.programId ?? null };
+      // Recette du 26/12/2026 (b, Hermann : « Changer le paramètre dans la routine ne change rien ») : routine rattachée modifiée dans le
+      // brouillon — affichée elle aussi telle qu'elle sera dans ce programme (en cycles : étendue à tout le programme), réglage des
+      // semaines allégées compris. [Modification affichée aux dates de la routine enregistrée — remplacé.]
+      const shown = { ...attachedShown(changed ?? item.routine, storedId ?? DRAFT_PROGRAM_ID), programId: item.routine.programId ?? null };
       if (changed !== undefined || shown.startDate !== item.routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(item.routine.repetition)) previewedIds.add(item.routine.id);
       return shown;
     }),
