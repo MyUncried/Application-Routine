@@ -4235,3 +4235,16 @@ Décision de Hermann du 26/12/2026 (« modifie la documentation »), sur le cons
 - Toutes les autres règles des paliers s'appliquent sans changement (D-707 à D-713).
 
 Classe B.
+
+### D-716 — Enregistrement d'un programme : une seule sauvegarde, au niveau le plus haut
+
+Décision de Hermann du 26/12/2026 (« Il faut clarifier les règles d'enregistrement d'un programme, en création ou en modification » ; « modifie la documentation »), sur le constat suivant : en modification d'un programme, paliers modifiés et validés, puis croix sur la planification de la routine — la planification n'est pas enregistrée mais les paliers le sont.
+
+- Une seule sauvegarde, au niveau le plus haut : dans un programme (création ou modification), « Enregistrer » de l'écran du programme ; pour une routine hors programme, la coche de la fenêtre de planification.
+- La coche d'une fenêtre imbriquée n'enregistre rien : elle valide dans la fenêtre qui l'a ouverte (Paliers → planification de la routine → programme).
+- La croix d'une fenêtre abandonne tout ce qui a été fait dans cette fenêtre et dans celles ouvertes depuis elle (croix sur la planification : paliers compris ; croix sur le programme : tout).
+- Quitter le programme avec des modifications non enregistrées demande « Enregistrer » ou « Abandonner » (même principe que A07).
+- Même principe que la composition de séance (sauvegarde uniquement dans la Composition, fermeture sans mutation) et que A07 (aucune mutation partielle).
+- Hors périmètre : les actions immédiates déjà décidées comme telles (A07 « Terminer la phase », suppression d'une routine du programme avec confirmation, D-712) gardent leur règle.
+
+Classe B.
