@@ -259,3 +259,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-719 corrigé : seul le déclenchement du premier palier de chaque cycle change (valeur dans le critère, 0 par défaut) (classe B).
 - 26/12/2026 — D-719 : aucun palier par défaut dans un programme en cycles (classe B).
 - 26/12/2026 — D-719 : planification dans un programme en cycles, Début / Pendant / Jusqu'au exprimés en cycle (classe B).
+- 26/12/2026 — D-720 : semaine allégée, réduction du volume de l'extérieur vers l'intérieur, garde-fous intervalle et intensité (classe B).
