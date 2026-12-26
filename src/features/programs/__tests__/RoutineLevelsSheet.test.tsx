@@ -896,26 +896,27 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
     expect(screen.queryByTestId("levels-days-2")).toBeNull();
   });
 
-  it("« + Paramètre » : carte Planification (Répétition, Grille des séances) ; Répétition cochée : seule sa ligne apparaît ; enregistrée", async () => {
+  // Recette du 26/12/2026 (r2512-repetition-jours) : Répétition cochée → Grille des séances cochée, non décochable. [« Répétition cochée :
+  // seule sa ligne apparaît » (Grille décochée) — remplacé.]
+  it("« + Paramètre » : carte Planification (Répétition, Grille des séances) ; Répétition cochée : Grille cochée et verrouillée ; enregistrée", async () => {
     const { saveMatrix } = await renderSheet();
     fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
     expect(within(screen.getByTestId("tracked-planning")).getByText("Planification")).toBeTruthy();
     expect(screen.getByText("Grille des séances")).toBeTruthy();
     expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(false);
     fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
-    // Recette du 25/12/2026, I : Grille des séances cochée en même temps ; décochée ici pour garder Répétition seule.
-    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState).toMatchObject({ checked: true, disabled: true });
     fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
     fireEvent.press(screen.getByTestId("screen-header-validate"));
     expect(screen.getByTestId("levels-planning-section")).toBeTruthy();
     expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
     expect(text("levels-repetition-2")).toBe("1 sem.");
-    expect(screen.queryByTestId("levels-planning-weekdays-label")).toBeNull();
-    expect(screen.queryByTestId("levels-days-2")).toBeNull();
+    expect(screen.getByTestId("levels-planning-weekdays-label")).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
     });
-    expect(saveMatrix.mock.calls[0]![1].planningTracked).toEqual({ repetition: true, weekdays: false });
+    expect(saveMatrix.mock.calls[0]![1].planningTracked).toEqual({ repetition: true, weekdays: true });
   });
 
   // Recette du 25/12/2026, I (Hermann : « sélection du paramètre Répétition : la ligne jour devrait être sélectionnée par défaut en même temps »).
@@ -927,6 +928,11 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
     expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
     fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
     expect(screen.getByTestId("tracked-planning-repetition").props.accessibilityState?.checked).toBe(false);
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+    // Recette du 26/12/2026 : Grille des séances seule, sans Répétition — décochable puis recochable.
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
+    expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(false);
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
     expect(screen.getByTestId("tracked-planning-weekdays").props.accessibilityState?.checked).toBe(true);
     fireEvent.press(screen.getByTestId("tracked-planning-repetition"));
     fireEvent.press(screen.getByTestId("screen-header-validate"));
@@ -968,7 +974,8 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
     };
     await renderSheet(legacy);
     expect(screen.getByTestId("levels-planning-repetition-label")).toBeTruthy();
-    expect(screen.queryByTestId("levels-planning-weekdays-label")).toBeNull();
+    // Recette du 26/12/2026 : Répétition suivie → Grille des séances suivie. [Ligne Jours absente — remplacé.]
+    expect(screen.getByTestId("levels-planning-weekdays-label")).toBeTruthy();
   });
 
   it("seule la Planification suivie : enregistrement possible", async () => {

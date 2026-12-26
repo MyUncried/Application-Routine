@@ -52,9 +52,12 @@ export function draftOf(editor: RoutineLevelEditor, today: LocalDate): LevelMatr
  */
 export function planningTrackedOf(stored: PlanningTracked | undefined, levels: readonly RoutineLevel[], pastIds: ReadonlySet<string>): PlanningTracked {
   const upcoming = levels.filter((level) => !pastIds.has(level.id));
+  const repetition = stored?.repetition === true || upcoming.some((level) => level.repetition != null);
+  // Recette du 26/12/2026 (Hermann : « Si Répétition est sélectionné, "Grille des séances" est toujours sélectionné ») : Répétition
+  // suivie → Grille des séances suivie, y compris pour un choix enregistré avant cette règle.
   return {
-    repetition: stored?.repetition === true || upcoming.some((level) => level.repetition != null),
-    weekdays: stored?.weekdays === true || upcoming.some((level) => level.weekdays != null && level.weekdays.length > 0),
+    repetition,
+    weekdays: repetition || stored?.weekdays === true || upcoming.some((level) => level.weekdays != null && level.weekdays.length > 0),
   };
 }
 
