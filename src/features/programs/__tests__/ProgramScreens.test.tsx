@@ -559,6 +559,28 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     sheet.mockRestore();
   });
 
+  it("Hermann, 26/12/2026 : routine commencée — « Terminer la routine ? », terminée à la date du jour, toujours dans le programme", async () => {
+    const program = await createProgram();
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const original = programs.planData.bind(programs);
+    const realized = { executionId: "x-1", sessionId: "s-1", sessionName: "Séance", startedAt: "2030-08-01T08:00:00.000Z", endedAt: "2030-08-01T08:30:00.000Z", businessStatus: "COMPLETED" as const, link: { routineId: created.routine.id, occurrenceKey: "2030-08-01T08:00", rank: 1 } };
+    const planData = jest.spyOn(programs, "planData").mockImplementation(async (start, end) => {
+      const data = await original(start, end);
+      return { ...data, allExecutions: [...data.allExecutions, realized] };
+    });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openRoutineCard(created.routine.id);
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_options, callback) => callback(0));
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    await flush();
+    expect(sheet.mock.calls[0]![0]).toMatchObject({ title: "Terminer la routine ?", message: "Ses séances réalisées restent dans le programme.", options: ["Terminer", "Annuler"] });
+    sheet.mockRestore();
+    planData.mockRestore();
+  });
+
   it("p4-croix : la croix annule tout — retrait non écrit, routine planifiée depuis l'écran jamais créée (D-716, 26/12/2026)", async () => {
     const program = await createProgram();
     const kept = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });

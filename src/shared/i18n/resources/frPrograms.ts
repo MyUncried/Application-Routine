@@ -179,6 +179,10 @@ export const programs = {
     deleteRoutine: "Supprimer",
     deleteRoutineTitle: "Supprimer la routine {name} ?",
     deleteRoutineMessage: "Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées.",
+    // Hermann, 26/12/2026 : routine commencée.
+    endRoutine: "Terminer",
+    endRoutineTitle: "Terminer la routine ?",
+    endRoutineMessage: "Ses séances réalisées restent dans le programme.",
     /** [Interprétation : créneau unique → « le 18 nov., 14 h ».] */
     onDate: "le {date}",
     /** Répétition en tête de ligne, minuscule initiale (« tous les jours, 14 h »). */

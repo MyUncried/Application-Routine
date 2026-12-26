@@ -696,16 +696,11 @@ export class ProgramService {
    * du Journal (D-537 / D-540) : créneaux à venir supprimés, séances réalisées conservées. Appliquée aussitôt, après la confirmation.
    */
   async deleteRoutine(routineId: string): Promise<boolean> {
-    const deleted = await this.deps.planning.deleteRoutine(routineId);
-    // Recette du 26/12/2026 (a, Hermann : « supprimer : le cadre de la routine disparaît, rien d'autre ne se passe. La routine reste
-    // dans son intégralité ») : une routine commencée n'est pas effacée (D-537 / D-540 : terminée, séances réalisées conservées) ;
-    // elle quitte aussi le programme [interprétation : D-717, seules les routines « actuellement rattachées » comptent, celles
-    // « retirées du programme ou supprimées » non]. [Routine commencée gardée dans le programme, barre entière sur la frise — remplacé.]
-    if (deleted && (await this.deps.planning.listRoutines()).some((routine) => routine.id === routineId)) {
-      await this.deps.repository.setRoutineProgram(routineId, null);
-      await this.deps.planning.refreshReminders();
-    }
-    return deleted;
+    // Hermann, 26/12/2026 (même principe que D-718) : routine commencée (au moins une séance réalisée) — « Supprimer » la termine à
+    // la date du jour, sans la détacher ; créneaux à venir retirés ; elle reste sur la frise avec ses seules séances réalisées, qui
+    // comptent dans le tableau de bord (D-717). Routine jamais commencée : suppression réelle, inchangée. [Routine commencée qui
+    // quitte le programme — remplacé le 26/12/2026 ; barre entière jusqu'à la fin de sa répétition — remplacé.]
+    return this.deps.planning.deleteRoutine(routineId, { endOn: this.today() });
   }
 
   /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */

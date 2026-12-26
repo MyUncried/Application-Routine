@@ -951,7 +951,7 @@ export class PlanningService {
    * D-537 (Journal) : sans occurrence commencée, la Routine est supprimée avec ses occurrences ; sinon ses occurrences non
    * commencées sont supprimées et elle est archivée, ses occurrences commencées restant dans l'historique.
    */
-  async deleteRoutine(routineId: string): Promise<boolean> {
+  async deleteRoutine(routineId: string, options?: { readonly endOn?: LocalDate }): Promise<boolean> {
     const stored = await this.deps.repository.get(routineId);
     if (stored === null) return false;
     const routine = await this.frozen(stored);
@@ -963,8 +963,16 @@ export class PlanningService {
     // D-568 : suppression de la routine depuis le Journal — sans trace (les traces non commencées sont retirées aussi).
     const removed = [...occurrences.filter((occurrence) => !occurrence.started).map((occurrence) => occurrence.key), ...traceKeys(routine, isStarted, () => true)];
     const at = this.deps.now().toISOString();
+    // Hermann, 26/12/2026 (routine commencée supprimée depuis un programme, `endOn`) : terminée à la date du jour, sans détacher —
+    // répétition arrêtée à cette date, échéance de fin oubliée (elle ne la recalcule plus).
+    const endOn = options?.endOn;
+    const ended =
+      endOn !== undefined && routine.repetition !== null && (routine.repetition.end.kind !== "UNTIL" || routine.repetition.end.date > endOn)
+        ? { repetition: { ...routine.repetition, end: { kind: "UNTIL" as const, date: endOn } }, endMilestone: null }
+        : {};
     await this.deps.repository.save({
       ...routine,
+      ...ended,
       exclusions: [...new Set([...routine.exclusions, ...removed])],
       overrides: (routine.overrides ?? []).filter((item) => item.startedAt !== null),
       updatedAt: at,
