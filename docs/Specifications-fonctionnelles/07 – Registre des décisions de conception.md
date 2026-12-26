@@ -4236,6 +4236,7 @@ Décision de Hermann du 26/12/2026 (« modifie la documentation »), sur le cons
 - Routine sans programme : modes de déclenchement N séances, temps passé et Manuel (D-708) ; « Au début de chaque phase » n'est pas proposé (pas de phase), comme pour une routine détachée (D-635).
 - Rattachement ultérieur à un programme : les paliers sont conservés ; le mode « Au début de chaque phase » devient disponible pour les paliers à venir (D-709).
 - Toutes les autres règles des paliers s'appliquent sans changement (D-707 à D-713).
+- **Répétition requise** (Hermann, 26/12/2026 : « l'option Paliers ne doit apparaître que si une répétition est définie ; lorsqu'il n'y a aucune répétition, il ne peut pas y avoir de palier ») : la ligne « Paliers » de la planification n'apparaît que si une répétition est définie. Passer la répétition à « Aucune » sur une routine qui a des paliers demande confirmation (« Les paliers de cette routine seront supprimés. » Confirmer / Annuler) ; confirmé, les paliers sont supprimés à l'enregistrement.
 
 Classe B.
 
