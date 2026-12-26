@@ -243,3 +243,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-715 : paliers pour toute routine, avec ou sans programme (classe B).
 - 26/12/2026 — D-716 : enregistrement d'un programme, une seule sauvegarde au niveau le plus haut (classe B).
 - 26/12/2026 — D-717 : tableau de bord du programme, même ensemble de séances pour l'avancement et le ressenti (classe B).
+- 26/12/2026 — D-717 : séance réalisée = terminée, partielle ou abandonnée, définition unique (classe B).

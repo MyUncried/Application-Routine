@@ -4253,9 +4253,10 @@ Classe B.
 
 Décision de Hermann du 26/12/2026, sur le constat que le carrousel affichait 1 séance exécutée pour 4 relevés de ressenti / douleur.
 
-- Les deux indicateurs comptent le même ensemble : les séances prévues par les routines actuellement rattachées au programme, chacune une seule fois, d'après sa dernière exécution terminée ou partielle.
+- Les deux indicateurs comptent le même ensemble : les séances prévues par les routines actuellement rattachées au programme, chacune une seule fois, d'après sa dernière exécution réalisée (terminée, partielle ou abandonnée, voir « Séance réalisée » ci-dessous).
 - « x / N séances » : inchangé.
 - « Ressenti » (ou douleur) : une colonne par séance comptée dans x, avec le ressenti de sa dernière exécution (pas de colonne si elle n'en a pas), les 8 plus récentes.
 - Ne comptent plus : les relances d'une même séance (seule la dernière vaut), les séances des routines retirées du programme ou supprimées, les exécutions qui ne correspondent à aucune séance prévue.
+- **Séance réalisée — définition unique** (Hermann, 26/12/2026) : une séance terminée, partielle ou abandonnée. Elle vaut pour l'avancement « x / N », le ressenti, le verrouillage du début de routine (D-706) et le comptage « N séances » des paliers (D-708). Une séance abandonnée compte : le créneau a été honoré et ne se rattrape plus ; son ressenti est souvent la raison de l'abandon.
 
 Classe B.
