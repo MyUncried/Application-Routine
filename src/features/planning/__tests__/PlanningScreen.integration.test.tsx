@@ -16,7 +16,7 @@ import { createRoutineBeforeStart } from "@/features/planning/testing/createRout
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { ProgramService } from "@/features/programs/ProgramService";
-import { releaseProgramDraftStructure, routineLevelsDraft, shareProgramDraftStructure } from "@/features/programs/programSheetRelay";
+import { releaseProgramDraftStructure, routineLevelsDraft, setPendingRoutineLevels, shareProgramDraftStructure } from "@/features/programs/programSheetRelay";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
@@ -1738,13 +1738,17 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
 
 /** Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine rattachée ; la toucher ouvre la matrice. */
 describe("Lot 5 — ligne Paliers de la planification", () => {
+  const levelsSaved = jest.fn(async () => undefined);
+  beforeEach(() => {
+    levelsSaved.mockClear();
+  });
   async function setup(attached: boolean, creation = false, creationWithoutProgram = false) {
     let ids = 0;
     const summary = jest.fn(async () => ({ count: 4, activeRank: 2, nature: "MANUAL" as const }));
     const programs = new ProgramService({
       repository: new SqliteProgramRepository(database),
       planning,
-      levels: { summary } as unknown as RoutineLevelService,
+      levels: { summary, saveMatrix: levelsSaved } as unknown as RoutineLevelService,
       newId: () => `prog-${++ids}`,
       now: () => new Date(2030, 0, 1),
     });
@@ -1818,5 +1822,30 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     fireEvent.press(screen.getByTestId("planning-levels"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId: "planning-new-routine" } });
     expect([routineLevelsDraft("planning-new-routine")?.isNew, routineLevelsDraft("planning-new-routine")?.routine.programId]).toEqual([true, null]);
+  });
+
+  // D-716 (Hermann, 26/12/2026) : « pour une routine hors programme, la coche de la fenêtre de planification » enregistre, paliers
+  // compris ; « Croix sur la planification : paliers compris » abandonnés.
+  const matrix = { levels: [{ id: "L1", routineId: "", position: 1, name: null, passValue: 0, passUnit: "SESSION" as const }], parameters: [], values: new Map(), nature: "SESSIONS" as const };
+  it("D-716 : paliers validés dans la fenêtre Paliers — enregistrés par la coche de la planification", async () => {
+    const routineId = await setup(false);
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    setPendingRoutineLevels(routineId, matrix);
+    expect(levelsSaved).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    expect(levelsSaved).toHaveBeenCalledTimes(1);
+    expect((levelsSaved.mock.calls[0] as unknown as [string, typeof matrix])[0]).toBe(routineId);
+    expect((levelsSaved.mock.calls[0] as unknown as [string, typeof matrix])[1].levels[0]?.routineId).toBe(routineId);
+  });
+
+  it("D-716 : croix sur la planification — les paliers validés dans la fenêtre Paliers sont abandonnés, rien n'est écrit", async () => {
+    const routineId = await setup(false);
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    setPendingRoutineLevels(routineId, matrix);
+    screen.unmount();
+    await flush();
+    expect(routineLevelsDraft(routineId)).toBeNull();
+    expect(levelsSaved).not.toHaveBeenCalled();
   });
 });

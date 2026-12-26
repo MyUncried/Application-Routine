@@ -533,12 +533,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   useEffect(loadLevels, [loadLevels]);
   useFocusEffect(loadLevels);
   // Constat h (18/12/2026) : paliers d'une routine pas encore créée, validés dans l'écran Paliers et enregistrés à sa création.
+  // D-716 (Hermann, 26/12/2026) : aussi pour une routine enregistrée — paliers validés dans l'écran Paliers, enregistrés par la coche
+  // de cette fenêtre, abandonnés par sa croix (`releaseRoutineLevelsDraft` au démontage). [Routine enregistrée : paliers écrits par
+  // l'écran Paliers — remplacé.]
+  const pendingLevelsId = levelsRoutineId ?? NEW_ROUTINE_LEVELS_ID;
   const [pendingLevelsSummary, setPendingLevelsSummary] = useState<RoutineLevelSummary | null>(null);
   useFocusEffect(
     useCallback(() => {
-      const pendingMatrix = routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null;
+      const pendingMatrix = routineLevelsDraft(pendingLevelsId)?.pending ?? null;
       setPendingLevelsSummary(pendingMatrix === null ? null : { count: pendingMatrix.levels.length, activeRank: null, nature: pendingMatrix.nature });
-    }, []),
+    }, [pendingLevelsId]),
   );
   useEffect(() => releaseRoutineLevelsDraft, []);
   const [programList, setProgramList] = useState<readonly Program[]>([]);
@@ -783,7 +787,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     removeOutsideRef.current = false;
     // D-536, point 2 : modification de la routine depuis le Journal — confirmation du nombre de créneaux concernés.
     if (mode.kind === "edit" && modifyCount === null) {
-      if (!routineChanged() && !programChanged) {
+      if (!routineChanged() && !programChanged && routineLevelsDraft(mode.routineId)?.pending == null) {
         // Rien n'a changé : pas de confirmation, rien n'est enregistré (la routine ne remonte pas dans le Journal).
         router.back();
         return;
@@ -922,18 +926,21 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     const request = saved.then(async (result) => {
       if (result.status !== "SAVED") return result;
       const created = (result as { readonly routine?: { readonly id: string } }).routine?.id;
-      // Constat h : paliers validés avant la création de la routine, enregistrés maintenant.
-      const pendingMatrix = mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : null;
+      // Constat h : paliers validés avant la création de la routine, enregistrés maintenant. D-716 : aussi ceux d'une routine
+      // enregistrée, validés dans l'écran Paliers ouvert depuis cette fenêtre.
+      const levelsTarget = mode.kind === "create" ? created : mode.kind === "edit" ? mode.routineId : undefined;
+      const pendingMatrix =
+        mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : mode.kind === "edit" ? (routineLevelsDraft(mode.routineId)?.pending ?? null) : null;
       const levelService = programs?.routineLevels ?? null;
       // D-711 : programme en cycles, aucun palier validé avant la création — paliers créés d'office (un par phase de charge).
       if (pendingMatrix === null && cycleRoutine && created !== undefined && levelService !== null && programs !== null) await levelService.createCycleLevels(created, programs.currentStamp(), (programId) => programDraftStructure(programId)?.versions ?? null);
-      if (pendingMatrix !== null && created !== undefined && levelService !== null && programs !== null) {
+      if (pendingMatrix !== null && levelsTarget !== undefined && levelService !== null && programs !== null) {
         await levelService.saveMatrix(
-          created,
+          levelsTarget,
           {
             ...pendingMatrix,
-            levels: pendingMatrix.levels.map((level) => ({ ...level, routineId: created })),
-            parameters: pendingMatrix.parameters.map((parameter) => ({ ...parameter, routineId: created })),
+            levels: pendingMatrix.levels.map((level) => ({ ...level, routineId: levelsTarget })),
+            parameters: pendingMatrix.parameters.map((parameter) => ({ ...parameter, routineId: levelsTarget })),
           },
           programs.currentStamp(),
         );
@@ -1882,12 +1889,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       router.push({ pathname: "/routine-levels", params: { routineId: id } });
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? levelsSummary : (pendingLevelsSummary ?? cycleLevelsPreview)) })}
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? cycleLevelsPreview)) })}
                     style={styles.row}
                     testID="planning-levels"
                   >
                     <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
-                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? levelsSummary : (pendingLevelsSummary ?? cycleLevelsPreview)), false)}
+                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? cycleLevelsPreview)), false)}
                   </Pressable>
                   {separator}
                 </>

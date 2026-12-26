@@ -2211,13 +2211,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       <NativeSheetTop
         title={title}
         onClose={() => {
-          if (!levelsChanged && !routinesChanged && !attachChanged.routines && !attachChanged.levels) {
+          // D-716 (Hermann, 26/12/2026) : « Quitter le programme avec des modifications non enregistrées demande « Enregistrer » ou
+          // « Abandonner » (même principe que A07) » — toute modification du programme (champs, période, phases, repos, routines
+          // planifiées, rattachées, retirées ou modifiées, paliers). Création : travail fait depuis l'ouverture (routine planifiée ou
+          // rattachée, routine ou paliers modifiés). « Abandonner » rétablit tout (croix p4-croix) ; « Enregistrer » est la coche.
+          // [Seuls les paliers et les routines modifiés demandaient confirmation (« Continuer » / « Annuler les modifications ») —
+          // remplacé.]
+          const work = plannedHere || attaching.length > 0 || levelsChanged || routinesChanged || attachChanged.routines || attachChanged.levels;
+          if (!(params.programId === undefined ? work : changed)) {
             leave();
             return;
           }
-          Alert.alert(t.discardTitle, routinesChanged || attachChanged.routines ? t.discardRoutinesMessage : t.discardMessage, [
-            { text: t.discardKeep, style: "cancel" },
-            { text: t.discardConfirm, style: "destructive", onPress: leave },
+          // Même dialogue que A07 (« Modifications non enregistrées », Enregistrer, Retour) ; « Abandonner » (D-716). « Enregistrer »
+          // absent si l'enregistrement est impossible (brouillon invalide).
+          Alert.alert(tph.draftTitle, t.leaveMessage, [
+            ...(canSave ? [{ text: tph.draftSave, onPress: save }] : []),
+            { text: t.leaveDiscard, style: "destructive" as const, onPress: leave },
+            { text: tph.back, style: "cancel" as const },
           ]);
         }}
         closeAccessibilityLabel={t.cancel}

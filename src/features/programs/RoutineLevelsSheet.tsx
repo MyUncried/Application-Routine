@@ -391,8 +391,9 @@ export function RoutineLevelsSheet({
       // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent
       // sans phase (Hermann, 18/12/2026). [Phase attribuée d'office à chaque palier — remplacé.]
       const loadedDraft = draftOf(loaded, today);
-      // Constat h : nouvelle routine, paliers déjà validés et en attente de sa création.
-      const pendingMatrix = planningDraft?.isNew === true ? planningDraft.pending : null;
+      // Constat h : paliers déjà validés et en attente de la coche de la planification. D-716 (Hermann, 26/12/2026) : toute routine
+      // ouverte depuis la planification, pas seulement une nouvelle. [Nouvelle routine seulement (`isNew`) — remplacé.]
+      const pendingMatrix = planningDraft !== null ? planningDraft.pending : null;
       const draft = withoutVanishedPhases(
         pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature, planningTracked: pendingMatrix.planningTracked ?? loadedDraft.planningTracked },
         loaded.phaseIds,
@@ -422,8 +423,11 @@ export function RoutineLevelsSheet({
     setRepetitionEdit(null);
     setDraft(final);
     try {
-      // Constat h : routine pas encore créée — paliers gardés, enregistrés à la validation de la planification.
-      if (planningDraft?.isNew === true) setPendingRoutineLevels(routineId, matrixInput(final));
+      // D-716 (Hermann, 26/12/2026) : « La coche d'une fenêtre imbriquée n'écrit rien : elle valide dans la fenêtre qui l'a ouverte
+      // (Paliers → planification de la routine → programme) » — ouverte depuis la planification, paliers gardés et enregistrés par sa
+      // coche ; sa croix les abandonne. Ouverte ailleurs (carte de routine) : enregistrés ici, comme avant. [Constat h : routine pas
+      // encore créée seulement (`isNew`) ; routine enregistrée : paliers écrits par cette coche — remplacé.]
+      if (planningDraft !== null) setPendingRoutineLevels(routineId, matrixInput(final));
       else await service.saveMatrix(routineId, matrixInput(final), now());
       onClose();
     } catch {
