@@ -13,6 +13,7 @@ import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions
 import { PlanningService } from "@/features/planning/PlanningService";
 import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
+import { natureChoices } from "@/features/programs/levelMatrixPresentation";
 import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { DATABASE_VERSION } from "@/infrastructure/database/constants";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -659,5 +660,32 @@ describe("D-708 — chaque palier porte ce qui le déclenche (Hermann, 18/12/202
     ]);
     // Même comportement qu'avant : P2 le 15, P3 quatorze jours plus tard.
     expect((await services.levels.view(routineId, "2030-08-30"))?.derivation.passages.map((p) => [p.levelId, p.effectiveOn])).toEqual([["L2", "2030-08-15"], ["L3", "2030-08-29"]]);
+  });
+});
+
+describe("D-715 — paliers pour toute routine, avec ou sans programme", () => {
+  // Hermann, 26/12/2026 : « Routine sans programme : modes de déclenchement N séances, temps passé et Manuel » ; « Rattachement ultérieur
+  // à un programme : les paliers sont conservés, et « Au début de chaque phase » devient disponible pour les paliers à venir ».
+  const setting = { periodMode: "ROLLING" as const, periodDays: 7, prescribedDays: 14, rests: [], phases: [{ id: "a", periods: 1, adjustDays: 0, name: "A" }, { id: "b", periods: 1, adjustDays: 0, name: "B" }] };
+
+  it("routine sans programme : 2 paliers en N séances, sans « Au début de chaque phase » ; rattachée : paliers conservés, mode proposé", async () => {
+    const services = build(database);
+    const routine = await createRoutineBeforeStart(services.planning, routineDraft());
+    if (routine.status !== "SAVED") throw new Error("routine");
+    const routineId = routine.routine.id;
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 0, "SESSION"), level(2, 3, "SESSION")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "SESSIONS" }, "2030-08-10T10:00:00.000Z");
+    const before = await services.levels.editor(routineId, "2030-08-10");
+    expect(before?.hasPhases).toBe(false);
+    expect(natureChoices(before!.hasPhases)).toEqual(["MANUAL", "DURATION", "SESSIONS"]);
+    expect([before?.view.state.levels.map((l) => l.id), before?.view.nature]).toEqual([["L1", "L2"], "SESSIONS"]);
+
+    const program = await services.programs.createProgram(programDraft());
+    if (program.status !== "SAVED") throw new Error(program.status);
+    await database.runAsync("UPDATE program_calendar_versions SET setting_json = ?, effective_from = '2030-08-05', anchor_date = '2030-08-05' WHERE program_id = ?", [serializeCalendarSetting(setting), program.program.id]);
+    await services.programs.attachRoutine(routineId, program.program.id);
+    const after = await services.levels.editor(routineId, "2030-08-10");
+    expect([after?.view.state.levels.map((l) => l.id), after?.view.nature]).toEqual([["L1", "L2"], "SESSIONS"]);
+    expect(after?.hasPhases).toBe(true);
+    expect(natureChoices(after!.hasPhases)).toContain("PHASE_TRANSITION");
   });
 });
