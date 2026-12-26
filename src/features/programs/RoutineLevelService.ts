@@ -608,14 +608,9 @@ export class RoutineLevelService {
     const routinePhases = routinePhaseIds(calendar?.days ?? [], routine.startDate, routineLastDay(routine))
       .map(phaseIndexOf)
       .filter((index) => index >= 0 && (!cycles || isLoadPhase(settingPhases[index]!)));
-    // D-711 : nouvelle routine (pas encore enregistrée) d'un programme en cycles — paliers créés d'office, présentés avant la création.
-    const shownView =
-      cycles && stored === null && view.state.levels.length === 0
-        ? (() => {
-            const matrix = cycleLevelMatrix(routineId, routinePhases.map((index) => settingPhases[index]!.id), sessions, today);
-            return { ...view, nature: matrix.nature, state: { ...view.state, levels: matrix.levels, parameters: matrix.parameters, values: matrix.values } };
-          })()
-        : view;
+    // D-719 (registre ch. 07, Hermann, 26/12/2026) : aucun palier par défaut ; le premier palier ajouté crée le schéma (fenêtre Paliers).
+    // [D-711 : nouvelle routine d'un programme en cycles — paliers créés d'office, présentés avant la création — remplacé.]
+    const shownView = view;
     const currentDeload = routine.deload === undefined || routine.deload.length === 0 ? null : [...routine.deload].sort((a, b) => a.from.localeCompare(b.from)).at(-1)!.mode;
     const cycleSchema = isCycleSchema(cycles, shownView.state.levels);
     return {
@@ -634,7 +629,9 @@ export class RoutineLevelService {
       hasPhases,
       view: shownView,
       ...(cycles ? { deloadMode: currentDeload } : {}),
-      ...(cycleSchema ? { cycleSchema: true, cycleLoadIds: settingPhases.filter(isLoadPhase).map((phase) => phase.id) } : {}),
+      // D-719 : charges du programme dès qu'il est en cycles (le premier palier ajouté crée le schéma, `startCycleSchema`).
+      ...(cycleSchema ? { cycleSchema: true } : {}),
+      ...(cycles ? { cycleLoadIds: settingPhases.filter(isLoadPhase).map((phase) => phase.id) } : {}),
       activeSince: passages.find((passage) => passage.levelId === activeId)?.effectiveOn ?? null,
       sessions,
     };

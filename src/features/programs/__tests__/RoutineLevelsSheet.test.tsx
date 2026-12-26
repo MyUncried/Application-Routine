@@ -1080,6 +1080,28 @@ describe("D-719 — fenêtre Paliers d'un programme en cycles", () => {
     expect(text("levels-pass-3")).toBe("0\nsemaine");
   });
 
+  it("D-719 (26/12/2026) : aucun palier par défaut ; le premier palier ajouté crée le schéma, un P1 dans chaque cycle", async () => {
+    const empty = (): RoutineLevelEditor => {
+      const base = cycles();
+      const { cycleSchema: _schema, ...rest } = base;
+      return { ...rest, view: { ...base.view, state: { ...base.view.state, levels: [], values: new Map(), passages: [] }, activeLevel: null } };
+    };
+    const { saveMatrix } = await renderSheet(empty);
+    expect(screen.queryByTestId("levels-header-1")).toBeNull();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-cycle-1")).toBe("Cycle 1");
+    expect(text("levels-cycle-2")).toBe("Cycle 2");
+    expect(text("levels-pass-1")).toBe("0\nséance");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    const saved = saveMatrix.mock.calls[0]?.[1];
+    expect(saved?.levels.map((item) => [item.startPhaseId, item.passValue])).toEqual([
+      ["c1", 0],
+      ["c2", 0],
+    ]);
+  });
+
   it("+ Ajouter un palier : un palier ajouté dans chaque cycle, critère copié", async () => {
     const { saveMatrix } = await renderSheet(cycles);
     fireEvent.press(screen.getByTestId("routine-levels-add-level"));

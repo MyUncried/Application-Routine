@@ -953,7 +953,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   levels: levels.levels.map((level) => ({ ...level, routineId })),
                   parameters: levels.parameters.map((parameter) => ({ ...parameter, routineId })),
                 },
-          cycleLevels: programNew && levels === null && cycleRoutine,
           keptCollisions: [
             ...(editing.change?.keptCollisions ?? []),
             ...kept.map((pair) => ({ ...pair, own: { ...pair.own, routineId: resolve(pair.own.routineId) }, other: { ...pair.other, routineId: resolve(pair.other.routineId) } })),
@@ -1012,8 +1011,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       const pendingMatrix =
         mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : mode.kind === "edit" ? (routineLevelsDraft(mode.routineId)?.pending ?? null) : null;
       const levelService = programs?.routineLevels ?? null;
-      // D-711 : programme en cycles, aucun palier validé avant la création — paliers créés d'office (un par phase de charge).
-      if (pendingMatrix === null && cycleRoutine && created !== undefined && levelService !== null && programs !== null) await levelService.createCycleLevels(created, programs.currentStamp(), (programId) => programDraftStructure(programId)?.versions ?? null);
+      // D-719 (registre ch. 07, Hermann, 26/12/2026 : « des paliers ne sont créés que si on souhaite des paliers, sinon il n'y en a pas et la
+      // routine est simplement répétée à chaque cycle ») : aucun palier par défaut. [D-711 : paliers créés d'office, un par phase de charge —
+      // remplacé.]
       if (pendingMatrix !== null && levelsTarget !== undefined && levelService !== null && programs !== null) {
         await levelService.saveMatrix(
           levelsTarget,
@@ -1403,19 +1403,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       )}
     </View>
   );
-  // D-711 : nouvelle routine d'un programme en cycles — « Paliers » annoncés avant la création (un par phase de charge traversée).
-  const cycleLevelsPreview: RoutineLevelSummary | null =
-    cycleMode && mode.kind === "create" && milestoneContext !== null
-      ? {
-          count: milestoneContext.phases.filter((phase) => {
-            if (!isLoadPhase(phase)) return false;
-            const span = milestoneContext.calendar.phases.find((candidate) => candidate.id === phase.id);
-            return span === undefined || span.bandEnd === null || span.bandEnd >= form.startDate;
-          }).length,
-          activeRank: null,
-          nature: "PHASE_TRANSITION",
-        }
-      : null;
+  // D-719 (26/12/2026) : aucun palier par défaut — « Paliers : Aucun » avant la création. [D-711 : paliers annoncés avant la création, un
+  // par phase de charge traversée (`cycleLevelsPreview`) — remplacé.]
   const calendar = (value: LocalDate, minimum: LocalDate, maximum: LocalDate | undefined, onPick: (date: LocalDate) => void, testID: string) => (
     <View style={styles.calendar}>
       <DateCalendar
@@ -1969,12 +1958,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       router.push({ pathname: "/routine-levels", params: { routineId: id } });
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? cycleLevelsPreview)) })}
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? null)) })}
                     style={styles.row}
                     testID="planning-levels"
                   >
                     <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
-                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? cycleLevelsPreview)), false)}
+                    {rowValue(levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? null)), false)}
                   </Pressable>
                   {separator}
                 </>

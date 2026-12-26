@@ -95,7 +95,8 @@ export function releaseRoutineLevelsDraft(): void {
  * - `isNew` : routine planifiée depuis le programme, créée à l'enregistrement (identifiant provisoire `routineId`) ;
  * - `draft` : brouillon de la planification (réécrit par le service à l'enregistrement) ; `routine` : la routine telle qu'elle sera,
  *   affichée dans l'écran du programme et reprise par la planification rouverte ;
- * - `levels` : paliers validés dans l'écran Paliers ; `cycleLevels` : paliers d'office d'une routine créée (programme en cycles, D-711) ;
+ * - `levels` : paliers validés dans l'écran Paliers [; `cycleLevels` : paliers d'office d'une routine créée (programme en cycles, D-711) —
+ *   remplacé le 26/12/2026 (D-719 : aucun palier par défaut)] ;
  * - `keptCollisions` : paires « Garder les deux » (lot 2b, B16), mémorisées à l'enregistrement.
  * [D-716 du 26/12 : coche de la planification enregistrant la routine et ses paliers, instantanés de la base rétablis par la croix —
  * remplacé.]
@@ -106,7 +107,6 @@ export type ProgramRoutineChange = {
   readonly draft: RoutineDraft;
   readonly routine: Routine;
   readonly levels: LevelMatrixInput | null;
-  readonly cycleLevels: boolean;
   readonly keptCollisions: readonly CollisionPair[];
 };
 

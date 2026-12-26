@@ -13,6 +13,8 @@ import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastr
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { addDays, EVERY_TIME, mondayOf, type RoutineDraft } from "@/domain/planning/Routine";
+import { deloadSetting } from "@/domain/programs/programFormats";
+import { newProgramSetting } from "@/domain/programs/ProgramStructure";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
 import { DatePicker } from "@expo/ui/swift-ui";
@@ -1317,5 +1319,51 @@ describe("D-714 précisé — détail déplié, palier et valeurs exécutées", 
     expect(screen.queryByTestId(`${prefix}-Rec-1-planned-0`)).toBeNull();
     expect(colorOf(executedOf(id, "Rec-3"))).toBe(colors.textSecondary);
     expect(colorOf(within(screen.getByTestId(`${prefix}-Rec-3`)).getByText("Rec-3".replace(/^Rec-3$/, (session.structure.elements[2] as { exercise: { name: string } }).exercise.name)))).toBe(colors.textSecondary);
+  });
+});
+
+/**
+ * D-719 (registre ch. 07, commit 92642d3c5 ; Hermann, 26/12/2026 : « aucun palier par défaut […] la routine se répète à chaque cycle avec
+ * ses valeurs de référence, la semaine allégée réduisant ces valeurs ») : Agenda, routine sans palier d'un programme en cycles — détail
+ * déplié d'un créneau de semaine allégée réduit (séries −50 %), valeurs de référence en charge.
+ */
+describe("D-719 — routine sans palier d'un programme en cycles : semaine allégée réduite dans l'Agenda", () => {
+  it("séance de référence à 4 tours ; semaine allégée : 2 tours ; aucune étiquette de palier", async () => {
+    const base = input("Push");
+    const circuit = base.structure.elements[0] as Extract<(typeof base.structure.elements)[number], { kind: "CIRCUIT" }>;
+    const created = await sessions.createStructured({ ...base, structure: { ...base.structure, elements: [{ ...circuit, circuit: { ...circuit.circuit, repeatCount: 4 } }] } });
+    const routines = new SqliteRoutineRepository(database);
+    const programRepository = new SqliteProgramRepository(database);
+    const levels = new RoutineLevelService({ levels: new SqliteRoutineLevelRepository(database), transaction: sqliteLevelTransaction(database), routine: (id) => routines.get(id), calendarVersions: (id) => programRepository.calendarVersions(id), occurrenceExecutions: async () => linked });
+    const programs = new RealProgramService({ repository: programRepository, planning, transaction: sqliteProgramTransaction(database), levels, newId: () => `p-${++ids}`, now: () => new Date(2030, 7, 1, 8, 0) });
+    const setting = deloadSetting(newProgramSetting(28), 3, 3, { load: (n) => `Charge ${n}`, deload: (n) => `Allégée ${n}` }, (index) => `ph${index}`);
+    const saved = await programs.commitEdit({ programId: null, draft: { name: "Force", objective: "", startDate: MONDAY, endDate: addDays(MONDAY, 83), painTracking: false, endFixed: false }, detach: [], attach: [], adjust: false, fingerprint: null, setting });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const routine = await plan({ entries: [entry(created.id)], programId: saved.program.id, deload: [{ from: MONDAY, mode: 50 }], repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: addDays(MONDAY, 27) } } });
+    const day = addDays(MONDAY, 21);
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={{ listCategories: jest.fn(async () => []) } as unknown as ReferentialService}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <CalendarWeekScreen initialDay={day} list="agenda" />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => {
+      focusEffectHarness.effect?.();
+    });
+    await flush();
+    await flush();
+    const deload = card(routine.id, day);
+    expect(screen.queryByTestId(`${deload}-footer-mention`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`${deload}-disclosure`));
+    await flush();
+    const volume = (id: string) => within(screen.getByTestId(`${id.replace(/-card$/, "")}-composition-line-Push-circuit`)).queryAllByText(/./).map((node) => node.props.children as string).at(-1);
+    expect(volume(deload)).toBe("2 tours");
   });
 });

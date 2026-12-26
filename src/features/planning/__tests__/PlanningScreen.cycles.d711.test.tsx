@@ -141,10 +141,11 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent("Dans un programme en cycles, la routine suit tous les cycles.");
     expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Semaines allégées.*Séries −50 %/);
     expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : séries −50 %$/);
-    expect(screen.getByTestId("planning-levels")).toHaveTextContent(/3 paliers/);
+    // D-719 (26/12/2026) : aucun palier par défaut. [« 3 paliers » d'office (D-711) — remplacé.]
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent(/Paliers.*Aucun/);
   });
 
-  it("menu natif : Séries −30 / −40 / −50 / −60 %, Pause ; coche sur le choix ; Pause enregistrée, paliers créés d'office", async () => {
+  it("menu natif : Séries −30 / −40 / −50 / −60 %, Pause ; coche sur le choix ; Pause enregistrée, aucun palier créé (D-719)", async () => {
     const { createCycleLevels } = await setup();
     const menu = within(screen.getByTestId("planning-deload-row")).UNSAFE_getByType(Menu);
     const buttons = menu.findAll((node) => node.type === SwiftUIButton);
@@ -165,6 +166,7 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     expect(routine.endMilestone).toEqual({ kind: "PROGRAM_END" });
     expect(routine.deload).toEqual([{ from: expect.any(String), mode: "PAUSE" }]);
     // Recette du 20/12/2026 : le brouillon du programme est transmis (programme en création enregistré sans ses phases).
-    expect(createCycleLevels).toHaveBeenCalledWith(routine.id, expect.any(String), expect.any(Function));
+    // D-719 (26/12/2026) : aucun palier par défaut. [Paliers créés d'office (D-711) — remplacé.]
+    expect(createCycleLevels).not.toHaveBeenCalled();
   });
 });

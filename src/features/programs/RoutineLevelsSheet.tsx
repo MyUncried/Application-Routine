@@ -37,6 +37,7 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import {
   addLevel,
   addSchemaLevel,
+  startCycleSchema,
   CYCLE_SCHEMA_NATURES,
   cycleSchemaNature,
   deleteLevel,
@@ -480,6 +481,8 @@ export function RoutineLevelsSheet({
 
   // D-719 : schéma des cycles — paliers renumérotés dans chaque cycle.
   const schema = draft.cycleSchema === true;
+  // D-719 (26/12/2026) : programme en cycles — charges de la routine, pour le schéma créé par le premier palier ajouté.
+  const cycleLoads = editor.deloadMode === undefined ? [] : editor.routinePhases.map((index) => editor.phaseIds[index]).filter((id): id is string => id !== undefined);
   const rankOf = (level: RoutineLevel) => (schema ? (rankInCycle(draft.levels, level.id) ?? level.position) : level.position);
   const opening = (level: RoutineLevel) => schema && opensCycle(draft.levels, level.id);
   // D-719 corrigé : premier palier d'un cycle sans valeur enregistrée — 0 (début de la charge).
@@ -1408,7 +1411,15 @@ export function RoutineLevelsSheet({
             {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : bouton grisé et message. */}
             <Pressable
               style={[styles.card, styles.addLevel]}
-              onPress={() => update((current) => (schema ? addSchemaLevel(current, newId, null) : addLevel(current, newId(), null, references, null)))}
+              onPress={() =>
+                update((current) =>
+                  schema
+                    ? addSchemaLevel(current, newId, null)
+                    : cycleLoads.length > 0 && current.levels.length === 0
+                      ? startCycleSchema(current, newId, cycleLoads, references)
+                      : addLevel(current, newId(), null, references, null),
+                )
+              }
               disabled={!canAdd}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canAdd }}

@@ -124,7 +124,7 @@ async function validateFromPlanning(routineId: string | null, draft: RoutineDraf
   const written = isNew ? { ...draft, programId: editing.programId } : draft;
   const preview = isNew ? await planning.previewCreation(written, target) : await planning.previewUpdate(target, draft);
   if (preview.status !== "SAVED") throw new Error(preview.status);
-  act(() => editing.onValidate({ routineId: target, isNew, draft: written, routine: preview.routine, levels, cycleLevels: false, keptCollisions: [] }));
+  act(() => editing.onValidate({ routineId: target, isNew, draft: written, routine: preview.routine, levels, keptCollisions: [] }));
   await flush();
 }
 

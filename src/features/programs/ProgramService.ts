@@ -80,7 +80,8 @@ export type ProgramEdit = {
 
 /**
  * D-716 (26/12/2026) : routine du brouillon du programme — créée (`isNew`, identifiant provisoire gardé) ou réécrite depuis le
- * brouillon de sa planification ; paliers validés (`levels`) ou paliers d'office d'un programme en cycles (`cycleLevels`, D-711) ;
+ * brouillon de sa planification ; paliers validés (`levels`) [ou paliers d'office d'un programme en cycles (`cycleLevels`, D-711) — remplacé
+ * le 26/12/2026 : D-719, aucun palier par défaut] ;
  * paires « Garder les deux » (B16).
  */
 export type ProgramRoutineWrite = {
@@ -88,7 +89,6 @@ export type ProgramRoutineWrite = {
   readonly isNew: boolean;
   readonly draft: RoutineDraft;
   readonly levels: LevelMatrixInput | null;
-  readonly cycleLevels: boolean;
   readonly keptCollisions: readonly CollisionPair[];
 };
 
@@ -504,7 +504,6 @@ export class ProgramService {
       // service des paliers écrit dans sa propre transaction, comme les paliers de cycle ci-dessous.
       for (const change of edit.routines ?? []) {
         if (change.levels !== null) await this.routineLevels?.saveMatrix(change.routineId, change.levels, this.stamp());
-        else if (change.cycleLevels) await this.routineLevels?.createCycleLevels(change.routineId, this.stamp());
         await this.deps.planning.acceptCollisions(change.keptCollisions);
       }
       // D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente » (programme en cycles).
