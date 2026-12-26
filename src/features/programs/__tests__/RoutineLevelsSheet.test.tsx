@@ -1017,3 +1017,70 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
     expect(screen.getByTestId("tracked-photo-s-1|squat-empty")).toBeTruthy();
   });
 });
+
+/**
+ * D-719 (registre ch. 07, 26/12/2026 ; Figma PROG 14c `15491:28371`) : programme en cycles — une colonne par palier et par cycle, ligne
+ * « Cycle » au-dessus des en-têtes, paliers renumérotés dans chaque cycle, Déclenchement « Début charge » pour le premier palier de chaque
+ * cycle et le critère pour les suivants ; un palier ajouté l'est dans chaque cycle.
+ */
+describe("D-719 — fenêtre Paliers d'un programme en cycles", () => {
+  function cycles(): RoutineLevelEditor {
+    const base = editor();
+    const cycleLevel = (id: string, position: number, phase: string, passValue: number | null): RoutineLevel => ({ ...level(id, position, passValue), startPhaseId: phase });
+    const levels = [cycleLevel("A1", 1, "c1", 0), cycleLevel("A2", 2, "c1", 4), cycleLevel("B1", 3, "c2", null), cycleLevel("B2", 4, "c2", 4)];
+    return {
+      ...base,
+      hasPhases: true,
+      deloadMode: 50,
+      cycleSchema: true,
+      cycleLoadIds: ["c1", "c2"],
+      phaseIds: ["c1", "d1", "c2", "d2"],
+      phaseNames: ["Charge 1", "Allégée 1", "Charge 2", "Allégée 2"],
+      routinePhases: [0, 2],
+      view: {
+        ...base.view,
+        state: {
+          ...base.view.state,
+          levels,
+          values: new Map(levels.map((item) => [item.id, new Map<string, unknown>([["p1", target(10)]])] as const)),
+          passages: [{ levelId: "A1", effectiveOn: "2030-10-01", origin: "START", notedAt: "2030-10-01T08:00:00.000Z", reference: null }],
+        },
+        activeLevel: levels[0]!,
+        nature: "SESSIONS",
+        pastIds: new Set(),
+      },
+    };
+  }
+
+  it("ligne Cycle, paliers renumérotés, Début charge puis critère ; filet entre les cycles", async () => {
+    await renderSheet(cycles);
+    expect(text("levels-cycle-1")).toBe("Cycle 1");
+    expect(text("levels-cycle-3")).toBe("Cycle 2");
+    expect(["levels-header-1", "levels-header-2", "levels-header-3", "levels-header-4"].map((id) => text(id).replace(" *", ""))).toEqual(["P1", "P2", "P1", "P2"]);
+    expect(text("levels-pass-1")).toBe("Début\ncharge");
+    expect(text("levels-pass-3")).toBe("Début\ncharge");
+    expect(text("levels-pass-4")).toBe("4\nséances");
+    expect(screen.getByTestId("levels-cycle-rule-3")).toBeTruthy();
+    expect(screen.queryByTestId("levels-cycle-rule-1")).toBeNull();
+  });
+
+  it("+ Ajouter un palier : un palier ajouté dans chaque cycle, critère copié", async () => {
+    const { saveMatrix } = await renderSheet(cycles);
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-cycle-1")).toBe("Cycle 1");
+    expect(text("levels-header-3").replace(" *", "")).toBe("P3");
+    expect(text("levels-header-6")).toBe("P3");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    const saved = saveMatrix.mock.calls[0]?.[1];
+    expect(saved?.levels.map((item) => [item.startPhaseId, item.passValue])).toEqual([
+      ["c1", 0],
+      ["c1", 4],
+      ["c1", 4],
+      ["c2", null],
+      ["c2", 4],
+      ["c2", 4],
+    ]);
+  });
+});

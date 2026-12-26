@@ -30,7 +30,7 @@ import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/feat
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
-import { glidedCycleLevels, type LevelMatrixInput, type RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import { droppedCycleLevels, type LevelMatrixInput, type RoutineLevelService } from "@/features/programs/RoutineLevelService";
 
 /**
  * `ProgramService` (PROG-CAT-01, 21/11/2026) — catalogue, création, configuration et suppression des programmes (CE-PROG-01 à
@@ -475,15 +475,16 @@ export class ProgramService {
           const firstLoad = last.phases.find(isLoadPhase)?.id ?? null;
           for (const routineId of edit.attach) await planning.extendToCycleProgram(routineId, firstLoad, calendar);
         }
-        // D-711 (Hermann, 22/12/2026) : cycle supprimé — les paliers à venir glissent d'une charge, valeurs gardées ; les derniers sans
-        // charge restent sans phase (« Non atteint », ci-dessous). Paliers franchis et actif (passage enregistré) inchangés.
+        // D-719 (registre ch. 07, 26/12/2026) : « un cycle supprimé emporte ses valeurs (les paliers des cycles suivants glissent) » — paliers
+        // à venir de la charge supprimée retirés ; paliers franchis et actif (passage enregistré) inchangés. [D-711 (Hermann, 22/12/2026) :
+        // paliers à venir glissés d'une charge, valeurs gardées, le dernier sans charge « Non atteint » — remplacé par D-719.]
         if (stored !== null && levels !== undefined && isCycleSetting(last)) {
           const oldLoadIds = (versions[versions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id);
           const newLoadIds = last.phases.filter(isLoadPhase).map((phase) => phase.id);
           for (const routine of members) {
             const state = await levels.load(routine.id);
-            const glided = glidedCycleLevels(state, oldLoadIds, newLoadIds, new Set(state.passages.map((passage) => passage.levelId)));
-            if (glided !== null) await levels.saveMatrix(routine.id, { levels: glided, parameters: state.parameters, values: state.values }, at);
+            const dropped = droppedCycleLevels(state, oldLoadIds, newLoadIds, new Set(state.passages.map((passage) => passage.levelId)));
+            if (dropped !== null) await levels.saveMatrix(routine.id, { levels: dropped.levels, parameters: state.parameters, values: dropped.values }, at);
           }
         }
         // Hermann, 19/12/2026 (option B, « oui ») : paliers à venir rattachés à une phase qui n'existe plus dans le programme — phase
@@ -508,6 +509,8 @@ export class ProgramService {
       }
       // D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente » (programme en cycles).
       if (result.cycles) {
+        // D-719 : routine rattachée ici avec des paliers — ses paliers deviennent le schéma du cycle, avant la copie aux cycles ajoutés.
+        if (edit.attach.length > 0) await this.routineLevels?.adoptCycleSchema(edit.attach, this.stamp());
         const memberIds = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);
         if (memberIds.length > 0) await this.routineLevels?.extendCycleLevels(memberIds, this.stamp());
       }

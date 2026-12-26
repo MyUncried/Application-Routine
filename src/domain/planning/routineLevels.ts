@@ -98,6 +98,14 @@ export type LevelDerivationInput = {
    * début de la routine, compte. Absent : `referenceStart`. [Séances comptées depuis `referenceStart` seulement — remplacé.]
    */
   readonly referenceCountFrom?: LocalDate | null;
+  /**
+   * D-719 (registre ch. 07, 26/12/2026 ; Hermann : « le principe est une répétition des critères à chaque cycle […] en conservant les
+   * critères tels qu'ils sont ») : routine d'un programme en cycles dont les paliers forment un schéma par cycle — paliers d'un même cycle
+   * regroupés par leur charge (`startPhaseId`). Le premier palier de chaque cycle démarre au début de sa charge ; chaque palier suivant
+   * garde son critère (séances ou temps passé, mode du jour), compté depuis le début du palier précédent ; un palier non atteint avant la
+   * fin de la charge est sauté, le cycle suivant repart de son premier palier. Absent : règles inchangées.
+   */
+  readonly cycleSchema?: boolean;
 };
 
 export type LevelDerivation = {
@@ -157,6 +165,7 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
     }
     start = last.effectiveOn;
   }
+  if (input.cycleSchema === true) return deriveCycleSchemaPassages(input, levels, index, start);
 
   const derived: LevelPassage[] = [];
   const end = Math.min(dayNumber(input.today), input.lastDay === null ? Number.POSITIVE_INFINITY : dayNumber(input.lastDay));
@@ -233,6 +242,82 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
 
 function completionsAt(completions: readonly LevelCompletion[], levelId: string | null, through: LocalDate, since: LocalDate | null = null): number {
   return completions.filter((completion) => completion.levelId === levelId && completion.date <= through && (since === null || completion.date >= since)).length;
+}
+
+/** D-719 : le palier ouvre-t-il son cycle (premier palier de sa charge dans l'ordre des paliers) ? */
+export function opensCycle(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], levelId: string): boolean {
+  const sorted = [...levels].sort((a, b) => a.position - b.position);
+  const at = sorted.findIndex((level) => level.id === levelId);
+  return at === 0 || (at > 0 && (sorted[at - 1]!.startPhaseId ?? null) !== (sorted[at]!.startPhaseId ?? null));
+}
+
+/** D-719 : cycles du schéma — paliers consécutifs d'une même charge, dans l'ordre des paliers. */
+export function cycleGroups<T extends Pick<RoutineLevel, "position" | "startPhaseId">>(levels: readonly T[]): T[][] {
+  const groups: T[][] = [];
+  for (const level of [...levels].sort((a, b) => a.position - b.position)) {
+    const last = groups[groups.length - 1];
+    if (last !== undefined && (last[0]!.startPhaseId ?? null) === (level.startPhaseId ?? null)) last.push(level);
+    else groups.push([level]);
+  }
+  return groups;
+}
+
+/** D-719 : rang d'un palier dans son cycle (« P1, P2… renumérotés dans chaque cycle ») ; `null` : palier inconnu. */
+export function rankInCycle(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], levelId: string): number | null {
+  for (const group of cycleGroups(levels)) {
+    const at = group.findIndex((level) => level.id === levelId);
+    if (at >= 0) return at + 1;
+  }
+  return null;
+}
+
+/**
+ * D-719 (registre ch. 07, 26/12/2026) : passages d'un schéma de paliers répété à chaque cycle. « Le premier palier du schéma démarre au
+ * début de chaque charge (recommencement du cycle). Chaque palier suivant garde son critère, compté depuis le début du palier précédent
+ * (P2 depuis le début de P1). » « Palier non atteint avant la fin de la charge : sauté ; le cycle suivant repart de son premier palier. »
+ * Début de charge : repos intégré compris (D-705) ; critère : règles existantes (A04 : effet au premier jour actif ; durée suspendue
+ * pendant un repos inséré ; séances : créneaux complétés au palier, A09).
+ */
+function deriveCycleSchemaPassages(input: LevelDerivationInput, levels: readonly RoutineLevel[], startIndex: number, start: LocalDate): LevelDerivation {
+  const derived: LevelPassage[] = [];
+  const end = Math.min(dayNumber(input.today), input.lastDay === null ? Number.POSITIVE_INFINITY : dayNumber(input.lastDay));
+  let index = startIndex;
+  let activation = dayNumber(start);
+  let elapsed = 0;
+  const activate = (rank: number, day: number) => {
+    index = rank;
+    derived.push({ levelId: levels[rank]!.id, effectiveOn: fromDayNumber(day), origin: "RULE" });
+    activation = day;
+    elapsed = 0;
+  };
+  const criterionMet = (next: RoutineLevel, day: number, date: LocalDate): boolean => {
+    const nature = natureOn(input.natures, date);
+    if (nature === "SESSIONS") return next.passValue !== null && next.passValue >= 1 && completionsAt(input.completions, levels[index]!.id, date) >= next.passValue;
+    if (nature === "DURATION") {
+      const days = durationDays(next);
+      return day > activation && days !== null && elapsed >= days;
+    }
+    return false;
+  };
+  for (let day = activation; day <= end; day += 1) {
+    const date = fromDayNumber(day);
+    const calendar = input.dayOf(date);
+    const rest = calendar?.rest === true;
+    const phaseId = calendar?.phaseId ?? null;
+    const currentPhase = index < 0 ? null : (levels[index]!.startPhaseId ?? null);
+    if (phaseId !== null && day > activation && phaseId !== currentPhase) {
+      const opening = levels.findIndex((level, rank) => rank > index && level.startPhaseId === phaseId && opensCycle(levels, level.id));
+      if (opening >= 0) activate(opening, day);
+    }
+    while (!rest && index >= 0 && index < levels.length - 1) {
+      const next = levels[index + 1]!;
+      // Même cycle, pendant sa charge seulement : passé la charge, le palier n'est plus atteint (sauté).
+      if (next.startPhaseId == null || next.startPhaseId !== levels[index]!.startPhaseId || phaseId !== next.startPhaseId || !criterionMet(next, day, date)) break;
+      activate(index + 1, day);
+    }
+    if (!(rest && calendar?.restMode === "INSERTED")) elapsed += 1;
+  }
+  return { activeLevelId: index < 0 ? null : levels[index]!.id, passages: derived };
 }
 
 /** Phase du premier jour qui en a une à partir de `day` (repos compris), jusqu'à `end` au plus tard ; `null` si aucune. */
@@ -313,6 +398,8 @@ export function projectLevelStarts(input: LevelDerivationInput, slots: readonly 
   }
   const shown = derived.passages.flatMap((passage) => {
     if (natureOn(input.natures, passage.effectiveOn, input.hasPhases) !== "SESSIONS") return [passage];
+    // D-719 : le premier palier d'un cycle commence au début de sa charge, quel que soit le critère des suivants.
+    if (input.cycleSchema === true && opensCycle(input.levels, passage.levelId)) return [passage];
     const date = firstSlot.get(passage.levelId);
     return date === undefined || date < passage.effectiveOn ? [] : [{ ...passage, effectiveOn: date }];
   });
