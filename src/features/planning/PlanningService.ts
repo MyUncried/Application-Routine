@@ -41,6 +41,8 @@ import {
 } from "@/domain/planning/collisions";
 import { shiftedRepetition } from "@/domain/programs/programCopy";
 import { readSessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import type { ResultChange } from "@/domain/execution/kernel";
+import { executedValues, withExecutedValues } from "@/features/execution/executedValues";
 import { appLocaleTag } from "@/shared/i18n/locale";
 
 /**
@@ -115,6 +117,8 @@ export type PlanningServiceDeps = {
   readonly executions?: () => Promise<readonly AgendaExecution[]>;
   /** Recette du 22/11/2026 (constat b) : instantanés JSON des Exécutions demandées ; absent : aucun (Séance du Catalogue). */
   readonly executionSnapshots?: (executionIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+  /** D-714 précisé (26/12/2026) : résultats enregistrés d'une Exécution (valeurs exécutées de l'Historique) ; absent : aucun. */
+  readonly executionResults?: (executionId: string) => Promise<readonly ResultChange[]>;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -1151,6 +1155,18 @@ export class PlanningService {
    * Données de l'Agenda en une lecture (recette du 20/11/2026 : liste lente à apparaître) : routines, créneaux de [`from`,
    * `to`] et Exécutions liées. [Avant : routines et Exécutions lues deux fois par chargement — choix technique.]
    */
+  /**
+   * D-714 précisé (registre ch. 07, 26/12/2026 ; Hermann : « Historique, séance exécutée : le détail déplié affiche les valeurs réellement
+   * exécutées, série par série, celles des « Valeurs saisies » de la synthèse de séance, et le palier appliqué ») : la Séance telle
+   * qu'exécutée — instantané figé au lancement (palier appliqué) dont chaque série porte sa valeur réalisée ; `null` sans instantané.
+   */
+  async executedSnapshot(executionId: string): Promise<SessionSnapshot | null> {
+    if (this.deps.executionSnapshots === undefined || this.deps.executionResults === undefined) return null;
+    const json = (await this.deps.executionSnapshots([executionId])).get(executionId);
+    if (json === undefined) return null;
+    return withExecutedValues(readSessionSnapshot(JSON.parse(json)), executedValues(json, await this.deps.executionResults(executionId)));
+  }
+
   async agendaData(
     from: LocalDate,
     to: LocalDate,

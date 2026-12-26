@@ -308,6 +308,10 @@ export function glidedCycleLevels(
   return result;
 }
 
+/** D-714 précisé (26/12/2026) : palier d'un créneau (rang) et ses valeurs par séance (`slotLevels`). */
+export type SlotLevel = { readonly rank: number; readonly assignments: ReadonlyMap<string, readonly LevelAssignment[]> };
+export type SlotLevels = { readonly count: number; readonly slots: ReadonlyMap<string, SlotLevel> };
+
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
@@ -808,6 +812,51 @@ export class RoutineLevelService {
       if (sessions.size > 0) result.set(key, sessions);
     }
     return result;
+  }
+
+  /**
+   * D-714 précisé (registre ch. 07, 26/12/2026 ; Hermann : « Agenda : le détail déplié affiche les valeurs du palier en vigueur à la date
+   * du créneau (D-707), le même palier que l'étiquette « Palier N » de la carte » ; « Historique, séance manquée : les valeurs prévues de
+   * son palier ») : palier de chaque créneau demandé et ses valeurs par séance, en un seul calcul — l'étiquette et le détail ne peuvent
+   * plus diverger. Même règle que le lancement (`launchLevel`) : créneau commencé — palier figé à son départ (C36), rien s'il a été lancé
+   * sans palier (Hermann, 17/12/2026) ; créneau passé non commencé — palier en cours à sa date (D-707) ; créneau du jour ou à venir —
+   * palier projeté à sa date. `null` sans palier. Lecture sans écriture.
+   */
+  async slotLevels(routineId: string, today: LocalDate, slots: readonly { readonly key: string; readonly date: LocalDate }[]): Promise<SlotLevels | null> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return null;
+    const view = await this.view(routineId, today);
+    if (view === null || view.state.levels.length === 0) return null;
+    const executions = await this.dependencies.occurrenceExecutions();
+    const started = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
+    const future = slots.filter((slot) => !started.has(slot.key) && slot.date >= today);
+    const until = future.reduce<LocalDate>((last, slot) => (slot.date > last ? slot.date : last), today);
+    const projected = future.length === 0 ? new Map<string, string>() : (await this.projectedLevelIds(routine, today, until)).ids;
+    const rankOf = new Map(view.state.levels.map((level) => [level.id, level.position] as const));
+    const sessionIds = [...new Set(view.state.parameters.map((parameter) => parameter.sessionId))];
+    const valuesOf = new Map<string, ReadonlyMap<string, readonly LevelAssignment[]>>();
+    const result = new Map<string, SlotLevel>();
+    for (const slot of slots) {
+      const levelId = started.has(slot.key)
+        ? await this.dependencies.levels.occurrenceLevel(routineId, slot.key)
+        : slot.date < today
+          ? levelAtDate(view, slot.date)
+          : (projected.get(slot.key) ?? view.activeLevel?.id ?? null);
+      const rank = levelId === null ? undefined : rankOf.get(levelId);
+      if (levelId === null || rank === undefined) continue;
+      let sessions = valuesOf.get(levelId);
+      if (sessions === undefined) {
+        const entries = new Map<string, readonly LevelAssignment[]>();
+        for (const sessionId of sessionIds) {
+          const assignments = await this.assignmentsOf(view.state, levelId, sessionId);
+          if (assignments.length > 0) entries.set(sessionId, assignments);
+        }
+        sessions = entries;
+        valuesOf.set(levelId, sessions);
+      }
+      result.set(slot.key, { rank, assignments: sessions });
+    }
+    return { count: view.state.levels.length, slots: result };
   }
 
   /** Niveau du mouvement : contenu du Mouvement choisi joint à la valeur ; Mouvement introuvable : valeur brute (écartée, A-P3). */
