@@ -308,3 +308,54 @@ describe("arrivée dans le catalogue depuis le calendrier (constats f et g)", ()
     expect(selected("movements")).toBe(true);
   });
 });
+
+/**
+ * Recette du 26/12/2026, écart c (Hermann : « l'affichage par défaut doit être le carrousel pour les actifs, la liste pour les Terminés.
+ * Quand on quitte l'écran du catalogue des programmes, et qu'on y retourne, la vue par défault doit être Actif + Carrousel. »).
+ */
+describe("catalogue des programmes : Actifs + Carrousel au retour (recette du 26/12/2026, écart c)", () => {
+  const selectedOf = (testID: string) => screen.getByTestId(testID).props.accessibilityState?.selected;
+  async function terminatedInList() {
+    await press("catalogue-content-type-row-programs");
+    expect(selectedOf("program-status-ACTIVE")).toBe(true);
+    expect(selectedOf("program-view-toggle-carousel")).toBe(true);
+    await press("program-view-toggle-list");
+    await press("program-status-TERMINATED");
+    await press("program-view-toggle-carousel");
+    expect(selectedOf("program-status-TERMINATED")).toBe(true);
+  }
+  const expectDefault = () => {
+    expect(selectedOf("program-status-ACTIVE")).toBe(true);
+    expect(selectedOf("program-view-toggle-carousel")).toBe(true);
+  };
+
+  it("autre segment du haut puis retour : Actifs en carrousel ; Terminés de nouveau en liste", async () => {
+    renderScreen();
+    await focus();
+    await terminatedInList();
+    await press("catalogue-content-type-row-sessions");
+    await press("catalogue-content-type-row-programs");
+    expectDefault();
+    await press("program-status-TERMINATED");
+    expect(selectedOf("program-view-toggle-list")).toBe(true);
+  });
+
+  it("autre onglet du bas puis retour : Actifs en carrousel ; une fiche ouverte au-dessus du catalogue garde l'affichage", async () => {
+    const tabs = fakeTabNavigation();
+    renderScreen(tabs.navigation);
+    noteTabFocus("index");
+    await focus();
+    await terminatedInList();
+    // Fiche ouverte au-dessus des onglets : l'onglet du catalogue reste l'onglet affiché.
+    await tabs.blur(0);
+    await focus();
+    expect(selectedOf("program-status-TERMINATED")).toBe(true);
+    expect(selectedOf("program-view-toggle-carousel")).toBe(true);
+    await tabs.blur(1);
+    noteTabFocus("history");
+    noteTabFocus("index");
+    await tabs.pressTab();
+    await focus();
+    expectDefault();
+  });
+});

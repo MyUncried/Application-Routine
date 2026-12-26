@@ -175,9 +175,12 @@ export function PlanningPopover({
    */
   const movingRef = useRef(false);
   const lastHeightRef = useRef<number | null>(null);
+  // Recette du 26/12/2026 (écart d) : fin d'un mouvement de tiroir, le bas fixe peut être relâché (`releaseBottom`, plus bas).
+  const releaseBottomRef = useRef<() => void>(() => undefined);
   const [reportMotion] = useState(() => (moving: boolean) => {
     movingRef.current = moving;
     if (!moving && lastHeightRef.current !== null) setHeight(lastHeightRef.current);
+    if (!moving) releaseBottomRef.current();
   });
   // Bas fixe (recette du 25/12/2026) : dernier cadre du panneau et hauteur du calque, relevés sans rendu ; écart sous le panneau
   // figé au passage à vrai, avant l'affichage (aucune image où la carte grandirait encore par le bas).
@@ -185,10 +188,40 @@ export function PlanningPopover({
   const layerHeight = useRef(0);
   const [bottomGap, setBottomGap] = useState<number | null>(null);
   const bottomActive = centered && fixedBottom && !fixedTop && anchor !== null;
-  useLayoutEffect(() => {
+  /**
+   * Recette du 26/12/2026, écart d (Hermann, constat maintenu : « le bas de la modale ne doit pas bouger, seul le haut s'élève en tiroir
+   * et redescend lorsque le thème est sélectionné ») : cause relevée — le bas était relâché à heure fixe (fin supposée du tiroir), la
+   * carte recentrée alors qu'elle n'avait pas toujours retrouvé sa hauteur du moment où le bas a été figé (carte ouverte depuis une date,
+   * calendrier déplié refermé par l'appui sur le thème : carte plus basse, recentrée, son bas remontait d'un coup). Le bas reste
+   * désormais figé tant que la carte n'a pas retrouvé cette hauteur, hors de tout mouvement de tiroir ; sinon jusqu'à la fermeture de la
+   * modale. [Bas relâché dès que l'appelant rend `fixedBottom` faux — remplacé.]
+   */
+  const pinnedHeight = useRef<number | null>(null);
+  const fixedBottomRef = useRef(bottomActive);
+  fixedBottomRef.current = bottomActive;
+  releaseBottomRef.current = () => {
     const frame = panelFrame.current;
-    setBottomGap(bottomActive && frame !== null && layerHeight.current > 0 ? Math.max(0, layerHeight.current - frame.y - frame.height) : null);
-  }, [bottomActive]);
+    if (fixedBottomRef.current || movingRef.current || pinnedHeight.current === null || frame === null) return;
+    if (Math.abs(frame.height - pinnedHeight.current) >= 1) return;
+    pinnedHeight.current = null;
+    setBottomGap(null);
+  };
+  useLayoutEffect(() => {
+    if (anchor === null) {
+      pinnedHeight.current = null;
+      setBottomGap(null);
+      return;
+    }
+    if (!bottomActive) {
+      releaseBottomRef.current();
+      return;
+    }
+    if (pinnedHeight.current !== null) return;
+    const frame = panelFrame.current;
+    if (frame === null || layerHeight.current <= 0) return;
+    pinnedHeight.current = frame.height;
+    setBottomGap(Math.max(0, layerHeight.current - frame.y - frame.height));
+  }, [bottomActive, anchor]);
   if (anchor === null) return null;
   const panelWidth = Math.min(width, window.width - layout.screenGutter * 2);
   /**
@@ -210,7 +243,7 @@ export function PlanningPopover({
    * [Contenu seul : la carte se croyait entière et défilait dès l'ouverture — remplacé.]
    */
   const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (fixedHeaderHeight + contentHeight + 2 * PANEL_PADDING))) : 0;
-  const bottomPinned = bottomActive && bottomGap !== null;
+  const bottomPinned = centered && !fixedTop && bottomGap !== null;
   // Cadre relevé en continu (refs, sans rendu) : `fixedBottom` peut passer à vrai à tout moment.
   const trackFrame = !fixedTop;
   if (centered)
@@ -245,6 +278,7 @@ export function PlanningPopover({
                 : trackFrame
                   ? (event) => {
                       panelFrame.current = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height };
+                      releaseBottomRef.current();
                     }
                   : undefined
             }

@@ -526,6 +526,8 @@ export const programs = {
     periodsMany: "{count} périodes de {days} jours",
     periodsUnit: "× {days} jours",
     delete: "Supprimer la phase",
+    /** Recette du 26/12/2026, point N (Hermann) : programme en cycles, appui long sur une phase. */
+    deleteCycle: "Supprimer le cycle",
     terminate: "Terminer la phase",
     /** Recette du 25/12/2026, point F (Hermann) : phase déjà terminée, option grisée et inactive. */
     terminatedManually: "Phase terminée manuellement",

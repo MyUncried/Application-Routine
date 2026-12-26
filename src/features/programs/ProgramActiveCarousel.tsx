@@ -65,10 +65,13 @@ export const DEFAULT_PROGRAM_VIEW: Readonly<Record<ProgramStatus, ProgramView>> 
  * carrousel ») : changer d'onglet ne change pas la vue choisie dans l'autre, et changer de vue ne change pas d'onglet. État de l'écran, jamais
  * persisté. [D-721, 24/12/2026 : « Terminés » repassait à la liste, le carrousel sélectionnait « Actifs » — remplacé.]
  */
-export function useProgramViewByStatus(status: ProgramStatus): readonly [ProgramView, (view: ProgramView) => void] {
+export function useProgramViewByStatus(status: ProgramStatus): readonly [ProgramView, (view: ProgramView) => void, () => void] {
   const [views, setViews] = useState<Readonly<Record<ProgramStatus, ProgramView>>>(DEFAULT_PROGRAM_VIEW);
   const change = (view: ProgramView) => setViews((current) => ({ ...current, [status]: view }));
-  return [views[status], change] as const;
+  // Recette du 26/12/2026, écart c (Hermann : « Quand on quitte l'écran du catalogue des programmes, et qu'on y retourne, la vue par
+  // défault doit être Actif + Carrousel. ») : vues par défaut rétablies en quittant l'écran.
+  const reset = () => setViews(DEFAULT_PROGRAM_VIEW);
+  return [views[status], change, reset] as const;
 }
 
 /** Ordre fixe des options (recette du 25/12/2026, Hermann : « garder le carrousel en premier »). */

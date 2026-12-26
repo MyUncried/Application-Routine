@@ -1566,7 +1566,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       options.push({ key: "after", label: cyclic ? tph.addCycleAfter : tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
     // D-711 : en cycles, la suppression retire le cycle entier ; proposée seulement si le cycle peut l'être (aucune de ses phases commencée).
     const deletable = cyclic ? item.time === "FUTURE" && removeCycle(current, id, deloadNames, context, "END").status !== "REFUSED" : item.time === "FUTURE" && current.phases.length > 1;
-    if (deletable) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
+    // Recette du 26/12/2026, point N (Hermann : « programme en cycle, appui long sur une phase : remplacer « Supprimer la phase » par
+    // « Supprimer le cycle » dans le popover. »).
+    if (deletable) options.push({ key: "delete", label: cyclic ? tph.deleteCycle : tph.delete, destructive: true, run: () => deletePhase(id) });
     // D-703 (Hermann, 22/12/2026, registre 50eefe8ea) : dernière phase en fin fixe, « Terminer le programme » à la place de « Terminer
     // la phase » — action et confirmation de la liste des programmes (PROG 7c) ; aucune phase allongée, la fin planifiée ne bouge pas.
     // [Entrée non proposée (blocage provisoire, À CLARIFIER) — remplacé.]
