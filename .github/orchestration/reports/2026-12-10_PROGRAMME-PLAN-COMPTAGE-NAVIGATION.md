@@ -246,3 +246,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-717 : séance réalisée = terminée, partielle ou abandonnée, définition unique (classe B).
 - 26/12/2026 — D-718 : archivage d'une séance utilisée par des routines (confirmation, routine terminée, séance grisée dans un parcours) ; D-023 annoté (classe B).
 - 26/12/2026 — D-716 complété : visibilité du bouton « Enregistrer » sur le brouillon entier du programme (classe B).
+- 26/12/2026 — D-714 précisé : détail déplié, valeurs du palier (Agenda) et valeurs exécutées (Historique) (classe A).
