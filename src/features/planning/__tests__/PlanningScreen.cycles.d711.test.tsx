@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Button as SwiftUIButton, Image as SwiftUIImage, Menu } from "@expo/ui/swift-ui";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { routineOccurrences } from "@/domain/planning/occurrences";
+import { deloadPercentOn } from "@/domain/planning/Routine";
 import { deloadSetting } from "@/domain/programs/programFormats";
 import { newProgramSetting } from "@/domain/programs/ProgramStructure";
 import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
@@ -127,17 +129,40 @@ async function setup() {
   return { createCycleLevels, programId: saved.program.id };
 }
 
+/** Date choisie dans le calendrier d'une ligne (dépliée au besoin). */
+function pickDate(rowID: string, calendarID: string, date: Date) {
+  if (screen.queryByTestId(calendarID) === null || screen.getByTestId(rowID).props.accessibilityState?.expanded !== true) fireEvent.press(screen.getByTestId(rowID));
+  const picker = screen.getByTestId(calendarID).findAll((node) => typeof node.props.onDateChange === "function")[0]!;
+  act(() => picker.props.onDateChange(date));
+}
+const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+/** Bornes du calendrier d'une ligne. */
+function calendarRange(rowID: string, calendarID: string) {
+  fireEvent.press(screen.getByTestId(rowID));
+  const picker = screen.getByTestId(calendarID).findAll((node) => typeof node.props.onDateChange === "function")[0]!;
+  const range = picker.props.range as { start: Date; end: Date };
+  fireEvent.press(screen.getByTestId(rowID));
+  return [localDate(range.start), localDate(range.end)];
+}
+function chooseRepetition(value: "NONE" | "ON") {
+  if (screen.getByTestId("planning-repetition-row").props.accessibilityState?.expanded !== true) fireEvent.press(screen.getByTestId("planning-repetition-row"));
+  const picker = screen.getByTestId("planning-repetition-segmented").findAll((node) => typeof node.type === "string" && typeof node.props.onSelectionChange === "function")[0]!;
+  fireEvent(picker, "selectionChange", { nativeEvent: { selection: value } });
+}
+
 describe("D-711 — planification d'une routine d'un programme en cycles", () => {
-  it("préréglée (D-719, 26/12/2026) : Début « Début du cycle », Pendant « 1 cycle · 4 semaines », Jusqu'au « Fin du cycle », grisés ; phrase grise ; Semaines allégées −50 %", async () => {
+  // D-719, position dans le cycle (registre ch. 07, commit cca97c05d ; Hermann, 26/12/2026) : Début et Jusqu'au modifiables, bornés par le
+  // cycle affiché (le premier : programme pas commencé), par défaut début et fin du cycle. [Début « Début du cycle » et Jusqu'au « Fin du
+  // cycle », grisés — remplacé.]
+  it("préréglée (D-719, 26/12/2026) : Début et Jusqu'au au début et à la fin du cycle, modifiables ; Pendant « 1 cycle · 4 semaines » grisé ; phrase grise ; Semaines allégées −50 %", async () => {
     await setup();
-    expect(screen.getByTestId("planning-start-date-locked")).toHaveTextContent(/Début du cycle/);
+    expect(screen.getByTestId("planning-start-date")).toHaveTextContent(/5 août/);
     expect(screen.getByTestId("planning-for-row")).toHaveTextContent(/1 cycle · 4 semaines/);
     expect(screen.getByTestId("planning-for-row").props.accessibilityState).toEqual({ disabled: true });
-    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/Fin du cycle/);
-    expect(screen.getByTestId("planning-until-row").props.accessibilityState).toEqual({ disabled: true });
-    // Lignes non modifiables : les toucher n'ouvre rien.
-    fireEvent.press(screen.getByTestId("planning-until-row"));
-    expect(screen.queryByTestId("planning-until-calendar")).toBeNull();
+    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/1 sept\./);
+    // Bornes : le cycle entier, charge et semaine allégée comprises.
+    expect(calendarRange("planning-start-date", "planning-start-calendar")).toEqual(["2030-08-05", "2030-09-01"]);
+    expect(calendarRange("planning-until-row", "planning-end-calendar")).toEqual(["2030-08-05", "2030-09-01"]);
     expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent(/^Répétée à chaque cycle, du 5 août( 2030)? au 27 oct\.( 2030)?\.$/);
     expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Semaines allégées.*Séries −50 %/);
     expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : séries −50 %$/);
@@ -168,5 +193,40 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     // Recette du 20/12/2026 : le brouillon du programme est transmis (programme en création enregistré sans ses phases).
     // D-719 (26/12/2026) : aucun palier par défaut. [Paliers créés d'office (D-711) — remplacé.]
     expect(createCycleLevels).not.toHaveBeenCalled();
+  });
+
+  // D-719, position dans le cycle (Hermann, 26/12/2026) : recette — programme à 3 cycles de 3 + 1 semaines, répétition « Aucune », Début
+  // au 3e jour du cycle : une séance par cycle, au 3e jour ; la ligne « Paliers » est présente, sans confirmation de suppression.
+  it("D-719 : « Aucune » répétition, Début au 3e jour du cycle — une séance par cycle au 3e jour ; « Paliers » présente, aucune confirmation", async () => {
+    const alert = jest.spyOn(Alert, "alert");
+    await setup();
+    chooseRepetition("NONE");
+    await flush();
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByTestId("planning-levels")).toBeTruthy();
+    expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent(/^Répétée à chaque cycle, du 5 août( 2030)? au 27 oct\.( 2030)?\.$/);
+    pickDate("planning-start-date", "planning-start-calendar", new Date(2030, 7, 7, 12, 0));
+    expect(screen.getByTestId("planning-start-date")).toHaveTextContent(/7 août/);
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const routine = (await planning.listRoutines())[0]!;
+    expect(routine.repetition).toBeNull();
+    expect(routine.cycleWindow).toEqual({ start: 2, end: "CYCLE_END" });
+    expect(routineOccurrences(routine).map((occurrence) => occurrence.date)).toEqual(["2030-08-07", "2030-09-04", "2030-10-02"]);
+  });
+
+  it("D-719 : une séance placée dans la semaine allégée y reste, réduite ; Jusqu'au jamais avant Début", async () => {
+    await setup();
+    fireEvent.press(screen.getByTestId("planning-weekday-3"));
+    pickDate("planning-start-date", "planning-start-calendar", new Date(2030, 7, 26, 12, 0));
+    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/1 sept\./);
+    expect(calendarRange("planning-until-row", "planning-end-calendar")).toEqual(["2030-08-26", "2030-09-01"]);
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const routine = (await planning.listRoutines())[0]!;
+    expect(routine.cycleWindow).toEqual({ start: 21, end: "CYCLE_END" });
+    const dates = routineOccurrences(routine).map((occurrence) => occurrence.date);
+    expect(dates).toEqual(["2030-08-28", "2030-09-25", "2030-10-23"]);
+    expect(dates.every((date) => deloadPercentOn(routine, date) === 50)).toBe(true);
   });
 });

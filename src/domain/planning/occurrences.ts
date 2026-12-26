@@ -101,6 +101,44 @@ const NEVER_STARTED: IsOccurrenceStarted = () => false;
  * identique.]
  */
 function producedDates(routine: Routine): LocalDate[] {
+  const windows = cycleWindows(routine);
+  if (windows !== null) {
+    // D-719 : la même position dans chaque cycle ; « Aucune » répétition : une séance par cycle, à la date de Début. Rien avant le
+    // début de la routine (ni créneau passé recréé), rien après sa fin.
+    const last = lastPossibleDate(routine);
+    return windows.flatMap((window) => {
+      const repetition = routine.repetition;
+      const dates =
+        repetition === null
+          ? [window.start]
+          : continuousDates({ ...routine, startDate: window.start, repetition: { ...repetition, end: { kind: "UNTIL", date: window.end } } });
+      return dates.filter((date) => date >= routine.startDate && date <= last);
+    });
+  }
+  return continuousDates(routine);
+}
+
+/**
+ * D-719, position dans le cycle (registre ch. 07, commit cca97c05d ; Hermann, 26/12/2026) : fenêtre de la routine dans chaque cycle.
+ * « Si un cycle est plus court (charge allongée ou raccourcie, D-703), une position au-delà de sa fin est ramenée à sa dernière date,
+ * sans report sur le cycle suivant. » `null` : routine continue.
+ */
+function cycleWindows(routine: Routine): { readonly start: LocalDate; readonly end: LocalDate }[] | null {
+  const window = routine.cycleWindow;
+  const cycles = routine.programCycles;
+  if (window === undefined || cycles === undefined || cycles.length === 0 || routine.programId == null) return null;
+  return cycles.map((cycle) => {
+    const within = (offset: number) => {
+      const date = addDays(cycle.start, offset);
+      return date > cycle.end ? cycle.end : date;
+    };
+    const start = within(window.start);
+    const end = window.end === "CYCLE_END" ? cycle.end : within(window.end);
+    return { start, end: end < start ? start : end };
+  });
+}
+
+function continuousDates(routine: Routine): LocalDate[] {
   const repetition = routine.repetition;
   if (repetition === null) return [routine.startDate];
   const schedule = routine.levelSchedule ?? [];
@@ -172,7 +210,8 @@ function scheduledDates(routine: Routine, repetition: NonNullable<Routine["repet
 /** Dernière date que le créneau peut produire (toute Routine livrée est bornée). */
 function lastPossibleDate(routine: Routine): LocalDate {
   const repetition = routine.repetition;
-  if (repetition === null) return routine.startDate;
+  // D-719 : « Aucune » répétition dans un programme en cycles — une séance par cycle, jusqu'au dernier cycle.
+  if (repetition === null) return cycleWindows(routine)?.at(-1)?.end ?? routine.startDate;
   if (repetition.end.kind === "UNTIL") return repetition.end.date;
   return endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }

@@ -347,7 +347,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Format des programmes (version 76, `migration076`, 24/12/2026)** : `programs.format`, format choisi à la création ; `NULL` pour les
  * programmes existants. 001..075 inchangées.
  */
-export const DATABASE_VERSION = 76;
+/**
+ * **Position dans le cycle (version 77, `migration077`, 26/12/2026)** : `routines.cycle_window_json`, position d'une routine dans le cycle
+ * (D-719) ; `NULL` pour les routines existantes. 001..076 inchangées.
+ */
+export const DATABASE_VERSION = 77;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;
