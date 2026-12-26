@@ -249,3 +249,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-714 précisé : détail déplié, valeurs du palier (Agenda) et valeurs exécutées (Historique) (classe A).
 - 26/12/2026 — D-713 corrigé : projection des paliers N séances sur les créneaux planifiés, passage effectif sur l'exécuté (classe A).
 - 26/12/2026 — D-719 : paliers d'un programme en cycles, schéma répété à chaque cycle ; rattachement d'une routine existante ; D-711 annoté (classe B).
+- 26/12/2026 — D-719 : ligne « Cycle » de la fenêtre Paliers ; PROG 14c mis à jour (classe B).
