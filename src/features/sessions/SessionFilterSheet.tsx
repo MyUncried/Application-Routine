@@ -61,6 +61,7 @@ type Draft = {
   specialties: Set<string>;
   gesturalFamilies: Set<string>;
   equipment: Set<string>;
+  programIds: Set<string>;
 };
 
 function draftOf(filters: SessionCatalogueFilters): Draft {
@@ -74,6 +75,7 @@ function draftOf(filters: SessionCatalogueFilters): Draft {
     specialties: new Set(filters.specialties ?? []),
     gesturalFamilies: new Set(filters.gesturalFamilies ?? []),
     equipment: new Set(filters.equipment ?? []),
+    programIds: new Set(filters.programIds ?? []),
   };
 }
 
@@ -127,8 +129,10 @@ export function selectedRoutineFilterLabels(
   categories: readonly Pick<Category, "id" | "name">[],
   bodyZones: readonly Pick<BodyZone, "id" | "name">[],
   options: RoutineFilterOptions,
+  programs: readonly { readonly id: string; readonly name: string }[] = [],
 ): readonly string[] {
   const result: string[] = [];
+  for (const program of programs) if (draft.programIds?.has(program.id) === true) result.push(program.name);
   for (const category of categories) if (draft.categoryIds.has(category.id)) result.push(category.name);
   for (const zone of bodyZones) if (draft.bodyZoneIds.has(zone.id)) result.push(zone.name);
   for (const format of ROUTINE_FILTER_FORMATS) if (draft.movementFormats?.has(format.key) === true) result.push(format.label);
@@ -171,7 +175,10 @@ export function SessionFilterSheet({
   native,
   statusLabels,
   routines = false,
+  programs = [],
 }: {
+  /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés, section « Programmes » de la feuille du filtre par routine ; vide : section absente. */
+  readonly programs?: readonly { readonly id: string; readonly name: string }[];
   /**
    * Recette du 26/12/2026 (Hermann, filtre par routine de l'Agenda : « retirer l'option étiquette et l'option actives, les séances
    * actives sont filtrées par défaut » ; Format en pastilles, actif ; « ajouter les options de filtre : spécialité, famille gestuelle,
@@ -231,7 +238,7 @@ export function SessionFilterSheet({
       onApply={() =>
         onApply(
           draft,
-          routines ? selectedRoutineFilterLabels(draft, categories, bodyZones, routineOptions) : selectedSessionFilterLabels(draft, categories, bodyZones, labels, statusLabels),
+          routines ? selectedRoutineFilterLabels(draft, categories, bodyZones, routineOptions, programs) : selectedSessionFilterLabels(draft, categories, bodyZones, labels, statusLabels),
         )
       }
       testIDPrefix="session-filter"
@@ -289,6 +296,19 @@ export function SessionFilterSheet({
       )}
       {routines ? (
         <>
+          {programs.length > 0 ? (
+            <Section section="PROGRAMS" title={t.programs} open={open.has("PROGRAMS")} onToggle={toggleSection}>
+              {programs.map((program) => (
+                <FilterChip
+                  key={program.id}
+                  label={program.name}
+                  selected={draft.programIds.has(program.id)}
+                  onPress={() => toggle("programIds", program.id)}
+                  testID={`session-filter-program-${program.id}`}
+                />
+              ))}
+            </Section>
+          ) : null}
           <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
             {ROUTINE_FILTER_FORMATS.map((format) => (
               <FilterChip

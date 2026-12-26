@@ -335,6 +335,7 @@ export const fr = {
         specialties: "Spécialités",
         gesturalFamilies: "Familles gestuelles",
         equipment: "Matériel",
+        programs: "Programmes",
         format: "Format",
         formatUnavailable: "{name} — indisponible",
         activeSummary: "{count} filtres",

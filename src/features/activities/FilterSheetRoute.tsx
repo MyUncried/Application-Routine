@@ -49,6 +49,7 @@ export function PendingFilterSheet({
       filters={request.filters}
       {...(request.statusLabels !== undefined ? { statusLabels: request.statusLabels } : {})}
       {...(request.routines === true ? { routines: true } : {})}
+      {...(request.programs !== undefined ? { programs: request.programs } : {})}
       onApply={(filters, labels) => leave(() => request.onApply(filters, labels))}
       onClose={() => leave()}
     />
