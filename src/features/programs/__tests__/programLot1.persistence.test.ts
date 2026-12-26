@@ -409,12 +409,12 @@ describe("concurrence sur deux connexions (T3)", () => {
 });
 
 /**
- * Recette du 26/12/2026 (a, Hermann : « supprimer : le cadre de la routine disparaît, rien d'autre ne se passe. La routine reste
- * dans son intégralité ») : « Supprimer » une routine commencée depuis l'écran du programme — règle du Journal (D-537 / D-540 :
- * créneaux non commencés retirés, séances réalisées conservées, routine terminée) et la routine quitte le programme (D-717).
+ * Hermann, 26/12/2026 (même principe que D-718) : « Supprimer » une routine commencée depuis l'écran du programme la termine à la
+ * date du jour, sans la détacher ; créneaux à venir retirés ; séances réalisées conservées, dans le programme. [Routine commencée
+ * qui quitte le programme — remplacé le 26/12/2026.]
  */
-describe("suppression d'une routine commencée depuis le programme (recette du 26/12/2026, a)", () => {
-  it("créneaux non commencés retirés, séance réalisée conservée, routine hors du programme", async () => {
+describe("suppression d'une routine commencée depuis le programme (Hermann, 26/12/2026)", () => {
+  it("routine terminée à la date du jour, toujours rattachée, seule sa séance réalisée reste", async () => {
     const created = await programs.createProgram(programDraft());
     if (created.status !== "SAVED") throw new Error(created.status);
     const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id }));
@@ -422,8 +422,9 @@ describe("suppression d'une routine commencée depuis le programme (recette du 2
     await launch(routine.routine.id, "2030-08-06T08:00", "x-1");
     expect(await programs.deleteRoutine(routine.routine.id)).toBe(true);
     const kept = await planning.getRoutine(routine.routine.id);
-    expect(kept?.programId ?? null).toBeNull();
-    expect(await programs.routinesOf(created.program.id)).toEqual([]);
+    expect(kept?.programId).toBe(created.program.id);
+    expect((await programs.routinesOf(created.program.id)).map((item) => item.id)).toEqual([routine.routine.id]);
+    expect(kept?.repetition?.end).toEqual({ kind: "UNTIL", date: programs.today() });
     const started = new Set(["2030-08-06T08:00"]);
     const left = routineOccurrences(kept!, (_routineId, key) => started.has(key));
     expect(left.map((occurrence) => occurrence.key)).toEqual(["2030-08-06T08:00"]);

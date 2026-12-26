@@ -1,0 +1,17 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 8f8ca7b..b3bfdf2 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4275,3 +4275,12 @@ Décisions de Hermann du 26/12/2026, sur le constat qu'une routine dont l'unique
+ - Remplace D-023 (suppression des routines) et lève son « À CLARIFIER » pour les parcours.
+ 
+ Classe B.
++
++### D-722 — Supprimer une routine commencée depuis un programme
++
++Décision de Hermann du 26/12/2026 : « Routine commencée (au moins une séance réalisée) : « Supprimer » la termine à la date du jour, sans la détacher. Créneaux à venir retirés ; elle reste sur la frise avec ses seules séances réalisées, qui continuent de compter dans le tableau de bord (D-717) ; ses séances prévues après l'arrêt sortent du N. Confirmation : « Terminer la routine ? Ses séances réalisées restent dans le programme. » Routine jamais commencée : suppression réelle, inchangée. Même principe que D-718. »
++
++- Précise la suppression d'une routine depuis l'écran du programme (Hermann, 19/12/2026, autres constats c) [confirmation « Supprimer la routine <nom> ? » pour une routine commencée — remplacée pour ce cas ; inchangée pour une routine jamais commencée].
++- Une routine commencée ne quitte pas le programme [interprétation du 26/12/2026 : routine supprimée détachée du programme — remplacée].
++
++Classe B.

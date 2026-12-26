@@ -1028,7 +1028,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    */
   const askDelete = (routine: Pick<Routine, "id" | "name">) => {
     setRevealed(null);
-    const title = fillTemplate(t.deleteRoutineTitle, { name: routine.name });
+    // Hermann, 26/12/2026 : routine commencée (au moins une séance réalisée) — « Terminer la routine ? Ses séances réalisées
+    // restent dans le programme. » ; jamais commencée : confirmation de suppression inchangée.
+    const started = startedOn.has(routine.id);
+    const title = started ? t.endRoutineTitle : fillTemplate(t.deleteRoutineTitle, { name: routine.name });
+    const message = started ? t.endRoutineMessage : t.deleteRoutineMessage;
+    const action = started ? t.endRoutine : t.deleteRoutine;
     const run = () => {
       // D-716 (26/12/2026) : routine planifiée ici, pas encore créée — retirée du brouillon seulement.
       const unsaved = routineChanges.get(routine.id)?.isNew === true;
@@ -1038,20 +1043,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
         setSelectedRoutineId((current) => (current === routine.id ? null : current));
         loadRoutines();
-        // Recette du 26/12/2026 (a) : frise relue — la routine supprimée quitte le programme, ses créneaux à venir aussi.
+        // Recette du 26/12/2026 (a) : frise relue — créneaux à venir retirés, routine commencée arrêtée à la date du jour.
         setPlanReload((count) => count + 1);
       });
     };
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title, message: t.deleteRoutineMessage, options: [t.deleteRoutine, t.detachCancel], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+        { title, message, options: [action, t.detachCancel], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
         (choice) => {
           if (choice === 0) run();
         },
       );
       return;
     }
-    Alert.alert(title, t.deleteRoutineMessage, [{ text: t.detachCancel, style: "cancel" }, { text: t.deleteRoutine, style: "destructive", onPress: run }], { cancelable: true });
+    Alert.alert(title, message, [{ text: t.detachCancel, style: "cancel" }, { text: action, style: "destructive", onPress: run }], { cancelable: true });
   };
   const preview = followed !== null && followed.source === routines && followed.key === `${draft.startDate}|${draft.endDate}` ? followed.map : null;
   /*
