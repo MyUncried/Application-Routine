@@ -248,8 +248,10 @@ export const programs = {
     /** Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme, annulée par la croix [libellé, interprétation]. */
     discardRoutinesMessage: "Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant.",
     /** D-716 (Hermann, 26/12/2026) : croix du programme avec des modifications non enregistrées — « Enregistrer » ou « Abandonner ». */
-    leaveMessage: "Abandonner rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture.",
-    leaveDiscard: "Abandonner",
+    // Recette du 26/12/2026 (r2512-routine-rattachee-croix) : boutons « Confirmer » / « Annuler ». [« Abandonner » — remplacé.]
+    leaveMessage: "Confirmer rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture.",
+    leaveDiscard: "Confirmer",
+    leaveCancel: "Annuler",
     discardKeep: "Continuer",
     discardConfirm: "Annuler les modifications",
     /** CE-PROG-02-C, état vide. */

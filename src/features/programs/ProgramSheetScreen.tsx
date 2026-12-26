@@ -1038,6 +1038,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
         setSelectedRoutineId((current) => (current === routine.id ? null : current));
         loadRoutines();
+        // Recette du 26/12/2026 (a) : frise relue — la routine supprimée quitte le programme, ses créneaux à venir aussi.
+        setPlanReload((count) => count + 1);
       });
     };
     if (Platform.OS === "ios") {
@@ -2144,12 +2146,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             leave();
             return;
           }
-          // Même dialogue que A07 (« Modifications non enregistrées », Enregistrer, Retour) ; « Abandonner » (D-716). « Enregistrer »
-          // absent si l'enregistrement est impossible (brouillon invalide).
+          // Recette du 26/12/2026 (r2512-routine-rattachee-croix, Hermann : « Retirer l'option "Enregistrer" de la fenêtre de
+          // dialogue, ne conserver que "Abandonner" et "Annuler" (remplacer "Abandonner" par "Confirmer" et "Retour" par
+          // "Annuler") ») : « Confirmer » abandonne les modifications et quitte ; « Annuler » reste sur le programme.
+          // [Même dialogue que A07 (Enregistrer, Abandonner, Retour) — remplacé.]
           Alert.alert(tph.draftTitle, t.leaveMessage, [
-            ...(canSave ? [{ text: tph.draftSave, onPress: save }] : []),
             { text: t.leaveDiscard, style: "destructive" as const, onPress: leave },
-            { text: tph.back, style: "cancel" as const },
+            { text: t.leaveCancel, style: "cancel" as const },
           ]);
         }}
         closeAccessibilityLabel={t.cancel}
