@@ -254,3 +254,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-714 précisé : détail d'une séance partielle ou abandonnée, éléments non faits en gris avec « — » (classe B).
 - 26/12/2026 — D-714 précisé : Historique, valeurs « réalisé / prévu » (classe B).
 - 26/12/2026 — D-719 précisé : menu du mode limité aux paliers suivants, « Début charge » gris et fixe (classe B).
+- 26/12/2026 — D-719 : critères hétérogènes dans un cycle hors périmètre ; multi-palier par cycle en revue.
