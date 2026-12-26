@@ -128,17 +128,17 @@ async function setup() {
 }
 
 describe("D-711 — planification d'une routine d'un programme en cycles", () => {
-  it("préréglée : Début « Début de Charge 1 », Pendant et Jusqu'au « Fin du programme », grisés ; phrase grise ; Semaines allégées −50 %", async () => {
+  it("préréglée (D-719, 26/12/2026) : Début « Début du cycle », Pendant « 1 cycle · 4 semaines », Jusqu'au « Fin du cycle », grisés ; phrase grise ; Semaines allégées −50 %", async () => {
     await setup();
-    expect(screen.getByTestId("planning-start-date-locked")).toHaveTextContent(/Début de Charge 1/);
-    expect(screen.getByTestId("planning-for-row")).toHaveTextContent(/12 semaines/);
+    expect(screen.getByTestId("planning-start-date-locked")).toHaveTextContent(/Début du cycle/);
+    expect(screen.getByTestId("planning-for-row")).toHaveTextContent(/1 cycle · 4 semaines/);
     expect(screen.getByTestId("planning-for-row").props.accessibilityState).toEqual({ disabled: true });
-    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/Fin du programme/);
+    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/Fin du cycle/);
     expect(screen.getByTestId("planning-until-row").props.accessibilityState).toEqual({ disabled: true });
     // Lignes non modifiables : les toucher n'ouvre rien.
     fireEvent.press(screen.getByTestId("planning-until-row"));
     expect(screen.queryByTestId("planning-until-calendar")).toBeNull();
-    expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent("Dans un programme en cycles, la routine suit tous les cycles.");
+    expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent(/^Répétée à chaque cycle, du 5 août( 2030)? au 27 oct\.( 2030)?\.$/);
     expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Semaines allégées.*Séries −50 %/);
     expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : séries −50 %$/);
     // D-719 (26/12/2026) : aucun palier par défaut. [« 3 paliers » d'office (D-711) — remplacé.]
