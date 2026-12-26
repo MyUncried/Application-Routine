@@ -1758,7 +1758,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
   beforeEach(() => {
     levelsSaved.mockClear();
   });
-  async function setup(attached: boolean, creation = false, creationWithoutProgram = false, fromProgram?: (programId: string, routineId: string) => void) {
+  async function setup(attached: boolean, creation = false, creationWithoutProgram = false, fromProgram?: (programId: string, routineId: string) => void, withRepetition = true) {
     let ids = 0;
     const summary = jest.fn(async () => ({ count: 4, activeRank: 2, nature: "MANUAL" as const }));
     const programs = new ProgramService({
@@ -1775,7 +1775,8 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
       name: "Gainage",
       startDate: START,
       time: "08:00",
-      repetition: null,
+      // D-715 (26/12/2026) : « Paliers » seulement avec une répétition.
+      repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-09-30" } },
       entries: [{ id: "e1", sessionId: created.id, frequency: EVERY_TIME }],
       reminderMinutes: null,
       ...(attached ? { programId: saved.program.id } : {}),
@@ -1799,8 +1800,44 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
       </TestSafeAreaProvider>,
     );
     await flush();
+    if ((creation || creationWithoutProgram) && withRepetition) {
+      chooseRepetition("ON");
+      fireEvent.press(screen.getByTestId("planning-repetition-row"));
+      await flush();
+    }
     return routine.routine.id;
   }
+
+  // D-715 (Hermann, 26/12/2026) : « La ligne « Paliers » de l'écran de planification n'apparaît que si une répétition est définie ; avec
+  // « Aucune » répétition, elle est masquée. »
+  it("D-715 : sans répétition, pas de ligne « Paliers » ; une répétition définie la fait apparaître", async () => {
+    await setup(false, false, true, undefined, false);
+    expect(screen.queryByTestId("planning-levels")).toBeNull();
+    chooseRepetition("ON");
+    await flush();
+    expect(screen.getByTestId("planning-levels")).toBeTruthy();
+  });
+
+  it("D-715 : routine avec paliers, répétition « Aucune » — confirmation ; Annuler garde tout ; Confirmer puis enregistrer supprime les paliers", async () => {
+    const alert = jest.spyOn(Alert, "alert");
+    const routineId = await setup(false);
+    alert.mockImplementationOnce((_title, _message, buttons) => buttons?.[0]?.onPress?.());
+    chooseRepetition("NONE");
+    await flush();
+    expect(alert.mock.calls[0]?.[0]).toBe("Les paliers de cette routine seront supprimés.");
+    expect(alert.mock.calls[0]?.[2]?.map((button) => button.text)).toEqual(["Annuler", "Confirmer"]);
+    expect(screen.getByTestId("planning-levels")).toBeTruthy();
+    alert.mockImplementationOnce((_title, _message, buttons) => buttons?.[1]?.onPress?.());
+    chooseRepetition("NONE");
+    await flush();
+    expect(screen.queryByTestId("planning-levels")).toBeNull();
+    expect(levelsSaved).not.toHaveBeenCalled();
+    await save();
+    expect(levelsSaved).toHaveBeenCalledTimes(1);
+    expect((levelsSaved.mock.calls[0] as unknown as [string, typeof matrix])[0]).toBe(routineId);
+    expect((levelsSaved.mock.calls[0] as unknown as [string, typeof matrix])[1].levels).toEqual([]);
+    expect((await planning.getRoutine(routineId))?.repetition).toBeNull();
+  });
 
   it("routine rattachée : « Paliers » avec la synthèse ; toucher ouvre la matrice", async () => {
     mockPush.mockClear();
@@ -1886,7 +1923,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
 
   it("D-716 : « + Planifier une séance » depuis un programme — la coche rend la nouvelle routine au brouillon, aucune routine créée", async () => {
     const validated: ProgramRoutineChange[] = [];
-    await setup(true, true, false, (programId) => requestProgramRoutineEdit({ programId, routineId: null, change: null, onValidate: (change) => validated.push(change) }));
+    await setup(true, true, false, (programId) => requestProgramRoutineEdit({ programId, routineId: null, change: null, onValidate: (change) => validated.push(change) }), false);
     const count = (await planning.listRoutines()).length;
     fireEvent.press(screen.getByTestId("screen-header-validate"));
     await flush();

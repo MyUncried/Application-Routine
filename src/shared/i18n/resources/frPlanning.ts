@@ -303,6 +303,10 @@ export const planning = {
     // D-719 (registre ch. 07, Hermann, 26/12/2026 : « on planifie dans un cycle, qui se répète ») : affichage en cycle.
     // [« Dans un programme en cycles, la routine suit tous les cycles. » — remplacé.]
     cycleNotice: "Répétée à chaque cycle, du {start} au {end}.",
+    // D-715 (Hermann, 26/12/2026) : répétition passée à « Aucune » d'une routine qui a des paliers.
+    levelsRemovedConfirm: "Les paliers de cette routine seront supprimés.",
+    levelsRemovedConfirmAction: "Confirmer",
+    levelsRemovedCancel: "Annuler",
     cycleStart: "Début du cycle",
     cycleDuring: "1 cycle · {duration}",
     cycleDuringBare: "1 cycle",
