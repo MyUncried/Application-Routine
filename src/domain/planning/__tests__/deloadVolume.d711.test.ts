@@ -44,6 +44,7 @@ const session = structuredSession({
 });
 
 describe("D-711 — réduction du volume d'une séance", () => {
+  // D-720 (26/12/2026) : réduction de l'extérieur vers l'intérieur. [D-711 : chaque niveau réduit du pourcentage — remplacé.]
   it("−50 % sans palier : séries identiques, lignes du tableau, tours du circuit et du cycle ; le reste inchangé", () => {
     const reduced = reduceVolume(session, 50);
     expect(referenceValue(reduced, { elementId: "a", parameterKey: "SERIES_COUNT" })).toBe(2);
@@ -52,12 +53,15 @@ describe("D-711 — réduction du volume d'une séance", () => {
     const rows = referenceValue(reduced, { elementId: "c", parameterKey: "SERIES_TABLE" }) as readonly unknown[];
     expect(rows).toEqual((referenceValue(session, { elementId: "c", parameterKey: "SERIES_TABLE" }) as readonly unknown[]).slice(0, 2));
     expect(referenceValue(reduced, { elementId: "k", parameterKey: "ROUNDS" })).toBe(2);
-    expect(referenceValue(reduced, { elementId: "b", parameterKey: "SERIES_COUNT" })).toBe(2);
+    // D-720 : circuit 4 → 2 tours, volume atteint — ses séries restent intactes. [Séries du circuit réduites aussi (3 → 2) — remplacé.]
+    expect(referenceValue(reduced, { elementId: "b", parameterKey: "SERIES_COUNT" })).toBe(3);
     const cycle = reduced.structure.elements[3];
     expect(cycle?.kind === "CYCLE" ? cycle.cycle.repeatCount : null).toBe(2);
-    // Série unique : au moins 1.
+    // Série unique : au moins 1 ; D-720 : cycle 3 → 2 (67 %), reste de la réduction sur l'objectif (8 → 6 rép.).
     const member = cycle?.kind === "CYCLE" ? cycle.cycle.members[0] : undefined;
-    expect(member?.kind === "EXERCISE" && member.exercise.type !== "RECOVERY" && member.exercise.executionParameters.series.kind === "UNIFORM" ? member.exercise.executionParameters.series.count : null).toBe(1);
+    const memberSeries = member?.kind === "EXERCISE" && member.exercise.type !== "RECOVERY" && member.exercise.executionParameters.series.kind === "UNIFORM" ? member.exercise.executionParameters.series : null;
+    expect(memberSeries?.count).toBe(1);
+    expect(memberSeries?.target).toEqual({ kind: "NUMBER", value: 6 });
     // Référence intacte ; séance compilable.
     expect(referenceValue(session, { elementId: "a", parameterKey: "SERIES_COUNT" })).toBe(4);
     expect(() => planOf(reduced)).not.toThrow();

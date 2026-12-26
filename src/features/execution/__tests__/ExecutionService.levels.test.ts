@@ -69,10 +69,12 @@ describe("ExecutionService — palier appliqué au lancement", () => {
     const two = await service().prepare("session-1", { link: null, level: levelled(2) });
     if (light.status !== "ready" || two.status !== "ready") throw new Error("not ready");
     expect(JSON.stringify(light.stored)).toBe(JSON.stringify(two.stored));
-    // Sans palier : valeurs de la routine réduites (3 → 2).
+    // Sans palier : valeurs de la routine réduites. D-720 (26/12/2026) : 3 × 10 → 2 séries (67 %), puis l'objectif (10 → 8 rép.).
+    // [3 → 2 séries seulement — remplacé.]
     const plain = await service().prepare("session-1", { link: null, level: null, deloadPercent: 50 });
-    if (plain.status !== "ready") throw new Error("not ready");
-    expect(JSON.stringify(plain.stored)).toBe(JSON.stringify(two.stored));
+    const twoOfEight = await service().prepare("session-1", { link: null, level: { levelId: "L2", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT" as const, value: 2 }, { elementId: "A", parameterKey: "TARGET" as const, value: { kind: "NUMBER", value: 8 } }] } });
+    if (plain.status !== "ready" || twoOfEight.status !== "ready") throw new Error("not ready");
+    expect(JSON.stringify(plain.stored)).toBe(JSON.stringify(twoOfEight.stored));
     expect(launchContextKey({ link: null, level: levelled(4), deloadPercent: 50 } as Parameters<typeof launchContextKey>[0])).not.toBe(launchContextKey({ link: null, level: levelled(4) }));
     expect(referenceValue(reference, { elementId: "A", parameterKey: "SERIES_COUNT" })).toBe(3);
   });
