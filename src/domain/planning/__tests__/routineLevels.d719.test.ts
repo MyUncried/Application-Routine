@@ -19,9 +19,9 @@ const at = (offset: number) => fromDayNumber(dayNumber(START) + offset);
 const level = (id: string, position: number, phase: string, passValue: number | null): RoutineLevel => ({ id, routineId: "r", position, name: null, passValue, passUnit: passValue === null ? null : "SESSION", startPhaseId: phase });
 const levels = [level("p1a", 1, "c1", 0), level("p2a", 2, "c1", 3), level("p1b", 3, "c2", null), level("p2b", 4, "c2", 3), level("p1c", 5, "c3", null), level("p2c", 6, "c3", 3)];
 
-function input(completions: readonly LevelCompletion[], today: string): LevelDerivationInput {
+function input(completions: readonly LevelCompletion[], today: string, schema: readonly RoutineLevel[] = levels): LevelDerivationInput {
   return {
-    levels,
+    levels: schema,
     natures: [{ effectiveFrom: "2030-01-01", nature: "SESSIONS" }],
     passages: [{ levelId: "p1a", effectiveOn: START, origin: "START" }],
     dayOf,
@@ -75,5 +75,42 @@ describe("D-719 — schéma de paliers répété à chaque cycle (passages effec
       ["p2b", at(20)],
       ["p1c", at(28)],
     ]);
+  });
+});
+
+/**
+ * D-719 corrigé (Hermann, 26/12/2026 : premier palier de chaque cycle, « 0 séance » ou « 0 semaine » par défaut, modifiable ; D-708 : P1
+ * au minimum 0) : premier palier d'un cycle réglé à N ≥ 1 — la référence depuis le début de sa charge, puis le palier après N séances ou
+ * le temps passé, comptés depuis le début de la charge.
+ */
+describe("D-719 corrigé — premier palier d'un cycle réglé à N", () => {
+  const delayed = levels.map((item) => (item.id === "p1b" ? { ...item, passValue: 2, passUnit: "SESSION" as const } : item));
+
+  it("après 2 séances : référence au début de la charge, P1 à la 2e séance", () => {
+    const completions: LevelCompletion[] = [
+      { date: at(14), levelId: null },
+      { date: at(15), levelId: null },
+    ];
+    expect(deriveLevelPassages(input(completions.slice(0, 1), at(14), delayed)).activeLevelId).toBeNull();
+    const derived = deriveLevelPassages(input(completions, at(20), delayed));
+    expect(derived.passages.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([["p1b", at(15)]]);
+    expect(derived.activeLevelId).toBe("p1b");
+  });
+
+  it("passages projetés : P1 du Cycle 2 à sa première séance après les 2 séances de référence", () => {
+    const slots = [0, 2, 4, 6, 14, 16, 18, 20, 28, 30, 32].map((offset) => ({ key: `k${offset}`, date: at(offset), started: false }));
+    const starts = projectLevelStarts(input([], at(0), delayed), slots, at(34));
+    expect(starts.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([
+      ["p1a", at(0)],
+      ["p2a", at(6)],
+      ["p1b", at(18)],
+      ["p1c", at(28)],
+    ]);
+  });
+
+  it("après une durée : P1 du Cycle 2 après 3 jours de sa charge", () => {
+    const byDays = levels.map((item) => (item.id === "p1b" ? { ...item, passValue: 3, passUnit: "DAY" as const } : item));
+    const derived = deriveLevelPassages({ ...input([], at(20), byDays), natures: [{ effectiveFrom: "2030-01-01", nature: "DURATION" }] });
+    expect(derived.passages.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([["p1b", at(17)]]);
   });
 });

@@ -150,6 +150,24 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     ]);
   });
 
+  it("D-719 corrigé : premier palier réglé à 2 séances — référence au début de chaque charge, P1 à la 3e séance, P2 compté depuis P1", async () => {
+    const services = build();
+    const { routineId } = await routineWithSchema(services, 2);
+    const editor = await services.levels.editor(routineId, "2030-08-10");
+    if (editor === null) throw new Error("editor");
+    const next = setPassValue(draftOf(editor, "2030-08-10"), editor.view.state.levels[0]!.id, 2, "SESSION");
+    expect(next.levels.map((level) => level.passValue)).toEqual([2, 2, 2, 2, 2, 2]);
+    await services.levels.saveMatrix(routineId, matrixInput(next), clock.toISOString());
+    expect(await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03")).toEqual([
+      { rank: 1, date: "2030-08-19" },
+      { rank: 2, date: "2030-08-26" },
+      { rank: 1, date: "2030-09-16" },
+      { rank: 2, date: "2030-09-23" },
+      { rank: 1, date: "2030-10-14" },
+      { rank: 2, date: "2030-10-21" },
+    ]);
+  });
+
   it("modifier une valeur de P2 du Cycle 2 : seul le Cycle 2 change", async () => {
     const services = build();
     const { routineId } = await routineWithSchema(services, 2);

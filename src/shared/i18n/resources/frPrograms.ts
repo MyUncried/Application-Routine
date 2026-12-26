@@ -793,7 +793,6 @@ export const programs = {
     triggerRow: "Déclenchement",
     triggerManual: "Manuel",
     /** D-719 (registre ch. 07, 26/12/2026) : premier palier de chaque cycle ; ligne « Cycle » au-dessus des en-têtes (« C1 » quand la place manque). */
-    triggerLoadStart: "Début\ncharge",
     cycleRow: "Cycle",
     cycleColumn: "Cycle {n}",
     cycleColumnShort: "C{n}",
