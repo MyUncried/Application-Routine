@@ -151,18 +151,18 @@ function chooseRepetition(value: "NONE" | "ON") {
 }
 
 describe("D-711 — planification d'une routine d'un programme en cycles", () => {
-  // D-719, position dans le cycle (registre ch. 07, commit cca97c05d ; Hermann, 26/12/2026) : Début et Jusqu'au modifiables, bornés par le
-  // cycle affiché (le premier : programme pas commencé), par défaut début et fin du cycle. [Début « Début du cycle » et Jusqu'au « Fin du
-  // cycle », grisés — remplacé.]
+  // D-719, position dans le cycle (registre ch. 07, commits cca97c05d et 9fa706da3 ; Hermann, 26/12/2026) : Début et Jusqu'au modifiables,
+  // bornés par la charge du cycle affiché (le premier : programme pas commencé), par défaut début et fin de la charge. [Début « Début du
+  // cycle » et Jusqu'au « Fin du cycle », grisés ; bornes : le cycle entier, allégée comprise — remplacé.]
   it("préréglée (D-719, 26/12/2026) : Début et Jusqu'au au début et à la fin du cycle, modifiables ; Pendant « 1 cycle · 4 semaines » grisé ; phrase grise ; Semaines allégées −50 %", async () => {
     await setup();
     expect(screen.getByTestId("planning-start-date")).toHaveTextContent(/5 août/);
     expect(screen.getByTestId("planning-for-row")).toHaveTextContent(/1 cycle · 4 semaines/);
     expect(screen.getByTestId("planning-for-row").props.accessibilityState).toEqual({ disabled: true });
-    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/1 sept\./);
-    // Bornes : le cycle entier, charge et semaine allégée comprises.
-    expect(calendarRange("planning-start-date", "planning-start-calendar")).toEqual(["2030-08-05", "2030-09-01"]);
-    expect(calendarRange("planning-until-row", "planning-end-calendar")).toEqual(["2030-08-05", "2030-09-01"]);
+    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/25 août/);
+    // Bornes : la charge du cycle, pas la semaine allégée.
+    expect(calendarRange("planning-start-date", "planning-start-calendar")).toEqual(["2030-08-05", "2030-08-25"]);
+    expect(calendarRange("planning-until-row", "planning-end-calendar")).toEqual(["2030-08-05", "2030-08-25"]);
     expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent(/^Répétée à chaque cycle, du 5 août( 2030)? au 27 oct\.( 2030)?\.$/);
     expect(screen.getByTestId("planning-deload-row")).toHaveTextContent(/Semaines allégées.*Séries −50 %/);
     expect(screen.getByTestId("planning-synthesis").props.children).toMatch(/ ; semaines allégées : séries −50 %$/);
@@ -215,18 +215,20 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     expect(routineOccurrences(routine).map((occurrence) => occurrence.date)).toEqual(["2030-08-07", "2030-09-04", "2030-10-02"]);
   });
 
-  it("D-719 : une séance placée dans la semaine allégée y reste, réduite ; Jusqu'au jamais avant Début", async () => {
+  // D-719, commit 9fa706da3 : « Semaine allégée : ses séances découlent de la même planification (mêmes jours, même heure), selon
+  // « Semaines allégées » ». [Séance placée dans la semaine allégée (bornes : le cycle entier) — remplacé.]
+  it("D-719 : semaine allégée — mêmes jours, même heure, séries réduites ; Jusqu'au jamais avant Début", async () => {
     await setup();
     fireEvent.press(screen.getByTestId("planning-weekday-3"));
-    pickDate("planning-start-date", "planning-start-calendar", new Date(2030, 7, 26, 12, 0));
-    expect(screen.getByTestId("planning-until-row")).toHaveTextContent(/1 sept\./);
-    expect(calendarRange("planning-until-row", "planning-end-calendar")).toEqual(["2030-08-26", "2030-09-01"]);
+    pickDate("planning-start-date", "planning-start-calendar", new Date(2030, 7, 19, 12, 0));
+    expect(calendarRange("planning-until-row", "planning-end-calendar")).toEqual(["2030-08-19", "2030-08-25"]);
     fireEvent.press(screen.getByTestId("screen-header-validate"));
     await flush();
     const routine = (await planning.listRoutines())[0]!;
-    expect(routine.cycleWindow).toEqual({ start: 21, end: "CYCLE_END" });
-    const dates = routineOccurrences(routine).map((occurrence) => occurrence.date);
-    expect(dates).toEqual(["2030-08-28", "2030-09-25", "2030-10-23"]);
-    expect(dates.every((date) => deloadPercentOn(routine, date) === 50)).toBe(true);
+    expect(routine.cycleWindow).toEqual({ start: 14, end: "CYCLE_END" });
+    const occurrences = routineOccurrences(routine);
+    expect(occurrences.map((occurrence) => occurrence.date)).toEqual(["2030-08-21", "2030-08-28", "2030-09-18", "2030-09-25", "2030-10-16", "2030-10-23"]);
+    expect(new Set(occurrences.map((occurrence) => occurrence.time)).size).toBe(1);
+    expect(["2030-08-28", "2030-09-25", "2030-10-23"].every((date) => deloadPercentOn(routine, date) === 50)).toBe(true);
   });
 });

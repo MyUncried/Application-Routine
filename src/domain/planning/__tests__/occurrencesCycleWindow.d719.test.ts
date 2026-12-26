@@ -12,9 +12,9 @@ import { EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 
 // Cycle 1 allongé d'une semaine (4 + 1), puis deux cycles de 3 + 1 semaines.
 const cycles = [
-  { start: "2030-08-05", end: "2030-09-08" },
-  { start: "2030-09-09", end: "2030-10-06" },
-  { start: "2030-10-07", end: "2030-11-03" },
+  { start: "2030-08-05", loadEnd: "2030-09-01", end: "2030-09-08" },
+  { start: "2030-09-09", loadEnd: "2030-09-29", end: "2030-10-06" },
+  { start: "2030-10-07", loadEnd: "2030-10-27", end: "2030-11-03" },
 ];
 
 function routine(overrides: Partial<Routine>): Routine {
@@ -42,23 +42,39 @@ describe("D-719 — position dans le cycle", () => {
   });
 
   it("charge du cycle 1 allongée : les positions restent relatives au début de chaque cycle", () => {
-    // Le 26e jour (allégée d'un cycle de 4 semaines) tombe dans la charge du cycle 1 allongé.
-    expect(dates(routine({ cycleWindow: { start: 25, end: "CYCLE_END" } }))).toEqual(["2030-08-30 18:00", "2030-10-04 18:00", "2030-11-01 18:00"]);
+    expect(dates(routine({ cycleWindow: { start: 9, end: "CYCLE_END" } }))).toEqual(["2030-08-14 18:00", "2030-09-18 18:00", "2030-10-16 18:00"]);
   });
 
-  it("cycle plus court : une position au-delà de sa fin est ramenée à sa dernière date, sans report", () => {
-    expect(dates(routine({ cycleWindow: { start: 31, end: "CYCLE_END" } }))).toEqual(["2030-09-05 18:00", "2030-10-06 18:00", "2030-11-03 18:00"]);
+  // D-719, commit 9fa706da3 : bornes = la charge du cycle, pas la semaine allégée.
+  it("charge plus courte : une position au-delà de sa fin est ramenée à son dernier jour, jamais dans l'allégée ni au cycle suivant", () => {
+    expect(dates(routine({ cycleWindow: { start: 25, end: "CYCLE_END" } }))).toEqual(["2030-08-30 18:00", "2030-09-29 18:00", "2030-10-27 18:00"]);
   });
 
-  it("répétition hebdomadaire : seulement entre Début et Jusqu'au de chaque cycle ; fin du cycle suivie par chaque cycle", () => {
+  // D-719, commit 9fa706da3 : « Semaine allégée : ses séances découlent de la même planification (mêmes jours, même heure) » ; « Jusqu'au
+  // égal à la fin de la charge suit la fin de chaque charge, même allongée ».
+  it("répétition hebdomadaire : entre Début et Jusqu'au dans la charge, puis les mêmes jours dans l'allégée", () => {
     const weekly: Routine["repetition"] = { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-11-03" } };
-    expect(dates(routine({ repetition: weekly, cycleWindow: { start: 7, end: 13 } })).map((value) => value.slice(0, 10))).toEqual(["2030-08-12", "2030-09-16", "2030-10-14"]);
-    expect(dates(routine({ repetition: weekly, cycleWindow: { start: 21, end: "CYCLE_END" } })).map((value) => value.slice(0, 10))).toEqual([
-      "2030-08-26",
+    expect(dates(routine({ repetition: weekly, cycleWindow: { start: 7, end: 13 } })).map((value) => value.slice(0, 10))).toEqual([
+      "2030-08-12",
       "2030-09-02",
+      "2030-09-16",
       "2030-09-30",
+      "2030-10-14",
       "2030-10-28",
     ]);
+    expect(dates(routine({ repetition: weekly, cycleWindow: { start: 14, end: "CYCLE_END" } }))).toEqual([
+      "2030-08-19 18:00",
+      "2030-08-26 18:00",
+      "2030-09-02 18:00",
+      "2030-09-23 18:00",
+      "2030-09-30 18:00",
+      "2030-10-21 18:00",
+      "2030-10-28 18:00",
+    ]);
+  });
+
+  it("« Aucune » : aucune séance ajoutée dans l'allégée — une seule séance par cycle", () => {
+    expect(dates(routine({ cycleWindow: { start: 20, end: "CYCLE_END" } }))).toEqual(["2030-08-25 18:00", "2030-09-29 18:00", "2030-10-27 18:00"]);
   });
 
   it("rien avant le premier jour de la routine ; sans position, routine continue (inchangée)", () => {
