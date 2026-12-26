@@ -261,9 +261,10 @@ export function setPassValue(draft: LevelMatrixDraft, levelId: string, passValue
   if (draft.pastIds.has(levelId)) return draft;
   if (draft.cycleSchema === true) {
     // D-719 : « critères inchangés » d'un cycle à l'autre — le critère d'un rang vaut pour ce rang dans chaque cycle (paliers passés et actif
-    // figés, D-709 ; premier palier d'un cycle : début de charge).
+    // figés, D-709). D-719 corrigé (Hermann, 26/12/2026) : premier palier d'un cycle réglable comme les autres (0 par défaut, D-708).
+    // [Premier palier d'un cycle : début de charge, non modifiable — remplacé.]
     const rank = rankInCycle(draft.levels, levelId);
-    if (rank === null || rank === 1) return draft;
+    if (rank === null) return draft;
     const ids = new Set(cycleGroups(draft.levels).flatMap((group) => (group[rank - 1] !== undefined && !draft.protectedIds.has(group[rank - 1]!.id) ? [group[rank - 1]!.id] : [])));
     return { ...draft, levels: draft.levels.map((level) => (ids.has(level.id) ? { ...level, passValue, passUnit } : level)) };
   }

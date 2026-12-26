@@ -221,7 +221,8 @@ export function activeLevelOffset(levelIds: readonly string[], activeId: string 
 type PassEdit = { readonly levelId: string; readonly unit: "DAY" | "WEEK" | "SESSION"; readonly text: string };
 
 /** D-708 : minimum du déclenchement — 0 pour P1 (dès le début), 1 pour les paliers suivants. */
-const passMinimum = (draft: LevelMatrixDraft, levelId: string): number => (draft.levels[0]?.id === levelId ? 0 : 1);
+// D-719 corrigé : premier palier de chaque cycle au minimum 0, comme P1 (D-708).
+const passMinimum = (draft: LevelMatrixDraft, levelId: string): number => (draft.levels[0]?.id === levelId || (draft.cycleSchema === true && opensCycle(draft.levels, levelId)) ? 0 : 1);
 
 function applyPassEdit(draft: LevelMatrixDraft, edit: PassEdit): LevelMatrixDraft {
   const parsed = parsePassText(edit.text, edit.unit, passMinimum(draft, edit.levelId));
@@ -481,6 +482,8 @@ export function RoutineLevelsSheet({
   const schema = draft.cycleSchema === true;
   const rankOf = (level: RoutineLevel) => (schema ? (rankInCycle(draft.levels, level.id) ?? level.position) : level.position);
   const opening = (level: RoutineLevel) => schema && opensCycle(draft.levels, level.id);
+  // D-719 corrigé : premier palier d'un cycle sans valeur enregistrée — 0 (début de la charge).
+  const withPass = (level: RoutineLevel): RoutineLevel => (opening(level) && level.passValue === null ? { ...level, passValue: 0 } : level);
   const cycles = schema ? cycleGroups(draft.levels) : [];
   const bandHeight = schema ? CYCLE_BAND_HEIGHT : 0;
   const activeLevel = draft.levels.find((level) => level.id === draft.activeId);
@@ -800,19 +803,9 @@ export function RoutineLevelsSheet({
     const passEditable = !isRef && !past && !active && passUnit !== null;
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
-    if (!isRef && opening(column)) {
-      // D-719 (registre ch. 07, 26/12/2026) : « Déclenchement : « Début charge » pour le premier palier de chaque cycle » — non modifiable,
-      // en petit sur deux lignes comme le nom d'une phase.
-      return (
-        <View key={column.id} style={frame}>
-          <View style={styles.passCell} testID={testID}>
-            <Text style={[styles.phaseName, started ? styles.valuePast : styles.valueEditable]} numberOfLines={2}>
-              {t.triggerLoadStart}
-            </Text>
-          </View>
-        </View>
-      );
-    }
+    // D-719 corrigé (registre ch. 07, Hermann, 26/12/2026) : premier palier de chaque cycle — valeur dans le critère choisi, « 0 séance » ou
+    // « 0 semaine » par défaut (début de la charge ; D-708 : P1 au minimum 0), en bleu et modifiable comme les autres paliers.
+    // [« Début charge », non modifiable — remplacé.]
     if (nature === "PHASE_TRANSITION" && !schema) {
       // Par phase (D-705, point « Mode Par phase », Hermann, 17/12/2026) : chaque palier, P1 et le dernier compris, porte la phase au
       // début de laquelle il commence, en petit ; toucher la cellule ouvre la roulette des phases après celle du palier précédent
@@ -849,7 +842,8 @@ export function RoutineLevelsSheet({
     }
     // Hermann, 19/12/2026 : « Mets 3 séances sur deux lignes, le chiffre sur la première » ; « Semaines en entiers, jours aussi, les
     // deux sur deux lignes ». [« 3 séances » sur une ligne ; jours et semaines sur une ligne — remplacés.]
-    const passText = (level: RoutineLevel) => {
+    const passText = (stored: RoutineLevel) => {
+      const level = withPass(stored);
       const text = formatPassValue(nature, level);
       return passUnitOf(nature, level) !== null && level.passValue !== null ? text.replace(" ", "\n") : text;
     };
@@ -874,8 +868,8 @@ export function RoutineLevelsSheet({
             <View collapsable={false} style={[styles.fieldOverflow, { opacity: passStandby ? 0 : 1 }]} pointerEvents={passStandby ? "none" : "auto"}>
               <EditableCell
                 mode="cellInteger"
-                displayValue={formatPassValue(draft.nature, column)}
-                editText={passEditing !== null ? passEditing.text : passEditText(column)}
+                displayValue={formatPassValue(draft.nature, withPass(column))}
+                editText={passEditing !== null ? passEditing.text : passEditText(withPass(column))}
                 onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
                 onDone={() => commitPassEdit(column.id)}
                 accessibilityLabel={passRowLabel()}
@@ -1019,7 +1013,7 @@ export function RoutineLevelsSheet({
     reveal(level);
     setPassEdit((current) => {
       if (current !== null) update((base) => applyPassEdit(base, current));
-      return { levelId: level.id, unit, text: passEditText(level) };
+      return { levelId: level.id, unit, text: passEditText(withPass(level)) };
     });
   };
 
@@ -1039,7 +1033,7 @@ export function RoutineLevelsSheet({
       if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
       fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
     }
-    if (level.id !== draft.activeId && !opening(level) && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
+    if (level.id !== draft.activeId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
   }
   const activeField = cellEdit?.key ?? (passEdit !== null ? `pass|${passEdit.levelId}` : repetitionEdit !== null ? `repetition|${repetitionEdit.levelId}` : null);
   const neighbours = fieldSequence(

@@ -568,7 +568,6 @@ export const programs: Widen<typeof frPrograms> = {
     durationRow: "Level duration",
     triggerRow: "Trigger",
     triggerManual: "Manual",
-    triggerLoadStart: "Load\nstart",
     cycleRow: "Cycle",
     cycleColumn: "Cycle {n}",
     cycleColumnShort: "C{n}",

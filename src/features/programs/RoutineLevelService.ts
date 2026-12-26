@@ -225,6 +225,19 @@ function withPhaseStart(state: RoutineLevelState, days: readonly { readonly date
 }
 
 /**
+ * D-719 corrigé (Hermann, 26/12/2026 : premier palier de chaque cycle, « 0 séance » ou « 0 semaine » par défaut, modifiable ; D-708 : P1 au
+ * minimum 0) : P1 du Cycle 1 réglé à N ≥ 1 — le passage `START` (début de sa charge) marque le début de la référence, comptée depuis ce
+ * jour ; la dérivation déclenche P1 selon sa valeur. Réglé à 0 : actif au début de sa charge, comme avant. Lecture seule.
+ */
+function withCycleOpeningReference(state: RoutineLevelState): { readonly state: RoutineLevelState; readonly referenceStart: LocalDate | null; readonly referenceCountFrom: LocalDate | null } {
+  const first = state.passages[0];
+  const p1 = [...state.levels].sort((a, b) => a.position - b.position)[0];
+  if (first === undefined || first.origin !== "START" || p1 === undefined || first.levelId !== p1.id || p1.passValue === null || p1.passValue < 1) return { state, referenceStart: null, referenceCountFrom: null };
+  const passages = state.passages.slice(1);
+  return { state: { ...state, passages }, referenceStart: passages.length === 0 ? first.effectiveOn : null, referenceCountFrom: passages.length === 0 ? first.effectiveOn : null };
+}
+
+/**
  * D-708 (Hermann, 18/12/2026 : « référence exécutée par défaut ; critère : ce qui déclenche ce palier ») : en mode séances ou durée,
  * un P1 déclenché après N séances ou une durée (valeur ≥ 1) ne commence pas au passage `START` ; ce passage marque le début de la
  * référence, et la dérivation déclenche P1 selon sa valeur. P1 à 0 : actif dès le passage `START`, comme avant. Lecture seule : le
@@ -412,9 +425,11 @@ export class RoutineLevelService {
     // D-708 : P1 déclenché après N séances ou une durée — la référence commence au passage `START` (hors schéma des cycles, D-719).
     const { state, referenceStart, referenceCountFrom } =
       phased !== null
-        ? { state: { ...stored, passages: phased }, referenceStart: null, referenceCountFrom: null }
+        ? schema
+          ? withCycleOpeningReference({ ...stored, passages: phased })
+          : { state: { ...stored, passages: phased }, referenceStart: null, referenceCountFrom: null }
         : schema
-          ? { state: withCurrentStart(stored, routine.startDate, today), referenceStart: null, referenceCountFrom: null }
+          ? withCycleOpeningReference(withCurrentStart(stored, routine.startDate, today))
           : withReferenceStart(withCurrentStart(stored, routine.startDate, today), today, hasPhases);
     const passages = state.passages;
     const input: LevelDerivationInput = {
@@ -667,7 +682,9 @@ export class RoutineLevelService {
         if (passage.effectiveOn <= today) continue;
         const nature = natureOn(input.natures, passage.effectiveOn, input.hasPhases);
         // D-719 : schéma des cycles — début de charge (premier palier) et temps passé : dates connues ; N séances : au passage.
-        const known = input.cycleSchema === true ? opensCycle(input.levels, passage.levelId) || nature === "DURATION" : nature === "DURATION" || nature === "PHASE_TRANSITION";
+        // D-719 corrigé : premier palier réglé à N séances — au passage, comme les suivants.
+        const opening = input.cycleSchema === true && opensCycle(input.levels, passage.levelId) && !((levelOf(passage.levelId)?.passValue ?? 0) >= 1 && nature === "SESSIONS");
+        const known = input.cycleSchema === true ? opening || nature === "DURATION" : nature === "DURATION" || nature === "PHASE_TRANSITION";
         if (!known) continue;
         const level = levelOf(passage.levelId);
         if (level !== undefined) desired.push(scheduleSegment(passage.effectiveOn, level));

@@ -1020,11 +1020,12 @@ describe("recette du 21/12/2026 — feuille Paliers", () => {
 
 /**
  * D-719 (registre ch. 07, 26/12/2026 ; Figma PROG 14c `15491:28371`) : programme en cycles — une colonne par palier et par cycle, ligne
- * « Cycle » au-dessus des en-têtes, paliers renumérotés dans chaque cycle, Déclenchement « Début charge » pour le premier palier de chaque
- * cycle et le critère pour les suivants ; un palier ajouté l'est dans chaque cycle.
+ * « Cycle » au-dessus des en-têtes, paliers renumérotés dans chaque cycle ; un palier ajouté l'est dans chaque cycle. D-719 corrigé
+ * (Hermann, 26/12/2026) : Déclenchement du premier palier de chaque cycle dans le critère choisi, « 0 séance » ou « 0 semaine » par
+ * défaut, modifiable. [« Début charge » — remplacé.]
  */
 describe("D-719 — fenêtre Paliers d'un programme en cycles", () => {
-  function cycles(): RoutineLevelEditor {
+  function cycles(nature: "SESSIONS" | "DURATION" = "SESSIONS"): RoutineLevelEditor {
     const base = editor();
     const cycleLevel = (id: string, position: number, phase: string, passValue: number | null): RoutineLevel => ({ ...level(id, position, passValue), startPhaseId: phase });
     const levels = [cycleLevel("A1", 1, "c1", 0), cycleLevel("A2", 2, "c1", 4), cycleLevel("B1", 3, "c2", null), cycleLevel("B2", 4, "c2", 4)];
@@ -1046,22 +1047,37 @@ describe("D-719 — fenêtre Paliers d'un programme en cycles", () => {
           passages: [{ levelId: "A1", effectiveOn: "2030-10-01", origin: "START", notedAt: "2030-10-01T08:00:00.000Z", reference: null }],
         },
         activeLevel: levels[0]!,
-        nature: "SESSIONS",
+        nature,
         pastIds: new Set(),
       },
     };
   }
 
-  it("ligne Cycle, paliers renumérotés, Début charge puis critère ; filet entre les cycles", async () => {
+  it("ligne Cycle, paliers renumérotés, premier palier à 0 séance puis critère ; filet entre les cycles", async () => {
     await renderSheet(cycles);
     expect(text("levels-cycle-1")).toBe("Cycle 1");
     expect(text("levels-cycle-3")).toBe("Cycle 2");
     expect(["levels-header-1", "levels-header-2", "levels-header-3", "levels-header-4"].map((id) => text(id).replace(" *", ""))).toEqual(["P1", "P2", "P1", "P2"]);
-    expect(text("levels-pass-1")).toBe("Début\ncharge");
-    expect(text("levels-pass-3")).toBe("Début\ncharge");
+    expect(text("levels-pass-1")).toBe("0\nséance");
+    expect(text("levels-pass-3")).toBe("0\nséance");
     expect(text("levels-pass-4")).toBe("4\nséances");
     expect(screen.getByTestId("levels-cycle-rule-3")).toBeTruthy();
     expect(screen.queryByTestId("levels-cycle-rule-1")).toBeNull();
+  });
+
+  it("D-719 corrigé : premier palier du Cycle 2 modifiable au clavier ; Après une durée définie : 0 semaine", async () => {
+    const { saveMatrix } = await renderSheet(cycles);
+    open("levels-pass-3", "levels-pass-input-3");
+    typeKeys("levels-pass-input-3", "2");
+    leave("levels-pass-input-3");
+    expect(text("levels-pass-3")).toBe("2\nséances");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    expect(saveMatrix.mock.calls[0]?.[1]?.levels.find((item) => item.id === "B1")?.passValue).toBe(2);
+    screen.unmount();
+    await renderSheet(() => cycles("DURATION"));
+    expect(text("levels-pass-3")).toBe("0\nsemaine");
   });
 
   it("+ Ajouter un palier : un palier ajouté dans chaque cycle, critère copié", async () => {
