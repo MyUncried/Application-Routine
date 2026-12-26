@@ -19,7 +19,8 @@ export default function AgendaRoutineFilterRoute() {
   const detent = useTitleCappedSheetDetent(null);
   const [request] = useState(() => pendingPlanningSheet("routineFilter"));
   const [choices, setChoices] = useState<readonly RoutineFilterChoice[] | null>(null);
-  const { state: catalogue, reload } = useSessionCatalogue();
+  // Recette du 26/12/2026 : matériel des séances lu comme au Catalogue (filtre Matériel).
+  const { state: catalogue, reload } = useSessionCatalogue({ forCatalogue: true });
   useEffect(() => {
     if (request === null && router.canGoBack()) router.back();
     return () => releasePlanningSheet();

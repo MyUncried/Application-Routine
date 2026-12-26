@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listAssignableBodyZones, type BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
 import type { Label } from "@/domain/labels/Label";
+import type { ClassificationValue } from "@/domain/catalogue/catalogueFilters";
+import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
 import {
   FilterChip,
   FilterSectionToggle,
@@ -13,18 +15,22 @@ import {
   filterSheetStyles,
 } from "@/features/activities/FilterSheetPrimitives";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { importedMovementClassifications, importedMovementEquipment } from "@/features/catalogue/importedMovements";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
+import { formatModelTint } from "@/features/sessions/FormatsWindow";
+import type { CatalogueMovementFormat } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
 import { colors, fixedRadii, spacing } from "@/shared/ui/tokens";
 
 import {
+  classificationKey,
   EMPTY_SESSION_FILTERS,
   initiallyOpenSections,
   type SessionCatalogueFilters,
   type SessionFilterSection,
   type SessionStatusFilter,
 } from "./sessionCatalogueFilters";
-import { SESSION_FORMATS, type SessionFormatKey } from "./sessionFormats";
+import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
 import { FadeView } from "@/shared/ui/Fade";
 
 /**
@@ -51,6 +57,10 @@ type Draft = {
   bodyZoneIds: Set<string>;
   labelIds: Set<string>;
   formats: Set<SessionFormatKey>;
+  movementFormats: Set<CatalogueMovementFormat>;
+  specialties: Set<string>;
+  gesturalFamilies: Set<string>;
+  equipment: Set<string>;
 };
 
 function draftOf(filters: SessionCatalogueFilters): Draft {
@@ -60,8 +70,31 @@ function draftOf(filters: SessionCatalogueFilters): Draft {
     bodyZoneIds: new Set(filters.bodyZoneIds),
     labelIds: new Set(filters.labelIds),
     formats: new Set(filters.formats),
+    movementFormats: new Set(filters.movementFormats ?? []),
+    specialties: new Set(filters.specialties ?? []),
+    gesturalFamilies: new Set(filters.gesturalFamilies ?? []),
+    equipment: new Set(filters.equipment ?? []),
   };
 }
+
+/**
+ * Recette du 26/12/2026 (filtre par routine de l'Agenda, Hermann : « Format : remplacer les symboles carrés par des pastilles ») :
+ * formats proposés en pastilles — ceux des Formats, dans leur ordre, puis Libre ; point du ton foncé du format (jetons D-646 ; Libre :
+ * celui de l'exercice libre, comme l'étiquette des photos du catalogue).
+ */
+export const ROUTINE_FILTER_FORMATS: readonly { readonly key: CatalogueMovementFormat; readonly label: string; readonly color: string }[] = [
+  ...FORMAT_MODEL_KEYS.map((key) => ({ key, label: strings.screens.sessionModels.cards[key].title, color: formatModelTint(key).dark })),
+  { key: "FREE" as const, label: sessionFormatOf(FREE_SESSION_FORMAT).label, color: formatModelTint("FREE_EXERCISE").dark },
+];
+
+/** Valeurs proposées par les sections propres au filtre par routine (fiches importées, matériel). */
+export type RoutineFilterOptions = {
+  readonly specialties: readonly ClassificationValue[];
+  readonly gesturalFamilies: readonly ClassificationValue[];
+  readonly equipment: readonly string[];
+};
+
+const NO_ROUTINE_OPTIONS: RoutineFilterOptions = { specialties: [], gesturalFamilies: [], equipment: [] };
 
 function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
   const next = new Set(set);
@@ -88,13 +121,63 @@ export function selectedSessionFilterLabels(
   return result;
 }
 
+/** Libellés choisis de la feuille du filtre par routine, dans l'ordre de ses sections. */
+export function selectedRoutineFilterLabels(
+  draft: SessionCatalogueFilters,
+  categories: readonly Pick<Category, "id" | "name">[],
+  bodyZones: readonly Pick<BodyZone, "id" | "name">[],
+  options: RoutineFilterOptions,
+): readonly string[] {
+  const result: string[] = [];
+  for (const category of categories) if (draft.categoryIds.has(category.id)) result.push(category.name);
+  for (const zone of bodyZones) if (draft.bodyZoneIds.has(zone.id)) result.push(zone.name);
+  for (const format of ROUTINE_FILTER_FORMATS) if (draft.movementFormats?.has(format.key) === true) result.push(format.label);
+  for (const value of options.specialties) if (draft.specialties?.has(classificationKey(value)) === true) result.push(value.label);
+  for (const value of options.gesturalFamilies) if (draft.gesturalFamilies?.has(classificationKey(value)) === true) result.push(value.label);
+  for (const name of options.equipment) if (draft.equipment?.has(name) === true) result.push(name);
+  return result;
+}
+
+const byLabel = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
+
+/** Spécialités et Familles gestuelles des fiches importées ; Matériel du référentiel et des fiches importées, par nom. */
+async function readRoutineFilterOptions(listEquipment: (() => Promise<readonly { readonly name: string; readonly isActive?: boolean }[]>) | null): Promise<RoutineFilterOptions> {
+  const safely = async <T,>(read: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await read();
+    } catch (error) {
+      console.error("Les spécialités, familles gestuelles ou le matériel n'ont pas pu être lus.", error);
+      return fallback;
+    }
+  };
+  const [classifications, own, imported] = await Promise.all([
+    safely(() => importedMovementClassifications(), null),
+    listEquipment === null ? [] : safely(listEquipment, []),
+    safely(() => importedMovementEquipment(), new Map<string, string>()),
+  ]);
+  const sorted = (values: readonly ClassificationValue[]) => [...values].sort((a, b) => byLabel(a.label, b.label));
+  const equipment = [...new Set([...own.filter((item) => item.isActive !== false).map((item) => item.name), ...imported.values()])].sort(byLabel);
+  return {
+    specialties: sorted(classifications?.options.specialties ?? []),
+    gesturalFamilies: sorted(classifications?.options.gesturalFamilies ?? []),
+    equipment,
+  };
+}
+
 export function SessionFilterSheet({
   filters,
   onApply,
   onClose,
   native,
   statusLabels,
+  routines = false,
 }: {
+  /**
+   * Recette du 26/12/2026 (Hermann, filtre par routine de l'Agenda : « retirer l'option étiquette et l'option actives, les séances
+   * actives sont filtrées par défaut » ; Format en pastilles, actif ; « ajouter les options de filtre : spécialité, famille gestuelle,
+   * matériel ») : feuille ouverte depuis ce filtre. Absent : sections des séances, inchangées.
+   */
+  readonly routines?: boolean;
   /** Demande de Hermann du 04/11/2026 : contenu d'une feuille native iOS (`FilterSheetFrame`, `native`). */
   readonly native?: { readonly onNeededHeight?: (height: number) => void };
   /**
@@ -112,6 +195,7 @@ export function SessionFilterSheet({
   const [categories, setCategories] = useState<readonly Category[]>([]);
   const [bodyZones, setBodyZones] = useState<readonly BodyZone[]>([]);
   const [labels, setLabels] = useState<readonly Label[]>([]);
+  const [routineOptions, setRoutineOptions] = useState<RoutineFilterOptions>(NO_ROUTINE_OPTIONS);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,11 +208,15 @@ export function SessionFilterSheet({
       );
     load(() => referentials.listCategories(), (list) => list.filter((category) => category.isActive), setCategories, "Les catégories");
     load(() => referentials.listBodyZones(), listAssignableBodyZones, setBodyZones, "Les zones corporelles");
-    load(() => referentials.listLabels(), (list) => list.filter((label) => label.isActive), setLabels, "Les étiquettes");
+    if (!routines) load(() => referentials.listLabels(), (list) => list.filter((label) => label.isActive), setLabels, "Les étiquettes");
+    if (routines)
+      void readRoutineFilterOptions(typeof referentials.listEquipment === "function" ? () => referentials.listEquipment() : null).then((options) => {
+        if (!cancelled) setRoutineOptions(options);
+      });
     return () => {
       cancelled = true;
     };
-  }, [referentials]);
+  }, [referentials, routines]);
 
   const toggle = <K extends keyof Draft>(key: K, value: Draft[K] extends Set<infer V> ? V : never) =>
     setDraft((current) => ({ ...current, [key]: toggled(current[key] as Set<unknown>, value) }));
@@ -140,12 +228,18 @@ export function SessionFilterSheet({
       closeLabel={t.close}
       applyLabel={t.apply}
       onClose={onClose}
-      onApply={() => onApply(draft, selectedSessionFilterLabels(draft, categories, bodyZones, labels, statusLabels))}
+      onApply={() =>
+        onApply(
+          draft,
+          routines ? selectedRoutineFilterLabels(draft, categories, bodyZones, routineOptions) : selectedSessionFilterLabels(draft, categories, bodyZones, labels, statusLabels),
+        )
+      }
       testIDPrefix="session-filter"
       {...(native === undefined ? {} : { native })}
       footer={<ResetFiltersButton label={t.reset} onPress={() => setDraft(draftOf(EMPTY_SESSION_FILTERS))} testID="session-filter-reset" />}
     >
-      {/* Statut : format compact, pastilles à droite du titre, sur la même ligne (4549:6533, 4549:6534). */}
+      {/* Statut : format compact, pastilles à droite du titre, sur la même ligne (4549:6533, 4549:6534). Filtre par routine : retiré. */}
+      {routines ? null : (
       <View style={styles.compactSection} testID="session-filter-section-STATUS">
         <Text style={[filterSheetStyles.groupTitle, styles.compactTitle]} accessibilityRole="header">
           {t.status}
@@ -155,6 +249,7 @@ export function SessionFilterSheet({
           <FilterChip label={statusLabels?.archived ?? t.archived} selected={draft.statuses.has("ARCHIVED")} onPress={() => toggle("statuses", "ARCHIVED")} testID="session-filter-status-archived" />
         </View>
       </View>
+      )}
       <Section section="CATEGORIES" title={t.categories} open={open.has("CATEGORIES")} onToggle={toggleSection}>
         {categories.map((category) => (
           <FilterChip
@@ -178,6 +273,7 @@ export function SessionFilterSheet({
           />
         ))}
       </Section>
+      {routines ? null : (
       <Section section="LABELS" title={t.labels} open={open.has("LABELS")} onToggle={toggleSection}>
         {labels.map((label) => (
           <FilterChip
@@ -190,6 +286,57 @@ export function SessionFilterSheet({
           />
         ))}
       </Section>
+      )}
+      {routines ? (
+        <>
+          <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
+            {ROUTINE_FILTER_FORMATS.map((format) => (
+              <FilterChip
+                key={format.key}
+                label={format.label}
+                dotColor={format.color}
+                selected={draft.movementFormats.has(format.key)}
+                onPress={() => toggle("movementFormats", format.key)}
+                testID={`session-filter-format-${format.key}`}
+              />
+            ))}
+          </Section>
+          {/* Sections sans valeur (aucune fiche importée, aucun matériel) : non affichées. */}
+          {routineOptions.specialties.length > 0 ? (
+            <Section section="SPECIALTIES" title={t.specialties} open={open.has("SPECIALTIES")} onToggle={toggleSection}>
+              {routineOptions.specialties.map((value) => (
+                <FilterChip
+                  key={classificationKey(value)}
+                  label={value.label}
+                  selected={draft.specialties.has(classificationKey(value))}
+                  onPress={() => toggle("specialties", classificationKey(value))}
+                  testID={`session-filter-specialty-${value.id}`}
+                />
+              ))}
+            </Section>
+          ) : null}
+          {routineOptions.gesturalFamilies.length > 0 ? (
+            <Section section="GESTURAL_FAMILIES" title={t.gesturalFamilies} open={open.has("GESTURAL_FAMILIES")} onToggle={toggleSection}>
+              {routineOptions.gesturalFamilies.map((value) => (
+                <FilterChip
+                  key={classificationKey(value)}
+                  label={value.label}
+                  selected={draft.gesturalFamilies.has(classificationKey(value))}
+                  onPress={() => toggle("gesturalFamilies", classificationKey(value))}
+                  testID={`session-filter-family-${value.id}`}
+                />
+              ))}
+            </Section>
+          ) : null}
+          {routineOptions.equipment.length > 0 ? (
+            <Section section="EQUIPMENT" title={t.equipment} open={open.has("EQUIPMENT")} onToggle={toggleSection}>
+              {routineOptions.equipment.map((name) => (
+                <FilterChip key={name} label={name} selected={draft.equipment.has(name)} onPress={() => toggle("equipment", name)} testID={`session-filter-equipment-${name}`} />
+              ))}
+            </Section>
+          ) : null}
+        </>
+      ) : (
       <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection} grid>
         {SESSION_FORMATS.map((format) => {
           const selected = draft.formats.has(format.key);
@@ -209,6 +356,7 @@ export function SessionFilterSheet({
           );
         })}
       </Section>
+      )}
     </FilterSheetFrame>
   );
 }

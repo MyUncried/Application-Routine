@@ -22,6 +22,8 @@ export type FilterSheetRequest = (
       readonly onApply: (filters: SessionCatalogueFilters, labels: readonly string[]) => void;
       /** D-540 (20/11/2026) : libellés du statut pour les routines du Journal (« Actives », « Terminées ») ; absent : séances. */
       readonly statusLabels?: { readonly active: string; readonly archived: string };
+      /** Recette du 26/12/2026 : feuille du filtre par routine de l'Agenda (`SessionFilterSheet`, `routines`) ; absent : séances. */
+      readonly routines?: boolean;
     }
 ) & {
   /**
