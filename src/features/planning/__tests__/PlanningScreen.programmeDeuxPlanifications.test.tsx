@@ -126,6 +126,7 @@ describe("Recette du 26/12/2026 — deux séances planifiées depuis un programm
     const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => `prog-${++ids}`, now: () => new Date(2030, 0, 1) });
     const saved = await programs.createProgram({ name: "Libre", objective: "", startDate: START, endDate: "2030-10-27", painTracking: false });
     if (saved.status !== "SAVED") throw new Error(saved.status);
+    const programId = saved.program.id;
     const created = await sessions.createStructured(input("Gainage"));
     const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
     const wrap = (children: React.ReactNode) => (
@@ -147,7 +148,7 @@ describe("Recette du 26/12/2026 — deux séances planifiées depuis un programm
       open = setPlanningParams;
       return (
         <>
-          <ProgramSheetScreen params={{ programId: saved.program.id }} />
+          <ProgramSheetScreen params={{ programId }} />
           {planningParams !== null ? <PlanningScreen params={planningParams} /> : null}
         </>
       );
