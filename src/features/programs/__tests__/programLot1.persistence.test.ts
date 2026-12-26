@@ -407,3 +407,25 @@ describe("concurrence sur deux connexions (T3)", () => {
     second.close();
   });
 });
+
+/**
+ * Recette du 26/12/2026 (a, Hermann : « supprimer : le cadre de la routine disparaît, rien d'autre ne se passe. La routine reste
+ * dans son intégralité ») : « Supprimer » une routine commencée depuis l'écran du programme — règle du Journal (D-537 / D-540 :
+ * créneaux non commencés retirés, séances réalisées conservées, routine terminée) et la routine quitte le programme (D-717).
+ */
+describe("suppression d'une routine commencée depuis le programme (recette du 26/12/2026, a)", () => {
+  it("créneaux non commencés retirés, séance réalisée conservée, routine hors du programme", async () => {
+    const created = await programs.createProgram(programDraft());
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id }));
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    await launch(routine.routine.id, "2030-08-06T08:00", "x-1");
+    expect(await programs.deleteRoutine(routine.routine.id)).toBe(true);
+    const kept = await planning.getRoutine(routine.routine.id);
+    expect(kept?.programId ?? null).toBeNull();
+    expect(await programs.routinesOf(created.program.id)).toEqual([]);
+    const started = new Set(["2030-08-06T08:00"]);
+    const left = routineOccurrences(kept!, (_routineId, key) => started.has(key));
+    expect(left.map((occurrence) => occurrence.key)).toEqual(["2030-08-06T08:00"]);
+  });
+});

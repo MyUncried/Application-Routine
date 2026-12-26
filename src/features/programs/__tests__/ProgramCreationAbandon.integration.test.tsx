@@ -61,7 +61,7 @@ beforeEach(async () => {
 let alertSpy: ReturnType<typeof jest.spyOn>;
 beforeEach(() => {
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation((_title: string, _message?: string, buttons?: AlertButton[]) => {
-    buttons?.find((button) => button.text === "Abandonner")?.onPress?.();
+    buttons?.find((button) => button.text === "Confirmer")?.onPress?.();
   });
 });
 
