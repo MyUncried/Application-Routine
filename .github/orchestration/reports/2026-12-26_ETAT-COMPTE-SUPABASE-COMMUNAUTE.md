@@ -6,7 +6,7 @@
 - **Objectif** : établir où en sont les discussions et la configuration (Supabase, comptes, bases de données) avant la Communauté.
 - **Branche et commit de départ** : `claude/admiring-galileo-uegvxr`, `a8f26feb` (identique à `origin/main`).
 - **Périmètre demandé** : conversations, sessions Claude Code, dépôt GitHub.
-- **Périmètre traité** : dépôt (`main`, branche d'intégration), PR #446 et #460, liste des 42 sessions Claude Code et dernières pages de cinq d'entre elles, cahier de recette T1 en ligne, sondes sans écriture du serveur `kodjo-dev`.
+- **Périmètre traité** : dépôt (`main`, branche d'intégration), PR #446 et #460, liste des 43 sessions Claude Code et dernières pages de cinq d'entre elles, cahier de recette T1 en ligne, sondes sans écriture du serveur `kodjo-dev`.
 - **Non accessible** : conversations claude.ai et ChatGPT (seules leurs traces dans GitHub ont été lues) ; administration Supabase (jeton refusé, voir § 3).
 
 ## 1. Synthèse
