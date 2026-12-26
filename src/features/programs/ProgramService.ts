@@ -274,7 +274,12 @@ export class ProgramService {
       this.deps.sessionNames?.() ?? Promise.resolve(new Map<string, string>()),
       this.deps.planning.occurrenceStartedTest(),
     ]);
-    const progress = await this.deps.planning.periodProgress(routines, program.startDate, program.endDate);
+    const { done, total, counted } = await this.deps.planning.periodDone(routines, program.startDate, program.endDate);
+    const progress = { done, total };
+    // Décision de Hermann du 26/12/2026 : une colonne du Ressenti par séance comptée dans « x », avec le ressenti de sa dernière
+    // exécution ; ni les relances d'une même séance, ni les séances des routines retirées ou supprimées, ni les exécutions sans séance
+    // prévue. [Toutes les exécutions du programme ayant un ressenti — remplacé.] La douleur suivie reste inchangée.
+    const shown = program.painTracking ? feedbacks : feedbacks.filter((item) => counted.has(item.executionId));
     const now = this.deps.now();
     let next: ProgramNextSession | null = null;
     for (const routine of routines)
@@ -285,7 +290,7 @@ export class ProgramService {
         const sessionId = occurrence.contents[0]?.sessionId;
         next = { date: occurrence.date, time: occurrence.time, sessionName: sessionId === undefined ? null : (names.get(sessionId) ?? null) };
       }
-    return { progress, feedbacks, next };
+    return { progress, feedbacks: shown, next };
   }
 
   /**

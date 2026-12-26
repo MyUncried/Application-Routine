@@ -594,6 +594,20 @@ export class PlanningService {
    * séances faites — dernière Exécution terminée menée au bout, complète ou partielle ; une séance arrêtée n'est pas comptée.
    */
   async periodProgress(routines: readonly Routine[], start: LocalDate, end: LocalDate): Promise<{ readonly done: number; readonly total: number }> {
+    const { done, total } = await this.periodDone(routines, start, end);
+    return { done, total };
+  }
+
+  /**
+   * Décision de Hermann du 26/12/2026 : « Les deux indicateurs du tableau de bord comptent le même ensemble : les séances prévues par
+   * les routines actuellement rattachées au programme, chacune une seule fois, d'après sa dernière exécution terminée ou partielle. »
+   * `counted` : Exécutions retenues pour « x » (une par séance comptée), donc celles dont le Ressenti a une colonne.
+   */
+  async periodDone(
+    routines: readonly Routine[],
+    start: LocalDate,
+    end: LocalDate,
+  ): Promise<{ readonly done: number; readonly total: number; readonly counted: ReadonlySet<string> }> {
     const executions = await this.listOccurrenceExecutions();
     const latest = new Map<string, OccurrenceExecution>();
     for (const execution of executions) {
@@ -605,17 +619,23 @@ export class PlanningService {
     const isStarted = startedTestOf(executions);
     let done = 0;
     let total = 0;
+    const counted = new Set<string>();
     for (const routine of routines) {
       for (const occurrence of routineOccurrences(routine, isStarted)) {
         if (occurrence.date < start || occurrence.date > end) continue;
         for (const content of occurrence.contents) {
           total += 1;
-          const status = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`)?.businessStatus;
-          if (status === "COMPLETED" || status === "PARTIAL") done += 1;
+          const execution = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
+          // D-717 : séance réalisée = terminée, partielle ou abandonnée ; seule une Exécution en cours (sans statut) ne compte pas.
+          // [Abandonnée exclue — remplacé.]
+          if (execution !== undefined && execution.businessStatus !== null) {
+            done += 1;
+            counted.add(execution.executionId);
+          }
         }
       }
     }
-    return { done, total };
+    return { done, total, counted };
   }
 
   /**
