@@ -337,6 +337,27 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   );
   /** Routine planifiée depuis le programme, pas encore créée (brouillon du programme). */
   const programNew = programEdit !== null && (programEdit.routineId === null || programEdit.change?.isNew === true);
+  /*
+   * Recette du 26/12/2026, test 756 suite (Hermann : « Routine terminée : la planification s'ouvre en consultation seule ; toutes les
+   * valeurs sont grises et non éditables ; pas de coche de validation, la croix ferme. La ligne « Paliers » reste touchable et ouvre la
+   * fenêtre Paliers en consultation seule ») : routine terminée (D-540 : aucun créneau à venir ni rattrapable) ouverte depuis le programme
+   * (cahier, n° 764). Depuis le Journal, la modification qui réactive une routine terminée reste possible (DSF Journal).
+   */
+  const [consultation, setConsultation] = useState(false);
+  const consultedId = mode?.kind === "edit" && programEdit !== null ? mode.routineId : null;
+  useEffect(() => {
+    if (consultedId === null) return undefined;
+    let live = true;
+    planning.routineActivity().then(
+      (activity) => {
+        if (live) setConsultation(activity.get(consultedId) === false);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [planning, consultedId]);
   useEffect(() => {
     const routineId = boundedEdit?.routineId;
     return () => {
@@ -1329,14 +1350,14 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           key={text}
           entering={FadeIn.duration(fadeMs)}
           exiting={FadeOut.duration(fadeMs)}
-          style={styles.rowValueText}
+          style={[styles.rowValueText, consultation ? styles.rowValueLocked : null]}
           numberOfLines={1}
           testID="planning-row-value-crossfade"
         >
           {text}
         </Reanimated.Text>
       ) : (
-        <Text style={styles.rowValueText} numberOfLines={1}>
+        <Text style={[styles.rowValueText, consultation ? styles.rowValueLocked : null]} numberOfLines={1}>
           {text}
         </Text>
       )}
@@ -1345,6 +1366,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   /** D-697 : ligne de 44 — libellé à gauche, valeur à droite ; la toucher la déplie sur place, ou la replie. */
   const row = (key: OpenRow, label: string, text: string, testID: string, crossFade = false) => (
     <Pressable
+      disabled={consultation}
       onPress={() => toggleRow(key)}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${text}`}
@@ -1559,7 +1581,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         title={formTitle(rows.length)}
         onClose={close}
         closeAccessibilityLabel={t.cancel}
-        validate={{ onPress: save, enabled: canSave, accessibilityLabel: t.save }}
+        {...(consultation ? {} : { validate: { onPress: save, enabled: canSave, accessibilityLabel: t.save } })}
         headerBackground={colors.background}
         band={
           <View style={styles.contextBand}>
@@ -1574,9 +1596,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               placeholder={t.namePlaceholder}
               placeholderTextColor={colors.textSecondary}
               // Occurrence seule (D-536, point 1 du prompt de la mission 2) : « Le nom reste celui de la routine. »
-              editable={editing === null}
+              editable={editing === null && !consultation}
               accessibilityLabel={t.nameAccessibility}
-              style={styles.name}
+              style={[styles.name, consultation ? styles.rowValueLocked : null]}
               returnKeyType="done"
               testID="planning-name"
             />
@@ -1626,6 +1648,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               {programChoosable && (mode.kind === "edit" || mode.kind === "create") ? (
                 <>
                   <Pressable
+                    disabled={consultation}
                     onPress={() => toggleRow("PROGRAM")}
                     accessibilityRole="button"
                     accessibilityLabel={fillTemplate(t.programMenuAccessibility, { value: selectedProgram?.name ?? t.programNone })}
@@ -1686,7 +1709,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t.start}</Text>
                 <View style={styles.rowValues}>
-                  {startLocked ? (
+                  {startLocked || consultation ? (
                     <View style={styles.rowValue} accessible accessibilityLabel={`${t.datePicker}, ${startValue}`} accessibilityState={{ disabled: true }} testID="planning-start-date-locked">
                       <Text style={[styles.rowValueText, styles.rowValueLocked]} numberOfLines={1}>
                         {startValue}
@@ -1704,6 +1727,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </Pressable>
                   )}
                   <Pressable
+                    disabled={consultation}
                     onPress={() => toggleRow("START_TIME")}
                     accessibilityRole="button"
                     accessibilityLabel={`${t.timePicker}, ${form.time}`}
@@ -1825,7 +1849,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       <View style={styles.row} testID="planning-weekdays-row">
                         <Text style={styles.rowLabel}>{t.weekdays}</Text>
                         {/* D-713 : pastilles extraites (`WeekdayPills`), reprises par la ligne Jours des paliers ; rendu inchangé. */}
-                        <WeekdayPills selected={form.weekdays} onChange={(weekdays) => update({ weekdays })} testID="planning-weekdays" dayTestID={(day) => `planning-weekday-${day}`} />
+                        <View pointerEvents={consultation ? "none" : "auto"} style={consultation ? styles.consultationControl : null}>
+                          <WeekdayPills selected={form.weekdays} onChange={(weekdays) => update({ weekdays })} testID="planning-weekdays" dayTestID={(day) => `planning-weekday-${day}`} />
+                        </View>
                       </View>
                     </PeriodDrawer>
                     {separator}
@@ -1870,7 +1896,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       <>
                         {lockedRow(t.end, t.cycleEnd, "planning-until-row")}
                         {separator}
-                        {deloadRow}
+                        {consultation ? lockedRow(t.deloadRow, t.deloadChoices[deloadValue], "planning-deload-row") : deloadRow}
                       </>
                     ) : milestonesShown ? (
                       <>
@@ -1928,6 +1954,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               <Text style={styles.label} testID="planning-slots-title">
                 {rows.length > 1 ? t.slotsTitlePlural : t.slotsTitle}
               </Text>
+              <View pointerEvents={consultation ? "none" : "auto"} style={consultation ? styles.consultationControl : null} testID={consultation ? "planning-grid-consultation" : undefined}>
               <SlotGrid
                 grid={shown.grid}
                 names={shown.entries.map((entry) => nameOf(entry.sessionId) ?? "—")}
@@ -1953,6 +1980,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 }}
                 onDraggingChange={setReordering}
               />
+              </View>
               {shown.grid.cycle > CYCLE_MAX ? (
                 <FadeText style={styles.notice} testID="planning-cycle-too-long">
                   {fillTemplate(t.cycleTooLong, { n: String(shown.grid.cycle) })}
@@ -1978,7 +2006,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         { ...draft, id, programId: levelsRoutineId !== null ? routineProgramId : newLevelsProgramId, exclusions: draft.exclusions ?? [], reminderMinutes: draft.reminderMinutes ?? null, createdAt: stamp, updatedAt: stamp },
                         levelsRoutineId === null,
                       );
-                      router.push({ pathname: "/routine-levels", params: { routineId: id } });
+                      router.push({ pathname: "/routine-levels", params: { routineId: id, ...(consultation ? { consultation: "1" } : {}) } });
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : (pendingLevelsSummary ?? null)) })}
@@ -2292,6 +2320,8 @@ const styles = StyleSheet.create({
   rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
   // D-706 : date de début verrouillée, grisée (gris des valeurs non modifiables de la feuille de copie).
   rowValueLocked: { color: "#9E9EA6" },
+  // Recette du 26/12/2026 (test 756 suite) : contrôle sans couleur réglable (pastilles des jours, grille), grisé en consultation.
+  consultationControl: { opacity: 0.4 },
   // D-711 (Figma, planification « Semaines allégées ») : phrase grise sous le cadre Répétition.
   cycleNotice: { ...type.caption, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], marginBottom: spacing[8] },
   startedNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },

@@ -316,6 +316,7 @@ export function RoutineLevelsSheet({
   now,
   newId,
   onClose,
+  consultation = false,
 }: {
   readonly service: RoutineLevelService;
   readonly routineId: string;
@@ -323,6 +324,12 @@ export function RoutineLevelsSheet({
   readonly now: () => string;
   readonly newId: () => string;
   readonly onClose: () => void;
+  /**
+   * Recette du 26/12/2026, test 756 suite (Hermann : « La ligne « Paliers » reste touchable et ouvre la fenêtre Paliers en consultation
+   * seule : valeurs grises, ni « + Paramètre », ni « + Ajouter un palier », ni menu du mode ; pas de coche, la croix ferme ») : routine
+   * terminée — tous les paliers lus comme passés (grisés, non modifiables).
+   */
+  readonly consultation?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
@@ -414,13 +421,13 @@ export function RoutineLevelsSheet({
       };
       // D-719 : schéma des cycles — le mode vaut pour les paliers suivants de chaque cycle (séances ou temps passé) ; le premier palier
       // démarre au début de la charge.
-      if (draft.cycleSchema === true) setDraft({ ...draft, nature: cycleSchemaNature(draft.nature) });
-      else setDraft(draft.nature === "PHASE_TRANSITION" ? withStartedLevelPhases(draft, activated) : draft);
+      const shown = draft.cycleSchema === true ? { ...draft, nature: cycleSchemaNature(draft.nature) } : draft.nature === "PHASE_TRANSITION" ? withStartedLevelPhases(draft, activated) : draft;
+      setDraft(consultation ? { ...shown, pastIds: new Set(shown.levels.map((level) => level.id)) } : shown);
     });
     return () => {
       alive = false;
     };
-  }, [service, routineId, today, planningDraft]);
+  }, [service, routineId, today, planningDraft, consultation]);
 
   const references = useMemo(() => (editor === null || draft === null ? new Map<string, unknown>() : referenceValues(editor, draft.parameters)), [editor, draft]);
 
@@ -686,8 +693,8 @@ export function RoutineLevelsSheet({
       <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
         <Pressable
           style={[styles.columnHeader, isRef ? styles.columnReference : null]}
-          disabled={isRef}
-          onPress={isRef ? undefined : () => levelActions(column)}
+          disabled={isRef || consultation}
+          onPress={isRef || consultation ? undefined : () => levelActions(column)}
           accessibilityRole={isRef ? undefined : "button"}
           testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
         >
@@ -1146,7 +1153,7 @@ export function RoutineLevelsSheet({
         title={t.title}
         onClose={onClose}
         closeAccessibilityLabel={t.cancel}
-        validate={{ onPress: () => void save(), enabled: !saving && !noTrackedParameter && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save }}
+        {...(consultation ? {} : { validate: { onPress: () => void save(), enabled: !saving && !noTrackedParameter && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save } })}
         headerBackground={palette.background}
         bandColor={palette.context}
         band={
@@ -1201,9 +1208,13 @@ export function RoutineLevelsSheet({
               ) : null}
               <View style={styles.matrixColumns}>
                 <View style={styles.labels}>
-                  <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
-                    <Text style={styles.addParameter}>{t.addParameter}</Text>
-                  </Pressable>
+                  {consultation ? (
+                    <View style={styles.labelHeader} />
+                  ) : (
+                    <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
+                      <Text style={styles.addParameter}>{t.addParameter}</Text>
+                    </Pressable>
+                  )}
                   {/* D-713 : section « Planification » avant les éléments de la séance. */}
                   {planningShown ? (
                     <View style={styles.planningTitleCell} testID="levels-planning-section">
@@ -1409,6 +1420,7 @@ export function RoutineLevelsSheet({
             ) : null}
             <Text style={styles.legend}>{t.legend}</Text>
             {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : bouton grisé et message. */}
+            {consultation ? null : (
             <Pressable
               style={[styles.card, styles.addLevel]}
               onPress={() =>
@@ -1427,6 +1439,7 @@ export function RoutineLevelsSheet({
             >
               <Text style={[styles.addLevelText, canAdd ? null : styles.valuePast]}>{t.addLevel}</Text>
             </Pressable>
+            )}
             {canAdd ? null : (
               <Text style={styles.unreached} testID="routine-levels-no-phase">
                 {t.noPhaseLeft}

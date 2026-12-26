@@ -275,6 +275,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [routines, setRoutines] = useState<readonly Routine[]>([]);
   const [attaching, setAttaching] = useState<readonly AttachedRoutine[]>([]);
   const [detaching, setDetaching] = useState<ReadonlySet<string>>(() => new Set());
+  /*
+   * Recette du 26/12/2026, test 764 (Hermann : « Après la suppression ou la terminaison d'une routine, le bouton enregistrer n'apparaît
+   * pas. Appuyer sur la croix Annuler n'annule pas la suppression ou la terminaison. ») : routines supprimées ou terminées dans le
+   * brouillon, écrites par « Enregistrer » ; la croix les oublie. [Suppression écrite dès la confirmation — remplacé.]
+   */
+  const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set());
   // Travail à défaire si la modale est fermée sans la coche : programme enregistré pour planifier, routines planifiées.
   const createdProgramRef = useRef<string | null>(null);
   const committedRef = useRef(false);
@@ -777,6 +783,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     stored === null ||
     attaching.length > 0 ||
     detaching.size > 0 ||
+    deleting.size > 0 ||
     // D-716 (26/12/2026) : routine planifiée, modifiée ou rattachée dans le brouillon, paliers compris.
     routineChanges.size > 0 ||
     !sameDraft(draft, draftFromProgram(stored)) ||
@@ -819,7 +826,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
     const startDate = draft.startDate;
     const endDate = draft.endDate;
-    const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
+    const kept = routines.filter((routine) => !detaching.has(routine.id) && !deleting.has(routine.id)).map((routine) => routine.id);
     const reconfirmed = attaching.filter((item) => item.period.start !== startDate || item.period.end !== endDate).map((item) => item.routine.id);
     // Lot 1 des programmes (T3, R3-03) : empreinte des faits lus par la projection, prise avant toute confirmation ; relue sous verrou
     // à l'enregistrement.
@@ -883,8 +890,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         fingerprint: fingerprintRef.current,
         ...(setting === null ? {} : { setting }),
       })
-      .then((result) => {
+      .then(async (result) => {
         if (result.status !== "SAVED") return null;
+        // Test 764 : routines supprimées ou terminées dans le brouillon (Hermann, 26/12/2026 : commencée — terminée à la date du jour, sans
+        // détacher ; jamais commencée — supprimée).
+        for (const routineId of deleting) await programs.deleteRoutine(routineId);
         setStored(result.program);
         // [d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés — remplacé le 11/12/2026, recette du lot 2 (Hermann : « Il
         // n'est pas nécessaire d'afficher le snackbar avec le nombre de créneaux supprimés, il a déjà été mentionné dans la fenêtre
@@ -1024,7 +1034,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * Hermann, 19/12/2026 (autres constats, c) : « Supprimer » (rouge) à côté de « Retirer » ; confirmation native « Supprimer la
    * routine <nom> ? », « Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées. », bouton « Supprimer »
    * destructif ; toucher en dehors annule (bouton d'annulation de la feuille iOS, comme la suppression d'une phase). Suppression
-   * appliquée aussitôt [interprétation : comme dans le Journal, D-537] ; la croix du programme ne la rétablit pas.
+   * [appliquée aussitôt (interprétation : comme dans le Journal, D-537) ; la croix du programme ne la rétablit pas — remplacé le 26/12/2026,
+   * test 764 : suppression ou terminaison écrite par « Enregistrer », annulée par la croix.]
    */
   const askDelete = (routine: Pick<Routine, "id" | "name">) => {
     setRevealed(null);
@@ -1038,14 +1049,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       // D-716 (26/12/2026) : routine planifiée ici, pas encore créée — retirée du brouillon seulement.
       const unsaved = routineChanges.get(routine.id)?.isNew === true;
       dropRoutineChange(routine.id);
-      void (unsaved ? Promise.resolve(true) : programs.deleteRoutine(routine.id)).then(() => {
-        setAttaching((current) => current.filter((item) => item.routine.id !== routine.id));
-        setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
-        setSelectedRoutineId((current) => (current === routine.id ? null : current));
-        loadRoutines();
-        // Recette du 26/12/2026 (a) : frise relue — créneaux à venir retirés, routine commencée arrêtée à la date du jour.
-        setPlanReload((count) => count + 1);
-      });
+      // Test 764 : routine enregistrée — supprimée (ou terminée) à l'enregistrement du programme seulement.
+      if (!unsaved) setDeleting((current) => new Set([...current, routine.id]));
+      setAttaching((current) => current.filter((item) => item.routine.id !== routine.id));
+      setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
+      setSelectedRoutineId((current) => (current === routine.id ? null : current));
     };
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
@@ -1098,9 +1106,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
   // Points 101 et 104 (16/12/2026) : routines dont les dates affichées diffèrent de celles enregistrées (plan du programme).
   const previewedIds = new Set<string>();
+  // Test 764 : routine commencée terminée dans le brouillon — affichée arrêtée à la date du jour, comme après l'enregistrement.
+  const endedInDraft = (routine: Routine): Routine => {
+    if (!deleting.has(routine.id) || routine.repetition === null) return routine;
+    const today = programs.today();
+    if (routine.repetition.end.kind === "UNTIL" && routine.repetition.end.date <= today) return routine;
+    previewedIds.add(routine.id);
+    return { ...routine, repetition: { ...routine.repetition, end: { kind: "UNTIL", date: today } }, endMilestone: null };
+  };
   const listed = [
     ...routines
-      .filter((routine) => !detaching.has(routine.id))
+      .filter((routine) => !detaching.has(routine.id) && !(deleting.has(routine.id) && !startedOn.has(routine.id)))
+      .map((routine) => endedInDraft(routine))
       .map((routine) => {
         // D-716 (26/12/2026) : routine modifiée dans le brouillon — affichée telle qu'elle sera (plan compris).
         const changed = routineChanges.get(routine.id)?.routine;
