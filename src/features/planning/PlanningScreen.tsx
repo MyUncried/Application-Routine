@@ -93,7 +93,7 @@ import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutine
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { levelsSummaryText } from "@/features/programs/levelMatrixPresentation";
-import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
+import type { LevelMatrixInput, RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -139,6 +139,8 @@ const OVERLAP_NOTICE_MS = 2000;
  */
 
 const t = strings.planning.form;
+/** D-715 : matrice vide — paliers supprimés (répétition « Aucune »). */
+const NO_LEVELS: LevelMatrixInput = { levels: [], parameters: [], values: new Map(), nature: "MANUAL" };
 /** Recette du 22/11/2026 (c35-journal-nom — Hermann : « Il faut mettre une durée de 2s »). [Une seconde — remplacé.] */
 const RENAMED_NOTICE_MS = 2000;
 const tReminder = strings.planning.reminder;
@@ -586,6 +588,14 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     }, [pendingLevelsId]),
   );
   useEffect(() => releaseRoutineLevelsDraft, []);
+  /*
+   * D-715 (Hermann, 26/12/2026) : « Routine qui a des paliers, répétition passée à « Aucune » : confirmation native « Les paliers de cette
+   * routine seront supprimés. » (Confirmer / Annuler). Confirmé : la ligne disparaît et les paliers sont supprimés à l'enregistrement.
+   * Annulé : la répétition revient à sa valeur précédente. » Revenir ensuite à une répétition (sans enregistrer) garde les paliers.
+   */
+  const [levelsCleared, setLevelsCleared] = useState(false);
+  // Segmenté natif remonté après Annuler : il revient à la valeur précédente.
+  const [repetitionKey, setRepetitionKey] = useState(0);
   const [programList, setProgramList] = useState<readonly Program[]>([]);
   // D-716 (26/12/2026) : ouverte depuis l'écran d'un programme, la routine reste dans ce programme (son retrait se fait depuis
   // l'écran du programme) ; la ligne Programme n'est pas proposée.
@@ -741,6 +751,31 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const formReady = catalogue.status !== "loading" && programResolved && structureResolved && startedOn !== undefined;
 
   const update = (patch: Partial<FormDraft>) => setForm((current) => (current === null ? current : { ...current, ...patch }));
+  /** D-715 : répétition « Aucune » d'une routine qui a des paliers — confirmation native ; paliers supprimés à l'enregistrement. */
+  const chooseRepetitionOn = (value: string) => {
+    const on = value === "ON";
+    if (on) {
+      setLevelsCleared(false);
+      update({ repetitionOn: true });
+      return;
+    }
+    const known = levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : pendingLevelsSummary;
+    if (form === null || !form.repetitionOn || levelsCleared || known === null || known.count === 0) {
+      update({ repetitionOn: false });
+      return;
+    }
+    Alert.alert(t.levelsRemovedConfirm, undefined, [
+      { text: t.levelsRemovedCancel, style: "cancel", onPress: () => setRepetitionKey((key) => key + 1) },
+      {
+        text: t.levelsRemovedConfirmAction,
+        style: "destructive",
+        onPress: () => {
+          setLevelsCleared(true);
+          update({ repetitionOn: false });
+        },
+      },
+    ]);
+  };
   const close = () => router.back();
   const nameOf = (sessionId: string) => projections.get(sessionId)?.name;
 
@@ -830,7 +865,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     removeOutsideRef.current = false;
     // D-536, point 2 : modification de la routine depuis le Journal — confirmation du nombre de créneaux concernés.
     if (mode.kind === "edit" && modifyCount === null) {
-      if (!routineChanged() && !programChanged && routineLevelsDraft(mode.routineId)?.pending == null) {
+      if (!routineChanged() && !programChanged && !levelsCleared && routineLevelsDraft(mode.routineId)?.pending == null) {
         // Rien n'a changé : pas de confirmation, rien n'est enregistré (la routine ne remonte pas dans le Journal).
         router.back();
         return;
@@ -950,7 +985,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     setSaveFailed(false);
     const routineId = mode.kind === "edit" ? mode.routineId : (editing.change?.routineId ?? Crypto.randomUUID());
     const levelsKey = mode.kind === "create" ? NEW_ROUTINE_LEVELS_ID : routineId;
-    const levels = routineLevelsDraft(levelsKey)?.pending ?? editing.change?.levels ?? null;
+    const levels = levelsCleared ? NO_LEVELS : (routineLevelsDraft(levelsKey)?.pending ?? editing.change?.levels ?? null);
     const routineDraft = programNew ? { ...draft, programId: editing.programId } : draft;
     const preview = programNew ? planning.previewCreation(routineDraft, routineId) : planning.previewUpdate(routineId, draft);
     preview.then(
@@ -1030,8 +1065,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       // Constat h : paliers validés avant la création de la routine, enregistrés maintenant. D-716 : aussi ceux d'une routine
       // enregistrée, validés dans l'écran Paliers ouvert depuis cette fenêtre.
       const levelsTarget = mode.kind === "create" ? created : mode.kind === "edit" ? mode.routineId : undefined;
-      const pendingMatrix =
-        mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : mode.kind === "edit" ? (routineLevelsDraft(mode.routineId)?.pending ?? null) : null;
+      // D-715 : répétition passée à « Aucune » après confirmation — paliers supprimés.
+      const pendingMatrix = levelsCleared
+        ? NO_LEVELS
+        : mode.kind === "create" ? (routineLevelsDraft(NEW_ROUTINE_LEVELS_ID)?.pending ?? null) : mode.kind === "edit" ? (routineLevelsDraft(mode.routineId)?.pending ?? null) : null;
       const levelService = programs?.routineLevels ?? null;
       // D-719 (registre ch. 07, Hermann, 26/12/2026 : « des paliers ne sont créés que si on souhaite des paliers, sinon il n'y en a pas et la
       // routine est simplement répétée à chaque cycle ») : aucun palier par défaut. [D-711 : paliers créés d'office, un par phase de charge —
@@ -1820,12 +1857,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 >
                   <View style={styles.segmentZone}>
                     <Segmented
+                      key={repetitionKey}
                       options={[
                         { value: "NONE", label: t.repetitionNone, available: true },
                         { value: "ON", label: t.repetitionScheduled, available: true },
                       ]}
                       value={form.repetitionOn ? "ON" : "NONE"}
-                      onChange={(value) => update({ repetitionOn: value === "ON" })}
+                      onChange={chooseRepetitionOn}
                       testID="planning-repetition-segmented"
                     />
                   </View>
@@ -1995,7 +2033,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 Autre — remplacée.] */}
             <View style={styles.section} testID="planning-reminder">
               {/* D-697 : « Ordre : … ; Paliers, Rappel » ; « Paliers : ouvre la matrice existante » (lot 5, étape 5D). */}
-              {programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
+              {/* D-715 (Hermann, 26/12/2026) : « Paliers » seulement avec une répétition ; « Aucune » : ligne masquée. */}
+              {form.repetitionOn && programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
                 <>
                   <Pressable
                     onPress={() => {

@@ -140,6 +140,16 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     expect(editor?.view.state.levels).toHaveLength(6);
   });
 
+  it("D-715 (26/12/2026) : répétition passée à « Aucune » — matrice vide enregistrée, paliers et passages supprimés", async () => {
+    const services = build();
+    const { routineId } = await routineWithSchema(services, 2);
+    expect((await services.repository.load(routineId)).levels.length).toBeGreaterThan(0);
+    await services.levels.saveMatrix(routineId, { levels: [], parameters: [], values: new Map(), nature: "MANUAL" }, clock.toISOString());
+    const state = await services.repository.load(routineId);
+    expect(state.levels).toEqual([]);
+    expect(state.passages).toEqual([]);
+  });
+
   it("palier non atteint avant la fin de la charge : sauté, le cycle suivant repart de son premier palier", async () => {
     const services = build();
     const { routineId } = await routineWithSchema(services, 7);
