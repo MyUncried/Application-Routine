@@ -255,3 +255,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-714 précisé : Historique, valeurs « réalisé / prévu » (classe B).
 - 26/12/2026 — D-719 précisé : menu du mode limité aux paliers suivants, « Début charge » gris et fixe (classe B).
 - 26/12/2026 — D-719 : critères hétérogènes dans un cycle hors périmètre ; multi-palier par cycle en revue.
+- 26/12/2026 — D-719 : correctif du déclenchement multi-palier par cycle (critère par palier, saisi dans le Cycle 1) (classe B).
