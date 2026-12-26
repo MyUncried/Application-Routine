@@ -1,4 +1,4 @@
-import type { LocalDate, Routine } from "@/domain/planning/Routine";
+import { DEFAULT_DELOAD_MODE, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { ProgramCalendar } from "@/domain/programs/programCalendar";
 import { milestoneDate, PROGRAM_END, sameMilestone, withFallback, type ProgramMilestone } from "@/domain/programs/programMilestones";
 
@@ -82,15 +82,20 @@ export function programMilestoneCalendar(calendar: MilestoneCalendar, programSta
  * passé effacé), une routine commencée aussi (D-706). [D-711 « Routine limitée à une partie du programme : hors de ce format » —
  * remplacé.] Routine sans répétition : inchangée [interprétation : une séance unique ne s'étend pas ; à arbitrer].
  * `firstLoadPhaseId` : première phase de charge du programme. Rend la même routine si rien ne change.
+ * Recette du 26/12/2026 (b, Hermann : « Programme existant en cycle, rattacher une routine existante : il n'y a pas de période allégée
+ * sur la frise ni de pause ») : une routine rattachée sans réglage des semaines allégées prend celui par défaut de D-711 (« Semaines
+ * allégées (Séries −50 % par défaut) »), à partir d'aujourd'hui, comme une routine planifiée dans ce format ; un réglage existant est gardé.
  */
 export function cycleAttachedRoutine(routine: Routine, firstLoadPhaseId: string | null, calendar: MilestoneCalendar, today: LocalDate, startedOn: LocalDate | null = null): Routine {
   if (routine.programId == null || routine.repetition === null) return routine;
   const { startMilestone: _start, ...rest } = routine;
-  let base: Routine = { ...routine, endMilestone: PROGRAM_END };
+  const deload = routine.deload !== undefined && routine.deload.length > 0 ? routine.deload : [{ from: today, mode: DEFAULT_DELOAD_MODE }];
+  let base: Routine = { ...routine, endMilestone: PROGRAM_END, deload };
   if (startedOn == null && routine.startDate >= today) {
     const load: ProgramMilestone | null = firstLoadPhaseId === null ? null : { kind: "PHASE_START", phaseId: firstLoadPhaseId };
     const loadStart = load === null ? null : milestoneDate(load, calendar);
-    base = load !== null && loadStart !== null && loadStart >= today ? { ...rest, startDate: loadStart, startMilestone: load, endMilestone: PROGRAM_END } : { ...rest, startDate: today, endMilestone: PROGRAM_END };
+    base =
+      load !== null && loadStart !== null && loadStart >= today ? { ...rest, startDate: loadStart, startMilestone: load, endMilestone: PROGRAM_END, deload } : { ...rest, startDate: today, endMilestone: PROGRAM_END, deload };
   }
   const next = resolveRoutineMilestones(base, calendar, today, { startedOn });
   return JSON.stringify(next) === JSON.stringify(routine) ? routine : next;

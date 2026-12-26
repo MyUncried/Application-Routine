@@ -445,6 +445,11 @@ export class ProgramService {
         };
         if (stored !== null) await this.consolidateLevels((await this.routinesOf(stored.id)).map((routine) => routine.id), levels, at);
         await programs.saveWithCalendar(program, nextVersions);
+        // Recette du 26/12/2026 (b, Hermann : « rattacher une routine existante […] Changer le paramètre dans la routine ne change rien »)
+        // : une routine rattachée l'est avant que sa modification du brouillon soit écrite — écrite hors programme, son réglage des
+        // semaines allégées (D-711) et ses échéances étaient ignorés par l'enregistrement. [Rattachement après l'écriture — remplacé.]
+        const attached = new Set(edit.attach);
+        for (const routineId of edit.attach) await programs.setRoutineProgram(routineId, program.id);
         // D-716 (26/12/2026) : routines du brouillon écrites dans la même transaction (mêmes règles que la planification) ; un refus
         // (créneau devenu passé, par exemple) annule tout l'enregistrement.
         for (const change of edit.routines ?? []) {
@@ -454,9 +459,7 @@ export class ProgramService {
           if (saved.status !== "SAVED") throw new Error(`Routine du programme non enregistrée (${saved.status}).`);
         }
         let removed = 0;
-        const attached = new Set(edit.attach);
         for (const routineId of edit.detach) if (!attached.has(routineId)) await programs.setRoutineProgram(routineId, null);
-        for (const routineId of edit.attach) await programs.setRoutineProgram(routineId, program.id);
         // Lot 2 (D-635) : bornes liées suivies (B09, B12), puis créneaux à venir hors période retirés (« Ajuster les dates », B05,
         // B10, B11, A-E3) ; passé et occurrences commencées intacts (B17, B18). Les routines rattachées ici ont déjà leurs dates.
         const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
