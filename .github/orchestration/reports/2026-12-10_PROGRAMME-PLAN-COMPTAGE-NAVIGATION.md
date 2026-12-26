@@ -251,3 +251,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-719 : paliers d'un programme en cycles, schéma répété à chaque cycle ; rattachement d'une routine existante ; D-711 annoté (classe B).
 - 26/12/2026 — D-719 : ligne « Cycle » de la fenêtre Paliers ; PROG 14c mis à jour (classe B).
 - 26/12/2026 — D-719 : autres programmes, paliers rattachés tels que définis (classe B).
+- 26/12/2026 — D-714 précisé : détail d'une séance partielle ou abandonnée, éléments non faits en gris avec « — » (classe B).
