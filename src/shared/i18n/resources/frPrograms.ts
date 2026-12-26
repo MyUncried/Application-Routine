@@ -792,6 +792,11 @@ export const programs = {
     /** D-708 (Hermann, 18/12/2026) : chaque palier porte ce qui le déclenche ; « 0 séance » : P1 dès le début. [« Durée du palier », « Jusqu’au passage », « Jusqu’à la fin » — remplacés.] */
     triggerRow: "Déclenchement",
     triggerManual: "Manuel",
+    /** D-719 (registre ch. 07, 26/12/2026) : premier palier de chaque cycle ; ligne « Cycle » au-dessus des en-têtes (« C1 » quand la place manque). */
+    triggerLoadStart: "Début\ncharge",
+    cycleRow: "Cycle",
+    cycleColumn: "Cycle {n}",
+    cycleColumnShort: "C{n}",
     durationSessionNone: "0 séance",
     durationSessionOne: "1 séance",
     durationSessions: "{count} séances",

@@ -19,9 +19,11 @@ import {
   deriveLevelPassages,
   firstLevelActivation,
   natureOn,
+  opensCycle,
   pastLevelIds,
   projectLevelStarts,
   projectSlotLevels,
+  rankInCycle,
   type LevelCalendarDay,
   type LevelCompletion,
   type LevelDerivation,
@@ -106,6 +108,13 @@ export type RoutineLevelEditor = {
    * `undefined` : hors programme en cycles.
    */
   readonly deloadMode?: DeloadMode | null;
+  /**
+   * D-719 (registre ch. 07, 26/12/2026) : paliers en schéma répété à chaque cycle (programme en cycles, paliers rattachés aux charges) —
+   * colonnes regroupées par cycle (`startPhaseId` = charge du cycle) ; absent : présentation inchangée.
+   */
+  readonly cycleSchema?: true;
+  /** D-719 : charges du programme dans l'ordre (« Cycle 1 », « Cycle 2 »…), avec `cycleSchema`. */
+  readonly cycleLoadIds?: readonly string[];
 };
 
 /**
@@ -204,9 +213,10 @@ function withCurrentStart(state: RoutineLevelState, routineStart: LocalDate, tod
  * P1 n'a pas commencé, il commence au début de sa phase (au plus tôt le début de la routine) ; P1 « Non atteint » : aucun palier.
  * Lecture seule : le passage enregistré n'est pas réécrit.
  */
-function withPhaseStart(state: RoutineLevelState, days: readonly { readonly date: LocalDate; readonly phaseId: string | null }[], routineStart: LocalDate, today: LocalDate, hasPhases: boolean): readonly StoredLevelPassage[] | null {
+function withPhaseStart(state: RoutineLevelState, days: readonly { readonly date: LocalDate; readonly phaseId: string | null }[], routineStart: LocalDate, today: LocalDate, hasPhases: boolean, cycleSchema = false): readonly StoredLevelPassage[] | null {
   const first = state.passages[0];
-  if (first === undefined || first.origin !== "START" || first.effectiveOn <= today || natureOn(state.natures, today, hasPhases) !== "PHASE_TRANSITION") return null;
+  // D-719 : schéma des cycles — P1 commence au début de sa charge, quel que soit le critère des paliers suivants.
+  if (first === undefined || first.origin !== "START" || first.effectiveOn <= today || (!cycleSchema && natureOn(state.natures, today, hasPhases) !== "PHASE_TRANSITION")) return null;
   const p1 = [...state.levels].sort((a, b) => a.position - b.position)[0];
   if (p1 === undefined || p1.startPhaseId === undefined) return null;
   const start = p1.startPhaseId === null ? null : phaseStartDate(days, p1.startPhaseId, routineStart);
@@ -234,9 +244,12 @@ function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhase
 
 /**
  * D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente. » — paliers à ajouter pour
- * les charges à venir sans palier (après le premier palier ; une charge passée ou d'avant P1 n'en reçoit pas), chacun inséré après le
- * palier de la charge précédente et copié de lui. `null` : rien à ajouter. Partagé par l'enregistrement du programme
- * (`extendCycleLevels`) et la lecture sur le brouillon (frise, fenêtre Paliers ; recette du 21/12/2026, point 203).
+ * les charges à venir sans palier (après le premier palier ; une charge passée ou d'avant P1 n'en reçoit pas), insérés après les paliers
+ * de la charge précédente. `null` : rien à ajouter. Partagé par l'enregistrement du programme (`extendCycleLevels`) et la lecture sur le
+ * brouillon (frise, fenêtre Paliers ; recette du 21/12/2026, point 203).
+ * D-719 (registre ch. 07, 26/12/2026) : « le cycle ajouté reçoit le schéma avec les valeurs du précédent » — tous les paliers du cycle
+ * précédent sont recopiés (critères, valeurs, répétition et jours). [Un seul palier par charge, copié du palier de la charge précédente
+ * (D-711) — remplacé.]
  */
 function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "levels" | "values">, loadIds: readonly string[]): Pick<RoutineLevelState, "levels" | "values"> | null {
   if (state.levels.length === 0) return null;
@@ -247,7 +260,7 @@ function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "
   const allMissing = loadIds.filter((id, rank) => rank > firstUsed && !used.has(id));
   if (allMissing.length === 0) return null;
   // D-711 (Hermann, 22/12/2026) : « Cycle ajouté ensuite : un palier « Non atteint » faute de charge est réaffecté à la nouvelle charge
-  // avant toute copie du précédent. » Paliers sans charge, dans leur ordre, puis rangés à leur charge.
+  // avant toute copie du précédent. » Paliers sans charge (données d'avant D-719), dans leur ordre, puis rangés à leur charge.
   const orphans = sorted.filter((level) => level.startPhaseId == null);
   const reassigned = new Map(orphans.slice(0, allMissing.length).map((level, index) => [level.id, allMissing[index]!] as const));
   const rankOfPhase = (id: string | null | undefined) => (id == null ? Number.POSITIVE_INFINITY : loadIds.indexOf(id));
@@ -259,53 +272,94 @@ function extendedCycleLevels(routineId: string, state: Pick<RoutineLevelState, "
   const missing = allMissing.slice(reassigned.size);
   const values = new Map(state.values);
   const levels = [...ordered];
-  if (missing.length === 0) return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
   for (const phaseId of missing) {
     const rank = loadIds.indexOf(phaseId);
-    const previousIndex = levels.reduce((found, level, index) => (level.startPhaseId != null && loadIds.indexOf(level.startPhaseId) >= 0 && loadIds.indexOf(level.startPhaseId) < rank ? index : found), -1);
-    const previous = levels[previousIndex];
-    const level: RoutineLevel = { id: `${routineId}:cycle:${phaseId}`, routineId, position: 0, name: null, passValue: null, passUnit: null, startPhaseId: phaseId };
-    levels.splice(previousIndex + 1, 0, level);
-    values.set(level.id, new Map(previous === undefined ? [] : (values.get(previous.id) ?? new Map())));
+    // Cycle précédent : la dernière charge avant celle-ci qui a des paliers.
+    const previousPhase = levels.reduce<string | null>((found, level) => {
+      const at = level.startPhaseId == null ? -1 : loadIds.indexOf(level.startPhaseId);
+      return at >= 0 && at < rank && (found === null || at > loadIds.indexOf(found)) ? level.startPhaseId! : found;
+    }, null);
+    const previous = previousPhase === null ? [] : levels.filter((level) => level.startPhaseId === previousPhase);
+    const insertAt = previous.length === 0 ? 0 : levels.indexOf(previous[previous.length - 1]!) + 1;
+    const schema = previous.length === 0 ? [null] : previous;
+    const copies = schema.map((source, k): RoutineLevel => ({
+      id: k === 0 ? `${routineId}:cycle:${phaseId}` : `${routineId}:cycle:${phaseId}:${k + 1}`,
+      routineId,
+      position: 0,
+      name: null,
+      passValue: k === 0 || source === null ? null : source.passValue,
+      passUnit: k === 0 || source === null ? null : source.passUnit,
+      startPhaseId: phaseId,
+      ...(source?.repetition != null ? { repetition: source.repetition } : {}),
+      ...(source?.weekdays != null ? { weekdays: source.weekdays } : {}),
+    }));
+    levels.splice(insertAt, 0, ...copies);
+    copies.forEach((copy, k) => {
+      const source = schema[k];
+      values.set(copy.id, new Map(source == null ? [] : (values.get(source.id) ?? new Map())));
+    });
   }
   return { levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
 }
 
 /**
- * D-711 (Hermann, 22/12/2026 : « les paliers glissent, ils ne changent pas et sont réaffectés, les derniers paliers sans cycle sont non
- * atteint ») : cycle supprimé — les paliers à venir gardent leurs valeurs et glissent d'une charge ; le ou les derniers qui se retrouvent
- * sans charge passent en « Non atteint » (D-705). Les paliers franchis et le palier actif (`frozen` : passage enregistré) ne bougent pas
- * (D-709). Jusqu'au premier palier dont la charge a disparu, les paliers gardent la leur ; à partir de lui, chacun prend la charge qui suit
- * celle du palier précédent. `null` : rien à changer.
+ * D-719 (registre ch. 07, 26/12/2026) : « un cycle supprimé emporte ses valeurs (les paliers des cycles suivants glissent) » — les paliers à
+ * venir de la charge supprimée sont retirés ; ceux des cycles suivants restent sur leur charge, qui avance d'un rang. Paliers franchis et
+ * actif (`frozen` : passage enregistré) inchangés (D-709). `null` : rien à changer.
+ * [D-711 (Hermann, 22/12/2026) : les paliers à venir gardent leurs valeurs et glissent d'une charge, le dernier sans charge « Non atteint »
+ * (`glidedCycleLevels`) — remplacé par D-719.]
  */
-export function glidedCycleLevels(
-  state: Pick<RoutineLevelState, "levels">,
+export function droppedCycleLevels(
+  state: Pick<RoutineLevelState, "levels" | "values">,
   oldLoadIds: readonly string[],
   newLoadIds: readonly string[],
   frozen: ReadonlySet<string>,
-): readonly RoutineLevel[] | null {
-  const ordered = [...state.levels].sort((a, b) => a.position - b.position);
+): Pick<RoutineLevelState, "levels" | "values"> | null {
   const kept = new Set(newLoadIds);
-  if (!ordered.some((level) => !frozen.has(level.id) && level.startPhaseId != null && !kept.has(level.startPhaseId))) return null;
-  let gliding = false;
-  let previous: number | null = null;
-  const result = ordered.map((level) => {
-    const at = level.startPhaseId != null && kept.has(level.startPhaseId) ? newLoadIds.indexOf(level.startPhaseId) : null;
-    if (frozen.has(level.id) || (!gliding && (at !== null || level.startPhaseId == null))) {
-      if (at !== null) previous = at;
-      return level;
-    }
-    if (!gliding) {
-      gliding = true;
-      // Premier palier dont la charge a disparu : la charge suivante encore présente (ordre d'avant la suppression), au plus tôt après le
-      // palier précédent.
-      const oldRank = oldLoadIds.indexOf(level.startPhaseId!);
-      const next = newLoadIds.findIndex((id, rank) => oldLoadIds.indexOf(id) > oldRank && (previous === null || rank > previous));
-      previous = next < 0 ? newLoadIds.length : next;
-    } else previous = previous === null ? 0 : previous + 1;
-    return { ...level, startPhaseId: previous < newLoadIds.length ? newLoadIds[previous]! : null };
+  const gone = (level: RoutineLevel) => !frozen.has(level.id) && level.startPhaseId != null && oldLoadIds.includes(level.startPhaseId) && !kept.has(level.startPhaseId);
+  if (!state.levels.some(gone)) return null;
+  const levels = [...state.levels]
+    .sort((a, b) => a.position - b.position)
+    .filter((level) => !gone(level))
+    .map((level, index) => ({ ...level, position: index + 1 }));
+  const ids = new Set(levels.map((level) => level.id));
+  return { levels, values: new Map([...state.values].filter(([levelId]) => ids.has(levelId))) };
+}
+
+/**
+ * D-719 : la routine suit le schéma répété à chaque cycle — programme en cycles et paliers rattachés à une charge. Les paliers d'une
+ * routine rattachée avant D-719 sans charge (modes séances, durée, manuel) restent lus avec leurs règles.
+ */
+export function isCycleSchema(cycleProgram: boolean, levels: readonly Pick<RoutineLevel, "startPhaseId">[]): boolean {
+  return cycleProgram && levels.some((level) => level.startPhaseId != null);
+}
+
+/**
+ * D-719 (registre ch. 07, 26/12/2026) : « Rattachement d'une routine existante qui a des paliers à un programme en cycles : ses paliers
+ * deviennent le schéma du cycle ; son P1 démarre au début de chaque charge, ses autres paliers gardent leurs critères ; leurs valeurs sont
+ * recopiées dans chaque cycle. » Charges : celles que la routine traverse. Le premier cycle garde les identifiants des paliers (passages
+ * et séances déjà réalisées restent liés) ; les suivants reçoivent des copies. `null` : rien à convertir.
+ */
+export function cycleSchemaFromLevels(routineId: string, state: Pick<RoutineLevelState, "levels" | "values">, loadIds: readonly string[]): Pick<RoutineLevelState, "levels" | "values"> | null {
+  if (state.levels.length === 0 || loadIds.length === 0 || isCycleSchema(true, state.levels)) return null;
+  const schema = [...state.levels].sort((a, b) => a.position - b.position);
+  const levels: RoutineLevel[] = [];
+  const values = new Map<string, ReadonlyMap<string, unknown>>();
+  loadIds.forEach((phaseId, cycle) => {
+    schema.forEach((source, k) => {
+      const id = cycle === 0 ? source.id : k === 0 ? `${routineId}:cycle:${phaseId}` : `${routineId}:cycle:${phaseId}:${k + 1}`;
+      levels.push({
+        ...source,
+        id,
+        position: levels.length + 1,
+        passValue: k === 0 ? null : source.passValue,
+        passUnit: k === 0 ? null : source.passUnit,
+        startPhaseId: phaseId,
+      });
+      values.set(id, new Map(state.values.get(source.id) ?? new Map()));
+    });
   });
-  return result;
+  return { levels, values };
 }
 
 /** D-714 précisé (26/12/2026) : palier d'un créneau (rang) et ses valeurs par séance (`slotLevels`). */
@@ -316,34 +370,52 @@ export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
+  /**
+   * Charges que la routine traverse, dans l'ordre ; une routine qui finit « Fin du programme » suit la fin du calendrier donné (D-698), nouvelle
+   * charge du brouillon comprise.
+   */
+  private loadIdsOf(routine: Routine, calendar: ReturnType<typeof computeProgramCalendar>, settingPhases: readonly { readonly id: string; readonly cycle?: "LOAD" | "DELOAD" }[]): string[] {
+    return routinePhaseIds(calendar.days, routine.startDate, routine.endMilestone?.kind === "PROGRAM_END" ? calendar.end : routineLastDay(routine)).filter((id) => settingPhases.some((phase) => phase.id === id && isLoadPhase(phase)));
+  }
+
   private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[], draftVersions?: readonly CalendarVersion[] | null) {
-    const loaded = await levels.load(routine.id);
+    const stored0 = await levels.load(routine.id);
     const versions = routine.programId != null ? (draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
     const calendar = versions !== null ? computeProgramCalendar(versions) : null;
+    const settingPhases = versions?.[versions.length - 1]?.setting.phases ?? [];
+    const cycleProgram = calendar !== null && isCycleSetting({ phases: settingPhases });
+    // D-719 : routine rattachée dans la modale (pas encore enregistrée dans le programme) — ses paliers sont lus comme le schéma du cycle
+    // qu'ils deviendront à l'enregistrement (`adoptCycleSchema`).
+    const adopting = cycleProgram && stored0.levels.length > 0 && !isCycleSchema(true, stored0.levels) && (await this.dependencies.routine(routine.id))?.programId !== routine.programId;
+    const adopted = adopting ? cycleSchemaFromLevels(routine.id, stored0, this.loadIdsOf(routine, calendar!, settingPhases)) : null;
+    const loaded = adopted === null ? stored0 : { ...stored0, ...adopted };
+    const schema = isCycleSchema(cycleProgram, loaded.levels);
     // Recette du 21/12/2026, point 203 (Hermann : « La nouvelle phase n'a pas son palier immédiatement, il faut enregistrer le programme pour
     // que le palier apparaisse ») : sur le brouillon d'un programme en cycles, la charge ajoutée a déjà son palier (D-711), comme après la coche.
-    const settingPhases = versions?.[versions.length - 1]?.setting.phases ?? [];
-    const loadIds =
-      draftVersions != null && calendar !== null && isCycleSetting({ phases: settingPhases }) && natureOn(loaded.natures, today, calendar.phases.length > 0) === "PHASE_TRANSITION"
-        ? // Routine qui finit « Fin du programme » : elle suivra la fin du brouillon (D-698), nouvelle charge comprise.
-          routinePhaseIds(calendar.days, routine.startDate, routine.endMilestone?.kind === "PROGRAM_END" ? calendar.end : routineLastDay(routine)).filter((id) => settingPhases.some((phase) => phase.id === id && isLoadPhase(phase)))
-        : null;
-    // D-711 (22/12/2026) : cycle supprimé dans le brouillon — paliers à venir glissés, comme à l'enregistrement (`glidedCycleLevels`).
+    // [Condition : mode « Par phase » — remplacé par D-719 : paliers rattachés aux charges.]
+    const loadIds = draftVersions != null && schema ? this.loadIdsOf(routine, calendar!, settingPhases) : null;
+    // D-719 : cycle supprimé dans le brouillon — ses paliers à venir retirés, comme à l'enregistrement (`droppedCycleLevels`). [D-711 du
+    // 22/12/2026 : paliers glissés (`glidedCycleLevels`) — remplacé.]
     const savedVersions = loadIds === null || routine.programId == null ? null : await this.dependencies.calendarVersions(routine.programId);
-    const glided =
+    const dropped =
       savedVersions === null || loadIds === null
         ? null
-        : glidedCycleLevels(loaded, (savedVersions[savedVersions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id), settingPhases.filter(isLoadPhase).map((phase) => phase.id), new Set(loaded.passages.map((passage) => passage.levelId)));
-    const glidedState = glided === null ? loaded : { ...loaded, levels: glided };
-    const extended = loadIds === null ? null : extendedCycleLevels(routine.id, glidedState, loadIds);
-    const stored = extended === null ? glidedState : { ...glidedState, ...extended };
+        : droppedCycleLevels(loaded, (savedVersions[savedVersions.length - 1]?.setting.phases ?? []).filter(isLoadPhase).map((phase) => phase.id), settingPhases.filter(isLoadPhase).map((phase) => phase.id), new Set(loaded.passages.map((passage) => passage.levelId)));
+    const droppedState = dropped === null ? loaded : { ...loaded, ...dropped };
+    const extended = loadIds === null ? null : extendedCycleLevels(routine.id, droppedState, loadIds);
+    const stored = extended === null ? droppedState : { ...droppedState, ...extended };
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
-    // Par phase : début de P1 à sa phase ; sinon Q5-7 A (début actuel de la routine).
-    const phased = withPhaseStart(stored, calendar?.days ?? [], routine.startDate, today, hasPhases);
-    // D-708 : P1 déclenché après N séances ou une durée — la référence commence au passage `START`.
-    const { state, referenceStart, referenceCountFrom } = phased !== null ? { state: { ...stored, passages: phased }, referenceStart: null, referenceCountFrom: null } : withReferenceStart(withCurrentStart(stored, routine.startDate, today), today, hasPhases);
+    // Par phase : début de P1 à sa phase ; sinon Q5-7 A (début actuel de la routine). D-719 : schéma des cycles, P1 au début de sa charge.
+    const phased = withPhaseStart(stored, calendar?.days ?? [], routine.startDate, today, hasPhases, schema);
+    // D-708 : P1 déclenché après N séances ou une durée — la référence commence au passage `START` (hors schéma des cycles, D-719).
+    const { state, referenceStart, referenceCountFrom } =
+      phased !== null
+        ? { state: { ...stored, passages: phased }, referenceStart: null, referenceCountFrom: null }
+        : schema
+          ? { state: withCurrentStart(stored, routine.startDate, today), referenceStart: null, referenceCountFrom: null }
+          : withReferenceStart(withCurrentStart(stored, routine.startDate, today), today, hasPhases);
     const passages = state.passages;
     const input: LevelDerivationInput = {
       levels: state.levels,
@@ -356,6 +428,7 @@ export class RoutineLevelService {
       today,
       referenceStart,
       referenceCountFrom,
+      ...(schema ? { cycleSchema: true } : {}),
     };
     return { state, hasPhases, input };
   }
@@ -434,10 +507,13 @@ export class RoutineLevelService {
     if (state.levels.length === 0) return null;
     // Hermann, 18/12/2026 : « Manuellement : par définition on ne sait pas quand le palier sera déclenché, il ne faut donc pas en
     // afficher sur le plan » — aucun palier sur la frise en mode Manuel. [P1 affiché à son début — remplacé.]
-    if (natureOn(state.natures, today, input.hasPhases) === "MANUAL") return [];
+    // D-719 : schéma des cycles — le premier palier de chaque cycle commence au début de sa charge, date connue.
+    if (input.cycleSchema !== true && natureOn(state.natures, today, input.hasPhases) === "MANUAL") return [];
     const startedKeys = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
     const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
-    const rankOf = new Map(state.levels.map((level) => [level.id, level.position] as const));
+    // D-719 (Hermann, 26/12/2026, recette : « P1 apparaît au début de chaque charge, et P2 après 4 séances de P1, dans chaque cycle ») :
+    // paliers renumérotés dans chaque cycle.
+    const rankOf = new Map(state.levels.map((level) => [level.id, input.cycleSchema === true ? (rankInCycle(state.levels, level.id) ?? level.position) : level.position] as const));
     const starts: LevelStart[] = [];
     for (const passage of projectLevelStarts(input, slots, until)) {
       const rank = rankOf.get(passage.levelId);
@@ -526,6 +602,7 @@ export class RoutineLevelService {
           })()
         : view;
     const currentDeload = routine.deload === undefined || routine.deload.length === 0 ? null : [...routine.deload].sort((a, b) => a.from.localeCompare(b.from)).at(-1)!.mode;
+    const cycleSchema = isCycleSchema(cycles, shownView.state.levels);
     return {
       routineId,
       routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
@@ -542,6 +619,7 @@ export class RoutineLevelService {
       hasPhases,
       view: shownView,
       ...(cycles ? { deloadMode: currentDeload } : {}),
+      ...(cycleSchema ? { cycleSchema: true, cycleLoadIds: settingPhases.filter(isLoadPhase).map((phase) => phase.id) } : {}),
       activeSince: passages.find((passage) => passage.levelId === activeId)?.effectiveOn ?? null,
       sessions,
     };
@@ -588,7 +666,9 @@ export class RoutineLevelService {
       for (const passage of deriveLevelPassages({ ...input, today: horizon }).passages) {
         if (passage.effectiveOn <= today) continue;
         const nature = natureOn(input.natures, passage.effectiveOn, input.hasPhases);
-        if (nature !== "DURATION" && nature !== "PHASE_TRANSITION") continue;
+        // D-719 : schéma des cycles — début de charge (premier palier) et temps passé : dates connues ; N séances : au passage.
+        const known = input.cycleSchema === true ? opensCycle(input.levels, passage.levelId) || nature === "DURATION" : nature === "DURATION" || nature === "PHASE_TRANSITION";
+        if (!known) continue;
         const level = levelOf(passage.levelId);
         if (level !== undefined) desired.push(scheduleSegment(passage.effectiveOn, level));
       }
@@ -625,10 +705,15 @@ export class RoutineLevelService {
     return { ...input, levels: input.levels.map((level) => (level.startPhaseId !== undefined ? level : { ...level, startPhaseId: phases.get(level.id) ?? null })) };
   }
 
-  private async firstLevelStart(routine: Routine, first: RoutineLevel | undefined, nature: LevelNature, today: LocalDate): Promise<LocalDate | null> {
-    if (nature !== "PHASE_TRANSITION" || first?.startPhaseId === undefined || routine.programId == null) return firstLevelActivation(routine.startDate, today);
+  private async firstLevelStart(routine: Routine, levels: readonly RoutineLevel[], nature: LevelNature, today: LocalDate): Promise<LocalDate | null> {
+    const first = levels[0];
+    if (first?.startPhaseId === undefined || routine.programId == null) return firstLevelActivation(routine.startDate, today);
+    const versions = await this.dependencies.calendarVersions(routine.programId);
+    // D-719 : schéma des cycles — P1 au début de sa charge, quel que soit le mode des paliers suivants.
+    const schema = isCycleSchema(isCycleSetting({ phases: versions[versions.length - 1]?.setting.phases ?? [] }), levels);
+    if (nature !== "PHASE_TRANSITION" && !schema) return firstLevelActivation(routine.startDate, today);
     if (first.startPhaseId === null) return null;
-    const calendar = computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId));
+    const calendar = computeProgramCalendar(versions);
     return phaseStartDate(calendar.days, first.startPhaseId, routine.startDate);
   }
 
@@ -661,11 +746,29 @@ export class RoutineLevelService {
     const today = localDateOf(now);
     for (const routineId of routineIds) {
       const editor = await this.editor(routineId, today);
-      if (editor === null || editor.deloadMode === undefined || editor.view.nature !== "PHASE_TRANSITION") continue;
+      // D-719 : routine au schéma des cycles (paliers rattachés aux charges). [Mode « Par phase » — remplacé.]
+      if (editor === null || editor.deloadMode === undefined || editor.cycleSchema !== true) continue;
       const state = editor.view.state;
       const extended = extendedCycleLevels(routineId, state, editor.routinePhases.map((index) => editor.phaseIds[index]!));
       if (extended === null) continue;
-      await this.saveMatrix(routineId, { levels: extended.levels, parameters: state.parameters, values: extended.values, nature: "PHASE_TRANSITION" }, now);
+      await this.saveMatrix(routineId, { levels: extended.levels, parameters: state.parameters, values: extended.values, nature: editor.view.nature }, now);
+    }
+  }
+
+  /**
+   * D-719 : routines rattachées à un programme en cycles avec des paliers hors schéma — leurs paliers deviennent le schéma du cycle
+   * (`cycleSchemaFromLevels`), enregistré. Appelé pour les routines rattachées par l'enregistrement du programme ; les routines rattachées
+   * avant D-719 ne sont pas converties.
+   */
+  async adoptCycleSchema(routineIds: readonly string[], now: string): Promise<void> {
+    const today = localDateOf(now);
+    for (const routineId of routineIds) {
+      const editor = await this.editor(routineId, today);
+      if (editor === null || editor.deloadMode === undefined || editor.cycleSchema === true) continue;
+      const state = editor.view.state;
+      const adopted = cycleSchemaFromLevels(routineId, state, editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined));
+      if (adopted === null) continue;
+      await this.saveMatrix(routineId, { levels: adopted.levels, parameters: state.parameters, values: adopted.values, nature: editor.view.nature, planningTracked: state.planningTracked }, now);
     }
   }
 
@@ -684,7 +787,7 @@ export class RoutineLevelService {
       const ordered = [...input.levels].sort((a, b) => a.position - b.position);
       // D-705, Par phase : P1 commence au début de sa phase (au plus tôt le début de la routine) ; sans phase (« Non atteint ») :
       // aucun passage. Autres modes : Q5-7 A, inchangé.
-      const startOn = await this.firstLevelStart(routine, ordered[0], input.nature, today);
+      const startOn = await this.firstLevelStart(routine, ordered, input.nature, today);
       if (ordered.length > 0 && startOn !== null && recorded === 0) {
         const reference = await this.reference(routineId, input.parameters);
         await levels.recordPassages(routineId, [{ levelId: ordered[0]!.id, effectiveOn: startOn, origin: "START", notedAt: now, reference }]);

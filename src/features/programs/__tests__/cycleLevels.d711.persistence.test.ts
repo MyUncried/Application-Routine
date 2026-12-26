@@ -160,7 +160,8 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     // Frise avant la coche (Hermann : « Le premier palier s'affiche, pas les deux autres. Sur le plan. ») : sans le brouillon, P1 seul ;
     // avec les phases du brouillon, P1, P2 et P3.
     expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03"))?.map((start) => start.rank)).toEqual([1]);
-    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03", draftVersions))?.map((start) => start.rank)).toEqual([1, 2, 3]);
+    // D-719 (26/12/2026) : paliers renumérotés dans chaque cycle — schéma d'un palier, P1 au début de chaque charge. [P1, P2, P3 — remplacé.]
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03", draftVersions))?.map((start) => start.rank)).toEqual([1, 1, 1]);
     // Coche du programme : réglage enregistré ; paliers conservés et présents sur la frise (P1, P2, P3).
     const saved = await services.programs.commitEdit({
       programId: program.id,
@@ -173,7 +174,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     });
     expect(saved.status).toBe("SAVED");
     expect((await services.repository.load(routineId)).levels).toHaveLength(3);
-    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03"))?.map((start) => start.rank)).toEqual([1, 2, 3]);
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-11-03"))?.map((start) => start.rank)).toEqual([1, 1, 1]);
   });
 
   it("recette du 21/12/2026, point 203 : cycle ajouté dans le brouillon — la nouvelle charge a son palier avant la coche (frise, Paliers)", async () => {
@@ -186,9 +187,10 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     const context = (value: CalendarSetting) => ({ calendar: computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: value }]), today: "2030-08-10", endFixed: false, anchorDate: START });
     const added = addCycle(setting, ["n1", "n2"], names, context(setting));
     if (added.status !== "OK") throw new Error(added.status);
+    // D-719 (26/12/2026) : paliers renumérotés dans chaque cycle. [P1, P2, P3, P4 — remplacé.]
     const draftVersions = [{ effectiveFrom: START, anchorDate: START, setting: added.setting }];
-    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01"))?.map((start) => start.rank)).toEqual([1, 2, 3]);
-    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01", draftVersions))?.map((start) => start.rank)).toEqual([1, 2, 3, 4]);
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01"))?.map((start) => start.rank)).toEqual([1, 1, 1]);
+    expect((await services.levels.levelStarts(routineId, "2030-08-10", "2030-12-01", draftVersions))?.map((start) => start.rank)).toEqual([1, 1, 1, 1]);
     const editor = await services.levels.editor(routineId, "2030-08-10", (id) => (id === program.id ? draftVersions : null));
     const shown = editor?.view.state;
     expect(shown?.levels.map((level) => level.startPhaseId)).toEqual([setting.phases[0]!.id, setting.phases[2]!.id, setting.phases[4]!.id, "n1"]);
@@ -219,7 +221,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
   });
 
   // [Cycle supprimé : son palier sans phase (« Non atteint ») — remplacé le 22/12/2026 (D-711, Hermann) : les paliers à venir glissent.]
-  it("cycle ajouté : palier copié du précédent ; cycle supprimé : paliers à venir glissés, le dernier « Non atteint » ; cycle rajouté : réaffecté", async () => {
+  it("cycle ajouté : palier copié du précédent ; cycle supprimé : le cycle emporte ses valeurs (D-719) ; cycle rajouté : schéma recopié", async () => {
     const services = build();
     const program = await cycleProgram(services);
     const created = await services.planning.createRoutine(draft(program.id, START));
@@ -252,25 +254,26 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     if (removed.status !== "OK") throw new Error(removed.status);
     const valuesOf = (state: Awaited<ReturnType<typeof services.repository.load>>) => state.levels.map((level) => [...(state.values.get(level.id)?.values() ?? [])]);
     const before = await services.repository.load(routineId);
-    // Frise et Paliers avant la coche : glissement déjà visible sur le brouillon.
+    // D-719 (registre ch. 07, 26/12/2026) : « un cycle supprimé emporte ses valeurs (les paliers des cycles suivants glissent) ».
+    // [D-711 du 22/12/2026 : paliers glissés d'une charge, le dernier « Non atteint » — remplacé.]
+    const kept = before.levels.filter((level) => level.startPhaseId !== setting.phases[2]!.id);
     const removedDraft = [{ effectiveFrom: START, anchorDate: START, setting: removed.setting }];
     const preview = (await services.levels.editor(routineId, "2030-08-10", (id) => (id === program.id ? removedDraft : null)))?.view.state;
-    expect(preview?.levels.map((level) => level.startPhaseId ?? null)).toEqual([setting.phases[0]!.id, setting.phases[4]!.id, "n1", null]);
+    expect(preview?.levels.map((level) => level.startPhaseId ?? null)).toEqual([setting.phases[0]!.id, setting.phases[4]!.id, "n1"]);
     expect((await commit(removed.setting, "2030-11-03")).status).toBe("SAVED");
     const after = await services.repository.load(routineId);
-    // P2 passe sur l'ancienne Charge 3, P3 sur la charge ajoutée, P4 sans charge (« Non atteint ») ; mêmes paliers, mêmes valeurs.
-    expect(after.levels.map((level) => level.startPhaseId ?? null)).toEqual([setting.phases[0]!.id, setting.phases[4]!.id, "n1", null]);
-    expect(after.levels.map((level) => level.id)).toEqual(before.levels.map((level) => level.id));
-    expect(valuesOf(after)).toEqual(valuesOf(before));
-    // Cycle rajouté : P4 (« Non atteint » faute de charge) est réaffecté à la nouvelle charge, sans palier copié.
+    expect(after.levels.map((level) => level.startPhaseId ?? null)).toEqual([setting.phases[0]!.id, setting.phases[4]!.id, "n1"]);
+    expect(after.levels.map((level) => level.id)).toEqual(kept.map((level) => level.id));
+    expect(valuesOf(after)).toEqual(kept.map((level) => [...(before.values.get(level.id)?.values() ?? [])]));
+    // Cycle rajouté : il reçoit le schéma avec les valeurs du cycle précédent.
     const versionsAfter = await services.programRepository.calendarVersions(program.id);
     const currentAfter = versionsAfter[versionsAfter.length - 1]!.setting;
     const readded = addCycle(currentAfter, ["m1", "m2"], names, context(currentAfter));
     if (readded.status !== "OK") throw new Error(readded.status);
     expect((await commit(readded.setting, "2030-12-01")).status).toBe("SAVED");
     const last = await services.repository.load(routineId);
-    expect(last.levels.map((level) => level.id)).toEqual(before.levels.map((level) => level.id));
     expect(last.levels.map((level) => level.startPhaseId ?? null)).toEqual([setting.phases[0]!.id, setting.phases[4]!.id, "n1", "m1"]);
+    expect(valuesOf(last)[3]).toEqual(valuesOf(last)[2]);
   });
 });
 

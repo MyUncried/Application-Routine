@@ -20,7 +20,7 @@ import { DAY_MULTIPLIER_MAX, DAY_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX, WEEK_MULTI
 import { formatWeekdaysPhrase } from "@/features/planning/planningSummary";
 import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import type { PlanningTracked, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
-import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
+import { cycleGroups, LevelMatrixError, opensCycle, rankInCycle, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { EditableCell, EditableFieldScope, fieldSequence } from "@/features/activities/EditableField";
@@ -36,7 +36,11 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 import {
   addLevel,
+  addSchemaLevel,
+  CYCLE_SCHEMA_NATURES,
+  cycleSchemaNature,
   deleteLevel,
+  deleteSchemaLevel,
   draftOf,
   findEligible,
   matrixInput,
@@ -115,6 +119,10 @@ const REF_BACKGROUND = "#EEF0F4";
 const ROW_HEIGHT = 34;
 const GROUP_HEIGHT = 42;
 const HEADER_HEIGHT = 32;
+/** D-719 : ligne « Cycle » au-dessus des en-têtes de paliers (Figma PROG 14c, bande des cycles, 24 px). */
+const CYCLE_BAND_HEIGHT = 24;
+/** D-719 : largeur sous laquelle « Cycle N » devient « CN » (« quand la place manque »). */
+const CYCLE_LABEL_MIN_WIDTH = 56;
 const PASS_HEIGHT = 44;
 /** D-713 : ligne des pastilles des jours, juste sous la ligne Jours (recette du 21/12/2026). [Sous le tableau — remplacé.] */
 const DAYS_ROW_HEIGHT = 48;
@@ -402,7 +410,10 @@ export function RoutineLevelsSheet({
         const index = loaded.levelPhaseIndex.get(levelId);
         return index === undefined ? undefined : loaded.phaseIds[index];
       };
-      setDraft(draft.nature === "PHASE_TRANSITION" ? withStartedLevelPhases(draft, activated) : draft);
+      // D-719 : schéma des cycles — le mode vaut pour les paliers suivants de chaque cycle (séances ou temps passé) ; le premier palier
+      // démarre au début de la charge.
+      if (draft.cycleSchema === true) setDraft({ ...draft, nature: cycleSchemaNature(draft.nature) });
+      else setDraft(draft.nature === "PHASE_TRANSITION" ? withStartedLevelPhases(draft, activated) : draft);
     });
     return () => {
       alive = false;
@@ -466,7 +477,14 @@ export function RoutineLevelsSheet({
     );
   }
 
-  const activeRank = draft.levels.find((level) => level.id === draft.activeId)?.position ?? null;
+  // D-719 : schéma des cycles — paliers renumérotés dans chaque cycle.
+  const schema = draft.cycleSchema === true;
+  const rankOf = (level: RoutineLevel) => (schema ? (rankInCycle(draft.levels, level.id) ?? level.position) : level.position);
+  const opening = (level: RoutineLevel) => schema && opensCycle(draft.levels, level.id);
+  const cycles = schema ? cycleGroups(draft.levels) : [];
+  const bandHeight = schema ? CYCLE_BAND_HEIGHT : 0;
+  const activeLevel = draft.levels.find((level) => level.id === draft.activeId);
+  const activeRank = activeLevel === undefined ? null : rankOf(activeLevel);
   const subtitle = levelsSubtitle({
     programName: editor.programName,
     activeRank,
@@ -477,7 +495,7 @@ export function RoutineLevelsSheet({
   // D-705, Par phase : phases de chaque palier ; `null` : palier non atteint (colonne grisée).
   // D-705, Par phase (point « Mode Par phase ») : phases de la routine (identifiants), phase de chaque palier ; « Non atteint » :
   // palier sans phase dans la routine. [Durée du palier en phases (`levelPhaseSpans`) — remplacé.]
-  const byPhase = draft.nature === "PHASE_TRANSITION";
+  const byPhase = draft.nature === "PHASE_TRANSITION" && !schema;
   // Hermann, 19/12/2026 (autres constats, a) : au moins un palier et aucun paramètre suivi — coche grisée, phrase grise sous le tableau ;
   // sans palier, l'enregistrement reste possible.
   // Hermann, 21/12/2026 (point 4) : un paramètre de Planification suivi compte comme les autres.
@@ -498,7 +516,7 @@ export function RoutineLevelsSheet({
   // D-713 : section « Planification » (titre, Répétition, Jours) avant les éléments de la séance. Hermann, 21/12/2026 (point 4) :
   // affichée seulement si un paramètre de Planification est suivi, avec ses seules lignes suivies. [Toujours affichée — remplacé.]
   const planningRowCount = planningShown ? 1 + (tracked.repetition ? 1 : 0) + (tracked.weekdays ? 1 : 0) : 0;
-  let rowTop = HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
+  let rowTop = bandHeight + HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
   for (const row of rows) {
     rowTops.push(rowTop);
     rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
@@ -515,16 +533,21 @@ export function RoutineLevelsSheet({
   };
   const choose = (nature: LevelNature) =>
     update((current) => (nature === "PHASE_TRANSITION" ? withStartedLevelPhases(setNature(current, nature), activatedPhase) : setNature(current, nature)));
+  // D-719 : schéma des cycles — séances ou temps passé pour les paliers suivants de chaque cycle.
+  const choices = schema ? CYCLE_SCHEMA_NATURES : natureChoices(editor.hasPhases);
   const chooseNature = () =>
     showActions(
       t.passNext,
-      natureChoices(editor.hasPhases).map((nature: LevelNature) => ({ label: t.natureChoices[nature], onPress: () => choose(nature) })),
+      choices.map((nature: LevelNature) => ({ label: t.natureChoices[nature], onPress: () => choose(nature) })),
     );
 
   const levelActions = (level: RoutineLevel) => {
     // Par phase : insertion seulement s'il reste une phase après ce palier ; le palier inséré n'a pas de phase (Hermann, 18/12/2026).
+    // D-719 : schéma des cycles — insertion et suppression au même rang dans chaque cycle.
     const options: ActionOption[] =
-      byPhase && !canAddLevelAfter(draft.levels, level.id, routinePhaseIds) ? [] : [{ label: t.insertAfter, onPress: () => update((current) => addLevel(current, newId(), level.id, references, null)) }];
+      byPhase && !canAddLevelAfter(draft.levels, level.id, routinePhaseIds)
+        ? []
+        : [{ label: t.insertAfter, onPress: () => update((current) => (schema ? addSchemaLevel(current, newId, level.id) : addLevel(current, newId(), level.id, references, null))) }];
     if (!draft.protectedIds.has(level.id)) {
       options.push({
         label: t.removeLevel,
@@ -532,7 +555,7 @@ export function RoutineLevelsSheet({
         onPress: () =>
           update((current) => {
             try {
-              return deleteLevel(current, level.id);
+              return schema ? deleteSchemaLevel(current, level.id) : deleteLevel(current, level.id);
             } catch (error) {
               if (error instanceof LevelMatrixError) return current;
               throw error;
@@ -541,7 +564,7 @@ export function RoutineLevelsSheet({
       });
     }
     if (options.length === 0) return;
-    showActions(fillTemplate(t.levelActions, { rank: String(level.position) }), options);
+    showActions(fillTemplate(t.levelActions, { rank: String(rankOf(level)) }), options);
   };
 
 
@@ -662,7 +685,7 @@ export function RoutineLevelsSheet({
           accessibilityRole={isRef ? undefined : "button"}
           testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
         >
-          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(column.position) })}
+          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(rankOf(column)) })}
             {active ? <Text testID="levels-active-mark">{t.activeMark}</Text> : null}
           </Text>
         </Pressable>
@@ -777,7 +800,20 @@ export function RoutineLevelsSheet({
     const passEditable = !isRef && !past && !active && passUnit !== null;
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
-    if (nature === "PHASE_TRANSITION") {
+    if (!isRef && opening(column)) {
+      // D-719 (registre ch. 07, 26/12/2026) : « Déclenchement : « Début charge » pour le premier palier de chaque cycle » — non modifiable,
+      // en petit sur deux lignes comme le nom d'une phase.
+      return (
+        <View key={column.id} style={frame}>
+          <View style={styles.passCell} testID={testID}>
+            <Text style={[styles.phaseName, started ? styles.valuePast : styles.valueEditable]} numberOfLines={2}>
+              {t.triggerLoadStart}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+    if (nature === "PHASE_TRANSITION" && !schema) {
       // Par phase (D-705, point « Mode Par phase », Hermann, 17/12/2026) : chaque palier, P1 et le dernier compris, porte la phase au
       // début de laquelle il commence, en petit ; toucher la cellule ouvre la roulette des phases après celle du palier précédent
       // [et avant celle du suivant — remplacé le 18/12/2026]. Palier dont la phase n'est plus dans la routine : « Non atteint », grisé. Palier passé ou actif : déjà commencé, non
@@ -1003,7 +1039,7 @@ export function RoutineLevelsSheet({
       if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
       fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
     }
-    if (level.id !== draft.activeId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
+    if (level.id !== draft.activeId && !opening(level) && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
   }
   const activeField = cellEdit?.key ?? (passEdit !== null ? `pass|${passEdit.levelId}` : repetitionEdit !== null ? `repetition|${repetitionEdit.levelId}` : null);
   const neighbours = fieldSequence(
@@ -1048,7 +1084,7 @@ export function RoutineLevelsSheet({
   // Recette du 21/12/2026 (Hermann : « Faire apparaître / disparaître la ligne du choix des jours juste au dessous de la ligne Jours ») :
   // la ligne s'ouvre dans le tableau, sous la ligne Jours, et repousse les lignes suivantes ; même mouvement que le tiroir qu'elle
   // remplace (PeriodDrawer : durées et courbe des tiroirs de la composition). [Tiroir sous le tableau — remplacé.]
-  const daysTop = HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
+  const daysTop = bandHeight + HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
   // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670). D-708 : de 0
   // à 52 pour P1 (0 : dès le début).
   const passWheelColumns = (): WheelColumn[] =>
@@ -1140,6 +1176,32 @@ export function RoutineLevelsSheet({
               onLayout={(event) => setMatrixWidth(event.nativeEvent.layout.width)}
               testID="routine-levels-matrix"
             >
+              {schema ? (
+                // D-719 (demande de Hermann du 26/12/2026) : ligne « Cycle » au-dessus des en-têtes — « Cycle 1 », « Cycle 2 »… sur les colonnes
+                // de chaque cycle (« C1 », « C2 »… quand la place manque) ; défile avec les paliers.
+                <View style={styles.cycleBand} testID="levels-cycle-band">
+                  <View style={[styles.labels, styles.cycleBandLabel]}>
+                    <Text style={styles.cycleText}>{t.cycleRow}</Text>
+                  </View>
+                  <View style={{ width: columnWidth }} />
+                  <View style={{ width: scrollWidth, overflow: "hidden" }}>
+                    <Animated.View style={[styles.columns, { transform: [{ translateX: followX }] }]}>
+                      {cycles.map((group) => {
+                        const at = group[0]!.startPhaseId == null ? -1 : (editor.cycleLoadIds ?? []).indexOf(group[0]!.startPhaseId);
+                        const n = String(at + 1);
+                        const width = group.length * columnWidth;
+                        return (
+                          <View key={group[0]!.id} style={[styles.cycleCell, { width }]} testID={`levels-cycle-${group[0]!.position}`}>
+                            <Text style={styles.cycleText} numberOfLines={1}>
+                              {at < 0 ? t.none_value : fillTemplate(width >= CYCLE_LABEL_MIN_WIDTH ? t.cycleColumn : t.cycleColumnShort, { n })}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </Animated.View>
+                  </View>
+                </View>
+              ) : null}
               <View style={styles.matrixColumns}>
                 <View style={styles.labels}>
                   <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
@@ -1243,10 +1305,10 @@ export function RoutineLevelsSheet({
                 </Reanimated.View>
               ) : null}
               {levelsHidden && !levelsAtEnd ? (
-                <FadeView style={styles.moreLevels} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
+                <FadeView style={[styles.moreLevels, { top: bandHeight + (HEADER_HEIGHT - 13) / 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
               ) : null}
               {levelsHidden && levelsAtEnd ? (
-                <FadeView style={[styles.moreLevelsBefore, { left: LABEL_WIDTH + columnWidth + 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more-before" />
+                <FadeView style={[styles.moreLevelsBefore, { left: LABEL_WIDTH + columnWidth + 2, top: bandHeight + (HEADER_HEIGHT - 13) / 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more-before" />
               ) : null}
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
@@ -1258,6 +1320,16 @@ export function RoutineLevelsSheet({
                   </Reanimated.View>
                 ) : null,
               )}
+              {schema ? (
+                // D-719 : filet vertical entre deux cycles, sur toute la hauteur du tableau (bande des cycles comprise).
+                <View style={[styles.cycleRules, { width: scrollWidth }]} pointerEvents="none" testID="levels-cycle-rules">
+                  <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: followX }] }]}>
+                    {cycles.slice(1).map((group) => (
+                      <View key={group[0]!.id} style={[styles.cycleRule, { left: draft.levels.findIndex((level) => level.id === group[0]!.id) * columnWidth }]} testID={`levels-cycle-rule-${group[0]!.position}`} />
+                    ))}
+                  </Animated.View>
+                </View>
+              ) : null}
             </View>
             {noTrackedParameter ? (
               <FadeText style={styles.unreached} testID="routine-levels-no-parameter">
@@ -1294,7 +1366,7 @@ export function RoutineLevelsSheet({
                         }
                         modifiers={[swiftUIAccessibilityLabel(`${t.passNext}, ${t.natureChoices[draft.nature]}`)]}
                       >
-                        {natureChoices(editor.hasPhases).map((nature: LevelNature) => (
+                        {choices.map((nature: LevelNature) => (
                           <SwiftUIButton key={nature} onPress={() => choose(nature)} testID={`routine-levels-nature-${nature}`}>
                             {nature === draft.nature
                               ? [<SwiftUIText key="title">{t.natureChoices[nature]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
@@ -1342,7 +1414,7 @@ export function RoutineLevelsSheet({
             {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : bouton grisé et message. */}
             <Pressable
               style={[styles.card, styles.addLevel]}
-              onPress={() => update((current) => addLevel(current, newId(), null, references, null))}
+              onPress={() => update((current) => (schema ? addSchemaLevel(current, newId, null) : addLevel(current, newId(), null, references, null)))}
               disabled={!canAdd}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canAdd }}
@@ -1599,6 +1671,13 @@ const styles = StyleSheet.create({
     borderRightColor: "#AEB4C6",
   },
   headerActive: { fontWeight: "600", color: colors.primary },
+  // D-719 (Figma PROG 14c) : bande des cycles (fond de l'en-tête, filet dessous), texte 11 px #4A4A52, filet vertical entre deux cycles.
+  cycleBand: { flexDirection: "row", height: CYCLE_BAND_HEIGHT, backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
+  cycleBandLabel: { justifyContent: "center", paddingLeft: 12 },
+  cycleCell: { height: CYCLE_BAND_HEIGHT - 1, alignItems: "center", justifyContent: "center" },
+  cycleText: { fontFamily: "Inter", fontSize: 11, color: "#4A4A52" },
+  cycleRules: { position: "absolute", top: 0, bottom: 0, right: 0, overflow: "hidden" },
+  cycleRule: { position: "absolute", top: 0, bottom: 0, width: 1, backgroundColor: RULE },
   // Recette du 19/12/2026 (Hermann : « la taille du focus n'est pas conforme ») : le champ en saisie peut déborder de sa colonne
   // (comme la cellule des Formats), sa valeur tient sur une ligne.
   fieldOverflow: { marginHorizontal: -12, alignItems: "center" },

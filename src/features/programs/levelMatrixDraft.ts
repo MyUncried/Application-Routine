@@ -1,7 +1,7 @@
 import type { EligibleParameter, LevelParameterKey } from "@/domain/planning/levelApplication";
 import type { LocalDate } from "@/domain/planning/Routine";
 import type { PlanningTracked, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
-import { addTrackedParameter, insertLevel, protectedLevelIds, removeLevel, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
+import { addTrackedParameter, cycleGroups, insertLevel, opensCycle, protectedLevelIds, rankInCycle, removeLevel, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 
 import type { LevelMatrixInput, RoutineLevelEditor } from "./RoutineLevelService";
 
@@ -25,7 +25,17 @@ export type LevelMatrixDraft = {
   readonly activeId: string | null;
   /** Paramètres de Planification suivis (« + Paramètre ») : lignes de la section « Planification ». */
   readonly planningTracked: PlanningTracked;
+  /** D-719 : schéma de paliers répété à chaque cycle (programme en cycles) ; absent : règles du tableau inchangées. */
+  readonly cycleSchema?: true;
 };
+
+/**
+ * D-719 (registre ch. 07, 26/12/2026) : modes proposés pour les paliers suivants d'un cycle — « chaque palier suivant garde son critère
+ * (N séances, temps passé) » ; le premier palier de chaque cycle démarre au début de la charge. Mode du schéma hors de ces deux choix
+ * (paliers créés d'office, « Par phase ») : « Après N séances » proposé [interprétation : maquette PROG 14c, pastille « Séances »].
+ */
+export const CYCLE_SCHEMA_NATURES: readonly LevelNature[] = ["DURATION", "SESSIONS"];
+export const cycleSchemaNature = (nature: LevelNature): LevelNature => (CYCLE_SCHEMA_NATURES.includes(nature) ? nature : "SESSIONS");
 
 export type TrackedChoice = { readonly sessionId: string; readonly elementId: string; readonly parameterKey: LevelParameterKey };
 
@@ -43,7 +53,58 @@ export function draftOf(editor: RoutineLevelEditor, today: LocalDate): LevelMatr
     pastIds: view.pastIds,
     activeId: view.activeLevel?.id ?? null,
     planningTracked: planningTrackedOf(view.state.planningTracked, view.state.levels, view.pastIds),
+    ...(editor.cycleSchema === true ? { cycleSchema: true as const } : {}),
   };
+}
+
+/** D-719 : paliers du même cycle que `levelId` (charge du cycle), dans l'ordre. */
+function cycleOf(draft: LevelMatrixDraft, levelId: string): readonly RoutineLevel[] {
+  return cycleGroups(draft.levels).find((group) => group.some((level) => level.id === levelId)) ?? [];
+}
+
+/**
+ * D-719 (registre ch. 07, 26/12/2026) : « paramètres suivis et critères inchangés ; seules les valeurs peuvent évoluer d'un cycle à l'autre »
+ * — un palier ajouté au schéma l'est dans chaque cycle, au même rang (après le palier de rang `afterLevelId`, ou en fin de schéma), copié du
+ * palier qui le précède dans son cycle (valeurs, critère ; au moins 1, D-708). Un cycle entièrement franchi n'est pas modifié (D-709).
+ */
+export function addSchemaLevel(draft: LevelMatrixDraft, newId: () => string, afterLevelId: string | null): LevelMatrixDraft {
+  const rank = afterLevelId === null ? null : rankInCycle(draft.levels, afterLevelId);
+  const levels: RoutineLevel[] = [];
+  const values = new Map(draft.values);
+  const nature = cycleSchemaNature(draft.nature);
+  for (const group of cycleGroups(draft.levels)) {
+    levels.push(...group);
+    if (group.every((level) => draft.pastIds.has(level.id))) continue;
+    const at = rank === null ? group.length - 1 : Math.min(rank, group.length) - 1;
+    const source = group[at]!;
+    const opening = opensCycle(draft.levels, source.id);
+    const level: RoutineLevel = {
+      id: newId(),
+      routineId: draft.routineId,
+      position: 0,
+      name: null,
+      passValue: opening || source.passValue === null || source.passValue < 1 ? 1 : source.passValue,
+      passUnit: opening ? (nature === "DURATION" ? "WEEK" : "SESSION") : source.passUnit,
+      startPhaseId: source.startPhaseId ?? null,
+      ...(source.repetition != null ? { repetition: source.repetition } : {}),
+      ...(source.weekdays != null ? { weekdays: source.weekdays } : {}),
+    };
+    levels.splice(levels.length - group.length + at + 1, 0, level);
+    values.set(level.id, new Map(draft.values.get(source.id) ?? new Map()));
+  }
+  return { ...draft, nature, levels: levels.map((level, index) => ({ ...level, position: index + 1 })), values };
+}
+
+/**
+ * D-719 : un palier retiré du schéma l'est dans chaque cycle (même rang) ; le palier actif et les passés restent (règle existante, § 2.2).
+ */
+export function deleteSchemaLevel(draft: LevelMatrixDraft, levelId: string): LevelMatrixDraft {
+  const rank = rankInCycle(draft.levels, levelId);
+  if (rank === null) return draft;
+  const removed = new Set(cycleGroups(draft.levels).flatMap((group) => (group[rank - 1] !== undefined && !draft.protectedIds.has(group[rank - 1]!.id) ? [group[rank - 1]!.id] : [])));
+  const values = new Map(draft.values);
+  for (const id of removed) values.delete(id);
+  return { ...draft, levels: draft.levels.filter((level) => !removed.has(level.id)).map((level, index) => ({ ...level, position: index + 1 })), values };
 }
 
 /**
@@ -171,10 +232,12 @@ export function setLevelValue(draft: LevelMatrixDraft, levelId: string, paramete
   if (draft.pastIds.has(levelId)) return draft;
   const position = draft.levels.find((level) => level.id === levelId)?.position;
   if (position === undefined) return draft;
-  // Recette du 14/12/2026 (Hermann) : « lorsqu'on change une valeur, toutes les valeurs à sa droite changent ».
+  // Recette du 14/12/2026 (Hermann) : « lorsqu'on change une valeur, toutes les valeurs à sa droite changent ». D-719 (Hermann, recette :
+  // « Modifier une valeur de P2 du Cycle 2 : seul le Cycle 2 change ») : dans le schéma des cycles, à droite dans le même cycle seulement.
   const values = new Map(draft.values);
+  const scope = draft.cycleSchema === true ? new Set(cycleOf(draft, levelId).map((level) => level.id)) : null;
   for (const level of draft.levels) {
-    if (level.position < position || draft.pastIds.has(level.id)) continue;
+    if (level.position < position || draft.pastIds.has(level.id) || (scope !== null && !scope.has(level.id))) continue;
     values.set(level.id, new Map(values.get(level.id) ?? new Map()).set(parameterId, value));
   }
   return { ...draft, values };
@@ -188,12 +251,22 @@ export function setLevelPlanning(draft: LevelMatrixDraft, levelId: string, patch
   if (draft.pastIds.has(levelId)) return draft;
   const position = draft.levels.find((level) => level.id === levelId)?.position;
   if (position === undefined) return draft;
-  return { ...draft, levels: draft.levels.map((level) => (level.position < position || draft.pastIds.has(level.id) ? level : { ...level, ...patch })) };
+  // D-719 : schéma des cycles — à droite dans le même cycle seulement (même règle que les valeurs).
+  const scope = draft.cycleSchema === true ? new Set(cycleOf(draft, levelId).map((level) => level.id)) : null;
+  return { ...draft, levels: draft.levels.map((level) => (level.position < position || draft.pastIds.has(level.id) || (scope !== null && !scope.has(level.id)) ? level : { ...level, ...patch })) };
 }
 
 /** Valeur de passage d'un palier ; sans effet sur un palier passé. */
 export function setPassValue(draft: LevelMatrixDraft, levelId: string, passValue: number, passUnit: RoutineLevel["passUnit"]): LevelMatrixDraft {
   if (draft.pastIds.has(levelId)) return draft;
+  if (draft.cycleSchema === true) {
+    // D-719 : « critères inchangés » d'un cycle à l'autre — le critère d'un rang vaut pour ce rang dans chaque cycle (paliers passés et actif
+    // figés, D-709 ; premier palier d'un cycle : début de charge).
+    const rank = rankInCycle(draft.levels, levelId);
+    if (rank === null || rank === 1) return draft;
+    const ids = new Set(cycleGroups(draft.levels).flatMap((group) => (group[rank - 1] !== undefined && !draft.protectedIds.has(group[rank - 1]!.id) ? [group[rank - 1]!.id] : [])));
+    return { ...draft, levels: draft.levels.map((level) => (ids.has(level.id) ? { ...level, passValue, passUnit } : level)) };
+  }
   return { ...draft, levels: draft.levels.map((level) => (level.id === levelId ? { ...level, passValue, passUnit } : level)) };
 }
 
