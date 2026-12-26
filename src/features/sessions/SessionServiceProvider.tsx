@@ -185,6 +185,8 @@ function SessionServiceInitializer({
       executions: () => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listForAgenda(),
       // Recette du 22/11/2026 (constat b) : la Séance telle qu'exécutée.
       executionSnapshots: (ids) => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).snapshotsFor(ids),
+      // D-714 précisé (26/12/2026) : valeurs exécutées du détail déplié de l'Historique.
+      executionResults: (id) => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listResults(id),
       reminders: {
         refresh: () => scheduler.refresh(), ensurePermission: () => scheduler.ensurePermission(),
         permissionStatus: () => scheduler.permissionStatus(),

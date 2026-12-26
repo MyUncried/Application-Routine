@@ -24,6 +24,7 @@
 
 import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import type { ExecutionRepository } from "@/domain/execution/ExecutionRepository";
+import { partialRepetitionsOf } from "@/features/execution/executedValues";
 import { applyLevel, reduceVolume, type LevelAssignment, type LevelParameterRef } from "@/domain/planning/levelApplication";
 import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
@@ -230,21 +231,7 @@ export class ExecutionService {
    * résultat »).
    */
   partialRepetitions(): ReadonlyMap<string, number> {
-    const found = new Map<string, number>();
-    if (this.active === null) return found;
-    for (const change of this.active.results.values()) {
-      if (change.type !== "SCOPE") continue;
-      const result = change.result as { readonly format?: string; readonly interruptedKey?: string | null; readonly partialRepetitions?: number | null };
-      // PRE-11 (T2) : de même pour une fenêtre EMOM non terminée (répétitions déclarées, Arrêt).
-      // PRE-11 (T3) : de même pour l'exercice en cours à l'échéance d'un bloc AMRAP ou à l'Arrêt.
-      // PRE-11 (T4) : de même pour la fenêtre manquée d'un Death by, ou son Arrêt.
-      if ((result.format === "FOR_TIME" || result.format === "EMOM" || result.format === "AMRAP" || result.format === "DEATH_BY") && typeof result.interruptedKey === "string" && typeof result.partialRepetitions === "number") found.set(result.interruptedKey, result.partialRepetitions);
-      // D-531 / RM-272 : AMRAP à un seul mouvement en Max — répétitions saisies de chaque Série close.
-      const maxSeries = (result as { readonly maxSeries?: readonly { readonly key: string; readonly repetitions: number | null }[] }).maxSeries;
-      if (result.format === "AMRAP" && maxSeries !== undefined)
-        for (const entry of maxSeries) if (typeof entry.repetitions === "number") found.set(entry.key, entry.repetitions);
-    }
-    return found;
+    return this.active === null ? new Map() : partialRepetitionsOf(this.active.results.values());
   }
 
   // —————————————————————————————————————————— préparation et lancement

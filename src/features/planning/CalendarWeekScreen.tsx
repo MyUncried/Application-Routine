@@ -10,6 +10,7 @@ import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { addDays, deloadPercentOn, formatLocalDate, mondayOf, parseLocalDate, weekdayOf, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
+import type { StructuredSession } from "@/domain/sessions/SessionRepository";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace, dateLabel, footerAccessibility } from "@/features/planning/agendaFooter";
@@ -31,7 +32,7 @@ import { AGENDA_STATUS_COLOR, AgendaCardFooter, AgendaCardFrame, ParcoursRailSta
 import { executionParams } from "@/features/execution/executionChain";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
-import { projectSessionTree, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { projectSessionTree, projectSnapshotForCatalogue, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { applyLevelToStructure, reduceVolume } from "@/domain/planning/levelApplication";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
@@ -328,33 +329,15 @@ export function CalendarWeekScreen({
   // [Palier actif d'aujourd'hui sur tous les créneaux — remplacé le 16/12/2026 (recette, points 64 et 65 ; Hermann : « afficher les
   // paliers tels qu'ils seront ») : palier projeté à la date de chaque créneau.]
   const programService = useOptionalProgramService();
-  const rangeEnd = addDays(range.start, range.weeks * 7 - 1);
-  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, { readonly ranks: ReadonlyMap<string, number>; readonly count: number }>>(new Map());
-  useEffect(() => {
-    const service = programService?.routineLevels ?? null;
-    if (service === null || programService === null) return undefined;
-    let live = true;
-    const today = programService.today();
-    const attached = routines.filter((routine) => routine.programId != null);
-    Promise.all(
-      attached.map(async (routine) => {
-        const [ranks, summary] = await Promise.all([service.projectedRanks(routine.id, today, rangeEnd), service.summary(routine.id, today)]);
-        return ranks === null || summary === null ? [] : [[routine.id, { ranks, count: summary.count }] as const];
-      }),
-    ).then(
-      (entries) => {
-        if (live) setLevelRanks(new Map(entries.flat()));
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [programService, routines, rangeEnd]);
-  // Recette du 17/12/2026 (Hermann : « Agenda : valeurs du palier absentes du déplié » ; correction acceptée le 17/12/2026) : la
-  // carte dépliée d'un créneau du jour ou à venir non commencé montre la séance avec les valeurs de son palier projeté (paramètres
-  // suivis ; « — » laisse la référence). [Composition de la séance de référence — remplacé.]
+  // D-714 précisé (registre ch. 07, 26/12/2026 ; Hermann : « Agenda : le détail déplié affiche les valeurs du palier en vigueur à la
+  // date du créneau (D-707), le même palier que l'étiquette « Palier N » de la carte » ; « Historique, séance manquée : les valeurs
+  // prévues de son palier ») : palier et valeurs de chaque créneau lus en un seul calcul (`slotLevels`, règle du lancement), pour
+  // l'étiquette du bas de carte comme pour le détail ; séance lue comme au lancement. [Deux lectures séparées (rang projeté, valeurs
+  // projetées sur les séances du catalogue), créneaux du jour et à venir seulement — remplacé.] [Lot 5, étape 5D ; recette du
+  // 16/12/2026, points 64 et 65 ; recette du 17/12/2026 : palier projeté à la date de chaque créneau, valeurs du palier dans le
+  // déplié — règles conservées.]
   const sessionService = useSessionService();
+  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, { readonly ranks: ReadonlyMap<string, number>; readonly count: number }>>(new Map());
   const [levelTrees, setLevelTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
   useEffect(() => {
     const service = programService?.routineLevels ?? null;
@@ -362,43 +345,79 @@ export function CalendarWeekScreen({
     let live = true;
     const today = programService.today();
     const attached = routines.filter((routine) => routine.programId != null);
-    Promise.all([
-      sessionService.listCatalogueSessions(),
-      Promise.all(attached.map(async (routine) => [routine.id, await service.projectedAssignments(routine.id, today, rangeEnd)] as const)),
-    ]).then(
-      ([records, entries]) => {
-        if (!live) return;
-        const structures = new Map(records.map((record) => [record.id, record] as const));
-        const trees = new Map<string, readonly CatalogueTreeLine[]>();
-        for (const [routineId, byKey] of entries) {
-          if (byKey === null) continue;
-          const routine = attached.find((candidate) => candidate.id === routineId);
-          for (const [key, bySession] of byKey) {
+    // Séances lues une fois par calcul (relues à chaque chargement : une séance modifiée est prise telle qu'elle est).
+    const consulted = new Map<string, Promise<StructuredSession | null>>();
+    const sessionOf = (sessionId: string) => {
+      let pending = consulted.get(sessionId);
+      if (pending === undefined) {
+        pending = sessionService.getSessionForConsultation(sessionId);
+        consulted.set(sessionId, pending);
+      }
+      return pending;
+    };
+    void Promise.all(
+      attached.map(async (routine) => {
+        const slots = occurrences.filter((occurrence) => occurrence.routineId === routine.id).map((occurrence) => ({ key: occurrence.key, date: occurrence.date }));
+        try {
+          const levels = slots.length === 0 ? null : await service.slotLevels(routine.id, today, slots);
+          if (levels === null) return null;
+          const trees: [string, readonly CatalogueTreeLine[]][] = [];
+          for (const [key, slot] of levels.slots) {
             // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
-            const percent = routine === undefined ? null : deloadPercentOn(routine, key.slice(0, 10));
-            for (const [sessionId, assignments] of bySession) {
-              const record = structures.get(sessionId);
-              if (record === undefined) continue;
-              const levelled = { structure: applyLevelToStructure(record, assignments) };
-              trees.set(`${routineId}|${key}|${sessionId}`, projectSessionTree(percent === null ? levelled : reduceVolume(levelled, percent)));
+            const percent = deloadPercentOn(routine, key.slice(0, 10));
+            for (const [sessionId, assignments] of slot.assignments) {
+              const session = await sessionOf(sessionId);
+              if (session === null) continue;
+              const levelled = { structure: applyLevelToStructure(session, assignments) };
+              trees.push([`${routine.id}|${key}|${sessionId}`, projectSessionTree(percent === null ? levelled : reduceVolume(levelled, percent))]);
             }
           }
+          return { routineId: routine.id, ranks: new Map([...levels.slots].map(([key, slot]) => [key, slot.rank] as const)), count: levels.count, trees };
+        } catch (error: unknown) {
+          console.error("Les paliers des créneaux n'ont pas pu être lus.", routine.id, error);
+          return null;
         }
-        setLevelTrees(trees);
-      },
-      () => undefined,
-    );
+      }),
+    ).then((entries) => {
+      if (!live) return;
+      const found = entries.filter((entry) => entry !== null);
+      // Aucun palier : état vide conservé tel quel (pas de rendu de plus de la liste).
+      setLevelRanks((current) => (found.length === 0 && current.size === 0 ? current : new Map(found.map((entry) => [entry.routineId, { ranks: entry.ranks, count: entry.count }] as const))));
+      setLevelTrees((current) => (found.length === 0 && current.size === 0 ? current : new Map(found.flatMap((entry) => entry.trees))));
+    });
     return () => {
       live = false;
     };
-  }, [programService, sessionService, routines, rangeEnd]);
+  }, [programService, sessionService, routines, occurrences]);
+  // D-714 précisé (26/12/2026) : Historique, séance exécutée — la Séance telle qu'exécutée (palier appliqué au lancement, valeur
+  // réalisée de chaque série), lue au dépli. [Instantané figé au lancement, valeurs prévues — remplacé.]
+  const [executedTrees, setExecutedTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
+  const requestedExecutions = useRef(new Set<string>());
+  const readExecuted = (executionId: string | undefined) => {
+    if (executionId === undefined || requestedExecutions.current.has(executionId)) return;
+    requestedExecutions.current.add(executionId);
+    const categories = new Map<string, CatalogueCategoryRef>();
+    for (const projection of projections.values()) for (const category of projection.categories) categories.set(category.id, category);
+    planning.executedSnapshot(executionId).then(
+      (snapshot) => {
+        if (snapshot !== null) setExecutedTrees((current) => new Map(current).set(executionId, projectSnapshotForCatalogue(snapshot, categories).tree));
+      },
+      (error: unknown) => {
+        requestedExecutions.current.delete(executionId);
+        console.error("Les valeurs exécutées n'ont pas pu être lues.", executionId, error);
+      },
+    );
+  };
   const compositionOf = (card: AgendaCard, fallback: readonly CatalogueTreeLine[]) => {
+    if (card.executed) return (card.executionId === undefined ? undefined : executedTrees.get(card.executionId)) ?? fallback;
     const occurrence = card.occurrence;
-    if (occurrence === undefined || card.executed || card.sessionId === null) return fallback;
+    if (occurrence === undefined || card.sessionId === null) return fallback;
     return levelTrees.get(`${occurrence.routineId}|${occurrence.key}|${card.sessionId}`) ?? fallback;
   };
+  // D-714 précisé : l'Historique porte aussi le palier — appliqué (séance exécutée) ou prévu (séance manquée). [Créneaux du jour et à
+  // venir seulement — remplacé.]
   const levelOf = (occurrence: Occurrence | undefined) => {
-    if (occurrence === undefined || occurrence.date < todayLocal()) return "";
+    if (occurrence === undefined) return "";
     const levels = levelRanks.get(occurrence.routineId);
     const rank = levels?.ranks.get(occurrence.key);
     return levels === undefined || rank === undefined ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank), count: String(levels.count) });
@@ -671,13 +690,15 @@ export function CalendarWeekScreen({
     const isExpanded = expanded.has(card.key);
     const occurrence = card.occurrence;
     const routine = occurrence === undefined ? undefined : routinesById.get(occurrence.routineId);
-    const toggle = () =>
+    const toggle = () => {
+      if (!expanded.has(card.key) && card.executed) readExecuted(card.executionId);
       setExpanded((current) => {
         const next = new Set(current);
         if (next.has(card.key)) next.delete(card.key);
         else next.add(card.key);
         return next;
       });
+    };
     // D-537 : un créneau commencé n'est pas supprimé ; D-553 (arbitrage 9) : une Séance de parcours non exécutée se supprime
     // seule, même dans un créneau commencé ; une Séance exécutée ne se supprime pas. Hors planification : aucune action glissée.
     const deletable = occurrence !== undefined && routine !== undefined && !card.executed && (inParcours || !occurrence.started);
@@ -988,7 +1009,7 @@ export function CalendarWeekScreen({
       }),
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [drawnDays, range, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees, levelRanks, programs],
+    [drawnDays, range, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees, levelRanks, executedTrees, programs],
   );
   const drawnEarlier = Math.min(earlierCount, earlierDays.length);
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];

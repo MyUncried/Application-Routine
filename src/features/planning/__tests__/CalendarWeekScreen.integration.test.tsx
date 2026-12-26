@@ -4,7 +4,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ScrollView, StyleSheet } from "react-native";
 
-import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { planOf, Simulation } from "@/domain/execution/testing/simulation";
+import { createExecutionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import { ProgramService as RealProgramService } from "@/features/programs/ProgramService";
+import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { addDays, EVERY_TIME, mondayOf, type RoutineDraft } from "@/domain/planning/Routine";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
@@ -1061,7 +1068,8 @@ describe("Calendrier Semaine", () => {
       return { ...data, routines: data.routines.map((item) => ({ ...item, programId: "p" })) };
     });
     const programs = {
-      routineLevels: { projectedRanks: async () => new Map([[`${MONDAY}T08:00`, 2]]), summary: async () => ({ count: 3, activeRank: 1, nature: null }), projectedAssignments: async () => null },
+      // D-714 précisé (26/12/2026) : palier et valeurs d'un créneau en un seul calcul. [`projectedRanks`, `summary`, `projectedAssignments` — remplacé.]
+      routineLevels: { slotLevels: async () => ({ count: 3, slots: new Map([[`${MONDAY}T08:00`, { rank: 2, assignments: new Map() }]]) }) },
       today: () => MONDAY,
       cardPrograms: async () => new Map([["p", { name: "Prépa Hyrox", startDate: MONDAY, endDate: addDays(MONDAY, 60), phases: [{ name: "Intensité", start: MONDAY, days: 14 }] }]]),
     } as unknown as ProgramService;
@@ -1142,5 +1150,119 @@ describe("Calendrier Semaine", () => {
     expect(String(screen.getByTestId(`${id}-date`).props.children)).toMatch(/^ · Faite le 3 août( 2030)?$/);
     expect(screen.getByTestId(`${id}-footer-program`).props.children).toBe("Prépa Hyrox › Intensité");
     expect(screen.queryByTestId(`${id}-footer-mention`)).toBeNull();
+  });
+});
+
+/**
+ * D-714 précisé (registre ch. 07, 26/12/2026, commit 8a200e84e ; Hermann : « Reprends l'affichage existant du détail ; seule la source des
+ * valeurs change ») : Agenda — valeurs du palier en vigueur à la date du créneau (D-707), celui de l'étiquette « Palier N » ; Historique —
+ * séance exécutée : valeurs réellement exécutées, série par série, et palier appliqué ; séance manquée : valeurs prévues de son palier.
+ */
+describe("D-714 précisé — détail déplié, palier et valeurs exécutées", () => {
+  const clock = { now: new Date(2030, 7, 5, 7, 0) };
+  async function levelled(startDate: string, days: number) {
+    const created = await sessions.createStructured(input("Push"));
+    const routines = new SqliteRoutineRepository(database);
+    const programRepository = new SqliteProgramRepository(database);
+    const levels = new RoutineLevelService({ levels: new SqliteRoutineLevelRepository(database), transaction: sqliteLevelTransaction(database), routine: (id) => routines.get(id), calendarVersions: (id) => programRepository.calendarVersions(id), occurrenceExecutions: async () => linked });
+    clock.now = new Date(`${startDate}T07:00:00`);
+    const programs = new RealProgramService({ repository: programRepository, planning, transaction: sqliteProgramTransaction(database), levels, newId: () => `p-${++ids}`, now: () => clock.now });
+    const program = await programs.createProgram({ name: "Genou", objective: "", startDate, endDate: addDays(startDate, 60), painTracking: false });
+    if (program.status !== "SAVED") throw new Error(program.status);
+    const routine = await plan({ startDate, entries: [entry(created.id)], programId: program.program.id, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: addDays(startDate, days) } } });
+    // P1 : 2 tours ; P2 (après 3 jours) : 5 tours.
+    const level = (position: number, passValue: number) => ({ id: `L${position}`, routineId: routine.id, position, name: null, passValue, passUnit: "DAY" as const });
+    const parameter = { id: "p1", routineId: routine.id, sessionId: created.id, elementId: "Push-circuit", parameterKey: "ROUNDS", addedOn: startDate, lastReference: 1, position: 1 };
+    await levels.saveMatrix(routine.id, { levels: [level(1, 0), level(2, 3)], parameters: [parameter], values: new Map([["L1", new Map([["p1", 2]])], ["L2", new Map([["p1", 5]])]]), nature: "DURATION" }, `${startDate}T06:00:00.000Z`);
+    return { created, routine, programs };
+  }
+  async function renderAt(day: string, list: "agenda" | "history", programs: ProgramService | null) {
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <CalendarWeekScreen initialDay={day} list={list} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => {
+      focusEffectHarness.effect?.();
+    });
+    await flush();
+    await flush();
+  }
+  const volumeOf = (id: string, element: string) => {
+    const line = screen.getByTestId(`${id.replace(/-card$/, "")}-composition-line-${element}`);
+    return within(line).queryAllByText(/./).map((node) => node.props.children as string).at(-1);
+  };
+
+  it("recette 1 — Agenda, routine à 2 paliers, créneau à venir en P2 : le détail affiche les valeurs de P2, comme l'étiquette « Palier 2/2 »", async () => {
+    const { routine, programs } = await levelled(MONDAY, 10);
+    await renderAt(MONDAY, "agenda", programs);
+    const p1 = card(routine.id, addDays(MONDAY, 1));
+    const p2 = card(routine.id, addDays(MONDAY, 4));
+    expect(screen.getByTestId(`${p2}-footer-mention`).props.children).toBe(" · Palier 2/2");
+    fireEvent.press(screen.getByTestId(`${p1}-disclosure`));
+    fireEvent.press(screen.getByTestId(`${p2}-disclosure`));
+    await flush();
+    expect(volumeOf(p1, "Push-circuit")).toBe("2 tours");
+    expect(volumeOf(p2, "Push-circuit")).toBe("5 tours");
+  });
+
+  it("recette 3 — Historique, créneau expiré non fait : « Palier 2/2 » et valeurs prévues de son palier (D-707)", async () => {
+    const start = "2025-03-03";
+    const { routine, programs } = await levelled(start, 10);
+    clock.now = new Date(2025, 2, 20, 12, 0);
+    await renderAt(start, "history", programs);
+    const missed = card(routine.id, addDays(start, 4));
+    expect(screen.getByTestId(`${missed}-footer-mention`).props.children).toBe(" · Palier 2/2");
+    fireEvent.press(screen.getByTestId(`${missed}-disclosure`));
+    await flush();
+    expect(volumeOf(missed, "Push-circuit")).toBe("5 tours");
+    const earlier = card(routine.id, addDays(start, 1));
+    fireEvent.press(screen.getByTestId(`${earlier}-disclosure`));
+    await flush();
+    expect(volumeOf(earlier, "Push-circuit")).toBe("2 tours");
+  });
+
+  it("recette 2 — Historique, séance exécutée avec des valeurs saisies différentes du prévu : le détail affiche les valeurs saisies, série par série", async () => {
+    const created = await sessions.createStructured({
+      ...input("Squat"),
+      structure: { elements: [{ kind: "EXERCISE" as const, exercise: { id: "Squat-0", type: "EXERCISE" as const, executionParameters: repetitionParameters(10, 3, 60), postActivityRecoverySeconds: 0, sourceMovementId: "mv-squat" } }], stopPoints: [] },
+    });
+    const routine = await plan({ entries: [entry(created.id)] });
+    const session = await sessions.findForConsultation(created.id);
+    if (session === null) throw new Error("séance");
+    const sim = Simulation.libre(planOf(session));
+    sim.send({ type: "START" }, 0);
+    for (let index = 0; index < 30 && sim.state.status !== "FINISHED"; index += 1) sim.send({ type: "NEXT" }, (index + 1) * 1000);
+    // Répétitions corrigées sur l'écran de fin (« Valeurs saisies ») : 12, 9, 8.
+    const done = [12, 9, 8];
+    let series = 0;
+    const results = [...sim.results.values()].map((change) => (change.type === "STEP" && change.result.leafKind === "ACTIVITY" ? { ...change, result: { ...change.result, repetitionsDone: done[series++]! } } : change));
+    const startedAt = new Date(2030, 7, 5, 8, 5).toISOString();
+    linked = [{ executionId: "x1", sessionId: created.id, routineId: routine.id, occurrenceKey: `${MONDAY}T08:00`, rank: 1, startedAt, businessStatus: "COMPLETED" }];
+    everything = [{ executionId: "x1", sessionId: created.id, sessionName: "Squat", startedAt, endedAt: new Date(2030, 7, 5, 8, 20).toISOString(), businessStatus: "COMPLETED", link: { routineId: routine.id, occurrenceKey: `${MONDAY}T08:00`, rank: 1 } }];
+    const json = JSON.stringify(createExecutionSnapshot(session, null));
+    planning = new PlanningService({
+      repository: new SqliteRoutineRepository(database),
+      occurrenceExecutions: async () => linked,
+      executions: async () => everything,
+      executionSnapshots: async (executionIds) => new Map(executionIds.map((id) => [id, json] as const)),
+      executionResults: async () => results,
+      newId: () => `routine-${++ids}`,
+      now: () => new Date(2030, 0, 1, 12, 0),
+    });
+    await renderAt(MONDAY, "history", null);
+    const id = card(routine.id, MONDAY);
+    fireEvent.press(screen.getByTestId(`${id}-disclosure`));
+    await flush();
+    expect(volumeOf(id, "Squat-0")).toBe("12 · 9 · 8 rép.");
   });
 });

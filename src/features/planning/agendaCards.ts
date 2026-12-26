@@ -59,6 +59,8 @@ export type AgendaCard = {
   readonly status: AgendaStatus;
   readonly action: AgendaCardAction;
   readonly executed: boolean;
+  /** D-714 précisé (26/12/2026) : Exécution d'une carte exécutée (valeurs exécutées du détail déplié de l'Historique). */
+  readonly executionId?: string;
   /** Séance planifiée : occurrence, rang dans la chaîne (à partir de 1) et rang dans la liste des séances de l'occurrence. */
   readonly occurrence?: Occurrence;
   readonly position?: number;
@@ -392,6 +394,7 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
             status: BUSINESS_STATUS[execution.businessStatus],
             action: null,
             executed: true,
+            executionId: execution.executionId,
           },
         ],
       });
@@ -451,6 +454,7 @@ function plannedCard({
       status: BUSINESS_STATUS[execution.businessStatus],
       action: null,
       executed: true,
+      executionId: execution.executionId,
     };
   }
   const estimated = projection !== undefined ? sessionsDurationLabel([projection]) : "";
