@@ -36,6 +36,7 @@ import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { initialDraft } from "@/features/planning/planningDraft";
 import { strings } from "@/shared/i18n";
+import { colors } from "@/shared/ui/tokens";
 
 /**
  * Calendrier — vue Agenda (ancienne vue Semaine ; D-532 à D-534, CE-UI-15) sur SQLite réelle (`node:sqlite`) : écran,
@@ -1201,6 +1202,12 @@ describe("D-714 précisé — détail déplié, palier et valeurs exécutées", 
     const line = screen.getByTestId(`${id.replace(/-card$/, "")}-composition-line-${element}`);
     return within(line).queryAllByText(/./).map((node) => node.props.children as string).at(-1);
   };
+  /** D-714 précisé (26/12/2026) : texte « réalisé / prévu » d'un exercice exécuté (segments imbriqués mis bout à bout). */
+  type Rendered = { readonly children: readonly (string | Rendered)[] };
+  const flatten = (node: Rendered): string => node.children.map((child) => (typeof child === "string" ? child : flatten(child))).join("");
+  const executedOf = (id: string, element: string) => screen.getByTestId(`${id.replace(/-card$/, "")}-composition-line-${element}-executed`);
+  const executedText = (id: string, element: string) => flatten(executedOf(id, element) as unknown as Rendered);
+  const colorOf = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as never) as { color?: string } | undefined)?.color;
 
   it("recette 1 — Agenda, routine à 2 paliers, créneau à venir en P2 : le détail affiche les valeurs de P2, comme l'étiquette « Palier 2/2 »", async () => {
     const { routine, programs } = await levelled(MONDAY, 10);
@@ -1263,6 +1270,52 @@ describe("D-714 précisé — détail déplié, palier et valeurs exécutées", 
     const id = card(routine.id, MONDAY);
     fireEvent.press(screen.getByTestId(`${id}-disclosure`));
     await flush();
-    expect(volumeOf(id, "Squat-0")).toBe("12 · 9 · 8 rép.");
+    // D-714 précisé (Hermann, 26/12/2026, commit 33bcb8af7) : « réalisé / prévu ». [« 12 · 9 · 8 rép. » — remplacé.]
+    expect(executedText(id, "Squat-0")).toBe("12 / 10 · 9 / 10 · 8 / 10 rép.");
+  });
+
+  it("D-714 précisé, recette — séance abandonnée pendant la 2e série du 2e exercice : « 12 », « 10 / 12 » puis « — / 12 », 3e exercice en gris", async () => {
+    const element = (index: number) => ({ kind: "EXERCISE" as const, exercise: { id: `Rec-${index}`, type: "EXERCISE" as const, executionParameters: repetitionParameters(12, 3), postActivityRecoverySeconds: 0, sourceMovementId: "mv-squat" } });
+    const created = await sessions.createStructured({ ...input("Rec"), structure: { elements: [element(1), element(2), element(3)], stopPoints: [] } });
+    const routine = await plan({ entries: [entry(created.id)] });
+    const session = await sessions.findForConsultation(created.id);
+    if (session === null) throw new Error("séance");
+    const sim = Simulation.libre(planOf(session));
+    sim.send({ type: "START" }, 0);
+    let at = 0;
+    while (!(sim.state.leaf?.spec.exerciseId === "Rec-2" && sim.state.leaf.spec.series === 2)) sim.send({ type: "NEXT" }, (at += 1000));
+    sim.send({ type: "PAUSE" }, (at += 1000));
+    sim.send({ type: "STOP" }, (at += 1000));
+    // 10 répétitions faites à la 1re série du 2e exercice.
+    const results = [...sim.results.values()].map((change) =>
+      change.type === "STEP" && change.result.leafKind === "ACTIVITY" && change.result.exerciseId === "Rec-2" && change.result.series === 1 ? { ...change, result: { ...change.result, repetitionsDone: 10 } } : change,
+    );
+    const startedAt = new Date(2030, 7, 5, 8, 5).toISOString();
+    linked = [{ executionId: "x1", sessionId: created.id, routineId: routine.id, occurrenceKey: `${MONDAY}T08:00`, rank: 1, startedAt, businessStatus: "INTERRUPTED" }];
+    everything = [{ executionId: "x1", sessionId: created.id, sessionName: "Rec", startedAt, endedAt: new Date(2030, 7, 5, 8, 20).toISOString(), businessStatus: "INTERRUPTED", link: { routineId: routine.id, occurrenceKey: `${MONDAY}T08:00`, rank: 1 } }];
+    const json = JSON.stringify(createExecutionSnapshot(session, null));
+    planning = new PlanningService({
+      repository: new SqliteRoutineRepository(database),
+      occurrenceExecutions: async () => linked,
+      executions: async () => everything,
+      executionSnapshots: async (executionIds) => new Map(executionIds.map((id) => [id, json] as const)),
+      executionResults: async () => results,
+      newId: () => `routine-${++ids}`,
+      now: () => new Date(2030, 0, 1, 12, 0),
+    });
+    await renderAt(MONDAY, "history", null);
+    const id = card(routine.id, MONDAY);
+    fireEvent.press(screen.getByTestId(`${id}-disclosure`));
+    await flush();
+    expect(executedText(id, "Rec-1")).toBe("12 · 12 · 12 rép.");
+    expect(executedText(id, "Rec-2")).toBe("10 / 12 · — / 12 · — / 12 rép.");
+    expect(executedText(id, "Rec-3")).toBe("— / 12 · — / 12 · — / 12 rép.");
+    const prefix = `${id.replace(/-card$/, "")}-composition-line`;
+    // Prévu en gris ; exercice commencé : réalisé en noir ; exercice non fait : ligne en gris.
+    expect(colorOf(screen.getByTestId(`${prefix}-Rec-2-planned-0`))).toBe(colors.textSecondary);
+    expect(colorOf(executedOf(id, "Rec-2"))).toBe(colors.textPrimary);
+    expect(screen.queryByTestId(`${prefix}-Rec-1-planned-0`)).toBeNull();
+    expect(colorOf(executedOf(id, "Rec-3"))).toBe(colors.textSecondary);
+    expect(colorOf(within(screen.getByTestId(`${prefix}-Rec-3`)).getByText("Rec-3".replace(/^Rec-3$/, (session.structure.elements[2] as { exercise: { name: string } }).exercise.name)))).toBe(colors.textSecondary);
   });
 });

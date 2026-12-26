@@ -42,7 +42,7 @@ import {
 import { shiftedRepetition } from "@/domain/programs/programCopy";
 import { readSessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import type { ResultChange } from "@/domain/execution/kernel";
-import { executedValues, withExecutedValues } from "@/features/execution/executedValues";
+import { executedComparison, executedValues, withExecutedValues, type ExecutedExercise } from "@/features/execution/executedValues";
 import { appLocaleTag } from "@/shared/i18n/locale";
 
 /**
@@ -1167,12 +1167,15 @@ export class PlanningService {
    * D-714 précisé (registre ch. 07, 26/12/2026 ; Hermann : « Historique, séance exécutée : le détail déplié affiche les valeurs réellement
    * exécutées, série par série, celles des « Valeurs saisies » de la synthèse de séance, et le palier appliqué ») : la Séance telle
    * qu'exécutée — instantané figé au lancement (palier appliqué) dont chaque série porte sa valeur réalisée ; `null` sans instantané.
+   * D-714 précisé (Hermann, 26/12/2026, commit 33bcb8af7) : avec, pour chaque exercice, ses séries prévues et réalisées (`comparison`,
+   * « réalisé / prévu »).
    */
-  async executedSnapshot(executionId: string): Promise<SessionSnapshot | null> {
+  async executedSnapshot(executionId: string): Promise<{ readonly snapshot: SessionSnapshot; readonly comparison: ReadonlyMap<string, ExecutedExercise> } | null> {
     if (this.deps.executionSnapshots === undefined || this.deps.executionResults === undefined) return null;
     const json = (await this.deps.executionSnapshots([executionId])).get(executionId);
     if (json === undefined) return null;
-    return withExecutedValues(readSessionSnapshot(JSON.parse(json)), executedValues(json, await this.deps.executionResults(executionId)));
+    const results = await this.deps.executionResults(executionId);
+    return { snapshot: withExecutedValues(readSessionSnapshot(JSON.parse(json)), executedValues(json, results)), comparison: executedComparison(json, results) };
   }
 
   async agendaData(

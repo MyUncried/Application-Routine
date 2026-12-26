@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SheetMotionView } from "@/features/activities/SheetMotion";
-import { formatCompactDuration } from "@/features/sessions/compositionPresentation";
-import type { CatalogueTreeLine } from "@/features/sessions/sessionCatalogueProjection";
+import { COMPACT_LIST_SEPARATOR, formatCompactDuration } from "@/features/sessions/compositionPresentation";
+import type { CatalogueTreeLine, ExecutedVolume } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
@@ -94,6 +94,9 @@ export function SessionCompositionTree({
           const { name, value } = treeLineLabel(line);
           const isContainer = line.kind === "CYCLE" || line.kind === "CIRCUIT";
           const isRecovery = line.kind === "RECOVERY";
+          // D-714 précisé (Hermann, 26/12/2026) : Historique — « réalisé / prévu », le prévu en gris ; exercice non fait : ligne en gris.
+          const executed = line.kind === "EXERCISE" ? line.executed : undefined;
+          const missed = executed?.missed === true;
           return (
             <View
               key={`${line.kind}:${line.key}`}
@@ -105,17 +108,18 @@ export function SessionCompositionTree({
                 <View key={level} style={[styles.rail, { left: level * INDENT + RAIL_OFFSET }]} testID={`${testID}-line-${line.key}-rail-${level + 1}`} />
               ))}
               <Text
-                style={[styles.name, isContainer ? styles.containerName : null, isRecovery ? styles.muted : null]}
+                style={[styles.name, isContainer ? styles.containerName : null, isRecovery ? styles.muted : null, missed ? styles.planned : null]}
                 numberOfLines={1}
               >
                 {name}
               </Text>
               {value !== null ? (
                 <Text
-                  style={[styles.value, isContainer ? styles.containerValue : null, isRecovery ? styles.muted : null]}
+                  style={[styles.value, isContainer ? styles.containerValue : null, isRecovery ? styles.muted : null, missed ? styles.planned : null]}
                   numberOfLines={1}
+                  testID={executed === undefined ? undefined : `${testID}-line-${line.key}-executed`}
                 >
-                  {value}
+                  {executed === undefined ? value : <ExecutedValues executed={executed} testID={`${testID}-line-${line.key}`} />}
                 </Text>
               ) : null}
             </View>
@@ -123,6 +127,26 @@ export function SessionCompositionTree({
         })}
       </View>
     </SheetMotionView>
+  );
+}
+
+/** D-714 précisé (Hermann, 26/12/2026) : « réalisé / prévu » série par série, le prévu en gris ; « — » : série non faite. */
+function ExecutedValues({ executed, testID }: { readonly executed: ExecutedVolume; readonly testID: string }) {
+  return (
+    <>
+      {executed.values.map(({ done, planned }, index) => (
+        <Text key={index}>
+          {index > 0 ? COMPACT_LIST_SEPARATOR : ""}
+          {done ?? t.executedMissing}
+          {planned === null ? null : (
+            <Text style={styles.planned} testID={`${testID}-planned-${index}`}>
+              {fillTemplate(t.executedValue, { done: "", planned })}
+            </Text>
+          )}
+        </Text>
+      ))}
+      {`${executed.overflow}${executed.unit}`}
+    </>
   );
 }
 
@@ -178,5 +202,9 @@ const styles = StyleSheet.create({
   },
   muted: {
     color: colors.catalogueSessionMuted,
+  },
+  // D-714 précisé : valeur prévue et exercice non fait, en gris (comme les en-têtes de conteneur).
+  planned: {
+    color: colors.textSecondary,
   },
 });

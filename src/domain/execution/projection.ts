@@ -588,6 +588,11 @@ export function formatKindOfLeaf(plan: ExecutablePlan, key: string): FormatView[
 }
 
 /** Étape du plan de clé `key` (synthèse de la séance, recette EMOM du 18/11/2026) ; `undefined` si inconnue. */
+/** Étapes du plan dans l'ordre d'exécution (portées de Format comprises, boucles AMRAP non comprises). */
+export function planLeavesOf(plan: ExecutablePlan): readonly LeafSpec[] {
+  return planIndex(plan).leaves;
+}
+
 export function planLeafOf(plan: ExecutablePlan, key: string): LeafSpec | undefined {
   const { leaves, index } = planIndex(plan);
   const at = index.get(key);

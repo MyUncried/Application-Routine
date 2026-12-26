@@ -73,8 +73,32 @@ export type CatalogueTreeLine =
        */
       readonly title?: string;
     }
-  | { readonly kind: "EXERCISE"; readonly key: string; readonly depth: number; readonly name: string; readonly volume: string }
+  | {
+      readonly kind: "EXERCISE";
+      readonly key: string;
+      readonly depth: number;
+      readonly name: string;
+      readonly volume: string;
+      /**
+       * D-714 précisé (26/12/2026) : Historique, séance exécutée — valeurs « réalisé / prévu » série par série (`volume` porte le même
+       * texte) ; absent : volume seul.
+       */
+      readonly executed?: ExecutedVolume;
+    }
   | { readonly kind: "RECOVERY"; readonly key: string; readonly depth: number; readonly seconds: number };
+
+/**
+ * D-714 précisé (Hermann, 26/12/2026) : valeurs d'un exercice exécuté, série par série — réalisé (`null` : non fait, « — ») et prévu
+ * (`null` : égal au réalisé, valeur seule) ; `missed` : aucune série faite (ligne en gris).
+ */
+export type ExecutedVolume = {
+  readonly values: readonly { readonly done: string | null; readonly planned: string | null }[];
+  /** « … » : plus de séries que l'affichage n'en montre. */
+  readonly overflow: string;
+  /** Unité à la fin (« rép. »), espace compris ; vide en durée. */
+  readonly unit: string;
+  readonly missed: boolean;
+};
 
 /** Format d'un mouvement dans la séance : Format ou modèle d'origine de son Circuit, sinon le sien, sinon Libre. */
 export type CatalogueMovementFormat = FormatModelKey | "FREE";

@@ -273,6 +273,8 @@ export const enCore: Omit<FrResource, "screens"> & {
         circuitLine: "{title} · {nature} sets",
         recovery: "Recovery",
         compositionAccessibilityLabel: "Workout structure",
+        executedValue: "{done} / {planned}",
+        executedMissing: "—",
         // E.5 (CE-T03-01 révisé ; ch06 « Supprimer cette séance ? ») : actions glissées et cycle de vie.
         actions: {
           plan: "Schedule",

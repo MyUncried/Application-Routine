@@ -277,6 +277,9 @@ export const fr = {
         circuitLine: "{title} · séries {nature}",
         recovery: "Récupération",
         compositionAccessibilityLabel: "Composition de la séance",
+        // D-714 précisé (Hermann, 26/12/2026) : Historique, « réalisé / prévu » ; non fait : « — / prévu ».
+        executedValue: "{done} / {planned}",
+        executedMissing: "—",
         // E.5 (CE-T03-01 révisé ; ch06 « Supprimer cette séance ? ») : actions glissées et cycle de vie.
         actions: {
           plan: "Planifier",
