@@ -42,6 +42,7 @@ jest.mock("@/features/catalogue/importedMovements", () => ({
   importedMovementLabel: async () => null,
   importedMovementInfo: async () => null,
   importedMovementEquipment: async () => new Map(),
+  importedMovementClassifications: async () => ({ byMovement: new Map(), options: { specialties: [], gesturalFamilies: [], anatomicalTargets: [], clinicalProblems: [] } }),
   personalLibraryTitlesContaining: async () => [],
   sharedCatalogueRegistry: async () => {
     throw new Error("Registre natif indisponible sous Jest : injecter un registre.");

@@ -1,4 +1,4 @@
-import type { SessionCatalogueProjection } from "./sessionCatalogueProjection";
+import type { CatalogueMovementFormat, SessionCatalogueProjection } from "./sessionCatalogueProjection";
 import type { SessionFormatKey } from "./sessionFormats";
 
 /**
@@ -26,6 +26,16 @@ export type SessionCatalogueFilters = {
   readonly bodyZoneIds: ReadonlySet<string>;
   readonly labelIds: ReadonlySet<string>;
   readonly formats: ReadonlySet<SessionFormatKey>;
+  /**
+   * Recette du 26/12/2026 (Hermann, filtre par routine de l'Agenda : « Format : remplacer les symboles carrés par des pastilles ;
+   * activer ce filtre » ; « ajouter les options de filtre : spécialité, famille gestuelle, matériel ») : critères de la feuille
+   * ouverte depuis ce filtre seulement ; absents : aucun critère. Format des mouvements de la séance (celui de leur Format, sinon
+   * Libre) ; Spécialités et Familles gestuelles des fiches importées (clé `catalogueId` + `id`) ; Matériel par nom.
+   */
+  readonly movementFormats?: ReadonlySet<CatalogueMovementFormat>;
+  readonly specialties?: ReadonlySet<string>;
+  readonly gesturalFamilies?: ReadonlySet<string>;
+  readonly equipment?: ReadonlySet<string>;
 };
 
 export const EMPTY_SESSION_FILTERS: SessionCatalogueFilters = {
@@ -36,11 +46,21 @@ export const EMPTY_SESSION_FILTERS: SessionCatalogueFilters = {
   formats: new Set(),
 };
 
-export type SessionFilterSection = "STATUS" | "CATEGORIES" | "BODY_ZONES" | "LABELS" | "FORMAT";
+export type SessionFilterSection = "STATUS" | "CATEGORIES" | "BODY_ZONES" | "LABELS" | "FORMAT" | "SPECIALTIES" | "GESTURAL_FAMILIES" | "EQUIPMENT";
 
 /** Nombre de valeurs choisies, toutes sections confondues. */
 export function countActiveSessionFilters(filters: SessionCatalogueFilters): number {
-  return filters.statuses.size + filters.categoryIds.size + filters.bodyZoneIds.size + filters.labelIds.size + filters.formats.size;
+  return (
+    filters.statuses.size +
+    filters.categoryIds.size +
+    filters.bodyZoneIds.size +
+    filters.labelIds.size +
+    filters.formats.size +
+    (filters.movementFormats?.size ?? 0) +
+    (filters.specialties?.size ?? 0) +
+    (filters.gesturalFamilies?.size ?? 0) +
+    (filters.equipment?.size ?? 0)
+  );
 }
 
 /** Spécification §6 : sections ouvertes à l'ouverture — celles qui portent un filtre ; sans filtre, Statut seul. */
@@ -50,7 +70,10 @@ export function initiallyOpenSections(filters: SessionCatalogueFilters): Readonl
   if (filters.categoryIds.size > 0) open.add("CATEGORIES");
   if (filters.bodyZoneIds.size > 0) open.add("BODY_ZONES");
   if (filters.labelIds.size > 0) open.add("LABELS");
-  if (filters.formats.size > 0) open.add("FORMAT");
+  if (filters.formats.size > 0 || (filters.movementFormats?.size ?? 0) > 0) open.add("FORMAT");
+  if ((filters.specialties?.size ?? 0) > 0) open.add("SPECIALTIES");
+  if ((filters.gesturalFamilies?.size ?? 0) > 0) open.add("GESTURAL_FAMILIES");
+  if ((filters.equipment?.size ?? 0) > 0) open.add("EQUIPMENT");
   if (open.size === 0) open.add("STATUS");
   return open;
 }
@@ -70,5 +93,35 @@ export function matchesSessionFilters(projection: SessionCatalogueProjection, fi
     anyOf(filters.bodyZoneIds, projection.bodyZoneIds) &&
     anyOf(filters.labelIds, projection.labelId === null ? [] : [projection.labelId]) &&
     (filters.formats.size === 0 || filters.formats.has(projection.format))
+  );
+}
+
+/** Clé d'une valeur de classification (Spécialité, Famille gestuelle) : catalogue et identifiant. */
+export function classificationKey(value: { readonly catalogueId: string; readonly id: string }): string {
+  return `${value.catalogueId}\u0000${value.id}`;
+}
+
+/** Spécialités et Familles gestuelles d'un Mouvement importé (clés `classificationKey`) ; absent : Mouvement personnel. */
+export type MovementClassificationKeys = { readonly specialties: ReadonlySet<string>; readonly gesturalFamilies: ReadonlySet<string> };
+
+/**
+ * Recette du 26/12/2026 (filtre par routine de l'Agenda) : critères propres à cette feuille, sur une Séance — OU entre les valeurs
+ * d'une section, ET entre les sections, comme les autres. Aucun critère : la Séance est retenue.
+ */
+export function matchesRoutineFilterCriteria(
+  projection: SessionCatalogueProjection,
+  filters: SessionCatalogueFilters,
+  classifications: ReadonlyMap<string, MovementClassificationKeys>,
+): boolean {
+  const movements = projection.movements ?? [];
+  const some = (selected: ReadonlySet<string> | undefined, keysOf: (movementKey: string) => ReadonlySet<string> | undefined) =>
+    selected === undefined ||
+    selected.size === 0 ||
+    movements.some((movement) => [...(keysOf(movement.key) ?? [])].some((key) => selected.has(key)));
+  return (
+    (filters.movementFormats === undefined || filters.movementFormats.size === 0 || movements.some((movement) => filters.movementFormats!.has(movement.format))) &&
+    some(filters.specialties, (key) => classifications.get(key)?.specialties) &&
+    some(filters.gesturalFamilies, (key) => classifications.get(key)?.gesturalFamilies) &&
+    (filters.equipment === undefined || filters.equipment.size === 0 || (projection.equipmentNames ?? []).some((name) => filters.equipment!.has(name)))
   );
 }

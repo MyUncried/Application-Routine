@@ -59,7 +59,8 @@ export function ProgramAttachSheet({
   const [choices, setChoices] = useState<readonly AttachChoice[] | null>(null);
   const [question, setQuestion] = useState<{ readonly selected: readonly AttachChoice[]; readonly outside: number; readonly before: number; readonly after: number } | null>(null);
   const [empty, setEmpty] = useState<AttachChoice | null>(null);
-  const { state: catalogue, reload } = useSessionCatalogue();
+  // Recette du 26/12/2026 : même modale que le filtre par routine — matériel des séances lu comme au Catalogue (filtre Matériel).
+  const { state: catalogue, reload } = useSessionCatalogue({ forCatalogue: true });
   useFocusEffect(
     useCallback(() => {
       reload();

@@ -1,14 +1,23 @@
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import { formatLocalDate, parseLocalDate, type Routine } from "@/domain/planning/Routine";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { importedMovementClassifications } from "@/features/catalogue/importedMovements";
 import { CALENDAR_PALETTE } from "@/features/planning/CalendarViewTabs";
-import { creationDateParts, matchesJournalQuery, matchesRoutineSessionFilters, routineLastDate, routineTitle } from "@/features/planning/journal";
+import { creationDateParts, matchesJournalQuery, routineLastDate, routineTitle } from "@/features/planning/journal";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
-import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import {
+  classificationKey,
+  countActiveSessionFilters,
+  EMPTY_SESSION_FILTERS,
+  matchesRoutineFilterCriteria,
+  matchesSessionFilters,
+  type MovementClassificationKeys,
+  type SessionCatalogueFilters,
+} from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
@@ -25,6 +34,22 @@ import { FadeText } from "@/shared/ui/Fade";
  * `lastUpcoming` : date du dernier créneau à venir (`null` : aucun).
  */
 export type RoutineFilterChoice = { readonly routine: Routine; readonly upcoming: number; readonly lastUpcoming?: string | null; readonly active?: boolean };
+
+/**
+ * Recette du 26/12/2026 (Hermann : « retirer l'option étiquette et l'option actives, les séances actives sont filtrées par défaut (on
+ * n'affiche pas les séances archivées) ») : une routine est retenue si l'une de ses séances actives répond à tous les critères choisis ;
+ * aucun critère : toute routine est retenue (les terminées restent proposées, D-540 point 6). [Filtres du Journal hors statut, séances
+ * archivées comprises — remplacé.]
+ */
+export function matchesRoutineFilter(
+  sessions: readonly SessionCatalogueProjection[],
+  filters: SessionCatalogueFilters,
+  classifications: ReadonlyMap<string, MovementClassificationKeys>,
+): boolean {
+  if (countActiveSessionFilters(filters) === 0) return true;
+  const sessionFilters = { ...filters, statuses: new Set<never>(), labelIds: new Set<string>(), formats: new Set<never>() };
+  return sessions.some((session) => matchesSessionFilters(session, sessionFilters) && matchesRoutineFilterCriteria(session, filters, classifications));
+}
 
 /** « 15 novembre » : mois en toutes lettres, sans année (recette du 21/11/2026, f25-alignement). */
 function dayMonthLong(day: string): string {
@@ -111,9 +136,27 @@ export function RoutineFilterSheet({
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<SessionCatalogueFilters>(EMPTY_SESSION_FILTERS);
   const [filterLabels, setFilterLabels] = useState<readonly string[]>([]);
+  // Spécialités et Familles gestuelles des Mouvements importés (registre des catalogues), lues une fois.
+  const [classifications, setClassifications] = useState<ReadonlyMap<string, MovementClassificationKeys>>(() => new Map());
+  useEffect(() => {
+    let cancelled = false;
+    importedMovementClassifications().then(
+      ({ byMovement }) => {
+        if (cancelled) return;
+        const keys = new Map<string, MovementClassificationKeys>();
+        for (const [movementId, value] of byMovement)
+          keys.set(movementId, { specialties: new Set(value.specialties.map(classificationKey)), gesturalFamilies: new Set(value.gesturalFamilies.map(classificationKey)) });
+        setClassifications(keys);
+      },
+      (error: unknown) => console.error("Les classifications des mouvements importés n'ont pas pu être lues.", error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const sessionsOf = (routine: Routine) =>
     routine.entries.map((entry) => sessions.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined);
-  // Recherche et filtres du Journal ; les routines terminées restent proposées (D-540, point 6), le statut est ignoré ici.
+  // Recherche du Journal et filtres propres à cette modale (recette du 26/12/2026) ; les routines terminées restent proposées (D-540, point 6).
   // D-553 (21/11/2026, arbitrage 3) : une ligne par Routine — actives d'abord, puis terminées, chaque groupe par ordre alphabétique
   // du nom affiché ; plusieurs lignes peuvent porter le même nom, la sélection porte sur l'identifiant.
   const visible = useMemo(
@@ -121,13 +164,13 @@ export function RoutineFilterSheet({
       choices
         .filter((choice) => {
           const routineSessions = sessionsOf(choice.routine);
-          return matchesJournalQuery(choice.routine, routineSessions, query) && matchesRoutineSessionFilters(routineSessions, filters);
+          return matchesJournalQuery(choice.routine, routineSessions, query) && matchesRoutineFilter(routineSessions, filters, classifications);
         })
         .map((choice) => ({ choice, title: routineTitle(choice.routine, sessionsOf(choice.routine)), active: choice.active !== false }))
         .sort((a, b) => (a.active !== b.active ? (a.active ? -1 : 1) : a.title.localeCompare(b.title, appLocaleTag, { sensitivity: "base" })))
         .map((item) => item.choice),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [choices, sessions, query, filters],
+    [choices, sessions, query, filters, classifications],
   );
   const kept = selected.filter((id) => choices.some((choice) => choice.routine.id === id));
   const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
@@ -170,6 +213,7 @@ export function RoutineFilterSheet({
                   onOpen={() => {
                     requestFilterSheet({
                       kind: "sessions",
+                      routines: true,
                       filters,
                       onApply: (next, labels) => {
                         setFilters(next);
