@@ -4248,3 +4248,14 @@ Décision de Hermann du 26/12/2026 (« Il faut clarifier les règles d'enregistr
 - Hors périmètre : les actions immédiates déjà décidées comme telles (A07 « Terminer la phase », suppression d'une routine du programme avec confirmation, D-712) gardent leur règle.
 
 Classe B.
+
+### D-717 — Tableau de bord du programme : un seul ensemble de séances pour les deux indicateurs
+
+Décision de Hermann du 26/12/2026, sur le constat que le carrousel affichait 1 séance exécutée pour 4 relevés de ressenti / douleur.
+
+- Les deux indicateurs comptent le même ensemble : les séances prévues par les routines actuellement rattachées au programme, chacune une seule fois, d'après sa dernière exécution terminée ou partielle.
+- « x / N séances » : inchangé.
+- « Ressenti » (ou douleur) : une colonne par séance comptée dans x, avec le ressenti de sa dernière exécution (pas de colonne si elle n'en a pas), les 8 plus récentes.
+- Ne comptent plus : les relances d'une même séance (seule la dernière vaut), les séances des routines retirées du programme ou supprimées, les exécutions qui ne correspondent à aucune séance prévue.
+
+Classe B.
