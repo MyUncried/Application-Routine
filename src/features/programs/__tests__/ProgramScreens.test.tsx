@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActionSheetIOS, Alert, Animated, Dimensions, Keyboard, ScrollView, StyleSheet, View } from "react-native";
 
 import { addDays, EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import type { LevelMatrixInput } from "@/features/programs/RoutineLevelService";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { ProgramDraft, ProgramStatus } from "@/domain/programs/Program";
 import { createDefaultProfile, type Silhouette } from "@/domain/preferences/Profile";
@@ -103,6 +104,23 @@ async function flush() {
     for (let index = 0; index < 8; index += 1) await Promise.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+}
+
+/**
+ * D-716, complément du 26/12/2026 (registre c5f9fc6df) : coche de la planification ouverte depuis l'écran du programme — la routine,
+ * telle qu'elle sera, et ses paliers sont rendus au brouillon du programme (comme `PlanningScreen.validateInProgram`) ; rien n'est
+ * écrit. `routineId` `null` : « + Planifier une séance » (routine créée à l'enregistrement, identifiant `newId`).
+ */
+async function validateFromPlanning(routineId: string | null, draft: RoutineDraft, levels: LevelMatrixInput | null = null, newId = "routine-du-brouillon") {
+  const editing = relay.takeProgramRoutineEdit(routineId);
+  if (editing === null) throw new Error("aucune planification ouverte depuis le programme");
+  const isNew = routineId === null || editing.change?.isNew === true;
+  const target = routineId ?? newId;
+  const written = isNew ? { ...draft, programId: editing.programId } : draft;
+  const preview = isNew ? await planning.previewCreation(written, target) : await planning.previewUpdate(target, draft);
+  if (preview.status !== "SAVED") throw new Error(preview.status);
+  act(() => editing.onValidate({ routineId: target, isNew, draft: written, routine: preview.routine, levels, cycleLevels: false, keptCollisions: [] }));
+  await flush();
 }
 
 async function runFocus() {
@@ -541,7 +559,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     sheet.mockRestore();
   });
 
-  it("p4-croix : la croix annule tout — retrait non écrit, routine planifiée depuis l'écran supprimée", async () => {
+  it("p4-croix : la croix annule tout — retrait non écrit, routine planifiée depuis l'écran jamais créée (D-716, 26/12/2026)", async () => {
     const program = await createProgram();
     const kept = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (kept.status !== "SAVED") throw new Error(kept.status);
@@ -552,20 +570,22 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     openMenu();
     fireEvent.press(screen.getByTestId("program-plan"));
-    const planned = await createRoutineBeforeStart(planning, { ...routineDraft({ name: "Planifiée" }), programId: program.id });
-    if (planned.status !== "SAVED") throw new Error(planned.status);
+    // D-716 (26/12/2026) : la coche de la planification rend la routine au brouillon, sans l'écrire. [Routine créée par la planification,
+    // supprimée par la croix — remplacé.]
+    await validateFromPlanning(null, routineDraft({ name: "Planifiée", startDate: "2030-08-12" }));
     await runFocus();
+    expect(await planning.getRoutine("routine-du-brouillon")).toBeNull();
     // A-E1 : la routine planifiée depuis l'écran est une modification.
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     view.unmount();
     await flush();
-    expect(await planning.getRoutine(planned.routine.id)).toBeNull();
+    expect(await planning.getRoutine("routine-du-brouillon")).toBeNull();
     expect((await planning.getRoutine(kept.routine.id))?.programId).toBe(program.id);
     expect(await programs.getProgram(program.id)).not.toBeNull();
   });
 
-  it("recette du 17/12/2026 (autres remarques, a) : paliers modifiés depuis le programme — « Enregistrer » présent ; la croix confirme puis les rétablit", async () => {
+  it("recette du 17/12/2026 (autres remarques, a) : paliers modifiés depuis le programme — « Enregistrer » présent ; « Abandonner » : rien n'a été écrit (D-716, 26/12/2026)", async () => {
     const levels = new RoutineLevelService({
       levels: new SqliteRoutineLevelRepository(database),
       transaction: sqliteLevelTransaction(database),
@@ -583,13 +603,15 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await levels.saveMatrix(routineId, { levels: [level(1)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T10:00:00.000Z");
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    // Hermann, 18/12/2026 : instantané pris au chargement du programme, sans attendre un retour sur l'écran (sur iPhone, le premier
-    // retour suivait déjà la modification).
-    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
-    // Programme > routine > paliers : un palier ajouté, enregistré par la feuille des paliers ; retour au programme.
-    await levels.saveMatrix(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T11:00:00.000Z");
     await runFocus();
-    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    // Programme > routine > Paliers : un palier ajouté, validé (Paliers puis planification) ; retour au programme. D-716 : rien n'est écrit.
+    // [Paliers écrits par la feuille, instantané rétabli par la croix — remplacé.]
+    openRoutineCard(routineId);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" });
+    await runFocus();
+    expect((await levels.summary(routineId, "2030-08-10"))?.count).toBe(1);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     expect(mockBack).not.toHaveBeenCalled();
@@ -604,7 +626,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     alertSpy.mockRestore();
   });
 
-  it("Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — « Enregistrer » présent ; la croix confirme puis la rétablit", async () => {
+  it("Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — « Enregistrer » présent ; « Abandonner » : rien n'a été écrit (D-716, 26/12/2026)", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
@@ -612,12 +634,14 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const routineId = created.routine.id;
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
-    // Programme > routine > Planifier : heure changée, coche de la planification ; retour au programme.
-    const updated = await planning.updateRoutine(routineId, { ...routineDraft(), programId: program.id, time: "18:30" });
-    if (updated.status !== "SAVED") throw new Error(updated.status);
     await runFocus();
-    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    // Programme > routine > Planifier : heure changée, coche de la planification ; retour au programme. D-716 : validée dans le brouillon.
+    openRoutineCard(routineId);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries, time: "18:30" });
+    await runFocus();
+    expect((await planning.getRoutine(routineId))?.time).toBe(created.routine.time);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     expect(mockBack).not.toHaveBeenCalled();
@@ -629,6 +653,24 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     expect((await planning.getRoutine(routineId))?.time).toBe(created.routine.time);
     alertSpy.mockRestore();
+  });
+
+  it("D-716 (26/12/2026) : planification validée depuis le programme puis « Enregistrer » — la routine est écrite par l'enregistrement du programme", async () => {
+    const program = await createProgram();
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const routineId = created.routine.id;
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openRoutineCard(routineId);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries, time: "18:30" });
+    await runFocus();
+    fireEvent.press(saveButton());
+    await flush();
+    await flush();
+    expect((await planning.getRoutine(routineId))?.time).toBe("18:30");
   });
 
   // D-716 (Hermann, 26/12/2026) : « Quitter le programme avec des modifications non enregistrées demande « Enregistrer » ou « Abandonner »
@@ -809,10 +851,12 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     // Ouverte déjà rattachée à ce programme (ligne Paliers), sans rien écrire.
     expect(takeRoutineOpening(free.routine.id)?.routine.programId).toBe(program.id);
     expect((await planning.getRoutine(free.routine.id))?.programId ?? null).toBeNull();
-    const edited = await planning.updateRoutine(free.routine.id, routineDraft({ name: "Hanche droite" }));
-    if (edited.status !== "SAVED") throw new Error(edited.status);
+    // D-716 (26/12/2026) : la coche de la planification valide la modification dans le brouillon, sans l'écrire. [Modification écrite
+    // par la planification, rétablie par la croix — remplacé.]
+    await validateFromPlanning(free.routine.id, { ...routineDraft({ name: "Hanche droite" }), startDate: free.routine.startDate, entries: free.routine.entries });
     await runFocus();
     expect(screen.getByTestId("program-routine-card-name").props.children).toBe("Hanche droite");
+    expect((await planning.getRoutine(free.routine.id))?.name).toBe("Hanche");
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     const [, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
@@ -3198,7 +3242,7 @@ describe("recette du 25/12/2026 — écran du programme", () => {
   });
 
   // M (Hermann : « Oui, la croix d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du programme »).
-  it("M : paliers d'une routine rattachée dans la modale modifiés depuis là — « Enregistrer » actif ; la croix confirmée les rétablit", async () => {
+  it("M : paliers d'une routine rattachée dans la modale modifiés depuis là — « Enregistrer » actif ; « Abandonner » : ni le rattachement ni le palier ne restent (D-716, 26/12/2026)", async () => {
     const levels = withLevels();
     const requests: relay.ProgramSheetRequest[] = [];
     const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
@@ -3220,10 +3264,13 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     if (request?.kind !== "attach") throw new Error("attach");
     act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
     await flush();
-    // Routine > Paliers : un palier ajouté (écrit par la feuille des paliers), retour au programme.
-    await levels.saveMatrix(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T11:00:00.000Z");
+    // Routine > Paliers : un palier ajouté, validé (Paliers puis planification), retour au programme. D-716 : rien n'est écrit.
+    openRoutineCard(routineId);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(routineId, { ...routineDraft({ name: "Hanche" }), startDate: free.routine.startDate, entries: free.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" });
     await runFocus();
-    await flush();
+    expect((await new SqliteRoutineLevelRepository(database).load(routineId)).levels).toHaveLength(1);
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
     expect([title, message]).toEqual(["Modifications non enregistrées", "Abandonner rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture."]); // D-716 (26/12/2026). [« Annuler les modifications ? » — remplacé.]
@@ -3231,7 +3278,48 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     view.unmount();
     await flush();
     expect((await new SqliteRoutineLevelRepository(database).load(routineId)).levels).toHaveLength(1);
+    expect((await planning.getRoutine(routineId))?.programId ?? null).toBeNull();
     alertSpy.mockRestore();
+    spy.mockRestore();
+  });
+
+  // D-716, complément du 26/12/2026 (constat de Hermann : routine existante ajoutée → « Enregistrer » apparaît ; palier modifié, Paliers
+  // puis planification validés → il disparaissait).
+  it("D-716 : routine existante rattachée, palier modifié, Paliers puis planification validés — « Enregistrer » reste affiché ; l'enregistrement écrit le rattachement et le palier", async () => {
+    const levels = withLevels();
+    const requests: relay.ProgramSheetRequest[] = [];
+    const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
+      requests.push(request);
+    });
+    const program = await createProgram();
+    const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Hanche" }));
+    if (free.status !== "SAVED") throw new Error("routine");
+    const routineId = free.routine.id;
+    const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: null, passUnit: null });
+    await levels.saveMatrix(routineId, { levels: [level(1)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T10:00:00.000Z");
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    openMenu();
+    fireEvent.press(screen.getByTestId("program-attach"));
+    const request = requests[0];
+    if (request?.kind !== "attach") throw new Error("attach");
+    act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
+    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    openRoutineCard(routineId);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(routineId, { ...routineDraft({ name: "Hanche" }), startDate: free.routine.startDate, entries: free.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" });
+    await runFocus();
+    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    expect((await planning.getRoutine(routineId))?.programId ?? null).toBeNull();
+    fireEvent.press(saveButton());
+    await flush();
+    await flush();
+    expect((await planning.getRoutine(routineId))?.programId).toBe(program.id);
+    expect((await new SqliteRoutineLevelRepository(database).load(routineId)).levels).toHaveLength(2);
     spy.mockRestore();
   });
 

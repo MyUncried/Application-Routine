@@ -866,21 +866,50 @@ export class PlanningService {
     return { ...routine, overrides: [mark] };
   }
 
-  async createRoutine(draft: RoutineDraft): Promise<SaveRoutineResult> {
+  /**
+   * D-716, complément du 26/12/2026 : `id` — identifiant provisoire d'une routine planifiée depuis l'écran d'un programme, gardé à
+   * l'enregistrement du programme (paliers et collisions du brouillon s'y rapportent).
+   */
+  async createRoutine(draft: RoutineDraft, id?: string): Promise<SaveRoutineResult> {
+    const result = this.preparedCreation(draft, id ?? this.deps.newId());
+    if (result.status !== "SAVED") return result;
+    await this.deps.repository.save(result.routine);
+    return this.written(result);
+  }
+
+  /**
+   * D-716, complément du 26/12/2026 : routine telle que `createRoutine` l'enregistrerait (mêmes contrôles), sans rien écrire —
+   * planification validée dans le brouillon d'un programme.
+   */
+  previewCreation(draft: RoutineDraft, id: string): Promise<SaveRoutineResult> {
+    return Promise.resolve(this.preparedCreation(draft, id));
+  }
+
+  private preparedCreation(draft: RoutineDraft, id: string): SaveRoutineResult {
     const issues = this.issuesOf(draft);
     if (issues.length > 0) return { status: "INVALID", issues };
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : nom pris par une routine active, rien n'est
     // enregistré — remplacé.]
-    const planned = this.newRoutine(draft, this.deps.newId());
+    const planned = this.newRoutine(draft, id);
     const at = new Date(planned.createdAt);
     const routine = withoutPast(planned, at);
     // Hermann, 23/12/2026 : « IL ne doit pas être possible de créer une routine avec une planification dans le passé. »
     if (planned.startDate < formatLocalDate(at) || (routine !== planned && routineOccurrences(routine).length === 0)) return { status: "INVALID", issues: ["IN_PAST"] };
-    await this.deps.repository.save(routine);
-    return this.written({ status: "SAVED", routine } as const);
+    return { status: "SAVED", routine };
   }
 
   async updateRoutine(routineId: string, draft: RoutineDraft): Promise<SaveRoutineResult> {
+    const result = await this.previewUpdate(routineId, draft);
+    if (result.status !== "SAVED") return result;
+    await this.deps.repository.save(result.routine);
+    return this.written(result);
+  }
+
+  /**
+   * D-716, complément du 26/12/2026 : routine telle que `updateRoutine` l'enregistrerait (mêmes règles), sans rien écrire —
+   * planification validée dans le brouillon d'un programme.
+   */
+  async previewUpdate(routineId: string, draft: RoutineDraft): Promise<SaveRoutineResult> {
     const issues = this.issuesOf(draft);
     if (issues.length > 0) return { status: "INVALID", issues };
     const stored = await this.deps.repository.get(routineId);
@@ -911,8 +940,7 @@ export class PlanningService {
     // routine vérifie le nom ; pris par une routine active, rien n'est enregistré — remplacé.]
     const isStarted = await this.startedTest();
     const saved = withoutInventedPast(existing, withoutStaleTraces(routine, isStarted), isStarted, new Date(routine.updatedAt));
-    await this.deps.repository.save(saved);
-    return this.written({ status: "SAVED", routine: saved } as const);
+    return { status: "SAVED", routine: saved } as const;
   }
 
   /**

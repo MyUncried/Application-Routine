@@ -1,4 +1,4 @@
-import { daysBetween, formatLocalDate, occurrenceInstant, type LocalDate, type LocalTime, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, formatLocalDate, occurrenceInstant, type LocalDate, type LocalTime, type Routine, type RoutineDraft } from "@/domain/planning/Routine";
 import { routineOccurrences } from "@/domain/planning/occurrences";
 import {
   programPhase,
@@ -30,7 +30,7 @@ import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/feat
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
-import { glidedCycleLevels, type RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import { glidedCycleLevels, type LevelMatrixInput, type RoutineLevelService } from "@/features/programs/RoutineLevelService";
 
 /**
  * `ProgramService` (PROG-CAT-01, 21/11/2026) — catalogue, création, configuration et suppression des programmes (CE-PROG-01 à
@@ -71,6 +71,25 @@ export type ProgramEdit = {
    * durée recalculée depuis les dates (comportement du lot 1).
    */
   readonly setting?: CalendarSetting;
+  /**
+   * D-716, complément du 26/12/2026 (registre c5f9fc6df) : routines planifiées, modifiées ou rattachées depuis l'écran du programme,
+   * validées dans son brouillon — écrites par cet enregistrement seulement.
+   */
+  readonly routines?: readonly ProgramRoutineWrite[];
+};
+
+/**
+ * D-716 (26/12/2026) : routine du brouillon du programme — créée (`isNew`, identifiant provisoire gardé) ou réécrite depuis le
+ * brouillon de sa planification ; paliers validés (`levels`) ou paliers d'office d'un programme en cycles (`cycleLevels`, D-711) ;
+ * paires « Garder les deux » (B16).
+ */
+export type ProgramRoutineWrite = {
+  readonly routineId: string;
+  readonly isNew: boolean;
+  readonly draft: RoutineDraft;
+  readonly levels: LevelMatrixInput | null;
+  readonly cycleLevels: boolean;
+  readonly keptCollisions: readonly CollisionPair[];
 };
 
 /**
@@ -426,6 +445,14 @@ export class ProgramService {
         };
         if (stored !== null) await this.consolidateLevels((await this.routinesOf(stored.id)).map((routine) => routine.id), levels, at);
         await programs.saveWithCalendar(program, nextVersions);
+        // D-716 (26/12/2026) : routines du brouillon écrites dans la même transaction (mêmes règles que la planification) ; un refus
+        // (créneau devenu passé, par exemple) annule tout l'enregistrement.
+        for (const change of edit.routines ?? []) {
+          const saved = change.isNew
+            ? await planning.createRoutine({ ...change.draft, programId: program.id }, change.routineId)
+            : await planning.updateRoutine(change.routineId, change.draft);
+          if (saved.status !== "SAVED") throw new Error(`Routine du programme non enregistrée (${saved.status}).`);
+        }
         let removed = 0;
         const attached = new Set(edit.attach);
         for (const routineId of edit.detach) if (!attached.has(routineId)) await programs.setRoutineProgram(routineId, null);
@@ -469,6 +496,13 @@ export class ProgramService {
         return { program, removed, cycles: isCycleSetting(last) };
       });
       if (result === null) return { status: "NOT_FOUND" };
+      // D-716 (26/12/2026) : paliers validés dans le brouillon (ou d'office, programme en cycles) et paires gardées, à la suite — le
+      // service des paliers écrit dans sa propre transaction, comme les paliers de cycle ci-dessous.
+      for (const change of edit.routines ?? []) {
+        if (change.levels !== null) await this.routineLevels?.saveMatrix(change.routineId, change.levels, this.stamp());
+        else if (change.cycleLevels) await this.routineLevels?.createCycleLevels(change.routineId, this.stamp());
+        await this.deps.planning.acceptCollisions(change.keptCollisions);
+      }
       // D-711 : « Cycle ajouté : […] la nouvelle charge reçoit un palier qui reprend les valeurs de la précédente » (programme en cycles).
       if (result.cycles) {
         const memberIds = (await this.deps.planning.listRoutines()).filter((routine) => routine.programId === result.program.id).map((routine) => routine.id);

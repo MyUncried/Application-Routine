@@ -84,10 +84,11 @@ import { endOnRhythm, maxEndCount, reframedInWindow, windowStartMinimum, withinW
 import type { CollisionPair } from "@/domain/planning/collisions";
 import { CollisionDialog, overlapNotice } from "@/features/planning/CollisionDialog";
 import { postPlanningNotice } from "@/features/planning/planningNotice";
+import { DRAFT_ROUTINE_ID } from "@/features/planning/PlanningService";
 import type { CollisionView } from "@/features/planning/PlanningService";
 
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
-import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit, releaseRoutineLevelsDraft, routineLevelsDraft, shareRoutineLevelsDraft } from "@/features/programs/programSheetRelay";
+import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit, releaseRoutineLevelsDraft, routineLevelsDraft, shareRoutineLevelsDraft, takeProgramRoutineEdit } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { levelsSummaryText } from "@/features/programs/levelMatrixPresentation";
@@ -317,6 +318,24 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Lot 2 (D-635, B21) : planification ouverte par « Modifier les dates » depuis « Rattacher » — dates bornées par la période,
   // rattachement rendu à la modale du programme après l'enregistrement.
   const [boundedEdit] = useState(() => pendingBoundedRoutineEdit(params.routineId));
+  /**
+   * D-716, complément du 26/12/2026 (registre c5f9fc6df ; Hermann : « Planification ouverte depuis un programme : sa coche n'écrit
+   * rien, elle valide dans le brouillon du programme, paliers compris. Seul « Enregistrer » du programme écrit tout, en une
+   * transaction. […] Hors programme : la coche de la planification reste l'enregistrement, inchangée. ») : demande déposée par l'écran
+   * du programme (routine du programme, rattachée ou planifiée depuis lui, « Modifier les dates » du rattachement). Absente : la coche
+   * enregistre, comme avant. [D-716 du 26/12 : coche enregistrant la routine et ses paliers depuis le programme — remplacé.]
+   */
+  const [programEdit] = useState(() =>
+    params.occurrenceKey !== undefined || params.addTo !== undefined || params.duplicateOf !== undefined
+      ? null
+      : params.routineId !== undefined
+        ? takeProgramRoutineEdit(params.routineId)
+        : params.programId !== undefined
+          ? takeProgramRoutineEdit(null)
+          : null,
+  );
+  /** Routine planifiée depuis le programme, pas encore créée (brouillon du programme). */
+  const programNew = programEdit !== null && (programEdit.routineId === null || programEdit.change?.isNew === true);
   useEffect(() => {
     const routineId = boundedEdit?.routineId;
     return () => {
@@ -546,7 +565,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   );
   useEffect(() => releaseRoutineLevelsDraft, []);
   const [programList, setProgramList] = useState<readonly Program[]>([]);
-  const programChoosable = programs !== null && params.programId === undefined && params.occurrenceKey === undefined && params.addTo === undefined;
+  // D-716 (26/12/2026) : ouverte depuis l'écran d'un programme, la routine reste dans ce programme (son retrait se fait depuis
+  // l'écran du programme) ; la ligne Programme n'est pas proposée.
+  const programChoosable = programs !== null && programEdit === null && params.programId === undefined && params.occurrenceKey === undefined && params.addTo === undefined;
   useEffect(() => {
     if (!programChoosable || programs === null) return undefined;
     let cancelled = false;
@@ -875,7 +896,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     savingRef.current = true;
     setSaving(true);
     const checkedDraft = mode.kind === "create" && creationProgramId !== null ? { ...draft, programId: creationProgramId } : draft;
-    planning.draftCollisions(mode.kind === "edit" ? mode.routineId : null, checkedDraft).then(
+    planning.draftCollisions(mode.kind === "edit" && !programNew ? mode.routineId : null, checkedDraft).then(
       (view) => {
         savingRef.current = false;
         setSaving(false);
@@ -896,8 +917,67 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     if (view !== null) write(view.collisions.flatMap((entry) => entry.pairs), overlapNotice(view));
   };
 
+  /**
+   * D-716, complément du 26/12/2026 : coche de la planification ouverte depuis un programme — la routine telle qu'elle sera (mêmes
+   * règles que l'enregistrement), ses paliers validés et les paires gardées sont rendus au brouillon du programme ; rien n'est écrit.
+   */
+  const validateInProgram = (editing: NonNullable<typeof programEdit>, kept: readonly CollisionPair[], overlap: string | null) => {
+    if (mode.kind !== "edit" && mode.kind !== "create") return;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveFailed(false);
+    const routineId = mode.kind === "edit" ? mode.routineId : (editing.change?.routineId ?? Crypto.randomUUID());
+    const levelsKey = mode.kind === "create" ? NEW_ROUTINE_LEVELS_ID : routineId;
+    const levels = routineLevelsDraft(levelsKey)?.pending ?? editing.change?.levels ?? null;
+    const routineDraft = programNew ? { ...draft, programId: editing.programId } : draft;
+    const preview = programNew ? planning.previewCreation(routineDraft, routineId) : planning.previewUpdate(routineId, draft);
+    preview.then(
+      (result) => {
+        savingRef.current = false;
+        setSaving(false);
+        if (result.status !== "SAVED") {
+          setSaveFailed(inPast(result) ? "IN_PAST" : "ERROR");
+          return;
+        }
+        const resolve = (id: string) => (id === DRAFT_ROUTINE_ID ? routineId : id);
+        editing.onValidate({
+          routineId,
+          isNew: programNew,
+          draft: routineDraft,
+          routine: result.routine,
+          levels:
+            levels === null
+              ? null
+              : {
+                  ...levels,
+                  levels: levels.levels.map((level) => ({ ...level, routineId })),
+                  parameters: levels.parameters.map((parameter) => ({ ...parameter, routineId })),
+                },
+          cycleLevels: programNew && levels === null && cycleRoutine,
+          keptCollisions: [
+            ...(editing.change?.keptCollisions ?? []),
+            ...kept.map((pair) => ({ ...pair, own: { ...pair.own, routineId: resolve(pair.own.routineId) }, other: { ...pair.other, routineId: resolve(pair.other.routineId) } })),
+          ],
+        });
+        if (overlap !== null) postPlanningNotice(overlap, Date.now(), OVERLAP_NOTICE_MS);
+        router.back();
+      },
+      (error: unknown) => {
+        console.error("La planification n'a pas pu être validée.", error);
+        savingRef.current = false;
+        setSaving(false);
+        setSaveFailed("ERROR");
+      },
+    );
+  };
+
   const write = (kept: readonly CollisionPair[], overlap: string | null) => {
     if (savingRef.current) return;
+    if (programEdit !== null && (mode.kind === "edit" || mode.kind === "create")) {
+      setModifyCount(null);
+      validateInProgram(programEdit, kept, overlap);
+      return;
+    }
     setModifyCount(null);
     savingRef.current = true;
     setSaving(true);
