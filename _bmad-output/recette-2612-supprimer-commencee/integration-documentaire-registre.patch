@@ -1,9 +1,9 @@
 diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
-index a81d86c81..b39d85a39 100644
+index 8c6b1b78f..058a26f1a 100644
 --- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 +++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
-@@ -4298,3 +4298,14 @@ Décisions de Hermann du 26/12/2026 : « Dans le cas d'un programme en cycle, le
- - Ajout ou suppression d'un cycle : le cycle ajouté reçoit le schéma avec les valeurs du précédent ; un cycle supprimé emporte ses valeurs (les paliers des cycles suivants glissent, D-711 du 22/12/2026).
+@@ -4313,3 +4313,14 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
  
  Classe B.
 +
