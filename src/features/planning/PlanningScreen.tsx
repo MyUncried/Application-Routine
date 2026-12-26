@@ -29,6 +29,7 @@ import {
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import { dayNumber } from "@/domain/planning/dayNumber";
 import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
@@ -1275,12 +1276,34 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-711 : routine d'un programme en cycles — « Début de Charge 1 » grisé (ou la date, routine créée en cours de programme).
   // D-711 demande « Début de Charge 1 » même pour la première phase (la règle du 17/12/2026, « Début du programme », reste ailleurs).
   const cycleStartPhase = cycleMode && form.startMilestone?.kind === "PHASE_START" ? milestoneContext?.phases.find((phase) => phase.id === (form.startMilestone as { readonly phaseId: string }).phaseId) : undefined;
-  const startValue =
-    cycleStartPhase !== undefined && (cycleStartPhase.name ?? "").trim() !== ""
+  // D-719 (registre ch. 07, Hermann, 26/12/2026) : programme en cycles — Début « Début du cycle », grisé (affichage seulement : la date
+  // enregistrée reste le début de la Charge 1). [D-711 : « Début de Charge 1 » — remplacé.]
+  const startValue = cycleMode
+    ? t.cycleStart
+    : cycleStartPhase !== undefined && (cycleStartPhase.name ?? "").trim() !== ""
       ? fillTemplate(t.milestonePhaseStart, { name: cycleStartPhase.name! })
       : startFollows || (cycleMode && form.startMilestone !== null)
         ? milestoneLabel(form.startMilestone!)
         : formatShortDate(form.startDate);
+  /**
+   * D-719 (registre ch. 07, Hermann, 26/12/2026) : Pendant « 1 cycle · <durée du cycle> » — première charge et sa semaine allégée, du début
+   * de l'une à la fin de l'autre (en semaines, en jours si le compte n'est pas rond). Affichage seulement.
+   */
+  const cycleDuring = (() => {
+    if (!cycleMode || milestoneContext === null) return "";
+    const at = milestoneContext.phases.findIndex(isLoadPhase);
+    const load = at < 0 ? undefined : milestoneContext.phases[at];
+    const deload = at < 0 ? undefined : milestoneContext.phases[at + 1];
+    const span = (id: string | undefined) => (id === undefined ? undefined : milestoneContext.calendar.phases.find((candidate) => candidate.id === id));
+    const first = span(load?.id)?.bandStart ?? null;
+    const last = (deload !== undefined && !isLoadPhase(deload) ? span(deload.id)?.bandEnd : span(load?.id)?.bandEnd) ?? null;
+    if (first === null || last === null) return t.cycleDuringBare;
+    const days = dayNumber(last) - dayNumber(first) + 1;
+    const weeks = days % 7 === 0 ? days / 7 : null;
+    const units = weeks !== null ? strings.planning.weekUnit : strings.planning.dayUnit;
+    const count = weeks ?? days;
+    return fillTemplate(t.cycleDuring, { duration: `${count} ${count === 1 ? units.singular : units.plural}` });
+  })();
   /** Segmenté du tiroir de la ligne Fin : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
   const changeEndBound = (value: "DATE" | "MILESTONE") => chooseEndMilestone(value === "DATE" ? null : (form.endMilestone ?? PROGRAM_END));
   /** Valeur de la ligne Fin (routine rattachée) : la date, ou le nom de l'échéance (D-698). */
@@ -1831,7 +1854,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date
                         exacte ») : Pendant, puis Fin ; Pendant toujours modifiable — le tourner fait passer la fin « À une date », à la date
                         exacte. [Fin avant Pendant ; Pendant grisé et calculé à une échéance — remplacé.] */}
-                    {cycleMode ? lockedRow(t.duringOption, duringShown(form), "planning-for-row") : row("FOR", t.duringOption, duringShown(form), "planning-for-row", true)}
+                    {cycleMode ? lockedRow(t.duringOption, cycleDuring, "planning-for-row") : row("FOR", t.duringOption, duringShown(form), "planning-for-row", true)}
                     <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
                       <View style={styles.wheel}>
                         <PlanningWheel
@@ -1856,7 +1879,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                     {separator}
                     {cycleMode ? (
                       <>
-                        {lockedRow(t.end, milestoneLabel(PROGRAM_END), "planning-until-row")}
+                        {lockedRow(t.end, t.cycleEnd, "planning-until-row")}
                         {separator}
                         {deloadRow}
                       </>
@@ -1906,7 +1929,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
 
             {cycleMode ? (
               <Text style={styles.cycleNotice} testID="planning-cycle-notice">
-                {t.cycleNotice}
+                {fillTemplate(t.cycleNotice, { start: formatShortDate(milestoneContext!.calendar.start), end: formatShortDate(milestoneContext!.calendar.end) })}
               </Text>
             ) : null}
             {/* Carte 3 (D-519, RM-253 à RM-256) : Séance par créneau. Recette du 14/12/2026 (Hermann, constat j : « Écran Planifier un

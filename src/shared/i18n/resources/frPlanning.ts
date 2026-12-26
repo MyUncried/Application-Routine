@@ -300,7 +300,13 @@ export const planning = {
     deloadRow: "Semaines allégées",
     // Recette du 25/12/2026, point G (Hermann) : « remplacer Pause par Aucune séance ». [« Pause » — remplacé.]
     deloadChoices: { 30: "Séries −30 %", 40: "Séries −40 %", 50: "Séries −50 %", 60: "Séries −60 %", PAUSE: "Aucune séance" },
-    cycleNotice: "Dans un programme en cycles, la routine suit tous les cycles.",
+    // D-719 (registre ch. 07, Hermann, 26/12/2026 : « on planifie dans un cycle, qui se répète ») : affichage en cycle.
+    // [« Dans un programme en cycles, la routine suit tous les cycles. » — remplacé.]
+    cycleNotice: "Répétée à chaque cycle, du {start} au {end}.",
+    cycleStart: "Début du cycle",
+    cycleDuring: "1 cycle · {duration}",
+    cycleDuringBare: "1 cycle",
+    cycleEnd: "Fin du cycle",
     milestoneProgramEnd: "Fin du programme",
     // Recette du 15/12/2026 (Hermann) : fin à une échéance devenue incompatible avec le début.
     toRedefine: "À redéfinir",
