@@ -1381,7 +1381,10 @@ function TrackedParametersPage({
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(draft.parameters.map(choiceOf)));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // Hermann, 21/12/2026 (point 4 ; PROG 14b) : Répétition et Grille des séances proposées comme les autres paramètres.
-  const [planning, setPlanning] = useState<PlanningTracked>(draft.planningTracked);
+  // Recette du 26/12/2026 (r2512-repetition-jours ; Hermann : « Si Répétition est sélectionné, "Grille des séances" est toujours
+  // sélectionné. "Grille des séances" ne peut pas être désélectionné si Répétition est sélectionné. "Grille des séances" peut être
+  // sélectionné seul, sans Répétition. ») : une Répétition suivie entraîne toujours la Grille des séances, dès l'ouverture.
+  const [planning, setPlanning] = useState<PlanningTracked>(() => (draft.planningTracked.repetition ? { ...draft.planningTracked, weekdays: true } : draft.planningTracked));
   const flip = (set: ReadonlySet<string>, key: string) => {
     const next = new Set(set);
     if (next.has(key)) next.delete(key);
@@ -1432,18 +1435,30 @@ function TrackedParametersPage({
               <View style={styles.card}>
                 {(["repetition", "weekdays"] as const).map((kind, index) => {
                   const checked = planning[kind];
+                  // Recette du 26/12/2026 : Grille des séances verrouillée (cochée) tant que Répétition l'est.
+                  const locked = kind === "weekdays" && planning.repetition;
                   return (
                     <Pressable
                       key={kind}
                       style={[styles.planningParameterRow, index > 0 ? styles.parameterRule : null]}
                       // Recette du 25/12/2026, I (Hermann : « sélection du paramètre Répétition : la ligne jour devrait être sélectionnée par
                       // défaut en même temps ») : cocher Répétition coche aussi Grille des séances (ligne « Jours » du tableau) ; chacune
-                      // reste décochable seule.
+                      // reste décochable seule. [« chacune reste décochable seule » — remplacé le 26/12/2026 : la Grille ne se décoche pas
+                      // tant que Répétition est cochée ; décocher Répétition laisse la Grille cochée.]
                       onPress={() =>
-                        setPlanning((current) => (kind === "repetition" && !current.repetition ? { ...current, repetition: true, weekdays: true } : { ...current, [kind]: !current[kind] }))
+                        setPlanning((current) =>
+                          kind === "repetition"
+                            ? current.repetition
+                              ? { ...current, repetition: false }
+                              : { ...current, repetition: true, weekdays: true }
+                            : current.repetition
+                              ? current
+                              : { ...current, weekdays: !current.weekdays },
+                        )
                       }
+                      disabled={locked}
                       accessibilityRole="checkbox"
-                      accessibilityState={{ checked }}
+                      accessibilityState={{ checked, disabled: locked }}
                       testID={`tracked-planning-${kind}`}
                     >
                       <Text style={styles.parameterName}>{kind === "repetition" ? tp.repetition : tp.grid}</Text>

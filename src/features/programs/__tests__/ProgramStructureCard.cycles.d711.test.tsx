@@ -160,3 +160,20 @@ describe("D-711 — repos cycliques dans la modale des repos", () => {
     expect(screen.queryByTestId("program-structure-rest-rest-1-off-cycle")).toBeNull();
   });
 });
+
+// Recette du 26/12/2026 (cycles-repos-perso-v3 — « la roulette propose les deux unités et toutes les valeurs possible ») : parcours exact
+// de la ligne — « Ajouter un repos », Placement « Intégrés », Fréquence « Autre ».
+describe("D-711 — repos ajouté en cycles de 10 jours", () => {
+  it("« Ajouter un repos » puis « Autre » : jours seulement, tous les 10, 20, 30… jours", async () => {
+    mount({ ...cycles(rollingBase(10)), rests: [] });
+    fireEvent.press(screen.getByTestId("program-structure-add-rest"));
+    await settle();
+    fireEvent.press(screen.getByTestId("program-structure-cadence"));
+    await settle();
+    fireEvent.press(screen.getByTestId("program-structure-rhythm-segmented-custom"));
+    await settle();
+    expect(current.rests[0]).toMatchObject({ mode: "INTEGRATED", rhythm: "CUSTOM", cadenceDays: 10 });
+    expect(cadenceWheel()[1]!.values).toEqual([0]);
+    expect(cadenceWheel()[0]!.values).toEqual(multiples(10, 365));
+  });
+});
