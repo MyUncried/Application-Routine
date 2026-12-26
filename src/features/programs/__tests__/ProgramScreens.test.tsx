@@ -24,6 +24,11 @@ import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext
 import { settingAsPhaseSum } from "@/domain/programs/phaseSumMigration";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
 import { CIRCUIT_HIDE_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
+import { SessionService } from "@/features/sessions/SessionService";
+import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
+import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
@@ -3412,5 +3417,105 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     });
     act(() => cleanups.forEach((cleanup) => cleanup()));
     expect(screen.getByTestId("program-form").props.automaticallyAdjustKeyboardInsets).toBe(false);
+  });
+});
+
+/**
+ * Recette du 26/12/2026 (frise pause, Hermann : « si on change la semaine allégée en mode Aucune séance, les séances restent affichées.
+ * Si j'enregistre le programme et que je l'ouvre, les séances en trop ont disparu de la frise ») : la frise du brouillon montre la
+ * routine telle qu'elle sera (D-716 ; D-711 : Pause — aucun créneau pendant une phase allégée).
+ */
+describe("recette du 26/12/2026 — frise du brouillon, semaines allégées « Aucune séance »", () => {
+  const phases = [
+    { id: "ph-c1", periods: 1, name: "Charge 1", cycle: "LOAD" as const },
+    { id: "ph-a1", periods: 1, name: "Allégée 1", cycle: "DELOAD" as const },
+    { id: "ph-c2", periods: 1, name: "Charge 2", cycle: "LOAD" as const },
+    { id: "ph-a2", periods: 1, name: "Allégée 2", cycle: "DELOAD" as const },
+  ];
+  const daily = { unit: "DAY" as const, every: 1, weekdays: [], end: { kind: "UNTIL" as const, date: "2030-09-08" } };
+  const dot = (routineId: string, date: string) => screen.queryByTestId(`program-plan-occurrence-${routineId}-${date}`);
+  // Créneaux affichés seulement pour une séance active du catalogue (projections) : séance réelle et service des séances.
+  const input = (name: string): StructuredSessionInput => ({
+    name,
+    labelId: null,
+    initialCountdownSeconds: 10,
+    finalPhaseSeconds: 5,
+    structure: {
+      elements: [
+        {
+          kind: "CIRCUIT" as const,
+          circuit: {
+            id: `${name}-circuit`,
+            repeatCount: 1,
+            nature: "TOURS" as const,
+            exercises: [{ id: `${name}-0`, type: "EXERCISE" as const, executionParameters: durationParameters(30), postActivityRecoverySeconds: 0, sourceMovementId: "mv-squat" }],
+          },
+        },
+      ],
+      stopPoints: [],
+    },
+  });
+  const withSessions = (children: React.ReactNode) => (
+    <SessionServiceContext.Provider value={new SessionService(new SqliteSessionRepository(database, () => `uuid-${++ids}`))}>{withService(children)}</SessionServiceContext.Provider>
+  );
+  const courseEntries = async () => {
+    await database.runAsync(
+      `INSERT INTO movements (id, name, normalized_name, description, category_id, next_phase_id, created_at, updated_at)
+       VALUES ('mv-squat', 'Squat', 'squat', NULL, 'cardio', 1, '2026-10-28T08:00:00.000Z', '2026-10-28T08:00:00.000Z')`,
+    );
+    await database.runAsync("INSERT INTO movement_body_zones (movement_id, body_zone_id) VALUES ('mv-squat', 'dos')");
+    const session = await new SqliteSessionRepository(database, () => `uuid-${++ids}`).createStructured(input("Course"));
+    return [{ id: `e-${++ids}`, sessionId: session.id, frequency: EVERY_TIME }];
+  };
+
+  it("routine existante rattachée dans le brouillon, puis « Aucune séance » : plus de créneau sur les semaines allégées", async () => {
+    const requests: relay.ProgramSheetRequest[] = [];
+    const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
+      requests.push(request);
+    });
+    const program = await programWithPhases({ startDate: "2030-08-12", endDate: "2030-09-08" }, phases);
+    const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Course", startDate: "2030-08-12", repetition: daily, entries: await courseEntries() }));
+    if (free.status !== "SAVED") throw new Error(free.status);
+    render(withSessions(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openMenu();
+    fireEvent.press(screen.getByTestId("program-attach"));
+    const request = requests[0];
+    if (request?.kind !== "attach") throw new Error("attach");
+    act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    await flush();
+    openRoutineCard(free.routine.id);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    const opened = takeRoutineOpening(free.routine.id)?.routine;
+    if (opened === undefined) throw new Error("ouverture");
+    await validateFromPlanning(free.routine.id, { ...routineDraft({ name: "Course", startDate: opened.startDate, repetition: opened.repetition }), entries: free.routine.entries, programId: program.id, deload: [{ from: "2030-08-10", mode: "PAUSE" }] });
+    await runFocus();
+    expect(dot(free.routine.id, "2030-08-13")).toBeTruthy();
+    expect(dot(free.routine.id, "2030-08-20")).toBeNull();
+    expect(dot(free.routine.id, "2030-08-27")).toBeTruthy();
+    expect(dot(free.routine.id, "2030-09-03")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("routine déjà rattachée passée à « Aucune séance » dans le brouillon : plus de créneau sur les semaines allégées", async () => {
+    const program = await programWithPhases({ startDate: "2030-08-12", endDate: "2030-09-08" }, phases);
+    const own = await createRoutineBeforeStart(planning, { ...routineDraft({ name: "Course", startDate: "2030-08-12", repetition: daily, entries: await courseEntries() }), programId: program.id, deload: [{ from: "2030-08-10", mode: 50 }] });
+    if (own.status !== "SAVED") throw new Error(own.status);
+    render(withSessions(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    await flush();
+    expect(dot(own.routine.id, "2030-08-20")).toBeTruthy();
+    openRoutineCard(own.routine.id);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(own.routine.id, { ...routineDraft({ name: "Course", startDate: "2030-08-12", repetition: daily }), entries: own.routine.entries, programId: program.id, deload: [{ from: "2030-08-10", mode: "PAUSE" }] });
+    await runFocus();
+    expect(dot(own.routine.id, "2030-08-13")).toBeTruthy();
+    expect(dot(own.routine.id, "2030-08-20")).toBeNull();
+    expect(dot(own.routine.id, "2030-09-03")).toBeNull();
   });
 });
