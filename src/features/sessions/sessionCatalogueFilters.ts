@@ -36,6 +36,11 @@ export type SessionCatalogueFilters = {
   readonly specialties?: ReadonlySet<string>;
   readonly gesturalFamilies?: ReadonlySet<string>;
   readonly equipment?: ReadonlySet<string>;
+  /**
+   * Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes (non terminés) proposés par la feuille du filtre par routine ; une routine est retenue si elle
+   * est rattachée à l'un des programmes choisis. Absent : aucun critère.
+   */
+  readonly programIds?: ReadonlySet<string>;
 };
 
 export const EMPTY_SESSION_FILTERS: SessionCatalogueFilters = {
@@ -46,7 +51,7 @@ export const EMPTY_SESSION_FILTERS: SessionCatalogueFilters = {
   formats: new Set(),
 };
 
-export type SessionFilterSection = "STATUS" | "CATEGORIES" | "BODY_ZONES" | "LABELS" | "FORMAT" | "SPECIALTIES" | "GESTURAL_FAMILIES" | "EQUIPMENT";
+export type SessionFilterSection = "STATUS" | "CATEGORIES" | "BODY_ZONES" | "LABELS" | "FORMAT" | "SPECIALTIES" | "GESTURAL_FAMILIES" | "EQUIPMENT" | "PROGRAMS";
 
 /** Nombre de valeurs choisies, toutes sections confondues. */
 export function countActiveSessionFilters(filters: SessionCatalogueFilters): number {
@@ -59,7 +64,8 @@ export function countActiveSessionFilters(filters: SessionCatalogueFilters): num
     (filters.movementFormats?.size ?? 0) +
     (filters.specialties?.size ?? 0) +
     (filters.gesturalFamilies?.size ?? 0) +
-    (filters.equipment?.size ?? 0)
+    (filters.equipment?.size ?? 0) +
+    (filters.programIds?.size ?? 0)
   );
 }
 
@@ -74,6 +80,7 @@ export function initiallyOpenSections(filters: SessionCatalogueFilters): Readonl
   if ((filters.specialties?.size ?? 0) > 0) open.add("SPECIALTIES");
   if ((filters.gesturalFamilies?.size ?? 0) > 0) open.add("GESTURAL_FAMILIES");
   if ((filters.equipment?.size ?? 0) > 0) open.add("EQUIPMENT");
+  if ((filters.programIds?.size ?? 0) > 0) open.add("PROGRAMS");
   if (open.size === 0) open.add("STATUS");
   return open;
 }

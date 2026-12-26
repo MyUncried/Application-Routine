@@ -24,6 +24,8 @@ export type FilterSheetRequest = (
       readonly statusLabels?: { readonly active: string; readonly archived: string };
       /** Recette du 26/12/2026 : feuille du filtre par routine de l'Agenda (`SessionFilterSheet`, `routines`) ; absent : séances. */
       readonly routines?: boolean;
+      /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés proposés (feuille du filtre par routine) ; absent : aucun. */
+      readonly programs?: readonly { readonly id: string; readonly name: string }[];
     }
 ) & {
   /**

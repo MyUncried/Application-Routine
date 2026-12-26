@@ -1,7 +1,9 @@
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
+import { programStatus } from "@/domain/programs/Program";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
+import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
 import { RoutineFilterSheet, type RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -40,6 +42,30 @@ export default function AgendaRoutineFilterRoute() {
       cancelled = true;
     };
   }, [planning, reload]);
+  // Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et
+  // de l'historique » — programmes non terminés (`programStatus`), par nom.
+  const programService = useOptionalProgramService();
+  const [programs, setPrograms] = useState<readonly { readonly id: string; readonly name: string }[]>([]);
+  useEffect(() => {
+    if (programService === null) return undefined;
+    let cancelled = false;
+    const today = programService.today();
+    programService.listPrograms().then(
+      (list) => {
+        if (cancelled) return;
+        setPrograms(
+          list
+            .filter((program) => programStatus(program, today) === "ACTIVE")
+            .map((program) => ({ id: program.id, name: program.name }))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+        );
+      },
+      (error: unknown) => console.error("Les programmes n'ont pas pu être lus.", error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programService]);
   const sessions = useMemo(() => {
     const map = new Map<string, SessionCatalogueProjection>();
     if (catalogue.status === "ready") for (const projection of catalogue.sessions) map.set(projection.id, projection);
@@ -53,6 +79,7 @@ export default function AgendaRoutineFilterRoute() {
         choices={choices ?? []}
         loading={choices === null}
         sessions={sessions}
+        programs={programs}
         onClose={() => router.back()}
         onValidate={(selected) => {
           request.onValidate(selected);

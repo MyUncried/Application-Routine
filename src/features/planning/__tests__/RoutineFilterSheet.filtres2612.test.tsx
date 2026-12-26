@@ -25,7 +25,7 @@ jest.mock("@/features/catalogue/importedMovements", () => ({
   }),
 }));
 
-function renderSheet(filters: SessionCatalogueFilters = EMPTY_SESSION_FILTERS) {
+function renderSheet(filters: SessionCatalogueFilters = EMPTY_SESSION_FILTERS, programs?: readonly { readonly id: string; readonly name: string }[]) {
   const onApply = jest.fn();
   const referentials = {
     listCategories: jest.fn(async () => []),
@@ -36,7 +36,7 @@ function renderSheet(filters: SessionCatalogueFilters = EMPTY_SESSION_FILTERS) {
   render(
     <TestSafeAreaProvider>
       <ReferentialServiceContext.Provider value={referentials}>
-        <SessionFilterSheet native={{}} routines filters={filters} onApply={onApply} onClose={jest.fn()} />
+        <SessionFilterSheet native={{}} routines {...(programs !== undefined ? { programs } : {})} filters={filters} onApply={onApply} onClose={jest.fn()} />
       </ReferentialServiceContext.Provider>
     </TestSafeAreaProvider>,
   );
@@ -124,5 +124,52 @@ describe("Recette du 26/12/2026 — filtres du filtre par routine de l'Agenda", 
     expect(matchesRoutineFilter([free], with_({ gesturalFamilies: new Set([classificationKey(kodjo("squat", ""))]) }), classifications)).toBe(false);
     expect(matchesRoutineFilter([emom], with_({ equipment: new Set(["Kettlebell"]), movementFormats: new Set(["EMOM"]) }), classifications)).toBe(true);
     expect(matchesRoutineFilter([emom], with_({ equipment: new Set(["Élastique"]) }), classifications)).toBe(false);
+  });
+});
+
+describe("Hermann, 26/12/2026 — critère « Programmes » (actifs) du filtre par routine de l'Agenda et de l'Historique", () => {
+  const PROGRAMS = [
+    { id: "p1", name: "Course" },
+    { id: "p2", name: "Force" },
+  ];
+
+  it("section « Programmes » après les Zones corporelles, une pastille par programme proposé ; absente sans programme", async () => {
+    renderSheet(EMPTY_SESSION_FILTERS, PROGRAMS);
+    await flush();
+    const order = screen.getAllByTestId(/^session-filter-section-[A-Z_]+$/).map((node) => node.props.testID);
+    expect(order.slice(0, 4)).toEqual(["session-filter-section-CATEGORIES", "session-filter-section-BODY_ZONES", "session-filter-section-PROGRAMS", "session-filter-section-FORMAT"]);
+    expect(screen.getByText("Programmes")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("session-filter-section-PROGRAMS-toggle"));
+    expect(screen.getByText("Course")).toBeTruthy();
+    expect(screen.getByText("Force")).toBeTruthy();
+  });
+
+  it("sans programme proposé : pas de section", async () => {
+    renderSheet();
+    await flush();
+    expect(screen.queryByTestId("session-filter-section-PROGRAMS")).toBeNull();
+  });
+
+  it("✓ transmet les programmes choisis, avec leur nom ; section ouverte à la réouverture", async () => {
+    const { onApply } = renderSheet(EMPTY_SESSION_FILTERS, PROGRAMS);
+    await flush();
+    fireEvent.press(screen.getByTestId("session-filter-section-PROGRAMS-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-program-p2"));
+    fireEvent.press(screen.getByTestId("session-filter-apply"));
+    const [filters, labels] = onApply.mock.calls[0] as [SessionCatalogueFilters, string[]];
+    expect([...(filters.programIds ?? [])]).toEqual(["p2"]);
+    expect(labels).toEqual(["Force"]);
+  });
+
+  it("une routine est retenue si elle est rattachée à l'un des programmes choisis, avec les autres critères", () => {
+    const classifications = new Map<string, MovementClassificationKeys>();
+    const emom = session({ movements: [movement("m", "EMOM")] });
+    const filters = { ...EMPTY_SESSION_FILTERS, programIds: new Set(["p1"]) };
+    expect(matchesRoutineFilter([emom], filters, classifications, "p1")).toBe(true);
+    expect(matchesRoutineFilter([emom], filters, classifications, "p2")).toBe(false);
+    expect(matchesRoutineFilter([emom], filters, classifications, null)).toBe(false);
+    expect(matchesRoutineFilter([], filters, classifications, "p1")).toBe(true);
+    expect(matchesRoutineFilter([emom], { ...filters, movementFormats: new Set(["FREE"]) }, classifications, "p1")).toBe(false);
+    expect(matchesRoutineFilter([emom], EMPTY_SESSION_FILTERS, classifications, null)).toBe(true);
   });
 });

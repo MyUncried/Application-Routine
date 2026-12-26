@@ -45,9 +45,14 @@ export function matchesRoutineFilter(
   sessions: readonly SessionCatalogueProjection[],
   filters: SessionCatalogueFilters,
   classifications: ReadonlyMap<string, MovementClassificationKeys>,
+  programId: string | null = null,
 ): boolean {
-  if (countActiveSessionFilters(filters) === 0) return true;
-  const sessionFilters = { ...filters, statuses: new Set<never>(), labelIds: new Set<string>(), formats: new Set<never>() };
+  // Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : routine rattachée à l'un des programmes choisis.
+  const programs = filters.programIds;
+  if (programs !== undefined && programs.size > 0 && (programId === null || !programs.has(programId))) return false;
+  const { programIds: _programs, ...criteria } = filters;
+  if (countActiveSessionFilters(criteria) === 0) return true;
+  const sessionFilters = { ...criteria, statuses: new Set<never>(), labelIds: new Set<string>(), formats: new Set<never>() };
   return sessions.some((session) => matchesSessionFilters(session, sessionFilters) && matchesRoutineFilterCriteria(session, filters, classifications));
 }
 
@@ -100,6 +105,7 @@ export function RoutineFilterSheet({
   texts,
   onPressDate,
   dimmed,
+  programs,
 }: {
   readonly choices: readonly RoutineFilterChoice[];
   readonly loading: boolean;
@@ -124,6 +130,8 @@ export function RoutineFilterSheet({
   readonly onPressDate?: (choice: RoutineFilterChoice) => void;
   /** Même recette : « afficher le cadre avec le nom et l'année en gris » pour les cartes désignées ; absent : aucune. */
   readonly dimmed?: (choice: RoutineFilterChoice) => boolean;
+  /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés proposés par la feuille des filtres (Agenda, Historique) ; absent : aucun. */
+  readonly programs?: readonly { readonly id: string; readonly name: string }[];
 }) {
   const t = strings.planning.routineFilter;
   const title = texts?.title ?? t.title;
@@ -164,7 +172,7 @@ export function RoutineFilterSheet({
       choices
         .filter((choice) => {
           const routineSessions = sessionsOf(choice.routine);
-          return matchesJournalQuery(choice.routine, routineSessions, query) && matchesRoutineFilter(routineSessions, filters, classifications);
+          return matchesJournalQuery(choice.routine, routineSessions, query) && matchesRoutineFilter(routineSessions, filters, classifications, choice.routine.programId ?? null);
         })
         .map((choice) => ({ choice, title: routineTitle(choice.routine, sessionsOf(choice.routine)), active: choice.active !== false }))
         .sort((a, b) => (a.active !== b.active ? (a.active ? -1 : 1) : a.title.localeCompare(b.title, appLocaleTag, { sensitivity: "base" })))
@@ -214,6 +222,7 @@ export function RoutineFilterSheet({
                     requestFilterSheet({
                       kind: "sessions",
                       routines: true,
+                      ...(programs !== undefined ? { programs } : {}),
                       filters,
                       onApply: (next, labels) => {
                         setFilters(next);
