@@ -594,8 +594,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     expect(mockBack).not.toHaveBeenCalled();
     const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
-    expect([title, message]).toEqual(["Annuler les modifications ?", "Les paliers modifiés depuis le programme reviendront à leur état d’avant."]);
-    expect(buttons.map((button) => button.text)).toEqual(["Continuer", "Annuler les modifications"]);
+    expect([title, message]).toEqual(["Modifications non enregistrées", "Abandonner rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture."]); // D-716 (26/12/2026). [« Annuler les modifications ? » — remplacé.]
+    expect(buttons.map((button) => button.text)).toEqual(["Enregistrer", "Abandonner", "Retour"]); // D-716. [« Continuer », « Annuler les modifications » — remplacé.]
     act(() => buttons[1]!.onPress?.());
     expect(mockBack).toHaveBeenCalledTimes(1);
     view.unmount();
@@ -622,12 +622,57 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     expect(mockBack).not.toHaveBeenCalled();
     const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
-    expect([title, message]).toEqual(["Annuler les modifications ?", "Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant."]);
+    expect([title, message]).toEqual(["Modifications non enregistrées", "Abandonner rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture."]); // D-716 (26/12/2026). [« Annuler les modifications ? » — remplacé.]
     act(() => buttons[1]!.onPress?.());
     expect(mockBack).toHaveBeenCalledTimes(1);
     view.unmount();
     await flush();
     expect((await planning.getRoutine(routineId))?.time).toBe(created.routine.time);
+    alertSpy.mockRestore();
+  });
+
+  // D-716 (Hermann, 26/12/2026) : « Quitter le programme avec des modifications non enregistrées demande « Enregistrer » ou « Abandonner »
+  // (même principe que A07) ».
+  it("D-716 : croix après une modification du programme — « Abandonner » : rien n'est enregistré", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const program = await createProgram();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.changeText(screen.getByTestId("program-name"), "Genou 2");
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    expect(mockBack).not.toHaveBeenCalled();
+    const [title, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
+    expect([title, buttons.map((button) => button.text)]).toEqual(["Modifications non enregistrées", ["Enregistrer", "Abandonner", "Retour"]]);
+    act(() => buttons[1]!.onPress?.());
+    await flush();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect((await programs.getProgram(program.id))?.name).toBe(program.name);
+    alertSpy.mockRestore();
+  });
+
+  it("D-716 : croix après une modification du programme — « Enregistrer » enregistre le programme", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const program = await createProgram();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.changeText(screen.getByTestId("program-name"), "Genou 2");
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
+    act(() => buttons[0]!.onPress?.());
+    await flush();
+    expect((await programs.getProgram(program.id))?.name).toBe("Genou 2");
+    alertSpy.mockRestore();
+  });
+
+  it("D-716 : croix sans modification — fermeture directe, sans question", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const program = await createProgram();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    expect(alertSpy).not.toHaveBeenCalled();
+    await flush();
+    expect(mockBack).toHaveBeenCalledTimes(1);
     alertSpy.mockRestore();
   });
 
@@ -771,7 +816,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     const [, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
-    expect(message).toBe("Les routines modifiées depuis le programme, paliers compris, reviendront à leur état d’avant.");
+    expect(message).toBe("Abandonner rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture."); // D-716. [« Les routines modifiées depuis le programme… » — remplacé.]
     act(() => buttons[1]!.onPress?.());
     alertSpy.mockRestore();
     view.unmount();
@@ -3181,7 +3226,7 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     await flush();
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
-    expect([title, message]).toEqual(["Annuler les modifications ?", "Les paliers modifiés depuis le programme reviendront à leur état d’avant."]);
+    expect([title, message]).toEqual(["Modifications non enregistrées", "Abandonner rétablit le programme, ses routines et leurs paliers tels qu’ils étaient à l’ouverture."]); // D-716 (26/12/2026). [« Annuler les modifications ? » — remplacé.]
     act(() => buttons[1]!.onPress?.());
     view.unmount();
     await flush();

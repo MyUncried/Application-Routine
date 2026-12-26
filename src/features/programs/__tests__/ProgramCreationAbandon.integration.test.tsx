@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from "expo-router/testing-librar
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { router as appRouter, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, type ReactNode } from "react";
-import { Pressable, Text } from "react-native";
+import { Alert, Pressable, Text, type AlertButton } from "react-native";
 
 import { EVERY_TIME } from "@/domain/planning/Routine";
 import { createDefaultProfile } from "@/domain/preferences/Profile";
@@ -55,7 +55,19 @@ beforeEach(async () => {
   programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => `p-${++ids}`, now: () => NOW });
 });
 
-afterEach(() => database.close());
+// D-716 (Hermann, 26/12/2026) : croix d'un programme avec du travail non enregistré — « Enregistrer » ou « Abandonner » ; ces
+// scénarios abandonnent. [Croix sans question — remplacé.]
+let alertSpy: ReturnType<typeof jest.spyOn>;
+beforeEach(() => {
+  alertSpy = jest.spyOn(Alert, "alert").mockImplementation((_title: string, _message?: string, buttons?: AlertButton[]) => {
+    buttons?.find((button) => button.text === "Abandonner")?.onPress?.();
+  });
+});
+
+afterEach(() => {
+  alertSpy.mockRestore();
+  database.close();
+});
 
 const profiles = { getProfile: jest.fn(async () => createDefaultProfile("profile-1", NOW.toISOString())) } as unknown as ProfileService;
 
@@ -187,6 +199,7 @@ describe("recette du 20/12/2026 — création de programme abandonnée", () => {
     await planFromProgram();
     expect((await planning.listRoutines()).map((routine) => routine.programId)).toEqual(["p-1"]);
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    expect(alertSpy.mock.calls.at(-1)?.[0]).toBe("Modifications non enregistrées");
     await flush();
     await flush();
     expect(await programs.listSummaries()).toEqual([]);

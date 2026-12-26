@@ -730,6 +730,30 @@ describe("constats g et h (18/12/2026) — écran Paliers ouvert depuis la plani
     expect(onClose).toHaveBeenCalled();
     expect(routineLevelsDraft(ROUTINE)?.pending?.levels).toHaveLength(4);
   });
+
+  // D-716 (Hermann, 26/12/2026) : « La coche d'une fenêtre imbriquée n'écrit rien : elle valide dans la fenêtre qui l'a ouverte ».
+  it("D-716 : routine enregistrée — la coche garde les paliers en attente de la planification, sans écriture", async () => {
+    shareRoutineLevelsDraft(routine, false);
+    const { saveMatrix, onClose } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(routineLevelsDraft(ROUTINE)?.pending?.levels).toHaveLength(4);
+  });
+
+  it("D-716 : ouverte hors de la planification (carte de routine) — la coche enregistre, comme avant", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("D-709 / constat f (18/12/2026) — déclenchement figé des paliers passés et actif", () => {
