@@ -194,7 +194,10 @@ export function CatalogueScreen() {
       navigation?.addListener("blur", () => {
         const tabs = navigation.getState();
         const focusedTab = tabs?.routes[tabs.index]?.name;
-        if (focusedTab !== undefined && focusedTab !== CATALOGUE_TAB_ROUTE) clearDisplayedNewMovements();
+        if (focusedTab !== undefined && focusedTab !== CATALOGUE_TAB_ROUTE) {
+          clearDisplayedNewMovements();
+          resetProgramDisplayRef.current();
+        }
       }),
     [navigation],
   );
@@ -216,6 +219,7 @@ export function CatalogueScreen() {
     traceLatency(`Catalogue : appui sur le segment ${segment}`, { press: true });
     // t-niveau : changer de vue par la barre du haut retire les pastilles.
     if (segment !== activeSegment) clearDisplayedNewMovements();
+    if (activeSegment === "programs" && segment !== "programs") resetProgramDisplayRef.current();
     setActiveSegment(segment);
   };
   // PRE-9 CAT.1 : recherche des Séances dans la zone de contexte, conservée comme les filtres.
@@ -227,7 +231,16 @@ export function CatalogueScreen() {
   const [programQuery, setProgramQuery] = useState("");
   // D-721 (Hermann, 24/12/2026) : bascule « Liste | Carrousel ». Recette du 25/12/2026 : carrousel par défaut pour les actifs, liste pour les
   // terminés ; vue choisie propre à chaque onglet. [La liste, vue au lancement — remplacé.]
-  const [programView, setProgramView] = useProgramViewByStatus(programStatus);
+  const [programView, setProgramView, resetProgramViews] = useProgramViewByStatus(programStatus);
+  // Recette du 26/12/2026, écart c (Hermann : « Quand on quitte l'écran du catalogue des programmes, et qu'on y retourne, la vue par
+  // défault doit être Actif + Carrousel. ») : quitter les programmes (autre segment du haut, autre onglet du bas) rétablit « Actifs » et
+  // la vue par défaut de chaque onglet ; une fiche ouverte au-dessus du catalogue (programme, création, filtres) garde l'affichage.
+  // [Onglet et vues gardés tant que l'écran restait monté — remplacé.]
+  const resetProgramDisplayRef = useRef<() => void>(() => undefined);
+  resetProgramDisplayRef.current = () => {
+    setProgramStatus("ACTIVE");
+    resetProgramViews();
+  };
   const programCarousel = activeSegment === "programs" && programView === "CAROUSEL";
   const reloadPrograms = programCatalogue.reload;
   const movementFilterSummary =

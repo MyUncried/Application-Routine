@@ -1074,6 +1074,37 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     }
   });
 
+  // Recette du 26/12/2026, écart d (constat maintenu) : carte ouverte depuis une date, calendrier déplié refermé par l'appui sur le thème —
+  // la carte ne retrouve pas sa hauteur du moment où le bas a été figé ; elle n'est pas recentrée (son bas remonterait d'un coup).
+  it("thème de couleurs : la carte plus basse après le choix garde son bas ; recentrée seulement à sa hauteur d'avant", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    const layer = () => screen.getByTestId("program-period-popover-layer");
+    const layerStyle = () => StyleSheet.flatten(layer().props.style);
+    const panelAt = (y: number, height: number) =>
+      fireEvent(screen.getByTestId("program-period-popover-panel"), "layout", { nativeEvent: { layout: { x: 16, y, width: 358, height } } });
+    fireEvent(layer(), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+    panelAt(140, 500);
+    jest.useFakeTimers();
+    try {
+      fireEvent.press(screen.getByTestId("program-period-theme"));
+      expect(layerStyle()).toEqual(expect.objectContaining({ justifyContent: "flex-end", paddingBottom: 204 }));
+      fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
+      // Calendrier du Début refermé pendant le mouvement : carte de 380 ; liste refermée, bas toujours au même endroit.
+      panelAt(260, 380);
+      act(() => jest.advanceTimersByTime(CIRCUIT_HIDE_DURATION_MS));
+      expect(layerStyle()).toEqual(expect.objectContaining({ justifyContent: "flex-end", paddingBottom: 204 }));
+      // Revenue à sa hauteur d'avant, fin du mouvement : de nouveau centrée, sans saut.
+      panelAt(140, 500);
+      act(() => jest.advanceTimersByTime(CIRCUIT_HIDE_DURATION_MS));
+      expect(layerStyle().justifyContent).toBe("center");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("Durée : roue native à deux colonnes, nombre et jours | semaines (D-633) ; l'unité convertit la valeur ; Fin recalculée", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-15" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -2733,21 +2764,23 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
 
   // Recette du 25/12/2026, point N (Hermann : « programme en cycle, appui long sur une phase pour ajouter un cycle : remplacer « une
   // phase » par « un cycle » dans le popover. »).
-  it("appui long sur une phase : « Ajouter un cycle avant / après » en cycles ; « Ajouter une phase avant / après » sinon", async () => {
+  // Recette du 26/12/2026, point N (Hermann : « remplacer « Supprimer la phase » par « Supprimer le cycle » dans le popover. »).
+  it("appui long sur une phase : « Ajouter un cycle avant / après », « Supprimer le cycle » en cycles ; « … une phase … », « Supprimer la phase » sinon", async () => {
     const labels = async (phases: Parameters<typeof programWithPhases>[1]) => {
       const program = await programWithPhases({ startDate: "2030-09-16", endDate: "2030-12-15" }, phases);
       render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
       await flush();
       fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
-      const found = ["before", "after"].map((key) => screen.getAllByTestId(`program-phase-ph-a-menu-${key}`)[0]!.props.label as string);
+      const found = ["before", "after", "delete"].map((key) => screen.getAllByTestId(`program-phase-ph-a-menu-${key}`)[0]!.props.label as string);
       screen.unmount();
       return found;
     };
     expect(await labels([{ id: "ph-a", periods: 3, name: "Charge 1", cycle: "LOAD" }, { id: "ph-b", periods: 1, name: "Allégée 1", cycle: "DELOAD" }, { id: "ph-c", periods: 3, name: "Charge 2", cycle: "LOAD" }, { id: "ph-d", periods: 1, name: "Allégée 2", cycle: "DELOAD" }])).toEqual([
       "Ajouter un cycle avant",
       "Ajouter un cycle après",
+      "Supprimer le cycle",
     ]);
-    expect(await labels([{ id: "ph-a", periods: 6, name: "Mobilité" }, { id: "ph-b", periods: 7, name: "Force" }])).toEqual(["Ajouter une phase avant", "Ajouter une phase après"]);
+    expect(await labels([{ id: "ph-a", periods: 6, name: "Mobilité" }, { id: "ph-b", periods: 7, name: "Force" }])).toEqual(["Ajouter une phase avant", "Ajouter une phase après", "Supprimer la phase"]);
   });
 });
 
