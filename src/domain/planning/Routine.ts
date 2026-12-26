@@ -234,6 +234,15 @@ export type Routine = {
    */
   readonly programDeloadDays?: readonly LocalDate[];
   /**
+   * D-719, position dans le cycle (registre ch. 07, commit cca97c05d ; Hermann, 26/12/2026) : « La position choisie dans le cycle
+   * (décalage depuis son début) vaut pour tous les cycles. » Début et Jusqu'au en jours depuis le début du cycle ; `CYCLE_END` : la fin
+   * de chaque cycle [interprétation : une fin réglée sur la fin du cycle suit chaque cycle, même allongé]. Absente : routine continue,
+   * du début à la fin (routines planifiées avant cette règle).
+   */
+  readonly cycleWindow?: CycleWindow;
+  /** D-719 : cycles du programme rattaché (charge et allégée). Remplis au seul chargement, jamais enregistrés, comme `programDeloadDays`. */
+  readonly programCycles?: readonly CycleSpan[];
+  /**
    * D-713 (Hermann, 21/12/2026) : planification datée de la routine par ses paliers — « les créneaux à venir suivent la planification
    * du palier en vigueur à leur date ». Chaque tranche vaut à partir de `from` ; un champ absent reprend la planification de la routine
    * (Réf.). Avant la première tranche : planification de la routine. Remplie au seul chargement (`routine_level_schedules`, écrite par
@@ -347,6 +356,11 @@ export type OccurrenceOverride = {
 };
 
 /** Brouillon du formulaire de planification (CE-UI-05) : la Routine sans identité ni horodatage. */
+/** D-719 : position d'une routine dans le cycle (jours depuis le début du cycle). */
+export type CycleWindow = { readonly start: number; readonly end: number | "CYCLE_END" };
+/** D-719 : un cycle d'un programme — début de sa charge, fin de son allégée. */
+export type CycleSpan = { readonly start: LocalDate; readonly end: LocalDate };
+
 export type RoutineDraft = Omit<Routine, "id" | "createdAt" | "updatedAt" | "exclusions" | "reminderMinutes"> & {
   readonly exclusions?: readonly string[];
   readonly reminderMinutes?: number | null;

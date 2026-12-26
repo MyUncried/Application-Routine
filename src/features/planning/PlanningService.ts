@@ -847,6 +847,8 @@ export class PlanningService {
       ...withoutNull(draftMilestones(null, draft)),
       // D-711 : semaines allégées d'une routine d'un programme en cycles.
       ...(draft.programId != null && draft.deload !== undefined && draft.deload.length > 0 ? { deload: draft.deload } : {}),
+      // D-719 : position dans le cycle (programme en cycles).
+      ...(draft.programId != null && draft.cycleWindow !== undefined ? { cycleWindow: draft.cycleWindow } : {}),
       createdAt: at,
       updatedAt: at,
     };
@@ -938,6 +940,8 @@ export class PlanningService {
       ...withoutNull(draftMilestones(existing, startedOn === null ? draft : { ...draft, startMilestone: null })),
       // D-711 : réglage des semaines allégées porté par le brouillon (daté par le formulaire) ; absent : celui de la routine.
       ...(draft.deload !== undefined ? { deload: draft.deload } : {}),
+      // D-719 : position dans le cycle portée par le brouillon ; absente : celle de la routine.
+      ...(draft.cycleWindow !== undefined ? { cycleWindow: draft.cycleWindow } : {}),
       updatedAt: this.deps.now().toISOString(),
     };
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la

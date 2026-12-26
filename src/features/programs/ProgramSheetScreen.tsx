@@ -17,7 +17,7 @@ import {
 } from "@/domain/programs/Program";
 import { cycleAttachedRoutine, programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
 import { addPhase, changePeriodMode, currentPeriods, duplicatePhaseNames, insertPhase, removalChoices, removePhase, resizePhase, terminatePhase, type FixedEndOption, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
-import { addCycle, cycleRemovalChoices, deloadDays, deloadPhaseIds, insertCycle, isCycleSetting, isLoadPhase, removeCycle } from "@/domain/programs/deloadCycles";
+import { cycleSpans, addCycle, cycleRemovalChoices, deloadDays, deloadPhaseIds, insertCycle, isCycleSetting, isLoadPhase, removeCycle } from "@/domain/programs/deloadCycles";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -1779,7 +1779,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // telle qu'elle sera (D-716) calculés avec les jours allégés du brouillon (D-711, Pause : aucun créneau en phase allégée), comme le
   // dépôt les fournit après l'enregistrement. [Jours allégés absents d'une routine rattachée non enregistrée — remplacé.]
   const draftDeloadDays = draftCalendar === null || draftVersions === null || !isCycleSetting(draftSetting) ? null : deloadDays(draftCalendar, deloadPhaseIds(draftVersions));
-  const withDraftDeload = (routine: Routine): Routine => (draftDeloadDays === null || draftDeloadDays.length === 0 ? routine : { ...routine, programDeloadDays: draftDeloadDays });
+  // D-719 (Hermann, 26/12/2026) : position dans le cycle — cycles du brouillon, comme le dépôt les fournit après l'enregistrement.
+  const draftCycles = draftCalendar === null || draftVersions === null || !isCycleSetting(draftSetting) ? null : cycleSpans(draftSetting.phases, draftCalendar);
+  const withDraftDeload = (routine: Routine): Routine => ({
+    ...routine,
+    ...(draftDeloadDays === null || draftDeloadDays.length === 0 ? {} : { programDeloadDays: draftDeloadDays }),
+    ...(draftCycles === null || draftCycles.length === 0 ? {} : { programCycles: draftCycles }),
+  });
   const planOccurrences: readonly Occurrence[] =
     planData === null || previewedIds.size === 0 || planStart === null || planEnd === null
       ? (planData?.occurrences ?? [])

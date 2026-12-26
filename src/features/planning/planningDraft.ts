@@ -1,5 +1,6 @@
 import type { ProgramMilestone } from "@/domain/programs/programMilestones";
 import {
+  type CycleWindow,
   type DeloadMode,
   generatedRoutineName,
   addDays,
@@ -91,6 +92,8 @@ export type FormDraft = {
   readonly endMilestone: ProgramMilestone | null;
   /** D-711 : « Semaines allégées » choisi (programme en cycles) ; `null` : aucun réglage (hors programme en cycles). */
   readonly deloadMode: DeloadMode | null;
+  /** D-719 : position dans le cycle (programme en cycles) ; `null` : aucune (début et fin du cycle par défaut). */
+  readonly cycleWindow: CycleWindow | null;
 };
 
 export const DEFAULT_END_WEEKS = 4;
@@ -177,11 +180,12 @@ export function initialDraft(date: LocalDate, entries: readonly RoutineEntry[], 
     startMilestone: null,
     endMilestone: null,
     deloadMode: null,
+    cycleWindow: null,
   };
 }
 
 export function draftFromRoutine(
-  routine: Pick<Routine, "entries" | "startDate" | "time" | "repetition" | "startMilestone" | "endMilestone" | "deload"> & {
+  routine: Pick<Routine, "entries" | "startDate" | "time" | "repetition" | "startMilestone" | "endMilestone" | "deload" | "cycleWindow"> & {
     readonly name?: string;
     readonly nameGenerated?: boolean;
     readonly reminderMinutes?: number | null;
@@ -219,6 +223,7 @@ export function draftFromRoutine(
     endMilestone: repetition === null ? null : (routine.endMilestone ?? null),
     // D-711 : réglage en vigueur (le dernier daté ; un changement ne vaut qu'à partir de sa date, jamais dans le futur).
     deloadMode: routine.deload === undefined || routine.deload.length === 0 ? null : [...routine.deload].sort((a, b) => a.from.localeCompare(b.from)).at(-1)!.mode,
+    cycleWindow: routine.cycleWindow ?? null,
   };
   // Recette du 14/12/2026, 15 h 45 : le « pendant » garde son unité enregistrée. [PLANIF-PENDANT-JUSQUAU : recompté dans l'unité
   // de la répétition — remplacé.] Fin à une date ou une échéance : durée exacte (Hermann, 18/12/2026).

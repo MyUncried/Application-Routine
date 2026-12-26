@@ -15,6 +15,7 @@ import {
   withDeloadMode,
   type DeloadMode,
   DAY_MULTIPLIER_MAX,
+  addDays,
   DAY_MULTIPLIER_MIN,
   formatLocalDate,
   occurrenceInstant,
@@ -22,6 +23,7 @@ import {
   validateRoutineDraft,
   WEEK_MULTIPLIER_MAX,
   WEEK_MULTIPLIER_MIN,
+  type CycleWindow,
   type LocalDate,
   type LocalTime,
   type RoutineEntry,
@@ -30,7 +32,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { dayNumber } from "@/domain/planning/dayNumber";
-import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
+import { cycleSpans, isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
@@ -139,6 +141,8 @@ const OVERLAP_NOTICE_MS = 2000;
  */
 
 const t = strings.planning.form;
+/** D-719 : position par défaut dans le cycle — « Par défaut : début et fin du cycle ». */
+const DEFAULT_CYCLE_WINDOW: CycleWindow = { start: 0, end: "CYCLE_END" };
 /** D-715 : matrice vide — paliers supprimés (répétition « Aucune »). */
 const NO_LEVELS: LevelMatrixInput = { levels: [], parameters: [], values: new Map(), nature: "MANUAL" };
 /** Recette du 22/11/2026 (c35-journal-nom — Hermann : « Il faut mettre une durée de 2s »). [Une seconde — remplacé.] */
@@ -760,7 +764,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       return;
     }
     const known = levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : pendingLevelsSummary;
-    if (form === null || !form.repetitionOn || levelsCleared || known === null || known.count === 0) {
+    // D-719 : en programme en cycles, « Aucune » garde les paliers (une séance par cycle).
+    if (form === null || !form.repetitionOn || levelsCleared || cycleProgram || known === null || known.count === 0) {
       update({ repetitionOn: false });
       return;
     }
@@ -811,6 +816,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const draft = {
     ...toRoutineDraft(shown, name),
     ...(cycleRoutine ? { deload: withDeloadMode(storedDeload, shown.deloadMode ?? DEFAULT_DELOAD_MODE, todayLocal()) } : {}),
+    // D-719 : position dans le cycle (début et fin du cycle par défaut).
+    ...(cycleRoutine ? { cycleWindow: shown.cycleWindow ?? DEFAULT_CYCLE_WINDOW } : {}),
   };
   // Occurrence seule : le nom reste celui de la routine (ni saisie ni contrôle) ; au moins une séance active dans le créneau.
   const editing = mode.kind === "occurrence" ? mode.editing : null;
@@ -843,7 +850,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Routine modifiée (au-delà du seul programme) : recette du 21/11/2026, sans changement rien n'est enregistré.
   const routineChanged = () => {
     const before = loadedForm.current;
-    return before === null || JSON.stringify(toRoutineDraft(before, before.name)) !== JSON.stringify(toRoutineDraft(form, form.name)) || (cycleRoutine && before.deloadMode !== form.deloadMode);
+    return before === null || JSON.stringify(toRoutineDraft(before, before.name)) !== JSON.stringify(toRoutineDraft(form, form.name)) || (cycleRoutine && (before.deloadMode !== form.deloadMode || JSON.stringify(before.cycleWindow) !== JSON.stringify(form.cycleWindow)));
   };
   const routineIdOf = (current: Mode) =>
     current.kind === "edit" ? current.routineId : current.kind === "occurrence" && current.editing.adding !== true ? current.editing.routineId : null;
@@ -1250,9 +1257,40 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const milestonesShown = editing === null && shownProgram !== null && milestoneContext !== null;
   // D-711 : routine d'un programme en cycles — Début, Pendant et Jusqu'au verrouillés, à la création comme après.
   const cycleMode = milestonesShown && cycleProgram;
-  // D-706 : début verrouillé (modification d'une routine commencée).
-  const startLocked = (mode.kind === "edit" && startedOn != null) || cycleMode;
-  const startFollows = milestonesShown && !startLocked && form.startMilestone !== null;
+  /*
+   * D-719, position dans le cycle (registre ch. 07, commit cca97c05d ; Hermann, 26/12/2026) : « Programme en cycles, planification d'une
+   * routine : Début et Jusqu'au sont modifiables, en bleu, bornés par le cycle entier (charge et semaine allégée comprises). Par défaut :
+   * début et fin du cycle. L'heure reste modifiable. » « Cycle affiché pour ce réglage : le cycle en cours, ou le premier si le programme
+   * n'a pas commencé » [programme terminé : le dernier — interprétation]. La date enregistrée de la routine reste son premier jour
+   * (aucune séance avant) ; Début et Jusqu'au règlent sa position, valable pour tous les cycles. [D-711 / D-719 : Début « Début du
+   * cycle » et Jusqu'au « Fin du cycle », grisés — remplacé.]
+   */
+  const shownCycle = (() => {
+    if (!cycleMode || milestoneContext === null) return null;
+    const cycles = cycleSpans(milestoneContext.phases, milestoneContext.calendar);
+    return cycles.find((cycle) => cycle.start <= today && today <= cycle.end) ?? (cycles[0] !== undefined && today < cycles[0].start ? cycles[0] : (cycles.at(-1) ?? null));
+  })();
+  const cycleWindow = form.cycleWindow ?? DEFAULT_CYCLE_WINDOW;
+  const cycleDateOf = (offset: number) => {
+    const date = addDays(shownCycle!.start, offset);
+    return date > shownCycle!.end ? shownCycle!.end : date;
+  };
+  const cycleStartDate = shownCycle === null ? null : cycleDateOf(cycleWindow.start);
+  const cycleEndDate = shownCycle === null ? null : cycleWindow.end === "CYCLE_END" ? shownCycle.end : cycleDateOf(cycleWindow.end);
+  const chooseCycleStart = (date: LocalDate) => {
+    if (shownCycle === null) return;
+    const start = dayNumber(date) - dayNumber(shownCycle.start);
+    const end = cycleWindow.end !== "CYCLE_END" && cycleWindow.end < start ? start : cycleWindow.end;
+    update({ cycleWindow: { start, end } });
+  };
+  const chooseCycleEnd = (date: LocalDate) => {
+    if (shownCycle === null) return;
+    update({ cycleWindow: { start: cycleWindow.start, end: date >= shownCycle.end ? "CYCLE_END" : dayNumber(date) - dayNumber(shownCycle.start) } });
+  };
+  const cycleEdit = shownCycle !== null;
+  // D-706 : début verrouillé (modification d'une routine commencée). D-719 : en cycle, Début est une position, toujours modifiable.
+  const startLocked = !cycleMode && mode.kind === "edit" && startedOn != null;
+  const startFollows = milestonesShown && !cycleMode && !startLocked && form.startMilestone !== null;
   const endFollows = milestonesShown && form.repetitionOn && form.endMilestone !== null;
   const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? []);
   const startChoices: readonly MilestoneChoice[] =
@@ -1337,7 +1375,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-719 (registre ch. 07, Hermann, 26/12/2026) : programme en cycles — Début « Début du cycle », grisé (affichage seulement : la date
   // enregistrée reste le début de la Charge 1). [D-711 : « Début de Charge 1 » — remplacé.]
   const startValue = cycleMode
-    ? t.cycleStart
+    ? cycleStartDate === null
+      ? t.cycleStart
+      : formatShortDate(cycleStartDate)
     : cycleStartPhase !== undefined && (cycleStartPhase.name ?? "").trim() !== ""
       ? fillTemplate(t.milestonePhaseStart, { name: cycleStartPhase.name! })
       : startFollows || (cycleMode && form.startMilestone !== null)
@@ -1782,12 +1822,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               ) : null}
               <PeriodDrawer
                 open={openRow === "START_DATE" && !startLocked}
-                height={(milestonesShown ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
+                height={(milestonesShown && !cycleMode ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
                 heightDurationMs={fadeMs}
                 separator={separator}
                 testID="planning-start-date-drawer"
               >
-                {milestonesShown ? (
+                {milestonesShown && !cycleMode ? (
                   <View style={styles.segmentZone}>
                     <Segmented
                       options={[
@@ -1804,6 +1844,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   <View style={styles.wheel}>
                     <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(startChoices, form.startMilestone, chooseStartMilestone, "planning-start-milestone-wheel")]} android={null} />
                   </View>
+                ) : cycleMode && shownCycle !== null && cycleStartDate !== null ? (
+                  calendar(cycleStartDate, shownCycle.start, shownCycle.end, chooseCycleStart, "planning-start-calendar")
                 ) : (
                   calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
                 )}
@@ -1932,8 +1974,19 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                     {separator}
                     {cycleMode ? (
                       <>
-                        {lockedRow(t.end, t.cycleEnd, "planning-until-row")}
-                        {separator}
+                        {cycleEdit && cycleStartDate !== null && cycleEndDate !== null ? (
+                          <>
+                            {row("UNTIL", t.end, formatShortDate(cycleEndDate), "planning-until-row", true)}
+                            <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
+                              {calendar(cycleEndDate, cycleStartDate, shownCycle!.end, chooseCycleEnd, "planning-end-calendar")}
+                            </PeriodDrawer>
+                          </>
+                        ) : (
+                          <>
+                            {lockedRow(t.end, t.cycleEnd, "planning-until-row")}
+                            {separator}
+                          </>
+                        )}
                         {consultation ? lockedRow(t.deloadRow, t.deloadChoices[deloadValue], "planning-deload-row") : deloadRow}
                       </>
                     ) : milestonesShown ? (
@@ -2034,7 +2087,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             <View style={styles.section} testID="planning-reminder">
               {/* D-697 : « Ordre : … ; Paliers, Rappel » ; « Paliers : ouvre la matrice existante » (lot 5, étape 5D). */}
               {/* D-715 (Hermann, 26/12/2026) : « Paliers » seulement avec une répétition ; « Aucune » : ligne masquée. */}
-              {form.repetitionOn && programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
+              {/* D-719 (26/12/2026) : « La ligne « Paliers » reste affichée [en programme en cycles], puisque la séance revient à chaque
+                  cycle. La règle « pas de paliers sans répétition » (D-715) ne vaut que hors programme en cycles. » */}
+              {(form.repetitionOn || cycleMode) && programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
                 <>
                   <Pressable
                     onPress={() => {

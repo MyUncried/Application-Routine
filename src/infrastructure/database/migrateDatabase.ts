@@ -76,6 +76,7 @@ import { applyMigration073 } from "./migrations/migration073";
 import { applyMigration074 } from "./migrations/migration074";
 import { applyMigration075 } from "./migrations/migration075";
 import { applyMigration076 } from "./migrations/migration076";
+import { applyMigration077 } from "./migrations/migration077";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -688,6 +689,12 @@ export async function migrateDatabase(
     if (pending(75)) {
       await applyMigration076(transaction);
       version = 76;
+    }
+
+    // D-719 (Hermann, 26/12/2026) : position d'une routine dans le cycle. Un échec laisse `user_version` à 76.
+    if (pending(76)) {
+      await applyMigration077(transaction);
+      version = 77;
     }
 
     if (version !== targetVersion) {
