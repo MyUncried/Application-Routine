@@ -1738,7 +1738,7 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
 
 /** Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine rattachée ; la toucher ouvre la matrice. */
 describe("Lot 5 — ligne Paliers de la planification", () => {
-  async function setup(attached: boolean, creation = false) {
+  async function setup(attached: boolean, creation = false, creationWithoutProgram = false) {
     let ids = 0;
     const summary = jest.fn(async () => ({ count: 4, activeRank: 2, nature: "MANUAL" as const }));
     const programs = new ProgramService({
@@ -1768,7 +1768,9 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
           <ReferentialServiceContext.Provider value={referentials}>
             <PlanningServiceContext.Provider value={planning}>
               <ProgramServiceContext.Provider value={programs}>
-                <PlanningScreen params={creation ? { programId: saved.program.id, sessionId: created.id } : { routineId: routine.routine.id }} />
+                <PlanningScreen
+                  params={creationWithoutProgram ? { sessionId: created.id, date: START } : creation ? { programId: saved.program.id, sessionId: created.id } : { routineId: routine.routine.id }}
+                />
               </ProgramServiceContext.Provider>
             </PlanningServiceContext.Provider>
           </ReferentialServiceContext.Provider>
@@ -1798,8 +1800,23 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     expect(routineLevelsDraft("planning-new-routine")?.isNew).toBe(true);
   });
 
-  it("routine sans programme : aucune ligne Paliers", async () => {
-    await setup(false);
-    expect(screen.queryByTestId("planning-levels")).toBeNull();
+  // D-715 (Hermann, 26/12/2026) : « Paliers pour toute routine, avec ou sans programme ». [« routine sans programme : aucune ligne
+  // Paliers » — remplacé.]
+  it("D-715 : routine sans programme — « Paliers » avec la synthèse ; toucher ouvre la même fenêtre Paliers", async () => {
+    mockPush.mockClear();
+    const routineId = await setup(false);
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent("Paliers4 paliers définis · P2 actif · Manuellement");
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId } });
+    expect(routineLevelsDraft(routineId)?.routine.programId).toBeNull();
+  });
+
+  it("D-715 : planifier une séance hors programme — ligne « Paliers » dès la création, écran Paliers sur la routine en cours, sans programme", async () => {
+    mockPush.mockClear();
+    await setup(false, false, true);
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent("PaliersAucun");
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId: "planning-new-routine" } });
+    expect([routineLevelsDraft("planning-new-routine")?.isNew, routineLevelsDraft("planning-new-routine")?.routine.programId]).toEqual([true, null]);
   });
 });

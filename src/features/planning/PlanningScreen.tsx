@@ -510,7 +510,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const [chosenProgramId, setChosenProgramId] = useState<string | null | undefined>(undefined);
   // Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine enregistrée rattachée à un programme ;
   // la toucher ouvre la matrice (PROG 14). Synthèse relue au retour de la matrice.
-  const levelsRoutineId = params.routineId !== undefined && params.occurrenceKey === undefined && routineProgramId != null ? params.routineId : null;
+  // D-715 (Hermann, 26/12/2026) : « Paliers pour toute routine, avec ou sans programme » — ligne affichée dès que la routine est lue,
+  // rattachée ou non. [Routine rattachée à un programme seulement (`routineProgramId != null`) — remplacé.]
+  const levelsRoutineId = params.routineId !== undefined && params.occurrenceKey === undefined && routineProgramId !== undefined ? params.routineId : null;
   const [levelsSummary, setLevelsSummary] = useState<RoutineLevelSummary | null>(null);
   const loadLevels = useCallback(() => {
     const service = programs?.routineLevels ?? null;
@@ -591,7 +593,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const creationProgramId: string | null = params.programId ?? (mode?.kind === "create" && typeof chosenProgramId === "string" ? chosenProgramId : null);
   const boundCreation = creationProgramId !== null && mode?.kind === "create";
   // Constat h (18/12/2026) : nouvelle routine d'un programme — ligne « Paliers » dès la création, avant de valider.
-  const newLevelsProgramId = mode?.kind === "create" && params.occurrenceKey === undefined && params.addTo === undefined ? creationProgramId : null;
+  // D-715 : aussi pour une nouvelle routine sans programme (`newLevels`, programme `null`). [Nouvelle routine d'un programme seulement — remplacé.]
+  const newLevels = mode?.kind === "create" && params.occurrenceKey === undefined && params.addTo === undefined;
+  const newLevelsProgramId = newLevels ? creationProgramId : null;
   const creationWindow: ProgramWindow | null =
     params.programId !== undefined ? programWindow : selectedProgram === null ? null : periodOf(selectedProgram);
   // D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : calendrier du programme (dates des phases) pour les échéances du
@@ -1864,7 +1868,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 Autre — remplacée.] */}
             <View style={styles.section} testID="planning-reminder">
               {/* D-697 : « Ordre : … ; Paliers, Rappel » ; « Paliers : ouvre la matrice existante » (lot 5, étape 5D). */}
-              {programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevelsProgramId !== null) ? (
+              {programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
                 <>
                   <Pressable
                     onPress={() => {
