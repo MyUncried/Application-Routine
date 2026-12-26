@@ -139,7 +139,7 @@ describe("Recette du 26/12/2026, b et J — routine existante rattachée à un p
     const changed = { ...existing(START), programId: program.id, endMilestone: PROGRAM_END, deload: [{ from: "2030-08-10", mode: "PAUSE" as const }] };
     const preview = await services.planning.previewUpdate(created.routine.id, changed);
     if (preview.status !== "SAVED") throw new Error("aperçu");
-    await attach(services, program.id, created.routine.id, [{ routineId: created.routine.id, isNew: false, draft: changed, levels: null, cycleLevels: false, keptCollisions: [] }]);
+    await attach(services, program.id, created.routine.id, [{ routineId: created.routine.id, isNew: false, draft: changed, levels: null, keptCollisions: [] }]);
     const routine = await services.planning.getRoutine(created.routine.id);
     expect(routine?.deload).toEqual([{ from: "2030-08-10", mode: "PAUSE" }]);
     const dates = (await services.planning.rangeOccurrences("2030-08-01", "2030-12-01", () => true)).map((occurrence) => occurrence.date);

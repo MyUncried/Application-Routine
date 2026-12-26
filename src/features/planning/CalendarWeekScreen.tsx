@@ -358,12 +358,12 @@ export function CalendarWeekScreen({
     };
     void Promise.all(
       attached.map(async (routine) => {
-        const slots = occurrences.filter((occurrence) => occurrence.routineId === routine.id).map((occurrence) => ({ key: occurrence.key, date: occurrence.date }));
+        const own = occurrences.filter((occurrence) => occurrence.routineId === routine.id);
+        const slots = own.map((occurrence) => ({ key: occurrence.key, date: occurrence.date }));
         try {
           const levels = slots.length === 0 ? null : await service.slotLevels(routine.id, today, slots);
-          if (levels === null) return null;
           const trees: [string, readonly CatalogueTreeLine[]][] = [];
-          for (const [key, slot] of levels.slots) {
+          for (const [key, slot] of levels?.slots ?? []) {
             // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
             const percent = deloadPercentOn(routine, key.slice(0, 10));
             for (const [sessionId, assignments] of slot.assignments) {
@@ -373,6 +373,22 @@ export function CalendarWeekScreen({
               trees.push([`${routine.id}|${key}|${sessionId}`, projectSessionTree(percent === null ? levelled : reduceVolume(levelled, percent))]);
             }
           }
+          // D-719 (registre ch. 07, Hermann, 26/12/2026 : « aucun palier par défaut […] la routine se répète à chaque cycle avec ses valeurs de
+          // référence, la semaine allégée réduisant ces valeurs ») : créneau d'une phase allégée sans palier — séance de référence réduite.
+          const covered = new Set(trees.map(([id]) => id));
+          for (const occurrence of own) {
+            const percent = deloadPercentOn(routine, occurrence.key.slice(0, 10));
+            if (percent === null) continue;
+            for (const content of occurrence.contents) {
+              const id = `${routine.id}|${occurrence.key}|${content.sessionId}`;
+              if (covered.has(id)) continue;
+              const session = await sessionOf(content.sessionId);
+              if (session === null) continue;
+              covered.add(id);
+              trees.push([id, projectSessionTree(reduceVolume(session, percent))]);
+            }
+          }
+          if (levels === null) return trees.length === 0 ? null : { routineId: routine.id, ranks: new Map<string, number>(), count: 0, trees };
           return { routineId: routine.id, ranks: new Map([...levels.slots].map(([key, slot]) => [key, slot.rank] as const)), count: levels.count, trees };
         } catch (error: unknown) {
           console.error("Les paliers des créneaux n'ont pas pu être lus.", routine.id, error);

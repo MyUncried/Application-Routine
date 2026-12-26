@@ -167,6 +167,24 @@ export function addLevel(draft: LevelMatrixDraft, id: string, afterLevelId: stri
 }
 
 /**
+ * D-719 (registre ch. 07, Hermann, 26/12/2026 : « des paliers ne sont créés que si on souhaite des paliers ») : programme en cycles, routine
+ * sans palier — le premier palier ajouté crée le schéma, recopié à chaque cycle : un premier palier par charge de la routine, au début de
+ * sa charge (0, D-708), valeurs de référence. Mode du schéma : séances ou durée.
+ */
+export function startCycleSchema(draft: LevelMatrixDraft, newId: () => string, loadPhaseIds: readonly string[], references: ReadonlyMap<string, unknown>): LevelMatrixDraft {
+  let next: LevelMatrixDraft = { ...draft, nature: cycleSchemaNature(draft.nature) };
+  let after: string | null = null;
+  for (const phaseId of loadPhaseIds) {
+    const id = newId();
+    const added = addLevel(next, id, after, references);
+    const passUnit: RoutineLevel["passUnit"] = added.nature === "DURATION" ? "WEEK" : "SESSION";
+    next = { ...added, levels: added.levels.map((level) => (level.id === id ? { ...level, passValue: 0, passUnit, startPhaseId: phaseId } : level)) };
+    after = id;
+  }
+  return { ...next, cycleSchema: true };
+}
+
+/**
  * Par phase (D-705) : phase de départ d'un palier ; sans effet sur un palier passé. Hermann, 18/12/2026 (roulette jusqu'à la dernière
  * phase) : les paliers suivants dont la phase ne vient plus après celle-ci perdent leur phase (« — », à choisir de nouveau).
  */

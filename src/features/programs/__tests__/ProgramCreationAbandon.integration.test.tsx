@@ -145,7 +145,7 @@ function PlanningStub() {
     };
     void planning.previewCreation(draft, "r-brouillon").then((result) => {
       if (editing !== null && result.status === "SAVED")
-        editing.onValidate({ routineId: "r-brouillon", isNew: true, draft, routine: result.routine, levels: null, cycleLevels: false, keptCollisions: [] });
+        editing.onValidate({ routineId: "r-brouillon", isNew: true, draft, routine: result.routine, levels: null, keptCollisions: [] });
       router.back();
     });
   }, [programId, router]);

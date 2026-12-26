@@ -139,7 +139,7 @@ describe("ProgramAttachSheet — lot 2 des programmes (D-635)", () => {
     const editing = takeProgramRoutineEdit("a");
     expect(editing?.programId).toBe("p1");
     const shown = { ...routine("a"), startDate: "2030-08-04" };
-    const change: ProgramRoutineChange = { routineId: "a", isNew: false, draft: shown, routine: shown, levels: null, cycleLevels: false, keptCollisions: [] };
+    const change: ProgramRoutineChange = { routineId: "a", isNew: false, draft: shown, routine: shown, levels: null, keptCollisions: [] };
     act(() => editing?.onValidate(change));
     expect(changes).toEqual([change]);
     expect(attached).toEqual([[{ routine: shown, period: PERIOD }]]);
