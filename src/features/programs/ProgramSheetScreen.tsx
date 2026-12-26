@@ -709,7 +709,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [levelStarts, setLevelStarts] = useState<ReadonlyMap<string, readonly LevelStart[]>>(new Map());
   // Recette du 25/12/2026, M : routines rattachées dans la modale (pas encore enregistrées) comprises — leurs paliers sur la frise, comme
   // ceux qu'annonce leur carte.
-  const levelRoutineIds = [...routines, ...attaching.map((item) => item.routine).filter((routine) => !routines.some((saved) => saved.id === routine.id))].map((routine) => routine.id).join(",");
+  // Recette du 26/12/2026 (Hermann : « je créé des paliers à une routine, valide les paliers et la planification. Les paliers
+  // n'apparaissent pas. Je sauvegarde et réouvre, ils apparaissent dans la frise ») : routines et paliers du brouillon (D-716) compris —
+  // routine planifiée depuis le programme comprise, telle qu'elle sera enregistrée.
+  const levelRoutineIds = [
+    ...new Set([...routines.map((routine) => routine.id), ...attaching.map((item) => item.routine.id), ...[...routineChanges.values()].map((change) => change.routineId)]),
+  ].join(",");
   useEffect(() => {
     const service = programs.routineLevels;
     if (service === null || planEnd === null || levelRoutineIds === "") return undefined;
@@ -721,6 +726,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // Recette du 25/12/2026 (M) : en cycles, étendue à tout le programme (`cycleAttachedRoutine`, comme la frise).
     const structure = programDraftStructure(storedId);
     const draftOf = (id: string): Routine | null => {
+      const changed = routineChanges.get(id)?.routine;
+      if (changed !== undefined) return changed;
       const routine = attaching.find((item) => item.routine.id === id)?.routine;
       if (routine === undefined) return null;
       if (storedId === null) return routine;
@@ -729,7 +736,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         ? cycleAttachedRoutine(attached, structure.phases.find(isLoadPhase)?.id ?? null, structure.calendar, programs.today())
         : attached;
     };
-    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions, draftOf(id)).then((starts) => [id, starts ?? []] as const))).then(
+    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions, draftOf(id), routineChanges.get(id)?.levels ?? null).then((starts) => [id, starts ?? []] as const))).then(
       (entries) => {
         if (live) setLevelStarts(new Map(entries));
       },
@@ -738,7 +745,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     return () => {
       live = false;
     };
-  }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate, attaching]);
+  }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate, attaching, routineChanges]);
   // D-703 (22/12/2026) : « Terminer le programme » depuis la dernière phase en fin fixe (confirmation PROG 7c).
   const [endingProgram, setEndingProgram] = useState<ProgramDeletionPlan | null>(null);
   const endingRef = useRef(false);

@@ -514,11 +514,22 @@ export class RoutineLevelService {
    * dans le cadre de la routine ») : `draftRoutine` = routine rattachée dans la modale, pas encore enregistrée dans le programme —
    * ses paliers (gardés par une routine détachée, D-635) sont projetés comme ceux des routines enregistrées.
    */
-  async levelStarts(routineId: string, today: LocalDate, until: LocalDate, draftVersions?: readonly CalendarVersion[] | null, draftRoutine?: Routine | null): Promise<readonly LevelStart[] | null> {
+  async levelStarts(
+    routineId: string,
+    today: LocalDate,
+    until: LocalDate,
+    draftVersions?: readonly CalendarVersion[] | null,
+    draftRoutine?: Routine | null,
+    pendingMatrix?: LevelMatrixInput | null,
+  ): Promise<readonly LevelStart[] | null> {
     const routine = draftRoutine ?? (await this.dependencies.routine(routineId));
     if (routine === null) return null;
     const executions = await this.dependencies.occurrenceExecutions();
-    const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions, draftVersions);
+    // Recette du 26/12/2026 (Hermann : « je créé des paliers à une routine, valide les paliers et la planification. Les paliers
+    // n'apparaissent pas. Je sauvegarde et réouvre, ils apparaissent dans la frise ») : paliers validés dans le brouillon du programme
+    // (D-716) lus tels qu'ils seront enregistrés, sans rien écrire.
+    const levels = pendingMatrix == null ? this.dependencies.levels : await this.pendingLevels(routine, pendingMatrix, today);
+    const { state, input } = await this.derivationInput(routine, today, levels, executions, draftVersions);
     if (state.levels.length === 0) return null;
     // Hermann, 18/12/2026 : « Manuellement : par définition on ne sait pas quand le palier sera déclenché, il ne faut donc pas en
     // afficher sur le plan » — aucun palier sur la frise en mode Manuel. [P1 affiché à son début — remplacé.]
@@ -712,6 +723,37 @@ export class RoutineLevelService {
    * la routine (Q5-7 A), modification du palier actif tracée (§ 2.4).
    */
   /** D-705, Par phase : un palier sans phase (`startPhaseId` absent) reçoit la sienne dans l'ordre, comme la migration 067. */
+  /**
+   * Paliers du brouillon (D-716) appliqués en mémoire comme `saveMatrix` les enregistrerait — paliers, paramètres, valeurs, nature, et
+   * passage `START` du premier palier d'une routine qui n'en avait pas ; passages des paliers retirés abandonnés. Rien n'est écrit.
+   */
+  private async pendingLevels(routine: Routine, matrix: LevelMatrixInput, today: LocalDate): Promise<RoutineLevelRepository> {
+    const base = this.dependencies.levels;
+    const stored = await base.load(routine.id);
+    const input = await this.withDefaultPhases(routine, matrix);
+    const kept = new Set(input.levels.map((level) => level.id));
+    const ordered = [...input.levels].sort((a, b) => a.position - b.position);
+    let passages = stored.passages.filter((passage) => kept.has(passage.levelId));
+    if (ordered.length > 0 && stored.passages.length === 0) {
+      const startOn = await this.firstLevelStart(routine, ordered, input.nature, today);
+      if (startOn !== null) passages = [{ levelId: ordered[0]!.id, effectiveOn: startOn, origin: "START", notedAt: `${today}T00:00:00.000Z`, reference: null }];
+    }
+    const current = [...stored.natures].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+    const natures = current?.nature === input.nature ? stored.natures : [...stored.natures.filter((change) => change.effectiveFrom !== today), { effectiveFrom: today, nature: input.nature }];
+    const state: RoutineLevelState = {
+      ...stored,
+      levels: input.levels,
+      parameters: input.parameters,
+      values: input.values,
+      natures,
+      passages,
+      ...(input.planningTracked !== undefined ? { planningTracked: input.planningTracked } : {}),
+    };
+    const overlay = Object.create(base) as RoutineLevelRepository;
+    overlay.load = async (routineId: string) => (routineId === routine.id ? state : base.load(routineId));
+    return overlay;
+  }
+
   private async withDefaultPhases(routine: Routine, input: LevelMatrixInput): Promise<LevelMatrixInput> {
     if (input.nature !== "PHASE_TRANSITION" || routine.programId == null || input.levels.every((level) => level.startPhaseId !== undefined)) return input;
     const calendar = computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId));

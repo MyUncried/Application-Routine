@@ -647,6 +647,36 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(await programs.getProgram(program.id)).not.toBeNull();
   });
 
+  // Recette du 26/12/2026 (Hermann : « je créé des paliers à une routine, valide les paliers et la planification. Les paliers n'apparaissent
+  // pas. Je sauvegarde et réouvre, ils apparaissent dans la frise ») : paliers du brouillon (D-716) sur la frise, avant l'enregistrement.
+  it("recette du 26/12/2026 : paliers validés depuis le programme — sur la frise aussitôt, rien n'est écrit", async () => {
+    const levels = new RoutineLevelService({
+      levels: new SqliteRoutineLevelRepository(database),
+      transaction: sqliteLevelTransaction(database),
+      routine: (routineId) => planning.getRoutine(routineId),
+      calendarVersions: (programId) => new SqliteProgramRepository(database).calendarVersions(programId),
+      occurrenceExecutions: async () => [],
+    });
+    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
+    const program = await createProgram();
+    const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const routineId = created.routine.id;
+    const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: position === 1 ? 0 : 3, passUnit: "SESSION" as const });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    openRoutineCard(routineId);
+    expect(screen.queryByTestId(`program-plan-level-${routineId}-1`)).toBeNull();
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "SESSIONS" });
+    await runFocus();
+    await flush();
+    expect(screen.getByTestId(`program-plan-level-${routineId}-1`)).toBeTruthy();
+    expect(screen.getByTestId(`program-plan-level-${routineId}-2`)).toBeTruthy();
+    expect((await levels.summary(routineId, "2030-08-10"))?.count ?? 0).toBe(0);
+  });
+
   it("recette du 17/12/2026 (autres remarques, a) : paliers modifiés depuis le programme — « Enregistrer » présent ; « Abandonner » : rien n'a été écrit (D-716, 26/12/2026)", async () => {
     const levels = new RoutineLevelService({
       levels: new SqliteRoutineLevelRepository(database),
