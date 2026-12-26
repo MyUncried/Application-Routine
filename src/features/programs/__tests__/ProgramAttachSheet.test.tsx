@@ -6,7 +6,7 @@ import type { Routine } from "@/domain/planning/Routine";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import { attachChoiceDimmed, ProgramAttachSheet } from "@/features/programs/ProgramAttachSheet";
 import type { AttachChoice, ProgramService } from "@/features/programs/ProgramService";
-import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit, type AttachedRoutine } from "@/features/programs/programSheetRelay";
+import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit, takeProgramRoutineEdit, type AttachedRoutine, type ProgramRoutineChange } from "@/features/programs/programSheetRelay";
 import { colors } from "@/shared/ui/tokens";
 
 /**
@@ -56,7 +56,7 @@ describe("ProgramAttachSheet — contre-recette du 23/11/2026 (c)", () => {
     render(
       <ProgramAttachSheet
         service={service}
-        request={{ kind: "attach", period: { start: "2030-08-01", end: "2030-09-30" }, excluded: new Set(), released: new Set(), onAttach: () => undefined }}
+        request={{ kind: "attach", period: { start: "2030-08-01", end: "2030-09-30" }, excluded: new Set(), released: new Set(), programId: "p1", onRoutineChange: () => undefined, onAttach: () => undefined }}
         onClose={() => undefined}
         onEditRoutine={onEditRoutine}
       />,
@@ -77,13 +77,14 @@ describe("ProgramAttachSheet — lot 2 des programmes (D-635)", () => {
   const PERIOD = { start: "2030-08-01", end: "2030-09-30" } as const;
   async function open(choices: readonly AttachChoice[], extra: Partial<ProgramService> = {}) {
     const attached: (readonly AttachedRoutine[])[] = [];
+    const changes: ProgramRoutineChange[] = [];
     const onClose = jest.fn();
     const onEditRoutine = jest.fn();
     const service = { attachChoices: jest.fn(async () => choices), ...extra } as unknown as ProgramService;
     const view = render(
       <ProgramAttachSheet
         service={service}
-        request={{ kind: "attach", period: PERIOD, excluded: new Set(), released: new Set(), onAttach: (list) => attached.push(list) }}
+        request={{ kind: "attach", period: PERIOD, excluded: new Set(), released: new Set(), programId: "p1", onRoutineChange: (change) => changes.push(change), onAttach: (list) => attached.push(list) }}
         onClose={onClose}
         onEditRoutine={onEditRoutine}
       />,
@@ -91,7 +92,7 @@ describe("ProgramAttachSheet — lot 2 des programmes (D-635)", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    return { view, attached, onClose, onEditRoutine, props: mockSheetProps[mockSheetProps.length - 1]! };
+    return { view, attached, changes, onClose, onEditRoutine, props: mockSheetProps[mockSheetProps.length - 1]! };
   }
 
   it("B04, B05, O6 : débordement des deux côtés — « Ajuster les dates » / « Annuler », nombres séparés ; Ajuster rend la routine avec la période", async () => {
@@ -128,5 +129,21 @@ describe("ProgramAttachSheet — lot 2 des programmes (D-635)", () => {
     expect(onClose).toHaveBeenCalled();
     releaseBoundedRoutineEdit("a");
     expect(pendingBoundedRoutineEdit("a")).toBeNull();
+    takeProgramRoutineEdit("a");
+  });
+
+  it("D-716 (26/12/2026) : « Modifier les dates » — la coche de la planification valide la routine dans le brouillon du programme et la rattache, sans écriture", async () => {
+    const { view, attached, changes, onClose, props } = await open([choice("a", 0, 2)]);
+    act(() => props.onValidate?.(["a"]));
+    fireEvent.press(view.getByTestId("program-attach-none-confirm"));
+    const editing = takeProgramRoutineEdit("a");
+    expect(editing?.programId).toBe("p1");
+    const shown = { ...routine("a"), startDate: "2030-08-04" };
+    const change: ProgramRoutineChange = { routineId: "a", isNew: false, draft: shown, routine: shown, levels: null, cycleLevels: false, keptCollisions: [] };
+    act(() => editing?.onValidate(change));
+    expect(changes).toEqual([change]);
+    expect(attached).toEqual([[{ routine: shown, period: PERIOD }]]);
+    expect(onClose).toHaveBeenCalled();
+    releaseBoundedRoutineEdit("a");
   });
 });

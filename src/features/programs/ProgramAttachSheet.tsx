@@ -9,7 +9,7 @@ import { strings } from "@/shared/i18n";
 
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import type { AttachChoice, ProgramService } from "./ProgramService";
-import { requestBoundedRoutineEdit, type AttachedRoutine, type ProgramSheetRequest } from "./programSheetRelay";
+import { requestBoundedRoutineEdit, requestProgramRoutineEdit, type AttachedRoutine, type ProgramSheetRequest } from "./programSheetRelay";
 
 /**
  * « Rattacher des routines existantes » (D-549 ; recette du 23/11/2026, p4-rattacher — Hermann : « Il faut pouvoir rattacher
@@ -89,9 +89,23 @@ export function ProgramAttachSheet({
     request.onAttach(attached);
     onClose();
   };
-  /** B21 : planification bornée par la période ; après l'enregistrement, la routine relue est rendue à la modale. */
+  /**
+   * B21 : planification bornée par la période. D-716, complément du 26/12/2026 (Hermann : « Planification ouverte depuis un programme :
+   * sa coche n'écrit rien, elle valide dans le brouillon du programme ») : sa coche rend la routine, telle qu'elle sera, au brouillon
+   * du programme et la rattache dans la modale. [Routine enregistrée par la planification puis relue — remplacé.]
+   */
   const editDates = (choice: AttachChoice) => {
     setEmpty(null);
+    requestProgramRoutineEdit({
+      programId: request.programId,
+      routineId: choice.routine.id,
+      change: null,
+      onValidate: (change) => {
+        request.onRoutineChange(change);
+        request.onAttach([{ routine: change.routine, period: request.period }]);
+        onClose();
+      },
+    });
     requestBoundedRoutineEdit({
       routineId: choice.routine.id,
       period: request.period,

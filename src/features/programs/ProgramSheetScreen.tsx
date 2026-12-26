@@ -8,7 +8,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { addDays, deloadModeOn, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
-import type { RoutineLevelsSnapshot } from "@/domain/planning/RoutineLevelRepository";
 import {
   draftFromProgram,
   emptyProgramDraft,
@@ -78,7 +77,16 @@ import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear, formatWeekdayDayMonthYear } from "./programPresentation";
-import { programDraftStructure, releaseProgramDraftStructure, requestProgramSheet, shareProgramDraftStructure, type AttachedRoutine } from "./programSheetRelay";
+import {
+  programDraftStructure,
+  releaseProgramDraftStructure,
+  requestProgramRoutineEdit,
+  requestProgramSheet,
+  seedPendingRoutineLevels,
+  shareProgramDraftStructure,
+  type AttachedRoutine,
+  type ProgramRoutineChange,
+} from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import { ProgramTerminationDialog } from "./ProgramCatalogue";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService } from "./ProgramService";
@@ -269,56 +277,39 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [detaching, setDetaching] = useState<ReadonlySet<string>>(() => new Set());
   // Travail à défaire si la modale est fermée sans la coche : programme enregistré pour planifier, routines planifiées.
   const createdProgramRef = useRef<string | null>(null);
-  const createdRoutinesRef = useRef<Set<string>>(new Set());
-  const knownRoutinesRef = useRef<ReadonlySet<string> | null>(null);
   const committedRef = useRef(false);
-  // Recette du 17/12/2026 (autres remarques, a — Hermann : « quand on change un palier, en passant par le programme > routine >
-  // palier, le bouton enregistrer n'apparaît pas […] Il faut que la croix annule les modifications avec un message de confirmation,
-  // et que le bouton enregistrer soit alors présent ») : paliers des routines du programme pris à l'ouverture ; modifiés depuis :
-  // « Enregistrer » actif, la croix demande confirmation et les rétablit. [Paliers enregistrés par leur feuille, sans retour possible
-  // depuis le programme — remplacé.]
-  const levelSnapshotRef = useRef<RoutineLevelsSnapshot | null>(null);
-  const [levelsChanged, setLevelsChanged] = useState(false);
-  const levelsChangedRef = useRef(false);
-  // Hermann, 18/12/2026 : planification d'une routine modifiée depuis le programme — même mécanisme que les paliers (routines prises
-  // à l'ouverture, rétablies par la croix confirmée). [Enregistrée par la planification, non annulable (23/11/2026, l) — remplacé.]
-  const routineSnapshotRef = useRef<readonly Routine[] | null>(null);
-  const [routinesChanged, setRoutinesChanged] = useState(false);
-  const routinesChangedRef = useRef<readonly Routine[]>([]);
-  // Recette du 25/12/2026 (M, Hermann : « Oui, la croix d'un programme doit annuler tout ce qui a été fait depuis l'ouverture du
-  // programme ») : routine rattachée dans la modale — prise au rattachement (routine et paliers) ; modifiée depuis (planification,
-  // paliers), « Enregistrer » actif, la croix demande confirmation et la rétablit ; la coche garde les modifications.
-  const attachSnapshotsRef = useRef<Map<string, { readonly routine: Routine; levels: RoutineLevelsSnapshot | null }>>(new Map());
-  const attachChangedRef = useRef<{ readonly routines: readonly Routine[]; readonly levels: readonly RoutineLevelsSnapshot[] }>({ routines: [], levels: [] });
-  const [attachChanged, setAttachChanged] = useState({ routines: false, levels: false });
+  /**
+   * D-716, complément du 26/12/2026 (registre c5f9fc6df ; Hermann : « Planification ouverte depuis un programme : sa coche n'écrit
+   * rien, elle valide dans le brouillon du programme, paliers compris. Seul « Enregistrer » du programme écrit tout, en une
+   * transaction. La croix du programme abandonne tout. ») : routines planifiées, modifiées ou rattachées depuis cet écran, telles
+   * qu'elles seront, avec leurs paliers ; écrites par « Enregistrer » (`commitEdit`), oubliées par « Abandonner ».
+   * [Routines et paliers écrits par la planification, instantanés pris au chargement (18/12/2026) ou au rattachement (25/12/2026, M)
+   * et rétablis par la croix ; routine planifiée depuis le programme supprimée par la croix (p4-croix) — remplacé.]
+   */
+  const [routineChanges, setRoutineChanges] = useState<ReadonlyMap<string, ProgramRoutineChange>>(new Map());
+  const keepRoutineChange = useCallback((change: ProgramRoutineChange) => {
+    setRoutineChanges((current) => new Map(current).set(change.routineId, change));
+  }, []);
+  const dropRoutineChange = (routineId: string) =>
+    setRoutineChanges((current) => {
+      if (!current.has(routineId)) return current;
+      const next = new Map(current);
+      next.delete(routineId);
+      return next;
+    });
   const programsRef = useRef(programs);
   useEffect(() => {
     programsRef.current = programs;
   }, [programs]);
+  // Croix : seul le programme enregistré pour planifier ou rattacher (nouveau programme) reste à supprimer.
   useEffect(
     () => () => {
       if (committedRef.current) return;
-      const snapshot = levelSnapshotRef.current;
-      const service = programsRef.current;
-      const levels = service.routineLevels;
-      const restoreLevels = levelsChangedRef.current && snapshot !== null && levels !== null ? () => levels.restore(snapshot) : null;
-      const routinesToRestore = [...routinesChangedRef.current, ...attachChangedRef.current.routines];
-      const attachLevelsToRestore = levels === null ? [] : attachChangedRef.current.levels;
-      const routinesToDelete = [...createdRoutinesRef.current];
       const programToDelete = createdProgramRef.current;
-      // Recette du 23/12/2026 (« database is locked ») : les trois annulations s'enchaînent, chacune après la fin de la précédente
-      // — lancées ensemble, leurs transactions exclusives se chevauchaient.
-      void (async () => {
-        if (restoreLevels !== null) await restoreLevels().catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
-        for (const taken of attachLevelsToRestore)
-          await levels?.restore(taken).catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
-        if (routinesToRestore.length > 0)
-          await service.restoreRoutines(routinesToRestore).catch((error: unknown) => console.error("Les routines n'ont pas pu être rétablies.", error));
-        if (routinesToDelete.length === 0 && programToDelete === null) return;
-        await service.discardModalWork(routinesToDelete, programToDelete).catch((error: unknown) => {
-          console.error("Le travail de la modale du programme n'a pas pu être annulé.", error);
-        });
-      })();
+      if (programToDelete === null) return;
+      void programsRef.current.discardModalWork([], programToDelete).catch((error: unknown) => {
+        console.error("Le travail de la modale du programme n'a pas pu être annulé.", error);
+      });
     },
     [],
   );
@@ -396,8 +387,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [terminateConfirm, setTerminateConfirm] = useState<{ readonly setting: CalendarSetting; readonly count: number } | null>(null);
   const phaseSeqRef = useRef(0);
   const phaseDurationRef = useRef<View>(null);
-  // A-E1 : une routine planifiée depuis l'écran est une modification (la croix la supprimerait).
-  const [plannedHere, setPlannedHere] = useState(false);
   const [floatingAnchor, setFloatingAnchor] = useState<FloatingCreateAnchor | null>(null);
   const actionZone = usePrimaryActionZone();
   const insets = useSafeAreaInsets();
@@ -605,44 +594,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       return;
     }
     programs.routinesOf(storedId).then(
-      (list) => {
-        // Retour de « + Planifier une séance » : la routine créée est notée, pour être supprimée si la modale est annulée.
-        // Recette du 20/12/2026 (création abandonnée) : au premier « Planifier une séance » d'un nouveau programme, l'enregistrement du
-        // programme change `storedId` et relance cette lecture avant que la routine existe ; la liste de référence n'est donc levée
-        // qu'une fois la routine planifiée lue. [Levée à la première lecture — la routine n'était pas notée, la croix la détachait
-        // sans la supprimer.]
-        const known = knownRoutinesRef.current;
-        if (known !== null) {
-          const added = list.filter((routine) => !known.has(routine.id));
-          for (const routine of added) createdRoutinesRef.current.add(routine.id);
-          setPlannedHere(createdRoutinesRef.current.size > 0);
-          if (added.length > 0) knownRoutinesRef.current = null;
-        }
-        setRoutines(list);
-        // Hermann, 18/12/2026 : les instantanés sont pris au chargement du programme (effet ci-dessous), plus au premier retour sur
-        // l'écran — pris après une modification, ils la rendaient indétectable et la croix ne rétablissait rien.
-        const before = routineSnapshotRef.current;
-        if (before !== null) {
-          const now = new Map(list.map((routine) => [routine.id, routine]));
-          const modified = before.filter((routine) => {
-            const current = now.get(routine.id);
-            return current !== undefined && routineKey(current) !== routineKey(routine);
-          });
-          routinesChangedRef.current = modified;
-          setRoutinesChanged(modified.length > 0);
-        }
-        const levels = programs.routineLevels;
-        const taken = levelSnapshotRef.current;
-        if (levels === null || taken === null) return;
-        levels.snapshot(taken.routineIds).then(
-          (current) => {
-            const differs = current !== null && JSON.stringify(current.tables) !== JSON.stringify(taken.tables);
-            levelsChangedRef.current = differs;
-            setLevelsChanged(differs);
-          },
-          () => undefined,
-        );
-      },
+      (list) => setRoutines(list),
       () => undefined,
     );
   }, [programs, storedId]);
@@ -652,27 +604,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   useEffect(() => {
     attachingRef.current = attaching;
   }, [attaching]);
-  const checkAttachSnapshots = useCallback(async () => {
-    const entries = [...attachSnapshotsRef.current.values()];
-    if (entries.length === 0) return;
-    const current = new Map((await programs.routinesByIds(entries.map((entry) => entry.routine.id))).map((routine) => [routine.id, routine]));
-    const routines = entries.filter((entry) => {
-      const now = current.get(entry.routine.id);
-      return now !== undefined && routineKey(now) !== routineKey(entry.routine);
-    });
-    const levels: RoutineLevelsSnapshot[] = [];
-    const service = programs.routineLevels;
-    for (const entry of entries) {
-      const taken = entry.levels;
-      if (service === null || taken === null) continue;
-      const now = await service.snapshot(taken.routineIds);
-      if (now !== null && JSON.stringify(now.tables) !== JSON.stringify(taken.tables)) levels.push(taken);
-    }
-    attachChangedRef.current = { routines: routines.map((entry) => entry.routine), levels };
-    setAttachChanged({ routines: routines.length > 0, levels: levels.length > 0 });
-  }, [programs]);
   const refreshAttaching = useCallback(() => {
-    checkAttachSnapshots().catch(() => undefined);
     const requested = new Set(attachingRef.current.map((item) => item.routine.id));
     if (requested.size === 0) return;
     programs.routinesByIds([...requested]).then(
@@ -688,26 +620,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       },
       () => undefined,
     );
-  }, [programs, checkAttachSnapshots]);
-  // Instantanés des routines et de leurs paliers, pris une fois au chargement du programme (Hermann, 18/12/2026).
-  useEffect(() => {
-    if (storedId === null || routineSnapshotRef.current !== null) return;
-    let live = true;
-    programs.routinesOf(storedId).then(
-      async (list) => {
-        if (!live || routineSnapshotRef.current !== null) return;
-        routineSnapshotRef.current = list;
-        const levels = programs.routineLevels;
-        if (levels === null || levelSnapshotRef.current !== null) return;
-        const snapshot = await levels.snapshot(list.map((routine) => routine.id));
-        if (live && levelSnapshotRef.current === null) levelSnapshotRef.current = snapshot;
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [programs, storedId]);
+  }, [programs]);
   // Recette du 25/12/2026, L (« l'écran est tronqué, on ne voit plus les phases en entier, le control segmenté coupe les vues ») : la page
   // n'ajuste sa réserve au clavier que lorsqu'elle est au premier plan. Sous une feuille (Planifier, Paliers), le clavier de la feuille
   // la faisait défiler de sa hauteur (primitive iOS : clavier « ouvert pour une autre raison »), sans retour à la fermeture (classe D).
@@ -864,11 +777,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     stored === null ||
     attaching.length > 0 ||
     detaching.size > 0 ||
-    plannedHere ||
-    levelsChanged ||
-    routinesChanged ||
-    attachChanged.routines ||
-    attachChanged.levels ||
+    // D-716 (26/12/2026) : routine planifiée, modifiée ou rattachée dans le brouillon, paliers compris.
+    routineChanges.size > 0 ||
     !sameDraft(draft, draftFromProgram(stored)) ||
     (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
   // Recette du 18/12/2026, constat c : deux phases d'un même programme ne portent pas le même nom (sans tenir compte des majuscules ni des
@@ -968,6 +878,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         draft,
         detach: [...detaching],
         attach: attaching.map((item) => item.routine.id),
+        routines: [...routineChanges.values()],
         adjust: true,
         fingerprint: fingerprintRef.current,
         ...(setting === null ? {} : { setting }),
@@ -1030,7 +941,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const leave = () => exitWhenSettled(closeScreen);
   const plan = () =>
     withStoredProgram((program) => {
-      knownRoutinesRef.current = new Set(routines.map((routine) => routine.id));
+      // D-716 (26/12/2026) : la coche de la planification rend la nouvelle routine au brouillon (créée par « Enregistrer »).
+      requestProgramRoutineEdit({ programId: program.id, routineId: null, change: null, onValidate: keepRoutineChange });
       router.push({ pathname: "/planning", params: { programId: program.id } });
     });
   /**
@@ -1047,10 +959,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // programme ») : une routine rattachée dans la modale s'ouvre déjà rattachée à ce programme (ligne « Paliers » comprise), telle
     // qu'elle sera ; ses modifications suivent l'annulation du programme (instantané pris au rattachement). Nouveau programme : d'abord
     // enregistré, comme pour « + Planifier » (supprimé par la croix).
+    // D-716 (26/12/2026) : la planification s'ouvre sur la routine telle que le brouillon la garde (paliers validés compris) ; sa
+    // coche y rend la modification, sans rien écrire.
+    const change = routineChanges.get(routineId) ?? null;
+    const openInDraft = (programId: string) => {
+      if (change !== null) seedPendingRoutineLevels(change.routine, false, change.levels);
+      requestProgramRoutineEdit({ programId, routineId, change, onValidate: keepRoutineChange });
+    };
     const pending = attaching.find((item) => item.routine.id === routineId)?.routine;
-    if (pending !== undefined) {
+    if (pending !== undefined || change?.isNew === true) {
       withStoredProgram((program) => {
-        primeRoutineOpening({ routine: attachedShown(pending, program.id), program, startedOn: startedOn.get(routineId) ?? null });
+        const base = change?.routine ?? pending!;
+        primeRoutineOpening({ routine: change !== null ? { ...base, programId: program.id } : attachedShown(base, program.id), program, startedOn: startedOn.get(routineId) ?? null });
+        openInDraft(program.id);
         router.push({ pathname: "/planning", params: { routineId } });
       });
       return;
@@ -1059,6 +980,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // les échéances sont recalculées dans le brouillon s'ouvre telle qu'elle sera (dates affichées), plus avec ses dates enregistrées.
     const shown = previewedIds.has(routineId) ? listed.find((routine) => routine.id === routineId) : undefined;
     if (shown !== undefined) primeRoutineOpening({ routine: shown, program: undefined, startedOn: startedOn.get(routineId) ?? null });
+    openInDraft(storedId ?? DRAFT_PROGRAM_ID);
     router.push({ pathname: "/planning", params: { routineId } });
   };
   // p4-rattacher : plusieurs routines, rendues sans écriture ; la période du brouillon sert aux décomptes (D-566).
@@ -1072,32 +994,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       period: { start: draft.startDate, end: draft.endDate },
       excluded: new Set([...routines.filter((routine) => !detaching.has(routine.id)), ...attaching.map((item) => item.routine)].map((routine) => routine.id)),
       released: detaching,
+      programId: storedId ?? DRAFT_PROGRAM_ID,
+      onRoutineChange: keepRoutineChange,
       onAttach: (added) => {
         const ids = new Set(added.map((item) => item.routine.id));
         setDetaching((current) => new Set([...current].filter((id) => !ids.has(id))));
         // Une routine retirée puis rattachée de nouveau redevient une routine enregistrée du programme.
         setAttaching((current) => [...current, ...added.filter((item) => !routines.some((routine) => routine.id === item.routine.id))]);
-        for (const item of added) {
-          if (routines.some((routine) => routine.id === item.routine.id) || attachSnapshotsRef.current.has(item.routine.id)) continue;
-          const entry: { readonly routine: Routine; levels: RoutineLevelsSnapshot | null } = { routine: item.routine, levels: null };
-          attachSnapshotsRef.current.set(item.routine.id, entry);
-          programs.routineLevels?.snapshot([item.routine.id]).then(
-            (taken) => {
-              entry.levels = taken;
-            },
-            () => undefined,
-          );
-        }
       },
     });
     router.push("/program-attach");
   };
   const detach = (routineId: string) => {
     setRevealed(null);
+    // D-716 (26/12/2026) : routine retirée — sa modification dans le brouillon est oubliée ; planifiée ici, elle n'est pas créée.
+    dropRoutineChange(routineId);
     if (attaching.some((item) => item.routine.id === routineId)) {
       setAttaching((current) => current.filter((item) => item.routine.id !== routineId));
       return;
     }
+    if (routineChanges.get(routineId)?.isNew === true) return;
     setDetaching((current) => new Set([...current, routineId]));
   };
   const askDetach = (routine: Pick<Routine, "id" | "name">) => {
@@ -1114,11 +1030,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setRevealed(null);
     const title = fillTemplate(t.deleteRoutineTitle, { name: routine.name });
     const run = () => {
-      void programs.deleteRoutine(routine.id).then(() => {
-        createdRoutinesRef.current.delete(routine.id);
-        if (routineSnapshotRef.current !== null) routineSnapshotRef.current = routineSnapshotRef.current.filter((item) => item.id !== routine.id);
+      // D-716 (26/12/2026) : routine planifiée ici, pas encore créée — retirée du brouillon seulement.
+      const unsaved = routineChanges.get(routine.id)?.isNew === true;
+      dropRoutineChange(routine.id);
+      void (unsaved ? Promise.resolve(true) : programs.deleteRoutine(routine.id)).then(() => {
         setAttaching((current) => current.filter((item) => item.routine.id !== routine.id));
-        attachSnapshotsRef.current.delete(routine.id);
         setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
         setSelectedRoutineId((current) => (current === routine.id ? null : current));
         loadRoutines();
@@ -1179,15 +1095,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     ...routines
       .filter((routine) => !detaching.has(routine.id))
       .map((routine) => {
-        const shown = withMilestones(preview?.get(routine.id) ?? routine);
-        if (shown.startDate !== routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(routine.repetition)) previewedIds.add(routine.id);
+        // D-716 (26/12/2026) : routine modifiée dans le brouillon — affichée telle qu'elle sera (plan compris).
+        const changed = routineChanges.get(routine.id)?.routine;
+        const shown = withMilestones(changed ?? preview?.get(routine.id) ?? routine);
+        if (changed !== undefined || shown.startDate !== routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(routine.repetition)) previewedIds.add(routine.id);
         return shown;
       }),
     ...attaching.map((item) => {
-      const shown = { ...attachedShown(item.routine, storedId ?? DRAFT_PROGRAM_ID), programId: item.routine.programId ?? null };
-      if (shown.startDate !== item.routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(item.routine.repetition)) previewedIds.add(item.routine.id);
+      const changed = routineChanges.get(item.routine.id)?.routine;
+      const shown = { ...(changed ?? attachedShown(item.routine, storedId ?? DRAFT_PROGRAM_ID)), programId: item.routine.programId ?? null };
+      if (changed !== undefined || shown.startDate !== item.routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(item.routine.repetition)) previewedIds.add(item.routine.id);
       return shown;
     }),
+    // D-716 (26/12/2026) : routines planifiées ici, créées par « Enregistrer ».
+    ...[...routineChanges.values()]
+      .filter((change) => change.isNew)
+      .map((change) => {
+        previewedIds.add(change.routineId);
+        return withMilestones(change.routine);
+      }),
   ];
 
   // D-551 : activer sans accord ouvre la feuille de consentement ; Autoriser enregistre l'accord et active l'interrupteur ;
@@ -1735,10 +1661,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         const last = loaded[loaded.length - 1]?.setting ?? next;
         setSetting(last);
         setStoredSetting(last);
-        // Réglage enregistré : nouveaux instantanés (l'écran reste ouvert sur le programme enregistré).
-        routineSnapshotRef.current = await programs.routinesOf(result.program.id);
-        const levels = programs.routineLevels;
-        if (levels !== null) levelSnapshotRef.current = await levels.snapshot(routineSnapshotRef.current.map((routine) => routine.id));
         loadRoutines();
       })
       .then(
@@ -2217,7 +2139,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           // rattachée, routine ou paliers modifiés). « Abandonner » rétablit tout (croix p4-croix) ; « Enregistrer » est la coche.
           // [Seuls les paliers et les routines modifiés demandaient confirmation (« Continuer » / « Annuler les modifications ») —
           // remplacé.]
-          const work = plannedHere || attaching.length > 0 || levelsChanged || routinesChanged || attachChanged.routines || attachChanged.levels;
+          const work = attaching.length > 0 || routineChanges.size > 0;
           if (!(params.programId === undefined ? work : changed)) {
             leave();
             return;
@@ -2360,7 +2282,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 nativeGesture
                 testID="program-routine-card-swipe"
               >
-                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={selectedLevels?.routineId === selectedRoutine.id ? levelsSummaryText(selectedLevels.summary) : strings.programs.plan.noLevels} />
+                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={levelsSummaryText(changedLevelsSummary(routineChanges.get(selectedRoutine.id)) ?? (selectedLevels?.routineId === selectedRoutine.id ? selectedLevels.summary : null))} />
               </SwipeActionsRow>
             </View>
           )}
@@ -3191,24 +3113,10 @@ function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly c
   );
 }
 
-/**
- * Routine comparée à son instantané sur ce que règle la planification (nom, début, heure, répétition, séances et fréquences, rappel,
- * échéances, retraits) : une coche sans changement réécrit la routine (identifiants des séances, créneaux passés figés, D-536) sans
- * la modifier.
- */
-function routineKey(routine: Routine): string {
-  return JSON.stringify([
-    routine.name,
-    routine.nameGenerated === true,
-    routine.startDate,
-    routine.time,
-    routine.repetition,
-    routine.entries.map((entry) => [entry.sessionId, entry.frequency]),
-    routine.exclusions,
-    routine.reminderMinutes,
-    routine.startMilestone ?? null,
-    routine.endMilestone ?? null,
-  ]);
+/** D-716 (26/12/2026) : synthèse des paliers validés dans le brouillon du programme (`null` : aucun). */
+function changedLevelsSummary(change: ProgramRoutineChange | undefined): RoutineLevelSummary | null {
+  const levels = change?.levels;
+  return levels == null ? null : { count: levels.levels.length, activeRank: null, nature: levels.nature };
 }
 
 /** Passée, en cours ou à venir (même lecture que le domaine, `phaseMutations`). */

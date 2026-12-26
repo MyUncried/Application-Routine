@@ -16,7 +16,7 @@ import { createRoutineBeforeStart } from "@/features/planning/testing/createRout
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { ProgramService } from "@/features/programs/ProgramService";
-import { releaseProgramDraftStructure, routineLevelsDraft, setPendingRoutineLevels, shareProgramDraftStructure } from "@/features/programs/programSheetRelay";
+import { releaseProgramDraftStructure, routineLevelsDraft, setPendingRoutineLevels, shareProgramDraftStructure, requestProgramRoutineEdit, type ProgramRoutineChange } from "@/features/programs/programSheetRelay";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
@@ -1742,7 +1742,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
   beforeEach(() => {
     levelsSaved.mockClear();
   });
-  async function setup(attached: boolean, creation = false, creationWithoutProgram = false) {
+  async function setup(attached: boolean, creation = false, creationWithoutProgram = false, fromProgram?: (programId: string, routineId: string) => void) {
     let ids = 0;
     const summary = jest.fn(async () => ({ count: 4, activeRank: 2, nature: "MANUAL" as const }));
     const programs = new ProgramService({
@@ -1766,6 +1766,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     });
     if (routine.status !== "SAVED") throw new Error("setup");
     const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    fromProgram?.(saved.program.id, routine.routine.id);
     render(
       <TestSafeAreaProvider>
         <SessionServiceContext.Provider value={new SessionService(sessions)}>
@@ -1837,6 +1838,47 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     expect(levelsSaved).toHaveBeenCalledTimes(1);
     expect((levelsSaved.mock.calls[0] as unknown as [string, typeof matrix])[0]).toBe(routineId);
     expect((levelsSaved.mock.calls[0] as unknown as [string, typeof matrix])[1].levels[0]?.routineId).toBe(routineId);
+  });
+
+  // D-716, complément du 26/12/2026 (registre c5f9fc6df ; Hermann : « Planification ouverte depuis un programme : sa coche n'écrit rien,
+  // elle valide dans le brouillon du programme, paliers compris » ; « Hors programme : la coche de la planification reste
+  // l'enregistrement, inchangée »).
+  it("D-716 : ouverte depuis un programme — la coche rend la routine et ses paliers au brouillon du programme, sans rien écrire", async () => {
+    const validated: ProgramRoutineChange[] = [];
+    mockBack.mockClear();
+    const routineId = await setup(true, false, false, (programId, id) =>
+      requestProgramRoutineEdit({ programId, routineId: id, change: null, onValidate: (change) => validated.push(change) }),
+    );
+    const before = await planning.getRoutine(routineId);
+    fireEvent.changeText(screen.getByTestId("planning-name"), "Gainage du soir");
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    setPendingRoutineLevels(routineId, matrix);
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const confirm = screen.queryByTestId("planning-modify-confirm");
+    if (confirm !== null) {
+      fireEvent.press(confirm);
+      await flush();
+    }
+    expect(levelsSaved).not.toHaveBeenCalled();
+    expect(await planning.getRoutine(routineId)).toEqual(before);
+    expect(validated).toHaveLength(1);
+    expect(validated[0]).toMatchObject({ routineId, isNew: false, routine: { id: routineId, name: "Gainage du soir" } });
+    expect(validated[0]!.levels?.levels[0]?.routineId).toBe(routineId);
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("D-716 : « + Planifier une séance » depuis un programme — la coche rend la nouvelle routine au brouillon, aucune routine créée", async () => {
+    const validated: ProgramRoutineChange[] = [];
+    await setup(true, true, false, (programId) => requestProgramRoutineEdit({ programId, routineId: null, change: null, onValidate: (change) => validated.push(change) }));
+    const count = (await planning.listRoutines()).length;
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    expect((await planning.listRoutines()).length).toBe(count);
+    expect(validated).toHaveLength(1);
+    expect(validated[0]!.isNew).toBe(true);
+    expect(validated[0]!.routine.programId).toBe(validated[0]!.draft.programId);
+    expect(validated[0]!.routine.id).toBe(validated[0]!.routineId);
   });
 
   it("D-716 : croix sur la planification — les paliers validés dans la fenêtre Paliers sont abandonnés, rien n'est écrit", async () => {

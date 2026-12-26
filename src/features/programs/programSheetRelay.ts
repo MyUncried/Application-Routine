@@ -1,4 +1,5 @@
-import type { LocalDate, Routine } from "@/domain/planning/Routine";
+import type { LocalDate, Routine, RoutineDraft } from "@/domain/planning/Routine";
+import type { CollisionPair } from "@/domain/planning/collisions";
 import type { LevelMatrixInput } from "./RoutineLevelService";
 import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
@@ -24,6 +25,9 @@ export type ProgramSheetRequest =
       readonly excluded: ReadonlySet<string>;
       /** Routines retirées du programme dans la modale : proposées. */
       readonly released: ReadonlySet<string>;
+      /** D-716 (26/12/2026) : programme de la modale ; « Modifier les dates » valide la routine dans son brouillon (`onRoutineChange`). */
+      readonly programId: string;
+      readonly onRoutineChange: (change: ProgramRoutineChange) => void;
       readonly onAttach: (routines: readonly AttachedRoutine[]) => void;
     };
 
@@ -83,6 +87,57 @@ export function releaseRoutineLevelsDraft(): void {
   levelsDraft = null;
 }
 
+/**
+ * D-716, complément du 26/12/2026 (registre c5f9fc6df ; Hermann : « Planification ouverte depuis un programme : sa coche n'écrit rien,
+ * elle valide dans le brouillon du programme, paliers compris. Seul « Enregistrer » du programme écrit tout, en une transaction. La
+ * croix du programme abandonne tout. ») : modification d'une routine validée par la planification ouverte depuis l'écran d'un
+ * programme, gardée dans le brouillon du programme jusqu'à « Enregistrer ». Rien n'est persisté ici.
+ * - `isNew` : routine planifiée depuis le programme, créée à l'enregistrement (identifiant provisoire `routineId`) ;
+ * - `draft` : brouillon de la planification (réécrit par le service à l'enregistrement) ; `routine` : la routine telle qu'elle sera,
+ *   affichée dans l'écran du programme et reprise par la planification rouverte ;
+ * - `levels` : paliers validés dans l'écran Paliers ; `cycleLevels` : paliers d'office d'une routine créée (programme en cycles, D-711) ;
+ * - `keptCollisions` : paires « Garder les deux » (lot 2b, B16), mémorisées à l'enregistrement.
+ * [D-716 du 26/12 : coche de la planification enregistrant la routine et ses paliers, instantanés de la base rétablis par la croix —
+ * remplacé.]
+ */
+export type ProgramRoutineChange = {
+  readonly routineId: string;
+  readonly isNew: boolean;
+  readonly draft: RoutineDraft;
+  readonly routine: Routine;
+  readonly levels: LevelMatrixInput | null;
+  readonly cycleLevels: boolean;
+  readonly keptCollisions: readonly CollisionPair[];
+};
+
+/** Planification ouverte depuis l'écran du programme `programId` : sa coche rend la modification par `onValidate`. */
+export type ProgramRoutineEditing = {
+  readonly programId: string;
+  /** Routine visée (`null` : nouvelle routine planifiée depuis le programme). */
+  readonly routineId: string | null;
+  /** Modification déjà validée dans le brouillon (planification rouverte). */
+  readonly change: ProgramRoutineChange | null;
+  readonly onValidate: (change: ProgramRoutineChange) => void;
+};
+
+let routineEditing: ProgramRoutineEditing | null = null;
+
+export function requestProgramRoutineEdit(editing: ProgramRoutineEditing): void {
+  routineEditing = editing;
+}
+
+/** Reprend (et retire) la demande déposée pour `routineId` (`null` : nouvelle routine) ; `null` sinon. */
+export function takeProgramRoutineEdit(routineId: string | null): ProgramRoutineEditing | null {
+  const found = routineEditing !== null && routineEditing.routineId === routineId ? routineEditing : null;
+  if (found !== null) routineEditing = null;
+  return found;
+}
+
+/** Paliers déjà validés dans le brouillon du programme, repris par la planification rouverte. */
+export function seedPendingRoutineLevels(routine: Routine, isNew: boolean, matrix: LevelMatrixInput | null): void {
+  levelsDraft = { routine, isNew, pending: matrix };
+}
+
 let pending: ProgramSheetRequest | null = null;
 
 export function requestProgramSheet(request: ProgramSheetRequest): void {
@@ -104,7 +159,8 @@ export function releaseProgramSheet(): void {
 export type BoundedRoutineEdit = {
   readonly routineId: string;
   readonly period: { readonly start: LocalDate; readonly end: LocalDate };
-  readonly onSaved: () => void;
+  /** D-716 (26/12/2026) : `routine`, la routine telle qu'elle sera, validée dans le brouillon du programme (rien n'est écrit). */
+  readonly onSaved: (routine?: Routine) => void;
 };
 
 let boundedEdit: BoundedRoutineEdit | null = null;

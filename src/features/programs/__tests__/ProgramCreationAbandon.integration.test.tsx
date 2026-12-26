@@ -13,6 +13,7 @@ import { PlanningServiceContext } from "@/features/planning/PlanningServiceConte
 import { useProgramSummaries } from "@/features/programs/ProgramCatalogue";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
+import { takeProgramRoutineEdit } from "@/features/programs/programSheetRelay";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
@@ -124,22 +125,29 @@ function ProgramList() {
   );
 }
 
-/** Planification simulée : la routine est enregistrée dans le programme, puis la feuille se ferme. */
+/**
+ * Planification simulée : sa coche rend la routine au brouillon du programme, puis la feuille se ferme. D-716, complément du 26/12/2026
+ * (registre c5f9fc6df) : rien n'est écrit. [Routine enregistrée dans le programme par la planification — remplacé.]
+ */
 function PlanningStub() {
   const router = useRouter();
   const { programId } = useLocalSearchParams<{ programId: string }>();
   useEffect(() => {
-    void planning
-      .createRoutine({
-        name: "Routine du programme abandonné",
-        startDate: "2030-08-12",
-        time: "08:00",
-        repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-01" } },
-        entries: [{ id: "e1", sessionId: "s-a", frequency: EVERY_TIME }],
-        reminderMinutes: null,
-        programId,
-      })
-      .then(() => router.back());
+    const editing = takeProgramRoutineEdit(null);
+    const draft = {
+      name: "Routine du programme abandonné",
+      startDate: "2030-08-12",
+      time: "08:00",
+      repetition: { unit: "DAY" as const, every: 1, weekdays: [], end: { kind: "UNTIL" as const, date: "2030-09-01" } },
+      entries: [{ id: "e1", sessionId: "s-a", frequency: EVERY_TIME }],
+      reminderMinutes: null,
+      programId,
+    };
+    void planning.previewCreation(draft, "r-brouillon").then((result) => {
+      if (editing !== null && result.status === "SAVED")
+        editing.onValidate({ routineId: "r-brouillon", isNew: true, draft, routine: result.routine, levels: null, cycleLevels: false, keptCollisions: [] });
+      router.back();
+    });
   }, [programId, router]);
   return null;
 }
@@ -197,7 +205,9 @@ describe("recette du 20/12/2026 — création de programme abandonnée", () => {
     await flush();
     await openNewProgram("Abandonné");
     await planFromProgram();
-    expect((await planning.listRoutines()).map((routine) => routine.programId)).toEqual(["p-1"]);
+    // D-716 (26/12/2026) : la routine planifiée reste dans le brouillon du programme. [Enregistrée dans le programme — remplacé.]
+    expect(await planning.listRoutines()).toEqual([]);
+    expect(screen.getByText("Routine du programme abandonné")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     expect(alertSpy.mock.calls.at(-1)?.[0]).toBe("Modifications non enregistrées");
     await flush();
