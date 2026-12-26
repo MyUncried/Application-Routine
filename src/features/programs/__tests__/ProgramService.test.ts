@@ -140,7 +140,7 @@ describe("création, rattachement et cartes du catalogue", () => {
     expect(await planning.getRoutine(first)).not.toBeNull();
   });
 
-  it("carte « PROG 7f » (24/12/2026) : séances faites / prévues dans la période d'un programme en cours — complètes ou partielles, dernière exécution ; arrêtées et non terminées exclues", async () => {
+  it("carte « PROG 7f » (24/12/2026) : séances faites / prévues dans la période d'un programme en cours — réalisées (complètes, partielles ou abandonnées, D-717), dernière exécution ; non terminées exclues", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-20" });
     expect((await programs.listSummaries())[0]!.progress).toBeNull();
     const routine = await createRoutine({ programId: program.id, entries: [{ id: "e-a", sessionId: "s-a", frequency: EVERY_TIME }, { id: "e-b", sessionId: "s-b", frequency: EVERY_TIME }] } as Partial<RoutineDraft>);
@@ -154,7 +154,8 @@ describe("création, rattachement et cartes du catalogue", () => {
     await finish("x-2", "PARTIAL");
     await launch(routine, "2030-08-12T08:00", "x-3");
     await finish("x-3", "INTERRUPTED");
-    expect((await programs.listSummaries())[0]!.progress).toEqual({ done: 2, total: 10 });
+    // D-717 (Hermann, 26/12/2026) : séance abandonnée comptée. [« arrêtées exclues », 2 / 10 — remplacé.]
+    expect((await programs.listSummaries())[0]!.progress).toEqual({ done: 3, total: 10 });
   });
 
   it("format utilisé (migration 076) : enregistré à la création, gardé par une modification, inconnu sinon", async () => {

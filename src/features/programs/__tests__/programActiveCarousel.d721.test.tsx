@@ -330,7 +330,7 @@ describe("D-721 — données lues par le service", () => {
     return { program: created.program, routineId: routine.routine.id };
   }
 
-  async function launch(routineId: string, occurrenceKey: string, executionId: string): Promise<void> {
+  async function launch(routineId: string | null, occurrenceKey: string, executionId: string, startedAt = `${occurrenceKey}:00.000Z`): Promise<void> {
     await executions.create(
       {
         id: executionId,
@@ -341,28 +341,80 @@ describe("D-721 — données lues par le service", () => {
         planVersion: 1,
         engineVersion: 1,
         state: { status: "RUNNING" } as unknown as EngineState,
-        startedAt: `${occurrenceKey}:00.000Z`,
+        startedAt,
         clockWallMs: 0,
-        occurrence: { routineId, occurrenceKey, rank: 1 },
+        ...(routineId === null ? {} : { occurrence: { routineId, occurrenceKey, rank: 1 } }),
       },
       [],
     );
   }
 
-  it("séances prévues dans la période, ressenti et douleur des exécutions du programme (de la plus ancienne à la plus récente), prochaine séance", async () => {
+  const finish = (id: string, status = "COMPLETED") => database.runAsync("UPDATE executions SET business_status = ?, status = 'FINISHED' WHERE id = ?", [status, id]);
+
+  it("séances prévues dans la période, ressenti des séances comptées (de la plus ancienne à la plus récente), prochaine séance", async () => {
     const { program: created, routineId } = await setUp();
     await launch(routineId, "2030-08-08T08:00", "x2");
     await launch(routineId, "2030-08-05T08:00", "x1");
+    await finish("x1");
+    await finish("x2", "PARTIAL");
     await programs.finalizeExecution({ executionId: "x1", feeling: "BAD", comment: null, painAfter: 4 });
     await programs.finalizeExecution({ executionId: "x2", feeling: "GOOD", comment: null, painAfter: null });
     const details = await programs.carouselDetails(created);
-    expect(details.progress).toEqual({ done: 0, total: 16 });
+    expect(details.progress).toEqual({ done: 2, total: 16 });
     expect(details.feedbacks.map(({ executionId, feeling, painAfter }) => ({ executionId, feeling, painAfter }))).toEqual([
       { executionId: "x1", feeling: "BAD", painAfter: 4 },
       { executionId: "x2", feeling: "GOOD", painAfter: null },
     ]);
     // Au 10 août à midi : prochain créneau le lundi 12 août à 8 h, première séance du créneau.
     expect(details.next).toEqual({ date: "2030-08-12", time: "08:00", sessionName: "Mobilité genou" });
+  });
+
+  // Décision de Hermann du 26/12/2026 : « Ressenti » et « x / N séances » comptent le même ensemble.
+  it("26/12/2026 : séance relancée deux fois avec deux ressentis — une seule colonne, avec le dernier", async () => {
+    const { program: created, routineId } = await setUp();
+    await launch(routineId, "2030-08-05T08:00", "x1", "2030-08-05T08:00:00.000Z");
+    await launch(routineId, "2030-08-05T08:00", "x1b", "2030-08-05T09:00:00.000Z");
+    await finish("x1");
+    await finish("x1b");
+    await programs.finalizeExecution({ executionId: "x1", feeling: "BAD", comment: null, painAfter: null });
+    await programs.finalizeExecution({ executionId: "x1b", feeling: "GOOD", comment: null, painAfter: null });
+    const details = await programs.carouselDetails(created);
+    expect(details.progress.done).toBe(1);
+    expect(details.feedbacks.map(({ executionId, feeling }) => [executionId, feeling])).toEqual([["x1b", "GOOD"]]);
+  });
+
+  it("26/12/2026 : dernière exécution sans ressenti, exécution sans séance prévue, routine retirée — aucune colonne", async () => {
+    const { program: created, routineId } = await setUp();
+    // Séance du 5 août : relancée, la dernière exécution n'a pas de ressenti.
+    await launch(routineId, "2030-08-05T08:00", "a1", "2030-08-05T08:00:00.000Z");
+    await launch(routineId, "2030-08-05T08:00", "a2", "2030-08-05T09:00:00.000Z");
+    await finish("a1");
+    await finish("a2");
+    await programs.finalizeExecution({ executionId: "a1", feeling: "BAD", comment: null, painAfter: null });
+    // Exécution du programme sans séance prévue.
+    await launch(null, "2030-08-09T08:00", "c1");
+    await finish("c1");
+    await database.runAsync("UPDATE executions SET program_id = ? WHERE id = ?", [created.id, "c1"]);
+    await programs.finalizeExecution({ executionId: "c1", feeling: "BAD", comment: null, painAfter: null });
+    expect((await programs.carouselDetails(created)).feedbacks).toEqual([]);
+    // Séance du 12 août terminée avec un ressenti, puis routine retirée du programme.
+    await launch(routineId, "2030-08-12T08:00", "d1");
+    await finish("d1");
+    await programs.finalizeExecution({ executionId: "d1", feeling: "GOOD", comment: null, painAfter: null });
+    expect((await programs.carouselDetails(created)).feedbacks.map((item) => item.executionId)).toEqual(["d1"]);
+    await programs.detachRoutine(routineId);
+    expect((await programs.carouselDetails(created)).feedbacks).toEqual([]);
+  });
+
+  // D-717 (Hermann, 26/12/2026) : « Abandonner une séance du programme avec un ressenti : x augmente de 1 et le Ressenti montre sa colonne. »
+  it("D-717 : séance abandonnée avec un ressenti — comptée dans x, avec sa colonne", async () => {
+    const { program: created, routineId } = await setUp();
+    await launch(routineId, "2030-08-08T08:00", "b1");
+    await finish("b1", "INTERRUPTED");
+    await programs.finalizeExecution({ executionId: "b1", feeling: "BAD", comment: null, painAfter: null });
+    const details = await programs.carouselDetails(created);
+    expect(details.progress.done).toBe(1);
+    expect(details.feedbacks.map((item) => item.executionId)).toEqual(["b1"]);
   });
 
   it("programme sans planification : 0 / 0, aucune donnée, aucune prochaine séance", async () => {

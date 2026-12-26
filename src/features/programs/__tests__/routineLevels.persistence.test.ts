@@ -549,6 +549,26 @@ describe("D-707 — palier de la date du créneau (Hermann, 17/12/2026 : « Un p
     expect((await done.summary(routineId, "2030-08-14"))?.activeRank).toBe(2);
   });
 
+  // D-717 (Hermann, 26/12/2026) : « Routine avec paliers en mode N séances : une séance abandonnée compte pour le passage au palier
+  // suivant. » [A09 : partiels et arrêtés exclus — remplacé.]
+  it("D-717 : mode Par séances — séances abandonnée et partielle comptées pour le passage ; créneau en cours non compté", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await service(null).saveMatrix(routineId, { levels: [level(1, 0, "SESSION"), level(2, 2, "SESSION")].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "SESSIONS" }, "2030-08-10T10:00:00.000Z");
+    const status = (key: string, id: string, businessStatus: OccurrenceExecution["businessStatus"]): OccurrenceExecution => ({ ...completed(routineId, key, `${key}:00.000Z`, id), businessStatus });
+    for (const [id, key] of [["x1", "2030-08-11T08:00"], ["x2", "2030-08-12T08:00"]] as const) {
+      await services.executions.create(
+        { id, origin: "SESSION", sessionId: "s-a", snapshotJson: "{}", snapshotVersion: 1, planVersion: 1, engineVersion: 1, state: { status: "RUNNING" } as unknown as EngineState, startedAt: `${key}:00.000Z`, clockWallMs: 0, occurrence: { routineId, occurrenceKey: key, rank: 1 } },
+        [],
+      );
+      await services.repository.setExecutionLevel(id, "L1");
+    }
+    const one = service(null, [status("2030-08-11T08:00", "x1", "INTERRUPTED"), status("2030-08-12T08:00", "x2", null)]);
+    expect((await one.summary(routineId, "2030-08-14"))?.activeRank).toBe(1);
+    const two = service(null, [status("2030-08-11T08:00", "x1", "INTERRUPTED"), status("2030-08-12T08:00", "x2", "PARTIAL")]);
+    expect((await two.summary(routineId, "2030-08-14"))?.activeRank).toBe(2);
+  });
+
   it("séance sans créneau : aucun palier (lancement hors planification, inchangé) ; créneau du jour : palier actif du jour", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);

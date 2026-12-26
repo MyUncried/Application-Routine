@@ -160,7 +160,8 @@ export function localDateOf(iso: string): LocalDate {
 }
 
 /**
- * Créneaux complétés de la routine (A09 : partiels, arrêtés, manqués, supprimés exclus), datés de leur exécution réelle (C25) et
+ * Créneaux réalisés de la routine — D-717 (Hermann, 26/12/2026) : « Séance réalisée, définition unique : terminée, partielle ou
+ * abandonnée » ; manqués et supprimés exclus. [A09 : partiels et arrêtés exclus — remplacé.] Datés de leur exécution réelle (C25) et
  * portant le palier appliqué (`executions.level_id`).
  */
 export function levelCompletions(
@@ -177,7 +178,7 @@ export function levelCompletions(
   for (const [key, list] of byKey) {
     const override = routine.overrides?.find((saved) => saved.key === key);
     const sessionCount = override?.sessions?.length ?? routine.entries.length;
-    if (occurrenceExecutionStatus(sessionCount, list) !== "COMPLETED") continue;
+    if (occurrenceExecutionStatus(sessionCount, list) === "NONE") continue;
     const latest = [...list].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]!;
     completions.push({ date: localDateOf(latest.startedAt), levelId: levelOfExecution.get(latest.executionId) ?? null });
   }
