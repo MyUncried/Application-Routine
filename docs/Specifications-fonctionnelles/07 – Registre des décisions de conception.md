@@ -350,7 +350,7 @@ Les identifiants suivants ne correspondent à aucune décision active et ne doiv
 | D-020 | Les concepts structurels métier restent : Séance, Routine, Exercice, Circuit, Tour et Cycle. Le terme « Série » est un paramètre d'exécution propre à un Exercice ; il ne constitue ni un conteneur structurel ni une entité autonome. | Validée | Oui |
 | D-021 | Ancienne règle : une Routine planifie uniquement une Séance. | **Supersédée par D-206** | Oui |
 | D-022 | Les exceptions de planification (modifier une seule occurrence) sont exclues du MVP. Toute modification s'effectue sur la routine. | Validée | Oui |
-| D-023 | Une Routine ne possède pas d'état actif/inactif dans le MVP. Elle existe ou est supprimée. L'archivage d'une Séance supprime toutes les Routines qui lui sont associées. Si aucune Routine n’est associée, l’archivage est immédiat et sans confirmation ; un snackbar `Séance archivée` avec `Annuler` permet alors d’annuler l’archivage. Si au moins une Routine est associée, une confirmation explicite est requise avant l’archivage et la suppression de ces Routines ; après confirmation, aucun snackbar d’annulation n’est affiché. La restauration ultérieure de la Séance ne restaure pas ces Routines. | Portée d’archivage limitée aux Routines à contenu unique (RM-008) ; extension au nouveau modèle multicontenu D-328 : À CLARIFIER. Le texte historique est conservé sans suppression automatique des autres contenus. | Oui |
+| D-023 | Une Routine ne possède pas d'état actif/inactif dans le MVP. Elle existe ou est supprimée. L'archivage d'une Séance supprime toutes les Routines qui lui sont associées. [Remplacé le 26/12/2026 par D-718 : les Routines concernées sont terminées (routine à séance unique) ou gardent la séance grisée (parcours), jamais supprimées.] Si aucune Routine n’est associée, l’archivage est immédiat et sans confirmation ; un snackbar `Séance archivée` avec `Annuler` permet alors d’annuler l’archivage. Si au moins une Routine est associée, une confirmation explicite est requise avant l’archivage et la suppression de ces Routines ; après confirmation, aucun snackbar d’annulation n’est affiché. La restauration ultérieure de la Séance ne restaure pas ces Routines. | Portée d’archivage limitée aux Routines à contenu unique (RM-008) ; extension au nouveau modèle multicontenu D-328 : À CLARIFIER. Le texte historique est conservé sans suppression automatique des autres contenus. | Oui |
 | D-024 | Ancienne règle de repère visuel des Routines limitée à la couleur de Séance. | **Révisée par D-206** : une Routine n’a pas de couleur propre et reprend le repère visuel de sa source. | Oui |
 | D-025 | La couleur de la séance est conservée dans l'instantané enregistré lors de chaque exécution afin de préserver l'historique. | Validée | Oui |
 | D-026 | La création d'une séance nécessite un nom et une couleur issue d’une palette prédéfinie de 12 couleurs ; une couleur est proposée par défaut. | Ancienne prescription incompatible avec les règles actuelles D-188, D-212 et RM-001 : l’Étiquette facultative porte seule la couleur affichée ; aucune couleur propre de Séance imposée. Texte initial conservé pour traçabilité, sans prétendre à une supersession explicite non documentée. | Oui |
@@ -4258,5 +4258,18 @@ Décision de Hermann du 26/12/2026, sur le constat que le carrousel affichait 1 
 - « Ressenti » (ou douleur) : une colonne par séance comptée dans x, avec le ressenti de sa dernière exécution (pas de colonne si elle n'en a pas), les 8 plus récentes.
 - Ne comptent plus : les relances d'une même séance (seule la dernière vaut), les séances des routines retirées du programme ou supprimées, les exécutions qui ne correspondent à aucune séance prévue.
 - **Séance réalisée — définition unique** (Hermann, 26/12/2026) : une séance terminée, partielle ou abandonnée. Elle vaut pour l'avancement « x / N », le ressenti, le verrouillage du début de routine (D-706) et le comptage « N séances » des paliers (D-708). Une séance abandonnée compte : le créneau a été honoré et ne se rattrape plus ; son ressenti est souvent la raison de l'abandon.
+
+Classe B.
+
+### D-718 — Archivage d'une séance utilisée par des routines
+
+Décisions de Hermann du 26/12/2026, sur le constat qu'une routine dont l'unique séance est archivée restait active, avec un avertissement en gris peu lisible.
+
+- **Confirmation** : si l'archivage touche au moins une routine (active, de programme ou non), une confirmation nomme les routines concernées et ce qui leur arrive, avec Confirmer / Abandonner. Le snackbar « Séance archivée — Annuler » n'est affiché que si aucune routine n'est touchée.
+- **Routine à séance unique** : terminée à la confirmation ; créneaux à venir retirés ; créneaux passés, historique et rattachement de la séance conservés.
+- **Parcours** : la séance archivée reste dans les créneaux à venir, **grisée**, mention « archivée ». Au lancement du parcours elle est sautée ; elle ne compte ni dans la durée ni dans le décompte du parcours, ni dans les séances prévues du tableau de bord (N de « x / N », D-717). Le parcours n'est terminé que si toutes ses séances sont archivées.
+- **Restauration de la séance** : dans un parcours, la séance grisée redevient disponible ; une routine terminée le reste.
+- **Avertissement** affiché sur la routine (« séance indisponible ») : texte lisible, style d'alerte, pas en gris secondaire.
+- Remplace D-023 (suppression des routines) et lève son « À CLARIFIER » pour les parcours.
 
 Classe B.
