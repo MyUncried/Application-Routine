@@ -4191,3 +4191,4 @@ Demandes de Hermann du 27/12/2026. Figma : composant `15797:31248`, écrans `159
 - Menus : comme D-722, comptés en séances ; Format spécifié sans écran (liste à plat des cinq formats, texte à la couleur du format) ; menu des spécialités d'une séance sans chiffres, « Recalculer » seulement si figées.
 
 Classe B. Remplace, pour la carte du catalogue, l'emplacement de la durée et le visuel des étiquettes de format de D-600 à D-602.
+- Feuille de filtres globaux (Mouvements et Séances) : une section par famille avec ses valeurs, étiquettes retirées, total « N correspondants » et « Réinitialiser » à droite en pied fixe (DSF filtres § 8). Demande de Hermann du 27/12/2026.

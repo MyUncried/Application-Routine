@@ -56,7 +56,16 @@ Les libellés et regroupements viennent des référentiels de classification ; l
 
 ## 7. Reste à dessiner ou à décider
 
-- Accès à la modale de filtres globaux quand des filtres sont actifs (le bouton rond efface alors tout) ; la modale « Filtres » garde Statut, Niveaux et Utilisation, et ne portera plus Catégories ni Zones une fois redessinée.
+- Accès à la modale de filtres globaux quand des filtres sont actifs (le bouton rond efface alors tout) ; la modale « Filtres » est décrite au § 8.
 - Point d'entrée de la modification manuelle des spécialités d'une séance : la pastille de spécialité de la carte ouvre le menu, « Recalculer » en bas à droite (voir [DSF — Carte de séance du catalogue](DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md), D-723).
 - Catalogue des Séances : traité dans le DSF de la carte de séance (D-723). Autres écrans dérivés du catalogue des Mouvements (Pile déployée, Actions glissées, Grille, 2 colonnes, Archivés) : à reprendre sur le modèle de la ligne de filtres.
 - Valeurs réelles des familles gestuelles ; cible anatomique (autre pastille dépendante de la zone) non dessinée.
+
+## 8. Feuille de filtres globaux (complément du 27/12/2026)
+
+Figma : « Mouvement — Catalogue — Filtres » (`10462:23370`) et « Catalogue des séances — Filtrer — Panneau ouvert » (`4168:11149`). Même présentation pour les deux : une section par famille, valeurs en puces à plat, contenu défilant.
+
+- **Séances** : Statut des séances (Actives, Archivées), Spécialité, Catégories, Zones corporelles, Format (grille de vignettes conservée), Matériel. La section **Étiquettes** disparaît.
+- **Mouvements** : Statut, Niveaux, Utilisation, Catégories, Zones corporelles, Spécialité, Matériel.
+- **Pied fixe** (trait de séparation) : à gauche « N séances / mouvements correspondants » (même total que la liste), à droite « Réinitialiser ».
+- Les valeurs sont celles des menus de pastille ; la feuille et les pastilles portent le même état de filtre. Famille gestuelle, qui dépend des zones, reste dans la pastille.
