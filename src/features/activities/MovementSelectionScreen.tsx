@@ -189,14 +189,22 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
         ? filterLabels[0]!
         : fillTemplate(tCatalogue.filters.activeSummary, { count: String(filterLabels.length) });
   const selectedIds = useMemo(() => new Set(selected.keys()), [selected]);
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règle 6) : entrées indexées une fois par lecture (même résultat que `find`).
+  // La lecture de l'écran, celle de la liste et celle d'« Ajouter » sont une même lecture, gardée jusqu'à la prochaine écriture
+  // (`MovementCatalogueService.listEntries`). Classe D.
+  const entriesById = useMemo(() => {
+    const byId = new Map<string, MovementCatalogueEntry>();
+    for (const entry of catalogueEntries) if (!byId.has(entry.movement.id)) byId.set(entry.movement.id, entry);
+    return byId;
+  }, [catalogueEntries]);
   const pinnedEntries = useMemo(
     () =>
       pinning
         ? [...selected.values()].map(
-            (movement) => catalogueEntries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false },
+            (movement) => entriesById.get(movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false },
           )
         : [],
-    [catalogueEntries, pinning, selected],
+    [entriesById, pinning, selected],
   );
 
   function toggle(movement: Movement) {

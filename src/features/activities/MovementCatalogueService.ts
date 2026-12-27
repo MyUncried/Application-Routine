@@ -9,6 +9,7 @@ import {
 } from "@/domain/activities/MovementRepository";
 import { decideMovementSave, movementContentOf, type MovementSaveDecision } from "@/domain/activities/movementSave";
 import { movementLevelPosition, type MovementLevelPosition } from "@/domain/activities/movementSuggestion";
+import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
 /**
  * PRE-8 (story B.1, CE-MVT-01, DSF Mouvements §3) — services du Mouvement autonome, depuis le
@@ -92,6 +93,9 @@ export type ImportedMovementCheck = (movementId: string) => Promise<boolean>;
 
 const NOTHING_IMPORTED: ImportedMovementCheck = async () => false;
 
+/** Lectures du Catalogue gardées jusqu'à la prochaine écriture, par repository (27/12/2026). */
+const entriesCache = new WeakMap<MovementRepository, ReadUntilWrite<readonly MovementCatalogueEntry[]>>();
+
 export class MovementCatalogueService {
   constructor(
     private readonly movements: MovementRepository,
@@ -121,12 +125,30 @@ export class MovementCatalogueService {
     return this.movements.countOccurrences(movementId);
   }
 
-  /** Tous les Mouvements, Mouvements sans Exercice compris, avec rang dérivé et Exercices liés. */
-  async listEntries(): Promise<readonly MovementCatalogueEntry[]> {
-    const all = await this.movements.search("");
-    const archivedIds = await this.movements.listArchivedIds();
+  /**
+   * Tous les Mouvements, Mouvements sans Exercice compris, avec rang dérivé et Exercices liés.
+   *
+   * Règle « Performance des listes » (Hermann, 27/12/2026, règles 4 et 7) : lecture gardée jusqu'à la prochaine écriture en
+   * base (`ReadUntilWrite`, par repository : la liste, la grille, la zone de contexte, les sélections et les Bibliothèques
+   * partagent la même lecture) ; les trois lectures indépendantes partent ensemble. [Lecture complète à chaque appel, trois
+   * lectures en série — remplacé. Choix technique, classe D.]
+   */
+  listEntries(): Promise<readonly MovementCatalogueEntry[]> {
+    let cache = entriesCache.get(this.movements);
+    if (cache === undefined) {
+      cache = new ReadUntilWrite<readonly MovementCatalogueEntry[]>();
+      entriesCache.set(this.movements, cache);
+    }
+    return cache.get(() => this.readEntries());
+  }
+
+  private async readEntries(): Promise<readonly MovementCatalogueEntry[]> {
     // Recette iPhone du 19/11/2026 : Exercices liés comptés en une lecture (une requête par Mouvement auparavant).
-    const occurrences = this.movements.countAllOccurrences ? await this.movements.countAllOccurrences() : null;
+    const [all, archivedIds, occurrences] = await Promise.all([
+      this.movements.search(""),
+      this.movements.listArchivedIds(),
+      this.movements.countAllOccurrences ? this.movements.countAllOccurrences() : Promise.resolve(null),
+    ]);
     // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Affichage du catalogue des mouvements : 0,5 à 1 s d'écran blanc ») :
     // membres de chaque famille tirés de la lecture complète ci-dessus, dans l'ordre de `listGroup` (rang croissant, puis
     // identifiant). [Une lecture `listGroup` par famille, chacune suivie de ses lectures de détail — remplacé : choix technique.]

@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import { validateForSave, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
@@ -118,13 +118,21 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const pageCount = useRef(0);
   const recoveryRef = useRef(FREE_EXERCISE_RECOVERY_SECONDS);
 
-  const items = useMemo(() => visibleMovementItems(entries, query, filters), [entries, query, filters]);
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règles 8 et 13) : la saisie s'affiche aussitôt ; la liste suit la recherche
+  // en différé (`useDeferredValue`), sans bloquer la frappe. Résultat identique une fois la saisie rendue. Classe D.
+  const listedQuery = useDeferredValue(query);
+  const items = useMemo(() => visibleMovementItems(entries, listedQuery, filters), [entries, listedQuery, filters]);
   // Recette iPhone du 26/11/2026 (après-midi), Hermann : « Le mouvement doit être en première ligne et figé par rapport au
   // défilement du catalogue, comme pour les autres formats. » — patron de la zone figée du catalogue des formats en modification
   // (D-572, `FormatModelScreen`) : le mouvement choisi est figé sous la recherche, en état sélectionné, sans recherche ni filtre ;
   // la liste dessous ne le montre plus ; le toucher le désélectionne (il revient dans la liste).
   const pinnedEntries = useMemo(
-    () => chosen.map((picked) => entries.find((entry) => entry.movement.id === picked.movement.id) ?? picked),
+    () => {
+      // Règle 6 du 27/12/2026 : recherche par `Map` (même résultat que `find`).
+      const byId = new Map<string, MovementCatalogueEntry>();
+      for (const entry of entries) if (!byId.has(entry.movement.id)) byId.set(entry.movement.id, entry);
+      return chosen.map((picked) => byId.get(picked.movement.id) ?? picked);
+    },
     [chosen, entries],
   );
   const listedItems = useMemo(() => (chosen.length === 0 ? items : withoutPinned(items, chosenIds)), [chosen.length, chosenIds, items]);
@@ -138,7 +146,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const listRef = useRef<ScrollView>(null);
   useEffect(() => {
     listRef.current?.scrollTo({ y: 0, animated: false });
-  }, [query, filters]);
+  }, [listedQuery, filters]);
   const filterSummary =
     filterLabels.length === 0 ? null : filterLabels.length === 1 ? filterLabels[0]! : fillTemplate(tCatalogue.filters.activeSummary, { count: String(filterLabels.length) });
 
@@ -199,7 +207,10 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
     // Recette iPhone du 01/12/2026 (r34-libre-recherche KO) : une recherche montre la pile entière d'un mouvement à variantes (b7-5,
     // `visibleMovementItems`) ; le « seul résultat » est le seul mouvement que la recherche trouve vraiment (`rankMovements`, même
     // règle que la liste), pas le nombre de cartes de la pile. [Cartes affichées comptées, pile comprise — remplacé le 01/12/2026.]
-    const shown = items.flatMap((item) => (item.kind === "SINGLE" ? [item.entry] : item.members));
+    // Résultats de la saisie exacte, même si la liste différée (27/12/2026) n'a pas encore suivi.
+    const shown = (listedQuery === query ? items : visibleMovementItems(entries, query, filters)).flatMap((item) =>
+      item.kind === "SINGLE" ? [item.entry] : item.members,
+    );
     const matched = new Set(rankMovements(name, shown.map((entry) => entry.movement)).map((ranked) => ranked.id));
     const found = shown.filter((entry) => matched.has(entry.movement.id));
     const target = same ?? (found.length === 1 ? found[0]! : undefined);
@@ -209,6 +220,13 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
     }
     router.push({ pathname: "/movement", params: { context: MOVEMENT_FREE_EXERCISE_CONTEXT, name } });
   };
+
+  // Règle « Performance des listes » (27/12/2026, règle 11) : carte mémoïsée, actions stables par identifiant.
+  const openSheet = useCallback((movementId: string) => router.push({ pathname: "/movement-sheet", params: { movementId } }), [router]);
+  const expandPile = useCallback(
+    (pileKey: string) => setCollapsedPiles((current) => new Set([...current].filter((key) => key !== pileKey))),
+    [],
+  );
 
   if (page !== null) {
     const parameters = exerciseOfMovement(page.movement, "free-page", defaults, true).executionParameters;
@@ -267,16 +285,15 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   // [Pendant une recherche, le toucher choisissait seulement (carte figée, catalogue resté ouvert) — remplacé le 01/12/2026.]
   // Recette du 11/12/2026 (sélection multiple) : pendant une recherche aussi, toucher un résultat l'ajoute à la sélection (carte figée)
   // sans poser, pour pouvoir en choisir d'autres. [Toucher pendant une recherche posait aussitôt le mouvement — remplacé le 11/12/2026.]
-  const card = (entry: MovementCatalogueEntry, onPress?: () => void) => (
-    <SelectedMovementCard
+  const card = (entry: MovementCatalogueEntry, expandsPile?: string) => (
+    <FreeExerciseCard
       key={entry.movement.id}
-      movement={entry.movement}
-      levelRank={entry.level?.rank ?? null}
+      entry={entry}
       selected={chosenIds.has(entry.movement.id)}
-      // Plusieurs mouvements : toucher une carte l'ajoute à la sélection ; la toucher de nouveau la retire.
-      onPress={onPress ?? (() => toggleChosen(entry))}
-      onPhotoPress={() => router.push({ pathname: "/movement-sheet", params: { movementId: entry.movement.id } })}
-      testID={`free-exercise-card-${entry.movement.id}`}
+      expandsPile={expandsPile}
+      onToggle={toggleChosen}
+      onExpandPile={expandPile}
+      onOpenSheet={openSheet}
     />
   );
 
@@ -419,7 +436,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
         automaticallyAdjustKeyboardInsets
         testID="free-exercise-list"
       >
-        {query.trim().length > 0 && listedItems.length === 0 ? (
+        {listedQuery.trim().length > 0 && listedItems.length === 0 ? (
           <FadeText style={styles.noResult} testID="free-exercise-empty">
             {tFormat.noSearchResult}
           </FadeText>
@@ -457,7 +474,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
               ) : null}
               {collapsed
                 ? // Pile repliée : la carte du dessus déplie la pile, sans changer le choix.
-                  card(top, () => setCollapsedPiles((current) => new Set([...current].filter((key) => key !== item.key))))
+                  card(top, item.key)
                 : item.members.map((entry) => card(entry))}
             </View>
           );
@@ -496,6 +513,36 @@ const LABEL = "#141414";
 const SECTION = "#595E66";
 const VALUE_COLOR = "#0508E5";
 const SEARCH_PLACEHOLDER = "#B4B8C2";
+
+/** Carte du catalogue de l'exercice libre (27/12/2026 : sortie de l'écran, mémoïsée ; rendu et touchers inchangés). */
+const FreeExerciseCard = memo(function FreeExerciseCard({
+  entry,
+  selected,
+  expandsPile,
+  onToggle,
+  onExpandPile,
+  onOpenSheet,
+}: {
+  readonly entry: MovementCatalogueEntry;
+  readonly selected: boolean;
+  /** Carte du dessus d'une pile repliée : le toucher déplie la pile, sans changer le choix. */
+  readonly expandsPile: string | undefined;
+  readonly onToggle: (entry: MovementCatalogueEntry) => void;
+  readonly onExpandPile: (pileKey: string) => void;
+  readonly onOpenSheet: (movementId: string) => void;
+}) {
+  return (
+    <SelectedMovementCard
+      movement={entry.movement}
+      levelRank={entry.level?.rank ?? null}
+      selected={selected}
+      // Plusieurs mouvements : toucher une carte l'ajoute à la sélection ; la toucher de nouveau la retire.
+      onPress={expandsPile !== undefined ? () => onExpandPile(expandsPile) : () => onToggle(entry)}
+      onPhotoPress={() => onOpenSheet(entry.movement.id)}
+      testID={`free-exercise-card-${entry.movement.id}`}
+    />
+  );
+});
 
 const styles = StyleSheet.create({
   // Lot 1 Distance / GPS : message temporaire au-dessus de l'action finale de la page (Figma `13885:25006` : marges 24, bas à 84).

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image } from "expo-image";
 import {
   Animated,
@@ -9,6 +9,8 @@ import {
   type AccessibilityActionInfo,
   type AccessibilityState,
   type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -444,12 +446,27 @@ export function SwipeActionsRow({
   // Recette du 26/11/2026 (après-midi) : `GestureDetector` exige un ancêtre `GestureHandlerRootView` (erreur en développement
   // sinon ; nécessaire sur Android) — les listes branchées sur la règle unique (Catalogues, Agenda, Journal, Programmes) n'en ont
   // pas. Racine posée autour de la rangée, sans style de mise en page (vue neutre ; sur iOS, simple vue).
-  return nativeGesture ? (
-    <GestureHandlerRootView style={styles.gestureRoot}>
-      <GestureDetector gesture={pan}>{row}</GestureDetector>
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règle 15 : « Une seule racine de gestes par écran ») : sous une liste
+  // qui pose sa racine (`SwipeGestureRoot`), la rangée n'en ajoute pas. Sur iOS, la racine est une simple vue qui déclare le
+  // contexte exigé par `GestureDetector` : geste et rendu inchangés. Ailleurs (Agenda, Journal, Programmes…), racine par rangée,
+  // comme avant. Classe D.
+  const rootProvided = useContext(SwipeGestureRootContext);
+  if (!nativeGesture) return row;
+  const detector = <GestureDetector gesture={pan}>{row}</GestureDetector>;
+  return rootProvided ? detector : <GestureHandlerRootView style={styles.gestureRoot}>{detector}</GestureHandlerRootView>;
+}
+
+const SwipeGestureRootContext = createContext(false);
+
+/**
+ * Racine des gestes d'une liste de rangées à glissé natif (27/12/2026, règle 15) : une seule `GestureHandlerRootView` pour toute
+ * la liste, au lieu d'une par rangée. `style` : celui de la vue qu'elle remplace ou enveloppe.
+ */
+export function SwipeGestureRoot({ style, children }: { readonly style?: StyleProp<ViewStyle>; readonly children: ReactNode }) {
+  return (
+    <GestureHandlerRootView style={style ?? styles.gestureRoot}>
+      <SwipeGestureRootContext.Provider value>{children}</SwipeGestureRootContext.Provider>
     </GestureHandlerRootView>
-  ) : (
-    row
   );
 }
 

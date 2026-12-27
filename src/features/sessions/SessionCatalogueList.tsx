@@ -1,12 +1,12 @@
 import * as Crypto from "expo-crypto";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "@/features/activities/SheetMotion";
-import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
+import { SwipeActionsRow, SwipeGestureRoot, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { sessionFormatsLabel } from "@/features/sessions/SessionCard";
@@ -244,37 +244,25 @@ export function SessionCatalogueList({
     run(() => sessionService.deleteArchivedSession(sessionId), () => setNotice(null));
   };
 
-  const actionsFor = (projection: SessionCatalogueProjection): readonly SwipeAction[] =>
-    projection.status === "ARCHIVED"
-      ? [
-          { key: "restore", label: tCard.actions.restore, backgroundColor: colors.selection, onPress: () => restore(projection.id) },
-          {
-            key: "delete",
-            label: tCard.actions.delete,
-            backgroundColor: colors.danger,
-            onPress: () => {
-              setRevealedId(null);
-              setDeleteCandidate(projection.id);
-            },
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règles 11 et 15) : une rangée mémoïsée par Séance, aux actions
+  // stables (par identifiant) ; une seule racine de gestes pour la liste. Rendu, actions et gestes inchangés. [Actions et
+  // fonctions recréées pour chaque carte à chaque rendu, racine de gestes par carte — remplacé. Classe D.]
+  const reveal = useCallback((sessionId: string) => setRevealedId(sessionId), []);
+  const hide = useCallback((sessionId: string) => setRevealedId((current) => (current === sessionId ? null : current)), []);
+  const requestDelete = useCallback((sessionId: string) => {
+    setRevealedId(null);
+    setDeleteCandidate(sessionId);
+  }, []);
+  const plan = useMemo(
+    () =>
+      onPlanSession === undefined
+        ? undefined
+        : (sessionId: string) => {
+            setRevealedId(null);
+            onPlanSession(sessionId);
           },
-        ]
-      : [
-          // Planification livrée (CE-UI-05 : « Planifier du Catalogue avec contenu prérempli ») ; sans `onPlanSession`,
-          // présent et grisé comme avant.
-          onPlanSession !== undefined
-            ? {
-                key: "plan",
-                label: tCard.actions.plan,
-                backgroundColor: colors.selection,
-                onPress: () => {
-                  setRevealedId(null);
-                  onPlanSession(projection.id);
-                },
-              }
-            : { key: "plan", label: tCard.actions.plan, backgroundColor: colors.selection, disabled: true, onPress: () => undefined },
-          { key: "duplicate", label: tCard.actions.duplicate, backgroundColor: colors.movementLevelAction, onPress: () => duplicate(projection.id) },
-          { key: "archive", label: tCard.actions.archive, backgroundColor: colors.movementArchiveAction, onPress: () => archive(projection) },
-        ];
+    [onPlanSession],
+  );
 
   return (
     <View style={styles.container} testID="catalogue-session-list-frame">
@@ -284,6 +272,7 @@ export function SessionCatalogueList({
         </FadeText>
       ) : null}
       <SheetMotionProvider reduceMotion={reduceMotion}>
+        <SwipeGestureRoot style={styles.container}>
         <SheetMotionScrollView
           contentContainerStyle={[styles.list, topInset !== undefined ? { paddingTop: spacing[4] + topInset } : null, bottomInset > 0 ? { paddingBottom: spacing[24] + bottomInset } : null]}
           showsVerticalScrollIndicator={false}
@@ -294,39 +283,24 @@ export function SessionCatalogueList({
               {emptyMessage}
             </FadeText>
           ) : null}
-          {sessions.map((projection) => {
-            const revealed = revealedId === projection.id;
-            // Carte ouverte par le glissé : appui neutre, comme le reste de la carte (`SwipeActionsRow`).
-            const open = () => {
-              if (!revealed) onOpenSession(projection.id);
-            };
-            return (
-              <SheetMotionView key={projection.id} bleed={layout.screenGutter} style={styles.item} testID={`catalogue-session-item-${projection.id}`}>
-                <SwipeActionsRow
-                  actions={actionsFor(projection)}
-                  revealed={revealed}
-                  onReveal={() => setRevealedId(projection.id)}
-                  onHide={() => setRevealedId((current) => (current === projection.id ? null : current))}
-                  // D-602 (Hermann, 25/11/2026) : toucher la carte (hors Démarrer) ouvre la composition en modale ; plus de
-                  // synthèse dépliée dans la liste. [Toucher → déployer / replier, chevron — remplacé.]
-                  onPress={open}
-                  accessibilityLabel={sessionCatalogueCardAccessibilityLabel(projection)}
-                  accessibilityHint={t.card.openAccessibilityLabel}
-                  // Actions de la hauteur de la carte, qui varie avec son contenu (24/12/2026). [72 fixe — remplacé.]
-                  // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
-                  nativeGesture
-                  testID={`session-card-${projection.id}-swipe`}
-                >
-                  <SessionCatalogueCard
-                    projection={projection}
-                    onOpen={open}
-                    {...(onStartSession !== undefined && projection.status !== "ARCHIVED" ? { onStart: () => onStartSession(projection.id) } : {})}
-                  />
-                </SwipeActionsRow>
-              </SheetMotionView>
-            );
-          })}
+          {sessions.map((projection) => (
+            <SessionCatalogueRow
+              key={projection.id}
+              projection={projection}
+              revealed={revealedId === projection.id}
+              onReveal={reveal}
+              onHide={hide}
+              onOpenSession={onOpenSession}
+              onStartSession={onStartSession}
+              onPlan={plan}
+              onDuplicate={duplicate}
+              onArchive={archive}
+              onRestore={restore}
+              onRequestDelete={requestDelete}
+            />
+          ))}
         </SheetMotionScrollView>
+        </SwipeGestureRoot>
       </SheetMotionProvider>
       {/* Recette du 27/12/2026 (p, Hermann : « Le snackbar d'archivage et de restauration d'une séance s'affiche sur la barre de
           navigation, il doit s'afficher un peu au dessus ») : liste sous la barre — ancrage au-dessus d'elle, comme le Journal.
@@ -363,6 +337,78 @@ export function SessionCatalogueList({
     </View>
   );
 }
+
+/** Carte du Catalogue des Séances et ses actions glissées (27/12/2026 : sortie de la liste, mémoïsée ; contenu inchangé). */
+const SessionCatalogueRow = memo(function SessionCatalogueRow({
+  projection,
+  revealed,
+  onReveal,
+  onHide,
+  onOpenSession,
+  onStartSession,
+  onPlan,
+  onDuplicate,
+  onArchive,
+  onRestore,
+  onRequestDelete,
+}: {
+  readonly projection: SessionCatalogueProjection;
+  readonly revealed: boolean;
+  readonly onReveal: (sessionId: string) => void;
+  readonly onHide: (sessionId: string) => void;
+  readonly onOpenSession: (sessionId: string) => void;
+  readonly onStartSession?: (sessionId: string) => void;
+  readonly onPlan?: (sessionId: string) => void;
+  readonly onDuplicate: (sessionId: string) => void;
+  readonly onArchive: (projection: SessionCatalogueProjection) => void;
+  readonly onRestore: (sessionId: string) => void;
+  readonly onRequestDelete: (sessionId: string) => void;
+}) {
+  const actions: readonly SwipeAction[] =
+    projection.status === "ARCHIVED"
+      ? [
+          { key: "restore", label: tCard.actions.restore, backgroundColor: colors.selection, onPress: () => onRestore(projection.id) },
+          { key: "delete", label: tCard.actions.delete, backgroundColor: colors.danger, onPress: () => onRequestDelete(projection.id) },
+        ]
+      : [
+          // Planification livrée (CE-UI-05 : « Planifier du Catalogue avec contenu prérempli ») ; sans `onPlanSession`,
+          // présent et grisé comme avant.
+          onPlan !== undefined
+            ? { key: "plan", label: tCard.actions.plan, backgroundColor: colors.selection, onPress: () => onPlan(projection.id) }
+            : { key: "plan", label: tCard.actions.plan, backgroundColor: colors.selection, disabled: true, onPress: () => undefined },
+          { key: "duplicate", label: tCard.actions.duplicate, backgroundColor: colors.movementLevelAction, onPress: () => onDuplicate(projection.id) },
+          { key: "archive", label: tCard.actions.archive, backgroundColor: colors.movementArchiveAction, onPress: () => onArchive(projection) },
+        ];
+  // Carte ouverte par le glissé : appui neutre, comme le reste de la carte (`SwipeActionsRow`).
+  const open = () => {
+    if (!revealed) onOpenSession(projection.id);
+  };
+  return (
+    <SheetMotionView bleed={layout.screenGutter} style={styles.item} testID={`catalogue-session-item-${projection.id}`}>
+      <SwipeActionsRow
+        actions={actions}
+        revealed={revealed}
+        onReveal={() => onReveal(projection.id)}
+        onHide={() => onHide(projection.id)}
+        // D-602 (Hermann, 25/11/2026) : toucher la carte (hors Démarrer) ouvre la composition en modale ; plus de
+        // synthèse dépliée dans la liste. [Toucher → déployer / replier, chevron — remplacé.]
+        onPress={open}
+        accessibilityLabel={sessionCatalogueCardAccessibilityLabel(projection)}
+        accessibilityHint={t.card.openAccessibilityLabel}
+        // Actions de la hauteur de la carte, qui varie avec son contenu (24/12/2026). [72 fixe — remplacé.]
+        // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+        nativeGesture
+        testID={`session-card-${projection.id}-swipe`}
+      >
+        <SessionCatalogueCard
+          projection={projection}
+          onOpen={open}
+          {...(onStartSession !== undefined && projection.status !== "ARCHIVED" ? { onStart: () => onStartSession(projection.id) } : {})}
+        />
+      </SwipeActionsRow>
+    </SheetMotionView>
+  );
+});
 
 const styles = StyleSheet.create({
   container: {

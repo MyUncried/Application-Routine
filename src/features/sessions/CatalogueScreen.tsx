@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { NavigationContext } from "expo-router/react-navigation";
 import {
   clearDisplayedNewMovements,
@@ -52,6 +52,7 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
 import { traceLatency } from "@/shared/utils/latencyTrace";
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
 
 /**
  * Segment de TYPE de contenu du Catalogue (V2-CAT-01, D-108). Seuls `activities` et `sessions` sont fonctionnels ; `circuits` reste visible mais désactivé.
@@ -189,18 +190,6 @@ export function CatalogueScreen() {
   // t-niveau : changer d'onglet par la barre du bas retire les pastilles ; ouvrir une fiche (pile au-dessus des onglets) non.
   // Contexte de navigation de l’onglet (absent hors navigateur, par exemple dans un test isolé).
   const navigation = useContext(NavigationContext);
-  useEffect(
-    () =>
-      navigation?.addListener("blur", () => {
-        const tabs = navigation.getState();
-        const focusedTab = tabs?.routes[tabs.index]?.name;
-        if (focusedTab !== undefined && focusedTab !== CATALOGUE_TAB_ROUTE) {
-          clearDisplayedNewMovements();
-          resetProgramDisplayRef.current();
-        }
-      }),
-    [navigation],
-  );
   // Contre-recette du 23/11/2026 (constats f et g — Hermann : « Aller de l'écran du Plan vers le catalogue doit amener à l'écran
   // des programmes » ; « aller de l'écran de l'agenda vers le catalogue doit amener à l'écran des séances ») : sens inverse de
   // D-562, arrivée par la barre de navigation depuis le calendrier ; depuis le Journal ou un autre onglet, segment inchangé.
@@ -219,7 +208,7 @@ export function CatalogueScreen() {
     traceLatency(`Catalogue : appui sur le segment ${segment}`, { press: true });
     // t-niveau : changer de vue par la barre du haut retire les pastilles.
     if (segment !== activeSegment) clearDisplayedNewMovements();
-    if (activeSegment === "programs" && segment !== "programs") resetProgramDisplayRef.current();
+    if (activeSegment === "programs" && segment !== "programs") resetProgramDisplay();
     setActiveSegment(segment);
   };
   // PRE-9 CAT.1 : recherche des Séances dans la zone de contexte, conservée comme les filtres.
@@ -229,6 +218,12 @@ export function CatalogueScreen() {
   const programCatalogue = useProgramSummaries(programService);
   const [programStatus, setProgramStatus] = useState<ProgramStatus>("ACTIVE");
   const [programQuery, setProgramQuery] = useState("");
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règles 8 et 14) : la saisie s'affiche aussitôt dans la zone de contexte ;
+  // les listes suivent la recherche en différé (`useDeferredValue`), sans bloquer la frappe ni redessiner la liste à chaque
+  // caractère pendant la saisie. Résultat identique une fois la saisie rendue. Classe D.
+  const listedMovementQuery = useDeferredValue(movementQuery);
+  const listedSessionQuery = useDeferredValue(sessionQuery);
+  const listedProgramQuery = useDeferredValue(programQuery);
   // D-721 (Hermann, 24/12/2026) : bascule « Liste | Carrousel ». Recette du 25/12/2026 : carrousel par défaut pour les actifs, liste pour les
   // terminés ; vue choisie propre à chaque onglet. [La liste, vue au lancement — remplacé.]
   const [programView, setProgramView, resetProgramViews] = useProgramViewByStatus(programStatus);
@@ -236,11 +231,28 @@ export function CatalogueScreen() {
   // défault doit être Actif + Carrousel. ») : quitter les programmes (autre segment du haut, autre onglet du bas) rétablit « Actifs » et
   // la vue par défaut de chaque onglet ; une fiche ouverte au-dessus du catalogue (programme, création, filtres) garde l'affichage.
   // [Onglet et vues gardés tant que l'écran restait monté — remplacé.]
-  const resetProgramDisplayRef = useRef<() => void>(() => undefined);
-  resetProgramDisplayRef.current = () => {
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règle 12 : « Pas d'écriture de ref pendant le rendu ») : la remise à
+  // zéro est faite directement par l'écouteur de sortie d'onglet et par le changement de segment.
+  // [Ref réécrite à chaque rendu — remplacé : l'écran n'était pas compilé par le React Compiler. Classe D.]
+  const resetProgramDisplay = () => {
     setProgramStatus("ACTIVE");
     resetProgramViews();
   };
+  // t-niveau (déplacé le 27/12/2026, inchangé) : quitter l'onglet du Catalogue retire les pastilles et rétablit l'affichage des
+  // programmes.
+  useEffect(
+    () =>
+      navigation?.addListener("blur", () => {
+        const tabs = navigation.getState();
+        const focusedTab = tabs?.routes[tabs.index]?.name;
+        if (focusedTab !== undefined && focusedTab !== CATALOGUE_TAB_ROUTE) {
+          clearDisplayedNewMovements();
+          setProgramStatus("ACTIVE");
+          resetProgramViews();
+        }
+      }),
+    [navigation, resetProgramViews],
+  );
   const programCarousel = activeSegment === "programs" && programView === "CAROUSEL";
   const reloadPrograms = programCatalogue.reload;
   const movementFilterSummary =
@@ -277,6 +289,48 @@ export function CatalogueScreen() {
 
   const { reload: reloadSessions, cancelPending: cancelPendingSessions } = sessionCatalogue;
   const catalogueSegmentParam = params.catalogueSegment;
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4 : « Un retour au premier plan ne relit que si une écriture a eu
+  // lieu depuis la dernière lecture […]. L'écran garde l'affichage précédent pendant une relecture. Seul le contenu visible est
+  // relu, par exemple le segment affiché. ») : Séances et Programmes sont lus au premier affichage de l'écran (comme avant, pour
+  // qu'aucun segment ne s'ouvre vide), puis relus au retour au premier plan et au changement de segment seulement s'ils sont
+  // affichés et périmés — une écriture en base a eu lieu depuis leur lecture (`writeVersion` : édition d'une séance, archivage,
+  // import de bibliothèque, programme…), ou le jour a changé (programmes). Une lecture interrompue (sortie de l'écran) ou en échec
+  // est périmée. Sans suivi des écritures (tests), relecture à chaque fois, comme avant. Les Mouvements gardent leur jeton à chaque
+  // retour (cartes refermées) ; leur lecture est gardée par le service (`MovementCatalogueService.listEntries`).
+  // [Séances et Programmes relus à chaque retour au premier plan, quel que soit le segment affiché — remplacé. Classe D.]
+  const segmentReads = useRef<{ sessions: string | null; programs: string | null }>({ sessions: null, programs: null });
+  const segmentsPrefetched = useRef(false);
+  const sessionsInFlight = useRef(false);
+  const shownSegment = useRef<CatalogueContentType>(activeSegment);
+  const refreshSegment = useCallback(
+    (segment: "sessions" | "programs", force: boolean) => {
+      const version = databaseWriteVersion();
+      const key = version === null ? null : segment === "programs" ? `${version}|${programService?.today() ?? ""}` : String(version);
+      if (!force && key !== null && segmentReads.current[segment] === key) return;
+      segmentReads.current[segment] = key;
+      if (segment === "sessions") {
+        sessionsInFlight.current = true;
+        reloadSessions();
+      } else {
+        reloadPrograms();
+      }
+    },
+    [programService, reloadPrograms, reloadSessions],
+  );
+  const sessionState = sessionCatalogue.state;
+  useEffect(() => {
+    // Lecture des Séances arrivée (ou première image) ; en échec, périmée.
+    sessionsInFlight.current = false;
+    if (sessionState.status === "error") segmentReads.current.sessions = null;
+  }, [sessionState]);
+  const programsFailed = programCatalogue.failed;
+  useEffect(() => {
+    if (programsFailed) segmentReads.current.programs = null;
+  }, [programsFailed]);
+  useEffect(() => {
+    shownSegment.current = activeSegment;
+    if (screenFocused.current && (activeSegment === "sessions" || activeSegment === "programs")) refreshSegment(activeSegment, false);
+  }, [activeSegment, refreshSegment]);
   useFocusEffect(
     useCallback(() => {
       isOpeningEditorRef.current = false;
@@ -286,8 +340,13 @@ export function CatalogueScreen() {
       if (pendingNotice !== null) setPlanningNotice(pendingNotice);
       setFocusCount((current) => current + 1);
       setMovementsReloadToken((current) => current + 1);
-      reloadSessions();
-      reloadPrograms();
+      if (!segmentsPrefetched.current) {
+        segmentsPrefetched.current = true;
+        refreshSegment("sessions", false);
+        refreshSegment("programs", false);
+      } else if (shownSegment.current === "sessions" || shownSegment.current === "programs") {
+        refreshSegment(shownSegment.current, false);
+      }
       // Consommé une seule fois : `setParams` l'efface immédiatement, pour
       // qu'un focus ultérieur SANS nouveau signal (retour d'édition d'une
       // Activité, par exemple) ne réapplique jamais ce forçage.
@@ -297,11 +356,12 @@ export function CatalogueScreen() {
       }
       return () => {
         screenFocused.current = false;
+        // Lecture des Séances interrompue : à refaire au prochain affichage.
+        if (sessionsInFlight.current) segmentReads.current.sessions = null;
         cancelPendingSessions();
       };
     }, [
-      reloadSessions,
-      reloadPrograms,
+      refreshSegment,
       cancelPendingSessions,
       catalogueSegmentParam,
       router,
@@ -314,7 +374,7 @@ export function CatalogueScreen() {
   // PRE-9 CAT.1 (§4, §5) : liste des Séances, nombre de « Toutes » et formats des étiquettes d'une même dérivation.
   const sessionContext =
     sessionCatalogueContext(sessionCatalogue.state.status === "ready" ? sessionCatalogue.state.sessions : [], {
-      query: sessionQuery,
+      query: listedSessionQuery,
       filters: sessionFilters,
       view: null,
       chips: sessionChips,
@@ -395,8 +455,8 @@ export function CatalogueScreen() {
   // d'affichage liste - carrousel »). [Carrousel : actifs seulement ; « Terminés » repassait à la liste, le carrousel sélectionnait
   // « Actifs » — remplacé.]
   const shownPrograms = useMemo(
-    () => (programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, programStatus, programQuery, today)),
-    [programCatalogue.summaries, programStatus, programQuery, today],
+    () => (programCatalogue.summaries === null ? [] : visiblePrograms(programCatalogue.summaries, programStatus, listedProgramQuery, today)),
+    [programCatalogue.summaries, programStatus, listedProgramQuery, today],
   );
   const programCountsValue =
     programCatalogue.summaries === null ? null : programCounts(programCatalogue.summaries.map((summary) => summary.program), today);
@@ -567,12 +627,12 @@ export function CatalogueScreen() {
             {sessionCatalogue.state.status === "loading" ? <LoadingBody /> : null}
             {sessionCatalogue.state.status === "empty" ? <EmptyBody /> : null}
             {sessionCatalogue.state.status === "error" ? (
-              <ErrorBody onRetry={sessionCatalogue.reload} />
+              <ErrorBody onRetry={() => refreshSegment("sessions", true)} />
             ) : null}
             {sessionCatalogue.state.status === "ready" ? (
               <ReadyBody
                 sessions={sessionContext.visible}
-                searching={sessionQuery.trim().length > 0}
+                searching={listedSessionQuery.trim().length > 0}
                 resetToken={movementsReloadToken}
                 topInset={LIST_TOP_INSET}
                 bottomInset={navigationBarTotalHeight()}
@@ -582,7 +642,7 @@ export function CatalogueScreen() {
                 }
                 onStartSession={(sessionId) => router.push({ pathname: "/execution", params: { sessionId } })}
                 onPlanSession={(sessionId) => router.push({ pathname: "/planning", params: { sessionId } })}
-                onChanged={reloadSessions}
+                onChanged={() => refreshSegment("sessions", true)}
               />
             ) : null}
           </>
@@ -614,8 +674,8 @@ export function CatalogueScreen() {
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
             onOpen={(programId) => openProgram({ programId })}
-            onChanged={reloadPrograms}
-            onRetry={reloadPrograms}
+            onChanged={() => refreshSegment("programs", true)}
+            onRetry={() => refreshSegment("programs", true)}
           />
         ) : null}
         {activeSegment === "movements" && movementView === "GRID" ? (
@@ -623,7 +683,7 @@ export function CatalogueScreen() {
             reloadToken={movementsReloadToken}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
-            query={movementQuery}
+            query={listedMovementQuery}
             filters={movementFilters}
             counter={movementCounter}
             onSummaryChange={handleMovementSummary}
@@ -638,7 +698,7 @@ export function CatalogueScreen() {
             reloadToken={movementsReloadToken}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
-            query={movementQuery}
+            query={listedMovementQuery}
             filters={movementFilters}
             counter={movementCounter}
             onSummaryChange={handleMovementSummary}
