@@ -121,10 +121,11 @@ export type PlanningServiceDeps = {
   readonly executionResults?: (executionId: string) => Promise<readonly ResultChange[]>;
   /**
    * Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […]
-   * de l'affichage des listes ») : version des écritures de la base (toute écriture, de tout service, la change) ; les lectures de
-   * l'Agenda et du Plan ne sont refaites que si elle a changé. Absente : relues à chaque chargement. [Choix technique.]
+   * de l'affichage des listes ») : version des écritures de la base (`databaseWriteVersion`, toute écriture passée par `ExpoDatabase`,
+   * de tout service, la change) ; les lectures de l'Agenda et du Plan ne sont refaites que si elle a changé. Absente ou `null` : relues
+   * à chaque chargement. [Choix technique.]
    */
-  readonly writeVersion?: () => Promise<string>;
+  readonly writeVersion?: () => number | null;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -1376,19 +1377,18 @@ export class PlanningService {
       Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions(), this.deps.executions?.() ?? Promise.resolve([] as readonly AgendaExecution[])]).then(
         ([routines, executions, allExecutions]) => ({ routines, executions, allExecutions }),
       );
-    const writeVersion = this.deps.writeVersion;
-    if (writeVersion === undefined) return read();
-    return writeVersion().then((version) => {
-      const cached = this.agendaReads;
-      if (cached !== null && cached.version === version) return cached.reads.then((reads) => ({ ...reads, version }));
-      const reads = read();
-      this.agendaReads = { version, reads };
-      // Lecture échouée : relue au chargement suivant.
-      reads.catch(() => {
-        if (this.agendaReads?.reads === reads) this.agendaReads = null;
-      });
-      return reads.then((value) => ({ ...value, version }));
+    const current = this.deps.writeVersion?.() ?? null;
+    if (current === null) return read();
+    const version = String(current);
+    const cached = this.agendaReads;
+    if (cached !== null && cached.version === version) return cached.reads.then((reads) => ({ ...reads, version }));
+    const reads = read();
+    this.agendaReads = { version, reads };
+    // Lecture échouée : relue au chargement suivant.
+    reads.catch(() => {
+      if (this.agendaReads?.reads === reads) this.agendaReads = null;
     });
+    return reads.then((value) => ({ ...value, version }));
   }
 
   /** Créneaux et traces développés de `routine` (règle de performance du 27/12/2026, voir `developed`). */

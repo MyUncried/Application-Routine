@@ -7,7 +7,6 @@ import { DATABASE_NAME } from "@/infrastructure/database/constants";
 import { deviceMeasurementSystem } from "@/shared/i18n/locale";
 import { ExpoDatabase } from "@/infrastructure/database/ExpoDatabase";
 import { initializeDatabase } from "@/infrastructure/database/initializeDatabase";
-import { databaseWriteVersion } from "@/infrastructure/database/writeVersion";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteLabelRepository } from "@/infrastructure/database/repositories/SqliteLabelRepository";
@@ -54,6 +53,7 @@ import { ActivityMediaImportService } from "@/domain/media/ActivityMediaImportSe
 import type { MigrationNoticeRepository } from "@/domain/migration/MigrationNotice";
 import { getLocalMediaStore } from "@/infrastructure/media/LocalMediaStore";
 import { PhotoLibraryPicker } from "@/infrastructure/media/PhotoLibraryPicker";
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
 
 /**
  * Câblage réel `expo-sqlite → ExpoDatabase → SqliteSessionRepository →
@@ -194,7 +194,7 @@ function SessionServiceInitializer({
       // D-714 précisé (26/12/2026) : valeurs exécutées du détail déplié de l'Historique.
       executionResults: (id) => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listResults(id),
       // Règle de performance (Hermann, 27/12/2026) : Agenda et Plan relus seulement après une écriture.
-      writeVersion: () => databaseWriteVersion(new ExpoDatabase(nativeDatabase)),
+      writeVersion: databaseWriteVersion,
       reminders: {
         refresh: () => scheduler.refresh(), ensurePermission: () => scheduler.ensurePermission(),
         permissionStatus: () => scheduler.permissionStatus(),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 
 import { repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { exerciseActivity, structuredSession } from "@/domain/execution/testing/simulation";
@@ -6,6 +6,7 @@ import { addDays, EVERY_TIME, type LocalDate, type RoutineDraft, type Weekday } 
 import { deloadSetting } from "@/domain/programs/programFormats";
 import { PROGRAM_END } from "@/domain/programs/programMilestones";
 import { newProgramSetting } from "@/domain/programs/ProgramStructure";
+import { routineProgress } from "@/features/planning/journal";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { draftOf, matrixInput, startCycleSchema } from "@/features/programs/levelMatrixDraft";
 import { ProgramService } from "@/features/programs/ProgramService";
@@ -19,7 +20,7 @@ import { SqliteProgramRepository } from "@/infrastructure/database/repositories/
 import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
-import { databaseWriteVersion } from "@/infrastructure/database/writeVersion";
+import { databaseWriteVersion, noteDatabaseWrite, resetDatabaseWriteTrackingForTests, trackDatabaseWrites } from "@/shared/utils/writeVersion";
 
 /**
  * Règle permanente « Performance des listes et des chargements » (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement
@@ -34,15 +35,18 @@ const setting = deloadSetting(newProgramSetting(28), 3, 3, names, (index) => `ph
 const LOADS = [setting.phases[0]!.id, setting.phases[2]!.id, setting.phases[4]!.id];
 const session = { ...structuredSession({ elements: [{ kind: "EXERCISE", exercise: exerciseActivity("a", repetitionParameters(10, 4, 60)) }], stopPoints: [] }, { name: "Force" }), id: "s-a" };
 
-/** Compteur de requêtes et de lignes lues (toutes connexions, transaction comprise). */
+/**
+ * Compteur de requêtes et de lignes lues (toutes connexions, transaction comprise). Le suivi des écritures (`noteDatabaseWrite`) joue le
+ * rôle d'`ExpoDatabase` dans l'application.
+ */
 const stats = { queries: 0, rows: 0 };
 function counting(inner: Database): Database {
   const note = () => {
     stats.queries += 1;
   };
   return {
-    execAsync: (s) => (note(), inner.execAsync(s)),
-    runAsync: (s, p) => (note(), inner.runAsync(s, p)),
+    execAsync: (s) => (note(), inner.execAsync(s).finally(noteDatabaseWrite)),
+    runAsync: (s, p) => (note(), inner.runAsync(s, p).finally(noteDatabaseWrite)),
     getFirstAsync: (s, p) => (note(), inner.getFirstAsync(s, p).then((row) => ((stats.rows += row === null ? 0 : 1), row))),
     getAllAsync: <T,>(s: string, p?: Parameters<Database["getAllAsync"]>[1]) => (note(), inner.getAllAsync<T>(s, p).then((rows) => ((stats.rows += rows.length), rows))),
     withExclusiveTransactionAsync: (task) => inner.withExclusiveTransactionAsync((tx) => task(counting(tx))),
@@ -64,7 +68,7 @@ function build(database: Database, options: { readonly versioned?: boolean } = {
     occurrenceExecutions: () => occurrenceExecutions.list(),
     executions: () => executions.listForAgenda(),
     executionSnapshots: (list) => executions.snapshotsFor(list),
-    ...(options.versioned === false ? {} : { writeVersion: () => databaseWriteVersion(database) }),
+    ...(options.versioned === false ? {} : { writeVersion: databaseWriteVersion }),
     reminders: { refresh: async () => undefined, ensurePermission: async () => true, isPermitted: async () => true },
   });
   const levels = new RoutineLevelService({
@@ -189,11 +193,13 @@ const BUDGET = 20;
 const measured = new Map<number, { legacy: number; batched: number; journal: number }>();
 
 describe("Agenda — budget de requêtes du chargement (règle de performance du 27/12/2026)", () => {
+  beforeAll(() => trackDatabaseWrites());
+  afterAll(() => resetDatabaseWriteTrackingForTests());
   it.each([10, 40])("%i routines : requêtes avant → après, résultats identiques", async (total) => {
     const { s, raw, plain } = await scenario(total);
     const legacy = await measure(() => legacyLoad(plain));
     const batched = await measure(() => batchedLoad(s));
-    // Retour au premier plan sans écriture : seule la version des écritures est lue (paliers gardés par l'écran).
+    // Retour au premier plan sans écriture : aucune lecture (version des écritures inchangée ; paliers gardés par l'écran).
     const again = await measure(() => s.planning.agendaData(FROM, TO));
     // Journal : synthèse des paliers par routine (avant) et en lot sur les données de `journalData` (après).
     const journal = await s.planning.journalData();
@@ -216,9 +222,15 @@ describe("Agenda — budget de requêtes du chargement (règle de performance du
     expect([...batched.value.levels.values()].filter((levels) => levels !== null && levels.slots.size > 0).length).toBe(Math.floor(total / 2));
     expect(grouped.value).toEqual(journalLegacy.value);
     expect([...grouped.value.values()].every((summary) => summary !== null && summary.count === 3)).toBe(true);
+    // Journal : avancement calculé sur l'historique regroupé par routine (`JournalScreen`) identique au calcul sur tout l'historique.
+    for (const routine of journal.routines) {
+      const own = journal.executions.filter((execution) => execution.routineId === routine.id);
+      expect(routineProgress(routine, own, journal.isStarted)).toEqual(routineProgress(routine, journal.executions, journal.isStarted));
+    }
+    expect(journal.routines.some((routine) => routineProgress(routine, journal.executions, journal.isStarted).completed > 0)).toBe(true);
 
     expect(batched.queries).toBeLessThanOrEqual(BUDGET);
-    expect(again.queries).toBe(1);
+    expect(again.queries).toBe(0);
     expect(grouped.queries).toBeLessThanOrEqual(BUDGET);
     raw.close();
   });
@@ -257,7 +269,7 @@ describe("Agenda — budget de requêtes du chargement (règle de performance du
     const slot = before.occurrences.find((occurrence) => occurrence.routineId === routine.id && occurrence.date > TODAY)!;
     expect(await s.planning.excludeOccurrence(routine.id, slot.key)).toBe(true);
     const after = await measure(() => s.planning.agendaData(FROM, TO));
-    expect(after.queries).toBeGreaterThan(1);
+    expect(after.queries).toBeGreaterThan(0);
     const { version: _version, ...data } = after.value;
     expect(data).toEqual(await plain.planning.agendaData(FROM, TO));
     expect(after.value.occurrences.some((occurrence) => occurrence.routineId === routine.id && occurrence.key === slot.key)).toBe(false);
