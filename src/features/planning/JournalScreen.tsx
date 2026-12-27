@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { firstRealizedDates, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
@@ -52,7 +52,7 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { FadeText } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
-import { displayKey, displayMemory, writeVersionOf } from "@/features/planning/calendarMemory";
+import { displayKey, displayMemory, keptRead, writeVersionOf } from "@/features/planning/calendarMemory";
 
 /**
  * Calendrier — Journal des routines (D-535, DSF Journal du 19/11/2026 ; Figma « Calendrier — Journal — MVP »
@@ -104,15 +104,70 @@ function levelSummariesOf(
   programService: ReturnType<typeof useOptionalProgramService>,
   routines: readonly Routine[],
   executions: readonly OccurrenceExecution[],
+  key: string | null,
 ): Promise<ReadonlyMap<string, RoutineLevelSummary> | null> {
   const service = programService?.routineLevels ?? null;
   if (service === null || programService === null) return Promise.resolve(new Map());
   const attached = routines.filter((routine) => routine.programId != null);
-  return service.summariesFor(attached, programService.today(), { executions }).then(
-    (summaries) => new Map([...summaries].filter((entry): entry is [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)),
+  const today = programService.today();
+  // Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») : synthèses gardées
+  // pour la version des écritures et le jour (`keptRead`) — un retour sur l'onglet sans écriture ne les recalcule pas (aucune requête, même
+  // résultat). [Recalculées à chaque ouverture de l'onglet — remplacé ; choix technique.]
+  return keptRead(programService, "journal-level-summaries", key === null ? null : `${key}|${today}`, () =>
+    service
+      .summariesFor(attached, today, { executions })
+      .then((summaries) => new Map([...summaries].filter((entry): entry is [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)) as ReadonlyMap<string, RoutineLevelSummary>),
+  ).then(
+    (summaries) => summaries,
     () => null,
   );
 }
+
+/** Programmes du Journal par identifiant, construits une fois par liste lue (même liste gardée : même table, aucun rendu inutile). */
+const programTables = new WeakMap<readonly Program[], ReadonlyMap<string, Program>>();
+function programTableOf(list: readonly Program[]): ReadonlyMap<string, Program> {
+  let table = programTables.get(list);
+  if (table === undefined) {
+    table = new Map(list.map((program) => [program.id, program]));
+    programTables.set(list, table);
+  }
+  return table;
+}
+
+/** Même état actif / terminé pour chaque routine (le Journal garde alors l'état déjà affiché : aucun rendu inutile). */
+function sameActivity(left: ReadonlyMap<string, boolean>, right: ReadonlyMap<string, boolean>): boolean {
+  if (left.size !== right.size) return false;
+  for (const [id, active] of left) if (right.get(id) !== active) return false;
+  return true;
+}
+
+/**
+ * Défilement de la liste bloqué pendant un glissé (verrou partagé des cartes, recette du 20/11/2026). Hors du composant : le compilateur
+ * React ne compile pas un composant qui contient ce `try` (règle permanente « Performance des listes », règle 12 ; choix technique).
+ */
+function setListScrollEnabled(list: { readonly setNativeProps: (props: { [key: string]: unknown }) => void } | null, enabled: boolean): void {
+  if (list === null) return;
+  try {
+    list.setNativeProps({ scrollEnabled: enabled });
+  } catch {
+    // Vue native indisponible (tests, démontage) : l'état de l'écran suffit.
+  }
+}
+
+/** Ligne de la liste du Journal : en-tête de groupe (programme) ou carte de routine (D-695). */
+type JournalGroup = ReturnType<typeof groupJournalByProgram>[number];
+type JournalRow =
+  | { readonly kind: "header"; readonly group: JournalGroup }
+  | { readonly kind: "routine"; readonly routine: Routine; readonly program: JournalGroup["program"] };
+const NO_ROWS: readonly JournalRow[] = [];
+const journalRowKey = (row: JournalRow) => (row.kind === "header" ? `group-${row.group.key}` : row.routine.id);
+/**
+ * Liste virtualisée (constat de Hermann du 27/12/2026, règle permanente « Performance des listes », règle 10) : de quoi remplir l'écran
+ * au premier rendu (lignes de 82 à 90), puis cinq écrans autour de l'écran visible, comme le Catalogue des séances. Pas de
+ * `getItemLayout` : une carte dépliée change de hauteur. Choix technique.
+ */
+const JOURNAL_INITIAL_ROWS = 10;
+const JOURNAL_WINDOW_SCREENS = 5;
 
 export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: CalendarView) => void }) {
   const t = strings.planning.journal;
@@ -123,7 +178,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   // paliers et détails sont calculés avant l'affichage, et non ajoutés ensuite » ; réponse : « oui ») : dernier catalogue lu repris à
   // l'ouverture (noms et exercices des cartes dès le premier rendu), puis relu comme avant. [Catalogue vide à chaque ouverture, ligne des
   // exercices ajoutée ensuite — remplacé.]
-  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true });
+  // Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») : catalogue relu
+  // seulement après une écriture (`untilWrite`). [Relu à chaque ouverture de l'onglet — remplacé ; choix technique.]
+  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true, untilWrite: true });
   // Même décision : affichage complet déjà calculé pour la version des écritures et le jour courants, repris dès le premier rendu
   // (cartes, compteurs, groupes, paliers), puis relu comme avant au focus. Absent : chargement comme avant.
   const journalMemory = displayMemory<JournalDisplay>(planning, "journal", 1);
@@ -163,14 +220,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const requestId = useRef(0);
   // Recette du 20/11/2026 (constat A — Hermann : « Quand on fait glisser gauche dans le journal ou l'agenda, la liste doit
   // rester figée. ») : verrou partagé des cartes à actions glissées (`SwipeScrollLockContext`), comme les Catalogues.
-  const listRef = useRef<ScrollView>(null);
+  const listRef = useRef<FlatList<JournalRow>>(null);
   const [swipeLocked, setSwipeLocked] = useState(false);
   const lockList = useCallback((locked: boolean) => {
-    try {
-      listRef.current?.setNativeProps({ scrollEnabled: !locked });
-    } catch {
-      // Vue native indisponible (tests, démontage) : l'état de l'écran suffit.
-    }
+    setListScrollEnabled(listRef.current, !locked);
     setSwipeLocked(locked);
   }, []);
 
@@ -181,11 +234,12 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
     // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
     traceLatency("Routines : lecture");
+    // Constat de Hermann du 27/12/2026 : programmes gardés pour la version des écritures (`keptRead`, partagés avec le Plan).
     const programsRead: Promise<ReadonlyMap<string, Program> | null> =
       programService === null
         ? Promise.resolve(null)
-        : programService.listPrograms().then(
-            (list) => new Map(list.map((program) => [program.id, program])),
+        : keptRead(programService, "programs", displayKey(writeVersionOf(planning)), () => programService.listPrograms()).then(
+            (list) => programTableOf(list),
             (error: unknown) => {
               console.error("Les programmes n'ont pas pu être chargés.", error);
               return null;
@@ -198,14 +252,16 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       .journalData()
       .then((data) => {
         traceLatency(`Routines : ${data.routines.length} routines lues`);
-        return id !== requestId.current ? null : Promise.all([programsRead, levelSummariesOf(programService, data.routines, data.executions)]).then(([read, summaries]) => ({ data, read, summaries }));
+        return id !== requestId.current ? null : Promise.all([programsRead, levelSummariesOf(programService, data.routines, data.executions, key)]).then(([read, summaries]) => ({ data, read, summaries }));
       })
       .then(
         (loaded) => {
           if (loaded === null || id !== requestId.current) return;
           const { data, read, summaries } = loaded;
+          // Constat de Hermann du 27/12/2026 : données identiques à celles affichées (lectures gardées, même état actif / terminé) —
+          // mêmes références, aucun nouveau rendu de la liste.
           setRoutines(data.routines);
-          setActiveRoutines(data.activity);
+          setActiveRoutines((current) => (sameActivity(current, data.activity) ? current : data.activity));
           setIsStarted(() => data.isStarted);
           setExecutions(data.executions);
           setLoadFailed(false);
@@ -341,6 +397,192 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     );
   };
 
+  /**
+   * Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») et règle permanente
+   * « Performance des listes » (règle 10 : « Liste virtualisée au-delà d'environ 20 éléments ») : ligne de la liste (en-tête de groupe ou
+   * carte), rendue par la liste virtualisée — seules les lignes proches de l'écran sont dessinées à l'ouverture de l'onglet. Mêmes lignes,
+   * même ordre. [Toutes les cartes dessinées d'un coup dans une `ScrollView` — remplacé ; choix technique.]
+   */
+  const renderRow = (row: JournalRow, index: number) => {
+    if (row.kind === "header") {
+      const { key, program } = row.group;
+      // D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1 et 2 ; Figma « Calendrier — Journal — MVP ») :
+      // bande pleine largeur d'écran, angles droits, 42, sans liseré — couleur 1 du thème du programme en aplat (`journalGroupColor`),
+      // argent en dégradé vertical pour « Sans programme » ; barres de 6 aux bords de l'écran, teinte foncée du programme
+      // (`journalGroupDeepColor`), argent foncé sans programme ; nom en petites capitales imitées, dates à droite ; 28 au-dessus
+      // (12 pour la première bande), 12 au-dessous. Dans la liste (non collant). [D-695 : en-tête de 32 sur le fond de l'écran,
+      // pastille de la couleur 1 devant le nom en 15, 4 au-dessous — remplacé.]
+      return (
+        <View key={`group-${key}`} style={[styles.groupBlock, index === 0 ? styles.groupBlockFirst : null]} testID={`journal-group-${key}-block`}>
+        <View
+          style={[styles.groupHeader, program === null ? null : { backgroundColor: journalGroupColor(program) }]}
+          testID={`journal-group-${key}`}
+        >
+          {program === null ? <GradientFill stops={SILVER_BAND_STOPS} direction="vertical" testID={`journal-group-${key}-silver`} /> : null}
+          <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={styles.groupBar} testID={`journal-group-${key}-bar-left`} />
+          <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={[styles.groupBar, styles.groupBarRight]} testID={`journal-group-${key}-bar-right`} />
+          <View style={styles.groupProgram} testID={`journal-group-${key}-program`}>
+            <SmallCapsTitle text={program === null ? strings.planning.plan.noProgram : program.name} testID={`journal-group-${key}-name`} />
+            {/* Hermann, 20/12/2026 : symbole du suivi de la douleur après le nom, une fois par programme (Figma « Calendrier — Journal — MVP », 20, à 8). */}
+            {program?.painTracking ? <PainTrackingSymbol size={20} announced testID={`journal-group-${key}-pain`} /> : null}
+          </View>
+          {program === null ? null : (
+            <Text style={styles.groupDates} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-dates`}>
+              {formatPeriod(program)}
+            </Text>
+          )}
+        </View>
+        </View>
+      );
+    }
+    const routine = row.routine;
+    const sessions = sessionsOf(routine);
+    // D-695 : date de début et « au » + date de fin. [Date de création et année — remplacé.]
+    const dates = journalDateColumn(routine, today);
+    const isExpanded = expanded.has(routine.id);
+    const name = titleOf(routine, sessions);
+    // Recette du 19/11/2026 au soir (constat C) : glisser vers la gauche découvre Dupliquer et Supprimer, comme l'Agenda.
+    const actions: readonly SwipeAction[] = [
+      {
+        key: "duplicate",
+        label: strings.planning.calendar.duplicate,
+        backgroundColor: colors.movementLevelAction,
+        onPress: () => {
+          setRevealed(null);
+          router.push({ pathname: "/planning", params: { duplicateOf: routine.id } });
+        },
+      },
+      {
+        key: "delete",
+        // Recette du 22/11/2026 (r22-j-supprimer) : « Terminer ». [« Supprimer » — remplacé.]
+        label: strings.planning.journal.finish,
+        backgroundColor: colors.danger,
+        onPress: () => {
+          setRevealed(null);
+          planning.deletionPlan(routine.id).then(
+            (plan) => {
+              if (plan !== null) setDeleteCandidate({ routine, plan });
+            },
+            () => setActionFailed(true),
+          );
+        },
+      },
+    ];
+    return (
+      <View key={routine.id} style={styles.item} testID={`journal-item-${routine.id}`}>
+        <SwipeActionsRow
+          actions={actions}
+          revealed={revealed === routine.id}
+          onReveal={() => setRevealed(routine.id)}
+          onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
+          onPress={() => toggle(routine.id)}
+          accessibilityLabel={name}
+          accessibilityState={{ expanded: isExpanded }}
+          extraAccessibilityActions={[{ name: "open", label: t.edit, onAction: () => openRoutine(routine.id) }]}
+          actionsHeight={JOURNAL_ROW_HEIGHT}
+          actionWidth={JOURNAL_ACTION_WIDTH}
+          actionsRightMargin={layout.screenGutter}
+          // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+          nativeGesture
+          testID={`journal-item-${routine.id}-swipe`}
+        >
+          <JournalRoutineCard
+            date={dates.start}
+            endPrefix={dates.endPrefix}
+            end={dates.end}
+            name={name}
+            parcours={routine.entries.length > 1}
+            // D-695 : exercices, fréquence et avancement. [Zones corporelles et « N créneaux, du … au … » — retirés de la
+            // carte. 13/12/2026 : pastille du programme — remplacée par l'en-tête de groupe.]
+            repetition={journalRepetitionLabel(routine)}
+            exercises={journalExerciseNames(sessions)}
+            progress={progressOf.get(routine.id) ?? 0}
+            // Autres remarques du 17/12/2026, b : « 1er palier sur N » à droite de la ligne 3 ; sans palier, rien.
+            level={(() => {
+              const levels = levelSummaries.get(routine.id);
+              return levels === undefined || levels.activeRank === null || levels.count === 0 ? null : { rank: levels.activeRank, count: levels.count };
+            })()}
+            planned={isActive(routine)}
+            // D-638 : verre argenté, traits à la teinte foncée du programme (argent foncé sans programme).
+            glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
+            expanded={isExpanded}
+            onOpen={() => openRoutine(routine.id)}
+            onToggleExpanded={() => toggle(routine.id)}
+            testID={`journal-card-${routine.id}`}
+          />
+        </SwipeActionsRow>
+        {/* Recette du 14/12/2026 (Hermann, Routines : « lorsque je replie une carte, le contenu de la routine disparaît après que
+            la routine de dessous ne soit remontée à sa place, il y a un chevauchement » ; « l'apparition et la disparition des
+            éléments de la routine doivent se faire en tiroir ») : zone dépliée dans un tiroir (`DrawerReveal`, mouvement des
+            tiroirs de la composition et des programmes) — à l'ouverture la zone s'étend de haut en bas et son contenu sort de
+            sous la carte ; à la fermeture elle se raccourcit de bas en haut, le contenu disparaît sous la carte pendant que les
+            cartes du dessous remontent avec son bord bas, sans chevauchement. « Réduire les animations » : immédiat. En cours
+            de fermeture : retirée de l'accessibilité (le tiroir garde son dernier contenu pendant le mouvement : masquage porté
+            par l'enveloppe). [Zone en fondu (`FadeView`), montée et démontée d'un coup — remplacé.] */}
+        <View accessibilityElementsHidden={!isExpanded} importantForAccessibility={isExpanded ? "auto" : "no-hide-descendants"} testID={`journal-item-${routine.id}-drawer-host`}>
+        <DrawerReveal open={isExpanded} testID={`journal-item-${routine.id}-drawer`}>
+          {/* Déployé (DSF Journal § 4) : récapitulation des jours planifiés (recette du 19/11/2026 au soir, constat A),
+          // puis composition. Recette du 20/11/2026 (r20-j-deploye — Hermann) : « conserver chaque lundi... retirer le
+          // symbole, retirer la phrase sur le nombre de créneaux » ; « Retirer la première ligne de séparation » ;
+          // « réduire un peu l'espace vertical entre le nom de la séance et la dernière ligne de la séance précédente
+          // (cas du parcours) ». [Filet en tête, symbole du calendrier et ligne « N occurrences à venir · du … au … »
+          // — remplacés.]
+          // Recette du 20/11/2026 (r21-j-deploye — Hermann) : « Lorsqu'il n'y a pas de planification, retirer la ligne
+          // vierge qui suit le cadre, retirer la séparation horizontale » ; « mettre le nom de la / des séance/s dans tous
+          // les cas dans la zone déployée ». [Ligne de récurrence vide conservée ; nom réservé aux parcours — remplacé.]
+          // [« Pas de planification » = pas de répétition (récurrence vide) ; filet retiré sous la première séance :
+          // interprétations techniques.]
+          // Recette du 21/11/2026 (a31-journal — Hermann : « supprimer la première ligne avec les jours de la semaine
+          // affichés (informations visible en regardant la planification) ») : plus de récurrence en tête. [« Chaque
+          // lundi… » en tête du déployé (r20-j-deploye) — remplacé.]
+          // Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent
+          // apparaître aussi pour couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi
+          // être coloré de la couleur de la carte ») : `JournalRoutineExpansion`, collée à la carte. */}
+          {/* Recette du 14/12/2026 (Hermann, Routines : « en mode déployé réduis aussi la hauteur du cadre de manière à ce que la
+              marge en bas soit égale à celle d'en haut ») : la composition (`SessionCompositionTree`) porte 4 au-dessus et 8
+              au-dessous de ses lignes ; marge du bas de la zone ramenée à celle du haut — 8 sous la dernière ligne quand le nom
+              de la séance ouvre la zone (8 au-dessus), 12 quand la composition l'ouvre (8 + 4). [8 + 8 = 16 en bas — remplacé.] */}
+          <JournalRoutineExpansion
+            planned={isActive(routine)}
+            glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
+            // Recette du 14/12/2026, 15 h 40 (« déployées aussi ») : marges du haut et du bas réduites de 2, toujours égales —
+            // 6 et 6 quand le nom ouvre la zone, 10 et 10 quand la composition l'ouvre. [8 et 8, 12 et 12 — remplacé.]
+            topPadding={spacing[8] - 2}
+            bottomPadding={(sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]) - 2}
+            testID={`journal-item-${routine.id}-expanded`}
+          >
+            <View style={styles.expandedSessions}>
+              {sessions.map((session, rank) => (
+                <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
+                  {/* Recette du 14/12/2026 (Hermann, 14 h, constat d : « cas d'un parcours, la barre de séparation doit être au
+                      dessus du nom de la séance, pas en dessous ») : filet entre deux séances, au-dessus du nom. [Filet en tête de la
+                      composition (`SessionCompositionTree`, `divider`), sous le nom — remplacé.] */}
+                  {rank > 0 ? <View style={styles.sessionDivider} testID={`journal-item-${routine.id}-session-${rank}-divider`} /> : null}
+                  {/* Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est
+                      identique à celui affiché sur la carte ») : nom de la séance omis quand il est celui de la carte (routine
+                      d'une séance au nom de la routine) ; conservé quand il diffère (séances d'un parcours, nom personnalisé).
+                      [r21-j-deploye : « mettre le nom de la / des séance/s dans tous les cas dans la zone déployée » —
+                      remplacé pour le nom identique à celui de la carte.] */}
+                  {isSameJournalName(session.name, name) ? null : (
+                    <Text style={styles.expandedSession} testID={`journal-item-${routine.id}-session-${rank}-name`}>
+                      {session.name}
+                    </Text>
+                  )}
+                  <SessionCompositionTree
+                    tree={session.tree}
+                    divider={false}
+                    testID={`journal-item-${routine.id}-composition-${rank}`}
+                  />
+                </View>
+              ))}
+            </View>
+          </JournalRoutineExpansion>
+        </DrawerReveal>
+        </View>
+      </View>
+    );
+  };
+
   return (
     // Haut d'écran partagé `TabbedScreen` (Hermann, 19/11/2026) : barre de titre à onglets du Calendrier et zone de contexte
     // standard des Catalogues — ligne 1 « Planifiées N · Terminées N », ligne 2 Rechercher, Filtre, Tri, Planifier.
@@ -419,215 +661,47 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     >
 
       <SwipeScrollLockContext.Provider value={lockList}>
-      <ScrollView
+      <FlatList
         ref={listRef}
+        data={ready ? rows : NO_ROWS}
+        keyExtractor={journalRowKey}
+        renderItem={({ item, index }) => renderRow(item, index)}
+        initialNumToRender={JOURNAL_INITIAL_ROWS}
+        windowSize={JOURNAL_WINDOW_SCREENS}
         scrollEnabled={!swipeLocked}
         style={styles.list}
         // Comme le Catalogue : la liste remonte sous la part fondue de la bande et défile derrière elle.
         contentContainerStyle={[styles.listContent, { paddingBottom: navigationBarTotalHeight() + insets.bottom + spacing[24] }]}
         showsVerticalScrollIndicator={false}
+        // Messages de la liste (erreur, liste vide, aucun résultat) au-dessus des lignes, comme avant.
+        ListHeaderComponent={
+          loadFailed || actionFailed || (ready && visible.length === 0) ? (
+            <>
+            {loadFailed ? (
+              <FadeText style={styles.message} testID="journal-load-error">
+                {t.loadError}
+              </FadeText>
+            ) : null}
+            {ready && !loadFailed && all.length === 0 ? (
+              <FadeText style={styles.message} testID="journal-empty">
+                {t.empty}
+              </FadeText>
+            ) : null}
+            {actionFailed ? (
+              <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="journal-action-error">
+                {strings.planning.calendar.actionError}
+              </FadeText>
+            ) : null}
+            {ready && all.length > 0 && visible.length === 0 ? (
+              <FadeText style={styles.message} testID="journal-no-result">
+                {t.noResult}
+              </FadeText>
+            ) : null}
+            </>
+          ) : null
+        }
         testID="journal-list"
-      >
-        {loadFailed ? (
-          <FadeText style={styles.message} testID="journal-load-error">
-            {t.loadError}
-          </FadeText>
-        ) : null}
-        {ready && !loadFailed && all.length === 0 ? (
-          <FadeText style={styles.message} testID="journal-empty">
-            {t.empty}
-          </FadeText>
-        ) : null}
-        {actionFailed ? (
-          <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="journal-action-error">
-            {strings.planning.calendar.actionError}
-          </FadeText>
-        ) : null}
-        {ready && all.length > 0 && visible.length === 0 ? (
-          <FadeText style={styles.message} testID="journal-no-result">
-            {t.noResult}
-          </FadeText>
-        ) : null}
-        {(ready ? rows : []).map((row, index) => {
-          if (row.kind === "header") {
-            const { key, program } = row.group;
-            // D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1 et 2 ; Figma « Calendrier — Journal — MVP ») :
-            // bande pleine largeur d'écran, angles droits, 42, sans liseré — couleur 1 du thème du programme en aplat (`journalGroupColor`),
-            // argent en dégradé vertical pour « Sans programme » ; barres de 6 aux bords de l'écran, teinte foncée du programme
-            // (`journalGroupDeepColor`), argent foncé sans programme ; nom en petites capitales imitées, dates à droite ; 28 au-dessus
-            // (12 pour la première bande), 12 au-dessous. Dans la liste (non collant). [D-695 : en-tête de 32 sur le fond de l'écran,
-            // pastille de la couleur 1 devant le nom en 15, 4 au-dessous — remplacé.]
-            return (
-              <View key={`group-${key}`} style={[styles.groupBlock, index === 0 ? styles.groupBlockFirst : null]} testID={`journal-group-${key}-block`}>
-              <View
-                style={[styles.groupHeader, program === null ? null : { backgroundColor: journalGroupColor(program) }]}
-                testID={`journal-group-${key}`}
-              >
-                {program === null ? <GradientFill stops={SILVER_BAND_STOPS} direction="vertical" testID={`journal-group-${key}-silver`} /> : null}
-                <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={styles.groupBar} testID={`journal-group-${key}-bar-left`} />
-                <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={[styles.groupBar, styles.groupBarRight]} testID={`journal-group-${key}-bar-right`} />
-                <View style={styles.groupProgram} testID={`journal-group-${key}-program`}>
-                  <SmallCapsTitle text={program === null ? strings.planning.plan.noProgram : program.name} testID={`journal-group-${key}-name`} />
-                  {/* Hermann, 20/12/2026 : symbole du suivi de la douleur après le nom, une fois par programme (Figma « Calendrier — Journal — MVP », 20, à 8). */}
-                  {program?.painTracking ? <PainTrackingSymbol size={20} announced testID={`journal-group-${key}-pain`} /> : null}
-                </View>
-                {program === null ? null : (
-                  <Text style={styles.groupDates} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-dates`}>
-                    {formatPeriod(program)}
-                  </Text>
-                )}
-              </View>
-              </View>
-            );
-          }
-          const routine = row.routine;
-          const sessions = sessionsOf(routine);
-          // D-695 : date de début et « au » + date de fin. [Date de création et année — remplacé.]
-          const dates = journalDateColumn(routine, today);
-          const isExpanded = expanded.has(routine.id);
-          const name = titleOf(routine, sessions);
-          // Recette du 19/11/2026 au soir (constat C) : glisser vers la gauche découvre Dupliquer et Supprimer, comme l'Agenda.
-          const actions: readonly SwipeAction[] = [
-            {
-              key: "duplicate",
-              label: strings.planning.calendar.duplicate,
-              backgroundColor: colors.movementLevelAction,
-              onPress: () => {
-                setRevealed(null);
-                router.push({ pathname: "/planning", params: { duplicateOf: routine.id } });
-              },
-            },
-            {
-              key: "delete",
-              // Recette du 22/11/2026 (r22-j-supprimer) : « Terminer ». [« Supprimer » — remplacé.]
-              label: strings.planning.journal.finish,
-              backgroundColor: colors.danger,
-              onPress: () => {
-                setRevealed(null);
-                planning.deletionPlan(routine.id).then(
-                  (plan) => {
-                    if (plan !== null) setDeleteCandidate({ routine, plan });
-                  },
-                  () => setActionFailed(true),
-                );
-              },
-            },
-          ];
-          return (
-            <View key={routine.id} style={styles.item} testID={`journal-item-${routine.id}`}>
-              <SwipeActionsRow
-                actions={actions}
-                revealed={revealed === routine.id}
-                onReveal={() => setRevealed(routine.id)}
-                onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
-                onPress={() => toggle(routine.id)}
-                accessibilityLabel={name}
-                accessibilityState={{ expanded: isExpanded }}
-                extraAccessibilityActions={[{ name: "open", label: t.edit, onAction: () => openRoutine(routine.id) }]}
-                actionsHeight={JOURNAL_ROW_HEIGHT}
-                actionWidth={JOURNAL_ACTION_WIDTH}
-                actionsRightMargin={layout.screenGutter}
-                // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
-                nativeGesture
-                testID={`journal-item-${routine.id}-swipe`}
-              >
-                <JournalRoutineCard
-                  date={dates.start}
-                  endPrefix={dates.endPrefix}
-                  end={dates.end}
-                  name={name}
-                  parcours={routine.entries.length > 1}
-                  // D-695 : exercices, fréquence et avancement. [Zones corporelles et « N créneaux, du … au … » — retirés de la
-                  // carte. 13/12/2026 : pastille du programme — remplacée par l'en-tête de groupe.]
-                  repetition={journalRepetitionLabel(routine)}
-                  exercises={journalExerciseNames(sessions)}
-                  progress={progressOf.get(routine.id) ?? 0}
-                  // Autres remarques du 17/12/2026, b : « 1er palier sur N » à droite de la ligne 3 ; sans palier, rien.
-                  level={(() => {
-                    const levels = levelSummaries.get(routine.id);
-                    return levels === undefined || levels.activeRank === null || levels.count === 0 ? null : { rank: levels.activeRank, count: levels.count };
-                  })()}
-                  planned={isActive(routine)}
-                  // D-638 : verre argenté, traits à la teinte foncée du programme (argent foncé sans programme).
-                  glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
-                  expanded={isExpanded}
-                  onOpen={() => openRoutine(routine.id)}
-                  onToggleExpanded={() => toggle(routine.id)}
-                  testID={`journal-card-${routine.id}`}
-                />
-              </SwipeActionsRow>
-              {/* Recette du 14/12/2026 (Hermann, Routines : « lorsque je replie une carte, le contenu de la routine disparaît après que
-                  la routine de dessous ne soit remontée à sa place, il y a un chevauchement » ; « l'apparition et la disparition des
-                  éléments de la routine doivent se faire en tiroir ») : zone dépliée dans un tiroir (`DrawerReveal`, mouvement des
-                  tiroirs de la composition et des programmes) — à l'ouverture la zone s'étend de haut en bas et son contenu sort de
-                  sous la carte ; à la fermeture elle se raccourcit de bas en haut, le contenu disparaît sous la carte pendant que les
-                  cartes du dessous remontent avec son bord bas, sans chevauchement. « Réduire les animations » : immédiat. En cours
-                  de fermeture : retirée de l'accessibilité (le tiroir garde son dernier contenu pendant le mouvement : masquage porté
-                  par l'enveloppe). [Zone en fondu (`FadeView`), montée et démontée d'un coup — remplacé.] */}
-              <View accessibilityElementsHidden={!isExpanded} importantForAccessibility={isExpanded ? "auto" : "no-hide-descendants"} testID={`journal-item-${routine.id}-drawer-host`}>
-              <DrawerReveal open={isExpanded} testID={`journal-item-${routine.id}-drawer`}>
-                {/* Déployé (DSF Journal § 4) : récapitulation des jours planifiés (recette du 19/11/2026 au soir, constat A),
-                // puis composition. Recette du 20/11/2026 (r20-j-deploye — Hermann) : « conserver chaque lundi... retirer le
-                // symbole, retirer la phrase sur le nombre de créneaux » ; « Retirer la première ligne de séparation » ;
-                // « réduire un peu l'espace vertical entre le nom de la séance et la dernière ligne de la séance précédente
-                // (cas du parcours) ». [Filet en tête, symbole du calendrier et ligne « N occurrences à venir · du … au … »
-                // — remplacés.]
-                // Recette du 20/11/2026 (r21-j-deploye — Hermann) : « Lorsqu'il n'y a pas de planification, retirer la ligne
-                // vierge qui suit le cadre, retirer la séparation horizontale » ; « mettre le nom de la / des séance/s dans tous
-                // les cas dans la zone déployée ». [Ligne de récurrence vide conservée ; nom réservé aux parcours — remplacé.]
-                // [« Pas de planification » = pas de répétition (récurrence vide) ; filet retiré sous la première séance :
-                // interprétations techniques.]
-                // Recette du 21/11/2026 (a31-journal — Hermann : « supprimer la première ligne avec les jours de la semaine
-                // affichés (informations visible en regardant la planification) ») : plus de récurrence en tête. [« Chaque
-                // lundi… » en tête du déployé (r20-j-deploye) — remplacé.]
-                // Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent
-                // apparaître aussi pour couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi
-                // être coloré de la couleur de la carte ») : `JournalRoutineExpansion`, collée à la carte. */}
-                {/* Recette du 14/12/2026 (Hermann, Routines : « en mode déployé réduis aussi la hauteur du cadre de manière à ce que la
-                    marge en bas soit égale à celle d'en haut ») : la composition (`SessionCompositionTree`) porte 4 au-dessus et 8
-                    au-dessous de ses lignes ; marge du bas de la zone ramenée à celle du haut — 8 sous la dernière ligne quand le nom
-                    de la séance ouvre la zone (8 au-dessus), 12 quand la composition l'ouvre (8 + 4). [8 + 8 = 16 en bas — remplacé.] */}
-                <JournalRoutineExpansion
-                  planned={isActive(routine)}
-                  glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
-                  // Recette du 14/12/2026, 15 h 40 (« déployées aussi ») : marges du haut et du bas réduites de 2, toujours égales —
-                  // 6 et 6 quand le nom ouvre la zone, 10 et 10 quand la composition l'ouvre. [8 et 8, 12 et 12 — remplacé.]
-                  topPadding={spacing[8] - 2}
-                  bottomPadding={(sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]) - 2}
-                  testID={`journal-item-${routine.id}-expanded`}
-                >
-                  <View style={styles.expandedSessions}>
-                    {sessions.map((session, rank) => (
-                      <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
-                        {/* Recette du 14/12/2026 (Hermann, 14 h, constat d : « cas d'un parcours, la barre de séparation doit être au
-                            dessus du nom de la séance, pas en dessous ») : filet entre deux séances, au-dessus du nom. [Filet en tête de la
-                            composition (`SessionCompositionTree`, `divider`), sous le nom — remplacé.] */}
-                        {rank > 0 ? <View style={styles.sessionDivider} testID={`journal-item-${routine.id}-session-${rank}-divider`} /> : null}
-                        {/* Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est
-                            identique à celui affiché sur la carte ») : nom de la séance omis quand il est celui de la carte (routine
-                            d'une séance au nom de la routine) ; conservé quand il diffère (séances d'un parcours, nom personnalisé).
-                            [r21-j-deploye : « mettre le nom de la / des séance/s dans tous les cas dans la zone déployée » —
-                            remplacé pour le nom identique à celui de la carte.] */}
-                        {isSameJournalName(session.name, name) ? null : (
-                          <Text style={styles.expandedSession} testID={`journal-item-${routine.id}-session-${rank}-name`}>
-                            {session.name}
-                          </Text>
-                        )}
-                        <SessionCompositionTree
-                          tree={session.tree}
-                          divider={false}
-                          testID={`journal-item-${routine.id}-composition-${rank}`}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                </JournalRoutineExpansion>
-              </DrawerReveal>
-              </View>
-            </View>
-          );
-        })}
-      </ScrollView>
+      />
       </SwipeScrollLockContext.Provider>
 
       {/* Recette du 23/11/2026 (d3) : nombre de créneaux supprimés par D-566 « Supprimer », message déposé par « Planifier ». */}

@@ -42,7 +42,7 @@ import type { Program } from "@/domain/programs/Program";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
-import { displayKey, displayMemory, writeVersionOf } from "@/features/planning/calendarMemory";
+import { displayKey, displayMemory, keptRead, writeVersionOf } from "@/features/planning/calendarMemory";
 
 /**
  * Calendrier — Plan (D-554, 21/11/2026 ; DSF Plan ; CE-UI-16 ; Figma « P-Calendrier — Plan » `12983:19`, mois de cinq semaines
@@ -164,7 +164,9 @@ export function PlanScreen({
   // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
   // réponse : « oui ») : dernier catalogue lu repris à l'ouverture (noms des routines dès le premier rendu), puis relu comme avant.
   // [Catalogue vide à chaque ouverture — remplacé.]
-  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true });
+  // Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») : catalogue relu
+  // seulement après une écriture (`untilWrite`). [Relu à chaque ouverture de l'onglet — remplacé ; choix technique.]
+  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true, untilWrite: true });
   const [monday, setMonday] = useState<LocalDate>(() => mondayOf(initialDay ?? todayLocal()));
   const mondayRef = useRef(monday);
   // Même décision : affichage complet déjà calculé pour la semaine, la version des écritures et le jour courants, repris dès le premier
@@ -202,11 +204,12 @@ export function PlanScreen({
     programsRead.current =
       programService === null
         ? Promise.resolve(null)
-        : programService.listPrograms().catch((error: unknown) => {
+        : // Constat de Hermann du 27/12/2026 : programmes gardés pour la version des écritures (`keptRead`, partagés avec le Journal).
+          keptRead(programService, "programs", displayKey(writeVersionOf(planning)), () => programService.listPrograms()).catch((error: unknown) => {
             console.error("Les programmes n'ont pas pu être chargés.", error);
             return null;
           });
-  }, [programService]);
+  }, [programService, planning]);
   const load = useCallback(
     (week: LocalDate) => {
       const id = ++requestId.current;

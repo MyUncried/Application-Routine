@@ -59,6 +59,16 @@ export type UseSessionCatalogueResult = {
 const lastRead = new WeakMap<object, SessionCatalogueState>();
 
 /**
+ * Constat de Hermann du 27/12/2026 (« la performance n'est pas au rendez-vous, et il n'y a pas des milliers d'enregistrements... j'estime
+ * à 0,8s la transition entre les écrans Routine, Historique, Agenda par exemple ») et règle permanente « Performance des listes » (règle 4 :
+ * « Un retour au premier plan ne relit que si une écriture a eu lieu depuis la dernière lecture ») : dernier Catalogue lu, avec la version
+ * des écritures à laquelle sa lecture a commencé. Un écran qui le demande (`untilWrite`, onglets du Calendrier) ne relit pas le Catalogue
+ * tant qu'aucune écriture n'a eu lieu depuis : même contenu, aucune requête. Portée : un service de Séances ; capacité : une lecture. Sans
+ * suivi des écritures : relu comme avant. [Relu à chaque ouverture d'onglet — remplacé ; choix technique.]
+ */
+const lastReadAt = new WeakMap<object, { readonly version: number; readonly state: SessionCatalogueState }>();
+
+/**
  * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas appliquer
  * des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : Catalogue des Séances lu
  * avec ses références de carte (`forCatalogue` : zones, matériel, spécialités), gardé avec la version des écritures à laquelle la lecture
@@ -110,10 +120,11 @@ async function readCardReferences(referentials: ReferentialService, sessionServi
   return { zoneNames: new Map(zones.map((zone) => [zone.id, zone.name])), equipmentNames, movementDimensions, frozenSpecialties };
 }
 
-export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean; readonly forCatalogue?: boolean }): UseSessionCatalogueResult {
+export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean; readonly forCatalogue?: boolean; readonly untilWrite?: boolean }): UseSessionCatalogueResult {
   const sessionService = useSessionService();
   const referentials = useContext(ReferentialServiceContext);
   const forCatalogue = options?.forCatalogue === true;
+  const untilWrite = options?.untilWrite === true;
   const [state, setState] = useState<SessionCatalogueState>(
     () =>
       (forCatalogue ? catalogueFromMemory(sessionService) : undefined) ??
@@ -144,6 +155,13 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
 
   const reload = useCallback(() => {
     const requestId = ++requestIdRef.current;
+    // Constat de Hermann du 27/12/2026 (`lastReadAt`) : rien d'écrit depuis la dernière lecture — Catalogue repris sans requête.
+    const version = databaseWriteVersion();
+    const kept = untilWrite && version !== null ? lastReadAt.get(sessionService) : undefined;
+    if (kept !== undefined && kept.version === version) {
+      setState(kept.state);
+      return;
+    }
     setState((current) => (current.status === "ready" ? current : { status: "loading" }));
 
     const categories: Promise<ReadonlyMap<string, CatalogueCategoryRef>> =
@@ -170,6 +188,7 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
             ? { status: "empty" }
             : { status: "ready", sessions: records.map((record) => projectSessionForCatalogue(record, categoriesById, cardReferences)) };
         lastRead.set(sessionService, next);
+        if (readVersion !== null) lastReadAt.set(sessionService, { version: readVersion, state: next });
         if (forCatalogue && readVersion !== null) catalogueMemory.set(sessionService, { version: readVersion, state: next });
         setState(next);
       },
@@ -184,7 +203,7 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
         setState({ status: "error", error });
       },
     );
-  }, [sessionService, referentials, forCatalogue]);
+  }, [sessionService, referentials, forCatalogue, untilWrite]);
 
   return { state, reload, cancelPending };
 }

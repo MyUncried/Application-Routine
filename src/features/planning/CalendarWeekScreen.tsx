@@ -241,6 +241,21 @@ async function slotLevelsOf(
     const slotsByRoutine = new Map(concerned.map((routine) => [routine.id, pending.get(routine.id)!.map((occurrence) => ({ key: occurrence.key, date: occurrence.date }))] as const));
     const compute = async () => {
       const computed = await service.slotLevelsFor(concerned, today, slotsByRoutine, { executions });
+      // Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») et règle
+      // permanente « Performance des listes » (règle 1) : séances des créneaux lues en une lecture groupée, mêmes séances qu'une à une.
+      // [Une lecture par séance distincte — remplacé ; choix technique.]
+      const needed = new Set<string>();
+      for (const routine of concerned) {
+        if (!computed.has(routine.id)) continue;
+        for (const slot of computed.get(routine.id)?.slots.values() ?? []) for (const sessionId of slot.assignments.keys()) needed.add(sessionId);
+        for (const occurrence of pending.get(routine.id)!)
+          if (deloadPercentOn(routine, occurrence.key.slice(0, 10)) !== null) for (const content of occurrence.contents) needed.add(content.sessionId);
+      }
+      const missing = [...needed].filter((sessionId) => !cache.sessions.has(sessionId));
+      if (missing.length > 1 && typeof sessionService.getSessionsForConsultation === "function") {
+        const batch = sessionService.getSessionsForConsultation(missing);
+        for (const sessionId of missing) cache.sessions.set(sessionId, batch.then((read) => read.get(sessionId) ?? null));
+      }
       // Séances lues une à une (une lecture par séance distincte, jamais par créneau).
       for (const routine of concerned) {
         const own = pending.get(routine.id)!;
@@ -379,7 +394,9 @@ export function CalendarWeekScreen({
   const planning = usePlanningService();
   // Recette du 23/12/2026 : dernière lecture du catalogue reprise à l'ouverture, puis relue. Sans elle, rien n'est montré avant la
   // fin de la lecture. [Séances déjà faites affichées seules pendant la lecture (« Demain », puis « Aujourd'hui ») — remplacé.]
-  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true });
+  // Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») : catalogue relu
+  // seulement après une écriture (`untilWrite`). [Relu à chaque ouverture de l'onglet — remplacé ; choix technique.]
+  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true, untilWrite: true });
   const catalogueRead = catalogue.status !== "loading";
   const [monday, setMonday] = useState<LocalDate>(() => mondayOf(initialDay ?? todayLocal()));
   // Recette du 20/11/2026 (constat C — Hermann : « Quand on défile les routines de l'agenda, la liste s'arrête à la fin de

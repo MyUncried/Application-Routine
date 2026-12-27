@@ -134,6 +134,12 @@ export interface SessionCatalogueRepository {
    * PRE-9 (A.1) : lue dans sa structure générale (Cycles et plusieurs Circuits compris).
    */
   findForConsultation(sessionId: string): Promise<StructuredSession | null>;
+  /**
+   * Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») et règle permanente
+   * « Performance des listes » (règle 1 : « Une lecture par écran, jamais par élément ») : plusieurs Séances lues comme
+   * `findForConsultation`, en une lecture groupée ; une Séance inconnue est absente. Absent : lues une à une.
+   */
+  findManyForConsultation?(sessionIds: readonly string[]): Promise<ReadonlyMap<string, StructuredSession>>;
   /** E.5 : Séance active → archivée (`archived_at` horodaté) ; composition et rang de tri inchangés. */
   archive(sessionId: string): Promise<SessionLifecycleOutcome>;
   /** E.5 : Séance archivée → active, à l'identique. */
