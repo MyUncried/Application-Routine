@@ -10,6 +10,7 @@ import type { CreateEquipmentInput, Equipment } from "@/domain/equipment/Equipme
 import type { EquipmentMutationResult, EquipmentRepository } from "@/domain/equipment/EquipmentRepository";
 import type { CreateLabelInput, Label, LabelColor } from "@/domain/labels/Label";
 import type { LabelMutationResult, LabelRepository } from "@/domain/labels/LabelRepository";
+import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
 /** Lecture des spécialités des mouvements personnels (`movement_specialties`, 27/12/2026). */
 export type MovementSpecialtyReader = {
@@ -33,8 +34,31 @@ export class ReferentialService {
     private readonly movementSpecialties?: MovementSpecialtyReader,
   ) {}
 
+  /**
+   * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas
+   * appliquer des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : Catégories,
+   * Zones et Matériel lus une fois tant qu'aucune écriture n'a eu lieu (`ReadUntilWrite`, règle « Performance des listes », règle 4 ;
+   * portée : ce service, une liste par référentiel), et rendus sans attente (`cached…`) aux écrans qui s'affichent dès le premier rendu.
+   * Sans suivi des écritures (tests avec des doubles) : relus à chaque appel, comme avant. Classe A.
+   */
+  private readonly categories = new ReadUntilWrite<readonly Category[]>();
+  private readonly bodyZones = new ReadUntilWrite<readonly BodyZone[]>();
+  private readonly equipment = new ReadUntilWrite<readonly Equipment[]>();
+
   listCategories(): Promise<readonly Category[]> {
-    return this.categoryRepository.listAll();
+    return this.categories.get(() => this.categoryRepository.listAll());
+  }
+
+  cachedCategories(): readonly Category[] | undefined {
+    return this.categories.peek();
+  }
+
+  cachedBodyZones(): readonly BodyZone[] | undefined {
+    return this.bodyZones.peek();
+  }
+
+  cachedEquipment(): readonly Equipment[] | undefined {
+    return this.equipment.peek();
   }
 
   createCategory(input: CreateCategoryReferentialInput): Promise<CategoryMutationResult> {
@@ -58,7 +82,7 @@ export class ReferentialService {
   }
 
   listBodyZones(): Promise<readonly BodyZone[]> {
-    return this.bodyZoneRepository.listAll();
+    return this.bodyZones.get(() => this.bodyZoneRepository.listAll());
   }
 
   createBodyZone(input: CreateBodyZoneInput): Promise<BodyZoneMutationResult> {
@@ -78,7 +102,7 @@ export class ReferentialService {
   }
 
   listEquipment(): Promise<readonly Equipment[]> {
-    return this.equipmentRepository.listAll();
+    return this.equipment.get(() => this.equipmentRepository.listAll());
   }
 
   createEquipment(input: CreateEquipmentInput): Promise<EquipmentMutationResult> {

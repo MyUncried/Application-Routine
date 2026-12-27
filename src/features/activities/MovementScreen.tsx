@@ -32,11 +32,13 @@ import { MovementLevelsScreen } from "@/features/activities/MovementLevelsScreen
 import type { VariantPlacement } from "@/features/activities/MovementResultCard";
 import { MovementSaveDialog } from "@/features/activities/MovementSaveDialog";
 import { useMovementOriginChoice } from "@/features/activities/useMovementOriginChoice";
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
+import { displayMemory } from "@/features/planning/calendarMemory";
 import { CategoryPickerModal } from "@/features/reference-data/CategoryPickerModal";
 import { EquipmentPickerModal } from "@/features/reference-data/EquipmentPickerModal";
 import { SpecialtyPickerModal } from "@/features/reference-data/SpecialtyPickerModal";
-import { equipmentNamesOf, useEquipmentReferential } from "@/features/reference-data/useEquipmentReferential";
+import { equipmentNamesOf, useEquipmentReferentialState } from "@/features/reference-data/useEquipmentReferential";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { useReferenceSheet } from "@/features/reference-data/useReferenceSheet";
 import { ExerciseExitConfirmModal } from "@/features/sessions/ExerciseExitConfirmModal";
@@ -49,6 +51,7 @@ import { colors, dimensions, minTouchTarget, spacing, type } from "@/shared/ui/t
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
 import { FadeView } from "@/shared/ui/Fade";
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
 
 /**
  * PRE-8 (story B.2, CE-MVT-01, DSF Mouvements §3) — fiche d'un Mouvement depuis le Catalogue
@@ -263,6 +266,25 @@ function displayedLevelPosition(levels: MovementLevels, movementId: string): Mov
   );
 }
 
+/**
+ * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas appliquer
+ * des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : ouverture d'une fiche
+ * existante déjà lue (mouvement, niveaux, archivage, provenance importée), gardée pour une clé — version des écritures, mouvement. Une
+ * réouverture sans écriture depuis s'affiche complète dès le premier rendu, sans relire ; une écriture change la clé : la fiche relit.
+ * Portée : le service des Mouvements (`ActivityDefinitionService`) ; capacité : 8 fiches. Sans suivi des écritures (tests avec des doubles) : rien gardé.
+ */
+type MovementOpening = {
+  readonly movement: Movement;
+  readonly levels: MovementLevels | null;
+  readonly archived: boolean;
+  readonly imported: ImportedMovementInfo | null;
+};
+const MOVEMENT_OPENING_CAPACITY = 8;
+const movementOpeningKey = (movementId: string | null): string | null => {
+  const version = databaseWriteVersion();
+  return movementId === null || version === null ? null : `${version}|${movementId}`;
+};
+
 export function MovementSheet({
   movementId,
   variantOf,
@@ -351,15 +373,24 @@ export function MovementSheet({
   const editorStrings = strings.screens.activities.editor;
   const sideMargin = editorSideMargin(useWindowDimensions().width);
 
-  const [mode, setMode] = useState<Mode>(movementId !== null ? "consult" : "create");
-  const [origin, setOrigin] = useState<Movement | null>(null);
+  // Affichage en un temps (27/12/2026) : fiche existante déjà ouverte sans écriture depuis — état final pris dès le premier rendu.
+  const [kept] = useState<MovementOpening | undefined>(() =>
+    catalogue === null ? undefined : displayMemory<MovementOpening>(service, "movement-opening", MOVEMENT_OPENING_CAPACITY).get(movementOpeningKey(movementId)),
+  );
+  // F07 : le Catalogue ouvre la fiche en édition ; un Mouvement archivé reste en consultation (B.8), un Mouvement importé aussi (A-2).
+  const [mode, setMode] = useState<Mode>(
+    movementId === null ? "create" : kept !== undefined && openInEdit && !kept.archived && kept.imported === null ? "edit" : "consult",
+  );
+  const [origin, setOrigin] = useState<Movement | null>(kept?.movement ?? null);
   // D-608 : nom saisi sur l'écran « Exercice libre — Choix du mouvement », repris tel quel (fiche non modifiée tant qu'il reste).
-  const [initial, setInitial] = useState<Draft>(() => (initialName.trim() === "" ? EMPTY_DRAFT : { ...EMPTY_DRAFT, name: initialName }));
+  const [initial, setInitial] = useState<Draft>(() =>
+    kept !== undefined ? draftOf(kept.movement) : initialName.trim() === "" ? EMPTY_DRAFT : { ...EMPTY_DRAFT, name: initialName },
+  );
   const [draft, setDraft] = useState<Draft>(initial);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
-    catalogue === null ? "error" : movementId !== null || variantOf !== null ? "loading" : "ready",
+    catalogue === null ? "error" : kept !== undefined ? "ready" : movementId !== null || variantOf !== null ? "loading" : "ready",
   );
-  const [levels, setLevels] = useState<MovementLevels | null>(null);
+  const [levels, setLevels] = useState<MovementLevels | null>(kept?.levels ?? null);
   const [variant, setVariant] = useState<{ readonly originId: string; readonly placement: VariantPlacement; readonly position: MovementLevelPosition } | null>(null);
   const [nameHintVisible, setNameHintVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -381,16 +412,16 @@ export function MovementSheet({
   const [isLevelsScreenOpen, setIsLevelsScreenOpen] = useState(false);
   // PRE-8 (B.8) : un Mouvement archivé s'ouvre en consultation seule (ni crayon, ni ajout de niveau),
   // comme une Séance archivée ; il se restaure depuis les Archives du Catalogue.
-  const [isArchived, setIsArchived] = useState(false);
+  const [isArchived, setIsArchived] = useState(kept?.archived ?? false);
   // A-2 (11/11/2026, Figma 12119:25304) : Mouvement importé d’une Bibliothèque — lecture seule, ni crayon ni
   // duplication ; sa provenance (« Bibliothèque · rév. N ») remplace le crayon. Les Exercices restent réglables.
-  const [importedFrom, setImportedFrom] = useState<ImportedMovementInfo | null>(null);
+  const [importedFrom, setImportedFrom] = useState<ImportedMovementInfo | null>(kept?.imported ?? null);
   // Recette du 11/11/2026 (a1-lecture-seule) : fenêtre d'information de la fiche importée, ouverte et fermée d'un appui.
   const [importedInfoOpen, setImportedInfoOpen] = useState(false);
   const [bodyZonesToken, setBodyZonesToken] = useState(0);
-  const bodyZones = useBodyZones(bodyZonesToken);
-  const { categories, reload: reloadCategories } = useCategories();
-  const silhouette = useSilhouette();
+  const { zones: bodyZones, loaded: bodyZonesLoaded } = useBodyZones(bodyZonesToken);
+  const { categories, loaded: categoriesLoaded, reload: reloadCategories } = useCategories();
+  const { silhouette, loaded: silhouetteLoaded } = useSilhouette();
   const [mediaDraftId] = useState(() => `movement:${movementId ?? Crypto.randomUUID()}`);
   const categoryAccessRef = useRef<View>(null);
   const categorySheet = useReferenceSheet(categoryAccessRef);
@@ -398,7 +429,12 @@ export function MovementSheet({
   const equipmentSheet = useReferenceSheet(equipmentAccessRef);
   const specialtyAccessRef = useRef<View>(null);
   const specialtySheet = useReferenceSheet(specialtyAccessRef);
-  const equipment = useEquipmentReferential();
+  const { equipment, loaded: equipmentLoaded } = useEquipmentReferentialState();
+  // Affichage en un temps (27/12/2026) : une fiche existante (ou une variante) n'affiche son contenu — et ses commandes d'en-tête —
+  // qu'une fois le mouvement, ses Zones, sa Catégorie, la silhouette et le matériel connus, tous ensemble ; jamais le matériel ajouté
+  // après coup. La création reste affichée aussitôt, comme avant (rien à lire).
+  const isShown =
+    loadState === "ready" && (movementId === null && variantOf === null ? true : bodyZonesLoaded && categoriesLoaded && silhouetteLoaded && equipmentLoaded);
   const nameRef = useRef(draft.name);
 
   const load = useCallback(
@@ -406,6 +442,9 @@ export function MovementSheet({
       const targetId = movementId ?? variantOf;
       // Sans service de Mouvement, l'état initial est déjà « erreur » (voir `loadState`).
       if (!catalogue || targetId === null) return;
+      // Affichage en un temps : fiche reprise de la mémoire, rien à relire (aucune écriture depuis sa lecture).
+      if (kept !== undefined) return;
+      const openingKey = movementOpeningKey(movementId);
       Promise.all([
         catalogue.findMovement(targetId),
         service.supportsMovementLevels ? service.getMovementLevels(targetId) : null,
@@ -419,6 +458,12 @@ export function MovementSheet({
             return;
           }
           if (movementId !== null) {
+            displayMemory<MovementOpening>(service, "movement-opening", MOVEMENT_OPENING_CAPACITY).set(openingKey, {
+              movement,
+              levels: movementLevels,
+              archived,
+              imported,
+            });
             const loaded = draftOf(movement);
             setOrigin(movement);
             setInitial(loaded);
@@ -449,7 +494,7 @@ export function MovementSheet({
           setLoadState("error");
         });
     },
-    [catalogue, service, movementId, variantOf, variantPlacement, openInEdit],
+    [catalogue, service, movementId, variantOf, variantPlacement, openInEdit, kept],
   );
 
   useEffect(() => {
@@ -742,9 +787,9 @@ export function MovementSheet({
         accessibilityLabel={overlay !== undefined ? t.back : t.close}
         {...(overlay !== undefined ? { backIcon: true } : {})}
         trailing={
-          loadState === "ready" && importedFrom !== null
+          isShown && importedFrom !== null
             ? <ImportedMovementAction open={importedInfoOpen} raised={isHeaderBare} onPress={() => setImportedInfoOpen((open) => !open)} />
-            : loadState === "ready" && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction raised={isHeaderBare} onPress={() => setMode("edit")} /> : null
+            : isShown && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction raised={isHeaderBare} onPress={() => setMode("edit")} /> : null
         }
         topInset={headerTopInset}
         // Demande de Hermann du 05/11/2026 (soir) : « fiche modifier un mouvement : retirer le bouton d'action en bas, mettre un
@@ -753,10 +798,10 @@ export function MovementSheet({
         // haut ») : aussi en création.
         // t-cat-choix : la coche de la fiche choisie vaut en consultation ; entrée en édition par le crayon, la coche enregistre.
         {...(overlay?.validate !== undefined && mode === "consult"
-          ? { validate: { onPress: overlay.validate.onPress, enabled: loadState === "ready", accessibilityLabel: overlay.validate.accessibilityLabel } }
+          ? { validate: { onPress: overlay.validate.onPress, enabled: isShown, accessibilityLabel: overlay.validate.accessibilityLabel } }
           : // [En création aussi — remplacé le 23/12/2026 (Hermann : « il n'y a pas de bouton enregistrer en haut à droite […] Le
             // bouton en bas dit déjà "Créer le mouvement" »).]
-            loadState === "ready" && mode === "edit" && !readOnly
+            isShown && mode === "edit" && !readOnly
             ? {
                 validate: {
                   onPress: () => {
@@ -769,7 +814,7 @@ export function MovementSheet({
             : {})}
       />
       <MovementSheetHeaderSeparator bare={isHeaderBare} />
-      {loadState === "ready" && importedFrom !== null && importedInfoOpen ? (
+      {isShown && importedFrom !== null && importedInfoOpen ? (
         <ImportedMovementInfoPanel info={importedFrom} onClose={() => setImportedInfoOpen(false)} />
       ) : null}
       </MovementSheetHeader>
@@ -790,7 +835,7 @@ export function MovementSheet({
           </Pressable>
         </FadeView>
       ) : null}
-      {loadState === "ready" ? (
+      {isShown ? (
         <ActivityEditorForm
           variant="movement"
           value={formValue}
@@ -979,59 +1024,79 @@ const CHOSEN_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/1
 /** Au-dessus de toutes les couches de l'éditeur de création (la plus haute, le voile du menu Niveau, est à 10). */
 const CHOSEN_OVERLAY_Z_INDEX = 100;
 
-/** Zones corporelles du référentiel persistant (relu à la fermeture de leur feuille). */
-function useBodyZones(refreshToken: number): readonly BodyZone[] {
+/**
+ * Zones corporelles du référentiel persistant (relu à la fermeture de leur feuille). Affichage en un temps (27/12/2026) : prises en
+ * mémoire dès le premier rendu (`cachedBodyZones`) ; `loaded` une fois la liste connue (lue ou en échec).
+ */
+function useBodyZones(refreshToken: number): { readonly zones: readonly BodyZone[]; readonly loaded: boolean } {
   const service = useActivityDefinitionService();
-  const [zones, setZones] = useState<readonly BodyZone[]>([]);
+  const [state, setState] = useState<{ readonly zones: readonly BodyZone[]; readonly loaded: boolean }>(() => {
+    const known = typeof service.cachedBodyZones === "function" ? service.cachedBodyZones() : undefined;
+    return known !== undefined ? { zones: known, loaded: true } : { zones: [], loaded: false };
+  });
   useEffect(() => {
     let cancelled = false;
     service.listBodyZones().then(
       (result) => {
-        if (!cancelled) setZones(result);
+        if (!cancelled) setState((current) => (current.loaded && current.zones === result ? current : { zones: result, loaded: true }));
       },
       (error: unknown) => {
-        if (!cancelled) console.error("Impossible de charger les Zones corporelles.", error);
+        if (cancelled) return;
+        console.error("Impossible de charger les Zones corporelles.", error);
+        setState((current) => (current.loaded ? current : { ...current, loaded: true }));
       },
     );
     return () => {
       cancelled = true;
     };
   }, [service, refreshToken]);
-  return zones;
+  return state;
 }
 
-/** Catégories (pilule), relues à la fermeture de leur feuille. */
+/** Catégories (pilule), relues à la fermeture de leur feuille ; en mémoire dès le premier rendu (27/12/2026, `cachedCategories`). */
 function useCategories() {
   const referentialService = useReferentialService();
-  const [categories, setCategories] = useState<readonly Category[]>([]);
+  const [state, setState] = useState<{ readonly categories: readonly Category[]; readonly loaded: boolean }>(() => {
+    const known = typeof referentialService.cachedCategories === "function" ? referentialService.cachedCategories() : undefined;
+    return known !== undefined ? { categories: known, loaded: true } : { categories: [], loaded: false };
+  });
   const reload = useCallback(() => {
-    referentialService.listCategories().then(setCategories, (error: unknown) => {
-      console.error("Impossible de charger les catégories.", error);
-    });
+    referentialService.listCategories().then(
+      (result) => setState((current) => (current.loaded && current.categories === result ? current : { categories: result, loaded: true })),
+      (error: unknown) => {
+        console.error("Impossible de charger les catégories.", error);
+        setState((current) => (current.loaded ? current : { ...current, loaded: true }));
+      },
+    );
   }, [referentialService]);
   useEffect(() => {
     reload();
   }, [reload]);
-  return { categories, reload };
+  return { categories: state.categories, loaded: state.loaded, reload };
 }
 
-/** Silhouette du Profil pour le sélecteur de Zones. */
-function useSilhouette(): Silhouette | null {
+/** Silhouette du Profil pour le sélecteur de Zones ; Profil en mémoire dès le premier rendu (27/12/2026, `cachedProfile`). */
+function useSilhouette(): { readonly silhouette: Silhouette | null; readonly loaded: boolean } {
   const profileService = useProfileService();
-  const [silhouette, setSilhouette] = useState<Silhouette | null>(null);
+  const [state, setState] = useState<{ readonly silhouette: Silhouette | null; readonly loaded: boolean }>(() => {
+    const known = cachedProfileOf(profileService);
+    return known !== undefined ? { silhouette: known.silhouette, loaded: true } : { silhouette: null, loaded: false };
+  });
   useEffect(() => {
     let cancelled = false;
     profileService.getProfile().then(
       (profile) => {
-        if (!cancelled) setSilhouette(profile.silhouette);
+        if (!cancelled) setState((current) => (current.loaded && current.silhouette === profile.silhouette ? current : { silhouette: profile.silhouette, loaded: true }));
       },
-      () => undefined,
+      () => {
+        if (!cancelled) setState((current) => (current.loaded ? current : { ...current, loaded: true }));
+      },
     );
     return () => {
       cancelled = true;
     };
   }, [profileService]);
-  return silhouette;
+  return state;
 }
 
 const styles = StyleSheet.create({

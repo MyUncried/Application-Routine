@@ -158,10 +158,10 @@ import {
 } from "@/domain/sessions/SessionDraft";
 import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { firstMediaPreviewSource } from "@/features/activities/MediaPreview";
+import { firstMediaPreviewSource, useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
 
-import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
-import { useMovementLevelPositions } from "@/features/activities/useMovementLevelPositions";
+import { useCategoriesReferentialState } from "@/features/activities/useCategoriesReferential";
+import { useMovementLevelPositionsState } from "@/features/activities/useMovementLevelPositions";
 import { withLevelSuffix } from "@/features/activities/movementChoicePresentation";
 // [`LabelPickerModal` : plus d'accès depuis la Composition le 03/12/2026 (D-641).]
 import { useBodyZonesReferentialVersion } from "@/features/reference-data/ReferentialServiceContext";
@@ -577,19 +577,25 @@ function useBodyZonesReferential(
   // remonter la Composition. Même patron exact que `refreshToken` de
   // `useLabelsReferential` ci-dessous.
   refreshToken: number = 0,
-): readonly BodyZone[] {
-  const [zones, setZones] = useState<readonly BodyZone[]>([]);
+): { readonly zones: readonly BodyZone[]; readonly loaded: boolean } {
+  // Règle « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : référentiel en mémoire dès le premier
+  // rendu (`cachedBodyZones`) ; `loaded` une fois la liste connue (lue ou en échec), pour composer les cartes complètes d'emblée.
+  const [state, setState] = useState<{ readonly zones: readonly BodyZone[]; readonly loaded: boolean }>(() => {
+    const known = typeof activityDefinitionService.cachedBodyZones === "function" ? activityDefinitionService.cachedBodyZones() : undefined;
+    return known !== undefined ? { zones: known, loaded: true } : { zones: [], loaded: false };
+  });
   useEffect(() => {
     let cancelled = false;
     activityDefinitionService.listBodyZones().then(
       (result) => {
         if (!cancelled) {
-          setZones(result);
+          setState((current) => (current.loaded && current.zones === result ? current : { zones: result, loaded: true }));
         }
       },
       (error: unknown) => {
         if (!cancelled) {
           console.error("Impossible de charger les Zones corporelles.", error);
+          setState((current) => (current.loaded ? current : { ...current, loaded: true }));
         }
       },
     );
@@ -597,7 +603,7 @@ function useBodyZonesReferential(
       cancelled = true;
     };
   }, [activityDefinitionService, refreshToken]);
-  return zones;
+  return state;
 }
 
 // [`useLabelsReferential` (référentiel des Étiquettes, couleur dérivée de la puce, V2-PRE-1 / V2-PRE-2) — retiré le 03/12/2026 avec la
@@ -1061,7 +1067,7 @@ export function CompositionScreen({ sessionId = null, modal = false, consult = f
     useSessionDraft();
   const activityDefinitionService = useActivityDefinitionService();
   const bodyZonesReferentialVersion = useBodyZonesReferentialVersion();
-  const bodyZonesReferential = useBodyZonesReferential(
+  const { zones: bodyZonesReferential } = useBodyZonesReferential(
     activityDefinitionService,
     bodyZonesReferentialVersion,
   );
@@ -1080,13 +1086,15 @@ export function CompositionScreen({ sessionId = null, modal = false, consult = f
       setCategoriesFocusToken((current) => current + 1);
     }, []),
   );
-  const categoriesReferential = useCategoriesReferential(
+  const { categories: categoriesReferential } = useCategoriesReferentialState(
     activityDefinitionService,
     `${draftCategoryKey}#${categoriesFocusToken}`,
+    // Affichage en un temps (27/12/2026) : référentiel en mémoire dès le premier rendu (`cachedCategories`).
+    true,
   );
   // PRE-7 (R-6, D-445 C06) : positions de niveau (suffixe « - Nn » des cartes), relues au retour au
   // premier plan (niveau ajouté ou réordonné depuis un éditeur).
-  const levelPositions = useMovementLevelPositions(activityDefinitionService, categoriesFocusToken);
+  const { positions: levelPositions } = useMovementLevelPositionsState(activityDefinitionService, categoriesFocusToken);
   // Recette du 04/12/2026 (remarque b) : exercice libre posé par la création — déplié en place (état de dépliage défini plus bas).
   const freeExercisePlacedRef = useRef<((exercise: SessionDraftExercise) => void) | null>(null);
   const placedFreeExercise = useCallback((exercise: SessionDraftExercise) => freeExercisePlacedRef.current?.(exercise), []);
@@ -5355,10 +5363,41 @@ export function CompositionScreen({ sessionId = null, modal = false, consult = f
   // Composition, en lecture seule — aucun toucher sur le nom, les commandes, les cartes ou les
   // bornes (`ReadOnlyFrame`), défilement conservé ; « Continuer » remplacé par l'avis.
   const readOnly = editState === "consulting";
-  if (editState !== "creating" && editState !== "ready" && editState !== "consulting") {
+  // Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas
+  // appliquer des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : des cartes ne
+  // s'affichent qu'avec leur vignette (miniature de la photo, affiche de la vidéo — jamais la place réservée grise puis l'image). Rang
+  // de niveau, Zones et Catégorie (D-582 : non affichés, lus par VoiceOver seulement) sont pris en mémoire dès le premier rendu quand ils
+  // y sont, sans retenir l'écran. Tant que ce n'est
+  // pas prêt (première lecture ; en mémoire, tout l'est dès le premier rendu), l'écran reste dans son état de chargement existant ; une
+  // relecture (retour au premier plan) ou une carte ajoutée ensuite garde l'affichage. Brouillon sans carte : rien à attendre.
+  const resolveMediaUri = useMediaUriResolver();
+  const mediaReady = useMediaPreviewsReady(
+    draft.exercises.flatMap((exercise) => {
+      const source = firstMediaPreviewSource(exercise.media);
+      return source === null ? [] : [{ uri: resolveMediaUri(source.uri), isVideo: source.isVideo }];
+    }),
+  );
+  const cardsReadyNow = draft.exercises.length === 0 || mediaReady;
+  // Contenu affiché une fois : il le reste (aucun retour à l'état de chargement quand des cartes sont ajoutées ensuite).
+  const [cardsShown, setCardsShown] = useState(false);
+  if (cardsReadyNow && !cardsShown && (editState === "creating" || editState === "ready" || editState === "consulting")) setCardsShown(true);
+  const cardsReady = cardsShown || cardsReadyNow;
+  if ((editState !== "creating" && editState !== "ready" && editState !== "consulting") || !cardsReady) {
+    const waitingStatus = editState === "creating" || editState === "ready" || editState === "consulting" ? "loading" : editState;
     return (
       <CompositionEditState
-        status={editState}
+        status={waitingStatus}
+        // Affichage en un temps : pendant le chargement d'une Séance existante, le titre est déjà celui de l'écran affiché ensuite.
+        // [« Composer une séance » pendant le chargement, puis « Modifier une séance » — remplacé.]
+        title={
+          waitingStatus === "loading" && sessionId !== null
+            ? consult
+              ? composition.consultation.activeTitle
+              : editState === "consulting"
+                ? composition.consultation.title
+                : composition.editTitle
+            : undefined
+        }
         onRetry={() => retryHydration?.()}
         onBackToCatalogue={() => router.dismissTo("/")}
       />
@@ -11430,10 +11469,13 @@ function ReadOnlyFrame({ readOnly, style, children }: { readOnly: boolean; style
 
 function CompositionEditState({
   status,
+  title,
   onRetry,
   onBackToCatalogue,
 }: {
   status: "loading" | "not-found" | "archived" | "error";
+  /** Affichage en un temps (27/12/2026) : titre de l'écran attendu ; absent, « Composer une séance » comme avant. */
+  title?: string;
   onRetry: () => void;
   onBackToCatalogue: () => void;
 }) {
@@ -11443,7 +11485,7 @@ function CompositionEditState({
   return (
     <ScreenShell>
       <FixedHeader
-        title={composition.title}
+        title={title ?? composition.title}
         onBack={onBackToCatalogue}
         backAccessibilityLabel={composition.backAccessibilityLabel}
       />

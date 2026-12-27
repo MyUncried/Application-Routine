@@ -16,16 +16,26 @@ function displayName(link: AccountLink): string | null {
  * masquée par Apple), « Pseudo public » grisé (T2), puis « Supprimer mon compte ». Lue hors ligne (`account_link`).
  * Aucune déconnexion (CPT-15). Nom absent : ligne non affichée, aucune valeur inventée.
  */
-export function AccountSection() {
+export function AccountSection({
+  initialLink,
+}: {
+  /**
+   * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas
+   * appliquer des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : lien déjà lu
+   * par l'écran du Profil, avec les autres sections — affiché dès le premier rendu, sans relecture. Absent : lu ici, comme avant.
+   */
+  readonly initialLink?: AccountLink | null;
+} = {}) {
   const t = strings.account;
   // Absent hors de l'application (écran rendu seul, par exemple en test) : la section ne s'affiche pas.
   const service = useContext(AccountServiceContext);
   const refreshGate = useAccountGateRefresh();
-  const [link, setLink] = useState<AccountLink | null>(null);
+  const [link, setLink] = useState<AccountLink | null>(initialLink ?? null);
   const [deleting, setDeleting] = useState(false);
+  const preloaded = initialLink !== undefined;
 
   useEffect(() => {
-    if (!service) return;
+    if (!service || preloaded) return;
     let active = true;
     service.getLink().then(
       (value) => {
@@ -36,7 +46,7 @@ export function AccountSection() {
     return () => {
       active = false;
     };
-  }, [service]);
+  }, [service, preloaded]);
 
   const runDeletion = useCallback(async () => {
     if (!service) return;

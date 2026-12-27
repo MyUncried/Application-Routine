@@ -16,7 +16,26 @@ export function useMovementLevelPositions(
   activityDefinitionService: ActivityDefinitionService,
   refreshToken: number | string = 0,
 ): ReadonlyMap<string, MovementLevelPosition> {
-  const [positions, setPositions] = useState<ReadonlyMap<string, MovementLevelPosition>>(NO_POSITIONS);
+  return useMovementLevelPositionsState(activityDefinitionService, refreshToken).positions;
+}
+
+/**
+ * Règle permanente « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : mêmes positions, prises en mémoire
+ * dès le premier rendu (`cachedMovementLevelPositions`, lecture gardée jusqu'à la prochaine écriture) ; `loaded` vrai une fois la table
+ * connue (lue, en échec, ou sans lecture) — la Composition attend `loaded` avant ses cartes, au lieu d'ajouter « - Nn » après coup.
+ */
+export function useMovementLevelPositionsState(
+  activityDefinitionService: ActivityDefinitionService,
+  refreshToken: number | string = 0,
+): { readonly positions: ReadonlyMap<string, MovementLevelPosition>; readonly loaded: boolean } {
+  const readable = typeof activityDefinitionService.listMovementLevelPositions === "function";
+  const [state, setState] = useState<{ readonly positions: ReadonlyMap<string, MovementLevelPosition>; readonly loaded: boolean }>(() => {
+    const known =
+      readable && typeof activityDefinitionService.cachedMovementLevelPositions === "function"
+        ? activityDefinitionService.cachedMovementLevelPositions()
+        : undefined;
+    return known !== undefined ? { positions: known, loaded: true } : { positions: NO_POSITIONS, loaded: !readable };
+  });
   useEffect(() => {
     if (typeof activityDefinitionService.listMovementLevelPositions !== "function") {
       return;
@@ -25,14 +44,14 @@ export function useMovementLevelPositions(
     activityDefinitionService.listMovementLevelPositions().then(
       (result) => {
         if (!cancelled) {
-          setPositions(result);
+          setState((current) => (current.loaded && current.positions === result ? current : { positions: result, loaded: true }));
         }
       },
       (error: unknown) => {
         if (!cancelled) {
           console.error("Impossible de charger les niveaux des mouvements.", error);
           // Relecture en échec : aucun suffixe périmé ne reste affiché.
-          setPositions(NO_POSITIONS);
+          setState({ positions: NO_POSITIONS, loaded: true });
         }
       },
     );
@@ -40,5 +59,5 @@ export function useMovementLevelPositions(
       cancelled = true;
     };
   }, [activityDefinitionService, refreshToken]);
-  return positions;
+  return state;
 }

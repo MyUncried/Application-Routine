@@ -4,9 +4,9 @@ import { View, type ImageStyle, type StyleProp, type ViewStyle } from "react-nat
 
 import type { MediaAsset, MediaView } from "@/domain/media/MediaAsset";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
-import { useCatalogueVideoCover } from "@/features/activities/catalogueVideoCover";
+import { loadCatalogueVideoCover, peekCatalogueVideoCover, useCatalogueVideoCover } from "@/features/activities/catalogueVideoCover";
 import { cropFrame } from "@/features/activities/mediaCrop";
-import { usePhotoThumbnail } from "@/features/activities/photoThumbnails";
+import { isPhotoThumbnailKnown, loadPhotoThumbnail, usePhotoThumbnail } from "@/features/activities/photoThumbnails";
 
 /**
  * Premier média à afficher en vignette (PRE-4 story 4.4, D-264 ; PRE-6 story 5.1b, D3 remplacé par
@@ -31,6 +31,36 @@ export function firstMediaPreviewSource(
   const { kind, mimeType, uri } = first.asset;
   const isVideo = kind != null ? kind === "VIDEO" : typeof mimeType === "string" && mimeType.toLowerCase().startsWith("video/");
   return { uri, isVideo };
+}
+
+/**
+ * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas appliquer
+ * des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : les vignettes `sources` (URI
+ * d'affichage déjà résolues) sont-elles prêtes — miniature de photo connue (`photoThumbnails`), affiche de vidéo générée ou tentée ? Les
+ * manquantes sont chargées (même cache que `MediaPreview`, aucun chargement en double). Un écran qui compose des cartes à vignette attend
+ * `true` avant son premier affichage, au lieu de montrer des places réservées grises puis les images ; déjà en mémoire : `true` dès le
+ * premier rendu. Une vignette déjà tentée sans succès (affiche de vidéo impossible) compte comme prête : elle ne bloque pas l'écran. Le
+ * résultat suit `sources` : à l'appelant de garder son contenu affiché une fois montré (une carte ajoutée ensuite charge sa vignette).
+ */
+export function useMediaPreviewsReady(sources: readonly MediaPreviewSource[]): boolean {
+  const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set());
+  const keyOf = (source: MediaPreviewSource) => `${source.isVideo ? "v" : "p"}:${source.uri}`;
+  const known = (source: MediaPreviewSource) =>
+    settled.has(keyOf(source)) || (source.isVideo ? peekCatalogueVideoCover(source.uri) !== undefined : isPhotoThumbnailKnown(source.uri));
+  const missingKey = [...new Set(sources.filter((source) => !known(source)).map(keyOf))].join("\n");
+  useEffect(() => {
+    if (missingKey === "") return;
+    let active = true;
+    const keys = missingKey.split("\n");
+    const pending = keys.map((key) => (key.startsWith("v:") ? loadCatalogueVideoCover(key.slice(2)) : loadPhotoThumbnail(key.slice(2))));
+    void Promise.all(pending).then(() => {
+      if (active) setSettled((current) => new Set([...current, ...keys]));
+    });
+    return () => {
+      active = false;
+    };
+  }, [missingKey]);
+  return missingKey === "";
 }
 
 /**
