@@ -493,7 +493,7 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     expect(style(`${pill}-label`).color).toBe(colors.primary);
     expect(screen.queryByTestId(`${pill}-clear`)).toBeNull();
     await openAt("session-dimension-filters-pill-equipment", 260, 90);
-    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)).toHaveTextContent("Matériels");
+    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Matériels");
     expect(style(pill).borderColor).toBe(colors.cardsBorder);
     expect(style("session-dimension-filters-pill-equipment").borderColor).toBe(colors.primary);
     await openAt("session-dimension-filters-pill-equipment", 260, 90);
@@ -542,8 +542,8 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     // Hermann, 27/12/2026 : « Retirer le titre », puis « ne pas retirer le titre des fenêtre de filtre » : titre centré gardé.
     // « écrire le nom de la famille en texte normal (pas de petites majuscules) » ; « augmenter l'espace avant les noms de 6px, et après
     // de 4px » (avant 8 + 4 → 8 + 10, premier nom compris ; après 6 + 4 → 6 + 8 ; [marges 4 / 4 — remplacées]).
-    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)).toHaveTextContent("Spécialités");
-    expect(StyleSheet.flatten(screen.getAllByTestId("session-dimension-menu-title").at(-1).props.style)).toMatchObject({ textAlign: "center", marginBottom: 4 });
+    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Spécialités");
+    expect(StyleSheet.flatten(screen.getAllByTestId("session-dimension-menu-title").at(-1)!.props.style)).toMatchObject({ textAlign: "center", marginBottom: 4 });
     expect(StyleSheet.flatten(title.props.style)).toMatchObject({ marginTop: 10, marginBottom: 8, fontFamily: "Inter_600SemiBold", fontSize: 15 });
     const second = screen.queryAllByTestId(/^session-dimension-menu-group-.+-title$/)[1]!;
     expect(StyleSheet.flatten(second.props.style)).toMatchObject({ marginTop: 10, marginBottom: 8 });
@@ -608,7 +608,7 @@ describe("Voile de la rangée — tout sauf le panneau et les pastilles (27/12/2
     expect(text("session-dimension-filters-pill-formats-label")).toBe("Libre");
     await openFormats();
     await press("session-dimension-filters-pill-equipment-open");
-    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)).toHaveTextContent("Matériels");
+    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Matériels");
     // Hermann, 27/12/2026 : « Il faut que le voile reste et que les deux fenêtres transitionnent sans couture » : pendant le passage
     // d'une pastille à l'autre, un seul voile, et les deux panneaux à la fois (fondu enchaîné).
     expect(screen.getAllByTestId("session-dimension-menu-outside")).toHaveLength(1);

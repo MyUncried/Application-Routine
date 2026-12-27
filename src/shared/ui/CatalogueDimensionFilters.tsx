@@ -133,6 +133,7 @@ export function DimensionFilterRow({
   openKey,
   onPressRound,
   onPressPill,
+  onMeasurePill,
   onClearPill,
   onScrollPills,
   onPressVeil,
@@ -157,6 +158,12 @@ export function DimensionFilterRow({
   readonly openKey: string | null;
   readonly onPressRound: () => void;
   readonly onPressPill: (key: string, rect: PillRect) => void;
+  /**
+   * Rectangle exact de la pastille dans la fenêtre, mesuré juste après l'appui. `pressedRect` part du point touché, relatif à
+   * l'élément touché (le libellé, plus bas que le haut de la pastille) : voile et pointe décalés d'environ 8 points. Hermann,
+   * 27/12/2026 : « Corrige le voile, je vois que tu utilises trois bandes », puis « Le voile ne marche pas ».
+   */
+  readonly onMeasurePill?: (key: string, rect: PillRect) => void;
   readonly onClearPill: (key: string) => void;
   /** Décalage horizontal de la bande : la pointe du menu ouvert suit la pastille quand la rangée défile. */
   readonly onScrollPills?: (offsetX: number) => void;
@@ -216,6 +223,7 @@ export function DimensionFilterRow({
               spec={pill}
               open={openKey === pill.key}
               onPress={(rect) => onPressPill(pill.key, rect)}
+              onMeasured={(rect) => onMeasurePill?.(pill.key, rect)}
               onClear={() => onClearPill(pill.key)}
               testID={`${testID}-pill-${pill.key}`}
             />
@@ -253,22 +261,26 @@ function DimensionPill({
   spec,
   open,
   onPress,
+  onMeasured,
   onClear,
   testID,
 }: {
   readonly spec: DimensionPillSpec;
   readonly open: boolean;
   readonly onPress: (rect: PillRect) => void;
+  readonly onMeasured?: (rect: PillRect) => void;
   readonly onClear: () => void;
   readonly testID: string;
 }) {
   // Taille de la pastille (zone du libellé et croix) ; l'appui ancre le menu sous toute la pastille.
   const size = useRef<{ width: number; height: number }>({ width: 0, height: PILL_HEIGHT });
+  const frame = useRef<View>(null);
   const active = spec.activeLabel !== null;
   // Pastille ouverte : en évidence (style actif), même sans choix.
   const highlighted = active || open;
   return (
     <View
+      ref={frame}
       style={[styles.pill, highlighted ? styles.pillActive : null]}
       onLayout={(event) => {
         size.current = { width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height };
@@ -276,7 +288,12 @@ function DimensionPill({
       testID={testID}
     >
       <Pressable
-        onPress={(event) => onPress(pressedRect(event, size.current))}
+        onPress={(event) => {
+          onPress(pressedRect(event, size.current));
+          frame.current?.measureInWindow?.((x, y, width, height) => {
+            if (width > 0 && height > 0) onMeasured?.({ x, y, width, height });
+          });
+        }}
         accessibilityRole="button"
         accessibilityLabel={active ? `${spec.label}, ${spec.activeLabel}` : spec.label}
         accessibilityState={{ expanded: open, selected: active }}
