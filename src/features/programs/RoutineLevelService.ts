@@ -400,7 +400,11 @@ export class RoutineLevelService {
   }
 
   private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[], draftVersions?: readonly CalendarVersion[] | null) {
-    const stored0 = await levels.load(routine.id);
+    // Recette du 27/12/2026 (Hermann : « La ligne Paliers n'apparaît que lorsque Répétition n'est pas égal à Aucune. Il ne doit plus y
+    // avoir de paliers, sur la frise, affiché dans le cadre de la routine sélectionnée, ou sur la page de planification ») : routine sans
+    // répétition, programme en cycles compris — aucun palier lu. [D-719 : « Aucune » en cycles gardait ses paliers — remplacé.]
+    const read = await levels.load(routine.id);
+    const stored0 = routine.repetition === null ? { ...read, levels: [], passages: [] } : read;
     const versions = routine.programId != null ? (draftVersions ?? (await this.dependencies.calendarVersions(routine.programId))) : null;
     const calendar = versions !== null ? computeProgramCalendar(versions) : null;
     const settingPhases = versions?.[versions.length - 1]?.setting.phases ?? [];

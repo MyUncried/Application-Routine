@@ -769,8 +769,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       return;
     }
     const known = levelsRoutineId !== null ? (pendingLevelsSummary ?? levelsSummary) : pendingLevelsSummary;
-    // D-719 : en programme en cycles, « Aucune » garde les paliers (une séance par cycle).
-    if (form === null || !form.repetitionOn || levelsCleared || cycleProgram || known === null || known.count === 0) {
+    // Recette du 27/12/2026 (Hermann : « La ligne Paliers n'apparaît que lorsque Répétition n'est pas égal à Aucune ») : programme en
+    // cycles compris — confirmation et paliers supprimés (D-715). [D-719 : « Aucune » en cycles gardait les paliers — remplacé.]
+    if (form === null || !form.repetitionOn || levelsCleared || known === null || known.count === 0) {
       update({ repetitionOn: false });
       return;
     }
@@ -2096,7 +2097,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               {/* D-715 (Hermann, 26/12/2026) : « Paliers » seulement avec une répétition ; « Aucune » : ligne masquée. */}
               {/* D-719 (26/12/2026) : « La ligne « Paliers » reste affichée [en programme en cycles], puisque la séance revient à chaque
                   cycle. La règle « pas de paliers sans répétition » (D-715) ne vaut que hors programme en cycles. » */}
-              {(form.repetitionOn || cycleMode) && programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
+              {/* Recette du 27/12/2026 (Hermann : « La ligne Paliers n'apparaît que lorsque Répétition n'est pas égal à Aucune ») : exception
+                  D-719 des programmes en cycles — remplacée. */}
+              {form.repetitionOn && programs?.routineLevels != null && ((levelsRoutineId !== null && (chosenProgramId === undefined || chosenProgramId === routineProgramId)) || newLevels) ? (
                 <>
                   <Pressable
                     onPress={() => {
