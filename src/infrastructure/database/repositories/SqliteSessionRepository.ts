@@ -45,6 +45,7 @@ import {
 } from "@/domain/sessions/Session";
 import type { StopPoint } from "@/domain/sessions/StopPoint";
 import type {
+  CatalogueSessionHead,
   CatalogueSessionRecord,
   SessionCatalogueRepository,
   SessionLifecycleOutcome,
@@ -578,6 +579,19 @@ export class SqliteSessionRepository implements SessionRepository, StructuredSes
     );
     const assembled = await readAssembledSessions(this.database, headers, { allowArchived: true });
     return assembled.map(toCatalogueRecord);
+  }
+
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026) : noms et statuts des Séances du Catalogue, en une
+   * requête sur les seules colonnes utiles — mêmes Séances que `listCatalogue` (propriétaire local, actives et archivées).
+   */
+  async listCatalogueHeads(): Promise<readonly CatalogueSessionHead[]> {
+    const user = await getLocalUser(this.database);
+    const rows = await this.database.getAllAsync<{ id: string; name: string; status: string }>(
+      "SELECT id, name, status FROM sessions WHERE owner_id = ? AND status IN ('ACTIVE', 'ARCHIVED') ORDER BY updated_at DESC",
+      [user.id],
+    );
+    return rows.map((row) => ({ id: row.id, name: row.name, status: row.status === "ARCHIVED" ? "ARCHIVED" : "ACTIVE" }));
   }
 
   /**

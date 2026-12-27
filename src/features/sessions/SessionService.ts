@@ -22,6 +22,7 @@ import type { ValidationResult, ValidationViolation } from "@/domain/sessions/er
 import {
   isSessionCatalogueRepository,
   isStructuredSessionRepository,
+  type CatalogueSessionHead,
   type CatalogueSessionRecord,
   type SessionCatalogueRepository,
   type SessionLifecycleOutcome,
@@ -196,6 +197,16 @@ export class SessionService {
    */
   async listCatalogueSessions(): Promise<readonly CatalogueSessionRecord[]> {
     return this.catalogueRepository().listCatalogue();
+  }
+
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026) : noms et statuts des Séances du Catalogue, sans leur
+   * composition (carrousel et catalogue des programmes). Dépôt sans lecture réduite : lus par le Catalogue complet.
+   */
+  async listCatalogueSessionHeads(): Promise<readonly CatalogueSessionHead[]> {
+    const repository = this.catalogueRepository();
+    if (repository.listCatalogueHeads !== undefined) return repository.listCatalogueHeads();
+    return (await repository.listCatalogue()).map((record) => ({ id: record.id, name: record.name, status: record.status }));
   }
 
   /**

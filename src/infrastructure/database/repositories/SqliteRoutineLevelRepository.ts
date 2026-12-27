@@ -34,6 +34,8 @@ type ParameterRow = {
   last_reference_json: string | null;
   position: number;
 };
+type NatureRow = { effective_from: string; nature: string };
+type ValueRow = { level_id: string; parameter_id: string; value_json: string };
 type PassageRow = { level_id: string; effective_on: string; noted_at: string; origin: string; reference_json: string | null };
 type EventRow = { id: string; routine_id: string; kind: string; execution_id: string | null; payload_json: string; at: string };
 
@@ -95,6 +97,66 @@ const LEVEL_TABLES: readonly { readonly name: string; readonly key: readonly str
   { name: "routine_level_schedules", key: ["routine_id"], where: (marks) => `routine_id IN (${marks})` },
 ];
 
+/** État des paliers d'une routine à partir de ses lignes (lecture `load` ou groupée `loadMany`). */
+function assembleState(
+  levels: readonly LevelRow[],
+  natures: readonly NatureRow[],
+  allParameters: readonly ParameterRow[],
+  values: readonly ValueRow[],
+  passages: readonly PassageRow[],
+): RoutineLevelState {
+  const parameters = allParameters.filter((row) => !isPlanningRow(row));
+  const planningKeys = new Set(allParameters.filter(isPlanningRow).map((row) => row.parameter_key));
+  const planningTracked: PlanningTracked = { repetition: planningKeys.has(PLANNING_KEYS.repetition), weekdays: planningKeys.has(PLANNING_KEYS.weekdays) };
+  const byLevel = new Map<string, Map<string, unknown>>();
+  for (const row of values) {
+    const map = byLevel.get(row.level_id) ?? new Map<string, unknown>();
+    map.set(row.parameter_id, parse(row.value_json));
+    byLevel.set(row.level_id, map);
+  }
+  return {
+    levels: levels.map(
+      (row): RoutineLevel => ({
+        id: row.id,
+        routineId: row.routine_id,
+        position: row.position,
+        name: row.name,
+        // D-708 : P1 sans valeur = déclenché dès le début (0) ; la contrainte de la table (≥ 1, migration 061) est conservée.
+        passValue: row.pass_value ?? (row.position === 1 ? 0 : null),
+        passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
+        // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
+        startPhaseId: row.phase_id,
+        // D-713 (migration 073) : répétition et jours propres ; absents : Réf.
+        ...levelPlanningOf(row),
+      }),
+    ),
+    natures: natures.map((row): LevelNatureChange => ({ effectiveFrom: row.effective_from, nature: NATURES.find((n) => n === row.nature) ?? "MANUAL" })),
+    parameters: parameters.map(
+      (row): TrackedParameter => ({
+        id: row.id,
+        routineId: row.routine_id,
+        sessionId: row.session_id,
+        elementId: row.element_id,
+        parameterKey: row.parameter_key,
+        addedOn: row.added_on,
+        lastReference: parse(row.last_reference_json),
+        position: row.position,
+      }),
+    ),
+    values: byLevel,
+    passages: passages.map(
+      (row): StoredLevelPassage => ({
+        levelId: row.level_id,
+        effectiveOn: row.effective_on,
+        notedAt: row.noted_at,
+        origin: ORIGINS.find((origin) => origin === row.origin) ?? "RULE",
+        reference: parse(row.reference_json),
+      }),
+    ),
+    ...(planningTracked.repetition || planningTracked.weekdays ? { planningTracked } : {}),
+  };
+}
+
 export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
   constructor(private readonly database: Database) {}
 
@@ -153,15 +215,12 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
 
   async load(routineId: string): Promise<RoutineLevelState> {
     const levels = await this.database.getAllAsync<LevelRow>("SELECT * FROM routine_levels WHERE routine_id = ? ORDER BY position", [routineId]);
-    const natures = await this.database.getAllAsync<{ effective_from: string; nature: string }>(
+    const natures = await this.database.getAllAsync<NatureRow>(
       "SELECT effective_from, nature FROM routine_level_natures WHERE routine_id = ? ORDER BY effective_from",
       [routineId],
     );
     const allParameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
-    const parameters = allParameters.filter((row) => !isPlanningRow(row));
-    const planningKeys = new Set(allParameters.filter(isPlanningRow).map((row) => row.parameter_key));
-    const planningTracked: PlanningTracked = { repetition: planningKeys.has(PLANNING_KEYS.repetition), weekdays: planningKeys.has(PLANNING_KEYS.weekdays) };
-    const values = await this.database.getAllAsync<{ level_id: string; parameter_id: string; value_json: string }>(
+    const values = await this.database.getAllAsync<ValueRow>(
       "SELECT v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id = ?",
       [routineId],
     );
@@ -169,53 +228,45 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       "SELECT level_id, effective_on, noted_at, origin, reference_json FROM routine_level_passages WHERE routine_id = ? ORDER BY effective_on, noted_at",
       [routineId],
     );
-    const byLevel = new Map<string, Map<string, unknown>>();
-    for (const row of values) {
-      const map = byLevel.get(row.level_id) ?? new Map<string, unknown>();
-      map.set(row.parameter_id, parse(row.value_json));
-      byLevel.set(row.level_id, map);
-    }
-    return {
-      levels: levels.map(
-        (row): RoutineLevel => ({
-          id: row.id,
-          routineId: row.routine_id,
-          position: row.position,
-          name: row.name,
-          // D-708 : P1 sans valeur = déclenché dès le début (0) ; la contrainte de la table (≥ 1, migration 061) est conservée.
-          passValue: row.pass_value ?? (row.position === 1 ? 0 : null),
-          passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
-          // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
-          startPhaseId: row.phase_id,
-          // D-713 (migration 073) : répétition et jours propres ; absents : Réf.
-          ...levelPlanningOf(row),
-        }),
-      ),
-      natures: natures.map((row): LevelNatureChange => ({ effectiveFrom: row.effective_from, nature: NATURES.find((n) => n === row.nature) ?? "MANUAL" })),
-      parameters: parameters.map(
-        (row): TrackedParameter => ({
-          id: row.id,
-          routineId: row.routine_id,
-          sessionId: row.session_id,
-          elementId: row.element_id,
-          parameterKey: row.parameter_key,
-          addedOn: row.added_on,
-          lastReference: parse(row.last_reference_json),
-          position: row.position,
-        }),
-      ),
-      values: byLevel,
-      passages: passages.map(
-        (row): StoredLevelPassage => ({
-          levelId: row.level_id,
-          effectiveOn: row.effective_on,
-          notedAt: row.noted_at,
-          origin: ORIGINS.find((origin) => origin === row.origin) ?? "RULE",
-          reference: parse(row.reference_json),
-        }),
-      ),
-      ...(planningTracked.repetition || planningTracked.weekdays ? { planningTracked } : {}),
+    return assembleState(levels, natures, allParameters, values, passages);
+  }
+
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une lecture par écran, jamais par élément ») : état des
+   * paliers de plusieurs routines en cinq requêtes groupées (`IN`), assemblé routine par routine comme `load` — mêmes tris par routine ;
+   * routine sans palier : listes vides. Lecture seule.
+   */
+  async loadMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, RoutineLevelState>> {
+    const ids = [...new Set(routineIds)];
+    const result = new Map<string, RoutineLevelState>();
+    if (ids.length === 0) return result;
+    const marks = ids.map(() => "?").join(", ");
+    const levels = await this.database.getAllAsync<LevelRow>(`SELECT * FROM routine_levels WHERE routine_id IN (${marks}) ORDER BY routine_id, position`, ids);
+    const natures = await this.database.getAllAsync<NatureRow & { routine_id: string }>(
+      `SELECT routine_id, effective_from, nature FROM routine_level_natures WHERE routine_id IN (${marks}) ORDER BY routine_id, effective_from`,
+      ids,
+    );
+    const allParameters = await this.database.getAllAsync<ParameterRow>(`SELECT * FROM routine_tracked_parameters WHERE routine_id IN (${marks}) ORDER BY routine_id, position`, ids);
+    const values = await this.database.getAllAsync<ValueRow & { routine_id: string }>(
+      `SELECT l.routine_id, v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id IN (${marks})`,
+      ids,
+    );
+    const passages = await this.database.getAllAsync<PassageRow & { routine_id: string }>(
+      `SELECT routine_id, level_id, effective_on, noted_at, origin, reference_json FROM routine_level_passages WHERE routine_id IN (${marks}) ORDER BY routine_id, effective_on, noted_at`,
+      ids,
+    );
+    const group = <T extends { routine_id: string }>(rows: readonly T[]) => {
+      const byRoutine = new Map<string, T[]>();
+      for (const row of rows) {
+        const list = byRoutine.get(row.routine_id) ?? [];
+        list.push(row);
+        byRoutine.set(row.routine_id, list);
+      }
+      return byRoutine;
     };
+    const [l, n, p, v, s] = [group(levels), group(natures), group(allParameters), group(values), group(passages)];
+    for (const id of ids) result.set(id, assembleState(l.get(id) ?? [], n.get(id) ?? [], p.get(id) ?? [], v.get(id) ?? [], s.get(id) ?? []));
+    return result;
   }
 
   async routinesWithLevels(): Promise<readonly string[]> {
@@ -374,6 +425,19 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       [routineId],
     );
     return new Map(rows.map((row) => [row.id, row.level_id]));
+  }
+
+  /** Performance des listes (27/12/2026) : `executionLevels` de plusieurs routines en une requête. */
+  async executionLevelsMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlyMap<string, string>>> {
+    const ids = [...new Set(routineIds)];
+    const result = new Map<string, Map<string, string>>(ids.map((id) => [id, new Map<string, string>()]));
+    if (ids.length === 0) return result;
+    const rows = await this.database.getAllAsync<{ routine_id: string; id: string; level_id: string }>(
+      `SELECT link.routine_id, e.id, e.level_id FROM occurrence_executions link JOIN executions e ON e.id = link.execution_id WHERE link.routine_id IN (${ids.map(() => "?").join(", ")}) AND e.level_id IS NOT NULL`,
+      ids,
+    );
+    for (const row of rows) result.get(row.routine_id)?.set(row.id, row.level_id);
+    return result;
   }
 }
 

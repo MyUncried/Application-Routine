@@ -29,6 +29,8 @@ export interface ProgramRepository {
   save(program: Program): Promise<void>;
   /** Lot 1 (T1) : versions du calendrier du programme, par date d'effet ; vide pour un programme inconnu. */
   calendarVersions(programId: string): Promise<readonly CalendarVersion[]>;
+  /** Performance des listes (décision de Hermann du 27/12/2026) : versions de plusieurs programmes en une lecture ; absent : une par programme. */
+  calendarVersionsFor?(programIds: readonly string[]): Promise<ReadonlyMap<string, readonly CalendarVersion[]>>;
   /** Lot 1 (T1, T3) : crée ou remplace le programme et remplace ses versions du calendrier, dans la même écriture. */
   saveWithCalendar(program: Program, versions: readonly CalendarVersion[]): Promise<void>;
   /**
@@ -53,6 +55,8 @@ export interface ProgramRepository {
    * d'après la même référence figée (`executions.program_id`), de la plus ancienne à la plus récente.
    */
   executionFeedbacks(programId: string): Promise<readonly ProgramExecutionFeedback[]>;
+  /** Performance des listes (27/12/2026) : ressentis de plusieurs programmes en une lecture ; absent : un programme à la fois. */
+  executionFeedbacksFor?(programIds: readonly string[]): Promise<ReadonlyMap<string, readonly ProgramExecutionFeedback[]>>;
   /** Date d'accord au suivi de la douleur (D-551) ; `null` : aucun accord. */
   painConsentAt(): Promise<string | null>;
   setPainConsentAt(at: string | null): Promise<void>;

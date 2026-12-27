@@ -224,9 +224,11 @@ function SessionServiceInitializer({
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),
         planning: planningService,
         // D-721 : nom de la prochaine séance (carrousel des programmes actifs), séances lues comme le catalogue.
-        sessionNames: async () => new Map((await sessionService.listCatalogueSessions()).map((record) => [record.id, record.name])),
+        // Performance des listes (décision de Hermann du 27/12/2026) : nom et statut seulement, sans la composition des séances.
+        // [`listCatalogueSessions()` complet — remplacé.]
+        sessionNames: async () => new Map((await sessionService.listCatalogueSessionHeads()).map((record) => [record.id, record.name])),
         // D-718 (27/12/2026) : séances archivées, hors du « N » du tableau de bord (D-717).
-        archivedSessionIds: async () => new Set((await sessionService.listCatalogueSessions()).filter((record) => record.status === "ARCHIVED").map((record) => record.id)),
+        archivedSessionIds: async () => new Set((await sessionService.listCatalogueSessionHeads()).filter((record) => record.status === "ARCHIVED").map((record) => record.id)),
         // Lot 1 des programmes (T3) : édition du programme en une seule transaction.
         transaction: sqliteProgramTransaction(new ExpoDatabase(nativeDatabase)),
         newId: () => Crypto.randomUUID(),

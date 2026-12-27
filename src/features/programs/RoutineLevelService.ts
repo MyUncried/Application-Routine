@@ -36,6 +36,7 @@ import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
+import { CachedLevelRepository, once, onceBy } from "@/features/programs/levelReadCache";
 
 /**
  * Paliers d'une routine — lecture et consolidation (lot 5, étape 5A ; plan détaillé § 2.1, § 2.5). Lecture sans écriture partout
@@ -411,8 +412,47 @@ export class RoutineLevelService {
    * Brouillon du programme (refonte A, 26/12/2026) : le même service lié à la portée d'une transaction — paliers, routines et calendrier
    * lus et écrits dans cette transaction ; ses propres transactions s'y déroulent directement.
    */
-  bound(scope: { readonly levels: RoutineLevelRepository; readonly routine: (routineId: string) => Promise<Routine | null>; readonly calendarVersions: (programId: string) => Promise<readonly CalendarVersion[]> }): RoutineLevelService {
-    return new RoutineLevelService({ ...this.dependencies, levels: scope.levels, transaction: (work) => work(scope.levels), routine: scope.routine, calendarVersions: scope.calendarVersions });
+  bound(scope: {
+    readonly levels: RoutineLevelRepository;
+    readonly routine: (routineId: string) => Promise<Routine | null>;
+    readonly calendarVersions: (programId: string) => Promise<readonly CalendarVersion[]>;
+    /**
+     * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une donnée déjà lue dans le même chargement […] est
+     * transmise aux fonctions suivantes, jamais relue ») : historique des exécutions et séances de référence lus une fois pour toute la
+     * portée — aucune de ces deux données n'est écrite par le brouillon ni par l'enregistrement du programme.
+     */
+    readonly shareReads?: boolean;
+  }): RoutineLevelService {
+    const loadSession = this.dependencies.loadSession;
+    return new RoutineLevelService({
+      ...this.dependencies,
+      levels: scope.levels,
+      transaction: (work) => work(scope.levels),
+      routine: scope.routine,
+      calendarVersions: scope.calendarVersions,
+      ...(scope.shareReads === true
+        ? { occurrenceExecutions: once(this.dependencies.occurrenceExecutions), ...(loadSession === undefined ? {} : { loadSession: onceBy(loadSession) }) }
+        : {}),
+    });
+  }
+
+  /**
+   * Performance des listes (27/12/2026) : lecteur des paliers de `routines` pour un seul chargement (état enregistré de la modale du
+   * programme) — paliers lus en lectures groupées, routines prises dans la liste déjà lue, calendrier et historique lus une fois. Mêmes
+   * fonctions de calcul (`summary`, `levelStarts`) que la lecture routine par routine. Lecture seule.
+   */
+  async batchReader(routines: readonly Routine[]): Promise<RoutineLevelService> {
+    const levels = new CachedLevelRepository(this.dependencies.levels);
+    await levels.prefetch(routines.map((routine) => routine.id));
+    const byId = new Map(routines.map((routine) => [routine.id, routine] as const));
+    const routine = this.dependencies.routine;
+    return new RoutineLevelService({
+      ...this.dependencies,
+      levels,
+      routine: async (routineId) => byId.get(routineId) ?? routine(routineId),
+      calendarVersions: onceBy(this.dependencies.calendarVersions),
+      occurrenceExecutions: once(this.dependencies.occurrenceExecutions),
+    });
   }
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */

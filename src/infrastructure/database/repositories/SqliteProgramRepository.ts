@@ -52,9 +52,17 @@ function toProgram(row: ProgramRow): Program {
 export class SqliteProgramRepository implements ProgramRepository {
   constructor(private readonly database: Database) {}
 
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Lire une fois, passer en paramètre ») : l'utilisateur
+   * local, créé une fois à la migration et jamais modifié, est lu une fois par dépôt. [Relu à chaque lecture et écriture — remplacé.]
+   */
+  private owner: string | null = null;
+
   private async ownerId(database: Database = this.database): Promise<string> {
+    if (this.owner !== null) return this.owner;
     const row = await database.getFirstAsync<{ id: string }>("SELECT id FROM users WHERE singleton_key = ?", [LOCAL_USER_SINGLETON_KEY]);
     if (row === null) throw new Error("Utilisateur local introuvable.");
+    this.owner = row.id;
     return row.id;
   }
 
@@ -103,6 +111,22 @@ export class SqliteProgramRepository implements ProgramRepository {
       [programId],
     );
     return rows.map((row) => ({ effectiveFrom: row.effective_from, anchorDate: row.anchor_date, setting: parseCalendarSetting(row.setting_json) }));
+  }
+
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une lecture par écran, jamais par élément ») :
+   * versions du calendrier de plusieurs programmes en une requête, dans l'ordre de `calendarVersions` ; programme sans version : liste vide.
+   */
+  async calendarVersionsFor(programIds: readonly string[]): Promise<ReadonlyMap<string, readonly CalendarVersion[]>> {
+    const ids = [...new Set(programIds)];
+    const result = new Map<string, CalendarVersion[]>(ids.map((id) => [id, []]));
+    if (ids.length === 0) return result;
+    const rows = await this.database.getAllAsync<{ program_id: string; effective_from: string; anchor_date: string; setting_json: string }>(
+      `SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id IN (${ids.map(() => "?").join(", ")}) ORDER BY program_id, effective_from`,
+      ids,
+    );
+    for (const row of rows) result.get(row.program_id)?.push({ effectiveFrom: row.effective_from, anchorDate: row.anchor_date, setting: parseCalendarSetting(row.setting_json) });
+    return result;
   }
 
   /**
@@ -185,6 +209,25 @@ export class SqliteProgramRepository implements ProgramRepository {
     return rows
       .filter((row) => (FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling))
       .map((row) => ({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling, painAfter: row.pain ?? null }));
+  }
+
+  /** Performance des listes (27/12/2026) : `executionFeedbacks` de plusieurs programmes en une requête, même ordre et même filtre. */
+  async executionFeedbacksFor(programIds: readonly string[]): Promise<ReadonlyMap<string, readonly ProgramExecutionFeedback[]>> {
+    const ids = [...new Set(programIds)];
+    const result = new Map<string, ProgramExecutionFeedback[]>(ids.map((id) => [id, []]));
+    if (ids.length === 0) return result;
+    const rows = await this.database.getAllAsync<{ program_id: string; id: string; started_at: string; feeling: string; pain: number | null }>(
+      `SELECT e.program_id, e.id, e.started_at, f.feeling, p.value AS pain FROM executions e
+       JOIN execution_feedback f ON f.execution_id = e.id
+       LEFT JOIN execution_pain_readings p ON p.execution_id = e.id AND p.moment = 'AFTER'
+       WHERE e.program_id IN (${ids.map(() => "?").join(", ")}) ORDER BY e.program_id, e.started_at, e.id`,
+      ids,
+    );
+    for (const row of rows) {
+      if (!(FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling)) continue;
+      result.get(row.program_id)?.push({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling, painAfter: row.pain ?? null });
+    }
+    return result;
   }
 
   async painConsentAt(): Promise<string | null> {
