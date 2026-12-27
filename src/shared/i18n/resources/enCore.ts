@@ -477,6 +477,7 @@ export const enCore: Omit<FrResource, "screens"> & {
       retiredAccessibilityLabel: "{name}",
       selectedOne: "{count} selected",
       selectedMany: "{count} selected",
+      limitNotice: "3 specialties at most",
     },
     label: {
       title: "Tags",

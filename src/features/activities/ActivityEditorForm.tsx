@@ -1659,8 +1659,14 @@ export function ActivityEditorForm({
                       testID="exercise-body-zones-open"
                     />
                     <CardSeparator />
-                    {isConsult ? specialtyRow : equipmentRow}
-                    <CardSeparator />
+                    {/* Hermann, 27/12/2026 : « Sans spécialité saisie, la ligne est masquée plutôt qu'affichée vide. » — en consultation
+                        seulement ; en modification, elle reste visible (« Facultatif ») pour être saisie. */}
+                    {isConsult && specialtyLabels.length === 0 ? null : (
+                      <>
+                        {isConsult ? specialtyRow : equipmentRow}
+                        <CardSeparator />
+                      </>
+                    )}
                     {isConsult ? familiesRow : specialtyRow}
                     <CardSeparator />
                     {isConsult ? equipmentRow : familiesRow}

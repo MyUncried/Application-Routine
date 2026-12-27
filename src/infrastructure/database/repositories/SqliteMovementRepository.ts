@@ -1,6 +1,7 @@
 import * as Crypto from "expo-crypto";
 
 import {
+  isStoredSpecialtyExcess,
   normalizeMovementName,
   validateMovement,
   type Movement,
@@ -472,7 +473,8 @@ async function assembleRecords(
           : null,
     };
     const checked = validateMovement(movement);
-    if (!checked.ok) {
+    // Spécialités enregistrées au-delà de trois avant la limite du 27/12/2026 : lues telles quelles, rien n'est tronqué.
+    if (!checked.ok && !checked.violations.every(isStoredSpecialtyExcess)) {
       // Recette iPhone du 20/11/2026 : le Mouvement et la règle en cause sont nommés, pour un diagnostic sans accès à la base.
       const fields = checked.violations.map((violation) => `${violation.field}:${violation.code}`).join(", ");
       throw new Error(`Persisted movement does not satisfy the movement contract. ${row.id} « ${row.name} » — ${fields}`);

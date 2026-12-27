@@ -193,9 +193,13 @@ export function ReferentialPickerModal({
         }
         return current.filter((id) => id !== zoneId);
       }
+      // Limite atteinte (Spécialités, 27/12/2026) : aucune valeur de plus ; décocher en libère une.
+      if (source.maxSelected !== undefined && current.length >= source.maxSelected.count) return current;
       return [...current, zoneId];
     });
   }
+  // Limite atteinte ou déjà dépassée (fiche enregistrée avant la limite : rien n'est tronqué, les valeurs se décochent).
+  const isSelectionFull = source.maxSelected !== undefined && working.length >= source.maxSelected.count;
 
   function handleConfirm() {
     onConfirm(working);
@@ -396,6 +400,14 @@ export function ReferentialPickerModal({
             </FadeText>
           ) : null}
 
+          {/* Hermann, 27/12/2026 : « Quand trois sont cochées, les autres sont grisées, avec une ligne grise « 3 spécialités au plus » ».
+              Ligne placée là où la feuille met déjà ses avis, au-dessus du compte. */}
+          {isSelectionFull && source.maxSelected !== undefined ? (
+            <FadeText style={styles.limitNotice} testID={`${prefix}-limit-notice`}>
+              {source.maxSelected.notice}
+            </FadeText>
+          ) : null}
+
           {source.selectedCountLabel ? (
             <Text style={styles.selectedCount} testID={`${prefix}-selected-count`}>
               {source.selectedCountLabel(working.length)}
@@ -414,6 +426,7 @@ export function ReferentialPickerModal({
                 {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
                 testIDPrefix={source.selectorTestID}
                 retiredAccessibilityLabel={t.retiredAccessibilityLabel}
+                {...(isSelectionFull ? { uncheckedDisabled: true } : {})}
               />
             ) : (
               // Spécialités (27/12/2026) : une liste par famille, sous son titre ; mêmes pastilles, même sélection.
@@ -431,6 +444,7 @@ export function ReferentialPickerModal({
                       {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
                       testIDPrefix={source.selectorTestID}
                       retiredAccessibilityLabel={t.retiredAccessibilityLabel}
+                      {...(isSelectionFull ? { uncheckedDisabled: true } : {})}
                     />
                   </View>
                 ))}
@@ -616,6 +630,11 @@ const styles = StyleSheet.create({
   notice: {
     ...type.body,
     color: colors.danger,
+  },
+  // Ligne grise « 3 spécialités au plus » (27/12/2026) : même texte que l'avis, en gris.
+  limitNotice: {
+    ...type.body,
+    color: colors.textSecondary,
   },
   // PRE-3 (Figma « Créer une … ») : pilule 32, contour primarySoft, Regular 12 primary, icône 16.
   createAction: {
