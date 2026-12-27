@@ -19,7 +19,8 @@ import {
 } from "./movementCatalogueCounters";
 import type { MovementLabels } from "./movementCatalogueLabels";
 import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem, type MovementDimensionData } from "./movementCatalogueView";
-import { FadeView } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeView } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 const t = strings.screens.movement.catalogue;
 
@@ -171,7 +172,12 @@ export function MovementCatalogueGrid({
           </Pressable>
         </FadeView>
       ) : null}
+      {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
+          chaque fois. ») : filtres, recherche ou compteur changés — toute la grille est remplacée d'un seul fondu standard
+          (`FadeOnKeyChange`, clé `listContentKey`), sans remontage (position de défilement gardée). [Remplacement instantané —
+          remplacé.] */}
       {state.status === "ready" ? (
+        <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query, scope: counter ?? null })} style={styles.container} testID="movement-catalogue-grid-fade">
         <FlatList
           ref={listRef}
           data={cells}
@@ -212,6 +218,7 @@ export function MovementCatalogueGrid({
           )}
           testID="movement-catalogue-grid-list"
         />
+        </FadeOnKeyChange>
       ) : null}
     </View>
   );

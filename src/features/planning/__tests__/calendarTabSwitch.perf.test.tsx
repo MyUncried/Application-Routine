@@ -364,6 +364,27 @@ describe("Calendrier — bascule entre les onglets (constat de Hermann du 27/12/
     view.unmount();
   }, 120000);
 
+  /**
+   * Décision de Hermann du 27/12/2026 (« Les onglets déjà ouverts restent en mémoire (retour presque immédiat, mais chacun garde sa recherche,
+   * ses filtres, sa position et ses cartes dépliées) ? » — « ok ») : l'onglet revisité est le même écran (liste non remontée), sa recherche
+   * est conservée, et le retour sans écriture ne relit rien.
+   */
+  it("onglet revisité : pas remonté, recherche conservée, aucune requête sans écriture", async () => {
+    const view = mount(w);
+    await settle();
+    await switchTo("day");
+    const list = screen.getByTestId("journal-list");
+    fireEvent.changeText(screen.getByTestId("journal-search"), "R1");
+    await settle();
+    await switchTo("week");
+    expect(screen.queryByTestId("journal-list")).toBeNull();
+    const back = await switchTo("day");
+    expect(screen.getByTestId("journal-list")).toBe(list);
+    expect(screen.getByTestId("journal-search").props.value).toBe("R1");
+    expect(back.queries).toBe(0);
+    view.unmount();
+  }, 120000);
+
   it("séances des paliers lues en une lecture groupée : mêmes séances qu'une à une", async () => {
     const ids = (await w.sessionService.listCatalogueSessions()).map((record) => record.id).slice(0, 5);
     const one = new Map(await Promise.all(ids.map(async (id) => [id, await w.sessionService.getSessionForConsultation(id)] as const)));

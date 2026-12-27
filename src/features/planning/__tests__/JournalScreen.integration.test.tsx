@@ -1,4 +1,5 @@
 import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
@@ -271,10 +272,14 @@ describe("Journal des routines (D-535)", () => {
     expect(flat(`journal-card-${recent.id}-accent-right`)).toMatchObject({ backgroundColor: "#1A4D74" });
     expect(screen.getByTestId(`journal-card-${free.id}-accent-left-silver`)).toBeTruthy();
     // Recherche inchangée : un groupe sans routine retenue disparaît.
+    const opened = listFadeKey("journal-list-fade");
     fireEvent.changeText(screen.getByTestId("journal-search"), "Récent");
     expect(screen.getByTestId("journal-group-p-new")).toBeTruthy();
     expect(screen.queryByTestId("journal-group-p-old")).toBeNull();
     expect(screen.queryByTestId("journal-group-no-program")).toBeNull();
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(listFadeKey("journal-list-fade")).not.toBe(opened);
+    expectNoCardMotion("journal-list-fade", /^journal-card-/);
   });
 
   it("suivi de la douleur (Hermann, 20/12/2026) : symbole après le nom du programme dans l'en-tête de groupe (20, à 8), seulement si suivi ; dates toujours à droite", async () => {

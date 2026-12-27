@@ -156,7 +156,8 @@ import { EXECUTION_UNIT_HOLD_POLICY, InlineStepper } from "@/shared/ui/ProfileSt
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
-import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 /**
  * PRE-9 C.3 — questionnaire et récapitulatif d'un modèle de la fenêtre Formats (référence Formats du
@@ -2498,6 +2499,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {inCatalogue ? (
           <View style={styles.search}>
             <View style={styles.catalogueList} testID="format-catalogue-results">
+              {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça
+                  change à chaque fois. ») : recherche ou filtres changés — toute la liste est remplacée d'un seul fondu standard
+                  (`FadeOnKeyChange`, clé `listContentKey`), sans remontage. [Remplacement instantané — remplacé.] */}
+              <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters: catalogueFilters, query })} style={styles.catalogueListFade} testID="format-catalogue-results-fade">
               {/* Recette du 05/11/2026 (k-aucun-resultat, Hermann : « je ne vois pas de message ») : « Aucun résultat » aussi en
                   mode catalogue. */}
               {query.trim().length > 0 && listedItems.length === 0 ? (
@@ -2523,6 +2528,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 false,
                 true,
               )}
+              </FadeOnKeyChange>
             </View>
           </View>
         ) : null}
@@ -4195,6 +4201,8 @@ const styles = StyleSheet.create({
   search: { marginHorizontal: 16, gap: 8, marginBottom: 8 },
   catalogueCommands: { flexDirection: "row", alignItems: "center", gap: 8 },
   catalogueList: { gap: 8, paddingTop: 4 },
+  /** Fondu commun de la liste du catalogue (27/12/2026) : même écart entre cartes. */
+  catalogueListFade: { gap: 8 },
   family: { gap: 8, paddingLeft: 8 },
   // Remarque H du 07/11/2026 : carte sans famille du mode catalogue, au retrait des cartes d'une pile.
   familySingle: { paddingLeft: 8 },

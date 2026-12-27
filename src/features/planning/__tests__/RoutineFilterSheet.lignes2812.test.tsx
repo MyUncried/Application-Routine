@@ -14,6 +14,7 @@ import type { SessionCatalogueProjection } from "@/features/sessions/sessionCata
 import { SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { SHEET_GRADIENT_BOTTOM, SHEET_GRADIENT_TOP, SHEET_GRADIENT_TRANSITION, sheetGradientColorAt } from "@/shared/ui/SheetGradient";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { listFadeKey } from "@/test-utils/listFade";
 import { dimensions, layout } from "@/shared/ui/tokens";
 
 /**
@@ -157,8 +158,11 @@ describe("Filtrer par routine — demande de Hermann du 28/12/2026", () => {
     openPill("formats");
     expect(screen.getByTestId("routine-filter-dimension-panel-veil")).toBeTruthy();
     expect(screen.getByTestId("routine-filter-dimension-menu-option-EMOM")).toHaveTextContent("EMOM · 1");
+    const opened = listFadeKey("routine-filter-list-fade");
     fireEvent.press(screen.getByTestId("routine-filter-dimension-menu-option-EMOM"));
     expect(shown()).toEqual(["routine-filter-card-r1"]);
+    // Un filtre refait le fondu de toute la liste (règle des listes) ; la recherche non (28/12/2026).
+    expect(listFadeKey("routine-filter-list-fade")).not.toBe(opened);
     expect(screen.getByTestId("routine-filter-dimension-menu-count")).toHaveTextContent("1 routine correspondante");
     // Même résultat que le critère « Format » de la feuille globale (`movementFormats`).
     const before: SessionCatalogueFilters = { ...EMPTY_SESSION_FILTERS, movementFormats: new Set(["EMOM"]) };

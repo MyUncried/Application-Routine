@@ -60,8 +60,10 @@ export default function TabsLayout() {
       {/* Décision de Hermann du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions
           d'écrans ») : chaque écran des onglets, routes cachées comprises, apparaît avec le fondu standard quand il devient
           l'écran affiché, sauf à l'ouverture de l'application (`fadeTabScreenLayout`, `ScreenTransitionsHost`). [`fadeScreenLayout`
-          seul, changement d'écran sans fondu — remplacé.] */}
-      <ScreenTransitionsHost>
+          seul, changement d'écran sans fondu — remplacé.] Hermann, 27/12/2026 (« Pour les seuls onglets du haut (Calendrier, Catalogues,
+          Profil), on passe le fondu de 600 à 300 ms ? » : « ok ») : les écrans montrés sous la même destination (onglets du haut du
+          Profil) se succèdent au fondu des onglets du haut (`sameDestination`). */}
+      <ScreenTransitionsHost sameScreen={sameDestination}>
       <Tabs screenLayout={fadeTabScreenLayout}
         tabBar={(props) => <BottomTabBar {...props} />}
         screenOptions={{ headerShown: false }}
@@ -128,6 +130,11 @@ const COMMUNITY_BEFORE_ROUTE = "profile";
  * affichés (14/11/2026 : « Modifier le profil » garde Profil actif).
  */
 const ROUTES_SHOWN_AS: Readonly<Record<string, string>> = { "profile-edit": "profile", "profile-privacy": "profile" };
+
+/** Deux routes montrées sous la même destination de la barre : onglets du haut d'un même écran (Profil). */
+function sameDestination(a: string, b: string): boolean {
+  return a !== b && (ROUTES_SHOWN_AS[a] ?? a) === (ROUTES_SHOWN_AS[b] ?? b);
+}
 
 /**
  * Cadre actif de navigation (V2-CAT-01) : un unique `Animated.View`, centré

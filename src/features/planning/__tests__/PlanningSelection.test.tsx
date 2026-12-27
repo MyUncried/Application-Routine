@@ -8,6 +8,7 @@ import { EMPTY_SESSION_FILTERS } from "@/features/sessions/sessionCatalogueFilte
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 
 /**
  * « Catalogue des séances » de la planification — recette du 17/11/2026 : case ronde, numéro d'ordre de sélection en
@@ -53,6 +54,7 @@ describe("PlanningSelection", () => {
         />
       </TestSafeAreaProvider>,
     );
+    const opened = listFadeKey("planning-selection-list-fade");
     fireEvent.press(screen.getByTestId("catalogue-filter-action"));
     const request = sheet.mock.calls.at(-1)![0];
     if (request.kind !== "sessions") throw new Error(request.kind);
@@ -61,6 +63,9 @@ describe("PlanningSelection", () => {
     });
     sheet.mockRestore();
     expect(within(screen.getByTestId("planning-selection-list")).queryAllByTestId(/^planning-selection-[ab]$/).map((node) => node.props.testID)).toEqual(["planning-selection-a"]);
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(listFadeKey("planning-selection-list-fade")).not.toBe(opened);
+    expectNoCardMotion("planning-selection-list-fade", /^planning-selection-[ab]$/);
   });
 
   it("numérote les séances cochées dans l'ordre de sélection ; décocher renumérote", () => {

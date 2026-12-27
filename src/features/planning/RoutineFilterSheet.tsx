@@ -52,7 +52,8 @@ import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { SHEET_GRADIENT_BOTTOM, sheetGradientColorAt } from "@/shared/ui/SheetGradient";
 import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 /**
  * `active` (D-553, arbitrage 3) : routines actives proposées avant les terminées ; absent : active.
@@ -444,6 +445,13 @@ export function RoutineFilterSheet({
             automaticallyAdjustContentInsets={false}
             testID="routine-filter-list"
           >
+            {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
+                à chaque fois. ») : recherche ou filtres changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
+                `listContentKey`), sans remontage ; cadre de la feuille et défilement inchangés. [Remplacement instantané — remplacé.]
+                Règle précisée par Hermann le 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et
+                les autres remontent ») : la recherche ne fait plus partie de la clé ; seul un changement de filtre refait le fondu de toute
+                la liste. [Clé `{ filters, query }` — remplacé le 28/12/2026.] */}
+            <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters })} testID="routine-filter-list-fade">
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
             {!loading && choices.length === 0 ? (
               <FadeText style={styles.message} testID="routine-filter-empty">
@@ -487,6 +495,7 @@ export function RoutineFilterSheet({
                 </View>
               );
             })}
+            </FadeOnKeyChange>
           </ScrollView>
         )}
       />

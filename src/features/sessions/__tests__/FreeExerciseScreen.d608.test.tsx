@@ -18,6 +18,7 @@ import {
 } from "@/features/sessions/movementExercises";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 
 import PILOT from "../../../../catalogue/pilote/mouvements-60-candidats.json";
 
@@ -185,7 +186,14 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
   it("nom existant validé : le mouvement est choisi et la page s'ouvre, sans fiche de création", async () => {
     renderScreen();
     await screen.findByTestId("free-exercise-card-mv-squats");
+    const opened = listFadeKey("free-exercise-list-fade");
     fireEvent.changeText(screen.getByTestId("free-exercise-search"), "squats sautés");
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(listFadeKey("free-exercise-list-fade")).not.toBe(opened);
+    expectNoCardMotion("free-exercise-list-fade", /^free-exercise-card-/);
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).not.toHaveBeenCalled();
     expectPosed();

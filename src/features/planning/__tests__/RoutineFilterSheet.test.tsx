@@ -4,6 +4,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import { RoutineFilterSheet, routineFilterButtonLabel, routineFilterSlotsLine, type RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 
 /** D-539 (20/11/2026) — modale « Filtrer par routine » de l'Agenda. Une suite verte ne remplace pas la recette sur iPhone. */
 
@@ -108,9 +109,15 @@ describe("Filtrer par routine (D-539)", () => {
     renderSheet();
     expect(screen.getByTestId("routine-filter-card-r1-check-unchecked")).toBeTruthy();
     expect(screen.getByTestId("routine-filter-card-r2-check-unchecked")).toBeTruthy();
+    const opened = listFadeKey("routine-filter-list-fade");
     fireEvent.changeText(screen.getByTestId("routine-filter-search"), "dos");
     expect(screen.queryByTestId("routine-filter-card-r2")).toBeNull();
     expect(screen.getByTestId("routine-filter-card-r1")).toBeTruthy();
+    // Règle « Animation des listes » précisée le 28/12/2026 (Hermann : « La liste se mets à jour sans fondu pendant la frappe ») : la
+    // recherche ne refait pas le fondu de toute la liste (clé inchangée) ; un filtre le refait (`RoutineFilterSheet.lignes2812`).
+    // [Recherche = nouvelle clé de fondu (27/12/2026) — remplacé.]
+    expect(listFadeKey("routine-filter-list-fade")).toBe(opened);
+    expectNoCardMotion("routine-filter-list-fade", /^routine-filter-card-r[0-9]+$/);
     fireEvent.press(screen.getByTestId("routine-filter-filter"));
     expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
   });

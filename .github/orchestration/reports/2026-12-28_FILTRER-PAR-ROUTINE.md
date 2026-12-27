@@ -115,3 +115,7 @@ Historique / Agenda, fenêtre « Filtrer par routine ». Demande de Hermann du 2
 ## Commit final et état Git
 
 Le commit qui contient ce rapport se trouve sur `fix/filtrer-par-routine`. L'arbre de travail est propre après le commit. Rien n'a été poussé.
+
+## Fusion de l'intégration (28/12/2026)
+
+Conflit sur `RoutineFilterSheet.tsx` (imports) résolu : les trois changements sont gardés, ainsi que le fondu de liste de l'intégration (53435bfe0). Règle du 28/12 : la recherche est retirée de la clé `listContentKey` de cette feuille ; seul un filtre refait le fondu de toute la liste. La sortie en fondu et la remontée des cartes sont faites par `fix/listes-recherche-piles`. Tests ajustés : `RoutineFilterSheet.test` (la recherche garde la clé) et `lignes2812` (un filtre change la clé). tsc et ESLint OK ; rc.js inchangé (composant ignoré à cause d'une désactivation ESLint qui existait déjà) ; Jest ciblé : 64/64 OK.
