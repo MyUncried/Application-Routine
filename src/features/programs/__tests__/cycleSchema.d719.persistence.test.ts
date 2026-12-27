@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 
 import { repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { exerciseActivity, structuredSession } from "@/domain/execution/testing/simulation";
-import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import { EVERY_TIME, type RoutineDraft, type RoutineRepetition } from "@/domain/planning/Routine";
 import { addCycle, removeCycle } from "@/domain/programs/deloadCycles";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { deloadSetting } from "@/domain/programs/programFormats";
 import { PROGRAM_END } from "@/domain/programs/programMilestones";
 import { newProgramSetting, type CalendarSetting } from "@/domain/programs/ProgramStructure";
 import { PlanningService } from "@/features/planning/PlanningService";
-import { addSchemaLevel, draftOf, matrixInput, setLevelValue, setPassValue } from "@/features/programs/levelMatrixDraft";
+import { addSchemaLevel, draftOf, matrixInput, setLevelPlanning, setLevelValue, setPassValue } from "@/features/programs/levelMatrixDraft";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -178,15 +178,30 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     ]);
   });
 
-  it("modifier une valeur de P2 du Cycle 2 : seul le Cycle 2 change", async () => {
+  it("recette du 27/12/2026, n°775 : valeur modifiée — reportée au même palier des cycles suivants, jamais aux précédents ; enregistrée", async () => {
     const services = build();
     const { routineId } = await routineWithSchema(services, 2);
     const editor = await services.levels.editor(routineId, "2030-08-10");
     if (editor === null) throw new Error("editor");
     const base = draftOf(editor, "2030-08-10");
     const parameter = base.parameters[0]!;
+    const valuesOf = (draft: typeof base) => base.levels.map((level) => draft.values.get(level.id)?.get(parameter.id));
+    // Colonnes : C1 P1, C1 P2, C2 P1, C2 P2, C3 P1, C3 P2. Hermann : « changer P1 cycle 1 doit modifier P1 cycle 2 et suivant ».
+    expect(valuesOf(setLevelValue(base, base.levels[0]!.id, parameter.id, 7))).toEqual([7, 7, 7, 7, 7, 7]);
+    // « l'inverse n'est pas vrai (changer P1 cycle 2 ne doit pas changer P1 cycle 1) ».
+    expect(valuesOf(setLevelValue(base, base.levels[2]!.id, parameter.id, 8))).toEqual([4, 4, 8, 8, 8, 8]);
+    // P2 du Cycle 2 : P2 des cycles 2 et 3 ; P1 des cycles suivants inchangé.
     const changed = setLevelValue(base, base.levels[3]!.id, parameter.id, 99);
-    expect(base.levels.map((level) => changed.values.get(level.id)?.get(parameter.id))).toEqual([4, 4, 4, 99, 4, 4]);
+    expect(valuesOf(changed)).toEqual([4, 4, 4, 99, 4, 99]);
+    // Déclenchement (c6db05619) : même report, au même palier des cycles suivants seulement.
+    expect(setPassValue(base, base.levels[0]!.id, 3, "SESSION").levels.map((level) => level.passValue)).toEqual([3, 2, 3, 2, 3, 2]);
+    expect(setPassValue(base, base.levels[2]!.id, 1, "SESSION").levels.map((level) => level.passValue)).toEqual([0, 2, 1, 2, 1, 2]);
+    // Répétition propre d'un palier (section « Planification », même règle que les valeurs).
+    const repetition: RoutineRepetition = { unit: "WEEK", every: 1, weekdays: [2, 5], end: { kind: "UNTIL", date: "2030-11-03" } };
+    expect(setLevelPlanning(base, base.levels[2]!.id, { repetition }).levels.map((level) => level.repetition != null)).toEqual([false, false, true, true, true, true]);
+    await services.levels.saveMatrix(routineId, matrixInput(changed), clock.toISOString());
+    const saved = await services.repository.load(routineId);
+    expect(saved.levels.map((level) => saved.values.get(level.id)?.get(parameter.id))).toEqual([4, 4, 4, 99, 4, 99]);
     // Hermann, 26/12/2026 : critère reporté au même palier des cycles suivants seulement. [Même critère dans chaque cycle — remplacé.]
     const criterion = setPassValue(base, base.levels[3]!.id, 5, "SESSION");
     expect(criterion.levels.map((level) => level.passValue)).toEqual([0, 2, null, 5, null, 5]);

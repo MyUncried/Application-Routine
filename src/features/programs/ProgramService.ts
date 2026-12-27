@@ -30,7 +30,7 @@ import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/feat
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
-import { droppedCycleLevels, type LevelMatrixInput, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
+import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { ProgramRepository as ProgramRepositoryPort } from "@/domain/programs/ProgramRepository";
 
 /** Portée d'une transaction du programme : dépôts, planification et paliers liés à la transaction. */
@@ -638,6 +638,15 @@ export class ProgramService {
     // : une routine rattachée l'est avant que sa modification du brouillon soit écrite — écrite hors programme, son réglage des
     // semaines allégées (D-711) et ses échéances étaient ignorés par l'enregistrement. [Rattachement après l'écriture — remplacé.]
     const attached = new Set(edit.attach);
+    // Recette du 27/12/2026 (test n°777) : charges du programme en cycles que quitte une routine rattachée ici (schéma du cycle, D-719).
+    const leftCycleLoads = new Map<string, readonly string[]>();
+    if (edit.attach.length > 0 && !isCycleSetting(last)) {
+      const previous = (await planning.listRoutines()).filter((routine) => attached.has(routine.id) && routine.programId != null && routine.programId !== program.id);
+      for (const routine of previous) {
+        const phases = (await programs.calendarVersions(routine.programId!)).at(-1)?.setting.phases ?? [];
+        if (isCycleSetting({ phases })) leftCycleLoads.set(routine.id, phases.filter(isLoadPhase).map((phase) => phase.id));
+      }
+    }
     for (const routineId of edit.attach) await programs.setRoutineProgram(routineId, program.id);
     // D-716 (26/12/2026) : routines du brouillon écrites dans la même transaction (mêmes règles que la planification) ; un refus
     // (créneau devenu passé, par exemple) annule tout l'enregistrement.
@@ -676,6 +685,15 @@ export class ProgramService {
         if (dropped !== null) await levels.saveMatrix(routine.id, { levels: dropped.levels, parameters: state.parameters, values: dropped.values }, at);
       }
     }
+    // Recette du 27/12/2026, test n°777 (« Programme sans cycle, rattacher la même routine. OK si ses paliers restent tels quels […], sans
+    // ligne « Cycle ». ») ; D-719 : « Autres programmes […] on affecte simplement les paliers tels qu'ils ont été définis » — une routine
+    // venue d'un programme en cycles reprend les paliers d'un cycle, avant que leurs charges soient vidées ci-dessous.
+    if (levels !== undefined)
+      for (const [routineId, loadIds] of leftCycleLoads) {
+        const state = await levels.load(routineId);
+        const single = levelsFromCycleSchema(state, loadIds, new Set(state.passages.map((passage) => passage.levelId)));
+        if (single !== null) await levels.saveMatrix(routineId, { levels: single.levels, parameters: state.parameters, values: single.values }, at);
+      }
     // Hermann, 19/12/2026 (option B, « oui ») : paliers à venir rattachés à une phase qui n'existe plus dans le programme — phase
     // vidée, dans la même transaction (palier sans phase, à choisir ; même règle que l'écran Paliers).
     await levels?.clearVanishedPhases(

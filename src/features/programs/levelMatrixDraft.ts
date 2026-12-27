@@ -57,9 +57,19 @@ export function draftOf(editor: RoutineLevelEditor, today: LocalDate): LevelMatr
   };
 }
 
-/** D-719 : paliers du même cycle que `levelId` (charge du cycle), dans l'ordre. */
-function cycleOf(draft: LevelMatrixDraft, levelId: string): readonly RoutineLevel[] {
-  return cycleGroups(draft.levels).find((group) => group.some((level) => level.id === levelId)) ?? [];
+/**
+ * D-719, recette du 27/12/2026 (test n°775, Hermann : « changer une valeur de paramètre ou de déclenchement sur P1 cycle 1 doit modifier P1
+ * cycle 2 et suivant, l'inverse n'est pas vrai (changer P1 cycle 2 ne doit pas changer P1 cycle 1) ») : paliers que touche une modification
+ * de `levelId` (Pn du cycle k) — Pn et les paliers à sa droite dans le cycle k (recette du 14/12/2026), et les mêmes paliers (Pn et
+ * suivants) de chacun des cycles suivants ; jamais les cycles précédents. [Le cycle k seulement (« Modifier une valeur de P2 du Cycle 2 :
+ * seul le Cycle 2 change ») — remplacé.]
+ */
+function followingCyclesScope(draft: LevelMatrixDraft, levelId: string): ReadonlySet<string> {
+  const groups = cycleGroups(draft.levels);
+  const from = groups.findIndex((group) => group.some((level) => level.id === levelId));
+  if (from < 0) return new Set();
+  const rank = groups[from]!.findIndex((level) => level.id === levelId);
+  return new Set(groups.slice(from).flatMap((group) => group.slice(rank).map((level) => level.id)));
 }
 
 /**
@@ -250,10 +260,11 @@ export function setLevelValue(draft: LevelMatrixDraft, levelId: string, paramete
   if (draft.pastIds.has(levelId)) return draft;
   const position = draft.levels.find((level) => level.id === levelId)?.position;
   if (position === undefined) return draft;
-  // Recette du 14/12/2026 (Hermann) : « lorsqu'on change une valeur, toutes les valeurs à sa droite changent ». D-719 (Hermann, recette :
-  // « Modifier une valeur de P2 du Cycle 2 : seul le Cycle 2 change ») : dans le schéma des cycles, à droite dans le même cycle seulement.
+  // Recette du 14/12/2026 (Hermann) : « lorsqu'on change une valeur, toutes les valeurs à sa droite changent ». D-719, recette du 27/12/2026
+  // (test n°775) : dans le schéma des cycles, à droite dans le même cycle et aux mêmes paliers des cycles suivants (`followingCyclesScope`).
+  // [À droite dans le même cycle seulement — remplacé.]
   const values = new Map(draft.values);
-  const scope = draft.cycleSchema === true ? new Set(cycleOf(draft, levelId).map((level) => level.id)) : null;
+  const scope = draft.cycleSchema === true ? followingCyclesScope(draft, levelId) : null;
   for (const level of draft.levels) {
     if (level.position < position || draft.pastIds.has(level.id) || (scope !== null && !scope.has(level.id))) continue;
     values.set(level.id, new Map(values.get(level.id) ?? new Map()).set(parameterId, value));
@@ -269,8 +280,9 @@ export function setLevelPlanning(draft: LevelMatrixDraft, levelId: string, patch
   if (draft.pastIds.has(levelId)) return draft;
   const position = draft.levels.find((level) => level.id === levelId)?.position;
   if (position === undefined) return draft;
-  // D-719 : schéma des cycles — à droite dans le même cycle seulement (même règle que les valeurs).
-  const scope = draft.cycleSchema === true ? new Set(cycleOf(draft, levelId).map((level) => level.id)) : null;
+  // D-719 : schéma des cycles — même règle que les valeurs (recette du 27/12/2026, test n°775 : cycles suivants compris). [À droite dans
+  // le même cycle seulement — remplacé.]
+  const scope = draft.cycleSchema === true ? followingCyclesScope(draft, levelId) : null;
   return { ...draft, levels: draft.levels.map((level) => (level.position < position || draft.pastIds.has(level.id) || (scope !== null && !scope.has(level.id)) ? level : { ...level, ...patch })) };
 }
 
