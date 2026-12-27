@@ -1,0 +1,22 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index b3e2a8ea0..4de987f38 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4314,3 +4314,17 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++### D-726 — Affichage en un temps : écrans, onglets, feuilles et modales
++
++Demande de Hermann du 27/12/2026, après deux vidéos iPhone d'écrans affichés en plusieurs temps (page blanche, puis informations « dans un drôle d'ordre » ; « Modifier le programme » : rangée des phases seule, puis frise sans routine, puis routines) : « Là aussi des problème d'affichage de la page. Ne peux tu pas appliquer des principes d'affichage et des tests automatiques sur ce sujet ? ». Généralise le principe de D-725 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide ; paliers et détails sont calculés avant l'affichage, et non ajoutés ensuite ») à toute l'application.
++
++- **Règle** : tout écran, onglet, feuille ou modale s'affiche en une seule fois, dans son état final. Jamais d'écran vide quand les données sont en mémoire. Jamais d'état intermédiaire : ni contenu partiel puis complété, ni état provisoire puis corrigé (mode modifiable puis lecture seule, par exemple), ni structure de substitution remplacée ensuite.
++- **Données en mémoire** (caches invalidés par les écritures, ou données déjà lues par l'écran appelant) : premier rendu complet. **Sinon** : le contenu n'est affiché qu'une fois tout prêt ; le cadre permanent (fond, en-tête, onglets) peut être présent pendant l'attente. Une lecture en échec ne bloque pas l'écran.
++- **Exceptions** : contenu déplié à la demande (calculé au dépli) ; fondus standards (`motion.ts`), qui présentent le contenu sans en faire partie.
++- **Contrôle** : chaque écran concerné a un test automatique (outil commun `expectDisplayedInOneStep`) ; le contrôle sur iPhone revient à Hermann, hors cahier de recette.
++- **Première application** : « Modifier le programme » — frise, phases et routines affichées ensemble ; réouverture du même programme sans écriture, le même jour : complète dès la première image. Inventaire des autres écrans : rapport `2026-12-27_AFFICHAGE-EN-UN-TEMPS.md`, à traiter par lots.
++- **Inchangé** : contenu, ordre, libellés, vues, gestes, primitives natives ; brouillon du programme calculé avant l'affichage (refonte A).
++- **Choix technique** (chapitre 12, sans effet sur la règle) : règle permanente `.claude/rules/affichage-en-un-temps.md` ; ouverture complète d'un programme gardée pour la version des écritures, le jour et le programme (capacité 4, même mécanisme que D-725).
++
++Classe B.
