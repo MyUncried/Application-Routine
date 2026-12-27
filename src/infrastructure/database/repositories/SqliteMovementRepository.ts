@@ -1,6 +1,7 @@
 import * as Crypto from "expo-crypto";
 
 import {
+  isStoredSpecialtyExcess,
   normalizeMovementName,
   validateMovement,
   type Movement,
@@ -30,6 +31,7 @@ import {
   fillEmptyPhaseDurations,
   mergePhasesToVerify,
 } from "@/domain/activities/parametersToVerify";
+import { specialtyRank } from "@/domain/catalogue/dimensionReferentials";
 import type { DraftMediaItem, MediaLinkInput } from "@/domain/media/ActivityMedia";
 import type { MediaAsset } from "@/domain/media/MediaAsset";
 import type { Database } from "@/infrastructure/database/Database";
@@ -38,6 +40,7 @@ import type {
   MovementBodyZoneRow,
   MovementEquipmentRow,
   MovementMediaRow,
+  MovementSpecialtyRow,
   MovementPhaseRow,
   MovementRow,
 } from "@/infrastructure/database/types/DatabaseRows";
@@ -180,6 +183,13 @@ async function insertEquipment(transaction: Database, movementId: string, equipm
   }
 }
 
+/** Spécialités d'un mouvement personnel (`migration080`, 27/12/2026), même patron que le matériel. */
+async function insertSpecialties(transaction: Database, movementId: string, specialtyIds: readonly string[]): Promise<void> {
+  for (const specialtyId of specialtyIds) {
+    await transaction.runAsync("INSERT INTO movement_specialties (movement_id, specialty_id) VALUES (?, ?)", [movementId, specialtyId]);
+  }
+}
+
 /**
  * Remplace les liens de médias du Mouvement (position = rang du tableau). Les
  * assets ne sont jamais supprimés ; un asset invalide ou absent annule la
@@ -239,6 +249,7 @@ export async function insertMovement(
   await insertPhases(transaction, movement.id, movement.phases);
   await insertBodyZones(transaction, movement.id, movement.bodyZoneIds);
   await insertEquipment(transaction, movement.id, movement.equipmentIds ?? []);
+  await insertSpecialties(transaction, movement.id, movement.specialtyIds ?? []);
   await replaceMovementMediaLinks(transaction, movement.id, movement.media, mediaId);
 }
 
@@ -299,6 +310,11 @@ export async function updateMovementContent(
   if (movement.equipmentIds !== undefined) {
     await transaction.runAsync("DELETE FROM movement_equipment WHERE movement_id = ?", [movement.id]);
     await insertEquipment(transaction, movement.id, movement.equipmentIds);
+  }
+  // Spécialités (27/12/2026) : même règle que le matériel ; absentes du contenu, celles du Mouvement sont conservées.
+  if (movement.specialtyIds !== undefined) {
+    await transaction.runAsync("DELETE FROM movement_specialties WHERE movement_id = ?", [movement.id]);
+    await insertSpecialties(transaction, movement.id, movement.specialtyIds);
   }
   if (content.media !== undefined) {
     await replaceMovementMediaLinks(transaction, movement.id, content.media, mediaId);
@@ -392,10 +408,16 @@ async function assembleRecords(
     `SELECT movement_id, body_zone_id FROM movement_body_zones WHERE movement_id IN (${placeholders(ids)})`,
     ids,
   );
-  const equipmentRows = await database.getAllAsync<MovementEquipmentRow>(
-    `SELECT movement_id, equipment_id FROM movement_equipment WHERE movement_id IN (${placeholders(ids)})`,
-    ids,
+  // Matériel et spécialités (27/12/2026) lus par la même requête : le budget de lecture de la liste reste inchangé (règle « Performance
+  // des listes », Hermann, 27/12/2026).
+  const linkRows = await database.getAllAsync<{ movement_id: string; kind: "EQUIPMENT" | "SPECIALTY"; value: string }>(
+    `SELECT movement_id, 'EQUIPMENT' AS kind, equipment_id AS value FROM movement_equipment WHERE movement_id IN (${placeholders(ids)})
+     UNION ALL
+     SELECT movement_id, 'SPECIALTY' AS kind, specialty_id AS value FROM movement_specialties WHERE movement_id IN (${placeholders(ids)})`,
+    [...ids, ...ids],
   );
+  const equipmentRows: MovementEquipmentRow[] = linkRows.flatMap((row) => (row.kind === "EQUIPMENT" ? [{ movement_id: row.movement_id, equipment_id: row.value }] : []));
+  const specialtyRows: MovementSpecialtyRow[] = linkRows.flatMap((row) => (row.kind === "SPECIALTY" ? [{ movement_id: row.movement_id, specialty_id: row.value }] : []));
   const mediaRows = await database.getAllAsync<MovementMediaRow>(
     `SELECT
        movement_media.id AS id,
@@ -418,6 +440,7 @@ async function assembleRecords(
   const phasesById = groupBy(phaseRows, (row) => row.movement_id);
   const zonesById = groupBy(zoneRows, (row) => row.movement_id);
   const equipmentById = groupBy(equipmentRows, (row) => row.movement_id);
+  const specialtiesById = groupBy(specialtyRows, (row) => row.movement_id);
   const mediaById = groupBy(mediaRows, (row) => row.movement_id);
   for (const row of rows) {
     const mediaLinks = (mediaById.get(row.id) ?? []).map((media) => ({
@@ -435,6 +458,7 @@ async function assembleRecords(
       categoryId: row.category_id,
       bodyZoneIds: (zonesById.get(row.id) ?? []).map((zone) => zone.body_zone_id),
       ...(equipmentById.has(row.id) ? { equipmentIds: equipmentById.get(row.id)!.map((item) => item.equipment_id) } : {}),
+      ...(specialtiesById.has(row.id) ? { specialtyIds: specialtiesById.get(row.id)!.map((item) => item.specialty_id).sort((a, b) => specialtyRank(a) - specialtyRank(b)) } : {}),
       // PRE-9 A.2b : durée par défaut portée seulement si elle est renseignée (absente sinon).
       phases: (phasesById.get(row.id) ?? []).map((phase) =>
         phase.duration_seconds === null
@@ -449,7 +473,8 @@ async function assembleRecords(
           : null,
     };
     const checked = validateMovement(movement);
-    if (!checked.ok) {
+    // Spécialités enregistrées au-delà de trois avant la limite du 27/12/2026 : lues telles quelles, rien n'est tronqué.
+    if (!checked.ok && !checked.violations.every(isStoredSpecialtyExcess)) {
       // Recette iPhone du 20/11/2026 : le Mouvement et la règle en cause sont nommés, pour un diagnostic sans accès à la base.
       const fields = checked.violations.map((violation) => `${violation.field}:${violation.code}`).join(", ");
       throw new Error(`Persisted movement does not satisfy the movement contract. ${row.id} « ${row.name} » — ${fields}`);
@@ -535,6 +560,19 @@ export class SqliteMovementRepository implements MovementRepository {
     });
     if (result === null) throw new Error("Movement fresh read did not complete.");
     return (result as { value: T }).value;
+  }
+
+  /**
+   * Spécialités de chaque mouvement personnel qui en a (Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des
+   * mouvements personnels dans la fiche mouvement. ») : identifiants des 18, dans l'ordre de la classification. Une seule requête, pour
+   * les pastilles, les filtres et les spécialités des séances (`movementDimensionData`).
+   */
+  async listSpecialtiesByMovement(): Promise<ReadonlyMap<string, readonly string[]>> {
+    const rows = await this.database.getAllAsync<MovementSpecialtyRow>("SELECT movement_id, specialty_id FROM movement_specialties");
+    const byMovement = new Map<string, string[]>();
+    for (const row of rows) byMovement.set(row.movement_id, [...(byMovement.get(row.movement_id) ?? []), row.specialty_id]);
+    for (const values of byMovement.values()) values.sort((a, b) => specialtyRank(a) - specialtyRank(b));
+    return byMovement;
   }
 
   async findById(id: string): Promise<Movement | null> {

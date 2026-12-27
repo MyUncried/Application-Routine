@@ -9,6 +9,8 @@ import type { CatalogueSessionRecord } from "@/domain/sessions/SessionRepository
 import type { StructureElement } from "@/domain/sessions/structure";
 import { SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
 import { projectSessionForCatalogue } from "@/features/sessions/sessionCatalogueProjection";
+import { buildMovementDimensionData } from "@/features/catalogue/movementDimensionData";
+import { EMPTY_SESSION_FILTERS, matchesSessionFilters } from "@/features/sessions/sessionCatalogueFilters";
 import { colors } from "@/shared/ui/tokens";
 
 /** Carte du catalogue des séances (Hermann, 24/12/2026) : un ou deux mouvements, trois ou plus, sans photo, archivée. */
@@ -163,6 +165,31 @@ describe("pastille Spécialité (D-723)", () => {
       new Map(),
       { ...references, movementDimensions: dimensions(byMovement), ...(frozen ? { frozenSpecialties: new Map([["s", frozen]]) } : {}) },
     );
+
+  // Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. » Les
+  // spécialités saisies entrent dans le calcul de la séance par la même source (`movementDimensionData`), donc dans la pastille et le filtre.
+  it("mouvements personnels : spécialités saisies comptées dans le calcul ; pastille et filtre Spécialité des Séances", () => {
+    const data = buildMovementDimensionData({
+      classifications: new Map(),
+      equipmentNames: new Map(),
+      movementEquipment: new Map(),
+      importedEquipment: new Map(),
+      movementSpecialties: new Map([["mov-A", ["yoga"]], ["mov-B", ["yoga", "pilates"]]]),
+    });
+    const projection = projectSessionForCatalogue(
+      {
+        id: "s", name: "Séance", color: "#F7D154", labelId: null, status: "ACTIVE", archivedAt: null, updatedAt: "t",
+        structure: { elements: [exercise("A"), exercise("B"), exercise("C")].map((value) => ({ kind: "EXERCISE" as const, exercise: value })), stopPoints: [] },
+      },
+      new Map(),
+      { ...references, movementDimensions: data },
+    );
+    expect(projection.specialtyIds).toEqual(["yoga"]);
+    render(<SessionCatalogueCard projection={projection} />);
+    expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Yoga");
+    expect(matchesSessionFilters(projection, { ...EMPTY_SESSION_FILTERS, specialtyIds: new Set(["yoga"]) })).toBe(true);
+    expect(matchesSessionFilters(projection, { ...EMPTY_SESSION_FILTERS, specialtyIds: new Set(["pilates"]) })).toBe(false);
+  });
 
   it("calculées : présentes dans au moins la moitié des mouvements ; principale la plus représentée ; « +N » ; appui transmis", () => {
     const projection = withSpecialties({ "mov-A": ["yoga", "pilates"], "mov-B": ["pilates", "yoga"], "mov-C": ["pilates", "musculation"] });

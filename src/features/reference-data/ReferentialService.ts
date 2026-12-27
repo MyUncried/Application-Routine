@@ -12,6 +12,11 @@ import type { CreateLabelInput, Label, LabelColor } from "@/domain/labels/Label"
 import type { LabelMutationResult, LabelRepository } from "@/domain/labels/LabelRepository";
 import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
+/** Lecture des spécialités des mouvements personnels (`movement_specialties`, 27/12/2026). */
+export type MovementSpecialtyReader = {
+  listSpecialtiesByMovement(): Promise<ReadonlyMap<string, readonly string[]>>;
+};
+
 /**
  * Orchestration applicative des référentiels (Catégorie, Zone, Étiquette, Matériel
  * depuis le 24/12/2026 — V2-PRE-2, plan §6.3) : listes et opérations explicites
@@ -25,6 +30,8 @@ export class ReferentialService {
     private readonly bodyZoneRepository: BodyZoneRepository,
     private readonly labelRepository: LabelRepository,
     private readonly equipmentRepository: EquipmentRepository,
+    /** Absent (doubles de test) : aucune spécialité de mouvement personnel. */
+    private readonly movementSpecialties?: MovementSpecialtyReader,
   ) {}
 
   /**
@@ -117,6 +124,14 @@ export class ReferentialService {
   /** Matériels de chaque mouvement qui en a (carte de séance). */
   listMovementEquipment(): Promise<ReadonlyMap<string, readonly string[]>> {
     return this.equipmentRepository.listByMovement();
+  }
+
+  /**
+   * Spécialités saisies des mouvements personnels (Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des
+   * mouvements personnels dans la fiche mouvement. ») : identifiants des 18, par mouvement qui en a.
+   */
+  async listMovementSpecialties(): Promise<ReadonlyMap<string, readonly string[]>> {
+    return this.movementSpecialties === undefined ? new Map() : this.movementSpecialties.listSpecialtiesByMovement();
   }
 
   listLabels(): Promise<readonly Label[]> {

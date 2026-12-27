@@ -23,11 +23,14 @@ export async function readMovementDimensionData(referentials: ReferentialService
     }
   };
   const has = (name: keyof ReferentialService) => referentials !== null && typeof referentials[name] === "function";
-  const [classifications, equipment, movementEquipment, importedEquipment] = await Promise.all([
+  // Hermann, 27/12/2026 (« Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. ») :
+  // spécialités saisies des mouvements personnels, lues avec le reste (une requête de plus, gardée jusqu'à la prochaine écriture).
+  const [classifications, equipment, movementEquipment, importedEquipment, movementSpecialties] = await Promise.all([
     safely(async () => (await importedMovementClassifications()).byMovement, new Map<string, MovementClassification>() as ReadonlyMap<string, MovementClassification>),
     has("listEquipment") ? safely(() => referentials!.listEquipment(), []) : [],
     has("listMovementEquipment") ? safely(() => referentials!.listMovementEquipment(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
     safely(() => importedMovementEquipment(), new Map<string, string>()),
+    has("listMovementSpecialties") ? safely(() => referentials!.listMovementSpecialties(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
   ]);
   return {
     ...buildMovementDimensionData({
@@ -35,6 +38,7 @@ export async function readMovementDimensionData(referentials: ReferentialService
       equipmentNames: new Map(equipment.map((item) => [item.id, item.name])),
       movementEquipment,
       importedEquipment,
+      movementSpecialties,
     }),
     // Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur proposés en fin de liste (même lecture, aucune requête de plus).
     equipment: equipment.filter((item) => item.isActive !== false).map(({ id, name }) => ({ id, name })),

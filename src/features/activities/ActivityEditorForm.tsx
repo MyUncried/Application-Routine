@@ -312,8 +312,17 @@ export type MovementPresentation = {
   readonly equipment: string | null;
   /** Ouverture de la feuille Matériel (24/12/2026) ; absente : lecture seule (fiche ouverte de la Composition). */
   readonly equipmentAccess?: { readonly ref: RefObject<View | null>; readonly isOpen: boolean; readonly open: () => void };
-  /** Champs pas encore développés : affichés grisés, valeur connue d'un mouvement importé comprise. */
+  /**
+   * Spécialités : libellés (fiche importée, ou spécialités saisies d'un mouvement personnel). Familles gestuelles : champ pas encore
+   * développé, affiché grisé, valeur connue d'un mouvement importé comprise.
+   */
   readonly specialties: readonly string[];
+  /**
+   * Ouverture de la feuille Spécialité d'un mouvement personnel (Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des
+   * spécialités des mouvements personnels dans la fiche mouvement. ») ; absente : lecture seule, grisée (mouvement importé, fiche
+   * ouverte de la Composition).
+   */
+  readonly specialtyAccess?: { readonly ref: RefObject<View | null>; readonly isOpen: boolean; readonly open: () => void };
   readonly gesturalFamilies: readonly string[];
   /** Hauteur de l'en-tête posé sur la photo. */
   readonly headerOverlap: number;
@@ -1396,13 +1405,27 @@ export function ActivityEditorForm({
     // libellés des 18 par la table de correspondance des filtres ; valeur sans correspondance affichée telle quelle.
     // [Libellés importés bruts — remplacé le 27/12/2026.]
     const specialtyLabels = specialtyDisplayLabels(presentation.specialties);
+    // Hermann, 27/12/2026 (« Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. ») :
+    // mouvement personnel, la ligne ouvre la feuille Spécialité, comme Matériel ; sinon, lecture seule grisée, comme avant.
+    const specialtyAccess = presentation.specialtyAccess;
     const specialtyRow = (
       <ClassificationRow
         label={text.specialty}
         value={specialtyLabels.length > 0 ? specialtyLabels.join(", ") : null}
         placeholder={missing}
         consult={isConsult}
-        unavailable
+        {...(specialtyAccess === undefined
+          ? { unavailable: true }
+          : {
+              onPress: () => {
+                Keyboard.dismiss();
+                specialtyAccess.open();
+              },
+              expanded: specialtyAccess.isOpen,
+              pressableRef: specialtyAccess.ref,
+              disabled: isBodyLocked,
+              accessibilityLabel: `${text.specialty} ${specialtyLabels.length > 0 ? specialtyLabels.join(", ") : missing}`,
+            })}
         testID="movement-row-specialty"
       />
     );
@@ -1636,8 +1659,14 @@ export function ActivityEditorForm({
                       testID="exercise-body-zones-open"
                     />
                     <CardSeparator />
-                    {isConsult ? specialtyRow : equipmentRow}
-                    <CardSeparator />
+                    {/* Hermann, 27/12/2026 : « Sans spécialité saisie, la ligne est masquée plutôt qu'affichée vide. » — en consultation
+                        seulement ; en modification, elle reste visible (« Facultatif ») pour être saisie. */}
+                    {isConsult && specialtyLabels.length === 0 ? null : (
+                      <>
+                        {isConsult ? specialtyRow : equipmentRow}
+                        <CardSeparator />
+                      </>
+                    )}
                     {isConsult ? familiesRow : specialtyRow}
                     <CardSeparator />
                     {isConsult ? equipmentRow : familiesRow}

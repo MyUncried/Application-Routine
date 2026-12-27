@@ -193,9 +193,13 @@ export function ReferentialPickerModal({
         }
         return current.filter((id) => id !== zoneId);
       }
+      // Limite atteinte (Spécialités, 27/12/2026) : aucune valeur de plus ; décocher en libère une.
+      if (source.maxSelected !== undefined && current.length >= source.maxSelected.count) return current;
       return [...current, zoneId];
     });
   }
+  // Limite atteinte ou déjà dépassée (fiche enregistrée avant la limite : rien n'est tronqué, les valeurs se décochent).
+  const isSelectionFull = source.maxSelected !== undefined && working.length >= source.maxSelected.count;
 
   function handleConfirm() {
     onConfirm(working);
@@ -396,6 +400,14 @@ export function ReferentialPickerModal({
             </FadeText>
           ) : null}
 
+          {/* Hermann, 27/12/2026 : « Quand trois sont cochées, les autres sont grisées, avec une ligne grise « 3 spécialités au plus » ».
+              Ligne placée là où la feuille met déjà ses avis, au-dessus du compte. */}
+          {isSelectionFull && source.maxSelected !== undefined ? (
+            <FadeText style={styles.limitNotice} testID={`${prefix}-limit-notice`}>
+              {source.maxSelected.notice}
+            </FadeText>
+          ) : null}
+
           {source.selectedCountLabel ? (
             <Text style={styles.selectedCount} testID={`${prefix}-selected-count`}>
               {source.selectedCountLabel(working.length)}
@@ -405,16 +417,39 @@ export function ReferentialPickerModal({
           {/* Story 4.6 (FR-22-10, AC9) : menu ouvert, la liste est retirée de l'accessibilité sur
               Android (sur iOS, `accessibilityViewIsModal` du calque suffit). */}
           <View ref={listRef} importantForAccessibility={longPressTarget ? "no-hide-descendants" : "auto"}>
-            <BodyZoneSelector
-              zones={visibleZones}
-              selectedIds={working}
-              onToggle={handleToggle}
-              accessibilityLabel={t.title}
-              onLongPressZone={openEntryMenu}
-              onEntryMenuAction={runEntryMenuAction}
-              testIDPrefix={source.selectorTestID}
-              retiredAccessibilityLabel={t.retiredAccessibilityLabel}
-            />
+            {source.groups === undefined ? (
+              <BodyZoneSelector
+                zones={visibleZones}
+                selectedIds={working}
+                onToggle={handleToggle}
+                accessibilityLabel={t.title}
+                {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
+                testIDPrefix={source.selectorTestID}
+                retiredAccessibilityLabel={t.retiredAccessibilityLabel}
+                {...(isSelectionFull ? { uncheckedDisabled: true } : {})}
+              />
+            ) : (
+              // Spécialités (27/12/2026) : une liste par famille, sous son titre ; mêmes pastilles, même sélection.
+              <View style={styles.groups}>
+                {source.groups.map((group) => (
+                  <View key={group.id} style={styles.group} testID={`${prefix}-group-${group.id}`}>
+                    <Text style={styles.groupTitle} accessibilityRole="header">
+                      {group.label}
+                    </Text>
+                    <BodyZoneSelector
+                      zones={visibleZones.filter((zone) => group.ids.includes(zone.id))}
+                      selectedIds={working}
+                      onToggle={handleToggle}
+                      accessibilityLabel={group.label}
+                      {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
+                      testIDPrefix={source.selectorTestID}
+                      retiredAccessibilityLabel={t.retiredAccessibilityLabel}
+                      {...(isSelectionFull ? { uncheckedDisabled: true } : {})}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
           {/* Recette 3 (N-01) : UN SEUL champ pour la création et la modification. Passer de l’une
@@ -422,7 +457,7 @@ export function ReferentialPickerModal({
               déjà affiché reste affiché, sans descendre ni remonter. La modification passe avant la
               création, dont le texte est conservé et revient ensuite. « Saisie inline » 4683:6336 : ↑ dans
               le champ en création ; en modification, Annuler / Enregistrer sous le champ. */}
-          {isEntryFormOpen ? (
+          {source.fixed === true ? null : isEntryFormOpen ? (
             <FadeView style={styles.newEntryContainer} testID={editTarget ? `${prefix}-edit-row` : `${prefix}-new-row`}>
               <View style={styles.inlineField}>
                 <TextInput
@@ -582,9 +617,24 @@ const styles = StyleSheet.create({
     gap: spacing[16],
   },
   selectedCount: { ...type.button, color: colors.textPrimary },
+  groups: {
+    gap: spacing[16],
+  },
+  group: {
+    gap: spacing[8],
+  },
+  groupTitle: {
+    ...type.supporting,
+    color: colors.textSecondary,
+  },
   notice: {
     ...type.body,
     color: colors.danger,
+  },
+  // Ligne grise « 3 spécialités au plus » (27/12/2026) : même texte que l'avis, en gris.
+  limitNotice: {
+    ...type.body,
+    color: colors.textSecondary,
   },
   // PRE-3 (Figma « Créer une … ») : pilule 32, contour primarySoft, Regular 12 primary, icône 16.
   createAction: {

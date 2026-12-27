@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
 
+import * as filterSheetRelay from "@/features/activities/filterSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
+import { EMPTY_SESSION_FILTERS } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -34,6 +36,33 @@ const projection = (id: string, name: string): SessionCatalogueProjection =>
   }) as unknown as SessionCatalogueProjection;
 
 describe("PlanningSelection", () => {
+  // Hermann, 27/12/2026 (« A ») : Format réel — une séance est retenue si un de ses mouvements est joué dans un format choisi.
+  it("filtre Format : HIIT choisi → seules les séances dont un mouvement est en HIIT restent", async () => {
+    const sheet = jest.spyOn(filterSheetRelay, "requestFilterSheet");
+    const withFormat = (id: string, name: string, format: string) =>
+      ({ ...projection(id, name), movements: [{ key: `${id}-m`, name: "m", volume: null, image: null, format }] }) as unknown as SessionCatalogueProjection;
+    render(
+      <TestSafeAreaProvider>
+        <PlanningSelection
+          sessions={[withFormat("a", "Alpha", "HIIT"), withFormat("b", "Bravo", "FREE")]}
+          loading={false}
+          failed={false}
+          initial={[]}
+          onCancel={jest.fn()}
+          onValidate={jest.fn()}
+        />
+      </TestSafeAreaProvider>,
+    );
+    fireEvent.press(screen.getByTestId("catalogue-filter-action"));
+    const request = sheet.mock.calls.at(-1)![0];
+    if (request.kind !== "sessions") throw new Error(request.kind);
+    await act(async () => {
+      request.onApply({ ...EMPTY_SESSION_FILTERS, movementFormats: new Set(["HIIT"]) }, ["HIIT"]);
+    });
+    sheet.mockRestore();
+    expect(within(screen.getByTestId("planning-selection-list")).queryAllByTestId(/^planning-selection-[ab]$/).map((node) => node.props.testID)).toEqual(["planning-selection-a"]);
+  });
+
   it("numérote les séances cochées dans l'ordre de sélection ; décocher renumérote", () => {
     const onValidate = jest.fn();
     render(

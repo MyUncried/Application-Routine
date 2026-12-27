@@ -229,6 +229,12 @@ export type MovementEquipmentRow = {
   equipment_id: string;
 };
 
+/** Spécialité d'un mouvement personnel (`migration080`, 27/12/2026) : identifiant d'une des 18. */
+export type MovementSpecialtyRow = {
+  movement_id: string;
+  specialty_id: string;
+};
+
 /** Référentiel du Matériel (`migration075`). */
 export type EquipmentRow = {
   id: string;

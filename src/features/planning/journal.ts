@@ -327,10 +327,11 @@ export function matchesJournalFilters(sessions: readonly SessionCatalogueProject
 
 /**
  * Filtres du Journal hors statut, sur les séances de la routine, quel que soit le statut des séances (D-540 : au Journal, le
- * statut porte sur la routine). Aucun critère choisi : toute routine est retenue.
+ * statut porte sur la routine). Aucun critère choisi : toute routine est retenue. Format (Hermann, 27/12/2026, « A ») : une routine est
+ * retenue quand l'une de ses séances a un mouvement joué dans un format choisi (`movementFormats`, `matchesMovementFormats`).
  */
 export function matchesRoutineSessionFilters(sessions: readonly SessionCatalogueProjection[], filters: SessionCatalogueFilters): boolean {
-  const criteria = filters.categoryIds.size + filters.bodyZoneIds.size + filters.labelIds.size + filters.formats.size;
+  const criteria = filters.categoryIds.size + filters.bodyZoneIds.size + filters.labelIds.size + filters.formats.size + (filters.movementFormats?.size ?? 0);
   if (criteria === 0) return true;
   return matchesJournalFilters(sessions, { ...filters, statuses: new Set(["ACTIVE", "ARCHIVED"]) });
 }

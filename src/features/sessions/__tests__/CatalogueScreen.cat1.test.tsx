@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import type { Movement } from "@/domain/activities/Movement";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
@@ -21,6 +21,7 @@ import { SqliteCategoryRepository } from "@/infrastructure/database/repositories
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { colors, dimensions, layout } from "@/shared/ui/tokens";
 
 /**
  * PRE-9 CAT.1 (spécification « Zones de contexte des Catalogues » du 30/10/2026 ; CE-CAT-CTX-01 ;
@@ -230,8 +231,12 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(optionLabel("FREE")).toBe("Libre · 1");
     expect(optionLabel("EMOM")).toBe("EMOM · 0");
     expect(option("EMOM").props.accessibilityState).toMatchObject({ disabled: true });
-    // Texte de la couleur du format (arbitrage D : Tabata #E32626).
-    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-option-TABATA-label").props.style).color).toBe("#E32626");
+    // Hermann, 27/12/2026 : « mettre les textes des pastilles en noir, et ajouter un cercle plein de couleur à gauche de chaque texte »
+    // (Tabata #E32626). [Texte de la couleur du format (arbitrage D) — remplacé.]
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-option-TABATA-label").props.style).color).toBe(colors.textPrimary);
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-option-TABATA-dot").props.style)).toMatchObject({ width: 12, height: 12, backgroundColor: "#E32626" });
+    // Puce à 0 grisée, cercle compris (opacité de toute la puce).
+    expect(StyleSheet.flatten(option("EMOM").props.style).opacity).toBe(0.4);
     expect(text("session-dimension-menu-count")).toBe("4 séances correspondantes");
     await press("session-dimension-menu-option-EMOM");
     expect(sessionsShown()).toHaveLength(4);
@@ -380,5 +385,94 @@ describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)",
     expect(text("movement-filter-count-footer-count")).toBe("5 mouvements correspondants");
     await press("movement-filter-status-archived");
     expect(text("movement-filter-count-footer-count")).toBe("0 mouvement correspondant");
+  });
+});
+
+// Hermann, 27/12/2026 (classe D) : « Catalogue (Séances, Mouvements, Programmes) — panneau d'un filtre ouvert : voile noir 25-30 % sur
+// l'écran derrière le panneau, rangée de filtres exceptée ; un appui sur le voile ferme le panneau ; ombre du panneau plus marquée que
+// celle des cartes ; pastille du filtre ouvert mise en évidence (bleue) tant que son panneau est ouvert. Rangée de pastilles : elle ne
+// passe plus sous le bouton rond des filtres » ; « Pointe du panneau […] Placée sous le centre de la pastille du filtre ouvert » ;
+// « augmenter l'espace avant et après chaque titre de section de 4px ».
+describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangée (27/12/2026)", () => {
+  const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+  const ARROW_SQUARE = 16 / Math.SQRT2;
+  const openAt = async (pill: string, pageX: number, width: number) => {
+    await act(async () => {
+      fireEvent(screen.getByTestId(pill), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: 34 } } });
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`${pill}-open`), { nativeEvent: { pageX: pageX + 10, locationX: 10, pageY: 200 + 5, locationY: 5 } });
+    });
+    await settle();
+  };
+  /** Gauche attendue du carré de la pointe, pour une pastille centrée en `center` (repère de la fenêtre). */
+  const arrowLeftFor = (center: number) => center - 8 - layout.screenGutter + (16 - ARROW_SQUARE) / 2;
+
+  it("voile noir à 27 % au-dessus et au-dessous de la rangée, qui reste hors du voile ; un appui sur le voile ferme en gardant les choix", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    await openAt("session-dimension-filters-pill-formats", 150, 80);
+    expect(screen.getByTestId("session-dimension-menu")).toBeTruthy();
+    const above = style("session-dimension-menu-outside");
+    const below = style("session-dimension-menu-outside-below");
+    expect(above.backgroundColor).toBe("rgba(0, 0, 0, 0.27)");
+    expect(below.backgroundColor).toBe("rgba(0, 0, 0, 0.27)");
+    // Bande de la rangée (zone tactile de 44 centrée sur la pastille, y = 200..234) : ni l'un ni l'autre ne la couvre.
+    const rowTop = 200 + 17 - dimensions.catalogueCommand.touchTarget / 2;
+    expect(above).toMatchObject({ top: 0, height: rowTop });
+    expect(below).toMatchObject({ top: rowTop + dimensions.catalogueCommand.touchTarget, bottom: 0 });
+    // Ombre du panneau plus marquée que celle des cartes (0 / 2 / 10 à 8 %) : 0 / 12 / 24 à 28 %, portée aussi par la pointe.
+    const shadows = screen
+      .getByTestId("session-dimension-menu", { includeHiddenElements: true })
+      .findAll((node) => typeof node.type === "string" && StyleSheet.flatten((node.props as { style?: ViewStyle }).style)?.boxShadow !== undefined)
+      .map((node) => StyleSheet.flatten((node.props as { style?: ViewStyle }).style).boxShadow);
+    expect(shadows).toEqual(["0px 12px 24px rgba(10, 20, 79, 0.28)", "0px 12px 24px rgba(10, 20, 79, 0.28)"]);
+    await press("session-dimension-menu-option-FREE");
+    await pressOutside("session-dimension-menu-outside-below");
+    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    expect(sessionsShown()).toEqual(["libre"]);
+    expect(text("session-dimension-filters-pill-formats-label")).toBe("Libre");
+  });
+
+  it("la rangée reste touchable : une autre pastille ouvre son panneau ; la même le ferme ; pastille ouverte en bleu, même sans choix", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    const pill = "session-dimension-filters-pill-formats";
+    expect(style(pill).borderColor).toBe(colors.cardsBorder);
+    await openAt(pill, 150, 80);
+    expect(style(pill)).toMatchObject({ borderColor: colors.primary, backgroundColor: colors.filterPillActiveSurface });
+    expect(style(`${pill}-label`).color).toBe(colors.primary);
+    expect(screen.queryByTestId(`${pill}-clear`)).toBeNull();
+    await openAt("session-dimension-filters-pill-equipment", 260, 90);
+    expect(screen.getByTestId("session-dimension-menu-title")).toHaveTextContent("Matériels");
+    expect(style(pill).borderColor).toBe(colors.cardsBorder);
+    expect(style("session-dimension-filters-pill-equipment").borderColor).toBe(colors.primary);
+    await openAt("session-dimension-filters-pill-equipment", 260, 90);
+    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    expect(style("session-dimension-filters-pill-equipment").borderColor).toBe(colors.cardsBorder);
+  });
+
+  it("pointe : carré tourné, fond, liseré et ombre du panneau, sous le centre de la pastille ouverte ; elle suit la rangée qui défile", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    await openAt("session-dimension-filters-pill-formats", 150, 80);
+    const menu = style("session-dimension-menu-arrow");
+    expect(menu.left).toBeCloseTo(arrowLeftFor(190));
+    expect(menu).toMatchObject({ backgroundColor: colors.background, borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.cardsBorder, transform: [{ rotate: "45deg" }] });
+    expect(style("session-dimension-menu-arrow-shadow").left).toBeCloseTo(arrowLeftFor(190));
+    await act(async () => {
+      fireEvent.scroll(screen.getByTestId("session-dimension-filters-pills"), { nativeEvent: { contentOffset: { x: 30, y: 0 } } });
+    });
+    expect(style("session-dimension-menu-arrow").left).toBeCloseTo(arrowLeftFor(160));
+  });
+
+  it("la rangée commence après le bouton rond : plus de masque ni de défilement sous lui ; titres de groupe +4 avant et après", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    expect(screen.queryByTestId("session-dimension-filters-mask")).toBeNull();
+    expect(style("session-dimension-filters-pills")).toMatchObject({ marginLeft: dimensions.catalogueCommand.visual + 6, marginRight: -layout.screenGutter });
+    await openAt("session-dimension-filters-pill-specialties", 150, 80);
+    const title = screen.queryAllByTestId(/^session-dimension-menu-group-.+-title$/)[0]!;
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ marginTop: 4, marginBottom: 4 });
   });
 });

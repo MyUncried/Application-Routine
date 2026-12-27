@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { AnchoredPanel } from "@/features/activities/AnchoredPanel";
 import { FilterChip } from "@/features/activities/FilterSheetPrimitives";
 import { CommandCircle, FilterGlyph } from "@/shared/ui/CatalogueCommands";
-import { FadeView } from "@/shared/ui/Fade";
+import { FadePressable, FadeView } from "@/shared/ui/Fade";
 import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
 
 /**
@@ -15,24 +15,37 @@ import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
  *
  * - `DimensionFilterRow` : ligne 2 de la zone de contexte. Bouton rond du filtre global (34, toujours à l'écran ; plein dès qu'un
  *   filtre est actif, un appui efface alors tous les filtres ; sinon il ouvre la feuille des filtres globaux), puis les pastilles de
- *   dimension dans une bande à défilement horizontal qui passe derrière lui, sous un masque rond du fond de la zone.
+ *   dimension dans une bande à défilement horizontal qui commence après lui. [Bande qui passait derrière le bouton, sous un masque rond
+ *   du fond de la zone — remplacé le 27/12/2026, Hermann : « Rangée de pastilles : elle ne passe plus sous le bouton rond des filtres
+ *   (marge à gauche égale à la largeur du bouton, ou rangée qui commence après lui). »]
  * - `DimensionPill` : inactive = libellé de la dimension ; active = première option + « +N », croix dans une zone tactile de 34 qui
- *   efface cette dimension seule.
- * - `DimensionMenu` : carte ancrée sous la pastille (pas une modale : ni voile, ni « OK » ; un appui à l'extérieur ferme et valide),
- *   titre, groupes en petites majuscules, puces « Nom · N », pied « N … correspondants » et « Effacer (N) » avec le symbole
- *   Réinitialiser des feuilles. Apparition et disparition : fondu standard (`FadeView`).
+ *   efface cette dimension seule. Hermann, 27/12/2026 : « pastille du filtre ouvert mise en évidence (bleue) tant que son panneau est
+ *   ouvert » — style actif tant que son menu est ouvert, même sans choix (sans croix).
+ * - `DimensionMenu` : carte ancrée sous la pastille (pas de « OK » ; un appui à l'extérieur ferme et valide), titre, groupes en petites
+ *   majuscules, puces « Nom · N », pied « N … correspondants » et « Effacer (N) » avec le symbole Réinitialiser des feuilles. Apparition
+ *   et disparition : fondu standard (`FadeView`). Hermann, 27/12/2026 : « voile noir 25-30 % sur l'écran derrière le panneau, rangée de
+ *   filtres exceptée ; un appui sur le voile ferme le panneau ; ombre du panneau plus marquée que celle des cartes » (panneau d'un
+ *   filtre : `filterRowVeil`). [« ni voile » — remplacé.] « Pointe du panneau (lien vers la pastille du filtre) : même fond que le
+ *   panneau, avec le même liseré que son bord (la pointe et le panneau forment un seul contour, sans trait à leur jonction), et la même
+ *   ombre. Placée sous le centre de la pastille du filtre ouvert. » [Pointe en image blanche sans liseré ni ombre — remplacé.]
  */
 
 const COMMAND = dimensions.catalogueCommand;
 const PILL_HEIGHT = COMMAND.visual;
 const PILL_GAP = spacing[6];
-/** Masque rond autour du bouton : marge égale à l'écart entre deux pastilles. */
-const MASK = COMMAND.visual + 2 * PILL_GAP;
 const CLEAR_ZONE = COMMAND.visual;
 const CROSS_ICON = require("../../../assets/icons/filtre-pastille-croix.svg");
 const RESET_ICON = require("../../../assets/icons/filtre-reinitialiser.svg");
-const ARROW_ICON = require("../../../assets/icons/filtre-menu-pointe.svg");
 const ARROW = { width: 16, height: 8 } as const;
+/** Pointe : carré tourné de 45°, dont la diagonale vaut la largeur de la pointe. */
+const ARROW_SQUARE = ARROW.width / Math.SQRT2;
+/** Hermann, 27/12/2026 : « voile noir 25-30 % ». */
+const VEIL_COLOR = "rgba(0, 0, 0, 0.27)";
+/**
+ * Hermann, 27/12/2026 : « ombre du panneau plus marquée que celle des cartes ». Cartes des catalogues : 0 / 2 / 10, #1A1A26 à 8 % ;
+ * aucun jeton d'ombre plus forte dans `tokens.ts` : réglage local. [0 / 8 / 12, rgba(10, 20, 79, 0.16) — remplacé.]
+ */
+const MENU_SHADOW = "0px 12px 24px rgba(10, 20, 79, 0.28)";
 
 /** Rectangle d'une pastille dans la fenêtre, pour ancrer son menu. */
 export type PillRect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
@@ -71,11 +84,11 @@ export function DimensionFilterRow({
   filterActive,
   roundLabel,
   roundClearLabel,
-  maskColor,
   openKey,
   onPressRound,
   onPressPill,
   onClearPill,
+  onScrollPills,
   testID,
   roundTestID: roundTestIDProp,
 }: {
@@ -86,12 +99,12 @@ export function DimensionFilterRow({
   readonly filterActive: boolean;
   readonly roundLabel: string;
   readonly roundClearLabel: string;
-  /** Fond de la zone de contexte, sous le bouton rond. */
-  readonly maskColor: string;
   readonly openKey: string | null;
   readonly onPressRound: () => void;
   readonly onPressPill: (key: string, rect: PillRect) => void;
   readonly onClearPill: (key: string) => void;
+  /** Décalage horizontal de la bande : la pointe du menu ouvert suit la pastille quand la rangée défile. */
+  readonly onScrollPills?: (offsetX: number) => void;
   readonly testID: string;
 }) {
   const roundTestID = roundTestIDProp ?? `${testID}-round`;
@@ -101,6 +114,8 @@ export function DimensionFilterRow({
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={onScrollPills === undefined ? undefined : (event) => onScrollPills(event.nativeEvent.contentOffset.x)}
         style={styles.pillsFrame}
         contentContainerStyle={styles.pills}
         testID={`${testID}-pills`}
@@ -116,8 +131,6 @@ export function DimensionFilterRow({
           />
         ))}
       </ScrollView>
-      {/* Masque rond du fond de la zone : les pastilles passent derrière le bouton. */}
-      <View style={[styles.mask, { backgroundColor: maskColor }]} pointerEvents="none" testID={`${testID}-mask`} />
       <View style={styles.round}>
         {filterActive ? (
           <Pressable
@@ -155,9 +168,11 @@ function DimensionPill({
   // Taille de la pastille (zone du libellé et croix) ; l'appui ancre le menu sous toute la pastille.
   const size = useRef<{ width: number; height: number }>({ width: 0, height: PILL_HEIGHT });
   const active = spec.activeLabel !== null;
+  // Pastille ouverte : en évidence (style actif), même sans choix.
+  const highlighted = active || open;
   return (
     <View
-      style={[styles.pill, active ? styles.pillActive : null]}
+      style={[styles.pill, highlighted ? styles.pillActive : null]}
       onLayout={(event) => {
         size.current = { width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height };
       }}
@@ -172,7 +187,7 @@ function DimensionPill({
         style={[styles.pillLabelZone, active ? styles.pillLabelZoneActive : null]}
         testID={`${testID}-open`}
       >
-        <Text style={[styles.pillLabel, active ? styles.pillLabelActive : null]} numberOfLines={1} testID={`${testID}-label`}>
+        <Text style={[styles.pillLabel, highlighted ? styles.pillLabelActive : null]} numberOfLines={1} testID={`${testID}-label`}>
           {spec.activeLabel ?? spec.label}
         </Text>
       </Pressable>
@@ -198,7 +213,7 @@ export type DimensionMenuOption = {
   readonly label: string;
   /** Résultat si l'option est ajoutée ; `null` : menu sans chiffres (spécialités d'une séance). */
   readonly count: number | null;
-  /** Menu Format : texte de la couleur du format. */
+  /** Menu Format : couleur du format (cercle plein à gauche du texte, 27/12/2026). */
   readonly color?: string;
 };
 export type DimensionMenuGroup = { readonly id: string; readonly label: string; readonly options: readonly DimensionMenuOption[] };
@@ -224,8 +239,14 @@ export function DimensionMenu({
   footerLabel,
   footerAction,
   onDismiss,
+  filterRowVeil = false,
   testID,
 }: {
+  /**
+   * Panneau d'un filtre de la rangée : voile noir derrière le panneau, sur tout l'hôte sauf la bande de la rangée (hauteur de la zone
+   * tactile, centrée sur la pastille), qui reste visible et touchable ; un appui sur le voile ferme et valide.
+   */
+  readonly filterRowVeil?: boolean;
   /** Pastille ouverte (fenêtre) ; le menu est rendu dans un hôte qui couvre l'écran (`hostTop` : haut de l'hôte dans la fenêtre). */
   readonly anchor: PillRect & { readonly hostTop: number };
   readonly title: string;
@@ -243,10 +264,21 @@ export function DimensionMenu({
   const top = anchor.y - anchor.hostTop + anchor.height + ARROW.height;
   const arrowCenter = anchor.x + anchor.width / 2;
   const arrowLeft = Math.min(Math.max(arrowCenter - ARROW.width / 2 - layout.screenGutter, spacing[12]), windowWidth - 2 * layout.screenGutter - ARROW.width - spacing[12]);
+  // Carré de la pointe : centré sur la ligne du bord haut du panneau, sous le centre de la pastille.
+  const arrowSquare = { left: arrowLeft + (ARROW.width - ARROW_SQUARE) / 2, top: -ARROW_SQUARE / 2 };
+  const rowTop = anchor.y - anchor.hostTop + anchor.height / 2 - COMMAND.touchTarget / 2;
+  const veil = filterRowVeil ? (
+    <>
+      <FadePressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, height: Math.max(0, rowTop) }]} testID={`${testID}-outside`} />
+      <FadePressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: rowTop + COMMAND.touchTarget, bottom: 0 }]} testID={`${testID}-outside-below`} />
+    </>
+  ) : undefined;
   return (
-    <AnchoredPanel placement={{ top, left: layout.screenGutter, right: layout.screenGutter }} onDismiss={onDismiss} testID={testID}>
+    <AnchoredPanel placement={{ top, left: layout.screenGutter, right: layout.screenGutter }} onDismiss={onDismiss} outside={veil} testID={testID}>
       <FadeView>
-        <Image source={ARROW_ICON} style={[styles.arrow, { left: arrowLeft }]} accessible={false} testID={`${testID}-arrow`} />
+        {/* Pointe en un seul contour avec le panneau : un carré tourné porte l'ombre, sous le panneau ; un second, sans ombre, posé
+            sur le panneau, porte le liseré de ses deux côtés hauts et recouvre le bord du panneau à la jonction. */}
+        <View style={[styles.arrowSquare, styles.arrowShadow, arrowSquare]} pointerEvents="none" testID={`${testID}-arrow-shadow`} />
         <View style={styles.menu}>
           <ScrollView style={{ maxHeight: Math.max(160, windowHeight - top - anchor.hostTop - 140) }} contentContainerStyle={styles.menuContent} bounces={false}>
             <Text style={styles.menuTitle} accessibilityRole="header" testID={`${testID}-title`}>
@@ -298,6 +330,7 @@ export function DimensionMenu({
             </View>
           ) : null}
         </View>
+        <View style={[styles.arrowSquare, styles.arrowCover, arrowSquare]} pointerEvents="none" testID={`${testID}-arrow`} />
       </FadeView>
     </AnchoredPanel>
   );
@@ -308,20 +341,12 @@ const styles = StyleSheet.create({
     height: COMMAND.touchTarget,
     justifyContent: "center",
   },
-  // Les pastilles défilent jusqu'aux bords de l'écran ; elles commencent après le bouton rond.
-  pillsFrame: { marginHorizontal: -layout.screenGutter, flexGrow: 0 },
+  // La bande commence après le bouton rond (largeur du bouton et écart entre deux pastilles) et défile jusqu'au bord droit de l'écran.
+  pillsFrame: { marginLeft: COMMAND.visual + PILL_GAP, marginRight: -layout.screenGutter, flexGrow: 0 },
   pills: {
     alignItems: "center",
     gap: PILL_GAP,
-    paddingLeft: layout.screenGutter + COMMAND.visual + PILL_GAP,
     paddingRight: layout.screenGutter,
-  },
-  mask: {
-    position: "absolute",
-    left: -PILL_GAP,
-    width: MASK,
-    height: MASK,
-    borderRadius: MASK / 2,
   },
   round: { position: "absolute", left: 0 },
   roundActive: {
@@ -353,19 +378,31 @@ const styles = StyleSheet.create({
   clearZone: { width: CLEAR_ZONE, height: "100%", alignItems: "center", justifyContent: "center" },
   clearSeparator: { position: "absolute", left: 0, top: 8, width: 1, height: 18, backgroundColor: colors.filterPillSeparator },
   cross: { width: 10, height: 10 },
-  arrow: { position: "absolute", top: -ARROW.height + 1, width: ARROW.width, height: ARROW.height, zIndex: 1 },
-  // Figma `15972:29803` : carte blanche, liseré #CCD1E0, coins 16, ombre 0 / 8 / 12.
+  veil: { position: "absolute", left: 0, right: 0, backgroundColor: VEIL_COLOR },
+  arrowSquare: {
+    position: "absolute",
+    width: ARROW_SQUARE,
+    height: ARROW_SQUARE,
+    backgroundColor: colors.background,
+    transform: [{ rotate: "45deg" }],
+  },
+  arrowShadow: { boxShadow: MENU_SHADOW },
+  // Liseré des côtés haut et gauche du carré : après rotation, les deux côtés de la pointe.
+  arrowCover: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.cardsBorder },
+  // Figma `15972:29803` : carte blanche, liseré #CCD1E0, coins 16 ; ombre renforcée le 27/12/2026 (`MENU_SHADOW`).
   menu: {
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.cardsBorder,
     backgroundColor: colors.background,
-    boxShadow: "0px 8px 12px rgba(10, 20, 79, 0.16)",
+    boxShadow: MENU_SHADOW,
   },
   menuContent: { paddingHorizontal: 11, paddingTop: 15, gap: spacing[8] },
-  menuTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginBottom: spacing[4] },
+  // Recette du 27/12/2026 (Hermann : « Centrer le titre de la modale famille de filtre »).
+  menuTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginBottom: spacing[4], textAlign: "center" },
   group: { gap: spacing[6] },
-  groupTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, color: colors.textPrimary },
+  // Hermann, 27/12/2026 : « augmenter l'espace avant et après chaque titre de section de 4px » — avant 8 → 12, après 6 → 10.
+  groupTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, color: colors.textPrimary, marginTop: spacing[4], marginBottom: spacing[4] },
   groupTitleFirst: { fontSize: 15 },
   options: { flexDirection: "row", flexWrap: "wrap", gap: spacing[8] },
   footer: {

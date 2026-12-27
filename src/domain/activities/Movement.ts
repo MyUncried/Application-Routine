@@ -25,6 +25,7 @@
  * Fonctions pures — sans React, SQLite, Expo, i18n ni horloge.
  */
 
+import { SPECIALTIES } from "@/domain/catalogue/dimensionReferentials";
 import type { DraftMediaItem } from "@/domain/media/ActivityMedia";
 import { codePointLength, validateExerciseName, validateInstruction } from "@/domain/sessions/validation";
 
@@ -109,6 +110,13 @@ export type Movement = {
    * enregistré est conservé (contextes qui ne le connaissent pas, comme une Séance) ; liste vide, il est retiré.
    */
   readonly equipmentIds?: readonly string[];
+  /**
+   * Spécialités d'un mouvement personnel (Hermann, 27/12/2026 : « Mouvements personnels […] ce sera renseigné manuellement », puis
+   * « Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. ») : identifiants des 18
+   * (`SPECIALTIES`), facultatives, sans doublon. Même règle que le matériel : lu, absent si le Mouvement n'en a aucune ; écrit, absent,
+   * les spécialités enregistrées sont conservées ; liste vide, elles sont retirées.
+   */
+  readonly specialtyIds?: readonly string[];
   /** Structure ordonnée des phases ; `[]` = sans phases. */
   readonly phases: readonly MovementPhase[];
   /**
@@ -128,6 +136,22 @@ export type Movement = {
   readonly levelGroup: MovementLevelGroup | null;
 };
 
+/**
+ * Nombre maximal de spécialités d'un mouvement personnel. Hermann, 27/12/2026 : « Oui, limiter à trois. La spec dit « une à trois
+ * spécialités principales ». Au-delà de trois, une spécialité n'est plus « principale » et les filtres perdent leur sens. » (DSF
+ * filtres § 5, D-722 : « Un mouvement ne porte que ses une à trois spécialités principales. »). Une liste plus longue est refusée à
+ * l'écriture ; une fiche enregistrée avant cette limite reste lisible telle quelle (`isStoredSpecialtyExcess`).
+ */
+export const MOVEMENT_SPECIALTY_MAX = 3;
+
+/**
+ * Écart toléré à la lecture : spécialités déjà enregistrées au-delà de trois, avant la limite du 27/12/2026. Rien n'est tronqué ; la
+ * fiche les affiche et ne peut être réenregistrée qu'à trois au plus.
+ */
+export function isStoredSpecialtyExcess(violation: MovementViolation): boolean {
+  return violation.field === "movement.specialtyIds" && violation.code === "OUT_OF_RANGE";
+}
+
 export type MovementValidationField =
   | "movement.id"
   | "movement.name"
@@ -136,6 +160,7 @@ export type MovementValidationField =
   | "movement.category"
   | "movement.bodyZoneIds"
   | "movement.equipmentIds"
+  | "movement.specialtyIds"
   | "movement.phases"
   | "movement.nextPhaseId"
   | "movement.aliases"
@@ -244,6 +269,16 @@ export function validateMovement(movement: Movement): MovementValidationResult {
   }
   if (movement.equipmentIds !== undefined && new Set(movement.equipmentIds).size !== movement.equipmentIds.length) {
     violations.push({ code: "DUPLICATE", field: "movement.equipmentIds" });
+  }
+  // Spécialités (27/12/2026) : identifiants des 18 seulement, sans doublon, trois au plus (`MOVEMENT_SPECIALTY_MAX`).
+  if (movement.specialtyIds !== undefined) {
+    if (movement.specialtyIds.some((id) => !SPECIALTIES.some((value) => value.id === id))) {
+      violations.push({ code: "UNRECOGNIZED", field: "movement.specialtyIds" });
+    } else if (new Set(movement.specialtyIds).size !== movement.specialtyIds.length) {
+      violations.push({ code: "DUPLICATE", field: "movement.specialtyIds" });
+    } else if (movement.specialtyIds.length > MOVEMENT_SPECIALTY_MAX) {
+      violations.push({ code: "OUT_OF_RANGE", field: "movement.specialtyIds" });
+    }
   }
   const phasesValid = movementPhasesProblem(movement.phases) === null;
   if (!phasesValid) {

@@ -335,8 +335,22 @@ export function CatalogueScreen() {
     labels: tDimensions,
     clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
   };
-  const openPill = (catalogue: "movements" | "sessions", dimension: string, rect: PillRect) =>
-    setOpenMenu((current) => (current !== null && current.catalogue === catalogue && current.dimension === dimension ? null : { catalogue, dimension, rect }));
+  // Hermann, 27/12/2026 (pointe « placée sous le centre de la pastille du filtre ouvert ») : décalage de chaque rangée, pour que la
+  // pointe suive la pastille quand la rangée défile, menu ouvert (la rangée reste touchable hors du voile).
+  const pillsScroll = useRef({ movements: 0, sessions: 0 });
+  const [openPillsScroll, setOpenPillsScroll] = useState(0);
+  const scrollPills = (catalogue: "movements" | "sessions", offsetX: number) => {
+    pillsScroll.current[catalogue] = offsetX;
+    if (openMenu?.catalogue === catalogue) setOpenPillsScroll(offsetX);
+  };
+  const openPill = (catalogue: "movements" | "sessions", dimension: string, rect: PillRect) => {
+    setOpenPillsScroll(pillsScroll.current[catalogue]);
+    setOpenMenu((current) =>
+      current !== null && current.catalogue === catalogue && current.dimension === dimension
+        ? null
+        : { catalogue, dimension, rect, scrollAtOpen: pillsScroll.current[catalogue] },
+    );
+  };
   const catalogueSegmentParam = params.catalogueSegment;
   // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4 : « Un retour au premier plan ne relit que si une écriture a eu
   // lieu depuis la dernière lecture […]. L'écran garde l'affichage précédent pendant une relecture. Seul le contenu visible est
@@ -513,7 +527,7 @@ export function CatalogueScreen() {
   const menu = (() => {
     if (openMenu === null) return null;
     const close = () => setOpenMenu(null);
-    const anchor = { ...openMenu.rect, hostTop: menuHostTop };
+    const anchor = { ...openMenu.rect, x: openMenu.rect.x - (openMenu.scrollAtOpen === undefined ? 0 : openPillsScroll - openMenu.scrollAtOpen), hostTop: menuHostTop };
     if (openMenu.catalogue === "movements" && activeSegment === "movements") {
       const dimension = openMenu.dimension as MovementDimension;
       const selection = movementDimensionSelection(movementFilters, dimension);
@@ -533,6 +547,7 @@ export function CatalogueScreen() {
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => applyMovementFilters(withMovementDimension(movementFilters, dimension, new Set())) }
           }
           onDismiss={close}
+          filterRowVeil
           testID="movement-dimension-menu"
         />
       );
@@ -556,6 +571,7 @@ export function CatalogueScreen() {
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setSessionFilters(withSessionDimension(sessionFilters, dimension, new Set())) }
           }
           onDismiss={close}
+          filterRowVeil
           testID="session-dimension-menu"
         />
       );
@@ -653,7 +669,6 @@ export function CatalogueScreen() {
                       filterActive={countActiveFilters(movementFilters) > 0}
                       roundLabel={tDimensions.openSheet}
                       roundClearLabel={tDimensions.clearAll}
-                      maskColor={palette.context}
                       openKey={openMenu?.catalogue === "movements" ? openMenu.dimension : null}
                       // Bouton rond : plein, il efface tous les filtres ; sinon il ouvre la feuille globale.
                       onPressRound={() => {
@@ -663,6 +678,7 @@ export function CatalogueScreen() {
                       }}
                       onPressPill={(key, rect) => openPill("movements", key, rect)}
                       onClearPill={(key) => applyMovementFilters(withMovementDimension(movementFilters, key as MovementDimension, new Set()))}
+                      onScrollPills={(offsetX) => scrollPills("movements", offsetX)}
                       testID="movement-dimension-filters"
                       roundTestID="catalogue-filter-action"
                     />
@@ -686,7 +702,6 @@ export function CatalogueScreen() {
                         filterActive={countActiveSessionFilters(sessionFilters) > 0}
                         roundLabel={tDimensions.openSheet}
                         roundClearLabel={tDimensions.clearAll}
-                        maskColor={palette.context}
                         openKey={openMenu?.catalogue === "sessions" ? openMenu.dimension : null}
                         onPressRound={() => {
                           setOpenMenu(null);
@@ -695,6 +710,7 @@ export function CatalogueScreen() {
                         }}
                         onPressPill={(key, rect) => openPill("sessions", key, rect)}
                         onClearPill={(key) => setSessionFilters(withSessionDimension(sessionFilters, key as SessionDimension, new Set()))}
+                        onScrollPills={(offsetX) => scrollPills("sessions", offsetX)}
                         testID="session-dimension-filters"
                         roundTestID="catalogue-filter-action"
                       />
@@ -983,7 +999,13 @@ function ReadyBody({
 }
 
 /** Menu ouvert : pastille d'un catalogue (`dimension`) ou spécialités d'une séance (`dimension` = identifiant de la séance). */
-type OpenMenu = { readonly catalogue: "movements" | "sessions" | "sessionSpecialties"; readonly dimension: string; readonly rect: PillRect };
+type OpenMenu = {
+  readonly catalogue: "movements" | "sessions" | "sessionSpecialties";
+  readonly dimension: string;
+  readonly rect: PillRect;
+  /** Décalage de la rangée à l'ouverture (pastilles de la rangée seulement). */
+  readonly scrollAtOpen?: number;
+};
 const NO_ENTRIES: readonly never[] = [];
 const NO_SESSIONS: readonly SessionCatalogueProjection[] = [];
 

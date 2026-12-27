@@ -164,6 +164,24 @@ describe("Hermann, 27/12/2026 — Spécialité du filtre par routine : les 18, p
   });
 });
 
+// Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. »
+describe("Hermann, 27/12/2026 — filtre par routine : spécialités saisies des mouvements personnels", () => {
+  it("une routine dont une séance contient un mouvement personnel de spécialité Yoga est trouvée sous Yoga ; importé inchangé", () => {
+    const classifications = routineClassificationKeys(
+      new Map([["m-cf", { specialties: [kodjo("crossfit", "CrossFit")], gesturalFamilies: [kodjo("squat", "Squat")], anatomicalTargets: [], clinicalProblems: [] }]]),
+      new Map([["m-perso", ["yoga", "pilates"]]]),
+    );
+    const with_ = (ids: string[]) => ({ ...EMPTY_SESSION_FILTERS, specialties: new Set(ids) });
+    const personal = session({ movements: [movement("m-perso", "FREE")] });
+    const imported = session({ movements: [movement("m-cf", "FREE")] });
+    expect([...(classifications.get("m-perso")?.specialties ?? [])]).toEqual(["yoga", "pilates"]);
+    expect(matchesRoutineFilter([personal], with_(["yoga"]), classifications)).toBe(true);
+    expect(matchesRoutineFilter([personal], with_(["hyrox"]), classifications)).toBe(false);
+    expect(matchesRoutineFilter([imported], with_(["cross-training"]), classifications)).toBe(true);
+    expect([...(classifications.get("m-cf")?.gesturalFamilies ?? [])]).toEqual([classificationKey(kodjo("squat", "Squat"))]);
+  });
+});
+
 describe("Hermann, 26/12/2026 — critère « Programmes » (actifs) du filtre par routine de l'Agenda et de l'Historique", () => {
   const PROGRAMS = [
     { id: "p1", name: "Course" },

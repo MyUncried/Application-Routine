@@ -17,6 +17,7 @@ import {
   journalRepetitionLabel,
   journalSlotsLine,
   matchesJournalFilters,
+  matchesRoutineSessionFilters,
   routineLastDate,
   routineProgress,
   sortJournal,
@@ -204,6 +205,17 @@ describe("Journal — filtres (feuille du Catalogue des séances)", () => {
     expect(matchesJournalFilters([genou, cardio], byCategory)).toBe(true);
     expect(matchesJournalFilters([genou], byCategory)).toBe(false);
     expect(matchesJournalFilters([genou], { ...EMPTY_SESSION_FILTERS, bodyZoneIds: new Set(["genou"]) })).toBe(true);
+  });
+  // Hermann, 27/12/2026 (« A ») : Format réel — une routine est retenue quand l'une de ses séances a un mouvement joué dans un format choisi.
+  it("Format : une routine est retenue quand un mouvement de l'une de ses séances est joué dans un format choisi", () => {
+    const hiit = session({ movements: [{ key: "m", name: "m", volume: null, image: null, format: "HIIT" }] });
+    const free = session({ movements: [{ key: "n", name: "n", volume: null, image: null, format: "FREE" }] });
+    const byHiit = { ...EMPTY_SESSION_FILTERS, movementFormats: new Set(["HIIT"] as const) };
+    expect(matchesRoutineSessionFilters([free, hiit], byHiit)).toBe(true);
+    expect(matchesRoutineSessionFilters([free], byHiit)).toBe(false);
+    expect(isJournalRoutineVisible(true, [free], byHiit)).toBe(false);
+    expect(isJournalRoutineVisible(true, [hiit], byHiit)).toBe(true);
+    expect(matchesRoutineSessionFilters([free], EMPTY_SESSION_FILTERS)).toBe(true);
   });
 });
 

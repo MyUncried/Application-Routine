@@ -1,6 +1,5 @@
-import { Image } from "expo-image";
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { listAssignableBodyZones, type BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
@@ -19,13 +18,12 @@ import {
   ResetFiltersButton,
   filterSheetStyles,
 } from "@/features/activities/FilterSheetPrimitives";
-import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { importedMovementClassifications, importedMovementEquipment } from "@/features/catalogue/importedMovements";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { formatModelTint } from "@/features/sessions/FormatsWindow";
 import { movementFormatLabel, type CatalogueMovementFormat } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
-import { colors, fixedRadii, spacing } from "@/shared/ui/tokens";
+import { spacing } from "@/shared/ui/tokens";
 
 import {
   classificationKey,
@@ -48,8 +46,8 @@ import { FadeView } from "@/shared/ui/Fade";
  * - À l'ouverture : sections portant un filtre ouvertes, les autres repliées ; sans filtre, Statut
  *   seul (règle dynamique, l'état illustratif de Figma n'est pas figé).
  * - Réinitialiser fixé en pied, hors défilement ; ✓ applique, ✕ ferme sans appliquer.
- * - Format (Q-E5, option A) : les vignettes de Figma ; Libre seul sélectionnable, les autres visibles,
- *   désactivées et annoncées indisponibles. Aucun format simulé.
+ * - Format : les 11 formats et Libre en puces au titre de la couleur du format, critère `movementFormats` (arbitrage « A » de
+ *   Hermann, 27/12/2026). [Q-E5, option A : vignettes de Figma, Libre seul sélectionnable — remplacé le 27/12/2026.]
  * - Référentiels : Catégories et Étiquettes actives, Zones proposées (`listAssignableBodyZones`), dans
  *   leur ordre ; aucune écriture.
  */
@@ -131,6 +129,8 @@ export function selectedSessionFilterLabels(
   for (const zone of bodyZones) if (draft.bodyZoneIds.has(zone.id)) result.push(zone.name);
   for (const label of labels) if (draft.labelIds.has(label.id)) result.push(label.name);
   for (const format of SESSION_FORMATS) if (draft.formats.has(format.key)) result.push(format.label);
+  // Hermann, 27/12/2026 (« A ») : formats des mouvements choisis (Journal, sélection de la Planification), dans l'ordre des puces.
+  for (const format of CATALOGUE_FORMATS) if (draft.movementFormats?.has(format) === true) result.push(movementFormatLabel(format));
   return result;
 }
 
@@ -262,6 +262,30 @@ export function SessionFilterSheet({
           selected={draft[key].has(value.id)}
           onPress={() => toggle(key, value.id)}
           testID={`session-filter-specialty-${value.id}`}
+        />
+      ))}
+    </Section>
+  );
+  // Hermann, 27/12/2026 : « dans la feuille de filtre il ne faut pas de vignette pour les formats, uniquement leur titre dans la pastille
+  // avec leur couleur » — les 11 formats et Libre (HIIT compris) en puces, titre à la couleur du format, comme le menu de la pastille
+  // Format (`FilterChip`, `catalogueFormatColor`) ; critère `movementFormats`. Même section pour la feuille des Séances et, depuis
+  // l'arbitrage « A » du 27/12/2026 (« A : comme dans la feuille des Séances. Les 11 formats et Libre, HIIT compris, deviennent des
+  // pastilles au titre coloré, et le filtre fonctionne réellement : une séance est retenue si un de ses mouvements est joué dans ce
+  // format. »), pour celles du Journal et de la sélection de la Planification. [Arbitrage D : « grille des vignettes conservée »
+  // (Gainage · Mobilité indisponible, HIIT en puce à part) — remplacé le 27/12/2026 ; Journal et Planification : vignettes Q-E5, Libre
+  // seul sélectionnable (`formats`) — remplacé le 27/12/2026.]
+  // Hermann, 27/12/2026 : « Fenêtre des formats : mettre les textes des pastilles en noir, et ajouter un cercle plein de couleur à gauche
+  // de chaque texte. » (`FilterChip`, `labelColor`). [Titre à la couleur du format — remplacé.]
+  const movementFormatSection = (
+    <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
+      {CATALOGUE_FORMATS.map((key) => (
+        <FilterChip
+          key={key}
+          label={movementFormatLabel(key)}
+          labelColor={catalogueFormatColor(key)}
+          selected={draft.movementFormats.has(key)}
+          onPress={() => toggle("movementFormats", key)}
+          testID={`session-filter-format-${key}`}
         />
       ))}
     </Section>
@@ -398,22 +422,7 @@ export function SessionFilterSheet({
         </>
       ) : inCatalogue ? (
         <>
-          {/* Hermann, 27/12/2026 : « dans la feuille de filtre il ne faut pas de vignette pour les formats, uniquement leur titre dans la
-              pastille avec leur couleur » — les 11 formats et Libre (HIIT compris) en puces, titre à la couleur du format, comme le menu
-              de la pastille Format (`FilterChip`, `catalogueFormatColor`). [Arbitrage D : « grille des vignettes conservée » (Gainage ·
-              Mobilité indisponible, HIIT en puce à part) — remplacé le 27/12/2026.] */}
-          <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
-            {CATALOGUE_FORMATS.map((key) => (
-              <FilterChip
-                key={key}
-                label={movementFormatLabel(key)}
-                labelColor={catalogueFormatColor(key)}
-                selected={draft.movementFormats.has(key)}
-                onPress={() => toggle("movementFormats", key)}
-                testID={`session-filter-format-${key}`}
-              />
-            ))}
-          </Section>
+          {movementFormatSection}
           <Section section="EQUIPMENT" title={t.equipment} open={open.has("EQUIPMENT")} onToggle={toggleSection}>
             {[...EQUIPMENT_SLOTS, ...(catalogue?.userEquipment ?? [])].map((value) => (
               <FilterChip
@@ -427,25 +436,7 @@ export function SessionFilterSheet({
           </Section>
         </>
       ) : (
-      <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection} grid>
-        {SESSION_FORMATS.map((format) => {
-          const selected = draft.formats.has(format.key);
-          return (
-            <Pressable
-              key={format.key}
-              onPress={() => toggle("formats", format.key)}
-              disabled={!format.available}
-              accessibilityRole="checkbox"
-              accessibilityLabel={format.available ? format.label : fillTemplate(t.formatUnavailable, { name: format.label })}
-              accessibilityState={{ checked: selected, disabled: !format.available }}
-              style={[styles.format, selected ? styles.formatSelected : null, !format.available ? styles.formatDisabled : null]}
-              testID={`session-filter-format-${format.key}`}
-            >
-              <Image source={format.thumbnail} style={styles.formatImage} accessible={false} />
-            </Pressable>
-          );
-        })}
-      </Section>
+        movementFormatSection
       )}
     </FilterSheetFrame>
   );
@@ -457,25 +448,22 @@ function Section({
   title,
   open,
   onToggle,
-  grid = false,
   children,
 }: {
   readonly section: SessionFilterSection;
   readonly title: string;
   readonly open: boolean;
   readonly onToggle: (section: SessionFilterSection) => void;
-  readonly grid?: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <View style={filterSheetStyles.group} testID={`session-filter-section-${section}`}>
       <FilterSectionToggle title={title} open={open} onPress={() => onToggle(section)} testID={`session-filter-section-${section}-toggle`} />
-      {open ? <FadeView style={grid ? styles.formatGrid : filterSheetStyles.chips}>{children}</FadeView> : null}
+      {open ? <FadeView style={filterSheetStyles.chips}>{children}</FadeView> : null}
     </View>
   );
 }
 
-const FORMAT_SIZE = 64;
 const tDimensions = strings.screens.catalogueContext.dimensions;
 
 const styles = StyleSheet.create({
@@ -492,28 +480,5 @@ const styles = StyleSheet.create({
   compactChips: {
     flexDirection: "row",
     gap: spacing[8],
-  },
-  formatGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 32,
-    rowGap: spacing[12],
-  },
-  format: {
-    width: FORMAT_SIZE,
-    height: FORMAT_SIZE,
-    borderRadius: fixedRadii[6],
-    overflow: "hidden",
-  },
-  formatSelected: {
-    borderWidth: 3,
-    borderColor: colors.selection,
-  },
-  formatDisabled: {
-    opacity: 0.4,
-  },
-  formatImage: {
-    width: "100%",
-    height: "100%",
   },
 });

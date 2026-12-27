@@ -168,12 +168,13 @@ export const fr = {
         equipment: "Matériel",
         formats: "Format",
         menuTitles: {
-          categories: "Catégorie",
+          // Recette du 27/12/2026 (Hermann : « Ecrire les titres au pluriel Catégories, Spécialités... »).
+          categories: "Catégories",
           bodyZones: "Zones corporelles",
-          gesturalFamilies: "Famille gestuelle",
-          specialties: "Spécialité",
-          equipment: "Matériel",
-          formats: "Format",
+          gesturalFamilies: "Familles gestuelles",
+          specialties: "Spécialités",
+          equipment: "Matériels",
+          formats: "Formats",
           sessionSpecialties: "Spécialités de la séance",
         },
         clear: "Effacer ({count})",
@@ -2273,6 +2274,23 @@ export const fr = {
       retiredAccessibilityLabel: "{name}, retiré de la liste des choix",
       selectedOne: "{count} sélectionné",
       selectedMany: "{count} sélectionnés",
+    },
+    // Spécialités d'un mouvement personnel (Hermann, 27/12/2026) : même feuille que le Matériel, 18 valeurs fixes en 4 familles.
+    specialty: {
+      title: "Spécialité",
+      createAction: "",
+      newEntry: {
+        placeholder: "",
+        cancelAccessibilityLabel: "Annuler",
+        addAccessibilityLabel: "Ajouter",
+      },
+      confirmAction: "Confirmer",
+      closeAccessibilityLabel: "Fermer",
+      retiredAccessibilityLabel: "{name}",
+      selectedOne: "{count} sélectionnée",
+      selectedMany: "{count} sélectionnées",
+      // Hermann, 27/12/2026 : ligne grise quand trois spécialités sont cochées.
+      limitNotice: "3 spécialités au plus",
     },
     label: {
       title: "Étiquettes",

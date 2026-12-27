@@ -95,9 +95,12 @@ Suites existantes et vérifications statiques :
 
 - Les écritures du registre des Bibliothèques et du lien de compte passent par `ExpoDatabase`, donc changent la version d'écriture. C'est déduit de `writeVersion` : seul `ExpoDatabase` note les écritures, et le registre est ouvert sur une `Database`. Ce n'est pas tracé sur iPhone. Si ce n'était pas le cas, un remontage de l'onglet Compte après une installation montrerait l'ancienne liste jusqu'au prochain retour au premier plan.
 
+## Points tranchés
+
+- **Titre pendant le chargement de la Composition** (modification d'une séance) : l'en-tête montre « Modifier une séance » dès l'attente, au lieu de « Composer une séance ». Le coordinateur l'a jugé conforme à la règle, puisqu'il n'y a plus d'état provisoire : le titre est conservé. Le code reste annoté « [« Composer une séance » pendant le chargement, puis « Modifier une séance » — remplacé.] ».
+
 ## À clarifier
 
-- **Titre pendant le chargement de la Composition** (modification d'une séance) : pendant l'attente, l'en-tête montre le titre final (« Modifier une séance ») au lieu de « Composer une séance ». Le code est annoté « [« Composer une séance » pendant le chargement, puis « Modifier une séance » — remplacé.] ». C'est un changement visible : à confirmer par Hermann (sinon, revenir à l'ancien titre pendant l'attente).
 - **VoiceOver, Composition** : à froid, le suffixe de niveau du nom accessible d'une carte peut encore arriver après l'affichage, car il n'est pas visible (D-582) et n'est donc pas attendu. Dès que les référentiels sont en mémoire, il est présent dès le premier rendu.
 - **Délai** : un écran à froid attend désormais aussi ses miniatures (Composition, Format) ou toutes ses sections (Compte). Sur iPhone, l'attente totale est inchangée, mais le contenu apparaît une seule fois, un peu plus tard que la première partie d'avant.
 
@@ -134,6 +137,15 @@ Suites existantes et vérifications statiques :
   - `src/features/sessions/__tests__/FormatModelScreen.affichageEnUnTemps.test.tsx`
   - `src/features/preferences/__tests__/ProfileEditScreen.affichageEnUnTemps.test.tsx`
 - Ce rapport
+
+## Fusion de l'intégration (d719b6909)
+
+- Fusion `--no-ff` de `origin/integration/fortime-programmes-20261211` (d719b6909), sans rebase. Elle apporte les spécialités des mouvements personnels (`SpecialtyPickerModal`) et la limite à trois spécialités (`ExerciseSheet`). Voir les rapports `2026-12-27_SPECIALITES-MOUVEMENTS-PERSONNELS.md` et `2026-12-27_SPECIALITES-LIMITE-COMPOSITION.md`.
+- Conflit dans `MovementScreen.tsx` (imports, références de feuille) : les deux apports sont gardés, c'est-à-dire la feuille des spécialités et l'attente commune `isShown`.
+- Spécialités et attente commune : les spécialités saisies arrivent avec le mouvement (`movement.specialtyIds`, lu par `SqliteMovementRepository`). Leurs libellés viennent d'un référentiel statique (`specialtyLabel`). Elles sont donc prêtes au même rendu que le contenu, le crayon et « Valider ».
+- Cache des 8 fiches : la clé contient la version d'écriture. Toute écriture SQLite, y compris celle des spécialités, la change, donc une fiche gardée n'est plus reprise après une écriture.
+- `ExerciseSheet` n'est pas modifié par ce lot. Son attente de lecture (matériel et spécialités du mouvement) reste la sienne. `useEquipmentReferential` garde la même interface ; seule sa valeur initiale est désormais prise en mémoire.
+- Vérifications après fusion : tsc propre ; ESLint sans remarque nouvelle sur `MovementScreen.tsx` ; rc.js identique à l'intégration ; suites relancées : 51 suites passent sur 51 (933 tests réussis, 8 ignorés) : les 5 tests un-temps, `MovementScreen*`, `ExerciseSheet*`, `migration080`, `SpecialtyPickerModal*` et `CompositionScreen*`, avec `--maxWorkers=2`.
 
 ## Commit final et état Git
 
