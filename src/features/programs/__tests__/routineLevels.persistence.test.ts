@@ -163,6 +163,25 @@ describe("paliers en base réelle", () => {
     ]);
   });
 
+  // Recette du 27/12/2026 (Hermann : « La ligne Paliers n'apparaît que lorsque Répétition n'est pas égal à Aucune. Il ne doit plus y avoir
+  // de paliers, sur la frise, affiché dans le cadre de la routine sélectionnée, ou sur la page de planification »).
+  it("recette du 27/12/2026 : routine sans répétition — aucun palier lu (synthèse, frise), paliers enregistrés intacts", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    const routine = (await services.planning.listRoutines()).find((item) => item.id === routineId)!;
+    const once = { ...routine, repetition: null };
+    const view = await services.levels.view(routineId, "2030-08-17", services.repository, null, once);
+    expect(view?.state.levels).toEqual([]);
+    expect(view?.activeLevel).toBeNull();
+    expect(await services.levels.levelStarts(routineId, "2030-08-10", "2030-09-30", null, once)).toBeNull();
+    expect((await services.levels.view(routineId, "2030-08-17"))?.state.levels).toHaveLength(2);
+  });
+
   it("17/12/2026 (Q5-7 A) : premier palier pas encore commencé — sa date suit le début actuel de la routine, sans réécriture", async () => {
     const services = build(database);
     const program = await services.programs.createProgram(programDraft());

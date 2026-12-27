@@ -197,13 +197,15 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
 
   // D-719, position dans le cycle (Hermann, 26/12/2026) : recette — programme à 3 cycles de 3 + 1 semaines, répétition « Aucune », Début
   // au 3e jour du cycle : une séance par cycle, au 3e jour ; la ligne « Paliers » est présente, sans confirmation de suppression.
-  it("D-719 : « Aucune » répétition, Début au 3e jour du cycle — une séance par cycle au 3e jour ; « Paliers » présente, aucune confirmation", async () => {
+  // Recette du 27/12/2026 (Hermann : « La ligne Paliers n'apparaît que lorsque Répétition n'est pas égal à Aucune ») : en cycles aussi.
+  // [« Paliers » présente avec « Aucune » en cycles (D-719) — remplacé.]
+  it("D-719 : « Aucune » répétition, Début au 3e jour du cycle — une séance par cycle au 3e jour ; ligne « Paliers » masquée (recette du 27/12/2026)", async () => {
     const alert = jest.spyOn(Alert, "alert");
     await setup();
     chooseRepetition("NONE");
     await flush();
     expect(alert).not.toHaveBeenCalled();
-    expect(screen.getByTestId("planning-levels")).toBeTruthy();
+    expect(screen.queryByTestId("planning-levels")).toBeNull();
     expect(screen.getByTestId("planning-cycle-notice")).toHaveTextContent(/^Répétée à chaque cycle, du 5 août( 2030)? au 27 oct\.( 2030)?\.$/);
     pickDate("planning-start-date", "planning-start-calendar", new Date(2030, 7, 7, 12, 0));
     expect(screen.getByTestId("planning-start-date")).toHaveTextContent(/7 août/);
