@@ -55,7 +55,7 @@ export type ProgramDraftState = {
 /** Annule la transaction du brouillon en portant sa lecture. */
 class DraftRollback extends Error {
   constructor(readonly value: unknown) {
-    super("Brouillon du programme : transaction annulée.");
+    super("Program draft: transaction rolled back.");
   }
 }
 
