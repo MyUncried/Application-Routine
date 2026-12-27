@@ -84,7 +84,8 @@ import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent,
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, SwipeGestureRoot, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
 import { MOTION_ZONE_MS } from "@/shared/ui/motion";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText, FadeView } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -1457,6 +1458,8 @@ export function MovementCatalogueList({
   const renderItem = (item: MovementCatalogueItem, index: number) => (item.kind === "SINGLE" ? renderSingle(item.entry, item.key, index) : renderPile(item, index));
 
   const searching = query.trim().length > 0;
+  // Règle « Animation des listes » (27/12/2026) : clé commune de l'ensemble affiché (filtres, recherche, compteur actif).
+  const contentKey = listContentKey({ filters: shownFilters, query, scope: counter ?? null });
 
   return (
     <View style={styles.container} testID="movement-catalogue">
@@ -1511,11 +1514,6 @@ export function MovementCatalogueList({
                   }}
                   testID="movement-catalogue-list"
                 >
-                  {items.length === 0 ? (
-                    <FadeText style={styles.message} testID="movement-catalogue-empty">
-                      {state.entries.length === 0 ? t.empty : searching ? t.noResult : t.noMatch}
-                    </FadeText>
-                  ) : null}
                   {/* Familles : un seul suivi du doigt pour toute la liste — la carte portée peut quitter sa pile. */}
                   <View
                     onTouchStart={(event) => {
@@ -1528,6 +1526,18 @@ export function MovementCatalogueList({
                     onLayout={(event: LayoutChangeEvent) => cardWindow.setOrigin(event.nativeEvent.layout.y)}
                     testID="movement-catalogue-items"
                   >
+                    {/* Règle « Animation des listes » (Hermann, 27/12/2026, vidéo 23:51, effacement du filtre Spécialité : « Je veux une bonne
+                        fois pour toute une transition standard. Ça change à chaque fois. ») : filtres, recherche ou compteur changés — toute
+                        la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé `listContentKey`), sans entrée, sortie ni
+                        glissement des cartes, sans trou. Pile dépliée, archivage, retrait d'une carte (même clé) : animations propres
+                        conservées. [Révélation des cartes revenues, disparition de celles retirées et glissement des voisines au changement
+                        de filtre — remplacé.] Message de liste vide : dans le même fondu (même emplacement qu'avant, liste vide). */}
+                    <FadeOnKeyChange contentKey={contentKey} testID="movement-catalogue-list-fade">
+                    {items.length === 0 ? (
+                      <FadeText style={styles.message} testID="movement-catalogue-empty">
+                        {state.entries.length === 0 ? t.empty : searching ? t.noResult : t.noMatch}
+                      </FadeText>
+                    ) : null}
                     {items.map((item, index) => {
                       const lifted = drag !== null && drag.pileKey === null && item.kind === "SINGLE" && item.entry.movement.id === drag.id;
                       return (
@@ -1560,6 +1570,7 @@ export function MovementCatalogueList({
                         </CatalogueMotionView>
                       );
                     })}
+                    </FadeOnKeyChange>
                   </View>
                 </SheetMotionScrollView>
                 </SwipeGestureRoot>

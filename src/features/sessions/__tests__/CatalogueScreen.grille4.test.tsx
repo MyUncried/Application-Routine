@@ -20,6 +20,7 @@ import { SqliteProfileRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 
 /**
  * Bascule liste / grille du catalogue des Mouvements — décisions de Hermann du 16/11/2026 (ch07 ; ch13, CE-MVT-03, rubrique
@@ -125,8 +126,12 @@ describe("Bascule liste / grille du catalogue des Mouvements (CE-MVT-03, Bascule
     expect(screen.getByTestId("movement-catalogue")).toBeTruthy();
     expect(screen.queryByTestId("movement-catalogue-grid")).toBeNull();
     expect(await gridStored()).toBeNull();
+    const listView = listFadeKey("catalogue-movement-view-fade");
 
     await press("movement-catalogue-view-toggle-grid");
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(listFadeKey("catalogue-movement-view-fade")).not.toBe(listView);
+    expectNoCardMotion("catalogue-movement-view-fade", /^movement-grid-cell-/);
     expect(screen.getByTestId("movement-catalogue-view-toggle-active-grid")).toBeTruthy();
     expect(screen.getByTestId("movement-catalogue-view-toggle-grid").props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId("movement-catalogue-grid")).toBeTruthy();

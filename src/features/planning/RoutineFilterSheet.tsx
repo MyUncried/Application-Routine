@@ -30,7 +30,8 @@ import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/
 import { ContextBand, FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
 import { SheetFixedTop } from "@/shared/ui/SheetFixedTop";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 /**
  * `active` (D-553, arbitrage 3) : routines actives proposées avant les terminées ; absent : active.
@@ -282,6 +283,10 @@ export function RoutineFilterSheet({
             automaticallyAdjustContentInsets={false}
             testID="routine-filter-list"
           >
+            {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
+                à chaque fois. ») : recherche ou filtres changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
+                `listContentKey`), sans remontage ; cadre de la feuille et défilement inchangés. [Remplacement instantané — remplacé.] */}
+            <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query })} testID="routine-filter-list-fade">
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
             {!loading && choices.length === 0 ? (
               <FadeText style={styles.message} testID="routine-filter-empty">
@@ -325,6 +330,7 @@ export function RoutineFilterSheet({
                 </View>
               );
             })}
+            </FadeOnKeyChange>
           </ScrollView>
         )}
       />

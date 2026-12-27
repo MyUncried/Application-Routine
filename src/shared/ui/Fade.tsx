@@ -87,17 +87,27 @@ export function FadePressable(props: PressableProps) {
  * en fondu. Aucun fondu au premier affichage (règle « Affichage en un temps »). Hermann, 27/12/2026 (vidéo 23:05) : « L'apparition des
  * cartes n'est pas le standard attendu » — liste filtrée : cartes qui glissaient et se chevauchaient (effets d'entrée et de
  * déplacement de chaque carte), remplacées par le fondu commun de toute la liste.
+ *
+ * Règle « Animation des listes » (`.claude/rules/animation-des-listes.md`, Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une
+ * transition standard. Ça change à chaque fois. ») : SEUL fondu des changements d'ensemble d'une liste (filtre, recherche, tri,
+ * segment, vue), clé construite par `listContentKey` (`src/shared/ui/listContentKey.ts`). Au remontage, aucune carte ne joue son
+ * entrée, ni l'ancienne sa sortie (`LayoutAnimationConfig` `skipEntering` / `skipExiting`, monté et démonté avec la clé) ; l'ajout ou
+ * le retrait d'UNE carte (même clé) garde son animation propre. `remount={false}` : liste sans effet par carte dont la vue doit
+ * rester montée (position de défilement, ancrage natif `maintainVisibleContentPosition`) — même fondu, sans remontage.
+ * Durée : `MOTION_FADE_MS` (fondu de contenu, indépendant du fondu des onglets du haut).
  */
 export function FadeOnKeyChange({
   contentKey,
   children,
   style,
   testID,
+  remount = true,
 }: {
   readonly contentKey: string;
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
+  readonly remount?: boolean;
 }) {
   const opacity = useSharedValue(1);
   const shownKey = useRef(contentKey);
@@ -105,15 +115,27 @@ export function FadeOnKeyChange({
     if (shownKey.current === contentKey) return;
     shownKey.current = contentKey;
     opacity.value = 0;
-    opacity.value = withTiming(1, TAB_SCREEN_FADE);
+    opacity.value = withTiming(1, CONTENT_FADE);
   }, [contentKey, opacity]);
   const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  if (!remount) {
+    return (
+      <Animated.View style={[style, animatedStyle]} pointerEvents="box-none" testID={testID}>
+        {children}
+      </Animated.View>
+    );
+  }
   return (
     <Animated.View key={contentKey} style={[style, animatedStyle]} pointerEvents="box-none" testID={testID}>
-      {children}
+      <LayoutAnimationConfig skipEntering skipExiting>
+        {children}
+      </LayoutAnimationConfig>
     </Animated.View>
   );
 }
+
+/** Fondu standard de contenu (`FadeOnKeyChange`) : durée commune `MOTION_FADE_MS`, « Réduire les animations » respecté. */
+const CONTENT_FADE = { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System } as const;
 
 export function FadeCrossPresence({
   contentKey,

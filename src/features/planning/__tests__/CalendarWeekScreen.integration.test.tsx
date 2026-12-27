@@ -28,6 +28,7 @@ import { createRoutineBeforeStart } from "@/features/planning/testing/createRout
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 import { SessionService } from "@/features/sessions/SessionService";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -273,6 +274,7 @@ describe("Calendrier Semaine", () => {
     await renderCalendar();
     expect(screen.getByTestId("calendar-routine-filter-inactive")).toBeTruthy();
     expect(screen.getAllByTestId(`calendar-day-${MONDAY}-dot`)).toHaveLength(2);
+    const unfiltered = listFadeKey("calendar-week-list-fade");
     fireEvent.press(screen.getByTestId("calendar-routine-filter"));
     expect(mockPush).toHaveBeenLastCalledWith("/agenda-routine-filter");
     const request = pendingPlanningSheet("routineFilter");
@@ -285,6 +287,9 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId("calendar-routine-filter-active")).toBeTruthy();
     expect(sectionDays()).toEqual([MONDAY]);
     expect(items().every((id) => id.includes(two.id))).toBe(true);
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(listFadeKey("calendar-week-list-fade")).not.toBe(unfiltered);
+    expectNoCardMotion("calendar-week-list-fade", /^calendar-item-[^]*-swipe$/);
     expect(screen.getAllByTestId(`calendar-day-${MONDAY}-dot`)).toHaveLength(1);
     expect(screen.queryAllByTestId(`calendar-day-${THURSDAY}-dot`)).toHaveLength(0);
     // Conservé : semaine suivante, « Aujourd'hui ».

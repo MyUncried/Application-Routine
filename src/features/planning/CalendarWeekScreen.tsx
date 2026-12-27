@@ -47,7 +47,8 @@ import { agendaRoutineFilter, setAgendaRoutineFilter } from "@/features/planning
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { useVisibleFocusEffect } from "@/shared/ui/TopTabPanes";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText, FadeView } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 import { displayKey, displayMemory, writeVersionOf } from "@/features/planning/calendarMemory";
 
@@ -1398,6 +1399,16 @@ export function CalendarWeekScreen({
     >
 
       <SwipeScrollLockContext.Provider value={lockList}>
+      {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
+          chaque fois. ») : filtre des routines changé — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
+          `listContentKey`), sans remontage : position de défilement et conservation native de la position (`maintainVisibleContentPosition`,
+          semaines ajoutées au-dessus) inchangées. [Remplacement instantané — remplacé.] */}
+      <FadeOnKeyChange
+        remount={false}
+        contentKey={listContentKey({ filters: routineFilter === null ? null : { routines: routineFilter } })}
+        style={styles.list}
+        testID="calendar-week-list-fade"
+      >
       <ScrollView
         ref={scrollRef}
         scrollEnabled={!swipeLocked}
@@ -1438,6 +1449,7 @@ export function CalendarWeekScreen({
         ) : null}
         {sections.slice(drawnEarlier)}
       </ScrollView>
+      </FadeOnKeyChange>
       </SwipeScrollLockContext.Provider>
 
       {/* Recette du 20/11/2026 (constat D — Hermann : « Dans l'agenda on ne supprime que l'occurrence ») : un seul

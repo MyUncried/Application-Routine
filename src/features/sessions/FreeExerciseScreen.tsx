@@ -30,7 +30,8 @@ import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
-import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 /**
  * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10 ; registre ch07 D-571 (2) et D-573 (5) de la branche de documentation) —
@@ -436,6 +437,10 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
         automaticallyAdjustKeyboardInsets
         testID="free-exercise-list"
       >
+        {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
+            chaque fois. ») : recherche ou filtres changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
+            `listContentKey`), sans remontage. [Remplacement instantané — remplacé.] */}
+        <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query: listedQuery })} style={styles.listFade} testID="free-exercise-list-fade">
         {listedQuery.trim().length > 0 && listedItems.length === 0 ? (
           <FadeText style={styles.noResult} testID="free-exercise-empty">
             {tFormat.noSearchResult}
@@ -479,6 +484,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
             </View>
           );
         })}
+        </FadeOnKeyChange>
       </ScrollView>
       {/* Recette iPhone du 27/11/2026 (matin), Hermann : « Ajouter le bouton d'action en bas du catalogue "Ajouter ce mouvement". » —
           zone d'action partagée du catalogue des formats (`format-catalogue-add`) ; inactive tant qu'aucun mouvement n'est choisi ;
@@ -585,6 +591,8 @@ const styles = StyleSheet.create({
   pinnedContent: { marginHorizontal: 16, gap: 8, paddingTop: 4, paddingBottom: 8 },
   list: { flex: 1, overflow: "hidden" },
   listContent: { gap: 8, paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24 },
+  /** Fondu commun de la liste (27/12/2026) : même écart entre cartes que la liste. */
+  listFade: { gap: 8 },
   noResult: { paddingHorizontal: 4, paddingVertical: 4, fontFamily: "Inter_400Regular", fontSize: 13, color: LABEL },
   single: { paddingLeft: 8 },
   family: { gap: 8, paddingLeft: 8 },

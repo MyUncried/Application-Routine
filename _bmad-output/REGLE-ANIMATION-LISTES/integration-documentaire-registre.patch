@@ -1,0 +1,33 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4314,3 +4314,17 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++### D-728 — Animation des listes : un seul fondu commun pour tout changement d'ensemble
++
++Décision de Hermann du 27/12/2026. Proposition qui lui a été faite : « Une règle écrite pour les animations des listes. Fondu commun quand le filtre ou la recherche change ; glissement réservé à l'ajout ou au retrait d'une seule carte (duplication, archivage). Je l'appliquerais d'un coup aux listes des catalogues, de l'Agenda et du Journal, au lieu de les corriger une par une quand tu les vois. » Réponse : « oui ». Constats : vidéo 23:05, catalogue des Séances (« L'apparition des cartes n'est pas le standard attendu ») ; vidéo 23:51, catalogue des Mouvements en liste, effacement du filtre Spécialité (cartes qui disparaissent en laissant des trous, puis d'autres qui arrivent en glissant et se chevauchent) : « Je veux une bonne fois pour toute une transition standard. Ça change à chaque fois. »
++
++- **Changement d'ensemble** (filtre, recherche, tri, segment ou compteur qui restreint la liste, vue liste / grille / carrousel, effacement des filtres) : toute la liste est remplacée d'un seul fondu standard (durée de la règle générale des mouvements, 600 ms) ; l'ancien contenu est retiré aussitôt. Aucun effet d'entrée, de sortie ou de déplacement par carte, aucun trou, aucun chevauchement.
++- **Une seule carte ajoutée ou retirée par une action de l'utilisateur** (duplication, archivage, restauration, suppression, pile dépliée ou repliée) : son animation propre est conservée.
++- **Premier affichage** : aucun fondu (règle « Affichage en un temps ») ; **défilement** : aucun effet.
++- **Listes concernées** : catalogues des Mouvements (liste, grille, bibliothèques, sélection d'une séance), des Séances et des Programmes ; Journal ; Agenda et Historique (filtre des routines) ; feuilles de sélection (séances et programmes de la planification, filtre des routines, catalogue d'un format, exercice libre).
++- **Transitions d'écran** (D-723) : inchangées, hors de cette règle.
++- Règle générale des mouvements (Hermann, 06/12/2026) : [complétée le 27/12/2026 par D-728 pour les listes.]
++- Choix technique (chapitre 12) : composant commun `FadeOnKeyChange` (`src/shared/ui/Fade.tsx`) et clé commune `listContentKey` (`src/shared/ui/listContentKey.ts`) ; règle permanente `.claude/rules/animation-des-listes.md`.
++
++Classe B.
+diff --git a/docs/Specifications-fonctionnelles/12 – Architecture technique.md b/docs/Specifications-fonctionnelles/12 – Architecture technique.md
+--- a/docs/Specifications-fonctionnelles/12 – Architecture technique.md
++++ b/docs/Specifications-fonctionnelles/12 – Architecture technique.md
+@@ -1472,7 +1472,7 @@ Les tokens Figma associés sont `component/wheel/compact-height`, `component/whe
+ - Les modales basses limitent leur hauteur à `85 %` de la hauteur sûre et rendent leur contenu interne défilant au-delà.
+ - Un contrôle segmenté est un conteneur horizontal dont chaque option utilise `flex: 1`. Le fond sélectionné appartient au segment et non à l’écran ; texte et fond sont centrés dans la même zone.
+ - La navigation basse du MVP est un composant unique à cinq destinations `Catalogues / Calendrier / Suivi / Communauté / Profil`, sans contrôle Recherche (D-221/D-225). [PRE-8, recette A/B E01 du 27/10/2026 : `Communauté` visible et désactivée, sans écran, tant que son écran n'est pas développé.]
+-- **Animations de mise en page (recette A/B B05, 27/10/2026).** Les changements d'état utilisateur qui insèrent, retirent, déploient ou replient du contenu passent par les primitives communes de `SheetMotion.tsx` (Reanimated, fil UI) : révélation par le bas à l'entrée, repli à la sortie, transition de place des voisins ; aucune opacité animée ; « Réduire les animations » neutralise tout, sans retarder une opération métier. Le Catalogue des Mouvements (piles, choix d'ajout de Niveau, archivage, filtres) les réutilise ; aucune animation spécifique par écran.
++- **Animations de mise en page (recette A/B B05, 27/10/2026).** Les changements d'état utilisateur qui insèrent, retirent, déploient ou replient du contenu passent par les primitives communes de `SheetMotion.tsx` (Reanimated, fil UI) : révélation par le bas à l'entrée, repli à la sortie, transition de place des voisins ; aucune opacité animée ; « Réduire les animations » neutralise tout, sans retarder une opération métier. Le Catalogue des Mouvements (piles, choix d'ajout de Niveau, archivage, filtres) les réutilise ; aucune animation spécifique par écran. [Filtres : remplacé le 27/12/2026 (D-728, Hermann : « Je veux une bonne fois pour toute une transition standard. Ça change à chaque fois. ») — tout changement d'ensemble d'une liste (filtre, recherche, tri, segment, vue) la remplace d'un seul fondu commun, `FadeOnKeyChange` (`src/shared/ui/Fade.tsx`) à clé `listContentKey` (`src/shared/ui/listContentKey.ts`) : liste remontée sous `LayoutAnimationConfig` `skipEntering` / `skipExiting` quand ses cartes ont des animations propres, sinon fondu sans remontage (`remount={false}`). Les animations de `SheetMotion.tsx` restent celles d'une seule carte (pile, archivage, duplication).]
+ - Les actions situées à droite d’une carte sont regroupées dans un conteneur `row` aligné en fin de carte. Le groupe possède une marge droite interne de `6` et un espacement fixe entre actions ; aucune action n’utilise une coordonnée calculée depuis la largeur de l’écran.
+ - Les cadres de synthèse utilisent `width: '100%'`, un padding horizontal canonique et une hauteur minimale. Le texte est multi-ligne et détermine la hauteur finale ; `numberOfLines` et une hauteur fixe ne doivent pas masquer ou faire dépasser le contenu.
+ - Dans le formulaire Exercice, le récapitulatif est un frère du groupe de paramètres et non son enfant. Le layout principal utilise un espace flexible entre les paramètres et ce récapitulatif pour maintenir ce dernier au-dessus de l’action finale. Le code ne doit pas reproduire les coordonnées absolues du gabarit.

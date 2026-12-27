@@ -18,7 +18,8 @@ import { catalogueColors, CONTEXT_ZONE_GEOMETRY, countLabel } from "@/shared/ui/
 import { CONTEXT_BAND_FADE_HEIGHT, ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 /**
  * « Catalogue des séances » ouvert depuis la planification (CE-UI-04 ; Figma `7599:14197` une séance, `7594:34809`
@@ -151,6 +152,10 @@ export function PlanningSelection({
             automaticallyAdjustContentInsets={false}
             testID="planning-selection-list"
           >
+            {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
+                à chaque fois. ») : recherche, filtres ou vue changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
+                `listContentKey`), sans remontage ; cadre de la feuille et défilement inchangés. [Remplacement instantané — remplacé.] */}
+            <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query, view })} style={styles.listFade} testID="planning-selection-list-fade">
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
             {failed ? <FadeText style={styles.message}>{t.loadError}</FadeText> : null}
             {!loading && !failed && sessions.length === 0 ? (
@@ -159,6 +164,7 @@ export function PlanningSelection({
               </FadeText>
             ) : null}
             {context.visible.filter((projection) => !selected.includes(projection.id)).map(renderItem)}
+            </FadeOnKeyChange>
           </ScrollView>
         )}
       />
@@ -175,6 +181,8 @@ const styles = StyleSheet.create({
   // [marginTop -CONTEXT_BAND_FADE_HEIGHT et paddingTop fixe — remplacés.]
   scroll: { flex: 1 },
   list: { paddingHorizontal: layout.screenGutter, gap: spacing[12] },
+  /** Fondu commun de la liste (27/12/2026) : même écart entre cartes que la liste. */
+  listFade: { gap: spacing[12] },
   item: { position: "relative" },
   // Recette du 25/12/2026 (Hermann : « quand on sélectionne une ou plusieurs séances, on voit encore des séances défiler dans un espace
   // entre les séances sélectionnées et la zone de contexte ») : la part fondue de la zone de contexte (`ContextBand`, bas transparent)

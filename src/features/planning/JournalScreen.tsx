@@ -51,7 +51,8 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { useVisibleFocusEffect } from "@/shared/ui/TopTabPanes";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 import { displayKey, displayMemory, keptRead, writeVersionOf } from "@/features/planning/calendarMemory";
 
@@ -664,6 +665,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     >
 
       <SwipeScrollLockContext.Provider value={lockList}>
+      {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
+          chaque fois. ») : compteur (Planifiées, Terminées), filtres ou recherche changés — toute la liste est remplacée d'un seul fondu
+          standard (`FadeOnKeyChange`, clé `listContentKey`), sans remontage (position de défilement gardée). [Remplacement instantané
+          — remplacé.] */}
+      <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query, scope: counterStatus })} style={styles.listFade} testID="journal-list-fade">
       <FlatList
         ref={listRef}
         data={ready ? rows : NO_ROWS}
@@ -705,6 +711,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         }
         testID="journal-list"
       />
+      </FadeOnKeyChange>
       </SwipeScrollLockContext.Provider>
 
       {/* Recette du 23/11/2026 (d3) : nombre de créneaux supprimés par D-566 « Supprimer », message déposé par « Planifier ». */}
@@ -800,6 +807,8 @@ const JOURNAL_ACTION_WIDTH = 90;
 const styles = StyleSheet.create({
   // Figma : « Planifiées » (« Actives » sur la maquette) et « Terminées » en gris #595E66, nombres en #333 (14).
   list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
+  /** Cadre du fondu commun de la liste (règle « Animation des listes », 27/12/2026). */
+  listFade: { flex: 1 },
   // D-638 : 12 au-dessus de la première bande, portés par la bande (`groupBlockFirst`). [8 en haut de la liste — remplacé.]
   listContent: { paddingTop: CONTEXT_BAND_FADE_HEIGHT },
   // D-695 (Hermann, 14/12/2026) : « Espace de 4 pt entre les cartes ». [DSF Journal § 1 : cartes espacées de 8 — remplacé.]

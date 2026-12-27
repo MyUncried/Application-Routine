@@ -8,6 +8,7 @@ import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProgramChoiceSheet } from "@/features/planning/ProgramChoiceSheet";
 import type { ProgramService, ProgramSummary } from "@/features/programs/ProgramService";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 
 /**
  * D-545 (Hermann, 23/11/2026 ; contre-recette lot 4, x17) — modale « Rattacher un programme » : ✕ sans bouton Valider, titre,
@@ -88,9 +89,14 @@ describe("ProgramChoiceSheet (D-545)", () => {
   it("programme actuel terminé : la liste s'ouvre sur Terminés ; la recherche filtre les cartes", async () => {
     await renderSheet("p-ancien");
     expect(screen.getByTestId("program-choice-p-ancien-selected")).toBeTruthy();
+    const opened = listFadeKey("program-choice-list-fade");
     fireEvent.press(screen.getByTestId("program-status-ACTIVE"));
+    const active = listFadeKey("program-choice-list-fade");
     fireEvent.changeText(screen.getByTestId("program-catalogue-search"), "trail");
     expect(screen.getByTestId("program-choice-p-trail")).toBeTruthy();
     expect(screen.queryByTestId("program-choice-p-genou")).toBeNull();
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(new Set([opened, active, listFadeKey("program-choice-list-fade")]).size).toBe(3);
+    expectNoCardMotion("program-choice-list-fade", /^program-choice-p-[a-z]+$/);
   });
 });

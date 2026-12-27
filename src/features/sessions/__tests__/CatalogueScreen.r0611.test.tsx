@@ -18,6 +18,7 @@ import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { listFadeKey } from "@/test-utils/listFade";
 
 /**
  * Recette iPhone du 06/11/2026 (Hermann) — écran du Catalogue :
@@ -319,8 +320,12 @@ describe("catalogue des programmes : Actifs + Carrousel au retour (recette du 26
     await press("catalogue-content-type-row-programs");
     expect(selectedOf("program-status-ACTIVE")).toBe(true);
     expect(selectedOf("program-view-toggle-carousel")).toBe(true);
+    const carousel = listFadeKey("catalogue-program-list-fade");
     await press("program-view-toggle-list");
+    const list = listFadeKey("catalogue-program-list-fade");
     await press("program-status-TERMINATED");
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(new Set([carousel, list, listFadeKey("catalogue-program-list-fade")]).size).toBe(3);
     await press("program-view-toggle-carousel");
     expect(selectedOf("program-status-TERMINATED")).toBe(true);
   }
