@@ -18,8 +18,12 @@ export type RevealMetrics = {
   readonly content: number;
 };
 
-/** Départ et arrivée d'un dévoilement : hauteur de la zone visible et position de défilement. */
+/**
+ * Départ et arrivée d'un dévoilement : hauteur de la zone visible et position de défilement. `layoutViewport` : hauteur réellement
+ * posée pendant tout le mouvement (celle du tiroir ouvert) ; la position posée reste `fromOffset`.
+ */
 export type RevealPlan = {
+  readonly layoutViewport: number;
   readonly fromViewport: number;
   readonly toViewport: number;
   readonly fromOffset: number;
@@ -36,6 +40,7 @@ export function openingPlan(metrics: RevealMetrics, height: number, anchorY: num
   const content = metrics.content + height;
   const toViewport = Math.min(content, Math.max(maxViewport, 0));
   return {
+    layoutViewport: toViewport,
     fromViewport: metrics.viewport,
     toViewport,
     fromOffset: metrics.offset,
@@ -51,6 +56,7 @@ export function closingPlan(metrics: RevealMetrics, height: number, before: Reve
   const content = Math.max(0, metrics.content - height);
   const toViewport = Math.min(before.viewport, content, Math.max(maxViewport, 0));
   return {
+    layoutViewport: metrics.viewport,
     fromViewport: metrics.viewport,
     toViewport,
     fromOffset: metrics.offset,
@@ -65,4 +71,24 @@ export function revealAt(plan: RevealPlan, t: number): { readonly viewport: numb
     viewport: plan.fromViewport + (plan.toViewport - plan.fromViewport) * t,
     offset: plan.fromOffset + (plan.toOffset - plan.fromOffset) * t,
   };
+}
+
+/** Plan au repos à l'arrivée : la position d'arrivée est posée, plus rien à décaler. */
+export function settledPlan(plan: RevealPlan): RevealPlan {
+  "worklet";
+  return { layoutViewport: plan.layoutViewport, fromViewport: plan.toViewport, toViewport: plan.toViewport, fromOffset: plan.toOffset, toOffset: plan.toOffset };
+}
+
+/**
+ * Déplacements à la progression `t`, la mise en page restant celle du tiroir ouvert pendant tout le mouvement (recette du 27/12/2026,
+ * mesure : la mise en page recalculée à chaque image faisait tomber l'affichage à une image sur trois) :
+ * - `lift` : décalage vers le bas du haut de la zone visible et de ce qui la surmonte (fond, en-tête) ; la zone paraît de la hauteur de
+ *   l'instant, son bas ne bouge pas ;
+ * - `shift` : décalage du contenu, qui montre la position de l'instant sans défiler (position posée : `fromOffset`).
+ */
+export function revealFrame(plan: RevealPlan, t: number): { readonly lift: number; readonly shift: number } {
+  "worklet";
+  const { viewport, offset } = revealAt(plan, t);
+  const lift = plan.layoutViewport - viewport;
+  return { lift, shift: lift - (offset - plan.fromOffset) };
 }
