@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
-import { StyleSheet, View, type ScrollView, type ScrollViewProps, type ViewProps } from "react-native";
+import { StyleSheet, View, type FlatList, type ScrollView, type ScrollViewProps, type ViewProps } from "react-native";
 import Reanimated, {
   Easing,
+  type FlatListPropsWithLayout,
   LayoutAnimationConfig,
   LinearTransition,
   ReduceMotion,
@@ -469,6 +470,35 @@ export function SheetMotionScrollView({ ref, scrollEnabled = true, transition = 
   return (
     <SwipeScrollLockContext.Provider value={setSwipeLocked}>
       <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={layout} />
+    </SwipeScrollLockContext.Provider>
+  );
+}
+
+/**
+ * Règle « Performance des listes » (Hermann, 27/12/2026, règle 10 : « Liste virtualisée au-delà d'environ 20 éléments » ; demande
+ * du même jour pour le Catalogue des Séances : « Je souhaite rien perdre en particulier. ») — variante virtualisée de
+ * `SheetMotionScrollView` : mêmes transition de place du corps et verrou de défilement pendant un glissé (`swipeScrollLock`). Chaque
+ * cellule reçoit la transition de place de la feuille (`itemLayoutAnimation`, mêmes durée et courbe que `SheetMotionView`) : dans une
+ * liste virtualisée, c'est la cellule qui change de place, pas la vue qu'elle contient. Aucune animation sous « Réduire les
+ * animations ». Les usages de `SheetMotionScrollView` sont inchangés.
+ */
+export function SheetMotionFlatList<T>({
+  ref,
+  scrollEnabled = true,
+  ...props
+}: Omit<FlatListPropsWithLayout<T>, "itemLayoutAnimation" | "layout" | "scrollEnabled"> & { ref?: Ref<FlatList<T>>; scrollEnabled?: boolean }) {
+  const motion = useContext(SheetMotionContext);
+  const layout = useDrawerFollowingLayout(motion.layout);
+  const [swipeLocked, setSwipeLocked] = useState(false);
+  return (
+    <SwipeScrollLockContext.Provider value={setSwipeLocked}>
+      <Reanimated.FlatList<T>
+        {...props}
+        scrollEnabled={scrollEnabled && !swipeLocked}
+        ref={ref}
+        layout={layout}
+        itemLayoutAnimation={motion.layout}
+      />
     </SwipeScrollLockContext.Provider>
   );
 }
