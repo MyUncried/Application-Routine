@@ -1525,7 +1525,10 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     expect(families.props.onPress).toBeUndefined();
     expect(families.props.onClick).toBeUndefined();
     expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText(t.sheet.none)).toBeTruthy();
-    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    // Hermann, 27/12/2026 : « retirer Optionnel et remplacer par Définir » (Spécialité, Familles gestuelles).
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.define)).toBeTruthy();
+    expect(within(families).getByText(t.sheet.define)).toBeTruthy();
+    expect(screen.queryByText("Optionnel", anyNode)).toBeNull();
     await press("movement-row-specialty");
     expect(screen.getByTestId("specialty-picker-sheet", anyNode)).toBeTruthy();
     await press("specialty-picker-close");
@@ -1552,7 +1555,7 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
   it("Spécialité (27/12/2026) : feuille du Matériel, 18 spécialités sous les titres des 4 familles, sans création ; enregistrées avec le mouvement", async () => {
     await movements().create(movement("m1", "Pompes"));
     await renderSheet({ movementId: "m1", mode: "edit" });
-    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.define)).toBeTruthy();
     await press("movement-row-specialty");
     expect(screen.getByTestId("movement-row-specialty", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
     const sheet = within(screen.getByTestId("specialty-picker-sheet", anyNode));
@@ -1562,13 +1565,16 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
       expect(block.getByText(group.label)).toBeTruthy();
       for (const value of group.values) expect(block.getByTestId(`specialty-selector-tag-${value.id}`, anyNode)).toBeTruthy();
     }
-    expect(screen.getAllByTestId(/^specialty-selector-tag-/, anyNode)).toHaveLength(18);
+    // Puces du filtre (27/12/2026) : chaque puce porte aussi l'identifiant de son libellé (`-label`).
+    expect(screen.getAllByTestId(/^specialty-selector-tag-(?!.*-label$)/, anyNode)).toHaveLength(18);
     // Référentiel fixe : ni « Créer », ni appui long.
     expect(screen.queryByTestId("specialty-picker-create-action", anyNode)).toBeNull();
     expect(screen.getByTestId("specialty-selector-tag-yoga", anyNode).props.onLongPress).toBeUndefined();
     await press("specialty-selector-tag-yoga");
     await press("specialty-selector-tag-musculation");
-    expect(screen.getByTestId("specialty-picker-selected-count", anyNode).props.children).toBe("2 sélectionnées");
+    // Hermann, 27/12/2026 : « supprimer la ligne "N sélectionnées" ».
+    expect(screen.queryByTestId("specialty-picker-selected-count", anyNode)).toBeNull();
+    expect(screen.queryByText(/sélectionnée/, anyNode)).toBeNull();
     await press("specialty-picker-confirm");
     // Ordre de la classification (Musculation avant Yoga).
     expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText("Musculation, Yoga")).toBeTruthy();
@@ -1588,7 +1594,7 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await press("movement-row-specialty");
     await press("specialty-selector-tag-hyrox");
     await press("specialty-picker-confirm");
-    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.define)).toBeTruthy();
     await press("screen-header-validate");
     await settle();
     expect((await movements().findById("m1"))?.specialtyIds).toBeUndefined();
@@ -1619,7 +1625,7 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await press("movement-row-specialty");
     expect(screen.queryByTestId("specialty-picker-sheet", anyNode)).toBeNull();
     // Règle « Affichage en un temps » : la valeur enregistrée est là dès le premier rendu de la ligne, jamais « Non renseigné » d'abord.
-    expectDisplayedInOneStep(display, { within: "movement-row-specialty", final: ["Pilates, Kinésithérapie"], forbidden: [t.sheet.unset, t.sheet.optional] });
+    expectDisplayedInOneStep(display, { within: "movement-row-specialty", final: ["Pilates, Kinésithérapie"], forbidden: [t.sheet.unset, t.sheet.define] });
   });
 
   it("consultation : ni consigne ni cartes Description et Phases quand rien n'est renseigné ; modification : « + Ajouter »", async () => {

@@ -460,8 +460,6 @@ export const enCore: Omit<FrResource, "screens"> & {
       confirmAction: "Confirm",
       closeAccessibilityLabel: "Close",
       retiredAccessibilityLabel: "{name}, removed from the choices",
-      selectedOne: "{count} selected",
-      selectedMany: "{count} selected",
     },
     // Spécialités d'un mouvement personnel (Hermann, 27/12/2026) : même feuille que le Matériel, 18 valeurs fixes en 4 familles.
     specialty: {
@@ -475,8 +473,6 @@ export const enCore: Omit<FrResource, "screens"> & {
       confirmAction: "Confirm",
       closeAccessibilityLabel: "Close",
       retiredAccessibilityLabel: "{name}",
-      selectedOne: "{count} selected",
-      selectedMany: "{count} selected",
       limitNotice: "3 specialties at most",
     },
     label: {

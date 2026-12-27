@@ -12,6 +12,7 @@ import {
 
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import { isBodyZoneAssignable, BODY_ZONE_NAME_MAX_LENGTH, validateBodyZoneName } from "@/domain/body-zones/BodyZone";
+import { groupBodyZones, type DimensionGroup } from "@/domain/catalogue/dimensionReferentials";
 import type { Silhouette } from "@/domain/preferences/Profile";
 import { recordKeyboardJournal, startKeyboardJournal } from "@/features/diagnostics/keyboardJournal";
 import { FittedPickerSheet } from "@/features/reference-data/FittedPickerSheet";
@@ -23,6 +24,8 @@ import {
 } from "@/features/reference-data/ReferentialServiceContext";
 import { BodyZoneSelector } from "@/features/sessions/BodyZoneSelector";
 import { strings } from "@/shared/i18n";
+import { DimensionOptionGroups, type DimensionMenuGroup } from "@/shared/ui/CatalogueDimensionFilters";
+import { ENTRY_MENU_ACTION } from "@/shared/ui/entryMenuAction";
 import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
@@ -71,9 +74,47 @@ const BODY_ZONE_SOURCE: ReferentialPickerSource = {
   notifyChanged: notifyBodyZonesReferentialChanged,
 };
 
-/** Feuille des Zones corporelles. */
-export function BodyZonePickerModal(props: BodyZonePickerModalProps) {
-  return <ReferentialPickerModal {...props} source={BODY_ZONE_SOURCE} />;
+/**
+ * Zones de la fiche de mouvement présentées comme le filtre Zones corporelles (Hermann, 27/12/2026 : « Nouvelle fiche de mouvement :
+ * Zone corporelles / Matériel / : le contenu et le format de la modale ne correspond pas à celui du filtre zone corporelle. ») : mêmes
+ * familles (Haut du corps, Tronc, Bas du corps), même ordre, zones créées par l'utilisateur ensuite, sans titre (`groupBodyZones`).
+ */
+const BODY_ZONE_FILTER_SOURCE: ReferentialPickerSource = { ...BODY_ZONE_SOURCE, groups: (zones) => groupBodyZones(zones) };
+
+/**
+ * Feuille des Zones corporelles. `filterLayout` : fiche de mouvement (27/12/2026), présentation du filtre ; absent : feuille des Zones
+ * d'un exercice, inchangée.
+ */
+export function BodyZonePickerModal({ filterLayout = false, ...props }: BodyZonePickerModalProps & { readonly filterLayout?: boolean }) {
+  return <ReferentialPickerModal {...props} source={filterLayout ? BODY_ZONE_FILTER_SOURCE : BODY_ZONE_SOURCE} />;
+}
+
+/**
+ * Groupes du filtre ramenés aux valeurs de la feuille : une valeur du filtre absente de la feuille n'est pas proposée (elle ne peut pas
+ * être enregistrée) ; libellé = nom de la valeur enregistrée ; une valeur de la feuille qu'aucun groupe ne porte (matériel créé sous un
+ * nom rattaché à un emplacement, « Rameur ») est ajoutée au groupe sans titre de fin, pour rester sélectionnable. Une valeur n'apparaît
+ * qu'une fois.
+ */
+export function pickerGroups(groups: readonly DimensionGroup[], values: readonly BodyZone[]): readonly { readonly id: string; readonly label: string; readonly values: readonly BodyZone[] }[] {
+  const byId = new Map(values.map((value) => [value.id, value] as const));
+  const placed = new Set<string>();
+  const result = groups.map((group) => ({
+    id: group.id,
+    label: group.label,
+    values: group.values.flatMap((entry) => {
+      const value = byId.get(entry.id);
+      if (value === undefined || placed.has(value.id)) return [];
+      placed.add(value.id);
+      return [value];
+    }),
+  }));
+  const leftovers = values.filter((value) => !placed.has(value.id));
+  if (leftovers.length > 0) {
+    const others = result.find((group) => group.id === "autres");
+    if (others !== undefined) others.values.push(...leftovers);
+    else result.push({ id: "autres", label: "", values: leftovers });
+  }
+  return result.filter((group) => group.values.length > 0);
 }
 
 /**
@@ -200,6 +241,25 @@ export function ReferentialPickerModal({
   }
   // Limite atteinte ou déjà dépassée (fiche enregistrée avant la limite : rien n'est tronqué, les valeurs se décochent).
   const isSelectionFull = source.maxSelected !== undefined && working.length >= source.maxSelected.count;
+
+  /** Groupes du filtre en options de la fenêtre : limite, valeur retirée (Q53), valeur modifiable (D4/D-259, story 4.6). */
+  function filterGroups(groups: readonly DimensionGroup[]): readonly DimensionMenuGroup[] {
+    return pickerGroups(groups, visibleZones).map((group) => ({
+      id: group.id,
+      label: group.label,
+      options: group.values.map((zone) => {
+        const isRetired = !zone.isActive;
+        return {
+          id: zone.id,
+          label: zone.name,
+          count: null,
+          ...(isSelectionFull ? { disabled: true } : {}),
+          ...(isRetired ? { retired: true, accessibilityLabel: t.retiredAccessibilityLabel.replace("{name}", () => zone.name) } : {}),
+          ...(source.fixed !== true && !isRetired ? { editable: true } : {}),
+        };
+      }),
+    }));
+  }
 
   function handleConfirm() {
     onConfirm(working);
@@ -401,18 +461,14 @@ export function ReferentialPickerModal({
           ) : null}
 
           {/* Hermann, 27/12/2026 : « Quand trois sont cochées, les autres sont grisées, avec une ligne grise « 3 spécialités au plus » ».
-              Ligne placée là où la feuille met déjà ses avis, au-dessus du compte. */}
+              Ligne placée là où la feuille met déjà ses avis, au-dessus de la liste. */}
           {isSelectionFull && source.maxSelected !== undefined ? (
             <FadeText style={styles.limitNotice} testID={`${prefix}-limit-notice`}>
               {source.maxSelected.notice}
             </FadeText>
           ) : null}
 
-          {source.selectedCountLabel ? (
-            <Text style={styles.selectedCount} testID={`${prefix}-selected-count`}>
-              {source.selectedCountLabel(working.length)}
-            </Text>
-          ) : null}
+          {/* [« N sélectionnés » (Matériel, Spécialités) — retiré le 27/12/2026, Hermann : « supprimer la ligne "N sélectionnées" ».] */}
 
           {/* Story 4.6 (FR-22-10, AC9) : menu ouvert, la liste est retirée de l'accessibilité sur
               Android (sur iOS, `accessibilityViewIsModal` du calque suffit). */}
@@ -429,25 +485,28 @@ export function ReferentialPickerModal({
                 {...(isSelectionFull ? { uncheckedDisabled: true } : {})}
               />
             ) : (
-              // Spécialités (27/12/2026) : une liste par famille, sous son titre ; mêmes pastilles, même sélection.
-              <View style={styles.groups}>
-                {source.groups.map((group) => (
-                  <View key={group.id} style={styles.group} testID={`${prefix}-group-${group.id}`}>
-                    <Text style={styles.groupTitle} accessibilityRole="header">
-                      {group.label}
-                    </Text>
-                    <BodyZoneSelector
-                      zones={visibleZones.filter((zone) => group.ids.includes(zone.id))}
-                      selectedIds={working}
-                      onToggle={handleToggle}
-                      accessibilityLabel={group.label}
-                      {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
-                      testIDPrefix={source.selectorTestID}
-                      retiredAccessibilityLabel={t.retiredAccessibilityLabel}
-                      {...(isSelectionFull ? { uncheckedDisabled: true } : {})}
-                    />
-                  </View>
-                ))}
+              // Fiche de mouvement (27/12/2026) : groupes et puces de la fenêtre de filtre de la même dimension, sans compteur.
+              // [Spécialités : une liste `BodyZoneSelector` par famille, titre gris de 12 — remplacé le 27/12/2026.]
+              <View style={styles.filterGroups} accessibilityLabel={t.title} testID={source.selectorTestID}>
+                <DimensionOptionGroups
+                  groups={filterGroups(source.groups(visibleZones))}
+                  selected={new Set(working)}
+                  onToggle={handleToggle}
+                  testID={prefix}
+                  optionTestID={(id) => `${source.selectorTestID}-tag-${id}`}
+                  onLongPressOption={(id) => {
+                    const zone = visibleZones.find((item) => item.id === id);
+                    if (zone !== undefined) openEntryMenu(zone);
+                  }}
+                  entryMenuAction={{
+                    name: ENTRY_MENU_ACTION,
+                    label: strings.referenceData.longPressDialog.accessibilityAction,
+                    run: (id) => {
+                      const zone = visibleZones.find((item) => item.id === id);
+                      if (zone !== undefined) runEntryMenuAction(zone);
+                    },
+                  }}
+                />
               </View>
             )}
           </View>
@@ -616,16 +675,10 @@ const styles = StyleSheet.create({
     padding: spacing[24],
     gap: spacing[16],
   },
-  selectedCount: { ...type.button, color: colors.textPrimary },
-  groups: {
-    gap: spacing[16],
-  },
-  group: {
+  // Écart entre les groupes de la fenêtre de filtre (`menuContent` de `DimensionMenu`). [`selectedCount`, `groups`, `group`, `groupTitle`
+  // gris de 12 — remplacés le 27/12/2026.]
+  filterGroups: {
     gap: spacing[8],
-  },
-  groupTitle: {
-    ...type.supporting,
-    color: colors.textSecondary,
   },
   notice: {
     ...type.body,

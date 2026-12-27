@@ -1,4 +1,5 @@
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
+import type { DimensionGroup } from "@/domain/catalogue/dimensionReferentials";
 import type { BodyZoneMutationResult } from "@/domain/body-zones/BodyZoneRepository";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 
@@ -23,8 +24,8 @@ export type ReferentialPickerSource = {
   readonly usedMessage: string;
   /** Avis quand la dernière valeur serait retirée ; `null` : aucune valeur n'est obligatoire. */
   readonly atLeastOneRequired: string | null;
-  /** « N sélectionnés » au-dessus de la liste ; absent : non affiché. */
-  readonly selectedCountLabel?: (count: number) => string;
+  // [« N sélectionnés » au-dessus de la liste (`selectedCountLabel`, Matériel et Spécialités) — retiré le 27/12/2026, Hermann :
+  // « supprimer la ligne "N sélectionnées" ».]
   readonly list: (service: ReferentialService) => Promise<readonly BodyZone[]>;
   readonly create: (service: ReferentialService, name: string) => Promise<BodyZoneMutationResult>;
   readonly rename: (service: ReferentialService, id: string, name: string) => Promise<BodyZoneMutationResult>;
@@ -37,10 +38,15 @@ export type ReferentialPickerSource = {
    */
   readonly fixed?: boolean;
   /**
-   * Valeurs regroupées par famille, sous le titre de la famille, dans l'ordre donné (Spécialités en 4 familles, DSF filtres § 5 : « La
-   * fiche de mouvement garde sa ligne « Spécialité » (choix multiple, facultatif) avec le même regroupement ») ; absent : liste unique.
+   * Présentation de la fenêtre de filtre de la même dimension (Hermann, 27/12/2026 : « Nouvelle fiche de mouvement : Zone corporelles /
+   * Matériel / : le contenu et le format de la modale ne correspond pas à celui du filtre zone corporelle. Spécialité / Familles
+   * gestuelles : adopter le même format que la fenêtre du filtre, taille des pastilles […] ») : groupes du filtre (mêmes familles, même
+   * ordre, mêmes libellés), calculés sur les valeurs de la feuille, et puces du filtre (`DimensionOptionGroups`), sans compteur.
+   * Absent : liste unique de `BodyZoneSelector` (feuille des Zones d'un exercice, inchangée).
+   * [Liste des identifiants par famille (Spécialités, DSF filtres § 5), titres de groupe gris de 12 et pastilles de `BodyZoneSelector`
+   * — remplacé le 27/12/2026.]
    */
-  readonly groups?: readonly { readonly id: string; readonly label: string; readonly ids: readonly string[] }[];
+  readonly groups?: (values: readonly BodyZone[]) => readonly DimensionGroup[];
   /**
    * Nombre maximal de valeurs cochées (Spécialités, Hermann, 27/12/2026 : « Quand trois sont cochées, les autres sont grisées, avec une
    * ligne grise « 3 spécialités au plus » ; décocher en libère une. ») : atteint ou dépassé, les valeurs non cochées sont grisées et ne

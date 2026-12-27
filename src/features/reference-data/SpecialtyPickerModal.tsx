@@ -26,7 +26,8 @@ const SPECIALTY_SOURCE: ReferentialPickerSource = {
   usedMessage: "",
   // Facultatif (DSF filtres § 5 : « choix multiple, facultatif »).
   atLeastOneRequired: null,
-  selectedCountLabel: (count) => (count > 1 ? t.selectedMany : t.selectedOne).replace("{count}", String(count)),
+  // [Ligne « N sélectionnées » — retirée le 27/12/2026, Hermann : « Spécialité / Familles gestuelles : adopter le même format que la
+  // fenêtre du filtre, taille des pastilles, supprimer la ligne "N sélectionnées" ».]
   list: async () => SPECIALTY_VALUES,
   create: async () => fixedReferential(),
   rename: async () => fixedReferential(),
@@ -34,7 +35,8 @@ const SPECIALTY_SOURCE: ReferentialPickerSource = {
   isUsed: async () => false,
   notifyChanged: () => undefined,
   fixed: true,
-  groups: SPECIALTY_GROUPS.map((group) => ({ id: group.id, label: group.label, ids: group.values.map((value) => value.id) })),
+  // Groupes de la fenêtre de filtre Spécialité (mêmes 4 familles, même ordre).
+  groups: () => SPECIALTY_GROUPS,
   // Hermann, 27/12/2026 : « Oui, limiter à trois. […] Quand trois sont cochées, les autres sont grisées, avec une ligne grise
   // « 3 spécialités au plus » ; décocher en libère une. » (DSF filtres § 5 : « une à trois spécialités principales »).
   maxSelected: { count: MOVEMENT_SPECIALTY_MAX, notice: t.limitNotice },

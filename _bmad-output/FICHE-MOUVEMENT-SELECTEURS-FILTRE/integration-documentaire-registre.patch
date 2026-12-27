@@ -1,0 +1,17 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4314,3 +4314,13 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++**Compléments du 27/12/2026 — sélecteurs de la fiche Mouvement au format des fenêtres de filtre (Hermann, branche `fix/fiche-mouvement-selecteurs-filtre`)**
++
++- **Décision** : « Nouvelle fiche de mouvement : Zone corporelles / Matériel / : le contenu et le format de la modale ne correspond pas à celui du filtre zone corporelle. Spécialité / Familles gestuelles : adopter le même format que la fenêtre du filtre, taille des pastilles, supprimer la ligne "N sélectionnées", retirer Optionnel et remplacer par Définir ».
++- **Contenu** : dans la fiche Mouvement (création et modification), les feuilles Zones corporelles, Matériel et Spécialité présentent les groupes de la fenêtre de filtre de la même dimension : mêmes familles (Zones : Haut du corps, Tronc, Bas du corps ; Matériel : les 4 familles ; Spécialité : les 4 familles), même ordre, mêmes libellés ; les valeurs créées par l'utilisateur viennent ensuite, sans titre. Seules les valeurs enregistrables sur un mouvement (référentiel de la feuille) sont proposées.
++- **Format** : titres de groupe et puces de la fenêtre de filtre, sans compteur ni pied. Ligne « N sélectionnés » / « N sélectionnées » retirée (Matériel, Spécialité). La limite de trois spécialités et sa ligne grise « 3 spécialités au plus » sont conservées. Cadre de la feuille (✕, titre, ✓), création, appui long (Modifier, Supprimer) et valeurs retirées affectées (Q53) inchangés.
++- **Ligne vide** : Spécialité et Familles gestuelles affichent « Définir » au lieu de « Optionnel », en création et en modification, comme les autres lignes ; Familles gestuelles reste grisée, sans action. Consultation inchangée.
++- **Hors périmètre** : la feuille Zones corporelles de l'éditeur d'un Exercice garde sa présentation.
++
++Classe B.
