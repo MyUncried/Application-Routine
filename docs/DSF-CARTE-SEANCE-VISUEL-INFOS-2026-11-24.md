@@ -1,5 +1,7 @@
 # DSF — Carte de séance du catalogue : visuel en mosaïque et informations (24/11/2026)
 
+> [Révisé le 27/12/2026 (D-723) : durée dans le bouton Démarrer, pastille de spécialité, ligne « Zones • matériel », étiquettes de format colorées sur les photos — voir [DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27](DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md).]
+
 [Numérotation sur main, 25/11/2026 (collision technique, numéros déjà pris) : D-564 → **D-600**, D-565 → **D-601**, D-566 → **D-599**, D-567 → **D-602**. Le texte ci-dessous garde les numéros de la branche `docs/planification-grille-creneaux`.]
 
 Décisions de Hermann du 24/11/2026 et du 25/11/2026 (D-600, D-601, D-602). Elles remplacent, pour la carte **repliée** du catalogue des séances, la cascade du visuel et la ligne de synthèse de [KODJO-Spec-Carte-et-catalogue-seances-2026-10-27](KODJO-Spec-Carte-et-catalogue-seances-2026-10-27.md) (révisée le 06/11/2026, D-504 à D-507). Les filtres et le glissé ne changent pas ; la carte déployée est conservée comme variante du composant mais n'est plus ouverte depuis le catalogue (§ 4).

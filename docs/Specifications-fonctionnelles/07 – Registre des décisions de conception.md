@@ -4181,3 +4181,13 @@ Demandes de Hermann du 27/12/2026 (conversation et validations successives). Éc
 - À clarifier : accès à la modale de filtres quand des filtres sont actifs ; point d'entrée de la modification manuelle des spécialités d'une séance ; valeurs réelles des familles gestuelles.
 
 Classe B, cible de conception. Pas de modification du code.
+
+### D-723 — Carte de séance du catalogue et filtres du catalogue des Séances
+
+Demandes de Hermann du 27/12/2026. Figma : composant `15797:31248`, écrans `15988:29849` et `15991:29923`. Spécification : [DSF — Carte de séance du catalogue et filtres des Séances](../DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md).
+
+- Carte : photos de 64, noms de mouvements en 12, ligne du bas « Zones • matériel » (matériel conservé) et bouton Démarrer prolongé à gauche d'une capsule horloge + durée (texte noir, trait fin) ; étiquettes de format de la couleur du format (AMRAP, Pour le temps, Libre assombries) ; pastille de spécialité en haut à droite (« +N » si plusieurs) ouvrant le menu des spécialités de la séance ; marges 12 / 8. Pas de teinte distincte pour la ligne du bas.
+- Zone de contexte des Séances : recherche « Rechercher (N séances)… », tri, bouton rond puis pastilles Spécialité, Catégorie, Zones, Format, Matériel ; Statut (Archivées) reste dans la modale globale.
+- Menus : comme D-722, comptés en séances ; Format spécifié sans écran (liste à plat des cinq formats, texte à la couleur du format) ; menu des spécialités d'une séance sans chiffres, « Recalculer » seulement si figées.
+
+Classe B. Remplace, pour la carte du catalogue, l'emplacement de la durée et le visuel des étiquettes de format de D-600 à D-602.

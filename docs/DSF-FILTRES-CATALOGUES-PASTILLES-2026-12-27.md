@@ -57,6 +57,6 @@ Les libellés et regroupements viennent des référentiels de classification ; l
 ## 7. Reste à dessiner ou à décider
 
 - Accès à la modale de filtres globaux quand des filtres sont actifs (le bouton rond efface alors tout) ; la modale « Filtres » garde Statut, Niveaux et Utilisation, et ne portera plus Catégories ni Zones une fois redessinée.
-- Point d'entrée de la modification manuelle des spécialités d'une séance (« Recalculer » en haut à droite de la carte d'édition) : non dessiné.
-- Catalogue des Séances et autres écrans dérivés (Pile déployée, Actions glissées, Grille, 2 colonnes, Archivés) : à reprendre sur le modèle du catalogue des Mouvements.
+- Point d'entrée de la modification manuelle des spécialités d'une séance : la pastille de spécialité de la carte ouvre le menu, « Recalculer » en bas à droite (voir [DSF — Carte de séance du catalogue](DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md), D-723).
+- Catalogue des Séances : traité dans le DSF de la carte de séance (D-723). Autres écrans dérivés du catalogue des Mouvements (Pile déployée, Actions glissées, Grille, 2 colonnes, Archivés) : à reprendre sur le modèle de la ligne de filtres.
 - Valeurs réelles des familles gestuelles ; cible anatomique (autre pastille dépendante de la zone) non dessinée.
