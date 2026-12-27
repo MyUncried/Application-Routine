@@ -184,9 +184,13 @@ export function ClassificationRow({
   readonly testID: string;
 }) {
   const style = [styles.classificationRow, consult ? styles.classificationRowConsult : null];
+  // Hermann, 27/12/2026 : « Fiche mouvement : spécialité, famille gestuelle doivent être au même format que les autres lignes ».
+  // En consultation, aucune ligne n'est modifiable : le grisé « pas encore développé » ne vaut qu'en édition. [Libellé et valeur
+  // grisés en consultation aussi — remplacé.]
+  const greyed = unavailable && !consult;
   const content = (
     <>
-      <Text style={[styles.rowTitle, consult ? styles.rowTitleConsult : null, unavailable ? styles.unavailableText : null]}>{label}</Text>
+      <Text style={[styles.rowTitle, consult ? styles.rowTitleConsult : null, greyed ? styles.unavailableText : null]}>{label}</Text>
       {trailing !== undefined ? (
         trailing
       ) : (
@@ -195,7 +199,7 @@ export function ClassificationRow({
           <Text
             style={[
               styles.valueText,
-              value === null || unavailable ? styles.missingText : null,
+              value === null || greyed ? styles.missingText : null,
               value === null && !consult && onPress !== undefined ? styles.defineText : null,
               value === null && (unavailable || (disabled && !consult)) ? styles.unavailableText : null,
             ]}
