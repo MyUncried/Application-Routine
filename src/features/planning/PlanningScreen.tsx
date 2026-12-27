@@ -35,7 +35,7 @@ import { dayNumber } from "@/domain/planning/dayNumber";
 import { cycleSpans, isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
-import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
+import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
@@ -75,7 +75,7 @@ import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, 
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
+import { takeOccurrenceOpening, takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag, appUses24HourClock } from "@/shared/i18n/locale";
@@ -258,6 +258,22 @@ export function slotDurationLabel(
   return exact ? formatPhraseDuration(seconds) : `${strings.shared.durationNature.lowerBoundPrefix}${formatPhraseDuration(seconds)}`;
 }
 
+/** D-698 : structure du programme lue pour les échéances (calendrier, phases, rythme) ; `versions` : la lecture d'origine. */
+type ProgramStructure = {
+  readonly programId: string;
+  readonly calendar: MilestoneCalendar | null;
+  readonly phases: readonly PhaseSetting[];
+  readonly periodDays?: number;
+  readonly versions?: readonly CalendarVersion[];
+};
+
+/** Structure tirée des versions du calendrier (dernière version : phases et rythme) — même calcul qu'à la lecture (27/12/2026). */
+function structureOf(programId: string, versions: readonly CalendarVersion[]): ProgramStructure {
+  if (versions.length === 0) return { programId, calendar: null, phases: [], versions };
+  const last = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)!;
+  return { programId, calendar: computeProgramCalendar(versions), phases: last.setting.phases, periodDays: last.setting.periodDays, versions };
+}
+
 /** Constat h (18/12/2026) : identifiant provisoire de la routine en création, pour l'écran Paliers (rien n'est enregistré sous ce nom). */
 const NEW_ROUTINE_LEVELS_ID = "planning-new-routine";
 
@@ -285,14 +301,29 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   );
   // D-706 : routine commencée connue du Journal — formulaire sans échéance de début.
   const [openedForm] = useState(() => (opening === null ? null : opening.startedOn != null ? { ...draftFromRoutine(opening.routine), startMilestone: null } : draftFromRoutine(opening.routine)));
+  // Vidéo iPhone de Hermann du 27/12/2026, 19:00 et décision du 27/12/2026 (« quand les données sont en mémoire, l'écran s'affiche
+  // aussitôt, complet, sans écran vide ») : créneau et routine déjà lus par l'Agenda ou le Plan (`primeOccurrenceOpening`) — formulaire
+  // du créneau prêt dès la première image ; absents : lus comme avant.
+  const [occurrenceOpening] = useState(() =>
+    params.routineId !== undefined && params.occurrenceKey !== undefined && params.addTo === undefined ? takeOccurrenceOpening(params.routineId, params.occurrenceKey) : null,
+  );
+  const [openedOccurrence] = useState(() =>
+    occurrenceOpening === null || occurrenceOpening.occurrence.started ? null : occurrenceForm(occurrenceOpening.routine, occurrenceOpening.occurrence, () => Crypto.randomUUID()),
+  );
   const [initialEntries] = useState(() =>
     fresh && params.sessionId !== undefined ? applySelection([], [params.sessionId], () => Crypto.randomUUID()) : [],
   );
   const [mode, setMode] = useState<Mode | null>(() =>
-    fresh ? { kind: "create" } : opening !== null ? { kind: "edit", routineId: opening.routine.id } : null,
+    fresh
+      ? { kind: "create" }
+      : opening !== null
+        ? { kind: "edit", routineId: opening.routine.id }
+        : openedOccurrence !== null
+          ? { kind: "occurrence", editing: openedOccurrence.editing }
+          : null,
   );
   const [form, setForm] = useState<FormDraft | null>(() =>
-    fresh ? initialDraft(params.date !== undefined && params.date >= todayLocal() ? params.date : todayLocal(), initialEntries, new Date()) : openedForm,
+    fresh ? initialDraft(params.date !== undefined && params.date >= todayLocal() ? params.date : todayLocal(), initialEntries, new Date()) : (openedForm ?? openedOccurrence?.form ?? null),
   );
   // [« Autre » choisi (`customChosen`) — retiré par la recette du 14/12/2026 (KO « Rappel »).]
   // Recette du 14/12/2026 (Hermann, KO « Format » : « un texte rouge "Nom obligatoire" apparaît et disparaît ») : le message ne
@@ -349,8 +380,22 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * fenêtre Paliers en consultation seule ») : routine terminée (D-540 : aucun créneau à venir ni rattrapable) ouverte depuis le programme
    * (cahier, n° 764). Depuis le Journal, la modification qui réactive une routine terminée reste possible (DSF Journal).
    */
-  const [consultation, setConsultation] = useState(false);
-  const consultedId = mode?.kind === "edit" && programEdit !== null ? mode.routineId : null;
+  /*
+   * Vidéo iPhone de Hermann du 27/12/2026, 19:00 (« Corriger l'affichage, une page blanche, puis des informations affichées dans un
+   * drôle d'ordre ») et décision du 27/12/2026 sur le Calendrier (« quand les données sont en mémoire, l'écran s'affiche aussitôt,
+   * complet, sans écran vide ; [les informations] sont calculées avant l'affichage, et non ajoutées ensuite ») : l'état terminé est
+   * connu avant le premier affichage — lu en mémoire (`peekRoutineActivity`) s'il l'est déjà, sinon attendu par le formulaire
+   * (`undefined` : pas encore connu ; `formReady`). La feuille ne montre jamais l'état modifiable d'une routine terminée.
+   * [État modifiable affiché, puis « Routine terminée » à l'arrivée de la lecture — remplacé.]
+   * Routine consultée : celle de la modification ouverte depuis le programme (même routine que `mode.routineId`, connue dès l'ouverture).
+   */
+  const consultedId = programEdit !== null && params.routineId !== undefined ? params.routineId : null;
+  const [consultationState, setConsultation] = useState<boolean | undefined>(() => {
+    if (consultedId === null) return false;
+    const known = typeof planning.peekRoutineActivity === "function" ? planning.peekRoutineActivity() : undefined;
+    return known === undefined ? undefined : known.get(consultedId) === false;
+  });
+  const consultation = consultationState === true;
   useEffect(() => {
     if (consultedId === null) return undefined;
     let live = true;
@@ -358,7 +403,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       (activity) => {
         if (live) setConsultation(activity.get(consultedId) === false);
       },
-      () => undefined,
+      // Lecture en échec : formulaire modifiable, comme avant.
+      () => {
+        if (live) setConsultation((current) => current ?? false);
+      },
     );
     return () => {
       live = false;
@@ -477,7 +525,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setMode({ kind: "occurrence", editing: { ...built.editing, adding: true } });
         setForm(built.form);
       }, () => routerRef.current.back());
-    } else if (params.routineId !== undefined && params.occurrenceKey !== undefined) {
+    } else if (params.routineId !== undefined && params.occurrenceKey !== undefined && openedOccurrence === null) {
       planning.getOccurrence(params.routineId, params.occurrenceKey).then((found) => {
         if (cancelled) return;
         // D-536, point 1 : une occurrence commencée n'est pas modifiable.
@@ -489,7 +537,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setMode({ kind: "occurrence", editing: built.editing });
         setForm(built.form);
       }, () => routerRef.current.back());
-    } else if (params.routineId !== undefined && opening === null) {
+    } else if (params.routineId !== undefined && params.occurrenceKey === undefined && opening === null) {
       const routineId = params.routineId;
       Promise.all([planning.getRoutine(routineId), planning.firstRealizedDate(routineId)]).then(([routine, started]) => {
         if (cancelled) return;
@@ -520,18 +568,35 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning, boundedEdit, opening]);
+  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning, boundedEdit, opening, openedOccurrence]);
 
   // PROG-CAT-01 (Hermann, 21/11/2026, point 5) : programme présélectionné (création depuis un programme) ou programme de la
   // routine modifiée ; ses dates bornent « Début le », « jusqu'au » et « pendant ». Sans service (tests isolés) : aucun.
   const programs = useOptionalProgramService();
-  const [program, setProgram] = useState<Program | null>(() => opening?.program ?? null);
   // `undefined` : programme de la routine pas encore lu (recette du 14/12/2026, KO « Format » : le formulaire attend cette lecture).
   const [routineProgramId, setRoutineProgramId] = useState<string | null | undefined>(() =>
-    params.routineId === undefined || params.programId !== undefined ? null : opening !== null ? (opening.routine.programId ?? null) : undefined,
+    params.routineId === undefined || params.programId !== undefined
+      ? null
+      : opening !== null
+        ? (opening.routine.programId ?? null)
+        : openedOccurrence !== null && occurrenceOpening !== null
+          ? (occurrenceOpening.routine.programId ?? null)
+          : undefined,
   );
+  /*
+   * Vidéo iPhone de Hermann du 27/12/2026, 19:00 (page blanche à l'ouverture d'une routine depuis l'écran du programme) et décision du
+   * 27/12/2026 (« quand les données sont en mémoire, l'écran s'affiche aussitôt, complet, sans écran vide ») : programme et calendrier
+   * déjà lus (`peekProgram`, `peekCalendarVersions`, gardés jusqu'à la prochaine écriture) sont pris dès la première image ; sinon,
+   * lus comme avant, le formulaire les attend. [Toujours attendus, même déjà lus — remplacé.]
+   */
+  const [openingProgramId] = useState<string | null | undefined>(() => params.programId ?? routineProgramId);
+  const [program, setProgram] = useState<Program | null>(() => {
+    if (opening !== null && opening.program !== undefined) return opening.program;
+    const kept = openingProgramId == null ? undefined : programs?.peekProgram?.(openingProgramId);
+    return kept ?? null;
+  });
   useEffect(() => {
-    if (params.routineId === undefined || params.programId !== undefined || opening !== null) return undefined;
+    if (params.routineId === undefined || params.programId !== undefined || opening !== null || openedOccurrence !== null) return undefined;
     let cancelled = false;
     planning.getRoutine(params.routineId).then(
       (routine) => {
@@ -544,7 +609,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.programId, planning, opening]);
+  }, [params.routineId, params.programId, planning, opening, openedOccurrence]);
   const programId = params.programId ?? routineProgramId ?? null;
   // Recette du 23/11/2026 (h, g2 — Hermann : « Journal : je dois pouvoir attacher / détacher un programme d'une routine » ;
   // « Agenda : je dois pouvoir attacher / détacher un programme de l'occurrence d'une routine ») : programme choisi dans le menu
@@ -643,8 +708,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const programChanged = chosenProgramId !== undefined && chosenProgramId !== (routineProgramId ?? null);
   // Programme dont la lecture est terminée (trouvé ou non) : le formulaire n'apparaît qu'ensuite (KO « Format »).
   // Programme déposé par le Journal : déjà lu.
+  // Vidéo du 27/12/2026, 19:00 : programme déjà lu (`peekProgram`) — lecture terminée dès l'ouverture.
   const [programReadId, setProgramReadId] = useState<string | null>(() =>
-    opening !== null && opening.program !== undefined ? (opening.routine.programId ?? null) : null,
+    opening !== null && opening.program !== undefined
+      ? (opening.routine.programId ?? null)
+      : openingProgramId != null && programs?.peekProgram?.(openingProgramId) !== undefined
+        ? openingProgramId
+        : null,
   );
   useEffect(() => {
     if (programs === null || programId === null) return undefined;
@@ -685,24 +755,22 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : calendrier du programme (dates des phases) pour les échéances du
   // début et de la fin ; sans calendrier lisible, les seules dates du programme (début et fin du programme).
   const structureProgramId = chosenProgramId === undefined ? programId : chosenProgramId;
-  const [programStructure, setProgramStructure] = useState<{
-    readonly programId: string;
-    readonly calendar: MilestoneCalendar | null;
-    readonly phases: readonly PhaseSetting[];
-    readonly periodDays?: number;
-  } | null>(null);
+  const [programStructure, setProgramStructure] = useState<ProgramStructure | null>(() => {
+    // Vidéo du 27/12/2026, 19:00 : calendrier déjà lu (`peekCalendarVersions`) — structure connue dès la première image.
+    const kept = openingProgramId == null ? undefined : programs?.peekCalendarVersions?.(openingProgramId);
+    return kept === undefined || openingProgramId == null ? null : structureOf(openingProgramId, kept);
+  });
   useEffect(() => {
     if (programs === null || structureProgramId === null) return undefined;
     let cancelled = false;
     programs.calendarVersions(structureProgramId).then(
       (versions) => {
         if (cancelled) return;
-        if (versions.length === 0) {
-          setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
-          return;
-        }
-        const last = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)!;
-        setProgramStructure({ programId: structureProgramId, calendar: computeProgramCalendar(versions), phases: last.setting.phases, periodDays: last.setting.periodDays });
+        setProgramStructure((current) => {
+          // Même lecture que celle déjà prise à l'ouverture : rien ne change.
+          if (current !== null && current.programId === structureProgramId && current.versions === versions) return current;
+          return structureOf(structureProgramId, versions);
+        });
       },
       () => {
         if (!cancelled) setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
@@ -775,7 +843,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Recette du 14/12/2026 (Hermann, KO « Format » : « Ouvrir une routine existante : le nom du programme s'ajoute pendant
   // l'ouverture, la synthèse de la zone de contexte change pendant l'ouverture ») : le formulaire n'est rendu qu'une fois la routine,
   // son programme et les séances (noms, durées) lus — rien ne change pendant l'ouverture.
-  const formReady = catalogue.status !== "loading" && programResolved && structureResolved && startedOn !== undefined;
+  // Vidéo du 27/12/2026, 19:00 : l'état terminé (titre « Routine terminée », lecture seule) fait partie de ce qui est connu avant
+  // l'affichage (`consultationState`).
+  const formReady = catalogue.status !== "loading" && programResolved && structureResolved && startedOn !== undefined && consultationState !== undefined;
 
   const update = (patch: Partial<FormDraft>) => setForm((current) => (current === null ? current : { ...current, ...patch }));
   /** D-715 : répétition « Aucune » d'une routine qui a des paliers — confirmation native ; paliers supprimés à l'enregistrement. */
