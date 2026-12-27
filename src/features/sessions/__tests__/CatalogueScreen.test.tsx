@@ -10,6 +10,7 @@ import { CatalogueScreen } from "@/features/sessions/CatalogueScreen";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import type { SessionService } from "@/features/sessions/SessionService";
 import { strings } from "@/shared/i18n";
+import { FADE_ENTERING } from "@/shared/ui/Fade";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors } from "@/shared/ui/tokens";
@@ -386,6 +387,24 @@ describe("CatalogueScreen — cadre commun", () => {
     // Changement d'onglet dans l'écran, sans navigation.
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.getByLabelText(strings.screens.sessions.programsSegment).props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it("recette du 27/12/2026 : chaque changement de segment fait apparaître le nouveau contenu avec le fondu standard (FADE_ENTERING)", async () => {
+    const { service, listCatalogueSessions } = makeFakeService();
+    listCatalogueSessions.mockResolvedValue([]);
+    renderScreen(service);
+    await act(async () => {
+      simulateFocus();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const before = screen.getByTestId("catalogue-segment-content");
+    expect(before.props.entering).toBe(FADE_ENTERING);
+    fireEvent.press(screen.getByLabelText(strings.screens.sessions.programsSegment));
+    const after = screen.getByTestId("catalogue-segment-content");
+    // Nouveau contenu monté (clé du segment) : le fondu d'entrée se joue de nouveau.
+    expect(after).not.toBe(before);
+    expect(after.props.entering).toBe(FADE_ENTERING);
   });
 
   it("E.8-a — aucun segment Exercices : le Catalogue ne lit plus les anciennes définitions", async () => {
