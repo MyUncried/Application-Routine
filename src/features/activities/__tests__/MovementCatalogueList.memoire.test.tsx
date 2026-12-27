@@ -121,7 +121,7 @@ function renderList(onSummaryChange: (summary: MovementCatalogueSummary | null) 
 }
 
 describe("catalogue des Mouvements déjà en mémoire (décision du 27/12/2026)", () => {
-  it("liste, repères et compteurs dès le premier rendu, sans roue de chargement, avec le fondu d'apparition (recette du 27/12/2026)", async () => {
+  it("liste, repères et compteurs dès le premier rendu, sans roue de chargement ni fondu d'apparition", async () => {
     await warm();
     const timing = jest.spyOn(Animated, "timing");
     const onSummaryChange = jest.fn<(summary: MovementCatalogueSummary | null) => void>();
@@ -136,10 +136,13 @@ describe("catalogue des Mouvements déjà en mémoire (décision du 27/12/2026)"
     expect(screen.getAllByText("Cuisses", { exact: false })).toHaveLength(2);
     expect(onSummaryChange).toHaveBeenCalledTimes(1);
     expect(onSummaryChange.mock.calls[0][0]).toMatchObject({ movements: 2, all: 2 });
-    // Fondu d'apparition rétabli (Hermann, 27/12/2026 : « Pas plus de fondue au niveau [...] des mouvements ») : la liste part de 0.
-    expect(opacity()).toBe(0);
+    // Aucun fondu ni montée : la liste est affichée à sa place.
+    expect(opacity()).toBe(1);
+    const transform = StyleSheet.flatten(screen.getByTestId("movement-catalogue-appear").props.style).transform as { translateY: unknown }[];
+    expect(transform[0].translateY).toBe(0);
     await settle();
-    expect(timing.mock.calls.some(([, config]) => config.duration === MOTION_FADE_DURATION_MS && config.toValue === 1)).toBe(true);
+    expect(timing.mock.calls.some(([, config]) => config.duration === MOTION_FADE_DURATION_MS && config.toValue === 1)).toBe(false);
+    expect(opacity()).toBe(1);
     // Lecture gardée : aucune nouvelle lecture en base, compteurs inchangés.
     expect(searches).toBe(readsBefore);
     expect(onSummaryChange).toHaveBeenCalledTimes(1);

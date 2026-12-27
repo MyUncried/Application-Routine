@@ -8,6 +8,7 @@ import {
   useNewMovementMarks,
 } from "@/features/activities/newMovementMarks";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { MovementCatalogueGrid } from "@/features/activities/MovementCatalogueGrid";
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
@@ -45,6 +46,7 @@ import { ProgramCatalogueBody, ProgramContext, useProgramSummaries } from "@/fea
 import { programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
+import { FADE_ENTERING } from "@/shared/ui/Fade";
 import { takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { catalogueArrivalSegment, noteCatalogueSegment } from "@/features/planning/calendarArrival";
@@ -622,6 +624,15 @@ export function CatalogueScreen() {
             : { paddingBottom: navigationBarTotalHeight() }]}
         testID="catalogue-body"
       >
+        {/* Règle générale des mouvements (Hermann, 06/12/2026 : « rien ne doit jamais se faire brusquement mais toujours en fondu […]
+            un composant fondu appliqué partout ») et recette iPhone du 27/12/2026 (« je n'ai plus de fondu sur aucune transition entre
+            les catalogues. Ce devrait être du standard comme animation non ? ») : à chaque changement de segment, le contenu du nouveau
+            segment apparaît avec le fondu standard (`FADE_ENTERING`, `MOTION_FADE_MS`) ; l'ancien disparaît aussitôt, sans sortie
+            visible derrière (« c'est en fait l'effacement du contenu du catalogue des séances qu'on voit par derrière »). À l'ouverture
+            de l'écran, rien ne fond (`FadeScope`). [Effets propres à chaque liste (entrée des cartes de Séances, fondu de la liste des
+            Mouvements après la mémoire) — remplacés par ce fondu commun.] */}
+        <LayoutAnimationConfig key={activeSegment} skipExiting>
+          <Animated.View entering={FADE_ENTERING} style={styles.segmentContent} testID="catalogue-segment-content">
         {activeSegment === "sessions" ? (
           <>
             {sessionCatalogue.state.status === "loading" ? <LoadingBody /> : null}
@@ -716,6 +727,8 @@ export function CatalogueScreen() {
             }}
           />
         ) : null}
+          </Animated.View>
+        </LayoutAnimationConfig>
       </View>
       {/* [Fondu et fond protégé au-dessus de la barre (D-501, `NavigationFade`) — retirés le 24/11/2026 (D-595, Hermann :
           choix « Liste sous la barre ») : la liste défile sous la barre en verre, comme dans le Calendrier et le Profil.] */}
@@ -854,6 +867,7 @@ const styles = StyleSheet.create({
     marginTop: -CONTEXT_BAND_FADE_HEIGHT,
     paddingTop: spacing[16] + CONTEXT_BAND_FADE_HEIGHT,
   },
+  segmentContent: { flex: 1 },
   bodyFlush: {
     paddingHorizontal: 0,
     paddingTop: 0,

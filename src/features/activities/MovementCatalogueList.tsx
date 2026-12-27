@@ -360,6 +360,8 @@ export function MovementCatalogueList({
   };
 }) {
   const { state, reload, catalogue } = useMovementCatalogue(reloadToken, fromMemory);
+  // Décision du 27/12/2026 : liste montée directement prête (catalogue en mémoire) — ni fondu ni montée d'apparition.
+  const [readyAtMount] = useState(() => state.status === "ready");
   // PRE-9 A.2 (Q6) : en sélection, le filtre d'état est ramené à « Actifs » (défaut, Q2).
   const selecting = selection !== undefined;
   // Recette du 04/12/2026 (cf2-modifier-mvts) : cartes « Mouvement sélectionné » (format) — feuilles et filet des piles à leur hauteur.
@@ -580,12 +582,15 @@ export function MovementCatalogueList({
   // Recette iPhone du 06/11/2026 (t-catalogue, Hermann : « Afficher la liste des mouvements de manière progressive (la c'est
   // une apparition brute) ») : à son apparition, la liste entre en fondu avec une courte montée (durée et courbe de fondu
   // du projet, `MOTION_FADE_DURATION_MS`) ; immédiate sous « Réduire les animations ». [Avant : apparition d'un coup — remplacé.]
-  // Recette iPhone du 27/12/2026 (Hermann : « pourquoi sans fondu ??? », puis « Pas plus de fondue au niveau de la séance et au
-  // niveau des mouvements ») : la liste montée directement prête depuis la mémoire (sans roue) entre elle aussi en fondu.
-  // [« sans fondu d'arrivée » quand le catalogue est déjà en mémoire (décision du 27/12/2026, « Oui ») — remplacé le 27/12/2026.]
-  const [listAppear] = useState(() => new Animated.Value(0));
+  // Décision de Hermann du 27/12/2026 (« sans fondu d'arrivée » quand le catalogue est déjà en mémoire — « Oui ») : liste montée
+  // directement prête, affichée aussitôt ; après une vraie lecture, fondu inchangé.
+  const [listAppear] = useState(() => new Animated.Value(readyAtMount ? 1 : 0));
   useEffect(() => {
     if (!ready) return;
+    if (readyAtMount) {
+      traceLatency("Mouvements : liste rendue depuis la mémoire, sans fondu d'apparition");
+      return;
+    }
     traceLatency("Mouvements : liste rendue, début du fondu d'apparition");
     if (reduceMotion) {
       listAppear.setValue(1);
@@ -599,7 +604,7 @@ export function MovementCatalogueList({
     });
     animation.start();
     return () => animation.stop();
-  }, [listAppear, ready, reduceMotion]);
+  }, [listAppear, ready, readyAtMount, reduceMotion]);
   const listAppearStyle = useMemo(
     () => ({
       opacity: listAppear,

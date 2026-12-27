@@ -153,10 +153,7 @@ export function SessionCatalogueList({
   // restauration), calculée par comparaison avec la liste précédente ; jamais pour une carte montée par le défilement — la
   // mémoire est effacée dès que la liste défile.
   const [shownSessions, setShownSessions] = useState(sessions);
-  // Recette iPhone du 27/12/2026 (Hermann : « Pas plus de fondue au niveau de la séance ») : à l'ouverture du segment, les cartes
-  // entrent avec leur effet, comme avant la virtualisation (chaque carte jouait son entrée au montage).
-  // [Aucune entrée au montage — remplacé le 27/12/2026.]
-  const [insertedIds, setInsertedIds] = useState<ReadonlySet<string>>(() => (sessions.length === 0 ? NO_IDS : new Set(sessions.map(sessionKey))));
+  const [insertedIds, setInsertedIds] = useState<ReadonlySet<string>>(NO_IDS);
   if (shownSessions !== sessions) {
     const previous = new Set(shownSessions.map(sessionKey));
     const inserted = sessions.filter((projection) => !previous.has(projection.id)).map(sessionKey);
