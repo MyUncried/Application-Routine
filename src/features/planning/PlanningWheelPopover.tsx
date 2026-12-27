@@ -14,12 +14,12 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { LayoutAnimationConfig } from "react-native-reanimated";
+import Reanimated, { LayoutAnimationConfig, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
-import { RevealScrollView } from "@/shared/ui/RevealScrollView";
+import { RevealScrollView, useRevealState } from "@/shared/ui/RevealScrollView";
 import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
 
 /**
@@ -201,6 +201,13 @@ export function PlanningPopover({
     gapRef.current = Math.max(0, layerHeight.current - frame.y - frame.height);
     setBottomGap(gapRef.current);
   };
+  /**
+   * Recette du 27/12/2026 (mesure : une image sur trois pendant le mouvement) : pendant un dévoilement, la carte a déjà sa hauteur
+   * d'arrivée ; son fond et son en-tête descendent de `lift` (déplacement seul), la zone qui défile fait de même — le haut de la carte
+   * paraît monter ou descendre, sans mise en page à chaque image. Le bas, figé, reste découpé par la carte (coins arrondis).
+   */
+  const reveal = useRevealState();
+  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: reveal.lift.value }] }));
   const closed = anchor === null;
   useLayoutEffect(() => {
     if (!closed) return;
@@ -289,8 +296,10 @@ export function PlanningPopover({
             ]}
             testID={`${testID}-panel`}
           >
+            <Reanimated.View pointerEvents="none" style={[styles.panelBackground, liftStyle]} />
             {fixedHeader !== undefined ? (
-              <View
+              <Reanimated.View
+                style={liftStyle}
                 onLayout={(event) => {
                   fixedHeaderHeightRef.current = event.nativeEvent.layout.height;
                   if (fixedTop) setFixedHeaderHeight(event.nativeEvent.layout.height);
@@ -298,7 +307,7 @@ export function PlanningPopover({
                 testID={`${testID}-fixed-header`}
               >
                 {fixedHeader}
-              </View>
+              </Reanimated.View>
             ) : null}
             <RevealScrollView
               style={styles.centeredScroll}
@@ -307,6 +316,7 @@ export function PlanningPopover({
               keyboardShouldPersistTaps="handled"
               maxViewportHeight={maxViewport}
               onRevealChange={revealChanged}
+              state={reveal}
               onContentSizeChange={fixedTop ? (_width, contentSize) => setContentHeight(contentSize) : undefined}
               testID={`${testID}-scroll`}
             >
@@ -454,6 +464,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   centerLayer: { ...StyleSheet.absoluteFill, justifyContent: "center", alignItems: "center" },
-  panelCentered: { position: "relative", maxHeight: "100%", alignItems: "stretch" },
+  // Fond porté par `panelBackground` (il descend pendant un dévoilement) ; la carte découpe ce qui dépasse (coins arrondis).
+  panelCentered: { position: "relative", maxHeight: "100%", alignItems: "stretch", backgroundColor: "transparent", overflow: "hidden" },
+  panelBackground: { ...StyleSheet.absoluteFill, backgroundColor: colors.background, borderRadius: 16 },
   centeredScroll: { flexGrow: 0, flexShrink: 1 },
 });

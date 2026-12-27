@@ -40,12 +40,14 @@ describe("RevealScrollView — dévoilement d'un tiroir", () => {
     render(<Harness onRevealChange={(active) => changes.push(active)} anchorAt={460} />);
     fireEvent.press(screen.getByTestId("row"));
     expect(changes).toEqual([true]);
+    // Mouvement lancé sur le fil de l'interface (asynchrone).
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     // Progression du dévoilement (0 → 1) et tiroir : même durée, même courbe.
     const reveal = timing.mock.calls.find((call) => call[0] === 1 && typeof call[1] === "object" && call[1] !== null && "easing" in call[1]);
     expect(reveal).toBeDefined();
     fireEvent.press(screen.getByTestId("row"));
     // Fin du mouvement (rappel du fil de l'interface, rendu au fil JavaScript).
-    await act(async () => undefined);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(changes).toEqual([true, false]);
     timing.mockRestore();
   });

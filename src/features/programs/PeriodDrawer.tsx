@@ -114,12 +114,14 @@ export function PeriodDrawer({
       return;
     }
     const duration = reduceMotion ? 0 : open ? CIRCUIT_REVEAL_DURATION_MS : CIRCUIT_HIDE_DURATION_MS;
-    if (reveal !== null && revealAnchor !== undefined) reveal.run({ open, height, anchor: revealAnchor, duration, easing: EASING });
     const finish = (opened: boolean) => {
       reportRef.current?.(false);
       if (!opened) setVisible(false);
     };
     reportRef.current?.(true);
+    // Recette du 27/12/2026 (mesure : une image sur trois pendant le mouvement) : dans une `RevealScrollView`, le tiroir s'ouvre d'un
+    // coup et la zone mène le mouvement par déplacements seulement ; sinon il grandit lui-même, comme avant.
+    if (reveal !== null && revealAnchor !== undefined && reveal.run({ open, height, anchor: revealAnchor, duration, easing: EASING, drawer: progress, onDone: finish })) return;
     progress.set(
       withTiming(open ? 1 : 0, { duration, easing: EASING }, (finished) => {
         if (finished === true) scheduleOnRN(finish, open);
