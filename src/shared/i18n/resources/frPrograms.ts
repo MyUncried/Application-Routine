@@ -780,7 +780,8 @@ export const programs = {
       // D-705 (Hermann, 17/12/2026) : « Par phase ». [« Au début de chaque phase » (D-699) — remplacé.]
       PHASE_TRANSITION: "Par phase",
     },
-    addParameter: "+ Paramètre",
+    // Recette du 27/12/2026 (Hermann) : dernière ligne du tableau « + Ajouter un paramètre ». [« + Paramètre » (en-tête) — remplacé.]
+    addParameter: "+ Ajouter un paramètre",
     reference: "Réf.",
     levelColumn: "P{rank}",
     active: "actif",
@@ -821,7 +822,8 @@ export const programs = {
     // Recette du 25/12/2026, point G (Hermann : « Oui tous les deux pour être cohérent. »). [« Semaines allégées : en pause. » — remplacé.]
     deloadPause: "Semaines allégées : aucune séance.",
     activeMark: " *",
-    addLevel: "+ Ajouter un palier",
+    // Recette du 27/12/2026 (Hermann : « mettre "+ Palier" ») : en-tête de la colonne des libellés. [« + Ajouter un palier » (sous le tableau) — remplacé.]
+    addLevel: "+ Palier",
     /** D-705, Par phase : ajout grisé faute de phase. */
     noPhaseLeft: "Plus de phase disponible avant la fin de la routine",
     /** Hermann, 19/12/2026 : paliers sans paramètre suivi, enregistrement impossible. */

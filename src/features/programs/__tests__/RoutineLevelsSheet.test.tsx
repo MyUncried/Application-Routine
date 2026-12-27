@@ -860,8 +860,9 @@ describe("D-713 — répétition et jours par palier", () => {
     await renderSheet(planned);
     fireEvent.press(screen.getByTestId("levels-days-2"));
     const drawer = within(screen.getByTestId("routine-levels-matrix")).getByTestId("routine-levels-days-drawer");
-    // En-tête (32) + titre Planification, Répétition et Jours (3 × 34).
-    expect(StyleSheet.flatten(drawer.props.style).top).toBe(32 + 3 * 34);
+    // Titre Planification, Répétition et Jours (3 × 34). Recette du 27/12/2026 : titres des colonnes dans l'en-tête collant, hors du
+    // corps du tableau. [En-tête (32) + 3 × 34 — remplacé.]
+    expect(StyleSheet.flatten(drawer.props.style).top).toBe(3 * 34);
     expect(drawer.props.accessibilityElementsHidden).toBe(false);
   });
 
@@ -1133,5 +1134,77 @@ describe("D-719 — fenêtre Paliers d'un programme en cycles", () => {
       ["c2", 4],
       ["c2", 4],
     ]);
+  });
+});
+
+/**
+ * Recette du 27/12/2026 (Hermann) : j) « La première ligne avec les titres de colonnes doit toujours être visible pendant le
+ * défilement » ; k) « + Palier » à la place de « + Paramètre », « + Ajouter un paramètre » en dernière ligne ; l) Répétition et Jours
+ * absents des paramètres disponibles sans répétition dans la planification. Jest n'exerce pas le défilement natif : iPhone.
+ */
+describe("recette du 27/12/2026 — tableau des paliers", () => {
+  it("j) titres des colonnes dans l'en-tête collant (premier enfant du défilement), hors du corps ; titres des paliers alignés sur leur défilement", async () => {
+    await renderSheet();
+    const scroll = screen.getByTestId("routine-levels-scroll");
+    expect(scroll.props.stickyHeaderIndices).toEqual([0]);
+    const head = screen.getByTestId("routine-levels-sticky-header");
+    expect(within(head).getByTestId("levels-header-ref")).toBeTruthy();
+    expect(within(head).getByTestId("levels-header-2")).toBeTruthy();
+    expect(within(head).getByTestId("routine-levels-add-level")).toBeTruthy();
+    expect(() => within(screen.getByTestId("routine-levels-matrix")).getByTestId("levels-header-1")).toThrow();
+    // Les titres des paliers suivent le décalage horizontal des colonnes (même suivi que le cadre du passage).
+    const follow = within(head).getByTestId("routine-levels-header-follow");
+    expect(StyleSheet.flatten(follow.props.style).overflow).toBe("hidden");
+    fireEvent.scroll(screen.getByTestId("routine-levels-columns"), { nativeEvent: { contentOffset: { x: 30, y: 0 }, contentSize: { width: 600, height: 100 }, layoutMeasurement: { width: 180, height: 100 } } });
+    const moved = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as object) as { transform?: unknown } | undefined)?.transform;
+    const shift = (root: ReturnType<typeof screen.getByTestId>) => root.findAll((node) => moved(node) !== undefined)[0];
+    expect(shift(follow)).toBeTruthy();
+  });
+
+  it("k) « + Palier » dans l'en-tête ajoute un palier ; « + Ajouter un paramètre », dernière ligne du tableau, ouvre les paramètres suivis", async () => {
+    await renderSheet();
+    expect(text("routine-levels-add-level")).toBe("+ Palier");
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(screen.getByTestId("levels-header-4")).toBeTruthy();
+    const matrix = screen.getByTestId("routine-levels-matrix");
+    const last = within(matrix).getByTestId("routine-levels-add-parameter");
+    expect(text("routine-levels-add-parameter")).toBe("+ Ajouter un paramètre");
+    // Dernière ligne dans le flux du corps (les lignes des éléments, posées par-dessus, ne comptent pas).
+    const inFlow = matrix.children.filter((node) => typeof node !== "string" && (StyleSheet.flatten((node as { props: { style?: object } }).props.style) as { position?: string } | undefined)?.position !== "absolute");
+    expect((inFlow.at(-1) as { props: { testID?: string } }).props.testID).toBe("routine-levels-add-parameter");
+    fireEvent.press(last);
+    expect(screen.getByText("Paramètres suivis")).toBeTruthy();
+  });
+
+  it("l) sans répétition dans la planification : ni Répétition ni Grille des séances dans les paramètres disponibles", async () => {
+    await renderSheet(() => ({ ...editor(), planningReference: null }));
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.getByText("Paramètres suivis")).toBeTruthy();
+    expect(screen.queryByTestId("tracked-planning")).toBeNull();
+    expect(screen.queryByTestId("tracked-planning-repetition")).toBeNull();
+    expect(screen.queryByTestId("tracked-planning-weekdays")).toBeNull();
+    expect(screen.getByText("Renforcement du genou")).toBeTruthy();
+  });
+
+  it("l) planification ouverte (brouillon) sans répétition : la routine du brouillon est transmise au service", async () => {
+    const base = editor();
+    shareRoutineLevelsDraft({ id: ROUTINE, repetition: null } as never, false);
+    try {
+      ids = 0;
+      const service = { editor: jest.fn(async () => ({ ...base, planningReference: null })), saveMatrix: jest.fn() } as unknown as RoutineLevelService;
+      render(
+        <TestSafeAreaProvider>
+          <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={() => undefined} />
+        </TestSafeAreaProvider>,
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect((service.editor as jest.Mock).mock.calls[0]?.[3]).toMatchObject({ repetition: null });
+      fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+      expect(screen.queryByTestId("tracked-planning")).toBeNull();
+    } finally {
+      releaseRoutineLevelsDraft();
+    }
   });
 });
