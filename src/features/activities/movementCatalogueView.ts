@@ -32,6 +32,14 @@ export type MovementCatalogueFilters = {
   readonly usage: ReadonlySet<MovementPresenceFilter>;
   readonly categoryIds: ReadonlySet<string>;
   readonly bodyZoneIds: ReadonlySet<string>;
+  /**
+   * D-722 (Hermann, 27/12/2026 : « Mouvements : Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie ; retirer une zone
+   * retire ses familles), Spécialité, Matériel ») : spécialités (référentiel des 18), familles gestuelles (clé `catalogueId` + `id` des
+   * fiches importées) et matériel (14 emplacements). Absents : aucun critère. Valeurs des mouvements : `MovementDimensionData`.
+   */
+  readonly specialtyIds?: ReadonlySet<string>;
+  readonly gesturalFamilyKeys?: ReadonlySet<string>;
+  readonly equipmentIds?: ReadonlySet<string>;
 };
 
 export const EMPTY_MOVEMENT_FILTERS: MovementCatalogueFilters = {
@@ -45,9 +53,31 @@ export const EMPTY_MOVEMENT_FILTERS: MovementCatalogueFilters = {
 /** Nombre de valeurs choisies, tous groupes confondus (« Filtres actifs »). */
 export function countActiveFilters(filters: MovementCatalogueFilters): number {
   return (
-    filters.statuses.size + filters.levels.size + filters.usage.size + filters.categoryIds.size + filters.bodyZoneIds.size
+    filters.statuses.size +
+    filters.levels.size +
+    filters.usage.size +
+    filters.categoryIds.size +
+    filters.bodyZoneIds.size +
+    (filters.specialtyIds?.size ?? 0) +
+    (filters.gesturalFamilyKeys?.size ?? 0) +
+    (filters.equipmentIds?.size ?? 0)
   );
 }
+
+/** Valeurs d'un Mouvement pour les dimensions lues hors du Catalogue (D-722) ; absent : aucune valeur (Mouvement personnel). */
+export type MovementDimensionValues = {
+  readonly specialties: readonly string[];
+  readonly gesturalFamilies: readonly string[];
+  readonly equipment: readonly string[];
+};
+
+/** Valeurs par Mouvement et libellés des familles gestuelles (fiches importées, matériel). */
+export type MovementDimensionData = {
+  readonly byMovement: ReadonlyMap<string, MovementDimensionValues>;
+  readonly familyLabels: ReadonlyMap<string, string>;
+};
+
+export const NO_MOVEMENT_DIMENSIONS: MovementDimensionData = { byMovement: new Map(), familyLabels: new Map() };
 
 export type MovementCatalogueItem =
   | {
@@ -73,14 +103,25 @@ function intersects(selected: ReadonlySet<string>, values: readonly string[]): b
 }
 
 /** Filtres autres que Statut, pour un membre (ET entre groupes, OU dans un groupe). */
-export function matchesMovementFilters(entry: MovementCatalogueEntry, filters: MovementCatalogueFilters): boolean {
+export function matchesMovementFilters(
+  entry: MovementCatalogueEntry,
+  filters: MovementCatalogueFilters,
+  dimensions: MovementDimensionData = NO_MOVEMENT_DIMENSIONS,
+): boolean {
+  const values = dimensions.byMovement.get(entry.movement.id);
   return (
     presence(filters.levels, entry.level !== null) &&
     presence(filters.usage, entry.exerciseCount > 0) &&
     (filters.categoryIds.size === 0 || filters.categoryIds.has(entry.movement.categoryId)) &&
-    intersects(filters.bodyZoneIds, entry.movement.bodyZoneIds)
+    intersects(filters.bodyZoneIds, entry.movement.bodyZoneIds) &&
+    // D-722 : OU dans la dimension, ET entre les dimensions, comme les autres groupes.
+    intersects(filters.specialtyIds ?? NONE, values?.specialties ?? []) &&
+    intersects(filters.gesturalFamilyKeys ?? NONE, values?.gesturalFamilies ?? []) &&
+    intersects(filters.equipmentIds ?? NONE, values?.equipment ?? [])
   );
 }
+
+const NONE: ReadonlySet<string> = new Set();
 
 /** Un filtre autre que Statut est choisi (b7-5). */
 function hasMemberFilters(filters: MovementCatalogueFilters): boolean {
@@ -95,6 +136,7 @@ export function visibleMovementItems(
   entries: readonly MovementCatalogueEntry[],
   query: string,
   filters: MovementCatalogueFilters,
+  dimensions: MovementDimensionData = NO_MOVEMENT_DIMENSIONS,
 ): readonly MovementCatalogueItem[] {
   const families = groupFamilies(entries)
     .map((family) => ({ ...family, members: family.members.filter((entry) => isStatusAllowed(entry, filters.statuses)) }))
@@ -113,14 +155,14 @@ export function visibleMovementItems(
   const kept: { readonly order: number; readonly item: MovementCatalogueItem }[] = [];
   families.forEach((family, familyIndex) => {
     const matching = family.members.filter(
-      (entry) => matchesMovementFilters(entry, filters) && (matchesQuery === null || matchesQuery.has(entry.movement.id)),
+      (entry) => matchesMovementFilters(entry, filters, dimensions) && (matchesQuery === null || matchesQuery.has(entry.movement.id)),
     );
     if (matching.length === 0) return;
     const order =
       matchesQuery === null ? familyIndex : Math.min(...matching.map((entry) => matchesQuery.get(entry.movement.id)!));
     // b7-5 : Recherche seule, tous les membres autorisés ; autres filtres, seuls les correspondants.
     const members = hasMemberFilters(filters)
-      ? family.members.filter((entry) => matchesMovementFilters(entry, filters))
+      ? family.members.filter((entry) => matchesMovementFilters(entry, filters, dimensions))
       : family.members;
     const shown = [...members].sort(
       (left, right) => (familyPositionOf(right)?.rank ?? 0) - (familyPositionOf(left)?.rank ?? 0),
@@ -160,4 +202,114 @@ export function movedTo<T>(list: readonly T[], from: number, to: number): readon
   if (moved === undefined) return list;
   next.splice(to, 0, moved);
   return next;
+}
+
+/**
+ * D-722 (DSF « Filtres des catalogues en pastilles », demande de Hermann du 27/12/2026) — dimensions des pastilles du catalogue des
+ * Mouvements, dans leur ordre : Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie), Spécialité, Matériel.
+ */
+export type MovementDimension = "categories" | "bodyZones" | "gesturalFamilies" | "specialties" | "equipment";
+export const MOVEMENT_DIMENSIONS: readonly MovementDimension[] = ["categories", "bodyZones", "gesturalFamilies", "specialties", "equipment"];
+
+const DIMENSION_FIELD = {
+  categories: "categoryIds",
+  bodyZones: "bodyZoneIds",
+  gesturalFamilies: "gesturalFamilyKeys",
+  specialties: "specialtyIds",
+  equipment: "equipmentIds",
+} as const satisfies Readonly<Record<MovementDimension, keyof MovementCatalogueFilters>>;
+
+/** Valeurs choisies d'une dimension. */
+export function movementDimensionSelection(filters: MovementCatalogueFilters, dimension: MovementDimension): ReadonlySet<string> {
+  return filters[DIMENSION_FIELD[dimension]] ?? NONE;
+}
+
+/** Filtres avec la sélection d'une dimension remplacée (vide : dimension effacée — croix de la pastille, « Effacer (N) »). */
+export function withMovementDimension(
+  filters: MovementCatalogueFilters,
+  dimension: MovementDimension,
+  selection: ReadonlySet<string>,
+): MovementCatalogueFilters {
+  return { ...filters, [DIMENSION_FIELD[dimension]]: selection };
+}
+
+/**
+ * Bouton rond (D-722 § 1 : « Le bouton rond est plein dès qu'un filtre est actif ; un appui l'efface alors tous les filtres ») : tous les
+ * filtres retirés, Statut compris (comportement par défaut : Actifs).
+ */
+export function clearedMovementFilters(): MovementCatalogueFilters {
+  return EMPTY_MOVEMENT_FILTERS;
+}
+
+/**
+ * Familles gestuelles proposées sous chaque zone choisie (arbitrage E de Hermann, 27/12/2026 : « déduite des mouvements. Sous une zone
+ * choisie, on montre les familles des mouvements qui portent cette zone (titre du groupe = la zone) »). Mouvements admis par le Statut,
+ * familles dans l'ordre alphabétique de leur libellé ; une zone dont aucun mouvement n'a de famille n'a pas de groupe.
+ */
+export function gesturalFamilyGroups(
+  entries: readonly MovementCatalogueEntry[],
+  filters: MovementCatalogueFilters,
+  dimensions: MovementDimensionData,
+  zoneOrder: readonly string[],
+): readonly { readonly zoneId: string; readonly families: readonly { readonly key: string; readonly label: string }[] }[] {
+  const zones = zoneOrder.filter((zoneId) => filters.bodyZoneIds.has(zoneId));
+  const allowed = entries.filter((entry) => isStatusAllowed(entry, filters.statuses));
+  return zones
+    .map((zoneId) => {
+      const keys = new Set<string>();
+      for (const entry of allowed) {
+        if (!entry.movement.bodyZoneIds.includes(zoneId)) continue;
+        for (const key of dimensions.byMovement.get(entry.movement.id)?.gesturalFamilies ?? []) keys.add(key);
+      }
+      const families = [...keys]
+        .map((key) => ({ key, label: dimensions.familyLabels.get(key) ?? key }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+      return { zoneId, families };
+    })
+    .filter((group) => group.families.length > 0);
+}
+
+/**
+ * D-722 § 4 (« Famille gestuelle : une zone retirée du filtre retire ses familles du filtre ») : familles choisies gardées seulement si
+ * elles restent proposées sous une zone encore choisie ; aucune zone : aucune famille.
+ */
+export function prunedGesturalFamilies(
+  entries: readonly MovementCatalogueEntry[],
+  filters: MovementCatalogueFilters,
+  dimensions: MovementDimensionData,
+): MovementCatalogueFilters {
+  const selected = filters.gesturalFamilyKeys ?? NONE;
+  if (selected.size === 0) return filters;
+  const offered = new Set(gesturalFamilyGroups(entries, filters, dimensions, [...filters.bodyZoneIds]).flatMap((group) => group.families.map((family) => family.key)));
+  const kept = new Set([...selected].filter((key) => offered.has(key)));
+  return kept.size === selected.size ? filters : { ...filters, gesturalFamilyKeys: kept };
+}
+
+/**
+ * Nombre de Mouvements de la liste (membres des piles compris, même règle que `visibleMovementItems` et le compteur « mouvements ») :
+ * total affiché dans le placeholder de la recherche et au pied des menus (« N mouvements correspondants »).
+ */
+export function movementResultCount(
+  entries: readonly MovementCatalogueEntry[],
+  query: string,
+  filters: MovementCatalogueFilters,
+  dimensions: MovementDimensionData = NO_MOVEMENT_DIMENSIONS,
+): number {
+  return visibleMovementItems(entries, query, filters, dimensions).reduce((total, item) => total + (item.kind === "PILE" ? item.members.length : 1), 0);
+}
+
+/**
+ * D-722 § 3 (« N = nombre de mouvements obtenus si l'on ajoute cette option, les filtres des autres dimensions restant appliqués ») :
+ * chiffre de chaque option d'une dimension = Mouvements de la liste avec cette seule option dans sa dimension, la recherche, le Statut et
+ * les autres dimensions appliqués. 0 : option grisée (non sélectionnable, décochable si déjà choisie).
+ */
+export function movementOptionCounts(
+  entries: readonly MovementCatalogueEntry[],
+  query: string,
+  filters: MovementCatalogueFilters,
+  dimensions: MovementDimensionData,
+  dimension: MovementDimension,
+  optionIds: readonly string[],
+): ReadonlyMap<string, number> {
+  return new Map(optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, new Set([id])), dimensions)] as const));
 }

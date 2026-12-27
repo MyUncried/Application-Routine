@@ -240,7 +240,8 @@ function PlusGlyph({ color, testID }: { readonly color: string; readonly testID:
 }
 
 /** Figma `Icône filtre` : trois traits 17,5 / 12,5 / 7,5 × 1,875, centrés, espacés de 6,25. */
-function FilterGlyph({ color, testID }: { readonly color: string; readonly testID: string }) {
+/** Pictogramme Filtrer, partagé avec le bouton rond des pastilles de filtre (D-722, 27/12/2026). */
+export function FilterGlyph({ color, testID }: { readonly color: string; readonly testID: string }) {
   return (
     <View style={styles.icon} testID={testID}>
       <View style={[styles.filterBar, { top: 1.25, left: 1.25, width: 17.5, backgroundColor: color }]} />

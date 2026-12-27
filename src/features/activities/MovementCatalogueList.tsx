@@ -67,6 +67,7 @@ import {
   type MovementCatalogueFilters,
   type MovementStatusFilter,
   type MovementCatalogueItem,
+  type MovementDimensionData,
 } from "./movementCatalogueView";
 import {
   allMovementsCount,
@@ -280,7 +281,13 @@ export function MovementCatalogueList({
   excludedIds,
   readOnly = false,
   fromMemory = false,
+  dimensionData,
 }: {
+  /**
+   * D-722 (Hermann, 27/12/2026) : valeurs Spécialité, Famille gestuelle et Matériel des Mouvements, pour les filtres de ces dimensions.
+   * Absent : aucune valeur (comportement d'avant).
+   */
+  readonly dimensionData?: MovementDimensionData;
   /**
    * Décision de Hermann du 27/12/2026 (« Veux-tu que, lorsque le catalogue des Mouvements est déjà en mémoire, la liste s'affiche
    * immédiatement sans écran vide, sans roue de chargement et sans fondu d'arrivée ? » — « Oui ») : segment Mouvements du
@@ -484,8 +491,8 @@ export function MovementCatalogueList({
   const shownItems = useMemo(() => {
     if (state.status !== "ready") return [];
     const source = onlyIds === undefined ? state.entries : state.entries.filter((entry) => onlyIds.has(entry.movement.id));
-    return visibleMovementItems(source, query, shownFilters);
-  }, [state, query, shownFilters, onlyIds]);
+    return visibleMovementItems(source, query, shownFilters, dimensionData);
+  }, [state, query, shownFilters, onlyIds, dimensionData]);
   const items = useMemo(() => {
     if (state.status !== "ready") return [];
     // PRE-9 CAT.1 : le compteur actif (« familles » / « mouvements ») se cumule à la recherche et aux filtres.
@@ -536,8 +543,8 @@ export function MovementCatalogueList({
     if (onlyIds === undefined && shownFilters.categoryIds.size === 0) {
       return shownItems.reduce((total, item) => total + (item.kind === "PILE" ? item.members.length : 1), 0);
     }
-    return allMovementsCount(state.entries, query, shownFilters);
-  }, [state, query, shownFilters, onlyIds, shownItems]);
+    return allMovementsCount(state.entries, query, shownFilters, dimensionData);
+  }, [state, query, shownFilters, onlyIds, shownItems, dimensionData]);
   const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
   // Décision du 27/12/2026 (affichage immédiat) : compteurs remontés à la zone de contexte avant que l'image ne soit affichée.

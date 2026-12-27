@@ -15,6 +15,8 @@ export type FilterSheetRequest = (
       readonly filters: MovementCatalogueFilters;
       /** `otherLabels` : libellés hors catégories (le Catalogue montre celles-ci dans leur propre ligne, 23/12/2026). */
       readonly onApply: (filters: MovementCatalogueFilters, labels: readonly string[], otherLabels?: readonly string[]) => void;
+      /** D-722 (27/12/2026) : feuille du catalogue des Mouvements — total de la liste pour le brouillon (pied « N … correspondants »). */
+      readonly countOf?: (filters: MovementCatalogueFilters) => number;
     }
   | {
       readonly kind: "sessions";
@@ -26,6 +28,8 @@ export type FilterSheetRequest = (
       readonly routines?: boolean;
       /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés proposés (feuille du filtre par routine) ; absent : aucun. */
       readonly programs?: readonly { readonly id: string; readonly name: string }[];
+      /** D-723 (27/12/2026) : feuille du catalogue des Séances — total de la liste pour le brouillon ; absent : autres feuilles. */
+      readonly countOf?: (filters: SessionCatalogueFilters) => number;
     }
 ) & {
   /**

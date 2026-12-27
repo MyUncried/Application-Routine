@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
@@ -14,7 +14,9 @@ import {
   type CatalogueMovementFormat,
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
-import { formatModelTint } from "@/features/sessions/FormatsWindow";
+import { catalogueFormatLabelBackground } from "@/features/sessions/catalogueFormatColors";
+import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
+import { pressedRect, type PillRect } from "@/shared/ui/CatalogueDimensionFilters";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormat } from "@/features/sessions/sessionFormats";
 import { strings } from "@/shared/i18n";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
@@ -29,9 +31,16 @@ import { colors, fixedRadii, layout, spacing, type } from "@/shared/ui/tokens";
  * - Nom du format sur chaque photo ; ligne « durée • zones • matériel » ; Démarrer en bas à droite, absent d'une séance archivée.
  * - Un mouvement sans photo (ou dont la photo est illisible) est absent des photos, pas des noms (D-600). Sans aucune photo :
  *   illustration du format de la séance, sinon Libre.
+ *
+ * D-723 (DSF « Carte de séance du catalogue — révision », demande de Hermann du 27/12/2026 ; Figma `15797:31248`) — présentation
+ * seule, comportements inchangés : photos de 64 ; noms des mouvements (trois et plus) en 12 / 16, gris ; ligne du bas « zones •
+ * matériel » ; durée dans une capsule qui prolonge Démarrer vers la gauche (horloge fine grise, durée Semi Bold 12 noire) ; libellé
+ * de format des photos aux couleurs de l'arbitrage D ; pastille Spécialité en haut à droite du nom (« +N »), qui ouvre le menu des
+ * spécialités de la séance ; marges 12 en haut, 8 en bas. [Ligne « durée • zones • matériel » avec chronomètre, durée en gras ;
+ * photos de 78,5 ; noms 13 / 20 ; marges de 16 — remplacés.]
  */
 
-const CHRONOMETER_ICON = require("../../../assets/icons/icon-carte-seance-chronometre.svg");
+const DURATION_ICON = require("../../../assets/icons/icon-carte-seance-duree.svg");
 const t = strings.screens.sessions.catalogueCard;
 const MAX_PHOTOS = 4;
 /** Jusqu'à deux mouvements : noms et volumes à côté des photos. */
@@ -81,8 +90,11 @@ export function SessionCatalogueCard({
   projection,
   onOpen,
   onStart,
+  onEditSpecialties,
 }: {
   readonly projection: SessionCatalogueProjection;
+  /** D-723 : appui sur la pastille Spécialité — menu des spécialités de la séance, ancré sous la pastille. Absent : pastille en lecture. */
+  readonly onEditSpecialties?: (rect: PillRect) => void;
   /** Toucher des photos : ouvre la Séance, comme le reste de la carte. */
   readonly onOpen?: () => void;
   /** Démarrer exécute la Séance ; absent, Démarrer reste présent et indisponible. */
@@ -99,19 +111,28 @@ export function SessionCatalogueCard({
   const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
   const rest = [(projection.zoneNames ?? []).join(t.listSeparator), equipmentLabel(projection)].filter((part) => part.length > 0);
   const restText = rest.join(`  ${BULLET}  `);
+  const specialties = projection.specialtyIds ?? [];
   return (
     <View
       style={[
         styles.card,
         archived ? styles.cardArchived : null,
         incomplete ? styles.cardIncomplete : toVerify ? styles.cardToVerify : null,
-        { padding: CARD_PADDING - border },
+        { paddingTop: CARD_PADDING_TOP - border, paddingBottom: CARD_PADDING_BOTTOM - border, paddingHorizontal: CARD_PADDING - border },
       ]}
       testID={`session-card-${id}`}
     >
-      <Text style={styles.name} numberOfLines={1} testID={`session-card-${id}-name`}>
+      <Text style={[styles.name, specialties.length > 0 ? styles.nameWithSpecialty : null]} numberOfLines={1} testID={`session-card-${id}-name`}>
         {projection.name}
       </Text>
+      {specialties.length > 0 ? (
+        <SpecialtyPill
+          id={id}
+          specialties={specialties}
+          border={border}
+          {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})}
+        />
+      ) : null}
       <View style={styles.content}>
         <Pressable onPress={onOpen} disabled={onOpen === undefined} accessible={false} testID={`session-card-${id}-visual-open`}>
           <Photos id={id} movements={movements} />
@@ -141,28 +162,39 @@ export function SessionCatalogueCard({
           {movements.map((movement) => movement.name).join(` ${BULLET} `)}
         </Text>
       )}
-      <View style={[styles.details, archived ? null : styles.detailsWithStart]} testID={`session-card-${id}-details`}>
-        <Image source={CHRONOMETER_ICON} style={styles.chronometer} contentFit="contain" accessible={false} />
+      <View style={styles.details} testID={`session-card-${id}-details`}>
         <Text style={styles.detailsText} numberOfLines={1} testID={`session-card-${id}-details-text`}>
-          {duration.length > 0 ? (
-            <Text style={styles.detailsDuration} testID={`session-card-${id}-duration`}>
+          {restText}
+        </Text>
+      {/* Capsule de la durée, qui prolonge Démarrer vers la gauche (Figma `15797:31248`) ; séance archivée : durée seule (sans Démarrer). */}
+      <View style={styles.capsule} pointerEvents="box-none" testID={`session-card-${id}-duration-capsule`}>
+        {duration.length > 0 ? (
+          <Pressable
+            onPress={onStart}
+            disabled={archived || onStart === undefined}
+            accessible={false}
+            style={[styles.capsuleDuration, archived ? styles.capsuleDurationAlone : null]}
+            testID={`session-card-${id}-duration-zone`}
+          >
+            <Image source={DURATION_ICON} style={styles.durationIcon} contentFit="contain" accessible={false} />
+            <Text style={styles.capsuleText} numberOfLines={1} testID={`session-card-${id}-duration`}>
               {duration}
             </Text>
-          ) : null}
-          {duration.length > 0 && restText.length > 0 ? `  ${BULLET}  ${restText}` : restText}
-        </Text>
+          </Pressable>
+        ) : null}
+        {archived ? null : (
+          // Démarrer intercepte son toucher, jamais transmis à la carte ; emplacement de 44 centré sur l'icône de 28.
+          <AgendaPlayButton
+            onPress={onStart ?? (() => undefined)}
+            disabled={onStart === undefined}
+            accessibilityLabel={onStart === undefined ? t.startUnavailableAccessibilityLabel : t.start}
+            shadowColor={colors.catalogueSessionsContext}
+            style={styles.start}
+            testID={`session-card-${id}-start`}
+          />
+        )}
       </View>
-      {archived ? null : (
-        // Démarrer intercepte son toucher, jamais transmis à la carte ; emplacement de 44 centré sur l'icône de 28.
-        <AgendaPlayButton
-          onPress={onStart ?? (() => undefined)}
-          disabled={onStart === undefined}
-          accessibilityLabel={onStart === undefined ? t.startUnavailableAccessibilityLabel : t.start}
-          shadowColor={colors.catalogueSessionsContext}
-          style={[styles.start, { right: START_EDGE - border, bottom: START_EDGE - border }]}
-          testID={`session-card-${id}-start`}
-        />
-      )}
+      </View>
     </View>
   );
 }
@@ -173,8 +205,9 @@ type Photo = { readonly image: CatalogueMosaicImage; readonly format: string; re
  * fond de l'étiquette = teinte foncée du format (jetons D-646 ; libre : brun-taupe de l'exercice libre), opacité 70 % (Hermann, 25/12/2026 : « 70% »), libellé blanc.
  * [Fond noir à 50 % — remplacé. Opacité 80 % — remplacé.]
  */
-const FORMAT_LABEL_ALPHA = "B3";
-const formatLabelTone = (format: CatalogueMovementFormat) => `${formatModelTint(format === "FREE" ? "FREE_EXERCISE" : format).dark}${FORMAT_LABEL_ALPHA}`;
+// D-723, arbitrage D (27/12/2026) : `catalogueFormatLabelBackground` (Tabata, EMOM pleins ; autres foncés de 28 %, opacité 0,88).
+// [Teinte `dark` à 70 % (`B3`) — remplacée.]
+const formatLabelTone = (format: CatalogueMovementFormat) => catalogueFormatLabelBackground(format);
 const photoId = (image: CatalogueMosaicImage) => `${image.key}|${image.uri}`;
 
 /**
@@ -244,15 +277,67 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
   );
 }
 
+/**
+ * D-723 : pastille Spécialité, en haut à droite du nom — principale, « +N » pour les autres, sur deux lignes au besoin. Un appui ouvre le
+ * menu des spécialités de la séance ; son toucher n'est jamais transmis à la carte.
+ */
+function SpecialtyPill({
+  id,
+  specialties,
+  border,
+  onPress,
+}: {
+  readonly id: string;
+  readonly specialties: readonly string[];
+  readonly border: number;
+  readonly onPress?: (rect: PillRect) => void;
+}) {
+  const size = useRef({ width: 0, height: SPECIALTY_PILL_HEIGHT });
+  const label = specialties.length === 1 ? specialtyLabel(specialties[0]!) : `${specialtyLabel(specialties[0]!)} +${specialties.length - 1}`;
+  return (
+    <View style={[styles.specialtyPill, { top: SPECIALTY_PILL_TOP - border, right: SPECIALTY_PILL_RIGHT - border }]}>
+      <Pressable
+        onPress={(event) => onPress?.(pressedRect(event, size.current))}
+        onLayout={(event) => {
+          size.current = { width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height };
+        }}
+        disabled={onPress === undefined}
+        accessibilityRole="button"
+        accessibilityLabel={specialties.map(specialtyLabel).join(", ")}
+        hitSlop={{ top: 11, bottom: 11 }}
+        style={styles.specialtyPillPress}
+        testID={`session-card-${id}-specialty`}
+      >
+        <Text style={styles.specialtyPillText} numberOfLines={2} testID={`session-card-${id}-specialty-label`}>
+          {label}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const BULLET = "•";
 const CARD_BORDER = 0.5;
 /** Séance incomplète ou à vérifier : même liseré que l'ancienne carte. */
 const FLAGGED_BORDER = 1;
 const CARD_PADDING = spacing[16];
-/** Figma : 78,5 ; quatre photos et leurs écarts tiennent dans les 338 de la carte à 370. */
-const PHOTO = 78.5;
+/** D-723 : marges de 12 en haut, 8 en bas. */
+const CARD_PADDING_TOP = spacing[12];
+const CARD_PADDING_BOTTOM = spacing[8];
+/** D-723 (Figma `15797:31248`) : photos de 64. [78,5 — remplacé.] */
+const PHOTO = 64;
 const PHOTO_RADIUS = 10;
-const START_EDGE = CARD_PADDING - (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
+/** Capsule de la durée : 28 de haut, rayon 14, retrait gauche 4,2 ; horloge de 15,2. */
+const CAPSULE_HEIGHT = AGENDA_ICON_SIZE;
+const CAPSULE_PADDING = 4.2;
+const DURATION_ICON_SIZE = 15.2;
+/** Pastille Spécialité : 22 de haut, à 9,5 du haut et 15,5 du bord droit (Figma). */
+const SPECIALTY_PILL_HEIGHT = 22;
+const SPECIALTY_PILL_TOP = 9.5;
+const SPECIALTY_PILL_RIGHT = 15.5;
+const START_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
+/** Nom : réserve de 88 à droite pour la pastille. */
+const NAME_RESERVE = 88;
 
 const styles = StyleSheet.create({
   card: {
@@ -271,6 +356,18 @@ const styles = StyleSheet.create({
   cardIncomplete: { backgroundColor: colors.dangerSurface, borderWidth: FLAGGED_BORDER, borderColor: colors.danger },
   cardToVerify: { backgroundColor: toVerifyColors.surface, borderWidth: FLAGGED_BORDER, borderColor: "transparent" },
   name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
+  nameWithSpecialty: { paddingRight: NAME_RESERVE },
+  specialtyPill: { position: "absolute", maxWidth: NAME_RESERVE - spacing[4] },
+  specialtyPillPress: {
+    minHeight: SPECIALTY_PILL_HEIGHT,
+    justifyContent: "center",
+    paddingHorizontal: spacing[8],
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.filterChipBorder,
+    backgroundColor: colors.filterChipSurface,
+  },
+  specialtyPillText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: colors.textPrimary, textAlign: "center" },
   content: { flexDirection: "row", alignItems: "center", gap: spacing[8] },
   photos: { flexDirection: "row", gap: spacing[8] },
   photo: { borderRadius: PHOTO_RADIUS, overflow: "hidden" },
@@ -293,11 +390,23 @@ const styles = StyleSheet.create({
   movementTexts: { flex: 1, minWidth: 0, gap: spacing[4] },
   movement: { ...type.parametersText, color: colors.textPrimary },
   volume: { color: colors.textSecondary },
-  names: { ...type.parametersText, lineHeight: 20, color: colors.textSecondary },
-  details: { flexDirection: "row", alignItems: "center", gap: spacing[4] },
-  detailsWithStart: { minHeight: AGENDA_ICON_SIZE, paddingRight: AGENDA_ICON_SIZE + spacing[8] },
-  chronometer: { width: 14, height: 14 },
-  detailsText: { ...type.supporting, flex: 1, color: colors.textSecondary },
-  detailsDuration: { fontFamily: "Inter_700Bold", fontWeight: "700" },
-  start: { position: "absolute" },
+  names: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+  details: { flexDirection: "row", alignItems: "center", minHeight: CAPSULE_HEIGHT, gap: spacing[8] },
+  detailsText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, flex: 1, color: colors.textSecondary },
+  capsule: {
+    flexShrink: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    height: CAPSULE_HEIGHT,
+    borderRadius: CAPSULE_HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: colors.agendaIconRaisedStroke,
+    experimental_backgroundImage: `linear-gradient(to bottom, ${colors.agendaIconRaisedTop} 0%, ${colors.agendaIconRaisedBottom} 100%)`,
+  },
+  capsuleDuration: { flexDirection: "row", alignItems: "center", height: "100%", paddingLeft: CAPSULE_PADDING, gap: spacing[6] },
+  capsuleDurationAlone: { paddingRight: spacing[10] },
+  // Emplacement de 44 de Démarrer, centré sur son disque de 28, posé au bout de la capsule.
+  start: { margin: -START_SLOP },
+  durationIcon: { width: DURATION_ICON_SIZE, height: DURATION_ICON_SIZE },
+  capsuleText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, color: colors.sessionDurationText },
 });

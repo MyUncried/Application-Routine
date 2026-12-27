@@ -568,14 +568,14 @@ describe("CatalogueScreen — cadre commun", () => {
     // PRE-9 CAT.1 : le segment Séances porte sa propre recherche.
     expect(screen.getByTestId("session-catalogue-search")).toBeTruthy();
     fireEvent.press(screen.getByTestId("catalogue-content-type-row-movements"));
-    // Nouvelle présentation du 23/12/2026 (Hermann) : recherche, Filtre puis bascule sur la première ligne ; Tri au bout de la
-    // ligne des catégories. [Rechercher, Filtre, Tri sur une même rangée (UI-FAB-01, D-558) — remplacé pour les Mouvements.]
+    // D-722 (Hermann, 27/12/2026) : recherche, Tri puis bascule sur la première ligne ; bouton rond du filtre au début de la ligne 2.
+    // [23/12/2026 : recherche, Filtre puis bascule ; Tri au bout de la ligne des catégories — remplacé.]
     const line1 = screen.getByTestId("movement-catalogue-context-line1");
     expect(within(line1).getByTestId("movement-catalogue-search")).toBeTruthy();
-    expect(within(line1).getByTestId("catalogue-filter-action")).toBeTruthy();
+    expect(within(line1).getByTestId("catalogue-sort-action")).toBeTruthy();
     expect(within(line1).getByTestId("movement-catalogue-view-toggle")).toBeTruthy();
-    expect(within(line1).queryByTestId("catalogue-sort-action")).toBeNull();
-    expect(screen.getByTestId("catalogue-sort-action")).toBeTruthy();
+    expect(within(line1).queryByTestId("catalogue-filter-action")).toBeNull();
+    expect(within(screen.getByTestId("movement-dimension-filters")).getByTestId("catalogue-filter-action")).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-search-field").props.style)).toMatchObject({ flex: 1 });
     expect(screen.getByLabelText(strings.shared.floatingCreate.createMovement)).toBeTruthy();
     expect(screen.getByTestId("floating-create-glyph-movement")).toBeTruthy();

@@ -11,6 +11,7 @@ import { SwipeActionsRow, SwipeGestureRoot, type SwipeAction } from "@/features/
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { sessionFormatsLabel } from "@/features/sessions/SessionCard";
+import type { PillRect } from "@/shared/ui/CatalogueDimensionFilters";
 import { SessionCardPhotoMemoryContext, SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
@@ -105,7 +106,10 @@ export function SessionCatalogueList({
   onStartSession,
   onPlanSession,
   onChanged,
+  onEditSpecialties,
 }: {
+  /** D-723 (27/12/2026) : pastille Spécialité d'une carte — ouvre le menu des spécialités de la séance, ancré sous la pastille. */
+  readonly onEditSpecialties?: (sessionId: string, rect: PillRect) => void;
   /** Planification : « Planifier » du glissé ouvre le formulaire, Séance préremplie ; absent, l'action reste grisée. */
   readonly onPlanSession?: (sessionId: string) => void;
   readonly sessions: readonly SessionCatalogueProjection[];
@@ -317,6 +321,7 @@ export function SessionCatalogueList({
       onHide={hide}
       onOpenSession={onOpenSession}
       onStartSession={onStartSession}
+      {...(onEditSpecialties !== undefined ? { onEditSpecialties } : {})}
       onPlan={plan}
       onDuplicate={duplicate}
       onArchive={archive}
@@ -409,6 +414,7 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
   onHide,
   onOpenSession,
   onStartSession,
+  onEditSpecialties,
   onPlan,
   onDuplicate,
   onArchive,
@@ -425,6 +431,7 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
   readonly onHide: (sessionId: string) => void;
   readonly onOpenSession: (sessionId: string) => void;
   readonly onStartSession?: (sessionId: string) => void;
+  readonly onEditSpecialties?: (sessionId: string, rect: PillRect) => void;
   readonly onPlan?: (sessionId: string) => void;
   readonly onDuplicate: (sessionId: string) => void;
   readonly onArchive: (projection: SessionCatalogueProjection) => void;
@@ -477,6 +484,7 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
           projection={projection}
           onOpen={open}
           {...(onStartSession !== undefined && projection.status !== "ARCHIVED" ? { onStart: () => onStartSession(projection.id) } : {})}
+          {...(onEditSpecialties !== undefined ? { onEditSpecialties: (rect: PillRect) => onEditSpecialties(projection.id, rect) } : {})}
         />
       </SwipeActionsRow>
     </SheetMotionView>

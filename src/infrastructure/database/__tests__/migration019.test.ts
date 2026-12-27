@@ -109,8 +109,9 @@ const TABLES = [
 async function snapshot(database: Database): Promise<Record<string, unknown>> {
   const result: Record<string, unknown> = {};
   for (const table of TABLES) {
-    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY 1, 2`);
-    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && column !== "phases_to_verify" && column !== "origin_model" && column !== "recovery_seconds" && column !== "format_id" /* migration046 (Format objet) */ && column !== "parent_tour_id" /* migration047 (D-631) */ && column !== "block_recovery_seconds" /* migration048 (07/12/2026) */)));
+    // Migration 078 (D-722/D-723, Hermann 27/12/2026) : zones ajoutées (arbitrage C) et `sessions.specialty_ids_json` ignorées ici ; éprouvées par `migration078.filtres.test.ts`.
+    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table}${table === "body_zones" ? " WHERE id NOT IN ('pectoraux', 'abdos-core', 'fessier')" : ""} ORDER BY 1, 2`);
+    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => column !== "specialty_ids_json" /* migration078 */ && !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && column !== "phases_to_verify" && column !== "origin_model" && column !== "recovery_seconds" && column !== "format_id" /* migration046 (Format objet) */ && column !== "parent_tour_id" /* migration047 (D-631) */ && column !== "block_recovery_seconds" /* migration048 (07/12/2026) */)));
   }
   return result;
 }
@@ -166,7 +167,7 @@ async function seededVersion18(): Promise<NodeSqliteDatabase> {
 
 describe("PRE-9 recette n° 2, constat e — migration 019 (marque « Paramètre à vérifier »)", () => {
   it("version courante 19 ; tables de la 019 : occurrences de Séance et Exercices du Catalogue", () => {
-    expect(DATABASE_VERSION).toBe(77);
+    expect(DATABASE_VERSION).toBe(78);
     expect(MIGRATION_019_TABLES).toEqual(["activities", "activity_definitions"]);
   });
 

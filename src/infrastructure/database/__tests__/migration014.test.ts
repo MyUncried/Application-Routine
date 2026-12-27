@@ -91,12 +91,13 @@ async function untouched(database: Database): Promise<Record<string, unknown>> {
     // PRE-8 (B.8) : la 015, jouée ensuite au démarrage, ajoute `movements.archived_at` (NULL) ; elle
     // est éprouvée par `migration015.test.ts`. La comparaison de la 014 porte sur les colonnes d'avant.
     // PRE-9 (C.1) : de même pour `sessions.origin` (017, `migration017.test.ts`).
-    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY 1`);
+    // Migration 078 (D-722/D-723, Hermann 27/12/2026) : zones ajoutées (arbitrage C) et `sessions.specialty_ids_json` ignorées ici ; éprouvées par `migration078.filtres.test.ts`.
+    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table}${table === "body_zones" ? " WHERE id NOT IN ('pectoraux', 'abdos-core', 'fessier')" : ""} ORDER BY 1`);
     snapshot[table] =
       table === "movements"
         ? rows.map(({ archived_at: _archivedAt, ...rest }) => rest)
         : table === "sessions"
-          ? rows.map(({ origin: _origin, guidance_sounds_enabled: _gs, guidance_voice_enabled: _gv, guidance_announce_objective: _go, guidance_settings: _gset, ...rest }) => rest) // migration028 et migration029 ignorées de même
+          ? rows.map(({ origin: _origin, specialty_ids_json: _specialties, guidance_sounds_enabled: _gs, guidance_voice_enabled: _gv, guidance_announce_objective: _go, guidance_settings: _gset, ...rest }) => rest) // migration028 et migration029 ignorées de même
           : // Recette iPhone n° 2 du 31/10/2026 : `phases_to_verify` (019, `migration019.test.ts`).
             table === "activity_definitions"
             ? rows.map(({ phases_to_verify: _phasesToVerify, ...rest }) => rest)
@@ -191,7 +192,7 @@ async function seededVersion13(): Promise<NodeSqliteDatabase> {
 
 describe("migration014 — structure générale de Séance, conversion sans perte (A.3, D-449 §4)", () => {
   it("version courante 19 (014 à 019, PRE-9 A.1, C.1, A.2b et recette n° 2 constat e)", () => {
-    expect(DATABASE_VERSION).toBe(77);
+    expect(DATABASE_VERSION).toBe(78);
   });
 
   it("convertit chaque Séance en [avant…, Circuit, après…] sans supprimer aucune ligne", async () => {

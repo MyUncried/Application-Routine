@@ -81,3 +81,50 @@ export function sessionCatalogueContext(
 export function isSessionCatalogueFiltered(filters: SessionCatalogueFilters): boolean {
   return countActiveSessionFilters(filters) > 0;
 }
+
+/**
+ * D-723 (DSF carte § 2 et § 3 ; demande de Hermann du 27/12/2026) — dimensions des pastilles du catalogue des Séances, dans leur ordre :
+ * Spécialité, Catégorie, Zones, Format, Matériel. Le Statut (Actives / Archivées) reste dans la feuille globale.
+ */
+export type SessionDimension = "specialties" | "categories" | "bodyZones" | "formats" | "equipment";
+export const SESSION_DIMENSIONS: readonly SessionDimension[] = ["specialties", "categories", "bodyZones", "formats", "equipment"];
+
+const SESSION_DIMENSION_FIELD = {
+  specialties: "specialtyIds",
+  categories: "categoryIds",
+  bodyZones: "bodyZoneIds",
+  formats: "movementFormats",
+  equipment: "equipmentIds",
+} as const satisfies Readonly<Record<SessionDimension, keyof SessionCatalogueFilters>>;
+
+const NO_SELECTION: ReadonlySet<string> = new Set();
+
+/** Valeurs choisies d'une dimension. */
+export function sessionDimensionSelection(filters: SessionCatalogueFilters, dimension: SessionDimension): ReadonlySet<string> {
+  return (filters[SESSION_DIMENSION_FIELD[dimension]] as ReadonlySet<string> | undefined) ?? NO_SELECTION;
+}
+
+/** Filtres avec la sélection d'une dimension remplacée (vide : dimension effacée — croix, « Effacer (N) »). */
+export function withSessionDimension(filters: SessionCatalogueFilters, dimension: SessionDimension, selection: ReadonlySet<string>): SessionCatalogueFilters {
+  return { ...filters, [SESSION_DIMENSION_FIELD[dimension]]: selection };
+}
+
+/** Séances de la liste : Statut, filtres et recherche (même dérivation que `sessionCatalogueContext`, sans étiquettes). */
+export function sessionResultCount(sessions: readonly SessionCatalogueProjection[], query: string, filters: SessionCatalogueFilters): number {
+  return sessions.filter((session) => matchesSessionFilters(session, filters) && matchesSessionQuery(session, query)).length;
+}
+
+/**
+ * D-723 § 3 (« Les chiffres des puces comptent des séances ») et D-722 § 3 : chiffre de chaque option = Séances de la liste avec cette
+ * seule option dans sa dimension, la recherche, le Statut et les autres dimensions appliqués. 0 : option grisée.
+ */
+export function sessionOptionCounts(
+  sessions: readonly SessionCatalogueProjection[],
+  query: string,
+  filters: SessionCatalogueFilters,
+  dimension: SessionDimension,
+  optionIds: readonly string[],
+): ReadonlyMap<string, number> {
+  const searched = sessions.filter((session) => matchesSessionQuery(session, query));
+  return new Map(optionIds.map((id) => [id, searched.filter((session) => matchesSessionFilters(session, withSessionDimension(filters, dimension, new Set([id])))).length] as const));
+}

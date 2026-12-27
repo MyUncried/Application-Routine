@@ -6,7 +6,10 @@ import type { Category } from "@/domain/categories/Category";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { strings } from "@/shared/i18n";
 
-import { FilterChip, FilterSectionToggle, FilterSheetFrame, ResetFiltersButton, filterSheetStyles } from "./FilterSheetPrimitives";
+import { EQUIPMENT_SLOTS, SPECIALTIES } from "@/domain/catalogue/dimensionReferentials";
+import { countLabel } from "@/shared/ui/catalogueContext";
+
+import { FilterChip, FilterSectionToggle, FilterSheetCountFooter, FilterSheetFrame, ResetFiltersButton, filterSheetStyles } from "./FilterSheetPrimitives";
 
 import {
   EMPTY_MOVEMENT_FILTERS,
@@ -43,8 +46,15 @@ import { FadeView } from "@/shared/ui/Fade";
  * dans la feuille des Séances : il reste atteignable quelle que soit la longueur des sections.
  */
 
-type MovementFilterSection = "STATUS" | "LEVELS" | "USAGE" | "CATEGORIES" | "BODY_ZONES";
-const ALL_SECTIONS: readonly MovementFilterSection[] = ["STATUS", "LEVELS", "USAGE", "CATEGORIES", "BODY_ZONES"];
+/**
+ * D-722 § 5 (DSF « Filtres des catalogues en pastilles », demande de Hermann du 27/12/2026) : dans le catalogue des Mouvements
+ * (`catalogue`), la feuille porte aussi Spécialité et Matériel (une section par famille, puces à plat dans l'ordre du référentiel) et
+ * un pied fixe « N mouvements correspondants » à gauche (même total que la liste), « Réinitialiser » à droite. Même état que les
+ * pastilles (brouillon pris des filtres de l'écran). Hors du catalogue (Format) : feuille inchangée.
+ */
+type MovementFilterSection = "STATUS" | "LEVELS" | "USAGE" | "CATEGORIES" | "BODY_ZONES" | "SPECIALTIES" | "EQUIPMENT";
+const ALL_SECTIONS: readonly MovementFilterSection[] = ["STATUS", "LEVELS", "USAGE", "CATEGORIES", "BODY_ZONES", "SPECIALTIES", "EQUIPMENT"];
+const tDimensions = strings.screens.catalogueContext.dimensions;
 
 const t = strings.screens.movement.catalogue.filters;
 
@@ -54,6 +64,9 @@ type Draft = {
   usage: Set<MovementPresenceFilter>;
   categoryIds: Set<string>;
   bodyZoneIds: Set<string>;
+  specialtyIds: Set<string>;
+  gesturalFamilyKeys: Set<string>;
+  equipmentIds: Set<string>;
 };
 
 function draftOf(filters: MovementCatalogueFilters): Draft {
@@ -63,6 +76,9 @@ function draftOf(filters: MovementCatalogueFilters): Draft {
     usage: new Set(filters.usage),
     categoryIds: new Set(filters.categoryIds),
     bodyZoneIds: new Set(filters.bodyZoneIds),
+    specialtyIds: new Set(filters.specialtyIds ?? []),
+    gesturalFamilyKeys: new Set(filters.gesturalFamilyKeys ?? []),
+    equipmentIds: new Set(filters.equipmentIds ?? []),
   };
 }
 
@@ -79,7 +95,10 @@ export function MovementFilterSheet({
   onClose,
   docked,
   native,
+  catalogue,
 }: {
+  /** D-722 : feuille du catalogue des Mouvements — Spécialité, Matériel et pied « N mouvements correspondants » (`countOf`). */
+  readonly catalogue?: { readonly countOf: (filters: MovementCatalogueFilters) => number };
   /** Mode catalogue d'un Format (recette du 04/11/2026) : feuille arrêtée sous la zone de contexte, montée et descente lentes. */
   readonly docked?: { readonly top: number };
   /** Demande de Hermann du 04/11/2026 : contenu d'une feuille native iOS (`FilterSheetFrame`, `native`). */
@@ -133,7 +152,15 @@ export function MovementFilterSheet({
       testIDPrefix="movement-filter"
       {...(docked === undefined ? {} : { docked })}
       {...(native === undefined ? {} : { native })}
-      footer={<ResetFiltersButton label={t.reset} onPress={() => setDraft(draftOf(EMPTY_MOVEMENT_FILTERS))} testID="movement-filter-reset" />}
+      footer={
+        <FilterSheetCountFooter
+          countLabel={
+            catalogue === undefined ? null : countLabel(catalogue.countOf(draft), { one: tDimensions.movementsMatchingOne, many: tDimensions.movementsMatchingMany })
+          }
+          reset={<ResetFiltersButton label={t.reset} onPress={() => setDraft(draftOf(EMPTY_MOVEMENT_FILTERS))} testID="movement-filter-reset" />}
+          testID="movement-filter-count-footer"
+        />
+      }
     >
       <FilterGroup {...group("STATUS", t.status)}>
         <Chip label={t.active} selected={draft.statuses.has("ACTIVE")} onPress={() => toggle("statuses", "ACTIVE")} testID="movement-filter-status-active" />
@@ -170,6 +197,32 @@ export function MovementFilterSheet({
           />
         ))}
       </FilterGroup>
+      {catalogue !== undefined ? (
+        <>
+          <FilterGroup {...group("SPECIALTIES", tDimensions.specialties)}>
+            {SPECIALTIES.map((value) => (
+              <Chip
+                key={value.id}
+                label={value.label}
+                selected={draft.specialtyIds.has(value.id)}
+                onPress={() => toggle("specialtyIds", value.id)}
+                testID={`movement-filter-specialty-${value.id}`}
+              />
+            ))}
+          </FilterGroup>
+          <FilterGroup {...group("EQUIPMENT", tDimensions.equipment)}>
+            {EQUIPMENT_SLOTS.map((value) => (
+              <Chip
+                key={value.id}
+                label={value.label}
+                selected={draft.equipmentIds.has(value.id)}
+                onPress={() => toggle("equipmentIds", value.id)}
+                testID={`movement-filter-equipment-${value.id}`}
+              />
+            ))}
+          </FilterGroup>
+        </>
+      ) : null}
     </FilterSheetFrame>
   );
 }

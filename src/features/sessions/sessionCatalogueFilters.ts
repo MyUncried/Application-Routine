@@ -41,6 +41,14 @@ export type SessionCatalogueFilters = {
    * est rattachée à l'un des programmes choisis. Absent : aucun critère.
    */
   readonly programIds?: ReadonlySet<string>;
+  /**
+   * D-723 (Hermann, 27/12/2026 : « Séances : Spécialité, Catégorie, Zones, Format, Matériel » ; « Le filtre Spécialité des Séances et la
+   * pastille de la carte s'appuient sur ce calcul ») : spécialités de la Séance (référentiel des 18, calculées ou figées,
+   * `projection.specialtyIds`) et matériel de ses mouvements (14 emplacements, `projection.equipmentIds`). Le Format des Séances reprend
+   * `movementFormats` (arbitrage D : « Le format d'une séance = les formats de ses mouvements »). Absents : aucun critère.
+   */
+  readonly specialtyIds?: ReadonlySet<string>;
+  readonly equipmentIds?: ReadonlySet<string>;
 };
 
 export const EMPTY_SESSION_FILTERS: SessionCatalogueFilters = {
@@ -65,7 +73,9 @@ export function countActiveSessionFilters(filters: SessionCatalogueFilters): num
     (filters.specialties?.size ?? 0) +
     (filters.gesturalFamilies?.size ?? 0) +
     (filters.equipment?.size ?? 0) +
-    (filters.programIds?.size ?? 0)
+    (filters.programIds?.size ?? 0) +
+    (filters.specialtyIds?.size ?? 0) +
+    (filters.equipmentIds?.size ?? 0)
   );
 }
 
@@ -77,9 +87,9 @@ export function initiallyOpenSections(filters: SessionCatalogueFilters): Readonl
   if (filters.bodyZoneIds.size > 0) open.add("BODY_ZONES");
   if (filters.labelIds.size > 0) open.add("LABELS");
   if (filters.formats.size > 0 || (filters.movementFormats?.size ?? 0) > 0) open.add("FORMAT");
-  if ((filters.specialties?.size ?? 0) > 0) open.add("SPECIALTIES");
+  if ((filters.specialties?.size ?? 0) > 0 || (filters.specialtyIds?.size ?? 0) > 0) open.add("SPECIALTIES");
   if ((filters.gesturalFamilies?.size ?? 0) > 0) open.add("GESTURAL_FAMILIES");
-  if ((filters.equipment?.size ?? 0) > 0) open.add("EQUIPMENT");
+  if ((filters.equipment?.size ?? 0) > 0 || (filters.equipmentIds?.size ?? 0) > 0) open.add("EQUIPMENT");
   if ((filters.programIds?.size ?? 0) > 0) open.add("PROGRAMS");
   if (open.size === 0) open.add("STATUS");
   return open;
@@ -99,8 +109,22 @@ export function matchesSessionFilters(projection: SessionCatalogueProjection, fi
     anyOf(filters.categoryIds, projection.categories.map((category) => category.id)) &&
     anyOf(filters.bodyZoneIds, projection.bodyZoneIds) &&
     anyOf(filters.labelIds, projection.labelId === null ? [] : [projection.labelId]) &&
-    (filters.formats.size === 0 || filters.formats.has(projection.format))
+    (filters.formats.size === 0 || filters.formats.has(projection.format)) &&
+    // D-723 : Spécialité, Format et Matériel du catalogue des Séances — OU dans la dimension, ET entre les dimensions.
+    anyOf(filters.specialtyIds ?? NO_VALUE, projection.specialtyIds ?? []) &&
+    matchesMovementFormats(projection, filters.movementFormats) &&
+    anyOf(filters.equipmentIds ?? NO_VALUE, projection.equipmentIds ?? [])
   );
+}
+
+const NO_VALUE: ReadonlySet<string> = new Set();
+
+/**
+ * Format des mouvements de la Séance (recette du 26/12/2026, filtre par routine de l'Agenda ; repris pour le catalogue des Séances,
+ * arbitrage D du 27/12/2026) : au moins un mouvement joué dans l'un des formats choisis. Aucun format choisi : retenue.
+ */
+export function matchesMovementFormats(projection: SessionCatalogueProjection, formats: ReadonlySet<CatalogueMovementFormat> | undefined): boolean {
+  return formats === undefined || formats.size === 0 || (projection.movements ?? []).some((movement) => formats.has(movement.format));
 }
 
 /** Clé d'une valeur de classification (Spécialité, Famille gestuelle) : catalogue et identifiant. */
@@ -126,7 +150,7 @@ export function matchesRoutineFilterCriteria(
     selected.size === 0 ||
     movements.some((movement) => [...(keysOf(movement.key) ?? [])].some((key) => selected.has(key)));
   return (
-    (filters.movementFormats === undefined || filters.movementFormats.size === 0 || movements.some((movement) => filters.movementFormats!.has(movement.format))) &&
+    matchesMovementFormats(projection, filters.movementFormats) &&
     some(filters.specialties, (key) => classifications.get(key)?.specialties) &&
     some(filters.gesturalFamilies, (key) => classifications.get(key)?.gesturalFamilies) &&
     (filters.equipment === undefined || filters.equipment.size === 0 || (projection.equipmentNames ?? []).some((name) => filters.equipment!.has(name)))

@@ -1,6 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
-import { importedMovementEquipment } from "@/features/catalogue/importedMovements";
+import type { MovementClassification } from "@/domain/catalogue/catalogueFilters";
+import { importedMovementClassifications, importedMovementEquipment } from "@/features/catalogue/importedMovements";
+import { buildMovementDimensionData } from "@/features/catalogue/movementDimensionData";
+import type { SessionService } from "@/features/sessions/SessionService";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import {
@@ -58,7 +61,7 @@ const lastRead = new WeakMap<object, SessionCatalogueState>();
  * Zones et matériel de la carte du catalogue (24/12/2026, `forCatalogue`) : noms des Zones, matériel de chaque Mouvement — le sien, sinon
  * celui de sa fiche importée. Une lecture en échec laisse sa donnée vide, sans bloquer la liste.
  */
-async function readCardReferences(referentials: ReferentialService): Promise<CatalogueCardReferences> {
+async function readCardReferences(referentials: ReferentialService, sessionService: SessionService): Promise<CatalogueCardReferences> {
   const safely = async <T,>(read: () => Promise<T>, fallback: T): Promise<T> => {
     try {
       return await read();
@@ -68,16 +71,23 @@ async function readCardReferences(referentials: ReferentialService): Promise<Cat
     }
   };
   const has = (name: keyof ReferentialService) => typeof referentials[name] === "function";
-  const [zones, equipment, byMovement, imported] = await Promise.all([
+  // D-722 / D-723 (27/12/2026) : spécialités, familles et emplacements de matériel des Mouvements (mêmes lectures, groupées) et
+  // spécialités figées des Séances.
+  const [zones, equipment, byMovement, imported, classifications, frozenSpecialties] = await Promise.all([
     has("listBodyZones") ? safely(() => referentials.listBodyZones(), []) : [],
     has("listEquipment") ? safely(() => referentials.listEquipment(), []) : [],
     has("listMovementEquipment") ? safely(() => referentials.listMovementEquipment(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
     safely(() => importedMovementEquipment(), new Map<string, string>()),
+    safely(async () => (await importedMovementClassifications()).byMovement, new Map<string, MovementClassification>() as ReadonlyMap<string, MovementClassification>),
+    typeof sessionService.listFrozenSessionSpecialties === "function"
+      ? safely(() => sessionService.listFrozenSessionSpecialties(), new Map<string, readonly string[]>() as ReadonlyMap<string, readonly string[]>)
+      : new Map<string, readonly string[]>(),
   ]);
   const names = new Map(equipment.map((item) => [item.id, item.name]));
   const equipmentNames = new Map<string, readonly string[]>([...imported].map(([movementId, text]) => [movementId, [text]]));
   for (const [movementId, ids] of byMovement) equipmentNames.set(movementId, ids.flatMap((id) => names.get(id) ?? []));
-  return { zoneNames: new Map(zones.map((zone) => [zone.id, zone.name])), equipmentNames };
+  const movementDimensions = buildMovementDimensionData({ classifications, equipmentNames: names, movementEquipment: byMovement, importedEquipment: imported });
+  return { zoneNames: new Map(zones.map((zone) => [zone.id, zone.name])), equipmentNames, movementDimensions, frozenSpecialties };
 }
 
 export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean; readonly forCatalogue?: boolean }): UseSessionCatalogueResult {
@@ -123,7 +133,7 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
           )
         : Promise.resolve(new Map());
 
-    const references = forCatalogue && referentials ? readCardReferences(referentials) : Promise.resolve(undefined);
+    const references = forCatalogue && referentials ? readCardReferences(referentials, sessionService) : Promise.resolve(undefined);
 
     Promise.all([sessionService.listCatalogueSessions(), categories, references]).then(
       ([records, categoriesById, cardReferences]) => {

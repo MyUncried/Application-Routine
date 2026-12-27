@@ -248,6 +248,8 @@ export function FilterChip({
   accessibilityLabel,
   onPress,
   testID,
+  compact = false,
+  labelColor,
 }: {
   readonly label: string;
   readonly selected: boolean;
@@ -256,6 +258,10 @@ export function FilterChip({
   readonly accessibilityLabel?: string;
   readonly onPress: () => void;
   readonly testID: string;
+  /** D-722 § 3 (27/12/2026) : puce d'option d'un menu de pastille, 26 de haut, libellé 12. Absent : puce des feuilles, inchangée. */
+  readonly compact?: boolean;
+  /** D-723 § 3 : menu Format, texte de la couleur du format (non sélectionné). Absent : couleurs standard. */
+  readonly labelColor?: string;
 }) {
   return (
     <Pressable
@@ -265,11 +271,16 @@ export function FilterChip({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ checked: selected, disabled }}
       hitSlop={{ top: 6, bottom: 6 }}
-      style={[styles.chip, selected ? styles.chipSelected : null, disabled ? styles.disabled : null]}
+      style={[styles.chip, compact ? styles.chipCompact : null, selected ? styles.chipSelected : null, disabled ? styles.disabled : null]}
       testID={testID}
     >
       {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
-      <Text style={[styles.chipLabel, selected ? styles.chipLabelSelected : null]}>{label}</Text>
+      <Text
+        style={[styles.chipLabel, compact ? styles.chipLabelCompact : null, labelColor !== undefined && !selected ? { color: labelColor } : null, selected ? styles.chipLabelSelected : null]}
+        testID={`${testID}-label`}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -320,6 +331,22 @@ export function ResetFiltersButton({ label, onPress, testID }: { readonly label:
       <Image source={RESET_ICON} style={styles.resetIcon} accessible={false} testID={`${testID}-icon`} />
       <Text style={styles.resetLabel}>{label}</Text>
     </Pressable>
+  );
+}
+
+/**
+ * D-722 § 5 / D-723 § 2 (Hermann, 27/12/2026 : « pied fixe : « N … correspondants » à gauche (même total que la liste),
+ * « Réinitialiser » à droite ») : pied commun des feuilles des filtres des deux catalogues. `countLabel` absent : bouton seul, centré.
+ */
+export function FilterSheetCountFooter({ countLabel, reset, testID }: { readonly countLabel: string | null; readonly reset: ReactNode; readonly testID: string }) {
+  if (countLabel === null) return <>{reset}</>;
+  return (
+    <View style={styles.countFooter} testID={testID}>
+      <Text style={styles.countFooterLabel} numberOfLines={1} testID={`${testID}-count`}>
+        {countLabel}
+      </Text>
+      <View style={styles.countFooterReset}>{reset}</View>
+    </View>
   );
 }
 
@@ -430,6 +457,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: spacing[8],
   },
+  countFooter: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing[12],
+  },
+  countFooterLabel: { ...type.supporting, flexShrink: 1, color: colors.textSecondary },
+  countFooterReset: { flexShrink: 0 },
   sectionHeader: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -454,6 +490,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceSubtle,
+  },
+  chipCompact: {
+    minHeight: 26,
+    paddingHorizontal: spacing[10],
+    borderRadius: 13,
+  },
+  chipLabelCompact: {
+    fontSize: 12,
+    lineHeight: 15,
   },
   chipSelected: {
     borderColor: colors.selection,

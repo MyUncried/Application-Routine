@@ -67,7 +67,18 @@ const RECORDS = [
 
 function renderScreen() {
   const service = { listCatalogueSessions: jest.fn(async () => RECORDS) } as unknown as SessionService;
-  const activityService = { listActivityDefinitions: jest.fn(async () => []) } as unknown as ActivityDefinitionService;
+  const activityService = {
+    listActivityDefinitions: jest.fn(async () => []),
+    // D-722 (27/12/2026) : référentiels des pastilles (mêmes valeurs que la feuille).
+    listCategories: jest.fn(async () => [
+      { id: "mobilite", name: "Mobilité", color: "#2E9B62", isActive: true },
+      { id: "renfo", name: "Renforcement", color: "#E5484D", isActive: true },
+    ]),
+    listBodyZones: jest.fn(async () => [
+      { id: "dos", name: "Dos", isActive: true, createdAt: "x" },
+      { id: "genoux", name: "Genoux", isActive: true, createdAt: "x" },
+    ]),
+  } as unknown as ActivityDefinitionService;
   const referentials = {
     listCategories: jest.fn(async () => [
       { id: "mobilite", name: "Mobilité", color: "#2E9B62", isActive: true },
@@ -136,13 +147,16 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     fireEvent.press(screen.getByTestId("session-filter-status-archived"));
     fireEvent.press(screen.getByTestId("session-filter-apply"));
     expect(shown()).toEqual(["archivee"]);
-    expect(screen.getByTestId("catalogue-filter-action-summary")).toHaveTextContent("Archivées");
+    // D-722 / D-723 (27/12/2026) : bouton rond plein dès qu'un filtre est actif (le Statut reste dans la feuille, sans pastille).
+    // [Résumé « Archivées » dans la commande étendue — remplacé.]
+    expect(screen.getByTestId("catalogue-filter-action").props.accessibilityLabel).toBe("Effacer tous les filtres");
   });
 
-  it("Catégorie Mobilité ET Zone Genoux (exercices différents) ; réinitialiser en un toucher conserve les étiquettes", async () => {
+  // D-723 (27/12/2026) : étiquettes de nombre retirées ; le bouton rond plein efface tous les filtres en un toucher.
+  // [« réinitialiser en un toucher conserve les étiquettes » — remplacé.]
+  it("Catégorie Mobilité ET Zone Genoux (exercices différents) ; le bouton rond plein efface tout en un toucher", async () => {
     renderScreen();
     await focus();
-    fireEvent.press(screen.getByTestId("session-catalogue-chip-MANY"));
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-section-CATEGORIES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-category-mobilite"));
@@ -150,36 +164,46 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     fireEvent.press(screen.getByTestId("session-filter-zone-genoux"));
     fireEvent.press(screen.getByTestId("session-filter-apply"));
     expect(shown()).toEqual(["genou"]);
-    expect(screen.getByTestId("catalogue-filter-action-summary")).toHaveTextContent("2 filtres");
+    // Pastilles actives : « Mobilité », « Genoux ».
+    expect(screen.getByTestId("session-dimension-filters-pill-categories-label")).toHaveTextContent("Mobilité");
+    expect(screen.getByTestId("session-dimension-filters-pill-bodyZones-label")).toHaveTextContent("Genoux");
 
-    fireEvent.press(screen.getByTestId("catalogue-filter-action-clear"));
-    expect(screen.queryByTestId("catalogue-filter-action-summary")).toBeNull();
-    expect(screen.getByTestId("session-catalogue-chip-MANY").props.accessibilityState).toEqual({ selected: true });
-    expect(shown()).toEqual(["genou"]);
+    fireEvent.press(screen.getByTestId("catalogue-filter-action"));
+    expect(screen.getByTestId("session-dimension-filters-pill-categories-label")).toHaveTextContent("Catégorie");
+    expect(shown()).toEqual(["genou", "seul"]);
   });
 
-  it("filtres combinés aux étiquettes : aucun résultat, message distinct (Q-E6)", async () => {
+  // [« filtres combinés aux étiquettes » — étiquettes retirées le 27/12/2026 (D-723) ; même message, filtres combinés entre eux.]
+  it("filtres combinés : aucun résultat, message distinct (Q-E6)", async () => {
     renderScreen();
     await focus();
-    fireEvent.press(screen.getByTestId("session-catalogue-chip-FEW"));
     await openSheet();
+    fireEvent.press(screen.getByTestId("session-filter-section-CATEGORIES-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-category-mobilite"));
     fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-zone-dos"));
     fireEvent.press(screen.getByTestId("session-filter-zone-genoux"));
+    fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-specialty-yoga"));
     fireEvent.press(screen.getByTestId("session-filter-apply"));
     expect(shown()).toEqual([]);
     expect(screen.getByTestId("catalogue-session-no-match")).toHaveTextContent("Aucune séance ne correspond aux filtres.");
   });
 
-  it("réouverture : les sections portant un filtre sont ouvertes", async () => {
+  // D-722 § 1 (27/12/2026) : filtre actif, le bouton rond efface tout au lieu d'ouvrir la feuille (accès à la feuille dans ce cas :
+  // DSF § 7, À clarifier). [« réouverture : les sections portant un filtre sont ouvertes » — inaccessible, remplacé.]
+  it("filtre actif : le bouton rond efface tous les filtres sans ouvrir la feuille", async () => {
     renderScreen();
     await focus();
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-zone-dos"));
     fireEvent.press(screen.getByTestId("session-filter-apply"));
-    fireEvent.press(screen.getByTestId("catalogue-filter-action-edit"));
     await flush();
-    expect(screen.getByTestId("session-filter-section-BODY_ZONES-toggle").props.accessibilityState).toEqual({ expanded: true });
-    expect(screen.getByTestId("session-filter-section-CATEGORIES-toggle").props.accessibilityState).toEqual({ expanded: false });
+    expect(shown()).toEqual(["genou", "seul"]);
+    fireEvent.press(screen.getByTestId("catalogue-filter-action"));
+    await flush();
+    expect(screen.queryByTestId("session-filter-sheet")).toBeNull();
+    expect(screen.getByTestId("catalogue-filter-action").props.accessibilityLabel).toBe("Filtres");
   });
 });

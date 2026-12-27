@@ -1,5 +1,5 @@
 import { familyPositionOf, type MovementCatalogueEntry } from "./MovementCatalogueService";
-import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "./movementCatalogueView";
+import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem, type MovementDimensionData } from "./movementCatalogueView";
 
 /**
  * PRE-9 CAT.1 (spécification « Zones de contexte des Catalogues » du 30/10/2026 §3, CE-CAT-CTX-01) —
@@ -74,8 +74,13 @@ const NO_CATEGORY: ReadonlySet<string> = new Set();
  * « Tous (N) » (nouvelle présentation du Catalogue, Hermann, 23/12/2026) : nombre de Mouvements que « Tous » afficherait —
  * recherche et autres filtres appliqués, sans catégorie ni compteur « familles » ; membres des piles repliées compris.
  */
-export function allMovementsCount(entries: readonly MovementCatalogueEntry[], query: string, filters: MovementCatalogueFilters): number {
-  return visibleMovementItems(entries, query, { ...filters, categoryIds: NO_CATEGORY }).reduce(
+export function allMovementsCount(
+  entries: readonly MovementCatalogueEntry[],
+  query: string,
+  filters: MovementCatalogueFilters,
+  dimensions?: MovementDimensionData,
+): number {
+  return visibleMovementItems(entries, query, { ...filters, categoryIds: NO_CATEGORY }, dimensions).reduce(
     (total, item) => total + (item.kind === "PILE" ? item.members.length : 1),
     0,
   );

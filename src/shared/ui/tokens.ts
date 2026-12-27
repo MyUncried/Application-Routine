@@ -250,6 +250,15 @@ export const colors = {
   catalogueMovementsBackground: "#F1F7FF",
   catalogueSessionsContext: "#EAEAFF",
   catalogueSessionsBackground: "#F7F7FF",
+  // D-722 (27/12/2026, Figma `15972:29645`) : pastille de dimension active (fond, trait de la croix), menu ancré (filet du pied, compteur).
+  filterPillActiveSurface: "#E8EBFF",
+  filterPillSeparator: "rgba(5, 8, 229, 0.35)",
+  filterMenuDivider: "#E5E8F2",
+  filterMenuCount: "#6B7080",
+  // D-723 (Figma `15797:31248`) : pastille Spécialité de la carte (fond, liseré) et durée de la capsule de Démarrer.
+  filterChipSurface: "#F9FAFC",
+  filterChipBorder: "#E0E3E8",
+  sessionDurationText: "#141414",
   // D-600 (25/11/2026) : case « +N » de la mosaïque de la carte de séance (Figma `13169:28168` / `13169:28169`).
   sessionMosaicCounterSurface: "#E3E6F2",
   sessionMosaicCounterText: "#404573",

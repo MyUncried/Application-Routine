@@ -18,7 +18,7 @@ import {
   type MovementCounter,
 } from "./movementCatalogueCounters";
 import { useMovementLabels, type MovementLabels } from "./movementCatalogueLabels";
-import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "./movementCatalogueView";
+import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem, type MovementDimensionData } from "./movementCatalogueView";
 import { FadeView } from "@/shared/ui/Fade";
 
 const t = strings.screens.movement.catalogue;
@@ -58,7 +58,13 @@ export function MovementCatalogueGrid({
   topInset,
   bottomInset = 0,
   fromMemory = false,
+  dimensionData,
 }: {
+  /**
+   * D-722 (Hermann, 27/12/2026) : valeurs Spécialité, Famille gestuelle et Matériel des Mouvements, pour les filtres de ces dimensions.
+   * Absent : aucune valeur (comportement d'avant).
+   */
+  readonly dimensionData?: MovementDimensionData;
   /**
    * Décision de Hermann du 27/12/2026 (« Veux-tu que, lorsque le catalogue des Mouvements est déjà en mémoire, la liste s'affiche
    * immédiatement sans écran vide, sans roue de chargement et sans fondu d'arrivée ? » — « Oui ») : même principe en grille —
@@ -92,8 +98,8 @@ export function MovementCatalogueGrid({
   );
 
   const items = useMemo(
-    () => (state.status === "ready" ? applyMovementCounter(visibleMovementItems(state.entries, query, filters), counter ?? null) : []),
-    [state, query, filters, counter],
+    () => (state.status === "ready" ? applyMovementCounter(visibleMovementItems(state.entries, query, filters, dimensionData), counter ?? null) : []),
+    [state, query, filters, counter, dimensionData],
   );
 
   // Recette iPhone CAT.1 du 30/10/2026 (cat-bascule), comme en liste : le compteur « mouvements » déplie toutes les piles
@@ -112,7 +118,7 @@ export function MovementCatalogueGrid({
     }
   }
 
-  const all = useMemo(() => (state.status === "ready" ? allMovementsCount(state.entries, query, filters) : 0), [state, query, filters]);
+  const all = useMemo(() => (state.status === "ready" ? allMovementsCount(state.entries, query, filters, dimensionData) : 0), [state, query, filters, dimensionData]);
   const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
   // Décision du 27/12/2026 (affichage immédiat) : compteurs remontés avant que l'image ne soit affichée. [`useEffect` — remplacé.]

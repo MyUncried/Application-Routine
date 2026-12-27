@@ -77,6 +77,7 @@ import { applyMigration074 } from "./migrations/migration074";
 import { applyMigration075 } from "./migrations/migration075";
 import { applyMigration076 } from "./migrations/migration076";
 import { applyMigration077 } from "./migrations/migration077";
+import { applyMigration078 } from "./migrations/migration078";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -695,6 +696,12 @@ export async function migrateDatabase(
     if (pending(76)) {
       await applyMigration077(transaction);
       version = 77;
+    }
+
+    // D-722 / D-723 (Hermann, 27/12/2026) : spécialités figées d'une séance, zones et matériel alignés sur la spécification. Un échec laisse `user_version` à 77.
+    if (pending(77)) {
+      await applyMigration078(transaction, now());
+      version = 78;
     }
 
     if (version !== targetVersion) {
