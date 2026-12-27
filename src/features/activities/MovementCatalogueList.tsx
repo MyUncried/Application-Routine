@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -78,7 +78,7 @@ import {
 import { useMovementLabels, type MovementLabels } from "./movementCatalogueLabels";
 import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent, type DragSlot } from "./movementFamilyDrag";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
-import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
+import { SWIPE_ACTION_WIDTH, SwipeActionsRow, SwipeGestureRoot, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
 import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
@@ -154,7 +154,10 @@ export function useMovementCatalogue(reloadToken: number): {
     catalogue.listEntries().then(
       (entries) => {
         traceLatency(`Mouvements : ${entries.length} entrées lues`);
-        if (generation.current === current) setState({ status: "ready", entries });
+        // Règle « Performance des listes » (27/12/2026, règle 4) : lecture gardée (aucune écriture depuis) — même liste, aucun
+        // nouveau rendu.
+        if (generation.current === current)
+          setState((previous) => (previous.status === "ready" && previous.entries === entries ? previous : { status: "ready", entries }));
         // Recette iPhone du 19/11/2026 : miniatures préparées pour toute la liste (défilement, grille, retours).
         preloadPhotoThumbnails(entries.flatMap(({ movement }) => {
           const first = firstMediaPreviewSource(movement.media);
@@ -437,11 +440,18 @@ export function MovementCatalogueList({
     [],
   );
 
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règle 13) : recherche et filtres appliqués une fois par saisie — la même
+  // dérivation sert la liste et « Tous (N) » quand elle est identique (tout le Catalogue, sans catégorie choisie). [Dérivation
+  // refaite pour le compteur à chaque saisie — remplacé. Classe D, résultats identiques.]
+  const shownItems = useMemo(() => {
+    if (state.status !== "ready") return [];
+    const source = onlyIds === undefined ? state.entries : state.entries.filter((entry) => onlyIds.has(entry.movement.id));
+    return visibleMovementItems(source, query, shownFilters);
+  }, [state, query, shownFilters, onlyIds]);
   const items = useMemo(() => {
     if (state.status !== "ready") return [];
     // PRE-9 CAT.1 : le compteur actif (« familles » / « mouvements ») se cumule à la recherche et aux filtres.
-    const source = onlyIds === undefined ? state.entries : state.entries.filter((entry) => onlyIds.has(entry.movement.id));
-    const shown = visibleMovementItems(source, query, shownFilters);
+    const shown = shownItems;
     const visible = applyMovementCounter(excludedIds === undefined ? shown : withoutPinned(shown, excludedIds), counter ?? null);
     if (override === null || override.entries !== state.entries) return visible;
     return visible.map((item): MovementCatalogueItem => {
@@ -450,7 +460,7 @@ export function MovementCatalogueList({
       const members = override.ids.map((id) => byId.get(id)).filter((member) => member !== undefined);
       return members.length === item.members.length ? { ...item, members } : item;
     });
-  }, [state, query, shownFilters, override, counter, onlyIds, excludedIds]);
+  }, [state, shownItems, override, counter, excludedIds]);
 
   // Recette iPhone CAT.1 du 30/10/2026 (Hermann, cat-bascule : « appuyer sur mouvements déplie toutes
   // les listes affichées ») : à l'activation du compteur « mouvements », toutes les piles affichées se
@@ -483,7 +493,13 @@ export function MovementCatalogueList({
 
   // PRE-9 CAT.1 (CE-CAT-CTX-01) : compteurs dérivés de la liste courante elle-même (familles affichées,
   // Mouvements des piles repliées compris, cartes affichées). Remontés à l’écran hôte (zone de contexte).
-  const all = useMemo(() => (state.status === "ready" ? allMovementsCount(state.entries, query, shownFilters) : 0), [state, query, shownFilters]);
+  const all = useMemo(() => {
+    if (state.status !== "ready") return 0;
+    if (onlyIds === undefined && shownFilters.categoryIds.size === 0) {
+      return shownItems.reduce((total, item) => total + (item.kind === "PILE" ? item.members.length : 1), 0);
+    }
+    return allMovementsCount(state.entries, query, shownFilters);
+  }, [state, query, shownFilters, onlyIds, shownItems]);
   const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
   useEffect(() => {
@@ -648,12 +664,7 @@ export function MovementCatalogueList({
    */
   const requestDelete = (movementId: string) => {
     void (async () => {
-      let libraries: readonly string[] | null;
-      try {
-        libraries = (await importedMovementInfo(movementId))?.libraries ?? null;
-      } catch {
-        libraries = null;
-      }
+      const libraries = await importedLibrariesOf(movementId);
       if (libraries === null) {
         setDeleteCandidate(movementId);
         return;
@@ -1349,6 +1360,8 @@ export function MovementCatalogueList({
             {/* Place de la liste à l'écran : défilement automatique pendant le geste. */}
             <Animated.View style={[styles.viewport, listAppearStyle]} testID="movement-catalogue-appear">
               <View ref={viewportRef} style={styles.viewport} collapsable={false}>
+                {/* Règle « Performance des listes » (27/12/2026, règle 15) : une seule racine de gestes pour toutes les cartes. */}
+                <SwipeGestureRoot style={styles.viewport}>
                 <SheetMotionScrollView
                   ref={scrollRef}
                   contentContainerStyle={[
@@ -1415,6 +1428,7 @@ export function MovementCatalogueList({
                     })}
                   </View>
                 </SheetMotionScrollView>
+                </SwipeGestureRoot>
               </View>
             </Animated.View>
           </CatalogueMotionContext.Provider>
@@ -1453,6 +1467,19 @@ export function MovementCatalogueList({
       ) : null}
     </View>
   );
+}
+
+/**
+ * Bibliothèques d'un Mouvement importé, `null` pour un Mouvement personnel ou registre indisponible (décision du 13/11/2026,
+ * `requestDelete`). Règle « Performance des listes » (27/12/2026, règle 12) : sortie de la liste, dont elle empêchait la
+ * compilation par le React Compiler (expression conditionnelle dans un `try`). Inchangée.
+ */
+async function importedLibrariesOf(movementId: string): Promise<readonly string[] | null> {
+  try {
+    return (await importedMovementInfo(movementId))?.libraries ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Même décision du geste (évite de redessiner la liste à chaque image du défilement). */
@@ -1761,8 +1788,11 @@ function VariantChoice({
  * `#F9FAFC`, Niveau bleu, sélection par fond et contour bleus — remplacé.]
  *
  * D-510 : état « Nouveau » du composant (Non / Oui / Dans la pile) — badge « New » ou « New ↓ » en onglet au coin bas droit.
+ *
+ * Règle « Performance des listes » (Hermann, 27/12/2026, règle 11) : carte mémoïsée — elle n'est redessinée que si l'une de ses
+ * données change (entrée, repères, niveau, sélection, badge). Rendu inchangé. Classe D.
  */
-function MovementCatalogueCard({
+const MovementCatalogueCard = memo(function MovementCatalogueCard({
   entry,
   labels,
   chevron,
@@ -1875,7 +1905,7 @@ function MovementCatalogueCard({
       ) : null}
     </View>
   );
-}
+});
 
 /** Emplacement du chevron ou de la case, jusqu'au bord droit de la carte (Figma : Niveau arrêté à 332 sur 370). */
 const TRAILING_WIDTH = 38;

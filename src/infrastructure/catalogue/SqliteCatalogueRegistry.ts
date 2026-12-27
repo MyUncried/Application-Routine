@@ -8,7 +8,11 @@
  * précédée d'une opération `pending`, puis confirmée en une seule transaction du registre
  * (`commit`). Les lectures se font dans une transaction exclusive : avec expo-sqlite, la
  * connexion principale peut relire un instantané antérieur juste après une transaction
- * (incident « could not be read back » du 9/11).
+ * (incident « could not be read back » du 9/11). [Toutes les lectures en transaction exclusive — remplacé le 27/12/2026 :
+ * règle « Performance des listes » de Hermann, règle 5, « Une lecture n'ouvre jamais de transaction exclusive : sur l'appareil,
+ * cela ouvre une connexion neuve ». La première lecture qui suit une écriture (`writeVersion`) reste faite dans une transaction,
+ * ce qui garde la parade du 9/11 ; les suivantes passent par la connexion partagée (`read`). L'instantané d'un catalogue
+ * (`state`, quatre requêtes du chargement) reste en transaction. Choix technique, classe D.]
  *
  * Schéma v2 (P0, 11/11/2026) — base distincte, donc sans concurrence avec les migrations de la base
  * principale (PRE-10) : Bibliothèques installées (A-1, composition par références), opérations de
@@ -76,6 +80,7 @@ import {
   type PersonalLibrary,
 } from "@/domain/catalogue/personalLibrary";
 import type { Database } from "@/infrastructure/database/Database";
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
 
 export const CATALOGUE_REGISTRY_DATABASE_NAME = "kodjo-catalogue-registry.db";
 export const CATALOGUE_REGISTRY_SCHEMA_VERSION = 5;
@@ -296,6 +301,24 @@ export class SqliteCatalogueRegistry {
     private readonly now: () => string,
   ) {}
 
+  /**
+   * Version d'écriture (`writeVersion`) vue par la dernière lecture faite dans une transaction ; `null` : aucune encore.
+   * Règle 5 du 27/12/2026 : une lecture simple passe par la connexion partagée, sauf la première après une écriture (incident
+   * du 9/11, voir l'en-tête) ; sans suivi des écritures (tests), toujours en transaction, comme avant.
+   */
+  private freshAt: number | null = null;
+
+  private async read<T>(query: (database: Database) => Promise<T>): Promise<T> {
+    const version = databaseWriteVersion();
+    if (version !== null && version === this.freshAt) return query(this.database);
+    let result: { value: T } | null = null;
+    await this.database.withExclusiveTransactionAsync(async (transaction) => {
+      result = { value: await query(transaction) };
+    });
+    if (version !== null && databaseWriteVersion() === version) this.freshAt = version;
+    return (result as unknown as { value: T }).value;
+  }
+
   /** Ouvre le registre sur une base distincte et crée son schéma si nécessaire. */
   static async open(database: Database, now: () => string = () => new Date().toISOString()): Promise<SqliteCatalogueRegistry> {
     const row = await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
@@ -352,11 +375,10 @@ export class SqliteCatalogueRegistry {
   /** Référentiels enregistrés, par catalogue. */
   async installedReferences(): Promise<ReadonlyMap<string, CatalogueReferences>> {
     const result = new Map<string, CatalogueReferences>();
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      const rows = await transaction.getAllAsync<{ catalogue_id: string; references_json: string }>(
-        "SELECT catalogue_id, references_json FROM installed_references ORDER BY catalogue_id");
-      for (const row of rows) result.set(row.catalogue_id, JSON.parse(row.references_json) as CatalogueReferences);
-    });
+    const rows = await this.read((database) =>
+      database.getAllAsync<{ catalogue_id: string; references_json: string }>(
+        "SELECT catalogue_id, references_json FROM installed_references ORDER BY catalogue_id"));
+    for (const row of rows) result.set(row.catalogue_id, JSON.parse(row.references_json) as CatalogueReferences);
     return result;
   }
 
@@ -380,21 +402,31 @@ export class SqliteCatalogueRegistry {
 
   /** Bibliothèques personnelles, dans l'ordre de création, avec leurs membres ordonnés. */
   async personalLibraries(): Promise<readonly PersonalLibrary[]> {
-    let result: PersonalLibrary[] = [];
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      const rows = await transaction.getAllAsync<PersonalLibraryRow>(
-        "SELECT * FROM personal_libraries ORDER BY created_at, library_id");
-      const members = await transaction.getAllAsync<{ library_id: string; movement_id: string }>(
-        "SELECT library_id, movement_id FROM personal_library_members ORDER BY library_id, position");
-      result = rows.map((row) => ({
-        libraryId: row.library_id,
-        authorId: row.author_id,
-        title: row.title,
-        movementIds: members.filter((member) => member.library_id === row.library_id).map((member) => member.movement_id),
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-      }));
-    });
+    // Règle 5 du 27/12/2026 : Bibliothèques et membres en une seule requête (état cohérent sans transaction). [Deux lectures
+    // dans une transaction exclusive — remplacé.]
+    const rows = await this.read((database) =>
+      database.getAllAsync<PersonalLibraryRow & { member_id: string | null }>(
+        `SELECT l.*, m.movement_id AS member_id FROM personal_libraries l
+           LEFT JOIN personal_library_members m ON m.library_id = l.library_id
+          ORDER BY l.created_at, l.library_id, m.position`));
+    const result: PersonalLibrary[] = [];
+    const byId = new Map<string, { movementIds: string[] }>();
+    for (const row of rows) {
+      let library = byId.get(row.library_id);
+      if (library === undefined) {
+        library = { movementIds: [] };
+        byId.set(row.library_id, library);
+        result.push({
+          libraryId: row.library_id,
+          authorId: row.author_id,
+          title: row.title,
+          movementIds: library.movementIds,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+        });
+      }
+      if (row.member_id !== null) library.movementIds.push(row.member_id);
+    }
     return result;
   }
 
@@ -561,22 +593,28 @@ export class SqliteCatalogueRegistry {
    * (ou en cours d'installation). Aucune heuristique sur le nom.
    */
   async isInstalledMovement(movementId: string): Promise<boolean> {
-    let found = false;
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      const row = await transaction.getFirstAsync<{ n: number }>(
+    const row = await this.read((database) =>
+      database.getFirstAsync<{ n: number }>(
         "SELECT (SELECT COUNT(*) FROM installed_sheets WHERE movement_id = ?) + (SELECT COUNT(*) FROM pending_operations WHERE movement_id = ?) AS n",
-        [movementId, movementId]);
-      found = (row?.n ?? 0) > 0;
-    });
-    return found;
+        [movementId, movementId]));
+    return (row?.n ?? 0) > 0;
+  }
+
+  /**
+   * Mouvements rattachés à une fiche installée ou en cours d'installation (même règle que `isInstalledMovement`), en une lecture
+   * (audit indépendant F08, 27/12/2026 : envoi vers l'administration — une vérification par Mouvement auparavant). Classe D.
+   */
+  async installedMovementIds(): Promise<ReadonlySet<string>> {
+    const rows = await this.read((database) =>
+      database.getAllAsync<{ movement_id: string }>(
+        "SELECT movement_id FROM installed_sheets UNION SELECT movement_id FROM pending_operations"));
+    return new Set(rows.map((row) => row.movement_id));
   }
 
   /** Fiche installée rattachée à un Mouvement (provenance affichée sur la fiche), `null` sinon. */
   async installedSheetOfMovement(movementId: string): Promise<InstalledSheetRecord | null> {
-    let row: InstalledRow | null = null;
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      row = await transaction.getFirstAsync<InstalledRow>("SELECT * FROM installed_sheets WHERE movement_id = ?", [movementId]);
-    });
+    const row = await this.read((database) =>
+      database.getFirstAsync<InstalledRow>("SELECT * FROM installed_sheets WHERE movement_id = ?", [movementId]));
     return row ? toInstalled(row) : null;
   }
 
@@ -592,28 +630,22 @@ export class SqliteCatalogueRegistry {
 
   /** Toutes les fiches installées, tous catalogues confondus (lecture fraîche). */
   async allInstalledSheets(): Promise<readonly InstalledSheetRecord[]> {
-    let rows: InstalledRow[] = [];
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      rows = await transaction.getAllAsync<InstalledRow>("SELECT * FROM installed_sheets ORDER BY catalogue_id, sheet_id");
-    });
+    const rows = await this.read((database) =>
+      database.getAllAsync<InstalledRow>("SELECT * FROM installed_sheets ORDER BY catalogue_id, sheet_id"));
     return rows.map(toInstalled);
   }
 
   /** Bibliothèques installées, dans l'ordre d'installation. */
   async installedLibraries(): Promise<readonly InstalledLibraryRecord[]> {
-    let rows: LibraryRow[] = [];
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      rows = await transaction.getAllAsync<LibraryRow>("SELECT * FROM installed_libraries ORDER BY installed_at, catalogue_id, library_id");
-    });
+    const rows = await this.read((database) =>
+      database.getAllAsync<LibraryRow>("SELECT * FROM installed_libraries ORDER BY installed_at, catalogue_id, library_id"));
     return rows.map(toLibrary);
   }
 
   /** Opérations de Bibliothèque commencées et non terminées (reprise après interruption). */
   async libraryOperations(): Promise<readonly LibraryOperation[]> {
-    let rows: LibraryOperationRow[] = [];
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      rows = await transaction.getAllAsync<LibraryOperationRow>("SELECT * FROM library_operations ORDER BY started_at");
-    });
+    const rows = await this.read((database) =>
+      database.getAllAsync<LibraryOperationRow>("SELECT * FROM library_operations ORDER BY started_at"));
     return rows.map((row) => ({
       catalogueId: row.catalogue_id,
       libraryId: row.library_id,
@@ -674,10 +706,8 @@ export class SqliteCatalogueRegistry {
   }
 
   async libraryDecisions(): Promise<readonly LibraryDecisionRecord[]> {
-    let rows: LibraryDecisionRow[] = [];
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      rows = await transaction.getAllAsync<LibraryDecisionRow>("SELECT * FROM library_decisions ORDER BY decided_at");
-    });
+    const rows = await this.read((database) =>
+      database.getAllAsync<LibraryDecisionRow>("SELECT * FROM library_decisions ORDER BY decided_at"));
     return rows.map((row) => ({
       catalogueId: row.catalogue_id,
       libraryId: row.library_id,
@@ -689,12 +719,10 @@ export class SqliteCatalogueRegistry {
 
   /** Valeurs locales sauvegardées avant leur remplacement explicite. */
   async savedLocalValues(key: SheetKey): Promise<readonly (SavedLocalValue & { revision: string; savedAt: string })[]> {
-    let rows: { revision: string; field: string; value_json: string; saved_at: string }[] = [];
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      rows = await transaction.getAllAsync(
+    const rows = await this.read((database) =>
+      database.getAllAsync<{ revision: string; field: string; value_json: string; saved_at: string }>(
         "SELECT revision, field, value_json, saved_at FROM saved_local_values WHERE catalogue_id = ? AND sheet_id = ? ORDER BY saved_at, field",
-        [key.catalogueId, key.sheetId]);
-    });
+        [key.catalogueId, key.sheetId]));
     return rows.map((row) => ({
       revision: row.revision,
       field: row.field as SavedLocalValue["field"],
