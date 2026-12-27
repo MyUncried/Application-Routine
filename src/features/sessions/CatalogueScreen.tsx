@@ -680,6 +680,7 @@ export function CatalogueScreen() {
         ) : null}
         {activeSegment === "movements" && movementView === "GRID" ? (
           <MovementCatalogueGrid
+            fromMemory
             reloadToken={movementsReloadToken}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
@@ -695,6 +696,8 @@ export function CatalogueScreen() {
         ) : null}
         {activeSegment === "movements" && movementView === "LIST" ? (
           <MovementCatalogueList
+            // Décision de Hermann du 27/12/2026 : catalogue des Mouvements déjà en mémoire affiché immédiatement (« Oui »).
+            fromMemory
             reloadToken={movementsReloadToken}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}

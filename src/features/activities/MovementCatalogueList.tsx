@@ -138,8 +138,20 @@ type LoadState =
   | { readonly status: "error" }
   | { readonly status: "ready"; readonly entries: readonly MovementCatalogueEntry[] };
 
-/** Entrées du Catalogue des Mouvements, relues à chaque `reloadToken`. */
-export function useMovementCatalogue(reloadToken: number): {
+/**
+ * Entrées du Catalogue des Mouvements, relues à chaque `reloadToken`.
+ *
+ * `fromMemory` — décision de Hermann du 27/12/2026 (vidéo iPhone du passage Séances → Mouvements ; question : « Veux-tu que,
+ * lorsque le catalogue des Mouvements est déjà en mémoire, la liste s'affiche immédiatement sans écran vide, sans roue de
+ * chargement et sans fondu d'arrivée ? » ; réponse : « Oui ») : entrées déjà lues et toujours valables (aucune écriture depuis,
+ * `MovementCatalogueService.cachedEntries`) rendues prêtes dès le premier rendu ; sinon, lecture avec roue de chargement, comme
+ * avant. La relecture au montage et à chaque `reloadToken` est inchangée. Classe B. [État initial toujours « chargement » —
+ * remplacé pour le Catalogue.]
+ */
+export function useMovementCatalogue(
+  reloadToken: number,
+  fromMemory = false,
+): {
   readonly state: LoadState;
   readonly reload: () => void;
   readonly catalogue: MovementCatalogueService | null;
@@ -147,7 +159,11 @@ export function useMovementCatalogue(reloadToken: number): {
   const service = useActivityDefinitionService();
   const catalogue = useMemo(() => service.movementCatalogue, [service]);
   // Sans service de Mouvement : erreur dès l'état initial (aucune écriture d'état synchrone en effet).
-  const [state, setState] = useState<LoadState>(() => (catalogue ? { status: "loading" } : { status: "error" }));
+  const [state, setState] = useState<LoadState>(() => {
+    if (!catalogue) return { status: "error" };
+    const cached = fromMemory && typeof catalogue.cachedEntries === "function" ? catalogue.cachedEntries() : undefined;
+    return cached === undefined ? { status: "loading" } : { status: "ready", entries: cached };
+  });
   const generation = useRef(0);
   const reload = useCallback(() => {
     const current = ++generation.current;
@@ -263,7 +279,15 @@ export function MovementCatalogueList({
   onlyIds,
   excludedIds,
   readOnly = false,
+  fromMemory = false,
 }: {
+  /**
+   * Décision de Hermann du 27/12/2026 (« Veux-tu que, lorsque le catalogue des Mouvements est déjà en mémoire, la liste s'affiche
+   * immédiatement sans écran vide, sans roue de chargement et sans fondu d'arrivée ? » — « Oui ») : segment Mouvements du
+   * Catalogue — entrées, catégories et zones déjà en mémoire rendues dès le premier rendu, sans roue ni fondu d'apparition de la
+   * liste. Absent (sélection, Bibliothèques) : comportement d'avant.
+   */
+  readonly fromMemory?: boolean;
   /**
    * Recette du 04/12/2026 (cf2-modifier-mvts) : Mouvements figés en tête par l'écran hôte (sélection d'un format en modification, D-572),
    * retirés de la liste qui défile dessous (`withoutPinned`). Absent : liste inchangée.
@@ -335,7 +359,9 @@ export function MovementCatalogueList({
     readonly onPhotoPress?: (movementId: string) => void;
   };
 }) {
-  const { state, reload, catalogue } = useMovementCatalogue(reloadToken);
+  const { state, reload, catalogue } = useMovementCatalogue(reloadToken, fromMemory);
+  // Décision du 27/12/2026 : liste montée directement prête (catalogue en mémoire) — ni fondu ni montée d'apparition.
+  const [readyAtMount] = useState(() => state.status === "ready");
   // PRE-9 A.2 (Q6) : en sélection, le filtre d'état est ramené à « Actifs » (défaut, Q2).
   const selecting = selection !== undefined;
   // Recette du 04/12/2026 (cf2-modifier-mvts) : cartes « Mouvement sélectionné » (format) — feuilles et filet des piles à leur hauteur.
@@ -345,7 +371,7 @@ export function MovementCatalogueList({
     () => (!selecting ? filters : { ...filters, statuses: new Set<MovementStatusFilter>() }),
     [filters, selecting],
   );
-  const labelsOf = useMovementLabels(reloadToken);
+  const labelsOf = useMovementLabels(reloadToken, fromMemory);
   const reduceMotion = useReduceMotion();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [revealedId, setRevealedId] = useState<string | null>(null);
@@ -514,7 +540,9 @@ export function MovementCatalogueList({
   }, [state, query, shownFilters, onlyIds, shownItems]);
   const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
-  useEffect(() => {
+  // Décision du 27/12/2026 (affichage immédiat) : compteurs remontés à la zone de contexte avant que l'image ne soit affichée.
+  // [`useEffect` — remplacé : choix technique, même valeur.]
+  useLayoutEffect(() => {
     onSummaryChange?.(ready ? summary : null);
   }, [onSummaryChange, ready, summary]);
   // D-510, règle 8 : au retour après une création, la liste se positionne sur la fiche nouvelle, ou sur sa pile repliée
@@ -554,9 +582,15 @@ export function MovementCatalogueList({
   // Recette iPhone du 06/11/2026 (t-catalogue, Hermann : « Afficher la liste des mouvements de manière progressive (la c'est
   // une apparition brute) ») : à son apparition, la liste entre en fondu avec une courte montée (durée et courbe de fondu
   // du projet, `MOTION_FADE_DURATION_MS`) ; immédiate sous « Réduire les animations ». [Avant : apparition d'un coup — remplacé.]
-  const [listAppear] = useState(() => new Animated.Value(0));
+  // Décision de Hermann du 27/12/2026 (« sans fondu d'arrivée » quand le catalogue est déjà en mémoire — « Oui ») : liste montée
+  // directement prête, affichée aussitôt ; après une vraie lecture, fondu inchangé.
+  const [listAppear] = useState(() => new Animated.Value(readyAtMount ? 1 : 0));
   useEffect(() => {
     if (!ready) return;
+    if (readyAtMount) {
+      traceLatency("Mouvements : liste rendue depuis la mémoire, sans fondu d'apparition");
+      return;
+    }
     traceLatency("Mouvements : liste rendue, début du fondu d'apparition");
     if (reduceMotion) {
       listAppear.setValue(1);
@@ -570,7 +604,7 @@ export function MovementCatalogueList({
     });
     animation.start();
     return () => animation.stop();
-  }, [listAppear, ready, reduceMotion]);
+  }, [listAppear, ready, readyAtMount, reduceMotion]);
   const listAppearStyle = useMemo(
     () => ({
       opacity: listAppear,

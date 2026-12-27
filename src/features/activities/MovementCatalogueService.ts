@@ -142,6 +142,16 @@ export class MovementCatalogueService {
     return cache.get(() => this.readEntries());
   }
 
+  /**
+   * Décision de Hermann du 27/12/2026 (« Veux-tu que, lorsque le catalogue des Mouvements est déjà en mémoire, la liste
+   * s'affiche immédiatement sans écran vide, sans roue de chargement et sans fondu d'arrivée ? » — « Oui ») : entrées déjà lues
+   * par `listEntries` et toujours valables (aucune écriture depuis), sans attente ; `undefined` sinon (lecture à faire, en
+   * cours ou en échec).
+   */
+  cachedEntries(): readonly MovementCatalogueEntry[] | undefined {
+    return entriesCache.get(this.movements)?.peek();
+  }
+
   private async readEntries(): Promise<readonly MovementCatalogueEntry[]> {
     // Recette iPhone du 19/11/2026 : Exercices liés comptés en une lecture (une requête par Mouvement auparavant).
     const [all, archivedIds, occurrences] = await Promise.all([

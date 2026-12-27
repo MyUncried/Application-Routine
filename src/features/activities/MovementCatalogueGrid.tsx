@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
@@ -57,7 +57,14 @@ export function MovementCatalogueGrid({
   onScrollTargetHandled,
   topInset,
   bottomInset = 0,
+  fromMemory = false,
 }: {
+  /**
+   * Décision de Hermann du 27/12/2026 (« Veux-tu que, lorsque le catalogue des Mouvements est déjà en mémoire, la liste s'affiche
+   * immédiatement sans écran vide, sans roue de chargement et sans fondu d'arrivée ? » — « Oui ») : même principe en grille —
+   * entrées, catégories et zones déjà en mémoire rendues dès le premier rendu, sans roue de chargement.
+   */
+  readonly fromMemory?: boolean;
   readonly reloadToken: number;
   readonly query: string;
   readonly filters: MovementCatalogueFilters;
@@ -71,8 +78,8 @@ export function MovementCatalogueGrid({
   /** D-595 complément (Hermann, 24/11/2026, choix « Liste sous la barre ») : réserve sous la dernière carte quand la liste défile sous la barre de navigation. */
   readonly bottomInset?: number;
 }) {
-  const { state, reload } = useMovementCatalogue(reloadToken);
-  const labelsOf = useMovementLabels(reloadToken);
+  const { state, reload } = useMovementCatalogue(reloadToken, fromMemory);
+  const labelsOf = useMovementLabels(reloadToken, fromMemory);
   const cardWidth = movementGridCardWidth(useWindowDimensions().width);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const listRef = useRef<FlatList<GridCell>>(null);
@@ -108,7 +115,8 @@ export function MovementCatalogueGrid({
   const all = useMemo(() => (state.status === "ready" ? allMovementsCount(state.entries, query, filters) : 0), [state, query, filters]);
   const summary = useMemo(() => ({ ...movementCatalogueSummary(items, expanded), all }), [items, expanded, all]);
   const ready = state.status === "ready";
-  useEffect(() => {
+  // Décision du 27/12/2026 (affichage immédiat) : compteurs remontés avant que l'image ne soit affichée. [`useEffect` — remplacé.]
+  useLayoutEffect(() => {
     onSummaryChange?.(ready ? summary : null);
   }, [onSummaryChange, ready, summary]);
 
