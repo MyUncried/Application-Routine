@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
+import { StyleSheet } from "react-native";
 
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
@@ -12,6 +13,7 @@ import { EMPTY_SESSION_FILTERS, matchesSessionFilters, type SessionCatalogueFilt
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionFilterSheet } from "@/features/sessions/SessionFilterSheet";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { colors } from "@/shared/ui/tokens";
 
 /**
  * PRE-8 (epic E, story E.6) — panneau de filtres des Séances (spécification du 27/10 §6, Figma
@@ -130,7 +132,10 @@ describe("PRE-8 E.6 — panneau de filtres des Séances", () => {
     expect(images("session-filter-section-FORMAT")).toBe(images("session-filter-section-FORMAT-toggle"));
     for (const key of CATALOGUE_FORMATS) {
       expect(screen.getByTestId(`session-filter-format-${key}`).props.accessibilityState).toEqual({ checked: false, disabled: false });
-      expect(JSON.stringify(screen.getByTestId(`session-filter-format-${key}-label`).props.style)).toContain(catalogueFormatColor(key));
+      // Hermann, 27/12/2026 : « mettre les textes des pastilles en noir, et ajouter un cercle plein de couleur à gauche de chaque texte ».
+      expect(JSON.stringify(screen.getByTestId(`session-filter-format-${key}-label`).props.style)).not.toContain(catalogueFormatColor(key));
+      expect(StyleSheet.flatten(screen.getByTestId(`session-filter-format-${key}-label`).props.style).color).toBe(colors.textPrimary);
+      expect(StyleSheet.flatten(screen.getByTestId(`session-filter-format-${key}-dot`).props.style)).toMatchObject({ width: 12, height: 12, borderRadius: 6, backgroundColor: catalogueFormatColor(key) });
     }
   });
 
@@ -197,8 +202,8 @@ describe("Hermann, 27/12/2026 — Format de la feuille globale des Séances : pu
     expect(screen.getByText("HIIT")).toBeTruthy();
     expect(screen.getByText("Libre")).toBeTruthy();
     for (const key of CATALOGUE_FORMATS) {
-      const label = screen.getByTestId(`session-filter-format-${key}-label`);
-      expect(JSON.stringify(label.props.style)).toContain(catalogueFormatColor(key));
+      expect(StyleSheet.flatten(screen.getByTestId(`session-filter-format-${key}-label`).props.style).color).toBe(colors.textPrimary);
+      expect(StyleSheet.flatten(screen.getByTestId(`session-filter-format-${key}-dot`).props.style).backgroundColor).toBe(catalogueFormatColor(key));
     }
     expect(view).toBeTruthy();
   });

@@ -274,6 +274,8 @@ export function SessionFilterSheet({
   // format. »), pour celles du Journal et de la sélection de la Planification. [Arbitrage D : « grille des vignettes conservée »
   // (Gainage · Mobilité indisponible, HIIT en puce à part) — remplacé le 27/12/2026 ; Journal et Planification : vignettes Q-E5, Libre
   // seul sélectionnable (`formats`) — remplacé le 27/12/2026.]
+  // Hermann, 27/12/2026 : « Fenêtre des formats : mettre les textes des pastilles en noir, et ajouter un cercle plein de couleur à gauche
+  // de chaque texte. » (`FilterChip`, `labelColor`). [Titre à la couleur du format — remplacé.]
   const movementFormatSection = (
     <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
       {CATALOGUE_FORMATS.map((key) => (
