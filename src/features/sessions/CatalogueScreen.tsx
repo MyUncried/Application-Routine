@@ -82,6 +82,8 @@ import { takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { catalogueArrivalSegment, noteCatalogueSegment } from "@/features/planning/calendarArrival";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
+import { FadeOnKeyChange } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
 import { traceLatency } from "@/shared/utils/latencyTrace";
@@ -811,7 +813,7 @@ export function CatalogueScreen() {
               <ReadyBody
                 sessions={sessionContext.visible}
                 searching={listedSessionQuery.trim().length > 0}
-                contentKey={`${filtersSignature(sessionFilters)}|${listedSessionQuery.trim()}`}
+                contentKey={listContentKey({ filters: sessionFilters, query: listedSessionQuery })}
                 resetToken={movementsReloadToken}
                 topInset={LIST_TOP_INSET}
                 bottomInset={navigationBarTotalHeight()}
@@ -830,6 +832,16 @@ export function CatalogueScreen() {
             ) : null}
           </>
         ) : null}
+        {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
+            à chaque fois. ») : statut, recherche ou vue (carrousel, liste) des Programmes changés — toute la liste remplacée d'un seul
+            fondu standard (`FadeOnKeyChange`, clé `listContentKey`), sans remontage. [Remplacement instantané — remplacé.] */}
+        {activeSegment === "programs" ? (
+        <FadeOnKeyChange
+          remount={false}
+          contentKey={listContentKey({ scope: programStatus, query: listedProgramQuery, view: programView })}
+          style={styles.listFade}
+          testID="catalogue-program-list-fade"
+        >
         {programCarousel && programService !== null && programCatalogue.summaries !== null ? (
           <ProgramActiveCarousel
             service={programService}
@@ -861,6 +873,13 @@ export function CatalogueScreen() {
             onRetry={() => refreshSegment("programs", true)}
           />
         ) : null}
+        </FadeOnKeyChange>
+        ) : null}
+        {/* Règle « Animation des listes » (27/12/2026) : bascule Liste ↔ Grille des Mouvements — la nouvelle vue apparaît d'un seul fondu
+            standard (`FadeOnKeyChange`, clé `listContentKey`) ; filtres et recherche : fondu porté par chaque vue. [Bascule instantanée
+            — remplacé.] */}
+        {activeSegment === "movements" ? (
+        <FadeOnKeyChange remount={false} contentKey={listContentKey({ view: movementView ?? "LIST" })} style={styles.listFade} testID="catalogue-movement-view-fade">
         {activeSegment === "movements" && movementView === "GRID" ? (
           <MovementCatalogueGrid
             fromMemory
@@ -900,6 +919,8 @@ export function CatalogueScreen() {
               router.push({ pathname: "/movement", params: { variantOf, placement } });
             }}
           />
+        ) : null}
+        </FadeOnKeyChange>
         ) : null}
       </View>
       {/* [Fondu et fond protégé au-dessus de la barre (D-501, `NavigationFade`) — retirés le 24/11/2026 (D-595, Hermann :
@@ -1084,6 +1105,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingTop: 0,
   },
+  /** Cadre du fondu commun des listes (règle « Animation des listes », 27/12/2026) : toute la place du corps. */
+  listFade: { flex: 1 },
   centeredBody: {
     flex: 1,
     alignItems: "center",
@@ -1127,9 +1150,5 @@ const styles = StyleSheet.create({
   },
 });
 
-/** Signature stable des filtres (ensembles triés) : la liste filtrée change en fondu quand elle change. */
-function filtersSignature(filters: object): string {
-  return Object.entries(filters)
-    .map(([name, value]) => `${name}:${value instanceof Set ? [...(value as Set<unknown>)].map(String).sort().join(",") : Array.isArray(value) ? value.map(String).join(",") : String(value)}`)
-    .join(";");
-}
+/* [Signature locale des filtres (`filtersSignature`) — remplacée le 27/12/2026 par la clé commune `listContentKey`
+   (`src/shared/ui/listContentKey.ts`), règle « Animation des listes ».] */

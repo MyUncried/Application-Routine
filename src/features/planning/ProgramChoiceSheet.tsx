@@ -14,7 +14,8 @@ import { catalogueColors, CONTEXT_ZONE_GEOMETRY } from "@/shared/ui/catalogueCon
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
+import { listContentKey } from "@/shared/ui/listContentKey";
 
 /** « DSF / Controls / Radio » (`5544:4736` sélectionné, `5544:4739` vide) — mêmes visuels que les cartes du catalogue des mouvements (D-508). */
 const RADIO_CHECKED = require("../../../assets/icons/radio-selectionne.svg");
@@ -77,6 +78,10 @@ export function ProgramChoiceSheet({
             automaticallyAdjustContentInsets={false}
             testID="program-choice-list"
           >
+            {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
+                à chaque fois. ») : statut ou recherche changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
+                `listContentKey`), sans remontage ; cadre de la feuille et défilement inchangés. [Remplacement instantané — remplacé.] */}
+            <FadeOnKeyChange remount={false} contentKey={listContentKey({ scope: shownStatus, query })} style={styles.listFade} testID="program-choice-list-fade">
             {summaries === null && !failed ? <ActivityIndicator color={colors.primary} /> : null}
             {failed ? <FadeText style={styles.message}>{t.loadError}</FadeText> : null}
             {visible.map((summary) => {
@@ -108,6 +113,7 @@ export function ProgramChoiceSheet({
                 </Pressable>
               );
             })}
+            </FadeOnKeyChange>
           </ScrollView>
         )}
       />
@@ -119,6 +125,8 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   // Figma `13092:50055` : cartes à 16 des bords, 12 entre elles (catalogue des programmes).
   list: { paddingHorizontal: layout.screenGutter, gap: spacing[12] },
+  /** Fondu commun de la liste (27/12/2026) : même écart entre cartes que la liste. */
+  listFade: { gap: spacing[12] },
   radio: { width: PROGRAM_RADIO_SIZE, height: PROGRAM_RADIO_SIZE },
   message: { ...type.body, color: colors.textSecondary, textAlign: "center", paddingVertical: spacing[24] },
 });

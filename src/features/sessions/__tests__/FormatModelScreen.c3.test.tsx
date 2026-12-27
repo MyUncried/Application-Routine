@@ -19,6 +19,7 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
 import { colors } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
+import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -212,7 +213,12 @@ describe("FormatModelScreen", () => {
     expect(screen.queryByTestId("format-search")).toBeNull();
     // Demande de Hermann du 05/11/2026 (soir) : « on ne met pas le focus dans la barre de recherche par défaut ».
     expect(screen.getByTestId("format-catalogue-search").props.autoFocus).toBe(false);
+    await screen.findByTestId("format-catalogue-card-mv-squats");
+    const opened = listFadeKey("format-catalogue-results-fade");
     fireEvent.changeText(screen.getByTestId("format-catalogue-search"), "Squ");
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
+    expect(listFadeKey("format-catalogue-results-fade")).not.toBe(opened);
+    expectNoCardMotion("format-catalogue-results-fade", /^format-catalogue-card-/);
     fireEvent.press(await screen.findByTestId("format-catalogue-card-mv-squats"));
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-catalogue-add"));
