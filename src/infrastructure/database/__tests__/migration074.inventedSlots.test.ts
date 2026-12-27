@@ -21,7 +21,7 @@ describe("migration 074 — créneaux antérieurs à la création de leur routin
     await addRoutine(database, "autre");
     await migrateDatabase(database);
     expect(await exclusions(database)).toEqual([]);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 79 });
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 80 });
     database.close();
   });
 

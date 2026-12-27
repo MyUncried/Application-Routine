@@ -73,7 +73,8 @@ async function readCardReferences(referentials: ReferentialService, sessionServi
   const has = (name: keyof ReferentialService) => typeof referentials[name] === "function";
   // D-722 / D-723 (27/12/2026) : spécialités, familles et emplacements de matériel des Mouvements (mêmes lectures, groupées) et
   // spécialités figées des Séances.
-  const [zones, equipment, byMovement, imported, classifications, frozenSpecialties] = await Promise.all([
+  // Hermann, 27/12/2026 : spécialités saisies des mouvements personnels, même lecture groupée.
+  const [zones, equipment, byMovement, imported, classifications, frozenSpecialties, movementSpecialties] = await Promise.all([
     has("listBodyZones") ? safely(() => referentials.listBodyZones(), []) : [],
     has("listEquipment") ? safely(() => referentials.listEquipment(), []) : [],
     has("listMovementEquipment") ? safely(() => referentials.listMovementEquipment(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
@@ -82,11 +83,12 @@ async function readCardReferences(referentials: ReferentialService, sessionServi
     typeof sessionService.listFrozenSessionSpecialties === "function"
       ? safely(() => sessionService.listFrozenSessionSpecialties(), new Map<string, readonly string[]>() as ReadonlyMap<string, readonly string[]>)
       : new Map<string, readonly string[]>(),
+    has("listMovementSpecialties") ? safely(() => referentials.listMovementSpecialties(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
   ]);
   const names = new Map(equipment.map((item) => [item.id, item.name]));
   const equipmentNames = new Map<string, readonly string[]>([...imported].map(([movementId, text]) => [movementId, [text]]));
   for (const [movementId, ids] of byMovement) equipmentNames.set(movementId, ids.flatMap((id) => names.get(id) ?? []));
-  const movementDimensions = buildMovementDimensionData({ classifications, equipmentNames: names, movementEquipment: byMovement, importedEquipment: imported });
+  const movementDimensions = buildMovementDimensionData({ classifications, equipmentNames: names, movementEquipment: byMovement, importedEquipment: imported, movementSpecialties });
   return { zoneNames: new Map(zones.map((zone) => [zone.id, zone.name])), equipmentNames, movementDimensions, frozenSpecialties };
 }
 

@@ -1,9 +1,9 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import type { MovementClassification } from "@/domain/catalogue/catalogueFilters";
-import { specialtyIdsOfImported } from "@/domain/catalogue/dimensionReferentials";
+import { movementSpecialtyIds } from "@/domain/catalogue/dimensionReferentials";
 import { formatLocalDate, parseLocalDate, type Routine } from "@/domain/planning/Routine";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -11,6 +11,7 @@ import { importedMovementClassifications } from "@/features/catalogue/importedMo
 import { CALENDAR_PALETTE } from "@/features/planning/CalendarViewTabs";
 import { creationDateParts, matchesJournalQuery, routineLastDate, routineTitle } from "@/features/planning/journal";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import {
   classificationKey,
   countActiveSessionFilters,
@@ -63,14 +64,21 @@ export function matchesRoutineFilter(
  * le filtre par routine de l'Agenda ? » — « Oui ») : spécialités rattachées aux 18 par la table de correspondance des catalogues
  * (CrossFit → Cross-training) ; non rattachées : ignorées, comme dans les catalogues. [Clés `catalogueId` + `id` des fiches importées —
  * remplacé le 27/12/2026.] Familles gestuelles : clés `catalogueId` + `id`, inchangées.
+ * Mouvements personnels (Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la
+ * fiche mouvement. ») : spécialités saisies dans leur fiche (`ownSpecialties`), même règle que les catalogues (`movementSpecialtyIds`).
  */
-export function routineClassificationKeys(byMovement: ReadonlyMap<string, MovementClassification>): ReadonlyMap<string, MovementClassificationKeys> {
+export function routineClassificationKeys(
+  byMovement: ReadonlyMap<string, MovementClassification>,
+  ownSpecialties: ReadonlyMap<string, readonly string[]> = new Map(),
+): ReadonlyMap<string, MovementClassificationKeys> {
   const keys = new Map<string, MovementClassificationKeys>();
-  for (const [movementId, value] of byMovement)
+  for (const movementId of new Set([...byMovement.keys(), ...ownSpecialties.keys()])) {
+    const value = byMovement.get(movementId);
     keys.set(movementId, {
-      specialties: new Set(specialtyIdsOfImported(value.specialties.map((item) => item.label))),
-      gesturalFamilies: new Set(value.gesturalFamilies.map(classificationKey)),
+      specialties: new Set(movementSpecialtyIds((value?.specialties ?? []).map((item) => item.label), ownSpecialties.get(movementId))),
+      gesturalFamilies: new Set((value?.gesturalFamilies ?? []).map(classificationKey)),
     });
+  }
   return keys;
 }
 
@@ -162,20 +170,29 @@ export function RoutineFilterSheet({
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<SessionCatalogueFilters>(EMPTY_SESSION_FILTERS);
   const [filterLabels, setFilterLabels] = useState<readonly string[]>([]);
-  // Spécialités et Familles gestuelles des Mouvements importés (registre des catalogues), lues une fois.
+  // Spécialités et Familles gestuelles des Mouvements importés (registre des catalogues), lues une fois ; spécialités saisies des
+  // mouvements personnels (27/12/2026), lues avec elles (une lecture en échec laisse les mouvements personnels sans spécialité).
+  const referentials = useContext(ReferentialServiceContext);
   const [classifications, setClassifications] = useState<ReadonlyMap<string, MovementClassificationKeys>>(() => new Map());
   useEffect(() => {
     let cancelled = false;
-    importedMovementClassifications().then(
-      ({ byMovement }) => {
-        if (!cancelled) setClassifications(routineClassificationKeys(byMovement));
+    const ownSpecialties =
+      referentials !== null && typeof referentials.listMovementSpecialties === "function"
+        ? referentials.listMovementSpecialties().catch((error: unknown) => {
+            console.error("Les spécialités des mouvements personnels n'ont pas pu être lues.", error);
+            return new Map<string, readonly string[]>();
+          })
+        : Promise.resolve(new Map<string, readonly string[]>());
+    Promise.all([importedMovementClassifications(), ownSpecialties]).then(
+      ([{ byMovement }, own]) => {
+        if (!cancelled) setClassifications(routineClassificationKeys(byMovement, own));
       },
       (error: unknown) => console.error("Les classifications des mouvements importés n'ont pas pu être lues.", error),
     );
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [referentials]);
   const sessionsOf = (routine: Routine) =>
     routine.entries.map((entry) => sessions.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined);
   // Recherche du Journal et filtres propres à cette modale (recette du 26/12/2026) ; les routines terminées restent proposées (D-540, point 6).

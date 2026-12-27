@@ -42,6 +42,8 @@ export type MovementContentSnapshot = {
   readonly bodyZoneIds: readonly string[];
   /** Matériel ; absent de la saisie : non modifié par ce contexte. */
   readonly equipmentIds?: readonly string[];
+  /** Spécialités d'un mouvement personnel (27/12/2026) ; absentes de la saisie : non modifiées par ce contexte. */
+  readonly specialtyIds?: readonly string[];
   readonly phases: readonly MovementPhase[];
 };
 
@@ -61,6 +63,7 @@ export function movementContentOf(movement: Movement): MovementContentSnapshot {
     categoryId: movement.categoryId,
     bodyZoneIds: movement.bodyZoneIds,
     ...(movement.equipmentIds !== undefined ? { equipmentIds: movement.equipmentIds } : {}),
+    ...(movement.specialtyIds !== undefined ? { specialtyIds: movement.specialtyIds } : {}),
     phases: movement.phases,
   };
 }
@@ -110,6 +113,7 @@ export function movementContentChanged(before: MovementContentSnapshot, after: M
     (before.categoryId ?? null) !== (after.categoryId ?? null) ||
     !sameSet(before.bodyZoneIds, after.bodyZoneIds) ||
     (after.equipmentIds !== undefined && !sameSet(before.equipmentIds ?? [], after.equipmentIds)) ||
+    (after.specialtyIds !== undefined && !sameSet(before.specialtyIds ?? [], after.specialtyIds)) ||
     !samePhases(before.phases, after.phases)
   );
 }

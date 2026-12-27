@@ -290,6 +290,8 @@ function SessionServiceInitializer({
       new SqliteBodyZoneRepository(database),
       new SqliteLabelRepository(database),
       new SqliteEquipmentRepository(database),
+      // Spécialités des mouvements personnels (27/12/2026), lues pour les pastilles et les filtres.
+      new SqliteMovementRepository(database),
     );
   }, [nativeDatabase]);
 

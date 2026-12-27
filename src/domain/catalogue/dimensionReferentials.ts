@@ -180,6 +180,18 @@ export function specialtyIdsOfImported(labels: readonly string[]): readonly stri
 }
 
 /**
+ * Spécialités des 18 d'un Mouvement, règle unique des pastilles, des filtres et des spécialités des séances : celles saisies dans la
+ * fiche d'un mouvement personnel (Hermann, 27/12/2026 : « Mouvements personnels […] ce sera renseigné manuellement », puis « Tu peux
+ * lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. »), dans l'ordre de la classification ;
+ * sans saisie, celles de sa fiche importée, rattachées par nom (`specialtyIdsOfImported`). [« Mouvements personnels : aucune (« Les
+ * mouvements personnels restent sans spécialité ») » — remplacé le 27/12/2026.]
+ */
+export function movementSpecialtyIds(importedLabels: readonly string[], own: readonly string[] | undefined): readonly string[] {
+  if (own !== undefined && own.length > 0) return [...new Set(own)].sort((a, b) => specialtyRank(a) - specialtyRank(b));
+  return specialtyIdsOfImported(importedLabels);
+}
+
+/**
  * Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités dans la ligne Spécialité de la fiche Mouvement […] ? » — « Oui ») :
  * libellés affichés des spécialités importées — celui de la spécialité des 18 rattachée (même correspondance que les filtres :
  * « HYROX » → « Hyrox », « Stretching » → « Postural & Dos »), sans doublon ; une valeur sans correspondance reste affichée telle

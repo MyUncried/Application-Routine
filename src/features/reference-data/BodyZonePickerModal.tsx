@@ -405,16 +405,37 @@ export function ReferentialPickerModal({
           {/* Story 4.6 (FR-22-10, AC9) : menu ouvert, la liste est retirée de l'accessibilité sur
               Android (sur iOS, `accessibilityViewIsModal` du calque suffit). */}
           <View ref={listRef} importantForAccessibility={longPressTarget ? "no-hide-descendants" : "auto"}>
-            <BodyZoneSelector
-              zones={visibleZones}
-              selectedIds={working}
-              onToggle={handleToggle}
-              accessibilityLabel={t.title}
-              onLongPressZone={openEntryMenu}
-              onEntryMenuAction={runEntryMenuAction}
-              testIDPrefix={source.selectorTestID}
-              retiredAccessibilityLabel={t.retiredAccessibilityLabel}
-            />
+            {source.groups === undefined ? (
+              <BodyZoneSelector
+                zones={visibleZones}
+                selectedIds={working}
+                onToggle={handleToggle}
+                accessibilityLabel={t.title}
+                {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
+                testIDPrefix={source.selectorTestID}
+                retiredAccessibilityLabel={t.retiredAccessibilityLabel}
+              />
+            ) : (
+              // Spécialités (27/12/2026) : une liste par famille, sous son titre ; mêmes pastilles, même sélection.
+              <View style={styles.groups}>
+                {source.groups.map((group) => (
+                  <View key={group.id} style={styles.group} testID={`${prefix}-group-${group.id}`}>
+                    <Text style={styles.groupTitle} accessibilityRole="header">
+                      {group.label}
+                    </Text>
+                    <BodyZoneSelector
+                      zones={visibleZones.filter((zone) => group.ids.includes(zone.id))}
+                      selectedIds={working}
+                      onToggle={handleToggle}
+                      accessibilityLabel={group.label}
+                      {...(source.fixed === true ? {} : { onLongPressZone: openEntryMenu, onEntryMenuAction: runEntryMenuAction })}
+                      testIDPrefix={source.selectorTestID}
+                      retiredAccessibilityLabel={t.retiredAccessibilityLabel}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
           {/* Recette 3 (N-01) : UN SEUL champ pour la création et la modification. Passer de l’une
@@ -422,7 +443,7 @@ export function ReferentialPickerModal({
               déjà affiché reste affiché, sans descendre ni remonter. La modification passe avant la
               création, dont le texte est conservé et revient ensuite. « Saisie inline » 4683:6336 : ↑ dans
               le champ en création ; en modification, Annuler / Enregistrer sous le champ. */}
-          {isEntryFormOpen ? (
+          {source.fixed === true ? null : isEntryFormOpen ? (
             <FadeView style={styles.newEntryContainer} testID={editTarget ? `${prefix}-edit-row` : `${prefix}-new-row`}>
               <View style={styles.inlineField}>
                 <TextInput
@@ -582,6 +603,16 @@ const styles = StyleSheet.create({
     gap: spacing[16],
   },
   selectedCount: { ...type.button, color: colors.textPrimary },
+  groups: {
+    gap: spacing[16],
+  },
+  group: {
+    gap: spacing[8],
+  },
+  groupTitle: {
+    ...type.supporting,
+    color: colors.textSecondary,
+  },
   notice: {
     ...type.body,
     color: colors.danger,

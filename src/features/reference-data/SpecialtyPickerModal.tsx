@@ -1,0 +1,49 @@
+import { SPECIALTIES, SPECIALTY_GROUPS } from "@/domain/catalogue/dimensionReferentials";
+import type { BodyZone } from "@/domain/body-zones/BodyZone";
+import {
+  ReferentialPickerModal,
+  type BodyZonePickerModalProps,
+} from "@/features/reference-data/BodyZonePickerModal";
+import type { ReferentialPickerSource } from "@/features/reference-data/ReferentialPickerSource";
+import { strings } from "@/shared/i18n";
+
+const t = strings.referenceData.specialty;
+
+/** Les 18 spécialités, sous la forme des valeurs de la feuille (référentiel fixe, toujours actives). */
+const SPECIALTY_VALUES: readonly BodyZone[] = SPECIALTIES.map((value) => ({ id: value.id, name: value.label, isActive: true, createdAt: "" }));
+
+const fixedReferential = (): never => {
+  throw new Error("Les spécialités forment un référentiel fixe.");
+};
+
+const SPECIALTY_SOURCE: ReferentialPickerSource = {
+  testIDPrefix: "specialty-picker",
+  selectorTestID: "specialty-selector",
+  journalName: "specialties",
+  texts: t,
+  createLabel: t.createAction,
+  usedMessage: "",
+  // Facultatif (DSF filtres § 5 : « choix multiple, facultatif »).
+  atLeastOneRequired: null,
+  selectedCountLabel: (count) => (count > 1 ? t.selectedMany : t.selectedOne).replace("{count}", String(count)),
+  list: async () => SPECIALTY_VALUES,
+  create: async () => fixedReferential(),
+  rename: async () => fixedReferential(),
+  retire: async () => fixedReferential(),
+  isUsed: async () => false,
+  notifyChanged: () => undefined,
+  fixed: true,
+  groups: SPECIALTY_GROUPS.map((group) => ({ id: group.id, label: group.label, ids: group.values.map((value) => value.id) })),
+};
+
+export type SpecialtyPickerModalProps = Omit<BodyZonePickerModalProps, "onZoneRetired" | "silhouette">;
+
+/**
+ * Feuille des Spécialités d'un mouvement personnel (Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des
+ * mouvements personnels dans la fiche mouvement. ») : celle du Matériel (choix multiple facultatif, ✓ pour valider), sur les 18
+ * spécialités fixes groupées en 4 familles (DSF filtres § 5 : « La fiche de mouvement garde sa ligne « Spécialité » (choix multiple,
+ * facultatif) avec le même regroupement »). Ni création, ni modification, ni suppression : référentiel fixe.
+ */
+export function SpecialtyPickerModal(props: SpecialtyPickerModalProps) {
+  return <ReferentialPickerModal {...props} source={SPECIALTY_SOURCE} />;
+}
