@@ -186,7 +186,10 @@ export function DimensionFilterRow({
     shownSignature.current = orderSignature;
     if (scrollX.current > 0) scrollRef.current?.scrollTo({ x: 0, animated: true });
   }, [orderSignature]);
-  const veilKey = onPressVeil === undefined ? null : openKey;
+  // Hermann, 27/12/2026 : « Il faut que le voile reste et que les deux fenêtres transitionnent sans couture » : le voile de la rangée
+  // ne dépend que de l'ouverture d'un panneau, pas de la pastille ouverte. [Clé = pastille ouverte (nouveau fondu à chaque passage
+  // d'une pastille à une autre) — remplacé.]
+  const veilKey = onPressVeil === undefined || openKey === null ? null : "open";
   return (
     <View style={styles.row} pointerEvents="box-none" testID={testID}>
       {/* Voile de la rangée, sous les pastilles : fond de la bande (écarts, fin de bande, marges). */}
@@ -354,6 +357,21 @@ const CARD_PILL_RADIUS = 16;
  * Voile plein de l'hôte (`width` × `height`) avec un trou à la forme de la pastille (rectangle aux coins arrondis), en règle pair-impair.
  * Hermann, 27/12/2026 : « il doit tout recouvrir sauf la fenêtre et la pastille sélectionnée ».
  */
+/**
+ * Voile d'un panneau de filtre de la rangée : tout l'hôte sauf la bande de la rangée (qui porte son propre voile, sous les pastilles) ;
+ * un appui ferme et valide. Rendu par l'appelant hors du panneau, dans un fondu qui ne dépend que de l'ouverture : il reste en place
+ * pendant le fondu enchaîné d'un panneau à un autre (Hermann, 27/12/2026). Repère : celui de l'hôte du panneau (`anchor.hostTop`).
+ */
+export function FilterRowVeil({ anchor, onDismiss, testID }: { readonly anchor: PillRect & { readonly hostTop: number }; readonly onDismiss: () => void; readonly testID: string }) {
+  const rowTop = anchor.y - anchor.hostTop + anchor.height / 2 - COMMAND.touchTarget / 2;
+  return (
+    <>
+      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, height: Math.max(0, rowTop) }]} testID={`${testID}-outside`} />
+      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: rowTop + COMMAND.touchTarget, bottom: 0 }]} testID={`${testID}-outside-below`} />
+    </>
+  );
+}
+
 export function veilWithHole(width: number, height: number, hole: PillRect): string {
   const r = Math.max(0, Math.min(CARD_PILL_RADIUS, hole.height / 2, hole.width / 2));
   const { x, y, width: w, height: h } = hole;
@@ -411,13 +429,9 @@ export function DimensionMenu({
   const arrowLeft = Math.min(Math.max(arrowCenter - ARROW.width / 2 - layout.screenGutter, spacing[12]), windowWidth - 2 * layout.screenGutter - ARROW.width - spacing[12]);
   // Carré de la pointe : centré sur la ligne du bord haut du panneau, sous le centre de la pastille.
   const arrowSquare = { left: arrowLeft + (ARROW.width - ARROW_SQUARE) / 2, top: -ARROW_SQUARE / 2 };
-  const rowTop = anchor.y - anchor.hostTop + anchor.height / 2 - COMMAND.touchTarget / 2;
-  const veil = filterRowVeil ? (
-    <>
-      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, height: Math.max(0, rowTop) }]} testID={`${testID}-outside`} />
-      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: rowTop + COMMAND.touchTarget, bottom: 0 }]} testID={`${testID}-outside-below`} />
-    </>
-  ) : screenVeil ? (
+  // Voile d'un panneau de la rangée : rendu hors du panneau par l'appelant (`FilterRowVeil`), pour rester en place quand on passe d'une
+  // pastille à une autre (Hermann, 27/12/2026 : « Il faut que le voile reste »). [Voile dans le panneau — remplacé.]
+  const veil = filterRowVeil ? null : screenVeil ? (
     <Pressable onPress={onDismiss} accessible={false} style={StyleSheet.absoluteFill} testID={`${testID}-outside`}>
       <Svg width={windowWidth} height={windowHeight} pointerEvents="none">
         <Path d={veilWithHole(windowWidth, windowHeight, { x: anchor.x, y: anchor.y - anchor.hostTop, width: anchor.width, height: anchor.height })} fill={VEIL_COLOR} fillRule="evenodd" testID={`${testID}-outside-shape`} />
@@ -574,7 +588,8 @@ const styles = StyleSheet.create({
   // Hermann, 27/12/2026 : « augmenter l'espace avant et après chaque titre de section de 4px » — avant 8 → 12, après 6 → 10.
   // Hermann, 27/12/2026 : « augmenter l'espace avant les noms de 6px, et après de 4px » — avant 12 → 18 (écart 8 + 10 ; sous le titre
   // du panneau 16 → 22), après 10 → 14 (écart 6 + 8). [Marges 4 / 4 — remplacées.]
-  groupTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, color: colors.textPrimary, marginTop: spacing[10], marginBottom: spacing[8] },
+  // Hermann, 27/12 : « Augmente la taille des titre de famille dans la fenêtre, à la taille du titre de la fenêtre » (15, comme menuTitle).
+  groupTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginTop: spacing[10], marginBottom: spacing[8] },
   options: { flexDirection: "row", flexWrap: "wrap", gap: spacing[8] },
   footer: {
     flexDirection: "row",

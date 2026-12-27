@@ -123,6 +123,81 @@ export function FadePresence({
  * Posée sur chaque écran par les navigateurs (`screenLayout` de `app/_layout.tsx`, `app/(tabs)/_layout.tsx`,
  * `app/(creation)/_layout.tsx`).
  */
+/**
+ * Fondu enchaîné entre contenus successifs : à chaque changement de `contentKey`, l'ancien contenu disparaît en fondu pendant que le
+ * nouveau apparaît en fondu, au même endroit et en même temps ; `null` : le dernier contenu disparaît en fondu. Hermann, 27/12/2026 :
+ * « La transition entre les fenêtre n'est pas très propre : disparition / apparition, perte de voile. Il faut que le voile reste et que
+ * les deux fenêtres transitionnent sans couture. » [Passage d'une fenêtre de filtre à une autre par `FadePresence` — ancienne retirée
+ * aussitôt, nouvelle en fondu — remplacé.]
+ */
+export function FadeCrossPresence({
+  contentKey,
+  children,
+  style,
+  testID,
+}: {
+  readonly contentKey: string | null;
+  readonly children: ReactNode;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}) {
+  type Layer = { readonly key: string; readonly leaving: boolean; readonly content: ReactNode };
+  const [layers, setLayers] = useState<readonly Layer[]>(() => (contentKey === null ? [] : [{ key: contentKey, leaving: false, content: children }]));
+  const active = layers.find((layer) => !layer.leaving);
+  let shown = layers;
+  if (contentKey === null) {
+    if (active !== undefined) shown = layers.map((layer) => (layer.leaving ? layer : { ...layer, leaving: true }));
+  } else if (active === undefined || active.key !== contentKey) {
+    shown = [...layers.filter((layer) => layer.key !== contentKey).map((layer) => (layer.leaving ? layer : { ...layer, leaving: true })), { key: contentKey, leaving: false, content: children }];
+  } else if (active.content !== children) {
+    shown = layers.map((layer) => (layer === active ? { ...layer, content: children } : layer));
+  }
+  if (shown !== layers) setLayers(shown);
+  const remove = useCallback((key: string) => setLayers((value) => value.filter((layer) => !(layer.key === key && layer.leaving))), []);
+  return (
+    <>
+      {shown.map((layer) => (
+        <CrossFadeLayer key={layer.key} layerKey={layer.key} leaving={layer.leaving} onGone={remove} style={style} testID={testID}>
+          {layer.content}
+        </CrossFadeLayer>
+      ))}
+    </>
+  );
+}
+
+function CrossFadeLayer({
+  layerKey,
+  leaving,
+  onGone,
+  style,
+  testID,
+  children,
+}: {
+  readonly layerKey: string;
+  readonly leaving: boolean;
+  readonly onGone: (key: string) => void;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+  readonly children: ReactNode;
+}) {
+  const opacity = useSharedValue(0);
+  useLayoutEffect(() => {
+    if (!leaving) {
+      opacity.value = withTiming(1, TAB_SCREEN_FADE);
+      return undefined;
+    }
+    opacity.value = withTiming(0, TAB_SCREEN_FADE);
+    const timer = setTimeout(() => onGone(layerKey), MOTION_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, layerKey, onGone, opacity]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View style={[style, animatedStyle]} pointerEvents={leaving ? "none" : "box-none"} testID={testID}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function FadeScope({ children }: { readonly children: ReactNode }) {
   return <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>;
 }

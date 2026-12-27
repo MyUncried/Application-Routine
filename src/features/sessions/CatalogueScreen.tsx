@@ -43,11 +43,12 @@ import { useMovementDimensions } from "@/features/catalogue/useMovementDimension
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import {
   DimensionFilterRow,
+  FilterRowVeil,
   DimensionMenu,
   type PillRect,
 } from "@/shared/ui/CatalogueDimensionFilters";
-import { FadePresence } from "@/shared/ui/Fade";
-import { TabsOverlaySlot } from "@/shared/ui/TabsOverlayHost";
+import { FadeCrossPresence, FadePresence } from "@/shared/ui/Fade";
+import { TabsOverlaySlot, useTabsOverlayTop } from "@/shared/ui/TabsOverlayHost";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { SessionCatalogueList, firstScreenSessionPhotoSources } from "@/features/sessions/SessionCatalogueList";
 import { useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
@@ -549,10 +550,22 @@ export function CatalogueScreen() {
   // D-722 § 3 / D-723 § 3 : menu ancré de la pastille ouverte (ou de la pastille Spécialité d'une carte de séance).
   const [menuHostTop, setMenuHostTop] = useState(0);
   const menuHost = useRef<View>(null);
+  // Le menu est rendu dans la couche des onglets : son repère est le haut de cette couche (voir `useTabsOverlayTop`).
+  const overlayTop = useTabsOverlayTop();
+  const filterRowVeil =
+    openMenu === null || openMenu.catalogue === "sessionSpecialties" || openMenu.catalogue !== activeSegment
+      ? null
+      : (
+          <FilterRowVeil
+            anchor={{ ...openMenu.rect, hostTop: overlayTop ?? menuHostTop }}
+            onDismiss={() => setOpenMenu(null)}
+            testID={openMenu.catalogue === "movements" ? "movement-dimension-menu" : "session-dimension-menu"}
+          />
+        );
   const menu = (() => {
     if (openMenu === null) return null;
     const close = () => setOpenMenu(null);
-    const anchor = { ...openMenu.rect, x: openMenu.rect.x - (openMenu.scrollAtOpen === undefined ? 0 : openPillsScroll - openMenu.scrollAtOpen), hostTop: menuHostTop };
+    const anchor = { ...openMenu.rect, x: openMenu.rect.x - (openMenu.scrollAtOpen === undefined ? 0 : openPillsScroll - openMenu.scrollAtOpen), hostTop: overlayTop ?? menuHostTop };
     if (openMenu.catalogue === "movements" && activeSegment === "movements") {
       const dimension = openMenu.dimension as MovementDimension;
       const selection = movementDimensionSelection(movementFilters, dimension);
@@ -919,9 +932,16 @@ export function CatalogueScreen() {
         testID="catalogue-dimension-menu-host"
       >
         <TabsOverlaySlot>
-          <FadePresence contentKey={menu === null || openMenu === null ? null : `${openMenu.catalogue}:${openMenu.dimension}`} style={StyleSheet.absoluteFill} testID="catalogue-dimension-menu-fade">
-            {menu}
+          {/* Hermann, 27/12/2026 : « Il faut que le voile reste et que les deux fenêtres transitionnent sans couture » : le voile des
+              panneaux de la rangée ne dépend que de l'ouverture (il reste en place d'une pastille à l'autre), et les panneaux passent de
+              l'un à l'autre en fondu enchaîné. [Voile et panneau dans un même fondu, retirés aussitôt au changement de pastille —
+              remplacé.] */}
+          <FadePresence contentKey={filterRowVeil === null ? null : "veil"} style={StyleSheet.absoluteFill} testID="catalogue-dimension-veil-fade">
+            {filterRowVeil}
           </FadePresence>
+          <FadeCrossPresence contentKey={menu === null || openMenu === null ? null : `${openMenu.catalogue}:${openMenu.dimension}`} style={StyleSheet.absoluteFill} testID="catalogue-dimension-menu-fade">
+            {menu}
+          </FadeCrossPresence>
         </TabsOverlaySlot>
       </View>
     </View>
