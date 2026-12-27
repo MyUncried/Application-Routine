@@ -110,7 +110,7 @@ Depuis la refonte A, les lignes de routines de la modale attendent un calcul du 
 
 - dans une transaction annulée, sur une connexion SQLite neuve ;
 - environ 735 requêtes pour 5 routines ;
-- 70 % de ce volume sont des écritures et des consolidations inutiles quand rien n'est modifié ;
+- 70 % de ce volume se trouve dans `applyEdit`, travail inutile quand rien n'est modifié. Ce sont surtout des lectures : 720 SELECT et 15 écritures sur les 735 appels. [« 70 % de ce volume sont des écritures et des consolidations inutiles » — remplacé le 27/12/2026, formulation inexacte relevée par l'audit indépendant `2026-12-27_AUDIT-PERFORMANCE-ECRANS-LISTES.md`, F01.] ;
 - les mêmes lectures sont refaites 11 à 57 fois.
 
 Avant la refonte A, le plan affiché venait de `programs.planData`, une lecture directe d'`agendaData` de 7 requêtes.
