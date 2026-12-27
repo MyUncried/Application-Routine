@@ -134,7 +134,11 @@ export function combineNature(natures: readonly DurationNature[]): DurationNatur
 /** Dernier jour couvert par une routine (répétition « jusqu'au », « pendant N », ou créneau unique) ; `null` : sans fin. */
 function routineEnd(routine: Routine): LocalDate | null {
   const repetition = routine.repetition;
-  if (repetition === null) return routine.startDate;
+  // D-719 (« Répétée à chaque cycle, du <début du programme> au <fin du programme> ») ; recette du 27/12/2026 (Hermann : répétition
+  // « Aucune » en cycles, « la durée de la routine s'arrête au premier jour de la Charge 3 ») : une séance par cycle, la barre couvre
+  // tous les cycles, jusqu'à la fin du dernier. [Barre arrêtée à la dernière séance (début du dernier cycle) — remplacé.]
+  const lastCycle = routine.programId != null && routine.cycleWindow !== undefined ? routine.programCycles?.at(-1) : undefined;
+  if (repetition === null) return lastCycle?.end ?? routine.startDate;
   if (repetition.end.kind === "UNTIL") return repetition.end.date;
   return endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }
