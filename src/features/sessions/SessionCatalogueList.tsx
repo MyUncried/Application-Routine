@@ -21,7 +21,7 @@ import { strings } from "@/shared/i18n";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -114,6 +114,7 @@ export function SessionCatalogueList({
   sessions,
   emptyMessage,
   resetToken = 0,
+  contentKey = "",
   topInset,
   bottomInset = 0,
   onOpenSession,
@@ -131,6 +132,12 @@ export function SessionCatalogueList({
   readonly emptyMessage: string | null;
   /** Retour au premier plan : aucune carte ne reste ouverte (comme le Catalogue des Mouvements). */
   readonly resetToken?: number;
+  /**
+   * Filtres et recherche de la liste (signature). Un changement remplace toute la liste en fondu standard, sans effet d'entrée ni de
+   * déplacement des cartes (Hermann, 27/12/2026 : « L'apparition des cartes n'est pas le standard attendu »). [Carte que le filtre fait
+   * revenir : effet d'entrée propre — remplacé.]
+   */
+  readonly contentKey?: string;
   /** Contre-recette n° 2 du 30/10 : réserve en tête de liste quand la liste défile sous la zone de contexte. */
   readonly topInset?: number;
   /** D-595 complément (Hermann, 24/11/2026, choix « Liste sous la barre ») : réserve sous la dernière carte quand la liste défile sous la barre de navigation. */
@@ -172,7 +179,12 @@ export function SessionCatalogueList({
   // mémoire est effacée dès que la liste défile.
   const [shownSessions, setShownSessions] = useState(sessions);
   const [insertedIds, setInsertedIds] = useState<ReadonlySet<string>>(NO_IDS);
-  if (shownSessions !== sessions) {
+  const [shownContentKey, setShownContentKey] = useState(contentKey);
+  if (shownContentKey !== contentKey) {
+    setShownContentKey(contentKey);
+    setShownSessions(sessions);
+    setInsertedIds(NO_IDS);
+  } else if (shownSessions !== sessions) {
     const previous = new Set(shownSessions.map(sessionKey));
     const inserted = sessions.filter((projection) => !previous.has(projection.id)).map(sessionKey);
     setShownSessions(sessions);
@@ -355,6 +367,7 @@ export function SessionCatalogueList({
           derrière ») : en quittant le segment, la liste disparaît d'un coup, comme avant la virtualisation ; seules les cartes retirées
           pendant que la liste reste affichée (archivage, filtre…) jouent leur sortie. [Sortie des cartes visibles rejouée au démontage
           de toute la liste — remplacé.] */}
+      <FadeOnKeyChange contentKey={contentKey} style={styles.container} testID="catalogue-session-list-fade">
       <LayoutAnimationConfig skipExiting>
       <SheetMotionProvider reduceMotion={reduceMotion}>
         <SessionCardPhotoMemoryContext.Provider value={photoMemory}>
@@ -382,6 +395,7 @@ export function SessionCatalogueList({
         </SessionCardPhotoMemoryContext.Provider>
       </SheetMotionProvider>
       </LayoutAnimationConfig>
+      </FadeOnKeyChange>
       {/* Recette du 27/12/2026 (p, Hermann : « Le snackbar d'archivage et de restauration d'une séance s'affiche sur la barre de
           navigation, il doit s'afficher un peu au dessus ») : liste sous la barre — ancrage au-dessus d'elle, comme le Journal.
           [16 au-dessus du bas de la liste, sous la barre — remplacé.] */}

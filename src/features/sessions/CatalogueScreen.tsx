@@ -836,6 +836,7 @@ export function CatalogueScreen() {
               <ReadyBody
                 sessions={sessionContext.visible}
                 searching={listedSessionQuery.trim().length > 0}
+                contentKey={`${filtersSignature(sessionFilters)}|${listedSessionQuery.trim()}`}
                 resetToken={movementsReloadToken}
                 topInset={LIST_TOP_INSET}
                 bottomInset={navigationBarTotalHeight()}
@@ -1038,6 +1039,7 @@ function ReadyBody({
   onPlanSession,
   onChanged,
   onEditSpecialties,
+  contentKey,
 }: {
   /** D-723 : pastille Spécialité de la carte — ouvre le menu des spécialités de la séance. */
   onEditSpecialties: (sessionId: string, rect: PillRect) => void;
@@ -1046,6 +1048,8 @@ function ReadyBody({
   /** PRE-9 CAT.1 : liste déjà dérivée (`sessionCatalogueContext` : filtres, recherche et vue). */
   sessions: readonly SessionCatalogueProjection[];
   searching: boolean;
+  /** Filtres et recherche : un changement remplace la liste en fondu standard (27/12/2026). */
+  contentKey: string;
   resetToken: number;
   topInset: number;
   bottomInset: number;
@@ -1062,6 +1066,7 @@ function ReadyBody({
       sessions={sessions}
       emptyMessage={searching ? strings.screens.sessions.noResult : strings.screens.sessions.noMatch}
       resetToken={resetToken}
+      contentKey={contentKey}
       topInset={topInset}
       bottomInset={bottomInset}
       onOpenSession={onOpenSession}
@@ -1151,3 +1156,10 @@ const styles = StyleSheet.create({
     color: colors.background,
   },
 });
+
+/** Signature stable des filtres (ensembles triés) : la liste filtrée change en fondu quand elle change. */
+function filtersSignature(filters: object): string {
+  return Object.entries(filters)
+    .map(([name, value]) => `${name}:${value instanceof Set ? [...(value as Set<unknown>)].map(String).sort().join(",") : Array.isArray(value) ? value.map(String).join(",") : String(value)}`)
+    .join(";");
+}
