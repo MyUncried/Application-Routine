@@ -16,7 +16,7 @@ import {
 } from "@/features/sessions/sessionCatalogueProjection";
 import { catalogueFormatLabelBackground } from "@/features/sessions/catalogueFormatColors";
 import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
-import { pressedRect, type PillRect } from "@/shared/ui/CatalogueDimensionFilters";
+import type { PillRect } from "@/shared/ui/CatalogueDimensionFilters";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormat } from "@/features/sessions/sessionFormats";
 import { strings } from "@/shared/i18n";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
@@ -309,16 +309,21 @@ function SpecialtyPill({
   readonly specialties: readonly string[];
   readonly onPress?: (rect: PillRect) => void;
 }) {
-  const size = useRef({ width: 0, height: SPECIALTY_PILL_HEIGHT });
+  // Cadre de la pastille mesuré dans la fenêtre à l'appui : une seule source pour le trou du voile et la pointe du menu. Hermann,
+  // 27/12/2026 : « Catalogue séance : le voile n'est pas bien positionné par rapport à la pastille ». [Rectangle tiré du point touché
+  // (`pressedRect`, relatif à l'élément touché, le libellé) — remplacé : trou décalé d'environ 10 vers la droite et vers le bas.]
+  const pill = useRef<View>(null);
   const main = specialties.length === 0 ? t.noSpecialty : specialtyLabel(specialties[0]!);
   const more = specialties.length > 1 ? ` +${specialties.length - 1}` : null;
   return (
     <View style={styles.specialtyPill}>
       <Pressable
-        onPress={(event) => onPress?.(pressedRect(event, size.current))}
-        onLayout={(event) => {
-          size.current = { width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height };
-        }}
+        ref={pill}
+        onPress={() =>
+          pill.current?.measureInWindow?.((x, y, width, height) => {
+            if (width > 0 && height > 0) onPress?.({ x, y, width, height });
+          })
+        }
         disabled={onPress === undefined}
         accessibilityRole="button"
         accessibilityLabel={specialties.length === 0 ? t.noSpecialty : specialties.map(specialtyLabel).join(", ")}

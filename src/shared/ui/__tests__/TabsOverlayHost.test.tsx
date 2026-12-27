@@ -1,70 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { describe, expect, it, jest } from "@jest/globals";
+import { fireEvent } from "@testing-library/react-native";
 import { renderRouter, screen as routerScreen } from "expo-router/testing-library";
-import * as Reanimated from "react-native-reanimated";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { FadePresence } from "@/shared/ui/Fade";
 import { FLOATING_CREATE_LAYER } from "@/shared/ui/FloatingCreateButton";
 import { FloatingCreateSlot } from "@/shared/ui/FloatingCreateHost";
-import { MOTION_FADE_MS } from "@/shared/ui/motion";
 import { TABS_OVERLAY_LAYER, TabsOverlaySlot } from "@/shared/ui/TabsOverlayHost";
 
 /**
- * Hermann, 27/12/2026 : « la fenêtre des filtres doit apparaître et disparaître en fondu » (`FadePresence`) et « Le bouton flottant
- * doit se retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il doit être derrière le voile » (`TabsOverlayHost`).
- * Jest vérifie le mécanisme (montage, ordre d'empilement, fondu demandé) ; le rendu se vérifie sur iPhone.
+ * Hermann, 27/12/2026 : « Le bouton flottant doit se retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il doit être derrière le voile » (`TabsOverlayHost`).
+ * Jest vérifie le mécanisme (montage, ordre d'empilement) ; le fondu du panneau est testé avec `DimensionPanelLayer` [`FadePresence` — remplacé le 27/12/2026] ; le rendu se vérifie sur iPhone.
  */
-describe("FadePresence — fondu d'ouverture et de fermeture", () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-  });
-
-  const opacity = () => StyleSheet.flatten(screen.getByTestId("fade", { includeHiddenElements: true }).props.style).opacity;
-  const frame = (key: string | null, label: string) => (
-    <FadePresence contentKey={key} testID="fade">
-      {key === null ? null : <Text testID={`content-${key}`}>{label}</Text>}
-    </FadePresence>
-  );
-
-  it("ouverture : opacité de 0 vers 1 au fondu standard ; fermeture : vers 0, contenu monté et sans toucher pendant le fondu, puis retiré", () => {
-    const timing = jest.spyOn(Reanimated, "withTiming");
-    const { rerender } = render(frame(null, ""));
-    expect(screen.queryByTestId("fade")).toBeNull();
-    rerender(frame("a", "menu a"));
-    // Départ du fondu (simulacre : style rendu à la valeur de départ, valeurs partagées non conservées), puis cible 1 en MOTION_FADE_MS.
-    expect(opacity()).toBe(0);
-    expect(timing).toHaveBeenLastCalledWith(1, expect.objectContaining({ duration: MOTION_FADE_MS }));
-    rerender(frame(null, ""));
-    expect(timing).toHaveBeenLastCalledWith(0, expect.objectContaining({ duration: MOTION_FADE_MS }));
-    expect(screen.getByTestId("content-a", { includeHiddenElements: true })).toHaveTextContent("menu a");
-    expect(screen.getByTestId("fade", { includeHiddenElements: true }).props.pointerEvents).toBe("none");
-    act(() => {
-      jest.advanceTimersByTime(MOTION_FADE_MS - 1);
-    });
-    expect(screen.getByTestId("content-a", { includeHiddenElements: true })).toBeTruthy();
-    act(() => {
-      jest.advanceTimersByTime(1);
-    });
-    expect(screen.queryByTestId("fade", { includeHiddenElements: true })).toBeNull();
-  });
-
-  it("nouvelle clé : l'ancien contenu est retiré aussitôt, le nouveau apparaît en fondu", () => {
-    const timing = jest.spyOn(Reanimated, "withTiming");
-    const { rerender } = render(frame("a", "menu a"));
-    rerender(frame("b", "menu b"));
-    expect(screen.queryByTestId("content-a", { includeHiddenElements: true })).toBeNull();
-    expect(screen.getByTestId("content-b")).toHaveTextContent("menu b");
-    expect(screen.getByTestId("fade").props.pointerEvents).toBe("box-none");
-    expect(timing).toHaveBeenLastCalledWith(1, expect.objectContaining({ duration: MOTION_FADE_MS }));
-  });
-});
-
 describe("TabsOverlayHost — voile au-dessus de la barre et du bouton flottant", () => {
   const onCreate = jest.fn();
 

@@ -1,14 +1,26 @@
 import { Image } from "expo-image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Reanimated, { LinearTransition, ReduceMotion } from "react-native-reanimated";
+import Reanimated, {
+  LinearTransition,
+  ReduceMotion,
+  scrollTo,
+  useAnimatedProps,
+  useAnimatedRef,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
+import { scheduleOnUI } from "react-native-worklets";
 
 import { AnchoredPanel } from "@/features/activities/AnchoredPanel";
 import { FilterChip } from "@/features/activities/FilterSheetPrimitives";
 import { CommandCircle, FilterGlyph } from "@/shared/ui/CatalogueCommands";
-import { FadePresence } from "@/shared/ui/Fade";
-import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { FadeCrossPresence } from "@/shared/ui/Fade";
+import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
 
 /**
@@ -32,37 +44,59 @@ import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
  * - `DimensionPill` : inactive = libellé de la dimension ; active = première option + « +N », croix dans une zone tactile de 34 qui
  *   efface cette dimension seule. Hermann, 27/12/2026 : « pastille du filtre ouvert mise en évidence (bleue) tant que son panneau est
  *   ouvert » — style actif tant que son menu est ouvert, même sans choix (sans croix).
- * - `DimensionMenu` : carte ancrée sous la pastille (pas de « OK » ; un appui à l'extérieur ferme et valide), titre, groupes au nom
+ * - `DimensionMenu` : carte ancrée à la pastille (pas de « OK » ; un appui à l'extérieur ferme et valide), titre, groupes au nom
  *   en texte normal, puces « Nom · N », pied « N … correspondants » (noir, nombre en gras) et « Effacer (N) » [groupes en petites
- *   majuscules — remplacés le 27/12/2026] avec le symbole Réinitialiser des feuilles. Apparition
- *   et disparition : fondu standard porté par l'hôte du menu (`FadePresence`, voile et panneau ensemble ; Hermann, 27/12/2026 : « la
- *   fenêtre des filtres doit apparaître et disparaître en fondu »). [`FadeView` sur le panneau et `FadePressable` sur le voile —
- *   remplacés le 27/12/2026 : fondus séparés, et sortie du panneau imbriquée dans une vue retirée sans fondu.] Hermann, 27/12/2026 : « voile noir 25-30 % sur l'écran derrière le panneau, rangée de
- *   filtres exceptée ; un appui sur le voile ferme le panneau ; ombre du panneau plus marquée que celle des cartes » (panneau d'un
- *   filtre : `filterRowVeil`). [« ni voile » — remplacé.] « Pointe du panneau (lien vers la pastille du filtre) : même fond que le
- *   panneau, avec le même liseré que son bord (la pointe et le panneau forment un seul contour, sans trait à leur jonction), et la même
- *   ombre. Placée sous le centre de la pastille du filtre ouvert. » [Pointe en image blanche sans liseré ni ombre — remplacé.]
- *   Menu des spécialités d'une carte de séance (Hermann, 27/12/2026 : « Il faut un voile pour le second menu ») : même voile, sur tout
- *   l'hôte (`screenVeil`) sauf la pastille de la carte, la pointe blanche au-dessus. [Sans voile — remplacé ; pastille de la carte sous
- *   le voile — remplacé le 27/12/2026.] Panneau d'un filtre : Hermann, 27/12/2026 : « voile gris : il doit tout recouvrir sauf la fenêtre
- *   et la pastille sélectionnée », corrigé par « non : il doit recouvrir tout sauf la fenêtre et les pastilles » — bandes du voile
- *   au-dessus et au-dessous de la rangée (`filterRowVeil`), et voile propre à la rangée (`onPressVeil`) sous les pastilles et sur le
- *   bouton rond. [Rangée entière hors du voile, bouton rond compris — remplacé.]
+ *   majuscules — remplacés le 27/12/2026] avec le symbole Réinitialiser des feuilles. « Pointe du panneau (lien vers la pastille du
+ *   filtre) : même fond que le panneau, avec le même liseré que son bord (la pointe et le panneau forment un seul contour, sans trait à
+ *   leur jonction), et la même ombre. Placée sous le centre de la pastille du filtre ouvert. » [Pointe en image blanche sans liseré ni
+ *   ombre — remplacé.] Hermann, 27/12/2026 (recette de 23:20) : « Catalogue séance : le voile n'est pas bien positionné par rapport à
+ *   la pastille, la fenêtre doit s'ouvrir vers le haut s'il n'y a pas la place en bas, le glissement doit s'arrêter avec ralenti et
+ *   pas brutalement, la fenêtre peut être agrandi si nécessaire. » — la fenêtre s'ouvre sous la pastille si sa hauteur y tient, sinon
+ *   au-dessus (pointe en bas) si elle y tient, sinon du côté le plus grand ; sa hauteur va jusqu'à toute la place de ce côté, entre le
+ *   bas de la zone de contexte et le haut de la barre d'onglets, moins une marge (`bounds`) ; elle ne défile que si le contenu dépasse
+ *   encore, avec l'élan et le rebond standard d'iOS. [Toujours sous la pastille, hauteur plafonnée à l'écran moins 140, défilement
+ *   sans rebond (`bounces={false}`) — remplacé.]
+ * - `DimensionPanelLayer` : panneau ouvert, conçu d'un bloc (refonte du 27/12/2026, Hermann : « tu es certain de bien optimiser, plus
+ *   de patchwork... », puis « oui » à la proposition « Un seul composant pour le panneau de filtre. Voile, fenêtre, pointe, pastilles
+ *   hors voile, fondu à l'ouverture, à la fermeture et d'une pastille à l'autre : tout serait conçu d'un bloc. ») : un seul voile, une
+ *   seule mesure, un seul orchestrateur des fondus. Décisions conservées : Hermann, 27/12/2026 : « voile noir 25-30 % sur l'écran
+ *   derrière le panneau […] ; un appui sur le voile ferme le panneau ; ombre du panneau plus marquée que celle des cartes » ; « voile
+ *   gris : il doit tout recouvrir sauf la fenêtre et la pastille sélectionnée », corrigé par « non : il doit recouvrir tout sauf la
+ *   fenêtre et les pastilles » ; « Le bouton flottant doit se retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il
+ *   doit être derrière le voile » ; « la fenêtre des filtres doit apparaître et disparaître en fondu » ; « Il faut que le voile reste et
+ *   que les deux fenêtres transitionnent sans couture » ; menu des spécialités d'une carte : « Il faut un voile pour le second menu »,
+ *   voile sur tout sauf la pastille de la carte. [Voile en couches : bandes au-dessus et au-dessous de la rangée (`FilterRowVeil`),
+ *   voile de la rangée sous les pastilles (`rowVeil`), voile rond du bouton (`maskVeil`), chacun dans son repère et son fondu
+ *   (`FadePresence`), pastille ouverte placée par le point touché (`pressedRect`) puis par sa mesure — remplacé le 27/12/2026 ; Hermann :
+ *   « Corrige le voile, je vois que tu utilises trois bandes », « Le voile ne marche pas ».]
  */
 
 const COMMAND = dimensions.catalogueCommand;
 const PILL_HEIGHT = COMMAND.visual;
 const PILL_GAP = spacing[6];
+const PILL_RADIUS = 15;
 const CLEAR_ZONE = COMMAND.visual;
 const CROSS_ICON = require("../../../assets/icons/filtre-pastille-croix.svg");
 const RESET_ICON = require("../../../assets/icons/filtre-reinitialiser.svg");
 const ARROW = { width: 16, height: 8 } as const;
+/** Nombres seuls pour les fonctions du fil UI (`arrowLeft`) : largeur de la pointe, marge d'écran, retrait minimal depuis un coin. */
+const ARROW_WIDTH = ARROW.width;
+const GUTTER = layout.screenGutter;
+const ARROW_INSET = spacing[12];
 /** Pointe : carré tourné de 45°, dont la diagonale vaut la largeur de la pointe. */
 const ARROW_SQUARE = ARROW.width / Math.SQRT2;
+/** Bord de la fenêtre (liseré de 1 en haut et en bas). */
+const MENU_BORDER = 1;
+/** Écart au-dessus du pied (`styles.footer.marginTop`), hors de sa mise en page. */
+const FOOTER_MARGIN = spacing[12];
 /** Hermann, 27/12/2026 : « voile noir 25-30 % ». */
-const VEIL_COLOR = "rgba(0, 0, 0, 0.27)";
+export const VEIL_COLOR = "rgba(0, 0, 0, 0.27)";
 /** Glissement des pastilles quand l'ordre change (règle générale des mouvements). */
 const PILL_LAYOUT = LinearTransition.duration(MOTION_MOVE_MS).reduceMotion(ReduceMotion.System);
+/** Même glissement, pour les trous du voile qui suivent les pastilles (durée et courbe de `LinearTransition`). */
+const HOLE_SLIDE = { duration: MOTION_MOVE_MS, reduceMotion: ReduceMotion.System } as const;
+/** Fondu standard du voile (même durée et même courbe que les fondus de `Fade.tsx`). */
+const VEIL_FADE = { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System } as const;
 /** Cache rond derrière le bouton : bouton (34) et marge de 5 de chaque côté, soit la hauteur de la rangée (44). */
 const MASK_MARGIN = (COMMAND.touchTarget - COMMAND.visual) / 2;
 export const MASK = COMMAND.visual + 2 * MASK_MARGIN;
@@ -72,15 +106,21 @@ export const MASK = COMMAND.visual + 2 * MASK_MARGIN;
  * la disparition suit le cercle, jamais une droite.
  */
 export const PILLS_FRAME_START = Math.ceil(COMMAND.visual / 2 - Math.sqrt((MASK / 2) ** 2 - (PILL_HEIGHT / 2) ** 2));
+/** Haut de la bande défilante (34) dans la rangée (44), qui la centre. */
+const PILLS_FRAME_TOP = (COMMAND.touchTarget - PILL_HEIGHT) / 2;
 /** Première pastille au repos : après le bouton et un écart (34 + 6), comme avant. */
 export const PILLS_REST_LEFT = COMMAND.visual + PILL_GAP;
+/** Marge entre la fenêtre et le bas de la zone de contexte ou le haut de la barre d'onglets. */
+export const MENU_BOUNDS_MARGIN = spacing[8];
 /**
  * Hermann, 27/12/2026 : « ombre du panneau plus marquée que celle des cartes ». Cartes des catalogues : 0 / 2 / 10, #1A1A26 à 8 % ;
  * aucun jeton d'ombre plus forte dans `tokens.ts` : réglage local. [0 / 8 / 12, rgba(10, 20, 79, 0.16) — remplacé.]
  */
 const MENU_SHADOW = "0px 12px 24px rgba(10, 20, 79, 0.28)";
+/** Rayon des coins de la pastille d'une carte de séance (16, plafonné à la demi-hauteur). */
+const CARD_PILL_RADIUS = 16;
 
-/** Rectangle d'une pastille dans la fenêtre, pour ancrer son menu. */
+/** Rectangle dans la fenêtre (`measureInWindow`). */
 export type PillRect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
 export type DimensionPillSpec = {
@@ -92,19 +132,34 @@ export type DimensionPillSpec = {
   readonly clearLabel: string;
 };
 
+/** Pastille de la rangée, dans le contenu défilant (mise en page, sans le défilement). */
+export type RowPillLayout = { readonly key: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
 /**
- * Rectangle de la zone touchée, dans la fenêtre, tiré de l'appui (`pageX - locationX`, `pageY - locationY`) et de sa taille mesurée à
- * la mise en page : synchrone, sans mesure asynchrone. Sans coordonnées (appui simulé) : origine.
+ * Géométrie d'un panneau, d'une seule source : la mesure du cadre dans la fenêtre (`measureInWindow`), prise à l'ouverture.
+ * - `row` : rangée des pastilles (haut gauche de la rangée), mise en page des pastilles visibles et décalage de la bande, lu sur le
+ *   fil UI (le voile et la pointe suivent le défilement sans passer par React) ;
+ * - `card` : cadre de la pastille d'une carte de séance.
  */
-export function pressedRect(
-  event: { readonly nativeEvent?: { readonly pageX?: number; readonly pageY?: number; readonly locationX?: number; readonly locationY?: number } } | undefined,
-  size: { readonly width: number; readonly height: number },
-): PillRect {
-  const native = event?.nativeEvent;
-  const x = native?.pageX !== undefined && native.locationX !== undefined ? native.pageX - native.locationX : 0;
-  const y = native?.pageY !== undefined && native.locationY !== undefined ? native.pageY - native.locationY : 0;
-  return { x, y, width: size.width, height: size.height };
-}
+export type PanelGeometry =
+  | { readonly kind: "row"; readonly origin: { readonly x: number; readonly y: number }; readonly pills: readonly RowPillLayout[]; readonly scroll: SharedValue<number> }
+  | { readonly kind: "card"; readonly rect: PillRect };
+
+/** Trou du voile : rectangle aux coins arrondis, dans le repère de la couche. */
+export type VeilHole = { readonly key: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly radius: number };
+export type VeilCircle = { readonly cx: number; readonly cy: number; readonly r: number };
+
+/**
+ * Ancre de la fenêtre, dans le repère de la couche : haut et bas de la pastille, centre de la pastille sans défilement, défilement de
+ * la rangée ; `bounds` : place de la fenêtre, du bas de la zone de contexte au haut de la barre d'onglets, marges déduites.
+ */
+export type MenuAnchor = {
+  readonly top: number;
+  readonly bottom: number;
+  readonly centerX: number;
+  readonly scroll: SharedValue<number> | null;
+  readonly bounds: { readonly top: number; readonly bottom: number };
+};
 
 /** « Renforcement », « Dos +1 » : première option choisie (ordre du référentiel), « +N » pour les autres. */
 export function dimensionPillLabel(selectedLabels: readonly string[]): string | null {
@@ -124,6 +179,131 @@ function sameKeys(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
+/**
+ * Forme unique du voile, en règle « non nulle » : l'écran (`width` × `height`) en sens horaire, chaque trou (pastille) en sens inverse,
+ * qui l'annule, puis le cache rond du bouton en sens horaire, qui revoile ce qu'il recouvre (bouton rond et pastilles passées derrière
+ * lui). Un seul tracé, peint une seule fois : aucune bande, aucun chevauchement plus sombre.
+ */
+export function veilPath(width: number, height: number, holes: readonly VeilHole[], circle: VeilCircle | null): string {
+  "worklet";
+  let d = `M0 0H${width}V${height}H0Z`;
+  for (const hole of holes) {
+    const r = Math.max(0, Math.min(hole.radius, hole.height / 2, hole.width / 2));
+    const { x, y, width: w, height: h } = hole;
+    d +=
+      `M${x + r} ${y}A${r} ${r} 0 0 0 ${x} ${y + r}V${y + h - r}A${r} ${r} 0 0 0 ${x + r} ${y + h}` +
+      `H${x + w - r}A${r} ${r} 0 0 0 ${x + w} ${y + h - r}V${y + r}A${r} ${r} 0 0 0 ${x + w - r} ${y}Z`;
+  }
+  if (circle !== null) {
+    const { cx, cy, r } = circle;
+    d += `M${cx - r} ${cy}A${r} ${r} 0 1 1 ${cx + r} ${cy}A${r} ${r} 0 1 1 ${cx - r} ${cy}Z`;
+  }
+  return d;
+}
+
+/**
+ * Trous à l'instant affiché : décalés du défilement de la rangée et du glissement en cours (`offsets` × `remaining`, comme
+ * `LinearTransition`), coupés au bord gauche de la bande défilante (`clipLeft`, sous le cache rond) : une pastille cachée par la bande
+ * n'ouvre aucun trou.
+ */
+export function shiftedHoles(
+  holes: readonly VeilHole[],
+  scroll: number,
+  offsets: Readonly<Record<string, number>>,
+  remaining: number,
+  clipLeft: number,
+): VeilHole[] {
+  "worklet";
+  const shown: VeilHole[] = [];
+  for (const hole of holes) {
+    const x = hole.x - scroll + (offsets[hole.key] ?? 0) * remaining;
+    const left = Math.max(x, clipLeft);
+    const width = x + hole.width - left;
+    if (width > 0) shown.push({ ...hole, x: left, width });
+  }
+  return shown;
+}
+
+/** Disposition d'un panneau dans le repère de la couche : trous (sans défilement), cache rond, zones d'appui qui ferment, ancre. */
+export type PanelLayout = {
+  readonly holes: readonly VeilHole[];
+  readonly circle: VeilCircle | null;
+  readonly clipLeft: number;
+  /** Zones transparentes qui ferment le panneau : tout l'écran sauf la bande des pastilles, bouton rond voilé compris. */
+  readonly closeZones: readonly (PillRect & { readonly id: string })[];
+  readonly anchor: MenuAnchor | null;
+};
+
+/**
+ * `bounds` : place de la fenêtre dans la fenêtre de l'appareil (bas de la zone de contexte, haut de la barre d'onglets, marges
+ * déduites) ; `width` × `height` : taille de la couche.
+ */
+export function panelLayout(
+  geometry: PanelGeometry,
+  anchorKey: string | null,
+  hostTop: number,
+  width: number,
+  height: number,
+  bounds: { readonly top: number; readonly bottom: number },
+): PanelLayout {
+  const placeBounds = { top: bounds.top - hostTop, bottom: bounds.bottom - hostTop };
+  if (geometry.kind === "card") {
+    // Trou au cadre mesuré de la pastille, dans le repère de la couche.
+    const rect = { ...geometry.rect, y: geometry.rect.y - hostTop };
+    return {
+      holes: [{ key: "card", ...rect, radius: CARD_PILL_RADIUS }],
+      circle: null,
+      clipLeft: 0,
+      // Menu d'une carte : un appui partout, pastille de la carte comprise, ferme le menu.
+      closeZones: [{ id: "all", x: 0, y: 0, width, height }],
+      anchor: { top: rect.y, bottom: rect.y + rect.height, centerX: rect.x + rect.width / 2, scroll: null, bounds: placeBounds },
+    };
+  }
+  const left = geometry.origin.x;
+  const top = geometry.origin.y - hostTop;
+  const bandTop = top + PILLS_FRAME_TOP;
+  const bandBottom = bandTop + PILL_HEIGHT;
+  const circle = { cx: left + COMMAND.visual / 2, cy: top + COMMAND.touchTarget / 2, r: MASK / 2 };
+  const holes = geometry.pills.map((pill) => ({
+    key: pill.key,
+    x: left + PILLS_FRAME_START + pill.x,
+    y: bandTop + pill.y,
+    width: pill.width,
+    height: pill.height,
+    radius: PILL_RADIUS,
+  }));
+  const open = anchorKey === null ? undefined : holes.find((hole) => hole.key === anchorKey);
+  return {
+    holes,
+    circle,
+    clipLeft: left + PILLS_FRAME_START,
+    closeZones: [
+      { id: "above", x: 0, y: 0, width, height: Math.max(0, bandTop) },
+      { id: "below", x: 0, y: bandBottom, width, height: Math.max(0, height - bandBottom) },
+      // Bouton rond et son cache, voilés : un appui ferme le panneau sans ouvrir la feuille ni effacer les filtres.
+      { id: "round", x: 0, y: bandTop, width: circle.cx + circle.r, height: PILL_HEIGHT },
+    ],
+    anchor:
+      open === undefined
+        ? null
+        : { top: open.y, bottom: open.y + open.height, centerX: open.x + open.width / 2, scroll: geometry.scroll, bounds: placeBounds },
+  };
+}
+
+/**
+ * Côté et hauteur de la fenêtre (Hermann, 27/12/2026 : « la fenêtre doit s'ouvrir vers le haut s'il n'y a pas la place en bas […] la
+ * fenêtre peut être agrandi si nécessaire ») : sous la pastille si `natural` (hauteur sans défilement) y tient, sinon au-dessus si elle
+ * y tient, sinon du côté le plus grand ; hauteur = `natural` plafonnée à la place de ce côté.
+ */
+export function menuPlacement(anchor: MenuAnchor, natural: number): { readonly upward: boolean; readonly top: number; readonly height: number; readonly space: number } {
+  const below = Math.max(0, anchor.bounds.bottom - (anchor.bottom + ARROW.height));
+  const above = Math.max(0, anchor.top - ARROW.height - anchor.bounds.top);
+  const upward = natural > below && (natural <= above || above > below);
+  const space = upward ? above : below;
+  const height = Math.min(natural, space);
+  return { upward, top: upward ? anchor.top - ARROW.height - height : anchor.bottom + ARROW.height, height, space };
+}
+
 export function DimensionFilterRow({
   pills,
   filterActive,
@@ -133,21 +313,13 @@ export function DimensionFilterRow({
   openKey,
   onPressRound,
   onPressPill,
-  onMeasurePill,
+  onGeometry,
   onClearPill,
-  onScrollPills,
-  onPressVeil,
   testID,
   roundTestID: roundTestIDProp,
 }: {
   /** Couleur du fond de la bande : cache rond derrière le bouton. */
   readonly maskColor: string;
-  /**
-   * Hermann, 27/12/2026 : « voile gris : il doit tout recouvrir sauf la fenêtre et la pastille sélectionnée », puis « non : il doit
-   * recouvrir tout sauf la fenêtre et les pastilles ». Panneau ouvert : la rangée porte son propre voile, sous les pastilles et
-   * au-dessus du bouton rond et du fond de la bande ; un appui sur ce voile ferme le panneau (choix gardés). Absent : pas de voile.
-   */
-  readonly onPressVeil?: () => void;
   /** Identifiant du bouton rond (celui de l'ancienne commande Filtrer, pour les deux catalogues). */
   readonly roundTestID?: string;
   readonly pills: readonly DimensionPillSpec[];
@@ -157,16 +329,11 @@ export function DimensionFilterRow({
   readonly roundClearLabel: string;
   readonly openKey: string | null;
   readonly onPressRound: () => void;
-  readonly onPressPill: (key: string, rect: PillRect) => void;
-  /**
-   * Rectangle exact de la pastille dans la fenêtre, mesuré juste après l'appui. `pressedRect` part du point touché, relatif à
-   * l'élément touché (le libellé, plus bas que le haut de la pastille) : voile et pointe décalés d'environ 8 points. Hermann,
-   * 27/12/2026 : « Corrige le voile, je vois que tu utilises trois bandes », puis « Le voile ne marche pas ».
-   */
-  readonly onMeasurePill?: (key: string, rect: PillRect) => void;
+  /** Appui sur une pastille : la même ferme aussitôt ; une autre s'ouvre une fois la rangée mesurée (`onGeometry` d'abord). */
+  readonly onPressPill: (key: string) => void;
+  /** Géométrie de la rangée pour le panneau : à l'ouverture, puis à chaque changement de mise en page des pastilles. */
+  readonly onGeometry: (geometry: PanelGeometry) => void;
   readonly onClearPill: (key: string) => void;
-  /** Décalage horizontal de la bande : la pointe du menu ouvert suit la pastille quand la rangée défile. */
-  readonly onScrollPills?: (offsetX: number) => void;
   readonly testID: string;
 }) {
   const roundTestID = roundTestIDProp ?? `${testID}-round`;
@@ -183,53 +350,90 @@ export function DimensionFilterRow({
     shownKeys.splice(before === undefined ? 0 : shownKeys.indexOf(before.key) + 1, 0, pill.key);
   });
   const shown = shownKeys.map((key) => byKey.get(key)!);
-  // Après un nouvel ordre, la rangée revient au début si elle avait défilé, pour montrer les pastilles actives.
-  const scrollRef = useRef<ScrollView>(null);
-  const scrollX = useRef(0);
-  const orderSignature = order.join("|");
-  const shownSignature = useRef(orderSignature);
+  // Défilement lu sur le fil UI : le voile et la pointe le suivent sans rendu React.
+  const scrollRef = useAnimatedRef<Reanimated.ScrollView>();
+  const scroll = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scroll.value = event.contentOffset.x;
+    },
+  });
+  // Une seule mesure dans la fenêtre (haut gauche de la rangée), prise à l'ouverture ; les pastilles par leur mise en page.
+  const rowRef = useRef<View>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const layouts = useRef(new Map<string, RowPillLayout>());
+  const signature = shownKeys.join("|");
+  const report = () => {
+    if (origin.current === null) return;
+    const known = signature.split("|").flatMap((key) => {
+      const pill = layouts.current.get(key);
+      return pill === undefined ? [] : [pill];
+    });
+    onGeometry({ kind: "row", origin: origin.current, pills: known, scroll });
+  };
+  const pressPill = (key: string) => {
+    if (openKey === key) {
+      onPressPill(key);
+      return;
+    }
+    rowRef.current?.measureInWindow?.((x, y) => {
+      origin.current = { x, y };
+      report();
+      onPressPill(key);
+    });
+  };
+  // Pastille retirée ou ajoutée (Famille gestuelle) : la géométrie suit.
+  const reportedSignature = useRef(signature);
   useEffect(() => {
-    if (shownSignature.current === orderSignature) return;
-    shownSignature.current = orderSignature;
-    if (scrollX.current > 0) scrollRef.current?.scrollTo({ x: 0, animated: true });
-  }, [orderSignature]);
-  // Hermann, 27/12/2026 : « Il faut que le voile reste et que les deux fenêtres transitionnent sans couture » : le voile de la rangée
-  // ne dépend que de l'ouverture d'un panneau, pas de la pastille ouverte. [Clé = pastille ouverte (nouveau fondu à chaque passage
-  // d'une pastille à une autre) — remplacé.]
-  const veilKey = onPressVeil === undefined || openKey === null ? null : "open";
+    if (reportedSignature.current === signature) return;
+    reportedSignature.current = signature;
+    report();
+  });
+  // Après un nouvel ordre, la rangée revient au début pour montrer les pastilles actives (sans effet si elle y est déjà).
+  const orderSignature = order.join("|");
+  const shownOrder = useRef(orderSignature);
+  useEffect(() => {
+    if (shownOrder.current === orderSignature) return;
+    shownOrder.current = orderSignature;
+    scheduleOnUI(() => {
+      "worklet";
+      scrollTo(scrollRef, 0, 0, true);
+    });
+  }, [orderSignature, scrollRef]);
   return (
-    <View style={styles.row} pointerEvents="box-none" testID={testID}>
-      {/* Voile de la rangée, sous les pastilles : fond de la bande (écarts, fin de bande, marges). */}
-      <FadePresence contentKey={veilKey} style={styles.rowVeil} testID={`${testID}-veil-fade`}>
-        <Pressable onPress={onPressVeil} accessible={false} style={styles.rowVeilFill} testID={`${testID}-veil`} />
-      </FadePresence>
-      <ScrollView
+    <View ref={rowRef} style={styles.row} pointerEvents="box-none" testID={testID}>
+      <Reanimated.ScrollView
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
-        onScroll={(event) => {
-          scrollX.current = event.nativeEvent.contentOffset.x;
-          onScrollPills?.(event.nativeEvent.contentOffset.x);
-        }}
+        onScroll={onScroll}
         style={styles.pillsFrame}
         contentContainerStyle={styles.pills}
         testID={`${testID}-pills`}
       >
         {shown.map((pill) => (
-          <Reanimated.View key={pill.key} layout={PILL_LAYOUT}>
+          <Reanimated.View
+            key={pill.key}
+            layout={PILL_LAYOUT}
+            onLayout={(event) => {
+              const { x, y, width, height } = event.nativeEvent.layout;
+              layouts.current.set(pill.key, { key: pill.key, x, y, width, height });
+              report();
+            }}
+            testID={`${testID}-pill-${pill.key}-slot`}
+          >
             <DimensionPill
               spec={pill}
               open={openKey === pill.key}
-              onPress={(rect) => onPressPill(pill.key, rect)}
-              onMeasured={(rect) => onMeasurePill?.(pill.key, rect)}
+              onPress={() => pressPill(pill.key)}
               onClear={() => onClearPill(pill.key)}
               testID={`${testID}-pill-${pill.key}`}
             />
           </Reanimated.View>
         ))}
-      </ScrollView>
+      </Reanimated.ScrollView>
       {/* Cache rond de la couleur de la bande : les pastilles qui défilent vers la gauche disparaissent derrière le bouton selon un cercle. */}
       <View style={[styles.mask, { backgroundColor: maskColor }]} pointerEvents="none" testID={`${testID}-mask`} />
       <View style={styles.round}>
@@ -249,10 +453,6 @@ export function DimensionFilterRow({
           <CommandCircle label={roundLabel} icon="filter" onPress={onPressRound} testID={roundTestID} />
         )}
       </View>
-      {/* Voile du bouton rond et de son cache, au-dessus d'eux : pas de tache claire dans le voile ; un appui ferme le panneau. */}
-      <FadePresence contentKey={veilKey} style={styles.maskVeil} testID={`${testID}-mask-veil-fade`}>
-        <Pressable onPress={onPressVeil} accessible={false} style={styles.maskVeilFill} testID={`${testID}-mask-veil`} />
-      </FadePresence>
     </View>
   );
 }
@@ -261,39 +461,22 @@ function DimensionPill({
   spec,
   open,
   onPress,
-  onMeasured,
   onClear,
   testID,
 }: {
   readonly spec: DimensionPillSpec;
   readonly open: boolean;
-  readonly onPress: (rect: PillRect) => void;
-  readonly onMeasured?: (rect: PillRect) => void;
+  readonly onPress: () => void;
   readonly onClear: () => void;
   readonly testID: string;
 }) {
-  // Taille de la pastille (zone du libellé et croix) ; l'appui ancre le menu sous toute la pastille.
-  const size = useRef<{ width: number; height: number }>({ width: 0, height: PILL_HEIGHT });
-  const frame = useRef<View>(null);
   const active = spec.activeLabel !== null;
   // Pastille ouverte : en évidence (style actif), même sans choix.
   const highlighted = active || open;
   return (
-    <View
-      ref={frame}
-      style={[styles.pill, highlighted ? styles.pillActive : null]}
-      onLayout={(event) => {
-        size.current = { width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height };
-      }}
-      testID={testID}
-    >
+    <View style={[styles.pill, highlighted ? styles.pillActive : null]} testID={testID}>
       <Pressable
-        onPress={(event) => {
-          onPress(pressedRect(event, size.current));
-          frame.current?.measureInWindow?.((x, y, width, height) => {
-            if (width > 0 && height > 0) onMeasured?.({ x, y, width, height });
-          });
-        }}
+        onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={active ? `${spec.label}, ${spec.activeLabel}` : spec.label}
         accessibilityState={{ expanded: open, selected: active }}
@@ -367,38 +550,16 @@ function FooterCount({ label, testID }: { readonly label: string; readonly testI
   );
 }
 
-/** Rayon des coins de la pastille d'une carte de séance (16, plafonné à la demi-hauteur). */
-const CARD_PILL_RADIUS = 16;
-
-/**
- * Voile plein de l'hôte (`width` × `height`) avec un trou à la forme de la pastille (rectangle aux coins arrondis), en règle pair-impair.
- * Hermann, 27/12/2026 : « il doit tout recouvrir sauf la fenêtre et la pastille sélectionnée ».
- */
-/**
- * Voile d'un panneau de filtre de la rangée : tout l'hôte sauf la bande de la rangée (qui porte son propre voile, sous les pastilles) ;
- * un appui ferme et valide. Rendu par l'appelant hors du panneau, dans un fondu qui ne dépend que de l'ouverture : il reste en place
- * pendant le fondu enchaîné d'un panneau à un autre (Hermann, 27/12/2026). Repère : celui de l'hôte du panneau (`anchor.hostTop`).
- */
-export function FilterRowVeil({ anchor, onDismiss, testID }: { readonly anchor: PillRect & { readonly hostTop: number }; readonly onDismiss: () => void; readonly testID: string }) {
-  const rowTop = anchor.y - anchor.hostTop + anchor.height / 2 - COMMAND.touchTarget / 2;
-  return (
-    <>
-      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, height: Math.max(0, rowTop) }]} testID={`${testID}-outside`} />
-      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: rowTop + COMMAND.touchTarget, bottom: 0 }]} testID={`${testID}-outside-below`} />
-    </>
-  );
+/** Gauche de la pointe (repère du panneau) pour une pastille centrée en `center` : sous son centre, sans sortir des coins du panneau. */
+export function arrowLeft(center: number, windowWidth: number): number {
+  "worklet";
+  return Math.min(Math.max(center - ARROW_WIDTH / 2 - GUTTER, ARROW_INSET), windowWidth - 2 * GUTTER - ARROW_WIDTH - ARROW_INSET);
 }
 
-export function veilWithHole(width: number, height: number, hole: PillRect): string {
-  const r = Math.max(0, Math.min(CARD_PILL_RADIUS, hole.height / 2, hole.width / 2));
-  const { x, y, width: w, height: h } = hole;
-  return (
-    `M0 0H${width}V${height}H0Z` +
-    `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}` +
-    `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
-  );
-}
-
+/**
+ * Fenêtre d'un panneau : rendue par `DimensionPanelLayer`, qui porte le voile et les fondus ; ici, la carte, sa pointe et son contenu.
+ * Côté et hauteur selon `menuPlacement`, une fois la hauteur du contenu connue : avant, rien n'est affiché (affichage en un temps).
+ */
 export function DimensionMenu({
   anchor,
   title,
@@ -408,23 +569,10 @@ export function DimensionMenu({
   footerLabel,
   footerAction,
   onDismiss,
-  filterRowVeil = false,
-  screenVeil = false,
   testID,
 }: {
-  /**
-   * Panneau d'un filtre de la rangée : voile noir derrière le panneau, sur tout l'hôte sauf la bande de la rangée (hauteur de la zone
-   * tactile, centrée sur la pastille), qui reste visible et touchable ; un appui sur le voile ferme et valide.
-   */
-  readonly filterRowVeil?: boolean;
-  /**
-   * Menu hors de la rangée (spécialités d'une carte de séance) : même voile, sur tout l'hôte sauf la pastille de la carte (Hermann,
-   * 27/12/2026 : « il doit tout recouvrir sauf la fenêtre et la pastille sélectionnée ») ; un appui sur le voile, pastille comprise,
-   * ferme. [Voile sur tout l'hôte, pastille comprise — remplacé.]
-   */
-  readonly screenVeil?: boolean;
-  /** Pastille ouverte (fenêtre) ; le menu est rendu dans un hôte qui couvre l'écran (`hostTop` : haut de l'hôte dans la fenêtre). */
-  readonly anchor: PillRect & { readonly hostTop: number };
+  /** Ancre fournie par la couche (`panelLayout`). */
+  readonly anchor: MenuAnchor;
   /**
    * Titre du panneau (« Spécialités »…), centré. Hermann, 27/12/2026 : « Fenêtres de filtre : Retirer le titre », puis « ne pas retirer
    * le titre des fenêtre de filtre » : il reste affiché.
@@ -440,29 +588,47 @@ export function DimensionMenu({
   readonly onDismiss: () => void;
   readonly testID: string;
 }) {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const top = anchor.y - anchor.hostTop + anchor.height + ARROW.height;
-  const arrowCenter = anchor.x + anchor.width / 2;
-  const arrowLeft = Math.min(Math.max(arrowCenter - ARROW.width / 2 - layout.screenGutter, spacing[12]), windowWidth - 2 * layout.screenGutter - ARROW.width - spacing[12]);
-  // Carré de la pointe : centré sur la ligne du bord haut du panneau, sous le centre de la pastille.
-  const arrowSquare = { left: arrowLeft + (ARROW.width - ARROW_SQUARE) / 2, top: -ARROW_SQUARE / 2 };
-  // Voile d'un panneau de la rangée : rendu hors du panneau par l'appelant (`FilterRowVeil`), pour rester en place quand on passe d'une
-  // pastille à une autre (Hermann, 27/12/2026 : « Il faut que le voile reste »). [Voile dans le panneau — remplacé.]
-  const veil = filterRowVeil ? null : screenVeil ? (
-    <Pressable onPress={onDismiss} accessible={false} style={StyleSheet.absoluteFill} testID={`${testID}-outside`}>
-      <Svg width={windowWidth} height={windowHeight} pointerEvents="none">
-        <Path d={veilWithHole(windowWidth, windowHeight, { x: anchor.x, y: anchor.y - anchor.hostTop, width: anchor.width, height: anchor.height })} fill={VEIL_COLOR} fillRule="evenodd" testID={`${testID}-outside-shape`} />
-      </Svg>
-    </Pressable>
-  ) : undefined;
+  const { width: windowWidth } = useWindowDimensions();
+  const hasFooter = footerLabel !== null || footerAction !== null;
+  // Hauteur sans défilement : contenu défilant + pied + liseré.
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
+  const [footerHeight, setFooterHeight] = useState<number | null>(null);
+  const natural = contentHeight === null || (hasFooter && footerHeight === null) ? null : contentHeight + (hasFooter ? footerHeight! + FOOTER_MARGIN : 0) + 2 * MENU_BORDER;
+  const placement = menuPlacement(anchor, natural ?? 0);
+  const upward = natural !== null && placement.upward;
+  const top = natural === null ? anchor.bottom + ARROW.height : placement.top;
+  // Défilement seulement si le contenu dépasse encore la place du côté choisi.
+  const scrollMaxHeight = Math.max(0, placement.space - (hasFooter ? (footerHeight ?? 0) + FOOTER_MARGIN : 0) - 2 * MENU_BORDER);
+  // Pointe sous (ou au-dessus) du centre de la pastille ; elle suit le défilement de la rangée sur le fil UI.
+  const zero = useSharedValue(0);
+  const scroll = anchor.scroll ?? zero;
+  const centerX = anchor.centerX;
+  const arrowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: arrowLeft(centerX - scroll.value, windowWidth) + (ARROW.width - ARROW_SQUARE) / 2 }, { rotate: "45deg" }],
+  }));
+  const arrowSide = upward ? styles.arrowBelow : styles.arrowAbove;
   return (
-    <AnchoredPanel placement={{ top, left: layout.screenGutter, right: layout.screenGutter }} onDismiss={onDismiss} outside={veil} testID={testID}>
+    // Zone extérieure : portée par la couche (`DimensionPanelLayer`), aucune ici.
+    <AnchoredPanel
+      placement={{ top, left: layout.screenGutter, right: layout.screenGutter }}
+      onDismiss={onDismiss}
+      outside={null}
+      style={natural === null ? styles.unmeasured : null}
+      testID={testID}
+    >
       <View>
         {/* Pointe en un seul contour avec le panneau : un carré tourné porte l'ombre, sous le panneau ; un second, sans ombre, posé
-            sur le panneau, porte le liseré de ses deux côtés hauts et recouvre le bord du panneau à la jonction. */}
-        <View style={[styles.arrowSquare, styles.arrowShadow, arrowSquare]} pointerEvents="none" testID={`${testID}-arrow-shadow`} />
+            sur le panneau, porte le liseré de ses deux côtés tournés vers la pastille et recouvre le bord du panneau à la jonction. */}
+        <Reanimated.View style={[styles.arrowSquare, arrowSide, styles.arrowShadow, arrowStyle]} pointerEvents="none" testID={`${testID}-arrow-shadow`} />
         <View style={styles.menu}>
-          <ScrollView style={{ maxHeight: Math.max(160, windowHeight - top - anchor.hostTop - 140) }} contentContainerStyle={styles.menuContent} bounces={false}>
+          {/* Défilement iOS standard : élan et rebond (Hermann, 27/12/2026 : « le glissement doit s'arrêter avec ralenti et pas
+              brutalement »). [`bounces={false}` : arrêt net au bord — remplacé.] */}
+          <ScrollView
+            style={{ maxHeight: scrollMaxHeight }}
+            contentContainerStyle={styles.menuContent}
+            onContentSizeChange={(_width, height) => setContentHeight(height)}
+            testID={`${testID}-scroll`}
+          >
             <Text style={styles.menuTitle} accessibilityRole="header" testID={`${testID}-title`}>
               {title}
             </Text>
@@ -491,8 +657,8 @@ export function DimensionMenu({
               </View>
             ))}
           </ScrollView>
-          {footerLabel !== null || footerAction !== null ? (
-            <View style={styles.footer} testID={`${testID}-footer`}>
+          {hasFooter ? (
+            <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>
               <FooterCount label={footerLabel ?? ""} testID={`${testID}-count`} />
               {footerAction !== null ? (
                 <Pressable
@@ -510,9 +676,164 @@ export function DimensionMenu({
             </View>
           ) : null}
         </View>
-        <View style={[styles.arrowSquare, styles.arrowCover, arrowSquare]} pointerEvents="none" testID={`${testID}-arrow`} />
+        <Reanimated.View
+          style={[styles.arrowSquare, arrowSide, upward ? styles.arrowCoverBelow : styles.arrowCoverAbove, arrowStyle]}
+          pointerEvents="none"
+          testID={`${testID}-arrow`}
+        />
       </View>
     </AnchoredPanel>
+  );
+}
+
+const AnimatedPath = Reanimated.createAnimatedComponent(Path);
+
+/** Voile : une seule forme (`veilPath`), recalculée sur le fil UI au défilement de la rangée et au glissement des pastilles. */
+function VeilShape({
+  width,
+  height,
+  holes,
+  circle,
+  clipLeft,
+  scroll,
+  offsets,
+  remaining,
+  testID,
+}: {
+  readonly width: number;
+  readonly height: number;
+  readonly holes: readonly VeilHole[];
+  readonly circle: VeilCircle | null;
+  readonly clipLeft: number;
+  readonly scroll: SharedValue<number>;
+  readonly offsets: SharedValue<Readonly<Record<string, number>>>;
+  readonly remaining: SharedValue<number>;
+  readonly testID: string;
+}) {
+  const animatedProps = useAnimatedProps(() => ({
+    d: veilPath(width, height, shiftedHoles(holes, scroll.value, offsets.value, remaining.value, clipLeft), circle),
+  }));
+  return (
+    <Svg width={width} height={height} pointerEvents="none">
+      <AnimatedPath animatedProps={animatedProps} fill={VEIL_COLOR} fillRule="nonzero" testID={testID} />
+    </Svg>
+  );
+}
+
+/**
+ * Couche du panneau ouvert (rendue par l'écran dans la couche des onglets, au-dessus de la barre et du bouton « + ») — un seul
+ * orchestrateur, deux transitions :
+ * - voile (ouvert / fermé) : fondu standard à l'ouverture et à la fermeture ; d'une pastille à l'autre, il reste monté et inchangé
+ *   (même forme, même opacité, aucun nouveau fondu) ;
+ * - contenu : fondu enchaîné (`FadeCrossPresence`), l'ancienne fenêtre fond pendant que la nouvelle apparaît.
+ * Appuis : le voile ne prend aucun appui. Des zones transparentes, calculées dans le même repère que lui, ferment le panneau en gardant
+ * les choix : tout l'écran sauf la bande des pastilles, bouton rond voilé compris. Dans la bande, les pastilles restent touchables (une
+ * autre pastille ouvre son panneau, la même le ferme, la croix efface) et la rangée défile. Menu d'une carte : tout l'écran ferme.
+ * Affichage en un temps : rien n'est affiché avant la mesure (`geometry`) et la mise en page de la pastille ouverte.
+ */
+export function DimensionPanelLayer({
+  panel,
+  geometry,
+  hostTop,
+  bounds,
+  onDismiss,
+  testID,
+}: {
+  /** Panneau ouvert : clé (fondu enchaîné d'une clé à l'autre), pastille d'ancrage de la rangée (`null` : carte), contenu. */
+  readonly panel: { readonly key: string; readonly anchorKey: string | null; readonly render: (anchor: MenuAnchor) => ReactNode } | null;
+  readonly geometry: PanelGeometry | null;
+  /** Haut de la couche dans la fenêtre (`useTabsOverlayTop`). */
+  readonly hostTop: number;
+  /** Place des fenêtres, dans la fenêtre de l'appareil : bas de la zone de contexte et haut de la barre d'onglets, marges déduites. */
+  readonly bounds: { readonly top: number; readonly bottom: number };
+  readonly onDismiss: () => void;
+  readonly testID: string;
+}) {
+  const { width, height } = useWindowDimensions();
+  const placed = geometry === null ? null : panelLayout(geometry, panel?.anchorKey ?? null, hostTop, width, height, bounds);
+  const anchor = placed?.anchor ?? null;
+  const open = panel !== null && anchor !== null;
+  // Voile : ouvert, en fermeture (fondu de sortie, sans appui), ou retiré.
+  const [veilState, setVeilState] = useState<"open" | "closing" | "hidden">(open ? "open" : "hidden");
+  if (open && veilState !== "open") setVeilState("open");
+  else if (!open && veilState === "open") setVeilState("closing");
+  const opacity = useSharedValue(open ? 1 : 0);
+  useLayoutEffect(() => {
+    if (veilState === "open") {
+      opacity.value = withTiming(1, VEIL_FADE);
+      return undefined;
+    }
+    if (veilState === "hidden") {
+      opacity.value = 0;
+      return undefined;
+    }
+    opacity.value = withTiming(0, VEIL_FADE);
+    const timer = setTimeout(() => setVeilState((value) => (value === "closing" ? "hidden" : value)), MOTION_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [veilState, opacity]);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  // Glissement des pastilles (nouvel ordre, libellé qui change de largeur) : les trous suivent avec la durée et la courbe de leur
+  // `LinearTransition`. Seule la mise en page compte (une nouvelle mesure de la rangée ne fait rien glisser).
+  const zero = useSharedValue(0);
+  const scroll = geometry?.kind === "row" ? geometry.scroll : zero;
+  const offsets = useSharedValue<Readonly<Record<string, number>>>({});
+  const remaining = useSharedValue(0);
+  const previousPills = useRef<readonly RowPillLayout[] | null>(null);
+  const pills = geometry?.kind === "row" ? geometry.pills : null;
+  useLayoutEffect(() => {
+    const before = previousPills.current;
+    previousPills.current = pills;
+    if (before === null || pills === null) return;
+    const current = offsets.value;
+    const left = remaining.value;
+    const next: Record<string, number> = {};
+    let moved = false;
+    for (const pill of pills) {
+      const old = before.find((item) => item.key === pill.key);
+      if (old === undefined) continue;
+      const delta = old.x + (current[pill.key] ?? 0) * left - pill.x;
+      if (Math.abs(delta) > 0.5) {
+        next[pill.key] = delta;
+        moved = true;
+      }
+    }
+    if (!moved) return;
+    offsets.value = next;
+    remaining.value = 1;
+    remaining.value = withTiming(0, HOLE_SLIDE);
+  }, [pills, offsets, remaining]);
+  return (
+    <>
+      {placed !== null && veilState !== "hidden" ? (
+        <Reanimated.View style={[StyleSheet.absoluteFill, veilStyle]} pointerEvents="none" testID={`${testID}-veil`}>
+          <VeilShape
+            width={width}
+            height={height}
+            holes={placed.holes}
+            circle={placed.circle}
+            clipLeft={placed.clipLeft}
+            scroll={scroll}
+            offsets={offsets}
+            remaining={remaining}
+            testID={`${testID}-veil-shape`}
+          />
+        </Reanimated.View>
+      ) : null}
+      {placed !== null && open
+        ? placed.closeZones.map((zone) => (
+            <Pressable
+              key={zone.id}
+              onPress={onDismiss}
+              accessible={false}
+              style={[styles.closeZone, { left: zone.x, top: zone.y, width: zone.width, height: zone.height }]}
+              testID={`${testID}-close-${zone.id}`}
+            />
+          ))
+        : null}
+      <FadeCrossPresence contentKey={open ? panel.key : null} style={StyleSheet.absoluteFill} testID={`${testID}-content`}>
+        {open ? panel.render(anchor) : null}
+      </FadeCrossPresence>
+    </>
   );
 }
 
@@ -538,17 +859,6 @@ const styles = StyleSheet.create({
     height: MASK,
     borderRadius: MASK / 2,
   },
-  maskVeil: {
-    position: "absolute",
-    left: COMMAND.visual / 2 - MASK / 2,
-    top: (COMMAND.touchTarget - MASK) / 2,
-    width: MASK,
-    height: MASK,
-  },
-  maskVeilFill: { ...StyleSheet.absoluteFill, borderRadius: MASK / 2, backgroundColor: VEIL_COLOR },
-  // Toute la rangée, d'un bord de l'écran à l'autre (la zone de contexte a la marge `screenGutter`).
-  rowVeil: { position: "absolute", top: 0, bottom: 0, left: -layout.screenGutter, right: -layout.screenGutter },
-  rowVeilFill: { ...StyleSheet.absoluteFill, backgroundColor: VEIL_COLOR },
   round: { position: "absolute", left: 0 },
   roundActive: {
     width: COMMAND.visual,
@@ -565,7 +875,7 @@ const styles = StyleSheet.create({
     height: PILL_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 15,
+    borderRadius: PILL_RADIUS,
     borderWidth: 1,
     borderColor: colors.cardsBorder,
     backgroundColor: colors.background,
@@ -579,21 +889,29 @@ const styles = StyleSheet.create({
   clearZone: { width: CLEAR_ZONE, height: "100%", alignItems: "center", justifyContent: "center" },
   clearSeparator: { position: "absolute", left: 0, top: 8, width: 1, height: 18, backgroundColor: colors.filterPillSeparator },
   cross: { width: 10, height: 10 },
-  veil: { position: "absolute", left: 0, right: 0, backgroundColor: VEIL_COLOR },
+  closeZone: { position: "absolute" },
+  // Fenêtre pas encore mesurée : rien d'affiché (affichage en un temps).
+  unmeasured: { opacity: 0 },
+  // Carré de la pointe : centré sur la ligne du bord de la fenêtre tourné vers la pastille ; sa position horizontale suit la pastille
+  // (`arrowLeft`).
   arrowSquare: {
     position: "absolute",
+    left: 0,
     width: ARROW_SQUARE,
     height: ARROW_SQUARE,
     backgroundColor: colors.background,
-    transform: [{ rotate: "45deg" }],
   },
+  arrowAbove: { top: -ARROW_SQUARE / 2 },
+  arrowBelow: { bottom: -ARROW_SQUARE / 2 },
   arrowShadow: { boxShadow: MENU_SHADOW },
-  // Liseré des côtés haut et gauche du carré : après rotation, les deux côtés de la pointe.
-  arrowCover: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.cardsBorder },
+  // Liseré des côtés haut et gauche du carré : après rotation, les deux côtés de la pointe tournée vers le haut.
+  arrowCoverAbove: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.cardsBorder },
+  // Fenêtre ouverte au-dessus de la pastille : pointe en bas, liseré des côtés bas et droit.
+  arrowCoverBelow: { borderBottomWidth: 1, borderRightWidth: 1, borderColor: colors.cardsBorder },
   // Figma `15972:29803` : carte blanche, liseré #CCD1E0, coins 16 ; ombre renforcée le 27/12/2026 (`MENU_SHADOW`).
   menu: {
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: MENU_BORDER,
     borderColor: colors.cardsBorder,
     backgroundColor: colors.background,
     boxShadow: MENU_SHADOW,
@@ -613,7 +931,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginHorizontal: 11,
-    marginTop: spacing[12],
+    marginTop: FOOTER_MARGIN,
     paddingVertical: spacing[12],
     borderTopWidth: 1,
     borderTopColor: colors.filterMenuDivider,

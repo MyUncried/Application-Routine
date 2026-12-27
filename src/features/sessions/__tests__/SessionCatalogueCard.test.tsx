@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { MediaAsset } from "@/domain/media/MediaAsset";
@@ -151,6 +151,17 @@ describe("volumes et formats (projection)", () => {
 
 // D-722 § 6 / D-723 (Hermann, 27/12/2026) : pastille Spécialité de la carte — calcul à la lecture (moitié des mouvements, trois au plus),
 // valeurs figées prioritaires, appui transmis à l'écran pour ouvrir le menu.
+/**
+ * Hermann, 27/12/2026 : « Catalogue séance : le voile n'est pas bien positionné par rapport à la pastille ». L'appui transmet le cadre
+ * de la pastille mesuré dans la fenêtre (`measureInWindow`, simulé ici), seule source du trou du voile et de la pointe.
+ */
+const PILL_FRAME = { x: 250, y: 300, width: 110, height: 22 };
+function measurePills() {
+  jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+    (args[0] as (x: number, y: number, width: number, height: number) => void)(PILL_FRAME.x, PILL_FRAME.y, PILL_FRAME.width, PILL_FRAME.height);
+  });
+}
+
 describe("pastille Spécialité (D-723)", () => {
   const dimensions = (specialties: Readonly<Record<string, readonly string[]>>) => ({
     byMovement: new Map(Object.entries(specialties).map(([id, values]) => [id, { specialties: values, gesturalFamilies: [], equipment: [] }])),
@@ -196,10 +207,14 @@ describe("pastille Spécialité (D-723)", () => {
     expect(projection.specialtyIds).toEqual(["pilates", "yoga"]);
     expect(projection.specialtiesFrozen).toBe(false);
     const onEdit = jest.fn();
+    measurePills();
     render(<SessionCatalogueCard projection={projection} onEditSpecialties={onEdit} />);
     expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Pilates +1");
-    fireEvent.press(screen.getByTestId("session-card-s-specialty"));
+    // Appui sur le libellé (élément intérieur) : le cadre transmis est celui de la pastille, pas celui du point touché.
+    fireEvent.press(screen.getByTestId("session-card-s-specialty"), { nativeEvent: { pageX: 270, locationX: 4, pageY: 313, locationY: 3 } });
     expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith(PILL_FRAME);
+    jest.restoreAllMocks();
   });
 
   it("figées : affichées telles quelles ; aucune spécialité : pastille « Sans spécialité » qui ouvre le même menu", () => {
@@ -212,13 +227,15 @@ describe("pastille Spécialité (D-723)", () => {
     // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. ») : même place, même gabarit ; l'appui
     // ouvre le menu des spécialités de la séance. [Aucune spécialité : pas de pastille — remplacé.]
     const onEdit = jest.fn();
+    measurePills();
     const none = withSpecialties({ "mov-A": ["yoga"] });
     expect(none.specialtyIds).toEqual([]);
     render(<SessionCatalogueCard projection={none} onEditSpecialties={onEdit} />);
     expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Sans spécialité");
     expect(screen.getByTestId("session-card-s-specialty").props.accessibilityLabel).toBe("Sans spécialité");
     fireEvent.press(screen.getByTestId("session-card-s-specialty"));
-    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith(PILL_FRAME);
+    jest.restoreAllMocks();
   });
 
   // Hermann, 27/12/2026 : « assure toi que la pastille est sur une ligne, jamais sur deux ». D-723 § 1 : largeur du texte ; le nom

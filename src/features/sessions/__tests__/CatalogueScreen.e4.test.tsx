@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { Activity } from "@/domain/sessions/Session";
@@ -138,11 +138,17 @@ describe("PRE-8 E.4 — étiquettes du segment Séances", () => {
   it("la vue ne modifie aucune donnée (seule la lecture est appelée)", async () => {
     const { listCatalogueSessions } = renderScreen([record("un", 1)]);
     await focus();
-    // D-723 : ouvrir un menu de pastille et y choisir une option n'écrit rien.
+    // D-723 : ouvrir un menu de pastille et y choisir une option n'écrit rien. Le panneau s'ouvre sur la mesure de la rangée et la
+    // mise en page de la pastille (refonte du 27/12/2026), simulées.
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(16, 200, 343, 44);
+    });
+    fireEvent(screen.getByTestId("session-dimension-filters-pill-formats-slot"), "layout", { nativeEvent: { layout: { x: 36, y: 0, width: 80, height: 34 } } });
     fireEvent.press(screen.getByTestId("session-dimension-filters-pill-formats-open"));
     fireEvent.press(screen.getByTestId("session-dimension-menu-option-FREE"));
     expect(listCatalogueSessions).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 });
 

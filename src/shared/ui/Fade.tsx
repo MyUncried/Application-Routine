@@ -64,59 +64,11 @@ export function FadePressable(props: PressableProps) {
   return <AnimatedPressable {...fadeProps} {...props} />;
 }
 
-/**
- * Hermann, 27/12/2026 : « la fenêtre des filtres doit apparaître et disparaître en fondu ». Contenu ouvert et fermé par une clé
- * (`contentKey` ; `null` : fermé) : apparition et disparition avec le fondu standard (`MOTION_FADE_MS`, même courbe que
- * `FADE_ENTERING`), par l'opacité sur le fil UI, comme l'arrivée d'un écran d'onglet. À la fermeture, le dernier contenu reste
- * affiché, sans toucher, le temps du fondu, puis il est retiré. Nouvelle clé pendant l'ouverture : l'ancien contenu est retiré
- * aussitôt et le nouveau apparaît en fondu (règle des transitions d'écran : « nouveau contenu en fondu, ancien retiré aussitôt »).
- * « Réduire les animations » : opacité posée sans fondu.
+/*
+ * [`FadePresence` (fondu d'ouverture et de fermeture du voile et des panneaux de filtre, Hermann, 27/12/2026 : « la fenêtre des
+ * filtres doit apparaître et disparaître en fondu ») — remplacé le 27/12/2026 par le fondu du voile de `DimensionPanelLayer`
+ * (`CatalogueDimensionFilters.tsx`), seul utilisateur : refonte « Un seul composant pour le panneau de filtre ».]
  */
-export function FadePresence({
-  contentKey,
-  children,
-  style,
-  testID,
-}: {
-  readonly contentKey: string | null;
-  readonly children: ReactNode;
-  readonly style?: StyleProp<ViewStyle>;
-  readonly testID?: string;
-}) {
-  // `content` : dernier contenu ouvert, affiché pendant le fondu de sortie.
-  const [phase, setPhase] = useState<{ readonly key: string; readonly leaving: boolean; readonly content: ReactNode } | null>(() =>
-    contentKey === null ? null : { key: contentKey, leaving: false, content: children },
-  );
-  let current = phase;
-  if (contentKey !== null && (phase === null || phase.key !== contentKey || phase.leaving || phase.content !== children)) {
-    current = { key: contentKey, leaving: false, content: children };
-    setPhase(current);
-  } else if (contentKey === null && phase !== null && !phase.leaving) {
-    current = { ...phase, leaving: true };
-    setPhase(current);
-  }
-  const opacity = useSharedValue(0);
-  const key = current?.key;
-  const leaving = current?.leaving === true;
-  useLayoutEffect(() => {
-    if (key === undefined) return undefined;
-    if (!leaving) {
-      opacity.value = 0;
-      opacity.value = withTiming(1, TAB_SCREEN_FADE);
-      return undefined;
-    }
-    opacity.value = withTiming(0, TAB_SCREEN_FADE);
-    const timer = setTimeout(() => setPhase((value) => (value !== null && value.leaving ? null : value)), MOTION_FADE_MS);
-    return () => clearTimeout(timer);
-  }, [key, leaving, opacity]);
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  if (current === null) return null;
-  return (
-    <Animated.View key={current.key} style={[style, animatedStyle]} pointerEvents={leaving ? "none" : "box-none"} testID={testID}>
-      {current.content}
-    </Animated.View>
-  );
-}
 
 /**
  * Portée d'un écran : les éléments présents à son ouverture apparaissent sans fondu ; ceux qui apparaissent ensuite fondent.

@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavigationContext } from "expo-router/react-navigation";
 import {
   clearDisplayedNewMovements,
@@ -7,7 +7,7 @@ import {
   noteNewMovementsDisplayed,
   useNewMovementMarks,
 } from "@/features/activities/newMovementMarks";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { MovementCatalogueGrid } from "@/features/activities/MovementCatalogueGrid";
 import { MovementCatalogueList, useMovementCatalogue } from "@/features/activities/MovementCatalogueList";
@@ -43,11 +43,13 @@ import { useMovementDimensions } from "@/features/catalogue/useMovementDimension
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import {
   DimensionFilterRow,
-  FilterRowVeil,
   DimensionMenu,
+  DimensionPanelLayer,
+  MENU_BOUNDS_MARGIN,
+  type MenuAnchor,
+  type PanelGeometry,
   type PillRect,
 } from "@/shared/ui/CatalogueDimensionFilters";
-import { FadeCrossPresence, FadePresence } from "@/shared/ui/Fade";
 import { TabsOverlaySlot, useTabsOverlayTop } from "@/shared/ui/TabsOverlayHost";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { SessionCatalogueList, firstScreenSessionPhotoSources } from "@/features/sessions/SessionCatalogueList";
@@ -351,30 +353,13 @@ export function CatalogueScreen() {
     labels: tDimensions,
     clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
   };
-  // Hermann, 27/12/2026 (pointe « placée sous le centre de la pastille du filtre ouvert ») : décalage de chaque rangée, pour que la
-  // pointe suive la pastille quand la rangée défile, menu ouvert (la rangée reste touchable hors du voile).
-  const pillsScroll = useRef({ movements: 0, sessions: 0 });
-  const [openPillsScroll, setOpenPillsScroll] = useState(0);
-  const scrollPills = (catalogue: "movements" | "sessions", offsetX: number) => {
-    pillsScroll.current[catalogue] = offsetX;
-    if (openMenu?.catalogue === catalogue) setOpenPillsScroll(offsetX);
-  };
-  const openPill = (catalogue: "movements" | "sessions", dimension: string, rect: PillRect) => {
-    setOpenPillsScroll(pillsScroll.current[catalogue]);
-    setOpenMenu((current) =>
-      current !== null && current.catalogue === catalogue && current.dimension === dimension
-        ? null
-        : { catalogue, dimension, rect, scrollAtOpen: pillsScroll.current[catalogue] },
-    );
-  };
-  // Rectangle exact de la pastille ouverte, mesuré après l'appui (voir `onMeasurePill`) : remplace l'estimation du point touché.
-  const measurePill = (catalogue: "movements" | "sessions", dimension: string, rect: PillRect) => {
-    setOpenMenu((current) =>
-      current !== null && current.catalogue === catalogue && current.dimension === dimension
-        ? { ...current, rect, scrollAtOpen: pillsScroll.current[catalogue] }
-        : current,
-    );
-    setOpenPillsScroll(pillsScroll.current[catalogue]);
+  // Refonte du 27/12/2026 (Hermann : « oui » à « Un seul composant pour le panneau de filtre ») : géométrie du panneau d'une seule
+  // source, la mesure du cadre (rangée ou pastille de la carte), prise à l'ouverture ; défilement de la rangée lu sur le fil UI (la
+  // pointe et le voile le suivent sans rendu de l'écran). [Point touché puis mesure de la pastille, défilement copié dans l'état de
+  // l'écran (`pillsScroll`, `scrollAtOpen`) — remplacé.]
+  const [panelGeometry, setPanelGeometry] = useState<{ readonly owner: OpenMenu["catalogue"]; readonly geometry: PanelGeometry } | null>(null);
+  const openPill = (catalogue: "movements" | "sessions", dimension: string) => {
+    setOpenMenu((current) => (current !== null && current.catalogue === catalogue && current.dimension === dimension ? null : { catalogue, dimension }));
   };
   const catalogueSegmentParam = params.catalogueSegment;
   // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4 : « Un retour au premier plan ne relit que si une écriture a eu
@@ -561,26 +546,22 @@ export function CatalogueScreen() {
   const menuHost = useRef<View>(null);
   // Le menu est rendu dans la couche des onglets : son repère est le haut de cette couche (voir `useTabsOverlayTop`).
   const overlayTop = useTabsOverlayTop();
-  const filterRowVeil =
-    openMenu === null || openMenu.catalogue === "sessionSpecialties" || openMenu.catalogue !== activeSegment
-      ? null
-      : (
-          <FilterRowVeil
-            anchor={{ ...openMenu.rect, hostTop: overlayTop ?? menuHostTop }}
-            onDismiss={() => setOpenMenu(null)}
-            testID={openMenu.catalogue === "movements" ? "movement-dimension-menu" : "session-dimension-menu"}
-          />
-        );
-  const menu = (() => {
+  // Hermann, 27/12/2026 : « la fenêtre peut être agrandi si nécessaire » — place des fenêtres : du bas de la zone de contexte (haut
+  // du corps, remonté sous sa part fondue) au haut de la barre d'onglets, moins une marge.
+  const [contextBottom, setContextBottom] = useState(0);
+  const body = useRef<View>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const menuBounds = { top: contextBottom + MENU_BOUNDS_MARGIN, bottom: windowHeight - navigationBarTotalHeight() - MENU_BOUNDS_MARGIN };
+  const panel = ((): { readonly key: string; readonly anchorKey: string | null; readonly render: (anchor: MenuAnchor) => ReactNode } | null => {
     if (openMenu === null) return null;
     const close = () => setOpenMenu(null);
-    const anchor = { ...openMenu.rect, x: openMenu.rect.x - (openMenu.scrollAtOpen === undefined ? 0 : openPillsScroll - openMenu.scrollAtOpen), hostTop: overlayTop ?? menuHostTop };
+    const key = `${openMenu.catalogue}:${openMenu.dimension}`;
     if (openMenu.catalogue === "movements" && activeSegment === "movements") {
       const dimension = openMenu.dimension as MovementDimension;
       const selection = movementDimensionSelection(movementFilters, dimension);
       const groups = movementDimensionMenu(dimension, referentials, movementEntries, listedMovementQuery, movementFilters, movementDimensions);
       const counts = new Map(groups.flatMap((group) => group.options.map((option) => [option.id, option.count] as const)));
-      return (
+      return { key, anchorKey: dimension, render: (anchor) => (
         <DimensionMenu
           anchor={anchor}
           title={tDimensions.menuTitles[dimension]}
@@ -594,17 +575,16 @@ export function CatalogueScreen() {
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => applyMovementFilters(withMovementDimension(movementFilters, dimension, new Set())) }
           }
           onDismiss={close}
-          filterRowVeil
           testID="movement-dimension-menu"
         />
-      );
+      ) };
     }
     if (openMenu.catalogue === "sessions" && activeSegment === "sessions") {
       const dimension = openMenu.dimension as SessionDimension;
       const selection = sessionDimensionSelection(sessionFilters, dimension);
       const groups = sessionDimensionMenu(dimension, referentials, sessionProjections, listedSessionQuery, sessionFilters);
       const counts = new Map(groups.flatMap((group) => group.options.map((option) => [option.id, option.count] as const)));
-      return (
+      return { key, anchorKey: dimension, render: (anchor) => (
         <DimensionMenu
           anchor={anchor}
           title={tDimensions.menuTitles[dimension]}
@@ -618,10 +598,9 @@ export function CatalogueScreen() {
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setSessionFilters(withSessionDimension(sessionFilters, dimension, new Set())) }
           }
           onDismiss={close}
-          filterRowVeil
           testID="session-dimension-menu"
         />
-      );
+      ) };
     }
     if (openMenu.catalogue === "sessionSpecialties" && activeSegment === "sessions") {
       // D-722 § 6 (Hermann, 27/12/2026 : « Une modification manuelle les fige et les stocke. « Recalculer », ou une sélection vidée, les
@@ -636,7 +615,7 @@ export function CatalogueScreen() {
           (error: unknown) => console.error("Les spécialités de la séance n'ont pas pu être enregistrées.", error),
         );
       };
-      return (
+      return { key, anchorKey: null, render: (anchor) => (
         <DimensionMenu
           anchor={anchor}
           title={tDimensions.menuTitles.sessionSpecialties}
@@ -646,12 +625,11 @@ export function CatalogueScreen() {
           footerLabel={null}
           footerAction={session.specialtiesFrozen === true ? { label: tDimensions.recompute, onPress: () => store(null) } : null}
           onDismiss={close}
-          // Hermann, 27/12/2026 : « Il faut un voile pour le second menu » — voile sur tout l'écran ; fermeture inchangée (chaque choix
-          // est déjà enregistré à l'appui).
-          screenVeil
+          // Hermann, 27/12/2026 : « Il faut un voile pour le second menu » — voile sur tout l'écran sauf la pastille de la carte ;
+          // fermeture inchangée (chaque choix est déjà enregistré à l'appui).
           testID="session-specialties-menu"
         />
-      );
+      ) };
     }
     return null;
   })();
@@ -726,13 +704,10 @@ export function CatalogueScreen() {
                         if (countActiveFilters(movementFilters) > 0) setMovementFilters(EMPTY_MOVEMENT_FILTERS);
                         else openMovementFilters();
                       }}
-                      onPressPill={(key, rect) => openPill("movements", key, rect)}
-                      onMeasurePill={(key, rect) => measurePill("movements", key, rect)}
+                      onPressPill={(key) => openPill("movements", key)}
+                      onGeometry={(geometry) => setPanelGeometry({ owner: "movements", geometry })}
                       onClearPill={(key) => applyMovementFilters(withMovementDimension(movementFilters, key as MovementDimension, new Set()))}
-                      onScrollPills={(offsetX) => scrollPills("movements", offsetX)}
-                      // Hermann, 27/12/2026 : « non : il doit recouvrir tout sauf la fenêtre et les pastilles » — voile de la rangée.
-                      onPressVeil={() => setOpenMenu(null)}
-                      maskColor={palette.context}
+                                            maskColor={palette.context}
                       testID="movement-dimension-filters"
                       roundTestID="catalogue-filter-action"
                     />
@@ -762,12 +737,10 @@ export function CatalogueScreen() {
                           if (countActiveSessionFilters(sessionFilters) > 0) setSessionFilters(EMPTY_SESSION_FILTERS);
                           else openSessionFilters();
                         }}
-                        onPressPill={(key, rect) => openPill("sessions", key, rect)}
-                        onMeasurePill={(key, rect) => measurePill("sessions", key, rect)}
+                        onPressPill={(key) => openPill("sessions", key)}
+                        onGeometry={(geometry) => setPanelGeometry({ owner: "sessions", geometry })}
                         onClearPill={(key) => setSessionFilters(withSessionDimension(sessionFilters, key as SessionDimension, new Set()))}
-                        onScrollPills={(offsetX) => scrollPills("sessions", offsetX)}
-                        onPressVeil={() => setOpenMenu(null)}
-                        maskColor={palette.context}
+                                                maskColor={palette.context}
                         testID="session-dimension-filters"
                         roundTestID="catalogue-filter-action"
                       />
@@ -819,6 +792,8 @@ export function CatalogueScreen() {
           activeSegment === "movements" || activeSegment === "programs" || (activeSegment === "sessions" && sessionsReady)
             ? styles.bodyFlush
             : { paddingBottom: navigationBarTotalHeight() }]}
+        ref={body}
+        onLayout={() => body.current?.measureInWindow?.((_x, y) => setContextBottom(y + CONTEXT_BAND_FADE_HEIGHT))}
         testID="catalogue-body"
       >
         {/* Recette iPhone du 27/12/2026 (« je n'ai plus de fondu sur aucune transition entre les catalogues ») puis décision de Hermann
@@ -847,9 +822,10 @@ export function CatalogueScreen() {
                 onStartSession={(sessionId) => router.push({ pathname: "/execution", params: { sessionId } })}
                 onPlanSession={(sessionId) => router.push({ pathname: "/planning", params: { sessionId } })}
                 onChanged={() => refreshSegment("sessions", true)}
-                onEditSpecialties={(sessionId, rect) =>
-                  setOpenMenu((current) => (current?.catalogue === "sessionSpecialties" && current.dimension === sessionId ? null : { catalogue: "sessionSpecialties", dimension: sessionId, rect }))
-                }
+                onEditSpecialties={(sessionId, rect) => {
+                  setPanelGeometry({ owner: "sessionSpecialties", geometry: { kind: "card", rect } });
+                  setOpenMenu((current) => (current?.catalogue === "sessionSpecialties" && current.dimension === sessionId ? null : { catalogue: "sessionSpecialties", dimension: sessionId }));
+                }}
               />
             ) : null}
           </>
@@ -930,12 +906,11 @@ export function CatalogueScreen() {
           choix « Liste sous la barre ») : la liste défile sous la barre en verre, comme dans le Calendrier et le Profil.] */}
       <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="catalogue-notice" />
     </TabbedScreen>
-      {/* D-722 § 3 : hôte des menus ancrés, sur tout l'écran ; transparent au toucher hors du menu ouvert. Hermann, 27/12/2026 :
-          « la fenêtre des filtres doit apparaître et disparaître en fondu » — voile et panneau ensemble (`FadePresence`) ; passer
-          d'une pastille à une autre retire l'ancien panneau aussitôt, le nouveau apparaît en fondu. « Le bouton flottant doit se
-          retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il doit être derrière le voile » — le menu est rendu
-          dans la couche des onglets (`TabsOverlaySlot`), au-dessus de la barre de navigation et du bouton flottant ; même repère
-          (écran entier), mesuré ici. */}
+      {/* D-722 § 3 : hôte des menus ancrés, sur tout l'écran ; transparent au toucher hors du menu ouvert. « Le bouton flottant doit
+          se retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il doit être derrière le voile » — le panneau est rendu
+          dans la couche des onglets (`TabsOverlaySlot`), au-dessus de la barre de navigation et du bouton flottant ; même repère (écran
+          entier), mesuré ici. Voile, fenêtre et fondus : un seul composant (`DimensionPanelLayer`, refonte du 27/12/2026). [Voile en
+          bandes (`FilterRowVeil`) dans un `FadePresence`, panneaux dans un `FadeCrossPresence`, posés ici — remplacé.] */}
       <View
         ref={menuHost}
         style={StyleSheet.absoluteFill}
@@ -944,16 +919,14 @@ export function CatalogueScreen() {
         testID="catalogue-dimension-menu-host"
       >
         <TabsOverlaySlot>
-          {/* Hermann, 27/12/2026 : « Il faut que le voile reste et que les deux fenêtres transitionnent sans couture » : le voile des
-              panneaux de la rangée ne dépend que de l'ouverture (il reste en place d'une pastille à l'autre), et les panneaux passent de
-              l'un à l'autre en fondu enchaîné. [Voile et panneau dans un même fondu, retirés aussitôt au changement de pastille —
-              remplacé.] */}
-          <FadePresence contentKey={filterRowVeil === null ? null : "veil"} style={StyleSheet.absoluteFill} testID="catalogue-dimension-veil-fade">
-            {filterRowVeil}
-          </FadePresence>
-          <FadeCrossPresence contentKey={menu === null || openMenu === null ? null : `${openMenu.catalogue}:${openMenu.dimension}`} style={StyleSheet.absoluteFill} testID="catalogue-dimension-menu-fade">
-            {menu}
-          </FadeCrossPresence>
+          <DimensionPanelLayer
+            panel={panel}
+            geometry={panelGeometry !== null && (openMenu === null || panelGeometry.owner === openMenu.catalogue) ? panelGeometry.geometry : null}
+            hostTop={overlayTop ?? menuHostTop}
+            bounds={menuBounds}
+            onDismiss={() => setOpenMenu(null)}
+            testID="catalogue-dimension-panel"
+          />
         </TabsOverlaySlot>
       </View>
     </View>
@@ -1082,9 +1055,6 @@ function ReadyBody({
 type OpenMenu = {
   readonly catalogue: "movements" | "sessions" | "sessionSpecialties";
   readonly dimension: string;
-  readonly rect: PillRect;
-  /** Décalage de la rangée à l'ouverture (pastilles de la rangée seulement). */
-  readonly scrollAtOpen?: number;
 };
 const NO_ENTRIES: readonly never[] = [];
 const NO_SESSIONS: readonly SessionCatalogueProjection[] = [];
