@@ -56,9 +56,15 @@ export function PeriodDrawer({
   separator,
   testID,
   heightDurationMs,
+  contentAtTop = false,
   children,
 }: {
   readonly open: boolean;
+  /**
+   * Recette du 27/12/2026 (Hermann : « corrige le défilé du thème de couleur ») : contenu calé sur le haut de la zone — la liste se
+   * découvre de haut en bas sans que ses lignes défilent. Défaut : contenu calé sur le bas (il sort de sous la ligne du dessus).
+   */
+  readonly contentAtTop?: boolean;
   /** Hauteur du contenu, fixe. */
   readonly height: number;
   /**
@@ -142,7 +148,7 @@ export function PeriodDrawer({
         testID={testID}
       >
         {/* Contenu calé sur le bas de la zone : il sort de sous la ligne du dessus en descendant avec elle. */}
-        <Reanimated.View style={[styles.content, contentStyle]}>{children}</Reanimated.View>
+        <Reanimated.View style={[styles.content, contentAtTop ? styles.contentTop : null, contentStyle]}>{children}</Reanimated.View>
       </Reanimated.View>
     </>
   );
@@ -151,4 +157,5 @@ export function PeriodDrawer({
 const styles = StyleSheet.create({
   zone: { overflow: "hidden" },
   content: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  contentTop: { top: 0, bottom: undefined },
 });

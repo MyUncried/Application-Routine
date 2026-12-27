@@ -1161,6 +1161,20 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     }
   });
 
+  // Recette du 27/12/2026 (Hermann : « Création d'un programme, affichage de la modale, la photo est là. Enregistrement du programme,
+  // ouverture du programme, ouverture de la modale : pas de photo » ; « corrige le défilé du thème de couleur »). Rendu non validé ici.
+  it("recette du 27/12/2026 : programme enregistré avec un format — photo du format en tête de la modale ; liste des thèmes calée en haut", async () => {
+    const program = await createProgram({ format: "DELOAD" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    expect(screen.getByTestId("program-period-photo")).toBeTruthy();
+    expect(screen.getByTestId("program-period-validate")).toBeTruthy();
+    const drawer = screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true });
+    const content = StyleSheet.flatten((drawer.children[0] as unknown as { props: { style: unknown } }).props.style as never) as { top?: number };
+    expect(content.top).toBe(0);
+  });
+
   // Recette du 25/12/2026 (Hermann : « Modale Date du programme, appui sur thème couleur : le bas de la modale ne doit pas bouger, seul
   // le haut s'élève en tiroir et redescend lorsque le thème est sélectionné »). Une suite verte ne valide pas le rendu.
   it("thème de couleurs : bas de la carte fixe pendant le choix, de nouveau centrée une fois la liste refermée", async () => {
