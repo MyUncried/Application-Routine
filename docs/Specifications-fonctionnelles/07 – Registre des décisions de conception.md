@@ -4168,3 +4168,16 @@ Demande de Hermann du 24/12/2026 (maquette de référence, puis ajustements en c
 - À clarifier : couleurs du ressenti (proposition au document), contrôle « Liste | Carrousel » dessiné sur PROG 7f et 7g (emplacements au document), chevron du tableau de bord inactif jusqu'à son développement (reporté après le MVP).
 
 Classe B, cible de conception. Pas de modification du code.
+
+### D-722 — Catalogues : filtres par pastilles de dimension et spécialités
+
+Demandes de Hermann du 27/12/2026 (conversation et validations successives). Écrans Figma « Mouvement — Catalogue — Piles » (`10266:20575`), « Filtre actif » (`10465:23141`) et ses menus (Catégorie `15972:29645`, Zones `15958:29321`, Famille gestuelle `15972:29886`, Spécialité `15973:29807`, Matériel `15973:30049`). Spécification : [DSF — Filtres des catalogues en pastilles](../DSF-FILTRES-CATALOGUES-PASTILLES-2026-12-27.md).
+
+- Ligne 1 : recherche, tri, bascule Liste | Grille ; ligne 2 : bouton rond du filtre global, puis une pastille par dimension (Catégorie, Zones, Famille gestuelle seulement si une zone est choisie, Spécialité, Matériel). Contrôles de 34. « Tous » et « Familles » retirées.
+- Pastille active : première option + « +N », croix d'effacement dans une zone tactile séparée ; le bouton rond est plein dès qu'un filtre est actif et un appui l'efface tous.
+- Menu ancré sous la pastille (pas une modale, pas de « OK », un appui à l'extérieur valide) : titre, « Effacer (N) », groupes en petites majuscules, puces « Nom · N », « N mouvements correspondants ».
+- **OU dans une dimension, ET entre les dimensions**, sans contrôle ET/OU. Chiffre d'une puce = résultat si on l'ajoute, autres dimensions appliquées ; puces à 0 grisées ; compteur du bas = total de la liste.
+- Spécialités : 18 en 4 familles (Disciplines de force & poids de corps, Conditionnement & cardio, Corps, santé & rééducation, Sports spécifiques) ; un mouvement ne porte que ses une à trois spécialités principales. Spécialités d'une séance : celles présentes dans au moins la moitié de ses mouvements (trois au plus), calculées ; modification manuelle = figées ; « Recalculer » ou liste vidée = retour au calcul.
+- À clarifier : accès à la modale de filtres quand des filtres sont actifs ; point d'entrée de la modification manuelle des spécialités d'une séance ; valeurs réelles des familles gestuelles.
+
+Classe B, cible de conception. Pas de modification du code.
