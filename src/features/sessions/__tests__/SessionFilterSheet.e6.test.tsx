@@ -114,23 +114,39 @@ describe("PRE-8 E.6 — panneau de filtres des Séances", () => {
     expect(applied.statuses.size).toBe(0);
   });
 
-  it("Format (Q-E5) : douze vignettes, Libre seul sélectionnable, les autres désactivées et annoncées indisponibles", async () => {
+  // Hermann, 27/12/2026 (« A » : « comme dans la feuille des Séances. Les 11 formats et Libre, HIIT compris, deviennent des pastilles au
+  // titre coloré, et le filtre fonctionne réellement : une séance est retenue si un de ses mouvements est joué dans ce format. ») :
+  // feuille du Journal et de la sélection de la Planification (ni `catalogue` ni `routines`). [Q-E5 : douze vignettes, Libre seul
+  // sélectionnable — remplacé le 27/12/2026.]
+  it("Format (Journal, Planification) : les 11 formats et Libre, HIIT compris, en puces au titre coloré, sans vignette ni Gainage · Mobilité", async () => {
+    renderSheet();
+    await flush();
+    fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
+    const chips = screen.getAllByTestId(/^session-filter-format-[A-Z_0-9]+$/).map((node) => node.props.testID as string);
+    expect(chips).toEqual(CATALOGUE_FORMATS.map((key) => `session-filter-format-${key}`));
+    expect(chips).toContain("session-filter-format-HIIT");
+    expect(screen.queryByTestId("session-filter-format-CORE_MOBILITY")).toBeNull();
+    const images = (testID: string) => screen.getByTestId(testID).findAll((node) => typeof node.type === "string" && (node.props as { source?: unknown }).source !== undefined).length;
+    expect(images("session-filter-section-FORMAT")).toBe(images("session-filter-section-FORMAT-toggle"));
+    for (const key of CATALOGUE_FORMATS) {
+      expect(screen.getByTestId(`session-filter-format-${key}`).props.accessibilityState).toEqual({ checked: false, disabled: false });
+      expect(JSON.stringify(screen.getByTestId(`session-filter-format-${key}-label`).props.style)).toContain(catalogueFormatColor(key));
+    }
+  });
+
+  it("Format (Journal, Planification) : HIIT et EMOM choisis → formats des mouvements transmis, libellés au résumé dans l'ordre des puces", async () => {
     const { onApply } = renderSheet();
     await flush();
     fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
-    const formats = screen.getAllByTestId(/^session-filter-format-/);
-    expect(formats).toHaveLength(12);
-    const emom = screen.getByTestId("session-filter-format-EMOM");
-    expect(emom.props.accessibilityState).toEqual({ checked: false, disabled: true });
-    expect(emom.props.accessibilityLabel).toBe("EMOM — indisponible");
-    fireEvent.press(emom);
-    const free = screen.getByTestId("session-filter-format-FREE");
-    expect(free.props.accessibilityState).toEqual({ checked: false, disabled: false });
-    fireEvent.press(free);
+    fireEvent.press(screen.getByTestId("session-filter-format-HIIT"));
+    fireEvent.press(screen.getByTestId("session-filter-format-EMOM"));
+    expect(screen.getByTestId("session-filter-format-HIIT").props.accessibilityState).toEqual({ checked: true, disabled: false });
     fireEvent.press(screen.getByTestId("session-filter-apply"));
     const [applied, appliedLabels] = onApply.mock.calls[0] as [SessionCatalogueFilters, readonly string[]];
-    expect([...applied.formats]).toEqual(["FREE"]);
-    expect(appliedLabels).toEqual(["Libre"]);
+    expect(new Set(applied.movementFormats)).toEqual(new Set(["HIIT", "EMOM"]));
+    expect(applied.formats.size).toBe(0);
+    const order = CATALOGUE_FORMATS.filter((key) => key === "HIIT" || key === "EMOM");
+    expect(appliedLabels).toEqual(order);
   });
 
   it("Étiquettes : pastilles de couleur, valeurs actives", async () => {

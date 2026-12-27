@@ -17,10 +17,10 @@ Appliquer trois réponses de Hermann du 27/12/2026.
 
 | Point | Traité |
 |---|---|
-| 1. Format en pastilles colorées dans les feuilles du Journal et de la sélection de la Planification | **Non codé : arrêt demandé par la consigne** (« si une de ces feuilles n'a pas de filtre de format réel, par exemple des vignettes décoratives, arrête-toi sur ce point »). Voir « Constats » et « À clarifier ». |
+| 1. Format en pastilles colorées dans les feuilles du Journal et de la sélection de la Planification | **Non codé : arrêt demandé par la consigne** (« si une de ces feuilles n'a pas de filtre de format réel, par exemple des vignettes décoratives, arrête-toi sur ce point »). Voir « Constats » et « À clarifier ». **Puis codé après l'arbitrage « A » : voir « Suite ».** |
 | 2. Déduction confirmée | Oui : commentaire de `planningGrid.ts` et patch D-727. |
 | 3. Une seule colonne à l'ouverture | Oui : commentaire de `planningGrid.ts` et patch D-727. Aucun code. |
-| Patch documentaire classe B « formats sans vignette » pour ces deux feuilles | **Non préparé**, parce que son contenu dépend de la réponse à « À clarifier » 1. |
+| Patch documentaire classe B « formats sans vignette » pour ces deux feuilles | Non préparé au premier passage. **Préparé après « A » : voir « Suite ».** |
 
 ## Constats (point 1)
 
@@ -91,3 +91,59 @@ Appliquer trois réponses de Hermann du 27/12/2026.
 - `src/features/planning/planningGrid.ts` (commentaire).
 - `_bmad-output/GRILLE-CRENEAUX-INVARIANTS/integration-documentaire-registre.apres-D725-grille.patch`.
 - Ce rapport.
+
+## Suite : arbitrage « A » de Hermann (27/12/2026)
+
+Question posée : « A : comme dans la feuille des Séances. Les 11 formats et Libre, HIIT compris, deviennent des pastilles au titre coloré, et le filtre fonctionne réellement : une séance est retenue si un de ses mouvements est joué dans ce format. » Réponse : « A ». Classe B.
+
+### PRESERVE / CHANGE / FORBIDDEN
+
+- **PRESERVE** :
+  - autres sections des deux feuilles (Statut et ses libellés « Actives / Terminées » au Journal, Catégories, Zones, Étiquettes, pied) ;
+  - feuille des Séances (`catalogue`) et filtre par routine (`routines`) ;
+  - `matchesSessionFilters` et `matchesMovementFormats`, non modifiés ;
+  - vignettes ailleurs (`SESSION_FORMATS` reste utilisé par la projection et les cartes).
+- **CHANGE** :
+  - `SessionFilterSheet` : la section Format des puces `CATALOGUE_FORMATS` / `catalogueFormatColor` / `movementFormats` devient une seule section, partagée par la feuille des Séances et par celle du Journal / de la Planification. La grille de vignettes est retirée, avec ses styles et ses imports ;
+  - `selectedSessionFilterLabels` : ajoute les libellés des formats choisis, dans l'ordre des puces. Le catalogue des Séances ignore ces libellés ; seuls le Journal et la Planification les affichent ;
+  - `journal.ts`, `matchesRoutineSessionFilters` : compte `movementFormats`.
+- **FORBIDDEN** (respecté) : aucune variante ni copie du composant ; ni rebase ni merge (la base a avancé jusqu'à `fdf1f957d` ; les fichiers modifiés ici n'y ont pas changé) ; aucun navigateur.
+
+### Documentation
+
+Patch préparé, non appliqué : `_bmad-output/FORMATS-PASTILLES-JOURNAL-PLANIF/integration-documentaire-registre.patch`.
+
+- **Registre, ch. 07** :
+  - Q-E5 (« vignettes Figma visibles ; Libre sélectionnable… ») est annoté « remplacé » ;
+  - un bloc « Compléments du 27/12/2026 — Format sans vignette au Journal et à la sélection de la Planification » est ajouté après les compléments des spécialités des mouvements personnels. Il porte les deux questions et les réponses textuelles de Hermann.
+- **DSF filtres § 8** : ajout d'une puce « Journal et sélection de la Planification ».
+- **Vérification** :
+  - index temporaire `read-tree e0c85ab33` (`origin/feat/composition-formats-rail-20261221`) ;
+  - `apply --cached` des patchs FILTRES-CATALOGUES-PASTILLES, FILTRES-REFERENTIELS-RECETTE, SPECIALITES-18-FICHE-AGENDA et SPECIALITES-MOUVEMENTS-PERSONNELS, chacun lu depuis son blob de `origin/integration/fortime-programmes-20261211` ;
+  - puis `apply --cached --check` de ce patch, lu depuis son blob committé : **OK**.
+
+### Tests
+
+- `npx jest --maxWorkers=2` sur `SessionFilterSheet*`, `PlanningSelection.test`, `journal.test`, `JournalScreen.integration`, `RoutineFilterSheet*` et `CatalogueScreen*` : 12 suites, 126 tests sur 126 réussis.
+- Tests ajoutés ou modifiés :
+  - `SessionFilterSheet.e6`, feuille sans `catalogue` (Journal, Planification) :
+    - 12 puces dans l'ordre de `CATALOGUE_FORMATS`, HIIT compris ;
+    - pas de Gainage · Mobilité, aucune image hors chevron ;
+    - toutes les puces sont actives, le texte prend la couleur du format ;
+    - HIIT et EMOM choisis → `movementFormats` transmis, `formats` vide, libellés « EMOM » et « HIIT » dans l'ordre des puces. Ce test remplace celui des 12 vignettes de Q-E5 ;
+  - `journal.test` : une routine est retenue si un mouvement d'une de ses séances est en HIIT ; elle est écartée sinon, y compris par `isJournalRoutineVisible` ;
+  - `PlanningSelection.test` : filtre HIIT appliqué → seule la séance dont un mouvement est en HIIT reste dans la liste.
+- `npx tsc --noEmit -p .` : 0 erreur.
+- ESLint sur les 5 fichiers modifiés : 0 erreur, 0 avertissement.
+- `rc.js` : `SessionFilterSheet` et `Section` sont compilés, comme sur la base.
+
+### Vérifications sur iPhone
+
+- Agenda > Historique > Filtrer > Format : 12 pastilles au titre coloré, HIIT compris, sans vignette ni Gainage · Mobilité ; choisir HIIT ne garde que les routines dont une séance a un mouvement en HIIT, et le résumé affiche « HIIT ».
+- Planifier > choix des séances > Filtrer > Format : même présentation ; choisir un format ne garde que les séances dont un mouvement est joué dans ce format.
+
+### Fichiers modifiés (suite)
+
+- `src/features/sessions/SessionFilterSheet.tsx`, `src/features/planning/journal.ts`.
+- Tests : `SessionFilterSheet.e6.test.tsx`, `journal.test.ts`, `PlanningSelection.test.tsx`.
+- `_bmad-output/FORMATS-PASTILLES-JOURNAL-PLANIF/integration-documentaire-registre.patch`.
