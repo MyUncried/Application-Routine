@@ -87,3 +87,7 @@ Instruction utilisateur du 6 octobre 2026 : pour chaque échec ou régression VN
 ## Performance des listes et des chargements
 
 @.claude/rules/performance-listes.md
+
+## Affichage en un temps
+
+@.claude/rules/affichage-en-un-temps.md

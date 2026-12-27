@@ -26,6 +26,7 @@ import { SqliteSessionRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { databaseWriteVersion, noteDatabaseWrite, resetDatabaseWriteTrackingForTests, trackDatabaseWrites } from "@/shared/utils/writeVersion";
+import { expectDisplayedInOneStep, recordDisplay, type DisplayRecorder } from "@/test-utils/displayInOneStep";
 
 /**
  * Décision de Hermann du 27/12/2026 (classe B). Question : « quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet,
@@ -182,8 +183,12 @@ function programsDouble(gate?: { readonly wait: () => Promise<unknown> }) {
   return { service, calls };
 }
 
-function mount(screenElement: ReactElement, programs: ProgramService) {
-  return render(
+/**
+ * Règle « Affichage en un temps » (Hermann, 27/12/2026 : « Ne peux tu pas appliquer des principes d'affichage et des tests automatiques
+ * sur ce sujet ? ») : `display` relève chaque rendu de l'onglet (outil commun `expectDisplayedInOneStep`).
+ */
+function mount(screenElement: ReactElement, programs: ProgramService, display?: DisplayRecorder) {
+  const tree = (
     <TestSafeAreaProvider>
       <SessionServiceContext.Provider value={sessionService}>
         <ReferentialServiceContext.Provider value={referentials}>
@@ -192,8 +197,9 @@ function mount(screenElement: ReactElement, programs: ProgramService) {
           </PlanningServiceContext.Provider>
         </ReferentialServiceContext.Provider>
       </SessionServiceContext.Provider>
-    </TestSafeAreaProvider>,
+    </TestSafeAreaProvider>
   );
+  return render(display === undefined ? tree : display.wrap(tree));
 }
 async function focus() {
   await act(async () => {
@@ -230,7 +236,8 @@ describe("Agenda et Historique — affichage immédiat et en un seul temps", () 
     everything = [free(created.id)];
     const gate = held(null);
     const cold = programsDouble(gate);
-    const first = mount(<CalendarWeekScreen initialDay={MONDAY} />, cold.service);
+    const coldDisplay = recordDisplay();
+    const first = mount(<CalendarWeekScreen initialDay={MONDAY} />, cold.service, coldDisplay);
     await focus();
     await flush();
     // Créneaux et catalogue lus, paliers et programmes retenus : aucune carte partielle.
@@ -240,11 +247,14 @@ describe("Agenda et Historique — affichage immédiat et en un seul temps", () 
     const id = agendaCard(routine.id);
     expect(ownText(`${id}-footer-mention`)).toBe(" · Palier 1/3");
     expect(ownText(`${id}-footer-program`)).toBe("Préparation renfo › Charge 1");
+    const agendaFinal = [{ testID: id }, { testID: `${id}-footer-mention` }, /Palier 1\/3/, "Préparation renfo › Charge 1"];
+    expectDisplayedInOneStep(coldDisplay, { final: agendaFinal, within: "calendar-week-list" });
     first.unmount();
 
     // Cache chaud : remonté (changement d'onglet, même service des programmes), complet au premier rendu, avant toute lecture.
     const before = { ...cold.calls };
-    const second = mount(<CalendarWeekScreen initialDay={MONDAY} />, cold.service);
+    const warmDisplay = recordDisplay();
+    const second = mount(<CalendarWeekScreen initialDay={MONDAY} />, cold.service, warmDisplay);
     expect(ownText(`${id}-footer-mention`)).toBe(" · Palier 1/3");
     expect(ownText(`${id}-footer-program`)).toBe("Préparation renfo › Charge 1");
     // Relecture au focus comme avant : paliers et bas de carte repris (aucun nouveau calcul ni lecture des programmes).
@@ -253,6 +263,7 @@ describe("Agenda et Historique — affichage immédiat et en un seul temps", () 
     expect(ownText(`${id}-footer-mention`)).toBe(" · Palier 1/3");
     expect(cold.calls.slotLevelsFor).toBe(before.slotLevelsFor);
     expect(cold.calls.cardPrograms).toBe(before.cardPrograms);
+    expectDisplayedInOneStep(warmDisplay, { final: agendaFinal, warm: true });
     second.unmount();
 
     // Historique : même affichage gardé (mêmes données), sa liste dès le premier rendu.
@@ -292,7 +303,8 @@ describe("Routines (Journal) — affichage immédiat et en un seul temps", () =>
     const created = await sessions.createStructured(input("Course"));
     const routine = await plan({ entries: [entry(created.id)] });
     const gate = held(null);
-    const first = mount(<JournalScreen onChangeView={() => undefined} />, programsDouble(gate).service);
+    const coldDisplay = recordDisplay();
+    const first = mount(<JournalScreen onChangeView={() => undefined} />, programsDouble(gate).service, coldDisplay);
     await focus();
     await flush();
     // Routines et catalogue lus, programmes et paliers retenus : ni carte ni compteur.
@@ -306,15 +318,19 @@ describe("Routines (Journal) — affichage immédiat et en un seul temps", () =>
     expect(screen.getByTestId(`journal-group-${PROGRAM.id}`)).toBeTruthy();
     const active = counter("journal-count-active");
     expect(active).not.toBe("");
+    const journalFinal = [{ testID: card }, { testID: `${card}-level` }, { testID: `journal-group-${PROGRAM.id}` }, "Squat"];
+    expectDisplayedInOneStep(coldDisplay, { final: journalFinal, within: "journal-list" });
     first.unmount();
 
     // Cache chaud : complet au premier rendu (compteurs, exercices, palier, groupe), avant toute lecture.
     const warm = programsDouble();
-    const second = mount(<JournalScreen onChangeView={() => undefined} />, warm.service);
+    const warmDisplay = recordDisplay();
+    const second = mount(<JournalScreen onChangeView={() => undefined} />, warm.service, warmDisplay);
     expect(counter("journal-count-active")).toBe(active);
     expect(ownText(`${card}-exercises-label`)).toBe("Squat");
     expect(screen.getByTestId(`${card}-level`)).toBeTruthy();
     expect(screen.getByTestId(`journal-group-${PROGRAM.id}`)).toBeTruthy();
+    expectDisplayedInOneStep(warmDisplay, { final: journalFinal, warm: true });
     second.unmount();
 
     // Après une écriture : relecture (aucun affichage gardé), puis complet en une fois.
@@ -332,7 +348,8 @@ describe("Plan — affichage immédiat et en un seul temps", () => {
     const created = await sessions.createStructured(input("Gainage"));
     await plan({ entries: [entry(created.id)] });
     const gate = held(null);
-    const first = mount(<PlanScreen initialDay={MONDAY} />, programsDouble(gate).service);
+    const coldDisplay = recordDisplay();
+    const first = mount(<PlanScreen initialDay={MONDAY} />, programsDouble(gate).service, coldDisplay);
     await focus();
     await flush();
     expect(screen.queryByTestId(`plan-group-${PROGRAM.id}-label`)).toBeNull();
@@ -343,11 +360,15 @@ describe("Plan — affichage immédiat et en un seul temps", () => {
     expect(label).toContain("Préparation renfo");
     const names = screen.queryAllByTestId(/^plan-row-.+-name$/).length;
     expect(names).toBeGreaterThan(0);
+    const planFinal = [{ testID: `plan-group-${PROGRAM.id}-label` }, { testID: /^plan-row-.+-name$/ }, /Préparation renfo/];
+    expectDisplayedInOneStep(coldDisplay, { final: planFinal, within: "plan-grid", except: ["plan-header-zone"] });
     first.unmount();
 
-    const second = mount(<PlanScreen initialDay={MONDAY} />, programsDouble().service);
+    const warmDisplay = recordDisplay();
+    const second = mount(<PlanScreen initialDay={MONDAY} />, programsDouble().service, warmDisplay);
     expect(ownText(`plan-group-${PROGRAM.id}-label`)).toBe(label);
     expect(screen.queryAllByTestId(/^plan-row-.+-name$/)).toHaveLength(names);
+    expectDisplayedInOneStep(warmDisplay, { final: planFinal, warm: true });
     second.unmount();
 
     noteDatabaseWrite();
