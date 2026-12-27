@@ -196,6 +196,9 @@ function withoutNull(milestones: Pick<Routine, "startMilestone" | "endMilestone"
 /** Règle de performance (27/12/2026) : lectures de l'Agenda et du Plan (`agendaRead`). */
 type AgendaReads = { readonly routines: readonly Routine[]; readonly executions: readonly OccurrenceExecution[]; readonly allExecutions: readonly AgendaExecution[] };
 
+/** Routines et Exécutions liées, lues ensemble par le Journal, l'Agenda et le Plan (`linkedRead`, 27/12/2026). */
+type LinkedReads = { readonly routines: readonly Routine[]; readonly executions: readonly OccurrenceExecution[] };
+
 /** Lectures de l'état actif / terminé (`activityRead`, 27/12/2026). */
 type ActivityReads = { readonly routines: readonly Routine[]; readonly isStarted: IsOccurrenceStarted };
 
@@ -229,6 +232,15 @@ export class PlanningService {
    * des écritures à laquelle elles ont été lues (`writeVersion`). [Relues à chaque chargement, à chaque semaine — remplacé.]
    */
   private agendaReads: { readonly version: string; readonly reads: Promise<AgendaReads> } | null = null;
+  /**
+   * Constat de Hermann du 27/12/2026 (« la performance n'est pas au rendez-vous, et il n'y a pas des milliers d'enregistrements... j'estime
+   * à 0,8s la transition entre les écrans Routine, Historique, Agenda par exemple ») : routines et Exécutions liées gardées jusqu'à la
+   * prochaine écriture et partagées par le Journal (Routines), l'Agenda, l'Historique et le Plan — un changement d'onglet sans écriture ne
+   * les relit plus. Portée : le service ; capacité : une lecture. [Journal relu à chaque ouverture de l'onglet — remplacé ; choix technique.]
+   */
+  private linkedReads: { readonly version: string; readonly reads: Promise<LinkedReads> } | null = null;
+  /** Test des créneaux commencés d'une liste d'Exécutions déjà lue (même liste : même test, aucun rendu inutile du Journal). */
+  private readonly startedTests = new WeakMap<readonly OccurrenceExecution[], IsOccurrenceStarted>();
   /**
    * Règle de performance (27/12/2026) : créneaux développés d'une routine lue, pour les Exécutions lues avec elle (mêmes objets : même
    * résultat). Les états qui dépendent de l'heure (expiration) sont recalculés à chaque chargement.
@@ -609,8 +621,14 @@ export class PlanningService {
     readonly executions: readonly OccurrenceExecution[];
   }> {
     const before = this.deps.writeVersion?.() ?? null;
-    const [routines, executions] = await Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]);
-    const isStarted = startedTestOf(executions);
+    // Constat de Hermann du 27/12/2026 (`linkedReads`) : lectures gardées jusqu'à la prochaine écriture ; l'état actif / terminé, qui dépend
+    // de l'heure, est toujours recalculé. [Routines et Exécutions liées relues à chaque appel — remplacé ; choix technique.]
+    const { routines, executions } = await this.linkedRead();
+    let isStarted = this.startedTests.get(executions);
+    if (isStarted === undefined) {
+      isStarted = startedTestOf(executions);
+      this.startedTests.set(executions, isStarted);
+    }
     // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'écran s'affiche aussitôt, complet ») : mêmes lectures
     // que l'état actif / terminé (`activityRead`) — gardées pour la planification ouverte ensuite si aucune écriture n'a eu lieu
     // pendant la lecture. Lectures du Journal inchangées (choix technique).
@@ -1417,9 +1435,11 @@ export class PlanningService {
    */
   private agendaRead(): Promise<AgendaReads & { readonly version?: string }> {
     const read = (): Promise<AgendaReads> =>
-      Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions(), this.deps.executions?.() ?? Promise.resolve([] as readonly AgendaExecution[])]).then(
-        ([routines, executions, allExecutions]) => ({ routines, executions, allExecutions }),
-      );
+      Promise.all([this.linkedRead(), this.deps.executions?.() ?? Promise.resolve([] as readonly AgendaExecution[])]).then(([linked, allExecutions]) => ({
+        routines: linked.routines,
+        executions: linked.executions,
+        allExecutions,
+      }));
     const current = this.deps.writeVersion?.() ?? null;
     if (current === null) return read();
     const version = String(current);
@@ -1432,6 +1452,24 @@ export class PlanningService {
       if (this.agendaReads?.reads === reads) this.agendaReads = null;
     });
     return reads.then((value) => ({ ...value, version }));
+  }
+
+  /** Routines et Exécutions liées (`linkedReads`), relues seulement après une écriture ; sans version : relues à chaque fois. */
+  private linkedRead(): Promise<LinkedReads> {
+    const read = (): Promise<LinkedReads> =>
+      Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]).then(([routines, executions]) => ({ routines, executions }));
+    const current = this.deps.writeVersion?.() ?? null;
+    if (current === null) return read();
+    const version = String(current);
+    const cached = this.linkedReads;
+    if (cached !== null && cached.version === version) return cached.reads;
+    const reads = read();
+    this.linkedReads = { version, reads };
+    // Lecture échouée : relue au chargement suivant.
+    reads.catch(() => {
+      if (this.linkedReads?.reads === reads) this.linkedReads = null;
+    });
+    return reads;
   }
 
   /**

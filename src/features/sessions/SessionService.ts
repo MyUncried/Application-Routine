@@ -218,6 +218,19 @@ export class SessionService {
   }
 
   /**
+   * Constat de Hermann du 27/12/2026 (« j'estime à 0,8s la transition entre les écrans Routine, Historique, Agenda ») : plusieurs Séances
+   * lues comme `getSessionForConsultation`, en une lecture groupée ; une Séance inconnue est absente. Dépôt sans lecture groupée : lues une
+   * à une. Aucune écriture.
+   */
+  async getSessionsForConsultation(sessionIds: readonly string[]): Promise<ReadonlyMap<string, StructuredSession>> {
+    const repository = this.catalogueRepository();
+    if (repository.findManyForConsultation !== undefined) return repository.findManyForConsultation(sessionIds);
+    const ids = [...new Set(sessionIds)];
+    const read = await Promise.all(ids.map(async (id) => [id, await repository.findForConsultation(id)] as const));
+    return new Map(read.filter((entry): entry is readonly [string, StructuredSession] => entry[1] !== null));
+  }
+
+  /**
    * PRE-8 (epic E, story E.5 ; CE-T03-01 révisé) : archivage immédiat d'une Séance active. Aucune
    * Routine n'existe dans le code : aucune confirmation (la modale « Séance planifiée » n'a pas de
    * déclencheur). Une Séance déjà archivée renvoie `INVALID_STATE`, sans écriture.

@@ -610,6 +610,20 @@ export class SqliteSessionRepository implements SessionRepository, StructuredSes
     return assembled ? toStructuredSession(assembled) : null;
   }
 
+  /** Constat de Hermann du 27/12/2026 : Séances lues comme `findForConsultation`, en une lecture groupée (`SessionRepository`). */
+  async findManyForConsultation(sessionIds: readonly string[]): Promise<ReadonlyMap<string, StructuredSession>> {
+    const ids = [...new Set(sessionIds)];
+    if (ids.length === 0) return new Map();
+    const user = await getLocalUser(this.database);
+    // Identifiants relus depuis SQLite (routines, paliers), jamais une saisie utilisateur : liste de paramètres sûre.
+    const headers = await this.database.getAllAsync<SessionHeaderRow>(
+      `${HEADER_SELECT} WHERE sessions.id IN (${ids.map(() => "?").join(", ")}) AND sessions.owner_id = ?`,
+      [...ids, user.id],
+    );
+    const assembled = await readAssembledSessions(this.database, headers, { allowArchived: true });
+    return new Map(assembled.map(toStructuredSession).map((session) => [session.id, session] as const));
+  }
+
   /**
    * PRE-8 (epic E, story E.5) : archivage, sans migration (colonnes `status` et `archived_at` de
    * `migration001`, CHECK de cohérence). Une seule transaction ; `updated_at` n'est pas modifié (le
