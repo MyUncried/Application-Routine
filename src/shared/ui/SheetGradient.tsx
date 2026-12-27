@@ -15,6 +15,8 @@ import { colors } from "@/shared/ui/tokens";
  *
  * Couleurs : `colors.contextBand` (#EAEAFF, la zone de contexte de « Planifier un parcours ») → `colors.groupedBackground` (#F2F2F7) à
  * 37,5 % (milieu de la fourchette 35–40 %) → #F2F2F7 uni.
+ * Repris le 28/12/2026 pour « Filtrer par routine » (Historique / Agenda, même demande de Hermann) : la couleur de sa zone de contexte
+ * (`CALENDAR_PALETTE.context`, `catalogueSessionsContext`) est la même #EAEAFF.
  *
  * Le dégradé est dessiné dans le repère de la feuille (`sheetHeight`, `userSpaceOnUse`) : le fond complet et le haut fixe posé par-dessus
  * la liste (`NativeSheetTop`) peignent exactement les mêmes couleurs aux mêmes hauteurs — aucune limite visible entre eux. Le haut fixe
@@ -24,6 +26,20 @@ export const SHEET_GRADIENT_TOP = colors.contextBand;
 export const SHEET_GRADIENT_BOTTOM = colors.groupedBackground;
 /** Point de transition, en fraction de la hauteur de la feuille (« 35 % à 40 % »). */
 export const SHEET_GRADIENT_TRANSITION = 0.375;
+
+/**
+ * Couleur du dégradé à la hauteur `y` de la feuille (interpolation linéaire des composantes, comme le `LinearGradient` SVG) : fond uni
+ * d'un élément posé sur le dégradé qui doit s'y fondre — cache rond du bouton des filtres de « Filtrer par routine » (Hermann,
+ * 28/12/2026). Hauteur inconnue (0) : couleur haute.
+ */
+export function sheetGradientColorAt(y: number, sheetHeight: number): string {
+  const transition = SHEET_GRADIENT_TRANSITION * sheetHeight;
+  const ratio = transition <= 0 ? 0 : Math.min(1, Math.max(0, y / transition));
+  const channels = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+  const top = channels(SHEET_GRADIENT_TOP);
+  const bottom = channels(SHEET_GRADIENT_BOTTOM);
+  return `#${top.map((value, index) => Math.round(value + (bottom[index]! - value) * ratio).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
 
 export function SheetGradient({
   sheetHeight,

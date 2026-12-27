@@ -1,0 +1,23 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4314,3 +4314,19 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++### D-730 — « Filtrer par routine » (Historique / Agenda) : en-tête abaissé, fond en dégradé, lignes du catalogue des séances
++
++Demande de Hermann du 28/12/2026 (« Historique / Agenda, fenêtre "Filtrer par routine" ») :
++
++- « Abaisser la croix et de la coche de manière à ce que la marge avec le bord en haut soit égale à la marge actuellement avec le bord à gauche (croix) et à droite (coche). Centrer verticalement le titre avec les boutons. »
++- « Remplacer la zone de contexte colorée par un effet de fondu doux et moderne sans coupure nette en haut de la modale « Filtrer par routine », il s'agit d'un dégradé linéaire vertical placé en arrière-plan de la vue principale : Type : Dégradé linéaire vertical (LinearGradient) du haut vers le bas. Point de départ (startPoint) : Haut (top), tout en haut de la feuille modale (incluant la zone des boutons X et ✓). Couleur haute (0 %) : celle actuelle de la zone de contexte. Point de transition (35 % à 40 % de la hauteur de l'écran) : Gris système clair iOS (systemGroupedBackground) — #F2F2F7 (RGB 242, 242, 247). Point d'arrivée (100 %) : #F2F2F7 uni jusqu'en bas de l'écran. (revois les propositions de couleurs pour que ce soit harmonieux en en ligne avec ce qu'on utilise sur KODJO). »
++- « Appliquer les deux lignes de recherche / tri et des filtres du catalogue des séances à la place de la ligne de recherche et de filtre actuelle. »
++
++Règle :
++
++- En-tête : haut du cercle ✕ à 16 du bord (sa marge gauche) ; titre centré verticalement avec lui. La feuille n'a pas de coche : la validation reste le bouton « Filtrer N routines ».
++- Fond : même dégradé que « Planifier un parcours » et « Paliers » (D-721) — `#EAEAFF` (couleur de l'ancienne zone de contexte) à 0 %, `#F2F2F7` à 37,5 %, uni jusqu'en bas, zone du bouton du bas comprise.
++- Lignes : ligne 1 = recherche (celle du Journal) et Tri (inactif) ; ligne 2 = bouton rond (vide : feuille globale du filtre par routine ; plein : efface tous les filtres) puis pastilles Format, Spécialité, Catégorie, Zones, Matériel, avec leurs fenêtres (voile, « Nom · N », « N routines correspondantes », « Effacer (N) »). Les chiffres comptent des routines, avec la règle par facettes des catalogues. Programmes et Familles gestuelles restent dans la feuille globale, sans pastille. Critères, recherche et résultats inchangés (D-539, recettes du 26/12 et du 27/12/2026). Même modale pour « Rattacher des routines existantes » d'un programme.
++
++Classe B.

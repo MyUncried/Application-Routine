@@ -193,3 +193,71 @@ export function toggledSelection(selection: ReadonlySet<string>, id: string, cou
   if (count === 0) return selection;
   return new Set([...selection, id]);
 }
+
+/**
+ * Filtre par routine de l'Agenda et de l'Historique — Hermann, 28/12/2026 : « Appliquer les deux lignes de recherche / tri et des filtres
+ * du catalogue des séances à la place de la ligne de recherche et de filtre actuelle ». Pastilles du catalogue des Séances (Format,
+ * Spécialité, Catégorie, Zones, Matériel), portées par les critères que la feuille savait déjà filtrer : Format des mouvements
+ * (`movementFormats`), Spécialités des mouvements (`specialties`, les 18), Catégories, Zones, Matériel par nom (`equipment`). Programmes
+ * et Familles gestuelles restent dans la feuille globale (bouton rond), sans pastille, comme au catalogue des Séances.
+ */
+export type RoutineDimension = "formats" | "specialties" | "categories" | "bodyZones" | "equipment";
+export const ROUTINE_DIMENSIONS: readonly RoutineDimension[] = ["formats", "specialties", "categories", "bodyZones", "equipment"];
+
+const ROUTINE_DIMENSION_FIELD = {
+  formats: "movementFormats",
+  specialties: "specialties",
+  categories: "categoryIds",
+  bodyZones: "bodyZoneIds",
+  equipment: "equipment",
+} as const satisfies Readonly<Record<RoutineDimension, keyof SessionCatalogueFilters>>;
+
+const NO_ROUTINE_SELECTION: ReadonlySet<string> = new Set();
+
+/** Valeurs choisies d'une dimension du filtre par routine. */
+export function routineDimensionSelection(filters: SessionCatalogueFilters, dimension: RoutineDimension): ReadonlySet<string> {
+  return (filters[ROUTINE_DIMENSION_FIELD[dimension]] as ReadonlySet<string> | undefined) ?? NO_ROUTINE_SELECTION;
+}
+
+/** Filtres avec la sélection d'une dimension remplacée (vide : dimension effacée). */
+export function withRoutineDimension(filters: SessionCatalogueFilters, dimension: RoutineDimension, selection: ReadonlySet<string>): SessionCatalogueFilters {
+  return { ...filters, [ROUTINE_DIMENSION_FIELD[dimension]]: selection };
+}
+
+/** Groupes d'une dimension : ceux du catalogue des Séances ; Matériel : les noms proposés par la feuille du filtre par routine. */
+export function routineDimensionGroups(dimension: RoutineDimension, referentials: DimensionReferentials, equipmentNames: readonly string[]): readonly DimensionGroup[] {
+  if (dimension === "equipment") return flatGroup(equipmentNames.map((name) => ({ id: name, name })));
+  return sessionGroups(dimension, referentials);
+}
+
+/** Pastilles du filtre par routine, dans l'ordre du catalogue des Séances ; Matériel absent sans valeur (comme sa section). */
+export function routineDimensionPills(
+  referentials: DimensionReferentials,
+  equipmentNames: readonly string[],
+  filters: SessionCatalogueFilters,
+  texts: DimensionTexts,
+): readonly DimensionPillSpec[] {
+  return ROUTINE_DIMENSIONS.filter((dimension) => dimension !== "equipment" || equipmentNames.length > 0).map((dimension) =>
+    pill(
+      dimension,
+      texts.labels[dimension],
+      routineDimensionGroups(dimension, referentials, equipmentNames),
+      routineDimensionSelection(filters, dimension),
+      texts.clearPill(texts.labels[dimension]),
+    ),
+  );
+}
+
+/** Menu d'une dimension du filtre par routine : puces « Nom · N » (N : routines, `counts`) ; Format : couleur du format. */
+export function routineDimensionMenu(groups: readonly DimensionGroup[], dimension: RoutineDimension, counts: ReadonlyMap<string, number>): readonly DimensionMenuGroup[] {
+  return groups.map((group) => ({
+    id: group.id,
+    label: group.label,
+    options: group.values.map((value) => ({
+      id: value.id,
+      label: value.label,
+      count: counts.get(value.id) ?? 0,
+      ...(dimension === "formats" ? { color: catalogueFormatColor(value.id as CatalogueMovementFormat) } : {}),
+    })),
+  }));
+}

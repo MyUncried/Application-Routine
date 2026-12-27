@@ -1,14 +1,26 @@
 import { useRouter } from "expo-router";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
+import { listAssignableBodyZones } from "@/domain/body-zones/BodyZone";
 import type { MovementClassification } from "@/domain/catalogue/catalogueFilters";
 import { movementSpecialtyIds } from "@/domain/catalogue/dimensionReferentials";
 import { formatLocalDate, parseLocalDate, type Routine } from "@/domain/planning/Routine";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
+import { TWO_LINE_CONTEXT_HEIGHT, TwoLineCatalogueContext } from "@/features/activities/MovementCatalogueContext";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import {
+  routineDimensionGroups,
+  routineDimensionMenu,
+  routineDimensionPills,
+  routineDimensionSelection,
+  toggledSelection,
+  withRoutineDimension,
+  type DimensionReferentials,
+  type DimensionTexts,
+  type RoutineDimension,
+} from "@/features/catalogue/catalogueDimensionMenus";
 import { importedMovementClassifications } from "@/features/catalogue/importedMovements";
-import { CALENDAR_PALETTE } from "@/features/planning/CalendarViewTabs";
 import { creationDateParts, matchesJournalQuery, routineLastDate, routineTitle } from "@/features/planning/journal";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
@@ -22,14 +34,24 @@ import {
   type SessionCatalogueFilters,
 } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { readRoutineFilterOptions } from "@/features/sessions/SessionFilterSheet";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
-import { CatalogueSearchField, CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
-import { CONTEXT_SEARCH_WIDTH } from "@/shared/ui/catalogueContext";
+import { CatalogueSearchField, CommandCircle } from "@/shared/ui/CatalogueCommands";
+import {
+  DimensionFilterRow,
+  DimensionMenu,
+  DimensionPanelLayer,
+  MENU_BOUNDS_MARGIN,
+  type MenuAnchor,
+  type PanelGeometry,
+} from "@/shared/ui/CatalogueDimensionFilters";
+import { countLabel } from "@/shared/ui/catalogueContext";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
-import { ContextBand, FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
-import { SheetFixedTop } from "@/shared/ui/SheetFixedTop";
-import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
+import { ScreenShell } from "@/shared/ui/ScreenShell";
+import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
+import { SHEET_GRADIENT_BOTTOM, sheetGradientColorAt } from "@/shared/ui/SheetGradient";
+import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
 import { FadeText } from "@/shared/ui/Fade";
 
 /**
@@ -57,6 +79,32 @@ export function matchesRoutineFilter(
   if (countActiveSessionFilters(criteria) === 0) return true;
   const sessionFilters = { ...criteria, statuses: new Set<never>(), labelIds: new Set<string>(), formats: new Set<never>() };
   return sessions.some((session) => matchesSessionFilters(session, sessionFilters) && matchesRoutineFilterCriteria(session, filters, classifications));
+}
+
+/** Routine proposée avec ses séances (projections du catalogue) et son programme : ce que lisent la recherche et les filtres. */
+export type RoutineFilterCandidate = { readonly routine: Routine; readonly sessions: readonly SessionCatalogueProjection[] };
+
+/**
+ * Chiffres des fenêtres des pastilles (Hermann, 28/12/2026 : lignes du catalogue des séances dans « Filtrer par routine ») — même règle
+ * par facettes qu'au catalogue des Séances (`sessionOptionCounts`), mais en routines, puisque la liste montre des routines : chiffre de
+ * chaque option, cochée ou non = routines qui la portent, la recherche et les filtres des AUTRES dimensions appliqués ; 0 : option
+ * grisée. Aucun nouveau critère : `matchesRoutineFilter` et `matchesJournalQuery`, inchangés.
+ */
+export function routineOptionCounts(
+  candidates: readonly RoutineFilterCandidate[],
+  query: string,
+  filters: SessionCatalogueFilters,
+  classifications: ReadonlyMap<string, MovementClassificationKeys>,
+  dimension: RoutineDimension,
+  optionIds: readonly string[],
+): ReadonlyMap<string, number> {
+  const searched = candidates.filter((candidate) => matchesJournalQuery(candidate.routine, candidate.sessions, query));
+  return new Map(
+    optionIds.map((id) => {
+      const own = withRoutineDimension(filters, dimension, new Set([id]));
+      return [id, searched.filter((candidate) => matchesRoutineFilter(candidate.sessions, own, classifications, candidate.routine.programId ?? null)).length] as const;
+    }),
+  );
 }
 
 /**
@@ -121,6 +169,20 @@ export function routineFilterButtonLabel(count: number): string {
  *   sélection multiple ; la modale s'ouvre toujours sans routine cochée (elle n'est ouverte que filtre inactif) ;
  * - en bas, « Filtrer N routines » (« Filtrer 1 routine »), désactivé sans sélection.
  * [D-539 mis à jour le 20/11/2026 (Hermann) : précoche du filtre en cours et « Afficher toutes les routines » — retirés.]
+ *
+ * Hermann, 28/12/2026 (« Historique / Agenda, fenêtre "Filtrer par routine" ») :
+ * - « Abaisser la croix et de la coche de manière à ce que la marge avec le bord en haut soit égale à la marge actuellement avec le bord
+ *   à gauche (croix) et à droite (coche). Centrer verticalement le titre avec les boutons. » — `SHEET_ACTIONS_TOP_INSET` (haut du cercle
+ *   à 16 du bord, comme sa marge gauche), titre centré dans la hauteur des boutons (`FixedHeader`). La feuille n'a pas de coche : la
+ *   validation est le bouton du bas.
+ * - « Remplacer la zone de contexte colorée par un effet de fondu doux et moderne sans coupure nette en haut de la modale « Filtrer par
+ *   routine », il s'agit d'un dégradé linéaire vertical placé en arrière-plan de la vue principale » — fond `SheetGradient` (couleur de
+ *   l'ancienne zone de contexte, #EAEAFF, puis #F2F2F7 à 37,5 % et jusqu'en bas), celui de « Planifier un parcours » et des Paliers.
+ * - « Appliquer les deux lignes de recherche / tri et des filtres du catalogue des séances à la place de la ligne de recherche et de
+ *   filtre actuelle » — `TwoLineCatalogueContext` : recherche et Tri (inactif, comme avant et comme au catalogue), puis bouton rond de la
+ *   feuille globale et pastilles (`DimensionFilterRow`, fenêtres `DimensionPanelLayer`). Critères, recherche et résultats inchangés.
+ * [Fond de la zone de contexte du Journal (`ContextBand`, halo sous ✕) sous l'en-tête ; ligne Rechercher, Filtre (`FilterCommand`,
+ * résumé des choix) et Tri — remplacés le 28/12/2026.]
  */
 export function RoutineFilterSheet({
   choices,
@@ -169,7 +231,8 @@ export function RoutineFilterSheet({
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<SessionCatalogueFilters>(EMPTY_SESSION_FILTERS);
-  const [filterLabels, setFilterLabels] = useState<readonly string[]>([]);
+  // [Libellés des choix de la feuille globale, résumé de la commande Filtre — retirés avec elle le 28/12/2026 : le bouton rond plein
+  // signale un filtre actif, comme au catalogue des Séances.]
   // Spécialités et Familles gestuelles des Mouvements importés (registre des catalogues), lues une fois ; spécialités saisies des
   // mouvements personnels (27/12/2026), lues avec elles (une lecture en échec laisse les mouvements personnels sans spécialité).
   const referentials = useContext(ReferentialServiceContext);
@@ -213,65 +276,164 @@ export function RoutineFilterSheet({
   );
   const kept = selected.filter((id) => choices.some((choice) => choice.routine.id === id));
   const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
-  const filterSummary =
-    filterLabels.length === 0
-      ? null
-      : filterLabels.length === 1
-        ? filterLabels[0]!
-        : fillTemplate(tSessions.catalogueFilters.activeSummary, { count: String(filterLabels.length) });
   const today = formatLocalDate(new Date());
   // Recette du 21/11/2026 (a31-filtre-lignes) : la liste réserve la hauteur du bouton du bas ; la dernière carte reste atteignable.
   const actionZone = usePrimaryActionZone();
 
+  // Hermann, 28/12/2026 (lignes du catalogue des séances) : valeurs des pastilles — catégories et zones actives, comme la feuille globale
+  // du filtre par routine ; matériel par nom, celui de sa section (`readRoutineFilterOptions`). Une lecture en échec laisse sa pastille
+  // sans valeur.
+  const [dimensionReferentials, setDimensionReferentials] = useState<DimensionReferentials>({ categories: [], bodyZones: [] });
+  const [equipmentNames, setEquipmentNames] = useState<readonly string[]>([]);
+  useEffect(() => {
+    if (referentials === null) return undefined;
+    let cancelled = false;
+    const read = <T,>(load: () => Promise<readonly T[]>) =>
+      load().catch((error: unknown) => {
+        console.error("Les catégories ou les zones corporelles du filtre par routine n'ont pas pu être chargées.", error);
+        return [] as readonly T[];
+      });
+    void Promise.all([
+      read(() => referentials.listCategories()),
+      read(() => referentials.listBodyZones()),
+      readRoutineFilterOptions(typeof referentials.listEquipment === "function" ? () => referentials.listEquipment() : null),
+    ]).then(([categories, bodyZones, options]) => {
+      if (cancelled) return;
+      setDimensionReferentials({
+        categories: categories.filter((category) => category.isActive).map((category) => ({ id: category.id, name: category.name })),
+        bodyZones: listAssignableBodyZones(bodyZones).map((zone) => ({ id: zone.id, name: zone.name })),
+      });
+      setEquipmentNames(options.equipment);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [referentials]);
+  const tDimensions = strings.screens.catalogueContext.dimensions;
+  const dimensionTexts: DimensionTexts = { labels: tDimensions, clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension) };
+  const [openMenu, setOpenMenu] = useState<RoutineDimension | null>(null);
+  const [panelGeometry, setPanelGeometry] = useState<PanelGeometry | null>(null);
+  // Couche des fenêtres : toute la feuille (pas de couche des onglets dans une feuille native, `TabsOverlaySlot` rend sur place) ; repère
+  // et place mesurés ici — du bas des deux lignes au haut du bouton du bas, marges déduites.
+  const host = useRef<View>(null);
+  const [hostFrame, setHostFrame] = useState<{ readonly top: number; readonly height: number }>({ top: 0, height: 0 });
+  const lines = useRef<View>(null);
+  const [linesTop, setLinesTop] = useState<number | null>(null);
+  const linesBottom = linesTop === null ? hostFrame.top : linesTop + TWO_LINE_CONTEXT_HEIGHT;
+  const menuBounds = { top: linesBottom + MENU_BOUNDS_MARGIN, bottom: hostFrame.top + hostFrame.height - actionZone.scrollReserve - MENU_BOUNDS_MARGIN };
+  // Cache rond du bouton des filtres : couleur du dégradé au centre de la rangée (fond uni sur le dégradé, sans disque visible).
+  const maskColor =
+    linesTop === null
+      ? SHEET_GRADIENT_BOTTOM
+      : sheetGradientColorAt(linesTop - hostFrame.top + TWO_LINE_CONTEXT_HEIGHT - dimensions.catalogueCommand.touchTarget / 2, hostFrame.height);
+  const candidates = useMemo(
+    () =>
+      choices.map((choice) => ({
+        routine: choice.routine,
+        sessions: choice.routine.entries
+          .map((entry) => sessions.get(entry.sessionId))
+          .filter((projection): projection is SessionCatalogueProjection => projection !== undefined),
+      })),
+    [choices, sessions],
+  );
+  const openSheet = () => {
+    setOpenMenu(null);
+    requestFilterSheet({
+      kind: "sessions",
+      routines: true,
+      ...(programs !== undefined ? { programs } : {}),
+      filters,
+      onApply: (next) => setFilters(next),
+    });
+    router.push("/catalogue-filters");
+  };
+  const panel = ((): { readonly key: string; readonly anchorKey: string | null; readonly render: (anchor: MenuAnchor) => ReactNode } | null => {
+    if (openMenu === null) return null;
+    const dimension = openMenu;
+    const selection = routineDimensionSelection(filters, dimension);
+    const groups = routineDimensionGroups(dimension, dimensionReferentials, equipmentNames);
+    const counts = routineOptionCounts(candidates, query, filters, classifications, dimension, groups.flatMap((group) => group.values.map((value) => value.id)));
+    return {
+      key: dimension,
+      anchorKey: dimension,
+      render: (anchor) => (
+        <DimensionMenu
+          anchor={anchor}
+          title={tDimensions.menuTitles[dimension]}
+          groups={routineDimensionMenu(groups, dimension, counts)}
+          selected={selection}
+          onToggle={(id) => setFilters(withRoutineDimension(filters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)))}
+          footerLabel={countLabel(visible.length, { one: t.matchingOne, many: t.matchingMany })}
+          footerAction={
+            selection.size === 0
+              ? null
+              : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setFilters(withRoutineDimension(filters, dimension, new Set())) }
+          }
+          onDismiss={() => setOpenMenu(null)}
+          testID="routine-filter-dimension-menu"
+        />
+      ),
+    };
+  })();
+
   return (
     <ScreenShell backgroundColor={colors.background}>
-      <SheetFixedTop
-        top={
-          <ContextBand fadeToTransparent color={CALENDAR_PALETTE.context} backHalo={CALENDAR_PALETTE.context} padding={{ top: 0, bottom: 15 }}>
-            {/* En-tête posé sur la zone de contexte (Figma : bande de 115 depuis le haut de la modale, rangée à y = 66). */}
-            <View style={styles.header}>
-              <FixedHeader title={title} closeIcon topInset={0} onBack={onClose} backAccessibilityLabel={t.close} />
-            </View>
-            <View style={styles.commands} testID="routine-filter-commands">
-              <CatalogueSearchField
-                value={query}
-                onChangeText={setQuery}
-                placeholder={tJournal.searchPlaceholder}
-                accessibilityLabel={tJournal.searchPlaceholder}
-                clearLabel={tSessions.catalogueFilters.clearAccessibility}
-                width={{ fillFrom: CONTEXT_SEARCH_WIDTH.compact }}
-                testID="routine-filter-search"
-              />
-              <View style={styles.actions}>
-                <FilterCommand
-                  label={tSessions.filterAction}
-                  title={tSessions.catalogueFilters.command}
-                  summary={filterSummary}
-                  clearLabel={tSessions.catalogueFilters.clearAccessibility}
-                  editLabel={tSessions.catalogueFilters.editAccessibility}
-                  onOpen={() => {
-                    requestFilterSheet({
-                      kind: "sessions",
-                      routines: true,
-                      ...(programs !== undefined ? { programs } : {}),
-                      filters,
-                      onApply: (next, labels) => {
-                        setFilters(next);
-                        setFilterLabels(labels);
-                      },
-                    });
-                    router.push("/catalogue-filters");
+      <NativeSheetTop
+        title={title}
+        onClose={onClose}
+        closeAccessibilityLabel={t.close}
+        headerBackground={colors.background}
+        topInset={SHEET_ACTIONS_TOP_INSET}
+        gradient
+        band={
+          <View
+            ref={lines}
+            style={styles.lines}
+            pointerEvents="box-none"
+            onLayout={() => lines.current?.measureInWindow?.((_x, y) => setLinesTop(y))}
+            testID="routine-filter-commands"
+          >
+            <TwoLineCatalogueContext
+              testID="routine-filter-context"
+              chipsTestID="routine-filter-chips"
+              line1={
+                <>
+                  <CatalogueSearchField
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder={tJournal.searchPlaceholder}
+                    accessibilityLabel={tJournal.searchPlaceholder}
+                    clearLabel={tSessions.catalogueFilters.clearAccessibility}
+                    appearance="ROUNDED"
+                    testID="routine-filter-search"
+                  />
+                  <CommandCircle label={tJournal.sort} icon="sort" disabled testID="routine-filter-sort" />
+                </>
+              }
+              row2={
+                <DimensionFilterRow
+                  pills={routineDimensionPills(dimensionReferentials, equipmentNames, filters, dimensionTexts)}
+                  filterActive={countActiveSessionFilters(filters) > 0}
+                  roundLabel={tDimensions.openSheet}
+                  roundClearLabel={tDimensions.clearAll}
+                  openKey={openMenu}
+                  // Bouton rond : plein, il efface tous les filtres ; sinon il ouvre la feuille globale (comme au catalogue des Séances).
+                  onPressRound={() => {
+                    if (countActiveSessionFilters(filters) > 0) {
+                      setOpenMenu(null);
+                      setFilters(EMPTY_SESSION_FILTERS);
+                    } else openSheet();
                   }}
-                  onClear={() => {
-                    setFilters(EMPTY_SESSION_FILTERS);
-                    setFilterLabels([]);
-                  }}
-                  testID="routine-filter-filter"
+                  onPressPill={(key) => setOpenMenu((current) => (current === key ? null : (key as RoutineDimension)))}
+                  onGeometry={setPanelGeometry}
+                  onClearPill={(key) => setFilters(withRoutineDimension(filters, key as RoutineDimension, new Set()))}
+                  maskColor={maskColor}
+                  testID="routine-filter-dimension-filters"
+                  roundTestID="routine-filter-filter"
                 />
-                <CommandCircle label={tJournal.sort} icon="sort" disabled testID="routine-filter-sort" />
-              </View>
-            </View>
-          </ContextBand>
+              }
+            />
+          </View>
         }
         renderScroll={(topHeight) => (
           <ScrollView
@@ -329,7 +491,9 @@ export function RoutineFilterSheet({
         )}
       />
       {/* Bouton primaire en bas, sans trait de séparation (DSF Agenda § 9). */}
-      <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="routine-filter-action-zone">
+      {/* Hermann, 28/12/2026 (« #F2F2F7 uni jusqu'en bas de l'écran ») : le fondu de la zone du bouton arrive sur le bas du dégradé, et
+          non sur du blanc. */}
+      <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} background={SHEET_GRADIENT_BOTTOM} testID="routine-filter-action-zone">
         <PrimaryActionButton
           label={buttonLabel(kept.length)}
           disabled={kept.length === 0}
@@ -339,15 +503,31 @@ export function RoutineFilterSheet({
           testID="routine-filter-apply"
         />
       </PrimaryActionZone>
+      {/* Fenêtres des pastilles : voile, fenêtre et fondus du catalogue des Séances (`DimensionPanelLayer`), au-dessus de la liste et du
+          bouton du bas ; transparente au toucher sans fenêtre ouverte. */}
+      <View
+        ref={host}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="box-none"
+        onLayout={() => host.current?.measureInWindow?.((_x, y, _width, height) => setHostFrame({ top: y, height }))}
+        testID="routine-filter-dimension-host"
+      >
+        <DimensionPanelLayer
+          panel={panel}
+          geometry={panelGeometry}
+          hostTop={hostFrame.top}
+          bounds={menuBounds}
+          onDismiss={() => setOpenMenu(null)}
+          testID="routine-filter-dimension-panel"
+        />
+      </View>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  // L'en-tête de modale occupe toute la largeur : il sort des marges de 16 de la bande.
-  header: { marginHorizontal: -layout.screenGutter },
-  commands: { height: dimensions.catalogueCommand.touchTarget, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: dimensions.catalogueCommand.gap },
-  actions: { flexDirection: "row", alignItems: "center", gap: dimensions.catalogueCommand.gap },
+  // Deux lignes du catalogue des Séances, posées sous l'en-tête sur le dégradé (hauteur de leur bande dans les catalogues).
+  lines: { height: TWO_LINE_CONTEXT_HEIGHT },
   scroll: { flex: 1 },
   // Cartes espacées de 8 (Figma : 58 de pas pour des lignes de 52 + marges de 3).
   list: { paddingBottom: spacing[24] },
