@@ -745,8 +745,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       const maxOffset = Math.max(0, metrics.content + PHASE_THEME_LIST_HEIGHT + StyleSheet.hairlineWidth - metrics.viewport);
       const target = Math.min(periodCardY.current + themeRowY.current, maxOffset);
       if (target <= metrics.offset) return;
-      scroll?.scrollTo({ y: target, animated: true });
-      // Le contenu grandit avec la liste : le défilement est confirmé à la fin de son ouverture.
+      // Recette du 27/12/2026 (Hermann, vidéo : « corrige le défilé du thème de couleur ») : un seul mouvement, une fois la liste
+      // ouverte — la liste se déploie sous la ligne, puis le contenu remonte d'un trait. [Défilement lancé aussi à l'ouverture, borné au
+      // contenu encore court : la liste semblait défiler de Terracotta à Doux — remplacé.]
       const timer = setTimeout(() => periodScrollRef.current?.scrollTo({ y: target, animated: true }), CIRCUIT_REVEAL_DURATION_MS);
       return () => clearTimeout(timer);
     }
@@ -2371,30 +2372,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         fixedBottom={themeLift}
         // Recette du 20/12/2026 (Hermann : « la photo avec les boutons ne dois jamais disparaître ») : en-tête du format fixe, hors
         // de la zone qui défile.
+        // Recette du 27/12/2026 (Hermann, vidéo du thème de couleurs : « la photo qui a disparu ») : dans la modale des dates ouverte
+        // depuis le programme, l'en-tête (croix, « Programme », coche) est fixe aussi — il ne défile plus avec la liste des thèmes.
+        // [En-tête dans la zone qui défile — remplacé.]
         fixedHeader={
-          cardOpen && creationFormat !== null ? (
+          cardOpen ? (
             <View style={[styles.card, styles.formatCardTop]}>
               {/* Recette du 20/12/2026 (Hermann : « Quand on annule la modale de date à partir de l'écran du Programme on doit retourner
                   sur le programme, pas sur le format. ») : croix vers les formats seulement à la première ouverture. */}
-              <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} canValidate={draft.name.trim().length > 0} />
-            </View>
-          ) : undefined
-        }
-        scrollRef={periodScrollRef}
-        onScrollMetrics={(metrics) => {
-          periodScroll.current = { ...periodScroll.current, ...metrics };
-        }}
-        testID="program-period-popover"
-      >
-        {cardOpen ? (
-            <View
-              style={[styles.card, styles.periodCard, creationFormat !== null ? styles.formatCardBody : null]}
-              onLayout={(event) => {
-                periodCardY.current = event.nativeEvent.layout.y;
-              }}
-              testID="program-period"
-            >
-              {creationFormat !== null ? null : (
+              {creationFormat !== null ? (
+                <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} canValidate={draft.name.trim().length > 0} />
+              ) : (
                 <ModalHeader
                   title={t.periodCardTitle}
                   titleNumberOfLines={1}
@@ -2406,6 +2394,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   testIDPrefix="program-period"
                 />
               )}
+            </View>
+          ) : undefined
+        }
+        scrollRef={periodScrollRef}
+        onScrollMetrics={(metrics) => {
+          periodScroll.current = { ...periodScroll.current, ...metrics };
+        }}
+        testID="program-period-popover"
+      >
+        {cardOpen ? (
+            <View
+              style={[styles.card, styles.periodCard, styles.formatCardBody]}
+              onLayout={(event) => {
+                periodCardY.current = event.nativeEvent.layout.y;
+              }}
+              testID="program-period"
+            >
               {/* D-704 : « Lignes : Nom (devient le titre de l'écran du programme), Début, puis les lignes du format… » (carte ouverte depuis un format). */}
               {creationFormat !== null ? (
                 <>

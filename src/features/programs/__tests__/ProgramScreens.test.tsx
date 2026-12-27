@@ -1086,6 +1086,17 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
 
   // Hermann, 22/12/2026 (« Modale des dates — ligne Thème de couleurs », PROG 13e) : la ligne monte en haut de la carte, la liste entière
   // dessous ; elle redescend à sa place à la sélection d'un thème ou à un nouvel appui. Une suite verte ne valide pas le rendu.
+  it("recette du 27/12/2026 : modale des dates ouverte depuis le programme — en-tête (croix, « Programme », coche) hors de la zone qui défile", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    const scroll = screen.getByTestId("program-period-popover-scroll");
+    expect(within(scroll).queryByTestId("program-period-validate")).toBeNull();
+    expect(screen.getByTestId("program-period-validate")).toBeTruthy();
+    expect(within(scroll).getByTestId("program-period-theme")).toBeTruthy();
+  });
+
   it("thème de couleurs : à l'ouverture, défilement animé jusqu'à la ligne ; retour à la position d'origine à la sélection et au nouvel appui", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
     try {
@@ -1104,11 +1115,14 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
       scrollTo.mockClear();
       jest.useFakeTimers();
       // Ouverture : la ligne en haut (8 + 700), atteignable une fois la liste ouverte (1100 + liste − 600).
+      // Recette du 27/12/2026 : un seul mouvement, une fois la liste ouverte (aucun défilement au toucher).
       fireEvent.press(row);
-      expect(scrollTo).toHaveBeenCalledWith({ y: 708, animated: true });
       expect(screen.getByTestId("program-period-theme-drawer").props.accessibilityElementsHidden).toBe(false);
-      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
+      expect(scrollTo).not.toHaveBeenCalled();
       act(() => jest.runOnlyPendingTimers());
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 708, animated: true });
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
       // Sélection d'un thème : la liste se referme, le contenu revient à sa position d'avant l'ouverture.
       scrollTo.mockClear();
       fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
