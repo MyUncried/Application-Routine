@@ -88,10 +88,13 @@ export const MIN_CYCLE = 2;
  * 1. une séance restée sans point est jouée dans tous les créneaux (règle existante, RM-260) ;
  * 2. un créneau sans aucun point est retiré, tant qu'il reste au moins deux créneaux ;
  * 3. un créneau resté vide parce que son retrait ferait passer sous deux créneaux est gardé, toutes les séances y sont jouées
- *    [déduction du 27/12/2026, sur le modèle du point 1 — à confirmer par Hermann] ;
+ *    (déduction confirmée par Hermann le 27/12/2026 : « Oui, car le résultat est le même, A et B sont exécutés tout le temps »)
+ *    [déduction du 27/12/2026, sur le modèle du point 1 — à confirmer par Hermann — remplacé] ;
  * 4. une séance seule est jouée dans tous ses créneaux ;
  * 5. jamais moins de deux créneaux : les créneaux ajoutés sont pointés pour toutes les séances (RM-260).
- * Une planification enregistrée n'est pas réécrite à l'ouverture (`gridFromEntries`) : la règle vaut dès qu'on modifie la grille.
+ * Une planification enregistrée n'est pas réécrite à l'ouverture (`gridFromEntries`) : la règle vaut dès qu'on modifie la grille. Une
+ * planification enregistrée avec un seul créneau reste affichée sur une colonne jusqu'à sa première modification (Hermann, 27/12/2026,
+ * à la question d'afficher deux colonnes dès l'ouverture : « Pas la peine »).
  * Le décochage d'un point reste refusé quand il viderait sa ligne ou son créneau (`togglePoint`, RM-254 / RM-262).
  */
 export function normalizedGrid(grid: PlanningGrid): PlanningGrid {
