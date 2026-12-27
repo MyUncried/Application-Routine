@@ -16,6 +16,7 @@ import { mergeLevelSchedule, scheduleSegment, weekdayOf } from "@/domain/plannin
 import { routineDisplayName, type DeloadMode, type LevelScheduleSegment, type LocalDate, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
 import type { PlanningTracked, RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
+  cycleGroups,
   deriveLevelPassages,
   firstLevelActivation,
   natureOn,
@@ -373,6 +374,30 @@ export function cycleSchemaFromLevels(routineId: string, state: Pick<RoutineLeve
     });
   });
   return { levels, values };
+}
+
+/**
+ * Recette du 27/12/2026, test n°777 (« Programme sans cycle, rattacher la même routine. OK si ses paliers restent tels quels (P1 après 2
+ * séances, P2 après 4), sans ligne « Cycle ». » — KO) ; D-719 (registre ch. 07) : « Autres programmes, avec ou sans phases […] on affecte
+ * simplement les paliers tels qu'ils ont été définis ». Routine au schéma d'un programme en cycles (`loadIds` : ses charges) rattachée à un
+ * programme sans cycles : ses paliers redeviennent ceux d'un cycle — paliers du premier cycle (identifiants, critères et valeurs gardés),
+ * sans charge ; les copies des cycles suivants sont retirées, sauf un palier déjà commencé (`frozen`, D-709). `null` : rien à changer.
+ * [Interprétation : premier palier gardé tel que le schéma le règle — sa valeur d'origine, remplacée au rattachement par le début de
+ * charge (D-719), n'est pas connue.]
+ */
+export function levelsFromCycleSchema(
+  state: Pick<RoutineLevelState, "levels" | "values">,
+  loadIds: readonly string[],
+  frozen: ReadonlySet<string>,
+): Pick<RoutineLevelState, "levels" | "values"> | null {
+  if (!state.levels.some((level) => level.startPhaseId != null && loadIds.includes(level.startPhaseId))) return null;
+  const groups = cycleGroups(state.levels);
+  const kept = new Set([...(groups[0] ?? []).map((level) => level.id), ...state.levels.filter((level) => frozen.has(level.id)).map((level) => level.id)]);
+  const levels = [...state.levels]
+    .sort((a, b) => a.position - b.position)
+    .filter((level) => kept.has(level.id))
+    .map((level, index) => ({ ...level, position: index + 1, startPhaseId: null }));
+  return { levels, values: new Map([...state.values].filter(([levelId]) => kept.has(levelId))) };
 }
 
 /** D-714 précisé (26/12/2026) : palier d'un créneau (rang) et ses valeurs par séance (`slotLevels`). */

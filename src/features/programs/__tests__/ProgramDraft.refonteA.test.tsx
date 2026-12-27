@@ -36,7 +36,7 @@ import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import { RoutineLevelsSheet } from "@/features/programs/RoutineLevelsSheet";
 import { RoutineLevelService, type LevelMatrixInput } from "@/features/programs/RoutineLevelService";
 import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels } from "@/features/programs/programSheetRelay";
-import { addSchemaLevel, draftOf, matrixInput, setPassValue } from "@/features/programs/levelMatrixDraft";
+import { addSchemaLevel, draftOf, matrixInput, setPassValue, startCycleSchema } from "@/features/programs/levelMatrixDraft";
 import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { PROGRAM_END } from "@/domain/programs/programMilestones";
@@ -447,6 +447,123 @@ describe("Refonte A — brouillon du programme", () => {
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     expect(marks()).toBe(7);
     expect(screen.getByTestId("program-routine-card-summary")).toBeTruthy();
+  });
+
+  it("recette du 27/12/2026, n°776 : trois cycles, un palier par cycle, cycle inséré entre le Cycle 1 et le Cycle 2 — carte, fenêtre Paliers et enregistrement", async () => {
+    const { programs, levels } = services();
+    const saved = await programs.commitEdit({
+      programId: null,
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
+      detach: [],
+      attach: [],
+      adjust: false,
+      fingerprint: null,
+      setting,
+    });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const session = await sessions.createStructured(input("Force"));
+    const routine = await planning.createRoutine({
+      ...dailyDraft(saved.program.id, session.id, START, "2030-11-02"),
+      repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-11-02" } },
+      endMilestone: PROGRAM_END,
+    });
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    const routineId = routine.routine.id;
+    const editor = await levels.editor(routineId, "2030-08-10");
+    if (editor === null) throw new Error("editor");
+    const loads = setting.phases.filter((phase) => phase.cycle === "LOAD").map((phase) => phase.id);
+    await levels.saveMatrix(routineId, matrixInput(startCycleSchema(draftOf(editor, "2030-08-10"), () => `n-${++ids}`, loads, new Map())), CLOCK.toISOString());
+    expect((await levels.summary(routineId, "2030-08-10"))?.count).toBe(3);
+    await mount(programs, saved.program.id, session.id);
+    openRoutine(routineId);
+    await flush();
+    act(() => mockBack());
+    await runFocus();
+    const plan = screen.UNSAFE_getByType(ProgramPlan).props as { readonly dayPhases?: { readonly onAddAfter: (id: string) => void } };
+    act(() => plan.dayPhases!.onAddAfter(loads[0]!));
+    await flush();
+    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^4 paliers/);
+    const read = programDraftStructure(saved.program.id)?.read;
+    const shown = await read!((scope) => scope.levelService!.editor(routineId, "2030-08-10"));
+    expect(shown?.cycleLoadIds).toHaveLength(4);
+    expect(shown?.view.state.levels.map((level) => shown.cycleLoadIds!.indexOf(level.startPhaseId!))).toEqual([0, 1, 2, 3]);
+    // Fenêtre Paliers réelle, ouverte depuis la planification de la routine : une colonne par cycle, « Cycle 1 » à « Cycle 4 ».
+    openRoutine(routineId);
+    await flush();
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    await flush();
+    const band = within(screen.getByTestId("levels-cycle-band"));
+    expect(band.getAllByText(/^(Cycle|C)\s?\d$/).map((node) => String(node.props.children))).toEqual(["Cycle 1", "Cycle 2", "Cycle 3", "Cycle 4"]);
+    act(() => mockCloseLevels());
+    await runFocus();
+    act(() => mockBack());
+    await runFocus();
+    await act(async () => {
+      fireEvent.press(saveButton());
+    });
+    await flush();
+    const state = await new SqliteRoutineLevelRepository(database).load(routineId);
+    expect(state.levels.map((level) => level.startPhaseId)).toEqual([loads[0], shown!.cycleLoadIds![1], loads[1], loads[2]]);
+  });
+
+  it("recette du 27/12/2026, n°776 : trois cycles, un palier par cycle validé dans le brouillon, cycle inséré entre le Cycle 1 et le Cycle 2 — carte, fenêtre Paliers et enregistrement", async () => {
+    const { programs, levels } = services();
+    const saved = await programs.commitEdit({
+      programId: null,
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
+      detach: [],
+      attach: [],
+      adjust: false,
+      fingerprint: null,
+      setting,
+    });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const session = await sessions.createStructured(input("Force"));
+    const routine = await planning.createRoutine({
+      ...dailyDraft(saved.program.id, session.id, START, "2030-11-02"),
+      repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-11-02" } },
+      endMilestone: PROGRAM_END,
+    });
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    const routineId = routine.routine.id;
+    const editor = await levels.editor(routineId, "2030-08-10");
+    if (editor === null) throw new Error("editor");
+    const loads = setting.phases.filter((phase) => phase.cycle === "LOAD").map((phase) => phase.id);
+    await mount(programs, saved.program.id, session.id);
+    openRoutine(routineId);
+    await validateLevels(routineId, matrixInput(startCycleSchema(draftOf(editor, "2030-08-10"), () => `n-${++ids}`, loads, new Map())));
+    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^3 paliers/);
+    const plan = screen.UNSAFE_getByType(ProgramPlan).props as { readonly dayPhases?: { readonly onAddAfter: (id: string) => void } };
+    act(() => plan.dayPhases!.onAddAfter(loads[0]!));
+    await flush();
+    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^4 paliers/);
+    const read = programDraftStructure(saved.program.id)?.read;
+    const shown = await read!((scope) => scope.levelService!.editor(routineId, "2030-08-10"));
+    expect(shown?.cycleLoadIds).toHaveLength(4);
+    expect(shown?.view.state.levels.map((level) => shown.cycleLoadIds!.indexOf(level.startPhaseId!))).toEqual([0, 1, 2, 3]);
+    // Fenêtre Paliers réelle, ouverte depuis la planification de la routine : une colonne par cycle, « Cycle 1 » à « Cycle 4 ».
+    openRoutine(routineId);
+    await flush();
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    await flush();
+    const band = within(screen.getByTestId("levels-cycle-band"));
+    expect(band.getAllByText(/^(Cycle|C)\s?\d$/).map((node) => String(node.props.children))).toEqual(["Cycle 1", "Cycle 2", "Cycle 3", "Cycle 4"]);
+    // Coche de la fenêtre Paliers, puis de la planification : le schéma à quatre cycles est rendu au brouillon.
+    await act(async () => {
+      fireEvent.press(screen.getAllByTestId("screen-header-validate").at(-1)!);
+    });
+    await flush();
+    await runFocus();
+    fireEvent.press(screen.getAllByTestId("screen-header-validate").at(-1)!);
+    await flush();
+    await runFocus();
+    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^4 paliers/);
+    await act(async () => {
+      fireEvent.press(saveButton());
+    });
+    await flush();
+    const state = await new SqliteRoutineLevelRepository(database).load(routineId);
+    expect(state.levels.map((level) => level.startPhaseId)).toEqual([loads[0], shown!.cycleLoadIds![1], loads[1], loads[2]]);
   });
 
   it("planification et fenêtre Paliers rouvertes depuis le programme : paliers lus dans le brouillon (rien en base)", async () => {

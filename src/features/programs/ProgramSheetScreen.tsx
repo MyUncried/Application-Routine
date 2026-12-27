@@ -81,7 +81,6 @@ import {
   releaseProgramDraftStructure,
   requestProgramRoutineEdit,
   requestProgramSheet,
-  seedPendingRoutineLevels,
   shareProgramDraftStructure,
   type AttachedRoutine,
   type ProgramRoutineChange,
@@ -920,8 +919,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // D-716 (26/12/2026) : la planification s'ouvre sur la routine telle que le brouillon la garde (paliers validés compris) ; sa
     // coche y rend la modification, sans rien écrire.
     const change = routineChanges.get(routineId) ?? null;
+    // Recette du 27/12/2026, test n°776 (Hermann : « ajout d'un cycle entre 1 et 2 […] Dans l'écran Paliers le cycle supplémentaire
+    // n'apparaît pas, et les cycles sont décalés ») : les paliers validés ne sont plus recopiés comme « en attente » de la planification
+    // rouverte — copie figée avant le cycle ajouté ; planification et fenêtre Paliers les lisent dans le brouillon du programme, qui les
+    // contient (schéma recopié au cycle ajouté, D-719). [Paliers validés déposés en attente (`seedPendingRoutineLevels`) — remplacé.]
     const openInDraft = (programId: string) => {
-      if (change !== null) seedPendingRoutineLevels(change.routine, false, change.levels);
       requestProgramRoutineEdit({ programId, routineId, change, onValidate: keepRoutineChange });
     };
     const pending = attaching.find((item) => item.routine.id === routineId)?.routine;
