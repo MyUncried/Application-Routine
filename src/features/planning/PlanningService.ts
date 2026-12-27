@@ -1377,6 +1377,16 @@ export class PlanningService {
     return reads.then((value) => ({ ...value, version }));
   }
 
+  /**
+   * Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
+   * réponse : « oui ») : version courante des écritures, telle que `agendaData` la rend ; `null` sans version (rien n'est gardé par les
+   * onglets du Calendrier, voir `calendarMemory`).
+   */
+  writeVersionKey(): string | null {
+    const current = this.deps.writeVersion?.() ?? null;
+    return current === null ? null : String(current);
+  }
+
   /** Créneaux et traces développés de `routine` (règle de performance du 27/12/2026, voir `developed`). */
   private developedOf(routine: Routine, executions: readonly OccurrenceExecution[], isStarted: IsOccurrenceStarted) {
     const known = this.developed.get(routine);
