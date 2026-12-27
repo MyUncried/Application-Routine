@@ -61,7 +61,9 @@ export function MovementCatalogueContext({
   readonly view: ListGridView;
   readonly onChangeView: (view: ListGridView) => void;
 }) {
-  const categories = listAssignableCategories(useCategoriesReferential(useActivityDefinitionService(), reloadToken));
+  // Décision de Hermann du 27/12/2026 (catalogue des Mouvements déjà en mémoire affiché immédiatement, « Oui ») : catégories déjà
+  // lues présentes dès le premier rendu de la zone de contexte. [Vides jusqu'à la lecture à chaque montage — remplacé.]
+  const categories = listAssignableCategories(useCategoriesReferential(useActivityDefinitionService(), reloadToken, true));
   const all = summary === null ? null : (summary.all ?? summary.movements);
   const numbered = (label: string, count: number | null) => (count === null ? label : `${label} (${count})`);
   const allActive = !familiesActive && categoryIds.size === 0;

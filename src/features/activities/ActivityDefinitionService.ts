@@ -366,6 +366,18 @@ export class ActivityDefinitionService {
   }
 
   /**
+   * Décision de Hermann du 27/12/2026 (affichage immédiat du catalogue des Mouvements déjà en mémoire) : référentiels déjà lus
+   * par `listCategories` / `listBodyZones` et toujours valables, sans attente ; `undefined` sinon.
+   */
+  cachedCategories(): readonly Category[] | undefined {
+    return this.categoryRepository ? this.categories.peek() : undefined;
+  }
+
+  cachedBodyZones(): readonly BodyZone[] | undefined {
+    return this.bodyZoneRepository ? this.bodyZones.peek() : undefined;
+  }
+
+  /**
    * Référentiel persistant des Étiquettes (V2-PRE-1, plan §3.3, revue
    * indépendante 5950755410) — consommé par `CompositionScreen` pour dériver
    * EN LECTURE SEULE la couleur affichée de la Séance depuis son Étiquette

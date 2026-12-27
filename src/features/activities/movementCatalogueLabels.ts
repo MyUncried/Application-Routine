@@ -18,10 +18,13 @@ export type MovementLabels = {
  * Règle « Performance des listes » (Hermann, 27/12/2026, règles 6 et 11) : recherche par `Map`, et repères d'un même Mouvement
  * rendus sous la même référence tant que les référentiels ne changent pas (cartes mémoïsées). [`find` dans les référentiels pour
  * chaque carte et nouvel objet à chaque rendu — remplacé. Classe D.]
+ *
+ * `fromMemory` (décision de Hermann du 27/12/2026 : affichage immédiat du catalogue des Mouvements déjà en mémoire) : catégories
+ * et zones déjà lues rendues dès le premier rendu.
  */
-export function useMovementLabels(reloadToken: number): (movement: Movement) => MovementLabels {
-  const categories = useCategoriesReferential(useActivityDefinitionService(), reloadToken);
-  const bodyZones = useBodyZonesReferential(reloadToken);
+export function useMovementLabels(reloadToken: number, fromMemory = false): (movement: Movement) => MovementLabels {
+  const categories = useCategoriesReferential(useActivityDefinitionService(), reloadToken, fromMemory);
+  const bodyZones = useBodyZonesReferential(reloadToken, fromMemory);
   const lookup = useMemo(() => {
     const categoryById = new Map<string, Category>();
     // Premier trouvé, comme `find`.
