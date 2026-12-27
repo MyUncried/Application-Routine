@@ -11,7 +11,7 @@ PRINCIPE : la logique de filtrage existe déjà. Tu la vérifies, tu la réutili
 
 Logique à développer (en étendant l'existant) :
 1. OU dans une dimension, ET entre dimensions, sans contrôle ET/OU.
-2. Dimensions Mouvements : Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie ; une zone retirée retire ses familles), Spécialité, Matériel. Dimensions Séances : Spécialité, Catégorie, Zones, Format, Matériel. Le Statut (Actives / Archivées) reste dans la feuille globale, qui n'est pas modifiée.
+2. Dimensions Mouvements : Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie ; une zone retirée retire ses familles), Spécialité, Matériel. Dimensions Séances : Spécialité, Catégorie, Zones, Format, Matériel. Le Statut (Actives / Archivées) reste dans la feuille globale (voir plus bas).
 3. Chiffre d'une puce d'option = résultat si on l'ajoute, autres dimensions appliquées (mouvements ou séances selon le catalogue) ; puce à 0 grisée et non sélectionnable, décochable si déjà choisie ; compteur du bas et placeholder de recherche = total de la liste après toutes les combinaisons.
 4. Effacement : croix de la pastille = cette dimension ; bouton rond = tous les filtres ; « Effacer (N) » du menu = sa dimension.
 5. Spécialités d'une séance : calculées à la lecture (présentes dans au moins la moitié des mouvements, trois au plus) ; principale = la plus représentée, à égalité l'ordre de la classification, si figées la première ; modification manuelle = valeur figée stockée ; « Recalculer » ou sélection vidée = retour au calcul. Le filtre Spécialité des Séances et la pastille de la carte s'appuient sur ce calcul.
@@ -24,7 +24,7 @@ Logique à développer (en étendant l'existant) :
 - Écrans touchés : catalogue des Mouvements (liste, piles, pile déployée, actions glissées, grille, 2 colonnes, archivés) ; catalogue des Séances (liste, actions glissées, archivées, état vide, séance déployée) ; modale « Planifier une séance » pour la carte.
 - SessionCard et carte repliée (delta visuel, comportements inchangés) : photos 64 ; noms de mouvements 12 / 16 gris ; ligne du bas « Zones • matériel » ; durée déplacée dans le bouton Démarrer existant prolongé à gauche d'une capsule (horloge au trait fin gris + durée Semi Bold 12 noire) ; étiquettes de format sur les photos de la couleur du format (Tabata, EMOM ; AMRAP, Pour le temps, Libre assombries de 28 %, opacité 0,88, texte blanc) ; pastille de spécialité en haut à droite du nom (« +N » si plusieurs, nom sur deux lignes si besoin, appui = menu) ; marges 12 haut / 8 bas ; sur la carte repliée de 72 pt la durée quitte la ligne 2.
 
-Ne pas faire : bascule ET/OU ; changer la fiche de mouvement, le tri, les niveaux, la mosaïque ou le glissé des cartes ; inventer une règle (ce qui manque, tu me le signales).
+Ne pas faire : bascule ET/OU ; changer la fiche de mouvement, le tri, la mosaïque ou le glissé des cartes ; inventer une règle (ce qui manque, tu me le signales).
 
 Tests ciblés : combinaison OU/ET, chiffres des puces, puces à 0, effacement (croix, bouton rond, pied de menu), famille gestuelle dépendante des zones, calcul et gel des spécialités d'une séance, filtre Format. Rapport de mission dans .github/orchestration/reports/. Je valide sur iPhone.
 ```
