@@ -3,6 +3,7 @@
  * insérés compris ; ligne grise « dont N … de repos » dans la carte des dates ; en-tête sans ligne grise. D-704 (22/12/2026) : libellés
  * des cartes de création, ordre et libellés de la carte « Cycles avec allègement ».
  */
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
@@ -50,7 +51,7 @@ beforeEach(async () => {
   database = NodeSqliteDatabase.openInMemory();
   await migrateDatabase(database);
   const planning = new PlanningService({ repository: new SqliteRoutineRepository(database), newId: () => `r-${++ids}`, now: () => NOW, occurrenceExecutions: async () => [] });
-  programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => `p-${++ids}`, now: () => NOW });
+  programs = new ProgramService({ transaction: sqliteProgramTransaction(database), repository: new SqliteProgramRepository(database), planning, newId: () => `p-${++ids}`, now: () => NOW });
 });
 afterEach(() => database.close());
 

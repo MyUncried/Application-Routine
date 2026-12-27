@@ -89,7 +89,7 @@ import {
 } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import { ProgramTerminationDialog } from "./ProgramCatalogue";
-import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService } from "./ProgramService";
+import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramDraftScope, ProgramDraftState, ProgramEdit, ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import {
@@ -381,7 +381,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Lot 4 (D-672) : plan du programme — données de l'Agenda sur la période, vue et plage, sélection (routine, jour du calendrier).
   const sessionService = useContext(SessionServiceContext);
   const [projections, setProjections] = useState<ReadonlyMap<string, SessionCatalogueProjection>>(EMPTY_PROJECTIONS);
-  const [planData, setPlanData] = useState<PlanData | null>(null);
   const [planReload, setPlanReload] = useState(0);
   const [planWindow, setPlanWindow] = useState<PlanWindow | null>(null);
   const [storedPlanView, setStoredPlanView] = useState<ProgramPlanView | null | undefined>(undefined);
@@ -507,8 +506,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const acceptedRef = useRef<{ readonly start: LocalDate; readonly end: LocalDate; readonly duration: PeriodDuration } | null>(null);
   const confirmedRef = useRef<{ readonly start: LocalDate; readonly end: LocalDate } | null>(null);
   const [periodCheck, setPeriodCheck] = useState<number | null>(null);
-  // Recette du lot 2 (11/12/2026, l2-allonger) : routines affichées telles que la coche les écrira (bornes liées suivies).
-  const [followed, setFollowed] = useState<{ readonly source: readonly Routine[]; readonly key: string; readonly map: ReadonlyMap<string, Routine> } | null>(null);
   const draftStart = draft?.startDate ?? null;
   const draftEnd = draft?.endDate ?? null;
   // D-633 : durée affichée en semaines si elle en est un nombre entier, sinon en jours.
@@ -526,20 +523,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Recette du lot 2 (l2-raccourcir) : la question du raccourcissement s'ouvre à la fermeture du calendrier ou de la roue.
   // Recette du 12/12/2026 : à la fermeture de la modale de la période.
   const pickerOpen = cardOpen;
-  useEffect(() => {
-    if (stored === null || draftStart === null || draftEnd === null || routines.length === 0) return undefined;
-    let cancelled = false;
-    const key = `${draftStart}|${draftEnd}`;
-    programs.followedRoutines(routines, { start: stored.startDate, end: stored.endDate }, { start: draftStart, end: draftEnd }).then(
-      (list) => {
-        if (!cancelled) setFollowed({ source: routines, key, map: new Map(list.map((routine) => [routine.id, routine])) });
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [programs, routines, stored, draftStart, draftEnd]);
   useEffect(() => {
     if (pickerOpen || periodCheck !== null || stored === null || draftStart === null || draftEnd === null) return undefined;
     const accepted = acceptedRef.current ?? { start: stored.startDate, end: stored.endDate, duration };
@@ -661,91 +644,85 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       live = false;
     };
   }, [programs, storedId]);
-  // Lot 4 (D-672) : occurrences, exécutions et traces de la période du brouillon (mêmes données que l'Agenda).
+  // Lot 4 (D-672) : période du plan (celle du brouillon).
   const planStart = draft?.startDate ?? null;
   const planEnd = draft?.endDate ?? null;
-  useEffect(() => {
-    if (planStart === null || planEnd === null || planEnd < planStart) return;
-    let live = true;
-    programs.planData(planStart, planEnd).then(
-      (data) => {
-        if (live)
-          setPlanData({
-            occurrences: data.occurrences,
-            deletedOccurrences: data.deletedOccurrences,
-            executions: mergeAgendaExecutions(data.allExecutions, data.executions),
-            snapshots: data.snapshots,
-            loadedAt: Date.now(),
+  /*
+   * Brouillon du programme (refonte A, Hermann, 26/12/2026 : « Un seul objet "brouillon du programme" : programme, routines (ajoutées,
+   * retirées, modifiées) et paliers, tels qu'ils seront enregistrés […] calculé par la même logique que l'enregistrement » ; « Tous les
+   * lecteurs lisent cet objet et rien d'autre ») : l'édition en cours (`draftEdit`) est appliquée à blanc par `ProgramService.draft` —
+   * routines, plan (mêmes données que l'Agenda), paliers sur la frise, synthèses des paliers et état « modifié ». Un seul calcul à la
+   * fois ; la dernière édition est recalculée à la fin du précédent. [Plan relu de la base, routines, frise et paliers recalculés à
+   * l'écran (`followedRoutines`, `withMilestones`, `cycleAttachedRoutine`, `levelStarts` du brouillon) — remplacé.]
+   */
+  const draftEdit = useMemo<ProgramEdit | null>(
+    () =>
+      draft === null
+        ? null
+        : {
+            programId: stored?.id ?? null,
+            // Nom vide (enregistrement refusé) : le brouillon reste calculé avec le nom enregistré.
+            draft: draft.name.trim() === "" ? { ...draft, name: stored?.name || "—" } : draft,
+            detach: [...detaching],
+            attach: attaching.map((item) => item.routine.id),
+            routines: [...routineChanges.values()],
+            remove: [...deleting],
+            adjust: true,
+            fingerprint: null,
+            ...(setting === null ? {} : { setting }),
+          },
+    [draft, stored, detaching, attaching, routineChanges, deleting, setting],
+  );
+  const draftEditRef = useRef(draftEdit);
+  draftEditRef.current = draftEdit;
+  const [draftState, setDraftState] = useState<{ readonly edit: ProgramEdit; readonly state: ProgramDraftState; readonly plan: PlanData | null } | null>(null);
+  const draftInputRef = useRef<{ readonly edit: ProgramEdit; readonly from: LocalDate; readonly to: LocalDate } | null>(null);
+  const draftRunningRef = useRef(false);
+  const draftLiveRef = useRef(true);
+  useEffect(
+    () => () => {
+      draftLiveRef.current = false;
+    },
+    [],
+  );
+  const pumpDraft = useCallback(() => {
+    if (draftRunningRef.current) return;
+    const input = draftInputRef.current;
+    if (input === null) return;
+    draftRunningRef.current = true;
+    const done = () => {
+      draftRunningRef.current = false;
+      if (draftLiveRef.current && draftInputRef.current !== input) pumpDraft();
+    };
+    programs.draft(input.edit, input.from, input.to).then(
+      (state) => {
+        if (draftLiveRef.current && state !== null && draftInputRef.current === input) {
+          const plan = state.plan;
+          setDraftState({
+            edit: input.edit,
+            state,
+            plan:
+              plan === null
+                ? null
+                : { occurrences: plan.occurrences, deletedOccurrences: plan.deletedOccurrences, executions: mergeAgendaExecutions(plan.allExecutions, plan.executions), snapshots: plan.snapshots, loadedAt: Date.now() },
           });
+        }
+        done();
       },
-      (error: unknown) => console.error("Le plan du programme n'a pas pu être chargé.", error),
+      (error: unknown) => {
+        console.error("Le brouillon du programme n'a pas pu être calculé.", error);
+        done();
+      },
     );
-    return () => {
-      live = false;
-    };
-  }, [programs, planStart, planEnd, planReload]);
-
-  // Lot 5, étape 5D : ligne « Paliers : » de la carte de routine — synthèse du palier (lecture seule), relue au retour.
-  const [selectedLevels, setSelectedLevels] = useState<{ readonly routineId: string; readonly summary: RoutineLevelSummary | null } | null>(null);
-  const selectedLevelsRoutineId = selectedRoutineId;
+  }, [programs]);
   useEffect(() => {
-    const service = programs.routineLevels;
-    if (selectedLevelsRoutineId === null || service === null) return undefined;
-    let live = true;
-    // Recette du 25/12/2026 (d711-ajout-cycle-v2) : phases du brouillon, comme la frise ci-dessous — un cycle ajouté sans enregistrer
-    // compte déjà le palier de sa charge.
-    service.summary(selectedLevelsRoutineId, programs.today(), programDraftStructure(storedId)?.versions ?? null).then(
-      (summary) => {
-        if (live) setSelectedLevels({ routineId: selectedLevelsRoutineId, summary });
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [programs, selectedLevelsRoutineId, planReload, storedId, setting, draft?.startDate]);
-  // D-703, « Paliers sur la frise » (Hermann, 17/12/2026) : début de chaque palier des routines enregistrées, jusqu'à la fin du
-  // programme, avec les règles de franchissement existantes ; relu au retour (lecture seule).
-  const [levelStarts, setLevelStarts] = useState<ReadonlyMap<string, readonly LevelStart[]>>(new Map());
-  // Recette du 25/12/2026, M : routines rattachées dans la modale (pas encore enregistrées) comprises — leurs paliers sur la frise, comme
-  // ceux qu'annonce leur carte.
-  // Recette du 26/12/2026 (Hermann : « je créé des paliers à une routine, valide les paliers et la planification. Les paliers
-  // n'apparaissent pas. Je sauvegarde et réouvre, ils apparaissent dans la frise ») : routines et paliers du brouillon (D-716) compris —
-  // routine planifiée depuis le programme comprise, telle qu'elle sera enregistrée.
-  const levelRoutineIds = [
-    ...new Set([...routines.map((routine) => routine.id), ...attaching.map((item) => item.routine.id), ...[...routineChanges.values()].map((change) => change.routineId)]),
-  ].join(",");
-  useEffect(() => {
-    const service = programs.routineLevels;
-    if (service === null || planEnd === null || levelRoutineIds === "") return undefined;
-    let live = true;
-    const ids = levelRoutineIds.split(",");
-    // Recette du 20/12/2026 : phases du brouillon (déposées pendant le rendu), pas seulement celles enregistrées.
-    const draftVersions = programDraftStructure(storedId)?.versions ?? null;
-    // Routine rattachée dans la modale : lue telle qu'elle sera, dans ce programme (enregistré) ; sinon, telle qu'enregistrée.
-    // Recette du 25/12/2026 (M) : en cycles, étendue à tout le programme (`cycleAttachedRoutine`, comme la frise).
-    const structure = programDraftStructure(storedId);
-    const draftOf = (id: string): Routine | null => {
-      const changed = routineChanges.get(id)?.routine;
-      if (changed !== undefined) return changed;
-      const routine = attaching.find((item) => item.routine.id === id)?.routine;
-      if (routine === undefined) return null;
-      if (storedId === null) return routine;
-      const attached = { ...routine, programId: storedId };
-      return structure !== null && isCycleSetting({ phases: structure.phases })
-        ? cycleAttachedRoutine(attached, structure.phases.find(isLoadPhase)?.id ?? null, structure.calendar, programs.today())
-        : attached;
-    };
-    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd, draftVersions, draftOf(id), routineChanges.get(id)?.levels ?? null).then((starts) => [id, starts ?? []] as const))).then(
-      (entries) => {
-        if (live) setLevelStarts(new Map(entries));
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [programs, levelRoutineIds, planEnd, planReload, storedId, setting, draft?.startDate, attaching, routineChanges]);
+    if (draftEdit === null || planStart === null || planEnd === null) return;
+    draftInputRef.current = { edit: draftEdit, from: planStart, to: planEnd };
+    pumpDraft();
+  }, [draftEdit, planStart, planEnd, planReload, pumpDraft]);
+  const planData = draftState?.plan ?? null;
+  // D-703, « Paliers sur la frise » : début de chaque palier, lu dans le brouillon (routines rattachées et planifiées comprises).
+  const levelStarts = draftState?.state.levelStarts ?? EMPTY_LEVEL_STARTS;
   // D-703 (22/12/2026) : « Terminer le programme » depuis la dernière phase en fin fixe (confirmation PROG 7c).
   const [endingProgram, setEndingProgram] = useState<ProgramDeletionPlan | null>(null);
   const endingRef = useRef(false);
@@ -785,16 +762,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const issues = validateProgramDraft(draft);
   // A-E1 : actif dès qu'une modification valide existe ; grisé si le brouillon est invalide ou identique ; en création, dès que
   // le brouillon est valide (période par défaut : un nom suffit).
-  const changed =
-    params.programId === undefined ||
-    stored === null ||
+  const edited =
     attaching.length > 0 ||
     detaching.size > 0 ||
     deleting.size > 0 ||
     // D-716 (26/12/2026) : routine planifiée, modifiée ou rattachée dans le brouillon, paliers compris.
     routineChanges.size > 0 ||
-    !sameDraft(draft, draftFromProgram(stored)) ||
+    (stored !== null && !sameDraft(draft, draftFromProgram(stored))) ||
     (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
+  // Refonte A (Hermann, 26/12/2026 : « bouton "Enregistrer" (affiché dès que le brouillon diffère de l'état enregistré) » ; croix et
+  // « Terminer la phase » sur le même état) : une édition dont le brouillon calculé est identique à l'état enregistré n'est pas une
+  // modification. Brouillon pas encore calculé pour l'édition en cours : l'édition fait foi.
+  const changed =
+    params.programId === undefined || stored === null || (edited && (draftState !== null && draftState.edit === draftEdit ? draftState.state.differs : true));
   // Recette du 18/12/2026, constat c : deux phases d'un même programme ne portent pas le même nom (sans tenir compte des majuscules ni des
   // espaces en trop) ; enregistrement impossible tant qu'un nom est en double. Un nom vide n'est pas comparé.
   const duplicatePhaseIds = duplicatePhaseNames(setting?.phases ?? []);
@@ -893,15 +873,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         detach: [...detaching],
         attach: attaching.map((item) => item.routine.id),
         routines: [...routineChanges.values()],
+        remove: [...deleting],
         adjust: true,
         fingerprint: fingerprintRef.current,
         ...(setting === null ? {} : { setting }),
       })
       .then(async (result) => {
         if (result.status !== "SAVED") return null;
-        // Test 764 : routines supprimées ou terminées dans le brouillon (Hermann, 26/12/2026 : commencée — terminée à la date du jour, sans
-        // détacher ; jamais commencée — supprimée).
-        for (const routineId of deleting) await programs.deleteRoutine(routineId);
+        // Test 764 : routines supprimées ou terminées dans le brouillon — écrites par l'enregistrement (`remove`), dans sa transaction.
         setStored(result.program);
         // [d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés — remplacé le 11/12/2026, recette du lot 2 (Hermann : « Il
         // n'est pas nécessaire d'afficher le snackbar avec le nombre de créneaux supprimés, il a déjà été mentionné dans la fenêtre
@@ -987,7 +966,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (pending !== undefined || change?.isNew === true) {
       withStoredProgram((program) => {
         const base = change?.routine ?? pending!;
-        primeRoutineOpening({ routine: change !== null ? { ...base, programId: program.id } : attachedShown(base, program.id), program, startedOn: startedOn.get(routineId) ?? null });
+        // Refonte A : la routine telle que le brouillon la montre (rattachée à ce programme).
+        const shown = listed.find((routine) => routine.id === routineId) ?? base;
+        primeRoutineOpening({ routine: { ...shown, programId: program.id }, program, startedOn: startedOn.get(routineId) ?? null });
         openInDraft(program.id);
         router.push({ pathname: "/planning", params: { routineId } });
       });
@@ -995,7 +976,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     // Correction acceptée le 17/12/2026 (diagnostic du 17/12, échéances « Début de Course » / « Fin de Course ») : une routine dont
     // les échéances sont recalculées dans le brouillon s'ouvre telle qu'elle sera (dates affichées), plus avec ses dates enregistrées.
-    const shown = previewedIds.has(routineId) ? listed.find((routine) => routine.id === routineId) : undefined;
+    // Refonte A : toujours telle que le brouillon la montre.
+    const shown = listed.find((routine) => routine.id === routineId);
     if (shown !== undefined) primeRoutineOpening({ routine: shown, program: undefined, startedOn: startedOn.get(routineId) ?? null });
     openInDraft(storedId ?? DRAFT_PROGRAM_ID);
     router.push({ pathname: "/planning", params: { routineId } });
@@ -1073,82 +1055,44 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     Alert.alert(title, message, [{ text: t.detachCancel, style: "cancel" }, { text: action, style: "destructive", onPress: run }], { cancelable: true });
   };
-  const preview = followed !== null && followed.source === routines && followed.key === `${draft.startDate}|${draft.endDate}` ? followed.map : null;
-  /*
-   * Recette du 15/12/2026 (Hermann : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas
-   * la date de fin de routine. À vérifier aussi pour le repos, et pour les dates de début ») : routines affichées avec leurs
-   * échéances (D-698) recalculées dans le calendrier du brouillon — celui que la coche enregistre (`commitEdit`) —, et non plus
-   * seulement dans la nouvelle période. Les repos suivent déjà : leurs échéances se résolvent dans la marche du calendrier.
-   */
-  const draftSetting = setting ?? initialCalendarSetting(1);
-  const draftVersions =
-    draft.startDate === null || draftSetting.prescribedDays < 1
-      ? null
-      : versions.length === 0
-        ? [{ effectiveFrom: draft.startDate, anchorDate: draft.startDate, setting: draftSetting }]
-        : withNewVersion(versions, draftSetting, draft.startDate, programs.today());
-  const draftCalendar = draftVersions === null ? null : computeProgramCalendar(draftVersions);
-  // Écart du 17/12/2026 : échéances bornées au début du programme (`programMilestoneCalendar`).
-  const milestoneCalendar = draftCalendar === null || draft.startDate === null ? null : programMilestoneCalendar(draftCalendar, draft.startDate);
   // D-706 : une routine commencée (première séance réalisée) ne suit plus son échéance de début.
   const startedOn = firstRealizedDates((planData?.executions ?? []).map((execution) => ({ ...execution, routineId: execution.link?.routineId ?? null })));
-  const withMilestones = (routine: Routine) =>
-    milestoneCalendar === null ? routine : resolveRoutineMilestones(routine, milestoneCalendar, programs.today(), { startedOn: startedOn.get(routine.id) ?? null });
-  // Recette du 25/12/2026 (M, Hermann : « Oui il faut l'étendre, il n'y a pas d'exception ») : routine rattachée dans la modale, telle
-  // qu'elle sera dans ce programme — en cycles (D-711), étendue à tout le programme (`cycleAttachedRoutine`, écrit à la coche).
-  const firstLoadId = draftSetting.phases.find(isLoadPhase)?.id ?? null;
-  const attachedShown = (routine: Routine, programId: string): Routine => {
-    const attached = { ...routine, programId };
-    return !isCycleSetting(draftSetting) || milestoneCalendar === null
-      ? attached
-      : cycleAttachedRoutine(attached, firstLoadId, milestoneCalendar, programs.today(), startedOn.get(routine.id) ?? null);
-  };
-  // Recette du 15/12/2026, point 101 : la planification ouverte depuis cette modale voit la structure du brouillon (nouvelle phase,
-  // début déplacé), pas seulement celle qui est enregistrée.
+  // Recette du 15/12/2026, point 101 : la planification et la fenêtre Paliers ouvertes depuis cette modale voient le brouillon (structure,
+  // routines et paliers tels qu'ils seront enregistrés : `read`), pas seulement l'état enregistré.
+  const shownVersions = draftState?.state.versions ?? null;
+  const shownCalendar = shownVersions === null || shownVersions.length === 0 ? null : computeProgramCalendar(shownVersions);
   const sharedStructure =
-    storedId === null || draftCalendar === null || draft.startDate === null || draft.endDate === null
+    storedId === null || shownCalendar === null || shownVersions === null || draft.startDate === null || draft.endDate === null
       ? null
-      : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: milestoneCalendar ?? draftCalendar, phases: draftSetting.phases, versions: draftVersions ?? undefined };
+      : {
+          programId: storedId,
+          period: { start: draft.startDate, end: shownCalendar.end },
+          calendar: programMilestoneCalendar(shownCalendar, draft.startDate),
+          phases: shownVersions[shownVersions.length - 1]!.setting.phases,
+          versions: shownVersions,
+          read: <T,>(read: (scope: ProgramDraftScope) => Promise<T>) => {
+            const edit = draftEditRef.current;
+            return edit === null ? Promise.resolve(null) : programs.withDraft(edit, read);
+          },
+        };
   // Dépôt pendant le rendu : simple affectation, sans effet sur l'affichage (lue seulement par la planification ouverte ensuite).
   if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
-  // Points 101 et 104 (16/12/2026) : routines dont les dates affichées diffèrent de celles enregistrées (plan du programme).
-  const previewedIds = new Set<string>();
-  // Test 764 : routine commencée terminée dans le brouillon — affichée arrêtée à la date du jour, comme après l'enregistrement.
-  const endedInDraft = (routine: Routine): Routine => {
-    if (!deleting.has(routine.id) || routine.repetition === null) return routine;
-    const today = programs.today();
-    if (routine.repetition.end.kind === "UNTIL" && routine.repetition.end.date <= today) return routine;
-    previewedIds.add(routine.id);
-    return { ...routine, repetition: { ...routine.repetition, end: { kind: "UNTIL", date: today } }, endMilestone: null };
-  };
-  const listed = [
-    ...routines
-      .filter((routine) => !detaching.has(routine.id) && !(deleting.has(routine.id) && !startedOn.has(routine.id)))
-      .map((routine) => endedInDraft(routine))
-      .map((routine) => {
-        // D-716 (26/12/2026) : routine modifiée dans le brouillon — affichée telle qu'elle sera (plan compris).
-        const changed = routineChanges.get(routine.id)?.routine;
-        const shown = withMilestones(changed ?? preview?.get(routine.id) ?? routine);
-        if (changed !== undefined || shown.startDate !== routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(routine.repetition)) previewedIds.add(routine.id);
-        return shown;
-      }),
-    ...attaching.map((item) => {
-      const changed = routineChanges.get(item.routine.id)?.routine;
-      // Recette du 26/12/2026 (b, Hermann : « Changer le paramètre dans la routine ne change rien ») : routine rattachée modifiée dans le
-      // brouillon — affichée elle aussi telle qu'elle sera dans ce programme (en cycles : étendue à tout le programme), réglage des
-      // semaines allégées compris. [Modification affichée aux dates de la routine enregistrée — remplacé.]
-      const shown = { ...attachedShown(changed ?? item.routine, storedId ?? DRAFT_PROGRAM_ID), programId: item.routine.programId ?? null };
-      if (changed !== undefined || shown.startDate !== item.routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(item.routine.repetition)) previewedIds.add(item.routine.id);
-      return shown;
-    }),
-    // D-716 (26/12/2026) : routines planifiées ici, créées par « Enregistrer ».
-    ...[...routineChanges.values()]
-      .filter((change) => change.isNew)
-      .map((change) => {
-        previewedIds.add(change.routineId);
-        return withMilestones(change.routine);
-      }),
-  ];
+  // Refonte A : routines du programme lues dans le brouillon — enregistrées, rattachées, planifiées ici, modifiées, terminées (test 764),
+  // dans l'ordre de l'écran. Routine rattachée : son programme d'origine reste affiché jusqu'à l'enregistrement.
+  const draftRoutines = new Map((draftState?.state.routines ?? []).map((routine) => [routine.id, routine] as const));
+  const attachedFrom = new Map(attaching.map((item) => [item.routine.id, item.routine.programId ?? null] as const));
+  const listed: readonly Routine[] = [
+    ...new Set([
+      ...routines.map((routine) => routine.id),
+      ...attaching.map((item) => item.routine.id),
+      ...[...routineChanges.values()].filter((change) => change.isNew).map((change) => change.routineId),
+      ...draftRoutines.keys(),
+    ]),
+  ].flatMap((id) => {
+    const routine = draftRoutines.get(id);
+    if (routine === undefined) return [];
+    return attachedFrom.has(id) ? [{ ...routine, programId: attachedFrom.get(id) ?? null }] : [routine];
+  });
 
   // D-551 : activer sans accord ouvre la feuille de consentement ; Autoriser enregistre l'accord et active l'interrupteur ;
   // Annuler le laisse désactivé. Les activations suivantes ne redemandent pas l'accord.
@@ -1781,30 +1725,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // affichée, comme sa barre. [Créneaux de la routine enregistrée jusqu'à l'enregistrement du programme — remplacé.]
   const startedSlots = new Set((planData?.executions ?? []).flatMap((execution) => (execution.link === null ? [] : [`${execution.link.routineId}|${execution.link.occurrenceKey}`])));
   const slotStarted = (routineId: string, key: string) => startedSlots.has(`${routineId}|${key}`);
-  // Recette du 26/12/2026 (frise pause, Hermann : « si on change la semaine allégée en mode Aucune séance, les séances restent affichées.
-  // Si j'enregistre le programme et que je l'ouvre, les séances en trop ont disparu de la frise ») : créneaux d'une routine affichée
-  // telle qu'elle sera (D-716) calculés avec les jours allégés du brouillon (D-711, Pause : aucun créneau en phase allégée), comme le
-  // dépôt les fournit après l'enregistrement. [Jours allégés absents d'une routine rattachée non enregistrée — remplacé.]
-  const draftDeloadDays = draftCalendar === null || draftVersions === null || !isCycleSetting(draftSetting) ? null : deloadDays(draftCalendar, deloadPhaseIds(draftVersions));
-  // D-719 (Hermann, 26/12/2026) : position dans le cycle — cycles du brouillon, comme le dépôt les fournit après l'enregistrement.
-  const draftCycles = draftCalendar === null || draftVersions === null || !isCycleSetting(draftSetting) ? null : cycleSpans(draftSetting.phases, draftCalendar);
-  const withDraftDeload = (routine: Routine): Routine => ({
-    ...routine,
-    ...(draftDeloadDays === null || draftDeloadDays.length === 0 ? {} : { programDeloadDays: draftDeloadDays }),
-    ...(draftCycles === null || draftCycles.length === 0 ? {} : { programCycles: draftCycles }),
-  });
-  const planOccurrences: readonly Occurrence[] =
-    planData === null || previewedIds.size === 0 || planStart === null || planEnd === null
-      ? (planData?.occurrences ?? [])
-      : [
-          ...planData.occurrences.filter((occurrence) => !previewedIds.has(occurrence.routineId) || occurrence.date < today || slotStarted(occurrence.routineId, occurrence.key)),
-          ...listed
-            .filter((routine) => previewedIds.has(routine.id))
-            .flatMap((routine) => routineOccurrences(withDraftDeload(routine), slotStarted))
-            .filter((occurrence) => occurrence.date >= today && occurrence.date >= planStart && occurrence.date <= planEnd && !slotStarted(occurrence.routineId, occurrence.key))
-            .map((occurrence) => ({ ...occurrence, contents: occurrence.contents.filter((content) => projections.get(content.sessionId)?.status === "ACTIVE") }))
-            .filter((occurrence) => occurrence.contents.length > 0),
-        ];
+  // Refonte A : créneaux du brouillon, tels que le dépôt les fournira après l'enregistrement (semaines allégées, position dans le cycle,
+  // créneaux par palier compris). [Créneaux des routines recalculées à l'écran (`withDraftDeload`, `routineOccurrences`) — remplacé.]
+  const planOccurrences: readonly Occurrence[] = planData?.occurrences ?? [];
   const planModel: ProgramPlanModel | null =
     planCalendar === null || draft.startDate === null
       ? null
@@ -1813,7 +1736,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           versions: structureVersions(previewVersions(draft.startDate, current)),
           today,
           routines: listed,
-          previewedRoutineIds: previewedIds,
           occurrences: planOccurrences,
           deletedOccurrences: planData?.deletedOccurrences ?? [],
           executions: planData?.executions ?? [],
@@ -1946,6 +1868,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * D-702, « Durée et fin d’un programme avec repos insérés » (Hermann, 22/12/2026, « je valide ») : durée réelle de Début à Fin, repos
    * insérés compris, dans l’unité actuelle. [P1 du 11/12/2026 : durée d’entraînement — remplacé.] Calcul de la fin inchangé.
    */
+  // Durée affichée de la structure saisie (bande de contexte), comme les phases : calendrier de la saisie, sans attendre le brouillon.
+  const draftSetting = setting ?? initialCalendarSetting(1);
+  const draftVersions =
+    draft.startDate === null || draftSetting.prescribedDays < 1
+      ? null
+      : versions.length === 0
+        ? [{ effectiveFrom: draft.startDate, anchorDate: draft.startDate, setting: draftSetting }]
+        : withNewVersion(versions, draftSetting, draft.startDate, programs.today());
+  const draftCalendar = draftVersions === null ? null : computeProgramCalendar(draftVersions);
   const insertedRestDays =
     draftCalendar === null || draft.startDate === null || draft.endDate === null || !hasInsertedRest(current)
       ? 0
@@ -2331,7 +2262,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 nativeGesture
                 testID="program-routine-card-swipe"
               >
-                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={levelsSummaryText(changedLevelsSummary(routineChanges.get(selectedRoutine.id)) ?? (selectedLevels?.routineId === selectedRoutine.id ? selectedLevels.summary : null))} />
+                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={levelsSummaryText(draftState?.state.levelSummaries.get(selectedRoutine.id) ?? null)} />
               </SwipeActionsRow>
             </View>
           )}
@@ -3088,6 +3019,7 @@ const EMPTY_PROJECTIONS: ReadonlyMap<string, SessionCatalogueProjection> = new M
 const EMPTY_SNAPSHOTS: PlanData["snapshots"] = new Map();
 /** Programme pas encore enregistré : identité provisoire pour lire une routine rattachée « dans le programme » (jamais écrite). */
 const DRAFT_PROGRAM_ID = "draft-program";
+const EMPTY_LEVEL_STARTS: ReadonlyMap<string, readonly LevelStart[]> = new Map();
 
 type PlanData = {
   readonly occurrences: readonly Occurrence[];
@@ -3160,12 +3092,6 @@ function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly c
       {children}
     </Reanimated.View>
   );
-}
-
-/** D-716 (26/12/2026) : synthèse des paliers validés dans le brouillon du programme (`null` : aucun). */
-function changedLevelsSummary(change: ProgramRoutineChange | undefined): RoutineLevelSummary | null {
-  const levels = change?.levels;
-  return levels == null ? null : { count: levels.levels.length, activeRank: null, nature: levels.nature };
 }
 
 /** Passée, en cours ou à venir (même lecture que le domaine, `phaseMutations`). */

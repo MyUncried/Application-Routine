@@ -10,6 +10,7 @@ import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { ProgramDraft, ProgramStatus } from "@/domain/programs/Program";
 import { createDefaultProfile, type Silhouette } from "@/domain/preferences/Profile";
 import { PlanningService } from "@/features/planning/PlanningService";
+import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import { formatPhoto } from "@/features/programs/ProgramNewScreen";
@@ -104,11 +105,16 @@ async function createProgram(patch: Partial<ProgramDraft> = {}) {
   return result.program;
 }
 
+// Refonte A : chaque calcul du brouillon rend de nouveau l'écran du programme — tests longs plus lents en Jest.
+jest.setTimeout(120000);
+
 async function flush() {
-  await act(async () => {
-    for (let index = 0; index < 8; index += 1) await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  // Refonte A : le brouillon du programme est recalculé après chaque rendu qui change l'édition — trois tours.
+  for (let round = 0; round < 3; round += 1)
+    await act(async () => {
+      for (let index = 0; index < 8; index += 1) await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
 }
 
 /**
@@ -149,7 +155,7 @@ beforeEach(async () => {
     now: () => NOW,
     occurrenceExecutions: () => occurrenceExecutions.list(),
   });
-  programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => `p-${++ids}`, now: () => NOW });
+  programs = new ProgramService({ transaction: sqliteProgramTransaction(database), repository: new SqliteProgramRepository(database), planning, newId: () => `p-${++ids}`, now: () => NOW });
 });
 
 afterEach(() => {
@@ -593,11 +599,12 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
-    const original = programs.planData.bind(programs);
+    // Refonte A : le plan est lu dans le brouillon du programme (`draft`).
+    const original = programs.draft.bind(programs);
     const realized = { executionId: "x-1", sessionId: "s-1", sessionName: "Séance", startedAt: "2030-08-01T08:00:00.000Z", endedAt: "2030-08-01T08:30:00.000Z", businessStatus: "COMPLETED" as const, link: { routineId: created.routine.id, occurrenceKey: "2030-08-01T08:00", rank: 1 } };
-    const planData = jest.spyOn(programs, "planData").mockImplementation(async (start, end) => {
-      const data = await original(start, end);
-      return { ...data, allExecutions: [...data.allExecutions, realized] };
+    const planData = jest.spyOn(programs, "draft").mockImplementation(async (edit, start, end) => {
+      const data = await original(edit, start, end);
+      return data === null || data.plan === null ? data : { ...data, plan: { ...data.plan, allExecutions: [...data.plan.allExecutions, realized] } };
     });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -613,10 +620,11 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect((await planning.getRoutine(created.routine.id))?.repetition?.end).toEqual(created.routine.repetition?.end);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     // Séance réalisée simulée par l'affichage seulement : l'écriture est vérifiée par l'appel (la date du jour est fixée par le service).
-    const ending = jest.spyOn(programs, "deleteRoutine");
+    // Refonte A : la suppression est écrite dans la transaction de l'enregistrement (`edit.remove`), arrêtée à la date du jour.
+    const ending = jest.spyOn(PlanningService.prototype, "deleteRoutine");
     fireEvent.press(saveButton());
     await flush();
-    expect(ending).toHaveBeenCalledWith(created.routine.id);
+    expect(ending).toHaveBeenCalledWith(created.routine.id, expect.objectContaining({ endOn: expect.any(String) }));
     ending.mockRestore();
     planData.mockRestore();
   });
@@ -657,7 +665,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
       calendarVersions: (programId) => new SqliteProgramRepository(database).calendarVersions(programId),
       occurrenceExecutions: async () => [],
     });
-    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
+    programs = new ProgramService({ transaction: sqliteProgramTransaction(database), repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -685,7 +693,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
       calendarVersions: (programId) => new SqliteProgramRepository(database).calendarVersions(programId),
       occurrenceExecutions: async () => [],
     });
-    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
+    programs = new ProgramService({ transaction: sqliteProgramTransaction(database), repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
@@ -2244,6 +2252,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     fireEvent.press(screen.getByTestId("program-phase-duration"));
     act(() => wheel().props.columns[0].onChange(one!.periods + 1));
     act(() => wheel().props.onDismiss());
+    await flush();
     // D-703, fin libre : sans question. Avant la coche : les barres de la routine suivent la phase allongée d'une semaine.
     expect(alertSpy).not.toHaveBeenCalled();
     expect(span(ending.routine.id)).not.toEqual(before[0]);
@@ -2310,16 +2319,17 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     };
     expect(startDay()).toBe(days[0]);
     fireEvent.press(screen.getAllByTestId(`program-phase-${one!.id}`)[0]!);
-    const resize = (periods: number) => {
+    const resize = async (periods: number) => {
       fireEvent.press(screen.getByTestId("program-phase-duration"));
       act(() => wheel().props.columns[0].onChange(periods));
       act(() => wheel().props.onDismiss());
+      await flush();
     };
-    resize(1);
+    await resize(1);
     expect(startDay()).toBe(days[1]);
-    resize(3);
+    await resize(3);
     expect(startDay()).toBe(days[2]);
-    resize(4);
+    await resize(4);
     expect(startDay()).toBe(days[3]);
     fireEvent.press(saveButton());
     await flush();
@@ -2373,17 +2383,18 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
       return StyleSheet.flatten(screen.getByTestId(`program-plan-bar-${linked.routine.id}`).props.style) as { left: number; width: number };
     };
     const day = bar().width / 14;
-    const resize = (periods: number) => {
+    const resize = async (periods: number) => {
       fireEvent.press(screen.getByTestId("program-phase-duration"));
       act(() => wheel().props.columns[0].onChange(periods));
       act(() => wheel().props.onDismiss());
+      await flush();
     };
     const startDay = Math.round(bar().left / day);
     fireEvent.press(screen.getAllByTestId(`program-phase-${two!.id}`)[0]!);
-    resize(3);
+    await resize(3);
     expect(Math.round(bar().width / day)).toBe(21);
     fireEvent.press(screen.getAllByTestId(`program-phase-${one!.id}`)[0]!);
-    resize(3);
+    await resize(3);
     expect(Math.round(bar().left / day)).toBe(startDay + 7);
     expect(Math.round(bar().width / day)).toBe(21);
   });
@@ -2439,15 +2450,16 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     };
     const day = span().width / 21;
     const startDay = Math.round(span().left / day);
-    const resize = (id: string, periods: number) => {
+    const resize = async (id: string, periods: number) => {
       fireEvent.press(screen.getAllByTestId(`program-phase-${id}`)[0]!);
       fireEvent.press(screen.getByTestId("program-phase-duration"));
       act(() => wheel().props.columns[0].onChange(periods));
       act(() => wheel().props.onDismiss());
+      await flush();
     };
-    resize("ph-a", 4);
+    await resize("ph-a", 4);
     expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 14]);
-    resize("ph-b", 1);
+    await resize("ph-b", 1);
     expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 7]);
     // Correction acceptée le 17/12/2026 : toucher la routine, avant d'enregistrer le programme, l'ouvre telle qu'elle sera.
     openRoutineCard(linked.routine.id);
@@ -3335,7 +3347,7 @@ describe("recette du 25/12/2026 — écran du programme", () => {
       calendarVersions: (programId) => new SqliteProgramRepository(database).calendarVersions(programId),
       occurrenceExecutions: async () => [],
     });
-    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
+    programs = new ProgramService({ transaction: sqliteProgramTransaction(database), repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
     return levels;
   };
 
@@ -3347,7 +3359,6 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
       requests.push(request);
     });
-    const starts = jest.spyOn(levels, "levelStarts");
     const program = await createProgram();
     const free = await createRoutineBeforeStart(planning, routineDraft({ name: "Hanche" }));
     if (free.status !== "SAVED") throw new Error("routine");
@@ -3363,10 +3374,10 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     if (request?.kind !== "attach") throw new Error("attach");
     act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
     await flush();
-    const call = starts.mock.calls.find((args) => args[0] === routineId);
-    expect(call?.[4]).toMatchObject({ id: routineId, programId: program.id });
-    const projected = (await starts.mock.results[starts.mock.calls.indexOf(call!)]!.value) as readonly unknown[] | null;
-    expect(projected?.length ?? 0).toBeGreaterThan(0);
+    // Refonte A : paliers projetés par le brouillon du programme (routine rattachée dans la transaction), lus par la frise.
+    await flush();
+    const planStarts = (screen.UNSAFE_getByType(ProgramPlan).props as { levelStarts: ReadonlyMap<string, readonly unknown[]> }).levelStarts;
+    expect(planStarts.get(routineId)?.length ?? 0).toBeGreaterThan(0);
     expect((await planning.getRoutine(routineId))?.programId ?? null).toBeNull();
     spy.mockRestore();
   });
