@@ -1238,6 +1238,8 @@ export function ActivityEditorForm({
             onBodyZonesPickerClose?.();
           }}
           silhouette={silhouette}
+          // Fiche de mouvement (Hermann, 27/12/2026) : présentation du filtre Zones corporelles ; feuille d'un exercice inchangée.
+          filterLayout={presentation !== null}
         />
       ) : null}
 
@@ -1378,7 +1380,9 @@ export function ActivityEditorForm({
         {phasesEditor}
       </View>
     ) : null;
-    const missing = isConsult ? text.unset : text.optional;
+    // Hermann, 27/12/2026 : « Spécialité / Familles gestuelles : […] retirer Optionnel et remplacer par Définir » — valeur vide de la
+    // fiche en création ou en modification : « Définir », comme Catégorie et Zones. [« Optionnel » — remplacé.]
+    const missing = isConsult ? text.unset : text.define;
     const equipmentAccess = presentation.equipmentAccess;
     const equipmentRow = (
       <ClassificationRow

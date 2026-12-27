@@ -512,6 +512,15 @@ export type DimensionMenuOption = {
   readonly count: number | null;
   /** Menu Format : couleur du format (cercle plein à gauche du texte, 27/12/2026). */
   readonly color?: string;
+  /**
+   * Sélecteurs de la fiche de mouvement (`ReferentialPickerModal`, 27/12/2026) : valeur grisée au-delà de la limite, nom accessible,
+   * valeur retirée affectée, valeur modifiable (appui long et action accessible du menu « Modifier ou supprimer », portés par
+   * `DimensionOptionGroups`). Absents : puce du filtre inchangée.
+   */
+  readonly disabled?: boolean;
+  readonly accessibilityLabel?: string;
+  readonly retired?: boolean;
+  readonly editable?: boolean;
 };
 export type DimensionMenuGroup = { readonly id: string; readonly label: string; readonly options: readonly DimensionMenuOption[] };
 
@@ -547,6 +556,75 @@ function FooterCount({ label, testID }: { readonly label: string; readonly testI
         </>
       )}
     </Text>
+  );
+}
+
+/**
+ * Groupes et puces d'une fenêtre de filtre : titre de groupe en texte normal de 15 (`GroupTitle`), puces compactes du filtre
+ * (`FilterChip compact`), « Nom · N » quand l'option porte un compteur. Partagés par `DimensionMenu` et par les sélecteurs de la fiche
+ * de mouvement (Hermann, 27/12/2026 : « Nouvelle fiche de mouvement : Zone corporelles / Matériel / : le contenu et le format de la
+ * modale ne correspond pas à celui du filtre zone corporelle. Spécialité / Familles gestuelles : adopter le même format que la fenêtre
+ * du filtre, taille des pastilles […] »), sans compteur. `optionTestID` : identifiant d'une puce (défaut `${testID}-option-${id}`).
+ */
+export function DimensionOptionGroups({
+  groups,
+  selected,
+  onToggle,
+  testID,
+  optionTestID,
+  onLongPressOption,
+  entryMenuAction,
+}: {
+  readonly groups: readonly DimensionMenuGroup[];
+  readonly selected: ReadonlySet<string>;
+  readonly onToggle: (id: string) => void;
+  readonly testID: string;
+  readonly optionTestID?: (id: string) => string;
+  /** Appui long sur une option modifiable (`editable`). */
+  readonly onLongPressOption?: (id: string) => void;
+  /** Action accessible d'une option modifiable (`editable`), alternative à l'appui long. */
+  readonly entryMenuAction?: { readonly name: string; readonly label: string; readonly run: (id: string) => void };
+}) {
+  return (
+    <>
+      {groups.map((group) => (
+        <View key={group.id} style={styles.group} testID={`${testID}-group-${group.id}`}>
+          <GroupTitle text={group.label} testID={`${testID}-group-${group.id}-title`} />
+          <View style={styles.options}>
+            {group.options.map((option) => {
+              const isSelected = selected.has(option.id);
+              // Puce à 0 : grisée et non sélectionnable ; déjà choisie, elle reste décochable.
+              const unavailable = (option.count === 0 || option.disabled === true) && !isSelected;
+              const action = option.editable === true ? entryMenuAction : undefined;
+              const longPress = option.editable === true ? onLongPressOption : undefined;
+              return (
+                <FilterChip
+                  key={option.id}
+                  compact
+                  label={option.count === null ? option.label : `${option.label} · ${option.count}`}
+                  selected={isSelected}
+                  disabled={unavailable}
+                  {...(option.color !== undefined ? { labelColor: option.color } : {})}
+                  {...(option.accessibilityLabel !== undefined ? { accessibilityLabel: option.accessibilityLabel } : {})}
+                  {...(option.retired === true ? { retired: true } : {})}
+                  {...(longPress !== undefined ? { onLongPress: () => longPress(option.id) } : {})}
+                  {...(action !== undefined
+                    ? {
+                        accessibilityActions: [{ name: action.name, label: action.label }],
+                        onAccessibilityAction: (event: { readonly nativeEvent: { readonly actionName: string } }) => {
+                          if (event.nativeEvent.actionName === action.name) action.run(option.id);
+                        },
+                      }
+                    : {})}
+                  onPress={() => onToggle(option.id)}
+                  testID={optionTestID?.(option.id) ?? `${testID}-option-${option.id}`}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -632,30 +710,7 @@ export function DimensionMenu({
             <Text style={styles.menuTitle} accessibilityRole="header" testID={`${testID}-title`}>
               {title}
             </Text>
-            {groups.map((group) => (
-              <View key={group.id} style={styles.group} testID={`${testID}-group-${group.id}`}>
-                <GroupTitle text={group.label} testID={`${testID}-group-${group.id}-title`} />
-                <View style={styles.options}>
-                  {group.options.map((option) => {
-                    const isSelected = selected.has(option.id);
-                    // Puce à 0 : grisée et non sélectionnable ; déjà choisie, elle reste décochable.
-                    const unavailable = option.count === 0 && !isSelected;
-                    return (
-                      <FilterChip
-                        key={option.id}
-                        compact
-                        label={option.count === null ? option.label : `${option.label} · ${option.count}`}
-                        selected={isSelected}
-                        disabled={unavailable}
-                        {...(option.color !== undefined ? { labelColor: option.color } : {})}
-                        onPress={() => onToggle(option.id)}
-                        testID={`${testID}-option-${option.id}`}
-                      />
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
+            <DimensionOptionGroups groups={groups} selected={selected} onToggle={onToggle} testID={testID} />
           </ScrollView>
           {hasFooter ? (
             <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>

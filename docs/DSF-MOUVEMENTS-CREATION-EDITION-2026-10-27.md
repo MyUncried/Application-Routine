@@ -117,6 +117,15 @@ Choix de mise en œuvre de ces corrections, à confirmer sur iPhone : photo du f
 
 Choix de mise en œuvre, non décidés par Hermann, à confirmer sur iPhone : menu Niveau porté par la pastille de la photo ; Classification affichée en plus du livre ; titre masqué tant que la photo est visible, puis barre pleine ; blocs vides absents en consultation ; photo réduite sans média ; valeurs connues d'un mouvement importé affichées en gris dans les trois lignes ; bloc activé puis laissé vide replié ; fiche ramenée sur le Nom pendant les suggestions.
 
+### Sélecteurs de la Classification au format des fenêtres de filtre — 27/12/2026
+
+Demande de Hermann du 27/12/2026 : « Nouvelle fiche de mouvement : Zone corporelles / Matériel / : le contenu et le format de la modale ne correspond pas à celui du filtre zone corporelle. Spécialité / Familles gestuelles : adopter le même format que la fenêtre du filtre, taille des pastilles, supprimer la ligne "N sélectionnées", retirer Optionnel et remplacer par Définir ». Règles (fiche en création et en modification) :
+
+- Feuilles Zones corporelles, Matériel et Spécialité : groupes de la fenêtre de filtre de la même dimension (mêmes familles, même ordre, mêmes libellés ; valeurs créées par l'utilisateur ensuite, sans titre), titres de groupe et puces de cette fenêtre, sans compteur ni pied. Seules les valeurs enregistrables sur un mouvement sont proposées. [Zones et Matériel : liste unique ; Spécialité : titres de groupe gris de 12 ; pastilles de la feuille des Zones — remplacés.]
+- Ligne « N sélectionnés » / « N sélectionnées » retirée (Matériel, Spécialité). Limite de trois spécialités et ligne grise « 3 spécialités au plus » conservées. Cadre (✕, titre, ✓), création, appui long et valeurs retirées affectées inchangés. [« Choix des zones corporelles : inchangé (plusieurs zones, puis coche) » ci-dessus : toujours vrai pour le choix, la présentation change.]
+- Lignes Spécialité et Familles gestuelles vides : « Définir » au lieu de « Optionnel », comme les autres lignes ; Familles gestuelles reste grisée, sans action. Consultation inchangée. [« Optionnel » — remplacé.]
+- Feuille Zones corporelles de l'éditeur d'un Exercice : inchangée.
+
 ### Sauvegarde — application de C03 depuis le catalogue
 
 | Condition | Résultat |
