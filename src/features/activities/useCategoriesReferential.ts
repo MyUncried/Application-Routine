@@ -28,16 +28,22 @@ export function useCategoriesReferential(
 /**
  * Règle permanente « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : même référentiel ; `loaded` vrai
  * une fois la liste connue (prise en mémoire, lue, en échec, ou sans lecture) — un écran qui en compose ses cartes attend `loaded`.
+ *
+ * `given` — constat de Hermann du 27/12/2026 (vidéo iPhone, bascule Liste ↔ Grille du catalogue des Mouvements : « Le contenu des écrans
+ * du catalogue des séances et des mouvements ne s'affichent pas en une fois, je pensais que c'était réglé. ») : référentiel déjà lu par
+ * l'écran appelant (règle « Affichage en un temps », règle 4), pris comme état initial quand la mémoire est périmée ; relu ensuite comme
+ * avant. Absent : comportement d'avant.
  */
 export function useCategoriesReferentialState(
   activityDefinitionService: ActivityDefinitionService,
   refreshToken: number | string = 0,
   fromMemory = false,
+  given?: readonly Category[],
 ): { readonly categories: readonly Category[]; readonly loaded: boolean } {
   const readable = typeof activityDefinitionService.listCategories === "function";
   const [state, setState] = useState<{ readonly categories: readonly Category[]; readonly loaded: boolean }>(() => {
     const known =
-      fromMemory && typeof activityDefinitionService.cachedCategories === "function" ? activityDefinitionService.cachedCategories() : undefined;
+      (fromMemory && typeof activityDefinitionService.cachedCategories === "function" ? activityDefinitionService.cachedCategories() : undefined) ?? given;
     return known !== undefined ? { categories: known, loaded: true } : { categories: [], loaded: !readable };
   });
   useEffect(() => {

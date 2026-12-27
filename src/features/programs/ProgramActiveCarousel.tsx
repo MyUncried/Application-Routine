@@ -21,7 +21,7 @@ import {
   type DashboardTracking,
 } from "./programCarousel";
 import { ProgramCatalogueFrieze } from "./ProgramCatalogueFrieze";
-import { formatName, formatPhoto, useProfileSilhouette } from "./ProgramNewScreen";
+import { formatName, formatPhoto, useProfileSilhouetteState } from "./ProgramNewScreen";
 import { formatPeriod, programDurationShort, programWeek } from "./programPresentation";
 import type { ProgramCarouselDetails, ProgramCarouselSource, ProgramService, ProgramSummary } from "./ProgramService";
 
@@ -143,34 +143,60 @@ function CarouselSymbol({ color }: { readonly color: string }) {
  * [Toutes les cartes relues à chaque nouvelle liste, une
  * lecture complète par carte ; heure relue à chaque rendu — remplacé.]
  */
-function useCarouselDetails(service: ProgramService, actives: readonly ProgramSummary[]): (program: Program) => ProgramCarouselDetails | null {
+function useCarouselDetails(
+  service: ProgramService,
+  actives: readonly ProgramSummary[],
+): { readonly detailsOf: (program: Program) => ProgramCarouselDetails | null; readonly ready: boolean } {
   // Objets des programmes déjà lus ou en cours de lecture (une liste relue après une écriture apporte de nouveaux objets).
   const requested = useRef(new WeakSet<Program>());
   // `byId` : dernière lecture de chaque programme — la carte garde son affichage précédent pendant la relecture qui suit une écriture
   // (comme avant : données remplacées à la fin de la lecture).
-  const [byId, setById] = useState<ReadonlyMap<string, ProgramCarouselSource>>(() => new Map());
+  // Affichage en un temps (constat de Hermann du 27/12/2026, même défaut que les catalogues des Séances et des Mouvements) : données déjà
+  // lues pour ces programmes (même objet lu dans la liste, donc sans écriture depuis) reprises dès le premier rendu (`carouselMemory`).
+  // [État vide à chaque montage du carrousel : cartes sans format ni prochaine séance, puis complétées — remplacé.]
+  const [byId, setById] = useState<ReadonlyMap<string, ProgramCarouselSource>>(() => {
+    const kept = new Map<string, ProgramCarouselSource>();
+    for (const { program } of actives) {
+      const source = carouselMemory.get(program);
+      if (source !== undefined) kept.set(program.id, source);
+    }
+    return kept;
+  });
+  // Lecture en échec : elle ne retient pas l'affichage (règle 6), les cartes restent sans détails, comme avant.
+  const [failed, setFailed] = useState<ReadonlySet<Program>>(() => new Set());
   useEffect(() => {
     const known = requested.current;
-    const missing = actives.map((summary) => summary.program).filter((program) => !known.has(program));
+    const missing = actives.map((summary) => summary.program).filter((program) => !known.has(program) && !carouselMemory.has(program));
     if (missing.length === 0) return undefined;
     for (const program of missing) known.add(program);
     // Lecture jamais abandonnée : une frappe de recherche pendant la lecture garde son résultat (programmes encore à afficher).
     loadCarouselSource(service, missing).then(
-      (source) =>
+      (source) => {
+        for (const program of missing) carouselMemory.set(program, source);
         setById((previous) => {
           const next = new Map(previous);
           for (const program of missing) next.set(program.id, source);
           return next;
-        }),
+        });
+      },
       (error: unknown) => {
         for (const program of missing) known.delete(program);
+        setFailed((previous) => new Set([...previous, ...missing]));
         console.error("Le carrousel des programmes n'a pas pu être chargé.", error);
       },
     );
     return undefined;
   }, [service, actives]);
-  return (program) => byId.get(program.id)?.details(program) ?? null;
+  // Prêt quand chaque programme affiché a ses données (lues, en mémoire ou en échec).
+  const ready = actives.every(({ program }) => carouselMemory.has(program) || byId.has(program.id) || failed.has(program));
+  return { detailsOf: (program) => (byId.get(program.id) ?? carouselMemory.get(program))?.details(program) ?? null, ready };
 }
+
+/**
+ * Données du carrousel déjà lues, par objet programme (celui de la liste lue) : une liste relue après une écriture apporte de nouveaux
+ * objets, donc de nouvelles lectures ; aucune donnée gardée au-delà des objets encore référencés.
+ */
+const carouselMemory = new WeakMap<Program, ProgramCarouselSource>();
 
 /** Service sans lecture commune (doubles de test) : une lecture par carte, comme avant. */
 async function loadCarouselSource(service: ProgramService, programs: readonly Program[]): Promise<ProgramCarouselSource> {
@@ -205,8 +231,10 @@ type CarouselProps = {
 };
 
 export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty, today, topInset, bottomInset, onOpen }: CarouselProps) {
-  const detailsOf = useCarouselDetails(service, summaries);
-  const silhouette = useProfileSilhouette(summaries);
+  const { detailsOf, ready: detailsReady } = useCarouselDetails(service, summaries);
+  const { silhouette, loaded: silhouetteLoaded } = useProfileSilhouetteState(summaries);
+  // Affichage en un temps (constat de Hermann du 27/12/2026) : cartes affichées une fois détails et silhouette connus, complètes d'un coup.
+  const ready = detailsReady && silhouetteLoaded;
   const { width: screenWidth } = useWindowDimensions();
   // Recette du 24/12/2026 : carte centrée sur l'écran ; les voisines dépassent des deux côtés.
   const cardWidth = Math.min(CARD_WIDTH, screenWidth - 2 * (CARD_GAP + MIN_PEEK));
@@ -226,7 +254,7 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
   return (
     // Recette du 24/12/2026 (Hermann) : contenu fixe, sans défilement vertical ; zone de contexte de la liste, commune aux deux vues.
     <View style={[styles.screen, { paddingTop: topInset, paddingBottom: bottomInset + 12 }]} testID="program-carousel">
-      {summaries.length === 0 ? (
+      {!ready ? null : summaries.length === 0 ? (
         <Text style={styles.empty} testID="program-carousel-empty">
           {emptyLabel}
         </Text>

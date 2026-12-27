@@ -12,7 +12,8 @@ import { PlanningServiceContext } from "@/features/planning/PlanningServiceConte
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { sessionFormatsLabel } from "@/features/sessions/SessionCard";
 import type { PillRect } from "@/shared/ui/CatalogueDimensionFilters";
-import { SessionCardPhotoMemoryContext, SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
+import type { MediaPreviewSource } from "@/features/activities/MediaPreview";
+import { SessionCardPhotoMemoryContext, SessionCatalogueCard, sessionCardPhotoSources, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionLifecycleOutcome } from "@/domain/sessions/SessionRepository";
@@ -95,6 +96,19 @@ const sessionKey = (projection: SessionCatalogueProjection) => projection.id;
  */
 const INITIAL_CARDS = 10;
 const WINDOW_SCREENS = 5;
+
+/**
+ * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+ * je pensais que c'était réglé. ») — règle « Affichage en un temps » : vignettes des cartes rendues au premier affichage (`INITIAL_CARDS`),
+ * que l'écran attend avant de montrer la liste (jamais places réservées grises puis photos). Les cartes suivantes chargent les leurs au
+ * défilement, comme avant.
+ */
+export function firstScreenSessionPhotoSources(
+  sessions: readonly SessionCatalogueProjection[],
+  resolveUri: (uri: string) => string,
+): readonly MediaPreviewSource[] {
+  return sessions.slice(0, INITIAL_CARDS).flatMap((session) => sessionCardPhotoSources(session, resolveUri));
+}
 
 export function SessionCatalogueList({
   sessions,

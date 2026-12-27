@@ -17,7 +17,7 @@ import { PainTrackingSymbol } from "./PainTrackingSymbol";
 import { ProgramCardFrieze } from "./ProgramCardFrieze";
 import { ProgramCatalogueCard } from "./ProgramCatalogueCard";
 import { ProgramCopySheet, type ProgramCopySource } from "./ProgramCopySheet";
-import { formatName, useProfileSilhouette } from "./ProgramNewScreen";
+import { formatName, useProfileSilhouetteState } from "./ProgramNewScreen";
 import { cardStatusLine, catalogueCardLabel, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
 import { FadeText } from "@/shared/ui/Fade";
@@ -221,7 +221,9 @@ export function ProgramCatalogueBody({
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   // Relue avec la liste : la préférence peut changer pendant que le catalogue reste ouvert derrière le Profil.
-  const silhouette = useProfileSilhouette(summaries);
+  // Affichage en un temps (constat de Hermann du 27/12/2026) : les cartes attendent la silhouette (photo du format), en mémoire dès le
+  // premier rendu quand le Profil est déjà lu. [Cartes avec la photo par défaut, puis celle de la silhouette — remplacé.]
+  const { silhouette, loaded: silhouetteLoaded } = useProfileSilhouetteState(summaries);
   const [deleteCandidate, setDeleteCandidate] = useState<DeleteCandidate | null>(null);
   // D-696 : programme copié (feuille ouverte), enregistrement en cours, échec affiché dans la feuille.
   const [copySource, setCopySource] = useState<ProgramCopySource | null>(null);
@@ -315,7 +317,7 @@ export function ProgramCatalogueBody({
       </View>
     );
   }
-  if (summaries === null) return null;
+  if (summaries === null || !silhouetteLoaded) return null;
   if (summaries.length === 0) {
     return (
       <View style={[styles.centered, { paddingBottom: bottomInset }]}>

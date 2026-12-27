@@ -8,7 +8,7 @@ import { strings } from "@/shared/i18n";
 import { colors, fixedRadii, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
 import type { MovementCatalogueEntry } from "./MovementCatalogueService";
-import { NEW_BADGES, useMovementCatalogue, type NewState } from "./MovementCatalogueList";
+import { NEW_BADGES, useShownMovementCatalogue, type KnownMovementCatalogue, type NewState } from "./MovementCatalogueList";
 import {
   allMovementsCount,
   applyMovementCounter,
@@ -17,7 +17,7 @@ import {
   type MovementCatalogueSummary,
   type MovementCounter,
 } from "./movementCatalogueCounters";
-import { useMovementLabels, type MovementLabels } from "./movementCatalogueLabels";
+import type { MovementLabels } from "./movementCatalogueLabels";
 import { visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem, type MovementDimensionData } from "./movementCatalogueView";
 import { FadeView } from "@/shared/ui/Fade";
 
@@ -59,7 +59,14 @@ export function MovementCatalogueGrid({
   bottomInset = 0,
   fromMemory = false,
   dimensionData,
+  known,
 }: {
+  /**
+   * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+   * je pensais que c'était réglé. ») : entrées, catégories et zones déjà lues par l'écran hôte, comme en liste (`known`). Absent :
+   * comportement d'avant.
+   */
+  readonly known?: KnownMovementCatalogue;
   /**
    * D-722 (Hermann, 27/12/2026) : valeurs Spécialité, Famille gestuelle et Matériel des Mouvements, pour les filtres de ces dimensions.
    * Absent : aucune valeur (comportement d'avant).
@@ -84,8 +91,9 @@ export function MovementCatalogueGrid({
   /** D-595 complément (Hermann, 24/11/2026, choix « Liste sous la barre ») : réserve sous la dernière carte quand la liste défile sous la barre de navigation. */
   readonly bottomInset?: number;
 }) {
-  const { state, reload } = useMovementCatalogue(reloadToken, fromMemory);
-  const labelsOf = useMovementLabels(reloadToken, fromMemory);
+  // Constat du 27/12/2026 (affichage en un temps) : cartes prêtes avec leur catégorie et leurs zones, jamais sans. [Entrées et repères
+  // lus séparément, repères ajoutés après les cartes — remplacé.]
+  const { state, reload, labelsOf } = useShownMovementCatalogue(reloadToken, fromMemory, known);
   const cardWidth = movementGridCardWidth(useWindowDimensions().width);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const listRef = useRef<FlatList<GridCell>>(null);

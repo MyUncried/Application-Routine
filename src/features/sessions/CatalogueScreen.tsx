@@ -25,8 +25,8 @@ import {
   type MovementDimension,
 } from "@/features/activities/movementCatalogueView";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
-import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
+import { useBodyZonesReferentialState } from "@/features/activities/useBodyZonesReferential";
+import { useCategoriesReferentialState } from "@/features/activities/useCategoriesReferential";
 import { listAssignableCategories } from "@/domain/categories/Category";
 import { listAssignableBodyZones } from "@/domain/body-zones/BodyZone";
 import { SPECIALTY_GROUPS, userEquipmentValues } from "@/domain/catalogue/dimensionReferentials";
@@ -49,7 +49,8 @@ import {
 import { FadePresence } from "@/shared/ui/Fade";
 import { TabsOverlaySlot } from "@/shared/ui/TabsOverlayHost";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
-import { SessionCatalogueList } from "@/features/sessions/SessionCatalogueList";
+import { SessionCatalogueList, firstScreenSessionPhotoSources } from "@/features/sessions/SessionCatalogueList";
+import { useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import {
   NO_SESSION_CHIPS,
   sessionCatalogueContext,
@@ -316,8 +317,20 @@ export function CatalogueScreen() {
   const movementEntries = movementEntriesState.status === "ready" ? movementEntriesState.entries : NO_ENTRIES;
   const movementDimensions = useMovementDimensions(movementsReloadToken);
   const activityService = useActivityDefinitionService();
-  const categoriesReferential = useCategoriesReferential(activityService, movementsReloadToken, true);
-  const bodyZonesReferential = useBodyZonesReferential(movementsReloadToken, true);
+  const categoriesState = useCategoriesReferentialState(activityService, movementsReloadToken, true);
+  const bodyZonesState = useBodyZonesReferentialState(movementsReloadToken, true);
+  const categoriesReferential = categoriesState.categories;
+  const bodyZonesReferential = bodyZonesState.zones;
+  // Constat de Hermann du 27/12/2026 (vidéo iPhone, bascule Liste ↔ Grille : « Le contenu des écrans du catalogue des séances et des
+  // mouvements ne s'affichent pas en une fois, je pensais que c'était réglé. ») — règle « Affichage en un temps », règle 4 : entrées,
+  // catégories et zones déjà lues par l'écran, données à la liste ou à la grille montée ensuite. La bascule écrit la vue dans le Profil,
+  // ce qui périme les lectures gardées : la vue montée repartait d'un état vide (cartes, puis catégorie et zones). Elle relit ensuite
+  // comme avant (aucune lecture de plus).
+  const knownMovements = {
+    entries: movementEntriesState.status === "ready" ? movementEntriesState.entries : undefined,
+    categories: categoriesState.loaded ? categoriesReferential : undefined,
+    bodyZones: bodyZonesState.loaded ? bodyZonesReferential : undefined,
+  };
   // Mémorisé par le React Compiler (aucun `useMemo` manuel).
   // Liste de Hermann du 27/12/2026 : « Les matériels créés par l'utilisateur sont conservés, en fin de liste et hors famille, comme les
   // zones » — matériel actif lu avec les dimensions (aucune lecture de plus).
@@ -443,6 +456,16 @@ export function CatalogueScreen() {
       chips: sessionChips,
     });
   const sessionCountsKnown = sessionCatalogue.state.status === "ready" || sessionCatalogue.state.status === "empty";
+  // Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+  // je pensais que c'était réglé. ») — règle « Affichage en un temps », règle 5 : les cartes du premier écran attendent les miniatures de
+  // leurs photos (même cache que les vignettes, aucun chargement en double) ; déjà en mémoire, la liste est là dès le premier rendu. Une
+  // fois montrée, la liste reste affichée (relectures, recherche, filtres : les nouvelles cartes chargent leurs photos comme avant).
+  // [Liste montrée dès la lecture, places réservées grises puis photos — remplacé.]
+  const resolveMediaUri = useMediaUriResolver();
+  const sessionPhotosReady = useMediaPreviewsReady(firstScreenSessionPhotoSources(sessionContext.visible, resolveMediaUri));
+  const [sessionListShown, setSessionListShown] = useState(false);
+  const sessionsReady = sessionCatalogue.state.status === "ready" && (sessionListShown || sessionPhotosReady);
+  if (sessionsReady && !sessionListShown) setSessionListShown(true);
   const movementTotal = movementResultCount(movementEntries, listedMovementQuery, movementFilters, movementDimensions);
   // T01-S10/V2-CAT-01 (D-108, plan §4.1) : le titre suit le segment actif —
   // `Catalogue des séances` / `Catalogue des activités` / `Catalogue des
@@ -769,7 +792,7 @@ export function CatalogueScreen() {
       <View
         style={[
           styles.body,
-          activeSegment === "movements" || activeSegment === "programs" || (activeSegment === "sessions" && sessionCatalogue.state.status === "ready")
+          activeSegment === "movements" || activeSegment === "programs" || (activeSegment === "sessions" && sessionsReady)
             ? styles.bodyFlush
             : { paddingBottom: navigationBarTotalHeight() }]}
         testID="catalogue-body"
@@ -780,12 +803,12 @@ export function CatalogueScreen() {
             [Fondu propre au Catalogue (`catalogue-segment-content`), posé ici — remplacé par le fondu commun, identique.] */}
         {activeSegment === "sessions" ? (
           <>
-            {sessionCatalogue.state.status === "loading" ? <LoadingBody /> : null}
+            {sessionCatalogue.state.status === "loading" || (sessionCatalogue.state.status === "ready" && !sessionsReady) ? <LoadingBody /> : null}
             {sessionCatalogue.state.status === "empty" ? <EmptyBody /> : null}
             {sessionCatalogue.state.status === "error" ? (
               <ErrorBody onRetry={() => refreshSegment("sessions", true)} />
             ) : null}
-            {sessionCatalogue.state.status === "ready" ? (
+            {sessionsReady ? (
               <ReadyBody
                 sessions={sessionContext.visible}
                 searching={listedSessionQuery.trim().length > 0}
@@ -840,6 +863,7 @@ export function CatalogueScreen() {
         {activeSegment === "movements" && movementView === "GRID" ? (
           <MovementCatalogueGrid
             fromMemory
+            known={knownMovements}
             reloadToken={movementsReloadToken}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}
@@ -857,6 +881,7 @@ export function CatalogueScreen() {
           <MovementCatalogueList
             // Décision de Hermann du 27/12/2026 : catalogue des Mouvements déjà en mémoire affiché immédiatement (« Oui »).
             fromMemory
+            known={knownMovements}
             reloadToken={movementsReloadToken}
             topInset={LIST_TOP_INSET}
             bottomInset={navigationBarTotalHeight()}

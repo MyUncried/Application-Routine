@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { MediaPreview, useMediaUriResolver, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { AgendaPlayButton, AGENDA_ICON_SIZE, AGENDA_ICON_TOUCH } from "@/features/planning/AgendaStatusIcon";
 import {
   formatCatalogueSessionDuration,
@@ -47,6 +47,17 @@ const MAX_PHOTOS = 4;
 const SIDE_BY_SIDE_MAX = 2;
 
 const movementsOf = (projection: SessionCatalogueProjection): readonly CatalogueMovement[] => projection.movements ?? [];
+
+/**
+ * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+ * je pensais que c'était réglé. ») — règle « Affichage en un temps » : vignettes de la mosaïque d'une carte (quatre au plus, dans l'ordre
+ * des photos montrées), URI d'affichage résolues, pour que la liste attende leurs miniatures avant son premier affichage.
+ */
+export function sessionCardPhotoSources(projection: SessionCatalogueProjection, resolveUri: (uri: string) => string): readonly MediaPreviewSource[] {
+  return movementsOf(projection)
+    .flatMap((movement) => (movement.image === null ? [] : [{ uri: resolveUri(movement.image.uri), isVideo: movement.image.isVideo }]))
+    .slice(0, MAX_PHOTOS);
+}
 
 export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalogueProjection): string {
   const movements = movementsOf(projection);
