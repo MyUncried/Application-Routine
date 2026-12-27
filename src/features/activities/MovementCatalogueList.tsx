@@ -30,6 +30,8 @@ import type { MovementLevelPosition } from "@/domain/activities/movementSuggesti
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { VariantPlacement } from "@/features/activities/MovementResultCard";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
+import { CardWindow, useCardWindowNear } from "@/features/activities/cardWindow";
+import { loadCatalogueVideoCover } from "@/features/activities/catalogueVideoCover";
 import { categoryPillColors } from "@/features/activities/categoryPillColors";
 import { CardChevron } from "@/features/activities/CardChevron";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
@@ -381,9 +383,19 @@ export function MovementCatalogueList({
   const dragRef = useRef<Drag | null>(null);
   // D-510, règle 8 : défilement vers la fiche nouvelle, en attente de la mesure de son entrée.
   const onItemMeasured = useRef<(() => void) | null>(null);
+  /**
+   * Décisions de Hermann du 27/12/2026 (« Il est plus important que le défilement et que l'affichage du catalogue soit fluide. » ;
+   * « Le glisse est déposé doit être fluide aussi » ; « Et je ne suis pas d'accord pour que tu changes le comportement sans me
+   * dire ») : seules les cartes proches de la zone visible sont montées (`cardWindow.ts`) ; entrées, piles, filets, cadres animés
+   * et mesures restent ceux d'avant. Classe D.
+   */
+  const [cardWindow] = useState(() => new CardWindow());
+  // Décalage du défilement au départ d'un glisser : la fenêtre suit le défilement automatique (`onAutoScrolled`).
+  const dragScrollBase = useRef(0);
   const recordItemBox = useCallback((key: string, event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
     itemBoxes.current.set(key, { y, height });
+    cardWindow.setBox(key, y, height);
     onItemMeasured.current?.();
     // FAM-05 : la place de la carte portée a changé (pile dépliée au-dessus) — elle reste sous le doigt.
     const current = dragRef.current;
@@ -391,7 +403,7 @@ export function MovementCatalogueList({
     const top = liftedTopIn(current, itemBoxes.current, memberBoxes.current);
     if (top === undefined) return;
     setDrag((latest) => (latest === null || latest.origin === null || latest.id !== current.id ? latest : { ...latest, drift: top - latest.origin.top }));
-  }, []);
+  }, [cardWindow]);
   const recordMemberBox = useCallback((id: string, event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
     memberBoxes.current.set(id, { y, height });
@@ -571,6 +583,19 @@ export function MovementCatalogueList({
     () => new Map(state.status === "ready" ? state.entries.map((entry) => [entry.movement.id, entry]) : []),
     [state],
   );
+  // Fenêtre de rendu (27/12/2026) : les affiches des vidéos restent préparées pour toute la liste, comme lorsque toutes les
+  // cartes affichées étaient montées (mêmes cartes, dans l'ordre de la liste ; même file limitée à deux générations, même
+  // cache) — une carte qui entre dans la fenêtre affiche la sienne sans attente.
+  const resolveCardUri = useMediaUriResolver();
+  useEffect(() => {
+    for (const item of items) {
+      const shown = item.kind === "SINGLE" ? [item.entry] : expanded.has(item.key) ? item.members : item.members.slice(0, 1);
+      for (const { movement } of shown) {
+        const first = firstMediaPreviewSource(movement.media);
+        if (first?.isVideo === true) void loadCatalogueVideoCover(resolveCardUri(first.uri));
+      }
+    }
+  }, [items, expanded, resolveCardUri]);
   const groupSizes = useMemo(() => {
     const sizes = new Map<string, number>();
     if (state.status === "ready") {
@@ -826,6 +851,7 @@ export function MovementCatalogueList({
       autoScroll.begin();
       autoScroll.attach((delta) => scrollLatest.current?.(delta));
       scrollFollow.setValue(0);
+      dragScrollBase.current = cardWindow.currentOffset();
     }
     const origin = drag.origin ?? originOf(drag, slots);
     const dy = pageY - origin.y;
@@ -849,6 +875,8 @@ export function MovementCatalogueList({
   const onAutoScrolled = (delta: number) => {
     scrollDelta.current = delta;
     scrollFollow.setValue(delta);
+    // Fenêtre de rendu : les cartes vers lesquelles la liste défile sont montées avant d'apparaître (aucun état de l'écran écrit).
+    cardWindow.setOffset(dragScrollBase.current + delta);
     if (drag === null || drag.origin === null) return;
     const total = gesture.current.dy + delta;
     const raw = intentAt(drag, drag.origin, slotsNow(), total);
@@ -1025,6 +1053,8 @@ export function MovementCatalogueList({
        */
       readonly pileHighlighted?: boolean;
     },
+    /** Fenêtre de rendu (27/12/2026) : entrée de la liste qui porte la carte, et son rang. */
+    slot: { readonly key: string; readonly index: number },
   ) => {
     // PRE-9 A.2 (ARB-22a) : en sélection, une carte (hors pile repliée) se coche au toucher ; ni
     // actions glissées, ni appui long, ni réordonnancement.
@@ -1061,75 +1091,86 @@ export function MovementCatalogueList({
     const actions = actionsFor(entry);
     const choicesOpen = options.swipe && variantFor === id && revealedId === id;
     return (
-      <View>
-        <SwipeActionsRow
-          actions={actions}
-          enabled={options.swipe}
-          joined={choicesOpen}
-          revealed={options.swipe && revealedId === id}
-          onReveal={() => {
-            setVariantFor(null);
-            setRevealedId(id);
-          }}
-          onHide={() => {
-            setVariantFor((current) => (current === id ? null : current));
-            setRevealedId((current) => (current === id ? null : current));
-          }}
-          onPress={onPress}
-          onLongPress={options.onLongPress}
-          extraAccessibilityActions={options.reorderActions}
-          accessibilityLabel={label}
-          accessibilityHint={
-            options.pileCount !== undefined ? t.pileExpandHint : choosing ? undefined : options.reorderActions ? t.reorderHint : t.openAccessibilityHint
-          }
-          {...(choosing ? { accessibilityState: { selected } } : {})}
-          // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
-          nativeGesture
-          testID={`movement-card-${id}`}
-        >
-          {selectedMovementCards ? (
-            // Recette du 04/12/2026 (cf2-modifier-mvts) : carte partagée « Mouvement sélectionné », sans `onPress` propre — le
-            // toucher de la carte reste celui de la rangée (cocher, déplier) ; sa photo ouvre la Fiche du mouvement.
-            <SelectedMovementCard
-              movement={entry.movement}
-              levelRank={level?.rank ?? null}
-              selected={selected}
-              {...(selection?.onPhotoPress !== undefined ? { onPhotoPress: () => selection.onPhotoPress!(id) } : {})}
-              testID={`movement-card-selected-${id}`}
-            />
-          ) : (
-            <MovementCatalogueCard
-              entry={entry}
-              labels={labelsOf(entry.movement)}
-              // Pile repliée : l'appui la déploie ; choix d'un Mouvement : l'appui n'ouvre rien ; sinon il ouvre la fiche.
-              chevron={options.pileCount !== undefined ? "DOWN" : choosing ? null : "RIGHT"}
-              level={level}
-              selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
-              highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
-              inSession={inSession}
-              newState={newState}
-            />
-          )}
-        </SwipeActionsRow>
-        {choicesOpen ? (
-          <SheetMotionView style={[styles.variantChoices, { width: actions.length * SWIPE_ACTION_WIDTH }]} testID={`movement-card-${id}-variant-choices`}>
-            <VariantChoice
-              label={tVariant.easier}
-              arrow={ARROW_EASIER}
-              corner="left"
-              onPress={() => choose(id, "BEFORE_ORIGIN")}
-              testID={`movement-card-${id}-easier`}
-            />
-            <VariantChoice
-              label={tVariant.harder}
-              arrow={ARROW_HARDER}
-              corner="right"
-              onPress={() => choose(id, "AFTER_ORIGIN")}
-              testID={`movement-card-${id}-harder`}
-            />
-          </SheetMotionView>
-        ) : null}
-      </View>
+      <CardWindowSlot
+        cardWindow={cardWindow}
+        windowKey={slot.key}
+        index={slot.index}
+        // Carte ouverte, choix de Niveau déployé ou carte portée : toujours montée, où que soit la liste.
+        keep={revealedId === id || variantFor === id || (drag !== null && drag.id === id)}
+        height={cardHeight}
+        testID={`movement-card-${id}-placeholder`}
+        render={() => (
+          <View>
+            <SwipeActionsRow
+              actions={actions}
+              enabled={options.swipe}
+              joined={choicesOpen}
+              revealed={options.swipe && revealedId === id}
+              onReveal={() => {
+                setVariantFor(null);
+                setRevealedId(id);
+              }}
+              onHide={() => {
+                setVariantFor((current) => (current === id ? null : current));
+                setRevealedId((current) => (current === id ? null : current));
+              }}
+              onPress={onPress}
+              onLongPress={options.onLongPress}
+              extraAccessibilityActions={options.reorderActions}
+              accessibilityLabel={label}
+              accessibilityHint={
+                options.pileCount !== undefined ? t.pileExpandHint : choosing ? undefined : options.reorderActions ? t.reorderHint : t.openAccessibilityHint
+              }
+              {...(choosing ? { accessibilityState: { selected } } : {})}
+              // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+              nativeGesture
+              testID={`movement-card-${id}`}
+            >
+              {selectedMovementCards ? (
+                // Recette du 04/12/2026 (cf2-modifier-mvts) : carte partagée « Mouvement sélectionné », sans `onPress` propre — le
+                // toucher de la carte reste celui de la rangée (cocher, déplier) ; sa photo ouvre la Fiche du mouvement.
+                <SelectedMovementCard
+                  movement={entry.movement}
+                  levelRank={level?.rank ?? null}
+                  selected={selected}
+                  {...(selection?.onPhotoPress !== undefined ? { onPhotoPress: () => selection.onPhotoPress!(id) } : {})}
+                  testID={`movement-card-selected-${id}`}
+                />
+              ) : (
+                <MovementCatalogueCard
+                  entry={entry}
+                  labels={labelsOf(entry.movement)}
+                  // Pile repliée : l'appui la déploie ; choix d'un Mouvement : l'appui n'ouvre rien ; sinon il ouvre la fiche.
+                  chevron={options.pileCount !== undefined ? "DOWN" : choosing ? null : "RIGHT"}
+                  level={level}
+                  selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
+                  highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
+                  inSession={inSession}
+                  newState={newState}
+                />
+              )}
+            </SwipeActionsRow>
+            {choicesOpen ? (
+              <SheetMotionView style={[styles.variantChoices, { width: actions.length * SWIPE_ACTION_WIDTH }]} testID={`movement-card-${id}-variant-choices`}>
+                <VariantChoice
+                  label={tVariant.easier}
+                  arrow={ARROW_EASIER}
+                  corner="left"
+                  onPress={() => choose(id, "BEFORE_ORIGIN")}
+                  testID={`movement-card-${id}-easier`}
+                />
+                <VariantChoice
+                  label={tVariant.harder}
+                  arrow={ARROW_HARDER}
+                  corner="right"
+                  onPress={() => choose(id, "AFTER_ORIGIN")}
+                  testID={`movement-card-${id}-harder`}
+                />
+              </SheetMotionView>
+            ) : null}
+          </View>
+        )}
+      />
     );
   };
 
@@ -1143,7 +1184,8 @@ export function MovementCatalogueList({
     });
   };
 
-  const renderPile = (item: Extract<MovementCatalogueItem, { kind: "PILE" }>) => {
+  const renderPile = (item: Extract<MovementCatalogueItem, { kind: "PILE" }>, itemIndex: number) => {
+    const slot = { key: item.key, index: itemIndex };
     const isExpanded = expanded.has(item.key);
     const ids = item.members.map((member) => member.movement.id);
     const pileDrag = drag !== null && drag.pileKey === item.key ? drag : null;
@@ -1229,6 +1271,7 @@ export function MovementCatalogueList({
                         startDrag(member.movement.id, item.key, ids, 0);
                       },
                 },
+                slot,
               )
             : renderRow(member, () => onOpenMovement(member.movement.id), {
                 swipe: drag === null,
@@ -1253,7 +1296,7 @@ export function MovementCatalogueList({
                       ]
                     : []),
                 ],
-              });
+              }, slot);
           return (
             // Recette iPhone du 06/11/2026 (t-catalogue, Hermann : « appuyer sur le bouton pile : replier et déplier les
             // mouvements lentement avec un glissement des carte ») : au dépliage, chaque carte glisse depuis la carte du
@@ -1296,7 +1339,7 @@ export function MovementCatalogueList({
   };
 
   /** Familles (C) : carte sans famille, portable ; filet de formation quand elle est la carte visée (C1, C4). */
-  const renderSingle = (entry: MovementCatalogueEntry) => {
+  const renderSingle = (entry: MovementCatalogueEntry, itemKey: string, itemIndex: number) => {
     const id = entry.movement.id;
     const isLifted = drag !== null && drag.id === id;
     const forming = drag !== null && drag.intent.kind === "PLACE" && drag.intent.familyKey === null && drag.intent.anchorId === id ? drag.intent : null;
@@ -1321,13 +1364,13 @@ export function MovementCatalogueList({
           {renderRow(entry, () => onOpenMovement(id), {
             swipe: drag === null,
             onLongPress: entry.archived ? undefined : () => startDrag(id, null, [id], 0),
-          })}
+          }, { key: itemKey, index: itemIndex })}
         </DragShift>
       </View>
     );
   };
 
-  const renderItem = (item: MovementCatalogueItem) => (item.kind === "SINGLE" ? renderSingle(item.entry) : renderPile(item));
+  const renderItem = (item: MovementCatalogueItem, index: number) => (item.kind === "SINGLE" ? renderSingle(item.entry, item.key, index) : renderPile(item, index));
 
   const searching = query.trim().length > 0;
 
@@ -1372,10 +1415,16 @@ export function MovementCatalogueList({
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                   scrollEnabled={drag === null}
-                  onScroll={(event) => autoScroll.handleScroll(event.nativeEvent.contentOffset.y)}
+                  onScroll={(event) => {
+                    autoScroll.handleScroll(event.nativeEvent.contentOffset.y);
+                    cardWindow.setOffset(event.nativeEvent.contentOffset.y);
+                  }}
                   scrollEventThrottle={16}
                   onContentSizeChange={(_width, height) => autoScroll.handleContentSize(height)}
-                  onLayout={(event: LayoutChangeEvent) => autoScroll.handleLayout(event.nativeEvent.layout.height)}
+                  onLayout={(event: LayoutChangeEvent) => {
+                    autoScroll.handleLayout(event.nativeEvent.layout.height);
+                    cardWindow.setViewport(event.nativeEvent.layout.height);
+                  }}
                   testID="movement-catalogue-list"
                 >
                   {items.length === 0 ? (
@@ -1392,6 +1441,7 @@ export function MovementCatalogueList({
                     onTouchEnd={drag !== null ? endDrag : undefined}
                     // Geste interrompu par le système : abandon, rien n'est écrit.
                     onTouchCancel={drag !== null ? stopDrag : undefined}
+                    onLayout={(event: LayoutChangeEvent) => cardWindow.setOrigin(event.nativeEvent.layout.y)}
                     testID="movement-catalogue-items"
                   >
                     {items.map((item, index) => {
@@ -1421,7 +1471,7 @@ export function MovementCatalogueList({
                             style={null}
                             testID={`movement-item-${item.key}-shift`}
                           >
-                            {renderItem(item)}
+                            {renderItem(item, index)}
                           </DragShift>
                         </CatalogueMotionView>
                       );
@@ -1509,6 +1559,33 @@ function familyMessage(operation: Extract<MovementFamilyOutcome, { status: "OK" 
     case "REORDERED":
       return null;
   }
+}
+
+/**
+ * Fenêtre de rendu (décisions de Hermann du 27/12/2026, `cardWindow.ts`) : carte montée quand son entrée est proche de la zone
+ * visible (ou `keep`) ; sinon place vide de la hauteur de la carte (72, comme la rangée), sans contenu ni cible d'accessibilité.
+ * Seule cette place est redessinée quand l'entrée entre dans la fenêtre ou en sort : ni l'écran ni les autres cartes.
+ */
+function CardWindowSlot({
+  cardWindow,
+  windowKey,
+  index,
+  keep,
+  height,
+  testID,
+  render,
+}: {
+  readonly cardWindow: CardWindow;
+  readonly windowKey: string;
+  readonly index: number;
+  readonly keep: boolean;
+  readonly height: number;
+  readonly testID: string;
+  readonly render: () => ReactNode;
+}) {
+  const near = useCardWindowNear(cardWindow, windowKey, index);
+  if (near || keep) return render();
+  return <View style={{ height }} accessible={false} importantForAccessibility="no-hide-descendants" testID={testID} />;
 }
 
 /** « Archivage impossible » (Figma `10495:24054`) ; même patron pour un refus de suppression. */

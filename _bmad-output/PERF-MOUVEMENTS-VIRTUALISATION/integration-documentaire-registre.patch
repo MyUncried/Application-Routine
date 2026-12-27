@@ -1,0 +1,18 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index b3e2a8e..fed59dc 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4314,3 +4314,13 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++### D-721 — Catalogue des Mouvements : fluidité d'abord, aucun changement de comportement sans accord
++
++Décisions de Hermann du 27/12/2026 (performance des listes) : « le mouvement de glisser déposé du catalogue des mouvements devrait être assez marginal, ce n'est pas une opération que l'on devrait faire tous les jours. Il est plus important que le défilement et que l'affichage du catalogue soit fluide. » ; puis « Le glisse est déposé doit être fluide aussi » ; puis « Et je ne suis pas d'accord pour que tu changes le comportement sans me dire ». Elles précisent, pour la vue Liste du catalogue des Mouvements, la règle « Performance des listes » (règle 10 : liste virtualisée au-delà d'environ 20 éléments).
++
++- **Priorité** : le défilement, l'affichage et le glisser-déposer doivent être fluides. Le glisser-déposer, opération peu fréquente, garde ses trois intentions (réordonner dans une famille, sortir d'une famille, se poser à côté d'un autre Mouvement n'importe où dans la liste), le défilement automatique, l'écartement des cartes et l'arrêt volontaire d'environ 0,4 s pour former une famille (recette iPhone du 06/11/2026, t-glisser).
++- **Aucun changement sans accord** : une optimisation de cette liste ne change aucun comportement ni détail visible (geste, écartement des cartes, animations, dépliage des familles) sans l'accord préalable de Hermann. Un écart jugé inévitable est présenté, avec son alternative, avant d'être implémenté.
++- **Choix technique** (chapitre 12, sans effet sur la règle) : fenêtre de rendu des cartes — seules les cartes proches de la zone visible sont montées ; la structure de la liste, ses animations et les mesures du glisser-déposer restent celles d'avant.
++
++Classe B.
