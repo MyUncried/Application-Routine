@@ -1793,9 +1793,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    */
   const routinePlanning = (routine: Routine): string => {
     const card = strings.programs.plan.routineCard;
-    const own = routine.entries.map((entry) => projections.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined);
+    // D-718 (Hermann, 27/12/2026) : la séance archivée d'un parcours « ne compte ni dans la durée ni dans le décompte du parcours ».
+    const archived = (sessionId: string) => projections.get(sessionId)?.status === "ARCHIVED";
+    const own = routine.entries
+      .map((entry) => projections.get(entry.sessionId))
+      .filter((projection): projection is SessionCatalogueProjection => projection !== undefined && projection.status !== "ARCHIVED");
     const sessions = (count: number) => fillTemplate(count === 1 ? tpl.sessionsOne : tpl.sessionsMany, { count: String(count) });
-    const perOccurrence = Math.max(1, routine.entries.length);
+    const perOccurrence = Math.max(1, routine.entries.filter((entry) => !archived(entry.sessionId)).length);
     const repetition = routine.repetition;
     const rhythm =
       repetition === null

@@ -236,6 +236,11 @@ export type ProgramServiceDeps = {
   readonly levels?: RoutineLevelService;
   /** D-721 : noms des séances (« Prochaine séance » du carrousel) ; absent : aucun nom (tests qui ne le concernent pas). */
   readonly sessionNames?: () => Promise<ReadonlyMap<string, string>>;
+  /**
+   * D-718 (Hermann, 27/12/2026) : séances archivées — hors des « séances prévues du tableau de bord du programme (N de « x / N »,
+   * D-717) ». Absent : aucune (tests qui ne le concernent pas).
+   */
+  readonly archivedSessionIds?: () => Promise<ReadonlySet<string>>;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -289,7 +294,7 @@ export class ProgramService {
    * rattachées et toutes leurs séances — remplacé.]
    */
   async listSummaries(): Promise<readonly ProgramSummary[]> {
-    const [programs, routines] = await Promise.all([this.deps.repository.list(), this.deps.planning.listRoutines()]);
+    const [programs, routines, archived] = await Promise.all([this.deps.repository.list(), this.deps.planning.listRoutines(), this.archivedSessions()]);
     const today = this.today();
     return Promise.all(
       programs.map(async (program) => {
@@ -297,7 +302,7 @@ export class ProgramService {
         const inPeriod = await this.deps.planning.periodSessionsFor(own, program.startDate, program.endDate);
         const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
         const versions = await this.deps.repository.calendarVersions(program.id);
-        const progress = programPhase(program, today) === "IN_PROGRESS" ? await this.deps.planning.periodProgress(own, program.startDate, program.endDate) : null;
+        const progress = programPhase(program, today) === "IN_PROGRESS" ? await this.deps.planning.periodProgress(own, program.startDate, program.endDate, (id) => archived.has(id)) : null;
         return {
           program,
           routineCount: inPeriod.size,
@@ -315,14 +320,20 @@ export class ProgramService {
    * ressenti et douleur des exécutions du programme, et prochaine séance — premier créneau non commencé de la période, à l'heure courante
    * ou après, première séance de ce créneau [interprétation].
    */
+  /** D-718 : séances archivées (hors du « N » du tableau de bord). */
+  private archivedSessions(): Promise<ReadonlySet<string>> {
+    return this.deps.archivedSessionIds?.() ?? Promise.resolve(new Set<string>());
+  }
+
   async carouselDetails(program: Program): Promise<ProgramCarouselDetails> {
-    const [routines, feedbacks, names, isStarted] = await Promise.all([
+    const [routines, feedbacks, names, isStarted, archived] = await Promise.all([
       this.routinesOf(program.id),
       this.deps.repository.executionFeedbacks(program.id),
       this.deps.sessionNames?.() ?? Promise.resolve(new Map<string, string>()),
       this.deps.planning.occurrenceStartedTest(),
+      this.archivedSessions(),
     ]);
-    const { done, total, counted } = await this.deps.planning.periodDone(routines, program.startDate, program.endDate);
+    const { done, total, counted } = await this.deps.planning.periodDone(routines, program.startDate, program.endDate, (id) => archived.has(id));
     const progress = { done, total };
     // Décision de Hermann du 26/12/2026 : une colonne du Ressenti par séance comptée dans « x », avec le ressenti de sa dernière
     // exécution ; ni les relances d'une même séance, ni les séances des routines retirées ou supprimées, ni les exécutions sans séance

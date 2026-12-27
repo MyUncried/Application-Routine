@@ -378,6 +378,8 @@ Ces contrats remplacent les clauses contraires des contrats historiques ci-desso
 
 
 > Planification à plusieurs contenus (08/10) : les règles antérieures d’archivage supprimant les Routines associées restent décrites pour le cas à contenu unique. Leur extension à une Routine contenant d’autres contenus est **non définie** ; ne pas supprimer ces autres planifications par généralisation. Voir la chapitre 08, Planification.
+>
+> [Remplacé le 26/12/2026 par D-718 (registre ch. 07, commit a8169325e ; appliqué le 27/12/2026) : si l’archivage touche au moins une routine active (de programme ou non), une confirmation native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> »), avec Confirmer / Abandonner ; Abandonner n’archive rien. Une routine à séance unique est terminée (créneaux à venir retirés ; créneaux passés, historique et rattachement conservés) — jamais supprimée. Dans un parcours, la séance archivée reste, grisée « archivée », sautée au lancement et hors de la durée, du décompte et du « N » du tableau de bord (D-717) ; le parcours n’est terminé que si toutes ses séances sont archivées. Restaurée, elle redevient disponible dans le parcours ; une routine terminée le reste.]
 
 > **Règle documentaire :** le chapitre 13 ne contient aucune copie d’écran. Les captures et copies physiques d’écrans/modales sont centralisées exclusivement dans le chapitre 06. Le chapitre 13 conserve uniquement les contrats, états, règles et références de nodes Figma nécessaires à la recette.
 
@@ -991,7 +993,7 @@ Le bouton destructif porte le libellé `Confirmer`. Dans l’application, sa con
 
 Référence Figma : `4593:6285 — Modal — Confirmer l’archivage d’une séance planifiée`.
 
-Cette modale est utilisée lorsqu’une Séance active possède des planifications associées. Elle indique que les planifications seront supprimées tandis que les Séances déjà effectuées restent dans l’historique. Les actions sont `Archiver` et `Annuler`.
+Cette modale est utilisée lorsqu’une Séance active possède des planifications associées. Elle indique que les planifications seront supprimées tandis que les Séances déjà effectuées restent dans l’historique. Les actions sont `Archiver` et `Annuler`. [Remplacé par D-718 (Hermann, 27/12/2026) : confirmation native iOS (alerte), titre « Archiver « <séance> » ? », une ligne par routine active concernée — « <routine> : terminée » ou « <routine> : continue sans <séance> » —, actions `Abandonner` (rien n’est archivé) et `Confirmer`. Sans routine touchée, archivage immédiat et snackbar « Séance archivée » avec `Annuler`, placé au-dessus de la barre de navigation (recette du 27/12/2026, p). Sur la routine (formulaire de planification), l’avertissement de séance indisponible ou archivée est en style d’alerte, lisible.]
 
 ### Composer une séance / Modifier une séance — Étiquettes — sélection et création en modale
 

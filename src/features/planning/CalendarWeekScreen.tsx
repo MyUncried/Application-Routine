@@ -271,6 +271,8 @@ export function CalendarWeekScreen({
 
   // Une Séance archivée ou supprimée n'est plus proposée (RM-206, même règle que pour un Exercice).
   const isPlannable = useCallback((sessionId: string) => projections.get(sessionId)?.status === "ACTIVE", [projections]);
+  // D-718 (Hermann, 27/12/2026) : séance archivée gardée dans les créneaux, grisée « archivée », sautée au lancement.
+  const isArchived = useCallback((sessionId: string) => projections.get(sessionId)?.status === "ARCHIVED", [projections]);
 
   const load = useCallback(
     (window: AgendaRange) => {
@@ -481,6 +483,7 @@ export function CalendarWeekScreen({
         executions: mergeAgendaExecutions(allExecutions, executions),
         projections,
         isPlannable,
+        isArchived,
         routineFilter,
         now: loadedAt,
         executionProjections,
@@ -489,7 +492,7 @@ export function CalendarWeekScreen({
         singleSlotRoutines,
         view: list,
       }),
-    [catalogueRead, occurrences, allExecutions, executions, projections, isPlannable, routineFilter, loadedAt, executionProjections, parcoursRoutines, deletedOccurrences, singleSlotRoutines, list],
+    [catalogueRead, occurrences, allExecutions, executions, projections, isPlannable, isArchived, routineFilter, loadedAt, executionProjections, parcoursRoutines, deletedOccurrences, singleSlotRoutines, list],
   );
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(monday, index)), [monday]);
@@ -772,7 +775,7 @@ export function CalendarWeekScreen({
           onReveal={() => setRevealed(card.key)}
           onHide={() => setRevealed((current) => (current === card.key ? null : current))}
           onPress={() => openOccurrence(card)}
-          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, dateLabel(card, todayLocal()), outsideMark, card.planned && footer !== null ? footerAccessibility(footer) : "", card.deleted === true ? t.calendar.status.deleted : ""].filter((part) => part !== "").join(", ")}
+          accessibilityLabel={[card.title, fillTemplate(t.calendar.timeAccessibility, { time: card.timeLabel }), card.duration, dateLabel(card, todayLocal()), outsideMark, card.planned && footer !== null ? footerAccessibility(footer) : "", card.deleted === true ? t.calendar.status.deleted : "", card.archived === true ? t.calendar.archived : ""].filter((part) => part !== "").join(", ")}
           accessibilityHint={t.calendar.openRoutine}
           accessibilityState={{ expanded: isExpanded }}
           extraAccessibilityActions={[
@@ -792,8 +795,9 @@ export function CalendarWeekScreen({
             inParcours={inParcours}
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
             timeMarked={card.planned && card.addedSlot === true && card.timeLabel !== "—"}
-            date={dateLabel(card, todayLocal())}
+            date={card.archived === true ? t.calendar.archived : dateLabel(card, todayLocal())}
             dimmed={card.doneOn !== undefined}
+            archived={card.archived === true}
             zones={zonesOf(card)}
             footer={footer}
             status={card.status}

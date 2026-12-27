@@ -140,6 +140,7 @@ export function RoutineAgendaCard({
   date = "",
   startable = true,
   dimmed = false,
+  archived = false,
   zones,
   footer = null,
   status,
@@ -164,6 +165,8 @@ export function RoutineAgendaCard({
   readonly startable?: boolean;
   /** Agenda, séance déjà faite avant son jour : photo et textes atténués, icône inchangée. */
   readonly dimmed?: boolean;
+  /** D-718 (Hermann, 27/12/2026) : séance archivée d'un créneau — « grisée, avec la mention « archivée » » (`date`), comme une trace. */
+  readonly archived?: boolean;
   /** Zones corporelles, sans doublon : toutes celles qui tiennent sur la ligne. */
   readonly zones: readonly string[];
   readonly footer?: AgendaFooter | null;
@@ -178,9 +181,9 @@ export function RoutineAgendaCard({
   readonly testID: string;
 }) {
   const stateIcon = STATE_ICONS[status];
-  const deleted = status === "DELETED" ? styles.deletedText : null;
+  const deleted = status === "DELETED" || archived ? styles.deletedText : null;
   const strong = deleted ?? (dimmed ? styles.dimmedText : null);
-  const faded = dimmed || status === "DELETED";
+  const faded = dimmed || status === "DELETED" || archived;
   const action = [styles.action, inParcours ? styles.actionInParcours : null];
   const durationLabel = cardDurationLabel(duration);
   return (
@@ -230,7 +233,7 @@ export function RoutineAgendaCard({
               </Text>
             )}
           </View>
-          {zones.length === 0 ? null : <ZonesLine key={zones.join("|")} zones={zones} deleted={status === "DELETED"} testID={`${testID}-detail`} />}
+          {zones.length === 0 ? null : <ZonesLine key={zones.join("|")} zones={zones} deleted={status === "DELETED" || archived} testID={`${testID}-detail`} />}
         </Pressable>
       </View>
       {footer === null ? null : (

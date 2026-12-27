@@ -597,8 +597,13 @@ export class PlanningService {
    * Carte du catalogue des programmes (Hermann, 24/12/2026, « 9/39 ») : séances des créneaux de [`start`, `end`], et parmi elles les
    * séances faites — dernière Exécution terminée menée au bout, complète ou partielle ; une séance arrêtée n'est pas comptée.
    */
-  async periodProgress(routines: readonly Routine[], start: LocalDate, end: LocalDate): Promise<{ readonly done: number; readonly total: number }> {
-    const { done, total } = await this.periodDone(routines, start, end);
+  async periodProgress(
+    routines: readonly Routine[],
+    start: LocalDate,
+    end: LocalDate,
+    isArchived: (sessionId: string) => boolean = () => false,
+  ): Promise<{ readonly done: number; readonly total: number }> {
+    const { done, total } = await this.periodDone(routines, start, end, isArchived);
     return { done, total };
   }
 
@@ -611,6 +616,7 @@ export class PlanningService {
     routines: readonly Routine[],
     start: LocalDate,
     end: LocalDate,
+    isArchived: (sessionId: string) => boolean = () => false,
   ): Promise<{ readonly done: number; readonly total: number; readonly counted: ReadonlySet<string> }> {
     const executions = await this.listOccurrenceExecutions();
     const latest = new Map<string, OccurrenceExecution>();
@@ -628,8 +634,20 @@ export class PlanningService {
       for (const occurrence of routineOccurrences(routine, isStarted)) {
         if (occurrence.date < start || occurrence.date > end) continue;
         for (const content of occurrence.contents) {
+          const ranked = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
+          // D-718 (Hermann, 27/12/2026 : la séance archivée d'un parcours « ne compte ni dans la durée ni dans le décompte du parcours, ni
+          // dans les séances prévues du tableau de bord du programme (N de « x / N », D-717) ») : au lancement elle est sautée, les rangs
+          // de la chaîne se décalent — l'Exécution d'un rang qui porte une autre séance est cherchée par sa séance dans le créneau.
+          const execution =
+            ranked !== undefined && (ranked.sessionId == null || ranked.sessionId === content.sessionId)
+              ? ranked
+              : [...latest.values()].find(
+                  (candidate) =>
+                    candidate.routineId === routine.id && candidate.occurrenceKey === occurrence.key && candidate.sessionId === content.sessionId && !counted.has(candidate.executionId),
+                );
+          // Séance archivée non réalisée : hors du « N » ; réalisée avant son archivage, elle reste comptée (x et N).
+          if (isArchived(content.sessionId) && execution === undefined) continue;
           total += 1;
-          const execution = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
           // D-717 : séance réalisée = terminée, partielle ou abandonnée ; seule une Exécution en cours (sans statut) ne compte pas.
           // [Abandonnée exclue — remplacé.]
           if (execution !== undefined && execution.businessStatus !== null) {
@@ -980,6 +998,69 @@ export class PlanningService {
       exclusions: [...new Set([...routine.exclusions, ...removed])],
       overrides: (routine.overrides ?? []).filter((item) => item.startedAt !== null),
       updatedAt: at,
+    });
+    return this.written(true);
+  }
+
+  /**
+   * D-718 (registre ch. 07 ; Hermann, 27/12/2026 : « si l'archivage touche au moins une routine (de programme ou non), une confirmation
+   * native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> ») ») : routines actives dont une
+   * entrée porte la séance. `ends` : plus aucune autre séance active (routine à séance unique, ou parcours dont toutes les séances
+   * seraient archivées — « Le parcours n'est terminé que si toutes ses séances sont archivées »). [D-023 : routines associées
+   * supprimées — remplacé le 26/12/2026 par D-718.]
+   */
+  async archiveImpact(
+    sessionId: string,
+    activeSessionIds: ReadonlySet<string>,
+  ): Promise<readonly { readonly routineId: string; readonly name: string; readonly ends: boolean }[]> {
+    const routines = await this.deps.repository.list();
+    const isStarted = await this.startedTest();
+    const now = this.deps.now();
+    return routines
+      .filter((routine) => routine.entries.some((entry) => entry.sessionId === sessionId) && isRoutineActiveAt(routine, now, isStarted))
+      .map((routine) => ({
+        routineId: routine.id,
+        name: routine.name,
+        ends: routine.entries.every((entry) => entry.sessionId === sessionId || !activeSessionIds.has(entry.sessionId)),
+      }));
+  }
+
+  /**
+   * D-718 (Hermann, 27/12/2026 : « Routine à séance unique : terminée à la confirmation. Les créneaux à venir sont retirés. Les
+   * créneaux passés, l'historique et le rattachement de la séance sont conservés. ») : même mécanisme que la routine commencée
+   * terminée depuis un programme (D-722, `deleteRoutine` avec `endOn`) — répétition arrêtée à la date du jour, échéance de fin
+   * oubliée — mais jamais de suppression, même sans créneau commencé (FORBIDDEN : supprimer une routine). Retirés : les créneaux non
+   * commencés encore à venir ou rattrapables (D-540 : ce sont eux qui font une routine active) ; gardés : créneaux commencés, créneaux
+   * expirés qui le restent, entrées (rattachement de la séance), programme.
+   */
+  async endRoutine(routineId: string, endOn: LocalDate = formatLocalDate(this.deps.now())): Promise<boolean> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return false;
+    const routine = await this.frozen(stored);
+    const isStarted = await this.startedTest();
+    const removed = new Set<string>();
+    // Routine qui commence après aujourd'hui : arrêtée à son début (une fin avant le début n'est pas une répétition valide).
+    const until = routine.startDate > endOn ? routine.startDate : endOn;
+    const ended =
+      routine.repetition !== null && (routine.repetition.end.kind !== "UNTIL" || routine.repetition.end.date > until)
+        ? { repetition: { ...routine.repetition, end: { kind: "UNTIL" as const, date: until } }, endMilestone: null }
+        : {};
+    const next: Routine = { ...routine, ...ended };
+    // Créneaux encore produits après l'arrêt de la répétition (jour même, ajoutés à la main), et créneau expiré redevenu rattrapable
+    // (D-540 : son délai court jusqu'au créneau suivant, retiré ; dernier créneau : 10 jours) — retirés aussi, jusqu'à ce qu'aucun
+    // ne reste à venir ni rattrapable. Les créneaux expirés avant un créneau gardé restent dans l'historique.
+    for (;;) {
+      const pending = withExpiry(routineOccurrences({ ...next, exclusions: [...routine.exclusions, ...removed] }, isStarted), this.deps.now()).filter(
+        (occurrence) => !occurrence.started && !occurrence.expired,
+      );
+      if (pending.length === 0) break;
+      for (const occurrence of pending) removed.add(occurrence.key);
+    }
+    await this.deps.repository.save({
+      ...next,
+      exclusions: [...new Set([...routine.exclusions, ...removed])],
+      overrides: (routine.overrides ?? []).filter((item) => !removed.has(item.key)),
+      updatedAt: this.deps.now().toISOString(),
     });
     return this.written(true);
   }

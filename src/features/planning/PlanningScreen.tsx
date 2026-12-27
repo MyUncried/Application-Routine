@@ -816,11 +816,20 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
 
   if (!formReady) return <ScreenShell>{null}</ScreenShell>;
 
-  // Contenus indisponibles (Séance archivée ou supprimée) : retirés à l'enregistrement, jamais de référence fantôme.
+  // Contenus indisponibles (Séance archivée ou supprimée) : retirés à l'enregistrement, jamais de référence fantôme. [Séance
+  // archivée retirée — remplacé le 27/12/2026 par D-718, voir `kept` ci-dessous.]
   const available = (entry: RoutineEntry) => catalogue.status !== "ready" || projections.get(entry.sessionId)?.status === "ACTIVE";
   const rows = form.entries.flatMap((entry, row) => (available(entry) ? [{ entry, points: form.grid.points[row] ?? [] }] : []));
   const shown: FormDraft = { ...form, entries: rows.map((item) => item.entry), grid: { cycle: form.grid.cycle, points: rows.map((item) => item.points) } };
-  const removed = form.entries.length - rows.length;
+  // D-718 (Hermann, 27/12/2026 : dans un parcours, « la séance archivée reste » ; « Restauration de la séance : dans un parcours, la
+  // séance grisée redevient disponible ») : une Séance archivée n'est ni affichée ni comptée dans la durée, mais reste dans la routine
+  // enregistrée (son rang et ses pastilles, `form.grid`) ; seule une Séance supprimée est retirée. [Séance archivée retirée à
+  // l'enregistrement — remplacé.]
+  const archivedEntry = (entry: RoutineEntry) => catalogue.status === "ready" && projections.get(entry.sessionId)?.status === "ARCHIVED";
+  const keptRows = form.entries.flatMap((entry, row) => (available(entry) || archivedEntry(entry) ? [{ entry, points: form.grid.points[row] ?? [] }] : []));
+  const kept: FormDraft = { ...form, entries: keptRows.map((item) => item.entry), grid: { cycle: form.grid.cycle, points: keptRows.map((item) => item.points) } };
+  const archivedCount = keptRows.length - rows.length;
+  const removed = form.entries.length - keptRows.length;
   // D-695 (Hermann, 13/12/2026) : le nom par défaut (D-553) est gardé tel quel, même porté par une autre routine — une routine
   // dupliquée garde le nom de l'originale. [D-563 nom (23/11/2026) : nom par défaut pris remplacé par le premier nom libre
   // (« Tabata (2) ») ; nom saisi pris signalé « Ce nom est déjà utilisé » et bloquant — remplacé.]
@@ -828,7 +837,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-711 : réglage des semaines allégées, à partir d'aujourd'hui (« modifiable à tout moment pour les semaines à venir »).
   const cycleRoutine = cycleProgram && mode.kind !== "occurrence";
   const draft = {
-    ...toRoutineDraft(shown, name),
+    ...toRoutineDraft(kept, name),
     ...(cycleRoutine ? { deload: withDeloadMode(storedDeload, shown.deloadMode ?? DEFAULT_DELOAD_MODE, todayLocal()) } : {}),
     // D-719 : position dans le cycle (début et fin du cycle par défaut).
     ...(cycleRoutine ? { cycleWindow: shown.cycleWindow ?? DEFAULT_CYCLE_WINDOW } : {}),
@@ -1725,9 +1734,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             scrollEnabled={!reordering}
             testID="planning-form"
           >
+            {/* D-718 (Hermann, 27/12/2026 : « L'avertissement « séance indisponible » sur la routine : texte lisible, style d'alerte, plus
+                en gris secondaire. ») [Gris secondaire (`styles.notice`) — remplacé.] */}
             {removed > 0 ? (
-              <FadeText style={styles.notice} testID="planning-unavailable">
+              <FadeText style={styles.unavailableNotice} testID="planning-unavailable">
                 {fillTemplate(t.unavailableContent, { count: String(removed) })}
+              </FadeText>
+            ) : null}
+            {archivedCount > 0 ? (
+              <FadeText style={styles.unavailableNotice} testID="planning-archived">
+                {fillTemplate(archivedCount === 1 ? t.archivedContentOne : t.archivedContentMany, { count: String(archivedCount) })}
               </FadeText>
             ) : null}
 
@@ -2414,6 +2430,8 @@ const styles = StyleSheet.create({
   // D-521 : marges d'écran 16, cartes espacées de 12.
   scrollContent: { paddingHorizontal: layout.screenGutter, paddingBottom: spacing[24], gap: spacing[12] },
   notice: { ...type.label, color: colors.textSecondary },
+  // D-718 : avertissement d'alerte, lisible (texte courant, rouge d'alerte).
+  unavailableNotice: { ...type.body, color: colors.danger },
   // D-521 : fond et trait de la carte du Profil (`GuidanceSettingsForm`, variante écran), rayon 12, marges 12.
   card: { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.background, borderRadius: 12, padding: spacing[12], gap: spacing[12] },
   // D-697 : sections grises arrondies (même fond et même trait que la carte de la grille), lignes de 44 séparées d'un trait,

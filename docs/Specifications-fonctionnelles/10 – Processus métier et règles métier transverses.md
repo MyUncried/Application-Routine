@@ -94,6 +94,8 @@ RM-028 et les dispositions imposant un cycle technique unique fixé à 1, ainsi 
 Ce chapitre réunit les règles métier testables et les calculs, identifiés ou non, dans l’ordre du plan de domaine commun. Le chapitre 08 décrit les enchaînements qui les appliquent ; les contrats du chapitre 13 en décrivent l’effet à l’écran.
 
 > Planification à plusieurs contenus (08/10) : les règles antérieures d’archivage supprimant les Routines associées restent décrites pour le cas à contenu unique. Leur extension à une Routine contenant d’autres contenus est **non définie** ; ne pas supprimer ces autres planifications par généralisation. Voir la chapitre 08, Planification.
+>
+> [Remplacé le 26/12/2026 par D-718 (registre ch. 07, commit a8169325e ; appliqué le 27/12/2026) : si l’archivage touche au moins une routine active (de programme ou non), une confirmation native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> »), avec Confirmer / Abandonner ; Abandonner n’archive rien. Une routine à séance unique est terminée (créneaux à venir retirés ; créneaux passés, historique et rattachement conservés) — jamais supprimée. Dans un parcours, la séance archivée reste, grisée « archivée », sautée au lancement et hors de la durée, du décompte et du « N » du tableau de bord (D-717) ; le parcours n’est terminé que si toutes ses séances sont archivées. Restaurée, elle redevient disponible dans le parcours ; une routine terminée le reste.]
 
 ## Sommaire
 
@@ -244,7 +246,7 @@ Ce chapitre rassemble les règles fonctionnelles qui s’appliquent à plusieurs
 | RM-005 | Le glissement sur une Séance active expose uniquement les actions prévues pour ce contexte : `Planifier`, `Dupliquer` et `Archiver`. |
 | RM-006 | La duplication crée une copie indépendante de la Séance et de sa Composition. Elle ne crée ni Routine ni Exécution. |
 | RM-007 | Une Séance active ne peut pas être supprimée. Elle doit d’abord être archivée, puis supprimée depuis le résultat du filtre `Archivées`. |
-| RM-008 | L’archivage supprime les Routines futures dont la Séance est l’unique contenu (D-023) et conserve les Exécutions et leurs Instantanés historiques. Sans Routine associée, l’archivage est immédiat et sans confirmation, puis un snackbar `Séance archivée` propose temporairement `Annuler`. Si au moins une Routine est associée, une confirmation explicite est requise avant l’archivage ; après confirmation, aucun snackbar d’annulation n’est affiché. L’effet sur une Routine à plusieurs contenus reste `À CLARIFIER` (D-328) : ne pas généraliser la suppression à ses autres contenus. |
+| RM-008 | L’archivage supprime les Routines futures dont la Séance est l’unique contenu (D-023) et conserve les Exécutions et leurs Instantanés historiques. Sans Routine associée, l’archivage est immédiat et sans confirmation, puis un snackbar `Séance archivée` propose temporairement `Annuler`. Si au moins une Routine est associée, une confirmation explicite est requise avant l’archivage ; après confirmation, aucun snackbar d’annulation n’est affiché. L’effet sur une Routine à plusieurs contenus reste `À CLARIFIER` (D-328) : ne pas généraliser la suppression à ses autres contenus. [Remplacé le 26/12/2026 par D-718 (registre ch. 07, commit a8169325e ; appliqué le 27/12/2026) : si l’archivage touche au moins une routine active (de programme ou non), une confirmation native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> »), avec Confirmer / Abandonner ; Abandonner n’archive rien. Une routine à séance unique est terminée (créneaux à venir retirés ; créneaux passés, historique et rattachement conservés) — jamais supprimée. Dans un parcours, la séance archivée reste, grisée « archivée », sautée au lancement et hors de la durée, du décompte et du « N » du tableau de bord (D-717) ; le parcours n’est terminé que si toutes ses séances sont archivées. Restaurée, elle redevient disponible dans le parcours ; une routine terminée le reste.] |
 | RM-009 | Une Séance archivée peut être restaurée. La restauration ne recrée aucune ancienne Routine. |
 | RM-010 | Après restauration, un message `Séance restaurée` propose temporairement `Annuler`. |
 | RM-011 | Une Séance archivée peut être supprimée définitivement après confirmation explicite. Cette suppression ne supprime pas ses Exécutions historiques. |
@@ -276,7 +278,7 @@ Une Séance non archivée ne peut pas être supprimée. Elle doit d’abord êtr
 
 Depuis le résultat du filtre `Archivées`, un glissement gauche déplace la carte et révèle l’action `Supprimer` placée derrière. L’action ouvre une modale de confirmation sur le fond de la liste archivée.
 
-La suppression demande toujours une confirmation explicite. Les Routines à contenu unique associées ont déjà été supprimées lors de l’archivage ; pour une Routine à plusieurs contenus, l’effet de l’archivage reste `À CLARIFIER` (avertissement en tête de chapitre) (D-023).
+La suppression demande toujours une confirmation explicite. Les Routines à contenu unique associées ont déjà été supprimées lors de l’archivage ; pour une Routine à plusieurs contenus, l’effet de l’archivage reste `À CLARIFIER` (avertissement en tête de chapitre) (D-023). [Remplacé par D-718 (26/12/2026) : aucune Routine n’est supprimée par l’archivage — voir RM-008.]
 
 Après confirmation :
 

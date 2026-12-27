@@ -1,10 +1,12 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Alert, StyleSheet, type AlertButton } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { Activity } from "@/domain/sessions/Session";
 import type { SessionStatus } from "@/domain/sessions/SessionRepository";
+import type { PlanningService } from "@/features/planning/PlanningService";
+import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { SessionCatalogueList } from "@/features/sessions/SessionCatalogueList";
 import { projectSessionForCatalogue } from "@/features/sessions/sessionCatalogueProjection";
 import type { SessionService } from "@/features/sessions/SessionService";
@@ -218,5 +220,102 @@ describe("PRE-8 E.5 — cycle de vie", () => {
     expect(screen.getByTestId("catalogue-session-action-error")).toBeTruthy();
     expect(onChanged).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+/**
+ * D-718 (registre ch. 07 ; recette du 27/12/2026, Hermann : « si l'archivage touche au moins une routine (de programme ou non), une
+ * confirmation native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> »), avec Confirmer
+ * / Abandonner. Abandonner : rien n'est archivé. Le snackbar « Séance archivée — Annuler » ne reste que si aucune routine n'est
+ * touchée. »).
+ */
+describe("D-718 — archivage d'une séance utilisée par des routines", () => {
+  type Impact = { readonly routineId: string; readonly name: string; readonly ends: boolean };
+  function renderWithPlanning(impact: readonly Impact[]) {
+    const service = { ...makeService(), listActiveSessions: jest.fn(() => Promise.resolve([{ id: "a" }, { id: "b" }])) };
+    const planning = { archiveImpact: jest.fn(() => Promise.resolve(impact)), endRoutine: jest.fn(() => Promise.resolve(true)) };
+    const onChanged = jest.fn();
+    render(
+      <SessionServiceContext.Provider value={service as unknown as SessionService}>
+        <PlanningServiceContext.Provider value={planning as unknown as PlanningService}>
+          <SessionCatalogueList sessions={[session("a")]} emptyMessage={null} onOpenSession={() => undefined} onChanged={onChanged} />
+        </PlanningServiceContext.Provider>
+      </SessionServiceContext.Provider>,
+    );
+    return { service, planning, onChanged };
+  }
+  const archive = async () => {
+    reveal("a");
+    fireEvent.press(screen.getByTestId("session-card-a-swipe-action-archive"));
+    await flush();
+  };
+  const pressAlert = (spy: { mock: { calls: unknown[][] } }, label: string) => {
+    const buttons = spy.mock.calls[0]![2] as AlertButton[];
+    // Abandonner (style « cancel ») ferme la confirmation sans action.
+    act(() => buttons.find((button) => button.text === label)!.onPress?.());
+  };
+
+  it("routines touchées : confirmation native qui nomme chaque routine et son sort ; Confirmer archive et termine la routine à séance unique, sans snackbar", async () => {
+    const spy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { service, planning } = renderWithPlanning([
+      { routineId: "r1", name: "Course Tabata", ends: true },
+      { routineId: "r2", name: "Air squat + Renforcement", ends: false },
+    ]);
+    await archive();
+    expect(planning.archiveImpact).toHaveBeenCalledWith("a", new Set(["a", "b"]));
+    expect(service.archiveSession).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = spy.mock.calls[0]!;
+    expect(title).toBe("Archiver « Séance a » ?");
+    expect(message).toBe("Course Tabata : terminée\nAir squat + Renforcement : continue sans Séance a");
+    expect((buttons as AlertButton[]).map((button) => [button.text, button.style])).toEqual([
+      ["Abandonner", "cancel"],
+      ["Confirmer", "destructive"],
+    ]);
+    pressAlert(spy, "Confirmer");
+    await flush();
+    expect(service.archiveSession).toHaveBeenCalledWith("a");
+    expect(planning.endRoutine).toHaveBeenCalledTimes(1);
+    expect(planning.endRoutine).toHaveBeenCalledWith("r1");
+    expect(screen.queryByText("Séance archivée")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("Abandonner : rien n'est archivé, aucune routine terminée", async () => {
+    const spy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { service, planning } = renderWithPlanning([{ routineId: "r1", name: "Course Tabata", ends: true }]);
+    await archive();
+    pressAlert(spy, "Abandonner");
+    await flush();
+    expect(service.archiveSession).not.toHaveBeenCalled();
+    expect(planning.endRoutine).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("aucune routine touchée : archivage immédiat, snackbar « Séance archivée » avec Annuler, sans confirmation", async () => {
+    const spy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { service } = renderWithPlanning([]);
+    await archive();
+    expect(spy).not.toHaveBeenCalled();
+    expect(service.archiveSession).toHaveBeenCalledWith("a");
+    expect(screen.getByText("Séance archivée")).toBeTruthy();
+    expect(screen.getByText("Annuler")).toBeTruthy();
+    spy.mockRestore();
+  });
+});
+
+describe("recette du 27/12/2026 (p) — snackbar au-dessus de la barre de navigation", () => {
+  it("liste sous la barre : message ancré au-dessus d'elle (marge de la barre + 16)", async () => {
+    const service = makeService();
+    const view = render(
+      <SessionServiceContext.Provider value={service as unknown as SessionService}>
+        <SessionCatalogueList sessions={[session("a")]} emptyMessage={null} bottomInset={90} onOpenSession={() => undefined} />
+      </SessionServiceContext.Provider>,
+    );
+    const frame = screen.getByTestId("catalogue-session-list-frame");
+    const anchors = frame.children.flatMap((child) => (typeof child !== "string" && StyleSheet.flatten(child.props.style)?.position === "absolute" ? [child] : []));
+    expect(anchors.length).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(anchors[0]!.props.style)).toMatchObject({ bottom: 90 + 16 });
+    view.unmount();
   });
 });

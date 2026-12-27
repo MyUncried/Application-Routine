@@ -29,6 +29,7 @@ import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { colors } from "@/shared/ui/tokens";
 
 /**
  * Planifier un parcours / une séance (CE-UI-12, D-519 à D-526, RM-253 à RM-264) sur SQLite réelle : nom, synthèse, quatre
@@ -512,6 +513,33 @@ describe("Planifier (CE-UI-12)", () => {
     fireEvent.changeText(screen.getByTestId("planning-name"), "Matin");
     expect(screen.queryByTestId("planning-name-error")).toBeNull();
     expect(validateEnabled()).toBe(true);
+  });
+
+  // D-718 (Hermann, 27/12/2026) : la séance archivée d'un parcours reste dans la routine (restaurée, elle redevient disponible) ;
+  // l'avertissement est lisible, en style d'alerte. [Séance archivée retirée à l'enregistrement, avertissement gris — remplacé.]
+  it("parcours avec une séance archivée : avertissement d'alerte, séance gardée à l'enregistrement (D-718)", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    const saved = await planning.createRoutine({
+      name: "Parcours",
+      startDate: START,
+      time: "07:00",
+      repetition: null,
+      entries: [
+        { id: "x-a", sessionId: a.id, frequency: EVERY_TIME },
+        { id: "x-b", sessionId: b.id, frequency: EVERY_TIME },
+      ],
+    });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    await new SessionService(sessions).archiveSession(a.id);
+    await renderPlanning({ routineId: saved.routine.id });
+    const notice = screen.getByTestId("planning-archived");
+    expect(notice.props.children).toBe("1 séance archivée : sautée au lancement, elle reste dans la routine.");
+    expect(StyleSheet.flatten(notice.props.style)).toMatchObject({ color: colors.danger });
+    expect(screen.queryByTestId("planning-unavailable")).toBeNull();
+    fireEvent.changeText(screen.getByTestId("planning-name"), "Parcours du soir");
+    await save();
+    expect((await planning.getRoutine(saved.routine.id))?.entries.map((item) => item.sessionId)).toEqual([a.id, b.id]);
   });
 
   it("une seule séance cochée dans la sélection : son nom est copié (RM-258)", async () => {

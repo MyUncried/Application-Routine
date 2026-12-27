@@ -85,6 +85,11 @@ export type AgendaCard = {
   readonly doneTime?: LocalTime;
   /** D-714 : Historique — jour prévu d'une Séance faite avant le jour de son créneau (« prévue le <date> »). */
   readonly plannedOn?: LocalDate;
+  /**
+   * D-718 (Hermann, 27/12/2026 : « la séance archivée reste dans les créneaux à venir, grisée, avec la mention « archivée ». Au
+   * lancement du parcours, elle est sautée ») : Séance archivée non exécutée — carte grisée, sans action, hors de la chaîne.
+   */
+  readonly archived?: true;
 };
 
 /** D-714 : liste calculée — Agenda (prévu, date prévue) ou Historique (passé, date réelle). */
@@ -174,6 +179,11 @@ export type AgendaBuildInput = {
   readonly projections: ReadonlyMap<string, SessionCatalogueProjection>;
   /** Séance encore proposée (active) ; une Séance exécutée reste montrée même si elle ne l'est plus (historique). */
   readonly isPlannable: (sessionId: string) => boolean;
+  /**
+   * D-718 : Séance archivée, montrée grisée « archivée » à sa place dans le créneau (sautée au lancement). Absent : aucune — une
+   * Séance non proposée reste masquée (Plan, programme).
+   */
+  readonly isArchived?: (sessionId: string) => boolean;
   /** Filtre par routine (D-539) ; `null` : sans filtre. Filtre actif : Exécutions hors planification masquées. */
   readonly routineFilter: ReadonlySet<string> | null;
   readonly now: number;
@@ -271,12 +281,15 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
     if (routineFilter !== null && !routineFilter.has(occurrence.routineId)) continue;
     const occurrenceKey = `${occurrence.routineId}|${occurrence.key}`;
     const linked = byOccurrence.get(occurrenceKey) ?? [];
-    // Rang dans la chaîne : séances jouées de l'occurrence, dans l'ordre (comme « Démarrer », D-534).
-    const slots = occurrence.contents.map((content, index) => ({ content, sessionId: content.sessionId, position: index + 1 }));
+    // Rang dans la chaîne : séances jouées de l'occurrence, dans l'ordre (comme « Démarrer », D-534). D-718 : une Séance archivée
+    // est sautée au lancement — elle n'a pas de rang (0) et ne décale pas celui des suivantes.
+    const archivedAt = (sessionId: string) => input.isArchived?.(sessionId) === true && projections.has(sessionId);
+    let rank = 0;
+    const slots = occurrence.contents.map((content) => ({ content, sessionId: content.sessionId, position: archivedAt(content.sessionId) ? 0 : ++rank }));
     const matched = matchExecutions(slots, linked);
     const shown = slots
       .map((slot, index) => ({ ...slot, execution: matched[index] }))
-      .filter((slot) => slot.execution !== undefined || (isPlannable(slot.sessionId) && projections.has(slot.sessionId)));
+      .filter((slot) => slot.execution !== undefined || (isPlannable(slot.sessionId) && projections.has(slot.sessionId)) || archivedAt(slot.sessionId));
     if (shown.length === 0) continue;
     // Statut du créneau pour les Séances non exécutées (D-536 point 5, D-540).
     const planned = occurrenceInstant(occurrence.date, occurrence.time).getTime();
@@ -291,7 +304,9 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
     const marked = outsideRepetition(occurrence);
     const active = shown
       .map(({ content, sessionId, position, execution }) =>
-        plannedCard({ occurrence, occurrenceKey, content, sessionId, position, execution, projection: executed(execution) ?? projections.get(sessionId), parcours, slotStatus, now }),
+        execution === undefined && position === 0
+          ? archivedCard({ occurrence, occurrenceKey, content, sessionId, projection: projections.get(sessionId), parcours, slotStatus })
+          : plannedCard({ occurrence, occurrenceKey, content, sessionId, position, execution, projection: executed(execution) ?? projections.get(sessionId), parcours, slotStatus, now }),
       )
       .map((card) => (marked ? { ...card, addedSlot: true as const } : card));
     // D-568 / RM-276 : parcours — trace par Séance supprimée depuis l'Agenda, à son rang dans le créneau.
@@ -406,6 +421,48 @@ export function buildAgendaGroups(input: AgendaBuildInput): Map<LocalDate, Agend
   // Ordre chronologique partout (Hermann, 23/12/2026). [Historique du plus récent au plus ancien — remplacé.]
   for (const list of byDay.values()) list.sort((a, b) => (a.sortTime === b.sortTime ? 0 : a.sortTime < b.sortTime ? -1 : 1));
   return byDay;
+}
+
+/**
+ * D-718 : Séance archivée d'un créneau, non exécutée — grisée « archivée », aucune action ; elle ne se rattrape pas (expirée une fois
+ * l'heure passée, choix technique : elle ne fait pas d'un jour passé un jour « À rattraper »). Heure « — » : la première Séance
+ * jouée porte l'heure du créneau.
+ */
+function archivedCard({
+  occurrence,
+  occurrenceKey,
+  content,
+  sessionId,
+  projection,
+  parcours,
+  slotStatus,
+}: {
+  readonly occurrence: Occurrence;
+  readonly occurrenceKey: string;
+  readonly content: OccurrenceContent;
+  readonly sessionId: string;
+  readonly projection: SessionCatalogueProjection | undefined;
+  readonly parcours: boolean;
+  readonly slotStatus: AgendaStatus;
+}): AgendaCard {
+  return {
+    key: parcours ? `${occurrenceKey}|a${content.rank}` : occurrenceKey,
+    planned: true,
+    sessionId,
+    projection,
+    occurrence,
+    position: 0,
+    sessionIndex: content.rank,
+    title: projection?.name ?? "",
+    day: occurrence.date,
+    timeLabel: parcours ? "—" : formatAgendaTime(occurrence.time),
+    sortTime: occurrence.time,
+    duration: projection !== undefined ? sessionsDurationLabel([projection]) : "",
+    status: slotStatus === "UPCOMING" ? "UPCOMING" : "EXPIRED",
+    action: null,
+    executed: false,
+    archived: true,
+  };
 }
 
 function plannedCard({

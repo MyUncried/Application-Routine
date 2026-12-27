@@ -1,10 +1,13 @@
 import * as Crypto from "expo-crypto";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Alert, StyleSheet, View } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "@/features/activities/SheetMotion";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
+import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { sessionFormatsLabel } from "@/features/sessions/SessionCard";
 import { SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
@@ -49,6 +52,11 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  * le 06/11/2026 par D-504 : actions glissées hautes de 72 ; puis le 24/12/2026 par la hauteur de la carte.]
  * - Active : Planifier (présent, grisé : aucune planification), Dupliquer, Archiver.
  * - Archivée : Restaurer puis Supprimer.
+ * - D-718 (Hermann, 27/12/2026) : « Confirmation : si l'archivage touche au moins une routine (de programme ou non), une confirmation
+ *   native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> »), avec Confirmer /
+ *   Abandonner. Abandonner : rien n'est archivé. Le snackbar « Séance archivée — Annuler » ne reste que si aucune routine n'est
+ *   touchée. » Confirmer : la Séance est archivée, puis chaque routine sans autre séance active est terminée (`endRoutine`).
+ *   [D-023 : routines associées supprimées après confirmation — remplacé le 26/12/2026 par D-718.]
  * - Archiver : immédiat (aucune Routine), snackbar « Séance archivée » avec Annuler ; Restaurer :
  *   « Séance restaurée » avec Annuler ; Supprimer : confirmation « Supprimer cette séance ? »
  *   (`2234:189`), sans annulation ensuite. Une action porte sur la Séance, jamais sur une ligne.
@@ -106,6 +114,10 @@ export function SessionCatalogueList({
   readonly onChanged?: () => void;
 }) {
   const sessionService = useSessionService();
+  // D-718 : routines touchées par l'archivage ; sans service de planification (tests de la seule liste), archivage immédiat.
+  const planning = useContext(PlanningServiceContext);
+  // Marge du bas de l'écran (comme le Journal) ; sans fournisseur (tests de la seule liste) : aucune.
+  const bottomSafeArea = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const reduceMotion = useReduceMotion();
   // Traces de latence (désactivées par défaut) : liste montée et rendue. Aucune suppression de règle de lint ici : elle ferait
   // renoncer le React Compiler à ce composant.
@@ -141,13 +153,63 @@ export function SessionCatalogueList({
     [onChanged],
   );
 
-  const archive = useCallback(
+  const archiveNow = useCallback(
     (sessionId: string) =>
       run(
         () => sessionService.archiveSession(sessionId),
         () => setNotice({ message: tCard.archived, undo: () => run(() => sessionService.restoreSession(sessionId), () => undefined) }),
       ),
     [run, sessionService],
+  );
+
+  const archive = useCallback(
+    (projection: SessionCatalogueProjection) => {
+      const sessionId = projection.id;
+      if (planning === null) {
+        archiveNow(sessionId);
+        return;
+      }
+      setRevealedId(null);
+      setActionFailed(false);
+      sessionService
+        .listActiveSessions()
+        .then((active) => planning.archiveImpact(sessionId, new Set(active.map((session) => session.id))))
+        .then(
+          (impact) => {
+            if (impact.length === 0) {
+              archiveNow(sessionId);
+              return;
+            }
+            const texts = tCard.archiveConfirm;
+            const lines = impact.map((routine) =>
+              fillTemplate(routine.ends ? texts.routineEnds : texts.routineContinues, { routine: routine.name, name: projection.name }),
+            );
+            // Confirmation native (Alert iOS, comme le reste de l'application) ; Abandonner : rien n'est archivé.
+            Alert.alert(fillTemplate(texts.title, { name: projection.name }), lines.join("\n"), [
+              { text: texts.cancel, style: "cancel" },
+              {
+                text: texts.confirm,
+                style: "destructive",
+                onPress: () =>
+                  run(
+                    async () => {
+                      const outcome = await sessionService.archiveSession(sessionId);
+                      if (outcome.status === "DONE") for (const routine of impact) if (routine.ends) await planning.endRoutine(routine.routineId);
+                      return outcome;
+                    },
+                    // Routine touchée : aucun snackbar d'annulation.
+                    () => setNotice(null),
+                  ),
+              },
+            ]);
+          },
+          (error: unknown) => {
+            console.error("L'action sur la séance a échoué.", error);
+            setActionFailed(true);
+          },
+        );
+    },
+    [archiveNow, planning, run, sessionService],
   );
 
   const restore = useCallback(
@@ -211,7 +273,7 @@ export function SessionCatalogueList({
               }
             : { key: "plan", label: tCard.actions.plan, backgroundColor: colors.selection, disabled: true, onPress: () => undefined },
           { key: "duplicate", label: tCard.actions.duplicate, backgroundColor: colors.movementLevelAction, onPress: () => duplicate(projection.id) },
-          { key: "archive", label: tCard.actions.archive, backgroundColor: colors.movementArchiveAction, onPress: () => archive(projection.id) },
+          { key: "archive", label: tCard.actions.archive, backgroundColor: colors.movementArchiveAction, onPress: () => archive(projection) },
         ];
 
   return (
@@ -266,7 +328,10 @@ export function SessionCatalogueList({
           })}
         </SheetMotionScrollView>
       </SheetMotionProvider>
-      <View pointerEvents="box-none" style={styles.noticeAnchor}>
+      {/* Recette du 27/12/2026 (p, Hermann : « Le snackbar d'archivage et de restauration d'une séance s'affiche sur la barre de
+          navigation, il doit s'afficher un peu au dessus ») : liste sous la barre — ancrage au-dessus d'elle, comme le Journal.
+          [16 au-dessus du bas de la liste, sous la barre — remplacé.] */}
+      <View pointerEvents="box-none" style={[styles.noticeAnchor, bottomInset > 0 ? { bottom: bottomInset + bottomSafeArea + spacing[16] } : null]}>
         <TransientNotification
           message={notice?.message ?? null}
           actionLabel={tCard.undo}
