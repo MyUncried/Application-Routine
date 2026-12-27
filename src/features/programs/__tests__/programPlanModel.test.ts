@@ -106,6 +106,23 @@ function plan({
   });
 }
 
+describe("recette du 27/12/2026 : répétition « Aucune » dans un programme en cycles (D-719)", () => {
+  // Trois cycles de deux semaines (charge 1 semaine, allégée 1 semaine) sur les 6 semaines du programme.
+  const cycles = [0, 14, 28].map((offset) => ({ start: addDays(START, offset), loadEnd: addDays(START, offset + 6), end: addDays(START, offset + 13) }));
+  const once = routine({ programId: "prog-1", repetition: null, cycleWindow: { start: 0, end: "CYCLE_END" }, programCycles: cycles });
+
+  it("une séance par cycle ; la barre couvre tous les cycles, jusqu'à la fin du programme (pas seulement jusqu'au début du dernier cycle)", () => {
+    const model = plan({ routines: [once] });
+    expect(model.routines[0]!.marks.map((mark) => mark.day)).toEqual(cycles.map((cycle) => cycle.start));
+    expect(model.routines[0]).toMatchObject({ start: START, end: END });
+  });
+
+  it("hors programme en cycles : « Aucune » reste une seule séance, barre d'un jour", () => {
+    const model = plan({ routines: [routine({ repetition: null, startDate: "2026-11-10" })] });
+    expect(model.routines[0]).toMatchObject({ start: "2026-11-10", end: "2026-11-10" });
+  });
+});
+
 describe("points 101 et 104 (16/12/2026) : routine recalculée, pas encore enregistrée", () => {
   const shownRoutine = routine({ startDate: "2026-11-30", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2026-12-06" } } });
   const storedRoutine = routine({ startDate: "2026-11-23", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2026-12-06" } } });
