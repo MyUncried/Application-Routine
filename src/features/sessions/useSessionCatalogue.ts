@@ -13,6 +13,7 @@ import {
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
 
 /**
  * Hook de chargement pur du Catalogue (T01-S06). Ne connaît ni
@@ -58,6 +59,23 @@ export type UseSessionCatalogueResult = {
 const lastRead = new WeakMap<object, SessionCatalogueState>();
 
 /**
+ * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas appliquer
+ * des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : Catalogue des Séances lu
+ * avec ses références de carte (`forCatalogue` : zones, matériel, spécialités), gardé avec la version des écritures à laquelle la lecture
+ * a commencé. Tant qu'aucune écriture n'a eu lieu, l'onglet Séances démarre sur lui dès le premier rendu (ni roue ni liste complétée),
+ * puis relit comme avant (même relecture au premier plan, affichage gardé). Une écriture change la version : roue puis liste, comme
+ * avant. Portée : un service de Séances ; capacité : une lecture. Sans suivi des écritures (tests avec des doubles) : rien n'est repris.
+ * [`lastRead` reste celui de la planification (`fromLastRead`), sans références de carte.]
+ */
+const catalogueMemory = new WeakMap<object, { readonly version: number; readonly state: SessionCatalogueState }>();
+
+function catalogueFromMemory(sessionService: object): SessionCatalogueState | undefined {
+  const version = databaseWriteVersion();
+  const kept = catalogueMemory.get(sessionService);
+  return version !== null && kept !== undefined && kept.version === version ? kept.state : undefined;
+}
+
+/**
  * Zones et matériel de la carte du catalogue (24/12/2026, `forCatalogue`) : noms des Zones, matériel de chaque Mouvement — le sien, sinon
  * celui de sa fiche importée. Une lecture en échec laisse sa donnée vide, sans bloquer la liste.
  */
@@ -94,7 +112,11 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
   const sessionService = useSessionService();
   const referentials = useContext(ReferentialServiceContext);
   const forCatalogue = options?.forCatalogue === true;
-  const [state, setState] = useState<SessionCatalogueState>(() => (options?.fromLastRead === true ? lastRead.get(sessionService) : undefined) ?? { status: "loading" });
+  const [state, setState] = useState<SessionCatalogueState>(
+    () =>
+      (forCatalogue ? catalogueFromMemory(sessionService) : undefined) ??
+      (options?.fromLastRead === true ? lastRead.get(sessionService) : undefined) ?? { status: "loading" },
+  );
 
   // Identifiant de la dernière requête déclenchée : toute résolution dont
   // l'identifiant capturé ne correspond plus à cette valeur au moment où
@@ -134,6 +156,7 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
         : Promise.resolve(new Map());
 
     const references = forCatalogue && referentials ? readCardReferences(referentials, sessionService) : Promise.resolve(undefined);
+    const readVersion = databaseWriteVersion();
 
     Promise.all([sessionService.listCatalogueSessions(), categories, references]).then(
       ([records, categoriesById, cardReferences]) => {
@@ -145,6 +168,7 @@ export function useSessionCatalogue(options?: { readonly fromLastRead?: boolean;
             ? { status: "empty" }
             : { status: "ready", sessions: records.map((record) => projectSessionForCatalogue(record, categoriesById, cardReferences)) };
         lastRead.set(sessionService, next);
+        if (forCatalogue && readVersion !== null) catalogueMemory.set(sessionService, { version: readVersion, state: next });
         setState(next);
       },
       (error: unknown) => {

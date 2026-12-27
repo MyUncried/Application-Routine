@@ -23,7 +23,7 @@ export type LibraryServices = {
  * Catalogue des Mouvements (mêmes validations que les écrans). `null` pendant l'ouverture ;
  * `error` si le registre ne peut pas être ouvert.
  */
-export function useLibraryServices(): { readonly services: LibraryServices | null; readonly error: string | null } {
+export function useLibraryServices(): { readonly services: LibraryServices | null; readonly error: string | null; readonly pending: boolean } {
   // Sans service de Mouvements (doublures d’écrans antérieures), les Bibliothèques restent indisponibles.
   const activityDefinitionService = useContext(ActivityDefinitionServiceContext);
   const [registry, setRegistry] = useState<SqliteCatalogueRegistry | null>(null);
@@ -63,5 +63,14 @@ export function useLibraryServices(): { readonly services: LibraryServices | nul
     };
   }, [registry, activityDefinitionService]);
 
-  return { services, error };
+  // Règle « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : ouverture du registre encore en cours (les
+  // services viendront) ; faux quand ils sont prêts, en échec ou indisponibles (sans service de Mouvements) — rien à attendre.
+  const pending =
+    services === null &&
+    error === null &&
+    registry === null &&
+    activityDefinitionService != null &&
+    activityDefinitionService.movementCatalogue != null &&
+    activityDefinitionService.freshMovementReader != null;
+  return { services, error, pending };
 }

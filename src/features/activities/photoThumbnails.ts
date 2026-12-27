@@ -44,6 +44,15 @@ export function loadPhotoThumbnail(uri: string): Promise<Entry> {
   return task;
 }
 
+/**
+ * Règle permanente « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : la miniature de `uri` est-elle
+ * déjà connue (produite, ou en échec retenu) ? Un écran qui affiche des vignettes attend qu'elles le soient toutes avant son contenu,
+ * au lieu de montrer des places réservées grises puis les photos ; déjà connues, elles s'affichent dès le premier rendu.
+ */
+export function isPhotoThumbnailKnown(uri: string): boolean {
+  return ready.has(uri);
+}
+
 /** Préchargement des miniatures d'une liste (sans attente, erreurs ignorées). */
 export function preloadPhotoThumbnails(uris: readonly string[]): void {
   for (const uri of uris) void loadPhotoThumbnail(uri);

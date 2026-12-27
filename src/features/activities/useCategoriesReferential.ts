@@ -22,11 +22,24 @@ export function useCategoriesReferential(
   refreshToken: number | string = 0,
   fromMemory = false,
 ): readonly Category[] {
-  const [categories, setCategories] = useState<readonly Category[]>(() =>
-    fromMemory && typeof activityDefinitionService.cachedCategories === "function"
-      ? (activityDefinitionService.cachedCategories() ?? [])
-      : [],
-  );
+  return useCategoriesReferentialState(activityDefinitionService, refreshToken, fromMemory).categories;
+}
+
+/**
+ * Règle permanente « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : même référentiel ; `loaded` vrai
+ * une fois la liste connue (prise en mémoire, lue, en échec, ou sans lecture) — un écran qui en compose ses cartes attend `loaded`.
+ */
+export function useCategoriesReferentialState(
+  activityDefinitionService: ActivityDefinitionService,
+  refreshToken: number | string = 0,
+  fromMemory = false,
+): { readonly categories: readonly Category[]; readonly loaded: boolean } {
+  const readable = typeof activityDefinitionService.listCategories === "function";
+  const [state, setState] = useState<{ readonly categories: readonly Category[]; readonly loaded: boolean }>(() => {
+    const known =
+      fromMemory && typeof activityDefinitionService.cachedCategories === "function" ? activityDefinitionService.cachedCategories() : undefined;
+    return known !== undefined ? { categories: known, loaded: true } : { categories: [], loaded: !readable };
+  });
   useEffect(() => {
     if (typeof activityDefinitionService.listCategories !== "function") {
       return;
@@ -35,12 +48,13 @@ export function useCategoriesReferential(
     activityDefinitionService.listCategories().then(
       (result) => {
         if (!cancelled) {
-          setCategories(result);
+          setState((current) => (current.loaded && current.categories === result ? current : { categories: result, loaded: true }));
         }
       },
       (error: unknown) => {
         if (!cancelled) {
           console.error("Impossible de charger les Catégories.", error);
+          setState((current) => (current.loaded ? current : { ...current, loaded: true }));
         }
       },
     );
@@ -48,5 +62,5 @@ export function useCategoriesReferential(
       cancelled = true;
     };
   }, [activityDefinitionService, refreshToken]);
-  return categories;
+  return state;
 }

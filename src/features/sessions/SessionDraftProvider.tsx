@@ -17,6 +17,7 @@ import {
 } from "@/domain/sessions/SessionDraft";
 import { withForTimeSeries } from "@/domain/sessions/forTimeSeries";
 import { suggestedSessionNameAfter } from "@/domain/sessions/sessionNaming";
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import {
   SessionDraftContext,
@@ -69,10 +70,18 @@ export function SessionDraftProvider({ children }: SessionDraftProviderProps) {
   }, [service]);
 
   const profileService = useContext(ProfileServiceContext);
-  const sessionDefaultsRef = useRef<SessionDraftDefaults>({});
+  // Règle « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : Profil en mémoire (`cachedProfile`) —
+  // le brouillon de création porte d'emblée les valeurs du Profil, jamais celles du Domaine puis celles du Profil. Sinon, comme avant.
+  const [initialDefaults] = useState<SessionDraftDefaults>(() => {
+    const known = cachedProfileOf(profileService);
+    return known === undefined
+      ? {}
+      : { initialCountdownSeconds: known.sessionInitialCountdownSecondsDefault, finalPhaseSeconds: known.sessionFinalPhaseSecondsDefault };
+  });
+  const sessionDefaultsRef = useRef<SessionDraftDefaults>(initialDefaults);
 
-  const [draft, setDraft] = useState<SessionDraft>(() => createEmptyDraft());
-  const [creationBaseline, setCreationBaseline] = useState<SessionDraft>(() => createEmptyDraft());
+  const [draft, setDraft] = useState<SessionDraft>(() => createEmptyDraft(initialDefaults));
+  const [creationBaseline, setCreationBaseline] = useState<SessionDraft>(() => createEmptyDraft(initialDefaults));
   const [editStatus, setEditStatusState] = useState<SessionDraftEditStatus>("creating");
   const [hydratedBaseline, setHydratedBaseline] = useState<SessionDraft | null>(null);
 

@@ -64,6 +64,7 @@ import { strings } from "@/shared/i18n";
 import { catalogueColors, countLabel } from "@/shared/ui/catalogueContext";
 import { SessionDraftContext } from "@/features/sessions/SessionDraftContext";
 import { type ListGridView } from "@/shared/ui/ListGridToggle";
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import type { ProgramStatus } from "@/domain/programs/Program";
 import { ProgramActiveCarousel, ProgramViewToggle, useProgramViewByStatus } from "@/features/programs/ProgramActiveCarousel";
@@ -153,7 +154,13 @@ export function CatalogueScreen() {
   // Sans service de Profil (tests d'écran), la liste d'origine, sans mémorisation. `null` : choix pas encore lu (rien n'est
   // rendu, pour ne pas montrer la liste avant la grille mémorisée).
   const profileService = useContext(ProfileServiceContext);
-  const [movementView, setMovementView] = useState<ListGridView | null>(profileService === null ? "LIST" : null);
+  // Affichage en un temps (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : Profil en mémoire (`cachedProfile`) — liste ou grille
+  // mémorisée connue dès le premier rendu, sans attente.
+  const [movementView, setMovementView] = useState<ListGridView | null>(() => {
+    if (profileService === null) return "LIST";
+    const known = cachedProfileOf(profileService);
+    return known === undefined ? null : known.movementCatalogueGridEnabled ? "GRID" : "LIST";
+  });
   useEffect(() => {
     if (profileService === null) return;
     let active = true;

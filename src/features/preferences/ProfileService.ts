@@ -11,6 +11,7 @@ import type {
   ProfilePreference,
   ProfileRepository,
 } from "@/domain/preferences/ProfileRepository";
+import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
 export type SaveIdentityInput = {
   readonly displayName: string;
@@ -38,8 +39,29 @@ export class ProfileService {
     private readonly deviceDistanceUnitSystem: (() => DistanceUnitSystem) | null = null,
   ) {}
 
+  /**
+   * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas
+   * appliquer des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : lecture du
+   * Profil gardée jusqu'à la prochaine écriture en base (`ReadUntilWrite`, règle « Performance des listes », règle 4). Portée : ce
+   * service (une connexion) ; capacité : un Profil. Toute écriture (réglage, identité, unités) change la version : la lecture suivante
+   * relit. Sans suivi des écritures (tests avec des doubles) : relue à chaque appel, comme avant. Classe A.
+   */
+  private readonly reads = new ReadUntilWrite<Profile>();
+
   /** D-657 : un Profil sans unités de distance les reçoit du système de mesure d'iOS, une fois, puis les garde. */
-  async getProfile(): Promise<Profile> {
+  getProfile(): Promise<Profile> {
+    return this.reads.get(() => this.readProfile());
+  }
+
+  /**
+   * Profil déjà lu et toujours valable (aucune écriture depuis), sans attente ; `undefined` sinon (lecture à faire, en cours, en échec
+   * ou périmée). Un écran y prend son état initial : complet dès le premier rendu (règle « Affichage en un temps », règle 4).
+   */
+  cachedProfile(): Profile | undefined {
+    return this.reads.peek();
+  }
+
+  private async readProfile(): Promise<Profile> {
     const profile = await this.repository.get();
     if (profile.distanceUnitSystem !== null || this.deviceDistanceUnitSystem === null) return profile;
     return this.repository.updateDistanceUnitSystem(this.deviceDistanceUnitSystem());
@@ -105,4 +127,12 @@ export class ProfileService {
       silhouette: input.silhouette,
     });
   }
+}
+
+/**
+ * Profil en mémoire d'un service (règle « Affichage en un temps », 27/12/2026) ; `undefined` sans service, pour un double de test qui ne
+ * fournit pas `cachedProfile`, ou quand le Profil n'est pas en mémoire.
+ */
+export function cachedProfileOf(service: { readonly cachedProfile?: () => Profile | undefined } | null | undefined): Profile | undefined {
+  return service != null && typeof service.cachedProfile === "function" ? service.cachedProfile() : undefined;
 }

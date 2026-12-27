@@ -110,6 +110,8 @@ import { EMPTY_MOVEMENT_FILTERS, visibleMovementItems, type MovementCatalogueFil
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
 import { KEYBOARD_ALERT_RETURN_MS, type AlertHold, type KeyboardFrame } from "@/features/activities/useSheetKeyboard";
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
+import { firstMediaPreviewSource, useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import { closeCreationModals } from "@/features/sessions/creationNavigation";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
@@ -703,23 +705,30 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // vierge »). Le retour depuis le récapitulatif ne remonte pas le questionnaire : réponses conservées.
   const [opening] = useState(() => `opening-${++openings}`);
   const fresh = modelDraft?.opening === opening;
+  // For time sans questionnaire (15/11/2026) : plus d'interrupteur « Avec charge », la charge se décide mouvement par mouvement
+  // (« (+ kg) » / « (− kg) ») — les commandes locales sont toujours disponibles.
+  // Formats à tableau, écran unique (15/11/2026) : de même, « (unité, ±kg) » sur chaque ligne — la charge se décide mouvement par
+  // mouvement, sans interrupteur « Avec charge ». AMRAP neuf : colonne « Par tour » présente (CE-FMT-02 §8, « AMRAP : Objectif, Par
+  // tour, Max »), faute d'interrupteur « Volume croissant ».
+  // Règle « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : valeurs de l'ouverture calculées une fois,
+  // au premier rendu — le premier affichage montre déjà les réponses et les mouvements de l'ouverture, avant que le brouillon de cette
+  // ouverture soit posé. [Premier rendu sur les réponses initiales du Format et sans mouvement, puis le brouillon — remplacé.]
+  const [openingValues] = useState<{ readonly answers: ModelAnswers; readonly movements: NonNullable<typeof modelDraft>["movements"] }>(() => {
+    const forTimeLoads = (answers: ModelAnswers): ModelAnswers => ({ ...answers, withLoad: true });
+    return reedit !== null
+      ? { answers: forTimeLoads(reedit.opened.answers), movements: reedit.opened.movements }
+      : { answers: forTimeLoads(routeModel === "AMRAP" ? { ...initialAnswers(routeModel), increasingVolume: true } : initialAnswers(routeModel)), movements: [] };
+  });
   useEffect(() => {
     if (modelDraft?.opening === opening) return;
-    // For time sans questionnaire (15/11/2026) : plus d'interrupteur « Avec charge », la charge se décide mouvement par mouvement
-    // (« (+ kg) » / « (− kg) ») — les commandes locales sont toujours disponibles.
-    // Formats à tableau, écran unique (15/11/2026) : de même, « (unité, ±kg) » sur chaque ligne — la charge se décide mouvement par
-    // mouvement, sans interrupteur « Avec charge ». AMRAP neuf : colonne « Par tour » présente (CE-FMT-02 §8, « AMRAP : Objectif, Par
-    // tour, Max »), faute d'interrupteur « Volume croissant ».
-    const forTimeLoads = (answers: ModelAnswers): ModelAnswers => ({ ...answers, withLoad: true });
-    if (reedit !== null) startWith(routeModel, opening, forTimeLoads(reedit.opened.answers), reedit.opened.movements);
-    else startWith(routeModel, opening, forTimeLoads(routeModel === "AMRAP" ? { ...initialAnswers(routeModel), increasingVolume: true } : initialAnswers(routeModel)), []);
+    startWith(routeModel, opening, openingValues.answers, openingValues.movements);
     void start;
     // Une seule fois par ouverture : le brouillon de cette ouverture n'est jamais recréé.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opening]);
-  const model = modelDraft?.model ?? routeModel;
-  const answers = useMemo(() => (fresh ? modelDraft?.answers : undefined) ?? initialAnswers(routeModel), [fresh, modelDraft, routeModel]);
-  const movements = useMemo(() => (fresh ? modelDraft?.movements : undefined) ?? [], [fresh, modelDraft]);
+  const model = (fresh ? modelDraft?.model : undefined) ?? routeModel;
+  const answers = useMemo(() => (fresh ? modelDraft?.answers : undefined) ?? openingValues.answers, [fresh, modelDraft, openingValues]);
+  const movements = useMemo(() => (fresh ? modelDraft?.movements : undefined) ?? openingValues.movements, [fresh, modelDraft, openingValues]);
   /**
    * Recette iPhone du 09/12/2026 au soir (r0912-deathby-decroissant, Hermann : « J'entre les valeurs dans le tableau, mais les champs
    * correspondants du mouvement ne sont pas mis à jour. […] Ils sont supposés être identiques » ; « La valeur négative n'est jamais
@@ -753,7 +762,15 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const colors = formatModelColors(model);
 
   // Valeurs du Profil pour les Exercices de base (§14.3 : valeurs initialisées depuis le Profil).
-  const [defaults, setDefaults] = useState<MovementExerciseDefaults | null>(null);
+  // Règle « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas appliquer des
+  // principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : Profil en mémoire
+  // (`cachedProfile`) — valeurs connues dès le premier rendu. Sinon, `null` jusqu'à la lecture, comme avant.
+  const [defaults, setDefaults] = useState<MovementExerciseDefaults | null>(() => {
+    // Sans service de Profil : valeurs du Domaine, connues aussitôt (elles étaient posées à la tâche suivante).
+    if (profileService == null) return DOMAIN_DEFAULTS;
+    const known = cachedProfileOf(profileService);
+    return known === undefined ? null : profileDefaultsOf(known);
+  });
   useEffect(() => {
     let cancelled = false;
     const read = profileService ? profileService.getProfile().then(profileDefaultsOf, () => DOMAIN_DEFAULTS) : Promise.resolve(DOMAIN_DEFAULTS);
@@ -767,7 +784,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
 
   // Entrées du Catalogue des Mouvements (familles, Niveaux, archivage) : suggestions de saisie, mode catalogue et
   // Niveau des cartes. Sans service du Catalogue (tests), relecture des choix de mouvements.
-  const [entries, setEntries] = useState<readonly MovementCatalogueEntry[]>([]);
+  // Affichage en un temps (27/12/2026) : Catalogue des Mouvements en mémoire (`cachedEntries`) — photos et Niveaux des lignes connus
+  // dès le premier rendu ; `entriesKnown` une fois les entrées connues (en mémoire, lues ou en échec).
+  const [entriesState, setEntriesState] = useState<{ readonly entries: readonly MovementCatalogueEntry[]; readonly known: boolean }>(() => {
+    if (!service.supportsMovementSearch) return { entries: [], known: true };
+    const kept = service.movementCatalogue?.cachedEntries();
+    return kept !== undefined ? { entries: kept, known: true } : { entries: [], known: false };
+  });
+  const entries = entriesState.entries;
+  const entriesKnown = entriesState.known;
+  const setEntries = (found: readonly MovementCatalogueEntry[]) =>
+    setEntriesState((current) => (current.known && current.entries === found ? current : { entries: found, known: true }));
   useEffect(() => {
     // [D-642 (03/12/2026) : déplié en place, entrées non lues — remplacé le 03/12/2026, Hermann : « Dans le tableau des mouvements je ne
     // vois que des carrés gris, les images des mouvements ne sont pas affichées, et cliquer dessus n'ouvre pas la fiche du mouvement » :
@@ -785,7 +812,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       (found) => {
         if (!cancelled) setEntries(found);
       },
-      (error: unknown) => console.error("Les mouvements n'ont pas pu être lus.", error),
+      (error: unknown) => {
+        console.error("Les mouvements n'ont pas pu être lus.", error);
+        // Une lecture en échec ne bloque pas l'écran (règle « Affichage en un temps », règle 6).
+        if (!cancelled) setEntriesState((current) => (current.known ? current : { ...current, known: true }));
+      },
     );
     return () => {
       cancelled = true;
@@ -2820,6 +2851,24 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       </View>
     ) : null;
 
+  // Affichage en un temps (27/12/2026) : contenu de la fenêtre du format affiché une fois les mouvements du Catalogue (photos, fiche),
+  // les valeurs du Profil et les vignettes des lignes connus — tous en mémoire : dès le premier rendu. Une fois affiché, il le reste
+  // (un mouvement ajouté ensuite charge sa vignette comme avant). Déplié en place (D-642), le contenu reste calculé au dépli (exception 8
+  // de la règle) : rien n'y change.
+  const resolveMediaUri = useMediaUriResolver();
+  const mediaReady = useMediaPreviewsReady(
+    entriesKnown
+      ? movements.flatMap((item) => {
+          const preview = firstMediaPreviewSource(movementOf(item)?.media);
+          return preview === null ? [] : [{ uri: resolveMediaUri(preview.uri), isVideo: preview.isVideo }];
+        })
+      : [],
+  );
+  const contentReadyNow = inline !== undefined || (entriesKnown && defaults !== null && mediaReady);
+  const [contentShown, setContentShown] = useState(false);
+  if (contentReadyNow && !contentShown) setContentShown(true);
+  const contentReady = contentShown || contentReadyNow;
+
   if (inline !== undefined) {
     return (
       <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
@@ -2888,7 +2937,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {/* 08/11/2026 : paramètres toujours montés (dessous de la couche du catalogue). [Paramètres démontés en mode catalogue — remplacé.] */}
         {/* Recette iPhone du 29/11/2026 (lot 24, constat b) : À l'échec sans ligne « Nombre de séries » — avec moins de deux mouvements, le
             cadre n'a plus de ligne : ni titre ni cadre vide. */}
-        {(
+        {/* Affichage en un temps (27/12/2026) : tableaux et déroulé affichés en une fois, avec les photos des mouvements — jamais des
+            carrés gris puis les images ; la zone de contexte (cadre permanent) reste affichée pendant l'attente. */}
+        {contentReady && (
         <>
         {summaryTables}
 

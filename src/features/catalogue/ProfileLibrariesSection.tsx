@@ -23,7 +23,7 @@
  * (A2) — remplacé.]
  */
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import type { InstalledLibraryRecord } from "@/domain/catalogue/libraryPlan";
@@ -34,32 +34,57 @@ import { refreshInstalledStatusSilently } from "@/features/catalogue/adminLibrar
 import { librarySession } from "@/features/catalogue/librarySession";
 import { plural } from "@/features/catalogue/libraryPresentation";
 import { Card, Divider, Pill, Row, Section } from "@/features/catalogue/libraryUi";
-import { useLibraryServices } from "@/features/catalogue/useLibraryServices";
+import { useLibraryServices, type LibraryServices } from "@/features/catalogue/useLibraryServices";
 import { strings } from "@/shared/i18n";
 import { spacing } from "@/shared/ui/tokens";
 
 const L = strings.libraries.profileSection;
 const C = strings.libraries.common;
 
-export function ProfileLibrariesSection() {
+/** Bibliothèques du Profil : installées, opérations interrompues, personnelles. */
+export type ProfileLibraries = {
+  readonly installed: readonly InstalledLibraryRecord[];
+  readonly interrupted: readonly LibraryProgress[];
+  readonly mine: readonly PersonalLibrary[];
+};
+
+/** Lecture des trois listes de la section (mêmes lectures, dans le même ordre, que la section à chaque retour au premier plan). */
+export async function readProfileLibraries(services: LibraryServices): Promise<ProfileLibraries> {
+  const installed = await services.libraries.installed();
+  const interrupted = await services.libraries.interrupted();
+  const mine = await services.personal.list();
+  return { installed, interrupted, mine };
+}
+
+export function ProfileLibrariesSection({
+  initial,
+}: {
+  /**
+   * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas
+   * appliquer des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : listes déjà
+   * lues par l'écran du Profil, avec les autres sections — affichées dès le premier rendu, sans relire au premier passage au premier
+   * plan (relecture aux suivants, comme avant). Absent : listes vides jusqu'à la lecture, comme avant.
+   */
+  readonly initial?: ProfileLibraries;
+} = {}) {
   const router = useRouter();
   const { services } = useLibraryServices();
-  const [installed, setInstalled] = useState<readonly InstalledLibraryRecord[]>([]);
-  const [interrupted, setInterrupted] = useState<readonly LibraryProgress[]>([]);
-  const [mine, setMine] = useState<readonly PersonalLibrary[]>([]);
+  const [installed, setInstalled] = useState<readonly InstalledLibraryRecord[]>(initial?.installed ?? []);
+  const [interrupted, setInterrupted] = useState<readonly LibraryProgress[]>(initial?.interrupted ?? []);
+  const [mine, setMine] = useState<readonly PersonalLibrary[]>(initial?.mine ?? []);
   // Statut relu auprès du PC appairé (aperçus de la session) : nouveau rendu une fois la lecture faite.
   const [, setStatusReadAt] = useState(0);
+  // Listes de départ déjà lues : le premier passage au premier plan ne les relit pas (même nombre de lectures qu'avant).
+  const initialUnused = useRef(initial !== undefined);
 
   useFocusEffect(useCallback(() => {
     if (!services) return;
     let cancelled = false;
     void (async () => {
-      const [list, pending, personal] = [
-        await services.libraries.installed(),
-        await services.libraries.interrupted(),
-        await services.personal.list(),
-      ];
-      if (!cancelled) {
+      const given = initialUnused.current ? initial : undefined;
+      initialUnused.current = false;
+      const { installed: list, interrupted: pending, mine: personal } = given ?? (await readProfileLibraries(services));
+      if (!cancelled && given === undefined) {
         setInstalled(list);
         setInterrupted(pending);
         setMine(personal);
@@ -70,7 +95,7 @@ export function ProfileLibrariesSection() {
       if (list.length > 0 && (await refreshInstalledStatusSilently(services)) && !cancelled) setStatusReadAt(Date.now());
     })().catch(() => {});
     return () => { cancelled = true; };
-  }, [services]));
+  }, [services, initial]));
 
   return (
     <View style={styles.sections} testID="profile-libraries">

@@ -378,6 +378,14 @@ export class ActivityDefinitionService {
   }
 
   /**
+   * Règle « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : positions de niveau déjà lues par
+   * `listMovementLevelPositions` et toujours valables (aucune écriture depuis), sans attente ; `undefined` sinon.
+   */
+  cachedMovementLevelPositions(): ReadonlyMap<string, MovementLevelPosition> | undefined {
+    return this.movementRepository ? this.levelPositions.peek() : undefined;
+  }
+
+  /**
    * Référentiel persistant des Étiquettes (V2-PRE-1, plan §3.3, revue
    * indépendante 5950755410) — consommé par `CompositionScreen` pour dériver
    * EN LECTURE SEULE la couleur affichée de la Séance depuis son Étiquette

@@ -30,6 +30,8 @@ require("react-native-gesture-handler/jestSetup");
 jest.mock("@/features/activities/photoThumbnails", () => ({
   THUMBNAIL_MAX_PIXELS: 288,
   loadPhotoThumbnail: async () => ({ status: "failed" }),
+  // Affichage en un temps (27/12/2026) : sous Jest, la photo d'origine s'affiche aussitôt — miniature réputée connue.
+  isPhotoThumbnailKnown: () => true,
   preloadPhotoThumbnails: () => {},
   usePhotoThumbnail: () => null,
   resetPhotoThumbnailsForTests: () => {},

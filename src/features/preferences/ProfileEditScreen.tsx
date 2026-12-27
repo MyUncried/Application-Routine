@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import type { Profile, Silhouette } from "@/domain/preferences/Profile";
@@ -9,9 +9,15 @@ import {
   pickAndCopyProfilePhoto,
   profilePhotoFileExists,
 } from "@/features/preferences/profilePhoto";
+import type { AccountLink } from "@/domain/account/AccountService";
 import { AccountSection } from "@/features/account/AccountSection";
-import { ProfileLibrariesSection } from "@/features/catalogue/ProfileLibrariesSection";
+import { AccountServiceContext } from "@/features/account/AccountServiceContext";
+import { ProfileLibrariesSection, readProfileLibraries, type ProfileLibraries } from "@/features/catalogue/ProfileLibrariesSection";
+import { useLibraryServices } from "@/features/catalogue/useLibraryServices";
+import { displayMemory } from "@/features/planning/calendarMemory";
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
@@ -98,18 +104,62 @@ export function computeInitials(displayName: string): string {
  * message sous le champ, l'ancien nom reste enregistré. [Avant : brouillon enregistré par « Enregistrer » (zone
  * d'action fixe, D-444) et dialogue « Abandonner les modifications ? » en quittant (CE-UI-01 L1981) — remplacés.]
  */
+/**
+ * Règle permanente « Affichage en un temps » (`.claude/rules/affichage-en-un-temps.md`, Hermann, 27/12/2026 : « Ne peux tu pas appliquer
+ * des principes d'affichage et des tests automatiques sur ce sujet ? » ; « Tu peux lancer l'inventaire ») : sections Compte et
+ * Bibliothèques lues par l'écran, ensemble, avant le premier affichage du contenu ; gardées pour la version des écritures (portée : le
+ * service du Profil, capacité : une ouverture) — un nouveau montage sans écriture depuis les reprend dès le premier rendu.
+ */
+type AccountTabSections = { readonly link: AccountLink | null; readonly libraries: ProfileLibraries | undefined };
+const accountTabKey = (): string | null => {
+  const version = databaseWriteVersion();
+  return version === null ? null : String(version);
+};
+
 export function ProfileEditScreen() {
   const router = useRouter();
   const profileService = useProfileService();
   const t = strings.screens.profileEdit;
-  const [draft, setDraft] = useState<IdentityDraft | null>(null);
+  // Affichage en un temps (27/12/2026) : Profil en mémoire (`cachedProfile`) — identité connue dès le premier rendu.
+  const [draft, setDraft] = useState<IdentityDraft | null>(() => {
+    const known = cachedProfileOf(profileService);
+    return known === undefined ? null : toDraft(known);
+  });
   const [nameError, setNameError] = useState<"REQUIRED" | "TOO_LONG" | null>(null);
   const [photoError, setPhotoError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   // Enregistrement immédiat (13/11/2026) : chaque écriture part du dernier Profil ENREGISTRÉ (jamais d'un nom en cours
   // de saisie) et attend la précédente — une photo choisie pendant l'enregistrement du nom ne l'écrase jamais.
-  const savedProfile = useRef<Profile | null>(null);
+  const savedProfile = useRef<Profile | null>(cachedProfileOf(profileService) ?? null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  // Affichage en un temps : Compte et Bibliothèques, lus ici ensemble (mêmes lectures que leurs sections), puis passés à elles.
+  const accountService = useContext(AccountServiceContext);
+  const { services: libraryServices, pending: librariesPending } = useLibraryServices();
+  const [sections, setSections] = useState<AccountTabSections | undefined>(() =>
+    displayMemory<AccountTabSections>(profileService, "profile-account-tab", 1).get(accountTabKey()),
+  );
+  useEffect(() => {
+    if (sections !== undefined || librariesPending) return;
+    let cancelled = false;
+    const key = accountTabKey();
+    // Une lecture en échec ne bloque pas l'écran (règle 6) : section absente ou lue par elle-même, comme avant.
+    const link = accountService
+      ? accountService.getLink().catch((error: unknown) => {
+          console.warn("Lien de compte illisible.", error);
+          return null;
+        })
+      : Promise.resolve(null);
+    const libraries = libraryServices ? readProfileLibraries(libraryServices).catch(() => undefined) : Promise.resolve(undefined);
+    void Promise.all([link, libraries]).then(([readLink, readLibraries]) => {
+      if (cancelled) return;
+      const next: AccountTabSections = { link: readLink, libraries: readLibraries };
+      displayMemory<AccountTabSections>(profileService, "profile-account-tab", 1).set(key, next);
+      setSections(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sections, librariesPending, accountService, libraryServices, profileService]);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +169,8 @@ export function ProfileEditScreen() {
           return;
         }
         savedProfile.current = loaded;
-        setDraft(toDraft(loaded));
+        // Identité déjà prise en mémoire au premier rendu (même Profil, aucune écriture depuis) : gardée, saisie en cours comprise.
+        setDraft((current) => current ?? toDraft(loaded));
       },
       (error: unknown) => {
         if (!cancelled) {
@@ -256,7 +307,7 @@ export function ProfileEditScreen() {
         kind: "custom",
         content: (
           <>
-            {draft ? (
+            {draft && sections !== undefined ? (
               <View pointerEvents="box-none" style={styles.identityRow} testID="profile-edit-identity">
                 <View style={styles.avatarFrame}>
                   <View style={styles.avatar} testID="profile-edit-avatar">
@@ -335,7 +386,7 @@ export function ProfileEditScreen() {
       }}
     >
 
-      {draft ? (
+      {draft && sections !== undefined ? (
         // CE-UI-01 L2004 (R1/UI-96E7FD739BF0) : l'écran défile dans les Safe
         // Areas, clavier affiché ou masqué — même patron que `ActivityEditorForm`
         // (`ScrollView` + `keyboardShouldPersistTaps="handled"`).
@@ -369,10 +420,10 @@ export function ProfileEditScreen() {
           {/* T1 Compte (25/11/2026, CPT-13, CPT-16, É2) : section Compte active — fournisseur, nom, e-mail, « Supprimer mon
               compte » ; « Pseudo public » reste grisé (T2). [Avant : carte grisée « Pseudo public » et « Accès au compte et
               connexion » (PROG-CAT-01, CE-PRF-01, mission §5) — remplacée par la section Compte.] */}
-          <AccountSection />
+          <AccountSection initialLink={sections.link} />
 
           {/* A1 (A-4 du 11/11/2026, Figma 12119:25611) : Bibliothèques du premier lot. */}
-          <ProfileLibrariesSection />
+          <ProfileLibrariesSection {...(sections.libraries !== undefined ? { initial: sections.libraries } : {})} />
         </ScrollView>
       ) : null}
 

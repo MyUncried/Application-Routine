@@ -25,6 +25,7 @@ import { TransientNotification } from "@/shared/ui/TransientNotification";
 
 /** Recette iPhone du 07/12/2026 (Hermann) : message de bascule GPS affiché 2 secondes. */
 export const GPS_NOTICE_DURATION_MS = 2000;
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import {
   exerciseOfFreePage,
@@ -133,7 +134,12 @@ export function useMovementExerciseIntake(
   const { draft, updateDraft } = useSessionDraft();
   const profileService = useContext(ProfileServiceContext);
   const sessionService = useContext(SessionServiceContext);
-  const [defaults, setDefaults] = useState<ProfileDefaults>(DOMAIN_DEFAULTS);
+  // Règle « Affichage en un temps » (Hermann, 27/12/2026, « Tu peux lancer l'inventaire ») : Profil en mémoire (`cachedProfile`) —
+  // unités et valeurs du Profil dès le premier rendu, jamais celles du Domaine d'abord.
+  const [defaults, setDefaults] = useState<ProfileDefaults>(() => {
+    const known = cachedProfileOf(profileService);
+    return known === undefined ? DOMAIN_DEFAULTS : profileDefaultsOf(known);
+  });
   const [distanceNotice, setDistanceNotice] = useState<string | null>(null);
   /**
    * Feuille ouverte : Exercice, compteur de phases et — recette iPhone n° 2 du 31/10/2026 (constat c :
