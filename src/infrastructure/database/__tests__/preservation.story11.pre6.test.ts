@@ -365,7 +365,8 @@ describe("PRE6-1.1 — migration 011 sur une base v10 fichier réelle (node:sqli
     const kept = async (db: Database) => ({
       profiles: await db.getAllAsync("SELECT * FROM profiles"),
       categories: await db.getAllAsync("SELECT * FROM categories ORDER BY id"),
-      bodyZones: await db.getAllAsync("SELECT * FROM body_zones ORDER BY id"),
+      // Migration 078 (arbitrage C de Hermann, 27/12/2026) : les 3 zones ajoutées sont vérifiées à part ; toutes les zones d'avant restent identiques.
+      bodyZones: await db.getAllAsync("SELECT * FROM body_zones WHERE id NOT IN ('pectoraux', 'abdos-core', 'fessier') ORDER BY id"),
       labels: await db.getAllAsync("SELECT * FROM labels ORDER BY id"),
     });
     const before = await kept(database);
@@ -375,6 +376,8 @@ describe("PRE6-1.1 — migration 011 sur une base v10 fichier réelle (node:sqli
 
     expect(await version(database)).toBe(DATABASE_VERSION);
     expect(await kept(database)).toEqual(before);
+    // Migration 078 (arbitrage C, 27/12/2026) : Pectoraux, Abdos / Core et Fessier ajoutées, sans perte. [Zones identiques à la v10 — remplacé le 27/12/2026.]
+    expect((await database.getAllAsync<{ id: string }>("SELECT id FROM body_zones WHERE id IN ('pectoraux', 'abdos-core', 'fessier') ORDER BY id")).map((row) => row.id)).toEqual(["abdos-core", "fessier", "pectoraux"]);
     for (const table of ["sessions", "cycles", "tours", "activities", "movement_body_zones", "session_stop_points", "activity_definitions", "movements"]) {
       expect({ table, rows: await database.getAllAsync(`SELECT * FROM ${table}`) }).toEqual({ table, rows: [] });
     }

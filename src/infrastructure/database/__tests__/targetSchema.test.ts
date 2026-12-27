@@ -6,6 +6,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { PREDEFINED_CATEGORIES } from "@/domain/categories/defaults";
 import { canonicalCategoryKey } from "@/domain/categories/validation";
+import { ADDED_BODY_ZONES } from "@/domain/catalogue/dimensionReferentials";
 import { BODY_ZONES } from "@/features/reference-data/bodyZones";
 import { DATABASE_VERSION } from "@/infrastructure/database/constants";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -748,7 +749,8 @@ describe("targetSchema — préservation historique et référentiels additifs (
         const profileCount = await database.getFirstAsync<{ count: number }>(
           "SELECT COUNT(*) AS count FROM profiles",
         );
-        expect(bodyZoneCount?.count).toBe(BODY_ZONES.length);
+        // Migration 078 (arbitrage C de Hermann, 27/12/2026 : « ajoute Pectoraux, Abdos / Core et Fessier […] sans perte des zones existantes ni de leurs rattachements ») : 10 zones fournies + 3 zones ajoutées = 13. [10 zones — remplacé le 27/12/2026.]
+        expect(bodyZoneCount?.count).toBe(BODY_ZONES.length + ADDED_BODY_ZONES.length);
         expect(categoryCount?.count).toBe(PREDEFINED_CATEGORIES.length);
         expect(profileCount?.count).toBe(1);
       } finally {

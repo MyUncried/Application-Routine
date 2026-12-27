@@ -112,9 +112,8 @@ Appliquer les décisions de Hermann du 27/12/2026 (recette des filtres des catal
 - **Contribution propre** : une option cochée compte les éléments qui la portent, avec la recherche, le Statut et les autres dimensions appliqués. Les autres options cochées de sa dimension ne comptent pas.
   - Le même calcul sert aux deux catalogues : `movementOptionCounts` et `sessionOptionCounts`.
   - L'ancienne lecture est annotée comme remplacée.
-- **Échecs préexistants** : ils ne viennent pas de cette mission et n'ont pas été corrigés.
-  - `migration041.hiit` attend la version 76.
-  - `SqliteBodyZoneRepository`, `targetSchema`, `preservation.story11.pre6` et `preservation.story14` attendent 10 zones. Elles sont 13 depuis la 078 (arbitrage C, `ba9d66cfd`).
+- **Échec préexistant** : `migration041.hiit` attend la version 76. Il ne vient pas de cette mission et n'a pas été corrigé.
+  - [« `SqliteBodyZoneRepository`, `targetSchema`, `preservation.story11.pre6` et `preservation.story14` : échecs préexistants » — remplacé le 27/12/2026. Ce n'était pas un défaut : la 078 (arbitrage C de Hermann) a voulu les 13 zones. Leurs attentes sont mises à jour, voir Compléments.]
 - **Patch D-724 de la livraison précédente** : la copie du fichier dans le worktree est convertie en CRLF (`core.autocrlf=true`), et `git apply` la refuse alors. Le contrôle doit utiliser le blob committé (`git show HEAD:<patch>`).
 
 ## Classe et documentation
@@ -133,7 +132,7 @@ Appliquer les décisions de Hermann du 27/12/2026 (recette des filtres des catal
   - index temporaire lu depuis `origin/feat/composition-formats-rail-20261221` (`e0c85ab33`) ;
   - application du patch D-724 (blob committé) ;
   - puis `git apply --cached --check` du nouveau patch : **OK**.
-- Numérotation : le commit `0d3dcb741` (perf calendrier) cite aussi « D-724 ». Cette collision de numéro existe déjà et n'est pas traitée ici (question technique).
+- Numérotation : le commit `0d3dcb741` (perf calendrier) cite aussi « D-724 ». Collision levée : le patch du calendrier est renuméroté en D-725 (voir Compléments).
 
 ## Tests et résultats
 
@@ -145,7 +144,7 @@ Appliquer les décisions de Hermann du 27/12/2026 (recette des filtres des catal
   - `movementCatalogue*`, `MovementCatalogueList*` et `MovementFilterSheet*` ;
   - `src/features/catalogue` et `src/domain/catalogue`.
 
-  Résultat : **1221 tests réussis, 7 échecs, tous préexistants** (voir Constats), 3 ignorés.
+  Résultat au premier commit : 1221 tests réussis, 7 échecs, 3 ignorés. Après les compléments, il ne reste qu'un échec, `migration041.hiit`, qui existait déjà (voir Constats).
 - Nouvelle suite, `migration079.materiel.test.ts` (4 tests) :
   - fusions et rattachements conservés, sans doublon ;
   - valeurs fusionnées retirées, et `foreign_key_check` vide ;
@@ -218,3 +217,17 @@ Appliquer les décisions de Hermann du 27/12/2026 (recette des filtres des catal
 ## Commit final et état Git
 
 Le commit unique de cette branche est communiqué dans le compte rendu. Aucun push.
+
+## Compléments (second commit, demande du coordinateur, 27/12/2026)
+
+1. **Zones attendues : 13.** `SqliteBodyZoneRepository`, `targetSchema`, `preservation.story11.pre6` et `preservation.story14` attendaient encore 10 zones. La 078 en a voulu 13 (décision de Hermann, choix C : « ajoute Pectoraux, Abdos / Core et Fessier […] sans perte des zones existantes ni de leurs rattachements »).
+   - `SqliteBodyZoneRepository` : les attentes portent sur 10 + 3 zones (`BODY_ZONES` + `ADDED_BODY_ZONES`).
+   - `targetSchema` : le compte est de 13, et l'idempotence reste vérifiée.
+   - `preservation.story11.pre6` et `preservation.story14` : les zones d'avant (personnelle comprise) sont toujours comparées à l'identique, donc aucune perte. Les 3 zones ajoutées sont vérifiées à part.
+   - `migration041.hiit` n'est pas touché.
+2. **Collision D-724 levée.** Le patch du chantier perf calendrier est renuméroté en **D-725**, avec l'annotation « [D-724 → D-725 : collision de numéro, 27/12] ». Son rapport est mis à jour, et l'historique Git n'est pas réécrit.
+   - Le patch d'origine (cible `origin/docs/programmes-paliers-reconciliation-20261210`) passe `git apply --cached --check` : OK.
+   - Les deux branches documentaires ont divergé : sur `origin/feat/composition-formats-rail-20261221`, après D-724 et le patch de cette mission, le contexte d'origine (D-720) n'existe pas.
+   - Une variante est donc préparée : `_bmad-output/PERF-CALENDRIER-AFFICHAGE-IMMEDIAT/integration-documentaire-registre.apres-D724-filtres.patch` (entrée D-725 en fin de registre). Elle a été vérifiée sur un index temporaire, après D-724 puis le patch FILTRES-REFERENTIELS-RECETTE : OK.
+
+Tests : les 4 suites passent avec `--maxWorkers=2` (46 tests).

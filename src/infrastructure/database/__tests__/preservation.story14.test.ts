@@ -1079,7 +1079,8 @@ describe("PRE-4 story 1.4 — preuve de préservation sur une base v9 fichier r�
     const kept = async (db: Database) => ({
       profiles: await db.getAllAsync("SELECT * FROM profiles"),
       categories: await db.getAllAsync("SELECT * FROM categories ORDER BY id"),
-      bodyZones: await db.getAllAsync("SELECT * FROM body_zones ORDER BY id"),
+      // Migration 078 (arbitrage C de Hermann, 27/12/2026) : les 3 zones ajoutées sont vérifiées à part ; toutes les zones d'avant restent identiques.
+      bodyZones: await db.getAllAsync("SELECT * FROM body_zones WHERE id NOT IN ('pectoraux', 'abdos-core', 'fessier') ORDER BY id"),
       labels: await db.getAllAsync("SELECT * FROM labels ORDER BY id"),
     });
     const referentials = await kept(database);
@@ -1091,6 +1092,8 @@ describe("PRE-4 story 1.4 — preuve de préservation sur une base v9 fichier r�
     // PRE-7 (R-3) : le démarrage enchaîne `migration013` (aucun second avis : 012 a tout vidé).
     expect(await version(database)).toBe(DATABASE_VERSION);
     expect(await kept(database)).toEqual(referentials);
+    // Migration 078 (arbitrage C, 27/12/2026) : Pectoraux, Abdos / Core et Fessier ajoutées, sans perte. [Zones identiques à la v9 — remplacé le 27/12/2026.]
+    expect((await database.getAllAsync<{ id: string }>("SELECT id FROM body_zones WHERE id IN ('pectoraux', 'abdos-core', 'fessier') ORDER BY id")).map((row) => row.id)).toEqual(["abdos-core", "fessier", "pectoraux"]);
     for (const table of ["activity_definitions", "movements", "sessions", "activities", "media_assets", "movement_media"]) {
       expect({ table, rows: await database.getAllAsync(`SELECT * FROM ${table}`) }).toEqual({ table, rows: [] });
     }
