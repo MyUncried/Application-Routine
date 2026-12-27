@@ -28,6 +28,8 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
  * dans l'écran : géométrie de la bande, ligne « Tous (N) · Familles (N) · catégories » des Mouvements (nouvelle
  * présentation du 23/12/2026 ; compteurs « N familles · N mouvements » — remplacés sur cet écran), étiquettes des Séances (24/12/2026),
  * recherche combinée, données réelles (Mouvements sur une base SQLite réelle).
+ * [Lignes « Tous / Familles / catégories » et étiquettes des Séances — remplacées le 27/12/2026 par les pastilles de dimension
+ * (D-722, D-723), testées ci-dessous.]
  */
 
 jest.mock("@/infrastructure/media/VideoPoster", () => ({ generateVideoPoster: jest.fn(async () => null) }));
@@ -159,6 +161,14 @@ const press = async (testID: string) => {
   await settle();
 };
 
+/** Hors du menu ancré : zone extérieure masquée à l'accessibilité (`accessibilityViewIsModal` du panneau). */
+const pressOutside = async (testID: string) => {
+  await act(async () => {
+    fireEvent.press(screen.getByTestId(testID, { includeHiddenElements: true }));
+  });
+  await settle();
+};
+
 const sessionsShown = () =>
   screen.queryAllByTestId(/^catalogue-session-item-(?!.*-content$)/).map((node) => (node.props.testID as string).replace("catalogue-session-item-", ""));
 const movementsShown = () => screen.queryAllByTestId(/^movement-card-name-/).map((node) => node.props.children as string);
@@ -174,13 +184,12 @@ afterEach(() => {
   database.close();
 });
 
-// Nouvelle présentation du catalogue des séances (Hermann, 24/12/2026) : recherche, Filtre et Tri à y = 106 ; étiquettes à y = 147.
-// [Bascule « Un exercice N · Plusieurs N », « N résultats » et rangée de commandes à y = 141 (CE-CAT-CTX-01) — remplacés sur cet écran,
-// conservés par la sélection de la Planification (`SessionCommandRow`).]
-describe("Catalogue des Séances — zone de contexte (24/12/2026)", () => {
-  const chipLabel = (chip: string) => text(`session-catalogue-chip-${chip}-label`);
-  const active = (chip: string) => screen.getByTestId(`session-catalogue-chip-${chip}`).props.accessibilityState.selected as boolean;
-  const chips = () => screen.queryAllByTestId(/^session-catalogue-chip-(?!.*-label$)/).map((node) => (node.props.testID as string).replace("session-catalogue-chip-", ""));
+// D-723 (DSF « Carte de séance du catalogue — révision » § 2, demande de Hermann du 27/12/2026) : ligne 1 = recherche « Rechercher
+// (N séances)… » et Tri ; ligne 2 = bouton rond du filtre global puis les pastilles Spécialité, Catégorie, Zones, Format, Matériel.
+// [Présentation du 24/12/2026 : « Toutes (N) », étiquettes de nombre et de format, Filtre sur la ligne 1 — remplacée ; ses cas de test
+// sont remplacés par ceux-ci.]
+describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", () => {
+  const pillLabel = (key: string) => text(`session-dimension-filters-pill-${key}-label`);
   const formatted = (id: string, count: number, key: "TABATA" | "AMRAP"): CatalogueSessionRecord => ({
     ...record(id, id, 0),
     structure: {
@@ -188,207 +197,168 @@ describe("Catalogue des Séances — zone de contexte (24/12/2026)", () => {
       stopPoints: [],
     } as unknown as CatalogueSessionRecord["structure"],
   });
+  const option = (id: string) => screen.getByTestId(`session-dimension-menu-option-${id}`);
+  const optionLabel = (id: string) => text(`session-dimension-menu-option-${id}-label`);
 
-  it("géométrie : bande inchangée ; recherche, Filtre, Tri sur la ligne 1 ; étiquettes de 30 sur la ligne 2 ; ni bascule ni « N résultats »", async () => {
+  it("géométrie : recherche et Tri sur la ligne 1 ; bouton rond puis cinq pastilles sur la ligne 2 ; plus de « Toutes » ni d'étiquettes", async () => {
     renderScreen();
     await focus();
     expect(StyleSheet.flatten(screen.getByTestId("screen-context-band").props.style)).toMatchObject({ height: 115, paddingHorizontal: 16 });
     const line1 = screen.getByTestId("session-catalogue-context-line1");
-    expect(StyleSheet.flatten(line1.props.style)).toMatchObject({ top: 9, height: 44, gap: 10 });
-    for (const testID of ["session-catalogue-search", "catalogue-filter-action", "catalogue-sort-action"]) expect(within(line1).getByTestId(testID)).toBeTruthy();
-    expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher une séance…");
-    expect(StyleSheet.flatten(screen.getByTestId("session-catalogue-chip-all").props.style)).toMatchObject({ height: 30, borderRadius: 15 });
-    expect(screen.queryByTestId("catalogue-session-view-SINGLE")).toBeNull();
-    expect(screen.queryByTestId("catalogue-results")).toBeNull();
+    expect(within(line1).getByTestId("session-catalogue-search")).toBeTruthy();
+    expect(within(line1).getByTestId("catalogue-sort-action")).toBeTruthy();
+    expect(within(line1).queryByTestId("catalogue-filter-action")).toBeNull();
+    // N = total de la liste (Actives par défaut).
+    expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher (3 séances)…");
+    const row = screen.getByTestId("session-dimension-filters");
+    expect(within(row).getByTestId("catalogue-filter-action")).toBeTruthy();
+    const pills = within(row).queryAllByTestId(/^session-dimension-filters-pill-[a-zA-Z]+$/).map((node) => (node.props.testID as string).replace("session-dimension-filters-pill-", ""));
+    expect(pills).toEqual(["specialties", "categories", "bodyZones", "formats", "equipment"]);
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-filters-pill-formats").props.style)).toMatchObject({ height: 34, borderRadius: 15 });
+    expect(["specialties", "categories", "bodyZones", "formats", "equipment"].map(pillLabel)).toEqual(["Spécialité", "Catégorie", "Zones", "Format", "Matériel"]);
+    expect(screen.queryByTestId("session-catalogue-chip-all")).toBeNull();
   });
 
-  it("« Toutes (N) », « 1-2 mouv. », « 3+ mouv. » : une étiquette de nombre à la fois ; touchée de nouveau, ou « Toutes », elle se retire", async () => {
-    renderScreen();
-    await focus();
-    expect(["all", "FEW", "MANY"].map(chipLabel)).toEqual(["Toutes (3)", "1-2 mouv.", "3+ mouv."]);
-    expect(active("all")).toBe(true);
-    await press("session-catalogue-chip-FEW");
-    expect(sessionsShown()).toEqual(["emom", "tabata"]);
-    expect(chipLabel("all")).toBe("Toutes (3)");
-    await press("session-catalogue-chip-MANY");
-    expect(active("FEW")).toBe(false);
-    expect(sessionsShown()).toEqual(["genou"]);
-    await press("session-catalogue-chip-MANY");
-    expect(active("all")).toBe(true);
-    await press("session-catalogue-chip-FEW");
-    await press("session-catalogue-chip-all");
-    expect(sessionsShown()).toEqual(["genou", "emom", "tabata"]);
-  });
-
-  it("formats : seuls ceux des séances affichables, dans l'ordre des Formats ; un format et un nombre se combinent", async () => {
+  it("Format : 11 formats et Libre, « Nom · N » ; OU dans la dimension ; puce à 0 grisée, non sélectionnable ; pied et « Effacer (N) »", async () => {
     renderScreen([formatted("a", 3, "AMRAP"), formatted("t1", 1, "TABATA"), formatted("t3", 3, "TABATA"), record("libre", "Libre", 3)]);
     await focus();
-    expect(chips()).toEqual(["all", "FEW", "MANY", "TABATA", "AMRAP"]);
-    await press("session-catalogue-chip-TABATA");
-    expect(sessionsShown()).toEqual(["t1", "t3"]);
-    await press("session-catalogue-chip-MANY");
-    expect(sessionsShown()).toEqual(["t3"]);
-    expect([active("TABATA"), active("MANY"), active("all")]).toEqual([true, true, false]);
-    await press("session-catalogue-chip-AMRAP");
-    expect(active("TABATA")).toBe(false);
-    expect(sessionsShown()).toEqual(["a"]);
-    await press("session-catalogue-chip-all");
+    await press("session-dimension-filters-pill-formats-open");
+    const options = screen.queryAllByTestId(/^session-dimension-menu-option-[A-Z_0-9]+$/).map((node) => (node.props.testID as string).replace("session-dimension-menu-option-", ""));
+    expect(options).toEqual(["TABATA", "INTERVALS_30_30", "HIIT", "EMOM", "AMRAP", "FOR_TIME", "DEATH_BY", "STRENGTH", "SUPERSET", "PROGRESSION", "UNTIL_FAILURE", "FREE"]);
+    expect(optionLabel("TABATA")).toBe("Tabata · 2");
+    expect(optionLabel("AMRAP")).toBe("AMRAP · 1");
+    expect(optionLabel("FREE")).toBe("Libre · 1");
+    expect(optionLabel("EMOM")).toBe("EMOM · 0");
+    expect(option("EMOM").props.accessibilityState).toMatchObject({ disabled: true });
+    // Texte de la couleur du format (arbitrage D : Tabata #E32626).
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-option-TABATA-label").props.style).color).toBe("#E32626");
+    expect(text("session-dimension-menu-count")).toBe("4 séances correspondantes");
+    await press("session-dimension-menu-option-EMOM");
     expect(sessionsShown()).toHaveLength(4);
+    await press("session-dimension-menu-option-TABATA");
+    expect(sessionsShown()).toEqual(["t1", "t3"]);
+    await press("session-dimension-menu-option-AMRAP");
+    expect(sessionsShown()).toEqual(["a", "t1", "t3"]);
+    expect(text("session-dimension-menu-count")).toBe("3 séances correspondantes");
+    expect(pillLabel("formats")).toBe("Tabata +1");
+    expect(screen.getByTestId("session-dimension-menu-action")).toHaveTextContent("Effacer (2)");
+    await press("session-dimension-menu-action");
+    expect(sessionsShown()).toHaveLength(4);
+    expect(pillLabel("formats")).toBe("Format");
+    // Appui hors du menu : fermé, choix gardé.
+    await press("session-dimension-menu-option-FREE");
+    await pressOutside("session-dimension-menu-outside");
+    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    expect(sessionsShown()).toEqual(["libre"]);
+    expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher (1 séance)…");
   });
 
-  it("recherche et filtre cumulés aux étiquettes ; « Toutes » suit la recherche ; champ « Rechercher… » avec un filtre", async () => {
-    renderScreen();
+  it("croix de la pastille : sa dimension seule ; bouton rond plein : tous les filtres ; option choisie passée à 0 reste décochable", async () => {
+    renderScreen([formatted("a", 3, "AMRAP"), formatted("t1", 1, "TABATA"), record("libre", "Libre", 3)]);
     await focus();
+    await press("session-dimension-filters-pill-formats-open");
+    await press("session-dimension-menu-option-TABATA");
+    await press("session-dimension-filters-pill-formats-open");
+    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    expect(screen.getByTestId("catalogue-filter-action").props.accessibilityLabel).toBe("Effacer tous les filtres");
+    await press("session-dimension-filters-pill-formats-clear");
+    expect(sessionsShown()).toHaveLength(3);
+    expect(screen.queryByTestId("session-dimension-filters-pill-formats-clear")).toBeNull();
+    expect(screen.getByTestId("catalogue-filter-action").props.accessibilityLabel).toBe("Filtres");
+    // Deux dimensions puis le bouton rond.
+    await press("session-dimension-filters-pill-formats-open");
+    await press("session-dimension-menu-option-AMRAP");
+    await pressOutside("session-dimension-menu-outside");
     await act(async () => {
-      fireEvent.changeText(screen.getByTestId("session-catalogue-search"), "matin");
+      fireEvent.changeText(screen.getByTestId("session-catalogue-search"), "zzz");
     });
-    expect(chipLabel("all")).toBe("Toutes (1)");
-    await press("session-catalogue-chip-MANY");
-    expect(screen.getByTestId("catalogue-session-no-match")).toHaveTextContent("Aucune séance ne correspond à la recherche.");
+    await settle();
+    await press("session-dimension-filters-pill-formats-open");
+    // AMRAP choisi, à 0 avec la recherche : grisé mais décochable.
+    expect(optionLabel("AMRAP")).toBe("AMRAP · 0");
+    expect(option("AMRAP").props.accessibilityState).toMatchObject({ disabled: false, checked: true });
+    await press("session-dimension-menu-option-AMRAP");
+    expect(pillLabel("formats")).toBe("Format");
+    await press("session-dimension-menu-option-FREE");
+    expect(pillLabel("formats")).toBe("Format");
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("session-catalogue-search"), "");
+    });
+    await settle();
+    await press("session-dimension-menu-option-FREE");
+    await pressOutside("session-dimension-menu-outside");
+    await press("catalogue-filter-action");
+    expect(pillLabel("formats")).toBe("Format");
+    expect(sessionsShown()).toHaveLength(3);
+  });
+
+  it("feuille globale : Statut, Spécialité, Catégories, Zones corporelles, Format, Matériel ; plus d'Étiquettes ; pied « N séances correspondantes » ; même état que les pastilles", async () => {
+    renderScreen([formatted("a", 3, "AMRAP"), formatted("t1", 1, "TABATA"), record("libre", "Libre", 3), record("archivee", "Archivée", 1, "ARCHIVED")]);
+    await focus();
     await press("catalogue-filter-action");
     expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
-    fireEvent.press(screen.getByTestId("session-filter-status-archived"));
+    const sections = screen.queryAllByTestId(/^session-filter-section-[A-Z_]+$/).map((node) => (node.props.testID as string).replace("session-filter-section-", ""));
+    expect(sections).toEqual(["STATUS", "SPECIALTIES", "CATEGORIES", "BODY_ZONES", "FORMAT", "EQUIPMENT"]);
+    expect(text("session-filter-count-footer-count")).toBe("3 séances correspondantes");
+    fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
+    await press("session-filter-format-TABATA");
+    expect(text("session-filter-count-footer-count")).toBe("1 séance correspondante");
     await press("session-filter-apply");
-    expect(sessionsShown()).toEqual(["mobilite"]);
-    expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher…");
-    await press("catalogue-filter-action-clear");
-    expect(active("MANY")).toBe(true);
-    expect(screen.getByTestId("session-catalogue-search").props.value).toBe("matin");
-  });
-
-  it("Catalogue vide : « Toutes (0) », aucun format", async () => {
-    renderScreen([]);
-    await focus();
-    expect(chipLabel("all")).toBe("Toutes (0)");
-    expect(chips()).toEqual(["all", "FEW", "MANY"]);
+    expect(sessionsShown()).toEqual(["t1"]);
+    expect(pillLabel("formats")).toBe("Tabata");
   });
 });
 
-describe("PRE-9 CAT.1 — Catalogue des Mouvements", () => {
+// D-722 (DSF « Filtres des catalogues en pastilles » § 1, demande de Hermann du 27/12/2026) : ligne 1 = recherche, Tri, bascule 78 × 34 ;
+// ligne 2 = bouton rond puis Catégorie, Zones, (Famille gestuelle), Spécialité, Matériel. [« Tous (N) », « Familles (N) » et la ligne des
+// catégories (23/12/2026) — remplacés ; leurs cas de test sont remplacés par ceux-ci.]
+describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)", () => {
   async function openMovements() {
     await seedMovements();
     renderScreen();
     await focus();
     await press("catalogue-content-type-row-movements");
   }
-
-  const chipLabel = (chip: string) => text(`movement-catalogue-chip-${chip}-label`);
-  const active = (chip: string) => screen.getByTestId(`movement-catalogue-chip-${chip}`).props.accessibilityState.selected as boolean;
+  const pills = () =>
+    screen.queryAllByTestId(/^movement-dimension-filters-pill-[a-zA-Z]+$/).map((node) => (node.props.testID as string).replace("movement-dimension-filters-pill-", ""));
   const placeholder = () => screen.getByTestId("movement-catalogue-search").props.placeholder as string;
 
-  it("géométrie : recherche, filtre et bascule à y = 106 ; pastilles de 30 et Tri à y = 147 ; bande inchangée", async () => {
+  it("géométrie et ordre : recherche, Tri, bascule ; bouton rond ; Famille gestuelle absente sans zone choisie", async () => {
     await openMovements();
-    expect(StyleSheet.flatten(screen.getByTestId("screen-context-band").props.style)).toMatchObject({ height: 115, paddingHorizontal: 16 });
-    // Cible de 44 autour d'un visuel de 34 : le visuel commence à 14 sous le haut de la bande.
-    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-context-line1").props.style)).toMatchObject({ top: 9, height: 44, gap: 10 });
-    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-chip-all").props.style)).toMatchObject({ height: 30, borderRadius: 15 });
-    expect(screen.getByTestId("catalogue-sort-action")).toBeTruthy();
-    expect(screen.queryByTestId("movement-catalogue-counters")).toBeNull();
-  });
-
-  it("« Tous (N) », « Familles (N) » et la recherche comptent les Mouvements masqués des piles (recette du 30/10) ; déplier une pile ne les change pas", async () => {
-    await openMovements();
-    expect(movementsShown()).toEqual(["Fentes avant", "Gainage", "Squats sautés"]);
-    expect(chipLabel("all")).toBe("Tous (5)");
-    expect(chipLabel("families")).toBe("Familles (1)");
+    const line1 = screen.getByTestId("movement-catalogue-context-line1");
+    for (const testID of ["movement-catalogue-search", "catalogue-sort-action", "movement-catalogue-view-toggle"]) expect(within(line1).getByTestId(testID)).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-view-toggle").props.style)).toMatchObject({ width: 78, height: 34 });
+    expect(pills()).toEqual(["categories", "bodyZones", "specialties", "equipment"]);
+    expect(screen.queryByTestId("movement-catalogue-chip-all")).toBeNull();
+    expect(screen.queryByTestId("movement-catalogue-chip-families")).toBeNull();
+    // Membres des piles repliées compris (même total que la liste).
     expect(placeholder()).toBe("Rechercher (5 mouvements)…");
-    expect(active("all")).toBe(true);
-    await press("movement-card-jump-card");
-    expect(movementsShown()).toHaveLength(5);
-    expect(chipLabel("all")).toBe("Tous (5)");
-  });
-
-  it("« Familles » : même filtre qu'avant, désélectionnable ; « Tous » le retire sans déplier les piles et garde son nombre", async () => {
-    await openMovements();
-    await press("movement-catalogue-chip-families");
-    expect(active("families")).toBe(true);
-    expect(active("all")).toBe(false);
-    expect(movementsShown()).toEqual(["Squats sautés"]);
-    expect(chipLabel("all")).toBe("Tous (5)");
-    await press("movement-catalogue-chip-all");
-    expect(active("all")).toBe(true);
     expect(movementsShown()).toEqual(["Fentes avant", "Gainage", "Squats sautés"]);
-    expect(screen.queryAllByTestId(/^movement-pile-.+-expanded$/)).toHaveLength(0);
-    await press("movement-catalogue-chip-families");
-    await press("movement-catalogue-chip-families");
-    expect(active("all")).toBe(true);
   });
 
-  it("catégories : une seule à la fois dans la ligne, touchée de nouveau elle se retire, cumulée à « Familles » ; bouton Filtre inchangé", async () => {
-    await movements().create({ ...movement("tirage", "Tirage"), categoryId: "renforcement" });
+  it("Zones : chiffres par option, choix → Famille gestuelle proposée ; croix : zone et familles retirées ; pied « N mouvements correspondants »", async () => {
     await openMovements();
-    await press("movement-catalogue-chip-renforcement");
-    expect(movementsShown()).toEqual(["Tirage"]);
-    expect(chipLabel("all")).toBe("Tous (6)");
-    expect(text("catalogue-results")).toBe("1 résultat");
-    expect(screen.queryByTestId("catalogue-filter-action-summary")).toBeNull();
-    await press("movement-catalogue-chip-cardio");
-    expect(active("renforcement")).toBe(false);
-    expect(movementsShown()).toEqual(["Fentes avant", "Gainage", "Squats sautés"]);
-    await press("movement-catalogue-chip-families");
-    expect(movementsShown()).toEqual(["Squats sautés"]);
-    expect(active("cardio")).toBe(true);
-    await press("movement-catalogue-chip-cardio");
-    expect(active("cardio")).toBe(false);
-    expect(active("families")).toBe(true);
-    await press("movement-catalogue-chip-all");
-    expect(movementsShown()).toHaveLength(4);
+    await press("movement-dimension-filters-pill-bodyZones-open");
+    expect(text("movement-dimension-menu-option-cuisses-label")).toBe("Cuisses · 5");
+    expect(text("movement-dimension-menu-option-dos-label")).toBe("Dos · 0");
+    expect(screen.getByTestId("movement-dimension-menu-option-dos").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(text("movement-dimension-menu-count")).toBe("5 mouvements correspondants");
+    await press("movement-dimension-menu-option-cuisses");
+    expect(pills()).toEqual(["categories", "bodyZones", "gesturalFamilies", "specialties", "equipment"]);
+    expect(text("movement-dimension-filters-pill-bodyZones-label")).toBe("Cuisses");
+    await pressOutside("movement-dimension-menu-outside");
+    await press("movement-dimension-filters-pill-bodyZones-clear");
+    expect(pills()).toEqual(["categories", "bodyZones", "specialties", "equipment"]);
+    expect(placeholder()).toBe("Rechercher (5 mouvements)…");
   });
 
-  it("panneau Filtrer : choix multiple conservé, toutes les catégories choisies actives ; toucher l'une d'elles ne garde qu'elle", async () => {
-    (referentials.listCategories as unknown as jest.Mock<() => Promise<unknown>>).mockImplementation(() => new SqliteCategoryRepository(database).listAll());
-    await movements().create({ ...movement("tirage", "Tirage"), categoryId: "renforcement" });
+  it("feuille globale : Spécialité et Matériel ajoutés, pied « N mouvements correspondants » suivant le brouillon", async () => {
     await openMovements();
     await press("catalogue-filter-action");
-    fireEvent.press(screen.getByTestId("movement-filter-category-cardio"));
-    fireEvent.press(screen.getByTestId("movement-filter-category-renforcement"));
-    fireEvent.press(screen.getByTestId("movement-filter-status-active"));
-    await press("movement-filter-apply");
-    expect(active("cardio")).toBe(true);
-    expect(active("renforcement")).toBe(true);
-    expect(movementsShown()).toHaveLength(4);
-    // Le résumé du bouton Filtre ne répète pas les catégories, visibles dans leur ligne.
-    expect(text("catalogue-filter-action-summary")).toBe("Actifs");
-    await press("movement-catalogue-chip-renforcement");
-    expect(active("cardio")).toBe(false);
-    expect(movementsShown()).toEqual(["Tirage"]);
-    await press("catalogue-filter-action-clear");
-    expect(active("all")).toBe(true);
-    (referentials.listCategories as unknown as jest.Mock<() => Promise<unknown>>).mockImplementation(async () => []);
-  });
-
-  it("recherche cumulée à « Familles », sans la réinitialiser ; nombres recalculés", async () => {
-    await openMovements();
-    await press("movement-catalogue-chip-families");
-    await act(async () => {
-      fireEvent.changeText(screen.getByTestId("movement-catalogue-search"), "fentes");
-    });
-    await settle();
-    expect(movementsShown()).toEqual([]);
-    expect(chipLabel("families")).toBe("Familles (0)");
-    expect(chipLabel("all")).toBe("Tous (1)");
-    await press("movement-catalogue-chip-families");
-    expect(movementsShown()).toEqual(["Fentes avant"]);
-    expect(screen.getByTestId("movement-catalogue-search").props.value).toBe("fentes");
-    expect(screen.queryByTestId("catalogue-results")).toBeNull();
-  });
-
-  it("filtre du panneau actif : « N résultats » = cartes affichées, recalculé avec « Familles », les piles et la recherche", async () => {
-    await openMovements();
-    await press("catalogue-filter-action");
-    // Demande de Hermann du 04/11/2026 (« […] Catalogue des mouvements : Filtres ») : même route en feuille native.
-    expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
-    fireEvent.press(screen.getByTestId("movement-filter-status-active"));
-    await press("movement-filter-apply");
-    expect(text("catalogue-results")).toBe("3 résultats");
-    await press("movement-catalogue-chip-families");
-    expect(text("catalogue-results")).toBe("1 résultat");
-    await press("movement-card-jump-card");
-    expect(text("catalogue-results")).toBe("3 résultats");
-    await act(async () => {
-      fireEvent.changeText(screen.getByTestId("movement-catalogue-search"), "zzz");
-    });
-    await settle();
-    expect(text("catalogue-results")).toBe("0 résultat");
+    const sections = screen.queryAllByTestId(/^movement-filter-section-[A-Z_]+$/).map((node) => (node.props.testID as string).replace("movement-filter-section-", ""));
+    expect(sections).toEqual(["STATUS", "LEVELS", "USAGE", "CATEGORIES", "BODY_ZONES", "SPECIALTIES", "EQUIPMENT"]);
+    expect(text("movement-filter-count-footer-count")).toBe("5 mouvements correspondants");
+    await press("movement-filter-status-archived");
+    expect(text("movement-filter-count-footer-count")).toBe("0 mouvement correspondant");
   });
 });

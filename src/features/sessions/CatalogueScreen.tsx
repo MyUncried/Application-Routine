@@ -10,33 +10,59 @@ import {
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MovementCatalogueGrid } from "@/features/activities/MovementCatalogueGrid";
-import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
+import { MovementCatalogueList, useMovementCatalogue } from "@/features/activities/MovementCatalogueList";
 import { MovementCatalogueContext } from "@/features/activities/MovementCatalogueContext";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { MOVEMENT_EDIT_MODE_PARAM } from "@/features/activities/MovementScreen";
 import {
-  sameMovementSummary,
-  toggledMovementCounter,
-  type MovementCatalogueSummary,
-  type MovementCounter,
-} from "@/features/activities/movementCatalogueCounters";
-import {
   countActiveFilters,
   EMPTY_MOVEMENT_FILTERS,
+  movementDimensionSelection,
+  movementResultCount,
+  prunedGesturalFamilies,
+  withMovementDimension,
   type MovementCatalogueFilters,
+  type MovementDimension,
 } from "@/features/activities/movementCatalogueView";
-import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
+import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
+import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
+import { listAssignableCategories } from "@/domain/categories/Category";
+import { listAssignableBodyZones } from "@/domain/body-zones/BodyZone";
+import { SPECIALTY_GROUPS } from "@/domain/catalogue/dimensionReferentials";
+import { frozenSpecialtiesAfterEdit, toggledSessionSpecialty } from "@/domain/catalogue/sessionSpecialties";
+import {
+  movementDimensionMenu,
+  movementDimensionPills,
+  sessionDimensionMenu,
+  sessionDimensionPills,
+  toggledSelection,
+  type DimensionTexts,
+} from "@/features/catalogue/catalogueDimensionMenus";
+import { useMovementDimensions } from "@/features/catalogue/useMovementDimensions";
+import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
+import {
+  DimensionFilterRow,
+  DimensionMenu,
+  type PillRect,
+} from "@/shared/ui/CatalogueDimensionFilters";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { SessionCatalogueList } from "@/features/sessions/SessionCatalogueList";
-import { NO_SESSION_CHIPS, sessionCatalogueContext, type SessionChips } from "@/features/sessions/sessionCatalogueContext";
+import {
+  NO_SESSION_CHIPS,
+  sessionCatalogueContext,
+  sessionDimensionSelection,
+  sessionResultCount,
+  withSessionDimension,
+  type SessionDimension,
+} from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import { countActiveSessionFilters, EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import { SessionCatalogueContextBand } from "@/features/sessions/SessionCatalogueContextBand";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 import { catalogueColors, countLabel } from "@/shared/ui/catalogueContext";
 import { SessionDraftContext } from "@/features/sessions/SessionDraftContext";
-import { FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { type ListGridView } from "@/shared/ui/ListGridToggle";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import type { ProgramStatus } from "@/domain/programs/Program";
@@ -108,17 +134,12 @@ export function CatalogueScreen() {
   useEffect(() => noteCatalogueSegment(activeSegment), [activeSegment]);
   // Étiquettes des Séances (24/12/2026) : état de l'écran, conservé au retour, jamais persisté. [Vue « Un exercice | Plusieurs » —
   // remplacée sur cet écran.]
-  const [sessionChips, setSessionChips] = useState<SessionChips>(NO_SESSION_CHIPS);
+  // D-723 (Hermann, 27/12/2026) : « Toutes (N) » et la rangée des étiquettes sont retirées ; plus aucune étiquette active.
+  const sessionChips = NO_SESSION_CHIPS;
   // E.6 : filtres des Séances, état de l'écran (conservé au retour, perdu au relancement) ; aucun
   // filtre : Actives. Réinitialiser ne touche pas la vue (Q-E3, Q-E4).
+  // D-722 § 4 (27/12/2026) : un seul état de filtres, partagé par la feuille globale et les pastilles.
   const [sessionFilters, setSessionFilters] = useState<SessionCatalogueFilters>(EMPTY_SESSION_FILTERS);
-  const [sessionFilterLabels, setSessionFilterLabels] = useState<readonly string[]>([]);
-  const sessionFilterSummary =
-    sessionFilterLabels.length === 0
-      ? null
-      : sessionFilterLabels.length === 1
-        ? sessionFilterLabels[0]!
-        : fillTemplate(strings.screens.sessions.catalogueFilters.activeSummary, { count: String(sessionFilterLabels.length) });
   // PRE-4 story 4.1 (AC1) : verrou synchrone contre le double appui sur
   // l'ouverture de l'Éditeur, en création (`Créer`, option `Un nouvel
   // exercice`) comme en modification (carte Exercice). Armé au premier appui,
@@ -163,17 +184,14 @@ export function CatalogueScreen() {
   const [movementFilters, setMovementFilters] = useState<MovementCatalogueFilters>(EMPTY_MOVEMENT_FILTERS);
   // Recette A/B (D05) : libellés des critères choisis, pour le résumé de la commande étendue ; hors catégories depuis le
   // 23/12/2026 (elles se lisent, actives, dans la ligne des catégories).
-  const [movementFilterLabels, setMovementFilterLabels] = useState<readonly string[]>([]);
   // Recette A/B (D02) : recherche des Mouvements dans la zone de contexte, conservée pendant la
   // session comme les filtres.
   const [movementQuery, setMovementQuery] = useState("");
   // PRE-9 CAT.1 (CE-CAT-CTX-01) : compteur « familles » / « mouvements » actif (état de l'écran,
   // jamais persisté, cumulé à la recherche et aux filtres) et compteurs de la liste affichée.
-  const [movementCounter, setMovementCounter] = useState<MovementCounter | null>(null);
-  const [movementSummary, setMovementSummary] = useState<MovementCatalogueSummary | null>(null);
-  const handleMovementSummary = useCallback((next: MovementCatalogueSummary | null) => {
-    setMovementSummary((current) => (sameMovementSummary(current, next) ? current : next));
-  }, []);
+  // D-722 (27/12/2026) : « Familles (N) » retiré ; plus de compteur actif. [Compteur « familles » de la ligne 2 — remplacé.]
+  const movementCounter = null;
+  // D-722 : résumé « N résultats » retiré avec la ligne 2 ; la liste n'a plus à le remonter. [Résumé `movementSummary` — remplacé.]
   // D-510 (Hermann, 06/11/2026 ; KODJO-Badge-Nouveau-catalogue-mouvements-2026-11-06) : badge « New » des fiches créées
   // (bouton +, Ajouter un niveau, duplication, Composition) — état d'affichage en mémoire, commun à l'application
   // (`newMovementMarks`), jamais persisté. La vue Mouvements affichée déclare les marques qu'elle montre ; la quitter (onglets
@@ -255,12 +273,6 @@ export function CatalogueScreen() {
   );
   const programCarousel = activeSegment === "programs" && programView === "CAROUSEL";
   const reloadPrograms = programCatalogue.reload;
-  const movementFilterSummary =
-    movementFilterLabels.length === 0
-      ? null
-      : movementFilterLabels.length === 1
-        ? movementFilterLabels[0]!
-        : fillTemplate(strings.screens.movement.catalogue.filters.activeSummary, { count: String(movementFilterLabels.length) });
   // Demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS (mode d'apparition identique à la fiche des
   // mouvements du questionnaire par exemple) […] Catalogue des mouvements : Filtres […] Catalogue des séances :
   // Filtres ») : feuille native iOS (route `catalogue-filters`) ; ✓ applique ici, ✕ ferme sans appliquer.
@@ -268,10 +280,9 @@ export function CatalogueScreen() {
     requestFilterSheet({
       kind: "movements",
       filters: movementFilters,
-      onApply: (filters, labels, otherLabels = labels) => {
-        setMovementFilters(filters);
-        setMovementFilterLabels(otherLabels);
-      },
+      onApply: (filters) => applyMovementFilters(filters),
+      // D-722 § 5 : pied de la feuille — même total que la liste.
+      countOf: (filters) => movementResultCount(movementEntries, listedMovementQuery, prunedGesturalFamilies(movementEntries, filters, movementDimensions), movementDimensions),
     });
     router.push("/catalogue-filters");
   };
@@ -279,15 +290,37 @@ export function CatalogueScreen() {
     requestFilterSheet({
       kind: "sessions",
       filters: sessionFilters,
-      onApply: (filters, labels) => {
-        setSessionFilters(filters);
-        setSessionFilterLabels(labels);
-      },
+      onApply: (filters) => setSessionFilters(filters),
+      countOf: (filters) => sessionResultCount(sessionProjections, listedSessionQuery, filters),
     });
     router.push("/catalogue-filters");
   };
 
   const { reload: reloadSessions, cancelPending: cancelPendingSessions } = sessionCatalogue;
+
+  // D-722 / D-723 (Hermann, 27/12/2026 : « la logique de filtrage existe déjà. Tu la vérifies, tu la réutilises, tu la complètes ») —
+  // pastilles de dimension et menus ancrés, sur les filtres existants des deux catalogues. Les chiffres des puces, le placeholder de la
+  // recherche et le pied des menus sont dérivés de la même liste que celle affichée.
+  const movementEntriesState = useMovementCatalogue(movementsReloadToken, true).state;
+  const movementEntries = movementEntriesState.status === "ready" ? movementEntriesState.entries : NO_ENTRIES;
+  const movementDimensions = useMovementDimensions(movementsReloadToken);
+  const activityService = useActivityDefinitionService();
+  const categoriesReferential = useCategoriesReferential(activityService, movementsReloadToken, true);
+  const bodyZonesReferential = useBodyZonesReferential(movementsReloadToken, true);
+  // Mémorisé par le React Compiler (aucun `useMemo` manuel).
+  const referentials = { categories: listAssignableCategories(categoriesReferential), bodyZones: listAssignableBodyZones(bodyZonesReferential) };
+  const sessionProjections = sessionCatalogue.state.status === "ready" ? sessionCatalogue.state.sessions : NO_SESSIONS;
+  // Retirer une zone retire ses familles gestuelles (D-722 § 4).
+  const applyMovementFilters = (next: MovementCatalogueFilters) => setMovementFilters(prunedGesturalFamilies(movementEntries, next, movementDimensions));
+  const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
+  const sessionService = useContext(SessionServiceContext);
+  const tDimensions = strings.screens.catalogueContext.dimensions;
+  const dimensionTexts: DimensionTexts = {
+    labels: tDimensions,
+    clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
+  };
+  const openPill = (catalogue: "movements" | "sessions", dimension: string, rect: PillRect) =>
+    setOpenMenu((current) => (current !== null && current.catalogue === catalogue && current.dimension === dimension ? null : { catalogue, dimension, rect }));
   const catalogueSegmentParam = params.catalogueSegment;
   // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4 : « Un retour au premier plan ne relit que si une écriture a eu
   // lieu depuis la dernière lecture […]. L'écran garde l'affichage précédent pendant une relecture. Seul le contenu visible est
@@ -369,8 +402,6 @@ export function CatalogueScreen() {
   );
 
   const t = strings.screens.sessions;
-  const tContext = strings.screens.catalogueContext;
-  const resultsLabel = (count: number) => countLabel(count, { one: tContext.resultsOne, many: tContext.resultsMany });
   // PRE-9 CAT.1 (§4, §5) : liste des Séances, nombre de « Toutes » et formats des étiquettes d'une même dérivation.
   const sessionContext =
     sessionCatalogueContext(sessionCatalogue.state.status === "ready" ? sessionCatalogue.state.sessions : [], {
@@ -380,8 +411,7 @@ export function CatalogueScreen() {
       chips: sessionChips,
     });
   const sessionCountsKnown = sessionCatalogue.state.status === "ready" || sessionCatalogue.state.status === "empty";
-  const movementResults =
-    countActiveFilters(movementFilters) === 0 ? null : movementSummary !== null ? resultsLabel(movementSummary.displayed) : "";
+  const movementTotal = movementResultCount(movementEntries, listedMovementQuery, movementFilters, movementDimensions);
   // T01-S10/V2-CAT-01 (D-108, plan §4.1) : le titre suit le segment actif —
   // `Catalogue des séances` / `Catalogue des activités` / `Catalogue des
   // circuits`, un mapping RÉEL des trois segments même si `Circuits` reste
@@ -461,6 +491,89 @@ export function CatalogueScreen() {
   const programCountsValue =
     programCatalogue.summaries === null ? null : programCounts(programCatalogue.summaries.map((summary) => summary.program), today);
 
+  // D-722 § 3 / D-723 § 3 : menu ancré de la pastille ouverte (ou de la pastille Spécialité d'une carte de séance).
+  const [menuHostTop, setMenuHostTop] = useState(0);
+  const menuHost = useRef<View>(null);
+  const menu = (() => {
+    if (openMenu === null) return null;
+    const close = () => setOpenMenu(null);
+    const anchor = { ...openMenu.rect, hostTop: menuHostTop };
+    if (openMenu.catalogue === "movements" && activeSegment === "movements") {
+      const dimension = openMenu.dimension as MovementDimension;
+      const selection = movementDimensionSelection(movementFilters, dimension);
+      const groups = movementDimensionMenu(dimension, referentials, movementEntries, listedMovementQuery, movementFilters, movementDimensions);
+      const counts = new Map(groups.flatMap((group) => group.options.map((option) => [option.id, option.count] as const)));
+      return (
+        <DimensionMenu
+          anchor={anchor}
+          title={tDimensions.menuTitles[dimension]}
+          groups={groups}
+          selected={selection}
+          onToggle={(id) => applyMovementFilters(withMovementDimension(movementFilters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)))}
+          footerLabel={countLabel(movementTotal, { one: tDimensions.movementsMatchingOne, many: tDimensions.movementsMatchingMany })}
+          footerAction={
+            selection.size === 0
+              ? null
+              : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => applyMovementFilters(withMovementDimension(movementFilters, dimension, new Set())) }
+          }
+          onDismiss={close}
+          testID="movement-dimension-menu"
+        />
+      );
+    }
+    if (openMenu.catalogue === "sessions" && activeSegment === "sessions") {
+      const dimension = openMenu.dimension as SessionDimension;
+      const selection = sessionDimensionSelection(sessionFilters, dimension);
+      const groups = sessionDimensionMenu(dimension, referentials, sessionProjections, listedSessionQuery, sessionFilters);
+      const counts = new Map(groups.flatMap((group) => group.options.map((option) => [option.id, option.count] as const)));
+      return (
+        <DimensionMenu
+          anchor={anchor}
+          title={tDimensions.menuTitles[dimension]}
+          groups={groups}
+          selected={selection}
+          onToggle={(id) => setSessionFilters(withSessionDimension(sessionFilters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)))}
+          footerLabel={countLabel(sessionContext.visible.length, { one: tDimensions.sessionsMatchingOne, many: tDimensions.sessionsMatchingMany })}
+          footerAction={
+            selection.size === 0
+              ? null
+              : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setSessionFilters(withSessionDimension(sessionFilters, dimension, new Set())) }
+          }
+          onDismiss={close}
+          testID="session-dimension-menu"
+        />
+      );
+    }
+    if (openMenu.catalogue === "sessionSpecialties" && activeSegment === "sessions") {
+      // D-722 § 6 (Hermann, 27/12/2026 : « Une modification manuelle les fige et les stocke. « Recalculer », ou une sélection vidée, les
+      // rend au calcul. ») : menu des spécialités d'une séance, sans chiffres ; « Recalculer » seulement si elles sont figées.
+      const session = sessionProjections.find((item) => item.id === openMenu.dimension);
+      if (session === undefined) return null;
+      const current = session.specialtyIds ?? [];
+      const store = (next: readonly string[] | null) => {
+        if (sessionService === null) return;
+        sessionService.setSessionSpecialties(session.id, next).then(
+          () => refreshSegment("sessions", true),
+          (error: unknown) => console.error("Les spécialités de la séance n'ont pas pu être enregistrées.", error),
+        );
+      };
+      return (
+        <DimensionMenu
+          anchor={anchor}
+          title={tDimensions.menuTitles.sessionSpecialties}
+          groups={SPECIALTY_GROUPS.map((group) => ({ id: group.id, label: group.label, options: group.values.map((value) => ({ id: value.id, label: value.label, count: null })) }))}
+          selected={new Set(current)}
+          onToggle={(id) => store(frozenSpecialtiesAfterEdit(toggledSessionSpecialty(current, id)))}
+          footerLabel={null}
+          footerAction={session.specialtiesFrozen === true ? { label: tDimensions.recompute, onPress: () => store(null) } : null}
+          onDismiss={close}
+          testID="session-specialties-menu"
+        />
+      );
+    }
+    return null;
+  })();
+
   return (
     // Haut d'écran partagé `TabbedScreen` (Hermann, 19/11/2026, choix B : « ET APPLIQUE LE PARTOUT OÙ IL DOIT ÊTRE
     // UTILISÉ ») : assemblage inchangé, désormais porté par le composant.
@@ -475,6 +588,7 @@ export function CatalogueScreen() {
     // Ordre des Mouvements [30/10/2026, Hermann : « rechercher, filtrer, trier puis créer »] conservé, identique pour les
     // Séances. D-501 : couleur `context` du Catalogue, opaque sur 80 % de la hauteur puis fondue ; le fond d'écran sous la
     // part fondue est le `background` du Catalogue.
+    <View style={styles.screen}>
     <TabbedScreen
       title={title}
       palette={{ context: palette.context, background: palette.background }}
@@ -512,34 +626,29 @@ export function CatalogueScreen() {
               layout: "centered",
               content: (
                 <MovementCatalogueContext
-                  reloadToken={movementsReloadToken}
-                  summary={movementSummary}
-                  familiesActive={movementCounter === "FAMILIES"}
-                  categoryIds={movementFilters.categoryIds}
-                  onAll={() => {
-                    setMovementCounter(null);
-                    setMovementFilters((current) => ({ ...current, categoryIds: new Set() }));
-                  }}
-                  onToggleFamilies={() => setMovementCounter((current) => toggledMovementCounter(current, "FAMILIES"))}
-                  onChangeCategories={(categoryIds) => setMovementFilters((current) => ({ ...current, categoryIds }))}
                   query={movementQuery}
                   onChangeQuery={setMovementQuery}
-                  results={movementResults}
+                  total={movementEntriesState.status === "ready" ? movementTotal : null}
                   view={movementView ?? "LIST"}
                   onChangeView={chooseMovementView}
-                  filter={
-                    <FilterCommand
-                      label={t.filterAction}
-                      title={strings.screens.movement.catalogue.filters.command}
-                      summary={movementFilterSummary}
-                      clearLabel={strings.screens.movement.catalogue.filters.clearAccessibility}
-                      editLabel={strings.screens.movement.catalogue.filters.editAccessibility}
-                      onOpen={openMovementFilters}
-                      onClear={() => {
-                        setMovementFilters(EMPTY_MOVEMENT_FILTERS);
-                        setMovementFilterLabels([]);
+                  dimensionRow={
+                    <DimensionFilterRow
+                      pills={movementDimensionPills(referentials, movementEntries, movementFilters, movementDimensions, dimensionTexts)}
+                      filterActive={countActiveFilters(movementFilters) > 0}
+                      roundLabel={tDimensions.openSheet}
+                      roundClearLabel={tDimensions.clearAll}
+                      maskColor={palette.context}
+                      openKey={openMenu?.catalogue === "movements" ? openMenu.dimension : null}
+                      // Bouton rond : plein, il efface tous les filtres ; sinon il ouvre la feuille globale.
+                      onPressRound={() => {
+                        setOpenMenu(null);
+                        if (countActiveFilters(movementFilters) > 0) setMovementFilters(EMPTY_MOVEMENT_FILTERS);
+                        else openMovementFilters();
                       }}
-                      testID="catalogue-filter-action"
+                      onPressPill={(key, rect) => openPill("movements", key, rect)}
+                      onClearPill={(key) => applyMovementFilters(withMovementDimension(movementFilters, key as MovementDimension, new Set()))}
+                      testID="movement-dimension-filters"
+                      roundTestID="catalogue-filter-action"
                     />
                   }
                 />
@@ -552,25 +661,26 @@ export function CatalogueScreen() {
                 layout: "centered",
                 content: (
                   <SessionCatalogueContextBand
-                    context={sessionCountsKnown ? sessionContext : null}
-                    chips={sessionChips}
-                    onChangeChips={setSessionChips}
+                    total={sessionCountsKnown ? sessionContext.visible.length : null}
                     query={sessionQuery}
                     onChangeQuery={setSessionQuery}
-                    filterActive={sessionFilterSummary !== null}
-                    filter={
-                      <FilterCommand
-                        label={t.filterAction}
-                        title={t.catalogueFilters.command}
-                        summary={sessionFilterSummary}
-                        clearLabel={t.catalogueFilters.clearAccessibility}
-                        editLabel={t.catalogueFilters.editAccessibility}
-                        onOpen={openSessionFilters}
-                        onClear={() => {
-                          setSessionFilters(EMPTY_SESSION_FILTERS);
-                          setSessionFilterLabels([]);
+                    dimensionRow={
+                      <DimensionFilterRow
+                        pills={sessionDimensionPills(referentials, sessionFilters, dimensionTexts)}
+                        filterActive={countActiveSessionFilters(sessionFilters) > 0}
+                        roundLabel={tDimensions.openSheet}
+                        roundClearLabel={tDimensions.clearAll}
+                        maskColor={palette.context}
+                        openKey={openMenu?.catalogue === "sessions" ? openMenu.dimension : null}
+                        onPressRound={() => {
+                          setOpenMenu(null);
+                          if (countActiveSessionFilters(sessionFilters) > 0) setSessionFilters(EMPTY_SESSION_FILTERS);
+                          else openSessionFilters();
                         }}
-                        testID="catalogue-filter-action"
+                        onPressPill={(key, rect) => openPill("sessions", key, rect)}
+                        onClearPill={(key) => setSessionFilters(withSessionDimension(sessionFilters, key as SessionDimension, new Set()))}
+                        testID="session-dimension-filters"
+                        roundTestID="catalogue-filter-action"
                       />
                     }
                   />
@@ -647,6 +757,9 @@ export function CatalogueScreen() {
                 onStartSession={(sessionId) => router.push({ pathname: "/execution", params: { sessionId } })}
                 onPlanSession={(sessionId) => router.push({ pathname: "/planning", params: { sessionId } })}
                 onChanged={() => refreshSegment("sessions", true)}
+                onEditSpecialties={(sessionId, rect) =>
+                  setOpenMenu((current) => (current?.catalogue === "sessionSpecialties" && current.dimension === sessionId ? null : { catalogue: "sessionSpecialties", dimension: sessionId, rect }))
+                }
               />
             ) : null}
           </>
@@ -690,8 +803,8 @@ export function CatalogueScreen() {
             bottomInset={navigationBarTotalHeight()}
             query={listedMovementQuery}
             filters={movementFilters}
+            dimensionData={movementDimensions}
             counter={movementCounter}
-            onSummaryChange={handleMovementSummary}
             onOpenMovement={openMovement}
             newMovementIds={newMovementMarks.ids}
             scrollTarget={newMovementMarks.scrollTarget}
@@ -707,8 +820,8 @@ export function CatalogueScreen() {
             bottomInset={navigationBarTotalHeight()}
             query={listedMovementQuery}
             filters={movementFilters}
+            dimensionData={movementDimensions}
             counter={movementCounter}
-            onSummaryChange={handleMovementSummary}
             onOpenMovement={openMovement}
             newMovementIds={newMovementMarks.ids}
             scrollTarget={newMovementMarks.scrollTarget}
@@ -725,6 +838,17 @@ export function CatalogueScreen() {
           choix « Liste sous la barre ») : la liste défile sous la barre en verre, comme dans le Calendrier et le Profil.] */}
       <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="catalogue-notice" />
     </TabbedScreen>
+      {/* D-722 § 3 : hôte des menus ancrés, sur tout l'écran ; transparent au toucher hors du menu ouvert. */}
+      <View
+        ref={menuHost}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="box-none"
+        onLayout={() => menuHost.current?.measureInWindow?.((_x, y) => setMenuHostTop(y))}
+        testID="catalogue-dimension-menu-host"
+      >
+        {menu}
+      </View>
+    </View>
   );
 }
 
@@ -806,7 +930,10 @@ function ReadyBody({
   onStartSession,
   onPlanSession,
   onChanged,
+  onEditSpecialties,
 }: {
+  /** D-723 : pastille Spécialité de la carte — ouvre le menu des spécialités de la séance. */
+  onEditSpecialties: (sessionId: string, rect: PillRect) => void;
   /** Planification : « Planifier » du glissé (Séance préremplie). */
   onPlanSession: (sessionId: string) => void;
   /** PRE-9 CAT.1 : liste déjà dérivée (`sessionCatalogueContext` : filtres, recherche et vue). */
@@ -834,9 +961,15 @@ function ReadyBody({
       onStartSession={onStartSession}
       onPlanSession={onPlanSession}
       onChanged={onChanged}
+      onEditSpecialties={onEditSpecialties}
     />
   );
 }
+
+/** Menu ouvert : pastille d'un catalogue (`dimension`) ou spécialités d'une séance (`dimension` = identifiant de la séance). */
+type OpenMenu = { readonly catalogue: "movements" | "sessions" | "sessionSpecialties"; readonly dimension: string; readonly rect: PillRect };
+const NO_ENTRIES: readonly never[] = [];
+const NO_SESSIONS: readonly SessionCatalogueProjection[] = [];
 
 /**
  * Contre-recette n° 2 du 30/10/2026 (Hermann : « Liste qui défile derrière ») : le corps remonte
@@ -849,6 +982,7 @@ const LIST_TOP_INSET = spacing[8] + CONTEXT_BAND_FADE_HEIGHT;
 const CATALOGUE_TAB_ROUTE = "index";
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   // A01 : marge standard `layout.screenGutter`. Segment Mouvements : la liste porte sa marge
   // elle-même (cartes glissées et filet de famille dans la marge, B06/B10).
   body: {

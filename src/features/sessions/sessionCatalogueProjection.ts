@@ -14,6 +14,8 @@ import { isDisplayableRecovery } from "@/features/sessions/ActivityRecoveryLine"
 import { circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
 import { formatOccurrencePrescription, formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
 import { strings } from "@/shared/i18n";
+import { computeSessionSpecialties, effectiveSessionSpecialties } from "@/domain/catalogue/sessionSpecialties";
+import type { MovementDimensionData } from "@/features/activities/movementCatalogueView";
 
 import { sessionExerciseVolumes, type ExerciseVolume } from "./sessionExerciseVolumes";
 import { FREE_SESSION_FORMAT, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
@@ -118,6 +120,12 @@ export type CatalogueCardReferences = {
   readonly zoneNames: ReadonlyMap<string, string>;
   /** Noms du matériel par Mouvement. */
   readonly equipmentNames: ReadonlyMap<string, readonly string[]>;
+  /**
+   * D-722 / D-723 (Hermann, 27/12/2026) : spécialités et matériel (14 emplacements) de chaque Mouvement, et spécialités figées des Séances.
+   * Absents : aucune spécialité ni matériel filtrable.
+   */
+  readonly movementDimensions?: MovementDimensionData;
+  readonly frozenSpecialties?: ReadonlyMap<string, readonly string[]>;
 };
 
 export type SessionCatalogueProjection = {
@@ -152,6 +160,16 @@ export type SessionCatalogueProjection = {
   readonly zoneNames?: readonly string[];
   /** Matériel des mouvements de la séance, sans doublon. */
   readonly equipmentNames?: readonly string[];
+  /**
+   * D-722 § 6 / D-723 (Hermann, 27/12/2026 : « Calculées à la lecture : présentes dans au moins la moitié des mouvements, trois au plus »
+   * ; « Une modification manuelle les fige et les stocke ») : spécialités de la séance, la principale en premier — figées si
+   * `specialtiesFrozen`, sinon calculées. `specialtiesComputed` : valeurs du calcul (sélection de « Recalculer »).
+   */
+  readonly specialtyIds?: readonly string[];
+  readonly specialtiesComputed?: readonly string[];
+  readonly specialtiesFrozen?: boolean;
+  /** D-723 : matériel des mouvements de la séance, en emplacements des 14 (filtre Matériel). */
+  readonly equipmentIds?: readonly string[];
   /** D-601 / D-602 : ligne 2 — noms des formats de la séance, distincts, dans l'ordre de la composition (vide : « Libre »). */
   readonly formatNames: readonly string[];
   /**
@@ -534,6 +552,7 @@ export function projectSessionForCatalogue(
   const incomplete = summaries.some(isIncompleteSummary);
   const duration = computeStructureDuration(record.structure);
   const forTimeBound = forTimeBoundOf(record.structure.elements, duration);
+  const movements = catalogueMovementsOf(record.structure.elements);
   return {
     id: record.id,
     name: record.name,
@@ -549,11 +568,12 @@ export function projectSessionForCatalogue(
     mosaic,
     movementNames,
     formatNames,
-    movements: catalogueMovementsOf(record.structure.elements),
+    movements,
     ...(references
       ? {
           zoneNames: bodyZoneIds.flatMap((id) => references.zoneNames.get(id) ?? []),
           equipmentNames: [...new Set(exercises.flatMap((exercise) => (exercise.sourceMovementId ? (references.equipmentNames.get(exercise.sourceMovementId) ?? []) : [])))],
+          ...sessionDimensionsOf(record.id, movements, references),
         }
       : {}),
     shownCircuitCount: shownCircuitCountOf(record.structure),
@@ -563,6 +583,27 @@ export function projectSessionForCatalogue(
     incomplete,
     toVerify: !incomplete && summaries.some(isToVerifySummary),
     exerciseVolumes: sessionExerciseVolumes(record.structure),
+  };
+}
+
+/**
+ * D-722 § 6 / D-723 : spécialités (calculées sur les mouvements distincts de la séance, ou figées) et matériel de la séance, lus avec les
+ * références de la carte. Sans valeurs des Mouvements : aucun champ.
+ */
+function sessionDimensionsOf(
+  sessionId: string,
+  movements: readonly CatalogueMovement[],
+  references: CatalogueCardReferences,
+): Pick<SessionCatalogueProjection, "specialtyIds" | "specialtiesComputed" | "specialtiesFrozen" | "equipmentIds"> {
+  const dimensions = references.movementDimensions;
+  if (dimensions === undefined) return {};
+  const computed = computeSessionSpecialties(movements.map((movement) => dimensions.byMovement.get(movement.key)?.specialties ?? []));
+  const frozen = references.frozenSpecialties?.get(sessionId) ?? null;
+  return {
+    specialtyIds: effectiveSessionSpecialties(frozen, computed),
+    specialtiesComputed: computed,
+    specialtiesFrozen: frozen !== null && frozen.length > 0,
+    equipmentIds: [...new Set(movements.flatMap((movement) => dimensions.byMovement.get(movement.key)?.equipment ?? []))],
   };
 }
 

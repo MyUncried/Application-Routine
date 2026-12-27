@@ -1,41 +1,33 @@
 import type { ReactNode } from "react";
 
-import { Chip, TwoLineCatalogueContext } from "@/features/activities/MovementCatalogueContext";
+import { TwoLineCatalogueContext } from "@/features/activities/MovementCatalogueContext";
 import { strings } from "@/shared/i18n";
 import { CatalogueSearchField, CommandCircle } from "@/shared/ui/CatalogueCommands";
-
-import type { SessionCatalogueContext, SessionChips } from "./sessionCatalogueContext";
-import { movementFormatLabel } from "./sessionCatalogueProjection";
+import { countLabel } from "@/shared/ui/catalogueContext";
 
 /**
- * Zone de contexte du catalogue des séances (Hermann, 24/12/2026) : recherche, Filtre et Tri sur la première ligne ; étiquettes à
- * défilement horizontal sur la seconde. Un nombre de mouvements et un format se combinent ; « Toutes » retire les deux. Une étiquette
- * active touchée de nouveau se retire. La sélection de la Planification garde `SessionCommandRow`.
+ * Zone de contexte du catalogue des séances. D-723 (DSF carte § 2, demande de Hermann du 27/12/2026 ; Figma `15988:29849`) : ligne 1 =
+ * recherche « Rechercher (N séances)… » et Tri ; ligne 2 = bouton rond du filtre global puis les pastilles Spécialité, Catégorie, Zones,
+ * Format, Matériel (`DimensionFilterRow`). N = total de la liste après toutes les combinaisons.
+ * [Présentation du 24/12/2026 : recherche, Filtre et Tri ; étiquettes « Toutes (N) », nombre de mouvements et formats à défilement
+ * horizontal — remplacée le 27/12/2026 : « Toutes (N) » et la rangée des étiquettes sont retirées.]
  */
 
 const t = strings.screens.sessions;
-const tContext = strings.screens.catalogueContext;
+const tDimensions = strings.screens.catalogueContext.dimensions;
 
 export function SessionCatalogueContextBand({
-  context,
-  chips,
-  onChangeChips,
+  total,
   query,
   onChangeQuery,
-  filter,
-  filterActive,
+  dimensionRow,
 }: {
-  /** `null` tant que la liste n'est pas prête : « Toutes » sans nombre, aucun format. */
-  readonly context: Pick<SessionCatalogueContext, "all" | "formats"> | null;
-  readonly chips: SessionChips;
-  readonly onChangeChips: (chips: SessionChips) => void;
+  /** Séances de la liste ; `null` tant qu'elle n'est pas prête : placeholder sans nombre. */
+  readonly total: number | null;
   readonly query: string;
   readonly onChangeQuery: (query: string) => void;
-  readonly filter: ReactNode;
-  readonly filterActive: boolean;
+  readonly dimensionRow: ReactNode;
 }) {
-  const none = chips.size === null && chips.format === null;
-  const hint = (selected: boolean) => (selected ? tContext.counterDeselectHint : tContext.counterSelectHint);
   return (
     <TwoLineCatalogueContext
       testID="session-catalogue-context"
@@ -45,47 +37,20 @@ export function SessionCatalogueContextBand({
           <CatalogueSearchField
             value={query}
             onChangeText={onChangeQuery}
-            placeholder={filterActive ? t.search.placeholderShort : t.search.placeholderSession}
+            placeholder={
+              total === null
+                ? t.search.placeholderSession
+                : tDimensions.searchSessionsCount.replace("{sessions}", countLabel(total, { one: tDimensions.sessionsOne, many: tDimensions.sessionsMany }))
+            }
             accessibilityLabel={t.search.accessibilityLabel}
             clearLabel={t.search.clear}
             appearance="ROUNDED"
             testID="session-catalogue-search"
           />
-          {filter}
           <CommandCircle label={t.sortAction} icon="sort" disabled testID="catalogue-sort-action" />
         </>
       }
-      chips={
-        <>
-          <Chip
-            label={context === null ? t.chips.all : `${t.chips.all} (${context.all})`}
-            selected={none}
-            onPress={() => onChangeChips({ size: null, format: null })}
-            hint={none ? undefined : t.chips.allHint}
-            testID="session-catalogue-chip-all"
-          />
-          {(["FEW", "MANY"] as const).map((size) => (
-            <Chip
-              key={size}
-              label={t.chips[size]}
-              selected={chips.size === size}
-              onPress={() => onChangeChips({ ...chips, size: chips.size === size ? null : size })}
-              hint={hint(chips.size === size)}
-              testID={`session-catalogue-chip-${size}`}
-            />
-          ))}
-          {(context?.formats ?? []).map((format) => (
-            <Chip
-              key={format}
-              label={movementFormatLabel(format)}
-              selected={chips.format === format}
-              onPress={() => onChangeChips({ ...chips, format: chips.format === format ? null : format })}
-              hint={hint(chips.format === format)}
-              testID={`session-catalogue-chip-${format}`}
-            />
-          ))}
-        </>
-      }
+      row2={dimensionRow}
     />
   );
 }

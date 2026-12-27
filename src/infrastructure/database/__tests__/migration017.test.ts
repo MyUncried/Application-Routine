@@ -120,8 +120,9 @@ const ADDED = new Set(["format_key", "format_settings", "origin", "phases_to_ver
 async function snapshot(database: Database): Promise<Record<string, unknown>> {
   const result: Record<string, unknown> = {};
   for (const table of TABLES) {
-    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY 1`);
-    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && !ADDED.has(column))));
+    // Migration 078 (D-722/D-723, Hermann 27/12/2026) : zones ajoutées (arbitrage C) et `sessions.specialty_ids_json` ignorées ici ; éprouvées par `migration078.filtres.test.ts`.
+    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table}${table === "body_zones" ? " WHERE id NOT IN ('pectoraux', 'abdos-core', 'fessier')" : ""} ORDER BY 1`);
+    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => column !== "specialty_ids_json" /* migration078 */ && !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && !ADDED.has(column))));
   }
   return result;
 }
@@ -207,7 +208,7 @@ async function seededVersion16(): Promise<NodeSqliteDatabase> {
 
 describe("PRE-9 C.1 — migration 017 (Format porté par l'élément, origine de création)", () => {
   it("version courante 19 (017 à 019, A.2b et recette n° 2 constat e) ; listes figées de la 017 égales aux clés stockables et aux origines du registre du domaine (réalignement du 02/11/2026)", () => {
-    expect(DATABASE_VERSION).toBe(77);
+    expect(DATABASE_VERSION).toBe(78);
     expect([...MIGRATION_017_FORMAT_KEYS]).toEqual([...STORABLE_FORMAT_KEYS]);
     // Clés stockables = quatre Formats spécialisés + clés Tabata et 30/30 écrites avant le 02/11 (relues libres).
     expect([...STORABLE_FORMAT_KEYS].sort()).toEqual([...ELEMENT_FORMAT_KEYS, ...LEGACY_PRECONFIGURATION_FORMAT_KEYS].sort());

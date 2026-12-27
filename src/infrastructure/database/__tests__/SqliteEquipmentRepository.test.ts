@@ -26,9 +26,21 @@ beforeEach(async () => {
 afterEach(() => database.close());
 
 describe("migration 075 — matériel", () => {
-  it("les 12 matériels validés, dans leur ordre", async () => {
-    expect((await equipment().listAll()).map((item) => item.name)).toEqual([
+  it("les 12 matériels validés, dans leur ordre (version 77)", async () => {
+    const at77 = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(at77, () => NOW, 77);
+    expect((await new SqliteEquipmentRepository(at77, () => "x", () => NOW).listAll()).map((item) => item.name)).toEqual([
       "Tapis", "Haltères", "Kettlebell", "Barre", "Élastique", "Banc", "Box", "Chaise", "Corde à sauter", "Médecine-ball", "Swiss ball", "Barre de traction",
+    ]);
+    at77.close();
+  });
+
+  // Migration 078 (arbitrage B de Hermann, 27/12/2026 : « aligne sur les 14 en 4 familles. Rattache l'existant par nom ; signale les
+  // valeurs orphelines […] sans les supprimer ») : libellés des emplacements, quatre emplacements ajoutés, orphelins conservés.
+  it("version 78 : libellés des 14 emplacements ; Chaise et Corde à sauter conservées", async () => {
+    expect((await equipment().listAll()).map((item) => item.name)).toEqual([
+      "Tapis / Sol", "Haltères", "Kettlebell", "Barre & disques", "Élastiques", "Mur / Banc", "Box / Step", "Chaise", "Corde à sauter", "Médecine ball",
+      "Swiss ball", "Barre de traction", "Poids du corps", "Sangles (TRX)", "Rouleau / Balle", "Ergomètre",
     ]);
   });
 
@@ -40,7 +52,7 @@ describe("migration 075 — matériel", () => {
     await migrateDatabase(old);
     expect(await old.getFirstAsync("SELECT * FROM movements WHERE id = 'm'")).toEqual(before);
     expect(await old.getAllAsync("SELECT * FROM movement_equipment")).toEqual([]);
-    expect(await old.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 77 });
+    expect(await old.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 78 });
     old.close();
   });
 });
@@ -49,9 +61,10 @@ describe("SqliteEquipmentRepository", () => {
   it("création, doublon sans casse ni accents, réactivation d'un matériel retiré, renommage", async () => {
     const repository = equipment();
     expect(await repository.create({ name: "Anneaux" })).toMatchObject({ status: "OK", value: { name: "Anneaux", isActive: true } });
-    expect(await repository.create({ name: "elastique" })).toEqual({ status: "DUPLICATE" });
+    // Libellés de la migration 078 (« Élastiques », « Tapis / Sol »). [« elastique », « TAPIS » (075) — remplacés.]
+    expect(await repository.create({ name: "elastiques" })).toEqual({ status: "DUPLICATE" });
     const rings = (await repository.listAll()).find((item) => item.name === "Anneaux")!;
-    expect(await repository.rename(rings.id, "TAPIS")).toEqual({ status: "DUPLICATE" });
+    expect(await repository.rename(rings.id, "TAPIS / SOL")).toEqual({ status: "DUPLICATE" });
     expect(await repository.rename(rings.id, "Anneaux de gym")).toMatchObject({ status: "OK", value: { name: "Anneaux de gym" } });
     await repository.retire(rings.id);
     expect(await repository.create({ name: "anneaux de GYM" })).toMatchObject({ status: "OK", value: { id: rings.id, isActive: true } });
@@ -86,6 +99,6 @@ describe("matériel d'un mouvement", () => {
     await movements().create(movement("m1", "Pompes", { equipmentIds: [first!.id] }));
     await movements().delete("m1");
     expect(await links()).toEqual([]);
-    expect(await equipment().listAll()).toHaveLength(12);
+    expect(await equipment().listAll()).toHaveLength(16);
   });
 });

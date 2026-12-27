@@ -1,17 +1,11 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { listAssignableCategories } from "@/domain/categories/Category";
-import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
 import { strings } from "@/shared/i18n";
 import { CatalogueSearchField, CommandCircle } from "@/shared/ui/CatalogueCommands";
-import { CONTEXT_TEXT_COLOR, countLabel } from "@/shared/ui/catalogueContext";
-import { FadeText } from "@/shared/ui/Fade";
+import { countLabel } from "@/shared/ui/catalogueContext";
 import { ListGridToggle, type ListGridView } from "@/shared/ui/ListGridToggle";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
-
-import type { MovementCatalogueSummary } from "./movementCatalogueCounters";
 
 /**
  * Zone de contexte du catalogue des Mouvements — nouvelle présentation demandée par Hermann le 23/12/2026 (chapitre 13,
@@ -25,48 +19,35 @@ import type { MovementCatalogueSummary } from "./movementCatalogueCounters";
  * catégorie est le même filtre que celui du panneau Filtrer. Dans cette ligne, une seule catégorie à la fois ; le panneau
  * garde son choix multiple, et toutes les catégories qu'il a choisies s'affichent alors actives. « Tous » retire catégorie et
  * « Familles », sans déplier les piles (Hermann, 23/12/2026). Une catégorie active touchée de nouveau se retire.
+ * [Présentation du 23/12/2026 ci-dessus — remplacée le 27/12/2026 par D-722, ci-dessous : « Tous », « Familles » et la ligne des
+ * catégories sont retirés ; la catégorie est une dimension des pastilles.]
  */
 
 const t = strings.screens.movement.catalogue;
 const tContext = strings.screens.catalogueContext;
 
+/**
+ * D-722 (DSF « Filtres des catalogues en pastilles » § 1, demande de Hermann du 27/12/2026 ; Figma `10266:20575`, `10465:23141`) :
+ * ligne 1 = recherche « Rechercher (N mouvements)… », Tri (34) et bascule Liste | Grille (78 × 34) ; ligne 2 = bouton rond du filtre
+ * global puis les pastilles de dimension (`DimensionFilterRow`). N = total de la liste après toutes les combinaisons.
+ * [Ligne 1 « recherche, Filtre, bascule 70 × 30 » ; ligne 2 « Tous (N) », « Familles (N) », catégories, Tri au bout — remplacés.]
+ */
 export function MovementCatalogueContext({
-  reloadToken,
-  summary,
-  familiesActive,
-  categoryIds,
-  onAll,
-  onToggleFamilies,
-  onChangeCategories,
   query,
   onChangeQuery,
-  filter,
-  results,
+  total,
   view,
   onChangeView,
+  dimensionRow,
 }: {
-  readonly reloadToken: number;
-  /** `null` tant que la liste n'est pas prête : libellés sans nombre. */
-  readonly summary: MovementCatalogueSummary | null;
-  readonly familiesActive: boolean;
-  readonly categoryIds: ReadonlySet<string>;
-  readonly onAll: () => void;
-  readonly onToggleFamilies: () => void;
-  readonly onChangeCategories: (categoryIds: ReadonlySet<string>) => void;
   readonly query: string;
   readonly onChangeQuery: (query: string) => void;
-  readonly filter: ReactNode;
-  /** « N résultats » en état filtré (CE-CAT-CTX-01 §5) ; `null` ou vide : absent. */
-  readonly results: string | null;
+  /** Mouvements de la liste ; `null` tant qu'elle n'est pas prête : placeholder sans nombre. */
+  readonly total: number | null;
   readonly view: ListGridView;
   readonly onChangeView: (view: ListGridView) => void;
+  readonly dimensionRow: ReactNode;
 }) {
-  // Décision de Hermann du 27/12/2026 (catalogue des Mouvements déjà en mémoire affiché immédiatement, « Oui ») : catégories déjà
-  // lues présentes dès le premier rendu de la zone de contexte. [Vides jusqu'à la lecture à chaque montage — remplacé.]
-  const categories = listAssignableCategories(useCategoriesReferential(useActivityDefinitionService(), reloadToken, true));
-  const all = summary === null ? null : (summary.all ?? summary.movements);
-  const numbered = (label: string, count: number | null) => (count === null ? label : `${label} (${count})`);
-  const allActive = !familiesActive && categoryIds.size === 0;
   return (
     <TwoLineCatalogueContext
       testID="movement-catalogue-context"
@@ -77,16 +58,16 @@ export function MovementCatalogueContext({
             value={query}
             onChangeText={onChangeQuery}
             placeholder={
-              all === null
+              total === null
                 ? t.searchPlaceholder
-                : t.searchPlaceholderCount.replace("{movements}", countLabel(all, { one: tContext.movementsOne, many: tContext.movementsMany }))
+                : t.searchPlaceholderCount.replace("{movements}", countLabel(total, { one: tContext.movementsOne, many: tContext.movementsMany }))
             }
             accessibilityLabel={t.searchAccessibilityLabel}
             clearLabel={t.searchClear}
             appearance="ROUNDED"
             testID="movement-catalogue-search"
           />
-          {filter}
+          <CommandCircle label={strings.screens.sessions.sortAction} icon="sort" disabled testID="catalogue-sort-action" />
           <ListGridToggle
             value={view}
             onChange={onChangeView}
@@ -97,41 +78,7 @@ export function MovementCatalogueContext({
           />
         </>
       }
-      chips={
-        <>
-          <Chip label={numbered(t.all, all)} selected={allActive} onPress={onAll} hint={allActive ? undefined : t.allHint} testID="movement-catalogue-chip-all" />
-          <Chip
-            label={numbered(t.families, summary?.families ?? null)}
-            selected={familiesActive}
-            onPress={onToggleFamilies}
-            hint={familiesActive ? tContext.counterDeselectHint : tContext.counterSelectHint}
-            testID="movement-catalogue-chip-families"
-          />
-          {categories.map(({ id, name }) => {
-            const selected = categoryIds.has(id);
-            return (
-              <Chip
-                key={id}
-                label={name}
-                selected={selected}
-                onPress={() => onChangeCategories(new Set(selected && categoryIds.size === 1 ? [] : [id]))}
-                hint={selected ? tContext.counterDeselectHint : tContext.counterSelectHint}
-                testID={`movement-catalogue-chip-${id}`}
-              />
-            );
-          })}
-        </>
-      }
-      trailing={
-        <>
-          {results !== null && results.length > 0 ? (
-            <FadeText style={styles.results} numberOfLines={1} testID="catalogue-results">
-              {results}
-            </FadeText>
-          ) : null}
-          <CommandCircle label={strings.screens.sessions.sortAction} icon="sort" disabled testID="catalogue-sort-action" />
-        </>
-      }
+      row2={dimensionRow}
     />
   );
 }
@@ -143,9 +90,15 @@ export function TwoLineCatalogueContext({
   trailing,
   testID,
   chipsTestID,
+  row2,
 }: {
   readonly line1: ReactNode;
-  readonly chips: ReactNode;
+  readonly chips?: ReactNode;
+  /**
+   * D-722 (27/12/2026) : ligne 2 des pastilles de dimension (`DimensionFilterRow`), à la place des étiquettes ; Figma `10465:23141`,
+   * pastilles à `y = 150`.
+   */
+  readonly row2?: ReactNode;
   /** Au bout de la ligne 2, fixe. */
   readonly trailing?: ReactNode;
   readonly testID: string;
@@ -156,6 +109,11 @@ export function TwoLineCatalogueContext({
       <View style={styles.line1} testID={`${testID}-line1`}>
         {line1}
       </View>
+      {row2 !== undefined ? (
+        <View style={styles.row2} pointerEvents="box-none">
+          {row2}
+        </View>
+      ) : (
       <View style={[styles.line2, trailing === undefined ? styles.line2Full : null]} pointerEvents="box-none">
         <ScrollView
           horizontal
@@ -169,6 +127,7 @@ export function TwoLineCatalogueContext({
         </ScrollView>
         {trailing}
       </View>
+      )}
     </View>
   );
 }
@@ -214,6 +173,8 @@ const LINE1_TOP = 14;
 const TARGET_SLOP = (COMMAND.touchTarget - COMMAND.visual) / 2;
 /** Haut des pastilles, sous le haut de la bande (`y = 147`). */
 const LINE2_TOP = 55;
+/** D-722 : haut des pastilles de dimension (34), sous le haut de la bande (Figma `y = 150`). */
+const ROW2_TOP = 58;
 
 const styles = StyleSheet.create({
   zone: { flex: 1 },
@@ -238,6 +199,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing[8],
   },
+  row2: { position: "absolute", top: ROW2_TOP - TARGET_SLOP, left: 0, right: 0 },
   // Sans commande au bout : les pastilles défilent aussi jusqu'au bord droit.
   line2Full: { right: -layout.screenGutter },
   chipsFull: { paddingRight: layout.screenGutter },
@@ -255,5 +217,4 @@ const styles = StyleSheet.create({
   chipSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
   chipText: { ...type.parametersText, fontFamily: "Inter_500Medium", fontWeight: "500", color: colors.textPrimary },
   chipTextSelected: { color: colors.background },
-  results: { ...type.supporting, flexShrink: 0, color: CONTEXT_TEXT_COLOR },
 });

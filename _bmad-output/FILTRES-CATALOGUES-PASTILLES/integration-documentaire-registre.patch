@@ -1,0 +1,60 @@
+diff --git a/docs/DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md b/docs/DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md
+index 1c82fe289..3dcc0223b 100644
+--- a/docs/DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md
++++ b/docs/DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md
+@@ -20,7 +20,7 @@ Même présentation que le catalogue des Mouvements (D-722), sans bascule Liste
+ 
+ - **Ligne 1** : recherche (326 de large, placeholder « Rechercher (N séances)… », N = résultat courant) et tri.
+ - **Ligne 2** : bouton rond du filtre global (plein dès qu'un filtre est actif, un appui efface tout) puis les pastilles, dans l'ordre : **Spécialité, Catégorie, Zones, Format, Matériel**. Pas de pastille Étiquettes, Mouvements ni Archivées.
+-- **Statut (Actives / Archivées)** n'est pas une pastille : il est dans la feuille de filtres globaux, qui porte toutes les familles avec leurs valeurs (Statut, Spécialité, Catégories, Zones, Format, Matériel ; voir [DSF — Filtres des catalogues en pastilles](DSF-FILTRES-CATALOGUES-PASTILLES-2026-12-27.md) § 8) ; l'état archivé se lit au bouton rond plein.
++- **Statut (Actives / Archivées)** n'est pas une pastille : il est dans la feuille de filtres globaux, qui porte toutes les familles avec leurs valeurs (Statut, Spécialité, Catégories, Zones, Format, Matériel ; voir [DSF — Filtres des catalogues en pastilles](DSF-FILTRES-CATALOGUES-PASTILLES-2026-12-27.md) § 8) ; l'état archivé se lit au bouton rond plein. Confirmation de Hermann du 27/12/2026 : « Définition retenue : la feuille globale des Séances porte toutes les familles avec leurs valeurs, soit Statut, Spécialité, Catégories, Zones, Format et Matériel. Le Statut n'est pas une pastille. » [Formulation d'origine (b0d77317c) : « Statut (Actives / Archivées) reste dans la modale de filtres globaux, qui ne porte plus que les dimensions absentes des pastilles » — remplacé le 27/12/2026 par la confirmation de Hermann ci-dessus (D-724).]
+ - Les anciens contrôles « Toutes (N) », « Actif étendu » et la rangée d'étiquettes sont retirés.
+ 
+ ## 3. Menus de pastille du catalogue des Séances
+@@ -29,7 +29,7 @@ Même structure que les menus du catalogue des Mouvements (D-722 § 3) ; les dif
+ 
+ - Les chiffres des puces comptent des **séances** ; le pied indique « N séances correspondantes » ; OU dans une dimension, ET entre dimensions, puces à 0 grisées.
+ - Les dimensions Catégorie, Zones, Matériel et Spécialité reprennent les groupes et libellés du catalogue des Mouvements ; la séance porte les valeurs affichées sur sa carte (zones et matériel de ses mouvements, spécialités calculées).
+-- **Format** (présentation spécifiée, sans écran) : menu ancré, titre « Format », une seule liste à plat des cinq formats (Tabata, EMOM, AMRAP, Pour le temps, Libre), puces « Nom · N » dont le texte prend la couleur du format ; pied « N séances correspondantes » et « Effacer (N) ».
++- **Format** (présentation spécifiée, sans écran) : menu ancré, titre « Format », une seule liste à plat des formats de mouvement de la Composition (arbitrage D de Hermann du 27/12/2026 : « Format, garder les 11 plus libre »), puces « Nom · N » dont le texte prend la couleur du format ; une séance relève d'un format dès qu'un de ses mouvements le porte ; [« une seule liste à plat des cinq formats (Tabata, EMOM, AMRAP, Pour le temps, Libre) » — remplacé le 27/12/2026 (D-724, arbitrage D).] pied « N séances correspondantes » et « Effacer (N) ».
+ - **Spécialités d'une séance** (menu ouvert par la pastille de la carte, Figma `15991:29923`) : mêmes 18 spécialités en 4 familles, **sans chiffres ni compteur** ; les spécialités calculées ou figées sont sélectionnées ; modification manuelle = figées ; « Recalculer » (symbole Réinitialiser, bleu, en bas à droite) n'apparaît que lorsque les spécialités sont figées et les rend au calcul ; vider la sélection équivaut à « Recalculer ».
+ 
+ ## 4. Hors périmètre
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 0984324bf..d3a2adba9 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4178,7 +4178,7 @@ Demandes de Hermann du 27/12/2026 (conversation et validations successives). Éc
+ - Menu ancré sous la pastille (pas une modale, pas de « OK », un appui à l'extérieur valide) : titre, groupes en petites majuscules, puces « Nom · N », pied : « N mouvements correspondants » à gauche et « Effacer (N) » à droite avec le symbole « Réinitialiser » (si une option est choisie).
+ - **OU dans une dimension, ET entre les dimensions**, sans contrôle ET/OU. Chiffre d'une puce = résultat si on l'ajoute, autres dimensions appliquées ; puces à 0 grisées ; compteur du bas = total de la liste.
+ - Spécialités : 18 en 4 familles (Disciplines de force & poids de corps, Conditionnement & cardio, Corps, santé & rééducation, Sports spécifiques) ; un mouvement ne porte que ses une à trois spécialités principales. Spécialités d'une séance : celles présentes dans au moins la moitié de ses mouvements (trois au plus), calculées ; modification manuelle = figées ; « Recalculer » ou liste vidée = retour au calcul.
+-- À clarifier : accès à la modale de filtres quand des filtres sont actifs ; point d'entrée de la modification manuelle des spécialités d'une séance ; valeurs réelles des familles gestuelles.
++- À clarifier : accès à la modale de filtres quand des filtres sont actifs ; point d'entrée de la modification manuelle des spécialités d'une séance ; valeurs réelles des familles gestuelles [levé le 27/12/2026 par D-724, arbitrage E].
+ 
+ Classe B, cible de conception. Pas de modification du code.
+ 
+@@ -4187,8 +4187,22 @@ Classe B, cible de conception. Pas de modification du code.
+ Demandes de Hermann du 27/12/2026. Figma : composant `15797:31248`, écrans `15988:29849` et `15991:29923`. Spécification : [DSF — Carte de séance du catalogue et filtres des Séances](../DSF-CARTE-SEANCE-CATALOGUE-REVISION-2026-12-27.md).
+ 
+ - Carte : photos de 64, noms de mouvements en 12, ligne du bas « Zones • matériel » (matériel conservé) et bouton Démarrer prolongé à gauche d'une capsule horloge + durée (texte noir, trait fin) ; étiquettes de format de la couleur du format (AMRAP, Pour le temps, Libre assombries) ; pastille de spécialité en haut à droite (« +N » si plusieurs) ouvrant le menu des spécialités de la séance ; marges 12 / 8. Pas de teinte distincte pour la ligne du bas.
+-- Zone de contexte des Séances : recherche « Rechercher (N séances)… », tri, bouton rond puis pastilles Spécialité, Catégorie, Zones, Format, Matériel ; Statut (Archivées) n'est pas une pastille : il est dans la feuille globale, qui porte toutes les familles avec leurs valeurs.
+-- Menus : comme D-722, comptés en séances ; Format spécifié sans écran (liste à plat des cinq formats, texte à la couleur du format) ; menu des spécialités d'une séance sans chiffres, « Recalculer » seulement si figées.
++- Zone de contexte des Séances : recherche « Rechercher (N séances)… », tri, bouton rond puis pastilles Spécialité, Catégorie, Zones, Format, Matériel ; Statut (Archivées) n'est pas une pastille : il est dans la feuille globale, qui porte toutes les familles avec leurs valeurs (confirmation de Hermann du 27/12/2026, D-724). [« Statut (Archivées) reste dans la modale globale » — remplacé le 27/12/2026.]
++- Menus : comme D-722, comptés en séances ; Format spécifié sans écran (texte à la couleur du format ; [« liste à plat des cinq formats » — remplacé le 27/12/2026 par D-724, arbitrage D : les 11 formats plus Libre]) ; menu des spécialités d'une séance sans chiffres, « Recalculer » seulement si figées.
+ 
+ Classe B. Remplace, pour la carte du catalogue, l'emplacement de la durée et le visuel des étiquettes de format de D-600 à D-602.
+ - Feuille de filtres globaux (Mouvements et Séances) : une section par famille avec ses valeurs, étiquettes retirées, total « N correspondants » et « Réinitialiser » à droite en pied fixe (DSF filtres § 8). Demande de Hermann du 27/12/2026.
++
++### D-724 — Filtres des catalogues en pastilles : arbitrages de mise en œuvre (A à E) et feuille globale des Séances
++
++Arbitrages de Hermann du 27/12/2026 lors de la mise en œuvre de D-722 et D-723 (branche `feat/filtres-catalogues-pastilles`). Principe de la demande : « la logique de filtrage existe déjà. Tu la vérifies, tu la réutilises, tu la complètes ; tu ne la réécris pas et tu ne crées rien en parallèle. »
++
++- **A — Spécialités des mouvements importés** : rattachées par nom aux 18 spécialités (HYROX → Hyrox, Pilates → Pilates, Yoga → Yoga, Rééducation / kinésithérapie → Kinésithérapie, CrossFit → Cross-training). Les mouvements personnels n'ont pas de spécialité. Stretching n'est rattaché à aucune spécialité (À clarifier).
++- **B — Matériel** : « aligne sur les 14 en 4 familles. Rattache l'existant par nom ; signale les valeurs orphelines dans le rapport, sans les supprimer ». Les matériels fournis en 075 prennent le libellé de leur emplacement (identifiants et liens inchangés) ; les emplacements manquants sont ajoutés ; « Chaise », « Corde à sauter » et les matériels créés sont conservés tels quels.
++- **C — Zones corporelles** : « ajoute Pectoraux, Abdos / Core et Fessier […] sans perte des zones existantes ni de leurs rattachements » ; zones en 3 familles (Haut du corps, Tronc, Bas du corps).
++- **D — Format** : « Format, garder les 11 plus libre ». Une séance relève d'un format dès qu'un de ses mouvements le porte. Couleurs : Tabata `#E32626` et EMOM `#308EDA` pleines ; les autres assombries de 28 %, opacité 0,88, texte blanc. Remplace la « liste à plat des cinq formats » de D-723.
++- **E — Familles gestuelles** : « déduite des mouvements. Sous une zone choisie, on montre les familles des mouvements qui portent cette zone (titre du groupe = la zone) ». Lève le point « valeurs réelles des familles gestuelles » de D-722.
++- **Spécialités figées d'une séance** : colonne nullable `sessions.specialty_ids_json` (migration 078) ; `NULL` = calculées à la lecture.
++- **Feuille globale des Séances** : confirmation de Hermann du 27/12/2026 : « Définition retenue : la feuille globale des Séances porte toutes les familles avec leurs valeurs, soit Statut, Spécialité, Catégories, Zones, Format et Matériel. Le Statut n'est pas une pastille. » La formulation d'origine de la DSF carte § 2 (« ne porte plus que les dimensions absentes des pastilles ») est annotée comme remplacée.
++
++Classe B. Numéro D-724 pris à la suite de D-723 (plus haut numéro du registre au 27/12/2026, branche `feat/composition-formats-rail-20261221`, e0c85ab33).

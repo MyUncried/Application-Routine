@@ -1,0 +1,184 @@
+import { EQUIPMENT_GROUPS, groupBodyZones, SPECIALTY_GROUPS, type DimensionGroup } from "@/domain/catalogue/dimensionReferentials";
+import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
+import {
+  gesturalFamilyGroups,
+  movementDimensionSelection,
+  movementOptionCounts,
+  type MovementCatalogueFilters,
+  type MovementDimension,
+  type MovementDimensionData,
+} from "@/features/activities/movementCatalogueView";
+import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
+import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
+import { sessionDimensionSelection, sessionOptionCounts, type SessionDimension } from "@/features/sessions/sessionCatalogueContext";
+import type { SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import { movementFormatLabel, type CatalogueMovementFormat, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import type { DimensionMenuGroup, DimensionPillSpec } from "@/shared/ui/CatalogueDimensionFilters";
+import { dimensionPillLabel } from "@/shared/ui/CatalogueDimensionFilters";
+
+/**
+ * D-722 / D-723 (DSF « Filtres des catalogues en pastilles » § 2 et § 3, DSF carte § 3 ; demande de Hermann du 27/12/2026) — contenu
+ * des pastilles et des menus ancrés, dérivé des filtres existants (`movementCatalogueView`, `sessionCatalogueFilters`) : aucune
+ * seconde logique de filtrage. Groupes et options dans l'ordre des référentiels.
+ */
+
+type Named = { readonly id: string; readonly name: string };
+
+/** Référentiels des menus : catégories et zones lues par l'écran (ordre du référentiel). */
+export type DimensionReferentials = {
+  readonly categories: readonly Named[];
+  readonly bodyZones: readonly Named[];
+};
+
+const flatGroup = (values: readonly Named[]): DimensionGroup[] =>
+  values.length === 0 ? [] : [{ id: "all", label: "", values: values.map((value) => ({ id: value.id, label: value.name })) }];
+
+/** Format : liste plate, les 11 formats puis Libre (arbitrage D). */
+export const CATALOGUE_FORMATS: readonly CatalogueMovementFormat[] = [...FORMAT_MODEL_KEYS, "FREE"];
+const FORMAT_GROUP: DimensionGroup = {
+  id: "all",
+  label: "",
+  values: CATALOGUE_FORMATS.map((format) => ({ id: format, label: movementFormatLabel(format) })),
+};
+
+function movementGroups(
+  dimension: MovementDimension,
+  referentials: DimensionReferentials,
+  entries: readonly MovementCatalogueEntry[],
+  filters: MovementCatalogueFilters,
+  data: MovementDimensionData,
+): readonly DimensionGroup[] {
+  switch (dimension) {
+    case "categories":
+      return flatGroup(referentials.categories);
+    case "bodyZones":
+      return groupBodyZones(referentials.bodyZones);
+    case "gesturalFamilies": {
+      // Arbitrage E : sous chaque zone choisie, les familles des mouvements qui portent cette zone (titre du groupe = la zone).
+      const zoneNames = new Map(referentials.bodyZones.map((zone) => [zone.id, zone.name]));
+      return gesturalFamilyGroups(entries, filters, data, referentials.bodyZones.map((zone) => zone.id)).map((group) => ({
+        id: group.zoneId,
+        label: zoneNames.get(group.zoneId) ?? "",
+        values: group.families.map((family) => ({ id: family.key, label: family.label })),
+      }));
+    }
+    case "specialties":
+      return SPECIALTY_GROUPS;
+    case "equipment":
+      return EQUIPMENT_GROUPS;
+  }
+}
+
+function sessionGroups(dimension: SessionDimension, referentials: DimensionReferentials): readonly DimensionGroup[] {
+  switch (dimension) {
+    case "specialties":
+      return SPECIALTY_GROUPS;
+    case "categories":
+      return flatGroup(referentials.categories);
+    case "bodyZones":
+      return groupBodyZones(referentials.bodyZones);
+    case "formats":
+      return [FORMAT_GROUP];
+    case "equipment":
+      return EQUIPMENT_GROUPS;
+  }
+}
+
+/** Libellés des options choisies, dans l'ordre des groupes (première option de la pastille). */
+function selectedLabels(groups: readonly DimensionGroup[], selection: ReadonlySet<string>): readonly string[] {
+  // Une famille gestuelle présente sous deux zones n'est comptée qu'une fois.
+  return [...new Set(groups.flatMap((group) => group.values.filter((value) => selection.has(value.id)).map((value) => value.label)))];
+}
+
+const pill = (key: string, label: string, groups: readonly DimensionGroup[], selection: ReadonlySet<string>, clearLabel: string): DimensionPillSpec => ({
+  key,
+  label,
+  activeLabel: dimensionPillLabel(selectedLabels(groups, selection)),
+  clearLabel,
+});
+
+export type DimensionTexts = {
+  readonly labels: Readonly<Record<MovementDimension | SessionDimension, string>>;
+  readonly clearPill: (label: string) => string;
+};
+
+/**
+ * Pastilles des Mouvements : Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie), Spécialité, Matériel.
+ */
+export function movementDimensionPills(
+  referentials: DimensionReferentials,
+  entries: readonly MovementCatalogueEntry[],
+  filters: MovementCatalogueFilters,
+  data: MovementDimensionData,
+  texts: DimensionTexts,
+): readonly DimensionPillSpec[] {
+  const dimensions: MovementDimension[] = ["categories", "bodyZones", ...(filters.bodyZoneIds.size > 0 ? (["gesturalFamilies"] as const) : []), "specialties", "equipment"];
+  return dimensions.map((dimension) =>
+    pill(
+      dimension,
+      texts.labels[dimension],
+      movementGroups(dimension, referentials, entries, filters, data),
+      movementDimensionSelection(filters, dimension),
+      texts.clearPill(texts.labels[dimension]),
+    ),
+  );
+}
+
+/** Menu d'une dimension des Mouvements : groupes, puces « Nom · N ». */
+export function movementDimensionMenu(
+  dimension: MovementDimension,
+  referentials: DimensionReferentials,
+  entries: readonly MovementCatalogueEntry[],
+  query: string,
+  filters: MovementCatalogueFilters,
+  data: MovementDimensionData,
+): readonly DimensionMenuGroup[] {
+  const groups = movementGroups(dimension, referentials, entries, filters, data);
+  const counts = movementOptionCounts(entries, query, filters, data, dimension, [...new Set(groups.flatMap((group) => group.values.map((value) => value.id)))]);
+  return groups.map((group) => ({
+    id: group.id,
+    label: group.label,
+    options: group.values.map((value) => ({ id: value.id, label: value.label, count: counts.get(value.id) ?? 0 })),
+  }));
+}
+
+/** Pastilles des Séances : Spécialité, Catégorie, Zones, Format, Matériel. */
+export function sessionDimensionPills(referentials: DimensionReferentials, filters: SessionCatalogueFilters, texts: DimensionTexts): readonly DimensionPillSpec[] {
+  const dimensions: readonly SessionDimension[] = ["specialties", "categories", "bodyZones", "formats", "equipment"];
+  return dimensions.map((dimension) =>
+    pill(dimension, texts.labels[dimension], sessionGroups(dimension, referentials), sessionDimensionSelection(filters, dimension), texts.clearPill(texts.labels[dimension])),
+  );
+}
+
+/** Menu d'une dimension des Séances : puces « Nom · N » ; Format : texte de la couleur du format (arbitrage D). */
+export function sessionDimensionMenu(
+  dimension: SessionDimension,
+  referentials: DimensionReferentials,
+  sessions: readonly SessionCatalogueProjection[],
+  query: string,
+  filters: SessionCatalogueFilters,
+): readonly DimensionMenuGroup[] {
+  const groups = sessionGroups(dimension, referentials);
+  const counts = sessionOptionCounts(sessions, query, filters, dimension, groups.flatMap((group) => group.values.map((value) => value.id)));
+  return groups.map((group) => ({
+    id: group.id,
+    label: group.label,
+    options: group.values.map((value) => ({
+      id: value.id,
+      label: value.label,
+      count: counts.get(value.id) ?? 0,
+      ...(dimension === "formats" ? { color: catalogueFormatColor(value.id as CatalogueMovementFormat) } : {}),
+    })),
+  }));
+}
+
+/** Sélection après un appui sur une option (OU dans la dimension) ; option à 0 non choisie : sans effet. */
+export function toggledSelection(selection: ReadonlySet<string>, id: string, count: number | null): ReadonlySet<string> {
+  if (selection.has(id)) {
+    const next = new Set(selection);
+    next.delete(id);
+    return next;
+  }
+  if (count === 0) return selection;
+  return new Set([...selection, id]);
+}

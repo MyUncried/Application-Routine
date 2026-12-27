@@ -9,7 +9,6 @@ import type { Category } from "@/domain/categories/Category";
 import type { CategoryRepository } from "@/domain/categories/CategoryRepository";
 import { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
-import { MovementCatalogueContext } from "@/features/activities/MovementCatalogueContext";
 import { MovementCatalogueGrid } from "@/features/activities/MovementCatalogueGrid";
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
 import type { MovementCatalogueSummary } from "@/features/activities/movementCatalogueCounters";
@@ -229,35 +228,6 @@ describe("catalogue des Mouvements déjà en mémoire (décision du 27/12/2026)"
     expect(screen.getByTestId("movement-catalogue-grid-list")).toBeTruthy();
     expect(screen.getByText("Burpees")).toBeTruthy();
   });
-
-  it("zone de contexte : catégories présentes dès le premier rendu quand le référentiel est en mémoire", async () => {
-    const renderContext = () =>
-      render(
-        <ActivityDefinitionServiceContext.Provider value={service}>
-          <MovementCatalogueContext
-            reloadToken={0}
-            summary={{ families: 0, movements: 2, displayed: 2, all: 2 }}
-            familiesActive={false}
-            categoryIds={new Set()}
-            onAll={jest.fn()}
-            onToggleFamilies={jest.fn()}
-            onChangeCategories={jest.fn()}
-            query=""
-            onChangeQuery={jest.fn()}
-            filter={null}
-            results={null}
-            view="LIST"
-            onChangeView={jest.fn()}
-          />
-        </ActivityDefinitionServiceContext.Provider>,
-      );
-    const cold = renderContext();
-    expect(screen.queryByTestId("movement-catalogue-chip-cardio")).toBeNull();
-    await settle();
-    expect(screen.getByTestId("movement-catalogue-chip-cardio")).toBeTruthy();
-    cold.unmount();
-
-    renderContext();
-    expect(screen.getByTestId("movement-catalogue-chip-cardio")).toBeTruthy();
-  });
+  // [Cas « zone de contexte : catégories présentes dès le premier rendu » — retiré le 27/12/2026 (D-722) : la ligne des catégories
+  // de la zone de contexte n'existe plus ; les catégories sont proposées par le menu de la pastille Catégorie.]
 });

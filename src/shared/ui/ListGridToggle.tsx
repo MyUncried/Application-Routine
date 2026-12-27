@@ -22,7 +22,7 @@ export function ListGridToggle({
   readonly onChange: (view: ListGridView) => void;
   readonly listLabel: string;
   readonly gridLabel: string;
-  /** `LARGE` : 70 × 30, zone de contexte du catalogue des Mouvements (Hermann, 23/12/2026) ; mêmes pictogrammes, recentrés. */
+  /** `LARGE` : 78 × 34 (D-722, 27/12/2026 ; [70 × 30 — remplacé]), zone de contexte du catalogue des Mouvements (Hermann, 23/12/2026) ; mêmes pictogrammes, recentrés. */
   readonly size?: "STANDARD" | "LARGE";
   readonly testID: string;
 }) {
@@ -69,7 +69,8 @@ export function ListGridToggle({
 }
 
 export const LIST_GRID_TOGGLE_SIZE = { width: 56, height: 24 } as const;
-export const LIST_GRID_TOGGLE_LARGE_SIZE = { width: 70, height: 30 } as const;
+// D-722 (Hermann, 27/12/2026 ; Figma `10465:23141`) : 78 × 34, à la hauteur de la recherche et du Tri. [70 × 30 — remplacé.]
+export const LIST_GRID_TOGGLE_LARGE_SIZE = { width: 78, height: 34 } as const;
 const BORDER = 1.5;
 /** Positions Figma, relatives à l'intérieur du liseré (repère des enfants absolus). */
 const LIST_LINES = [5.5, 9.5, 13.5] as const;

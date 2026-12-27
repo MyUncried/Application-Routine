@@ -11,7 +11,6 @@ import { CatalogueScreen } from "@/features/sessions/CatalogueScreen";
 import { SessionCommandRow } from "@/features/sessions/SessionCommandRow";
 import type { SessionService } from "@/features/sessions/SessionService";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
-import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 /**
@@ -91,21 +90,18 @@ beforeEach(() => {
 
 // 24/12/2026 : étiquettes. [Bascule « Un exercice | Plusieurs » — remplacée dans le catalogue des séances.]
 describe("PRE-8 E.4 — étiquettes du segment Séances", () => {
-  it("aucune étiquette : collection complète ; 1-2 mouv. ; 3+ mouv. ; toucher l'étiquette active la retire", async () => {
+  // D-723 (Hermann, 27/12/2026) : « Toutes (N) » et la rangée des étiquettes sont retirées ; les pastilles de dimension les remplacent.
+  // [« aucune étiquette : collection complète ; 1-2 mouv. ; 3+ mouv. ; toucher l'étiquette active la retire » — remplacé.]
+  it("aucune étiquette : collection complète ; ni « Toutes » ni étiquettes de nombre ; pastilles des dimensions", async () => {
     renderScreen([record("un", 1), record("deux", 3), record("vide", 0)]);
     await focus();
     expect(shown()).toEqual(["catalogue-session-item-un", "catalogue-session-item-deux", "catalogue-session-item-vide"]);
-    const single = screen.getByTestId("session-catalogue-chip-FEW");
-    const multiple = screen.getByTestId("session-catalogue-chip-MANY");
-    expect(single.props.accessibilityState).toEqual({ selected: false });
-    fireEvent.press(single);
-    expect(shown()).toEqual(["catalogue-session-item-un"]);
-    expect(screen.getByTestId("session-catalogue-chip-FEW").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId("session-catalogue-chip-FEW").props.accessibilityHint).toBe(strings.screens.catalogueContext.counterDeselectHint);
-    fireEvent.press(multiple);
-    expect(shown()).toEqual(["catalogue-session-item-deux"]);
-    fireEvent.press(screen.getByTestId("session-catalogue-chip-MANY"));
-    expect(shown()).toHaveLength(3);
+    expect(screen.queryByTestId("session-catalogue-chip-all")).toBeNull();
+    expect(screen.queryByTestId("session-catalogue-chip-FEW")).toBeNull();
+    expect(screen.queryByTestId("session-catalogue-chip-MANY")).toBeNull();
+    for (const key of ["specialties", "categories", "bodyZones", "formats", "equipment"]) {
+      expect(screen.getByTestId(`session-dimension-filters-pill-${key}`)).toBeTruthy();
+    }
   });
 
   it("Catalogue réellement vide : message existant ; liste sans résultat : message distinct (Q-E6)", async () => {
@@ -113,10 +109,6 @@ describe("PRE-8 E.4 — étiquettes du segment Séances", () => {
     await focus();
     expect(screen.getByText("Vous verrez ici la liste de vos séances dès que vous aurez commencé à les créer.")).toBeTruthy();
     unmount();
-    renderScreen([record("deux", 3)]);
-    await focus();
-    fireEvent.press(screen.getByTestId("session-catalogue-chip-FEW"));
-    expect(screen.getByTestId("catalogue-session-no-match")).toHaveTextContent("Aucune séance ne correspond aux filtres.");
   });
 
   it("une Séance archivée n'apparaît pas par défaut (Statut Actives)", async () => {
@@ -128,23 +120,27 @@ describe("PRE-8 E.4 — étiquettes du segment Séances", () => {
   it("retour d'un parcours : vue conservée, liste relue sans état de chargement ; relance : collection complète", async () => {
     const { listCatalogueSessions, unmount } = renderScreen([record("un", 1), record("deux", 3)]);
     await focus();
-    fireEvent.press(screen.getByTestId("session-catalogue-chip-MANY"));
+    // [Étiquette « 3+ mouv. » — retirée le 27/12/2026 (D-723) ; recherche à la place, conservée de même.]
+    fireEvent.changeText(screen.getByTestId("session-catalogue-search"), "deux");
+    await focus();
     const list = screen.getByTestId("catalogue-session-list");
     await focus();
-    expect(listCatalogueSessions).toHaveBeenCalledTimes(2);
+    expect(listCatalogueSessions).toHaveBeenCalledTimes(3);
     expect(screen.getByTestId("catalogue-session-list")).toBe(list);
     expect(shown()).toEqual(["catalogue-session-item-deux"]);
     unmount();
     renderScreen([record("un", 1), record("deux", 3)]);
     await focus();
-    expect(screen.getByTestId("session-catalogue-chip-MANY").props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId("session-catalogue-search").props.value).toBe("");
     expect(shown()).toHaveLength(2);
   });
 
   it("la vue ne modifie aucune donnée (seule la lecture est appelée)", async () => {
     const { listCatalogueSessions } = renderScreen([record("un", 1)]);
     await focus();
-    fireEvent.press(screen.getByTestId("session-catalogue-chip-FEW"));
+    // D-723 : ouvrir un menu de pastille et y choisir une option n'écrit rien.
+    fireEvent.press(screen.getByTestId("session-dimension-filters-pill-formats-open"));
+    fireEvent.press(screen.getByTestId("session-dimension-menu-option-FREE"));
     expect(listCatalogueSessions).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
   });

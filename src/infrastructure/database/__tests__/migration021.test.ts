@@ -119,9 +119,10 @@ const KEPT = [
 async function kept(database: Database): Promise<Record<string, unknown>> {
   const result: Record<string, unknown> = {};
   for (const table of KEPT) {
-    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY 1, 2`);
+    // Migration 078 (D-722/D-723, Hermann 27/12/2026) : zones ajoutées (arbitrage C) et `sessions.specialty_ids_json` ignorées ici ; éprouvées par `migration078.filtres.test.ts`.
+    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table}${table === "body_zones" ? " WHERE id NOT IN ('pectoraux', 'abdos-core', 'fessier')" : ""} ORDER BY 1, 2`);
     // Reprise Formats du 04/11/2026 : `tours.name` (migration 022) ignorée de la comparaison.
-    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && !(table === "media_assets" && column.startsWith("view_")) /* migration040 (vue retenue, D-600) */ && column !== "recovery_seconds" && column !== "format_id" /* migration046 (Format objet) */ && column !== "parent_tour_id" /* migration047 (D-631) */ && column !== "block_recovery_seconds" /* migration048 (07/12/2026) */)));
+    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => column !== "specialty_ids_json" /* migration078 */ && !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && !(table === "media_assets" && column.startsWith("view_")) /* migration040 (vue retenue, D-600) */ && column !== "recovery_seconds" && column !== "format_id" /* migration046 (Format objet) */ && column !== "parent_tour_id" /* migration047 (D-631) */ && column !== "block_recovery_seconds" /* migration048 (07/12/2026) */)));
   }
   return result;
 }
@@ -184,7 +185,7 @@ async function seededVersion20(): Promise<NodeSqliteDatabase> {
 
 describe("PRE-9 A.3 — migration 021 (suppression des anciennes définitions du Catalogue)", () => {
   it("version courante 21", () => {
-    expect(DATABASE_VERSION).toBe(77);
+    expect(DATABASE_VERSION).toBe(78);
   });
 
   it("supprime toutes les définitions ; table et colonnes conservées ; Mouvements, médias, Séances, Exercices, avis intacts ; aucun avis ajouté", async () => {

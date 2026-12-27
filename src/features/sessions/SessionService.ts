@@ -226,6 +226,21 @@ export class SessionService {
     return this.catalogueRepository().archive(sessionId);
   }
 
+  /**
+   * D-722 / D-723 (Hermann, 27/12/2026) : spécialités figées des Séances ; dépôt sans cette lecture : aucune (toutes calculées).
+   */
+  async listFrozenSessionSpecialties(): Promise<ReadonlyMap<string, readonly string[]>> {
+    const repository = this.catalogueRepository();
+    return repository.listFrozenSpecialties !== undefined ? repository.listFrozenSpecialties() : new Map();
+  }
+
+  /** D-722 / D-723 : modification manuelle (figées) ou « Recalculer » / sélection vidée (`null` : calculées). */
+  async setSessionSpecialties(sessionId: string, specialtyIds: readonly string[] | null): Promise<void> {
+    const repository = this.catalogueRepository();
+    if (repository.setFrozenSpecialties === undefined) throw new Error("The session repository cannot store the specialties of a session.");
+    await repository.setFrozenSpecialties(sessionId, specialtyIds);
+  }
+
   /** PRE-8 (E.5) : restauration d'une Séance archivée, de retour parmi les actives. */
   async restoreSession(sessionId: string): Promise<SessionLifecycleOutcome> {
     return this.catalogueRepository().restore(sessionId);

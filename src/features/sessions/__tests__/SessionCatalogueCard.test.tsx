@@ -45,8 +45,10 @@ describe("un ou deux mouvements", () => {
     expect(screen.getByTestId("session-card-s-photo-0-format")).toHaveTextContent("Tabata");
     expect(screen.getByTestId("session-card-s-photo-1-format")).toHaveTextContent("Libre");
     // Hermann, 24/12/2026 : étiquette dans la teinte foncée du format, transparente (70 %) ; libre en brun-taupe.
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-photo-0-format-badge").props.style).backgroundColor).toBe("#B03636B3");
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-photo-1-format-badge").props.style).backgroundColor).toBe("#7A5C45B3");
+    // D-723, arbitrage D (27/12/2026) : Tabata #E32626 plein ; Libre : brun-taupe foncé de 28 %, opacité 0,88 (E0).
+    // [Teinte `dark` à 70 % (#B03636B3, #7A5C45B3) — remplacée.]
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-photo-0-format-badge").props.style).backgroundColor).toBe("#E32626");
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-photo-1-format-badge").props.style).backgroundColor).toBe("#584232E0");
   });
 
   it("un seul mouvement : nom puis volume sur la ligne suivante", () => {
@@ -105,13 +107,16 @@ function detailsText(): string {
 }
 
 describe("ligne basse et Démarrer", () => {
-  it("durée • zones • matériel, sans doublon ; Démarrer ne se confond pas avec l'ouverture", () => {
+  // D-723 (27/12/2026) : ligne du bas « zones • matériel » ; la durée passe dans la capsule de Démarrer (Semi Bold 12).
+  // [« durée • zones • matériel », durée en gras — remplacé.]
+  it("zones • matériel, sans doublon ; durée dans la capsule de Démarrer ; Démarrer ne se confond pas avec l'ouverture", () => {
     const onStart = jest.fn();
     const onOpen = jest.fn();
     render(<SessionCatalogueCard projection={flat([exercise("M1", { bodyZoneIds: ["cuisses"] }), exercise("M2", { bodyZoneIds: ["cuisses", "tronc"] })])} onStart={onStart} onOpen={onOpen} />);
-    expect(detailsText()).toMatch(/ {2}• {2}Cuisses, Tronc {2}• {2}Tapis, Banc$/);
-    // Hermann, 24/12/2026 : la durée, seule, en gras.
-    expect(screen.getByTestId("session-card-s-duration")).toHaveStyle({ fontWeight: "700" });
+    expect(detailsText()).toBe("Cuisses, Tronc  •  Tapis, Banc");
+    const capsule = screen.getByTestId("session-card-s-duration-capsule");
+    expect(within(capsule).getByTestId("session-card-s-duration")).toHaveStyle({ fontWeight: "600", fontSize: 12 });
+    expect(within(capsule).getByTestId("session-card-s-start")).toBeTruthy();
     fireEvent.press(screen.getByTestId("session-card-s-start"));
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
@@ -120,7 +125,8 @@ describe("ligne basse et Démarrer", () => {
   it("aucun matériel : « Sans matériel » ; aucune zone : rien entre les deux", () => {
     const projection = flat([exercise("M3")]);
     render(<SessionCatalogueCard projection={projection} />);
-    expect(detailsText().split("  •  ")).toHaveLength(2);
+    // D-723 : sans la durée, il ne reste que « Sans matériel ». [Deux parts « durée • matériel » — remplacé.]
+    expect(detailsText()).toBe("Sans matériel");
     expect(sessionCatalogueCardAccessibilityLabel(projection)).toContain("Sans matériel");
   });
 
@@ -138,5 +144,45 @@ describe("volumes et formats (projection)", () => {
     expect(volumes([circuit(null, 3, [exercise("M1")]), { kind: "EXERCISE", exercise: exercise("M1") }])).toEqual([["M1", "3 × 20″ + 1 × 20″", "FREE"]]);
     const cycle = { kind: "CYCLE", cycle: { id: "cy", repeatCount: 2, members: [circuit(null, 3, [exercise("M2")])] } } as unknown as StructureElement<Activity>;
     expect(volumes([cycle])).toEqual([["M2", "6 × 20″", "FREE"]]);
+  });
+});
+
+// D-722 § 6 / D-723 (Hermann, 27/12/2026) : pastille Spécialité de la carte — calcul à la lecture (moitié des mouvements, trois au plus),
+// valeurs figées prioritaires, appui transmis à l'écran pour ouvrir le menu.
+describe("pastille Spécialité (D-723)", () => {
+  const dimensions = (specialties: Readonly<Record<string, readonly string[]>>) => ({
+    byMovement: new Map(Object.entries(specialties).map(([id, values]) => [id, { specialties: values, gesturalFamilies: [], equipment: [] }])),
+    familyLabels: new Map<string, string>(),
+  });
+  const withSpecialties = (byMovement: Readonly<Record<string, readonly string[]>>, frozen?: readonly string[]) =>
+    projectSessionForCatalogue(
+      {
+        id: "s", name: "Séance", color: "#F7D154", labelId: null, status: "ACTIVE", archivedAt: null, updatedAt: "t",
+        structure: { elements: [exercise("A"), exercise("B"), exercise("C")].map((value) => ({ kind: "EXERCISE" as const, exercise: value })), stopPoints: [] },
+      },
+      new Map(),
+      { ...references, movementDimensions: dimensions(byMovement), ...(frozen ? { frozenSpecialties: new Map([["s", frozen]]) } : {}) },
+    );
+
+  it("calculées : présentes dans au moins la moitié des mouvements ; principale la plus représentée ; « +N » ; appui transmis", () => {
+    const projection = withSpecialties({ "mov-A": ["yoga", "pilates"], "mov-B": ["pilates", "yoga"], "mov-C": ["pilates", "musculation"] });
+    expect(projection.specialtyIds).toEqual(["pilates", "yoga"]);
+    expect(projection.specialtiesFrozen).toBe(false);
+    const onEdit = jest.fn();
+    render(<SessionCatalogueCard projection={projection} onEditSpecialties={onEdit} />);
+    expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Pilates +1");
+    fireEvent.press(screen.getByTestId("session-card-s-specialty"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("figées : affichées telles quelles ; aucune spécialité : pas de pastille", () => {
+    const frozen = withSpecialties({ "mov-A": ["yoga"] }, ["hyrox"]);
+    expect(frozen.specialtyIds).toEqual(["hyrox"]);
+    expect(frozen.specialtiesFrozen).toBe(true);
+    const { unmount } = render(<SessionCatalogueCard projection={frozen} />);
+    expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Hyrox");
+    unmount();
+    render(<SessionCatalogueCard projection={withSpecialties({ "mov-A": ["yoga"] })} />);
+    expect(screen.queryByTestId("session-card-s-specialty")).toBeNull();
   });
 });

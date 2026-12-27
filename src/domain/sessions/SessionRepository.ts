@@ -143,6 +143,13 @@ export interface SessionCatalogueRepository {
    * Cycles, Points d'arrêt), dans une seule transaction ; jamais des Mouvements référencés.
    */
   deleteArchived(sessionId: string): Promise<SessionLifecycleOutcome>;
+  /**
+   * D-722 / D-723 (Hermann, 27/12/2026 : « Une modification manuelle les fige et les stocke. « Recalculer », ou une sélection vidée, les
+   * rend au calcul. ») : spécialités figées des Séances qui en ont (`migration078`) ; absentes : calculées. Facultatif (autres dépôts).
+   */
+  listFrozenSpecialties?(): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** Fige les spécialités d'une Séance (`null` : retour au calcul). `updated_at` inchangé : la composition ne change pas. */
+  setFrozenSpecialties?(sessionId: string, specialtyIds: readonly string[] | null): Promise<void>;
 }
 
 /** PRE-9 (A.1) : le repository SQLite implémente le port structuré, chemin de production du service. */

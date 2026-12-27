@@ -634,6 +634,32 @@ export class SqliteSessionRepository implements SessionRepository, StructuredSes
    * médias et catégories d'occurrence sont lus dans le Mouvement depuis PRE-7) ; les Mouvements,
    * référencés en `RESTRICT` par les Exercices, ne sont jamais touchés.
    */
+  /** D-722 / D-723 (27/12/2026) : spécialités figées (`sessions.specialty_ids_json`, `migration078`) ; une valeur illisible est ignorée. */
+  async listFrozenSpecialties(): Promise<ReadonlyMap<string, readonly string[]>> {
+    const user = await getLocalUser(this.database);
+    const rows = await this.database.getAllAsync<{ id: string; specialty_ids_json: string }>(
+      "SELECT id, specialty_ids_json FROM sessions WHERE owner_id = ? AND specialty_ids_json IS NOT NULL",
+      [user.id],
+    );
+    const result = new Map<string, readonly string[]>();
+    for (const row of rows) {
+      try {
+        const value: unknown = JSON.parse(row.specialty_ids_json);
+        if (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string")) result.set(row.id, value as string[]);
+      } catch {
+        // Valeur illisible : spécialités calculées.
+      }
+    }
+    return result;
+  }
+
+  /** D-722 / D-723 : fige (liste non vide) ou rend au calcul (`null`, liste vide) les spécialités d'une Séance. */
+  async setFrozenSpecialties(sessionId: string, specialtyIds: readonly string[] | null): Promise<void> {
+    const user = await getLocalUser(this.database);
+    const value = specialtyIds === null || specialtyIds.length === 0 ? null : JSON.stringify(specialtyIds);
+    await this.database.runAsync("UPDATE sessions SET specialty_ids_json = ? WHERE id = ? AND owner_id = ?", [value, sessionId, user.id]);
+  }
+
   async deleteArchived(sessionId: string): Promise<SessionLifecycleOutcome> {
     return this.transition(sessionId, "ARCHIVED", (transaction) =>
       transaction.runAsync("DELETE FROM sessions WHERE id = ?", [sessionId]),
