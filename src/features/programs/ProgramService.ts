@@ -171,6 +171,12 @@ export type ProgramCarouselDetails = {
   readonly next: ProgramNextSession | null;
 };
 
+type DraftReader = {
+  readonly read: (scope: ProgramDraftScope, program: Program) => Promise<unknown>;
+  readonly resolve: (value: unknown) => void;
+  readonly reject: (error: unknown) => void;
+};
+
 /** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
 export type ProgramCarouselSource = {
   readonly details: (program: Program) => ProgramCarouselDetails | null;
@@ -493,20 +499,43 @@ export class ProgramService {
     if (this.editIssues(edit) !== null) return null;
     const transaction = this.deps.transaction;
     if (transaction === undefined) throw new Error("Brouillon du programme : transaction requise.");
-    try {
-      await this.exclusive(() =>
-        transaction(async (raw) => {
-          const scope = this.scopeOf(raw);
-          const applied = await this.applyEdit(scope, edit, false);
-          throw new DraftRollback(applied === null ? null : await read(scope, applied.program));
-        }),
-      );
-    } catch (error) {
-      if (error instanceof DraftRollback) return error.value as T | null;
-      throw error;
-    }
-    return null;
+    // Audit F02 (27/12/2026) : lectures demandées pour la même édition avant que son brouillon ne soit calculé (planification ouverte
+    // depuis la modale : chargement et retour au premier plan) — un seul brouillon, chaque lecture faite dans sa portée, l'une après
+    // l'autre. [Un brouillon complet par lecture — remplacé.]
+    const waiting = this.draftReads.get(edit);
+    if (waiting !== undefined) return new Promise<T | null>((resolve, reject) => waiting.push({ read, resolve: resolve as (value: unknown) => void, reject }));
+    const readers: DraftReader[] = [];
+    this.draftReads.set(edit, readers);
+    const own = new Promise<T | null>((resolve, reject) => readers.push({ read, resolve: resolve as (value: unknown) => void, reject }));
+    const settle = (fail: (reader: DraftReader) => void) => {
+      if (this.draftReads.get(edit) === readers) this.draftReads.delete(edit);
+      for (const reader of readers.splice(0)) fail(reader);
+    };
+    this.exclusive(() =>
+      transaction(async (raw) => {
+        // Brouillon commencé : une lecture demandée ensuite attend un nouveau brouillon (état peut-être changé entre-temps).
+        if (this.draftReads.get(edit) === readers) this.draftReads.delete(edit);
+        const scope = this.scopeOf(raw);
+        const applied = await this.applyEdit(scope, edit, false);
+        for (const reader of readers.splice(0)) {
+          if (applied === null) reader.resolve(null);
+          else
+            await reader.read(scope, applied.program).then(
+              (value) => reader.resolve(value),
+              (error: unknown) => reader.reject(error),
+            );
+        }
+        throw new DraftRollback(null);
+      }),
+    ).then(
+      () => settle((reader) => reader.resolve(null)),
+      (error: unknown) => settle((reader) => (error instanceof DraftRollback ? reader.resolve(null) : reader.reject(error))),
+    );
+    return own;
   }
+
+  /** Lectures en attente du brouillon d'une édition (`withDraft`). */
+  private readonly draftReads = new WeakMap<ProgramEdit, DraftReader[]>();
 
   /**
    * Brouillon de l'écran du programme : programme, calendrier, routines du programme, plan de [`from`, `to`] (mêmes données que

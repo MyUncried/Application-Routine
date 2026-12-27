@@ -1,6 +1,6 @@
 import * as SQLite from "expo-sqlite";
 
-import { databaseWriteVersion, noteDatabaseWrite, trackDatabaseWrites } from "@/shared/utils/writeVersion";
+import { noteDatabaseWrite, trackDatabaseWrites } from "@/shared/utils/writeVersion";
 
 import { CONNECTION_PRAGMAS, STANDARD_PRAGMAS } from "./constants";
 import type {
@@ -10,17 +10,30 @@ import type {
 } from "./Database";
 
 export class ExpoDatabase implements Database {
-  constructor(private readonly database: SQLite.SQLiteDatabase) {
+  constructor(
+    private readonly database: SQLite.SQLiteDatabase,
+    /**
+     * PERF-PROGRAMMES (27/12/2026) : connexion d'une transaction — ses écritures sont notées sur la transaction et ne comptent qu'après
+     * le `COMMIT` ; une transaction annulée (brouillon du programme calculé à blanc, refonte A) ne change pas la version.
+     * [Écritures d'une transaction comptées tout de suite, même annulées — remplacé.]
+     */
+    private readonly transaction: { wrote: boolean } | null = null,
+  ) {
     // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4) : les écritures de l'appareil sont suivies
     // (`writeVersion`) ; une lecture gardée n'est refaite qu'après une écriture.
     trackDatabaseWrites();
+  }
+
+  private noteWrite(): void {
+    if (this.transaction === null) noteDatabaseWrite();
+    else this.transaction.wrote = true;
   }
 
   async execAsync(source: string): Promise<void> {
     try {
       await this.database.execAsync(source);
     } finally {
-      noteDatabaseWrite();
+      this.noteWrite();
     }
   }
 
@@ -29,7 +42,7 @@ export class ExpoDatabase implements Database {
       const result = await this.database.runAsync(source, [...parameters]);
       return { changes: result.changes, lastInsertRowId: result.lastInsertRowId };
     } finally {
-      noteDatabaseWrite();
+      this.noteWrite();
     }
   }
 
@@ -51,24 +64,22 @@ export class ExpoDatabase implements Database {
    * après la suppression de leur Séance), alors que les tests, sur une connexion unique, les appliquaient.
    */
   async withExclusiveTransactionAsync(task: (transaction: Database) => Promise<void>): Promise<void> {
-    // Règle 4 du 27/12/2026 : les écritures faites dans la transaction ont déjà avancé la version ; elle avance encore une fois
-    // après le `COMMIT` (une lecture commencée entre l'écriture et le `COMMIT` ne voyait pas encore la nouvelle donnée).
-    // Transaction de lecture seule : version inchangée.
-    const before = databaseWriteVersion();
-    try {
-      await this.runExclusiveTransaction(task);
-    } finally {
-      if (databaseWriteVersion() !== before) noteDatabaseWrite();
-    }
+    // Règle 4 du 27/12/2026 : la version avance une fois après le `COMMIT` d'une transaction qui a écrit (une lecture commencée
+    // avant le `COMMIT` ne voyait pas encore la nouvelle donnée). Transaction de lecture seule ou annulée : version inchangée.
+    // [Écritures de la transaction comptées aussitôt, puis encore une fois après la transaction, même annulée — remplacé
+    // (PERF-PROGRAMMES, 27/12/2026).]
+    const writes = { wrote: false };
+    await this.runExclusiveTransaction(task, writes);
+    if (writes.wrote) noteDatabaseWrite();
   }
 
-  private async runExclusiveTransaction(task: (transaction: Database) => Promise<void>): Promise<void> {
+  private async runExclusiveTransaction(task: (transaction: Database) => Promise<void>, writes: { wrote: boolean }): Promise<void> {
     const path: unknown = this.database.databasePath;
     const separator = typeof path === "string" ? path.lastIndexOf("/") : -1;
     if (typeof path !== "string" || separator < 0) {
       // Base sans fichier (`:memory:`) ou double de test : transaction d'origine d'expo-sqlite.
       return this.database.withExclusiveTransactionAsync(async (transaction) => {
-        await task(new ExpoDatabase(transaction));
+        await task(new ExpoDatabase(transaction, writes));
       });
     }
     const connection = await SQLite.openDatabaseAsync(
@@ -83,7 +94,7 @@ export class ExpoDatabase implements Database {
       }
       await connection.execAsync("BEGIN");
       try {
-        await task(new ExpoDatabase(connection));
+        await task(new ExpoDatabase(connection, writes));
         await connection.execAsync("COMMIT");
       } catch (error) {
         await connection.execAsync("ROLLBACK");

@@ -1,5 +1,5 @@
-import type { LevelScheduleSegment } from "@/domain/planning/Routine";
-import type { LevelNatureChange } from "@/domain/planning/routineLevels";
+import type { LevelScheduleSegment, Routine } from "@/domain/planning/Routine";
+import type { LevelNatureChange, RoutineLevel } from "@/domain/planning/routineLevels";
 import type {
   LevelEvent,
   PlanningTracked,
@@ -9,8 +9,6 @@ import type {
   StoredLevelPassage,
   TrackedParameter,
 } from "@/domain/planning/RoutineLevelRepository";
-import type { RoutineLevel } from "@/domain/planning/routineLevels";
-import type { Routine } from "@/domain/planning/Routine";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
 import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
 import type { Program } from "@/domain/programs/Program";

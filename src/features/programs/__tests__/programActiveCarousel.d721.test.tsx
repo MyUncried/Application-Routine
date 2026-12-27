@@ -257,7 +257,8 @@ describe("D-721 — bascule « Liste | Carrousel » (Hermann, 24/12/2026 ; recet
 
   it("recette du 25/12/2026 (a) : le carrousel montre les programmes de l'onglet affiché, terminés compris", async () => {
     const terminated = program({ id: "p9", name: "Épaule", startDate: "2030-06-01", endDate: "2030-07-31" });
-    const service = { carouselDetails: async () => ({ progress: { done: 3, total: 4 }, feedbacks: [], next: null }) } as unknown as ProgramService;
+    // Performance des listes (27/12/2026) : données communes lues une fois (`carouselSource`), cartes calculées à l'affichage.
+    const service = { carouselSource: async () => ({ details: () => ({ progress: { done: 3, total: 4 }, feedbacks: [], next: null }) }) } as unknown as ProgramService;
     const profiles = { getProfile: async () => createDefaultProfile("profile-1", NOW.toISOString()) } as unknown as ProfileService;
     const onOpen = jest.fn();
     render(
@@ -273,7 +274,8 @@ describe("D-721 — bascule « Liste | Carrousel » (Hermann, 24/12/2026 ; recet
   });
 
   it("onglet sans programme : texte d'état vide fourni par l'écran", async () => {
-    const service = { carouselDetails: async () => ({ progress: { done: 0, total: 0 }, feedbacks: [], next: null }) } as unknown as ProgramService;
+    // Performance des listes (27/12/2026) : données communes lues une fois (`carouselSource`), cartes calculées à l'affichage.
+    const service = { carouselSource: async () => ({ details: () => ({ progress: { done: 0, total: 0 }, feedbacks: [], next: null }) }) } as unknown as ProgramService;
     const profiles = { getProfile: async () => createDefaultProfile("profile-1", NOW.toISOString()) } as unknown as ProfileService;
     render(
       <ProfileServiceContext.Provider value={profiles}>

@@ -12,11 +12,13 @@ import { perfWorld, resetStats, seedCycleProgram, seedPrograms, type PerfWorld, 
  * Performance des listes (règle permanente, décision de Hermann du 27/12/2026, points 17 et 18 ; audit indépendant F01, F03) : requêtes
  * comptées en base SQLite réelle (`node:sqlite`, mêmes dépôts que l'iPhone), avant / après, et équivalence avec l'ancien calcul.
  *
- * Mesures AVANT (code de départ `4df4ad3c2`, même banc, `zzAvant` non conservé) :
- * - ouverture de la modale, programme en cycles : 5 routines → 746 requêtes ; 10 routines → 1 416 (brouillon complet à l'ouverture) ;
- * - carrousel : 4 programmes → 44 ; 16 → 176 (noms et archives lus par une requête légère dans ce banc ; sur l'iPhone, deux catalogues
- *   complets des séances par carte) ;
- * - `listSummaries`, 22 programmes → 65 (historique lu 34 fois, calendrier 22 fois).
+ * Mesures AVANT (code de départ `4df4ad3c2`, mêmes scénarios exécutés dans un arbre temporaire à ce commit) :
+ * - ouverture de la modale, programme en cycles : 5 routines → 746 requêtes (731 SELECT, 1 064 lignes) ; 10 routines → 1 416 (1 391 SELECT,
+ *   1 734 lignes) — brouillon complet avant tout affichage ;
+ * - brouillon après une modification : 5 routines → 735 (720 SELECT) ; 10 routines → 1 405 (1 380 SELECT) ;
+ * - carrousel : 4 programmes → 44 (258 lignes) ; 16 → 176 (3 720 lignes) — noms et archives lus par une requête légère dans ce banc ; sur
+ *   l'iPhone, deux catalogues complets des séances par carte ;
+ * - `listSummaries`, 22 programmes → 65 (1 901 lignes ; historique lu 34 fois, calendrier 22 fois).
  */
 
 const selects = (stats: QueryStats) => [...stats.byKind].filter(([sql]) => /^select/i.test(sql)).reduce((sum, [, n]) => sum + n, 0);
@@ -138,23 +140,29 @@ describe("modale du programme : ouverture sans modification (audit F01)", () => 
     // Budget fixe, quel que soit le nombre de routines (AVANT : 746 pour 5, 1 416 pour 10).
     expect(w.stats.queries).toBeLessThanOrEqual(40);
     expect(saved?.routines).toHaveLength(member);
+    // Confirmation par le brouillon de l'édition vide, après l'affichage (AVANT : ce brouillon seul, 735 et 1 405 requêtes, précédait
+    // tout affichage) : lectures répétées supprimées, une routine reste lue par routine.
+    resetStats(w.stats);
+    const t1 = performance.now();
     const draft = await w.programs.draft(edit, program.startDate, program.endDate);
+    report(`APRÈS confirmation par le brouillon, ${member} routines`, w.stats, performance.now() - t1);
+    expect(w.stats.queries).toBeLessThanOrEqual(40 + 32 * member);
     expect(draft?.differs).toBe(false);
     expect(shown(saved)).toEqual(shown(draft));
     expect([...saved!.levelStarts.values()].every((starts) => starts.length > 0)).toBe(true);
   });
 
-  it("brouillon après une vraie modification : moins de requêtes qu'avant, et le même état que l'enregistrement qui suit", async () => {
+  it.each([5, 10])("brouillon après une vraie modification, %i routines : moins de requêtes qu'avant, et le même état que l'enregistrement qui suit", async (member) => {
     const w = await perfWorld(new Date(2030, 7, 10, 12, 0));
-    const { programId, edit } = await seedCycleProgram(w, 5, 20);
+    const { programId, edit } = await seedCycleProgram(w, member, 20);
     const program = (await w.programs.getProgram(programId))!;
     const changed = { ...edit, draft: { ...edit.draft, name: "Prépa 2" } };
     resetStats(w.stats);
     const t0 = performance.now();
     const draft = await w.programs.draft(changed, program.startDate, program.endDate);
-    report("APRÈS brouillon modifié, 5 routines", w.stats, performance.now() - t0);
-    // AVANT : 735 requêtes pour ce calcul.
-    expect(w.stats.queries).toBeLessThan(400);
+    report(`APRÈS brouillon modifié, ${member} routines`, w.stats, performance.now() - t0);
+    // AVANT : 735 (5 routines) et 1 405 (10 routines) requêtes pour ce calcul.
+    expect(w.stats.queries).toBeLessThanOrEqual(40 + 32 * member);
     expect(draft?.differs).toBe(true);
     const committed = await w.programs.commitEdit(changed);
     expect(committed.status).toBe("SAVED");
