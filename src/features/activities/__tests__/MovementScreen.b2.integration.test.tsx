@@ -547,6 +547,26 @@ describe("PRE-8 — recette A/B : fiche et formulaire Mouvement", () => {
     await waitFor(() => expectNoSave());
   });
 
+  it("classification (Hermann, 28/12/2026 : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre en fondu au centre de l'écran avec voile grisé ») : Catégorie, Zones, Matériel et Spécialité en fenêtre centrée", async () => {
+    await renderSheet();
+    await type("exercise-name-input", "Burpees");
+    for (const [row, prefix] of [
+      ["activity-editor-category-button", "category-picker"],
+      ["exercise-body-zones-open", "body-zone-picker"],
+      ["movement-row-equipment", "equipment-picker"],
+      ["movement-row-specialty", "specialty-picker"],
+    ] as const) {
+      await press(row);
+      await screen.findByTestId(`${prefix}-close`);
+      expect(screen.getByTestId(`${prefix}-backdrop-window`)).toBeTruthy();
+      expect(screen.queryByTestId(`${prefix}-backdrop-panel`)).toBeNull();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(`${prefix}-close`));
+      });
+      await waitFor(() => expect(screen.queryByTestId(`${prefix}-sheet`)).toBeNull(), { timeout: 3000 });
+    }
+  });
+
   it("A02 : titre de la fiche en Inter Medium 17", async () => {
     await renderSheet();
     const title = screen.getByText(t.sheet.createTitle);
