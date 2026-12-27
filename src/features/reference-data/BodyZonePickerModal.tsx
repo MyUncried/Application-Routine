@@ -56,6 +56,12 @@ export type BodyZonePickerModalProps = {
    * seule la sélection de la feuille change (comportement PRE-3).
    */
   onZoneRetired?: (zoneId: string) => void;
+  /**
+   * Fiche de mouvement (Hermann, 28/12/2026 : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre
+   * en fondu au centre de l'écran avec voile grisé ») : fenêtre centrée en fondu (`FittedPickerSheet.centered`). Absent : feuille
+   * montée du bas, inchangée (Éditeur d'Exercice).
+   */
+  centered?: boolean;
 };
 
 const BODY_ZONE_SOURCE: ReferentialPickerSource = {
@@ -132,6 +138,7 @@ export function ReferentialPickerModal({
   visible = true,
   onDismissed,
   onZoneRetired,
+  centered = false,
 }: BodyZonePickerModalProps & { readonly source: ReferentialPickerSource }) {
   const referentialService = useReferentialService();
   const [zones, setZones] = useState<readonly BodyZone[] | null>(null);
@@ -402,6 +409,7 @@ export function ReferentialPickerModal({
       ready={zones !== null}
       onClose={onClose}
       onDismissed={onDismissed}
+      centered={centered}
       testID={`${prefix}-backdrop`}
       dialog={longPressTarget ? (
         <ReferenceValueDialog

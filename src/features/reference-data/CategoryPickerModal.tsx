@@ -52,6 +52,12 @@ export type CategoryPickerModalProps = {
    * inactif tant qu'aucune Catégorie n'est choisie).
    */
   onCategoryRetired?: (categoryId: string) => void;
+  /**
+   * Fiche de mouvement (Hermann, 28/12/2026 : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre
+   * en fondu au centre de l'écran avec voile grisé ») : fenêtre centrée en fondu (`FittedPickerSheet.centered`). Absent : feuille
+   * montée du bas, inchangée (Éditeur d'Exercice).
+   */
+  centered?: boolean;
 };
 
 /**
@@ -69,6 +75,7 @@ export function CategoryPickerModal({
   visible = true,
   onDismissed,
   onCategoryRetired,
+  centered = false,
 }: CategoryPickerModalProps) {
   const referentialService = useReferentialService();
   const [categories, setCategories] = useState<readonly Category[] | null>(null);
@@ -302,6 +309,7 @@ export function CategoryPickerModal({
       ready={categories !== null}
       onClose={onClose}
       onDismissed={onDismissed}
+      centered={centered}
       testID="category-picker-backdrop"
       dialog={longPressTarget ? (
         <ReferenceValueDialog

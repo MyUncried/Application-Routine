@@ -6,6 +6,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { NATIVE_PICKER_MODAL, nativePickerKeyboardOffset } from "@/features/reference-data/nativePickerSheet";
 import { useKeyboardHeight } from "@/features/reference-data/ReferenceValueDialog";
+import { CenteredDialog } from "@/shared/ui/CenteredDialog";
 import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { colors, dimensions, fixedRadii } from "@/shared/ui/tokens";
 
@@ -28,6 +29,13 @@ export type FittedPickerSheetProps = {
   /** Calque du menu d'appui long (`ReferenceValueDialog`, `inFittedSheet`), ou `null`. */
   readonly dialog: ReactNode;
   readonly testID: string;
+  /**
+   * Sélecteurs de classification de la fiche de mouvement (Hermann, 28/12/2026 : « faire apparaître / disparaitre toutes les fenêtre
+   * de classification dans une fenêtre en fondu au centre de l'écran avec voile grisé ») : fenêtre centrée en fondu (`CenteredDialog`),
+   * sur iOS comme sur Android. [Feuille montée du bas — remplacée pour ces seuls sélecteurs.] Absent : feuille inchangée (Éditeur
+   * d'Exercice).
+   */
+  readonly centered?: boolean;
 };
 
 /** Hauteur maximale de la feuille : sous le titre de l'écran ouvert dessous, et au-dessus du clavier ou de la barre d'accueil. */
@@ -51,6 +59,22 @@ export function fittedPickerMaxHeight(windowHeight: number, keyboardHeight: numb
  */
 export function FittedPickerSheet(props: FittedPickerSheetProps) {
   const { visible, onClose, onDismissed, children, dialog, testID } = props;
+  if (props.centered === true) {
+    return (
+      <CenteredDialog
+        visible={visible}
+        {...(props.ready === undefined ? {} : { ready: props.ready })}
+        onRequestClose={onClose}
+        onDismissed={onDismissed}
+        minHeight={dialog === null ? undefined : DIALOG_MIN_HEIGHT}
+        testID={testID}
+      >
+        {/* Liste et menu ne sont pas voisins directs : la liste, « modale » pour VoiceOver, masquerait le menu. */}
+        <View style={styles.content}>{children}</View>
+        {dialog}
+      </CenteredDialog>
+    );
+  }
   if (Platform.OS === "ios") return <RaisedSheet {...props} />;
   return (
     <Modal visible={visible} {...NATIVE_PICKER_MODAL} onRequestClose={onClose} onDismiss={onDismissed}>

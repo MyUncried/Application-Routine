@@ -87,6 +87,7 @@ const ARROW_INSET = spacing[12];
 const ARROW_SQUARE = ARROW.width / Math.SQRT2;
 /** Bord de la fenêtre (liseré de 1 en haut et en bas). */
 const MENU_BORDER = 1;
+export const FILTER_WINDOW_BORDER = MENU_BORDER;
 /** Écart au-dessus du pied (`styles.footer.marginTop`), hors de sa mise en page. */
 const FOOTER_MARGIN = spacing[12];
 /** Hermann, 27/12/2026 : « voile noir 25-30 % ». */
@@ -117,6 +118,8 @@ export const MENU_BOUNDS_MARGIN = spacing[8];
  * aucun jeton d'ombre plus forte dans `tokens.ts` : réglage local. [0 / 8 / 12, rgba(10, 20, 79, 0.16) — remplacé.]
  */
 const MENU_SHADOW = "0px 12px 24px rgba(10, 20, 79, 0.28)";
+/** Ombre et liseré de la fenêtre de filtre, repris par la fenêtre centrée des sélecteurs de classification (`CenteredDialog`, 28/12/2026). */
+export const FILTER_WINDOW_SHADOW = MENU_SHADOW;
 /** Rayon des coins de la pastille d'une carte de séance (16, plafonné à la demi-hauteur). */
 const CARD_PILL_RADIUS = 16;
 

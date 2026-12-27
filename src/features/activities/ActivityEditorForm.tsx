@@ -1240,6 +1240,8 @@ export function ActivityEditorForm({
           silhouette={silhouette}
           // Fiche de mouvement (Hermann, 27/12/2026) : présentation du filtre Zones corporelles ; feuille d'un exercice inchangée.
           filterLayout={presentation !== null}
+          // Hermann, 28/12/2026 : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre en fondu au centre de l'écran avec voile grisé ».
+          centered={presentation !== null}
         />
       ) : null}
 

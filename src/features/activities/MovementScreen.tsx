@@ -901,6 +901,8 @@ export function MovementSheet({
       {categorySheet.isMounted ? (
         <CategoryPickerModal
           key={categorySheet.generation}
+          // Hermann, 28/12/2026 : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre en fondu au centre de l'écran avec voile grisé ».
+          centered
           visible={categorySheet.isOpen}
           onDismissed={categorySheet.dismissed}
           selectedId={draft.categoryId}
@@ -916,6 +918,7 @@ export function MovementSheet({
       {equipmentSheet.isMounted ? (
         <EquipmentPickerModal
           key={equipmentSheet.generation}
+          centered
           visible={equipmentSheet.isOpen}
           onDismissed={equipmentSheet.dismissed}
           selectedIds={draft.equipmentIds}
@@ -931,6 +934,7 @@ export function MovementSheet({
       {specialtySheet.isMounted ? (
         <SpecialtyPickerModal
           key={specialtySheet.generation}
+          centered
           visible={specialtySheet.isOpen}
           onDismissed={specialtySheet.dismissed}
           selectedIds={draft.specialtyIds}
