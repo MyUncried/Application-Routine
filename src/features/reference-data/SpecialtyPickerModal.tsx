@@ -1,3 +1,4 @@
+import { MOVEMENT_SPECIALTY_MAX } from "@/domain/activities/Movement";
 import { SPECIALTIES, SPECIALTY_GROUPS } from "@/domain/catalogue/dimensionReferentials";
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import {
@@ -34,6 +35,9 @@ const SPECIALTY_SOURCE: ReferentialPickerSource = {
   notifyChanged: () => undefined,
   fixed: true,
   groups: SPECIALTY_GROUPS.map((group) => ({ id: group.id, label: group.label, ids: group.values.map((value) => value.id) })),
+  // Hermann, 27/12/2026 : « Oui, limiter à trois. […] Quand trois sont cochées, les autres sont grisées, avec une ligne grise
+  // « 3 spécialités au plus » ; décocher en libère une. » (DSF filtres § 5 : « une à trois spécialités principales »).
+  maxSelected: { count: MOVEMENT_SPECIALTY_MAX, notice: t.limitNotice },
 };
 
 export type SpecialtyPickerModalProps = Omit<BodyZonePickerModalProps, "onZoneRetired" | "silhouette">;

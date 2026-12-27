@@ -145,7 +145,9 @@ describe("ExerciseSheet — fiche d'un Exercice de la Composition en lecture seu
     // Étiquette sous le nom et ligne de la carte.
     expect(screen.getAllByText("Force")).toHaveLength(2);
     expect(screen.getByTestId("exercise-body-zones-label").props.children).toBe("Jambes");
-    for (const row of ["equipment", "specialty", "gestural-families"]) expect(screen.getByTestId(`movement-row-${row}`)).toBeTruthy();
+    for (const row of ["equipment", "gestural-families"]) expect(screen.getByTestId(`movement-row-${row}`)).toBeTruthy();
+    // Hermann, 27/12/2026 : « Sans spécialité saisie, la ligne est masquée plutôt qu'affichée vide. » [Ligne Spécialité toujours affichée — remplacé.]
+    expect(screen.queryByTestId("movement-row-specialty")).toBeNull();
     expect(screen.getByTestId("activity-editor-category-button").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId("exercise-body-zones-open").props.accessibilityState).toMatchObject({ disabled: true });
   });

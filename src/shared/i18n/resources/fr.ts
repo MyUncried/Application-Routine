@@ -2289,6 +2289,8 @@ export const fr = {
       retiredAccessibilityLabel: "{name}",
       selectedOne: "{count} sélectionnée",
       selectedMany: "{count} sélectionnées",
+      // Hermann, 27/12/2026 : ligne grise quand trois spécialités sont cochées.
+      limitNotice: "3 spécialités au plus",
     },
     label: {
       title: "Étiquettes",

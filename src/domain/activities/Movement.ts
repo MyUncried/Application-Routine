@@ -136,6 +136,22 @@ export type Movement = {
   readonly levelGroup: MovementLevelGroup | null;
 };
 
+/**
+ * Nombre maximal de spécialités d'un mouvement personnel. Hermann, 27/12/2026 : « Oui, limiter à trois. La spec dit « une à trois
+ * spécialités principales ». Au-delà de trois, une spécialité n'est plus « principale » et les filtres perdent leur sens. » (DSF
+ * filtres § 5, D-722 : « Un mouvement ne porte que ses une à trois spécialités principales. »). Une liste plus longue est refusée à
+ * l'écriture ; une fiche enregistrée avant cette limite reste lisible telle quelle (`isStoredSpecialtyExcess`).
+ */
+export const MOVEMENT_SPECIALTY_MAX = 3;
+
+/**
+ * Écart toléré à la lecture : spécialités déjà enregistrées au-delà de trois, avant la limite du 27/12/2026. Rien n'est tronqué ; la
+ * fiche les affiche et ne peut être réenregistrée qu'à trois au plus.
+ */
+export function isStoredSpecialtyExcess(violation: MovementViolation): boolean {
+  return violation.field === "movement.specialtyIds" && violation.code === "OUT_OF_RANGE";
+}
+
 export type MovementValidationField =
   | "movement.id"
   | "movement.name"
@@ -254,12 +270,14 @@ export function validateMovement(movement: Movement): MovementValidationResult {
   if (movement.equipmentIds !== undefined && new Set(movement.equipmentIds).size !== movement.equipmentIds.length) {
     violations.push({ code: "DUPLICATE", field: "movement.equipmentIds" });
   }
-  // Spécialités (27/12/2026) : identifiants des 18 seulement, sans doublon.
+  // Spécialités (27/12/2026) : identifiants des 18 seulement, sans doublon, trois au plus (`MOVEMENT_SPECIALTY_MAX`).
   if (movement.specialtyIds !== undefined) {
     if (movement.specialtyIds.some((id) => !SPECIALTIES.some((value) => value.id === id))) {
       violations.push({ code: "UNRECOGNIZED", field: "movement.specialtyIds" });
     } else if (new Set(movement.specialtyIds).size !== movement.specialtyIds.length) {
       violations.push({ code: "DUPLICATE", field: "movement.specialtyIds" });
+    } else if (movement.specialtyIds.length > MOVEMENT_SPECIALTY_MAX) {
+      violations.push({ code: "OUT_OF_RANGE", field: "movement.specialtyIds" });
     }
   }
   const phasesValid = movementPhasesProblem(movement.phases) === null;

@@ -9,6 +9,7 @@ import { ActivityEditorForm, type ActivityEditorFormValue } from "@/features/act
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { EditorLevel } from "@/features/activities/MovementLevelMenu";
 import { MovementSheetHeader } from "@/features/activities/MovementSheetCards";
+import { movementSpecialtyIds, specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
 import { importedMovementInfo, type ImportedMovementInfo } from "@/features/catalogue/importedMovements";
 import {
   EditorHeader,
@@ -122,17 +123,38 @@ export function ExerciseSheet({
     };
   }, [importedId]);
   // Matériel propre du mouvement enregistré (24/12/2026) : lu à part, l'occurrence de la séance ne le porte pas.
+  // Hermann, 27/12/2026 : « Oui, les montrer. La fiche doit afficher la même information quel que soit le chemin d'accès. » — les
+  // spécialités saisies d'un mouvement personnel sont lues avec le matériel (une seule mise à jour), par la même source que la fiche
+  // du Catalogue et les filtres (`listMovementSpecialties`, `movementSpecialtyIds`).
   const equipment = useEquipmentReferential();
   const referentials = useContext(ReferentialServiceContext);
-  const [ownEquipment, setOwnEquipment] = useState<{ readonly id: string; readonly ids: readonly string[] } | null>(null);
+  const [ownEquipment, setOwnEquipment] = useState<
+    { readonly id: string; readonly ids: readonly string[]; readonly specialtyIds: readonly string[] } | null
+  >(null);
+  const readsOwnClassification = referentials !== null && typeof referentials.listMovementEquipment === "function";
   useEffect(() => {
     if (importedId === null || !referentials || typeof referentials.listMovementEquipment !== "function") return;
     let cancelled = false;
-    referentials.listMovementEquipment().then(
-      (byMovement) => {
-        if (!cancelled) setOwnEquipment({ id: importedId, ids: byMovement.get(importedId) ?? [] });
+    const noSpecialties = new Map<string, readonly string[]>();
+    Promise.all([
+      referentials.listMovementEquipment(),
+      typeof referentials.listMovementSpecialties === "function"
+        ? referentials.listMovementSpecialties().catch((error: unknown) => {
+            console.error("Les spécialités du mouvement n'ont pas pu être lues.", error);
+            return noSpecialties;
+          })
+        : noSpecialties,
+    ]).then(
+      ([byMovement, specialtiesByMovement]) => {
+        if (!cancelled) {
+          setOwnEquipment({ id: importedId, ids: byMovement.get(importedId) ?? [], specialtyIds: specialtiesByMovement.get(importedId) ?? [] });
+        }
       },
-      (error: unknown) => console.error("Le matériel du mouvement n'a pas pu être lu.", error),
+      (error: unknown) => {
+        console.error("Le matériel du mouvement n'a pas pu être lu.", error);
+        // Règle « Affichage en un temps » (6) : une lecture en échec ne bloque pas la fiche, affichée sans ces valeurs, comme avant.
+        if (!cancelled) setOwnEquipment({ id: importedId, ids: [], specialtyIds: [] });
+      },
     );
     return () => {
       cancelled = true;
@@ -141,6 +163,10 @@ export function ExerciseSheet({
   const importedFrom = imported !== null && imported.id === importedId ? imported.info : null;
   const levels = loaded !== null && loaded.id === lookupId ? loaded.levels : null;
   const levelPending = lookupId !== null && levels === null;
+  // Règle « Affichage en un temps » (27/12/2026) : la ligne Spécialité, masquée sans valeur, dépend de la fiche importée et des
+  // spécialités saisies ; la fiche attend ces lectures pour s'afficher en une fois, sans ligne ajoutée ensuite.
+  const classificationPending =
+    importedId !== null && (imported?.id !== importedId || (readsOwnClassification && ownEquipment?.id !== importedId));
   let level: EditorLevel | null = null;
   if (persisted) {
     level = editorLevelOf(levels, null);
@@ -175,7 +201,7 @@ export function ExerciseSheet({
         topInset={spacing[8]}
       />
       </MovementSheetHeader>
-      {value !== null && exercise !== null && !levelPending ? (
+      {value !== null && exercise !== null && !levelPending && !classificationPending ? (
         <ActivityEditorForm
           variant="movement"
           executionParametersCard
@@ -208,7 +234,11 @@ export function ExerciseSheet({
             aliases: [],
             safetyNotes: importedFrom?.safetyNotes ?? null,
             equipment: equipmentNamesOf(ownEquipment?.id === importedId ? ownEquipment?.ids : undefined, equipment) ?? importedFrom?.equipment ?? null,
-            specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
+            // Mouvement importé : ses spécialités, comme avant ; mouvement personnel : ses spécialités saisies (libellés des 18).
+            specialties:
+              importedFrom !== null
+                ? importedFrom.classification.specialties.map((item) => item.label)
+                : movementSpecialtyIds([], ownEquipment?.id === importedId ? ownEquipment?.specialtyIds : undefined).map(specialtyLabel),
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
             headerOverlap: spacing[8] + dimensions.header.contentHeight,
           }}

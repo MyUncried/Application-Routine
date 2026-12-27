@@ -46,6 +46,11 @@ export type BodyZoneSelectorProps = {
   /** Autre référentiel de même forme (Matériel, 24/12/2026) : identifiants de test et nom accessible d'une valeur retirée. */
   testIDPrefix?: string;
   retiredAccessibilityLabel?: string;
+  /**
+   * Limite de la feuille atteinte (Spécialités, Hermann, 27/12/2026 : « Quand trois sont cochées, les autres sont grisées ») : les
+   * valeurs non cochées sont grisées et ne se cochent plus ; les cochées restent décochables. Absent : comportement inchangé.
+   */
+  uncheckedDisabled?: boolean;
 };
 
 /**
@@ -74,6 +79,7 @@ export function BodyZoneSelector({
   onEntryMenuAction,
   testIDPrefix = "body-zone-selector",
   retiredAccessibilityLabel = strings.referenceData.bodyZone.retiredAccessibilityLabel,
+  uncheckedDisabled = false,
 }: BodyZoneSelectorProps) {
   return (
     <View style={styles.container} accessibilityLabel={accessibilityLabel} testID={testIDPrefix}>
@@ -85,13 +91,16 @@ export function BodyZoneSelector({
         // supprimer » : elle se garde, se remplace ou se retire, elle ne se modifie plus.
         const isRetired = !zone.isActive;
         const entryMenuAction = isRetired ? undefined : onEntryMenuAction;
+        const isDisabled = uncheckedDisabled && !isSelected;
         return (
           <Pressable
             key={zone.id}
             onPress={() => onToggle(zone.id)}
+            // Absent hors limite : l'état accessible reste celui d'avant (`{ checked }` seul).
+            {...(isDisabled ? { disabled: true } : {})}
             onLongPress={onLongPressZone && !isRetired ? () => onLongPressZone(zone) : undefined}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: isSelected }}
+            accessibilityState={isDisabled ? { checked: isSelected, disabled: true } : { checked: isSelected }}
             accessibilityLabel={
               isRetired
                 ? retiredAccessibilityLabel.replace("{name}", () => zone.name)
@@ -113,7 +122,7 @@ export function BodyZoneSelector({
                 : undefined
             }
             hitSlop={TAG_HIT_SLOP}
-            style={[styles.tag, isSelected ? styles.tagSelected : null, isRetired ? styles.tagRetired : null]}
+            style={[styles.tag, isSelected ? styles.tagSelected : null, isRetired ? styles.tagRetired : null, isDisabled ? styles.tagDisabled : null]}
             testID={`${testIDPrefix}-tag-${zone.id}`}
           >
             {silhouette !== undefined ? (
@@ -151,6 +160,10 @@ const styles = StyleSheet.create({
   // suivent l'état coché comme pour toute Zone.
   tagRetired: {
     backgroundColor: colors.dangerSurface,
+  },
+  // État désactivé des puces des filtres (`FilterChip`, puce à 0 : opacité 0,4), repris pour une valeur au-delà de la limite.
+  tagDisabled: {
+    opacity: 0.4,
   },
   tagLabel: {
     ...type.body,
