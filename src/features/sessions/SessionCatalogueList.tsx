@@ -1,6 +1,7 @@
 import * as Crypto from "expo-crypto";
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, View, type ListRenderItemInfo, type ViewToken } from "react-native";
+import { LayoutAnimationConfig } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
@@ -334,6 +335,11 @@ export function SessionCatalogueList({
           {tCard.actionError}
         </FadeText>
       ) : null}
+      {/* Recette iPhone du 27/12/2026 (Hermann : « c'est en fait l'effacement du contenu du catalogue des séances qu'on voit par
+          derrière ») : en quittant le segment, la liste disparaît d'un coup, comme avant la virtualisation ; seules les cartes retirées
+          pendant que la liste reste affichée (archivage, filtre…) jouent leur sortie. [Sortie des cartes visibles rejouée au démontage
+          de toute la liste — remplacé.] */}
+      <LayoutAnimationConfig skipExiting>
       <SheetMotionProvider reduceMotion={reduceMotion}>
         <SessionCardPhotoMemoryContext.Provider value={photoMemory}>
         <SwipeGestureRoot style={styles.container}>
@@ -359,6 +365,7 @@ export function SessionCatalogueList({
         </SwipeGestureRoot>
         </SessionCardPhotoMemoryContext.Provider>
       </SheetMotionProvider>
+      </LayoutAnimationConfig>
       {/* Recette du 27/12/2026 (p, Hermann : « Le snackbar d'archivage et de restauration d'une séance s'affiche sur la barre de
           navigation, il doit s'afficher un peu au dessus ») : liste sous la barre — ancrage au-dessus d'elle, comme le Journal.
           [16 au-dessus du bas de la liste, sous la barre — remplacé.] */}
