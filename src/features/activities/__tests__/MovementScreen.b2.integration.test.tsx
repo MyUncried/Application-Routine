@@ -1531,7 +1531,7 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await press("movement-row-equipment");
     await press("equipment-selector-tag-tapis");
     await press("equipment-picker-confirm");
-    expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText("Tapis")).toBeTruthy();
+    expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText("Tapis / Sol")).toBeTruthy(); // D-724 (Hermann, 27/12) : « Tapis » devient « Tapis / Sol » (migration 079).
     await press("screen-header-validate");
     await settle();
     expect((await movements().findById("m1"))?.equipmentIds).toEqual(["tapis"]);
