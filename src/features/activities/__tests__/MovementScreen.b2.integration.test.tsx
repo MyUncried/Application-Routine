@@ -1429,7 +1429,12 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       license: { name: "CC BY 4.0", url: null, text: null },
       equipment: "Kettlebell", safetyNotes: "Sans douleur.",
       classification: {
-        specialties: [{ catalogueId: "kodjo.pilote-60", id: "crossfit", label: "CrossFit" }],
+        specialties: [
+          { catalogueId: "kodjo.pilote-60", id: "crossfit", label: "CrossFit" },
+          { catalogueId: "kodjo.pilote-60", id: "hyrox", label: "HYROX" },
+          { catalogueId: "kodjo.pilote-60", id: "stretching", label: "Stretching" },
+          { catalogueId: "kodjo.pilote-60", id: "inconnue", label: "Mobilité douce" },
+        ],
         gesturalFamilies: [], anatomicalTargets: [{ catalogueId: "kodjo.pilote-60", id: "base", label: "Exercices de base" }], clinicalProblems: [],
       },
     } : null);
@@ -1464,7 +1469,12 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       expect(within(screen.getByTestId("movement-safety-note", anyNode)).getByText("Sans douleur.")).toBeTruthy();
       expect(within(screen.getByTestId("movement-tag-equipment", anyNode)).getByText("Kettlebell")).toBeTruthy();
       expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText("Kettlebell")).toBeTruthy();
-      expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText("CrossFit")).toBeTruthy();
+      // Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités dans la ligne Spécialité de la fiche Mouvement […] ? » — « Oui ») :
+      // libellés des 18 par la correspondance des catalogues (CrossFit → Cross-training, HYROX → Hyrox, Stretching → Postural & Dos) ;
+      // une valeur sans correspondance reste affichée telle quelle. [« CrossFit » brut — remplacé le 27/12/2026.]
+      const specialtyRow = within(screen.getByTestId("movement-row-specialty", anyNode));
+      expect(specialtyRow.getByText("Cross-training, Hyrox, Postural & Dos, Mobilité douce")).toBeTruthy();
+      expect(specialtyRow.queryByText(/CrossFit|HYROX|Stretching/)).toBeNull();
       expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText(t.sheet.unset)).toBeTruthy();
     } finally {
       imported.importedMovementInfo = previous;

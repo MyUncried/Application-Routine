@@ -8,6 +8,7 @@ import type { Label } from "@/domain/labels/Label";
 import type { ClassificationValue } from "@/domain/catalogue/catalogueFilters";
 import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
 import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { CATALOGUE_FORMATS } from "@/features/catalogue/catalogueDimensionMenus";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import { countLabel } from "@/shared/ui/catalogueContext";
 import {
@@ -22,7 +23,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { importedMovementClassifications, importedMovementEquipment } from "@/features/catalogue/importedMovements";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { formatModelTint } from "@/features/sessions/FormatsWindow";
-import type { CatalogueMovementFormat } from "@/features/sessions/sessionCatalogueProjection";
+import { movementFormatLabel, type CatalogueMovementFormat } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
 import { colors, fixedRadii, spacing } from "@/shared/ui/tokens";
 
@@ -97,14 +98,16 @@ export const ROUTINE_FILTER_FORMATS: readonly { readonly key: CatalogueMovementF
   { key: "FREE" as const, label: sessionFormatOf(FREE_SESSION_FORMAT).label, color: formatModelTint("FREE_EXERCISE").dark },
 ];
 
-/** Valeurs proposées par les sections propres au filtre par routine (fiches importées, matériel). */
+/**
+ * Valeurs proposées par les sections propres au filtre par routine (fiches importées, matériel). Spécialités : les 18 du référentiel
+ * (Hermann, 27/12/2026 : « Oui »), non lues ici. [Spécialités des fiches importées, libellés bruts — remplacé le 27/12/2026.]
+ */
 export type RoutineFilterOptions = {
-  readonly specialties: readonly ClassificationValue[];
   readonly gesturalFamilies: readonly ClassificationValue[];
   readonly equipment: readonly string[];
 };
 
-const NO_ROUTINE_OPTIONS: RoutineFilterOptions = { specialties: [], gesturalFamilies: [], equipment: [] };
+const NO_ROUTINE_OPTIONS: RoutineFilterOptions = { gesturalFamilies: [], equipment: [] };
 
 function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
   const next = new Set(set);
@@ -144,7 +147,7 @@ export function selectedRoutineFilterLabels(
   for (const category of categories) if (draft.categoryIds.has(category.id)) result.push(category.name);
   for (const zone of bodyZones) if (draft.bodyZoneIds.has(zone.id)) result.push(zone.name);
   for (const format of ROUTINE_FILTER_FORMATS) if (draft.movementFormats?.has(format.key) === true) result.push(format.label);
-  for (const value of options.specialties) if (draft.specialties?.has(classificationKey(value)) === true) result.push(value.label);
+  for (const value of SPECIALTIES) if (draft.specialties?.has(value.id) === true) result.push(value.label);
   for (const value of options.gesturalFamilies) if (draft.gesturalFamilies?.has(classificationKey(value)) === true) result.push(value.label);
   for (const name of options.equipment) if (draft.equipment?.has(name) === true) result.push(name);
   return result;
@@ -152,7 +155,7 @@ export function selectedRoutineFilterLabels(
 
 const byLabel = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
-/** Spécialités et Familles gestuelles des fiches importées ; Matériel du référentiel et des fiches importées, par nom. */
+/** Familles gestuelles des fiches importées ; Matériel du référentiel et des fiches importées, par nom. */
 async function readRoutineFilterOptions(listEquipment: (() => Promise<readonly { readonly name: string; readonly isActive?: boolean }[]>) | null): Promise<RoutineFilterOptions> {
   const safely = async <T,>(read: () => Promise<T>, fallback: T): Promise<T> => {
     try {
@@ -170,7 +173,6 @@ async function readRoutineFilterOptions(listEquipment: (() => Promise<readonly {
   const sorted = (values: readonly ClassificationValue[]) => [...values].sort((a, b) => byLabel(a.label, b.label));
   const equipment = [...new Set([...own.filter((item) => item.isActive !== false).map((item) => item.name), ...imported.values()])].sort(byLabel);
   return {
-    specialties: sorted(classifications?.options.specialties ?? []),
     gesturalFamilies: sorted(classifications?.options.gesturalFamilies ?? []),
     equipment,
   };
@@ -189,8 +191,8 @@ export function SessionFilterSheet({
   /**
    * D-723 (DSF carte § 2 ; confirmation de Hermann du 27/12/2026 : « Définition retenue : la feuille globale des Séances porte toutes les
    * familles avec leurs valeurs, soit Statut, Spécialité, Catégories, Zones, Format et Matériel. Le Statut n'est pas une pastille. ») :
-   * feuille du catalogue des Séances — Statut, Spécialité, Catégories, Zones corporelles, Format (grille des vignettes, formats des
-   * mouvements), Matériel ; section Étiquettes retirée ; pied « N séances correspondantes » (`countOf`) et « Réinitialiser ».
+   * feuille du catalogue des Séances — Statut, Spécialité, Catégories, Zones corporelles, Format (formats des mouvements, en puces
+   * au titre de la couleur du format — Hermann, 27/12/2026 ; [grille des vignettes — remplacé le 27/12/2026]), Matériel ; section Étiquettes retirée ; pied « N séances correspondantes » (`countOf`) et « Réinitialiser ».
    * Absent (Journal) : sections d'avant.
    */
   readonly catalogue?: {
@@ -250,6 +252,20 @@ export function SessionFilterSheet({
   const toggle = <K extends keyof Draft>(key: K, value: Draft[K] extends Set<infer V> ? V : never) =>
     setDraft((current) => ({ ...current, [key]: toggled(current[key] as Set<unknown>, value) }));
   const toggleSection = (section: SessionFilterSection) => setOpen((current) => toggled(current, section));
+  // Spécialité : les 18 du référentiel, même section dans le catalogue (`specialtyIds`) et dans le filtre par routine (`specialties`).
+  const specialtySection = (key: "specialtyIds" | "specialties") => (
+    <Section section="SPECIALTIES" title={t.specialties} open={open.has("SPECIALTIES")} onToggle={toggleSection}>
+      {SPECIALTIES.map((value) => (
+        <FilterChip
+          key={value.id}
+          label={value.label}
+          selected={draft[key].has(value.id)}
+          onPress={() => toggle(key, value.id)}
+          testID={`session-filter-specialty-${value.id}`}
+        />
+      ))}
+    </Section>
+  );
 
   return (
     <FilterSheetFrame
@@ -289,19 +305,7 @@ export function SessionFilterSheet({
         </View>
       </View>
       )}
-      {inCatalogue ? (
-        <Section section="SPECIALTIES" title={t.specialties} open={open.has("SPECIALTIES")} onToggle={toggleSection}>
-          {SPECIALTIES.map((value) => (
-            <FilterChip
-              key={value.id}
-              label={value.label}
-              selected={draft.specialtyIds.has(value.id)}
-              onPress={() => toggle("specialtyIds", value.id)}
-              testID={`session-filter-specialty-${value.id}`}
-            />
-          ))}
-        </Section>
-      ) : null}
+      {inCatalogue ? specialtySection("specialtyIds") : null}
       <Section section="CATEGORIES" title={t.categories} open={open.has("CATEGORIES")} onToggle={toggleSection}>
         {categories.map((category) => (
           <FilterChip
@@ -366,20 +370,11 @@ export function SessionFilterSheet({
               />
             ))}
           </Section>
+          {/* Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités […] dans le filtre par routine de l'Agenda ? » — « Oui ») : les 18,
+              présentées comme dans les catalogues ; une spécialité est retenue si un mouvement d'une séance la porte (correspondance des
+              catalogues). [Spécialités des fiches importées, libellés bruts — remplacé le 27/12/2026.] */}
+          {specialtySection("specialties")}
           {/* Sections sans valeur (aucune fiche importée, aucun matériel) : non affichées. */}
-          {routineOptions.specialties.length > 0 ? (
-            <Section section="SPECIALTIES" title={t.specialties} open={open.has("SPECIALTIES")} onToggle={toggleSection}>
-              {routineOptions.specialties.map((value) => (
-                <FilterChip
-                  key={classificationKey(value)}
-                  label={value.label}
-                  selected={draft.specialties.has(classificationKey(value))}
-                  onPress={() => toggle("specialties", classificationKey(value))}
-                  testID={`session-filter-specialty-${value.id}`}
-                />
-              ))}
-            </Section>
-          ) : null}
           {routineOptions.gesturalFamilies.length > 0 ? (
             <Section section="GESTURAL_FAMILIES" title={t.gesturalFamilies} open={open.has("GESTURAL_FAMILIES")} onToggle={toggleSection}>
               {routineOptions.gesturalFamilies.map((value) => (
@@ -403,34 +398,15 @@ export function SessionFilterSheet({
         </>
       ) : inCatalogue ? (
         <>
-          {/* Arbitrage D (27/12/2026) : grille des vignettes conservée, sur les formats des mouvements de la séance (11 formats et Libre).
-              Gainage · Mobilité n'est pas un format de mouvement : vignette indisponible, comme avant. HIIT n'a pas de vignette : pastille
-              au texte de la couleur du format (À clarifier). */}
-          <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection} grid>
-            {SESSION_FORMATS.map((format) => {
-              const key = catalogueFormatOfVignette(format.key);
-              const selected = key !== null && draft.movementFormats.has(key);
-              return (
-                <Pressable
-                  key={format.key}
-                  onPress={() => {
-                    if (key !== null) toggle("movementFormats", key);
-                  }}
-                  disabled={key === null}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={key !== null ? format.label : fillTemplate(t.formatUnavailable, { name: format.label })}
-                  accessibilityState={{ checked: selected, disabled: key === null }}
-                  style={[styles.format, selected ? styles.formatSelected : null, key === null ? styles.formatDisabled : null]}
-                  testID={`session-filter-format-${format.key}`}
-                >
-                  <Image source={format.thumbnail} style={styles.formatImage} accessible={false} />
-                </Pressable>
-              );
-            })}
-            {VIGNETTELESS_FORMATS.map((key) => (
+          {/* Hermann, 27/12/2026 : « dans la feuille de filtre il ne faut pas de vignette pour les formats, uniquement leur titre dans la
+              pastille avec leur couleur » — les 11 formats et Libre (HIIT compris) en puces, titre à la couleur du format, comme le menu
+              de la pastille Format (`FilterChip`, `catalogueFormatColor`). [Arbitrage D : « grille des vignettes conservée » (Gainage ·
+              Mobilité indisponible, HIIT en puce à part) — remplacé le 27/12/2026.] */}
+          <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
+            {CATALOGUE_FORMATS.map((key) => (
               <FilterChip
                 key={key}
-                label={strings.screens.sessionModels.cards[key].title}
+                label={movementFormatLabel(key)}
                 labelColor={catalogueFormatColor(key)}
                 selected={draft.movementFormats.has(key)}
                 onPress={() => toggle("movementFormats", key)}
@@ -501,15 +477,6 @@ function Section({
 
 const FORMAT_SIZE = 64;
 const tDimensions = strings.screens.catalogueContext.dimensions;
-
-/** Vignette → format des mouvements (arbitrage D) ; `null` : vignette sans format de mouvement (Gainage · Mobilité). */
-function catalogueFormatOfVignette(key: SessionFormatKey): CatalogueMovementFormat | null {
-  if (key === "FREE") return "FREE";
-  return (FORMAT_MODEL_KEYS as readonly string[]).includes(key) ? (key as CatalogueMovementFormat) : null;
-}
-
-/** Formats des mouvements sans vignette (HIIT). */
-const VIGNETTELESS_FORMATS = FORMAT_MODEL_KEYS.filter((key) => !SESSION_FORMATS.some((format) => format.key === key));
 
 const styles = StyleSheet.create({
   compactSection: {

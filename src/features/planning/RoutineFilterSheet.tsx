@@ -2,6 +2,8 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
+import type { MovementClassification } from "@/domain/catalogue/catalogueFilters";
+import { specialtyIdsOfImported } from "@/domain/catalogue/dimensionReferentials";
 import { formatLocalDate, parseLocalDate, type Routine } from "@/domain/planning/Routine";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -54,6 +56,22 @@ export function matchesRoutineFilter(
   if (countActiveSessionFilters(criteria) === 0) return true;
   const sessionFilters = { ...criteria, statuses: new Set<never>(), labelIds: new Set<string>(), formats: new Set<never>() };
   return sessions.some((session) => matchesSessionFilters(session, sessionFilters) && matchesRoutineFilterCriteria(session, filters, classifications));
+}
+
+/**
+ * Clés de classification des Mouvements importés pour ce filtre. Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités […] dans
+ * le filtre par routine de l'Agenda ? » — « Oui ») : spécialités rattachées aux 18 par la table de correspondance des catalogues
+ * (CrossFit → Cross-training) ; non rattachées : ignorées, comme dans les catalogues. [Clés `catalogueId` + `id` des fiches importées —
+ * remplacé le 27/12/2026.] Familles gestuelles : clés `catalogueId` + `id`, inchangées.
+ */
+export function routineClassificationKeys(byMovement: ReadonlyMap<string, MovementClassification>): ReadonlyMap<string, MovementClassificationKeys> {
+  const keys = new Map<string, MovementClassificationKeys>();
+  for (const [movementId, value] of byMovement)
+    keys.set(movementId, {
+      specialties: new Set(specialtyIdsOfImported(value.specialties.map((item) => item.label))),
+      gesturalFamilies: new Set(value.gesturalFamilies.map(classificationKey)),
+    });
+  return keys;
 }
 
 /** « 15 novembre » : mois en toutes lettres, sans année (recette du 21/11/2026, f25-alignement). */
@@ -150,11 +168,7 @@ export function RoutineFilterSheet({
     let cancelled = false;
     importedMovementClassifications().then(
       ({ byMovement }) => {
-        if (cancelled) return;
-        const keys = new Map<string, MovementClassificationKeys>();
-        for (const [movementId, value] of byMovement)
-          keys.set(movementId, { specialties: new Set(value.specialties.map(classificationKey)), gesturalFamilies: new Set(value.gesturalFamilies.map(classificationKey)) });
-        setClassifications(keys);
+        if (!cancelled) setClassifications(routineClassificationKeys(byMovement));
       },
       (error: unknown) => console.error("Les classifications des mouvements importés n'ont pas pu être lues.", error),
     );

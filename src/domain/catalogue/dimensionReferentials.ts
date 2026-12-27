@@ -174,6 +174,24 @@ export function specialtyIdForImported(label: string): string | null {
   return direct?.id ?? SPECIALTY_ALIASES[key] ?? null;
 }
 
+/** Spécialités des 18 d'une liste de spécialités importées (leurs libellés), sans doublon ; non rattachées : ignorées. */
+export function specialtyIdsOfImported(labels: readonly string[]): readonly string[] {
+  return [...new Set(labels.flatMap((label) => specialtyIdForImported(label) ?? []))];
+}
+
+/**
+ * Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités dans la ligne Spécialité de la fiche Mouvement […] ? » — « Oui ») :
+ * libellés affichés des spécialités importées — celui de la spécialité des 18 rattachée (même correspondance que les filtres :
+ * « HYROX » → « Hyrox », « Stretching » → « Postural & Dos »), sans doublon ; une valeur sans correspondance reste affichée telle
+ * quelle. [Libellés importés bruts (« HYROX », « CrossFit », « Stretching ») — remplacé le 27/12/2026.]
+ */
+export function specialtyDisplayLabels(labels: readonly string[]): readonly string[] {
+  return [...new Set(labels.map((label) => {
+    const id = specialtyIdForImported(label);
+    return id === null ? label : specialtyLabel(id);
+  }))];
+}
+
 /**
  * Noms rattachés à chaque emplacement de matériel — ses libellés, les matériels fournis en 075 (« Tapis », « Barre », « Élastique »,
  * « Banc », « Box », « Médecine-ball ») et leurs formes simples (arbitrage B). Liste de Hermann du 27/12/2026 : les anciennes valeurs

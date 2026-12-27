@@ -31,6 +31,7 @@ import {
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { generateExecutionPhrase, phraseText } from "@/domain/activities/executionPhrase";
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
+import { specialtyDisplayLabels } from "@/domain/catalogue/dimensionReferentials";
 import type { MovementPhaseList } from "@/domain/activities/movementPhaseList";
 import {
   moveDraftMedia,
@@ -1391,10 +1392,14 @@ export function ActivityEditorForm({
         testID="movement-row-equipment"
       />
     );
+    // Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités dans la ligne Spécialité de la fiche Mouvement […] ? » — « Oui ») :
+    // libellés des 18 par la table de correspondance des filtres ; valeur sans correspondance affichée telle quelle.
+    // [Libellés importés bruts — remplacé le 27/12/2026.]
+    const specialtyLabels = specialtyDisplayLabels(presentation.specialties);
     const specialtyRow = (
       <ClassificationRow
         label={text.specialty}
-        value={presentation.specialties.length > 0 ? presentation.specialties.join(", ") : null}
+        value={specialtyLabels.length > 0 ? specialtyLabels.join(", ") : null}
         placeholder={missing}
         consult={isConsult}
         unavailable

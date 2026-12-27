@@ -6,7 +6,10 @@ import type { Category } from "@/domain/categories/Category";
 import type { Label } from "@/domain/labels/Label";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
-import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import { CATALOGUE_FORMATS } from "@/features/catalogue/catalogueDimensionMenus";
+import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
+import { EMPTY_SESSION_FILTERS, matchesSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionFilterSheet } from "@/features/sessions/SessionFilterSheet";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
@@ -135,5 +138,70 @@ describe("PRE-8 E.6 — panneau de filtres des Séances", () => {
     await flush();
     fireEvent.press(screen.getByTestId("session-filter-section-LABELS-toggle"));
     expect(screen.getByTestId("session-filter-label-hyrox")).toBeTruthy();
+  });
+});
+
+// Hermann, 27/12/2026 : « dans la feuille de filtre il ne faut pas de vignette pour les formats, uniquement leur titre dans la pastille
+// avec leur couleur ». [Arbitrage D : « grille des vignettes conservée » — remplacé le 27/12/2026.]
+describe("Hermann, 27/12/2026 — Format de la feuille globale des Séances : puces au titre de la couleur du format, sans vignette", () => {
+  function renderCatalogueSheet(countOf: (filters: SessionCatalogueFilters) => number = () => 0) {
+    const onApply = jest.fn();
+    const referentials = {
+      listCategories: jest.fn(async () => categories),
+      listBodyZones: jest.fn(async () => zones),
+      listLabels: jest.fn(async () => labels),
+    } as unknown as ReferentialService;
+    const view = render(
+      <TestSafeAreaProvider>
+        <ReferentialServiceContext.Provider value={referentials}>
+          <SessionFilterSheet native={{}} catalogue={{ countOf }} filters={EMPTY_SESSION_FILTERS} onApply={onApply} onClose={jest.fn()} />
+        </ReferentialServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    return { onApply, view };
+  }
+
+  it("les 11 formats et Libre, HIIT compris, en puces portant leur titre ; aucune vignette ; texte à la couleur du format", async () => {
+    const { view } = renderCatalogueSheet();
+    await flush();
+    fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
+    const chips = screen.getAllByTestId(/^session-filter-format-[A-Z_0-9]+$/).map((node) => node.props.testID as string);
+    expect(chips).toEqual(CATALOGUE_FORMATS.map((key) => `session-filter-format-${key}`));
+    expect(chips).toHaveLength(12);
+    expect(chips).toContain("session-filter-format-HIIT");
+    // Une seule puce HIIT : plus de puce à part.
+    expect(screen.getAllByTestId("session-filter-format-HIIT")).toHaveLength(1);
+    expect(screen.queryByTestId("session-filter-format-CORE_MOBILITY")).toBeNull();
+    // Aucune image dans la section Format, hors chevron du titre (même nombre que la section Matériel, faite de puces seules).
+    const images = (testID: string) => screen.getByTestId(testID).findAll((node) => typeof node.type === "string" && (node.props as { source?: unknown }).source !== undefined).length;
+    fireEvent.press(screen.getByTestId("session-filter-section-EQUIPMENT-toggle"));
+    expect(images("session-filter-section-FORMAT")).toBe(images("session-filter-section-EQUIPMENT"));
+    expect(images("session-filter-section-FORMAT")).toBe(images("session-filter-section-FORMAT-toggle"));
+    expect(images("session-filter-section-FORMAT-toggle")).toBeGreaterThan(0);
+    expect(screen.getByText("HIIT")).toBeTruthy();
+    expect(screen.getByText("Libre")).toBeTruthy();
+    for (const key of CATALOGUE_FORMATS) {
+      const label = screen.getByTestId(`session-filter-format-${key}-label`);
+      expect(JSON.stringify(label.props.style)).toContain(catalogueFormatColor(key));
+    }
+    expect(view).toBeTruthy();
+  });
+
+  it("le filtre fonctionne : HIIT choisi → transmis en format des mouvements, compteur du pied à jour", async () => {
+    const sessions = [
+      { id: "h", status: "ACTIVE", labelId: null, categories: [], bodyZoneIds: [], format: "FREE", movements: [{ key: "m", name: "m", volume: null, image: null, format: "HIIT" }] },
+      { id: "l", status: "ACTIVE", labelId: null, categories: [], bodyZoneIds: [], format: "FREE", movements: [{ key: "n", name: "n", volume: null, image: null, format: "FREE" }] },
+    ] as unknown as SessionCatalogueProjection[];
+    const countOf = (filters: SessionCatalogueFilters) => sessions.filter((session) => matchesSessionFilters(session, filters)).length;
+    const { onApply } = renderCatalogueSheet(countOf);
+    await flush();
+    expect(screen.getByTestId("session-filter-count-footer-count").props.children).toBe("2 séances correspondantes");
+    fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-format-HIIT"));
+    expect(screen.getByTestId("session-filter-format-HIIT").props.accessibilityState).toEqual({ checked: true, disabled: false });
+    expect(screen.getByTestId("session-filter-count-footer-count").props.children).toBe("1 séance correspondante");
+    fireEvent.press(screen.getByTestId("session-filter-apply"));
+    const [applied] = onApply.mock.calls[0] as [SessionCatalogueFilters];
+    expect([...(applied.movementFormats ?? [])]).toEqual(["HIIT"]);
   });
 });
