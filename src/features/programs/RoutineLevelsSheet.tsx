@@ -402,7 +402,15 @@ export function RoutineLevelsSheet({
 
   useEffect(() => {
     let alive = true;
-    void service.editor(routineId, today, (programId) => programDraftStructure(programId)?.versions ?? null, planningDraft?.routine ?? null).then((loaded) => {
+    // Refonte A (26/12/2026) : ouverte depuis la planification d'une routine du programme ouvert dans sa modale — paliers lus dans le
+    // brouillon du programme (tels que « Enregistrer » les écrirait : schéma du cycle, cycles ajoutés), routine telle que la planification
+    // la règle. Ailleurs : état enregistré.
+    const draftRead = planningDraft === null ? undefined : programDraftStructure(planningDraft.routine.programId)?.read;
+    const loading =
+      draftRead !== undefined
+        ? draftRead((scope) => scope.levelService?.editor(routineId, today, undefined, planningDraft!.routine) ?? Promise.resolve(null)).then((loaded) => loaded ?? null)
+        : service.editor(routineId, today, (programId) => programDraftStructure(programId)?.versions ?? null, planningDraft?.routine ?? null);
+    void loading.then((loaded) => {
       if (!alive || loaded === null) return;
       setEditor(withDraftPhaseNames(loaded));
       // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent

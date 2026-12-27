@@ -1,3 +1,4 @@
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Button as SwiftUIButton, Image as SwiftUIImage, Menu } from "@expo/ui/swift-ui";
@@ -123,7 +124,7 @@ async function runFocus() {
 
 describe("Recette du 26/12/2026 — deux séances planifiées depuis un programme", () => {
   it("« Enregistrer » du programme reste affiché après la deuxième séance planifiée", async () => {
-    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => `prog-${++ids}`, now: () => new Date(2030, 0, 1) });
+    const programs = new ProgramService({ transaction: sqliteProgramTransaction(database), repository: new SqliteProgramRepository(database), planning, newId: () => `prog-${++ids}`, now: () => new Date(2030, 0, 1) });
     const saved = await programs.createProgram({ name: "Libre", objective: "", startDate: START, endDate: "2030-10-27", painTracking: false });
     if (saved.status !== "SAVED") throw new Error(saved.status);
     const programId = saved.program.id;

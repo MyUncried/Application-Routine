@@ -3,6 +3,7 @@ import type { CollisionPair } from "@/domain/planning/collisions";
 import type { LevelMatrixInput } from "./RoutineLevelService";
 import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
+import type { ProgramDraftScope } from "./ProgramService";
 
 /**
  * Relais des feuilles posées sur la modale d'un programme (même patron que `planningSheetRelay`) : la modale dépose la
@@ -45,6 +46,11 @@ export type ProgramDraftStructure = {
   readonly phases: readonly PhaseSetting[];
   /** Versions du calendrier du brouillon (point 145, 18/12/2026 : l'écran Paliers lit les phases du brouillon). */
   readonly versions?: readonly CalendarVersion[];
+  /**
+   * Refonte A (26/12/2026) : lecture dans le brouillon du programme — routines et paliers tels que « Enregistrer » les écrirait
+   * (`ProgramService.withDraft`). Absent : programme non ouvert dans sa modale.
+   */
+  readonly read?: <T>(read: (scope: ProgramDraftScope) => Promise<T>) => Promise<T | null>;
 };
 
 let draftStructure: ProgramDraftStructure | null = null;

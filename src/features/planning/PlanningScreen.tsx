@@ -567,7 +567,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     let cancelled = false;
     // Recette du 25/12/2026 (d711-ajout-cycle-v2) : ouverte depuis la modale d'un programme, phases du brouillon (cycle ajouté sans
     // enregistrer : palier de sa charge compté, comme sur la frise et dans la fenêtre Paliers).
-    service.summary(levelsRoutineId, programs.today(), programDraftStructure(routineProgramId)?.versions ?? null).then(
+    // Refonte A (26/12/2026) : ouverte depuis la modale du programme, synthèse lue dans le brouillon du programme (paliers validés,
+    // schéma du cycle compris) ; ailleurs, état enregistré.
+    const draftRead = programDraftStructure(routineProgramId)?.read;
+    const today = programs.today();
+    const loading = draftRead !== undefined ? draftRead((scope) => scope.levelService?.summary(levelsRoutineId, today) ?? Promise.resolve(null)).then((summary) => summary ?? null) : service.summary(levelsRoutineId, today, null);
+    loading.then(
       (summary) => {
         if (!cancelled) setLevelsSummary(summary);
       },
