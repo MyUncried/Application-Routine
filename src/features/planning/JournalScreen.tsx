@@ -52,6 +52,7 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { FadeText } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
+import { displayKey, displayMemory, writeVersionOf } from "@/features/planning/calendarMemory";
 
 /**
  * Calendrier — Journal des routines (D-535, DSF Journal du 19/11/2026 ; Figma « Calendrier — Journal — MVP »
@@ -79,48 +80,69 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  *   Recette du 14/12/2026 (Hermann, Routines) : déploiement et repli en tiroir, zone dépliée aux repères et au fond de la carte,
  *   nom de séance identique à celui de la carte non rappelé.
  */
+/**
+ * Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
+ * réponse : « oui ») : affichage complet du Journal (Routines) gardé pour la version des écritures et le jour (`calendarMemory`).
+ */
+type JournalDisplay = {
+  readonly routines: readonly Routine[];
+  readonly activity: ReadonlyMap<string, boolean>;
+  readonly isStarted: IsOccurrenceStarted;
+  readonly executions: readonly OccurrenceExecution[];
+  readonly programs: ReadonlyMap<string, Program>;
+  readonly levelSummaries: ReadonlyMap<string, RoutineLevelSummary>;
+};
+
+/**
+ * Paliers des cartes (« 1er palier sur N », autres remarques du 17/12/2026, b) calculés pendant le chargement, avec les cartes
+ * (décision de Hermann du 27/12/2026). Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée
+ * sérieusement sur l'ensemble […] de l'affichage des listes ») : synthèses de toutes les routines en lectures groupées, sur les routines et
+ * les Exécutions déjà lues par `journalData` (`summariesFor`, même calcul que `summary`). `null` : calcul en échec (paliers précédents
+ * gardés, comme avant). [Calculées par un effet après l'affichage des cartes — remplacé.]
+ */
+function levelSummariesOf(
+  programService: ReturnType<typeof useOptionalProgramService>,
+  routines: readonly Routine[],
+  executions: readonly OccurrenceExecution[],
+): Promise<ReadonlyMap<string, RoutineLevelSummary> | null> {
+  const service = programService?.routineLevels ?? null;
+  if (service === null || programService === null) return Promise.resolve(new Map());
+  const attached = routines.filter((routine) => routine.programId != null);
+  return service.summariesFor(attached, programService.today(), { executions }).then(
+    (summaries) => new Map([...summaries].filter((entry): entry is [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)),
+    () => null,
+  );
+}
+
 export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: CalendarView) => void }) {
   const t = strings.planning.journal;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const planning = usePlanningService();
-  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
-  const [routines, setRoutines] = useState<readonly Routine[] | null>(null);
-  const [activeRoutines, setActiveRoutines] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide ;
+  // paliers et détails sont calculés avant l'affichage, et non ajoutés ensuite » ; réponse : « oui ») : dernier catalogue lu repris à
+  // l'ouverture (noms et exercices des cartes dès le premier rendu), puis relu comme avant. [Catalogue vide à chaque ouverture, ligne des
+  // exercices ajoutée ensuite — remplacé.]
+  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true });
+  // Même décision : affichage complet déjà calculé pour la version des écritures et le jour courants, repris dès le premier rendu
+  // (cartes, compteurs, groupes, paliers), puis relu comme avant au focus. Absent : chargement comme avant.
+  const journalMemory = displayMemory<JournalDisplay>(planning, "journal", 1);
+  const [remembered] = useState(() => journalMemory.get(displayKey(writeVersionOf(planning), formatLocalDate(new Date()))));
+  const [routines, setRoutines] = useState<readonly Routine[] | null>(() => remembered?.routines ?? null);
+  const [activeRoutines, setActiveRoutines] = useState<ReadonlyMap<string, boolean>>(() => remembered?.activity ?? new Map());
   // Recette du 22/11/2026 (constat c) : créneaux déjà exécutés. D-695 : Exécutions liées, pour la barre d'avancement (créneaux
   // complétés). [Ligne 3 « N créneaux à venir » — retirée par D-695.]
-  const [isStarted, setIsStarted] = useState<IsOccurrenceStarted | undefined>(undefined);
-  const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>([]);
+  const [isStarted, setIsStarted] = useState<IsOccurrenceStarted | undefined>(() => remembered?.isStarted);
+  const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>(() => remembered?.executions ?? []);
   // D-695 (14/12/2026, D-694) : programmes, pour les en-têtes de groupe (nom, dates, couleur 1 du thème). Sans service (tests
   // isolés) : aucun — toutes les routines dans « Sans programme ». [13/12/2026 : pastille de la ligne 2 de la carte — remplacé.]
   const programService = useOptionalProgramService();
   // Lot 5, étape 5D (plan détaillé § 4) : palier actif des routines qui en ont, et passage manuel « Passer au palier suivant »
-  // (consolidé, point d'écriture). Lecture seule sinon.
-  const [levelSummaries, setLevelSummaries] = useState<ReadonlyMap<string, RoutineLevelSummary>>(new Map());
-  useEffect(() => {
-    const service = programService?.routineLevels ?? null;
-    if (service === null || programService === null || routines === null) return undefined;
-    let live = true;
-    const today = programService.today();
-    const attached = routines.filter((routine) => routine.programId != null);
-    // Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […] de
-    // l'affichage des listes ») : synthèses de toutes les routines en lectures groupées, sur les routines et les Exécutions déjà lues
-    // par `journalData` (`summariesFor`, même calcul que `summary`). [Un `summary` par routine, routine et historique relus chacun —
-    // remplacé ; choix technique.]
-    service.summariesFor(attached, today, { executions }).then(
-      (summaries) => {
-        if (!live) return;
-        setLevelSummaries(new Map([...summaries].filter((entry): entry is [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)));
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [programService, routines, executions]);
+  // (consolidé, point d'écriture). Lecture seule sinon. Calculé pendant le chargement (`load`), avec les cartes.
+  const [levelSummaries, setLevelSummaries] = useState<ReadonlyMap<string, RoutineLevelSummary>>(() => remembered?.levelSummaries ?? new Map());
   // D-710 (Hermann, 18/12/2026) : « Palier X sur Y » et « Passer au palier suivant » retirés de la carte dépliée ; le passage manuel se
   // fait depuis la synthèse de séance. [Ligne et action dans la carte dépliée (lot 5) — remplacées.]
-  const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(new Map());
+  const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(() => remembered?.programs ?? new Map());
   const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -154,32 +176,59 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
   const load = useCallback(() => {
     const id = ++requestId.current;
+    // Version des écritures avant la lecture : une écriture pendant la lecture rend l'affichage gardé inutilisable (clé périmée).
+    const key = displayKey(writeVersionOf(planning), formatLocalDate(new Date()));
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
     // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
     traceLatency("Routines : lecture");
-    programService?.listPrograms().then(
-      (list) => {
-        if (id === requestId.current) setPrograms(new Map(list.map((program) => [program.id, program])));
-      },
-      (error: unknown) => console.error("Les programmes n'ont pas pu être chargés.", error),
-    );
-    planning.journalData().then(
-      ({ routines: list, activity, isStarted: started, executions: linked }) => {
-        traceLatency(`Routines : ${list.length} routines lues`);
-        if (id !== requestId.current) return;
-        setRoutines(list);
-        setActiveRoutines(activity);
-        setIsStarted(() => started);
-        setExecutions(linked);
-        setLoadFailed(false);
-      },
-      (error: unknown) => {
-        if (id !== requestId.current) return;
-        console.error("Le journal n'a pas pu être chargé.", error);
-        setLoadFailed(true);
-      },
-    );
-  }, [planning, programService]);
+    const programsRead: Promise<ReadonlyMap<string, Program> | null> =
+      programService === null
+        ? Promise.resolve(null)
+        : programService.listPrograms().then(
+            (list) => new Map(list.map((program) => [program.id, program])),
+            (error: unknown) => {
+              console.error("Les programmes n'ont pas pu être chargés.", error);
+              return null;
+            },
+          );
+    // Décision de Hermann du 27/12/2026 (« paliers et détails sont calculés avant l'affichage, et non ajoutés ensuite » ; réponse :
+    // « oui ») : routines, groupes et paliers rendus ensemble, une fois tout lu ; l'affichage précédent reste pendant la lecture.
+    // [Routines rendues dès leur lecture, programmes et paliers ajoutés ensuite — remplacé.]
+    planning
+      .journalData()
+      .then((data) => {
+        traceLatency(`Routines : ${data.routines.length} routines lues`);
+        return id !== requestId.current ? null : Promise.all([programsRead, levelSummariesOf(programService, data.routines, data.executions)]).then(([read, summaries]) => ({ data, read, summaries }));
+      })
+      .then(
+        (loaded) => {
+          if (loaded === null || id !== requestId.current) return;
+          const { data, read, summaries } = loaded;
+          setRoutines(data.routines);
+          setActiveRoutines(data.activity);
+          setIsStarted(() => data.isStarted);
+          setExecutions(data.executions);
+          setLoadFailed(false);
+          if (read !== null) setPrograms(read);
+          if (summaries !== null) setLevelSummaries(summaries);
+          // Programmes ou paliers en échec : rien n'est gardé (relus au chargement suivant).
+          if ((read !== null || programService === null) && summaries !== null)
+            journalMemory.set(key, {
+              routines: data.routines,
+              activity: data.activity,
+              isStarted: data.isStarted,
+              executions: data.executions,
+              programs: read ?? new Map(),
+              levelSummaries: summaries,
+            });
+        },
+        (error: unknown) => {
+          if (id !== requestId.current) return;
+          console.error("Le journal n'a pas pu être chargé.", error);
+          setLoadFailed(true);
+        },
+      );
+  }, [planning, programService, journalMemory]);
 
   useFocusEffect(
     useCallback(() => {
@@ -209,6 +258,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
   const today = formatLocalDate(new Date());
   const all = useMemo(() => sortJournal(routines ?? []), [routines]);
+  // Décision de Hermann du 27/12/2026 (« on montre l'écran complet une fois tout prêt ») : cartes et compteurs montrés une fois les
+  // routines et le catalogue lus (noms et exercices des cartes viennent du catalogue). [Cartes montrées avant la lecture du catalogue,
+  // noms et exercices ajoutés ensuite — remplacé.]
+  const ready = routines !== null && catalogue.status !== "loading";
   /**
    * Règle de performance (Hermann, 27/12/2026 ; règle 13 : « Dérivations lourdes en `useMemo`. Jamais dans le corps du rendu, ni dans le
    * JSX d'une ligne ») : avancement de chaque routine calculé une fois par chargement, l'historique regroupé par routine d'abord (même
@@ -302,14 +355,14 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
           counters: [
             {
               label: t.active,
-              value: routines === null ? "" : String(counts.active),
+              value: !ready ? "" : String(counts.active),
               testID: "journal-count-active",
               selected: counterStatus === "ACTIVE",
               onPress: () => setCounterStatus((current) => (current === "ACTIVE" ? null : "ACTIVE")),
             },
             {
               label: t.finished,
-              value: routines === null ? "" : String(counts.finished),
+              value: !ready ? "" : String(counts.finished),
               testID: "journal-count-finished",
               selected: counterStatus === "ARCHIVED",
               onPress: () => setCounterStatus((current) => (current === "ARCHIVED" ? null : "ARCHIVED")),
@@ -380,7 +433,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
             {t.loadError}
           </FadeText>
         ) : null}
-        {routines !== null && !loadFailed && all.length === 0 ? (
+        {ready && !loadFailed && all.length === 0 ? (
           <FadeText style={styles.message} testID="journal-empty">
             {t.empty}
           </FadeText>
@@ -390,12 +443,12 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
             {strings.planning.calendar.actionError}
           </FadeText>
         ) : null}
-        {all.length > 0 && visible.length === 0 ? (
+        {ready && all.length > 0 && visible.length === 0 ? (
           <FadeText style={styles.message} testID="journal-no-result">
             {t.noResult}
           </FadeText>
         ) : null}
-        {rows.map((row, index) => {
+        {(ready ? rows : []).map((row, index) => {
           if (row.kind === "header") {
             const { key, program } = row.group;
             // D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1 et 2 ; Figma « Calendrier — Journal — MVP ») :

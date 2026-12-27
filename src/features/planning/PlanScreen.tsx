@@ -41,6 +41,7 @@ import type { Program } from "@/domain/programs/Program";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { displayKey, displayMemory, writeVersionOf } from "@/features/planning/calendarMemory";
 
 /**
  * Calendrier — Plan (D-554, 21/11/2026 ; DSF Plan ; CE-UI-16 ; Figma « P-Calendrier — Plan » `12983:19`, mois de cinq semaines
@@ -128,6 +129,25 @@ function useWeekSwipe(onShift: (shift: 1 | -1) => void) {
   );
 }
 
+/**
+ * Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
+ * réponse : « oui ») : affichage complet d'une semaine du Plan, gardé pour la version des écritures, le jour et la semaine
+ * (`calendarMemory`). Capacité : quelques semaines (ouverture et semaines glissées voisines).
+ */
+type PlanDisplay = {
+  readonly routines: readonly Routine[];
+  readonly occurrences: readonly Occurrence[];
+  readonly deletedOccurrences: readonly Occurrence[];
+  readonly linked: readonly OccurrenceExecution[];
+  readonly executions: readonly AgendaExecution[];
+  readonly snapshots: ReadonlyMap<string, SessionSnapshot>;
+  readonly programs: readonly Program[];
+  readonly loadedAt: number;
+  readonly monday: LocalDate;
+};
+const PLAN_MEMORY_CAPACITY = 4;
+const planWeekKey = (version: string | null | undefined, monday: LocalDate) => displayKey(version, todayLocal(), monday);
+
 export function PlanScreen({
   initialDay,
   onChangeView = () => undefined,
@@ -140,21 +160,28 @@ export function PlanScreen({
   const [planningNotice, setPlanningNotice] = useState<string | null>(null);
   const [planningNoticeDuration, setPlanningNoticeDuration] = useState<number | undefined>(undefined);
   const planning = usePlanningService();
-  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
+  // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
+  // réponse : « oui ») : dernier catalogue lu repris à l'ouverture (noms des routines dès le premier rendu), puis relu comme avant.
+  // [Catalogue vide à chaque ouverture — remplacé.]
+  const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue({ fromLastRead: true });
   const [monday, setMonday] = useState<LocalDate>(() => mondayOf(initialDay ?? todayLocal()));
   const mondayRef = useRef(monday);
-  const [routines, setRoutines] = useState<readonly Routine[]>([]);
-  const [occurrences, setOccurrences] = useState<readonly Occurrence[]>([]);
+  // Même décision : affichage complet déjà calculé pour la semaine, la version des écritures et le jour courants, repris dès le premier
+  // rendu, puis relu comme avant au focus. Absent : chargement comme avant.
+  const planMemory = displayMemory<PlanDisplay>(planning, "plan", PLAN_MEMORY_CAPACITY);
+  const [remembered] = useState(() => planMemory.get(planWeekKey(writeVersionOf(planning), monday)));
+  const [routines, setRoutines] = useState<readonly Routine[]>(() => remembered?.routines ?? []);
+  const [occurrences, setOccurrences] = useState<readonly Occurrence[]>(() => remembered?.occurrences ?? []);
   // Lot 5, 23/11/2026 (x11-trace) : créneaux supprimés avec trace (D-568), cases grises.
-  const [deletedOccurrences, setDeletedOccurrences] = useState<readonly Occurrence[]>([]);
-  const [linked, setLinked] = useState<readonly OccurrenceExecution[]>([]);
-  const [executions, setExecutions] = useState<readonly AgendaExecution[]>([]);
-  const [snapshots, setSnapshots] = useState<ReadonlyMap<string, SessionSnapshot>>(new Map());
+  const [deletedOccurrences, setDeletedOccurrences] = useState<readonly Occurrence[]>(() => remembered?.deletedOccurrences ?? []);
+  const [linked, setLinked] = useState<readonly OccurrenceExecution[]>(() => remembered?.linked ?? []);
+  const [executions, setExecutions] = useState<readonly AgendaExecution[]>(() => remembered?.executions ?? []);
+  const [snapshots, setSnapshots] = useState<ReadonlyMap<string, SessionSnapshot>>(() => remembered?.snapshots ?? new Map());
   // Programmes (intégration de PROG-CAT-01) : bandes « Programme · nom » (DSF Plan § 3). Sans service (tests isolés) : aucun.
   const programService = useOptionalProgramService();
-  const [programs, setPrograms] = useState<readonly Program[]>([]);
-  const [loadedAt, setLoadedAt] = useState(0);
-  const [loadedMonday, setLoadedMonday] = useState<LocalDate | null>(null);
+  const [programs, setPrograms] = useState<readonly Program[]>(() => remembered?.programs ?? []);
+  const [loadedAt, setLoadedAt] = useState(() => remembered?.loadedAt ?? 0);
+  const [loadedMonday, setLoadedMonday] = useState<LocalDate | null>(() => remembered?.monday ?? null);
   const [loadFailed, setLoadFailed] = useState(false);
   // Case vide touchée (DSF Plan § 7, Figma `13005:14584`) : pointillés bleus et « + » pendant le toucher.
   const [touched, setTouched] = useState<string | null>(null);
@@ -166,40 +193,63 @@ export function PlanScreen({
    * possible sans quitter le Plan) ; routines et Exécutions relues seulement après une écriture (`agendaData`, version des écritures).
    * [Programmes, routines et historique relus à chaque semaine glissée — remplacé ; choix technique.]
    */
-  const programsRequest = useRef(0);
+  // Décision de Hermann du 27/12/2026 (« on montre l'écran complet une fois tout prêt ») : lecture des programmes de l'arrivée sur l'écran,
+  // attendue par chaque chargement de semaine — bandes et créneaux rendus ensemble. `null` : lecture en échec (journalisée), programmes
+  // précédents gardés. [Programmes rendus à part, à leur lecture — remplacé.]
+  const programsRead = useRef<Promise<readonly Program[] | null>>(Promise.resolve(null));
   const loadPrograms = useCallback(() => {
-    const id = ++programsRequest.current;
-    programService?.listPrograms().then(
-      (list) => {
-        if (id === programsRequest.current) setPrograms(list);
-      },
-      (error: unknown) => console.error("Les programmes n'ont pas pu être chargés.", error),
-    );
+    programsRead.current =
+      programService === null
+        ? Promise.resolve(null)
+        : programService.listPrograms().catch((error: unknown) => {
+            console.error("Les programmes n'ont pas pu être chargés.", error);
+            return null;
+          });
   }, [programService]);
   const load = useCallback(
     (week: LocalDate) => {
       const id = ++requestId.current;
-      planning.agendaData(week, addDays(week, 6)).then(
-        (data) => {
-          if (id !== requestId.current) return;
-          setRoutines(data.routines);
-          setOccurrences(data.occurrences);
-          setDeletedOccurrences(data.deletedOccurrences ?? []);
-          setLinked(data.executions);
-          setExecutions(data.allExecutions);
-          setSnapshots(data.snapshots);
-          setLoadedAt(Date.now());
-          setLoadedMonday(week);
-          setLoadFailed(false);
-        },
-        (error: unknown) => {
-          if (id !== requestId.current) return;
-          console.error("Le plan n'a pas pu être chargé.", error);
-          setLoadFailed(true);
-        },
-      );
+      const programsOfLoad = programsRead.current;
+      planning
+        .agendaData(week, addDays(week, 6))
+        .then((data) => (id !== requestId.current ? null : programsOfLoad.then((read) => ({ data, read }))))
+        .then(
+          (loaded) => {
+            if (loaded === null || id !== requestId.current) return;
+            const { data, read } = loaded;
+            const at = Date.now();
+            setRoutines(data.routines);
+            setOccurrences(data.occurrences);
+            setDeletedOccurrences(data.deletedOccurrences ?? []);
+            setLinked(data.executions);
+            setExecutions(data.allExecutions);
+            setSnapshots(data.snapshots);
+            setLoadedAt(at);
+            setLoadedMonday(week);
+            setLoadFailed(false);
+            if (read !== null) setPrograms(read);
+            // Programmes en échec : rien n'est gardé (relus à l'arrivée suivante).
+            if (read !== null || programService === null)
+              planMemory.set(planWeekKey(data.version, week), {
+                routines: data.routines,
+                occurrences: data.occurrences,
+                deletedOccurrences: data.deletedOccurrences ?? [],
+                linked: data.executions,
+                executions: data.allExecutions,
+                snapshots: data.snapshots,
+                programs: read ?? [],
+                loadedAt: at,
+                monday: week,
+              });
+          },
+          (error: unknown) => {
+            if (id !== requestId.current) return;
+            console.error("Le plan n'a pas pu être chargé.", error);
+            setLoadFailed(true);
+          },
+        );
     },
-    [planning],
+    [planning, programService, planMemory],
   );
 
   useFocusEffect(
@@ -242,6 +292,9 @@ export function PlanScreen({
     return map;
   }, [catalogue]);
   const isPlannable = useCallback((sessionId: string) => projections.get(sessionId)?.status === "ACTIVE", [projections]);
+  // Décision de Hermann du 27/12/2026 (« on montre l'écran complet une fois tout prêt ») : tableau montré une fois le catalogue lu (noms
+  // des routines, séances proposées). [Routines montrées avant la lecture du catalogue, noms ajoutés ensuite — remplacé.]
+  const catalogueRead = catalogue.status !== "loading";
 
   // Recette du 22/11/2026 (constat b) : Séance telle qu'exécutée (instantané), Catégories du référentiel déjà chargé.
   const executionProjections = useMemo(() => {
@@ -253,9 +306,9 @@ export function PlanScreen({
     () =>
       buildPlanWeek({
         monday,
-        routines,
-        occurrences,
-        executions: mergeAgendaExecutions(executions, linked),
+        routines: catalogueRead ? routines : [],
+        occurrences: catalogueRead ? occurrences : [],
+        executions: catalogueRead ? mergeAgendaExecutions(executions, linked) : [],
         projections,
         isPlannable,
         now: loadedAt,
@@ -271,13 +324,13 @@ export function PlanScreen({
           return program === undefined ? null : { id: program.id, name: program.name, start: program.startDate, end: program.endDate };
         },
         // D-561 : bande d'un programme actif dont la période recouvre la semaine, même sans créneau.
-        programmes: programs
+        programmes: (catalogueRead ? programs : [])
           .filter((program) => program.terminatedAt === null)
           .map((program) => ({ id: program.id, name: program.name, start: program.startDate, end: program.endDate })),
         executionProjections,
-        deletedOccurrences,
+        deletedOccurrences: catalogueRead ? deletedOccurrences : [],
       }),
-    [monday, routines, occurrences, executions, linked, projections, isPlannable, loadedAt, executionProjections, programs, deletedOccurrences],
+    [monday, routines, occurrences, executions, linked, projections, isPlannable, loadedAt, executionProjections, programs, deletedOccurrences, catalogueRead],
   );
 
   const today = todayLocal();
@@ -530,7 +583,7 @@ export function PlanScreen({
             {t.calendar.loadError}
           </FadeText>
         ) : null}
-        {!loadFailed && loadedMonday === monday && week.groups.length === 0 ? (
+        {!loadFailed && catalogueRead && loadedMonday === monday && week.groups.length === 0 ? (
           <FadeText style={styles.message} testID="plan-week-empty">
             {t.calendar.emptyWeek}
           </FadeText>

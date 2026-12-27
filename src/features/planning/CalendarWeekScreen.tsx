@@ -47,6 +47,7 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
+import { displayKey, displayMemory, writeVersionOf } from "@/features/planning/calendarMemory";
 
 /**
  * Calendrier — vue Agenda (ancienne vue Semaine, CE-UI-03 ; D-532 à D-534, CE-UI-15, DSF Agenda — Planning du
@@ -165,14 +166,184 @@ function levelTreeOf(detail: LevelDetail): readonly CatalogueTreeLine[] {
 type LevelCache = {
   readonly key: string;
   readonly done: Set<string>;
-  /** Créneaux en cours de calcul (un nouveau rendu ne relance pas leur calcul). */
-  readonly running: Set<string>;
+  /**
+   * Créneaux en cours de calcul et leur calcul : un autre chargement ne le relance pas, il l'attend (décision de Hermann du 27/12/2026,
+   * affichage en un seul temps). [Ensemble des créneaux en cours, résultat publié à la fin du calcul — remplacé ; choix technique.]
+   */
+  readonly running: Map<string, Promise<void>>;
   readonly ranks: Map<string, { readonly ranks: Map<string, number>; readonly count: number }>;
   readonly details: Map<string, LevelDetail>;
   readonly sessions: Map<string, Promise<StructuredSession | null>>;
-  /** Contenu déjà rendu à l'écran (aucun rendu de plus s'il n'a pas changé). */
-  published: boolean;
 };
+type LevelRanks = ReadonlyMap<string, { readonly ranks: ReadonlyMap<string, number>; readonly count: number }>;
+type ProgramServiceOf = NonNullable<ReturnType<typeof useOptionalProgramService>>;
+type SessionServiceOf = ReturnType<typeof useSessionService>;
+/**
+ * Paliers déjà calculés, par service des programmes (portée) : un seul cache, celui de la version des écritures et du jour courants
+ * (capacité 1), partagé par l'Agenda et l'Historique — un onglet remonté reprend les créneaux déjà calculés. [Cache propre à l'écran,
+ * perdu à chaque changement d'onglet — remplacé ; choix technique.]
+ */
+const levelCaches = new WeakMap<object, LevelCache>();
+/** Données de l'Agenda nécessaires aux paliers (`agendaData`). */
+type LevelInputs = { readonly routines: readonly Routine[]; readonly occurrences: readonly Occurrence[]; readonly executions: readonly OccurrenceExecution[]; readonly version?: string };
+const NO_LEVELS: { readonly ranks: LevelRanks; readonly details: ReadonlyMap<string, LevelDetail> } = { ranks: new Map(), details: new Map() };
+
+/**
+ * Décision de Hermann du 27/12/2026 (« paliers et détails sont calculés avant l'affichage, et non ajoutés ensuite » ; réponse : « oui ») :
+ * paliers et valeurs des créneaux de `inputs`, calculés pendant le chargement — l'écran ne montre les cartes qu'avec eux. Mêmes calculs
+ * qu'avant (`slotLevelsFor`, séances lues une fois par séance distincte) ; un créneau déjà calculé pour la version et le jour n'est pas
+ * recalculé, un créneau en cours de calcul est attendu. [Calcul lancé par un effet après l'affichage des cartes, étiquettes ajoutées
+ * ensuite — remplacé.]
+ */
+async function slotLevelsOf(
+  programService: ProgramServiceOf | null,
+  sessionService: SessionServiceOf,
+  inputs: LevelInputs,
+  loadKey: string,
+): Promise<{ readonly ranks: LevelRanks; readonly details: ReadonlyMap<string, LevelDetail> }> {
+  const service = programService?.routineLevels ?? null;
+  if (service === null || programService === null) return NO_LEVELS;
+  const { routines, occurrences, executions } = inputs;
+  const today = programService.today();
+  const cacheKey = `${inputs.version ?? loadKey}|${today}`;
+  const known = levelCaches.get(programService);
+  const cache: LevelCache =
+    known?.key === cacheKey ? known : { key: cacheKey, done: new Set(), running: new Map(), ranks: new Map(), details: new Map(), sessions: new Map() };
+  levelCaches.set(programService, cache);
+  const attached = new Set(routines.filter((routine) => routine.programId != null).map((routine) => routine.id));
+  // Créneaux pas encore calculés pour cette version et ce jour ; ceux en cours de calcul sont attendus.
+  const pending = new Map<string, Occurrence[]>();
+  const waits = new Set<Promise<void>>();
+  for (const occurrence of occurrences) {
+    const id = `${occurrence.routineId}|${occurrence.key}`;
+    if (!attached.has(occurrence.routineId) || cache.done.has(id)) continue;
+    const running = cache.running.get(id);
+    if (running !== undefined) {
+      waits.add(running);
+      continue;
+    }
+    const list = pending.get(occurrence.routineId);
+    if (list === undefined) pending.set(occurrence.routineId, [occurrence]);
+    else list.push(occurrence);
+  }
+  const concerned = routines.filter((routine) => pending.has(routine.id));
+  if (concerned.length > 0) {
+    // Séances lues une fois tant que rien n'est écrit (une séance modifiée est prise telle qu'elle est au chargement suivant).
+    const sessionOf = (sessionId: string) => {
+      let read = cache.sessions.get(sessionId);
+      if (read === undefined) {
+        read = sessionService.getSessionForConsultation(sessionId);
+        cache.sessions.set(sessionId, read);
+      }
+      return read;
+    };
+    const slotsByRoutine = new Map(concerned.map((routine) => [routine.id, pending.get(routine.id)!.map((occurrence) => ({ key: occurrence.key, date: occurrence.date }))] as const));
+    const compute = async () => {
+      const computed = await service.slotLevelsFor(concerned, today, slotsByRoutine, { executions });
+      // Séances lues une à une (une lecture par séance distincte, jamais par créneau).
+      for (const routine of concerned) {
+        const own = pending.get(routine.id)!;
+        // Calcul en échec (journalisé par le service) : la routine n'a ni palier ni valeurs, comme avant ; recalculée au chargement suivant.
+        if (!computed.has(routine.id)) continue;
+        const levels = computed.get(routine.id) ?? null;
+        try {
+          const details: [string, LevelDetail][] = [];
+          for (const [key, slot] of levels?.slots ?? []) {
+            // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
+            const percent = deloadPercentOn(routine, key.slice(0, 10));
+            for (const [sessionId, assignments] of slot.assignments) {
+              const session = await sessionOf(sessionId);
+              if (session === null) continue;
+              details.push([`${routine.id}|${key}|${sessionId}`, { session, assignments, percent }]);
+            }
+          }
+          // D-719 (registre ch. 07, Hermann, 26/12/2026 : « aucun palier par défaut […] la routine se répète à chaque cycle avec ses valeurs de
+          // référence, la semaine allégée réduisant ces valeurs ») : créneau d'une phase allégée sans palier — séance de référence réduite.
+          const covered = new Set(details.map(([id]) => id));
+          for (const occurrence of own) {
+            const percent = deloadPercentOn(routine, occurrence.key.slice(0, 10));
+            if (percent === null) continue;
+            for (const content of occurrence.contents) {
+              const id = `${routine.id}|${occurrence.key}|${content.sessionId}`;
+              if (covered.has(id)) continue;
+              const session = await sessionOf(content.sessionId);
+              if (session === null) continue;
+              covered.add(id);
+              details.push([id, { session, assignments: null, percent }]);
+            }
+          }
+          for (const occurrence of own) cache.done.add(`${routine.id}|${occurrence.key}`);
+          for (const [id, detail] of details) cache.details.set(id, detail);
+          if (levels === null && details.length === 0) continue;
+          const entry = cache.ranks.get(routine.id) ?? { ranks: new Map<string, number>(), count: 0 };
+          for (const [key, slot] of levels?.slots ?? []) entry.ranks.set(key, slot.rank);
+          cache.ranks.set(routine.id, { ranks: entry.ranks, count: levels === null ? entry.count : levels.count });
+        } catch (error: unknown) {
+          console.error("Les paliers des créneaux n'ont pas pu être lus.", routine.id, error);
+        }
+      }
+    };
+    // Résultat gardé pour sa version même si l'écran a changé entre-temps ; seule une version plus récente l'écarte.
+    const work = compute()
+      .catch((error: unknown) => console.error("Les paliers des créneaux n'ont pas pu être lus.", error))
+      .finally(() => {
+        for (const own of pending.values()) for (const occurrence of own) cache.running.delete(`${occurrence.routineId}|${occurrence.key}`);
+      });
+    for (const own of pending.values()) for (const occurrence of own) cache.running.set(`${occurrence.routineId}|${occurrence.key}`, work);
+    waits.add(work);
+  }
+  await Promise.all(waits);
+  if (cache.ranks.size === 0 && cache.details.size === 0) return NO_LEVELS;
+  return { ranks: new Map([...cache.ranks].map(([routineId, entry]) => [routineId, { ranks: new Map(entry.ranks), count: entry.count }] as const)), details: new Map(cache.details) };
+}
+
+/**
+ * Bas de carte (programme › phase, Hermann, 23/12/2026) lu pendant le chargement, avec les cartes (décision de Hermann du 27/12/2026,
+ * affichage en un seul temps) ; gardé pour la version des écritures et les programmes demandés (capacité 1 par service), comme avant
+ * où il n'était relu qu'avec des routines relues. `null` : lecture en échec (journalisée), le bas de carte précédent est gardé.
+ * [Lu par un effet après l'affichage des cartes — remplacé.]
+ */
+const cardProgramReads = new WeakMap<object, { readonly key: string; readonly value: Promise<ReadonlyMap<string, CardProgram>> }>();
+function cardProgramsOf(programService: ProgramServiceOf | null, routines: readonly Routine[], version: string | undefined): Promise<ReadonlyMap<string, CardProgram> | null> {
+  if (programService === null) return Promise.resolve(new Map());
+  const ids = new Set(routines.flatMap((routine) => (routine.programId == null ? [] : [routine.programId])));
+  const key = version === undefined ? null : `${version}|${[...ids].sort().join(",")}`;
+  const known = key === null ? undefined : cardProgramReads.get(programService);
+  const value = known !== undefined && known.key === key ? known.value : programService.cardPrograms(ids);
+  if (key !== null && value !== known?.value) {
+    cardProgramReads.set(programService, { key, value });
+    value.catch(() => {
+      if (cardProgramReads.get(programService)?.value === value) cardProgramReads.delete(programService);
+    });
+  }
+  return value.catch((error: unknown) => {
+    console.error("Les programmes des cartes n'ont pas pu être lus.", error);
+    return null;
+  });
+}
+
+/**
+ * Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
+ * réponse : « oui ») : affichage complet d'une fenêtre de l'Agenda (données, paliers, bas de cartes), partagé par l'Agenda et
+ * l'Historique (mêmes données, seule la liste construite diffère). Clé : version des écritures | jour | début | semaines.
+ */
+type AgendaDisplay = {
+  readonly routines: readonly Routine[];
+  readonly occurrences: readonly Occurrence[];
+  readonly deletedOccurrences: readonly Occurrence[];
+  readonly executions: readonly OccurrenceExecution[];
+  readonly allExecutions: readonly AgendaExecution[];
+  readonly snapshots: ReadonlyMap<string, SessionSnapshot>;
+  readonly loadedAt: number;
+  readonly version: string | null;
+  readonly week: LocalDate;
+  readonly levelRanks: LevelRanks;
+  readonly levelDetails: ReadonlyMap<string, LevelDetail>;
+  readonly programs: ReadonlyMap<string, CardProgram>;
+};
+/** Capacité : quelques fenêtres (ouverture, semaines voisines, liste prolongée). */
+const AGENDA_MEMORY_CAPACITY = 4;
+const agendaWindowKey = (version: string | null | undefined, window: AgendaRange) => displayKey(version, todayLocal(), window.start, String(window.weeks));
 const openedOn = (week: LocalDate): AgendaRange => ({ week, start: week, weeks: AGENDA_WEEKS_INITIAL });
 /**
  * Jours de la liste, du plus ancien au plus récent, dans l'Agenda et l'Historique (Hermann, 23/12/2026 : « Utilise la même logique de
@@ -221,22 +392,36 @@ export function CalendarWeekScreen({
   // « Aujourd'hui », et tant qu'il n'est pas retiré [durée retenue par Claude, D-539 ; conservé pour la session de
   // l'application, en mémoire : interprétation technique].
   const [routineFilter, setRoutineFilterState] = useState<ReadonlySet<string> | null>(() => agendaRoutineFilter());
-  const [routines, setRoutines] = useState<readonly Routine[]>([]);
-  const [occurrences, setOccurrences] = useState<readonly Occurrence[]>([]);
+  // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'onglet s'affiche aussitôt, complet, sans écran vide » ;
+  // réponse : « oui ») : affichage complet déjà calculé pour la fenêtre ouverte, la version des écritures et le jour courants — repris
+  // dès le premier rendu, puis relu comme avant au focus. Absent : chargement comme avant. [Onglet toujours ouvert vide — remplacé.]
+  const programService = useOptionalProgramService();
+  const sessionService = useSessionService();
+  const agendaMemory = displayMemory<AgendaDisplay>(planning, "agenda", AGENDA_MEMORY_CAPACITY);
+  const [remembered] = useState(() => agendaMemory.get(agendaWindowKey(writeVersionOf(planning), range)));
+  const [routines, setRoutines] = useState<readonly Routine[]>(() => remembered?.routines ?? []);
+  const [occurrences, setOccurrences] = useState<readonly Occurrence[]>(() => remembered?.occurrences ?? []);
   // D-568 / RM-276 : créneaux entièrement supprimés avec trace (cartes grises « Supprimée »).
-  const [deletedOccurrences, setDeletedOccurrences] = useState<readonly Occurrence[]>([]);
-  const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>([]);
+  const [deletedOccurrences, setDeletedOccurrences] = useState<readonly Occurrence[]>(() => remembered?.deletedOccurrences ?? []);
+  const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>(() => remembered?.executions ?? []);
   // D-553 : toutes les Exécutions (Séances exécutées et « Hors planification »).
-  const [allExecutions, setAllExecutions] = useState<readonly AgendaExecution[]>([]);
-  const [snapshots, setSnapshots] = useState<ReadonlyMap<string, SessionSnapshot>>(new Map());
+  const [allExecutions, setAllExecutions] = useState<readonly AgendaExecution[]>(() => remembered?.allExecutions ?? []);
+  const [snapshots, setSnapshots] = useState<ReadonlyMap<string, SessionSnapshot>>(() => remembered?.snapshots ?? new Map());
   // Instant du dernier chargement : sépare les occurrences passées (rouge) des occurrences à venir (bleu).
-  const [loadedAt, setLoadedAt] = useState(0);
-  // Règle de performance (27/12/2026) : version des écritures du dernier chargement (`agendaData`) ; `null` : sans version.
-  const [loadVersion, setLoadVersion] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState(() => remembered?.loadedAt ?? 0);
   // Recette du 20/11/2026 (Hermann : « la liste apparaît avec un temps de décalage. Elle affiche d'abord "Aucune séance
   // planifiée cette semaine", puis affiche la liste ») : semaine ouverte effectivement chargée ; le message « semaine
   // vide » n'apparaît qu'une fois la semaine affichée chargée.
-  const [loadedWeek, setLoadedWeek] = useState<LocalDate | null>(null);
+  const [loadedWeek, setLoadedWeek] = useState<LocalDate | null>(() => remembered?.week ?? null);
+  // D-714 précisé (registre ch. 07, 26/12/2026 ; Hermann : « Agenda : le détail déplié affiche les valeurs du palier en vigueur à la
+  // date du créneau (D-707), le même palier que l'étiquette « Palier N » de la carte » ; « Historique, séance manquée : les valeurs
+  // prévues de son palier ») : palier et valeurs de chaque créneau lus en un seul calcul (`slotLevels`, règle du lancement), pour
+  // l'étiquette du bas de carte comme pour le détail ; séance lue comme au lancement. [Lot 5, étape 5D ; recette du 16/12/2026, points
+  // 64 et 65 ; recette du 17/12/2026 : palier projeté à la date de chaque créneau, valeurs du palier dans le déplié — règles conservées.]
+  const [levelRanks, setLevelRanks] = useState<LevelRanks>(() => remembered?.levelRanks ?? new Map());
+  const [levelDetails, setLevelDetails] = useState<ReadonlyMap<string, LevelDetail>>(() => remembered?.levelDetails ?? new Map());
+  // Bas de carte (Hermann, 23/12/2026) : programme de la routine, avec la phase du jour du créneau.
+  const [programs, setPrograms] = useState<ReadonlyMap<string, CardProgram>>(() => remembered?.programs ?? new Map());
   const [loadFailed, setLoadFailed] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -311,31 +496,63 @@ export function CalendarWeekScreen({
     (window: AgendaRange) => {
       const id = ++requestId.current;
       traceLatency("Agenda : lecture");
-      planning.agendaData(window.start, addDays(window.start, window.weeks * 7 - 1)).then(
-        ({ routines: list, occurrences: weekItems, executions: linked, allExecutions: everything, snapshots: executed, deletedOccurrences: traces, version }) => {
-          if (id !== requestId.current) return;
-          extending.current = false;
-          traceLatency(`Agenda : ${weekItems.length} créneaux lus`);
-          setRoutines(list);
-          setOccurrences(weekItems);
-          setDeletedOccurrences(traces ?? []);
-          setExecutions(linked);
-          setAllExecutions(everything);
-          setSnapshots(executed);
-          setLoadedAt(Date.now());
-          setLoadVersion(version ?? null);
-          setLoadedWeek(window.week);
-          setLoadFailed(false);
-        },
-        (error: unknown) => {
-          if (id !== requestId.current) return;
-          extending.current = false;
-          console.error("Le calendrier n'a pas pu être chargé.", error);
-          setLoadFailed(true);
-        },
-      );
+      // Décision de Hermann du 27/12/2026 (« paliers et détails sont calculés avant l'affichage, et non ajoutés ensuite » ; réponse :
+      // « oui ») : cartes, paliers et bas de cartes rendus ensemble, une fois tout lu ; l'affichage précédent reste pendant la lecture.
+      // [Cartes rendues dès la lecture des créneaux, paliers puis programmes ajoutés ensuite — remplacé.]
+      planning
+        .agendaData(window.start, addDays(window.start, window.weeks * 7 - 1))
+        .then((data) =>
+          id !== requestId.current
+            ? null
+            : Promise.all([slotLevelsOf(programService, sessionService, data, `t${id}`), cardProgramsOf(programService, data.routines, data.version)]).then(
+                ([levels, cardPrograms]) => ({ data, levels, cardPrograms }),
+              ),
+        )
+        .then(
+          (loaded) => {
+            if (loaded === null || id !== requestId.current) return;
+            const { data, levels, cardPrograms } = loaded;
+            extending.current = false;
+            traceLatency(`Agenda : ${data.occurrences.length} créneaux lus`);
+            const at = Date.now();
+            setRoutines(data.routines);
+            setOccurrences(data.occurrences);
+            setDeletedOccurrences(data.deletedOccurrences ?? []);
+            setExecutions(data.executions);
+            setAllExecutions(data.allExecutions);
+            setSnapshots(data.snapshots);
+            setLoadedAt(at);
+            setLoadedWeek(window.week);
+            setLoadFailed(false);
+            setLevelRanks((current) => (levels.ranks.size === 0 && current.size === 0 ? current : levels.ranks));
+            setLevelDetails((current) => (levels.details.size === 0 && current.size === 0 ? current : levels.details));
+            if (cardPrograms !== null) setPrograms(cardPrograms);
+            // Bas de cartes en échec : rien n'est gardé (relu au chargement suivant).
+            if (cardPrograms !== null)
+              agendaMemory.set(agendaWindowKey(data.version, window), {
+                routines: data.routines,
+                occurrences: data.occurrences,
+                deletedOccurrences: data.deletedOccurrences ?? [],
+                executions: data.executions,
+                allExecutions: data.allExecutions,
+                snapshots: data.snapshots,
+                loadedAt: at,
+                version: data.version ?? null,
+                week: window.week,
+                levelRanks: levels.ranks,
+                levelDetails: levels.details,
+                programs: cardPrograms,
+              });
+          },
+          (error: unknown) => {
+            if (id !== requestId.current) return;
+            extending.current = false;
+            console.error("Le calendrier n'a pas pu être chargé.", error);
+            setLoadFailed(true);
+          },
+        );
     },
-    [planning],
+    [planning, programService, sessionService, agendaMemory],
   );
 
   useFocusEffect(
@@ -365,7 +582,6 @@ export function CalendarWeekScreen({
   // Lot 5, étape 5D (plan détaillé § 4) : mention du palier sur les cartes des créneaux du jour et à venir, sans action.
   // [Palier actif d'aujourd'hui sur tous les créneaux — remplacé le 16/12/2026 (recette, points 64 et 65 ; Hermann : « afficher les
   // paliers tels qu'ils seront ») : palier projeté à la date de chaque créneau.]
-  const programService = useOptionalProgramService();
   // D-714 précisé (registre ch. 07, 26/12/2026 ; Hermann : « Agenda : le détail déplié affiche les valeurs du palier en vigueur à la
   // date du créneau (D-707), le même palier que l'étiquette « Palier N » de la carte » ; « Historique, séance manquée : les valeurs
   // prévues de son palier ») : palier et valeurs de chaque créneau lus en un seul calcul (`slotLevels`, règle du lancement), pour
@@ -373,110 +589,9 @@ export function CalendarWeekScreen({
   // projetées sur les séances du catalogue), créneaux du jour et à venir seulement — remplacé.] [Lot 5, étape 5D ; recette du
   // 16/12/2026, points 64 et 65 ; recette du 17/12/2026 : palier projeté à la date de chaque créneau, valeurs du palier dans le
   // déplié — règles conservées.]
-  const sessionService = useSessionService();
-  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, { readonly ranks: ReadonlyMap<string, number>; readonly count: number }>>(new Map());
-  const [levelDetails, setLevelDetails] = useState<ReadonlyMap<string, LevelDetail>>(new Map());
-  /**
-   * Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […]
-   * de l'affichage des listes ») : paliers de tous les créneaux lus en un seul lot (`slotLevelsFor`, mêmes règles que `slotLevels`),
-   * routines et historique déjà lus par `agendaData`. Résultats gardés tant qu'aucune écriture n'a eu lieu (`version`) et que le jour
-   * ne change pas : seuls les créneaux nouveaux (semaines ajoutées) sont calculés et fusionnés ; séances lues une fois. [Un
-   * `slotLevels` par routine, à chaque chargement, sur toute la plage — remplacé ; choix technique.]
-   */
-  const levelCache = useRef<LevelCache | null>(null);
-  useEffect(() => {
-    const service = programService?.routineLevels ?? null;
-    if (service === null || programService === null) return;
-    const today = programService.today();
-    const cacheKey = `${loadVersion ?? `t${loadedAt}`}|${today}`;
-    const cache: LevelCache =
-      levelCache.current?.key === cacheKey ? levelCache.current : { key: cacheKey, done: new Set(), running: new Set(), ranks: new Map(), details: new Map(), sessions: new Map(), published: false };
-    levelCache.current = cache;
-    const publish = () => {
-      cache.published = true;
-      // Aucun palier : état vide conservé tel quel (pas de rendu de plus de la liste).
-      setLevelRanks((current) => (cache.ranks.size === 0 && current.size === 0 ? current : new Map([...cache.ranks].map(([routineId, entry]) => [routineId, { ranks: new Map(entry.ranks), count: entry.count }] as const))));
-      setLevelDetails((current) => (cache.details.size === 0 && current.size === 0 ? current : new Map(cache.details)));
-    };
-    const attached = new Set(routines.filter((routine) => routine.programId != null).map((routine) => routine.id));
-    // Créneaux pas encore calculés ni en cours de calcul pour cette version et ce jour.
-    const pending = new Map<string, Occurrence[]>();
-    for (const occurrence of occurrences) {
-      const id = `${occurrence.routineId}|${occurrence.key}`;
-      if (!attached.has(occurrence.routineId) || cache.done.has(id) || cache.running.has(id)) continue;
-      const list = pending.get(occurrence.routineId);
-      if (list === undefined) pending.set(occurrence.routineId, [occurrence]);
-      else list.push(occurrence);
-    }
-    const concerned = routines.filter((routine) => pending.has(routine.id));
-    if (concerned.length === 0) {
-      if (!cache.published && cache.running.size === 0) publish();
-      return;
-    }
-    for (const own of pending.values()) for (const occurrence of own) cache.running.add(`${occurrence.routineId}|${occurrence.key}`);
-    // Séances lues une fois tant que rien n'est écrit (une séance modifiée est prise telle qu'elle est au chargement suivant).
-    const sessionOf = (sessionId: string) => {
-      let read = cache.sessions.get(sessionId);
-      if (read === undefined) {
-        read = sessionService.getSessionForConsultation(sessionId);
-        cache.sessions.set(sessionId, read);
-      }
-      return read;
-    };
-    const slotsByRoutine = new Map(concerned.map((routine) => [routine.id, pending.get(routine.id)!.map((occurrence) => ({ key: occurrence.key, date: occurrence.date }))] as const));
-    const compute = async () => {
-      const computed = await service.slotLevelsFor(concerned, today, slotsByRoutine, { executions });
-      // Séances lues une à une (une lecture par séance distincte, jamais par créneau).
-      for (const routine of concerned) {
-        const own = pending.get(routine.id)!;
-        // Calcul en échec (journalisé par le service) : la routine n'a ni palier ni valeurs, comme avant ; recalculée au chargement suivant.
-        if (!computed.has(routine.id)) continue;
-        const levels = computed.get(routine.id) ?? null;
-        try {
-          const details: [string, LevelDetail][] = [];
-          for (const [key, slot] of levels?.slots ?? []) {
-            // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
-            const percent = deloadPercentOn(routine, key.slice(0, 10));
-            for (const [sessionId, assignments] of slot.assignments) {
-              const session = await sessionOf(sessionId);
-              if (session === null) continue;
-              details.push([`${routine.id}|${key}|${sessionId}`, { session, assignments, percent }]);
-            }
-          }
-          // D-719 (registre ch. 07, Hermann, 26/12/2026 : « aucun palier par défaut […] la routine se répète à chaque cycle avec ses valeurs de
-          // référence, la semaine allégée réduisant ces valeurs ») : créneau d'une phase allégée sans palier — séance de référence réduite.
-          const covered = new Set(details.map(([id]) => id));
-          for (const occurrence of own) {
-            const percent = deloadPercentOn(routine, occurrence.key.slice(0, 10));
-            if (percent === null) continue;
-            for (const content of occurrence.contents) {
-              const id = `${routine.id}|${occurrence.key}|${content.sessionId}`;
-              if (covered.has(id)) continue;
-              const session = await sessionOf(content.sessionId);
-              if (session === null) continue;
-              covered.add(id);
-              details.push([id, { session, assignments: null, percent }]);
-            }
-          }
-          for (const occurrence of own) cache.done.add(`${routine.id}|${occurrence.key}`);
-          for (const [id, detail] of details) cache.details.set(id, detail);
-          if (levels === null && details.length === 0) continue;
-          const known = cache.ranks.get(routine.id) ?? { ranks: new Map<string, number>(), count: 0 };
-          for (const [key, slot] of levels?.slots ?? []) known.ranks.set(key, slot.rank);
-          cache.ranks.set(routine.id, { ranks: known.ranks, count: levels === null ? known.count : levels.count });
-        } catch (error: unknown) {
-          console.error("Les paliers des créneaux n'ont pas pu être lus.", routine.id, error);
-        }
-      }
-    };
-    // Résultat gardé pour sa version même si l'écran a changé entre-temps ; seule une version plus récente l'écarte.
-    compute()
-      .catch((error: unknown) => console.error("Les paliers des créneaux n'ont pas pu être lus.", error))
-      .finally(() => {
-        for (const own of pending.values()) for (const occurrence of own) cache.running.delete(`${occurrence.routineId}|${occurrence.key}`);
-        if (levelCache.current === cache) publish();
-      });
-  }, [programService, sessionService, routines, occurrences, executions, loadVersion, loadedAt]);
+  // Paliers et valeurs calculés pendant le chargement (`slotLevelsOf`, décision de Hermann du 27/12/2026). [Calculés par un effet après
+  // l'affichage des cartes — remplacé.] Règle permanente de performance des listes (Hermann, 27/12/2026) : un seul lot (`slotLevelsFor`),
+  // résultats gardés pour la version des écritures et le jour, seuls les créneaux nouveaux calculés ; séances lues une fois.
   // D-714 précisé (26/12/2026) : Historique, séance exécutée — la Séance telle qu'exécutée (palier appliqué au lancement, valeur
   // réalisée de chaque série), lue au dépli. [Instantané figé au lancement, valeurs prévues — remplacé.]
   const [executedTrees, setExecutedTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
@@ -514,20 +629,7 @@ export function CalendarWeekScreen({
     return levels === undefined || rank === undefined ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank), count: String(levels.count) });
   };
   // Bas de carte (Hermann, 23/12/2026) : programme de la routine, avec la phase du jour du créneau.
-  const [programs, setPrograms] = useState<ReadonlyMap<string, CardProgram>>(new Map());
-  useEffect(() => {
-    if (programService === null) return undefined;
-    let live = true;
-    programService.cardPrograms(new Set(routines.flatMap((routine) => (routine.programId == null ? [] : [routine.programId])))).then(
-      (next) => {
-        if (live) setPrograms(next);
-      },
-      (error: unknown) => console.error("Les programmes des cartes n'ont pas pu être lus.", error),
-    );
-    return () => {
-      live = false;
-    };
-  }, [programService, routines]);
+  // [Lu par un effet après l'affichage des cartes — remplacé le 27/12/2026 : lu pendant le chargement, `cardProgramsOf`.]
   const footerOf = (cards: readonly AgendaCard[]) => {
     const occurrence = cards.find((card) => card.occurrence !== undefined)?.occurrence;
     const programId = occurrence === undefined ? null : (routinesById.get(occurrence.routineId)?.programId ?? null);
@@ -569,7 +671,9 @@ export function CalendarWeekScreen({
   /** Jours de la liste continue (constat C). */
   const listDays = useMemo(() => daysOf(range), [range]);
 
-  const bodyZones = useBodyZonesReferential();
+  // Décision de Hermann du 27/12/2026 (affichage aussitôt complet quand les données sont en mémoire) : zones déjà lues rendues dès le
+  // premier rendu (`fromMemory`). [Vides jusqu'à la lecture, à chaque ouverture de l'onglet — remplacé.]
+  const bodyZones = useBodyZonesReferential(0, true);
   const zoneName = useMemo(() => new Map(bodyZones.map((zone) => [zone.id, zone.name])), [bodyZones]);
   const zonesOf = (card: AgendaCard) => [
     ...new Set((card.projection?.bodyZoneIds ?? []).map((id) => zoneName.get(id)).filter((value): value is string => value !== undefined)),
