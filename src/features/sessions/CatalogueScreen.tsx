@@ -367,6 +367,15 @@ export function CatalogueScreen() {
         : { catalogue, dimension, rect, scrollAtOpen: pillsScroll.current[catalogue] },
     );
   };
+  // Rectangle exact de la pastille ouverte, mesuré après l'appui (voir `onMeasurePill`) : remplace l'estimation du point touché.
+  const measurePill = (catalogue: "movements" | "sessions", dimension: string, rect: PillRect) => {
+    setOpenMenu((current) =>
+      current !== null && current.catalogue === catalogue && current.dimension === dimension
+        ? { ...current, rect, scrollAtOpen: pillsScroll.current[catalogue] }
+        : current,
+    );
+    setOpenPillsScroll(pillsScroll.current[catalogue]);
+  };
   const catalogueSegmentParam = params.catalogueSegment;
   // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4 : « Un retour au premier plan ne relit que si une écriture a eu
   // lieu depuis la dernière lecture […]. L'écran garde l'affichage précédent pendant une relecture. Seul le contenu visible est
@@ -718,6 +727,7 @@ export function CatalogueScreen() {
                         else openMovementFilters();
                       }}
                       onPressPill={(key, rect) => openPill("movements", key, rect)}
+                      onMeasurePill={(key, rect) => measurePill("movements", key, rect)}
                       onClearPill={(key) => applyMovementFilters(withMovementDimension(movementFilters, key as MovementDimension, new Set()))}
                       onScrollPills={(offsetX) => scrollPills("movements", offsetX)}
                       // Hermann, 27/12/2026 : « non : il doit recouvrir tout sauf la fenêtre et les pastilles » — voile de la rangée.
@@ -753,6 +763,7 @@ export function CatalogueScreen() {
                           else openSessionFilters();
                         }}
                         onPressPill={(key, rect) => openPill("sessions", key, rect)}
+                        onMeasurePill={(key, rect) => measurePill("sessions", key, rect)}
                         onClearPill={(key) => setSessionFilters(withSessionDimension(sessionFilters, key as SessionDimension, new Set()))}
                         onScrollPills={(offsetX) => scrollPills("sessions", offsetX)}
                         onPressVeil={() => setOpenMenu(null)}
@@ -825,6 +836,7 @@ export function CatalogueScreen() {
               <ReadyBody
                 sessions={sessionContext.visible}
                 searching={listedSessionQuery.trim().length > 0}
+                contentKey={`${filtersSignature(sessionFilters)}|${listedSessionQuery.trim()}`}
                 resetToken={movementsReloadToken}
                 topInset={LIST_TOP_INSET}
                 bottomInset={navigationBarTotalHeight()}
@@ -1027,6 +1039,7 @@ function ReadyBody({
   onPlanSession,
   onChanged,
   onEditSpecialties,
+  contentKey,
 }: {
   /** D-723 : pastille Spécialité de la carte — ouvre le menu des spécialités de la séance. */
   onEditSpecialties: (sessionId: string, rect: PillRect) => void;
@@ -1035,6 +1048,8 @@ function ReadyBody({
   /** PRE-9 CAT.1 : liste déjà dérivée (`sessionCatalogueContext` : filtres, recherche et vue). */
   sessions: readonly SessionCatalogueProjection[];
   searching: boolean;
+  /** Filtres et recherche : un changement remplace la liste en fondu standard (27/12/2026). */
+  contentKey: string;
   resetToken: number;
   topInset: number;
   bottomInset: number;
@@ -1051,6 +1066,7 @@ function ReadyBody({
       sessions={sessions}
       emptyMessage={searching ? strings.screens.sessions.noResult : strings.screens.sessions.noMatch}
       resetToken={resetToken}
+      contentKey={contentKey}
       topInset={topInset}
       bottomInset={bottomInset}
       onOpenSession={onOpenSession}
@@ -1140,3 +1156,10 @@ const styles = StyleSheet.create({
     color: colors.background,
   },
 });
+
+/** Signature stable des filtres (ensembles triés) : la liste filtrée change en fondu quand elle change. */
+function filtersSignature(filters: object): string {
+  return Object.entries(filters)
+    .map(([name, value]) => `${name}:${value instanceof Set ? [...(value as Set<unknown>)].map(String).sort().join(",") : Array.isArray(value) ? value.map(String).join(",") : String(value)}`)
+    .join(";");
+}

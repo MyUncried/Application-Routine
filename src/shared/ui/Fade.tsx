@@ -130,6 +130,39 @@ export function FadePresence({
  * les deux fenêtres transitionnent sans couture. » [Passage d'une fenêtre de filtre à une autre par `FadePresence` — ancienne retirée
  * aussitôt, nouvelle en fondu — remplacé.]
  */
+/**
+ * Contenu remplacé en fondu standard quand `contentKey` change : le contenu est remonté (ancien retiré aussitôt) et le nouveau apparaît
+ * en fondu. Aucun fondu au premier affichage (règle « Affichage en un temps »). Hermann, 27/12/2026 (vidéo 23:05) : « L'apparition des
+ * cartes n'est pas le standard attendu » — liste filtrée : cartes qui glissaient et se chevauchaient (effets d'entrée et de
+ * déplacement de chaque carte), remplacées par le fondu commun de toute la liste.
+ */
+export function FadeOnKeyChange({
+  contentKey,
+  children,
+  style,
+  testID,
+}: {
+  readonly contentKey: string;
+  readonly children: ReactNode;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}) {
+  const opacity = useSharedValue(1);
+  const shownKey = useRef(contentKey);
+  useLayoutEffect(() => {
+    if (shownKey.current === contentKey) return;
+    shownKey.current = contentKey;
+    opacity.value = 0;
+    opacity.value = withTiming(1, TAB_SCREEN_FADE);
+  }, [contentKey, opacity]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View key={contentKey} style={[style, animatedStyle]} pointerEvents="box-none" testID={testID}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function FadeCrossPresence({
   contentKey,
   children,
