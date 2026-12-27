@@ -28,6 +28,14 @@ export const MOTION_ZONE_MS = 800;
  */
 export const MOTION_MORPH_MS = 300;
 /**
+ * Hermann, 27/12/2026 — question : « Pour les seuls onglets du haut (Calendrier, Catalogues, Profil), on passe le fondu de 600 à 300 ms ? » ;
+ * réponse : « ok ». Fondu d'arrivée de l'onglet affiché quand on change d'onglet du haut d'un écran à onglets (Catalogues : Mouvements ·
+ * Séances · Programmes ; Calendrier : Routines · Historique · Agenda · Plan ; Profil : Compte · Préférences · Confidentialité).
+ * Exception explicite à `MOTION_FADE_MS` pour ce seul fondu : écrans, barre d'onglets du bas, panneaux et listes restent à
+ * `MOTION_FADE_MS`. [Changement d'onglet du haut au fondu de `MOTION_FADE_MS` (600) — remplacé.]
+ */
+export const MOTION_TAB_FADE_MS = 300;
+/**
  * Hermann, 23/12/2026 (boutons − / + des steppers de l'exercice libre) : « Il faudrait que lorsqu'on appuie dessus ils grossissent et
  * reviennent à leur taille immédiatement ». Retour d'appui, exception explicite : chaque moitié (grossir, revenir) dure cette valeur.
  */

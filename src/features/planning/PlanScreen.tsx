@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -38,6 +38,7 @@ import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
+import { useVisibleFocusEffect } from "@/shared/ui/TopTabPanes";
 import type { Program } from "@/domain/programs/Program";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { colors, spacing, type } from "@/shared/ui/tokens";
@@ -256,7 +257,9 @@ export function PlanScreen({
     [planning, programService, planMemory],
   );
 
-  useFocusEffect(
+  // Onglet du Calendrier gardé en mémoire (Hermann, 27/12/2026) : effet de premier plan joué quand la vue est affichée, arrêté quand
+  // elle est masquée (`useVisibleFocusEffect`). [`useFocusEffect` de l'écran, vue remontée à chaque changement d'onglet — remplacé.]
+  useVisibleFocusEffect(
     useCallback(() => {
       reloadCatalogue();
       loadPrograms();

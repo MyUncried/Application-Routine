@@ -82,6 +82,7 @@ import { takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { catalogueArrivalSegment, noteCatalogueSegment } from "@/features/planning/calendarArrival";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
+import { TopTabPanes } from "@/shared/ui/TopTabPanes";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
 import { traceLatency } from "@/shared/utils/latencyTrace";
@@ -239,6 +240,9 @@ export function CatalogueScreen() {
     traceLatency(`Catalogue : appui sur le segment ${segment}`, { press: true });
     // t-niveau : changer de vue par la barre du haut retire les pastilles.
     if (segment !== activeSegment) clearDisplayedNewMovements();
+    // Onglets gardés en mémoire (Hermann, 27/12/2026) : un menu ancré ouvert dans le segment quitté se ferme (il ne reste pas ouvert,
+    // masqué, pour réapparaître au retour).
+    if (segment !== activeSegment) setOpenMenu(null);
     if (activeSegment === "programs" && segment !== "programs") resetProgramDisplay();
     setActiveSegment(segment);
   };
@@ -284,7 +288,6 @@ export function CatalogueScreen() {
       }),
     [navigation, resetProgramViews],
   );
-  const programCarousel = activeSegment === "programs" && programView === "CAROUSEL";
   const reloadPrograms = programCatalogue.reload;
   // Demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS (mode d'apparition identique à la fiche des
   // mouvements du questionnaire par exemple) […] Catalogue des mouvements : Filtres […] Catalogue des séances :
@@ -797,110 +800,127 @@ export function CatalogueScreen() {
         testID="catalogue-body"
       >
         {/* Recette iPhone du 27/12/2026 (« je n'ai plus de fondu sur aucune transition entre les catalogues ») puis décision de Hermann
-            du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions d'écrans ») : le fondu de
-            changement de segment est celui, commun, du haut d'écran à onglets (`TabbedScreen`, `ScreenTransitionFade`) — un seul fondu.
-            [Fondu propre au Catalogue (`catalogue-segment-content`), posé ici — remplacé par le fondu commun, identique.] */}
-        {activeSegment === "sessions" ? (
-          <>
-            {sessionCatalogue.state.status === "loading" || (sessionCatalogue.state.status === "ready" && !sessionsReady) ? <LoadingBody /> : null}
-            {sessionCatalogue.state.status === "empty" ? <EmptyBody /> : null}
-            {sessionCatalogue.state.status === "error" ? (
-              <ErrorBody onRetry={() => refreshSegment("sessions", true)} />
-            ) : null}
-            {sessionsReady ? (
-              <ReadyBody
-                sessions={sessionContext.visible}
-                searching={listedSessionQuery.trim().length > 0}
-                contentKey={`${filtersSignature(sessionFilters)}|${listedSessionQuery.trim()}`}
-                resetToken={movementsReloadToken}
-                topInset={LIST_TOP_INSET}
-                bottomInset={navigationBarTotalHeight()}
-                onOpenSession={(sessionId) =>
-                  // D-602 : composition présentée en modale iOS.
-                  router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) })
-                }
-                onStartSession={(sessionId) => router.push({ pathname: "/execution", params: { sessionId } })}
-                onPlanSession={(sessionId) => router.push({ pathname: "/planning", params: { sessionId } })}
-                onChanged={() => refreshSegment("sessions", true)}
-                onEditSpecialties={(sessionId, rect) => {
-                  setPanelGeometry({ owner: "sessionSpecialties", geometry: { kind: "card", rect } });
-                  setOpenMenu((current) => (current?.catalogue === "sessionSpecialties" && current.dimension === sessionId ? null : { catalogue: "sessionSpecialties", dimension: sessionId }));
-                }}
-              />
-            ) : null}
-          </>
-        ) : null}
-        {programCarousel && programService !== null && programCatalogue.summaries !== null ? (
-          <ProgramActiveCarousel
-            service={programService}
-            summaries={shownPrograms}
-            // Aucun programme : état vide du catalogue (PROG 8, D-592), le carrousel étant la vue par défaut des actifs depuis le 25/12/2026 ;
-            // « Terminés » vide : texte de la liste.
-            {...(programCatalogue.summaries.length === 0
-              ? { emptyLabel: strings.programs.catalogue.empty }
-              : programStatus === "TERMINATED"
-                ? { emptyLabel: strings.programs.catalogue.noMatch }
-                : {})}
-            today={today}
-            topInset={LIST_TOP_INSET}
-            bottomInset={navigationBarTotalHeight()}
-            onOpen={(programId) => openProgram({ programId })}
-          />
-        ) : null}
-        {activeSegment === "programs" && !programCarousel && programService !== null ? (
-          <ProgramCatalogueBody
-            service={programService}
-            summaries={programCatalogue.summaries}
-            visible={shownPrograms}
-            failed={programCatalogue.failed}
-            today={today}
-            topInset={LIST_TOP_INSET}
-            bottomInset={navigationBarTotalHeight()}
-            onOpen={(programId) => openProgram({ programId })}
-            onChanged={() => refreshSegment("programs", true)}
-            onRetry={() => refreshSegment("programs", true)}
-          />
-        ) : null}
-        {activeSegment === "movements" && movementView === "GRID" ? (
-          <MovementCatalogueGrid
-            fromMemory
-            known={knownMovements}
-            reloadToken={movementsReloadToken}
-            topInset={LIST_TOP_INSET}
-            bottomInset={navigationBarTotalHeight()}
-            query={listedMovementQuery}
-            filters={movementFilters}
-            dimensionData={movementDimensions}
-            counter={movementCounter}
-            onOpenMovement={openMovement}
-            newMovementIds={newMovementMarks.ids}
-            scrollTarget={newMovementMarks.scrollTarget}
-            onScrollTargetHandled={consumeNewMovementScrollTarget}
-          />
-        ) : null}
-        {activeSegment === "movements" && movementView === "LIST" ? (
-          <MovementCatalogueList
-            // Décision de Hermann du 27/12/2026 : catalogue des Mouvements déjà en mémoire affiché immédiatement (« Oui »).
-            fromMemory
-            known={knownMovements}
-            reloadToken={movementsReloadToken}
-            topInset={LIST_TOP_INSET}
-            bottomInset={navigationBarTotalHeight()}
-            query={listedMovementQuery}
-            filters={movementFilters}
-            dimensionData={movementDimensions}
-            counter={movementCounter}
-            onOpenMovement={openMovement}
-            newMovementIds={newMovementMarks.ids}
-            scrollTarget={newMovementMarks.scrollTarget}
-            onScrollTargetHandled={consumeNewMovementScrollTarget}
-            onCreateVariant={(variantOf, placement) => {
-              if (isOpeningEditorRef.current) return;
-              isOpeningEditorRef.current = true;
-              router.push({ pathname: "/movement", params: { variantOf, placement } });
-            }}
-          />
-        ) : null}
+            du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions d'écrans ») : fondu au changement
+            de segment. Décisions de Hermann du 27/12/2026 (« Les onglets déjà ouverts restent en mémoire […] ? » : « ok » ; fondu de
+            300 ms : « ok ») : segments gardés en mémoire (`TopTabPanes`, montés à leur première ouverture), chacun garde sa recherche, ses
+            filtres, sa position et ses cartes dépliées, et réapparaît en fondu de `MOTION_TAB_FADE_MS`. [Fondu propre au Catalogue
+            (`catalogue-segment-content`) ; segment remonté à chaque changement (`TabbedScreen`, `ScreenTransitionFade`) — remplacés.] */}
+        <TopTabPanes
+          value={activeSegment}
+          fade
+          testID="catalogue-segment"
+          panes={{
+            movements: (
+              <>
+                {movementView === "GRID" ? (
+                  <MovementCatalogueGrid
+                    fromMemory
+                    known={knownMovements}
+                    reloadToken={movementsReloadToken}
+                    topInset={LIST_TOP_INSET}
+                    bottomInset={navigationBarTotalHeight()}
+                    query={listedMovementQuery}
+                    filters={movementFilters}
+                    dimensionData={movementDimensions}
+                    counter={movementCounter}
+                    onOpenMovement={openMovement}
+                    newMovementIds={newMovementMarks.ids}
+                    scrollTarget={newMovementMarks.scrollTarget}
+                    onScrollTargetHandled={consumeNewMovementScrollTarget}
+                  />
+                ) : null}
+                {movementView === "LIST" ? (
+                  <MovementCatalogueList
+                    // Décision de Hermann du 27/12/2026 : catalogue des Mouvements déjà en mémoire affiché immédiatement (« Oui »).
+                    fromMemory
+                    known={knownMovements}
+                    reloadToken={movementsReloadToken}
+                    topInset={LIST_TOP_INSET}
+                    bottomInset={navigationBarTotalHeight()}
+                    query={listedMovementQuery}
+                    filters={movementFilters}
+                    dimensionData={movementDimensions}
+                    counter={movementCounter}
+                    onOpenMovement={openMovement}
+                    newMovementIds={newMovementMarks.ids}
+                    scrollTarget={newMovementMarks.scrollTarget}
+                    onScrollTargetHandled={consumeNewMovementScrollTarget}
+                    onCreateVariant={(variantOf, placement) => {
+                      if (isOpeningEditorRef.current) return;
+                      isOpeningEditorRef.current = true;
+                      router.push({ pathname: "/movement", params: { variantOf, placement } });
+                    }}
+                  />
+                ) : null}
+              </>
+            ),
+            sessions: (
+              <>
+                {sessionCatalogue.state.status === "loading" || (sessionCatalogue.state.status === "ready" && !sessionsReady) ? <LoadingBody /> : null}
+                {sessionCatalogue.state.status === "empty" ? <EmptyBody /> : null}
+                {sessionCatalogue.state.status === "error" ? (
+                  <ErrorBody onRetry={() => refreshSegment("sessions", true)} />
+                ) : null}
+                {sessionsReady ? (
+                  <ReadyBody
+                    sessions={sessionContext.visible}
+                    searching={listedSessionQuery.trim().length > 0}
+                    contentKey={`${filtersSignature(sessionFilters)}|${listedSessionQuery.trim()}`}
+                    resetToken={movementsReloadToken}
+                    topInset={LIST_TOP_INSET}
+                    bottomInset={navigationBarTotalHeight()}
+                    onOpenSession={(sessionId) =>
+                      // D-602 : composition présentée en modale iOS.
+                      router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) })
+                    }
+                    onStartSession={(sessionId) => router.push({ pathname: "/execution", params: { sessionId } })}
+                    onPlanSession={(sessionId) => router.push({ pathname: "/planning", params: { sessionId } })}
+                    onChanged={() => refreshSegment("sessions", true)}
+                    onEditSpecialties={(sessionId, rect) => {
+                      setPanelGeometry({ owner: "sessionSpecialties", geometry: { kind: "card", rect } });
+                      setOpenMenu((current) => (current?.catalogue === "sessionSpecialties" && current.dimension === sessionId ? null : { catalogue: "sessionSpecialties", dimension: sessionId }));
+                    }}
+                  />
+                ) : null}
+              </>
+            ),
+            programs: (
+              <>
+                {programView === "CAROUSEL" && programService !== null && programCatalogue.summaries !== null ? (
+                  <ProgramActiveCarousel
+                    service={programService}
+                    summaries={shownPrograms}
+                    // Aucun programme : état vide du catalogue (PROG 8, D-592), le carrousel étant la vue par défaut des actifs depuis le 25/12/2026 ;
+                    // « Terminés » vide : texte de la liste.
+                    {...(programCatalogue.summaries.length === 0
+                      ? { emptyLabel: strings.programs.catalogue.empty }
+                      : programStatus === "TERMINATED"
+                        ? { emptyLabel: strings.programs.catalogue.noMatch }
+                        : {})}
+                    today={today}
+                    topInset={LIST_TOP_INSET}
+                    bottomInset={navigationBarTotalHeight()}
+                    onOpen={(programId) => openProgram({ programId })}
+                  />
+                ) : null}
+                {programView !== "CAROUSEL" && programService !== null ? (
+                  <ProgramCatalogueBody
+                    service={programService}
+                    summaries={programCatalogue.summaries}
+                    visible={shownPrograms}
+                    failed={programCatalogue.failed}
+                    today={today}
+                    topInset={LIST_TOP_INSET}
+                    bottomInset={navigationBarTotalHeight()}
+                    onOpen={(programId) => openProgram({ programId })}
+                    onChanged={() => refreshSegment("programs", true)}
+                    onRetry={() => refreshSegment("programs", true)}
+                  />
+                ) : null}
+              </>
+            ),
+          }}
+        />
       </View>
       {/* [Fondu et fond protégé au-dessus de la barre (D-501, `NavigationFade`) — retirés le 24/11/2026 (D-595, Hermann :
           choix « Liste sous la barre ») : la liste défile sous la barre en verre, comme dans le Calendrier et le Profil.] */}

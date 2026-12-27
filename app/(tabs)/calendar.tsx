@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { isLocalDate } from "@/domain/planning/Routine";
 import { calendarArrivalView, noteCalendarView } from "@/features/planning/calendarArrival";
@@ -7,6 +7,7 @@ import { CalendarWeekScreen } from "@/features/planning/CalendarWeekScreen";
 import type { CalendarView } from "@/features/planning/CalendarViewTabs";
 import { JournalScreen } from "@/features/planning/JournalScreen";
 import { PlanScreen } from "@/features/planning/PlanScreen";
+import { TopTabPanes } from "@/shared/ui/TopTabPanes";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -57,24 +58,41 @@ export default function CalendarScreen() {
     requestedDay !== undefined && at !== tabPress.at ? requestedDay : undefined;
   const view: CalendarView =
     pendingDay !== undefined && chosen.at !== at ? "agenda" : chosen.view;
-  const setView = (next: CalendarView) => {
-    traceLatency(`Calendrier : appui sur la vue ${next}`, { press: true });
-    setChosen({ view: next, at });
-  };
+  const setView = useCallback(
+    (next: CalendarView) => {
+      traceLatency(`Calendrier : appui sur la vue ${next}`, { press: true });
+      setChosen({ view: next, at });
+    },
+    [at],
+  );
   // Contre-recette du 23/11/2026 (constats f et g) : vue affichée, pour le segment ouvert en arrivant dans le catalogue (Plan →
   // Programmes, Agenda → Séances).
   useEffect(() => noteCalendarView(view), [view]);
 
-  // D-554 (21/11/2026) : troisième onglet « Plan ».
-  if (view === "journal") return <JournalScreen onChangeView={setView} />;
-  if (view === "plan") return <PlanScreen onChangeView={setView} />;
-  // D-714 (23/12/2026) : onglet « Historique » — même écran que l'Agenda, liste à la date réelle.
-  if (view === "history") return <CalendarWeekScreen key={`history|${tabPress.count}`} list="history" onChangeView={setView} />;
-  return (
-    <CalendarWeekScreen
-      key={`${tabPress.count}|${pendingDay !== undefined ? at : ""}`}
-      {...(pendingDay !== undefined ? { initialDay: pendingDay } : {})}
-      onChangeView={setView}
-    />
+  // Décisions de Hermann du 27/12/2026 (« Les onglets déjà ouverts restent en mémoire […] ? » : « ok » ; fondu de 300 ms : « ok ») : vues
+  // gardées en mémoire (`TopTabPanes`), chacune garde sa recherche, ses filtres, sa position et ses cartes dépliées ; le corps de la vue
+  // réaffichée apparaît en fondu (`TopTabFade` de `TabbedScreen`). Clés de l'Agenda et de l'Historique inchangées : toucher l'onglet
+  // Calendrier les ramène au jour (vue affichée remontée sur place, vue masquée montée à neuf à sa prochaine ouverture). [Vue démontée à
+  // chaque changement d'onglet — remplacé.]
+  const historyKey = `history|${tabPress.count}`;
+  const agendaKey = `${tabPress.count}|${pendingDay !== undefined ? at : ""}`;
+  // Vues identiques d'un rendu à l'autre : une vue réaffichée n'est pas redessinée (seuls son cadre et son fondu le sont).
+  const panes = useMemo(
+    () => ({
+      journal: <JournalScreen onChangeView={setView} />,
+      // D-554 (21/11/2026) : troisième onglet « Plan ».
+      plan: <PlanScreen onChangeView={setView} />,
+      // D-714 (23/12/2026) : onglet « Historique » — même écran que l'Agenda, liste à la date réelle.
+      history: <CalendarWeekScreen key={historyKey} list="history" onChangeView={setView} />,
+      agenda: (
+        <CalendarWeekScreen
+          key={agendaKey}
+          {...(pendingDay !== undefined ? { initialDay: pendingDay } : {})}
+          onChangeView={setView}
+        />
+      ),
+    }),
+    [setView, historyKey, agendaKey, pendingDay],
   );
+  return <TopTabPanes value={view} fade={false} panes={panes} />;
 }
