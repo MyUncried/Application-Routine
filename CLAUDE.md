@@ -91,3 +91,7 @@ Instruction utilisateur du 6 octobre 2026 : pour chaque échec ou régression VN
 ## Affichage en un temps
 
 @.claude/rules/affichage-en-un-temps.md
+
+## Cas de test des recettes iPhone
+
+@.claude/rules/recettes-iphone-cas-de-test.md
