@@ -10,6 +10,7 @@ import { decodeInstructionSteps, encodeInstructionSteps } from "@/domain/activit
 import { validateMovement, type Movement } from "@/domain/activities/Movement";
 import { savableMovementPhases, type MovementPhaseList } from "@/domain/activities/movementPhaseList";
 import type { MovementSaveDecision } from "@/domain/activities/movementSave";
+import { specialtyLabel, specialtyRank } from "@/domain/catalogue/dimensionReferentials";
 import { movementLevelPosition, variantLevelPosition, type MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import type { Category } from "@/domain/categories/Category";
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
@@ -34,6 +35,7 @@ import { useMovementOriginChoice } from "@/features/activities/useMovementOrigin
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import { CategoryPickerModal } from "@/features/reference-data/CategoryPickerModal";
 import { EquipmentPickerModal } from "@/features/reference-data/EquipmentPickerModal";
+import { SpecialtyPickerModal } from "@/features/reference-data/SpecialtyPickerModal";
 import { equipmentNamesOf, useEquipmentReferential } from "@/features/reference-data/useEquipmentReferential";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { useReferenceSheet } from "@/features/reference-data/useReferenceSheet";
@@ -89,6 +91,8 @@ type Draft = {
   readonly bodyZoneIds: readonly string[];
   /** Matériel (Hermann, 24/12/2026), facultatif. */
   readonly equipmentIds: readonly string[];
+  /** Spécialités d'un mouvement personnel (Hermann, 27/12/2026), facultatives : identifiants des 18. */
+  readonly specialtyIds: readonly string[];
   readonly media: readonly DraftMediaItem[];
   readonly categoryId: string | null;
   readonly phases: MovementPhaseList;
@@ -100,6 +104,7 @@ const EMPTY_DRAFT: Draft = {
   instructionSteps: [],
   bodyZoneIds: [],
   equipmentIds: [],
+  specialtyIds: [],
   media: [],
   categoryId: null,
   phases: { phases: [], nextPhaseId: 1 },
@@ -125,6 +130,7 @@ function draftOf(movement: Movement): Draft {
     instructionSteps: decodeInstructionSteps(movement.description),
     bodyZoneIds: [...movement.bodyZoneIds],
     equipmentIds: [...(movement.equipmentIds ?? [])],
+    specialtyIds: [...(movement.specialtyIds ?? [])],
     media: [...movement.media],
     categoryId: movement.categoryId,
     phases: { phases: movement.phases, nextPhaseId: movement.nextPhaseId },
@@ -140,6 +146,7 @@ function draftKey(draft: Draft): string {
     media: draft.media.map((item) => item.assetId),
     bodyZoneIds: [...draft.bodyZoneIds].sort(),
     equipmentIds: [...draft.equipmentIds].sort(),
+    specialtyIds: [...draft.specialtyIds].sort(),
   });
 }
 
@@ -153,6 +160,7 @@ export function movementOfDraft(draft: Draft, id: string, levelGroup: Movement["
     categoryId: draft.categoryId ?? "",
     bodyZoneIds: draft.bodyZoneIds,
     equipmentIds: draft.equipmentIds,
+    specialtyIds: draft.specialtyIds,
     phases: savableMovementPhases(draft.phases.phases),
     nextPhaseId: draft.phases.nextPhaseId,
     aliases: draft.aliases,
@@ -388,6 +396,8 @@ export function MovementSheet({
   const categorySheet = useReferenceSheet(categoryAccessRef);
   const equipmentAccessRef = useRef<View>(null);
   const equipmentSheet = useReferenceSheet(equipmentAccessRef);
+  const specialtyAccessRef = useRef<View>(null);
+  const specialtySheet = useReferenceSheet(specialtyAccessRef);
   const equipment = useEquipmentReferential();
   const nameRef = useRef(draft.name);
 
@@ -516,7 +526,7 @@ export function MovementSheet({
     setChosen(movement);
   };
 
-  const onlyNameEntered = draftKey({ ...draft, name: "", categoryId: null, bodyZoneIds: [], equipmentIds: [] }) === draftKey(EMPTY_DRAFT);
+  const onlyNameEntered = draftKey({ ...draft, name: "", categoryId: null, bodyZoneIds: [], equipmentIds: [], specialtyIds: [] }) === draftKey(EMPTY_DRAFT);
   const searchContext = useMemo(() => ({ categoryId: draft.categoryId, bodyZoneIds: draft.bodyZoneIds }), [draft.categoryId, draft.bodyZoneIds]);
   // Recette A/B B.10 (remarque 7) : la recherche de mouvement similaire vaut aussi pour un nouveau
   // niveau (menu Niveau, Plus facile / Plus difficile du Catalogue), dès que le nom repris est modifié
@@ -828,7 +838,11 @@ export function MovementSheet({
             safetyNotes: importedFrom?.safetyNotes ?? null,
             equipment: equipmentNamesOf(draft.equipmentIds, equipment) ?? importedFrom?.equipment ?? null,
             equipmentAccess: { ref: equipmentAccessRef, isOpen: equipmentSheet.isOpen, open: equipmentSheet.open },
-            specialties: importedFrom?.classification.specialties.map((item) => item.label) ?? [],
+            // Hermann, 27/12/2026 (« Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche
+            // mouvement. ») : mouvement importé, spécialités de sa fiche, en lecture seule (inchangé) ; mouvement personnel, celles
+            // saisies, choisies dans la feuille Spécialité.
+            specialties: importedFrom !== null ? importedFrom.classification.specialties.map((item) => item.label) : draft.specialtyIds.map(specialtyLabel),
+            ...(importedFrom === null ? { specialtyAccess: { ref: specialtyAccessRef, isOpen: specialtySheet.isOpen, open: specialtySheet.open } } : {}),
             gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
             headerOverlap: headerTopInset + dimensions.header.contentHeight,
           }}
@@ -866,6 +880,20 @@ export function MovementSheet({
           }}
           onEquipmentRetired={(id) => setDraft((current) => ({ ...current, equipmentIds: current.equipmentIds.filter((item) => item !== id) }))}
           onClose={equipmentSheet.close}
+        />
+      ) : null}
+
+      {specialtySheet.isMounted ? (
+        <SpecialtyPickerModal
+          key={specialtySheet.generation}
+          visible={specialtySheet.isOpen}
+          onDismissed={specialtySheet.dismissed}
+          selectedIds={draft.specialtyIds}
+          onConfirm={(ids) => {
+            setSaveError(false);
+            setDraft((current) => ({ ...current, specialtyIds: [...ids].sort((a, b) => specialtyRank(a) - specialtyRank(b)) }));
+          }}
+          onClose={specialtySheet.close}
         />
       ) : null}
 

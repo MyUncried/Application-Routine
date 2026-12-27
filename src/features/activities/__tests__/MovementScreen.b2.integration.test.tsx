@@ -29,6 +29,8 @@ import { SqliteSessionRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { strings } from "@/shared/i18n";
 import { encodeInstructionSteps } from "@/domain/activities/instructionSteps";
+import { SPECIALTY_GROUPS } from "@/domain/catalogue/dimensionReferentials";
+import { expectDisplayedInOneStep, recordDisplay } from "@/test-utils/displayInOneStep";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
 
@@ -1475,6 +1477,10 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
       const specialtyRow = within(screen.getByTestId("movement-row-specialty", anyNode));
       expect(specialtyRow.getByText("Cross-training, Hyrox, Postural & Dos, Mobilité douce")).toBeTruthy();
       expect(specialtyRow.queryByText(/CrossFit|HYROX|Stretching/)).toBeNull();
+      // Hermann, 27/12/2026 : la saisie manuelle vaut pour les mouvements personnels ; un mouvement importé garde les spécialités de sa
+      // fiche, en lecture seule, sans feuille.
+      expect(screen.getByTestId("movement-row-specialty", anyNode).props.onClick).toBeUndefined();
+      expect(screen.getByTestId("movement-row-specialty", anyNode).props.accessibilityState).toMatchObject({ disabled: true });
       expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText(t.sheet.unset)).toBeTruthy();
     } finally {
       imported.importedMovementInfo = previous;
@@ -1511,15 +1517,18 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
  * mouvement revient à cet écran (qui ouvre la page de l'exercice libre) ; la modale « Créer un exercice » reste en place.
  */
 describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
-  it("création : Spécialité et Famille gestuelle affichées grisées, sans action ; Matériel (24/12/2026), Catégorie et Zones ouvrent les choix existants", async () => {
+  // [« Spécialité et Famille gestuelle affichées grisées, sans action » — Spécialité remplacée le 27/12/2026 (Hermann : « Tu peux lancer la
+  // saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. ») : en création, la ligne ouvre sa feuille.]
+  it("création : Famille gestuelle affichée grisée, sans action ; Spécialité (27/12/2026), Matériel (24/12/2026), Catégorie et Zones ouvrent les choix existants", async () => {
     await renderSheet();
-    for (const row of ["specialty", "gestural-families"]) {
-      const line = screen.getByTestId(`movement-row-${row}`, anyNode);
-      expect(line.props.onPress).toBeUndefined();
-      expect(line.props.onClick).toBeUndefined();
-    }
+    const families = screen.getByTestId("movement-row-gestural-families", anyNode);
+    expect(families.props.onPress).toBeUndefined();
+    expect(families.props.onClick).toBeUndefined();
     expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText(t.sheet.none)).toBeTruthy();
     expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    await press("movement-row-specialty");
+    expect(screen.getByTestId("specialty-picker-sheet", anyNode)).toBeTruthy();
+    await press("specialty-picker-close");
     expect(screen.getByTestId("activity-editor-category-button", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
     await press("exercise-body-zones-open");
     expect(screen.getByTestId("exercise-body-zones-open", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
@@ -1535,6 +1544,82 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await press("screen-header-validate");
     await settle();
     expect((await movements().findById("m1"))?.equipmentIds).toEqual(["tapis"]);
+  });
+
+  // Hermann, 27/12/2026 : « Mouvements personnels […] ce sera renseigné manuellement », puis « Tu peux lancer la saisie manuelle des
+  // spécialités des mouvements personnels dans la fiche mouvement. » DSF filtres § 5 : « La fiche de mouvement garde sa ligne
+  // « Spécialité » (choix multiple, facultatif) avec le même regroupement ».
+  it("Spécialité (27/12/2026) : feuille du Matériel, 18 spécialités sous les titres des 4 familles, sans création ; enregistrées avec le mouvement", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    await press("movement-row-specialty");
+    expect(screen.getByTestId("movement-row-specialty", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
+    const sheet = within(screen.getByTestId("specialty-picker-sheet", anyNode));
+    expect(sheet.getByText(strings.referenceData.specialty.title)).toBeTruthy();
+    for (const group of SPECIALTY_GROUPS) {
+      const block = within(screen.getByTestId(`specialty-picker-group-${group.id}`, anyNode));
+      expect(block.getByText(group.label)).toBeTruthy();
+      for (const value of group.values) expect(block.getByTestId(`specialty-selector-tag-${value.id}`, anyNode)).toBeTruthy();
+    }
+    expect(screen.getAllByTestId(/^specialty-selector-tag-/, anyNode)).toHaveLength(18);
+    // Référentiel fixe : ni « Créer », ni appui long.
+    expect(screen.queryByTestId("specialty-picker-create-action", anyNode)).toBeNull();
+    expect(screen.getByTestId("specialty-selector-tag-yoga", anyNode).props.onLongPress).toBeUndefined();
+    await press("specialty-selector-tag-yoga");
+    await press("specialty-selector-tag-musculation");
+    expect(screen.getByTestId("specialty-picker-selected-count", anyNode).props.children).toBe("2 sélectionnées");
+    await press("specialty-picker-confirm");
+    // Ordre de la classification (Musculation avant Yoga).
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText("Musculation, Yoga")).toBeTruthy();
+    await press("screen-header-validate");
+    await settle();
+    expect((await movements().findById("m1"))?.specialtyIds).toEqual(["musculation", "yoga"]);
+  });
+
+  it("Spécialité (27/12/2026) : choix facultatif — tout décocher puis ✓ retire les spécialités ; ✕ ne change rien", async () => {
+    await movements().create(movement("m1", "Pompes", { specialtyIds: ["hyrox"] }));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    await press("movement-row-specialty");
+    await press("specialty-selector-tag-pilates");
+    await press("specialty-picker-close");
+    await settle(20);
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText("Hyrox")).toBeTruthy();
+    await press("movement-row-specialty");
+    await press("specialty-selector-tag-hyrox");
+    await press("specialty-picker-confirm");
+    expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.optional)).toBeTruthy();
+    await press("screen-header-validate");
+    await settle();
+    expect((await movements().findById("m1"))?.specialtyIds).toBeUndefined();
+  });
+
+  it("Spécialité (27/12/2026), consultation : libellés des spécialités saisies, ligne sans accès ; affichée en un temps", async () => {
+    await movements().create(movement("m1", "Pompes", { specialtyIds: ["pilates", "kinesitherapie"] }));
+    mockSearchParams = { movementId: "m1" };
+    const display = recordDisplay();
+    render(
+      display.wrap(
+        <TestSafeAreaProvider>
+          <ActivityDefinitionServiceContext.Provider value={service()}>
+            <ReferentialServiceContext.Provider value={fakeReferential()}>
+              <ProfileServiceContext.Provider value={fakeProfile()}>
+                <MovementScreen onCoveredChange={mockCovered} />
+              </ProfileServiceContext.Provider>
+            </ReferentialServiceContext.Provider>
+          </ActivityDefinitionServiceContext.Provider>
+        </TestSafeAreaProvider>,
+      ),
+    );
+    await settle();
+    await settle(20);
+    const row = screen.getByTestId("movement-row-specialty", anyNode);
+    expect(within(row).getByText("Pilates, Kinésithérapie")).toBeTruthy();
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+    await press("movement-row-specialty");
+    expect(screen.queryByTestId("specialty-picker-sheet", anyNode)).toBeNull();
+    // Règle « Affichage en un temps » : la valeur enregistrée est là dès le premier rendu de la ligne, jamais « Non renseigné » d'abord.
+    expectDisplayedInOneStep(display, { within: "movement-row-specialty", final: ["Pilates, Kinésithérapie"], forbidden: [t.sheet.unset, t.sheet.optional] });
   });
 
   it("consultation : ni consigne ni cartes Description et Phases quand rien n'est renseigné ; modification : « + Ajouter »", async () => {

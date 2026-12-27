@@ -359,7 +359,12 @@ export const DATABASE_NAME = "kodjo.db";
  * **Matériel en 16 valeurs (version 79, `migration079`, 27/12/2026)** : liste de Hermann du 27/12/2026 en 4 familles ; « Chaise », « Sandbag » et
  * « Traîneau » fusionnés dans leur cible, liens des mouvements conservés sans doublon ; matériels créés conservés. 001..078 inchangées.
  */
-export const DATABASE_VERSION = 79;
+/**
+ * **Spécialités des mouvements personnels (version 80, `migration080`, 27/12/2026)** : table additive `movement_specialties` (identifiants
+ * des 18 spécialités), saisie manuelle dans la fiche Mouvement (Hermann : « Tu peux lancer la saisie manuelle des spécialités des
+ * mouvements personnels dans la fiche mouvement. »). 001..079 inchangées.
+ */
+export const DATABASE_VERSION = 80;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

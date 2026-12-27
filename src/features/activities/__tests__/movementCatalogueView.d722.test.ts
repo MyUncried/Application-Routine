@@ -147,6 +147,45 @@ describe("chiffres des options", () => {
   });
 });
 
+// Hermann, 27/12/2026 : « Mouvements personnels […] ce sera renseigné manuellement », puis « Tu peux lancer la saisie manuelle des
+// spécialités des mouvements personnels dans la fiche mouvement. » Même source (`movementDimensionData`) pour la pastille, la feuille et
+// leurs chiffres. [« Les mouvements personnels restent sans spécialité » — remplacé le 27/12/2026.]
+describe("spécialités saisies d'un mouvement personnel", () => {
+  const PERSONAL = [...ENTRIES, entry("gainage-perso", ["abdos-core"])];
+  const WITH_OWN: MovementDimensionData = buildMovementDimensionData({
+    classifications: new Map([
+      ["squat", { specialties: [{ catalogueId: "pilote", id: "crossfit", label: "CrossFit" }], gesturalFamilies: [], clinicalProblems: [], anatomicalTargets: [] }],
+    ]),
+    equipmentNames: new Map(),
+    movementEquipment: new Map(),
+    importedEquipment: new Map(),
+    movementSpecialties: new Map([["gainage-perso", ["pilates", "musculation"]]]),
+  });
+  const visible = (filters: MovementCatalogueFilters) =>
+    visibleMovementItems(PERSONAL, "", filters, WITH_OWN).flatMap((item) => (item.kind === "PILE" ? item.members.map((member) => member.movement.id) : [item.entry.movement.id]));
+
+  it("valeurs : celles saisies, dans l'ordre de la classification ; mouvement importé : celles de sa fiche, inchangées", () => {
+    expect(WITH_OWN.byMovement.get("gainage-perso")?.specialties).toEqual(["musculation", "pilates"]);
+    expect(WITH_OWN.byMovement.get("squat")?.specialties).toEqual(["cross-training"]);
+  });
+
+  it("filtre Spécialité : le mouvement personnel est trouvé ; chiffres du menu et pastille", () => {
+    expect(visible(with_({ specialtyIds: new Set(["pilates"]) }))).toEqual(["gainage-perso"]);
+    expect(visible(with_({ specialtyIds: new Set(["pilates", "cross-training"]) }))).toEqual(["squat", "gainage-perso"]);
+    expect([...movementOptionCounts(PERSONAL, "", EMPTY_MOVEMENT_FILTERS, WITH_OWN, "specialties", ["pilates", "musculation", "cross-training", "yoga"])]).toEqual([
+      ["pilates", 1],
+      ["musculation", 1],
+      ["cross-training", 1],
+      ["yoga", 0],
+    ]);
+    const menu = movementDimensionMenu("specialties", { categories: [], bodyZones: [] }, PERSONAL, "", EMPTY_MOVEMENT_FILTERS, WITH_OWN);
+    expect(menu.flatMap((group) => group.options).find((option) => option.id === "pilates")?.count).toBe(1);
+    const texts = { labels: { categories: "Catégorie", bodyZones: "Zones", gesturalFamilies: "Famille gestuelle", specialties: "Spécialité", equipment: "Matériel", formats: "Format" }, clearPill: (label: string) => label };
+    const pills = movementDimensionPills({ categories: [], bodyZones: [] }, PERSONAL, with_({ specialtyIds: new Set(["pilates"]) }), WITH_OWN, texts);
+    expect(pills.find((pill) => pill.key === "specialties")?.activeLabel).toBe("Pilates");
+  });
+});
+
 describe("famille gestuelle (arbitrage E)", () => {
   it("sous chaque zone choisie, les familles des mouvements qui la portent ; retirer une zone retire ses familles", () => {
     const filters = with_({ bodyZoneIds: new Set(["cuisses", "pectoraux"]), gesturalFamilyKeys: new Set([key("saut"), key("poussee")]) });

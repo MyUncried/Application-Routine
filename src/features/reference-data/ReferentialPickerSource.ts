@@ -31,4 +31,14 @@ export type ReferentialPickerSource = {
   readonly retire: (service: ReferentialService, id: string) => Promise<BodyZoneMutationResult>;
   readonly isUsed: (service: ReferentialService, id: string) => Promise<boolean>;
   readonly notifyChanged: () => void;
+  /**
+   * Référentiel fixe (Spécialités des mouvements personnels, 27/12/2026) : ni création, ni appui long (modifier, supprimer) ; absent :
+   * référentiel modifiable, comportement inchangé.
+   */
+  readonly fixed?: boolean;
+  /**
+   * Valeurs regroupées par famille, sous le titre de la famille, dans l'ordre donné (Spécialités en 4 familles, DSF filtres § 5 : « La
+   * fiche de mouvement garde sa ligne « Spécialité » (choix multiple, facultatif) avec le même regroupement ») ; absent : liste unique.
+   */
+  readonly groups?: readonly { readonly id: string; readonly label: string; readonly ids: readonly string[] }[];
 };
