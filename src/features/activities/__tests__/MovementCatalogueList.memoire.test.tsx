@@ -37,7 +37,7 @@ const CATEGORY: Category = {
   id: "cardio",
   name: "Cardio",
   canonicalKey: "cardio",
-  color: "blue",
+  color: "#3B82F6",
   isPredefined: true,
   displayOrder: 1,
   isActive: true,
