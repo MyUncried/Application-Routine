@@ -153,9 +153,9 @@ describe("Catalogue des Séances — liste virtualisée (27/12/2026)", () => {
     expect(screen.getByTestId("catalogue-session-list")).toBeTruthy();
   });
 
-  it("cartes présentes au montage : aucun effet d'entrée", () => {
+  it("cartes présentes au montage : effet d'entrée, comme avant la virtualisation (recette du 27/12/2026)", () => {
     renderList(many(5));
-    for (const id of mountedIds()) expect(item(id).props.entering).toBeUndefined();
+    for (const id of mountedIds()) expect(item(id).props.entering).toBeDefined();
   });
 
   it("filtre : une carte qui revient reçoit l'effet d'entrée, les autres non", () => {
