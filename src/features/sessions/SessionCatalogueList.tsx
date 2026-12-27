@@ -1,16 +1,16 @@
 import * as Crypto from "expo-crypto";
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { Alert, StyleSheet, View, type ListRenderItemInfo, type ViewToken } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "@/features/activities/SheetMotion";
+import { SheetMotionFlatList, SheetMotionProvider, SheetMotionView } from "@/features/activities/SheetMotion";
 import { SwipeActionsRow, SwipeGestureRoot, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { sessionFormatsLabel } from "@/features/sessions/SessionCard";
-import { SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
+import { SessionCardPhotoMemoryContext, SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionLifecycleOutcome } from "@/domain/sessions/SessionRepository";
@@ -85,6 +85,15 @@ export function sessionCardAccessibilityLabel(projection: SessionCatalogueProjec
 
 type Notice = { readonly message: string; readonly undo: () => void };
 
+const NO_IDS: ReadonlySet<string> = new Set();
+const sessionKey = (projection: SessionCatalogueProjection) => projection.id;
+/**
+ * Liste virtualisée (Hermann, 27/12/2026) : de quoi remplir l'écran au premier rendu, puis deux écrans de part et d'autre de
+ * l'écran visible. Pas de `getItemLayout` : la hauteur d'une carte dépend de son contenu.
+ */
+const INITIAL_CARDS = 10;
+const WINDOW_SCREENS = 5;
+
 export function SessionCatalogueList({
   sessions,
   emptyMessage,
@@ -133,6 +142,39 @@ export function SessionCatalogueList({
     setSeenResetToken(resetToken);
     setRevealedId(null);
   }
+
+  // Règle « Performance des listes » (Hermann, 27/12/2026, règle 10 ; demande du même jour pour le Catalogue des Séances : « Je
+  // souhaite rien perdre en particulier. ») : liste virtualisée. Ce qui doit survivre au démontage d'une carte par le défilement
+  // vit ici, hors des cellules : carte ouverte (`revealedId`), photos illisibles, cartes réellement ajoutées, cartes visibles.
+  // [`ScrollView` montant toutes les cartes — remplacé. Classe D : aucun comportement ne change.]
+  //
+  // Effet d'entrée : seulement pour une carte réellement ajoutée à la liste (filtre qui la fait revenir, duplication,
+  // restauration), calculée par comparaison avec la liste précédente ; jamais pour une carte montée par le défilement — la
+  // mémoire est effacée dès que la liste défile.
+  const [shownSessions, setShownSessions] = useState(sessions);
+  const [insertedIds, setInsertedIds] = useState<ReadonlySet<string>>(NO_IDS);
+  if (shownSessions !== sessions) {
+    const previous = new Set(shownSessions.map(sessionKey));
+    const inserted = sessions.filter((projection) => !previous.has(projection.id)).map(sessionKey);
+    setShownSessions(sessions);
+    setInsertedIds(inserted.length === 0 ? NO_IDS : new Set(inserted));
+  }
+  const settleInsertions = () => {
+    if (insertedIds.size > 0) setInsertedIds(NO_IDS);
+  };
+  // Sortie animée des cartes visibles (une carte hors écran disparaît sans animation) : une carte démontée par le défilement ne
+  // joue aucune sortie.
+  const [visibleIds, setVisibleIds] = useState<ReadonlySet<string>>(NO_IDS);
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { readonly viewableItems: readonly ViewToken<SessionCatalogueProjection>[] }) => {
+    setVisibleIds(new Set(viewableItems.map((token) => token.key)));
+  }, []);
+  // Photos définitivement illisibles : mémoire de la liste (une carte remontée ne les retente pas).
+  const [unavailablePhotos, setUnavailablePhotos] = useState<ReadonlySet<string>>(NO_IDS);
+  const markPhotoUnavailable = useCallback(
+    (key: string) => setUnavailablePhotos((current) => (current.has(key) ? current : new Set([...current, key]))),
+    [],
+  );
+  const photoMemory = useMemo(() => ({ unavailable: unavailablePhotos, markUnavailable: markPhotoUnavailable }), [unavailablePhotos, markPhotoUnavailable]);
 
   const run = useCallback(
     (action: () => Promise<SessionLifecycleOutcome | { readonly status: string }>, onDone: () => void) => {
@@ -264,6 +306,24 @@ export function SessionCatalogueList({
     [onPlanSession],
   );
 
+  const renderItem = ({ item: projection }: ListRenderItemInfo<SessionCatalogueProjection>) => (
+    <SessionCatalogueRow
+      projection={projection}
+      revealed={revealedId === projection.id}
+      entering={insertedIds.has(projection.id)}
+      exitAnimated={visibleIds.has(projection.id)}
+      onReveal={reveal}
+      onHide={hide}
+      onOpenSession={onOpenSession}
+      onStartSession={onStartSession}
+      onPlan={plan}
+      onDuplicate={duplicate}
+      onArchive={archive}
+      onRestore={restore}
+      onRequestDelete={requestDelete}
+    />
+  );
+
   return (
     <View style={styles.container} testID="catalogue-session-list-frame">
       {actionFailed ? (
@@ -272,35 +332,29 @@ export function SessionCatalogueList({
         </FadeText>
       ) : null}
       <SheetMotionProvider reduceMotion={reduceMotion}>
+        <SessionCardPhotoMemoryContext.Provider value={photoMemory}>
         <SwipeGestureRoot style={styles.container}>
-        <SheetMotionScrollView
+        <SheetMotionFlatList
+          data={sessions}
+          keyExtractor={sessionKey}
+          renderItem={renderItem}
+          initialNumToRender={INITIAL_CARDS}
+          windowSize={WINDOW_SCREENS}
+          onViewableItemsChanged={onViewableItemsChanged}
+          onScroll={settleInsertions}
           contentContainerStyle={[styles.list, topInset !== undefined ? { paddingTop: spacing[4] + topInset } : null, bottomInset > 0 ? { paddingBottom: spacing[24] + bottomInset } : null]}
           showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            emptyMessage !== null ? (
+              <FadeText style={styles.message} testID="catalogue-session-no-match">
+                {emptyMessage}
+              </FadeText>
+            ) : null
+          }
           testID="catalogue-session-list"
-        >
-          {sessions.length === 0 && emptyMessage !== null ? (
-            <FadeText style={styles.message} testID="catalogue-session-no-match">
-              {emptyMessage}
-            </FadeText>
-          ) : null}
-          {sessions.map((projection) => (
-            <SessionCatalogueRow
-              key={projection.id}
-              projection={projection}
-              revealed={revealedId === projection.id}
-              onReveal={reveal}
-              onHide={hide}
-              onOpenSession={onOpenSession}
-              onStartSession={onStartSession}
-              onPlan={plan}
-              onDuplicate={duplicate}
-              onArchive={archive}
-              onRestore={restore}
-              onRequestDelete={requestDelete}
-            />
-          ))}
-        </SheetMotionScrollView>
+        />
         </SwipeGestureRoot>
+        </SessionCardPhotoMemoryContext.Provider>
       </SheetMotionProvider>
       {/* Recette du 27/12/2026 (p, Hermann : « Le snackbar d'archivage et de restauration d'une séance s'affiche sur la barre de
           navigation, il doit s'afficher un peu au dessus ») : liste sous la barre — ancrage au-dessus d'elle, comme le Journal.
@@ -342,6 +396,8 @@ export function SessionCatalogueList({
 const SessionCatalogueRow = memo(function SessionCatalogueRow({
   projection,
   revealed,
+  entering,
+  exitAnimated,
   onReveal,
   onHide,
   onOpenSession,
@@ -354,6 +410,10 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
 }: {
   readonly projection: SessionCatalogueProjection;
   readonly revealed: boolean;
+  /** Liste virtualisée (27/12/2026) : effet d'entrée, seulement pour une carte réellement ajoutée (lu au montage). */
+  readonly entering: boolean;
+  /** Liste virtualisée (27/12/2026) : sortie animée, seulement pour une carte visible. */
+  readonly exitAnimated: boolean;
   readonly onReveal: (sessionId: string) => void;
   readonly onHide: (sessionId: string) => void;
   readonly onOpenSession: (sessionId: string) => void;
@@ -384,7 +444,13 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
     if (!revealed) onOpenSession(projection.id);
   };
   return (
-    <SheetMotionView bleed={layout.screenGutter} style={styles.item} testID={`catalogue-session-item-${projection.id}`}>
+    <SheetMotionView
+      bleed={layout.screenGutter}
+      enter={entering}
+      exit={exitAnimated ? "reveal" : "none"}
+      style={styles.item}
+      testID={`catalogue-session-item-${projection.id}`}
+    >
       <SwipeActionsRow
         actions={actions}
         revealed={revealed}

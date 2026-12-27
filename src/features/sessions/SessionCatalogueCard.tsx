@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useCallback, useState } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
@@ -177,6 +177,15 @@ const FORMAT_LABEL_ALPHA = "B3";
 const formatLabelTone = (format: CatalogueMovementFormat) => `${formatModelTint(format === "FREE" ? "FREE_EXERCISE" : format).dark}${FORMAT_LABEL_ALPHA}`;
 const photoId = (image: CatalogueMosaicImage) => `${image.key}|${image.uri}`;
 
+/**
+ * Liste virtualisée du Catalogue des Séances (Hermann, 27/12/2026 : « Je souhaite rien perdre en particulier. ») : photos
+ * définitivement illisibles, mémorisées hors des cartes (identifiant de photo). `null` : chaque carte garde sa propre mémoire.
+ */
+export const SessionCardPhotoMemoryContext = createContext<{
+  readonly unavailable: ReadonlySet<string>;
+  readonly markUnavailable: (key: string) => void;
+} | null>(null);
+
 function Photos({ id, movements }: { readonly id: string; readonly movements: readonly CatalogueMovement[] }) {
   const resolveUri = useMediaUriResolver();
   // Écran plus étroit que la référence : quatre photos tiennent toujours sur la largeur de la carte.
@@ -184,8 +193,13 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
   const side = Math.min(PHOTO, available / MAX_PHOTOS);
   const box = { width: side, height: side };
   // Une photo définitivement illisible est traitée comme absente, jamais un cadre gris vide (recette du 26/11/2026).
-  const [unavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
-  const markUnavailable = useCallback((key: string) => setUnavailable((current) => (current.has(key) ? current : new Set([...current, key]))), []);
+  const [ownUnavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
+  const ownMarkUnavailable = useCallback((key: string) => setUnavailable((current) => (current.has(key) ? current : new Set([...current, key]))), []);
+  // Liste virtualisée (27/12/2026, Hermann : « Je souhaite rien perdre en particulier. ») : la mémoire des photos illisibles est
+  // tenue par la liste quand elle la fournit, pour survivre au démontage de la carte par le défilement. Sans liste : celle de la carte.
+  const memory = useContext(SessionCardPhotoMemoryContext);
+  const unavailable = memory?.unavailable ?? ownUnavailable;
+  const markUnavailable = memory?.markUnavailable ?? ownMarkUnavailable;
   const photos = movements.flatMap((movement): Photo[] =>
     movement.image !== null && !unavailable.has(photoId(movement.image)) ? [{ image: movement.image, format: movementFormatLabel(movement.format), tone: formatLabelTone(movement.format) }] : [],
   );
