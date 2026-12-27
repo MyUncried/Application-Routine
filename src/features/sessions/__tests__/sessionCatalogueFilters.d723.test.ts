@@ -50,6 +50,9 @@ describe("dimensions des Séances", () => {
       ["AMRAP", 0],
     ]);
     expect(sessionResultCount(SESSIONS, "", filters)).toBe(2);
+    // Union dans la dimension : TABATA déjà choisi (hyrox, mixte) ; FREE ajoute yoga → 3 ; AMRAP n'ajoute rien → total courant 2.
+    const tabata = withSessionDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["TABATA"]));
+    expect([...sessionOptionCounts(SESSIONS, "", tabata, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 3], ["AMRAP", 2]]);
     expect(sessionResultCount(SESSIONS, "mix", filters)).toBe(1);
   });
 });

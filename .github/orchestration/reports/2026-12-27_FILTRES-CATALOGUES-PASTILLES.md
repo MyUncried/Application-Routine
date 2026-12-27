@@ -108,3 +108,24 @@ Modifiés :
 ## Commit final et état Git
 
 Renseignés dans le compte rendu de livraison (commit de cette branche, aucun push).
+
+## Corrections du 27/12/2026 (second commit, demande du coordinateur)
+
+1. **Chiffre d'une puce = union.** Spec : « N = nombre de mouvements obtenus si l'on ajoute cette option, les filtres des autres dimensions restant appliqués ». Le OU s'appliquant dans une dimension, « ajouter » veut dire faire l'union avec les options déjà choisies de cette même dimension. `movementOptionCounts` et `sessionOptionCounts` comptent donc la liste avec les options choisies de la dimension plus l'option.
+   - Option déjà choisie : le chiffre est le total courant (lecture littérale, puisqu'elle est déjà ajoutée). **À clarifier**, car ce cas n'est pas spécifié.
+   - Une puce est à 0 seulement si l'union donne 0, donc seulement quand aucune option de la dimension n'est choisie.
+   - L'ancienne lecture (« cette seule option ») est annotée comme remplacée dans le code.
+   - Tests :
+     - `movementCatalogueView.d722` : Zones avec cuisses choisie, pectoraux 3 et dos 2 ; Spécialité avec cross-training choisie, hyrox 3 ;
+     - `sessionCatalogueFilters.d723` : Format avec TABATA choisi, FREE 3 et AMRAP 2.
+2. **Carte repliée de 72 (Figma `13168:28159`, « État=Repliée », bouton « Démarrer (durée) » `16007:30301`) : absente du catalogue dans le code.** Rien n'est modifié.
+   - Le catalogue des Séances n'a plus d'état « déployée » depuis D-602 (25/11/2026). Dans `SessionCatalogueList.tsx`, un toucher ouvre la composition en modale (« [Toucher → déployer / replier, chevron — remplacé.] »).
+   - Chaque ligne rend uniquement `SessionCatalogueCard` depuis `013f6f21e` (24/12/2026).
+   - La carte repliée de 72 avec Démarrer correspond à la variante `context="catalogue"` de `src/features/sessions/SessionCard.tsx`. Elle n'est plus rendue nulle part dans l'application : son seul appel est `src/features/planning/PlanningSelection.tsx` en `context="planning"`, où Démarrer est masqué. Seuls ses tests l'utilisent encore.
+   - Modifier cette variante ne changerait aucun écran ; je ne l'ai donc pas fait, pour ne pas étendre la mission à un composant non rendu. **À clarifier** : réintroduire la séance déployée du catalogue (écran « Séance déployée — actions glissées ») ou retirer ce point de la DSF carte § 1.
+
+Preuves :
+- Jest `--maxWorkers=2` : `movementCatalogueView.d722`, `sessionCatalogueFilters.d723`, `CatalogueScreen*`, `sessionCatalogueContext.cat1` et `movementCatalogueCounters.cat1` passent (88/88).
+- `npx tsc --noEmit -p .` : 0 erreur.
+- ESLint sur les fichiers modifiés : 0 erreur.
+- `rc.js` : CatalogueScreen et CatalogueDimensionFilters sont compilés.

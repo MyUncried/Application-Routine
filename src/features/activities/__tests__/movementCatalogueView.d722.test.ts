@@ -99,7 +99,14 @@ describe("chiffres des options", () => {
     expect([...counts]).toEqual([["cross-training", 1], ["hyrox", 1], ["yoga", 0]]);
     // La dimension elle-même n'est pas comptée dans ses propres options.
     const zoneCounts = movementOptionCounts(ENTRIES, "", zones, DATA, "bodyZones", ["cuisses", "pectoraux", "dos"]);
-    expect([...zoneCounts]).toEqual([["cuisses", 2], ["pectoraux", 1], ["dos", 0]]);
+    // Zones = cuisses déjà choisie : « ajouter » = union (OU) — pectoraux : 2 + 1 = 3 ; dos : rien de plus que le total courant (2) ;
+    // option déjà choisie (cuisses) : total courant.
+    expect([...zoneCounts]).toEqual([["cuisses", 2], ["pectoraux", 3], ["dos", 2]]);
+    // Union dans la Spécialité : cross-training déjà choisie → hyrox ajoute squat-saute (2 + 1 = 3, autres dimensions vides).
+    const chosen = with_({ specialtyIds: new Set(["cross-training"]) });
+    expect([...movementOptionCounts(ENTRIES, "", chosen, DATA, "specialties", ["cross-training", "hyrox", "yoga"])]).toEqual([["cross-training", 2], ["hyrox", 3], ["yoga", 2]]);
+    // 0 seulement si l'union donne 0 : aucune option choisie, zone sans mouvement.
+    expect(movementOptionCounts(ENTRIES, "", EMPTY_MOVEMENT_FILTERS, DATA, "bodyZones", ["dos"]).get("dos")).toBe(0);
     expect(toggledSelection(new Set(), "dos", 0)).toEqual(new Set());
     expect(toggledSelection(new Set(["dos"]), "dos", 0)).toEqual(new Set());
     expect(toggledSelection(new Set(["cuisses"]), "pectoraux", 1)).toEqual(new Set(["cuisses", "pectoraux"]));

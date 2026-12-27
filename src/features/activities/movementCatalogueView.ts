@@ -300,8 +300,10 @@ export function movementResultCount(
 
 /**
  * D-722 § 3 (« N = nombre de mouvements obtenus si l'on ajoute cette option, les filtres des autres dimensions restant appliqués ») :
- * chiffre de chaque option d'une dimension = Mouvements de la liste avec cette seule option dans sa dimension, la recherche, le Statut et
- * les autres dimensions appliqués. 0 : option grisée (non sélectionnable, décochable si déjà choisie).
+ * le OU s'appliquant dans une dimension, « ajouter » = union avec les options déjà choisies de cette dimension (correction du 27/12/2026).
+ * Option non choisie : Mouvements de la liste avec les options choisies de la dimension plus celle-ci ; option déjà choisie : total
+ * courant (lecture littérale : elle est déjà ajoutée). Recherche, Statut et autres dimensions appliqués. 0 : option grisée (non
+ * sélectionnable, décochable si déjà choisie). [« cette seule option dans sa dimension » — remplacé le 27/12/2026.]
  */
 export function movementOptionCounts(
   entries: readonly MovementCatalogueEntry[],
@@ -311,5 +313,8 @@ export function movementOptionCounts(
   dimension: MovementDimension,
   optionIds: readonly string[],
 ): ReadonlyMap<string, number> {
-  return new Map(optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, new Set([id])), dimensions)] as const));
+  const chosen = movementDimensionSelection(filters, dimension);
+  return new Map(
+    optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, new Set([...chosen, id])), dimensions)] as const),
+  );
 }
