@@ -116,10 +116,19 @@ export type SessionLifecycleOutcome =
   | { readonly status: "NOT_FOUND" }
   | { readonly status: "INVALID_STATE" };
 
+/** Performance des listes (27/12/2026) : Séance du Catalogue réduite à son nom et à son statut. */
+export type CatalogueSessionHead = { readonly id: string; readonly name: string; readonly status: CatalogueSessionRecord["status"] };
+
 /** PRE-8 (epic E) : lecture du Catalogue unifié et cycle de vie d'une Séance, sans migration. */
 export interface SessionCatalogueRepository {
   /** Séances actives et archivées, les plus récemment modifiées d'abord. */
   listCatalogue(): Promise<readonly CatalogueSessionRecord[]>;
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « La requête ne lit que les colonnes affichées ») :
+   * identifiant, nom et statut des Séances du Catalogue (actives et archivées), sans leur composition — mêmes Séances que `listCatalogue`.
+   * Absent : lu par `listCatalogue`.
+   */
+  listCatalogueHeads?(): Promise<readonly CatalogueSessionHead[]>;
   /**
    * Recette E (28/10/2026, e5-12) : une Séance, active ou archivée, à ouvrir en lecture seule ; `null` si inconnue.
    * PRE-9 (A.1) : lue dans sa structure générale (Cycles et plusieurs Circuits compris).

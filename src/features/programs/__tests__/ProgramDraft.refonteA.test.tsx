@@ -40,6 +40,7 @@ import { addSchemaLevel, draftOf, matrixInput, setPassValue, startCycleSchema } 
 import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { PROGRAM_END } from "@/domain/programs/programMilestones";
+import { resetDatabaseWriteTrackingForTests, trackDatabaseWrites } from "@/shared/utils/writeVersion";
 
 /**
  * D-711 (registre ch. 07 ; Hermann, 20/12/2026 ; Figma « P-Planifier une séance — Format en lignes, Semaines allégées ») : création d'une
@@ -589,5 +590,29 @@ describe("Refonte A — brouillon du programme", () => {
     await runFocus();
     expect(screen.getByTestId("planning-levels").props.accessibilityLabel).toEqual(expect.stringContaining("2"));
     expect((await levels.summary(routineId, "2030-08-10"))?.count ?? 0).toBe(0);
+  });
+
+  /*
+   * Performance des listes (décision de Hermann du 27/12/2026 ; audit F01) : à l'ouverture sans modification, un seul brouillon —
+   * chargement du programme et premier passage au premier plan compris (écritures suivies, aucune écriture).
+   */
+  it("performance : ouverture sans modification — un seul brouillon, rien recalculé au premier plan sans écriture", async () => {
+    trackDatabaseWrites();
+    try {
+      const { programs } = services();
+      const saved = await programs.createProgram({ name: "Libre", objective: "", startDate: "2030-08-12", endDate: "2030-09-29", painTracking: false });
+      if (saved.status !== "SAVED") throw new Error(saved.status);
+      const session = await sessions.createStructured(input("Gainage"));
+      const routine = await planning.createRoutine(dailyDraft(saved.program.id, session.id, "2030-08-12", "2030-08-18"));
+      if (routine.status !== "SAVED") throw new Error(routine.status);
+      const draft = jest.spyOn(programs, "draft");
+      await mount(programs, saved.program.id, session.id);
+      await runFocus();
+      expect(draft).toHaveBeenCalledTimes(1);
+      expect(planProps().model.routines.find((item) => item.routineId === routine.routine.id)?.marks.length ?? 0).toBe(7);
+      expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    } finally {
+      resetDatabaseWriteTrackingForTests();
+    }
   });
 });

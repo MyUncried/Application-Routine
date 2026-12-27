@@ -224,9 +224,17 @@ export class SqliteRoutineRepository implements RoutineRepository {
     private readonly options: { readonly inTransaction?: boolean } = {},
   ) {}
 
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Lire une fois, passer en paramètre ») : l'utilisateur
+   * local, créé une fois à la migration et jamais modifié, est lu une fois par dépôt. [Relu à chaque lecture et écriture — remplacé.]
+   */
+  private owner: string | null = null;
+
   private async ownerId(database: Database = this.database): Promise<string> {
+    if (this.owner !== null) return this.owner;
     const row = await database.getFirstAsync<{ id: string }>("SELECT id FROM users WHERE singleton_key = ?", [LOCAL_USER_SINGLETON_KEY]);
     if (row === null) throw new Error("Utilisateur local introuvable.");
+    this.owner = row.id;
     return row.id;
   }
 

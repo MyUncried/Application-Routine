@@ -34,6 +34,8 @@ type ParameterRow = {
   last_reference_json: string | null;
   position: number;
 };
+type NatureRow = { effective_from: string; nature: string };
+type ValueRow = { level_id: string; parameter_id: string; value_json: string };
 type PassageRow = { level_id: string; effective_on: string; noted_at: string; origin: string; reference_json: string | null };
 type EventRow = { id: string; routine_id: string; kind: string; execution_id: string | null; payload_json: string; at: string };
 
@@ -153,12 +155,12 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
 
   async load(routineId: string): Promise<RoutineLevelState> {
     const levels = await this.database.getAllAsync<LevelRow>("SELECT * FROM routine_levels WHERE routine_id = ? ORDER BY position", [routineId]);
-    const natures = await this.database.getAllAsync<{ effective_from: string; nature: string }>(
+    const natures = await this.database.getAllAsync<NatureRow>(
       "SELECT effective_from, nature FROM routine_level_natures WHERE routine_id = ? ORDER BY effective_from",
       [routineId],
     );
     const allParameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
-    const values = await this.database.getAllAsync<{ level_id: string; parameter_id: string; value_json: string }>(
+    const values = await this.database.getAllAsync<ValueRow>(
       "SELECT v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id = ?",
       [routineId],
     );

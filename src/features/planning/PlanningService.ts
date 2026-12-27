@@ -233,9 +233,24 @@ export class PlanningService {
    * Lot 1 des programmes (T3) : même service, écrivant par le dépôt d'une transaction d'édition du programme. Sans rappels : ils
    * sont rafraîchis après la validation, hors transaction.
    */
-  withRepository(repository: RoutineRepository): PlanningService {
+  withRepository(repository: RoutineRepository, options: { readonly shareHistory?: boolean } = {}): PlanningService {
     const { reminders: _reminders, ...deps } = this.deps;
-    return new PlanningService({ ...deps, repository });
+    // Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une donnée déjà lue dans le même chargement […]
+    // est transmise aux fonctions suivantes, jamais relue ») : historique des exécutions lu une fois pour la transaction du programme,
+    // qui ne l'écrit pas.
+    const history = deps.occurrenceExecutions;
+    if (options.shareHistory !== true || history === undefined) return new PlanningService({ ...deps, repository });
+    let read: Promise<readonly OccurrenceExecution[]> | null = null;
+    const shared = () => {
+      if (read === null) {
+        read = history();
+        read.catch(() => {
+          read = null;
+        });
+      }
+      return read;
+    };
+    return new PlanningService({ ...deps, repository, occurrenceExecutions: shared });
   }
 
   /**
@@ -616,8 +631,15 @@ export class PlanningService {
    * seules ces occurrences appartiennent au programme. Une routine sans occurrence dans la période est absente du résultat
    * (cartes du catalogue des programmes, « N planifications · N séances »).
    */
-  async periodSessionsFor(routines: readonly Routine[], start: LocalDate, end: LocalDate): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
-    const isStarted = await this.startedTest();
+  async periodSessionsFor(
+    routines: readonly Routine[],
+    start: LocalDate,
+    end: LocalDate,
+    // Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Lire une fois, passer en paramètre ») : historique
+    // déjà lu par l'appelant ; absent : lu ici.
+    executions?: readonly OccurrenceExecution[],
+  ): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+    const isStarted = executions === undefined ? await this.startedTest() : startedTestOf(executions);
     const result = new Map<string, ReadonlySet<string>>();
     for (const routine of routines) {
       const inside = routineOccurrences(routine, isStarted).filter((occurrence) => occurrence.date >= start && occurrence.date <= end);
@@ -635,8 +657,9 @@ export class PlanningService {
     start: LocalDate,
     end: LocalDate,
     isArchived: (sessionId: string) => boolean = () => false,
+    executions?: readonly OccurrenceExecution[],
   ): Promise<{ readonly done: number; readonly total: number }> {
-    const { done, total } = await this.periodDone(routines, start, end, isArchived);
+    const { done, total } = await this.periodDone(routines, start, end, isArchived, executions);
     return { done, total };
   }
 
@@ -650,47 +673,10 @@ export class PlanningService {
     start: LocalDate,
     end: LocalDate,
     isArchived: (sessionId: string) => boolean = () => false,
+    // Performance des listes (27/12/2026) : historique déjà lu par l'appelant (carrousel, catalogue) ; absent : lu ici.
+    given?: readonly OccurrenceExecution[],
   ): Promise<{ readonly done: number; readonly total: number; readonly counted: ReadonlySet<string> }> {
-    const executions = await this.listOccurrenceExecutions();
-    const latest = new Map<string, OccurrenceExecution>();
-    for (const execution of executions) {
-      if (execution.businessStatus === null) continue;
-      const key = `${occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)}|${execution.rank}`;
-      const current = latest.get(key);
-      if (current === undefined || current.startedAt < execution.startedAt) latest.set(key, execution);
-    }
-    const isStarted = startedTestOf(executions);
-    let done = 0;
-    let total = 0;
-    const counted = new Set<string>();
-    for (const routine of routines) {
-      for (const occurrence of routineOccurrences(routine, isStarted)) {
-        if (occurrence.date < start || occurrence.date > end) continue;
-        for (const content of occurrence.contents) {
-          const ranked = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
-          // D-718 (Hermann, 27/12/2026 : la séance archivée d'un parcours « ne compte ni dans la durée ni dans le décompte du parcours, ni
-          // dans les séances prévues du tableau de bord du programme (N de « x / N », D-717) ») : au lancement elle est sautée, les rangs
-          // de la chaîne se décalent — l'Exécution d'un rang qui porte une autre séance est cherchée par sa séance dans le créneau.
-          const execution =
-            ranked !== undefined && (ranked.sessionId == null || ranked.sessionId === content.sessionId)
-              ? ranked
-              : [...latest.values()].find(
-                  (candidate) =>
-                    candidate.routineId === routine.id && candidate.occurrenceKey === occurrence.key && candidate.sessionId === content.sessionId && !counted.has(candidate.executionId),
-                );
-          // Séance archivée non réalisée : hors du « N » ; réalisée avant son archivage, elle reste comptée (x et N).
-          if (isArchived(content.sessionId) && execution === undefined) continue;
-          total += 1;
-          // D-717 : séance réalisée = terminée, partielle ou abandonnée ; seule une Exécution en cours (sans statut) ne compte pas.
-          // [Abandonnée exclue — remplacé.]
-          if (execution !== undefined && execution.businessStatus !== null) {
-            done += 1;
-            counted.add(execution.executionId);
-          }
-        }
-      }
-    }
-    return { done, total, counted };
+    return periodDoneOf(routines, start, end, isArchived, given ?? (await this.listOccurrenceExecutions()));
   }
 
   /**
@@ -1435,7 +1421,7 @@ function keepsTrace(routine: Routine, occurrence: Occurrence): boolean {
 }
 
 /** Occurrences commencées connues par leurs Exécutions liées (D-536, point 1). */
-function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrenceStarted {
+export function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrenceStarted {
   const keys = new Set(executions.map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
   return (routineId, occurrenceKey) => keys.has(occurrenceExecutionKey(routineId, occurrenceKey));
 }
@@ -1484,4 +1470,64 @@ function withoutStaleTraces(routine: Routine, isStarted: IsOccurrenceStarted): R
     (saved) => shown.has(saved.key) || saved.startedAt !== null || saved.sessions?.some((session) => session.deleted === true) !== true,
   );
   return kept.length === overrides.length ? routine : { ...routine, overrides: kept };
+}
+
+/**
+ * `PlanningService.periodDone` sur un historique déjà lu (carrousel des programmes, performance des listes, décision de Hermann du
+ * 27/12/2026 : calcul des cartes affichées seulement, sans lecture). Mêmes règles de décompte.
+ */
+export function periodDoneOf(
+  routines: readonly Routine[],
+  start: LocalDate,
+  end: LocalDate,
+  isArchived: (sessionId: string) => boolean,
+  executions: readonly OccurrenceExecution[],
+): { readonly done: number; readonly total: number; readonly counted: ReadonlySet<string> } {
+  const latest = new Map<string, OccurrenceExecution>();
+  for (const execution of executions) {
+    if (execution.businessStatus === null) continue;
+    const key = `${occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)}|${execution.rank}`;
+    const current = latest.get(key);
+    if (current === undefined || current.startedAt < execution.startedAt) latest.set(key, execution);
+  }
+  const isStarted = startedTestOf(executions);
+  // Performance des listes (règle permanente du 27/12/2026 : « Recherche par `Map` ; pas de `find` […] dans une boucle ») : dernières
+  // exécutions indexées par créneau et séance, dans l'ordre où la recherche les parcourait ; la première non comptée est retenue.
+  const bySession = new Map<string, OccurrenceExecution[]>();
+  for (const candidate of latest.values()) {
+    if (candidate.sessionId == null) continue;
+    const key = `${occurrenceExecutionKey(candidate.routineId, candidate.occurrenceKey)}|${candidate.sessionId}`;
+    const list = bySession.get(key);
+    if (list === undefined) bySession.set(key, [candidate]);
+    else list.push(candidate);
+  }
+  let done = 0;
+  let total = 0;
+  const counted = new Set<string>();
+  for (const routine of routines) {
+    for (const occurrence of routineOccurrences(routine, isStarted)) {
+      if (occurrence.date < start || occurrence.date > end) continue;
+      for (const content of occurrence.contents) {
+        const ranked = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
+        // D-718 (Hermann, 27/12/2026 : la séance archivée d'un parcours « ne compte ni dans la durée ni dans le décompte du parcours, ni
+        // dans les séances prévues du tableau de bord du programme (N de « x / N », D-717) ») : au lancement elle est sautée, les rangs
+        // de la chaîne se décalent — l'Exécution d'un rang qui porte une autre séance est cherchée par sa séance dans le créneau.
+        const execution =
+          ranked !== undefined && (ranked.sessionId == null || ranked.sessionId === content.sessionId)
+            ? ranked
+            : bySession.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.sessionId}`)?.find((candidate) => !counted.has(candidate.executionId));
+        // [`[...latest.values()].find(…)` sur toutes les dernières exécutions, pour chaque séance — remplacé le 27/12/2026 par l'index.]
+        // Séance archivée non réalisée : hors du « N » ; réalisée avant son archivage, elle reste comptée (x et N).
+        if (isArchived(content.sessionId) && execution === undefined) continue;
+        total += 1;
+        // D-717 : séance réalisée = terminée, partielle ou abandonnée ; seule une Exécution en cours (sans statut) ne compte pas.
+        // [Abandonnée exclue — remplacé.]
+        if (execution !== undefined && execution.businessStatus !== null) {
+          done += 1;
+          counted.add(execution.executionId);
+        }
+      }
+    }
+  }
+  return { done, total, counted };
 }

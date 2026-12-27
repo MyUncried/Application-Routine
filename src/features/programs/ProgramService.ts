@@ -26,7 +26,9 @@ import {
 } from "@/domain/programs/ProgramStructure";
 import { ProgramEditConflictError, type ProgramTransaction, type ProgramWriteScope } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
-import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
+import { periodDoneOf, startedTestOf, type CollisionView, type PlanningService, type ProgramPeriodBounds } from "@/features/planning/PlanningService";
+import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import { cachedWriteScope, type CachedLevelRepository } from "@/features/programs/levelReadCache";
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
@@ -39,6 +41,8 @@ export type ProgramDraftScope = {
   readonly planning: PlanningService;
   readonly levels: RoutineLevelRepository | undefined;
   readonly levelService: RoutineLevelService | null;
+  /** Performance des listes (27/12/2026) : paliers lus une fois par calcul ; oubliés après une écriture faite hors de ce dépôt. */
+  readonly levelCache?: CachedLevelRepository;
 };
 
 /** Brouillon de l'écran du programme (refonte A, 26/12/2026) : l'état que « Enregistrer » écrirait. */
@@ -165,6 +169,17 @@ export type ProgramCarouselDetails = {
   readonly progress: ProgramProgress;
   readonly feedbacks: readonly ProgramExecutionFeedback[];
   readonly next: ProgramNextSession | null;
+};
+
+type DraftReader = {
+  readonly read: (scope: ProgramDraftScope, program: Program) => Promise<unknown>;
+  readonly resolve: (value: unknown) => void;
+  readonly reject: (error: unknown) => void;
+};
+
+/** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
+export type ProgramCarouselSource = {
+  readonly details: (program: Program) => ProgramCarouselDetails | null;
 };
 
 export type CardProgram = {
@@ -294,25 +309,43 @@ export class ProgramService {
    * rattachées et toutes leurs séances — remplacé.]
    */
   async listSummaries(): Promise<readonly ProgramSummary[]> {
-    const [programs, routines, archived] = await Promise.all([this.deps.repository.list(), this.deps.planning.listRoutines(), this.archivedSessions()]);
+    // Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une lecture par écran, jamais par élément » ; « Lire
+    // une fois, passer en paramètre ») : programmes, routines, séances archivées, historique des exécutions et calendriers lus une fois pour
+    // toutes les cartes ; mêmes calculs par programme. [Historique relu et calendrier lu pour chaque programme — remplacé.]
+    const [programs, routines, archived, executions] = await Promise.all([
+      this.deps.repository.list(),
+      this.deps.planning.listRoutines(),
+      this.archivedSessions(),
+      this.deps.planning.listOccurrenceExecutions(),
+    ]);
+    const versionsOf = await this.versionsFor(programs.map((program) => program.id));
+    const byProgram = routinesByProgram(routines);
     const today = this.today();
-    return Promise.all(
-      programs.map(async (program) => {
-        const own = routines.filter((routine) => routine.programId === program.id);
-        const inPeriod = await this.deps.planning.periodSessionsFor(own, program.startDate, program.endDate);
-        const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
-        const versions = await this.deps.repository.calendarVersions(program.id);
-        const progress = programPhase(program, today) === "IN_PROGRESS" ? await this.deps.planning.periodProgress(own, program.startDate, program.endDate, (id) => archived.has(id)) : null;
-        return {
-          program,
-          routineCount: inPeriod.size,
-          sessionCount: sessions.size,
-          phases: summaryPhases(program, versions),
-          format: programFormatOf(program, versions),
-          progress: progress === null || progress.total === 0 ? null : progress,
-        };
-      }),
-    );
+    const summaries: ProgramSummary[] = [];
+    for (const program of programs) {
+      const own = byProgram.get(program.id) ?? [];
+      const inPeriod = await this.deps.planning.periodSessionsFor(own, program.startDate, program.endDate, executions);
+      const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
+      const versions = versionsOf.get(program.id) ?? [];
+      const progress =
+        programPhase(program, today) === "IN_PROGRESS" ? await this.deps.planning.periodProgress(own, program.startDate, program.endDate, (id) => archived.has(id), executions) : null;
+      summaries.push({
+        program,
+        routineCount: inPeriod.size,
+        sessionCount: sessions.size,
+        phases: summaryPhases(program, versions),
+        format: programFormatOf(program, versions),
+        progress: progress === null || progress.total === 0 ? null : progress,
+      });
+    }
+    return summaries;
+  }
+
+  /** Versions du calendrier de plusieurs programmes : une lecture groupée si le dépôt la propose. */
+  private async versionsFor(programIds: readonly string[]): Promise<ReadonlyMap<string, readonly CalendarVersion[]>> {
+    const repository = this.deps.repository;
+    if (repository.calendarVersionsFor !== undefined) return repository.calendarVersionsFor(programIds);
+    return new Map(await Promise.all(programIds.map(async (id) => [id, await repository.calendarVersions(id)] as const)));
   }
 
   /**
@@ -325,31 +358,36 @@ export class ProgramService {
     return this.deps.archivedSessionIds?.() ?? Promise.resolve(new Set<string>());
   }
 
-  async carouselDetails(program: Program): Promise<ProgramCarouselDetails> {
-    const [routines, feedbacks, names, isStarted, archived] = await Promise.all([
-      this.routinesOf(program.id),
-      this.deps.repository.executionFeedbacks(program.id),
+  /**
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 ; audit F03) : données communes du carrousel lues une fois —
+   * routines, historique des exécutions, ressentis des programmes demandés, noms et séances archivées —, puis cartes calculées en mémoire, à
+   * la demande (`details`, mémorisé par programme). Mêmes règles qu'avant (D-721, décision du 26/12/2026, D-717, D-718). [`carouselDetails`
+   * relisant tout pour chaque carte — remplacé.]
+   */
+  async carouselSource(programs: readonly Program[]): Promise<ProgramCarouselSource> {
+    const repository = this.deps.repository;
+    const ids = programs.map((program) => program.id);
+    const [routines, executions, feedbacksOf, names, archived] = await Promise.all([
+      this.deps.planning.listRoutines(),
+      this.deps.planning.listOccurrenceExecutions(),
+      repository.executionFeedbacksFor !== undefined
+        ? repository.executionFeedbacksFor(ids)
+        : Promise.all(ids.map(async (id) => [id, await repository.executionFeedbacks(id)] as const)).then((entries) => new Map(entries)),
       this.deps.sessionNames?.() ?? Promise.resolve(new Map<string, string>()),
-      this.deps.planning.occurrenceStartedTest(),
       this.archivedSessions(),
     ]);
-    const { done, total, counted } = await this.deps.planning.periodDone(routines, program.startDate, program.endDate, (id) => archived.has(id));
-    const progress = { done, total };
-    // Décision de Hermann du 26/12/2026 : une colonne du Ressenti par séance comptée dans « x », avec le ressenti de sa dernière
-    // exécution ; ni les relances d'une même séance, ni les séances des routines retirées ou supprimées, ni les exécutions sans séance
-    // prévue. [Toutes les exécutions du programme ayant un ressenti — remplacé.] La douleur suivie reste inchangée.
-    const shown = program.painTracking ? feedbacks : feedbacks.filter((item) => counted.has(item.executionId));
     const now = this.deps.now();
-    let next: ProgramNextSession | null = null;
-    for (const routine of routines)
-      for (const occurrence of routineOccurrences(routine, isStarted)) {
-        if (occurrence.started || occurrence.date < program.startDate || occurrence.date > program.endDate) continue;
-        if (occurrenceInstant(occurrence.date, occurrence.time) < now) continue;
-        if (next !== null && `${next.date}T${next.time}` <= `${occurrence.date}T${occurrence.time}`) continue;
-        const sessionId = occurrence.contents[0]?.sessionId;
-        next = { date: occurrence.date, time: occurrence.time, sessionName: sessionId === undefined ? null : (names.get(sessionId) ?? null) };
-      }
-    return { progress, feedbacks: shown, next };
+    return carouselSourceOf(programs, routines, executions, feedbacksOf, names, archived, now);
+  }
+
+  /** D-721 : cartes du carrousel des programmes demandés (lecture commune, puis calcul de chaque carte). */
+  async carouselDetailsFor(programs: readonly Program[]): Promise<ReadonlyMap<string, ProgramCarouselDetails>> {
+    const source = await this.carouselSource(programs);
+    return new Map(programs.map((program) => [program.id, source.details(program)!] as const));
+  }
+
+  async carouselDetails(program: Program): Promise<ProgramCarouselDetails> {
+    return (await this.carouselDetailsFor([program])).get(program.id)!;
   }
 
   /**
@@ -461,20 +499,43 @@ export class ProgramService {
     if (this.editIssues(edit) !== null) return null;
     const transaction = this.deps.transaction;
     if (transaction === undefined) throw new Error("Brouillon du programme : transaction requise.");
-    try {
-      await this.exclusive(() =>
-        transaction(async (raw) => {
-          const scope = this.scopeOf(raw);
-          const applied = await this.applyEdit(scope, edit, false);
-          throw new DraftRollback(applied === null ? null : await read(scope, applied.program));
-        }),
-      );
-    } catch (error) {
-      if (error instanceof DraftRollback) return error.value as T | null;
-      throw error;
-    }
-    return null;
+    // Audit F02 (27/12/2026) : lectures demandées pour la même édition avant que son brouillon ne soit calculé (planification ouverte
+    // depuis la modale : chargement et retour au premier plan) — un seul brouillon, chaque lecture faite dans sa portée, l'une après
+    // l'autre. [Un brouillon complet par lecture — remplacé.]
+    const waiting = this.draftReads.get(edit);
+    if (waiting !== undefined) return new Promise<T | null>((resolve, reject) => waiting.push({ read, resolve: resolve as (value: unknown) => void, reject }));
+    const readers: DraftReader[] = [];
+    this.draftReads.set(edit, readers);
+    const own = new Promise<T | null>((resolve, reject) => readers.push({ read, resolve: resolve as (value: unknown) => void, reject }));
+    const settle = (fail: (reader: DraftReader) => void) => {
+      if (this.draftReads.get(edit) === readers) this.draftReads.delete(edit);
+      for (const reader of readers.splice(0)) fail(reader);
+    };
+    this.exclusive(() =>
+      transaction(async (raw) => {
+        // Brouillon commencé : une lecture demandée ensuite attend un nouveau brouillon (état peut-être changé entre-temps).
+        if (this.draftReads.get(edit) === readers) this.draftReads.delete(edit);
+        const scope = this.scopeOf(raw);
+        const applied = await this.applyEdit(scope, edit, false);
+        for (const reader of readers.splice(0)) {
+          if (applied === null) reader.resolve(null);
+          else
+            await reader.read(scope, applied.program).then(
+              (value) => reader.resolve(value),
+              (error: unknown) => reader.reject(error),
+            );
+        }
+        throw new DraftRollback(null);
+      }),
+    ).then(
+      () => settle((reader) => reader.resolve(null)),
+      (error: unknown) => settle((reader) => (error instanceof DraftRollback ? reader.resolve(null) : reader.reject(error))),
+    );
+    return own;
   }
+
+  /** Lectures en attente du brouillon d'une édition (`withDraft`). */
+  private readonly draftReads = new WeakMap<ProgramEdit, DraftReader[]>();
 
   /**
    * Brouillon de l'écran du programme : programme, calendrier, routines du programme, plan de [`from`, `to`] (mêmes données que
@@ -516,6 +577,16 @@ export class ProgramService {
     return null;
   }
 
+  /**
+   * Audit F02 (27/12/2026) : lecture faite par la planification ouverte depuis la modale quand le brouillon de l'édition en cours s'est
+   * révélé identique à l'état enregistré (`differs` faux) — dépôts du service, sans transaction ni rejeu de l'enregistrement.
+   */
+  async withSaved<T>(programId: string, read: (scope: ProgramDraftScope, program: Program) => Promise<T>): Promise<T | null> {
+    const program = await this.deps.repository.get(programId);
+    if (program === null) return null;
+    return read({ programs: this.deps.repository, planning: this.deps.planning, levels: undefined, levelService: this.deps.levels ?? null }, program);
+  }
+
   private editIssues(edit: ProgramEdit): ProgramEditResult | null {
     const draft = edit.draft;
     const issues = validateProgramDraft(draft);
@@ -535,16 +606,22 @@ export class ProgramService {
   }
 
   private scopeOf(raw: ProgramWriteScope): ProgramDraftScope {
-    const levels = raw.levels;
+    // Performance des listes (règle permanente, décision de Hermann du 27/12/2026 ; audit F01 : lectures répétées dans un même calcul) :
+    // routines, programme, calendrier, paliers de chaque routine, historique des exécutions et séances de référence lus une fois par
+    // transaction — brouillon et enregistrement, même portée, donc même logique (refonte A). Toute écriture fait relire ce qu'elle peut
+    // changer. [Chaque lecture relue dans la transaction — remplacé.]
+    const cached = cachedWriteScope(raw);
+    const levels = cached.levels;
     const service = this.deps.levels;
     return {
-      programs: raw.programs,
-      planning: this.deps.planning.withRepository(raw.routines),
+      programs: cached.programs,
+      planning: this.deps.planning.withRepository(cached.routines, { shareHistory: true }),
       levels,
       levelService:
         service === undefined || levels === undefined
           ? null
-          : service.bound({ levels, routine: (routineId) => raw.routines.get(routineId), calendarVersions: (programId) => raw.programs.calendarVersions(programId) }),
+          : service.bound({ levels, routine: (routineId) => cached.routines.get(routineId), calendarVersions: (programId) => cached.programs.calendarVersions(programId), shareReads: true }),
+      ...(levels === undefined ? {} : { levelCache: levels }),
     };
   }
 
@@ -718,6 +795,8 @@ export class ProgramService {
     // Test 764 : routines supprimées ou terminées dans le brouillon (Hermann, 26/12/2026 : commencée — terminée à la date du jour, sans
     // détacher ; jamais commencée — supprimée). [Écrites après l'enregistrement, hors transaction — remplacé par la refonte A.]
     for (const routineId of edit.remove ?? []) await planning.deleteRoutine(routineId, { endOn: this.today() });
+    // Routine supprimée : ses paliers partent en cascade, hors du dépôt des paliers — relus.
+    if ((edit.remove ?? []).length > 0) scope.levelCache?.forgetAll();
     // D-713 : créneaux par palier recalculés dans le calendrier enregistré (Par phase : dates de passage connues).
     const finalIds = (await planning.listRoutines()).filter((routine) => routine.programId === program.id).map((routine) => routine.id);
     if (finalIds.length > 0) await levelService?.refreshSchedules(finalIds, at);
@@ -1095,4 +1174,62 @@ export function summaryPhases(program: Program, versions: readonly CalendarVersi
           },
         ],
   );
+}
+
+/** Routines groupées par programme, dans l'ordre de la liste. */
+function routinesByProgram(routines: readonly Routine[]): ReadonlyMap<string, readonly Routine[]> {
+  const byProgram = new Map<string, Routine[]>();
+  for (const routine of routines) {
+    if (routine.programId == null) continue;
+    const list = byProgram.get(routine.programId);
+    if (list === undefined) byProgram.set(routine.programId, [routine]);
+    else list.push(routine);
+  }
+  return byProgram;
+}
+
+/**
+ * D-721 (carrousel des programmes actifs, Figma PROG 7g) : séances faites / prévues dans la période (programme à venir compris : 0 / N),
+ * ressenti et douleur des exécutions du programme, et prochaine séance — premier créneau non commencé de la période, à l'heure courante ou
+ * après, première séance de ce créneau [interprétation]. Calcul en mémoire sur les données communes lues une fois (27/12/2026).
+ */
+function carouselSourceOf(
+  programs: readonly Program[],
+  routines: readonly Routine[],
+  executions: readonly OccurrenceExecution[],
+  feedbacksOf: ReadonlyMap<string, readonly ProgramExecutionFeedback[]>,
+  names: ReadonlyMap<string, string>,
+  archived: ReadonlySet<string>,
+  now: Date,
+): ProgramCarouselSource {
+  const known = new Set(programs.map((program) => program.id));
+  const byProgram = routinesByProgram(routines);
+  const isStarted = startedTestOf(executions);
+  const computed = new Map<string, ProgramCarouselDetails>();
+  return {
+    details: (program) => {
+      if (!known.has(program.id)) return null;
+      const cached = computed.get(program.id);
+      if (cached !== undefined) return cached;
+      const own = byProgram.get(program.id) ?? [];
+      const { done, total, counted } = periodDoneOf(own, program.startDate, program.endDate, (id) => archived.has(id), executions);
+      const feedbacks = feedbacksOf.get(program.id) ?? [];
+      // Décision de Hermann du 26/12/2026 : une colonne du Ressenti par séance comptée dans « x », avec le ressenti de sa dernière
+      // exécution ; ni les relances d'une même séance, ni les séances des routines retirées ou supprimées, ni les exécutions sans séance
+      // prévue. [Toutes les exécutions du programme ayant un ressenti — remplacé.] La douleur suivie reste inchangée.
+      const shown = program.painTracking ? feedbacks : feedbacks.filter((item) => counted.has(item.executionId));
+      let next: ProgramNextSession | null = null;
+      for (const routine of own)
+        for (const occurrence of routineOccurrences(routine, isStarted)) {
+          if (occurrence.started || occurrence.date < program.startDate || occurrence.date > program.endDate) continue;
+          if (occurrenceInstant(occurrence.date, occurrence.time) < now) continue;
+          if (next !== null && `${next.date}T${next.time}` <= `${occurrence.date}T${occurrence.time}`) continue;
+          const sessionId = occurrence.contents[0]?.sessionId;
+          next = { date: occurrence.date, time: occurrence.time, sessionName: sessionId === undefined ? null : (names.get(sessionId) ?? null) };
+        }
+      const details: ProgramCarouselDetails = { progress: { done, total }, feedbacks: shown, next };
+      computed.set(program.id, details);
+      return details;
+    },
+  };
 }

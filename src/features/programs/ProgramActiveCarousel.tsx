@@ -4,7 +4,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions,
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
-import { programPhase, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
+import { programPhase, type Program, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -23,7 +23,7 @@ import {
 import { ProgramCatalogueFrieze } from "./ProgramCatalogueFrieze";
 import { formatName, formatPhoto, useProfileSilhouette } from "./ProgramNewScreen";
 import { formatPeriod, programDurationShort, programWeek } from "./programPresentation";
-import type { ProgramCarouselDetails, ProgramService, ProgramSummary } from "./ProgramService";
+import type { ProgramCarouselDetails, ProgramCarouselSource, ProgramService, ProgramSummary } from "./ProgramService";
 
 /**
  * Programmes actifs en carrousel (D-721 ; DSF « Programmes actifs en carrousel » du 24/12/2026 ; Figma « PROG 7g » `15825:29106`). Vue
@@ -134,24 +134,58 @@ function CarouselSymbol({ color }: { readonly color: string }) {
   );
 }
 
-/** Données de chaque carte, relues quand la liste des programmes est relue (retour au premier plan, après une action). */
-function useCarouselDetails(service: ProgramService, actives: readonly ProgramSummary[]): ReadonlyMap<string, ProgramCarouselDetails> {
-  const [details, setDetails] = useState<ReadonlyMap<string, ProgramCarouselDetails>>(new Map());
-  const request = useRef(0);
+/**
+ * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une lecture par écran, jamais par élément » ; « Ne pas
+ * recharger à chaque frappe de recherche ni à chaque changement d'onglet. Relire seulement après une écriture » ; audit F03) : données
+ * communes du carrousel lues une fois pour les programmes pas encore lus, puis chaque carte calculée quand la liste l'affiche
+ * (`details`, mémorisé). Un programme est identifié par l'objet lu dans la liste : le catalogue relit la liste après une écriture ou un
+ * changement de jour (nouveaux objets, donc relus ici) ; une recherche ou un retour sur un onglet déjà affiché ne relit rien.
+ * [Toutes les cartes relues à chaque nouvelle liste, une
+ * lecture complète par carte ; heure relue à chaque rendu — remplacé.]
+ */
+function useCarouselDetails(service: ProgramService, actives: readonly ProgramSummary[]): (program: Program) => ProgramCarouselDetails | null {
+  // Objets des programmes déjà lus ou en cours de lecture (une liste relue après une écriture apporte de nouveaux objets).
+  const requested = useRef(new WeakSet<Program>());
+  // `byId` : dernière lecture de chaque programme — la carte garde son affichage précédent pendant la relecture qui suit une écriture
+  // (comme avant : données remplacées à la fin de la lecture).
+  const [byId, setById] = useState<ReadonlyMap<string, ProgramCarouselSource>>(() => new Map());
   useEffect(() => {
-    const id = ++request.current;
-    Promise.all(actives.map(async (summary) => [summary.program.id, await service.carouselDetails(summary.program)] as const)).then(
-      (entries) => {
-        if (id === request.current) setDetails(new Map(entries));
+    const known = requested.current;
+    const missing = actives.map((summary) => summary.program).filter((program) => !known.has(program));
+    if (missing.length === 0) return undefined;
+    for (const program of missing) known.add(program);
+    // Lecture jamais abandonnée : une frappe de recherche pendant la lecture garde son résultat (programmes encore à afficher).
+    loadCarouselSource(service, missing).then(
+      (source) =>
+        setById((previous) => {
+          const next = new Map(previous);
+          for (const program of missing) next.set(program.id, source);
+          return next;
+        }),
+      (error: unknown) => {
+        for (const program of missing) known.delete(program);
+        console.error("Le carrousel des programmes n'a pas pu être chargé.", error);
       },
-      (error: unknown) => console.error("Le carrousel des programmes n'a pas pu être chargé.", error),
     );
-    return () => {
-      request.current += 1;
-    };
+    return undefined;
   }, [service, actives]);
-  return details;
+  return (program) => byId.get(program.id)?.details(program) ?? null;
 }
+
+/** Service sans lecture commune (doubles de test) : une lecture par carte, comme avant. */
+async function loadCarouselSource(service: ProgramService, programs: readonly Program[]): Promise<ProgramCarouselSource> {
+  if (typeof service.carouselSource === "function") return service.carouselSource(programs);
+  const entries = await Promise.all(programs.map(async (program) => [program, await service.carouselDetails(program)] as const));
+  const byProgram = new Map(entries);
+  return { details: (program) => byProgram.get(program) ?? null };
+}
+
+/** Espace entre deux cartes (composant défini une fois, hors du rendu). */
+function CardSeparator() {
+  return <View style={styles.cardSeparator} />;
+}
+
+const cardKey = (summary: ProgramSummary) => summary.program.id;
 
 type CarouselProps = {
   readonly service: ProgramService;
@@ -171,7 +205,7 @@ type CarouselProps = {
 };
 
 export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty, today, topInset, bottomInset, onOpen }: CarouselProps) {
-  const details = useCarouselDetails(service, summaries);
+  const detailsOf = useCarouselDetails(service, summaries);
   const silhouette = useProfileSilhouette(summaries);
   const { width: screenWidth } = useWindowDimensions();
   // Recette du 24/12/2026 : carte centrée sur l'écran ; les voisines dépassent des deux côtés.
@@ -183,6 +217,12 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
     setPage(Math.max(0, Math.min(summaries.length - 1, index)));
   };
   const now = new Date();
+  // Cartes de largeur fixe séparées par `CARD_GAP`, après le retrait `sideInset` du contenu : position exacte de chaque carte.
+  const getItemLayout = (_: ArrayLike<ProgramSummary> | null | undefined, index: number) => ({
+    length: cardWidth,
+    offset: sideInset + index * (cardWidth + CARD_GAP),
+    index,
+  });
   return (
     // Recette du 24/12/2026 (Hermann) : contenu fixe, sans défilement vertical ; zone de contexte de la liste, commune aux deux vues.
     <View style={[styles.screen, { paddingTop: topInset, paddingBottom: bottomInset + 12 }]} testID="program-carousel">
@@ -195,7 +235,8 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
           <FlatList
             horizontal
             data={summaries}
-            keyExtractor={(summary) => summary.program.id}
+            keyExtractor={cardKey}
+            getItemLayout={getItemLayout}
             showsHorizontalScrollIndicator={false}
             snapToInterval={cardWidth + CARD_GAP}
             decelerationRate="fast"
@@ -203,11 +244,11 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
             onScroll={onScroll}
             scrollEventThrottle={16}
             contentContainerStyle={[styles.track, { paddingHorizontal: sideInset }]}
-            ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+            ItemSeparatorComponent={CardSeparator}
             renderItem={({ item, index }) => (
               <ActiveProgramCard
                 summary={item}
-                details={details.get(item.program.id) ?? null}
+                details={detailsOf(item.program)}
                 today={today}
                 now={now}
                 silhouette={silhouette}
@@ -447,6 +488,7 @@ function SettingsIcon() {
 }
 
 const styles = StyleSheet.create({
+  cardSeparator: { width: CARD_GAP },
   toggle: { width: 78, height: 32, borderRadius: 16, backgroundColor: "rgba(255, 255, 255, 0.6)" },
   toggleSelected: { position: "absolute", top: 3, height: 26, borderRadius: 13, backgroundColor: "#FFFFFF" },
   toggleOption: { position: "absolute", top: 0, height: 32, alignItems: "center", justifyContent: "center" },

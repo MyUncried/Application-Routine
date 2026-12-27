@@ -1,6 +1,10 @@
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+
+import { databaseWriteVersion } from "@/shared/utils/writeVersion";
+
+import { useCurrentDay } from "./useCurrentDay";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
@@ -364,6 +368,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
   // Lot 4 (D-672) : plan du programme — données de l'Agenda sur la période, vue et plage, sélection (routine, jour du calendrier).
   const sessionService = useContext(SessionServiceContext);
+  // Jour courant relu au premier plan et à minuit (PERF-PROGRAMMES, 27/12/2026) : `today()` lu à chaque rendu avant la compilation de
+  // l'écran par le React Compiler, jamais figé. [`programs.today()` dans le rendu — remplacé.]
+  const todayOf = useCallback(() => programs.today(), [programs]);
+  const currentDay = useCurrentDay(todayOf);
   const [projections, setProjections] = useState<ReadonlyMap<string, SessionCatalogueProjection>>(EMPTY_PROJECTIONS);
   const [planReload, setPlanReload] = useState(0);
   const [planWindow, setPlanWindow] = useState<PlanWindow | null>(null);
@@ -467,8 +475,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
+    const form = formRef.current;
     try {
-      formRef.current?.setNativeProps({ scrollEnabled: !locked });
+      if (form !== null) form.setNativeProps({ scrollEnabled: !locked });
     } catch {
       // Vue native indisponible (tests, démontage) : l'état de l'écran suffit.
     }
@@ -605,12 +614,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }, []),
   );
   // Retour de la planification ou de « Rattacher… » : la liste est relue.
+  // Performance des listes (règle permanente, décision de Hermann du 27/12/2026, règle 4 : « Un retour au premier plan ne relit que si
+  // une écriture a eu lieu depuis la dernière lecture ») : routines et brouillon relus seulement après une écriture en base (version des
+  // écritures) ; sans suivi des écritures (doubles de test), relus à chaque retour comme avant. [Relus à chaque retour — remplacé.]
+  // `undefined` : jamais lu ; `null` : écritures non suivies.
+  // Jour dans la clé : un retour au premier plan un autre jour relit aussi (le brouillon dépend de la date du jour), comme avant.
+  const focusReadRef = useRef<{ readonly version: number | null; readonly storedId: string | null; readonly day: LocalDate } | undefined>(undefined);
   useFocusEffect(
     useCallback(() => {
+      const version = databaseWriteVersion();
+      const day = programs.today();
+      const previous = focusReadRef.current;
+      const written = previous !== undefined && (version === null || previous.version !== version || previous.day !== day);
+      if (previous !== undefined && !written && previous.storedId === storedId) return;
+      focusReadRef.current = { version, storedId, day };
       loadRoutines();
       refreshAttaching();
-      setPlanReload((count) => count + 1);
-    }, [loadRoutines, refreshAttaching]),
+      // Brouillon : recalculé au retour seulement après une écriture (le premier calcul suit le chargement du programme).
+      if (written) setPlanReload((count) => count + 1);
+    }, [loadRoutines, refreshAttaching, storedId, programs]),
   );
   // Lot 4 (D-672) : vue mémorisée du programme (aucune : vue par défaut de D-633).
   useEffect(() => {
@@ -657,52 +679,69 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           },
     [draft, stored, detaching, attaching, routineChanges, deleting, setting],
   );
+  /*
+   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 ; audit F01) : jamais deux fois le même calcul — une
+   * édition identique à la dernière calculée (même contenu) n'est pas recalculée ; le retour au premier plan ne relance le calcul qu'après
+   * une écriture (`planReload`). L'affichage précédent reste pendant un calcul. À l'ouverture, comme avant, rien n'est affiché avant le
+   * brouillon (règle de Hermann du 27/12/2026 : « je ne suis pas d'accord pour que tu changes le comportement sans me dire » ; l'état
+   * enregistré peut différer du brouillon d'une édition vide). `unedited` : aucune modification (mêmes champs, même calendrier, aucune
+   * routine rattachée, retirée, supprimée ni modifiée) — la planification ouverte d'ici lit alors l'état enregistré si le brouillon l'a
+   * confirmé identique.
+   */
+  const edited =
+    draft !== null &&
+    (attaching.length > 0 ||
+      detaching.size > 0 ||
+      deleting.size > 0 ||
+      // D-716 (26/12/2026) : routine planifiée, modifiée ou rattachée dans le brouillon, paliers compris.
+      routineChanges.size > 0 ||
+      (stored !== null && !sameDraft(draft, draftFromProgram(stored))) ||
+      (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting)));
+  const unedited = stored !== null && !edited;
   const draftEditRef = useRef(draftEdit);
-  draftEditRef.current = draftEdit;
+  const uneditedRef = useRef(unedited);
+  useEffect(() => {
+    draftEditRef.current = draftEdit;
+    uneditedRef.current = unedited;
+  }, [draftEdit, unedited]);
   const [draftState, setDraftState] = useState<{ readonly edit: ProgramEdit; readonly state: ProgramDraftState; readonly plan: PlanData | null } | null>(null);
-  const draftInputRef = useRef<{ readonly edit: ProgramEdit; readonly from: LocalDate; readonly to: LocalDate } | null>(null);
+  const draftInputRef = useRef<DraftInput | null>(null);
   const draftRunningRef = useRef(false);
   const draftLiveRef = useRef(true);
+  /** Clé du dernier calcul affiché (ou en cours) : une demande identique n'est pas recalculée. */
+  const draftDoneRef = useRef<string | null>(null);
+  /** Édition sans modification dont le brouillon s'est révélé identique à l'état enregistré (`differs` faux). */
+  const savedMatchesRef = useRef<ProgramEdit | null>(null);
   useEffect(
     () => () => {
       draftLiveRef.current = false;
     },
     [],
   );
-  const pumpDraft = useCallback(() => {
-    if (draftRunningRef.current) return;
-    const input = draftInputRef.current;
-    if (input === null) return;
-    draftRunningRef.current = true;
-    const done = () => {
-      draftRunningRef.current = false;
-      if (draftLiveRef.current && draftInputRef.current !== input) pumpDraft();
-    };
-    programs.draft(input.edit, input.from, input.to).then(
-      (state) => {
-        if (draftLiveRef.current && state !== null && draftInputRef.current === input) {
-          const plan = state.plan;
-          setDraftState({
-            edit: input.edit,
-            state,
-            plan:
-              plan === null
-                ? null
-                : { occurrences: plan.occurrences, deletedOccurrences: plan.deletedOccurrences, executions: mergeAgendaExecutions(plan.allExecutions, plan.executions), snapshots: plan.snapshots, loadedAt: Date.now() },
-          });
-        }
-        done();
-      },
-      (error: unknown) => {
-        console.error("Le brouillon du programme n'a pas pu être calculé.", error);
-        done();
-      },
-    );
-  }, [programs]);
+  // Un seul calcul à la fois ; la dernière demande est calculée à la fin du précédent (boucle, sans appel récursif).
+  const pumpDraft = useCallback(
+    () => runDraftQueue(programs, { input: draftInputRef, running: draftRunningRef, live: draftLiveRef, done: draftDoneRef }, (edit, state) => {
+      // Brouillon d'une édition vide identique à l'état enregistré : la planification ouverte d'ici lit l'état enregistré (audit F02).
+      savedMatchesRef.current = !state.differs ? edit : null;
+      const plan = state.plan;
+      setDraftState({
+        edit,
+        state,
+        plan:
+          plan === null
+            ? null
+            : { occurrences: plan.occurrences, deletedOccurrences: plan.deletedOccurrences, executions: mergeAgendaExecutions(plan.allExecutions, plan.executions), snapshots: plan.snapshots, loadedAt: Date.now() },
+      });
+    }),
+    [programs],
+  );
   useEffect(() => {
     if (draftEdit === null || planStart === null || planEnd === null) return;
-    draftInputRef.current = { edit: draftEdit, from: planStart, to: planEnd };
-    pumpDraft();
+    const key = `${planReload}|${planStart}|${planEnd}|${serializeEdit(draftEdit)}`;
+    const current = draftInputRef.current;
+    // Même demande que la précédente : l'édition affichée reste celle du calcul (rien n'a changé).
+    draftInputRef.current = current !== null && current.key === key ? current : { edit: draftEdit, from: planStart, to: planEnd, key };
+    void pumpDraft();
   }, [draftEdit, planStart, planEnd, planReload, pumpDraft]);
   const planData = draftState?.plan ?? null;
   // D-703, « Paliers sur la frise » : début de chaque palier, lu dans le brouillon (routines rattachées et planifiées comprises).
@@ -717,25 +756,53 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * zone qui défile de la carte (`PeriodDrawer` `revealAnchor`, `RevealScrollView`), d'un seul mouvement. [Défilement mené par l'écran
    * (minuterie, puis valeur animée) et bas figé par l'écran (`themeLift`) — remplacés.]
    */
+  // Recette du 15/12/2026, point 101 : la planification et la fenêtre Paliers ouvertes depuis cette modale voient le brouillon (structure,
+  // routines et paliers tels qu'ils seront enregistrés : `read`), pas seulement l'état enregistré.
+  // Audit F02 (27/12/2026) : sans modification, lecture dans l'état enregistré (aucun brouillon rejoué) ; lectures demandées ensemble pour
+  // une même édition : un seul brouillon (`withDraft` les regroupe). Structure déposée après le rendu (aucun effet sur l'affichage : lue
+  // seulement par la planification ouverte ensuite). [Déposée pendant le rendu — remplacé.]
+  const shownVersions = draftState?.state.versions ?? null;
+  const shownCalendar = useMemo(() => (shownVersions === null || shownVersions.length === 0 ? null : computeProgramCalendar(shownVersions)), [shownVersions]);
+  const sharedStart = draft?.startDate ?? null;
+  const sharedEnd = draft?.endDate ?? null;
+  const sharedStructure = useMemo(
+    () =>
+      storedId === null || shownCalendar === null || shownVersions === null || sharedStart === null || sharedEnd === null
+        ? null
+        : {
+            programId: storedId,
+            period: { start: sharedStart, end: shownCalendar.end },
+            calendar: programMilestoneCalendar(shownCalendar, sharedStart),
+            phases: shownVersions[shownVersions.length - 1]!.setting.phases,
+            versions: shownVersions,
+            read: <T,>(read: (scope: ProgramDraftScope) => Promise<T>) => {
+              const edit = draftEditRef.current;
+              if (edit === null) return Promise.resolve(null);
+              return uneditedRef.current && edit.programId !== null && savedMatchesRef.current === edit
+                ? programs.withSaved(edit.programId, (scope) => read(scope))
+                : programs.withDraft(edit, read);
+            },
+          },
+    [storedId, shownCalendar, shownVersions, sharedStart, sharedEnd, programs],
+  );
+  useEffect(() => {
+    if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
+  }, [sharedStructure]);
   const themeRowRef = useRef<View>(null);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
   // A-E1 : actif dès qu'une modification valide existe ; grisé si le brouillon est invalide ou identique ; en création, dès que
   // le brouillon est valide (période par défaut : un nom suffit).
-  const edited =
-    attaching.length > 0 ||
-    detaching.size > 0 ||
-    deleting.size > 0 ||
-    // D-716 (26/12/2026) : routine planifiée, modifiée ou rattachée dans le brouillon, paliers compris.
-    routineChanges.size > 0 ||
-    (stored !== null && !sameDraft(draft, draftFromProgram(stored))) ||
-    (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
+  // `edited` : calculé avant (choix entre l'état enregistré et le brouillon), même règle.
   // Refonte A (Hermann, 26/12/2026 : « bouton "Enregistrer" (affiché dès que le brouillon diffère de l'état enregistré) » ; croix et
   // « Terminer la phase » sur le même état) : une édition dont le brouillon calculé est identique à l'état enregistré n'est pas une
   // modification. Brouillon pas encore calculé pour l'édition en cours : l'édition fait foi.
   const changed =
-    params.programId === undefined || stored === null || (edited && (draftState !== null && draftState.edit === draftEdit ? draftState.state.differs : true));
+    params.programId === undefined ||
+    stored === null ||
+    (edited &&
+      (draftState !== null && draftEdit !== null && (draftState.edit === draftEdit || serializeEdit(draftState.edit) === serializeEdit(draftEdit)) ? draftState.state.differs : true));
   // Recette du 18/12/2026, constat c : deux phases d'un même programme ne portent pas le même nom (sans tenir compte des majuscules ni des
   // espaces en trop) ; enregistrement impossible tant qu'un nom est en double. Un nom vide n'est pas comparé.
   const duplicatePhaseIds = duplicatePhaseNames(setting?.phases ?? []);
@@ -1021,26 +1088,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   // D-706 : une routine commencée (première séance réalisée) ne suit plus son échéance de début.
   const startedOn = firstRealizedDates((planData?.executions ?? []).map((execution) => ({ ...execution, routineId: execution.link?.routineId ?? null })));
-  // Recette du 15/12/2026, point 101 : la planification et la fenêtre Paliers ouvertes depuis cette modale voient le brouillon (structure,
-  // routines et paliers tels qu'ils seront enregistrés : `read`), pas seulement l'état enregistré.
-  const shownVersions = draftState?.state.versions ?? null;
-  const shownCalendar = shownVersions === null || shownVersions.length === 0 ? null : computeProgramCalendar(shownVersions);
-  const sharedStructure =
-    storedId === null || shownCalendar === null || shownVersions === null || draft.startDate === null || draft.endDate === null
-      ? null
-      : {
-          programId: storedId,
-          period: { start: draft.startDate, end: shownCalendar.end },
-          calendar: programMilestoneCalendar(shownCalendar, draft.startDate),
-          phases: shownVersions[shownVersions.length - 1]!.setting.phases,
-          versions: shownVersions,
-          read: <T,>(read: (scope: ProgramDraftScope) => Promise<T>) => {
-            const edit = draftEditRef.current;
-            return edit === null ? Promise.resolve(null) : programs.withDraft(edit, read);
-          },
-        };
-  // Dépôt pendant le rendu : simple affectation, sans effet sur l'affichage (lue seulement par la planification ouverte ensuite).
-  if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
   // Refonte A : routines du programme lues dans le brouillon — enregistrées, rattachées, planifiées ici, modifiées, terminées (test 764),
   // dans l'ordre de l'écran. Routine rattachée : son programme d'origine reste affiché jusqu'à l'enregistrement.
   const draftRoutines = new Map((draftState?.state.routines ?? []).map((routine) => [routine.id, routine] as const));
@@ -1307,7 +1354,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setPeriod(draft.startDate, settingForDuration(current, draft.startDate, prescribed));
   };
   // M8 (D-633) : une séance du programme est passée ou commencée. [Approximation : une routine du programme a déjà commencé.]
-  const periodModeLocked = listed.some((routine) => routine.startDate <= programs.today());
+  const periodModeLocked = listed.some((routine) => routine.startDate <= currentDay);
   /**
    * D-701 (Hermann, 14 et 15/12/2026) : « Hebdomadaire » = période calendaire du lundi au dimanche ; « Personnalisée » = période
    * glissante de N jours depuis le début du programme. Le changement passe par le domaine (`changePeriodMode` : M8, validation) ;
@@ -1349,7 +1396,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     );
   };
   // ——— Phases (lot 3 ; D-633, D-670, A07 ; mutations du domaine M1 à M7) ———
-  const today = programs.today();
+  const today = currentDay;
   // D-701 (20/12/2026) : lundis proposés par la roulette du Début [plage : interprétation] ; Objectif date : jamais avant aujourd'hui.
   const firstMonday = creationFormat === "TARGET_DATE" ? mondayOnOrAfter(today) : addDays(mondayOnOrAfter(today), -7 * MONDAYS_BEFORE);
   const startMonday = draft.startDate !== null && creationFormat !== "TARGET_DATE" && mondayOnOrAfter(draft.startDate) < firstMonday ? mondayOnOrAfter(draft.startDate) : firstMonday;
@@ -2998,6 +3045,49 @@ const EMPTY_SNAPSHOTS: PlanData["snapshots"] = new Map();
 const DRAFT_PROGRAM_ID = "draft-program";
 const EMPTY_LEVEL_STARTS: ReadonlyMap<string, readonly LevelStart[]> = new Map();
 
+type DraftInput = { readonly edit: ProgramEdit; readonly from: LocalDate; readonly to: LocalDate; readonly key: string };
+
+/**
+ * File des calculs de l'état affiché par la modale du programme (27/12/2026) : un seul calcul à la fois ; à la fin d'un calcul, la
+ * dernière demande est calculée si elle diffère de la dernière calculée.
+ */
+async function runDraftQueue(
+  programs: ProgramService,
+  refs: {
+    readonly input: { current: DraftInput | null };
+    readonly running: { current: boolean };
+    readonly live: { current: boolean };
+    readonly done: { current: string | null };
+  },
+  show: (edit: ProgramEdit, state: ProgramDraftState) => void,
+): Promise<void> {
+  if (refs.running.current) return;
+  refs.running.current = true;
+  try {
+    for (;;) {
+      const input = refs.input.current;
+      if (!refs.live.current || input === null || input.key === refs.done.current) return;
+      refs.done.current = input.key;
+      try {
+        const state = await programs.draft(input.edit, input.from, input.to);
+        if (refs.live.current && state !== null && refs.input.current === input) show(input.edit, state);
+      } catch (error: unknown) {
+        // Calcul en échec : une nouvelle demande identique le relance.
+        if (refs.done.current === input.key) refs.done.current = null;
+        console.error("Le brouillon du programme n'a pas pu être calculé.", error);
+        if (refs.input.current === input) return;
+      }
+    }
+  } finally {
+    refs.running.current = false;
+  }
+}
+
+/** Contenu d'une édition (tableaux, `Map` et `Set` compris) : deux éditions identiques donnent le même texte. */
+function serializeEdit(edit: ProgramEdit): string {
+  return JSON.stringify(edit, (_key, value: unknown) => (value instanceof Map ? { map: [...value] } : value instanceof Set ? { set: [...value] } : value));
+}
+
 type PlanData = {
   readonly occurrences: readonly Occurrence[];
   readonly deletedOccurrences: readonly Occurrence[];
@@ -3009,8 +3099,14 @@ type PlanData = {
 /** Projections du Catalogue (durées, noms, Séances actives) pour le plan ; rendu seulement si le service des Séances existe. */
 function CatalogueProjections({ onChange }: { readonly onChange: (projections: ReadonlyMap<string, SessionCatalogueProjection>) => void }) {
   const { state, reload } = useSessionCatalogue();
+  // Performance des listes (décision de Hermann du 27/12/2026, règle 4) : relues au retour seulement après une écriture (version des
+  // écritures) ; sans suivi, à chaque retour comme avant. [Relues à chaque retour — remplacé.]
+  const readAt = useRef<number | null | undefined>(undefined);
   useFocusEffect(
     useCallback(() => {
+      const version = databaseWriteVersion();
+      if (version !== null && readAt.current === version) return;
+      readAt.current = version;
       reload();
     }, [reload]),
   );
