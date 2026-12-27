@@ -266,6 +266,7 @@ export const enCore: Omit<FrResource, "screens"> & {
       catalogueCard: {
         repetitions: "reps",
         noEquipment: "No equipment",
+        noSpecialty: "No specialty",
         movementWithVolume: "{name} ({volume})",
         categoriesOverflow: "+{count}",
         // D-600 / D-601 (25/11/2026) : carte de séance — séparateur des formats et des mouvements, « +N » des mouvements

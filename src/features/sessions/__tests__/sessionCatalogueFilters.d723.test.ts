@@ -54,6 +54,13 @@ describe("dimensions des Séances", () => {
     const tabata = withSessionDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["TABATA"]));
     expect([...sessionOptionCounts(SESSIONS, "", tabata, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 3], ["AMRAP", 2]]);
     expect(sessionResultCount(SESSIONS, "mix", filters)).toBe(1);
+    // Hermann, 27/12/2026 : option cochée = « Contribution propre ». TABATA + FREE cochés (total 3) : TABATA 2, FREE 1 ; AMRAP (non
+    // cochée) : union, 3 ; avec Matériel = tapis : TABATA 1 (mixte).
+    const both = withSessionDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["TABATA", "FREE"]));
+    expect(sessionResultCount(SESSIONS, "", both)).toBe(3);
+    expect([...sessionOptionCounts(SESSIONS, "", both, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 1], ["AMRAP", 3]]);
+    const bothTapis = withSessionDimension(both, "equipment", new Set(["tapis"]));
+    expect(sessionOptionCounts(SESSIONS, "", bothTapis, "formats", ["TABATA"]).get("TABATA")).toBe(1);
   });
 });
 

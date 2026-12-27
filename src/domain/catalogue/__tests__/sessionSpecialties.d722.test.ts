@@ -2,8 +2,11 @@ import { describe, expect, it } from "@jest/globals";
 
 import {
   EQUIPMENT_GROUPS,
+  equipmentSlotOfName,
   equipmentSlotsOfText,
+  equipmentValueOf,
   groupBodyZones,
+  groupEquipment,
   SPECIALTY_GROUPS,
   specialtyIdForImported,
 } from "@/domain/catalogue/dimensionReferentials";
@@ -49,28 +52,56 @@ describe("spécialités d'une séance", () => {
 });
 
 describe("référentiels (arbitrages A, B, C)", () => {
-  it("18 spécialités en 4 familles ; 14 matériels en 4 familles", () => {
+  // Liste du matériel de Hermann du 27/12/2026 : 16 valeurs en 4 familles, libellés exacts. [« 14 matériels en 4 familles » — remplacé.]
+  it("18 spécialités en 4 familles ; 16 matériels en 4 familles, libellés exacts de la liste de Hermann", () => {
     expect(SPECIALTY_GROUPS).toHaveLength(4);
     expect(SPECIALTY_GROUPS.flatMap((group) => group.values)).toHaveLength(18);
-    expect(EQUIPMENT_GROUPS).toHaveLength(4);
-    expect(EQUIPMENT_GROUPS.flatMap((group) => group.values)).toHaveLength(14);
+    expect(EQUIPMENT_GROUPS.map((group) => [group.label, group.values.map((value) => value.label)])).toEqual([
+      ["Sans matériel & Supports", ["Poids du corps", "Tapis / Sol", "Chaise / Banc / Mur"]],
+      ["Poids libres & Charges", ["Haltères", "Kettlebell", "Barre & Disques", "Medecine ball / Sandbag", "Traîneau (Sled)"]],
+      ["Élastiques & Suspension", ["Élastiques", "Sangles (TRX)", "Barre de traction"]],
+      ["Petit matériel & Cardio", ["Corde à sauter", "Box / Step", "Swiss ball", "Rouleau / Balle", "Ergomètre"]],
+    ]);
   });
 
-  it("spécialités importées rattachées par nom ; Stretching non rattachée", () => {
+  it("valeurs fusionnées et rattachements déduits (Rameur, SkiErg → Ergomètre ; Aucun → Poids du corps)", () => {
+    expect(["Mur / Banc", "Chaise", "Mur", "Banc"].map(equipmentSlotOfName)).toEqual(["banc", "banc", "banc", "banc"]);
+    expect(["Médecine ball", "Médecine-ball", "Sandbag"].map(equipmentSlotOfName)).toEqual(["medecine-ball", "medecine-ball", "medecine-ball"]);
+    expect(equipmentSlotOfName("Traîneau")).toBe("traineau");
+    expect(equipmentSlotOfName("Corde à sauter")).toBe("corde-a-sauter");
+    expect(["Rameur", "SkiErg"].map(equipmentSlotOfName)).toEqual(["ergometre", "ergometre"]);
+    expect(equipmentSlotOfName("Aucun")).toBe("poids-du-corps");
+  });
+
+  it("matériel créé par l'utilisateur : valeur propre, en fin de liste et hors famille (comme les zones)", () => {
+    expect(equipmentValueOf({ id: "u-1", name: "Anneaux" })).toBe("u-1");
+    expect(equipmentValueOf({ id: "chaise", name: "Chaise" })).toBe("banc");
+    const groups = groupEquipment([{ id: "tapis", name: "Tapis / Sol" }, { id: "u-1", name: "Anneaux" }]);
+    expect(groups.map((group) => group.label)).toEqual([...EQUIPMENT_GROUPS.map((group) => group.label), ""]);
+    expect(groups.at(-1)?.values).toEqual([{ id: "u-1", label: "Anneaux" }]);
+    expect(groupEquipment([{ id: "tapis", name: "Tapis / Sol" }])).toBe(EQUIPMENT_GROUPS);
+  });
+
+  // Hermann, 27/12/2026 : Stretching « n'est pas une spécialité » → « Postural & Dos » (« Ok »). [Stretching non rattachée — remplacé.]
+  it("spécialités importées rattachées par nom ; Stretching → Postural & Dos", () => {
     expect(specialtyIdForImported("HYROX")).toBe("hyrox");
     expect(specialtyIdForImported("Pilates")).toBe("pilates");
     expect(specialtyIdForImported("Yoga")).toBe("yoga");
     expect(specialtyIdForImported("Rééducation / kinésithérapie")).toBe("kinesitherapie");
     expect(specialtyIdForImported("CrossFit")).toBe("cross-training");
-    expect(specialtyIdForImported("Stretching")).toBeNull();
+    expect(specialtyIdForImported("Stretching")).toBe("postural-dos");
+    expect(specialtyIdForImported("Inconnue")).toBeNull();
   });
 
   it("matériel libre des fiches : rattaché par nom, orphelins signalés", () => {
     expect(equipmentSlotsOfText("Tapis (facultatif)")).toEqual({ slots: ["tapis"], orphans: [] });
     expect(equipmentSlotsOfText("Barre ou haltères")).toEqual({ slots: ["barre", "halteres"], orphans: [] });
     expect(equipmentSlotsOfText("Barre, disques")).toEqual({ slots: ["barre"], orphans: [] });
-    expect(equipmentSlotsOfText("Rameur")).toEqual({ slots: [], orphans: ["Rameur"] });
-    expect(equipmentSlotsOfText("Aucun")).toEqual({ slots: [], orphans: ["Aucun"] });
+    // Liste de Hermann du 27/12/2026 (déductions à confirmer). [Rameur, Aucun orphelins — remplacé.]
+    expect(equipmentSlotsOfText("Rameur")).toEqual({ slots: ["ergometre"], orphans: [] });
+    expect(equipmentSlotsOfText("Aucun")).toEqual({ slots: ["poids-du-corps"], orphans: [] });
+    expect(equipmentSlotsOfText("Traîneau, corde")).toEqual({ slots: ["traineau"], orphans: ["corde"] });
+    expect(equipmentSlotsOfText("Chaise ou mur (appui facultatif)")).toEqual({ slots: ["banc"], orphans: [] });
   });
 
   it("zones groupées Haut du corps, Tronc, Bas du corps ; zone sans famille après, sans titre", () => {

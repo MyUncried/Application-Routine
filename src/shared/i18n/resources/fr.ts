@@ -271,6 +271,8 @@ export const fr = {
       catalogueCard: {
         repetitions: "répétitions",
         noEquipment: "Sans matériel",
+        // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. »).
+        noSpecialty: "Sans spécialité",
         movementWithVolume: "{name} ({volume})",
         categoriesOverflow: "+{count}",
         // D-600 / D-601 (25/11/2026) : carte de séance — séparateur des formats et des mouvements, « +N » des mouvements

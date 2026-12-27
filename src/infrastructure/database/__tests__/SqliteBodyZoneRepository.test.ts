@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 
+import { ADDED_BODY_ZONES } from "@/domain/catalogue/dimensionReferentials";
 import { BODY_ZONES } from "@/features/reference-data/bodyZones";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
@@ -10,6 +11,9 @@ function makeUuidFactory(prefix: string) {
   let counter = 0;
   return () => `${prefix}-${(counter += 1)}`;
 }
+
+// Migration 078 (arbitrage C de Hermann, 27/12/2026 : « ajoute Pectoraux, Abdos / Core et Fessier […] sans perte des zones existantes ni de leurs rattachements ») : 10 zones fournies + 3 zones ajoutées = 13. [10 zones — remplacé le 27/12/2026.]
+const SEEDED_ZONES = [...BODY_ZONES, ...ADDED_BODY_ZONES];
 
 describe("SqliteBodyZoneRepository", () => {
   let database: NodeSqliteDatabase;
@@ -23,13 +27,13 @@ describe("SqliteBodyZoneRepository", () => {
     database.close();
   });
 
-  it("lists the 10 seeded Zones, all active, each with a canonical key", async () => {
+  it("lists the 13 seeded Zones (10 + 3 de la 078), all active, each with a canonical key", async () => {
     const repository = new SqliteBodyZoneRepository(database);
     const zones = await repository.listAll();
 
-    expect(zones).toHaveLength(BODY_ZONES.length);
+    expect(zones).toHaveLength(SEEDED_ZONES.length);
     expect(zones.map((zone) => zone.id).sort()).toEqual(
-      BODY_ZONES.map((zone) => zone.id).sort(),
+      SEEDED_ZONES.map((zone) => zone.id).sort(),
     );
     expect(zones.every((zone) => zone.isActive)).toBe(true);
     expect(zones.every((zone) => (zone.canonicalKey ?? "").length > 0)).toBe(true);
@@ -44,7 +48,7 @@ describe("SqliteBodyZoneRepository", () => {
 
     expect(retired).toBeDefined();
     expect(retired?.isActive).toBe(false);
-    expect(zones).toHaveLength(BODY_ZONES.length);
+    expect(zones).toHaveLength(SEEDED_ZONES.length);
   });
 
   describe("create (V2-PRE-2, D2 reactivation)", () => {
@@ -77,7 +81,7 @@ describe("SqliteBodyZoneRepository", () => {
       }
 
       const zones = await repository.listAll();
-      expect(zones).toHaveLength(BODY_ZONES.length);
+      expect(zones).toHaveLength(SEEDED_ZONES.length);
     });
 
     it("keeps a reactivated Zone's existing Activity associations (same id, never a new row)", async () => {

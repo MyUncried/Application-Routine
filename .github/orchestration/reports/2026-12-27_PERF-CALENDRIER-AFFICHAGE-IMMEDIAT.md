@@ -58,7 +58,7 @@ Démonstration PRESERVE : suites existantes vertes (ci-dessous), aucun test exis
 
 ## Documentation (classe B)
 
-Registre (chapitre 07) présent uniquement sur `origin/docs/programmes-paliers-reconciliation-20261210` : patch **préparé, non appliqué** `_bmad-output/PERF-CALENDRIER-AFFICHAGE-IMMEDIAT/integration-documentaire-registre.patch`, nouvelle entrée **D-724** (citation de la question et de la réponse, règle, inchangés, choix technique). Vérifié : `GIT_INDEX_FILE=<temp> git read-tree origin/docs/programmes-paliers-reconciliation-20261210` puis `git apply --cached --check` : OK. Aucune formulation contraire trouvée dans le registre (recherche ciblée : « écran blanc », « temps de décalage », « en deux temps », « ajouté ensuite »). D-721 à D-723 étant pris par des patchs en attente, les entrées s'ajoutent toutes en fin de fichier : l'ordre d'application pourra demander un ajustement de contexte (technique). Code : citation de la décision et date dans les commentaires ; règles remplacées annotées `[… — remplacé]`.
+Registre (chapitre 07) présent uniquement sur `origin/docs/programmes-paliers-reconciliation-20261210` : patch **préparé, non appliqué** `_bmad-output/PERF-CALENDRIER-AFFICHAGE-IMMEDIAT/integration-documentaire-registre.patch`, nouvelle entrée **D-725** [D-724 → D-725 : collision de numéro, 27/12] (citation de la question et de la réponse, règle, inchangés, choix technique). Vérifié : `GIT_INDEX_FILE=<temp> git read-tree origin/docs/programmes-paliers-reconciliation-20261210` puis `git apply --cached --check` : OK. Aucune formulation contraire trouvée dans le registre (recherche ciblée : « écran blanc », « temps de décalage », « en deux temps », « ajouté ensuite »). D-721 à D-723 étant pris par des patchs en attente, les entrées s'ajoutent toutes en fin de fichier : l'ordre d'application pourra demander un ajustement de contexte (technique). Code : citation de la décision et date dans les commentaires ; règles remplacées annotées `[… — remplacé]`.
 
 ## Tests
 
@@ -100,3 +100,10 @@ Registre (chapitre 07) présent uniquement sur `origin/docs/programmes-paliers-r
 ## Commit final et état Git
 
 Commit unique sur `perf/calendrier-affichage-immediat` (hash communiqué dans le compte rendu) ; rien de poussé ni fusionné ; worktree propre après commit.
+
+## Renumérotation du 27/12/2026 (mission FILTRES-REFERENTIELS-RECETTE)
+
+[D-724 → D-725 : collision de numéro, 27/12] D-724 est pris par les arbitrages des filtres des catalogues en pastilles (patch `_bmad-output/FILTRES-CATALOGUES-PASTILLES/integration-documentaire-registre.patch`). L'entrée de ce chantier devient **D-725** dans le patch préparé ; le titre porte l'annotation datée. Le message du commit `0d3dcb741` cite encore « D-724 » : l'historique Git n'est pas réécrit. Le code de ce chantier ne cite pas le numéro.
+
+- `integration-documentaire-registre.patch` (cible `origin/docs/programmes-paliers-reconciliation-20261210`) : `git apply --cached --check` sur index temporaire, OK.
+- `integration-documentaire-registre.apres-D724-filtres.patch` : même entrée D-725, ajoutée en fin de registre pour la branche `origin/feat/composition-formats-rail-20261221`, après le patch D-724 et le patch FILTRES-REFERENTIELS-RECETTE. Les deux branches documentaires ont divergé : le contexte du premier patch (D-720, « Exemples à −50 % ») n'existe pas sur la seconde. Vérifié sur index temporaire (D-724, puis FILTRES-REFERENTIELS-RECETTE, puis ce patch) : OK.

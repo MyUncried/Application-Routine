@@ -7,7 +7,7 @@ import type { Category } from "@/domain/categories/Category";
 import type { Label } from "@/domain/labels/Label";
 import type { ClassificationValue } from "@/domain/catalogue/catalogueFilters";
 import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
-import { EQUIPMENT_SLOTS, SPECIALTIES } from "@/domain/catalogue/dimensionReferentials";
+import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import { countLabel } from "@/shared/ui/catalogueContext";
 import {
@@ -193,7 +193,11 @@ export function SessionFilterSheet({
    * mouvements), Matériel ; section Étiquettes retirée ; pied « N séances correspondantes » (`countOf`) et « Réinitialiser ».
    * Absent (Journal) : sections d'avant.
    */
-  readonly catalogue?: { readonly countOf: (filters: SessionCatalogueFilters) => number };
+  readonly catalogue?: {
+    readonly countOf: (filters: SessionCatalogueFilters) => number;
+    /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements, hors famille. */
+    readonly userEquipment?: readonly DimensionValue[];
+  };
   /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés, section « Programmes » de la feuille du filtre par routine ; vide : section absente. */
   readonly programs?: readonly { readonly id: string; readonly name: string }[];
   /**
@@ -435,7 +439,7 @@ export function SessionFilterSheet({
             ))}
           </Section>
           <Section section="EQUIPMENT" title={t.equipment} open={open.has("EQUIPMENT")} onToggle={toggleSection}>
-            {EQUIPMENT_SLOTS.map((value) => (
+            {[...EQUIPMENT_SLOTS, ...(catalogue?.userEquipment ?? [])].map((value) => (
               <FilterChip
                 key={value.id}
                 label={value.label}

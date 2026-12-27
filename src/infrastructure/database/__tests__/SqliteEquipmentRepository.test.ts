@@ -38,9 +38,21 @@ describe("migration 075 — matériel", () => {
   // Migration 078 (arbitrage B de Hermann, 27/12/2026 : « aligne sur les 14 en 4 familles. Rattache l'existant par nom ; signale les
   // valeurs orphelines […] sans les supprimer ») : libellés des emplacements, quatre emplacements ajoutés, orphelins conservés.
   it("version 78 : libellés des 14 emplacements ; Chaise et Corde à sauter conservées", async () => {
-    expect((await equipment().listAll()).map((item) => item.name)).toEqual([
+    const at78 = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(at78, () => NOW, 78);
+    expect((await new SqliteEquipmentRepository(at78, () => "x", () => NOW).listAll()).map((item) => item.name)).toEqual([
       "Tapis / Sol", "Haltères", "Kettlebell", "Barre & disques", "Élastiques", "Mur / Banc", "Box / Step", "Chaise", "Corde à sauter", "Médecine ball",
       "Swiss ball", "Barre de traction", "Poids du corps", "Sangles (TRX)", "Rouleau / Balle", "Ergomètre",
+    ]);
+    at78.close();
+  });
+
+  // Migration 079 (liste de Hermann du 27/12/2026, 16 valeurs en 4 familles) : Chaise fusionnée dans « Chaise / Banc / Mur », libellés
+  // exacts, « Traîneau (Sled) » ajouté.
+  it("version 79 : les 16 valeurs, libellés exacts ; Chaise fusionnée", async () => {
+    expect((await equipment().listAll()).map((item) => item.name)).toEqual([
+      "Tapis / Sol", "Haltères", "Kettlebell", "Barre & Disques", "Élastiques", "Chaise / Banc / Mur", "Box / Step", "Corde à sauter", "Medecine ball / Sandbag",
+      "Swiss ball", "Barre de traction", "Poids du corps", "Sangles (TRX)", "Rouleau / Balle", "Ergomètre", "Traîneau (Sled)",
     ]);
   });
 
@@ -52,7 +64,7 @@ describe("migration 075 — matériel", () => {
     await migrateDatabase(old);
     expect(await old.getFirstAsync("SELECT * FROM movements WHERE id = 'm'")).toEqual(before);
     expect(await old.getAllAsync("SELECT * FROM movement_equipment")).toEqual([]);
-    expect(await old.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 78 });
+    expect(await old.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 79 });
     old.close();
   });
 });

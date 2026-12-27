@@ -175,14 +175,22 @@ describe("pastille Spécialité (D-723)", () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
-  it("figées : affichées telles quelles ; aucune spécialité : pas de pastille", () => {
+  it("figées : affichées telles quelles ; aucune spécialité : pastille « Sans spécialité » qui ouvre le même menu", () => {
     const frozen = withSpecialties({ "mov-A": ["yoga"] }, ["hyrox"]);
     expect(frozen.specialtyIds).toEqual(["hyrox"]);
     expect(frozen.specialtiesFrozen).toBe(true);
     const { unmount } = render(<SessionCatalogueCard projection={frozen} />);
     expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Hyrox");
     unmount();
-    render(<SessionCatalogueCard projection={withSpecialties({ "mov-A": ["yoga"] })} />);
-    expect(screen.queryByTestId("session-card-s-specialty")).toBeNull();
+    // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. ») : même place, même gabarit ; l'appui
+    // ouvre le menu des spécialités de la séance. [Aucune spécialité : pas de pastille — remplacé.]
+    const onEdit = jest.fn();
+    const none = withSpecialties({ "mov-A": ["yoga"] });
+    expect(none.specialtyIds).toEqual([]);
+    render(<SessionCatalogueCard projection={none} onEditSpecialties={onEdit} />);
+    expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent("Sans spécialité");
+    expect(screen.getByTestId("session-card-s-specialty").props.accessibilityLabel).toBe("Sans spécialité");
+    fireEvent.press(screen.getByTestId("session-card-s-specialty"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });

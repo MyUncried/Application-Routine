@@ -6,8 +6,12 @@
  *
  * - Spécialités : référentiel fixe (aucune saisie utilisateur). Les spécialités des catalogues importés y sont rattachées par nom
  *   (arbitrage A : HYROX → Hyrox, Pilates → Pilates, Yoga → Yoga, Rééducation / kinésithérapie → Kinésithérapie, CrossFit →
- *   Cross-training). Stretching : aucune des 18 ne convient sans inventer (pas de « Mobilité ») — laissé non rattaché (À clarifier).
- * - Matériel : les 14 emplacements, rattachés par nom aux matériels du référentiel `equipment` et au texte libre des fiches importées.
+ *   Cross-training). Stretching → Postural & Dos (Hermann, 27/12/2026 : « Ce n'est pas une spécialité, on doit rattacher les
+ *   mouvements à l'une des spécialités », puis « Ok » à « Postural & Dos »). [« Stretching : aucune des 18 ne convient sans inventer
+ *   (pas de « Mobilité ») — laissé non rattaché (À clarifier) » — remplacé le 27/12/2026.]
+ * - Matériel : les 16 emplacements en 4 familles de la liste de Hermann du 27/12/2026 (recette), rattachés par nom aux matériels du
+ *   référentiel `equipment` et au texte libre des fiches importées ; un matériel créé par l'utilisateur reste une valeur à part, en
+ *   fin de liste et hors famille, comme les zones. [« les 14 emplacements » (D-724, arbitrage B) — remplacé le 27/12/2026.]
  * - Zones corporelles : familles Haut du corps, Tronc, Bas du corps ; rattachement par nom (clé sans casse ni accents), ce qui couvre
  *   aussi une zone de même nom créée par l'utilisateur.
  */
@@ -72,30 +76,40 @@ export const SPECIALTY_GROUPS: readonly DimensionGroup[] = [
   },
 ];
 
-/** DSF § 5 : 14 matériels en 4 familles. Identifiants = ceux du référentiel `equipment` (fournis en 075, complétés en 078). */
+/**
+ * Matériel : 16 valeurs en 4 familles, liste de Hermann du 27/12/2026 (recette), libellés exacts :
+ * « Sans matériel & Supports : `Poids du corps` · `Tapis / Sol` · `Chaise / Banc / Mur` ; Poids libres & Charges : `Haltères` ·
+ * `Kettlebell` · `Barre & Disques` · `Medecine ball / Sandbag` · `Traîneau (Sled)` ; Élastiques & Suspension : `Élastiques` ·
+ * `Sangles (TRX)` · `Barre de traction` ; Petit matériel & Cardio : `Corde à sauter` · `Box / Step` · `Swiss ball` · `Rouleau / Balle` ·
+ * `Ergomètre` ». Identifiants = ceux du référentiel `equipment` (fournis en 075, complétés en 078 et 079) ; une valeur fusionnée garde
+ * l'identifiant de sa cible (« Chaise / Banc / Mur » : `banc` ; « Medecine ball / Sandbag » : `medecine-ball`).
+ * [« 14 matériels en 4 familles » (Sans matériel & supports, Poids libres, Élastiques & suspension, Petit matériel & cardio ; « Mur /
+ * Banc », « Barre & disques », « Médecine ball ») — remplacé le 27/12/2026.]
+ */
 export const EQUIPMENT_GROUPS: readonly DimensionGroup[] = [
   {
     id: "sans-materiel",
-    label: "Sans matériel & supports",
+    label: "Sans matériel & Supports",
     values: [
       { id: "poids-du-corps", label: "Poids du corps" },
       { id: "tapis", label: "Tapis / Sol" },
-      { id: "banc", label: "Mur / Banc" },
+      { id: "banc", label: "Chaise / Banc / Mur" },
     ],
   },
   {
     id: "poids-libres",
-    label: "Poids libres",
+    label: "Poids libres & Charges",
     values: [
       { id: "halteres", label: "Haltères" },
       { id: "kettlebell", label: "Kettlebell" },
-      { id: "barre", label: "Barre & disques" },
-      { id: "medecine-ball", label: "Médecine ball" },
+      { id: "barre", label: "Barre & Disques" },
+      { id: "medecine-ball", label: "Medecine ball / Sandbag" },
+      { id: "traineau", label: "Traîneau (Sled)" },
     ],
   },
   {
     id: "elastiques-suspension",
-    label: "Élastiques & suspension",
+    label: "Élastiques & Suspension",
     values: [
       { id: "elastique", label: "Élastiques" },
       { id: "sangles-trx", label: "Sangles (TRX)" },
@@ -104,8 +118,9 @@ export const EQUIPMENT_GROUPS: readonly DimensionGroup[] = [
   },
   {
     id: "petit-materiel",
-    label: "Petit matériel & cardio",
+    label: "Petit matériel & Cardio",
     values: [
+      { id: "corde-a-sauter", label: "Corde à sauter" },
       { id: "box", label: "Box / Step" },
       { id: "swiss-ball", label: "Swiss ball" },
       { id: "rouleau-balle", label: "Rouleau / Balle" },
@@ -148,9 +163,11 @@ const SPECIALTY_ALIASES: Readonly<Record<string, string>> = {
   "reeducation/kinesitherapie": "kinesitherapie",
   reeducation: "kinesitherapie",
   crossfit: "cross-training",
+  // Hermann, 27/12/2026 : Stretching « n'est pas une spécialité » → « Postural & Dos » (« Ok »).
+  stretching: "postural-dos",
 };
 
-/** Spécialité des 18 d'une spécialité importée (son libellé) ; `null` : non rattachée (Stretching, valeur inconnue). */
+/** Spécialité des 18 d'une spécialité importée (son libellé) ; `null` : non rattachée (valeur inconnue). [« (Stretching, valeur inconnue) » — remplacé le 27/12/2026.] */
 export function specialtyIdForImported(label: string): string | null {
   const key = dimensionNameKey(label);
   const direct = SPECIALTIES.find((value) => dimensionNameKey(value.label) === key);
@@ -158,34 +175,69 @@ export function specialtyIdForImported(label: string): string | null {
 }
 
 /**
- * Arbitrage B : noms rattachés à chaque emplacement de matériel — ses libellés, les matériels fournis en 075 (« Tapis », « Barre »,
- * « Élastique », « Banc », « Box », « Médecine-ball ») et leurs formes simples. Aucune équivalence de sens (« Rameur », « SkiErg »,
- * « Aucun » restent orphelins).
+ * Noms rattachés à chaque emplacement de matériel — ses libellés, les matériels fournis en 075 (« Tapis », « Barre », « Élastique »,
+ * « Banc », « Box », « Médecine-ball ») et leurs formes simples (arbitrage B). Liste de Hermann du 27/12/2026 : les anciennes valeurs
+ * fusionnées (« Mur / Banc » et « Chaise » → « Chaise / Banc / Mur » ; « Médecine ball » et « Sandbag » → « Medecine ball / Sandbag » ;
+ * « Traîneau » → « Traîneau (Sled) ») et, par déduction de la liste (à confirmer par Hermann), « Rameur » et « SkiErg » → « Ergomètre »,
+ * « Aucun » → « Poids du corps ». [« Aucune équivalence de sens (« Rameur », « SkiErg », « Aucun » restent orphelins) » — remplacé le
+ * 27/12/2026.]
  */
 const EQUIPMENT_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  "poids-du-corps": ["Poids du corps"],
+  "poids-du-corps": ["Poids du corps", "Aucun"],
   tapis: ["Tapis / Sol", "Tapis", "Sol"],
-  banc: ["Mur / Banc", "Mur", "Banc"],
+  banc: ["Chaise / Banc / Mur", "Mur / Banc", "Chaise", "Mur", "Banc"],
   halteres: ["Haltères", "Haltère"],
   kettlebell: ["Kettlebell", "Kettlebells"],
-  barre: ["Barre & disques", "Barre", "Disques", "Barre et disques"],
-  "medecine-ball": ["Médecine ball", "Médecine-ball"],
+  barre: ["Barre & Disques", "Barre", "Disques", "Barre et disques"],
+  "medecine-ball": ["Medecine ball / Sandbag", "Médecine ball", "Médecine-ball", "Sandbag"],
+  traineau: ["Traîneau (Sled)", "Traîneau", "Sled"],
   elastique: ["Élastiques", "Élastique"],
   "sangles-trx": ["Sangles (TRX)", "Sangles", "TRX"],
   "barre-de-traction": ["Barre de traction"],
+  "corde-a-sauter": ["Corde à sauter"],
   box: ["Box / Step", "Box", "Step"],
   "swiss-ball": ["Swiss ball"],
   "rouleau-balle": ["Rouleau / Balle", "Rouleau", "Balle"],
-  ergometre: ["Ergomètre"],
+  ergometre: ["Ergomètre", "Rameur", "SkiErg"],
 };
+
+/**
+ * Liste de Hermann du 27/12/2026 : valeurs fusionnées par la migration 079 dans leur cible (« Une fusion déplace les rattachements
+ * vers la valeur cible, sans doublon, puis retire la valeur fusionnée »). Rameur, SkiErg et Aucun, déduits, ne sont pas fusionnés en
+ * base : ils sont rattachés à la lecture seulement.
+ */
+export const EQUIPMENT_FUSIONS: readonly { readonly target: string; readonly names: readonly string[] }[] = [
+  { target: "banc", names: ["Mur / Banc", "Chaise"] },
+  { target: "medecine-ball", names: ["Médecine ball", "Sandbag"] },
+  { target: "traineau", names: ["Traîneau"] },
+];
 
 const EQUIPMENT_BY_KEY: ReadonlyMap<string, string> = new Map(
   Object.entries(EQUIPMENT_ALIASES).flatMap(([id, names]) => names.map((name) => [dimensionNameKey(name), id] as const)),
 );
 
-/** Emplacement des 14 d'un nom de matériel (référentiel `equipment`) ; `null` : orphelin. */
+/** Emplacement des 16 d'un nom de matériel (référentiel `equipment`) ; `null` : orphelin. */
 export function equipmentSlotOfName(name: string): string | null {
   return EQUIPMENT_BY_KEY.get(dimensionNameKey(name)) ?? null;
+}
+
+/**
+ * Valeur de filtre d'un matériel du référentiel : son emplacement, sinon (matériel créé par l'utilisateur) son propre identifiant —
+ * « Les matériels créés par l'utilisateur sont conservés, en fin de liste et hors famille, comme les zones » (27/12/2026).
+ */
+export function equipmentValueOf(item: { readonly id: string; readonly name: string }): string {
+  return equipmentSlotOfName(item.name) ?? item.id;
+}
+
+/** Matériels du référentiel sans emplacement (créés par l'utilisateur), dans l'ordre du référentiel. */
+export function userEquipmentValues(equipment: readonly { readonly id: string; readonly name: string }[]): readonly DimensionValue[] {
+  return equipment.filter((item) => equipmentSlotOfName(item.name) === null).map((item) => ({ id: item.id, label: item.name }));
+}
+
+/** Groupes du matériel : les 4 familles, puis les matériels créés par l'utilisateur dans un groupe sans titre (`autres`). */
+export function groupEquipment(equipment: readonly { readonly id: string; readonly name: string }[]): readonly DimensionGroup[] {
+  const others = userEquipmentValues(equipment);
+  return others.length > 0 ? [...EQUIPMENT_GROUPS, { id: "autres", label: "", values: others }] : EQUIPMENT_GROUPS;
 }
 
 /**

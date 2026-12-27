@@ -6,7 +6,7 @@ import type { Category } from "@/domain/categories/Category";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { strings } from "@/shared/i18n";
 
-import { EQUIPMENT_SLOTS, SPECIALTIES } from "@/domain/catalogue/dimensionReferentials";
+import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
 import { countLabel } from "@/shared/ui/catalogueContext";
 
 import { FilterChip, FilterSectionToggle, FilterSheetCountFooter, FilterSheetFrame, ResetFiltersButton, filterSheetStyles } from "./FilterSheetPrimitives";
@@ -98,7 +98,11 @@ export function MovementFilterSheet({
   catalogue,
 }: {
   /** D-722 : feuille du catalogue des Mouvements — Spécialité, Matériel et pied « N mouvements correspondants » (`countOf`). */
-  readonly catalogue?: { readonly countOf: (filters: MovementCatalogueFilters) => number };
+  readonly catalogue?: {
+    readonly countOf: (filters: MovementCatalogueFilters) => number;
+    /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements, hors famille. */
+    readonly userEquipment?: readonly DimensionValue[];
+  };
   /** Mode catalogue d'un Format (recette du 04/11/2026) : feuille arrêtée sous la zone de contexte, montée et descente lentes. */
   readonly docked?: { readonly top: number };
   /** Demande de Hermann du 04/11/2026 : contenu d'une feuille native iOS (`FilterSheetFrame`, `native`). */
@@ -211,7 +215,7 @@ export function MovementFilterSheet({
             ))}
           </FilterGroup>
           <FilterGroup {...group("EQUIPMENT", tDimensions.equipment)}>
-            {EQUIPMENT_SLOTS.map((value) => (
+            {[...EQUIPMENT_SLOTS, ...(catalogue.userEquipment ?? [])].map((value) => (
               <Chip
                 key={value.id}
                 label={value.label}

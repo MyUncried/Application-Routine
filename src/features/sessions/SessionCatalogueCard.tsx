@@ -122,17 +122,18 @@ export function SessionCatalogueCard({
       ]}
       testID={`session-card-${id}`}
     >
-      <Text style={[styles.name, specialties.length > 0 ? styles.nameWithSpecialty : null]} numberOfLines={1} testID={`session-card-${id}-name`}>
+      {/* Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. ») : une séance sans spécialité porte la
+          pastille « Sans spécialité », même place et même gabarit ; son appui ouvre le même menu. [Aucune spécialité : pas de pastille —
+          remplacé le 27/12/2026.] */}
+      <Text style={[styles.name, styles.nameWithSpecialty]} numberOfLines={1} testID={`session-card-${id}-name`}>
         {projection.name}
       </Text>
-      {specialties.length > 0 ? (
-        <SpecialtyPill
-          id={id}
-          specialties={specialties}
-          border={border}
-          {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})}
-        />
-      ) : null}
+      <SpecialtyPill
+        id={id}
+        specialties={specialties}
+        border={border}
+        {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})}
+      />
       <View style={styles.content}>
         <Pressable onPress={onOpen} disabled={onOpen === undefined} accessible={false} testID={`session-card-${id}-visual-open`}>
           <Photos id={id} movements={movements} />
@@ -278,7 +279,8 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
 }
 
 /**
- * D-723 : pastille Spécialité, en haut à droite du nom — principale, « +N » pour les autres, sur deux lignes au besoin. Un appui ouvre le
+ * D-723 : pastille Spécialité, en haut à droite du nom — principale, « +N » pour les autres, sur deux lignes au besoin ; aucune
+ * spécialité : « Sans spécialité » (recette du 27/12/2026). Un appui ouvre le
  * menu des spécialités de la séance ; son toucher n'est jamais transmis à la carte.
  */
 function SpecialtyPill({
@@ -293,7 +295,12 @@ function SpecialtyPill({
   readonly onPress?: (rect: PillRect) => void;
 }) {
   const size = useRef({ width: 0, height: SPECIALTY_PILL_HEIGHT });
-  const label = specialties.length === 1 ? specialtyLabel(specialties[0]!) : `${specialtyLabel(specialties[0]!)} +${specialties.length - 1}`;
+  const label =
+    specialties.length === 0
+      ? t.noSpecialty
+      : specialties.length === 1
+        ? specialtyLabel(specialties[0]!)
+        : `${specialtyLabel(specialties[0]!)} +${specialties.length - 1}`;
   return (
     <View style={[styles.specialtyPill, { top: SPECIALTY_PILL_TOP - border, right: SPECIALTY_PILL_RIGHT - border }]}>
       <Pressable
@@ -303,7 +310,7 @@ function SpecialtyPill({
         }}
         disabled={onPress === undefined}
         accessibilityRole="button"
-        accessibilityLabel={specialties.map(specialtyLabel).join(", ")}
+        accessibilityLabel={specialties.length === 0 ? t.noSpecialty : specialties.map(specialtyLabel).join(", ")}
         hitSlop={{ top: 11, bottom: 11 }}
         style={styles.specialtyPillPress}
         testID={`session-card-${id}-specialty`}
