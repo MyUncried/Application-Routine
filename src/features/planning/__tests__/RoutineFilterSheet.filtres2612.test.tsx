@@ -3,7 +3,8 @@ import { describe, expect, it, jest } from "@jest/globals";
 
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
-import { matchesRoutineFilter } from "@/features/planning/RoutineFilterSheet";
+import { SPECIALTIES } from "@/domain/catalogue/dimensionReferentials";
+import { matchesRoutineFilter, routineClassificationKeys } from "@/features/planning/RoutineFilterSheet";
 import { EMPTY_SESSION_FILTERS, classificationKey, type MovementClassificationKeys, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionFilterSheet } from "@/features/sessions/SessionFilterSheet";
@@ -92,7 +93,7 @@ describe("Recette du 26/12/2026 — filtres du filtre par routine de l'Agenda", 
     fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-format-EMOM"));
     fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-toggle"));
-    fireEvent.press(screen.getByTestId("session-filter-specialty-kine"));
+    fireEvent.press(screen.getByTestId("session-filter-specialty-kinesitherapie"));
     fireEvent.press(screen.getByTestId("session-filter-section-GESTURAL_FAMILIES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-family-squat"));
     fireEvent.press(screen.getByTestId("session-filter-section-EQUIPMENT-toggle"));
@@ -100,7 +101,7 @@ describe("Recette du 26/12/2026 — filtres du filtre par routine de l'Agenda", 
     fireEvent.press(screen.getByTestId("session-filter-apply"));
     const [filters, labels] = onApply.mock.calls[0] as [SessionCatalogueFilters, string[]];
     expect([...(filters.movementFormats ?? [])]).toEqual(["EMOM"]);
-    expect([...(filters.specialties ?? [])]).toEqual([classificationKey(kodjo("kine", ""))]);
+    expect([...(filters.specialties ?? [])]).toEqual(["kinesitherapie"]);
     expect([...(filters.gesturalFamilies ?? [])]).toEqual([classificationKey(kodjo("squat", ""))]);
     expect([...(filters.equipment ?? [])]).toEqual(["Kettlebell"]);
     expect(labels).toEqual(["EMOM", "Kinésithérapie", "Squat", "Kettlebell"]);
@@ -108,7 +109,7 @@ describe("Recette du 26/12/2026 — filtres du filtre par routine de l'Agenda", 
 
   it("une routine est retenue si l'une de ses séances actives répond à tous les critères ; les séances archivées ne comptent pas", () => {
     const classifications = new Map<string, MovementClassificationKeys>([
-      ["m-squat", { specialties: new Set([classificationKey(kodjo("kine", ""))]), gesturalFamilies: new Set([classificationKey(kodjo("squat", ""))]) }],
+      ["m-squat", { specialties: new Set(["kinesitherapie"]), gesturalFamilies: new Set([classificationKey(kodjo("squat", ""))]) }],
     ]);
     const emom = session({ movements: [movement("m-squat", "EMOM")], equipmentNames: ["Kettlebell"] });
     const archived = session({ status: "ARCHIVED", movements: [movement("m-squat", "FOR_TIME")] });
@@ -120,10 +121,46 @@ describe("Recette du 26/12/2026 — filtres du filtre par routine de l'Agenda", 
     expect(matchesRoutineFilter([free], with_({ movementFormats: new Set(["EMOM"]) }), classifications)).toBe(false);
     expect(matchesRoutineFilter([free], with_({ movementFormats: new Set(["FREE"]) }), classifications)).toBe(true);
     expect(matchesRoutineFilter([archived], with_({ movementFormats: new Set(["FOR_TIME"]) }), classifications)).toBe(false);
-    expect(matchesRoutineFilter([emom], with_({ specialties: new Set([classificationKey(kodjo("kine", ""))]) }), classifications)).toBe(true);
+    expect(matchesRoutineFilter([emom], with_({ specialties: new Set(["kinesitherapie"]) }), classifications)).toBe(true);
     expect(matchesRoutineFilter([free], with_({ gesturalFamilies: new Set([classificationKey(kodjo("squat", ""))]) }), classifications)).toBe(false);
     expect(matchesRoutineFilter([emom], with_({ equipment: new Set(["Kettlebell"]), movementFormats: new Set(["EMOM"]) }), classifications)).toBe(true);
     expect(matchesRoutineFilter([emom], with_({ equipment: new Set(["Élastique"]) }), classifications)).toBe(false);
+  });
+});
+
+// Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités […] dans le filtre par routine de l'Agenda ? » — « Oui »).
+describe("Hermann, 27/12/2026 — Spécialité du filtre par routine : les 18, par la correspondance des catalogues", () => {
+  it("section Spécialité : les 18 spécialités, dans l'ordre des 4 familles, comme dans les catalogues ; plus de libellé importé brut", async () => {
+    renderSheet();
+    await flush();
+    fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-toggle"));
+    const chips = screen.getAllByTestId(/^session-filter-specialty-/).map((node) => node.props.testID as string).filter((id) => !id.endsWith("-label"));
+    expect(chips).toEqual(SPECIALTIES.map((value) => `session-filter-specialty-${value.id}`));
+    expect(chips).toHaveLength(18);
+    expect(screen.getByText("Cross-training")).toBeTruthy();
+    expect(screen.queryByText("CrossFit")).toBeNull();
+  });
+
+  it("une routine dont un mouvement porte CrossFit est trouvée sous Cross-training ; HYROX sous Hyrox, Stretching sous Postural & Dos", () => {
+    const classifications = routineClassificationKeys(
+      new Map([
+        ["m-cf", { specialties: [kodjo("crossfit", "CrossFit")], gesturalFamilies: [], anatomicalTargets: [], clinicalProblems: [] }],
+        ["m-hx", { specialties: [kodjo("hyrox", "HYROX"), kodjo("stretching", "Stretching")], gesturalFamilies: [], anatomicalTargets: [], clinicalProblems: [] }],
+        ["m-x", { specialties: [kodjo("inconnue", "Inconnue")], gesturalFamilies: [], anatomicalTargets: [], clinicalProblems: [] }],
+      ]),
+    );
+    const with_ = (ids: string[]) => ({ ...EMPTY_SESSION_FILTERS, specialties: new Set(ids) });
+    const crossfit = session({ movements: [movement("m-cf", "EMOM")] });
+    const hyrox = session({ movements: [movement("m-hx", "FREE")] });
+    const unknown = session({ movements: [movement("m-x", "FREE")] });
+    expect(matchesRoutineFilter([crossfit], with_(["cross-training"]), classifications)).toBe(true);
+    expect(matchesRoutineFilter([hyrox], with_(["cross-training"]), classifications)).toBe(false);
+    expect(matchesRoutineFilter([hyrox], with_(["hyrox"]), classifications)).toBe(true);
+    expect(matchesRoutineFilter([hyrox], with_(["postural-dos"]), classifications)).toBe(true);
+    expect(matchesRoutineFilter([crossfit, hyrox], with_(["yoga", "cross-training"]), classifications)).toBe(true);
+    // Valeur sans correspondance : ignorée, comme dans les catalogues.
+    expect([...(classifications.get("m-x")?.specialties ?? [])]).toEqual([]);
+    expect(matchesRoutineFilter([unknown], with_(["cross-training"]), classifications)).toBe(false);
   });
 });
 

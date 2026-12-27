@@ -1,5 +1,5 @@
 import type { MovementClassification } from "@/domain/catalogue/catalogueFilters";
-import { equipmentSlotsOfText, equipmentValueOf, specialtyIdForImported } from "@/domain/catalogue/dimensionReferentials";
+import { equipmentSlotsOfText, equipmentValueOf, specialtyIdsOfImported } from "@/domain/catalogue/dimensionReferentials";
 import type { MovementDimensionData, MovementDimensionValues } from "@/features/activities/movementCatalogueView";
 import { classificationKey } from "@/features/sessions/sessionCatalogueFilters";
 
@@ -29,7 +29,7 @@ export function buildMovementDimensionData(input: {
   const ids = new Set([...input.classifications.keys(), ...input.movementEquipment.keys(), ...input.importedEquipment.keys()]);
   for (const movementId of ids) {
     const classification = input.classifications.get(movementId);
-    const specialties = [...new Set((classification?.specialties ?? []).flatMap((value) => specialtyIdForImported(value.label) ?? []))];
+    const specialties = [...specialtyIdsOfImported((classification?.specialties ?? []).map((value) => value.label))];
     const gesturalFamilies = (classification?.gesturalFamilies ?? []).map((value) => {
       const key = classificationKey(value);
       familyLabels.set(key, value.label);

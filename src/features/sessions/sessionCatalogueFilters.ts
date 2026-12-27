@@ -30,7 +30,9 @@ export type SessionCatalogueFilters = {
    * Recette du 26/12/2026 (Hermann, filtre par routine de l'Agenda : « Format : remplacer les symboles carrés par des pastilles ;
    * activer ce filtre » ; « ajouter les options de filtre : spécialité, famille gestuelle, matériel ») : critères de la feuille
    * ouverte depuis ce filtre seulement ; absents : aucun critère. Format des mouvements de la séance (celui de leur Format, sinon
-   * Libre) ; Spécialités et Familles gestuelles des fiches importées (clé `catalogueId` + `id`) ; Matériel par nom.
+   * Libre) ; Spécialités : les 18 du référentiel, portées par un mouvement via la correspondance des catalogues (Hermann, 27/12/2026 :
+   * « Oui » ; [clé `catalogueId` + `id` des fiches importées — remplacé le 27/12/2026]) ; Familles gestuelles des fiches importées
+   * (clé `catalogueId` + `id`) ; Matériel par nom.
    */
   readonly movementFormats?: ReadonlySet<CatalogueMovementFormat>;
   readonly specialties?: ReadonlySet<string>;
@@ -132,7 +134,10 @@ export function classificationKey(value: { readonly catalogueId: string; readonl
   return `${value.catalogueId}\u0000${value.id}`;
 }
 
-/** Spécialités et Familles gestuelles d'un Mouvement importé (clés `classificationKey`) ; absent : Mouvement personnel. */
+/**
+ * Spécialités (identifiants des 18, 27/12/2026) et Familles gestuelles (clés `classificationKey`) d'un Mouvement importé ; absent :
+ * Mouvement personnel. [Spécialités en clés `classificationKey` — remplacé le 27/12/2026.]
+ */
 export type MovementClassificationKeys = { readonly specialties: ReadonlySet<string>; readonly gesturalFamilies: ReadonlySet<string> };
 
 /**

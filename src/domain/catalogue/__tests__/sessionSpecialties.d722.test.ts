@@ -8,7 +8,9 @@ import {
   groupBodyZones,
   groupEquipment,
   SPECIALTY_GROUPS,
+  specialtyDisplayLabels,
   specialtyIdForImported,
+  specialtyIdsOfImported,
 } from "@/domain/catalogue/dimensionReferentials";
 import {
   computeSessionSpecialties,
@@ -91,6 +93,15 @@ describe("référentiels (arbitrages A, B, C)", () => {
     expect(specialtyIdForImported("CrossFit")).toBe("cross-training");
     expect(specialtyIdForImported("Stretching")).toBe("postural-dos");
     expect(specialtyIdForImported("Inconnue")).toBeNull();
+  });
+
+  // Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités dans la ligne Spécialité de la fiche Mouvement et dans le filtre par
+  // routine de l'Agenda ? » — « Oui ») : même correspondance pour l'affichage et pour le filtre.
+  it("libellés affichés : ceux des 18 par la correspondance, sans doublon ; valeur sans correspondance telle quelle", () => {
+    expect(specialtyDisplayLabels(["HYROX", "Stretching", "CrossFit", "Rééducation / kinésithérapie"])).toEqual(["Hyrox", "Postural & Dos", "Cross-training", "Kinésithérapie"]);
+    expect(specialtyDisplayLabels(["Stretching", "Postural & Dos"])).toEqual(["Postural & Dos"]);
+    expect(specialtyDisplayLabels(["Mobilité douce"])).toEqual(["Mobilité douce"]);
+    expect(specialtyIdsOfImported(["CrossFit", "Inconnue", "Cross-training"])).toEqual(["cross-training"]);
   });
 
   it("matériel libre des fiches : rattaché par nom, orphelins signalés", () => {
