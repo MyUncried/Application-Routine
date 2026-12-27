@@ -304,14 +304,15 @@ export function movementResultCount(
 }
 
 /**
- * D-722 § 3 (« N = nombre de mouvements obtenus si l'on ajoute cette option, les filtres des autres dimensions restant appliqués ») :
- * le OU s'appliquant dans une dimension, « ajouter » = union avec les options déjà choisies de cette dimension (correction du 27/12/2026).
- * Option non choisie : Mouvements de la liste avec les options choisies de la dimension plus celle-ci. Option déjà choisie : sa
- * « Contribution propre » (Hermann, 27/12/2026 : « afficher la "Contribution propre" (le nombre d'éléments correspondant à cette
- * pastille, compte tenu des autres axes de filtres) ») — Mouvements qui portent cette option, les autres options choisies de sa
- * dimension ignorées. Recherche, Statut et autres dimensions appliqués. 0 : option grisée (non sélectionnable, décochable si déjà
- * choisie). [« cette seule option dans sa dimension » — remplacé le 27/12/2026 ; « option déjà choisie : total courant (lecture
- * littérale : elle est déjà ajoutée) » — remplacé le 27/12/2026.]
+ * Comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il que chaque pastille affiche toujours ses propres séances […] dans
+ * toutes les familles des trois catalogues ? » : « oui ») : chiffre de chaque option, cochée ou non = Mouvements qui portent cette
+ * option, la recherche, le Statut et les filtres des AUTRES dimensions appliqués ; les options cochées de sa propre dimension sont
+ * ignorées. 0 : option grisée (non sélectionnable, décochable si déjà choisie). Le total « N mouvements correspondants » reste le vrai
+ * résultat (`movementResultCount`). [« le OU s'appliquant dans une dimension, "ajouter" = union avec les options déjà choisies de cette
+ * dimension (correction du 27/12/2026). Option non choisie : Mouvements de la liste avec les options choisies de la dimension plus
+ * celle-ci » — remplacé le 27/12/2026 ; « Option déjà choisie : sa "Contribution propre" » (point 8 du 27/12/2026) — remplacé le
+ * 27/12/2026 par la même règle pour toutes les options ; « cette seule option dans sa dimension » — remplacé le 27/12/2026 puis
+ * rétabli le 27/12/2026 ; « option déjà choisie : total courant » — remplacé le 27/12/2026.]
  */
 export function movementOptionCounts(
   entries: readonly MovementCatalogueEntry[],
@@ -321,8 +322,5 @@ export function movementOptionCounts(
   dimension: MovementDimension,
   optionIds: readonly string[],
 ): ReadonlyMap<string, number> {
-  const chosen = movementDimensionSelection(filters, dimension);
-  return new Map(
-    optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, chosen.has(id) ? new Set([id]) : new Set([...chosen, id])), dimensions)] as const),
-  );
+  return new Map(optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, new Set([id])), dimensions)] as const));
 }

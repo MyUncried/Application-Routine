@@ -245,11 +245,14 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     await press("session-dimension-menu-option-AMRAP");
     expect(sessionsShown()).toEqual(["a", "t1", "t3"]);
     expect(text("session-dimension-menu-count")).toBe("3 séances correspondantes");
-    // Hermann, 27/12/2026 : option cochée = « Contribution propre » (séances qui la portent, autres pastilles appliquées) ; option non
-    // cochée = union avec les options cochées. [Option cochée : total courant — remplacé.]
+    // Comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il que chaque pastille affiche toujours ses propres séances […]
+    // dans toutes les familles des trois catalogues ? » : « oui ») : chaque option, cochée ou non, compte ses propres séances, les
+    // options cochées de la même pastille ignorées ; EMOM reste grisée. [Option non cochée : union avec les options cochées (Libre · 4) ;
+    // option cochée : « Contribution propre » (point 8) ; option cochée : total courant — remplacés.]
     expect(optionLabel("TABATA")).toBe("Tabata · 2");
     expect(optionLabel("AMRAP")).toBe("AMRAP · 1");
-    expect(optionLabel("FREE")).toBe("Libre · 4");
+    expect(optionLabel("FREE")).toBe("Libre · 1");
+    expect(optionLabel("EMOM")).toBe("EMOM · 0");
     expect(pillLabel("formats")).toBe("Tabata +1");
     expect(screen.getByTestId("session-dimension-menu-action")).toHaveTextContent("Effacer (2)");
     await press("session-dimension-menu-action");
