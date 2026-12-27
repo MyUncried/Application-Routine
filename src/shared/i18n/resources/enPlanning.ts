@@ -246,6 +246,8 @@ export const planning: Widen<typeof frPlanning> = {
     slotsTitlePlural: "Workouts per slot",
     column: "#{n}",
     columnAccessibility: "Cycle of {n} slots",
+    addSlot: "+ Add a slot",
+    removeSlot: "Delete slot",
     pointAccessibility: "{name}, slot {n}",
     cycleTooLong: "The cycle has {n} slots: tap a column number to bring it down to 7 or fewer.",
     on: "on",

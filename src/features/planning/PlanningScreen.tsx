@@ -6,7 +6,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
-import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { Button as SwiftUIButton, ContextMenu, Host, Image as SwiftUIImage, Menu, RNHostView, Section, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import {
   CYCLE_MAX,
@@ -63,7 +63,7 @@ import {
   type FormDraft,
   moveRow,
 } from "@/features/planning/planningDraft";
-import { gridIssues, rowMention, togglePoint, withCycle, type PlanningGrid } from "@/features/planning/planningGrid";
+import { FIXED_COLUMNS, gridIssues, rowMention, togglePoint, withCycle, withoutColumn, type PlanningGrid } from "@/features/planning/planningGrid";
 import { occurrenceForm, occurrenceSessions, toggleOccurrencePoint, withOccurrenceSelection, type OccurrenceEditing } from "@/features/planning/occurrenceDraft";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
@@ -2058,9 +2058,27 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 parcours : mettre « Séances par créneau » et non pas « Séance par créneau » ») : pluriel pour un parcours (plusieurs
                 séances), singulier pour une séance seule. */}
             <View style={styles.card} testID="planning-grid">
-              <Text style={styles.label} testID="planning-slots-title">
-                {rows.length > 1 ? t.slotsTitlePlural : t.slotsTitle}
-              </Text>
+              {/* Recette du 27/12/2026 (Hermann : « Ajouter un texte d'action "+ Ajouter un créneau" aligné à droite de "Séances par
+                  créneau", pour pouvoir ajouter des colonnes ») : le créneau ajouté est pointé pour toutes les séances (RM-260) ; au
+                  plus 7 créneaux (RM-253), action grisée au-delà. Absente pour une occurrence seule (cycle non modifiable, D-536). */}
+              <View style={styles.slotsHeader}>
+                <Text style={[styles.label, styles.slotsTitle]} testID="planning-slots-title">
+                  {rows.length > 1 ? t.slotsTitlePlural : t.slotsTitle}
+                </Text>
+                {editing === null ? (
+                  <Pressable
+                    onPress={() => update({ grid: withCycle(form.grid, form.grid.cycle + 1) })}
+                    disabled={consultation || form.grid.cycle >= CYCLE_MAX}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: consultation || form.grid.cycle >= CYCLE_MAX }}
+                    hitSlop={8}
+                    style={consultation ? styles.consultationControl : null}
+                    testID="planning-add-slot"
+                  >
+                    <Text style={[styles.change, form.grid.cycle >= CYCLE_MAX ? styles.columnInactive : null]}>{t.addSlot}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               <View pointerEvents={consultation ? "none" : "auto"} style={consultation ? styles.consultationControl : null} testID={consultation ? "planning-grid-consultation" : undefined}>
               <SlotGrid
                 grid={shown.grid}
@@ -2075,6 +2093,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   update({ grid: { cycle: grid.cycle, points } });
                 }}
                 onCycle={(cycle) => update({ grid: withCycle(form.grid, cycle) })}
+                onRemoveColumn={(column) => update({ grid: withoutColumn(form.grid, column) })}
+                locked={consultation}
                 onChangeSessions={openSelection}
                 onMove={(from, to) => {
                   const moved = moveRow(form, form.entries.indexOf(shown.entries[from]!), form.entries.indexOf(shown.entries[to]!));
@@ -2263,6 +2283,8 @@ function SlotGrid({
   focusColumn,
   onChange,
   onCycle,
+  onRemoveColumn,
+  locked = false,
   onChangeSessions,
   onMove,
   onDraggingChange,
@@ -2276,13 +2298,20 @@ function SlotGrid({
   readonly focusColumn?: number;
   readonly onChange: (grid: PlanningGrid) => void;
   readonly onCycle: (cycle: number) => void;
+  /** Recette du 27/12/2026 : suppression d'un créneau (base 0) par appui long sur son titre, sauf les deux premiers. */
+  readonly onRemoveColumn: (column: number) => void;
+  /** Consultation : aucun menu de suppression. */
+  readonly locked?: boolean;
   readonly onChangeSessions: () => void;
   /** Réordonnancement des lignes (séances) du tableau. */
   readonly onMove: (from: number, to: number) => void;
   /** Une ligne est portée : le formulaire fige son défilement. */
   readonly onDraggingChange: (dragging: boolean) => void;
 }) {
-  const columns = Array.from({ length: CYCLE_MAX }, (_, index) => index);
+  // Recette du 27/12/2026 (Hermann : « Séances par créneau : réduire le nombre de colonnes par défaut à 2, les aligner à droite ») :
+  // seules les colonnes du cycle sont affichées, calées à droite (le nom occupe la largeur restante) ; un cycle existant de plus de 7
+  // créneaux (RM-263) affiche les 7 premières. [Colonnes #1 à #7 toujours affichées, inactives grisées (D-519) — remplacé.]
+  const columns = Array.from({ length: Math.min(grid.cycle, CYCLE_MAX) }, (_, index) => index);
   const [rowHeight, setRowHeight] = useState(40);
   const { drag, gesture, offset } = useRowDrag(names.length, rowHeight, onMove, onDraggingChange);
   const focused = focusColumn !== undefined;
@@ -2296,24 +2325,51 @@ function SlotGrid({
           <Text style={styles.change}>{t.change}</Text>
         </Pressable>
         {columns.map((column) => {
-          const active = column < grid.cycle;
           const muted = focused && column !== focusColumn;
-          return (
+          const label = fillTemplate(t.column, { n: String(column + 1) });
+          // Toucher un numéro règle encore la longueur du cycle seulement pour ramener à 7 un cycle existant trop long (RM-263, message
+          // « touchez un numéro de colonne ») ; sinon le cycle se règle par « + Ajouter un créneau » et l'appui long (27/12/2026), et
+          // un simple toucher ne retire plus les colonnes suivantes ni les deux premières. [RM-253 : « Sa longueur se règle en touchant un
+          // numéro de colonne » — remplacé hors du cas RM-263.]
+          const resizable = !focused && grid.cycle > CYCLE_MAX && column >= FIXED_COLUMNS - 1;
+          // Recette du 27/12/2026 (Hermann : « un appui long sur le titre d'un colonne permet de la supprimer via un popover, les deux
+          // premières colonnes ne peuvent être supprimées ») : menu contextuel natif iOS (`ContextMenu` d'`@expo/ui`, même voie que les
+          // phases du Plan, D-703) ; ailleurs, alerte native à l'appui long.
+          const removable = !focused && !locked && column >= FIXED_COLUMNS;
+          const nativeMenu = removable && Platform.OS === "ios";
+          const header = (
             <Pressable
               key={column}
-              disabled={focused}
-              onPress={() => onCycle(column + 1)}
+              disabled={!resizable && (!removable || nativeMenu)}
+              onPress={resizable ? () => onCycle(column + 1) : undefined}
+              onLongPress={removable && !nativeMenu ? () => confirmRemoveColumn(label, () => onRemoveColumn(column)) : undefined}
               accessibilityRole="button"
               accessibilityLabel={fillTemplate(t.columnAccessibility, { n: String(column + 1) })}
               accessibilityState={{ selected: column + 1 === grid.cycle }}
+              {...(removable ? { accessibilityActions: [{ name: "delete", label: t.removeSlot }], onAccessibilityAction: () => onRemoveColumn(column) } : {})}
               hitSlop={4}
               style={styles.gridColumn}
               testID={`planning-column-${column + 1}`}
             >
-              <Text style={[styles.columnLabel, active && !muted ? null : styles.columnInactive]} testID={muted ? `planning-column-${column + 1}-muted` : undefined}>
-                {fillTemplate(t.column, { n: String(column + 1) })}
+              <Text style={[styles.columnLabel, muted ? styles.columnInactive : null]} testID={muted ? `planning-column-${column + 1}-muted` : undefined}>
+                {label}
               </Text>
             </Pressable>
+          );
+          if (!nativeMenu) return header;
+          return (
+            <Host key={column} style={styles.gridColumnMenu} testID={`planning-column-${column + 1}-menu`}>
+              <ContextMenu modifiers={[swiftUIContentShape(swiftUIShapes.roundedRectangle({ cornerRadius: 6 }), "contextMenuPreview")]}>
+                <ContextMenu.Items>
+                  <Section title={label}>
+                    <SwiftUIButton label={t.removeSlot} role="destructive" onPress={() => onRemoveColumn(column)} testID={`planning-column-${column + 1}-remove`} />
+                  </Section>
+                </ContextMenu.Items>
+                <ContextMenu.Trigger>
+                  <RNHostView matchContents>{header}</RNHostView>
+                </ContextMenu.Trigger>
+              </ContextMenu>
+            </Host>
           );
         })}
       </View>
@@ -2385,6 +2441,14 @@ function SlotGrid({
   );
 }
 
+/** Repli hors iOS de l'appui long sur un titre de colonne (27/12/2026) : alerte native avec l'action destructive. */
+function confirmRemoveColumn(title: string, remove: () => void) {
+  Alert.alert(title, undefined, [
+    { text: t.removeSlot, style: "destructive", onPress: remove },
+    { text: strings.programs.phases.cancel, style: "cancel" },
+  ]);
+}
+
 /** Date courte (« 18 nov. 2026 »), comme l'affichait le sélecteur compact. */
 export function formatShortDate(value: LocalDate): string {
   return timeToDate(value, "12:00").toLocaleDateString(appLocaleTag, { day: "numeric", month: "short", year: "numeric" });
@@ -2450,8 +2514,16 @@ const styles = StyleSheet.create({
   label: { ...type.body, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
   // [Pastilles L M M J V S D (D-697) : styles déplacés dans `WeekdayPills` (D-713), inchangés.]
   gridHeader: { flexDirection: "row", alignItems: "center", minHeight: 32 },
+  // Recette du 27/12/2026 (Hermann : « Séances par créneau : […] "+ Ajouter un créneau" aligné à droite de "Séances par créneau" ») :
+  // titre à gauche, action à droite sur la même ligne (style du « Changer » de la grille).
+  slotsHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8] },
+  slotsTitle: { flexShrink: 1 },
+  // Recette du 27/12/2026 (Hermann : « Utiliser toute la largeur disponible jusqu'à la première colonne (en conservant une marge) pour le
+  // nom de la séance ») : le nom occupe toute la largeur laissée par les seules colonnes du cycle, calées à droite ; marge de 4
+  // conservée avant la première.
   gridNames: { flex: 1, paddingRight: spacing[4] },
   gridColumn: { width: COLUMN_WIDTH, alignItems: "center", justifyContent: "center", minHeight: 32 },
+  gridColumnMenu: { width: COLUMN_WIDTH, height: 32 },
   change: { ...type.listCardTitle, color: colors.primary },
   columnLabel: { ...type.supporting, fontFamily: type.listCardTitle.fontFamily, color: colors.textPrimary },
   columnInactive: { color: colors.textSecondary, opacity: 0.6 },
@@ -2459,7 +2531,9 @@ const styles = StyleSheet.create({
   gridSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.cardsBorder },
   // [Poignée de réordonnancement devant le nom (`rowHandle`, `rowHandleDots`) — retirée par la recette du 14/12/2026, constat g.]
   rowDragging: { zIndex: 1, opacity: 0.9, backgroundColor: colors.background },
-  rowName: { ...type.supporting, fontFamily: type.listCardTitle.fontFamily, color: colors.textPrimary },
+  // Recette du 27/12/2026 (Hermann : « Augmenter la taille du texte du nom des séances ») : 15 semi-gras (titre des cartes de liste).
+  // [12 semi-gras (`type.supporting`) — remplacé.]
+  rowName: { ...type.listCardTitle, color: colors.textPrimary },
   rowMention: { ...type.supporting, fontSize: 10, lineHeight: 13, color: colors.textSecondary },
   point: { width: POINT_SIZE, height: POINT_SIZE, borderRadius: POINT_SIZE / 2, borderWidth: 1.5, borderColor: colors.cardsBorder },
   pointPlayed: { backgroundColor: colors.selection, borderColor: colors.selection },

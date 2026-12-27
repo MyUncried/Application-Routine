@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { EVERY_TIME, REMINDER_PRESETS } from "@/domain/planning/Routine";
-import { commonCycle, entriesWithGrid, gridFromEntries, gridIssues, rowMention, togglePoint, withCycle } from "@/features/planning/planningGrid";
-import { effectiveName, endLabel, everyLabel, everyPrefix, reminderValueLabel, repetitionLabel, unitLabel } from "@/features/planning/planningDraft";
+import { commonCycle, entriesWithGrid, gridFromEntries, gridIssues, rowMention, togglePoint, withCycle, withoutColumn } from "@/features/planning/planningGrid";
+import { effectiveName, endLabel, everyLabel, everyPrefix, initialDraft, reminderValueLabel, repetitionLabel, unitLabel } from "@/features/planning/planningDraft";
 
 const entry = (id: string, x = 1, n = 1, positions: readonly number[] = [1]) => ({ id, sessionId: `s-${id}`, frequency: { x, n, positions } });
 
@@ -58,6 +58,24 @@ describe("grille créneaux × rotation (D-519, RM-253 à RM-256, RM-260 à RM-26
     expect(gridIssues(gridFromEntries([entry("a", 1, 4, [1]), entry("b", 1, 3, [2])]))).toContain("CYCLE_TOO_LONG");
     expect(gridIssues({ cycle: 2, points: [[true, false]] })).toEqual(["EMPTY_SLOT"]);
     expect(gridIssues(gridFromEntries([{ ...entry("a"), frequency: EVERY_TIME }]))).toEqual([]);
+  });
+
+  // Recette du 27/12/2026 (Hermann : « réduire le nombre de colonnes par défaut à 2 […] tous leurs points sont sélectionnées » ; « un
+  // appui long sur le titre d'un colonne permet de la supprimer via un popover, les deux premières colonnes ne peuvent être supprimées »).
+  it("nouvelle planification : deux créneaux, tous les points posés ; planification existante : cycle enregistré", () => {
+    expect(initialDraft("2030-08-05", [entry("a"), entry("b")], new Date(2030, 0, 1)).grid).toEqual({ cycle: 2, points: [[true, true], [true, true]] });
+    expect(initialDraft("2030-08-05", [], new Date(2030, 0, 1)).grid.cycle).toBe(2);
+    expect(gridFromEntries([entry("a")]).cycle).toBe(1);
+    expect(gridFromEntries([entry("a", 1, 7, [3])]).cycle).toBe(7);
+  });
+
+  it("supprimer un créneau : ses points partent, les suivants avancent ; ligne vidée → jouée partout ; #1 et #2 non supprimables", () => {
+    const grid = { cycle: 4, points: [[true, true, false, true], [false, false, true, false]] };
+    expect(withoutColumn(grid, 2)).toEqual({ cycle: 3, points: [[true, true, true], [true, true, true]] });
+    expect(withoutColumn(grid, 3)).toEqual({ cycle: 3, points: [[true, true, false], [false, false, true]] });
+    expect(withoutColumn(grid, 0)).toBe(grid);
+    expect(withoutColumn(grid, 1)).toBe(grid);
+    expect(withoutColumn(grid, 4)).toBe(grid);
   });
 });
 
