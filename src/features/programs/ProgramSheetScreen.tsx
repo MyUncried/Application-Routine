@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Reanimated, { Easing as ReanimatedEasing, ReduceMotion, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -26,7 +26,7 @@ import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor, type PopoverScrollMetrics } from "@/features/planning/PlanningWheelPopover";
-import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
@@ -731,7 +731,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * la carte défile (animé) jusqu'à mettre la ligne en haut, la liste entière visible dessous ; à la fermeture (thème choisi, nouvel
    * appui, autre ligne), il revient à sa position d'avant l'ouverture. Défilement borné à ce que la liste ouverte permet.
    */
-  const periodScrollRef = useRef<ScrollView>(null);
+  const periodScrollRef = useAnimatedRef<ScrollView>();
+  /**
+   * Recette du 27/12/2026 (Hermann, vidéo : « Le défilement s'arrête et repart, ça manque de fluidité ») : position de défilement à
+   * l'ouverture de la liste des thèmes, menée sur le fil de l'interface avec la même durée et la même courbe que le tiroir — le contenu
+   * remonte pendant que la liste se déploie, d'un seul mouvement. −1 : aucun défilement mené.
+   */
+  const themeScrollY = useSharedValue(-1);
+  useAnimatedReaction(
+    () => themeScrollY.value,
+    (y) => {
+      if (y >= 0) scrollTo(periodScrollRef, 0, y, false);
+    },
+  );
   const periodScroll = useRef<PopoverScrollMetrics>({ offset: 0, viewport: 0, content: 0 });
   const periodCardY = useRef(0);
   const themeRowY = useRef(0);
@@ -745,19 +757,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       const maxOffset = Math.max(0, metrics.content + PHASE_THEME_LIST_HEIGHT + StyleSheet.hairlineWidth - metrics.viewport);
       const target = Math.min(periodCardY.current + themeRowY.current, maxOffset);
       if (target <= metrics.offset) return;
-      // Recette du 27/12/2026 (Hermann, vidéo : « corrige le défilé du thème de couleur ») : un seul mouvement, une fois la liste
-      // ouverte — la liste se déploie sous la ligne, puis le contenu remonte d'un trait. [Défilement lancé aussi à l'ouverture, borné au
-      // contenu encore court : la liste semblait défiler de Terracotta à Doux — remplacé.]
-      const timer = setTimeout(() => periodScrollRef.current?.scrollTo({ y: target, animated: true }), CIRCUIT_REVEAL_DURATION_MS);
-      return () => clearTimeout(timer);
+      // Recette du 27/12/2026 (Hermann : « Le défilement s'arrête et repart ») : défilement mené image par image pendant l'ouverture
+      // du tiroir (même durée, même courbe). [Défilement lancé une fois la liste ouverte : ouverture, arrêt, puis défilement —
+      // remplacé.]
+      themeScrollY.set(metrics.offset);
+      themeScrollY.set(
+        withTiming(target, { duration: CIRCUIT_REVEAL_DURATION_MS, easing: ReanimatedEasing.bezier(...CIRCUIT_REVEAL_BEZIER) }, () => {
+          themeScrollY.set(-1);
+        }),
+      );
+      return undefined;
     }
     if (selectedRow !== "THEME" && themeOrigin.current !== null) {
       const origin = themeOrigin.current;
       themeOrigin.current = null;
+      themeScrollY.set(-1);
       if (origin !== periodScroll.current.offset) scroll?.scrollTo({ y: origin, animated: true });
     }
     return undefined;
-  }, [selectedRow]);
+  }, [selectedRow, periodScrollRef, themeScrollY]);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
