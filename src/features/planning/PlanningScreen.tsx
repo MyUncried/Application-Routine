@@ -765,6 +765,14 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     const on = value === "ON";
     if (on) {
       setLevelsCleared(false);
+      // Recette du 27/12/2026 (Hermann, test 797 : « changement de la répétition d'une routine à aucune, puis de aucune à répétition :
+      // la durée de la routine se trouve réduite sans raison apparente ») : en cycles, une routine enregistrée sans répétition n'a plus
+      // de fin ; la répétition retrouve la fin par défaut d'une routine de cycles (fin du programme, comme à la création). [Fin par
+      // défaut d'une routine sans répétition (cinq semaines après le début) — remplacé.]
+      if (cycleProgram && mode.kind !== "occurrence" && milestoneContext !== null && form !== null && !form.repetitionOn && form.endMilestone === null) {
+        setForm({ ...withEndDate(form, milestoneContext.calendar.end), repetitionOn: true, endMilestone: PROGRAM_END });
+        return;
+      }
       update({ repetitionOn: true });
       return;
     }
