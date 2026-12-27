@@ -67,6 +67,31 @@ export function withCycle(grid: PlanningGrid, cycle: number): PlanningGrid {
 }
 
 /**
+ * Recette du 27/12/2026 (Hermann : « Séances par créneau : réduire le nombre de colonnes par défaut à 2, […] par défaut les deux
+ * colonnes et tous leurs points sont sélectionnées ») : une nouvelle planification part de deux créneaux, tous les points posés.
+ * [RM-260 : « Au départ, #1 seul, tous les points posés » — remplacé.]
+ */
+export const DEFAULT_CYCLE = 2;
+
+/** Recette du 27/12/2026 (Hermann : « les deux premières colonnes ne peuvent être supprimées »). */
+export const FIXED_COLUMNS = 2;
+
+/**
+ * Recette du 27/12/2026 (Hermann : « un appui long sur le titre d'un colonne permet de la supprimer via un popover, les deux premières
+ * colonnes ne peuvent être supprimées ») : retire le créneau `column` (base 0) et ses points ; les créneaux suivants avancent d'un
+ * rang. Comme pour un cycle raccourci (RM-260), une séance restée sans point est jouée dans tous les créneaux restants. Refusée
+ * (grille inchangée) pour les deux premières colonnes ou une colonne hors du cycle.
+ */
+export function withoutColumn(grid: PlanningGrid, column: number): PlanningGrid {
+  if (column < FIXED_COLUMNS || column >= grid.cycle) return grid;
+  const points = grid.points.map((row) => {
+    const kept = row.filter((_, at) => at !== column);
+    return kept.some(Boolean) ? kept : kept.map(() => true);
+  });
+  return { cycle: grid.cycle - 1, points };
+}
+
+/**
  * RM-254 / RM-262 : bascule d'un point. Refusée (grille inchangée) si elle laisserait la ligne sans point ou la colonne
  * sans séance, ou si la colonne est hors du cycle.
  */

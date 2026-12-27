@@ -16,7 +16,7 @@ import {
   type RoutineEntry,
   type Weekday,
 } from "@/domain/planning/Routine";
-import { entriesWithGrid, gridFromEntries, type PlanningGrid } from "@/features/planning/planningGrid";
+import { DEFAULT_CYCLE, entriesWithGrid, gridFromEntries, type PlanningGrid, withCycle } from "@/features/planning/planningGrid";
 import { strings } from "@/shared/i18n";
 
 /**
@@ -158,12 +158,21 @@ export function defaultTime(date: LocalDate, now: Date): LocalTime {
   return `${pad(nextHour)}:00`;
 }
 
+/** Grille d'une nouvelle planification : au moins `DEFAULT_CYCLE` créneaux, les créneaux ajoutés pointés pour toutes les séances. */
+function defaultGrid(entries: readonly RoutineEntry[]): PlanningGrid {
+  const grid = gridFromEntries(entries);
+  return grid.cycle >= DEFAULT_CYCLE ? grid : withCycle(grid, DEFAULT_CYCLE);
+}
+
 export function initialDraft(date: LocalDate, entries: readonly RoutineEntry[], now: Date, reminderMinutes: number | null = null): FormDraft {
   return {
     name: "",
     nameEdited: false,
     entries,
-    grid: gridFromEntries(entries),
+    // Recette du 27/12/2026 (Hermann : « réduire le nombre de colonnes par défaut à 2 […] par défaut les deux colonnes et tous leurs
+    // points sont sélectionnées ») : nouvelle planification sur deux créneaux, tous pointés ; une planification existante garde son
+    // cycle (`draftFromRoutine`). [Un seul créneau au départ (RM-260) — remplacé.]
+    grid: defaultGrid(entries),
     startDate: date,
     time: defaultTime(date, now),
     repetitionOn: false,

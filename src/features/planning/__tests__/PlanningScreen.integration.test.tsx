@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Button as SwiftUIButton } from "@expo/ui/swift-ui";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Alert, AppState, Linking, ScrollView, StyleSheet, View } from "react-native";
 
@@ -230,6 +231,9 @@ const save = async () => {
   }
 };
 
+/** Recette du 27/12/2026 : bouton « Supprimer le créneau » du menu contextuel natif d'un titre de colonne. */
+const removeSlotButton = (column: number) => screen.UNSAFE_getAllByType(SwiftUIButton).find((button) => button.props.testID === `planning-column-${column}-remove`)!;
+
 describe("Planifier (CE-UI-12)", () => {
   it("test 756 suite (26/12/2026) : routine terminée ouverte depuis le programme — planification en consultation seule, sans coche, valeurs non modifiables", async () => {
     const a = await sessions.createStructured(input("Alpha"));
@@ -305,7 +309,8 @@ describe("Planifier (CE-UI-12)", () => {
     await save();
     const [routine] = await planning.listRoutines();
     expect(routine).toMatchObject({ name: "Gainage", startDate: START, time: "08:00", repetition: null, reminderMinutes: 15 });
-    expect(routine?.entries).toEqual([expect.objectContaining({ sessionId: created.id, frequency: EVERY_TIME })]);
+    // Recette du 27/12/2026 : deux créneaux par défaut, tous pointés (« à chaque fois »). [`EVERY_TIME` (1 sur 1) — remplacé.]
+    expect(routine?.entries).toEqual([expect.objectContaining({ sessionId: created.id, frequency: { x: 2, n: 2, positions: [1, 2] } })]);
     expect(mockBack).toHaveBeenCalled();
   });
 
@@ -542,39 +547,52 @@ describe("Planifier (CE-UI-12)", () => {
     expect(screen.getByTestId("planning-name").props.value).toBe("Alpha");
   });
 
-  it("grille : #1 seul actif au départ ; toucher #3 règle le cycle ; mention calculée ; au moins un point par ligne et par colonne (RM-253 à RM-256, RM-260, RM-262)", async () => {
+  // Recette du 27/12/2026 (Hermann : « Séances par créneau : réduire le nombre de colonnes par défaut à 2, les aligner à droite, par
+  // défaut les deux colonnes et tous leurs points sont sélectionnées » ; « Ajouter un texte d'action "+ Ajouter un créneau" »).
+  // [« #1 seul actif au départ ; toucher #3 règle le cycle » (RM-253, RM-260) — remplacé.]
+  it("grille : deux créneaux pointés au départ ; « + Ajouter un créneau » ajoute une colonne pointée ; mention calculée ; au moins un point par ligne et par colonne (RM-254 à RM-256, RM-260)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const b = await sessions.createStructured(input("Bravo"));
     await renderPlanning({ date: START });
     await validateSelection([a.id, b.id]);
     fireEvent.changeText(screen.getByTestId("planning-name"), "Genou");
     expect(screen.getByTestId("planning-change")).toBeTruthy();
-    for (let column = 1; column <= 7; column += 1) expect(screen.getByTestId(`planning-column-${column}`)).toBeTruthy();
-    expect(played(0, 1) && played(1, 1)).toBe(true);
-    expect(played(0, 2)).toBe(false);
+    expect(screen.getByTestId("planning-add-slot")).toHaveTextContent("+ Ajouter un créneau");
+    expect(screen.getByTestId("planning-column-1")).toBeTruthy();
+    expect(screen.getByTestId("planning-column-2")).toBeTruthy();
+    expect(screen.queryByTestId("planning-column-3")).toBeNull();
+    expect([1, 2].every((column) => played(0, column) && played(1, column))).toBe(true);
     expect(mention(0)).toBe("(à chaque fois)");
-    // RM-262 : une seule colonne, le point ne peut pas être retiré.
-    fireEvent.press(screen.getByTestId("planning-point-0-1"));
-    expect(played(0, 1)).toBe(true);
-    // RM-260 : allonger → chaque nouvelle colonne pointée pour toutes les séances.
-    fireEvent.press(screen.getByTestId("planning-column-3"));
+    // Toucher un numéro ne règle plus le cycle (hors cycle existant de plus de 7).
+    fireEvent.press(screen.getByTestId("planning-column-1"));
+    expect(screen.getByTestId("planning-column-2")).toBeTruthy();
+    // RM-260 : allonger → la nouvelle colonne est pointée pour toutes les séances.
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    expect(screen.getByTestId("planning-column-3")).toBeTruthy();
     expect([1, 2, 3].every((column) => played(0, column) && played(1, column))).toBe(true);
-    expect(played(0, 4)).toBe(false);
     fireEvent.press(screen.getByTestId("planning-point-1-3"));
     expect(mention(1)).toBe("(2 fois sur 3)");
     expect(mention(0)).toBe("(à chaque fois)");
     // Colonne 3 : Alpha y reste seul — son point ne peut pas être retiré.
     fireEvent.press(screen.getByTestId("planning-point-0-3"));
     expect(played(0, 3)).toBe(true);
-    // Colonne inactive : sans effet.
-    fireEvent.press(screen.getByTestId("planning-point-0-5"));
-    expect(played(0, 5)).toBe(false);
     await save();
     const [routine] = await planning.listRoutines();
     expect(routine?.entries.map((entry) => entry.frequency)).toEqual([
       { x: 3, n: 3, positions: [1, 2, 3] },
       { x: 2, n: 3, positions: [1, 2] },
     ]);
+  });
+
+  it("grille : « + Ajouter un créneau » grisé à 7 créneaux (RM-253)", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    await renderPlanning({ date: START });
+    await validateSelection([a.id]);
+    for (let count = 3; count <= 7; count += 1) fireEvent.press(screen.getByTestId("planning-add-slot"));
+    expect(screen.getByTestId("planning-column-7")).toBeTruthy();
+    expect(screen.getByTestId("planning-add-slot").props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    expect(screen.queryByTestId("planning-column-8")).toBeNull();
   });
 
   it("tableau : réordonner les séances avec leurs points (recette du 19/11 au soir, q19-deplacement)", async () => {
@@ -594,18 +612,70 @@ describe("Planifier (CE-UI-12)", () => {
     expect(routine?.entries.map((item) => item.sessionId)).toEqual([b.id, a.id]);
   });
 
-  it("grille : raccourcir le cycle retire les colonnes ; une séance restée sans point est jouée partout (RM-260)", async () => {
+  // Recette du 27/12/2026 (Hermann : « un appui long sur le titre d'un colonne permet de la supprimer via un popover, les deux premières
+  // colonnes ne peuvent être supprimées »). [Raccourcir en touchant un numéro de colonne (RM-260) — remplacé.]
+  it("grille : appui long sur le titre d'une colonne, menu natif « Supprimer le créneau » ; #1 et #2 sans menu ; une séance restée sans point est jouée partout (RM-260)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const b = await sessions.createStructured(input("Bravo"));
     await renderPlanning({ date: START });
     await validateSelection([a.id, b.id]);
-    fireEvent.press(screen.getByTestId("planning-column-3"));
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    expect(screen.queryByTestId("planning-column-1-menu")).toBeNull();
+    expect(screen.queryByTestId("planning-column-2-menu")).toBeNull();
+    expect(screen.getByTestId("planning-column-3-menu")).toBeTruthy();
+    expect(removeSlotButton(3).props.label).toBe("Supprimer le créneau");
+    // Bravo n'est plus joué qu'au créneau 3 ; le créneau 4 reste pointé pour Alpha.
     fireEvent.press(screen.getByTestId("planning-point-1-1"));
     fireEvent.press(screen.getByTestId("planning-point-1-2"));
-    expect(mention(1)).toBe("(1 fois sur 3)");
-    fireEvent.press(screen.getByTestId("planning-column-2"));
-    expect(played(1, 1) && played(1, 2)).toBe(true);
+    fireEvent.press(screen.getByTestId("planning-point-1-4"));
+    expect(mention(1)).toBe("(1 fois sur 4)");
+    act(() => removeSlotButton(3).props.onPress());
+    expect(screen.queryByTestId("planning-column-4")).toBeNull();
+    expect([1, 2, 3].every((column) => played(1, column))).toBe(true);
     expect(mention(1)).toBe("(à chaque fois)");
+    expect(mention(0)).toBe("(à chaque fois)");
+  });
+
+  it("grille : supprimer un créneau du milieu décale les suivants avec leurs points", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    await renderPlanning({ date: START });
+    await validateSelection([a.id, b.id]);
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    fireEvent.press(screen.getByTestId("planning-point-0-4"));
+    act(() => removeSlotButton(3).props.onPress());
+    expect(played(0, 3)).toBe(false);
+    expect(played(1, 3)).toBe(true);
+    expect(mention(0)).toBe("(2 fois sur 3)");
+  });
+
+  it("grille : une routine existante s'ouvre avec ses créneaux et ses points enregistrés (un créneau, trois créneaux)", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    const single = await planning.createRoutine({ name: "Un", startDate: START, time: "08:00", repetition: null, entries: [{ id: "e1", sessionId: a.id, frequency: EVERY_TIME }] });
+    if (single.status !== "SAVED") throw new Error(single.status);
+    await renderPlanning({ routineId: single.routine.id });
+    expect(screen.getByTestId("planning-column-1")).toBeTruthy();
+    expect(screen.queryByTestId("planning-column-2")).toBeNull();
+    screen.unmount();
+    const three = await planning.createRoutine({
+      name: "Trois",
+      startDate: START,
+      time: "08:00",
+      repetition: null,
+      entries: [
+        { id: "e2", sessionId: a.id, frequency: { x: 1, n: 3, positions: [2] } },
+        { id: "e3", sessionId: b.id, frequency: EVERY_TIME },
+      ],
+    });
+    if (three.status !== "SAVED") throw new Error(three.status);
+    await renderPlanning({ routineId: three.routine.id });
+    expect(screen.getByTestId("planning-column-3")).toBeTruthy();
+    expect(screen.queryByTestId("planning-column-4")).toBeNull();
+    expect([played(0, 1), played(0, 2), played(0, 3)]).toEqual([false, true, false]);
+    expect(mention(0)).toBe("(1 fois sur 3)");
   });
 
   it("occurrence seule depuis l'Agenda (D-536, point 4) : nom figé, sans répétition, seul le créneau ouvert se modifie, sans confirmation", async () => {

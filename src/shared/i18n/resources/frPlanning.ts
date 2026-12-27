@@ -343,6 +343,10 @@ export const planning = {
     slotsTitlePlural: "Séances par créneau",
     column: "#{n}",
     columnAccessibility: "Cycle de {n} créneaux",
+    // Recette du 27/12/2026 (Hermann : « Ajouter un texte d'action "+ Ajouter un créneau" aligné à droite de "Séances par créneau",
+    // pour pouvoir ajouter des colonnes » ; « un appui long sur le titre d'un colonne permet de la supprimer via un popover »).
+    addSlot: "+ Ajouter un créneau",
+    removeSlot: "Supprimer le créneau",
     pointAccessibility: "{name}, créneau {n}",
     cycleTooLong: "Le cycle compte {n} créneaux : touchez un numéro de colonne pour le ramener à 7 au plus.",
     on: "le",
