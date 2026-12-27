@@ -23,7 +23,7 @@ Deux lignes sous les onglets, toutes les hauteurs de contrôle à 34.
 
 Carte blanche ancrée sous la pastille (370 de large, marges de 16, coins 16, ombre, liseré gris), avec une pointe vers la pastille ouverte. Ce n'est pas une modale : pas de voile, pas de bouton « OK », pas de coche, pas de chevron.
 
-De haut en bas : titre de la dimension (Semi Bold 15) ; **« Effacer (N) »** à droite du titre, bleu, uniquement si une option est choisie ; groupes (titre en petites majuscules noires, première lettre à 15 et le reste à 12, sans séparateur entre groupes) ; trait de séparation ; **« N mouvements correspondants »** (gris, 13).
+De haut en bas : titre de la dimension (Semi Bold 15) ; groupes (titre en petites majuscules noires, première lettre à 15 et le reste à 12, sans séparateur entre groupes) ; trait de séparation ; **pied** sur une seule ligne : à gauche « N mouvements correspondants » (gris, 13), à droite **« Effacer (N) »** (bleu, 13, précédé du symbole « Réinitialiser » des modales), uniquement si une option est choisie.
 
 - **Pastille d'option** : 26 de haut, libellé « Nom · N » ; sélectionnée = fond bleu clair, liseré et texte bleus. N = nombre de mouvements obtenus si l'on ajoute cette option, les filtres des autres dimensions restant appliqués.
 - **Option sans mouvement (N = 0)** : grisée (composant « Catégorie sélectionnable », variante « Libellé seul — indisponible »), non sélectionnable ; si elle était déjà choisie, elle reste décochable.
