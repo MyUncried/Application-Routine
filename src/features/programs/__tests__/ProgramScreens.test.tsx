@@ -24,7 +24,7 @@ import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastr
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { settingAsPhaseSum } from "@/domain/programs/phaseSumMigration";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
-import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_HIDE_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
 import { SessionService } from "@/features/sessions/SessionService";
@@ -33,7 +33,6 @@ import { SqliteSessionRepository } from "@/infrastructure/database/repositories/
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
-import * as reanimated from "react-native-reanimated";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
@@ -1098,51 +1097,20 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(within(scroll).getByTestId("program-period-theme")).toBeTruthy();
   });
 
-  it("thème de couleurs : à l'ouverture, défilement animé jusqu'à la ligne ; retour à la position d'origine à la sélection et au nouvel appui", async () => {
-    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
-    try {
-      const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
-      render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
-      await flush();
-      openPeriod("program-start-date");
-      // Carte plus haute que la zone visible (600) : contenu de 1100, défilé de 40 ; ligne du thème à 700 dans la carte, carte à 8.
-      const scroll = screen.getByTestId("program-period-popover-scroll");
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 600 } } });
-      fireEvent(scroll, "contentSizeChange", 360, 1100);
-      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 360, height: 1100 }, layoutMeasurement: { width: 360, height: 600 } } });
-      fireEvent(screen.getByTestId("program-period"), "layout", { nativeEvent: { layout: { x: 0, y: 8, width: 360, height: 1092 } } });
-      const row = screen.getByTestId("program-period-theme");
-      fireEvent(row, "layout", { nativeEvent: { layout: { x: 0, y: 700, width: 360, height: 44 } } });
-      scrollTo.mockClear();
-      jest.useFakeTimers();
-      const timing = jest.spyOn(reanimated, "withTiming");
-      // Ouverture : la ligne en haut (8 + 700), atteignable une fois la liste ouverte (1100 + liste − 600).
-      // Recette du 27/12/2026 (« Le défilement s'arrête et repart ») : défilement mené pendant l'ouverture du tiroir, même durée —
-      // aucun défilement différé.
-      fireEvent.press(row);
-      expect(screen.getByTestId("program-period-theme-drawer").props.accessibilityElementsHidden).toBe(false);
-      expect(timing).toHaveBeenCalledWith(708, expect.objectContaining({ duration: CIRCUIT_REVEAL_DURATION_MS }), expect.any(Function));
-      timing.mockRestore();
-      act(() => jest.runOnlyPendingTimers());
-      expect(scrollTo).not.toHaveBeenCalled();
-      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
-      // Sélection d'un thème : la liste se referme, le contenu revient à sa position d'avant l'ouverture.
-      scrollTo.mockClear();
-      fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
-      expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
-      expect(scrollTo).toHaveBeenCalledWith({ y: 40, animated: true });
-      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 360, height: 1100 }, layoutMeasurement: { width: 360, height: 600 } } });
-      // Nouvel appui, liste ouverte : même fermeture.
-      fireEvent.press(row);
-      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
-      scrollTo.mockClear();
-      fireEvent.press(row);
-      expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
-      expect(scrollTo).toHaveBeenCalledWith({ y: 40, animated: true });
-    } finally {
-      scrollTo.mockRestore();
-      jest.useRealTimers();
-    }
+  // Recette du 27/12/2026 (réponse « A » à l'analyse du défilement) : la ligne du thème monte en haut de la carte d'un seul mouvement avec
+  // la liste — porté par `RevealScrollView` et `PeriodDrawer` (`revealAnchor`), testés dans `src/shared/ui/__tests__/RevealScrollView.test.tsx`
+  // et `revealPlan.test.ts`. [Test du défilement mené par l'écran (`scrollTo` différé puis valeur animée) — remplacé.]
+  it("thème de couleurs : la liste des thèmes est dévoilée depuis la ligne du thème, dans la zone qui défile de la carte", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    const scroll = screen.getByTestId("program-period-popover-scroll");
+    expect(within(scroll).getByTestId("program-period-theme")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-period-theme"));
+    expect(within(scroll).getByTestId("program-period-theme-drawer").props.accessibilityElementsHidden).toBe(false);
+    fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
+    expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
   });
 
   it("thème de couleurs : carte entièrement visible — aucun défilement", async () => {

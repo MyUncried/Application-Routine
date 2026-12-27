@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { StyleSheet, useWindowDimensions, type View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -7,6 +7,7 @@ import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATIO
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import { DATE_PANEL_WIDTH } from "@/features/planning/PlanningControls";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { RevealScrollContext } from "@/shared/ui/RevealScrollView";
 import { layout, spacing } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
@@ -57,6 +58,7 @@ export function PeriodDrawer({
   testID,
   heightDurationMs,
   contentAtTop = false,
+  revealAnchor,
   children,
 }: {
   readonly open: boolean;
@@ -65,6 +67,12 @@ export function PeriodDrawer({
    * découvre de haut en bas sans que ses lignes défilent. Défaut : contenu calé sur le bas (il sort de sous la ligne du dessus).
    */
   readonly contentAtTop?: boolean;
+  /**
+   * Recette du 27/12/2026 (Hermann, réponse « A » à l'analyse du défilement) : ligne qui ouvre le tiroir. Dans une `RevealScrollView`,
+   * l'ouverture l'amène en haut de la zone visible, le tiroir entier dessous, et la fermeture ramène tout à sa place — d'un seul
+   * mouvement avec le tiroir. Absente : le tiroir s'ouvre sans faire défiler.
+   */
+  readonly revealAnchor?: RefObject<View | null>;
   /** Hauteur du contenu, fixe. */
   readonly height: number;
   /**
@@ -97,13 +105,16 @@ export function PeriodDrawer({
   useEffect(() => {
     reportRef.current = reportMotion;
   });
+  const reveal = useContext(RevealScrollContext);
   const first = useRef(true);
-  useEffect(() => {
+  // Effet de mise en page : la demande de dévoilement (bas de la carte figé, `PlanningPopover`) est posée avant l'affichage.
+  useLayoutEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     const duration = reduceMotion ? 0 : open ? CIRCUIT_REVEAL_DURATION_MS : CIRCUIT_HIDE_DURATION_MS;
+    if (reveal !== null && revealAnchor !== undefined) reveal.run({ open, height, anchor: revealAnchor, duration, easing: EASING });
     const finish = (opened: boolean) => {
       reportRef.current?.(false);
       if (!opened) setVisible(false);
@@ -114,7 +125,9 @@ export function PeriodDrawer({
         if (finished === true) scheduleOnRN(finish, open);
       }),
     );
-  }, [open, progress, reduceMotion]);
+    // `height` lu à l'ouverture et à la fermeture seulement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, progress, reduceMotion, reveal, revealAnchor]);
   const heightMs = heightDurationMs ?? MOTION_FADE_MS;
   const heightValue = useSharedValue(height);
   const shownHeight = useRef(height);

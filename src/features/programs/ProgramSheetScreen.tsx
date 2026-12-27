@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import Reanimated, { Easing as ReanimatedEasing, ReduceMotion, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -25,8 +25,7 @@ import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor, type PopoverScrollMetrics } from "@/features/planning/PlanningWheelPopover";
-import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
@@ -332,20 +331,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-704 (20/12/2026) : « Durée » de Reprise et de Blocs, en périodes.
   const [formatSpan, setFormatSpan] = useState(creationFormat === "BLOCKS" ? BLOCKS_DEFAULT_PERIODS : RECOVERY_DEFAULT_PERIODS);
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
-  /**
-   * Recette du 25/12/2026 (Hermann : « Modale Date du programme, appui sur thème couleur : le bas de la modale ne doit pas bouger,
-   * seul le haut s'élève en tiroir et redescend lorsque le thème est sélectionné ») : bas de la carte fixe (`PlanningPopover`
-   * `fixedBottom`) dès l'appui sur « Thème de couleurs », et jusqu'à ce que la carte soit revenue à sa hauteur d'avant — toutes les
-   * lignes refermées, fin du mouvement de fermeture du tiroir. Elle est alors de nouveau centrée, sans saut.
-   */
-  const [themeLift, setThemeLift] = useState(false);
-  if (selectedRow === "THEME" && cardOpen && !themeLift) setThemeLift(true);
-  if (!cardOpen && themeLift) setThemeLift(false);
-  useEffect(() => {
-    if (!themeLift || selectedRow !== null) return undefined;
-    const timer = setTimeout(() => setThemeLift(false), CIRCUIT_HIDE_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [themeLift, selectedRow]);
   /**
    * Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle
    * doivent s'ouvrir avec toutes les ligne repliées, et dans un second temps la ligne sélectionnée s'ouvre ») : ligne touchée
@@ -727,55 +712,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [endingProgram, setEndingProgram] = useState<ProgramDeletionPlan | null>(null);
   const endingRef = useRef(false);
   /**
-   * Hermann, 22/12/2026 (« Modale des dates — ligne Thème de couleurs », PROG 13e) : à l'ouverture de la liste des thèmes, le contenu de
-   * la carte défile (animé) jusqu'à mettre la ligne en haut, la liste entière visible dessous ; à la fermeture (thème choisi, nouvel
-   * appui, autre ligne), il revient à sa position d'avant l'ouverture. Défilement borné à ce que la liste ouverte permet.
+   * Hermann, 22/12/2026 (« Modale des dates — ligne Thème de couleurs », PROG 13e) : à l'ouverture de la liste des thèmes, la ligne monte
+   * en haut de la carte, la liste entière visible dessous ; à la fermeture, tout revient à sa place. Recette du 25/12/2026 : le bas de la
+   * carte ne bouge pas, seul le haut s'élève. Recette du 27/12/2026 (réponse « A » à l'analyse du défilement) : porté par le tiroir et la
+   * zone qui défile de la carte (`PeriodDrawer` `revealAnchor`, `RevealScrollView`), d'un seul mouvement. [Défilement mené par l'écran
+   * (minuterie, puis valeur animée) et bas figé par l'écran (`themeLift`) — remplacés.]
    */
-  const periodScrollRef = useAnimatedRef<ScrollView>();
-  /**
-   * Recette du 27/12/2026 (Hermann, vidéo : « Le défilement s'arrête et repart, ça manque de fluidité ») : position de défilement à
-   * l'ouverture de la liste des thèmes, menée sur le fil de l'interface avec la même durée et la même courbe que le tiroir — le contenu
-   * remonte pendant que la liste se déploie, d'un seul mouvement. −1 : aucun défilement mené.
-   */
-  const themeScrollY = useSharedValue(-1);
-  useAnimatedReaction(
-    () => themeScrollY.value,
-    (y) => {
-      if (y >= 0) scrollTo(periodScrollRef, 0, y, false);
-    },
-  );
-  const periodScroll = useRef<PopoverScrollMetrics>({ offset: 0, viewport: 0, content: 0 });
-  const periodCardY = useRef(0);
-  const themeRowY = useRef(0);
-  const themeOrigin = useRef<number | null>(null);
-  useEffect(() => {
-    const scroll = periodScrollRef.current;
-    if (selectedRow === "THEME" && themeOrigin.current === null) {
-      const metrics = periodScroll.current;
-      themeOrigin.current = metrics.offset;
-      // Contenu une fois la liste ouverte : la liste et son séparateur s'ajoutent.
-      const maxOffset = Math.max(0, metrics.content + PHASE_THEME_LIST_HEIGHT + StyleSheet.hairlineWidth - metrics.viewport);
-      const target = Math.min(periodCardY.current + themeRowY.current, maxOffset);
-      if (target <= metrics.offset) return;
-      // Recette du 27/12/2026 (Hermann : « Le défilement s'arrête et repart ») : défilement mené image par image pendant l'ouverture
-      // du tiroir (même durée, même courbe). [Défilement lancé une fois la liste ouverte : ouverture, arrêt, puis défilement —
-      // remplacé.]
-      themeScrollY.set(metrics.offset);
-      themeScrollY.set(
-        withTiming(target, { duration: CIRCUIT_REVEAL_DURATION_MS, easing: ReanimatedEasing.bezier(...CIRCUIT_REVEAL_BEZIER) }, () => {
-          themeScrollY.set(-1);
-        }),
-      );
-      return undefined;
-    }
-    if (selectedRow !== "THEME" && themeOrigin.current !== null) {
-      const origin = themeOrigin.current;
-      themeOrigin.current = null;
-      themeScrollY.set(-1);
-      if (origin !== periodScroll.current.offset) scroll?.scrollTo({ y: origin, animated: true });
-    }
-    return undefined;
-  }, [selectedRow, periodScrollRef, themeScrollY]);
+  const themeRowRef = useRef<View>(null);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
@@ -2386,8 +2329,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         centered
         // Recette du 20/12/2026 : carte d'un format, toute la hauteur utile (sans réserve pour l'en-tête).
         headerClearance={creationFormat === null}
-        // Recette du 25/12/2026 : bas fixe pendant le choix du thème de couleurs (`themeLift`).
-        fixedBottom={themeLift}
         // Recette du 20/12/2026 (Hermann : « la photo avec les boutons ne dois jamais disparaître ») : en-tête du format fixe, hors
         // de la zone qui défile.
         // Recette du 27/12/2026 (Hermann, vidéo du thème de couleurs : « la photo qui a disparu ») : dans la modale des dates ouverte
@@ -2428,18 +2369,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             </View>
           ) : undefined
         }
-        scrollRef={periodScrollRef}
-        onScrollMetrics={(metrics) => {
-          periodScroll.current = { ...periodScroll.current, ...metrics };
-        }}
         testID="program-period-popover"
       >
         {cardOpen ? (
             <View
               style={[styles.card, styles.periodCard, styles.formatCardBody]}
-              onLayout={(event) => {
-                periodCardY.current = event.nativeEvent.layout.y;
-              }}
               testID="program-period"
             >
               {/* D-704 : « Lignes : Nom (devient le titre de l'écran du programme), Début, puis les lignes du format… » (carte ouverte depuis un format). */}
@@ -2761,9 +2695,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 accessibilityLabel={`${strings.programs.phaseThemes.label}, ${themeName(phaseTheme)}`}
                 accessibilityState={{ selected: selectedRow === "THEME" }}
                 style={[styles.periodRow, cardRow]}
-                onLayout={(event) => {
-                  themeRowY.current = event.nativeEvent.layout.y;
-                }}
+                ref={themeRowRef}
                 testID="program-period-theme"
               >
                 <Text style={styles.periodRowLabel}>{strings.programs.phaseThemes.label}</Text>
@@ -2771,7 +2703,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   <PhaseThemeDots theme={phaseTheme} testID="program-period-theme-dots" />
                 </View>
               </Pressable>
-              <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} contentAtTop separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
+              <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} contentAtTop revealAnchor={themeRowRef} separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
                 {/* Hermann, 20/12/2026 : « appuyer sur un thème de couleur doit directement refermer la liste des couleurs ». */}
                 <PhaseThemeList
                   value={phaseTheme}

@@ -12,13 +12,14 @@ import {
   pickerStyle,
   tag,
 } from "@expo/ui/swift-ui/modifiers";
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
+import { RevealScrollView } from "@/shared/ui/RevealScrollView";
 import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
 
 /**
@@ -62,8 +63,6 @@ export type WheelColumn = {
 
 /** Rectangle du champ déclencheur, dans la fenêtre (`measureInWindow`). */
 export type PopoverAnchor = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-/** Mesures de la zone qui défile d'une carte centrée : décalage, hauteur visible, hauteur du contenu. */
-export type PopoverScrollMetrics = { offset: number; viewport: number; content: number };
 
 const COLUMN_WIDTH = 72;
 const UNIT_WIDTH = 76;
@@ -100,11 +99,8 @@ export function PlanningPopover({
   headerClearance = true,
   fixedHeader,
   fixedTop = false,
-  fixedBottom = false,
   onShow,
   dismissOnOutsidePress = true,
-  scrollRef,
-  onScrollMetrics,
 }: {
   readonly anchor: PopoverAnchor | null;
   readonly width: number;
@@ -133,14 +129,6 @@ export function PlanningPopover({
    * défile. Sans effet hors du mode centré.
    */
   readonly fixedTop?: boolean;
-  /**
-   * Recette du 25/12/2026 (Hermann : « Modale Date du programme, appui sur thème couleur : le bas de la modale ne doit pas bouger,
-   * seul le haut s'élève en tiroir et redescend lorsque le thème est sélectionné ») : tant que vrai, le bas de la carte centrée reste
-   * où il était au passage à vrai ; la carte grandit et rétrécit par le haut (mise en page, à chaque image du tiroir), jusqu'à la
-   * limite haute ; au-delà, elle défile. Revenue à faux, la carte est de nouveau centrée (l'appelant ne le rend faux qu'une fois la
-   * carte revenue à sa hauteur d'avant : aucun saut). Sans effet hors du mode centré ni avec `fixedTop`.
-   */
-  readonly fixedBottom?: boolean;
   /** Modale affichée (fin du fondu d'apparition, `Modal.onShow`) : ouverture différée d'une ligne (recette du 15/12/2026). */
   readonly onShow?: () => void;
   /**
@@ -148,12 +136,6 @@ export function PlanningPopover({
    * (Hermann, 16/12/2026, modale des repos). Défaut : un toucher en dehors ferme.
    */
   readonly dismissOnOutsidePress?: boolean;
-  /**
-   * Hermann, 22/12/2026 (modale des dates, ligne « Thème de couleurs ») : accès à la zone qui défile de la carte centrée — sa référence
-   * pour un défilement animé, et ses mesures tenues à jour sans rendu. La primitive de défilement est inchangée.
-   */
-  readonly scrollRef?: Ref<ScrollView>;
-  readonly onScrollMetrics?: (metrics: Partial<PopoverScrollMetrics>) => void;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -182,46 +164,51 @@ export function PlanningPopover({
     if (!moving && lastHeightRef.current !== null) setHeight(lastHeightRef.current);
     if (!moving) releaseBottomRef.current();
   });
-  // Bas fixe (recette du 25/12/2026) : dernier cadre du panneau et hauteur du calque, relevés sans rendu ; écart sous le panneau
-  // figé au passage à vrai, avant l'affichage (aucune image où la carte grandirait encore par le bas).
+  // Bas fixe (recette du 25/12/2026) : dernier cadre du panneau et hauteur du calque, relevés sans rendu.
   const panelFrame = useRef<{ readonly y: number; readonly height: number } | null>(null);
   const layerHeight = useRef(0);
   const [bottomGap, setBottomGap] = useState<number | null>(null);
-  const bottomActive = centered && fixedBottom && !fixedTop && anchor !== null;
+  const gapRef = useRef<number | null>(null);
+  const fixedHeaderHeightRef = useRef(0);
   /**
-   * Recette du 26/12/2026, écart d (Hermann, constat maintenu : « le bas de la modale ne doit pas bouger, seul le haut s'élève en tiroir
-   * et redescend lorsque le thème est sélectionné ») : cause relevée — le bas était relâché à heure fixe (fin supposée du tiroir), la
-   * carte recentrée alors qu'elle n'avait pas toujours retrouvé sa hauteur du moment où le bas a été figé (carte ouverte depuis une date,
-   * calendrier déplié refermé par l'appui sur le thème : carte plus basse, recentrée, son bas remontait d'un coup). Le bas reste
-   * désormais figé tant que la carte n'a pas retrouvé cette hauteur, hors de tout mouvement de tiroir ; sinon jusqu'à la fermeture de la
-   * modale. [Bas relâché dès que l'appelant rend `fixedBottom` faux — remplacé.]
+   * Recette du 25/12/2026 (Hermann : « le bas de la modale ne doit pas bouger, seul le haut s'élève en tiroir et redescend lorsque le
+   * thème est sélectionné ») et du 27/12/2026 (réponse « A » à l'analyse du défilement) : pendant le dévoilement d'un tiroir
+   * (`RevealScrollView`), le bas de la carte centrée reste où il était — figé à la demande d'ouverture, avant l'affichage ; la carte
+   * grandit et rétrécit par le haut, au rythme du tiroir. Écart d du 26/12/2026 conservé : le bas n'est relâché (carte de nouveau
+   * centrée) qu'une fois la carte revenue à la hauteur qu'elle avait, hors de tout mouvement ; sinon à la fermeture de la modale.
+   * [Bas figé par l'appelant (`fixedBottom`, `themeLift` de l'écran du programme) — remplacé.]
    */
   const pinnedHeight = useRef<number | null>(null);
-  const fixedBottomRef = useRef(bottomActive);
-  fixedBottomRef.current = bottomActive;
+  const revealing = useRef(false);
   releaseBottomRef.current = () => {
     const frame = panelFrame.current;
-    if (fixedBottomRef.current || movingRef.current || pinnedHeight.current === null || frame === null) return;
+    if (revealing.current || movingRef.current || pinnedHeight.current === null || frame === null) return;
     if (Math.abs(frame.height - pinnedHeight.current) >= 1) return;
     pinnedHeight.current = null;
+    gapRef.current = null;
     setBottomGap(null);
   };
-  useLayoutEffect(() => {
-    if (anchor === null) {
-      pinnedHeight.current = null;
-      setBottomGap(null);
-      return;
-    }
-    if (!bottomActive) {
+  const revealChanged = (active: boolean) => {
+    revealing.current = active;
+    if (!active) {
       releaseBottomRef.current();
       return;
     }
-    if (pinnedHeight.current !== null) return;
+    if (fixedTop || gapRef.current !== null) return;
     const frame = panelFrame.current;
     if (frame === null || layerHeight.current <= 0) return;
     pinnedHeight.current = frame.height;
-    setBottomGap(Math.max(0, layerHeight.current - frame.y - frame.height));
-  }, [bottomActive, anchor]);
+    gapRef.current = Math.max(0, layerHeight.current - frame.y - frame.height);
+    setBottomGap(gapRef.current);
+  };
+  const closed = anchor === null;
+  useLayoutEffect(() => {
+    if (!closed) return;
+    pinnedHeight.current = null;
+    gapRef.current = null;
+    revealing.current = false;
+    setBottomGap(null);
+  }, [closed]);
   if (anchor === null) return null;
   const panelWidth = Math.min(width, window.width - layout.screenGutter * 2);
   /**
@@ -244,7 +231,13 @@ export function PlanningPopover({
    */
   const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (fixedHeaderHeight + contentHeight + 2 * PANEL_PADDING))) : 0;
   const bottomPinned = centered && !fixedTop && bottomGap !== null;
-  // Cadre relevé en continu (refs, sans rendu) : `fixedBottom` peut passer à vrai à tout moment.
+  // Hauteur maximale de la zone qui défile — celle de la carte, bas figé compris, moins ses marges et l'en-tête fixe.
+  const maxViewport = () => {
+    const gap = gapRef.current;
+    const panelMax = gap !== null ? window.height - gap - clearance : centeredMaxHeight;
+    return panelMax - 2 * PANEL_PADDING - fixedHeaderHeightRef.current;
+  };
+  // Cadre relevé en continu (refs, sans rendu) : un dévoilement peut figer le bas à tout moment.
   const trackFrame = !fixedTop;
   if (centered)
     return (
@@ -296,28 +289,25 @@ export function PlanningPopover({
             ]}
             testID={`${testID}-panel`}
           >
-            {fixedTop && fixedHeader !== undefined ? <View onLayout={(event) => setFixedHeaderHeight(event.nativeEvent.layout.height)} testID={`${testID}-fixed-header`}>{fixedHeader}</View> : fixedHeader}
-            <ScrollView
+            {fixedHeader !== undefined ? (
+              <View
+                onLayout={(event) => {
+                  fixedHeaderHeightRef.current = event.nativeEvent.layout.height;
+                  if (fixedTop) setFixedHeaderHeight(event.nativeEvent.layout.height);
+                }}
+                testID={`${testID}-fixed-header`}
+              >
+                {fixedHeader}
+              </View>
+            ) : null}
+            <RevealScrollView
               style={styles.centeredScroll}
               bounces={false}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              ref={scrollRef}
-              onContentSizeChange={
-                fixedTop || onScrollMetrics !== undefined
-                  ? (_width, contentSize) => {
-                      onScrollMetrics?.({ content: contentSize });
-                      if (fixedTop) setContentHeight(contentSize);
-                    }
-                  : undefined
-              }
-              onLayout={
-onScrollMetrics === undefined ? undefined : (event) => onScrollMetrics({ viewport: event.nativeEvent.layout.height })
-              }
-              onScroll={
-onScrollMetrics === undefined ? undefined : (event) => onScrollMetrics({ offset: event.nativeEvent.contentOffset.y })
-              }
-              scrollEventThrottle={onScrollMetrics === undefined ? undefined : 16}
+              maxViewportHeight={maxViewport}
+              onRevealChange={revealChanged}
+              onContentSizeChange={fixedTop ? (_width, contentSize) => setContentHeight(contentSize) : undefined}
               testID={`${testID}-scroll`}
             >
               {/*
@@ -328,7 +318,7 @@ onScrollMetrics === undefined ? undefined : (event) => onScrollMetrics({ offset:
               <LayoutAnimationConfig skipExiting>
                 <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
               </LayoutAnimationConfig>
-            </ScrollView>
+            </RevealScrollView>
           </View>
         </View>
       </Modal>
