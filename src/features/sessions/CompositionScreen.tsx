@@ -7007,6 +7007,12 @@ function ActivityZoneList({
   envelope = null,
   reveal,
 }: ActivityZoneListProps) {
+  // e4-deplacement@v5 (vidéo 09-50-09 : séance sans disposition générale, clés `rail:row:…`) : les rangées
+  // dont le rang change sont recréées, comme dans `LayoutSequence` (`useRemountDisplaced`).
+  // Règle « Performance des listes » (Hermann, 27/12/2026) : hook appelé avant le retour d'une zone vide (règle des hooks), sans
+  // effet sur les générations (une liste vide ne remonte rien). [Hook après le retour anticipé — remplacé : la liste n'était pas
+  // compilée par le React Compiler. Classe D.]
+  const zoneGenerations = useRemountDisplaced(items.map(zoneItemKey), true, null);
   if (items.length === 0) {
     return null;
   }
@@ -7029,9 +7035,6 @@ function ActivityZoneList({
     top: (index === 0 ? precededByPlacementRow : hasPlacementRowAt(index - 1)) ? gap / 2 : gap,
     bottom: followedByPlacementRow(index) ? gap / 2 : gap,
   });
-  // e4-deplacement@v5 (vidéo 09-50-09 : séance sans disposition générale, clés `rail:row:…`) : les rangées
-  // dont le rang change sont recréées, comme dans `LayoutSequence` (`useRemountDisplaced`).
-  const zoneGenerations = useRemountDisplaced(items.map(zoneItemKey), true, null);
   const zoneViewKey = (reactKey: string, railKey: string): string => {
     const gen = zoneGenerations.get(railKey) ?? 0;
     return gen === 0 ? reactKey : `${reactKey}#${gen}`;

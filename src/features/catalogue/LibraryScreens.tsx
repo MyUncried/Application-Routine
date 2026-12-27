@@ -1055,10 +1055,20 @@ export function LibraryInstalledScreen() {
       const bySheet = new Map(sheets.map((record) => [record.catalogueId + "/" + record.sheetId, record]));
       if (cancelled || !installed) return;
       setLibrary(installed);
+      // Audit indépendant F08 (27/12/2026) : libellés des références construits une fois par catalogue, pas pour chaque membre.
+      const labelsByCatalogue = new Map<string, ReadonlyMap<string, string>>();
+      const labelsOf = (catalogue: string): ReadonlyMap<string, string> => {
+        let labels = labelsByCatalogue.get(catalogue);
+        if (labels === undefined) {
+          const file = librarySession.file(catalogue);
+          labels = file ? referenceLabels(file) : new Map<string, string>();
+          labelsByCatalogue.set(catalogue, labels);
+        }
+        return labels;
+      };
       setMembers(installed.library.members.map((member) => {
         const record = bySheet.get(member.catalogueId + "/" + member.sheetId);
-        const file = librarySession.file(member.catalogueId);
-        const labels = file ? referenceLabels(file) : new Map<string, string>();
+        const labels = labelsOf(member.catalogueId);
         return {
           key: member.catalogueId + "/" + member.sheetId,
           name: record?.sheet.content.name ?? member.sheetId,
@@ -1179,10 +1189,13 @@ export function LibrarySendScreen({ client = defaultClient, deviceName }: Librar
     void (async () => {
       try {
         const entries = (await activity.movementCatalogue?.listEntries()) ?? [];
+        // Audit indépendant F08 (27/12/2026) : Mouvements importés lus en une fois (même règle que `isInstalledMovement`). [Une
+        // vérification par Mouvement, en série — remplacé. Classe D.]
+        const imported = await services.registry.installedMovementIds();
         const personal: Movement[] = [];
         for (const entry of entries) {
           if (entry.archived) continue;
-          if (!(await services.registry.isInstalledMovement(entry.movement.id))) personal.push(entry.movement);
+          if (!imported.has(entry.movement.id)) personal.push(entry.movement);
         }
         if (!cancelled) {
           setMovements(personal.sort((a, b) => a.name.localeCompare(b.name, appLocaleTag)));

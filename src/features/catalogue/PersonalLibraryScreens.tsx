@@ -24,7 +24,7 @@
 import { Button as SwiftUIButton, Host, Menu, RNHostView, Section } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, disabled as swiftUIDisabled } from "@expo/ui/swift-ui/modifiers";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import {
@@ -258,33 +258,83 @@ function LibraryName({
 
 // ——— Tout sélectionner / Tout désélectionner ———
 
-/** Mouvements actifs affichés par la liste (recherche et filtres compris), relus à chaque retour sur l'écran. */
+/**
+ * Mouvements actifs affichés par la liste (recherche et filtres compris), relus à chaque retour sur l'écran.
+ *
+ * Règle « Performance des listes » (Hermann, 27/12/2026, règle 8 : « Aucune entrée-sortie pendant la frappe ») : le Catalogue est
+ * lu au retour sur l'écran (lecture gardée par le service, partagée avec la liste) ; recherche et filtres s'appliquent aux entrées
+ * en mémoire. Les entrées servent aussi l'ordre des membres enregistrés (`persist`). [Relecture du Catalogue à chaque caractère et
+ * à chaque filtre — remplacé. Classe D.]
+ */
 function useVisibleMovementIds(
   catalogue: { readonly listEntries: () => Promise<readonly MovementCatalogueEntry[]> } | null,
   query: string,
   filters: MovementCatalogueFilters,
-): readonly string[] {
-  const [visibleIds, setVisibleIds] = useState<readonly string[]>([]);
+): { readonly visibleIds: readonly string[]; readonly entries: readonly MovementCatalogueEntry[] | null } {
+  const [entries, setEntries] = useState<readonly MovementCatalogueEntry[] | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (catalogue === null) return;
       let cancelled = false;
       void catalogue
         .listEntries()
-        .then((entries) => {
-          if (cancelled) return;
-          const items = visibleMovementItems(entries, query, filters);
-          setVisibleIds(
-            items.flatMap((item) => (item.kind === "PILE" ? item.members : [item.entry])).filter((entry) => !entry.archived).map((entry) => entry.movement.id),
-          );
+        .then((read) => {
+          if (!cancelled) setEntries(read);
         })
         .catch(() => {});
       return () => {
         cancelled = true;
       };
-    }, [catalogue, query, filters]),
+    }, [catalogue]),
   );
-  return visibleIds;
+  const visibleIds = useMemo(
+    () =>
+      entries === null
+        ? []
+        : visibleMovementItems(entries, query, filters)
+            .flatMap((item) => (item.kind === "PILE" ? item.members : [item.entry]))
+            .filter((entry) => !entry.archived)
+            .map((entry) => entry.movement.id),
+    [entries, query, filters],
+  );
+  return { visibleIds, entries };
+}
+
+/**
+ * Écritures regroupées de « Ma bibliothèque » (27/12/2026, F07) : une à la fois, puis la dernière intention en attente. Une
+ * intention plus récente reste affichée jusqu'à son écriture ; échec : message, comme avant.
+ */
+async function drainLibraryWrites(port: {
+  readonly pending: { current: { readonly next: PersonalLibrary; readonly membersChanged: boolean } | null };
+  readonly save: (target: PersonalLibrary, ordered: string[]) => Promise<PersonalLibrary>;
+  readonly order: (movementIds: readonly string[]) => Promise<string[]>;
+  readonly onSaved: (library: PersonalLibrary | null) => void;
+}): Promise<void> {
+  while (port.pending.current !== null) {
+    const { next: target, membersChanged } = port.pending.current;
+    port.pending.current = null;
+    try {
+      // Ordre de présentation du Catalogue (comme à la création) ; membres archivés gardés, après les actifs.
+      const ordered = membersChanged ? await port.order(target.movementIds) : [...target.movementIds];
+      const result = await port.save(target, ordered);
+      if (port.pending.current === null) port.onSaved(result);
+    } catch (error) {
+      if (port.pending.current === null) port.onSaved(null);
+      if (error instanceof DuplicateLibraryTitleError) Alert.alert(L.duplicateTitle, duplicateTitleMessage(error.title));
+      else Alert.alert(L.saveFailedTitle, L.saveFailedMessage);
+    }
+  }
+}
+
+/** Ordre de présentation du Catalogue, sans recherche ni filtre, des Mouvements choisis ; ceux qu'il n'affiche pas, ensuite. */
+function catalogueOrder(entries: readonly MovementCatalogueEntry[], movementIds: readonly string[]): string[] {
+  const chosen = new Set(movementIds);
+  const shown = visibleMovementItems(entries, "", EMPTY_MOVEMENT_FILTERS)
+    .flatMap((item) => (item.kind === "PILE" ? item.members : [item.entry]))
+    .map((entry) => entry.movement.id)
+    .filter((id) => chosen.has(id));
+  const placed = new Set(shown);
+  return [...shown, ...movementIds.filter((id) => !placed.has(id))];
 }
 
 /**
@@ -356,7 +406,7 @@ export function PersonalLibraryEditorScreen() {
 
   // « Tout sélectionner » : Mouvements actifs affichés par la liste (recherche et filtres compris).
   const handleSummary = catalogueQuery.onSummaryChange;
-  const visibleIds = useVisibleMovementIds(catalogue, catalogueQuery.query, catalogueQuery.filters);
+  const { visibleIds } = useVisibleMovementIds(catalogue, catalogueQuery.query, catalogueQuery.filters);
   const allSelected = allChosen(visibleIds, selected);
 
   const toggle = (movementId: string) =>
@@ -575,30 +625,34 @@ export function PersonalLibraryScreen() {
   const [title, setTitle] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const memberIds = useMemo(() => new Set(library?.movementIds ?? []), [library]);
-  const visibleIds = useVisibleMovementIds(catalogue, catalogueQuery.query, catalogueQuery.filters);
-  const writes = useRef<Promise<void>>(Promise.resolve());
+  const { visibleIds, entries: catalogueEntries } = useVisibleMovementIds(catalogue, catalogueQuery.query, catalogueQuery.filters);
+  // Règle « Performance des listes » (Hermann, 27/12/2026 ; audit indépendant F07) : l'autosauvegarde est conservée. Les
+  // demandes rapprochées sont regroupées : une seule écriture à la fois, puis la DERNIÈRE intention (titre et membres complets),
+  // jamais perdue. L'ordre des membres vient des entrées déjà lues par l'écran (lecture du Catalogue seulement si elles manquent) ;
+  // un changement de titre seul garde l'ordre enregistré. [Une relecture et un réordonnancement du Catalogue complet avant chaque
+  // écriture, coche comme titre, en file — remplacé. Classe D.]
+  const pendingWrite = useRef<{ readonly next: PersonalLibrary; readonly membersChanged: boolean } | null>(null);
+  const writing = useRef(false);
+  const entriesRef = useRef(catalogueEntries);
+  useEffect(() => {
+    entriesRef.current = catalogueEntries;
+  }, [catalogueEntries]);
 
-  const persist = (next: PersonalLibrary) => {
+  const persist = (next: PersonalLibrary, membersChanged: boolean) => {
     if (services === null) return;
     setSaved(next);
-    writes.current = writes.current.then(async () => {
-      try {
-        // Ordre de présentation du Catalogue (comme à la création) ; membres archivés gardés, après les actifs.
-        let ordered: string[] = [...next.movementIds];
-        if (catalogue !== null) {
-          const entries = await catalogue.listEntries();
-          const shown = visibleMovementItems(entries, "", EMPTY_MOVEMENT_FILTERS)
-            .flatMap((item) => (item.kind === "PILE" ? item.members : [item.entry]))
-            .map((entry) => entry.movement.id)
-            .filter((id) => next.movementIds.includes(id));
-          ordered = [...shown, ...next.movementIds.filter((id) => !shown.includes(id))];
-        }
-        setSaved(await services.personal.save({ libraryId: next.libraryId, title: next.title, movementIds: ordered }));
-      } catch (error) {
-        setSaved(null);
-        if (error instanceof DuplicateLibraryTitleError) Alert.alert(L.duplicateTitle, duplicateTitleMessage(error.title));
-        else Alert.alert(L.saveFailedTitle, L.saveFailedMessage);
-      }
+    const previous = pendingWrite.current;
+    pendingWrite.current = { next, membersChanged: membersChanged || (previous?.membersChanged ?? false) };
+    if (writing.current) return;
+    writing.current = true;
+    void drainLibraryWrites({
+      pending: pendingWrite,
+      save: (target, ordered) => services.personal.save({ libraryId: target.libraryId, title: target.title, movementIds: ordered }),
+      order: async (movementIds) =>
+        catalogue === null ? [...movementIds] : catalogueOrder(entriesRef.current ?? (await catalogue.listEntries()), movementIds),
+      onSaved: setSaved,
+    }).finally(() => {
+      writing.current = false;
     });
   };
 
@@ -619,7 +673,7 @@ export function PersonalLibraryScreen() {
       Alert.alert(L.duplicateTitle, duplicateTitleMessage(next));
       return;
     }
-    persist({ ...library, title: next.trim() });
+    persist({ ...library, title: next.trim() }, false);
   };
 
   const toggle = (movementId: string) => {
@@ -629,10 +683,13 @@ export function PersonalLibraryScreen() {
       Alert.alert(L.lastMovementTitle, L.lastMovementMessage);
       return;
     }
-    persist({
-      ...library,
-      movementIds: has ? library.movementIds.filter((id) => id !== movementId) : [...library.movementIds, movementId],
-    });
+    persist(
+      {
+        ...library,
+        movementIds: has ? library.movementIds.filter((id) => id !== movementId) : [...library.movementIds, movementId],
+      },
+      true,
+    );
   };
 
   const setMembers = (movementIds: readonly string[]) => {
@@ -641,7 +698,7 @@ export function PersonalLibraryScreen() {
       Alert.alert(L.lastMovementTitle, L.lastMovementMessage);
       return;
     }
-    persist({ ...library, movementIds });
+    persist({ ...library, movementIds }, true);
   };
 
   const menuItems = library ? libraryMenuItems(router, library, services?.personal ?? null) : [];
