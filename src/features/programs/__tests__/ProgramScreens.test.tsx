@@ -430,8 +430,9 @@ const durationWheel = () =>
 // Hermann, 18/12/2026 : la modale des dates se ferme par la coche (un toucher en dehors ne fait rien). [Fond grisé — remplacé.]
 const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-validate"));
 /**
- * Recette du 15/12/2026 (Hermann) : la modale de la période s'ouvre lignes repliées ; la ligne touchée se déplie une fois la modale
- * affichée (`Modal.onShow`, simulé ici).
+ * Recette du 15/12/2026 (Hermann) : la modale de la période s'ouvre lignes repliées. Recette du 27/12/2026 (n° 752) : elles le restent
+ * une fois la modale affichée (`Modal.onShow`, simulé ici) ; le parcours déplie ensuite la ligne voulue en la touchant dans la modale.
+ * [La ligne touchée se déplie une fois la modale affichée — remplacé.]
  */
 /** D-633, 20/12/2026 : cadenas de « Date de fin » dans la carte — ouvert = fin libre, fermé = fin fixe ; le toucher bascule. */
 /** D-633 : couleur du cadenas de « Date de fin » (corps du `LockGlyph` de l'écran du programme, réutilisé). */
@@ -455,6 +456,10 @@ function openPeriod(testID: "program-start-date" | "program-end-date" | "program
   expect(drawers.length).toBeGreaterThan(0);
   expect(drawers.filter((node) => node.props.open === true)).toHaveLength(0);
   fireEvent(modal, "show");
+  // Toujours repliées une fois la modale affichée (27/12/2026).
+  expect(drawers.filter((node) => node.props.open === true)).toHaveLength(0);
+  const rowID = { "program-start-date": "program-period-start", "program-end-date": "program-period-end", "program-duration": "program-period-duration" }[testID];
+  fireEvent.press(screen.getByTestId(rowID));
 }
 
 describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {

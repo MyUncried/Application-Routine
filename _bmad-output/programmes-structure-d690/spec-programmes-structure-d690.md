@@ -181,6 +181,7 @@ Calendrier versionné, marche chronologique, phases (fraction calendaire, derni�
 
 Demande de Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle doivent s'ouvrir avec toutes les ligne repliées, et dans un second temps la ligne sélectionnée s'ouvre. »
 
-- Modale de la période (Début, Durée, Fin) : elle apparaît toutes lignes repliées ; la ligne touchée (Début, Fin : calendrier ; Durée : roue) se déplie une fois la modale affichée (fin du fondu d'apparition, `Modal.onShow`). [Ligne touchée dépliée dès l'ouverture (recette du 12/12/2026, « Durée ouvre aussitôt sa roue ») — remplacé.]
+- Recette du 27/12/2026 (Hermann, n° 752 : « a l'ouverture de la modale, la date ou la durée ne doit pas s'étendre, la modale s'ouvre avec ses champs repliés par défaut ») : la modale de la période s'ouvre et reste toutes lignes repliées, quelle que soit la valeur touchée sur l'écran du programme ; une ligne se déplie seulement quand on la touche dans la modale.
+- [Remplacé le 27/12/2026 :] Modale de la période (Début, Durée, Fin) : elle apparaît toutes lignes repliées ; la ligne touchée (Début, Fin : calendrier ; Durée : roue) se déplie une fois la modale affichée (fin du fondu d'apparition, `Modal.onShow`). [Ligne touchée dépliée dès l'ouverture (recette du 12/12/2026, « Durée ouvre aussitôt sa roue ») — remplacé.]
 - Modale de la structure : ouverte depuis la phrase de réglage, sans ligne désignée ; elle repart toujours lignes repliées, quelle que soit la façon dont elle a été fermée.
 - Classe **B** (comportement d'interface ; aucune règle métier) : cette spec ; pas de texte normatif contraire dans les contrats d'écran.

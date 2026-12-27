@@ -1164,10 +1164,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       return;
     }
     if (!cardOpen) {
+      // Recette du 27/12/2026 (Hermann, n° 752 : « a l'ouverture de la modale, la date ou la durée ne doit pas s'étendre, la modale
+      // s'ouvre avec ses champs repliés par défaut ») : quelle que soit la valeur touchée, aucune ligne ne se déplie à l'ouverture.
+      // [Ligne touchée dépliée une fois la modale affichée (15/12/2026) — remplacé.]
       cardSnapshotRef.current = { draft, setting, selectedPhaseId, selectedRoutineId };
       setCanSaveAtOpen(canSave);
       setSelectedRow(null);
-      pendingRowRef.current = row;
+      pendingRowRef.current = null;
       setCardOpen(true);
       return;
     }
@@ -1178,7 +1181,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     setSelectedRow(row);
   };
-  /** Modale de la période affichée : la ligne touchée se déplie (Durée : sa roue). */
+  /** Modale de la période affichée : fondu de l'écran rétabli. [La ligne touchée se déplie (Durée : sa roue) — remplacé le 27/12/2026.] */
   const showPendingRow = () => {
     // Hermann, 20/12/2026 (« il se passe presque une seconde entre l'appui et l'affichage de la modale ») : depuis un format, l'écran
     // transparent s'ouvre sans fondu (`app/_layout.tsx`) — il est invisible, seule la carte apparaît, avec son propre fondu. Carte
