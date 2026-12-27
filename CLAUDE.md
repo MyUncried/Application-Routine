@@ -83,3 +83,7 @@ Instruction utilisateur du 6 octobre 2026 : pour chaque échec ou régression VN
 ## Synchronisation code / documentation
 
 @.claude/rules/synchronisation-code-documentation.md
+
+## Performance des listes et des chargements
+
+@.claude/rules/performance-listes.md
