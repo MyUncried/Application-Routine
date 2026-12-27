@@ -188,7 +188,7 @@ Un Tour est un passage développé du circuit, pas un nouveau conteneur de compo
 - La duplication copie la structure, les Exercices, l’Étiquette et les paramètres de la Séance, mais ne copie ni les Routines, ni les Exécutions passées.
 - L’archivage conserve intégralement la séance et ses exécutions historiques.
 - Une séance archivée ne peut plus être utilisée pour créer une nouvelle routine ou démarrer une nouvelle exécution tant qu’elle n’est pas restaurée.
-- La suppression d’une Séance archivée demande toujours confirmation. Les Routines à contenu unique associées ont déjà été supprimées lors de l’archivage (D-023) ; pour une Routine à plusieurs contenus, l’effet reste `À CLARIFIER` (chapitre 10, planification à plusieurs contenus).
+- La suppression d’une Séance archivée demande toujours confirmation. Les Routines à contenu unique associées ont déjà été supprimées lors de l’archivage (D-023) ; pour une Routine à plusieurs contenus, l’effet reste `À CLARIFIER` (chapitre 10, planification à plusieurs contenus). [Remplacé par D-718 (26/12/2026) : les Routines associées ne sont jamais supprimées — terminées (séance unique) ou gardant la séance grisée (parcours).]
 - La suppression d’une séance ne supprime jamais les exécutions déjà enregistrées ni leurs instantanés.
 - Une modification de la séance n’altère jamais les exécutions déjà présentes dans le suivi.
 - Le cycle et le Circuit ne peuvent pas être supprimés.
@@ -277,7 +277,7 @@ La restauration d'une Séance :
 - nécessite la création de nouvelles Routines si l'utilisateur souhaite la planifier de nouveau.
 ##### Suppression d'une séance
 
-- Supprime définitivement la séance archivée ; ses routines à contenu unique ont déjà été supprimées lors de l’archivage (D-023, D-121) ; le cas des Routines à plusieurs contenus reste `À CLARIFIER`.
+- Supprime définitivement la séance archivée ; ses routines à contenu unique ont déjà été supprimées lors de l’archivage (D-023, D-121) ; le cas des Routines à plusieurs contenus reste `À CLARIFIER`. [Remplacé par D-718 (26/12/2026) : à l’archivage, une routine à séance unique est terminée, jamais supprimée ; dans un parcours, la séance archivée reste, grisée.]
 - Ne supprime jamais les exécutions de séance ni leurs instantanés.
 
 #### Historique

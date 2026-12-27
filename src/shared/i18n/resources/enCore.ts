@@ -285,6 +285,13 @@ export const enCore: Omit<FrResource, "screens"> & {
         },
         archived: "Workout archived",
         restored: "Workout restored",
+        archiveConfirm: {
+          title: "Archive “{name}”?",
+          routineEnds: "{routine}: ended",
+          routineContinues: "{routine}: continues without {name}",
+          cancel: "Cancel",
+          confirm: "Confirm",
+        },
         undo: "Undo",
         deleteConfirm: {
           title: "Delete this workout?",

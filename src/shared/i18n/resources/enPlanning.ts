@@ -97,6 +97,7 @@ export const planning: Widen<typeof frPlanning> = {
     unplannedAccessibility: "unscheduled",
     addedAccessibility: "added outside the repeat",
     status: { completed: "Completed", partial: "Partial", stopped: "Stopped", expired: "Expired", deleted: "Deleted" },
+    archived: "archived",
   },
   plan: {
     weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -275,6 +276,8 @@ export const planning: Widen<typeof frPlanning> = {
     saveError: "The schedule couldn’t be saved.",
     pastError: "You can’t schedule a workout in the past. Choose an upcoming date or time.",
     unavailableContent: "{count} unavailable workout removed from the schedule.",
+    archivedContentOne: "{count} archived workout: skipped at start, it stays in the routine.",
+    archivedContentMany: "{count} archived workouts: skipped at start, they stay in the routine.",
     combinedName: "{first} and {count} others",
     combinedNameTwo: "{first} and {second}",
     datePicker: "Schedule date",

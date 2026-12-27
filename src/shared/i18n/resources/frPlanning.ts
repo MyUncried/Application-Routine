@@ -127,6 +127,8 @@ export const planning = {
     addedAccessibility: "ajouté hors répétition",
     // D-568 / RM-276 (23/11/2026) : « Supprimée » — occurrence supprimée depuis l'Agenda avec trace.
     status: { completed: "Complétée", partial: "Partielle", stopped: "Arrêtée", expired: "Expirée", deleted: "Supprimée" },
+    // D-718 (Hermann, 27/12/2026) : séance archivée d'un créneau, « grisée, avec la mention « archivée » ».
+    archived: "archivée",
   },
   // D-554 (21/11/2026) : Plan (DSF Plan, Figma « P-Calendrier — Plan » `12983:19`).
   plan: {
@@ -374,6 +376,9 @@ export const planning = {
     /** Hermann, 23/12/2026 : « Il n'est pas possible de planifier une séance dans le passé » (« tu peux améliorer »). */
     pastError: "Il n’est pas possible de planifier une séance dans le passé. Choisissez une date ou une heure à venir.",
     unavailableContent: "{count} séance indisponible retirée de la planification.",
+    // D-718 : séance archivée d'un parcours, gardée dans la routine et sautée au lancement [formulation de Claude, à valider].
+    archivedContentOne: "{count} séance archivée : sautée au lancement, elle reste dans la routine.",
+    archivedContentMany: "{count} séances archivées : sautées au lancement, elles restent dans la routine.",
     combinedName: "{first} et {count} autres",
     combinedNameTwo: "{first} et {second}",
     datePicker: "Date de planification",

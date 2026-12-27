@@ -886,12 +886,42 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId(`calendar-item-${group}|s1-card-status-DELETED`)).toBeTruthy();
   });
 
-  it("Séance archivée : ses occurrences ne sont plus proposées", async () => {
+  // D-718 (Hermann, 27/12/2026 : « Routine à séance unique : terminée à la confirmation. Les créneaux à venir sont retirés. ») :
+  // l'archivage confirmé termine la routine (`endRoutine`, appelé par le Catalogue). [Séance archivée : occurrences masquées, routine
+  // laissée active — remplacé.]
+  it("Séance archivée seule d'une routine : routine terminée, ses créneaux à venir ne sont plus proposés", async () => {
     const created = await sessions.createStructured(input("Gainage"));
-    await plan({ entries: [entry(created.id)] });
+    const routine = await plan({ entries: [entry(created.id)] });
     await new SessionService(sessions).archiveSession(created.id);
+    await planning.endRoutine(routine.id);
     await renderCalendar();
     expect(sectionDays()).toEqual([]);
+    expect(await planning.getRoutine(routine.id)).not.toBeNull();
+  });
+
+  // D-718 : « la séance archivée reste dans les créneaux à venir, grisée, avec la mention « archivée ». Au lancement du parcours,
+  // elle est sautée » ; restaurée, elle redevient disponible.
+  it("parcours : séance archivée grisée « archivée », sautée au lancement ; restaurée, de nouveau jouée", async () => {
+    const first = await sessions.createStructured(input("Air squat"));
+    const second = await sessions.createStructured(input("Renforcement"));
+    const routine = await plan({ entries: [entry(first.id), entry(second.id)] });
+    const service = new SessionService(sessions);
+    await service.archiveSession(first.id);
+    await renderCalendar();
+    const key = `${routine.id}|${MONDAY}T08:00`;
+    expect(screen.getByTestId(`calendar-item-${key}|a0-card-name`).props.children).toBe("Air squat");
+    expect(String(screen.getByTestId(`calendar-item-${key}|a0-card-date`).props.children)).toBe(" · archivée");
+    expect(StyleSheet.flatten(screen.getByTestId(`calendar-item-${key}|a0-card-photo`).props.style)).toMatchObject({ opacity: 0.5 });
+    expect(screen.queryByTestId(`calendar-item-${key}|a0-card-start`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`calendar-item-${key}|1-card-start`));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/execution", params: expect.objectContaining({ sessionId: second.id }) });
+    expect((mockPush.mock.calls.at(-1)![0] as { params: { chain?: string } }).params.chain).toBeUndefined();
+    screen.unmount();
+    await service.restoreSession(first.id);
+    await renderCalendar();
+    expect(screen.queryByTestId(`calendar-item-${key}|a0-card`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`calendar-item-${key}|1-card-start`));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/execution", params: expect.objectContaining({ sessionId: first.id, chain: `${first.id},${second.id}` }) });
   });
 
   // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Agenda, passage d'un jour à l'autre : décalage entre le moment où on

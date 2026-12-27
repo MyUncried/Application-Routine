@@ -290,6 +290,15 @@ export const fr = {
         },
         archived: "Séance archivée",
         restored: "Séance restaurée",
+        // D-718 (Hermann, 27/12/2026) : « une confirmation native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou
+        // « continue sans <séance> »), avec Confirmer / Abandonner ».
+        archiveConfirm: {
+          title: "Archiver « {name} » ?",
+          routineEnds: "{routine} : terminée",
+          routineContinues: "{routine} : continue sans {name}",
+          cancel: "Abandonner",
+          confirm: "Confirmer",
+        },
         undo: "Annuler",
         deleteConfirm: {
           title: "Supprimer cette séance ?",
