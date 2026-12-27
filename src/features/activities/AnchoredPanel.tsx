@@ -25,6 +25,11 @@ export type AnchoredPanelProps = {
   readonly onLayout?: ViewProps["onLayout"];
   /** Habillage du panneau (fond, rayon, ombre) ; aucun par défaut : le contenu porte le sien. */
   readonly style?: StyleProp<ViewStyle>;
+  /**
+   * Zone de toucher extérieur fournie par l'appelant, à la place de la zone transparente par défaut (panneau d'un filtre des
+   * catalogues : voile qui laisse la rangée des pastilles touchable, demande de Hermann du 27/12/2026). Elle doit appeler `onDismiss`.
+   */
+  readonly outside?: ReactNode;
   readonly children: ReactNode;
   readonly testID: string;
 };
@@ -65,10 +70,10 @@ export type AnchoredPanelProps = {
  * panneau reste un conteneur de positionnement : le contenu du déroulant est dessiné par la
  * Feuille. Ce remplacement du menu natif est décidé par D-447, non une substitution.
  */
-export function AnchoredPanel({ placement, onDismiss, outsideInsets, onLayout, style, children, testID }: AnchoredPanelProps) {
+export function AnchoredPanel({ placement, onDismiss, outsideInsets, onLayout, style, outside, children, testID }: AnchoredPanelProps) {
   return (
     <>
-      <Pressable
+      {outside !== undefined ? outside : <Pressable
         onPress={onDismiss}
         accessible={false}
         style={[
@@ -83,7 +88,7 @@ export function AnchoredPanel({ placement, onDismiss, outsideInsets, onLayout, s
             : null,
         ]}
         testID={`${testID}-outside`}
-      />
+      />}
       <View
         accessibilityViewIsModal
         onAccessibilityEscape={onDismiss}

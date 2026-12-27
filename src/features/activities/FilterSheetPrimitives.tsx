@@ -260,9 +260,16 @@ export function FilterChip({
   readonly testID: string;
   /** D-722 § 3 (27/12/2026) : puce d'option d'un menu de pastille, 26 de haut, libellé 12. Absent : puce des feuilles, inchangée. */
   readonly compact?: boolean;
-  /** D-723 § 3 : menu Format, texte de la couleur du format (non sélectionné). Absent : couleurs standard. */
+  /**
+   * Puce de format (menu de la pastille Format, section Format des feuilles des Séances, du Journal et de la sélection de la
+   * Planification). Hermann, 27/12/2026 : « Fenêtre des formats : mettre les textes des pastilles en noir, et ajouter un cercle plein
+   * de couleur à gauche de chaque texte. » — texte à la couleur normale des puces, cercle plein de la couleur du format, du diamètre et
+   * de l'écart du point du filtre par routine (`dotColor` : 12, écart 8). [D-723 § 3 : texte de la couleur du format (non
+   * sélectionné) — remplacé.] Absent : couleurs standard.
+   */
   readonly labelColor?: string;
 }) {
+  const circleColor = dotColor ?? labelColor;
   return (
     <Pressable
       onPress={onPress}
@@ -274,9 +281,9 @@ export function FilterChip({
       style={[styles.chip, compact ? styles.chipCompact : null, selected ? styles.chipSelected : null, disabled ? styles.disabled : null]}
       testID={testID}
     >
-      {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
+      {circleColor ? <View style={[styles.dot, { backgroundColor: circleColor }]} testID={`${testID}-dot`} /> : null}
       <Text
-        style={[styles.chipLabel, compact ? styles.chipLabelCompact : null, labelColor !== undefined && !selected ? { color: labelColor } : null, selected ? styles.chipLabelSelected : null]}
+        style={[styles.chipLabel, compact ? styles.chipLabelCompact : null, selected ? styles.chipLabelSelected : null]}
         testID={`${testID}-label`}
       >
         {label}
