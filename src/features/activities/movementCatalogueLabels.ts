@@ -1,10 +1,11 @@
 import { useCallback, useMemo } from "react";
 
 import type { Movement } from "@/domain/activities/Movement";
+import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
-import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
+import { useBodyZonesReferentialState } from "@/features/activities/useBodyZonesReferential";
+import { useCategoriesReferentialState } from "@/features/activities/useCategoriesReferential";
 
 /** Repères d'une carte du catalogue des Mouvements : catégorie (nom, couleur) et zones corporelles, dans l'ordre de la fiche. */
 export type MovementLabels = {
@@ -23,8 +24,31 @@ export type MovementLabels = {
  * et zones déjà lues rendues dès le premier rendu.
  */
 export function useMovementLabels(reloadToken: number, fromMemory = false): (movement: Movement) => MovementLabels {
-  const categories = useCategoriesReferential(useActivityDefinitionService(), reloadToken, fromMemory);
-  const bodyZones = useBodyZonesReferential(reloadToken, fromMemory);
+  return useMovementLabelsState(reloadToken, fromMemory).labelsOf;
+}
+
+/** Référentiels déjà lus par l'écran appelant (catégories, zones), pris comme état initial des repères. */
+export type KnownMovementReferentials = {
+  readonly categories?: readonly Category[];
+  readonly bodyZones?: readonly BodyZone[];
+};
+
+/**
+ * Constat de Hermann du 27/12/2026 (vidéo iPhone, catalogue des Mouvements, bascule Liste ↔ Grille : « Le contenu des écrans du
+ * catalogue des séances et des mouvements ne s'affichent pas en une fois, je pensais que c'était réglé. ») — règle « Affichage en un
+ * temps » : mêmes repères ; `loaded` vrai quand catégories et zones sont connues, pour que la liste ou la grille n'affiche ses cartes
+ * qu'avec leur pastille de catégorie et leur ligne de zones. `given` : référentiels déjà lus par l'écran appelant (règle 4).
+ * [Cartes affichées dès les entrées lues, catégorie et zones ajoutées ensuite — remplacé.]
+ */
+export function useMovementLabelsState(
+  reloadToken: number,
+  fromMemory = false,
+  given?: KnownMovementReferentials,
+): { readonly labelsOf: (movement: Movement) => MovementLabels; readonly loaded: boolean } {
+  const categoriesState = useCategoriesReferentialState(useActivityDefinitionService(), reloadToken, fromMemory, given?.categories);
+  const zonesState = useBodyZonesReferentialState(reloadToken, fromMemory, given?.bodyZones);
+  const categories = categoriesState.categories;
+  const bodyZones = zonesState.zones;
   const lookup = useMemo(() => {
     const categoryById = new Map<string, Category>();
     // Premier trouvé, comme `find`.
@@ -33,7 +57,7 @@ export function useMovementLabels(reloadToken: number, fromMemory = false): (mov
     for (const zone of bodyZones) if (!zoneNameById.has(zone.id)) zoneNameById.set(zone.id, zone.name);
     return { categoryById, zoneNameById, byMovement: new WeakMap<Movement, MovementLabels>() };
   }, [categories, bodyZones]);
-  return useCallback(
+  const labelsOf = useCallback(
     (movement: Movement) => {
       const known = lookup.byMovement.get(movement);
       if (known !== undefined) return known;
@@ -46,4 +70,5 @@ export function useMovementLabels(reloadToken: number, fromMemory = false): (mov
     },
     [lookup],
   );
+  return { labelsOf, loaded: categoriesState.loaded && zonesState.loaded };
 }

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
 import { isProgramFormatAvailable, PROGRAM_FORMATS, type ProgramFormat } from "@/domain/programs/programFormats";
+import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
@@ -58,6 +59,35 @@ export function useProfileSilhouette(refresh?: unknown): Silhouette | null {
     };
   }, [profiles, refresh]);
   return silhouette;
+}
+
+/**
+ * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+ * je pensais que c'était réglé. ») — règle « Affichage en un temps », appliquée au catalogue des Programmes (même défaut) : silhouette du
+ * Profil prise en mémoire dès le premier rendu (`cachedProfile`), sinon lue ; `loaded` vrai une fois connue (ou en échec), pour que les
+ * cartes n'affichent pas une photo par défaut remplacée ensuite. Relue à chaque `refresh`, comme `useProfileSilhouette`.
+ */
+export function useProfileSilhouetteState(refresh?: unknown): { readonly silhouette: Silhouette | null; readonly loaded: boolean } {
+  const profiles = useProfileService();
+  const [state, setState] = useState<{ readonly silhouette: Silhouette | null; readonly loaded: boolean }>(() => {
+    const known = cachedProfileOf(profiles);
+    return known === undefined ? { silhouette: null, loaded: false } : { silhouette: known.silhouette, loaded: true };
+  });
+  useEffect(() => {
+    let live = true;
+    profiles.getProfile().then(
+      (profile) => {
+        if (live) setState((current) => (current.loaded && current.silhouette === profile.silhouette ? current : { silhouette: profile.silhouette, loaded: true }));
+      },
+      () => {
+        if (live) setState((current) => (current.loaded ? current : { ...current, loaded: true }));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [profiles, refresh]);
+  return state;
 }
 
 const WHITE_DIAGONAL = require("../../../assets/programmes-formats/diagonale-blanche.svg");

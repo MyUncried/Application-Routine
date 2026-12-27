@@ -25,6 +25,7 @@ import Reanimated, {
   type LayoutAnimation,
 } from "react-native-reanimated";
 
+import type { Movement } from "@/domain/activities/Movement";
 import type { MovementFamilyOutcome, MovementPriorMemberships } from "@/domain/activities/MovementRepository";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -78,7 +79,7 @@ import {
   type MovementCatalogueSummary,
   type MovementCounter,
 } from "./movementCatalogueCounters";
-import { useMovementLabels, type MovementLabels } from "./movementCatalogueLabels";
+import { useMovementLabelsState, type KnownMovementReferentials, type MovementLabels } from "./movementCatalogueLabels";
 import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent, type DragSlot } from "./movementFamilyDrag";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, SwipeGestureRoot, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
@@ -152,6 +153,12 @@ type LoadState =
 export function useMovementCatalogue(
   reloadToken: number,
   fromMemory = false,
+  /**
+   * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+   * je pensais que c'était réglé. ») — règle « Affichage en un temps », règle 4 : entrées déjà lues par l'écran appelant, prises comme
+   * état initial quand la mémoire est périmée (la bascule Liste ↔ Grille écrit la vue dans le Profil) ; relues ensuite comme avant.
+   */
+  given?: readonly MovementCatalogueEntry[],
 ): {
   readonly state: LoadState;
   readonly reload: () => void;
@@ -162,7 +169,7 @@ export function useMovementCatalogue(
   // Sans service de Mouvement : erreur dès l'état initial (aucune écriture d'état synchrone en effet).
   const [state, setState] = useState<LoadState>(() => {
     if (!catalogue) return { status: "error" };
-    const cached = fromMemory && typeof catalogue.cachedEntries === "function" ? catalogue.cachedEntries() : undefined;
+    const cached = (fromMemory && typeof catalogue.cachedEntries === "function" ? catalogue.cachedEntries() : undefined) ?? given;
     return cached === undefined ? { status: "loading" } : { status: "ready", entries: cached };
   });
   const generation = useRef(0);
@@ -194,6 +201,35 @@ export function useMovementCatalogue(
     reload();
   }, [reload, reloadToken]);
   return { state, reload, catalogue };
+}
+
+/** Données du Catalogue des Mouvements déjà lues par l'écran appelant (entrées, catégories, zones). */
+export type KnownMovementCatalogue = KnownMovementReferentials & { readonly entries?: readonly MovementCatalogueEntry[] };
+
+const LOADING: LoadState = { status: "loading" };
+
+/**
+ * Constat de Hermann du 27/12/2026 (vidéo iPhone, catalogue des Mouvements, bascule Liste ↔ Grille : « Le contenu des écrans du
+ * catalogue des séances et des mouvements ne s'affichent pas en une fois, je pensais que c'était réglé. ») — règle « Affichage en un
+ * temps » (règles 4 et 5) : entrées et repères des cartes (catégorie, zones) ensemble. Les entrées ne sont « prêtes » qu'une fois les
+ * repères connus : la liste et la grille montrent leurs cartes complètes d'un coup, jamais photo et nom puis catégorie et zones. Données
+ * déjà lues par l'écran appelant (`given`) : premier rendu complet, puis relecture comme avant. [Entrées prêtes dès leur lecture,
+ * repères ajoutés ensuite — remplacé.]
+ */
+export function useShownMovementCatalogue(
+  reloadToken: number,
+  fromMemory = false,
+  given?: KnownMovementCatalogue,
+): {
+  readonly state: LoadState;
+  readonly reload: () => void;
+  readonly catalogue: MovementCatalogueService | null;
+  readonly labelsOf: (movement: Movement) => MovementLabels;
+} {
+  const read = useMovementCatalogue(reloadToken, fromMemory, given?.entries);
+  const labels = useMovementLabelsState(reloadToken, fromMemory, given);
+  const state = read.state.status === "ready" && !labels.loaded ? LOADING : read.state;
+  return { state, reload: read.reload, catalogue: read.catalogue, labelsOf: labels.labelsOf };
 }
 
 type Notice = { readonly message: string; readonly undo: () => void; readonly durationMs?: number };
@@ -282,7 +318,15 @@ export function MovementCatalogueList({
   readOnly = false,
   fromMemory = false,
   dimensionData,
+  known,
 }: {
+  /**
+   * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
+   * je pensais que c'était réglé. ») : entrées, catégories et zones déjà lues par l'écran hôte (segment Mouvements du Catalogue), pour
+   * un premier rendu complet même quand la mémoire a été périmée par une écriture (bascule Liste ↔ Grille). Absent : comportement
+   * d'avant.
+   */
+  readonly known?: KnownMovementCatalogue;
   /**
    * D-722 (Hermann, 27/12/2026) : valeurs Spécialité, Famille gestuelle et Matériel des Mouvements, pour les filtres de ces dimensions.
    * Absent : aucune valeur (comportement d'avant).
@@ -366,7 +410,7 @@ export function MovementCatalogueList({
     readonly onPhotoPress?: (movementId: string) => void;
   };
 }) {
-  const { state, reload, catalogue } = useMovementCatalogue(reloadToken, fromMemory);
+  const { state, reload, catalogue, labelsOf } = useShownMovementCatalogue(reloadToken, fromMemory, known);
   // Décision du 27/12/2026 : liste montée directement prête (catalogue en mémoire) — ni fondu ni montée d'apparition.
   const [readyAtMount] = useState(() => state.status === "ready");
   // PRE-9 A.2 (Q6) : en sélection, le filtre d'état est ramené à « Actifs » (défaut, Q2).
@@ -378,7 +422,6 @@ export function MovementCatalogueList({
     () => (!selecting ? filters : { ...filters, statuses: new Set<MovementStatusFilter>() }),
     [filters, selecting],
   );
-  const labelsOf = useMovementLabels(reloadToken, fromMemory);
   const reduceMotion = useReduceMotion();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [revealedId, setRevealedId] = useState<string | null>(null);
