@@ -20,7 +20,7 @@ Même présentation que le catalogue des Mouvements (D-722), sans bascule Liste 
 
 - **Ligne 1** : recherche (326 de large, placeholder « Rechercher (N séances)… », N = résultat courant) et tri.
 - **Ligne 2** : bouton rond du filtre global (plein dès qu'un filtre est actif, un appui efface tout) puis les pastilles, dans l'ordre : **Spécialité, Catégorie, Zones, Format, Matériel**. Pas de pastille Étiquettes, Mouvements ni Archivées.
-- **Statut (Actives / Archivées)** reste dans la modale de filtres globaux, qui ne porte plus que les dimensions absentes des pastilles ; l'état archivé se lit au bouton rond plein.
+- **Statut (Actives / Archivées)** n'est pas une pastille : il est dans la feuille de filtres globaux, qui porte toutes les familles avec leurs valeurs (Statut, Spécialité, Catégories, Zones, Format, Matériel ; voir [DSF — Filtres des catalogues en pastilles](DSF-FILTRES-CATALOGUES-PASTILLES-2026-12-27.md) § 8) ; l'état archivé se lit au bouton rond plein.
 - Les anciens contrôles « Toutes (N) », « Actif étendu » et la rangée d'étiquettes sont retirés.
 
 ## 3. Menus de pastille du catalogue des Séances
