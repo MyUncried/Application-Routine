@@ -1,5 +1,7 @@
 import * as SQLite from "expo-sqlite";
 
+import { databaseWriteVersion, noteDatabaseWrite, trackDatabaseWrites } from "@/shared/utils/writeVersion";
+
 import { CONNECTION_PRAGMAS, STANDARD_PRAGMAS } from "./constants";
 import type {
   Database,
@@ -8,15 +10,27 @@ import type {
 } from "./Database";
 
 export class ExpoDatabase implements Database {
-  constructor(private readonly database: SQLite.SQLiteDatabase) {}
+  constructor(private readonly database: SQLite.SQLiteDatabase) {
+    // Règle « Performance des listes » (Hermann, 27/12/2026, règle 4) : les écritures de l'appareil sont suivies
+    // (`writeVersion`) ; une lecture gardée n'est refaite qu'après une écriture.
+    trackDatabaseWrites();
+  }
 
-  execAsync(source: string): Promise<void> {
-    return this.database.execAsync(source);
+  async execAsync(source: string): Promise<void> {
+    try {
+      await this.database.execAsync(source);
+    } finally {
+      noteDatabaseWrite();
+    }
   }
 
   async runAsync(source: string, parameters: SqlParameters = []): Promise<SqlRunResult> {
-    const result = await this.database.runAsync(source, [...parameters]);
-    return { changes: result.changes, lastInsertRowId: result.lastInsertRowId };
+    try {
+      const result = await this.database.runAsync(source, [...parameters]);
+      return { changes: result.changes, lastInsertRowId: result.lastInsertRowId };
+    } finally {
+      noteDatabaseWrite();
+    }
   }
 
   getFirstAsync<T>(source: string, parameters: SqlParameters = []): Promise<T | null> {
@@ -37,6 +51,18 @@ export class ExpoDatabase implements Database {
    * après la suppression de leur Séance), alors que les tests, sur une connexion unique, les appliquaient.
    */
   async withExclusiveTransactionAsync(task: (transaction: Database) => Promise<void>): Promise<void> {
+    // Règle 4 du 27/12/2026 : les écritures faites dans la transaction ont déjà avancé la version ; elle avance encore une fois
+    // après le `COMMIT` (une lecture commencée entre l'écriture et le `COMMIT` ne voyait pas encore la nouvelle donnée).
+    // Transaction de lecture seule : version inchangée.
+    const before = databaseWriteVersion();
+    try {
+      await this.runExclusiveTransaction(task);
+    } finally {
+      if (databaseWriteVersion() !== before) noteDatabaseWrite();
+    }
+  }
+
+  private async runExclusiveTransaction(task: (transaction: Database) => Promise<void>): Promise<void> {
     const path: unknown = this.database.databasePath;
     const separator = typeof path === "string" ? path.lastIndexOf("/") : -1;
     if (typeof path !== "string" || separator < 0) {

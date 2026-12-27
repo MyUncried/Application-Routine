@@ -14,7 +14,7 @@
 import type { Movement } from "@/domain/activities/Movement";
 import { movementLevelPosition, type MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import type { MovementRepository } from "@/domain/activities/MovementRepository";
-import { MovementCatalogueService } from "@/features/activities/MovementCatalogueService";
+import { familyMembersOf, MovementCatalogueService } from "@/features/activities/MovementCatalogueService";
 import { isImportedMovement } from "@/features/catalogue/importedMovements";
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { BodyZoneRepository } from "@/domain/body-zones/BodyZoneRepository";
@@ -28,6 +28,7 @@ import type {
   ImportResult,
 } from "@/domain/media/ActivityMediaImportService";
 import type { MediaRepository } from "@/domain/media/MediaRepository";
+import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
 /** Lecture fraîche (transaction) du repository de Mouvements — `SqliteMovementRepository.readFresh`. */
 export type FreshMovementReader = {
@@ -206,24 +207,23 @@ export class ActivityDefinitionService {
     if (!movements) {
       return [];
     }
-    const found = await movements.search("");
-    const archivedIds = await movements.listArchivedIds();
-    const groups = new Map<string, readonly Movement[]>();
-    const choices: MovementChoice[] = [];
-    for (const movement of found) {
-      let level: MovementLevelPosition | null = null;
-      if (movement.levelGroup !== null) {
-        const groupId = movement.levelGroup.groupId;
-        let members = groups.get(groupId);
-        if (members === undefined) {
-          members = await movements.listGroup(groupId);
-          groups.set(groupId, members);
+    // Règle « Performance des listes » (Hermann, 27/12/2026, règles 1 et 7) : membres des familles tirés de la lecture complète,
+    // dans l'ordre de `listGroup` (`familyMembersOf`, comme `MovementCatalogueService.listEntries` depuis le 04/12/2026) ;
+    // lectures indépendantes ensemble. [Une lecture `listGroup` par famille, en série — remplacé. Classe D.]
+    // Lecture gardée jusqu'à la prochaine écriture (règle 4) : partagée par les éditeurs de format ouverts dans la Composition.
+    return this.movementChoices.get(async () => {
+      const [found, archivedIds] = await Promise.all([movements.search(""), movements.listArchivedIds()]);
+      const groups = familyMembersOf(found);
+      const choices: MovementChoice[] = [];
+      for (const movement of found) {
+        let level: MovementLevelPosition | null = null;
+        if (movement.levelGroup !== null) {
+          level = movementLevelPosition(movement, groups.get(movement.levelGroup.groupId) ?? [movement]);
         }
-        level = movementLevelPosition(movement, members);
+        choices.push({ movement, level, archived: archivedIds.has(movement.id) });
       }
-      choices.push({ movement, level, archived: archivedIds.has(movement.id) });
-    }
-    return choices;
+      return choices;
+    });
   }
 
   /**
@@ -234,24 +234,31 @@ export class ActivityDefinitionService {
    * dans le sien est absent (aucun suffixe). Lecture seule ; table vide sans `MovementRepository`.
    */
   async listMovementLevelPositions(): Promise<ReadonlyMap<string, MovementLevelPosition>> {
-    const positions = new Map<string, MovementLevelPosition>();
     const movements = this.movementRepository;
     if (!movements) {
-      return positions;
+      return new Map<string, MovementLevelPosition>();
     }
-    const groupIds = new Set<string>();
-    for (const movement of await movements.search("")) {
-      if (movement.levelGroup !== null) groupIds.add(movement.levelGroup.groupId);
-    }
-    for (const groupId of groupIds) {
-      const members = await movements.listGroup(groupId);
-      for (const member of members) {
-        const position = movementLevelPosition(member, members);
-        if (position !== null) positions.set(member.id, position);
+    // Règle « Performance des listes » (Hermann, 27/12/2026, règles 1 et 4) : Composition, à chaque retour au premier plan —
+    // une seule lecture des Mouvements, membres de chaque famille tirés d'elle dans l'ordre de `listGroup` (`familyMembersOf`,
+    // solution de `MovementCatalogueService.listEntries`), gardée jusqu'à la prochaine écriture. [Lecture complète puis une
+    // lecture `listGroup` par famille, en série, à chaque appel — remplacé. Classe D.]
+    return this.levelPositions.get(async () => {
+      const positions = new Map<string, MovementLevelPosition>();
+      for (const members of familyMembersOf(await movements.search("")).values()) {
+        for (const member of members) {
+          const position = movementLevelPosition(member, members);
+          if (position !== null) positions.set(member.id, position);
+        }
       }
-    }
-    return positions;
+      return positions;
+    });
   }
+
+  /** Lectures gardées jusqu'à la prochaine écriture en base (27/12/2026, règle 4). */
+  private readonly levelPositions = new ReadUntilWrite<ReadonlyMap<string, MovementLevelPosition>>();
+  private readonly movementChoices = new ReadUntilWrite<readonly MovementChoice[]>();
+  private readonly categories = new ReadUntilWrite<readonly Category[]>();
+  private readonly bodyZones = new ReadUntilWrite<readonly BodyZone[]>();
 
   /** PRE-7 (A3.1) : niveaux disponibles (Mouvement injecté) — même patron que `supportsMovementSearch`. */
   get supportsMovementLevels(): boolean {
@@ -338,7 +345,9 @@ export class ActivityDefinitionService {
     if (!this.categoryRepository) {
       throw new Error("ActivityDefinitionService was constructed without a CategoryRepository.");
     }
-    return this.categoryRepository.listAll();
+    // 27/12/2026 (règle 4) : un seul référentiel lu tant qu'aucune écriture n'a eu lieu (liste, zone de contexte, cartes).
+    const repository = this.categoryRepository;
+    return this.categories.get(() => repository.listAll());
   }
 
   /**
@@ -352,7 +361,8 @@ export class ActivityDefinitionService {
     if (!this.bodyZoneRepository) {
       throw new Error("ActivityDefinitionService was constructed without a BodyZoneRepository.");
     }
-    return this.bodyZoneRepository.listAll();
+    const repository = this.bodyZoneRepository;
+    return this.bodyZones.get(() => repository.listAll());
   }
 
   /**

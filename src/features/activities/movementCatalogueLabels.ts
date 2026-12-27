@@ -1,6 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import type { Movement } from "@/domain/activities/Movement";
+import type { Category } from "@/domain/categories/Category";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
@@ -11,15 +12,35 @@ export type MovementLabels = {
   readonly zones: readonly string[];
 };
 
-/** Nouvelle présentation du catalogue (Hermann, 23/12/2026) : repères lus une fois par liste, jamais par carte. */
+/**
+ * Nouvelle présentation du catalogue (Hermann, 23/12/2026) : repères lus une fois par liste, jamais par carte.
+ *
+ * Règle « Performance des listes » (Hermann, 27/12/2026, règles 6 et 11) : recherche par `Map`, et repères d'un même Mouvement
+ * rendus sous la même référence tant que les référentiels ne changent pas (cartes mémoïsées). [`find` dans les référentiels pour
+ * chaque carte et nouvel objet à chaque rendu — remplacé. Classe D.]
+ */
 export function useMovementLabels(reloadToken: number): (movement: Movement) => MovementLabels {
   const categories = useCategoriesReferential(useActivityDefinitionService(), reloadToken);
   const bodyZones = useBodyZonesReferential(reloadToken);
+  const lookup = useMemo(() => {
+    const categoryById = new Map<string, Category>();
+    // Premier trouvé, comme `find`.
+    for (const category of categories) if (!categoryById.has(category.id)) categoryById.set(category.id, category);
+    const zoneNameById = new Map<string, string>();
+    for (const zone of bodyZones) if (!zoneNameById.has(zone.id)) zoneNameById.set(zone.id, zone.name);
+    return { categoryById, zoneNameById, byMovement: new WeakMap<Movement, MovementLabels>() };
+  }, [categories, bodyZones]);
   return useCallback(
-    (movement: Movement) => ({
-      category: categories.find((category) => category.id === movement.categoryId) ?? null,
-      zones: movement.bodyZoneIds.flatMap((id) => bodyZones.find((zone) => zone.id === id)?.name ?? []),
-    }),
-    [categories, bodyZones],
+    (movement: Movement) => {
+      const known = lookup.byMovement.get(movement);
+      if (known !== undefined) return known;
+      const labels: MovementLabels = {
+        category: lookup.categoryById.get(movement.categoryId) ?? null,
+        zones: movement.bodyZoneIds.flatMap((id) => lookup.zoneNameById.get(id) ?? []),
+      };
+      lookup.byMovement.set(movement, labels);
+      return labels;
+    },
+    [lookup],
   );
 }
