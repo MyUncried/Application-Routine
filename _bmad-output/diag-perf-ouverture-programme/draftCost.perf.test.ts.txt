@@ -1,0 +1,153 @@
+import { describe, expect, it } from "@jest/globals";
+
+import { repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { exerciseActivity, structuredSession } from "@/domain/execution/testing/simulation";
+import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import { deloadSetting } from "@/domain/programs/programFormats";
+import { PROGRAM_END } from "@/domain/programs/programMilestones";
+import { newProgramSetting } from "@/domain/programs/ProgramStructure";
+import { PlanningService } from "@/features/planning/PlanningService";
+import { draftOf, matrixInput, startCycleSchema } from "@/features/programs/levelMatrixDraft";
+import { ProgramService, type ProgramEdit } from "@/features/programs/ProgramService";
+import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import type { Database } from "@/infrastructure/database/Database";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
+import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+
+const START = "2030-08-12";
+const END = "2030-11-03";
+const names = { load: (n: number) => `Charge ${n}`, deload: (n: number) => `Allégée ${n}` };
+const setting = deloadSetting(newProgramSetting(28), 3, 3, names, (index) => `ph${index}`);
+const LOADS = [setting.phases[0]!.id, setting.phases[2]!.id, setting.phases[4]!.id];
+const session = { ...structuredSession({ elements: [{ kind: "EXERCISE", exercise: exerciseActivity("a", repetitionParameters(10, 4, 60)) }], stopPoints: [] }, { name: "Force" }), id: "s-a" };
+
+/** Compteur de requêtes (toutes connexions, transaction comprise). */
+const stats = { queries: 0, byKind: new Map<string, number>() };
+function counting(inner: Database): Database {
+  const note = (sql: string) => {
+    stats.queries += 1;
+    const key = sql.replace(/\s+/g, " ").trim().slice(0, 70);
+    stats.byKind.set(key, (stats.byKind.get(key) ?? 0) + 1);
+  };
+  return {
+    execAsync: (s) => (note(s), inner.execAsync(s)),
+    runAsync: (s, p) => (note(s), inner.runAsync(s, p)),
+    getFirstAsync: (s, p) => (note(s), inner.getFirstAsync(s, p)),
+    getAllAsync: (s, p) => (note(s), inner.getAllAsync(s, p)),
+    withExclusiveTransactionAsync: (task) => inner.withExclusiveTransactionAsync((tx) => task(counting(tx))),
+  } as Database;
+}
+
+/** Temps et appels par méthode de service. */
+const calls = new Map<string, { n: number; q: number }>();
+function instrument(proto: object, label: string, methods: string[]) {
+  for (const name of methods) {
+    const original = (proto as Record<string, unknown>)[name] as (...a: unknown[]) => Promise<unknown>;
+    if (typeof original !== "function") continue;
+    (proto as Record<string, unknown>)[name] = async function (this: unknown, ...args: unknown[]) {
+      const q0 = stats.queries;
+      try {
+        return await original.apply(this, args);
+      } finally {
+        const k = `${label}.${name}`;
+        const e = calls.get(k) ?? { n: 0, q: 0 };
+        e.n += 1;
+        e.q += stats.queries - q0;
+        calls.set(k, e);
+      }
+    };
+  }
+}
+instrument(ProgramService.prototype, "Program", ["applyEdit", "stateKey"]);
+instrument(PlanningService.prototype, "Planning", ["listRoutines", "agendaData", "followProgramPeriod", "removeOutsidePeriod", "extendToCycleProgram"]);
+instrument(RoutineLevelService.prototype, "Levels", ["summary", "levelStarts", "consolidateIn", "consolidate", "refreshSchedules", "extendCycleLevels", "adoptCycleSchema", "clearVanishedPhases"]);
+
+let clock = new Date(2030, 7, 20, 12, 0);
+let ids = 0;
+
+function build(database: Database) {
+  const occurrenceExecutions = new SqliteOccurrenceExecutionRepository(database);
+  const routines = new SqliteRoutineRepository(database);
+  const programRepository = new SqliteProgramRepository(database);
+  const planning = new PlanningService({
+    repository: routines,
+    newId: () => `id-${++ids}`,
+    now: () => clock,
+    occurrenceExecutions: () => occurrenceExecutions.list(),
+    reminders: { refresh: async () => undefined, ensurePermission: async () => true, isPermitted: async () => true },
+  });
+  const levels = new RoutineLevelService({
+    levels: new SqliteRoutineLevelRepository(database),
+    transaction: sqliteLevelTransaction(database),
+    routine: (id) => routines.get(id),
+    calendarVersions: (id) => programRepository.calendarVersions(id),
+    occurrenceExecutions: () => occurrenceExecutions.list(),
+    loadSession: async (id) => (id === "s-a" ? session : null),
+  });
+  const programs = new ProgramService({ repository: programRepository, planning, transaction: sqliteProgramTransaction(database), levels, newId: () => `p-${++ids}`, now: () => clock });
+  return { planning, programs, levels };
+}
+
+const routineDraft = (name: string, programId: string | null, weekdays: number[]): RoutineDraft => ({
+  name,
+  startDate: START,
+  time: "08:00",
+  repetition: { unit: "WEEK", every: 1, weekdays, end: { kind: "UNTIL", date: END } },
+  entries: [{ id: `e-${name}`, sessionId: "s-a", frequency: EVERY_TIME }],
+  reminderMinutes: null,
+  programId,
+  ...(programId === null ? {} : { deload: [{ from: START, mode: 50 as const }], endMilestone: PROGRAM_END }),
+});
+
+async function scenario(member: number, others: number) {
+  ids = 0;
+  clock = new Date(2030, 7, 10, 12, 0);
+  const raw = NodeSqliteDatabase.openInMemory();
+  await migrateDatabase(raw);
+  const s = build(counting(raw));
+  const saved = await s.programs.commitEdit({
+    programId: null,
+    draft: { name: "Prépa", objective: "", startDate: START, endDate: END, painTracking: false, endFixed: false },
+    detach: [], attach: [], adjust: false, fingerprint: null, setting,
+  });
+  if (saved.status !== "SAVED") throw new Error(saved.status);
+  for (let i = 0; i < member; i += 1) {
+    const created = await s.planning.createRoutine(routineDraft(`R${i}`, saved.program.id, i % 2 === 0 ? [1, 4] : [2, 5]));
+    if (created.status !== "SAVED") throw new Error("routine");
+    const editor = await s.levels.editor(created.routine.id, "2030-08-10");
+    if (editor === null) throw new Error("editor");
+    const references = new Map(editor.sessions[0]!.parameters.filter((p) => p.parameterKey !== "MOVEMENT").map((p) => [p.elementId, p.reference] as const));
+    await s.levels.saveMatrix(created.routine.id, matrixInput(startCycleSchema(draftOf(editor, "2030-08-10"), () => `n-${++ids}`, LOADS, references)), clock.toISOString());
+  }
+  for (let i = 0; i < others; i += 1) await s.planning.createRoutine(routineDraft(`O${i}`, null, [1, 3, 5]));
+  clock = new Date(2030, 7, 20, 12, 0);
+  const edit: ProgramEdit = {
+    programId: saved.program.id,
+    draft: { name: "Prépa", objective: "", startDate: START, endDate: END, painTracking: false, endFixed: false },
+    detach: [], attach: [], routines: [], remove: [], adjust: true, fingerprint: null, setting,
+  };
+  return { s, edit, raw };
+}
+
+describe("coût d'un calcul du brouillon du programme (ouverture de la modale)", () => {
+  it.each([[5, 0], [5, 20], [5, 40], [10, 20]])("%i routines dans le programme, %i autres routines", async (member, others) => {
+    const { s, edit, raw } = await scenario(member, others);
+    // Lectures de l'ouverture avant le brouillon.
+    stats.queries = 0;
+    stats.byKind.clear();
+    calls.clear();
+    const t0 = performance.now();
+    const state = await s.programs.draft(edit, START, END);
+    const ms = performance.now() - t0;
+    expect(state?.routines.length).toBe(member);
+    const top = [...stats.byKind].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const per = [...calls].map(([k, v]) => `${k} ×${v.n} → ${v.q} req`).join("\n");
+    process.stdout.write(`\n=== ${member} routines programme / ${others} autres : ${stats.queries} requêtes, ${ms.toFixed(0)} ms (node:sqlite)\n${per}\n--- requêtes les plus fréquentes\n${top.map(([k, n]) => `${String(n).padStart(5)}  ${k}`).join("\n")}\n`);
+    raw.close();
+  });
+});
