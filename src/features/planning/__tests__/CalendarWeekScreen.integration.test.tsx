@@ -1102,7 +1102,8 @@ describe("Calendrier Semaine", () => {
     });
     const programs = {
       // D-714 précisé (26/12/2026) : palier et valeurs d'un créneau en un seul calcul. [`projectedRanks`, `summary`, `projectedAssignments` — remplacé.]
-      routineLevels: { slotLevels: async () => ({ count: 3, slots: new Map([[`${MONDAY}T08:00`, { rank: 2, assignments: new Map() }]]) }) },
+      // Règle de performance (27/12/2026) : paliers de toutes les routines en un lot (`slotLevelsFor`). [`slotLevels` par routine — remplacé.]
+      routineLevels: { slotLevelsFor: async (routines: readonly { readonly id: string }[]) => new Map(routines.map((item) => [item.id, { count: 3, slots: new Map([[`${MONDAY}T08:00`, { rank: 2, assignments: new Map() }]]) }])) },
       today: () => MONDAY,
       cardPrograms: async () => new Map([["p", { name: "Prépa Hyrox", startDate: MONDAY, endDate: addDays(MONDAY, 60), phases: [{ name: "Intensité", start: MONDAY, days: 14 }] }]]),
     } as unknown as ProgramService;

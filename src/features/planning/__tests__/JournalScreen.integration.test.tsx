@@ -604,7 +604,8 @@ describe("D-710 (18/12/2026) — palier retiré de la carte du Journal", () => {
       listPrograms: async () => [],
       today: () => "2030-08-05",
       currentStamp: () => "2030-08-05T09:00:00.000Z",
-      routineLevels: { summary: jest.fn(async () => ({ count: 3, activeRank: 2, nature: "MANUAL" })), passManually: jest.fn() },
+      // Règle de performance (27/12/2026) : synthèses en un lot (`summariesFor`). [`summary` par routine — remplacé.]
+      routineLevels: { summariesFor: jest.fn(async (routines: readonly { readonly id: string }[]) => new Map(routines.map((item) => [item.id, { count: 3, activeRank: 2, nature: "MANUAL" }]))), passManually: jest.fn() },
     } as unknown as ProgramService;
     await renderJournal(programs);
     fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-toggle`));

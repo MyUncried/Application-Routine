@@ -158,9 +158,6 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       [routineId],
     );
     const allParameters = await this.database.getAllAsync<ParameterRow>("SELECT * FROM routine_tracked_parameters WHERE routine_id = ? ORDER BY position", [routineId]);
-    const parameters = allParameters.filter((row) => !isPlanningRow(row));
-    const planningKeys = new Set(allParameters.filter(isPlanningRow).map((row) => row.parameter_key));
-    const planningTracked: PlanningTracked = { repetition: planningKeys.has(PLANNING_KEYS.repetition), weekdays: planningKeys.has(PLANNING_KEYS.weekdays) };
     const values = await this.database.getAllAsync<{ level_id: string; parameter_id: string; value_json: string }>(
       "SELECT v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id = ?",
       [routineId],
@@ -169,53 +166,71 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       "SELECT level_id, effective_on, noted_at, origin, reference_json FROM routine_level_passages WHERE routine_id = ? ORDER BY effective_on, noted_at",
       [routineId],
     );
-    const byLevel = new Map<string, Map<string, unknown>>();
-    for (const row of values) {
-      const map = byLevel.get(row.level_id) ?? new Map<string, unknown>();
-      map.set(row.parameter_id, parse(row.value_json));
-      byLevel.set(row.level_id, map);
-    }
-    return {
-      levels: levels.map(
-        (row): RoutineLevel => ({
-          id: row.id,
-          routineId: row.routine_id,
-          position: row.position,
-          name: row.name,
-          // D-708 : P1 sans valeur = déclenché dès le début (0) ; la contrainte de la table (≥ 1, migration 061) est conservée.
-          passValue: row.pass_value ?? (row.position === 1 ? 0 : null),
-          passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
-          // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
-          startPhaseId: row.phase_id,
-          // D-713 (migration 073) : répétition et jours propres ; absents : Réf.
-          ...levelPlanningOf(row),
-        }),
-      ),
-      natures: natures.map((row): LevelNatureChange => ({ effectiveFrom: row.effective_from, nature: NATURES.find((n) => n === row.nature) ?? "MANUAL" })),
-      parameters: parameters.map(
-        (row): TrackedParameter => ({
-          id: row.id,
-          routineId: row.routine_id,
-          sessionId: row.session_id,
-          elementId: row.element_id,
-          parameterKey: row.parameter_key,
-          addedOn: row.added_on,
-          lastReference: parse(row.last_reference_json),
-          position: row.position,
-        }),
-      ),
-      values: byLevel,
-      passages: passages.map(
-        (row): StoredLevelPassage => ({
-          levelId: row.level_id,
-          effectiveOn: row.effective_on,
-          notedAt: row.noted_at,
-          origin: ORIGINS.find((origin) => origin === row.origin) ?? "RULE",
-          reference: parse(row.reference_json),
-        }),
-      ),
-      ...(planningTracked.repetition || planningTracked.weekdays ? { planningTracked } : {}),
+    return levelStateOf(levels, natures, allParameters, values, passages);
+  }
+
+  /**
+   * Règle de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […] de
+   * l'affichage des listes ») : états de plusieurs routines en cinq lectures (`IN (…)`), chacun identique à `load` ; une routine sans
+   * palier a son état vide. [Une lecture `load` par routine (Agenda, Journal) — remplacé ; choix technique.]
+   */
+  async loadMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, RoutineLevelState>> {
+    const ids = [...new Set(routineIds)];
+    const result = new Map<string, RoutineLevelState>();
+    if (ids.length === 0) return result;
+    const marks = ids.map(() => "?").join(", ");
+    const levels = await this.database.getAllAsync<LevelRow>(`SELECT * FROM routine_levels WHERE routine_id IN (${marks}) ORDER BY routine_id, position`, ids);
+    const natures = await this.database.getAllAsync<{ routine_id: string; effective_from: string; nature: string }>(
+      `SELECT routine_id, effective_from, nature FROM routine_level_natures WHERE routine_id IN (${marks}) ORDER BY routine_id, effective_from`,
+      ids,
+    );
+    const allParameters = await this.database.getAllAsync<ParameterRow>(`SELECT * FROM routine_tracked_parameters WHERE routine_id IN (${marks}) ORDER BY routine_id, position`, ids);
+    const values = await this.database.getAllAsync<{ routine_id: string; level_id: string; parameter_id: string; value_json: string }>(
+      `SELECT l.routine_id, v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id IN (${marks})`,
+      ids,
+    );
+    const passages = await this.database.getAllAsync<PassageRow & { routine_id: string }>(
+      `SELECT routine_id, level_id, effective_on, noted_at, origin, reference_json FROM routine_level_passages WHERE routine_id IN (${marks}) ORDER BY routine_id, effective_on, noted_at`,
+      ids,
+    );
+    const group = <T extends { readonly routine_id: string }>(rows: readonly T[]) => {
+      const byRoutine = new Map<string, T[]>();
+      for (const row of rows) {
+        const list = byRoutine.get(row.routine_id);
+        if (list === undefined) byRoutine.set(row.routine_id, [row]);
+        else list.push(row);
+      }
+      return byRoutine;
     };
+    const [levelsOf, naturesOf, parametersOf, valuesOf, passagesOf] = [group(levels), group(natures), group(allParameters), group(values), group(passages)];
+    for (const id of ids) result.set(id, levelStateOf(levelsOf.get(id) ?? [], naturesOf.get(id) ?? [], parametersOf.get(id) ?? [], valuesOf.get(id) ?? [], passagesOf.get(id) ?? []));
+    return result;
+  }
+
+  /** Règle de performance (27/12/2026) : `executionLevels` de plusieurs routines en une lecture ; routine sans exécution : table vide. */
+  async executionLevelsMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlyMap<string, string>>> {
+    const ids = [...new Set(routineIds)];
+    const result = new Map<string, Map<string, string>>(ids.map((id) => [id, new Map<string, string>()]));
+    if (ids.length === 0) return result;
+    const rows = await this.database.getAllAsync<{ routine_id: string; id: string; level_id: string }>(
+      `SELECT link.routine_id, e.id, e.level_id FROM occurrence_executions link JOIN executions e ON e.id = link.execution_id WHERE link.routine_id IN (${ids.map(() => "?").join(", ")}) AND e.level_id IS NOT NULL`,
+      ids,
+    );
+    for (const row of rows) result.get(row.routine_id)?.set(row.id, row.level_id);
+    return result;
+  }
+
+  /** Règle de performance (27/12/2026) : paliers figés des créneaux de plusieurs routines, par routine puis par clé d'occurrence. */
+  async occurrenceLevelsMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlyMap<string, string | null>>> {
+    const ids = [...new Set(routineIds)];
+    const result = new Map<string, Map<string, string | null>>(ids.map((id) => [id, new Map<string, string | null>()]));
+    if (ids.length === 0) return result;
+    const rows = await this.database.getAllAsync<{ routine_id: string; occurrence_key: string; level_id: string | null }>(
+      `SELECT routine_id, occurrence_key, level_id FROM routine_occurrence_levels WHERE routine_id IN (${ids.map(() => "?").join(", ")})`,
+      ids,
+    );
+    for (const row of rows) result.get(row.routine_id)?.set(row.occurrence_key, row.level_id);
+    return result;
   }
 
   async routinesWithLevels(): Promise<readonly string[]> {
@@ -391,5 +406,65 @@ export function sqliteLevelTransaction(database: Database) {
     });
     if (result === null) throw new Error("Transaction des paliers sans résultat.");
     return (result as { readonly value: T }).value;
+  };
+}
+
+/** État des paliers d'une routine à partir de ses lignes (`load`, `loadMany`). */
+function levelStateOf(
+  levels: readonly LevelRow[],
+  natures: readonly { readonly effective_from: string; readonly nature: string }[],
+  allParameters: readonly ParameterRow[],
+  values: readonly { readonly level_id: string; readonly parameter_id: string; readonly value_json: string }[],
+  passages: readonly PassageRow[],
+): RoutineLevelState {
+  const parameters = allParameters.filter((row) => !isPlanningRow(row));
+  const planningKeys = new Set(allParameters.filter(isPlanningRow).map((row) => row.parameter_key));
+  const planningTracked: PlanningTracked = { repetition: planningKeys.has(PLANNING_KEYS.repetition), weekdays: planningKeys.has(PLANNING_KEYS.weekdays) };
+  const byLevel = new Map<string, Map<string, unknown>>();
+  for (const row of values) {
+    const map = byLevel.get(row.level_id) ?? new Map<string, unknown>();
+    map.set(row.parameter_id, parse(row.value_json));
+    byLevel.set(row.level_id, map);
+  }
+  return {
+    levels: levels.map(
+      (row): RoutineLevel => ({
+        id: row.id,
+        routineId: row.routine_id,
+        position: row.position,
+        name: row.name,
+        // D-708 : P1 sans valeur = déclenché dès le début (0) ; la contrainte de la table (≥ 1, migration 061) est conservée.
+        passValue: row.pass_value ?? (row.position === 1 ? 0 : null),
+        passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
+        // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
+        startPhaseId: row.phase_id,
+        // D-713 (migration 073) : répétition et jours propres ; absents : Réf.
+        ...levelPlanningOf(row),
+      }),
+    ),
+    natures: natures.map((row): LevelNatureChange => ({ effectiveFrom: row.effective_from, nature: NATURES.find((n) => n === row.nature) ?? "MANUAL" })),
+    parameters: parameters.map(
+      (row): TrackedParameter => ({
+        id: row.id,
+        routineId: row.routine_id,
+        sessionId: row.session_id,
+        elementId: row.element_id,
+        parameterKey: row.parameter_key,
+        addedOn: row.added_on,
+        lastReference: parse(row.last_reference_json),
+        position: row.position,
+      }),
+    ),
+    values: byLevel,
+    passages: passages.map(
+      (row): StoredLevelPassage => ({
+        levelId: row.level_id,
+        effectiveOn: row.effective_on,
+        notedAt: row.noted_at,
+        origin: ORIGINS.find((origin) => origin === row.origin) ?? "RULE",
+        reference: parse(row.reference_json),
+      }),
+    ),
+    ...(planningTracked.repetition || planningTracked.weekdays ? { planningTracked } : {}),
   };
 }

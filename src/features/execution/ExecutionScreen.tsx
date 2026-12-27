@@ -721,9 +721,11 @@ export function ExecutionScreen({
   useEffect(() => {
     if (chainRank !== 1) return;
     let cancelled = false;
-    Promise.all(chainIds.split(",").map((id) => service.prepare(id))).then(
+    // Audit indépendant du 27/12/2026 (F11) : noms seuls (`sessionTitle`), même texte qu'avant — séance absente ou non lançable : vide.
+    // [`prepare` complet de chaque séance du parcours — remplacé ; choix technique.]
+    Promise.all(chainIds.split(",").map((id) => service.sessionTitle(id))).then(
       (list) => {
-        if (!cancelled) setRouteNames(list.map((item) => (item.status === "ready" ? item.plan.sessionName : "")));
+        if (!cancelled) setRouteNames(list);
       },
       () => undefined,
     );

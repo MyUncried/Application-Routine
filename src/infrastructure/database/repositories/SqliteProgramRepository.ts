@@ -106,6 +106,22 @@ export class SqliteProgramRepository implements ProgramRepository {
   }
 
   /**
+   * Règle de performance des listes (Hermann, 27/12/2026) : `calendarVersions` de plusieurs programmes en une lecture, dans le même
+   * ordre ; programme sans version : liste vide. [Une lecture par programme (paliers de l'Agenda) — remplacé ; choix technique.]
+   */
+  async calendarVersionsMany(programIds: readonly string[]): Promise<ReadonlyMap<string, readonly CalendarVersion[]>> {
+    const ids = [...new Set(programIds)];
+    const result = new Map<string, CalendarVersion[]>(ids.map((id) => [id, []]));
+    if (ids.length === 0) return result;
+    const rows = await this.database.getAllAsync<{ program_id: string; effective_from: string; anchor_date: string; setting_json: string }>(
+      `SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id IN (${ids.map(() => "?").join(", ")}) ORDER BY program_id, effective_from`,
+      ids,
+    );
+    for (const row of rows) result.get(row.program_id)?.push({ effectiveFrom: row.effective_from, anchorDate: row.anchor_date, setting: parseCalendarSetting(row.setting_json) });
+    return result;
+  }
+
+  /**
    * Lot 1 (T1, T3) : programme et versions du calendrier. Sans transaction propre : appelée dans la transaction d'édition
    * (`sqliteProgramTransaction`), ou seule pour une création.
    */

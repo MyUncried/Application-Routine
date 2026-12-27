@@ -160,15 +160,25 @@ export function PlanScreen({
   const [touched, setTouched] = useState<string | null>(null);
   const requestId = useRef(0);
 
+  /**
+   * Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […] de
+   * l'affichage des listes ») : programmes lus à l'arrivée sur l'écran seulement — une semaine glissée ne les relit plus (aucune écriture
+   * possible sans quitter le Plan) ; routines et Exécutions relues seulement après une écriture (`agendaData`, version des écritures).
+   * [Programmes, routines et historique relus à chaque semaine glissée — remplacé ; choix technique.]
+   */
+  const programsRequest = useRef(0);
+  const loadPrograms = useCallback(() => {
+    const id = ++programsRequest.current;
+    programService?.listPrograms().then(
+      (list) => {
+        if (id === programsRequest.current) setPrograms(list);
+      },
+      (error: unknown) => console.error("Les programmes n'ont pas pu être chargés.", error),
+    );
+  }, [programService]);
   const load = useCallback(
     (week: LocalDate) => {
       const id = ++requestId.current;
-      programService?.listPrograms().then(
-        (list) => {
-          if (id === requestId.current) setPrograms(list);
-        },
-        (error: unknown) => console.error("Les programmes n'ont pas pu être chargés.", error),
-      );
       planning.agendaData(week, addDays(week, 6)).then(
         (data) => {
           if (id !== requestId.current) return;
@@ -189,12 +199,13 @@ export function PlanScreen({
         },
       );
     },
-    [planning, programService],
+    [planning],
   );
 
   useFocusEffect(
     useCallback(() => {
       reloadCatalogue();
+      loadPrograms();
       load(mondayRef.current);
       // d3 (23/11) : message laissé par une feuille qui vient de se fermer.
       const pendingNotice = takePlanningNoticeEntry();
@@ -206,7 +217,7 @@ export function PlanScreen({
         cancelPending();
         setTouched(null);
       };
-    }, [reloadCatalogue, cancelPending, load]),
+    }, [reloadCatalogue, cancelPending, load, loadPrograms]),
   );
 
   const changeWeek = (next: LocalDate) => {

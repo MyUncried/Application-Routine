@@ -7,6 +7,7 @@ import { DATABASE_NAME } from "@/infrastructure/database/constants";
 import { deviceMeasurementSystem } from "@/shared/i18n/locale";
 import { ExpoDatabase } from "@/infrastructure/database/ExpoDatabase";
 import { initializeDatabase } from "@/infrastructure/database/initializeDatabase";
+import { databaseWriteVersion } from "@/infrastructure/database/writeVersion";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteLabelRepository } from "@/infrastructure/database/repositories/SqliteLabelRepository";
@@ -172,6 +173,11 @@ function SessionServiceInitializer({
       // Rappels (recette du 19/11/2026, t6) : catégories des exercices, pour l'accroche CAT-* d'une séance mono-catégorie.
       sessionCategoryIds: async () =>
         new Map((await sessionService.listCatalogueSessions()).filter((record) => record.status === "ACTIVE").map((record) => [record.id, sessionCategoryIds(record)])),
+      // Règle de performance (Hermann, 27/12/2026) : noms et catégories des Séances actives d'une seule lecture du catalogue.
+      activeSessions: async () => {
+        const active = (await sessionService.listCatalogueSessions()).filter((record) => record.status === "ACTIVE");
+        return { names: new Map(active.map((record) => [record.id, record.name])), categoryIds: new Map(active.map((record) => [record.id, sessionCategoryIds(record)])) };
+      },
       // Familles « première séance » et « reprise après absence » (q19-rappels, 20/11/2026).
       occurrenceExecutions: () => occurrenceExecutions.list(),
       now: () => new Date(),
@@ -187,6 +193,8 @@ function SessionServiceInitializer({
       executionSnapshots: (ids) => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).snapshotsFor(ids),
       // D-714 précisé (26/12/2026) : valeurs exécutées du détail déplié de l'Historique.
       executionResults: (id) => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listResults(id),
+      // Règle de performance (Hermann, 27/12/2026) : Agenda et Plan relus seulement après une écriture.
+      writeVersion: () => databaseWriteVersion(new ExpoDatabase(nativeDatabase)),
       reminders: {
         refresh: () => scheduler.refresh(), ensurePermission: () => scheduler.ensurePermission(),
         permissionStatus: () => scheduler.permissionStatus(),
@@ -212,6 +220,8 @@ function SessionServiceInitializer({
           transaction: sqliteLevelTransaction(new ExpoDatabase(nativeDatabase)),
           routine: (routineId) => routineRepository.get(routineId),
           calendarVersions: (programId) => programRepository.calendarVersions(programId),
+          // Règle de performance (27/12/2026) : calendriers de plusieurs programmes en une lecture (paliers de l'Agenda et du Journal).
+          calendarVersionsMany: (programIds) => programRepository.calendarVersionsMany(programIds),
           occurrenceExecutions: () => occurrenceExecutionRepository.list(),
           // Référence d'époque (§ 2.4) : valeurs de la séance de référence, lue comme pour le lancement.
           loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
