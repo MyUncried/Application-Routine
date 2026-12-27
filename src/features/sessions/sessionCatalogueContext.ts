@@ -115,12 +115,13 @@ export function sessionResultCount(sessions: readonly SessionCatalogueProjection
 }
 
 /**
- * D-723 § 3 (« Les chiffres des puces comptent des séances ») et D-722 § 3 : chiffre de chaque option = Séances de la liste avec les
- * options déjà choisies de sa dimension plus celle-ci (union, OU dans la dimension), la recherche, le Statut et les autres dimensions
- * appliqués. Option déjà choisie : sa « Contribution propre » (Hermann, 27/12/2026 : « afficher la "Contribution propre" (le nombre
- * d'éléments correspondant à cette pastille, compte tenu des autres axes de filtres) ») — Séances qui la portent, les autres options
- * choisies de sa dimension ignorées. 0 : option grisée. [« cette seule option dans sa dimension » — remplacé le 27/12/2026 ; « option
- * déjà choisie : total courant » — remplacé le 27/12/2026.]
+ * D-723 § 3 (« Les chiffres des puces comptent des séances ») — comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il
+ * que chaque pastille affiche toujours ses propres séances […] dans toutes les familles des trois catalogues ? » : « oui ») : chiffre
+ * de chaque option, cochée ou non = Séances qui portent cette option, la recherche, le Statut et les filtres des AUTRES dimensions
+ * appliqués ; les options cochées de sa propre dimension sont ignorées. 0 : option grisée. Le total « N séances correspondantes » reste
+ * le vrai résultat (`sessionResultCount`). [« options déjà choisies de sa dimension plus celle-ci (union, OU dans la dimension) » —
+ * remplacé le 27/12/2026 ; « Option déjà choisie : sa "Contribution propre" » (point 8 du 27/12/2026) — remplacé le 27/12/2026 par la
+ * même règle pour toutes les options ; « option déjà choisie : total courant » — remplacé le 27/12/2026.]
  */
 export function sessionOptionCounts(
   sessions: readonly SessionCatalogueProjection[],
@@ -130,11 +131,10 @@ export function sessionOptionCounts(
   optionIds: readonly string[],
 ): ReadonlyMap<string, number> {
   const searched = sessions.filter((session) => matchesSessionQuery(session, query));
-  const chosen = sessionDimensionSelection(filters, dimension);
   return new Map(
     optionIds.map((id) => {
-      const added = withSessionDimension(filters, dimension, chosen.has(id) ? new Set([id]) : new Set([...chosen, id]));
-      return [id, searched.filter((session) => matchesSessionFilters(session, added)).length] as const;
+      const own = withSessionDimension(filters, dimension, new Set([id]));
+      return [id, searched.filter((session) => matchesSessionFilters(session, own)).length] as const;
     }),
   );
 }

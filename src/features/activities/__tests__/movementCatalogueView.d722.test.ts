@@ -96,27 +96,32 @@ describe("OU dans une dimension, ET entre les dimensions", () => {
 });
 
 describe("chiffres des options", () => {
-  it("résultat si l'option est choisie, les autres dimensions appliquées ; 0 : grisée, choisie : décochable", () => {
+  // Comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il que chaque pastille affiche toujours ses propres séances […]
+  // dans toutes les familles des trois catalogues ? » : « oui ») : chaque option, cochée ou non, compte les mouvements qui la portent,
+  // les filtres des autres dimensions appliqués, les options cochées de sa dimension ignorées. [Option non cochée : union avec les
+  // options cochées ; option cochée : « Contribution propre » (point 8) — remplacés le 27/12/2026.]
+  it("chaque option compte ses propres mouvements, les autres dimensions appliquées ; 0 : grisée, choisie : décochable", () => {
     const zones = with_({ bodyZoneIds: new Set(["cuisses"]) });
     const counts = movementOptionCounts(ENTRIES, "", zones, DATA, "specialties", ["cross-training", "hyrox", "yoga"]);
     expect([...counts]).toEqual([["cross-training", 1], ["hyrox", 1], ["yoga", 0]]);
-    // La dimension elle-même n'est pas comptée dans ses propres options.
+    // La dimension elle-même n'est pas comptée dans ses propres options : Zones = cuisses cochée, pectoraux garde ses 1, dos 0.
     const zoneCounts = movementOptionCounts(ENTRIES, "", zones, DATA, "bodyZones", ["cuisses", "pectoraux", "dos"]);
-    // Zones = cuisses déjà choisie : « ajouter » = union (OU) — pectoraux : 2 + 1 = 3 ; dos : rien de plus que le total courant (2) ;
-    // option déjà choisie (cuisses) : total courant.
-    expect([...zoneCounts]).toEqual([["cuisses", 2], ["pectoraux", 3], ["dos", 2]]);
-    // Union dans la Spécialité : cross-training déjà choisie → hyrox ajoute squat-saute (2 + 1 = 3, autres dimensions vides).
-    const chosen = with_({ specialtyIds: new Set(["cross-training"]) });
-    expect([...movementOptionCounts(ENTRIES, "", chosen, DATA, "specialties", ["cross-training", "hyrox", "yoga"])]).toEqual([["cross-training", 2], ["hyrox", 3], ["yoga", 2]]);
-    // Hermann, 27/12/2026 : option cochée = « Contribution propre » (éléments qui la portent, autres dimensions appliquées, autres options
-    // cochées de sa dimension ignorées). Zones = cuisses + pectoraux (total 3) : cuisses 2, pectoraux 1 ; dos (non cochée) : union, 3.
+    expect([...zoneCounts]).toEqual([["cuisses", 2], ["pectoraux", 1], ["dos", 0]]);
+    // Hyrox coché : Postural & Dos et Cross-training gardent leurs propres mouvements, Yoga reste à 0 (grisée).
+    const hyrox = with_({ specialtyIds: new Set(["hyrox"]) });
+    expect([...movementOptionCounts(ENTRIES, "", hyrox, DATA, "specialties", ["hyrox", "cross-training", "postural-dos", "yoga"])]).toEqual([
+      ["hyrox", 1],
+      ["cross-training", 2],
+      ["postural-dos", 1],
+      ["yoga", 0],
+    ]);
+    // Options cochées : chacune son propre compteur. Zones = cuisses + pectoraux (total 3) : cuisses 2, pectoraux 1 ; dos 0.
     const two = with_({ bodyZoneIds: new Set(["cuisses", "pectoraux"]) });
     expect(movementResultCount(ENTRIES, "", two, DATA)).toBe(3);
-    expect([...movementOptionCounts(ENTRIES, "", two, DATA, "bodyZones", ["cuisses", "pectoraux", "dos"])]).toEqual([["cuisses", 2], ["pectoraux", 1], ["dos", 3]]);
-    // Autres pastilles appliquées : avec Spécialité = hyrox, cuisses ne compte que squat-saute.
+    expect([...movementOptionCounts(ENTRIES, "", two, DATA, "bodyZones", ["cuisses", "pectoraux", "dos"])]).toEqual([["cuisses", 2], ["pectoraux", 1], ["dos", 0]]);
+    // Un filtre d'une autre dimension fait varier les compteurs : avec Spécialité = hyrox, cuisses ne compte que squat-saute, pectoraux 0.
     const withHyrox = with_({ bodyZoneIds: new Set(["cuisses", "pectoraux"]), specialtyIds: new Set(["hyrox"]) });
-    expect(movementOptionCounts(ENTRIES, "", withHyrox, DATA, "bodyZones", ["cuisses"]).get("cuisses")).toBe(1);
-    // 0 seulement si l'union donne 0 : aucune option choisie, zone sans mouvement.
+    expect([...movementOptionCounts(ENTRIES, "", withHyrox, DATA, "bodyZones", ["cuisses", "pectoraux"])]).toEqual([["cuisses", 1], ["pectoraux", 0]]);
     expect(movementOptionCounts(ENTRIES, "", EMPTY_MOVEMENT_FILTERS, DATA, "bodyZones", ["dos"]).get("dos")).toBe(0);
     expect(toggledSelection(new Set(), "dos", 0)).toEqual(new Set());
     expect(toggledSelection(new Set(["dos"]), "dos", 0)).toEqual(new Set());

@@ -50,17 +50,37 @@ describe("dimensions des Séances", () => {
       ["AMRAP", 0],
     ]);
     expect(sessionResultCount(SESSIONS, "", filters)).toBe(2);
-    // Union dans la dimension : TABATA déjà choisi (hyrox, mixte) ; FREE ajoute yoga → 3 ; AMRAP n'ajoute rien → total courant 2.
+    // Comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il que chaque pastille affiche toujours ses propres séances […]
+    // dans toutes les familles des trois catalogues ? » : « oui ») : TABATA coché (hyrox, mixte) ; FREE garde sa séance (yoga) → 1 ;
+    // AMRAP 0. [Union avec les options cochées (FREE 3, AMRAP 2) — remplacé le 27/12/2026.]
     const tabata = withSessionDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["TABATA"]));
-    expect([...sessionOptionCounts(SESSIONS, "", tabata, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 3], ["AMRAP", 2]]);
+    expect([...sessionOptionCounts(SESSIONS, "", tabata, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 1], ["AMRAP", 0]]);
     expect(sessionResultCount(SESSIONS, "mix", filters)).toBe(1);
-    // Hermann, 27/12/2026 : option cochée = « Contribution propre ». TABATA + FREE cochés (total 3) : TABATA 2, FREE 1 ; AMRAP (non
-    // cochée) : union, 3 ; avec Matériel = tapis : TABATA 1 (mixte).
+    // Options cochées : chacune son propre compteur, même règle que les non cochées. TABATA + FREE cochés (total 3) : TABATA 2, FREE 1 ;
+    // AMRAP 0 ; avec Matériel = tapis : TABATA 1 (mixte). [« Contribution propre » de l'option cochée (point 8) — remplacé le 27/12/2026
+    // par la même règle pour toutes les options.]
     const both = withSessionDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["TABATA", "FREE"]));
     expect(sessionResultCount(SESSIONS, "", both)).toBe(3);
-    expect([...sessionOptionCounts(SESSIONS, "", both, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 1], ["AMRAP", 3]]);
+    expect([...sessionOptionCounts(SESSIONS, "", both, "formats", ["TABATA", "FREE", "AMRAP"])]).toEqual([["TABATA", 2], ["FREE", 1], ["AMRAP", 0]]);
     const bothTapis = withSessionDimension(both, "equipment", new Set(["tapis"]));
     expect(sessionOptionCounts(SESSIONS, "", bothTapis, "formats", ["TABATA"]).get("TABATA")).toBe(1);
+  });
+
+  it("Hyrox coché : Musculation 0 grisée, Yoga 10, Cross-training 18, Hyrox 4 ; total réel 4 ; un filtre d'une autre famille fait varier", () => {
+    // Données équivalentes à la capture de Hermann (27/12/2026) : 10 séances Yoga, 14 Cross-training seul, 4 Hyrox + Cross-training.
+    const many = [
+      ...Array.from({ length: 10 }, (_, index) => session(`yoga-${index}`, { specialtyIds: ["yoga"], equipmentIds: index < 3 ? ["tapis"] : [] })),
+      ...Array.from({ length: 14 }, (_, index) => session(`cross-${index}`, { specialtyIds: ["cross-training"], equipmentIds: index < 5 ? ["tapis"] : [] })),
+      ...Array.from({ length: 4 }, (_, index) => session(`hyrox-${index}`, { specialtyIds: ["hyrox", "cross-training"], equipmentIds: index < 1 ? ["tapis"] : [] })),
+    ];
+    const ids = ["musculation", "yoga", "cross-training", "hyrox"];
+    const hyrox = withSessionDimension(EMPTY_SESSION_FILTERS, "specialties", new Set(["hyrox"]));
+    expect(sessionResultCount(many, "", hyrox)).toBe(4);
+    expect([...sessionOptionCounts(many, "", hyrox, "specialties", ids)]).toEqual([["musculation", 0], ["yoga", 10], ["cross-training", 18], ["hyrox", 4]]);
+    // Matériel = tapis (autre famille) : Yoga 3, Cross-training 5 + 1, Hyrox 1 ; Musculation reste 0.
+    const tapis = withSessionDimension(hyrox, "equipment", new Set(["tapis"]));
+    expect([...sessionOptionCounts(many, "", tapis, "specialties", ids)]).toEqual([["musculation", 0], ["yoga", 3], ["cross-training", 6], ["hyrox", 1]]);
+    expect(sessionResultCount(many, "", tapis)).toBe(1);
   });
 });
 
