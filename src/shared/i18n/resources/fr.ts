@@ -168,12 +168,13 @@ export const fr = {
         equipment: "Matériel",
         formats: "Format",
         menuTitles: {
-          categories: "Catégorie",
+          // Recette du 27/12/2026 (Hermann : « Ecrire les titres au pluriel Catégories, Spécialités... »).
+          categories: "Catégories",
           bodyZones: "Zones corporelles",
-          gesturalFamilies: "Famille gestuelle",
-          specialties: "Spécialité",
-          equipment: "Matériel",
-          formats: "Format",
+          gesturalFamilies: "Familles gestuelles",
+          specialties: "Spécialités",
+          equipment: "Matériels",
+          formats: "Formats",
           sessionSpecialties: "Spécialités de la séance",
         },
         clear: "Effacer ({count})",

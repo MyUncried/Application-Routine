@@ -363,7 +363,8 @@ const styles = StyleSheet.create({
     boxShadow: "0px 8px 12px rgba(10, 20, 79, 0.16)",
   },
   menuContent: { paddingHorizontal: 11, paddingTop: 15, gap: spacing[8] },
-  menuTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginBottom: spacing[4] },
+  // Recette du 27/12/2026 (Hermann : « Centrer le titre de la modale famille de filtre »).
+  menuTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginBottom: spacing[4], textAlign: "center" },
   group: { gap: spacing[6] },
   groupTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, color: colors.textPrimary },
   groupTitleFirst: { fontSize: 15 },
