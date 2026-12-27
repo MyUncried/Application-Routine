@@ -46,7 +46,7 @@ Les renvois « § n » visent la [conception du 4/12/2026](KODJO-Conception-prog
 ### 2.2 Matrice (§ 5.2, retenue)
 
 - Une ligne par paramètre suivi, une colonne par palier, une colonne Référence en lecture seule.
-- « + Paramètre » ouvre « Paramètres suivis » (PROG 14b), où ne sont listés que les réglages éligibles.
+- « + Paramètre » ouvre « Paramètres suivis » (PROG 14b), où ne sont listés que les réglages éligibles. [Recette du 27/12/2026 (Hermann) : libellé « + Ajouter un paramètre », en dernière ligne du tableau ; l'en-tête porte « + Palier » — voir CE-PROG-04.]
 - Le premier palier copie la référence ; un nouveau palier copie le précédent, puis chaque valeur est indépendante.
 - Organisation : ajout en fin, insertion et suppression ; pas de réorganisation libre. Identifiant stable par palier. Le palier actif et les paliers passés ne se suppriment pas.
 - Sans objet au premier lot : le refus de supprimer un palier visé par une dépendance (les dépendances relèvent de P3, reporté).

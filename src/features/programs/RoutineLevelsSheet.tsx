@@ -29,6 +29,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
@@ -94,7 +95,10 @@ import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelServ
  * - Matrice : libellés fixes à gauche, colonnes qui défilent horizontalement (au-delà de 4 paliers) ; référence en lecture seule,
  *   palier actif sur fond lavande « actif », paliers passés grisés et en lecture seule ; ▲ ▼ ou « modifié », sans couleur.
  * - Toucher une valeur ouvre la roue native (REWORK06) ; toucher l'en-tête d'un palier : insérer après, supprimer (sauf actif et passés).
- * - « + Paramètre » ouvre « Paramètres suivis » ; « + Ajouter un palier » ajoute en fin.
+ * - « + Palier » (en-tête de la colonne des libellés) ajoute un palier en fin ; « + Ajouter un paramètre » (dernière ligne du
+ *   tableau) ouvre « Paramètres suivis » (recette du 27/12/2026). [« + Paramètre » dans l'en-tête, « + Ajouter un palier » sous le
+ *   tableau — remplacé.]
+ * - Ligne des titres de colonnes (et bande des cycles) collante pendant le défilement vertical (recette du 27/12/2026).
  * Rien n'est écrit avant la coche (`saveMatrix`, point d'écriture : consolidation, nature datée du jour, premier palier).
  * [Section « Planification » de la maquette (répétition, grille) : lot 6 — absente.]
  */
@@ -125,6 +129,8 @@ const CYCLE_BAND_HEIGHT = 24;
 /** D-719 : largeur sous laquelle « Cycle N » devient « CN » (« quand la place manque »). */
 const CYCLE_LABEL_MIN_WIDTH = 56;
 const PASS_HEIGHT = 44;
+/** Recette du 27/12/2026 : dernière ligne du tableau « + Ajouter un paramètre » (hauteur de l'ancien bouton « + Ajouter un palier »). */
+const ADD_ROW_HEIGHT = PASS_HEIGHT;
 /** D-713 : ligne des pastilles des jours, juste sous la ligne Jours (recette du 21/12/2026). [Sous le tableau — remplacé.] */
 const DAYS_ROW_HEIGHT = 48;
 const DAYS_EASING = Easing.bezier(...CIRCUIT_REVEAL_BEZIER);
@@ -537,7 +543,9 @@ export function RoutineLevelsSheet({
   // D-713 : section « Planification » (titre, Répétition, Jours) avant les éléments de la séance. Hermann, 21/12/2026 (point 4) :
   // affichée seulement si un paramètre de Planification est suivi, avec ses seules lignes suivies. [Toujours affichée — remplacé.]
   const planningRowCount = planningShown ? 1 + (tracked.repetition ? 1 : 0) + (tracked.weekdays ? 1 : 0) : 0;
-  let rowTop = bandHeight + HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
+  // Recette du 27/12/2026 : bande des cycles et titres des colonnes sortis du corps du tableau (en-tête collant) ; positions comptées
+  // depuis le haut du corps. [Depuis le haut du tableau, bande et titres compris — remplacé.]
+  let rowTop = planningRowCount * ROW_HEIGHT;
   for (const row of rows) {
     rowTops.push(rowTop);
     rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
@@ -699,17 +707,7 @@ export function RoutineLevelsSheet({
     const valueStyle = isRef ? styles.valueReference : past || notReached ? styles.valuePast : styles.valueEditable;
     return (
       <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
-        <Pressable
-          style={[styles.columnHeader, isRef ? styles.columnReference : null]}
-          disabled={isRef || consultation}
-          onPress={isRef || consultation ? undefined : () => levelActions(column)}
-          accessibilityRole={isRef ? undefined : "button"}
-          testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
-        >
-          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(rankOf(column)) })}
-            {active ? <Text testID="levels-active-mark">{t.activeMark}</Text> : null}
-          </Text>
-        </Pressable>
+        {/* Recette du 27/12/2026 : titre de la colonne dans l'en-tête collant (`columnTitle`). [Titre en tête de chaque colonne — remplacé.] */}
         {/* D-713 : section « Planification » — titre, Répétition, Jours (lignes suivies seulement, point 4). */}
         {planningShown ? <View style={[styles.planningSpacer, isRef ? styles.planningSpacerPlain : null]} testID={isRef ? "levels-planning-spacer-ref" : undefined} /> : null}
         {tracked.repetition ? repetitionCell(column, index, valueStyle) : null}
@@ -802,6 +800,56 @@ export function RoutineLevelsSheet({
       </View>
     );
   };
+
+  /**
+   * Recette du 27/12/2026 (Hermann : « La première ligne avec les titres de colonnes doit toujours être visible pendant le défilement ») :
+   * titre d'une colonne (Réf., P1…), dans l'en-tête collant du tableau ; les titres des paliers suivent le défilement horizontal des
+   * colonnes (même décalage que le cadre du passage). Toucher le titre d'un palier : insérer après, supprimer (inchangé).
+   */
+  const columnTitle = (column: RoutineLevel | "REF") => {
+    const isRef = column === "REF";
+    const active = !isRef && column.id === draft.activeId;
+    return (
+      <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null]}>
+        <Pressable
+          style={[styles.columnHeader, isRef ? styles.columnReference : null]}
+          disabled={isRef || consultation}
+          onPress={isRef || consultation ? undefined : () => levelActions(column)}
+          accessibilityRole={isRef ? undefined : "button"}
+          testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
+        >
+          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(rankOf(column)) })}
+            {active ? <Text testID="levels-active-mark">{t.activeMark}</Text> : null}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  /** D-719 : filet vertical entre deux cycles — dans l'en-tête collant et dans le corps du tableau (recette du 27/12/2026). */
+  const cycleRulesOverlay = (part: "head" | "body", bottom = 0) => (
+    <View style={[styles.cycleRules, { width: scrollWidth, bottom }]} pointerEvents="none" testID={part === "body" ? "levels-cycle-rules" : "levels-cycle-rules-head"}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: followX }] }]}>
+        {cycles.slice(1).map((group) => (
+          <View
+            key={group[0]!.id}
+            style={[styles.cycleRule, { left: draft.levels.findIndex((level) => level.id === group[0]!.id) * columnWidth }]}
+            testID={part === "body" ? `levels-cycle-rule-${group[0]!.position}` : `levels-cycle-rule-head-${group[0]!.position}`}
+          />
+        ))}
+      </Animated.View>
+    </View>
+  );
+
+  /** Ajout d'un palier en fin (« + Palier », recette du 27/12/2026 ; geste de l'ancien « + Ajouter un palier », inchangé). */
+  const addLevelAtEnd = () =>
+    update((current) =>
+      schema
+        ? addSchemaLevel(current, newId, null)
+        : cycleLoads.length > 0 && current.levels.length === 0
+          ? startCycleSchema(current, newId, cycleLoads, references)
+          : addLevel(current, newId(), null, references, null),
+    );
 
   /**
    * Cellule « Déclenchement » d'une colonne (cadre du passage, sous le tableau ; D-708, Hermann, 18/12/2026 : chaque palier porte ce
@@ -1096,7 +1144,7 @@ export function RoutineLevelsSheet({
   // Recette du 21/12/2026 (Hermann : « Faire apparaître / disparaître la ligne du choix des jours juste au dessous de la ligne Jours ») :
   // la ligne s'ouvre dans le tableau, sous la ligne Jours, et repousse les lignes suivantes ; même mouvement que le tiroir qu'elle
   // remplace (PeriodDrawer : durées et courbe des tiroirs de la composition). [Tiroir sous le tableau — remplacé.]
-  const daysTop = bandHeight + HEADER_HEIGHT + planningRowCount * ROW_HEIGHT;
+  const daysTop = planningRowCount * ROW_HEIGHT;
   // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670). D-708 : de 0
   // à 52 pour P1 (0 : dès le début).
   const passWheelColumns = (): WheelColumn[] =>
@@ -1176,19 +1224,24 @@ export function RoutineLevelsSheet({
         }
         renderScroll={(topHeight) => (
           <ScrollView
-            contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}
+            // Recette du 27/12/2026 (Hermann : « La première ligne avec les titres de colonnes doit toujours être visible pendant le
+            // défilement ») : en-tête collant natif du `ScrollView` (premier enfant), comme le Plan (PlanScreen) ; la marge haute du
+            // contenu passe dans cet en-tête, pour qu'il reste à sa place dès le premier point de défilement. [Marge haute du contenu
+            // (`paddingTop`) ; titres en tête de chaque colonne — remplacé.]
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing[24] }]}
+            stickyHeaderIndices={[0]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             automaticallyAdjustKeyboardInsets
             testID="routine-levels-scroll"
           >
-            {/* Palier actif : astérisque à côté de son titre, expliquée dans la légende (Hermann, 14/12/2026). [Remplace la mention « actif » au-dessus du tableau.] */}
-            <View
-              style={[styles.card, styles.matrix]}
-              onLayout={(event) => setMatrixWidth(event.nativeEvent.layout.width)}
-              testID="routine-levels-matrix"
-            >
-              {schema ? (
+            <View style={styles.stickyTop} pointerEvents="box-none" testID="routine-levels-sticky-header">
+              {/* Sous l'en-tête et la part peinte de la zone de contexte (posés par-dessus), transparent. */}
+              <View style={{ height: Math.max(0, topHeight - CONTEXT_BAND_FADE_HEIGHT) }} pointerEvents="none" />
+              {/* Part fondue de la zone et marge, au fond de la feuille : les lignes ne passent pas au-dessus des titres (comme le Plan). */}
+              <View style={[styles.stickyZone, { backgroundColor: palette.background }]} pointerEvents="box-none">
+                <View style={[styles.card, styles.matrixHead]} testID="routine-levels-matrix-head">
+                  {schema ? (
                 // D-719 (demande de Hermann du 26/12/2026) : ligne « Cycle » au-dessus des en-têtes — « Cycle 1 », « Cycle 2 »… sur les colonnes
                 // de chaque cycle (« C1 », « C2 »… quand la place manque) ; défile avec les paliers.
                 <View style={styles.cycleBand} testID="levels-cycle-band">
@@ -1214,15 +1267,46 @@ export function RoutineLevelsSheet({
                   </View>
                 </View>
               ) : null}
+                  <View style={styles.matrixColumns}>
+                    <View style={styles.labels}>
+                      {/* Recette du 27/12/2026 (Hermann : « ajouter un palier à la place de "+ Paramètre" (mettre "+ Palier") ») ; D-705, Par
+                          phase : grisé faute de phase. [« + Paramètre » (paramètres suivis) — déplacé en dernière ligne du tableau.] */}
+                      {consultation ? (
+                        <View style={styles.labelHeader} />
+                      ) : (
+                        <Pressable
+                          style={styles.labelHeader}
+                          onPress={addLevelAtEnd}
+                          disabled={!canAdd}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: !canAdd }}
+                          testID="routine-levels-add-level"
+                        >
+                          <Text style={[styles.addLevelHeader, canAdd ? null : styles.valuePast]}>{t.addLevel}</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                    {columnTitle("REF")}
+                    {followLevels((level) => columnTitle(level), "routine-levels-header-follow")}
+                  </View>
+                  {levelsHidden && !levelsAtEnd ? (
+                    <FadeView style={[styles.moreLevels, { top: bandHeight + (HEADER_HEIGHT - 13) / 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
+                  ) : null}
+                  {levelsHidden && levelsAtEnd ? (
+                    <FadeView style={[styles.moreLevelsBefore, { left: LABEL_WIDTH + columnWidth + 2, top: bandHeight + (HEADER_HEIGHT - 13) / 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more-before" />
+                  ) : null}
+                  {schema ? cycleRulesOverlay("head") : null}
+                </View>
+              </View>
+            </View>
+            {/* Palier actif : astérisque à côté de son titre, expliquée dans la légende (Hermann, 14/12/2026). [Remplace la mention « actif » au-dessus du tableau.] */}
+            <View
+              style={[styles.card, styles.matrix]}
+              onLayout={(event) => setMatrixWidth(event.nativeEvent.layout.width)}
+              testID="routine-levels-matrix"
+            >
               <View style={styles.matrixColumns}>
                 <View style={styles.labels}>
-                  {consultation ? (
-                    <View style={styles.labelHeader} />
-                  ) : (
-                    <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
-                      <Text style={styles.addParameter}>{t.addParameter}</Text>
-                    </Pressable>
-                  )}
                   {/* D-713 : section « Planification » avant les éléments de la séance. */}
                   {planningShown ? (
                     <View style={styles.planningTitleCell} testID="levels-planning-section">
@@ -1320,12 +1404,12 @@ export function RoutineLevelsSheet({
                   </View>
                 </Reanimated.View>
               ) : null}
-              {levelsHidden && !levelsAtEnd ? (
-                <FadeView style={[styles.moreLevels, { top: bandHeight + (HEADER_HEIGHT - 13) / 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more" />
-              ) : null}
-              {levelsHidden && levelsAtEnd ? (
-                <FadeView style={[styles.moreLevelsBefore, { left: LABEL_WIDTH + columnWidth + 2, top: bandHeight + (HEADER_HEIGHT - 13) / 2 }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="routine-levels-more-before" />
-              ) : null}
+              {/* Recette du 27/12/2026 (Hermann : « en dernière ligne "+ Ajouter un paramètre" ») : ouvre « Paramètres suivis ». */}
+              {consultation ? null : (
+                <Pressable style={styles.addParameterRow} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
+                  <Text style={styles.addParameterRowText}>{t.addParameter}</Text>
+                </Pressable>
+              )}
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
                   <Reanimated.View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }, tracked.weekdays ? daysShiftStyle : null]} pointerEvents="none" testID={`levels-group-${row.key}`}>
@@ -1336,16 +1420,9 @@ export function RoutineLevelsSheet({
                   </Reanimated.View>
                 ) : null,
               )}
-              {schema ? (
-                // D-719 : filet vertical entre deux cycles, sur toute la hauteur du tableau (bande des cycles comprise).
-                <View style={[styles.cycleRules, { width: scrollWidth }]} pointerEvents="none" testID="levels-cycle-rules">
-                  <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: followX }] }]}>
-                    {cycles.slice(1).map((group) => (
-                      <View key={group[0]!.id} style={[styles.cycleRule, { left: draft.levels.findIndex((level) => level.id === group[0]!.id) * columnWidth }]} testID={`levels-cycle-rule-${group[0]!.position}`} />
-                    ))}
-                  </Animated.View>
-                </View>
-              ) : null}
+              {/* D-719 : filet vertical entre deux cycles, sur toute la hauteur du tableau (bande des cycles comprise) ; en-tête collant :
+                  sa part de l'en-tête dans celui-ci (recette du 27/12/2026). */}
+              {schema ? cycleRulesOverlay("body", consultation ? 0 : ADD_ROW_HEIGHT) : null}
             </View>
             {noTrackedParameter ? (
               <FadeText style={styles.unreached} testID="routine-levels-no-parameter">
@@ -1427,27 +1504,8 @@ export function RoutineLevelsSheet({
               </Text>
             ) : null}
             <Text style={styles.legend}>{t.legend}</Text>
-            {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : bouton grisé et message. */}
-            {consultation ? null : (
-            <Pressable
-              style={[styles.card, styles.addLevel]}
-              onPress={() =>
-                update((current) =>
-                  schema
-                    ? addSchemaLevel(current, newId, null)
-                    : cycleLoads.length > 0 && current.levels.length === 0
-                      ? startCycleSchema(current, newId, cycleLoads, references)
-                      : addLevel(current, newId(), null, references, null),
-                )
-              }
-              disabled={!canAdd}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !canAdd }}
-              testID="routine-levels-add-level"
-            >
-              <Text style={[styles.addLevelText, canAdd ? null : styles.valuePast]}>{t.addLevel}</Text>
-            </Pressable>
-            )}
+            {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : « + Palier » grisé et message.
+                [Bouton « + Ajouter un palier » sous le tableau — remplacé le 27/12/2026 par « + Palier » dans l'en-tête du tableau.] */}
             {canAdd ? null : (
               <Text style={styles.unreached} testID="routine-levels-no-phase">
                 {t.noPhaseLeft}
@@ -1528,6 +1586,10 @@ function TrackedParametersPage({
         }
         renderScroll={(topHeight) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}>
+            {/* Recette du 27/12/2026 (Hermann : « Les paramètres Répétition et Jours ne doivent pas apparaître dans la liste des paramètres
+                disponible si aucun répétition n'a été définie au niveau de la planification ») : section Planification proposée seulement
+                avec une répétition (planification ouverte, même non validée, sinon routine enregistrée — `planningReference`). */}
+            {editor.planningReference === null ? null : (
             <View style={styles.trackedSection} testID="tracked-planning">
               <Text style={styles.sessionName}>{tp.section}</Text>
               <View style={styles.card}>
@@ -1566,6 +1628,7 @@ function TrackedParametersPage({
                 })}
               </View>
             </View>
+            )}
             {sessions.map((session) => (
               <View key={session.sessionId} style={styles.trackedSection}>
                 <Text style={styles.sessionName}>{session.name}</Text>
@@ -1635,7 +1698,14 @@ const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: ACTIVE_BACKGROUND, borderRadius: 8, paddingLeft: 10, paddingRight: 8, paddingVertical: 4 },
   chipText: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.primary },
   chipTextDisabled: { color: SECONDARY },
-  matrix: {},
+  // Recette du 27/12/2026 : en-tête collant (bande des cycles, titres) et corps du tableau, un seul cadre à l'écran — coins arrondis en
+  // haut pour l'en-tête, en bas pour le corps ; l'en-tête recouvre l'écart entre les deux.
+  matrix: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  matrixHead: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  stickyTop: { marginBottom: -spacing[12] },
+  stickyZone: { paddingTop: CONTEXT_BAND_FADE_HEIGHT + spacing[8] },
+  addParameterRow: { height: ADD_ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
+  addParameterRowText: { fontFamily: "Inter", fontWeight: "500", fontSize: 15, color: colors.primary },
   matrixColumns: { flexDirection: "row" },
   labels: { flex: 1, minWidth: LABEL_WIDTH },
   groupSpacer: { height: GROUP_HEIGHT },
@@ -1657,7 +1727,8 @@ const styles = StyleSheet.create({
   passRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: RULE },
   passLabelCell: { height: PASS_HEIGHT, justifyContent: "center", paddingLeft: 12 },
   labelHeader: { height: HEADER_HEIGHT, backgroundColor: HEADER_BAND, justifyContent: "center", paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: RULE },
-  addParameter: { fontFamily: "Inter", fontWeight: "500", fontSize: 13, color: colors.primary },
+  // « + Palier » à la place de « + Paramètre » (27/12/2026), même présentation.
+  addLevelHeader: { fontFamily: "Inter", fontWeight: "500", fontSize: 13, color: colors.primary },
   photo: { width: 32, height: 32, borderRadius: 8, overflow: "hidden", backgroundColor: PHOTO },
   groupName: { flex: 1, fontFamily: "Inter", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   labelCell: { height: ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
@@ -1718,8 +1789,6 @@ const styles = StyleSheet.create({
   legend: { fontFamily: "Inter", fontSize: 11, color: SECONDARY },
   unreached: { fontFamily: "Inter", fontSize: 13, color: SECONDARY },
   empty: { fontFamily: "Inter", fontSize: 13, color: SECONDARY },
-  addLevel: { height: PASS_HEIGHT, justifyContent: "center", paddingLeft: 12 },
-  addLevelText: { fontFamily: "Inter", fontWeight: "500", fontSize: 15, color: colors.primary },
   trackedSection: { gap: spacing[8] },
   sessionName: { fontFamily: "Inter", fontWeight: "600", fontSize: 17, color: colors.textPrimary },
   elementCard: { paddingHorizontal: 12 },
