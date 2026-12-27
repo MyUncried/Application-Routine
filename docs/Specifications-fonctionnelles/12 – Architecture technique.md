@@ -1239,6 +1239,7 @@ Les tokens d’usage ci-dessous existent dans `src/shared/ui/tokens.ts` pour exp
 | `color.agendaParcoursRail` | `#A5A9B4` | 23/12/2026 : rail et repères d'un parcours |
 | `color.historyDaySelected` | `#CCEDD9` | 23/12/2026 : jour choisi de l'Historique |
 | `color.contextBand` | `#EAEAFF` | D-509 : bandeau de contexte commun hors catalogue (`ScreenShell.ContextBand` par défaut : Composition, sélection d'un mouvement…) ; remplace `selectionSurface`, réservé aux éléments sélectionnés |
+| `color.groupedBackground` | `#F2F2F7` | Recette du 27/12/2026 (Hermann) : gris système clair iOS (systemGroupedBackground), transition (37,5 %) et bas du dégradé de fond des feuilles « Planifier un parcours » et « Paliers » (`SheetGradient`, depuis `color.contextBand`) |
 | `color.statusPositiveText` | `#1F804F` | D-510 : `color/status/positive-text` — badge « New » du catalogue des mouvements (porté par la forme vectorielle `catalogue-badge-nouveau*.svg`) |
 
 Les couleurs de statut sont toujours accompagnées d’un libellé, d’une icône ou des deux. Les rares variantes historiques de noir ou de gris présentes dans les frames sont normalisées vers les tokens ci-dessus lors du développement, sauf différence visuelle explicitement documentée.

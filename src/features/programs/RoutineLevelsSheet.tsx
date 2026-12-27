@@ -29,7 +29,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
-import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
+import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
@@ -64,7 +64,6 @@ import {
   formatLevelValue,
   formatPassValue,
   isMatrixParameter,
-  levelsSubtitle,
   levelTrend,
   editText,
   canAddLevelAfter,
@@ -83,7 +82,6 @@ import {
   storedValue,
   valueEntryMode,
 } from "./levelMatrixPresentation";
-import { formatDayMonth } from "./programPresentation";
 import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels } from "./programSheetRelay";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
 
@@ -504,13 +502,8 @@ export function RoutineLevelsSheet({
   const withPass = (level: RoutineLevel): RoutineLevel => (opening(level) && level.passValue === null ? { ...level, passValue: 0 } : level);
   const cycles = schema ? cycleGroups(draft.levels) : [];
   const bandHeight = schema ? CYCLE_BAND_HEIGHT : 0;
-  const activeLevel = draft.levels.find((level) => level.id === draft.activeId);
-  const activeRank = activeLevel === undefined ? null : rankOf(activeLevel);
-  const subtitle = levelsSubtitle({
-    programName: editor.programName,
-    activeRank,
-    activeSince: editor.activeSince === null ? null : formatDayMonth(editor.activeSince),
-  });
+  // Recette du 27/12/2026 (Hermann : « Retirer la zone de contexte, le nom de la routine et le texte de synthèse ») : plus de phrase
+  // de synthèse. [`levelsSubtitle` (programme · palier actif depuis le …) sous le nom de la routine — remplacé.]
   const rows = matrixRows(editor, draft.parameters);
   const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
   // D-705, Par phase : phases de chaque palier ; `null` : palier non atteint (colonne grisée).
@@ -1157,23 +1150,20 @@ export function RoutineLevelsSheet({
       unitMenu={repetitionUnitMenu}
     >
     <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-sheet">
+      {/* Recette du 27/12/2026 (Hermann, écran « Paliers ») : « Retirer la zone de contexte, le nom de la routine et le texte de
+          synthèse. Remonter le cadre avec le tableau des paramètres et des paliers. Appliquer le même dégradé de couleur que l'écran
+          "Planifier un parcours". » (`gradient`, sans `band`) ; « Abaisser les boutons de la croix et de la coche de manière à ce que la
+          marge avec le bord en haut soit égale à la marge actuellement avec le bord à gauche (croix) et à droite (coche). Centrer
+          verticalement le titre "Paliers" avec les boutons. » (`SHEET_ACTIONS_TOP_INSET`). [Zone de contexte des Programmes
+          (`palette.context`) portant le nom de la routine et la synthèse — remplacé.] */}
       <NativeSheetTop
         title={t.title}
         onClose={onClose}
         closeAccessibilityLabel={t.cancel}
         {...(consultation ? {} : { validate: { onPress: () => void save(), enabled: !saving && !noTrackedParameter && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save } })}
         headerBackground={palette.background}
-        bandColor={palette.context}
-        band={
-          <View style={styles.band}>
-            <Text style={styles.routineName} numberOfLines={1} testID="routine-levels-name">
-              {editor.routineName}
-            </Text>
-            <Text style={styles.subtitle} testID="routine-levels-subtitle">
-              {subtitle}
-            </Text>
-          </View>
-        }
+        topInset={SHEET_ACTIONS_TOP_INSET}
+        gradient
         renderScroll={(topHeight) => (
           <ScrollView
             contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}

@@ -81,7 +81,7 @@ import { strings } from "@/shared/i18n";
 import { appLocaleTag, appUses24HourClock } from "@/shared/i18n/locale";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
-import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
+import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { programStatus, type Program } from "@/domain/programs/Program";
 import { endOnRhythm, maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
 import type { CollisionPair } from "@/domain/planning/collisions";
@@ -1670,14 +1670,24 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   return (
     <FadeScope>
     <ScreenShell>
+      {/* Recette du 27/12/2026 (Hermann) : « Abaisser les boutons de la croix et de la coche de manière à ce que la marge avec le bord
+          en haut soit égale à la marge actuellement avec le bord à gauche (croix) et à droite (coche). Centrer verticalement le titre
+          "Planifier un parcours" avec les boutons. » (`SHEET_ACTIONS_TOP_INSET`) ; « Remplacer la zone de contexte colorée par un effet
+          de fondu doux et moderne sans coupure nette en haut de la modale » (`gradient`, `SheetGradient`) ; « Mettre l'information du
+          nom du parcours et en dessous de la synthèse dans un cadre, en conservant leur police actuelle » (`nameFrame`). [Zone de
+          contexte `ContextBand` (#EAEAFF fondu vers la transparence, halos sous ✕ et coche) portant nom et synthèse — remplacé.]
+          Test 764 v2 (27/12/2026, Hermann : « Changer le titre de la modale de planification et écrire "Routine terminée" ») : routine
+          terminée ouverte en consultation seule → titre « Routine terminée ». */}
       <NativeSheetTop
-        title={formTitle(rows.length)}
+        title={consultation ? t.titleFinished : formTitle(rows.length)}
         onClose={close}
         closeAccessibilityLabel={t.cancel}
         {...(consultation ? {} : { validate: { onPress: save, enabled: canSave, accessibilityLabel: t.save } })}
         headerBackground={colors.background}
+        topInset={SHEET_ACTIONS_TOP_INSET}
+        gradient
         band={
-          <View style={styles.contextBand}>
+          <View style={styles.nameFrame} testID="planning-name-frame">
             {/* D-553 (21/11/2026) : nom généré (Séance, ou noms reliés par « + ») tant qu'il n'est pas modifié ; personnalisé
                 ensuite. [D-522 / RM-258 : nom libre, unique ; copié de la séance quand une seule est planifiée — remplacé.] */}
             <TextInput
@@ -2405,7 +2415,9 @@ export function timeToDuration(time: LocalTime): number {
 const styles = StyleSheet.create({
   // Message temporaire (constat d) : ancrage des Catalogues, en bas de l'écran.
   noticeAnchor: { position: "absolute", left: layout.screenGutter, right: layout.screenGutter, height: minTouchTarget },
-  contextBand: { paddingHorizontal: layout.screenGutter, gap: spacing[8] },
+  // Recette du 27/12/2026 (« dans un cadre ») : cadre des sections de la feuille (fond, trait, rayon 12), marges 12.
+  // [`contextBand` : contenu de la zone de contexte, sans cadre — remplacé.]
+  nameFrame: { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.background, borderRadius: 12, padding: spacing[12], gap: spacing[8] },
   name: { ...type.screenTitle, color: colors.textPrimary, padding: 0 },
   nameError: { ...type.supporting, color: colors.danger },
   // D-521 : synthèse en 14 px.

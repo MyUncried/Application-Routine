@@ -183,8 +183,15 @@ describe("brouillon de la matrice", () => {
 describe("feuille des paliers (PROG 14)", () => {
   it("contexte, colonnes Réf. / P1 / P2 actif / P3, valeurs et ▲ ; passé grisé non modifiable ; référence non modifiable", async () => {
     await renderSheet();
-    expect(screen.getByTestId("routine-levels-name").props.children).toBe("Routine du soir");
-    expect(screen.getByTestId("routine-levels-subtitle").props.children).toBe("Rééducation genou · palier 2 actif depuis le 6 oct.");
+    // Recette du 27/12/2026 (Hermann) : « Retirer la zone de contexte, le nom de la routine et le texte de synthèse. […] Appliquer le
+    // même dégradé de couleur que l'écran "Planifier un parcours". » ; croix et coche abaissées (marge haute 16 = 11 + (48 − 38) / 2).
+    // [Nom « Routine du soir » et synthèse « Rééducation genou · palier 2 actif depuis le 6 oct. » dans la zone de contexte — remplacé.]
+    expect(screen.queryByTestId("routine-levels-name")).toBeNull();
+    expect(screen.queryByTestId("routine-levels-subtitle")).toBeNull();
+    expect(screen.queryByText("Routine du soir")).toBeNull();
+    expect(screen.queryByTestId("screen-context-band")).toBeNull();
+    expect(screen.getByTestId("sheet-gradient-host")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("screen-header").props.style).paddingTop).toBe(11);
     expect(screen.getByText("Réf.")).toBeTruthy();
     // Palier actif : astérisque à côté de son titre, légende (Hermann, 14/12/2026).
     expect(text("levels-header-2")).toBe("P2 *");

@@ -240,11 +240,32 @@ describe("Planifier (CE-UI-12)", () => {
     requestProgramRoutineEdit({ programId: "prog", routineId: saved.routine.id, change: null, onValidate: () => undefined });
     await renderPlanning({ routineId: saved.routine.id });
     expect(screen.queryByTestId("screen-header-validate")).toBeNull();
+    // Test 764 v2 (Hermann, 27/12/2026) : « Changer le titre de la modale de planification et écrire "Routine terminée" ».
+    expect(screen.getAllByText("Routine terminée").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Planifier une séance")).toBeNull();
     expect(screen.getByTestId("planning-name").props.editable).toBe(false);
     expect(screen.getByTestId("planning-start-date-locked")).toBeTruthy();
     expect(screen.getByTestId("planning-repetition-row").props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId("planning-start-time").props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId("planning-grid-consultation").props.pointerEvents).toBe("none");
+  });
+
+  it("recette du 27/12/2026 : en-tête abaissé (marge haute = marge latérale), fond en dégradé sans zone de contexte, nom et synthèse dans un cadre", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    await renderPlanning({ date: START });
+    await validateSelection([b.id, a.id]);
+    // Haut du cercle de 38 à 16 du bord (11 + (48 − 38) / 2), comme ses marges gauche et droite.
+    expect(StyleSheet.flatten(screen.getByTestId("screen-header").props.style).paddingTop).toBe(11);
+    expect(screen.queryByTestId("screen-context-band")).toBeNull();
+    const frame = screen.getByTestId("planning-name-frame");
+    expect(within(frame).getByTestId("planning-name")).toBeTruthy();
+    expect(within(frame).getByTestId("planning-synthesis")).toBeTruthy();
+    expect(StyleSheet.flatten(frame.props.style)).toMatchObject({ borderRadius: 12 });
+    // Dégradé dessiné dès que la feuille est mesurée : fond complet et haut fixe, repeint à l'identique.
+    fireEvent(screen.getByTestId("sheet-gradient-host"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } } });
+    expect(screen.getByTestId("sheet-gradient", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId("sheet-fixed-top-gradient", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("lot 2b (B15, B16 ; arbitrage du 12/12/2026) : même séance le même jour qu'une autre routine — « Modifier » n'enregistre rien, « Garder les deux » enregistre", async () => {
