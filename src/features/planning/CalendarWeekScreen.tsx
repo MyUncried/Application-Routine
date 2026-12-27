@@ -34,7 +34,7 @@ import { withExecutedComparison } from "@/features/execution/executedValues";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
 import { projectSessionTree, projectSnapshotForCatalogue, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { applyLevelToStructure, reduceVolume } from "@/domain/planning/levelApplication";
+import { applyLevelToStructure, reduceVolume, type LevelAssignment } from "@/domain/planning/levelApplication";
 import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
@@ -146,6 +146,33 @@ const DaySection = memo(
  * Prolongée d'au plus `AGENDA_WEEKS_MAX` semaines de chaque côté de `week`.
  */
 type AgendaRange = { readonly week: LocalDate; readonly start: LocalDate; readonly weeks: number };
+/**
+ * Règle de performance (27/12/2026) : paliers et valeurs des créneaux déjà calculés pour une version des écritures et un jour (`key`) :
+ * créneaux traités (`routine|clé`), rangs et nombre de paliers par routine, valeurs par créneau et séance, séances lues.
+ */
+/**
+ * Audit indépendant du 27/12/2026 (F05 : « différer les arbres hors écran/repliés ») : de quoi composer le détail déplié d'un créneau —
+ * séance, valeurs du palier (`null` : séance de référence d'une phase allégée sans palier, D-719) et réduction de la phase allégée
+ * (D-711). L'arbre n'est composé qu'au dépli (`levelTreeOf`), avec les mêmes règles qu'avant. [Arbres de tous les créneaux composés au
+ * chargement — remplacé ; choix technique.]
+ */
+type LevelDetail = { readonly session: StructuredSession; readonly assignments: readonly LevelAssignment[] | null; readonly percent: number | null };
+function levelTreeOf(detail: LevelDetail): readonly CatalogueTreeLine[] {
+  if (detail.assignments === null) return projectSessionTree(reduceVolume(detail.session, detail.percent!));
+  const levelled = { structure: applyLevelToStructure(detail.session, detail.assignments) };
+  return projectSessionTree(detail.percent === null ? levelled : reduceVolume(levelled, detail.percent));
+}
+type LevelCache = {
+  readonly key: string;
+  readonly done: Set<string>;
+  /** Créneaux en cours de calcul (un nouveau rendu ne relance pas leur calcul). */
+  readonly running: Set<string>;
+  readonly ranks: Map<string, { readonly ranks: Map<string, number>; readonly count: number }>;
+  readonly details: Map<string, LevelDetail>;
+  readonly sessions: Map<string, Promise<StructuredSession | null>>;
+  /** Contenu déjà rendu à l'écran (aucun rendu de plus s'il n'a pas changé). */
+  published: boolean;
+};
 const openedOn = (week: LocalDate): AgendaRange => ({ week, start: week, weeks: AGENDA_WEEKS_INITIAL });
 /**
  * Jours de la liste, du plus ancien au plus récent, dans l'Agenda et l'Historique (Hermann, 23/12/2026 : « Utilise la même logique de
@@ -204,6 +231,8 @@ export function CalendarWeekScreen({
   const [snapshots, setSnapshots] = useState<ReadonlyMap<string, SessionSnapshot>>(new Map());
   // Instant du dernier chargement : sépare les occurrences passées (rouge) des occurrences à venir (bleu).
   const [loadedAt, setLoadedAt] = useState(0);
+  // Règle de performance (27/12/2026) : version des écritures du dernier chargement (`agendaData`) ; `null` : sans version.
+  const [loadVersion, setLoadVersion] = useState<string | null>(null);
   // Recette du 20/11/2026 (Hermann : « la liste apparaît avec un temps de décalage. Elle affiche d'abord "Aucune séance
   // planifiée cette semaine", puis affiche la liste ») : semaine ouverte effectivement chargée ; le message « semaine
   // vide » n'apparaît qu'une fois la semaine affichée chargée.
@@ -261,7 +290,11 @@ export function CalendarWeekScreen({
   // Hauteur de chaque section (recette du 23/11/2026) : la réserve basse suit la VRAIE dernière section. [Hauteur de la section
   // dernière au moment de sa mise en page — remplacé : périmée quand des semaines s'ajoutaient, elle réduisait la réserve et la
   // liste ne pouvait plus monter le jour choisi en tête.]
-  const [sectionHeights, setSectionHeights] = useState<ReadonlyMap<LocalDate, number>>(new Map());
+  // Règle de performance (Hermann, 27/12/2026 ; règle 15 : « Pas de `setState` dans `onLayout` ») : hauteurs gardées hors de l'état ;
+  // seule celle de la dernière section, qui règle la réserve basse, est un état. [Un état des hauteurs de toutes les sections, l'écran
+  // redessiné à chaque mise en page d'un jour — remplacé ; choix technique.]
+  const sectionHeights = useRef(new Map<LocalDate, number>());
+  const [lastSectionHeight, setLastSectionHeight] = useState(0);
 
   const projections = useMemo(() => {
     const map = new Map<string, SessionCatalogueProjection>();
@@ -279,7 +312,7 @@ export function CalendarWeekScreen({
       const id = ++requestId.current;
       traceLatency("Agenda : lecture");
       planning.agendaData(window.start, addDays(window.start, window.weeks * 7 - 1)).then(
-        ({ routines: list, occurrences: weekItems, executions: linked, allExecutions: everything, snapshots: executed, deletedOccurrences: traces }) => {
+        ({ routines: list, occurrences: weekItems, executions: linked, allExecutions: everything, snapshots: executed, deletedOccurrences: traces, version }) => {
           if (id !== requestId.current) return;
           extending.current = false;
           traceLatency(`Agenda : ${weekItems.length} créneaux lus`);
@@ -290,6 +323,7 @@ export function CalendarWeekScreen({
           setAllExecutions(everything);
           setSnapshots(executed);
           setLoadedAt(Date.now());
+          setLoadVersion(version ?? null);
           setLoadedWeek(window.week);
           setLoadFailed(false);
         },
@@ -341,43 +375,77 @@ export function CalendarWeekScreen({
   // déplié — règles conservées.]
   const sessionService = useSessionService();
   const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, { readonly ranks: ReadonlyMap<string, number>; readonly count: number }>>(new Map());
-  const [levelTrees, setLevelTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
+  const [levelDetails, setLevelDetails] = useState<ReadonlyMap<string, LevelDetail>>(new Map());
+  /**
+   * Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […]
+   * de l'affichage des listes ») : paliers de tous les créneaux lus en un seul lot (`slotLevelsFor`, mêmes règles que `slotLevels`),
+   * routines et historique déjà lus par `agendaData`. Résultats gardés tant qu'aucune écriture n'a eu lieu (`version`) et que le jour
+   * ne change pas : seuls les créneaux nouveaux (semaines ajoutées) sont calculés et fusionnés ; séances lues une fois. [Un
+   * `slotLevels` par routine, à chaque chargement, sur toute la plage — remplacé ; choix technique.]
+   */
+  const levelCache = useRef<LevelCache | null>(null);
   useEffect(() => {
     const service = programService?.routineLevels ?? null;
-    if (service === null || programService === null) return undefined;
-    let live = true;
+    if (service === null || programService === null) return;
     const today = programService.today();
-    const attached = routines.filter((routine) => routine.programId != null);
-    // Séances lues une fois par calcul (relues à chaque chargement : une séance modifiée est prise telle qu'elle est).
-    const consulted = new Map<string, Promise<StructuredSession | null>>();
-    const sessionOf = (sessionId: string) => {
-      let pending = consulted.get(sessionId);
-      if (pending === undefined) {
-        pending = sessionService.getSessionForConsultation(sessionId);
-        consulted.set(sessionId, pending);
-      }
-      return pending;
+    const cacheKey = `${loadVersion ?? `t${loadedAt}`}|${today}`;
+    const cache: LevelCache =
+      levelCache.current?.key === cacheKey ? levelCache.current : { key: cacheKey, done: new Set(), running: new Set(), ranks: new Map(), details: new Map(), sessions: new Map(), published: false };
+    levelCache.current = cache;
+    const publish = () => {
+      cache.published = true;
+      // Aucun palier : état vide conservé tel quel (pas de rendu de plus de la liste).
+      setLevelRanks((current) => (cache.ranks.size === 0 && current.size === 0 ? current : new Map([...cache.ranks].map(([routineId, entry]) => [routineId, { ranks: new Map(entry.ranks), count: entry.count }] as const))));
+      setLevelDetails((current) => (cache.details.size === 0 && current.size === 0 ? current : new Map(cache.details)));
     };
-    void Promise.all(
-      attached.map(async (routine) => {
-        const own = occurrences.filter((occurrence) => occurrence.routineId === routine.id);
-        const slots = own.map((occurrence) => ({ key: occurrence.key, date: occurrence.date }));
+    const attached = new Set(routines.filter((routine) => routine.programId != null).map((routine) => routine.id));
+    // Créneaux pas encore calculés ni en cours de calcul pour cette version et ce jour.
+    const pending = new Map<string, Occurrence[]>();
+    for (const occurrence of occurrences) {
+      const id = `${occurrence.routineId}|${occurrence.key}`;
+      if (!attached.has(occurrence.routineId) || cache.done.has(id) || cache.running.has(id)) continue;
+      const list = pending.get(occurrence.routineId);
+      if (list === undefined) pending.set(occurrence.routineId, [occurrence]);
+      else list.push(occurrence);
+    }
+    const concerned = routines.filter((routine) => pending.has(routine.id));
+    if (concerned.length === 0) {
+      if (!cache.published && cache.running.size === 0) publish();
+      return;
+    }
+    for (const own of pending.values()) for (const occurrence of own) cache.running.add(`${occurrence.routineId}|${occurrence.key}`);
+    // Séances lues une fois tant que rien n'est écrit (une séance modifiée est prise telle qu'elle est au chargement suivant).
+    const sessionOf = (sessionId: string) => {
+      let read = cache.sessions.get(sessionId);
+      if (read === undefined) {
+        read = sessionService.getSessionForConsultation(sessionId);
+        cache.sessions.set(sessionId, read);
+      }
+      return read;
+    };
+    const slotsByRoutine = new Map(concerned.map((routine) => [routine.id, pending.get(routine.id)!.map((occurrence) => ({ key: occurrence.key, date: occurrence.date }))] as const));
+    const compute = async () => {
+      const computed = await service.slotLevelsFor(concerned, today, slotsByRoutine, { executions });
+      // Séances lues une à une (une lecture par séance distincte, jamais par créneau).
+      for (const routine of concerned) {
+        const own = pending.get(routine.id)!;
+        // Calcul en échec (journalisé par le service) : la routine n'a ni palier ni valeurs, comme avant ; recalculée au chargement suivant.
+        if (!computed.has(routine.id)) continue;
+        const levels = computed.get(routine.id) ?? null;
         try {
-          const levels = slots.length === 0 ? null : await service.slotLevels(routine.id, today, slots);
-          const trees: [string, readonly CatalogueTreeLine[]][] = [];
+          const details: [string, LevelDetail][] = [];
           for (const [key, slot] of levels?.slots ?? []) {
             // D-711 : créneau d'une phase allégée — séries, tableaux et tours réduits après le palier.
             const percent = deloadPercentOn(routine, key.slice(0, 10));
             for (const [sessionId, assignments] of slot.assignments) {
               const session = await sessionOf(sessionId);
               if (session === null) continue;
-              const levelled = { structure: applyLevelToStructure(session, assignments) };
-              trees.push([`${routine.id}|${key}|${sessionId}`, projectSessionTree(percent === null ? levelled : reduceVolume(levelled, percent))]);
+              details.push([`${routine.id}|${key}|${sessionId}`, { session, assignments, percent }]);
             }
           }
           // D-719 (registre ch. 07, Hermann, 26/12/2026 : « aucun palier par défaut […] la routine se répète à chaque cycle avec ses valeurs de
           // référence, la semaine allégée réduisant ces valeurs ») : créneau d'une phase allégée sans palier — séance de référence réduite.
-          const covered = new Set(trees.map(([id]) => id));
+          const covered = new Set(details.map(([id]) => id));
           for (const occurrence of own) {
             const percent = deloadPercentOn(routine, occurrence.key.slice(0, 10));
             if (percent === null) continue;
@@ -387,27 +455,28 @@ export function CalendarWeekScreen({
               const session = await sessionOf(content.sessionId);
               if (session === null) continue;
               covered.add(id);
-              trees.push([id, projectSessionTree(reduceVolume(session, percent))]);
+              details.push([id, { session, assignments: null, percent }]);
             }
           }
-          if (levels === null) return trees.length === 0 ? null : { routineId: routine.id, ranks: new Map<string, number>(), count: 0, trees };
-          return { routineId: routine.id, ranks: new Map([...levels.slots].map(([key, slot]) => [key, slot.rank] as const)), count: levels.count, trees };
+          for (const occurrence of own) cache.done.add(`${routine.id}|${occurrence.key}`);
+          for (const [id, detail] of details) cache.details.set(id, detail);
+          if (levels === null && details.length === 0) continue;
+          const known = cache.ranks.get(routine.id) ?? { ranks: new Map<string, number>(), count: 0 };
+          for (const [key, slot] of levels?.slots ?? []) known.ranks.set(key, slot.rank);
+          cache.ranks.set(routine.id, { ranks: known.ranks, count: levels === null ? known.count : levels.count });
         } catch (error: unknown) {
           console.error("Les paliers des créneaux n'ont pas pu être lus.", routine.id, error);
-          return null;
         }
-      }),
-    ).then((entries) => {
-      if (!live) return;
-      const found = entries.filter((entry) => entry !== null);
-      // Aucun palier : état vide conservé tel quel (pas de rendu de plus de la liste).
-      setLevelRanks((current) => (found.length === 0 && current.size === 0 ? current : new Map(found.map((entry) => [entry.routineId, { ranks: entry.ranks, count: entry.count }] as const))));
-      setLevelTrees((current) => (found.length === 0 && current.size === 0 ? current : new Map(found.flatMap((entry) => entry.trees))));
-    });
-    return () => {
-      live = false;
+      }
     };
-  }, [programService, sessionService, routines, occurrences]);
+    // Résultat gardé pour sa version même si l'écran a changé entre-temps ; seule une version plus récente l'écarte.
+    compute()
+      .catch((error: unknown) => console.error("Les paliers des créneaux n'ont pas pu être lus.", error))
+      .finally(() => {
+        for (const own of pending.values()) for (const occurrence of own) cache.running.delete(`${occurrence.routineId}|${occurrence.key}`);
+        if (levelCache.current === cache) publish();
+      });
+  }, [programService, sessionService, routines, occurrences, executions, loadVersion, loadedAt]);
   // D-714 précisé (26/12/2026) : Historique, séance exécutée — la Séance telle qu'exécutée (palier appliqué au lancement, valeur
   // réalisée de chaque série), lue au dépli. [Instantané figé au lancement, valeurs prévues — remplacé.]
   const [executedTrees, setExecutedTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
@@ -433,7 +502,8 @@ export function CalendarWeekScreen({
     if (card.executed) return (card.executionId === undefined ? undefined : executedTrees.get(card.executionId)) ?? fallback;
     const occurrence = card.occurrence;
     if (occurrence === undefined || card.sessionId === null) return fallback;
-    return levelTrees.get(`${occurrence.routineId}|${occurrence.key}|${card.sessionId}`) ?? fallback;
+    const detail = levelDetails.get(`${occurrence.routineId}|${occurrence.key}|${card.sessionId}`);
+    return detail === undefined ? fallback : levelTreeOf(detail);
   };
   // D-714 précisé : l'Historique porte aussi le palier — appliqué (séance exécutée) ou prévu (séance manquée). [Créneaux du jour et à
   // venir seulement — remplacé.]
@@ -899,6 +969,12 @@ export function CalendarWeekScreen({
 
   // Message « semaine vide » : première semaine de la liste sans occurrence ; les semaines suivantes s'affichent dessous.
   const lastDay = useMemo(() => [...listDays].reverse().find((day) => (groupsByDay.get(day)?.length ?? 0) > 0), [listDays, groupsByDay]);
+  // Dernière section : sa hauteur déjà mesurée, avant l'affichage ; ses mises en page suivantes la mettent à jour.
+  const lastDayRef = useRef<LocalDate | undefined>(lastDay);
+  useLayoutEffect(() => {
+    lastDayRef.current = lastDay;
+    setLastSectionHeight(lastDay === undefined ? 0 : (sectionHeights.current.get(lastDay) ?? 0));
+  }, [lastDay]);
   /**
    * Recette du 21/11/2026 (constat e — Hermann : « le glissement horizontal est saccadé ; après un appui sur une date, la mise en
    * couleur du jour et le repositionnement de la liste ne sont pas immédiats ») : les sections de la liste ne dépendent ni du
@@ -976,9 +1052,18 @@ export function CalendarWeekScreen({
   useEffect(() => {
     continueExtension();
   }, [occurrences]);
-  const sections = useMemo(
-    () =>
-      drawnDays.map((day) => {
+  /**
+   * Règle de performance (Hermann, 27/12/2026 ; audit « sections reconstruites à chaque image du montage progressif ») : section d'un
+   * jour composée une fois tant que ce qu'elle lit ne change pas ; un jour ajouté par le montage progressif ne recompose plus les jours
+   * déjà dessinés. Mêmes sections qu'avant (un jour inchangé n'était déjà pas redessiné, `DaySection`). [Toutes les sections
+   * recomposées et comparées à chaque jour ajouté — remplacé ; choix technique.]
+   */
+  const sectionOf = useMemo(
+    () => {
+      const built = new Map<LocalDate, ReactNode>();
+      return function sectionFor(day: LocalDate): ReactNode {
+        const known = built.get(day);
+        if (known !== undefined) return known;
         const groups = groupsByDay.get(day) ?? [];
         const renderDay = () => (
           <View
@@ -986,7 +1071,8 @@ export function CalendarWeekScreen({
               const y = event.nativeEvent.layout.y;
               sectionOffsets.current.set(day, y);
               const height = event.nativeEvent.layout.height;
-              setSectionHeights((current) => (current.get(day) === height ? current : new Map(current).set(day, height)));
+              sectionHeights.current.set(day, height);
+              if (day === lastDayRef.current) setLastSectionHeight(height);
               // Jour tenu en tête (recette du 22/11 et du 23/11/2026) : à chaque mise en page de sa section, jusqu'au défilement de
               // l'utilisateur. [Placé une seule fois — remplacé : la liste se remettait en page ensuite et le jour descendait.]
               if (day === pendingTargetRef.current) setPendingScrollY({ y });
@@ -1028,16 +1114,19 @@ export function CalendarWeekScreen({
             )}
           </View>
         );
-        return <DaySection key={day} shown={shownOf(day, groups)} render={renderDay} />;
-      }),
+        const section = <DaySection key={day} shown={shownOf(day, groups)} render={renderDay} />;
+        built.set(day, section);
+        return section;
+      };
+    },
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [drawnDays, range, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees, levelRanks, executedTrees, programs],
+    [range, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelDetails, levelRanks, executedTrees, programs],
   );
+  const sections = useMemo(() => drawnDays.map(sectionOf), [drawnDays, sectionOf]);
   const drawnEarlier = Math.min(earlierCount, earlierDays.length);
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];
   const anyItem = listDays.some((day) => day >= range.week && day < addDays(range.week, 7) && (groupsByDay.get(day)?.length ?? 0) > 0);
-  const lastSectionHeight = lastDay === undefined ? 0 : (sectionHeights.get(lastDay) ?? 0);
   const listPaddingBottom = Math.max(bottomReserve, listHeight - lastSectionHeight);
 
   return (

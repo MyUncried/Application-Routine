@@ -119,6 +119,13 @@ export type PlanningServiceDeps = {
   readonly executionSnapshots?: (executionIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** D-714 précisé (26/12/2026) : résultats enregistrés d'une Exécution (valeurs exécutées de l'Historique) ; absent : aucun. */
   readonly executionResults?: (executionId: string) => Promise<readonly ResultChange[]>;
+  /**
+   * Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […]
+   * de l'affichage des listes ») : version des écritures de la base (`databaseWriteVersion`, toute écriture passée par `ExpoDatabase`,
+   * de tout service, la change) ; les lectures de l'Agenda et du Plan ne sont refaites que si elle a changé. Absente ou `null` : relues
+   * à chaque chargement. [Choix technique.]
+   */
+  readonly writeVersion?: () => number | null;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -186,6 +193,9 @@ function withoutNull(milestones: Pick<Routine, "startMilestone" | "endMilestone"
   return { ...(milestones.startMilestone != null ? { startMilestone: milestones.startMilestone } : {}), ...(milestones.endMilestone != null ? { endMilestone: milestones.endMilestone } : {}) };
 }
 
+/** Règle de performance (27/12/2026) : lectures de l'Agenda et du Plan (`agendaRead`). */
+type AgendaReads = { readonly routines: readonly Routine[]; readonly executions: readonly OccurrenceExecution[]; readonly allExecutions: readonly AgendaExecution[] };
+
 /** Période d'un programme (bornes incluses). */
 export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: LocalDate };
 
@@ -206,6 +216,16 @@ export class PlanningService {
    * de l'être à chaque chargement de l'Agenda ou du Plan.
    */
   private readonly snapshotCache = new Map<string, SessionSnapshot | null>();
+  /**
+   * Règle de performance (27/12/2026) : routines et Exécutions lues par le dernier chargement de l'Agenda ou du Plan, avec la version
+   * des écritures à laquelle elles ont été lues (`writeVersion`). [Relues à chaque chargement, à chaque semaine — remplacé.]
+   */
+  private agendaReads: { readonly version: string; readonly reads: Promise<AgendaReads> } | null = null;
+  /**
+   * Règle de performance (27/12/2026) : créneaux développés d'une routine lue, pour les Exécutions lues avec elle (mêmes objets : même
+   * résultat). Les états qui dépendent de l'heure (expiration) sont recalculés à chaque chargement.
+   */
+  private readonly developed = new WeakMap<Routine, { readonly executions: readonly OccurrenceExecution[]; readonly occurrences: readonly Occurrence[]; readonly traces: readonly Occurrence[] }>();
 
   constructor(private readonly deps: PlanningServiceDeps) {}
 
@@ -218,14 +238,27 @@ export class PlanningService {
     return new PlanningService({ ...deps, repository });
   }
 
-  /** Fenêtre glissante des rappels : après toute écriture et à l'ouverture de l'application (chapitre 12). */
+  /**
+   * Fenêtre glissante des rappels : après toute écriture et à l'ouverture de l'application (chapitre 12). Règle de performance
+   * (Hermann, 27/12/2026 ; règle 9 : « Rappels, notifications et consolidations passent après la sauvegarde, sans la faire attendre »)
+   * : la reprogrammation est lancée, jamais attendue ; ses erreurs sont journalisées ; les reprogrammations restent sérialisées par le
+   * programmateur. [Attendue par chaque sauvegarde — remplacé.]
+   */
   refreshReminders(): Promise<void> {
     const reminders = this.deps.reminders;
     if (reminders === undefined) return Promise.resolve();
-    return reminders.refresh().catch((error: unknown) => {
+    this.reminderRun = reminders.refresh().catch((error: unknown) => {
       console.error("Les rappels n'ont pas pu être programmés.", error);
     });
+    return Promise.resolve();
   }
+
+  /** Dernière reprogrammation des rappels lancée, terminée (tests). */
+  remindersSettled(): Promise<void> {
+    return this.reminderRun;
+  }
+
+  private reminderRun: Promise<void> = Promise.resolve();
 
   /** RM-052 / RM-053 : autorisation à la première activation d'un rappel. Sans adaptateur : refusée. */
   ensureReminderPermission(): Promise<boolean> {
@@ -1282,12 +1315,10 @@ export class PlanningService {
      * Agenda et Plan (lot 5, 23/11/2026, x11-trace : case grise à l'heure prévue, hors du Total). [Plan : case vide — remplacé.]
      */
     readonly deletedOccurrences: readonly Occurrence[];
+    /** Règle de performance (27/12/2026) : version des écritures à laquelle les données ont été lues ; absente : sans version. */
+    readonly version?: string;
   }> {
-    const [routines, executions, allExecutions] = await Promise.all([
-      this.deps.repository.list(),
-      this.listOccurrenceExecutions(),
-      this.deps.executions?.() ?? Promise.resolve([] as readonly AgendaExecution[]),
-    ]);
+    const { routines, executions, allExecutions, version } = await this.agendaRead();
     const keys = new Set(executions.map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
     // D-553 (§ 3) : une Séance exécutée est placée à sa date réelle — un créneau d'avant la période dont une Exécution a démarré
     // dans la période est lu aussi.
@@ -1299,8 +1330,15 @@ export class PlanningService {
         })
         .map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)),
     );
-    const occurrences = this.inRange(routines, (routineId, key) => keys.has(occurrenceExecutionKey(routineId, key)), from, to, () => true, (occurrence) =>
-      executedInRange.has(occurrenceExecutionKey(occurrence.routineId, occurrence.key)),
+    const startedKey: IsOccurrenceStarted = (routineId, key) => keys.has(occurrenceExecutionKey(routineId, key));
+    const occurrences = this.inRange(
+      routines,
+      startedKey,
+      from,
+      to,
+      () => true,
+      (occurrence) => executedInRange.has(occurrenceExecutionKey(occurrence.routineId, occurrence.key)),
+      (routine) => this.developedOf(routine, executions, startedKey).occurrences,
     );
     const inPeriod = allExecutions
       .filter((execution) => {
@@ -1326,9 +1364,40 @@ export class PlanningService {
       const snapshot = this.snapshotCache.get(id);
       if (snapshot !== undefined && snapshot !== null) snapshots.set(id, snapshot);
     }
-    const startedKey: IsOccurrenceStarted = (routineId, key) => keys.has(occurrenceExecutionKey(routineId, key));
-    const traces = routines.flatMap((routine) => deletedOccurrences(routine, startedKey)).filter((occurrence) => occurrence.date >= from && occurrence.date <= to);
-    return { routines, occurrences, executions, allExecutions, snapshots, deletedOccurrences: traces };
+    const traces = routines.flatMap((routine) => this.developedOf(routine, executions, startedKey).traces).filter((occurrence) => occurrence.date >= from && occurrence.date <= to);
+    return { routines, occurrences, executions, allExecutions, snapshots, deletedOccurrences: traces, ...(version === undefined ? {} : { version }) };
+  }
+
+  /**
+   * Règle de performance (27/12/2026) : routines et Exécutions de l'Agenda, relues seulement si une écriture a eu lieu depuis la
+   * dernière lecture (`writeVersion`) ; sans version : relues à chaque fois.
+   */
+  private agendaRead(): Promise<AgendaReads & { readonly version?: string }> {
+    const read = (): Promise<AgendaReads> =>
+      Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions(), this.deps.executions?.() ?? Promise.resolve([] as readonly AgendaExecution[])]).then(
+        ([routines, executions, allExecutions]) => ({ routines, executions, allExecutions }),
+      );
+    const current = this.deps.writeVersion?.() ?? null;
+    if (current === null) return read();
+    const version = String(current);
+    const cached = this.agendaReads;
+    if (cached !== null && cached.version === version) return cached.reads.then((reads) => ({ ...reads, version }));
+    const reads = read();
+    this.agendaReads = { version, reads };
+    // Lecture échouée : relue au chargement suivant.
+    reads.catch(() => {
+      if (this.agendaReads?.reads === reads) this.agendaReads = null;
+    });
+    return reads.then((value) => ({ ...value, version }));
+  }
+
+  /** Créneaux et traces développés de `routine` (règle de performance du 27/12/2026, voir `developed`). */
+  private developedOf(routine: Routine, executions: readonly OccurrenceExecution[], isStarted: IsOccurrenceStarted) {
+    const known = this.developed.get(routine);
+    if (known !== undefined && known.executions === executions) return known;
+    const developed = { executions, occurrences: routineOccurrences(routine, isStarted), traces: deletedOccurrences(routine, isStarted) };
+    this.developed.set(routine, developed);
+    return developed;
   }
 
   /** Occurrences de [`from`, `to`] (liste continue de l'Agenda sur plusieurs semaines, recette du 20/11/2026, constat C). */
@@ -1344,11 +1413,12 @@ export class PlanningService {
     to: LocalDate,
     isPlannable: (sessionId: string) => boolean,
     also: (occurrence: Occurrence) => boolean = () => false,
+    occurrencesOf: (routine: Routine) => readonly Occurrence[] = (routine) => routineOccurrences(routine, isStarted),
   ): Occurrence[] {
     const now = this.deps.now();
     // D-540 : l'état « expiré » dépend du créneau suivant de la routine, éventuellement hors de la période.
     return routines
-      .flatMap((routine) => withExpiry(routineOccurrences(routine, isStarted), now))
+      .flatMap((routine) => withExpiry(occurrencesOf(routine), now))
       .filter((occurrence) => (occurrence.date >= from && occurrence.date <= to) || also(occurrence))
       .sort((a, b) => (a.date === b.date ? (a.time === b.time ? 0 : a.time < b.time ? -1 : 1) : a.date < b.date ? -1 : 1))
       .map((occurrence) => ({ ...occurrence, contents: occurrence.contents.filter((content) => isPlannable(content.sessionId)) }))

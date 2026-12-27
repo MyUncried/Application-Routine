@@ -103,17 +103,21 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     let live = true;
     const today = programService.today();
     const attached = routines.filter((routine) => routine.programId != null);
-    Promise.all(attached.map(async (routine) => [routine.id, await service.summary(routine.id, today)] as const)).then(
-      (entries) => {
+    // Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […] de
+    // l'affichage des listes ») : synthèses de toutes les routines en lectures groupées, sur les routines et les Exécutions déjà lues
+    // par `journalData` (`summariesFor`, même calcul que `summary`). [Un `summary` par routine, routine et historique relus chacun —
+    // remplacé ; choix technique.]
+    service.summariesFor(attached, today, { executions }).then(
+      (summaries) => {
         if (!live) return;
-        setLevelSummaries(new Map(entries.filter((entry): entry is readonly [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)));
+        setLevelSummaries(new Map([...summaries].filter((entry): entry is [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)));
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [programService, routines]);
+  }, [programService, routines, executions]);
   // D-710 (Hermann, 18/12/2026) : « Palier X sur Y » et « Passer au palier suivant » retirés de la carte dépliée ; le passage manuel se
   // fait depuis la synthèse de séance. [Ligne et action dans la carte dépliée (lot 5) — remplacées.]
   const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(new Map());
@@ -205,6 +209,20 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
   const today = formatLocalDate(new Date());
   const all = useMemo(() => sortJournal(routines ?? []), [routines]);
+  /**
+   * Règle de performance (Hermann, 27/12/2026 ; règle 13 : « Dérivations lourdes en `useMemo`. Jamais dans le corps du rendu, ni dans le
+   * JSX d'une ligne ») : avancement de chaque routine calculé une fois par chargement, l'historique regroupé par routine d'abord (même
+   * calcul, `routineProgress`). [Calculé dans le rendu de chaque ligne, à chaque rendu de l'écran — remplacé ; choix technique.]
+   */
+  const progressOf = useMemo(() => {
+    const byRoutine = new Map<string, OccurrenceExecution[]>();
+    for (const execution of executions) {
+      const list = byRoutine.get(execution.routineId);
+      if (list === undefined) byRoutine.set(execution.routineId, [execution]);
+      else list.push(execution);
+    }
+    return new Map((routines ?? []).map((routine) => [routine.id, routineProgress(routine, byRoutine.get(routine.id) ?? [], isStarted).ratio] as const));
+  }, [routines, executions, isStarted]);
   const isActive = (routine: Routine) => activeRoutines.get(routine.id) === true;
   const counts = journalCounts(all, isActive);
   const sessionsOf = (routine: Routine) =>
@@ -470,7 +488,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                   // carte. 13/12/2026 : pastille du programme — remplacée par l'en-tête de groupe.]
                   repetition={journalRepetitionLabel(routine)}
                   exercises={journalExerciseNames(sessions)}
-                  progress={routineProgress(routine, executions, isStarted).ratio}
+                  progress={progressOf.get(routine.id) ?? 0}
                   // Autres remarques du 17/12/2026, b : « 1er palier sur N » à droite de la ligne 3 ; sans palier, rien.
                   level={(() => {
                     const levels = levelSummaries.get(routine.id);

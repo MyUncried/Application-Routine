@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
@@ -465,10 +465,17 @@ export function JournalRoutineExpansion({
 function ExercisesLine({ names, style, testID }: { readonly names: readonly string[]; readonly style?: StyleProp<ViewStyle>; readonly testID: string }) {
   const t = strings.planning.journal;
   const [available, setAvailable] = useState<number | null>(null);
+  // Règle de performance (Hermann, 27/12/2026 ; règle 15 : « Pas de `setState` dans `onLayout` ») : mesures gardées hors de l'état ; la
+  // ligne n'est recalculée qu'une fois toutes les mesures connues, puis à chaque mesure qui change. Même ligne affichée. [Un état
+  // mis à jour par mesure, la carte redessinée à chaque nom mesuré — remplacé ; choix technique.]
+  const measures = useRef<Readonly<Record<string, number>>>({});
   const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
-  const measure = (key: string) => (event: LayoutChangeEvent) => {
+  const measure = (key: string, event: LayoutChangeEvent) => {
     const width = event.nativeEvent.layout.width;
-    setWidths((current) => (current[key] === width ? current : { ...current, [key]: width }));
+    if (measures.current[key] === width) return;
+    const next = { ...measures.current, [key]: width };
+    measures.current = next;
+    if (names.every((_, index) => next[`n:${index}`] !== undefined) && next.sep !== undefined && next.more !== undefined) setWidths(next);
   };
   const overflow = ` ${t.exercisesOverflow}`;
   const measured = available !== null && names.every((_, index) => widths[`n:${index}`] !== undefined) && widths.sep !== undefined && widths.more !== undefined;
@@ -489,14 +496,14 @@ function ExercisesLine({ names, style, testID }: { readonly names: readonly stri
       {/* Mesures hors écran : chaque nom, le séparateur et le « + ». */}
       <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {names.map((name, index) => (
-          <Text key={`n:${index}`} style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={measure(`n:${index}`)} testID={`${testID}-measure-name-${index}`}>
+          <Text key={`n:${index}`} style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={(event) => measure(`n:${index}`, event)} testID={`${testID}-measure-name-${index}`}>
             {name}
           </Text>
         ))}
-        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={measure("sep")} testID={`${testID}-measure-separator`}>
+        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={(event) => measure("sep", event)} testID={`${testID}-measure-separator`}>
           {t.exercisesSeparator}
         </Text>
-        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={measure("more")} testID={`${testID}-measure-more`}>
+        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={(event) => measure("more", event)} testID={`${testID}-measure-more`}>
           {overflow}
         </Text>
       </View>

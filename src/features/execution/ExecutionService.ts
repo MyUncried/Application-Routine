@@ -258,6 +258,21 @@ export class ExecutionService {
   }
 
   /**
+   * Audit indépendant du 27/12/2026 (F11 : « Au premier rang d'un parcours, `ExecutionScreen` appelle `prepare` pour toutes ses séances
+   * et ne conserve que `plan.sessionName` ») et règle de performance des listes (Hermann, 27/12/2026) : nom d'une séance du parcours,
+   * tel que `prepare` le donnerait (`plan.sessionName`, nom de l'instantané d'exécution) ; séance absente ou non lançable : « ». Sans
+   * plan compilé, ni instantané de présentation, ni projection : la préparation complète se fait au départ de chaque séance.
+   * [Préparation complète de chaque séance pour son nom — remplacé ; choix technique.]
+   */
+  async sessionTitle(sessionId: string): Promise<string> {
+    const loaded = await this.deps.loadSession(sessionId);
+    if (loaded === null) return "";
+    const distanceUnitSystem = (await this.deps.loadDistanceUnitSystem?.()) ?? null;
+    const stored = createExecutionSnapshot(loaded, distanceUnitSystem);
+    return launchabilityOf(stored).status === "launchable" ? stored.name : "";
+  }
+
+  /**
    * Démarrer : crée l'Exécution (instantané figé) puis lance le Compte à rebours initial. `occurrence` : séance lancée
    * depuis une occurrence de routine, enregistrée avec l'Exécution (statut de l'occurrence, recette du 19/11/2026).
    */

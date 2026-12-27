@@ -91,6 +91,13 @@ export interface RoutineLevelRepository {
   /** Palier appliqué à chaque exécution liée aux occurrences de la routine. */
   executionLevels(routineId: string): Promise<ReadonlyMap<string, string>>;
   /**
+   * Règle de performance des listes (Hermann, 27/12/2026) : lectures groupées de plusieurs routines (Agenda, Journal), chacune
+   * identique à la lecture par routine (`load`, `executionLevels`, `occurrenceLevel`). Absentes : lectures par routine.
+   */
+  loadMany?(routineIds: readonly string[]): Promise<ReadonlyMap<string, RoutineLevelState>>;
+  executionLevelsMany?(routineIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlyMap<string, string>>>;
+  occurrenceLevelsMany?(routineIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlyMap<string, string | null>>>;
+  /**
    * Recette du 17/12/2026 (autres remarques, a) : instantané des paliers de routines (paliers, paramètres suivis, valeurs, natures,
    * passages, événements), puis retour à cet instantané — la croix de la modale du programme annule les paliers modifiés depuis
    * la modale. Absent : non pris en charge.

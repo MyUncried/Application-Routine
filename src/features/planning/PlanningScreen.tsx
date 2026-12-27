@@ -561,6 +561,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // rattachée ou non. [Routine rattachée à un programme seulement (`routineProgramId != null`) — remplacé.]
   const levelsRoutineId = params.routineId !== undefined && params.occurrenceKey === undefined && routineProgramId !== undefined ? params.routineId : null;
   const [levelsSummary, setLevelsSummary] = useState<RoutineLevelSummary | null>(null);
+  /**
+   * Règle de performance (Hermann, 27/12/2026) et audit indépendant du 27/12/2026 (F02 : « la même fonction `loadLevels` est installée à
+   * la fois dans `useEffect` et dans `useFocusEffect` ») : une demande identique déjà en cours est partagée, jamais relancée — ouverte
+   * depuis le programme, la synthèse lue dans le brouillon n'est plus calculée deux fois à l'ouverture. Le retour de la matrice relit
+   * toujours (aucune demande en cours). [Deux lectures identiques à l'ouverture — remplacé ; choix technique.]
+   */
+  const levelsRequest = useRef<{ readonly key: string; readonly loading: Promise<RoutineLevelSummary | null> } | null>(null);
   const loadLevels = useCallback(() => {
     const service = programs?.routineLevels ?? null;
     if (levelsRoutineId === null || service === null || programs === null) return undefined;
@@ -571,8 +578,19 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     // schéma du cycle compris) ; ailleurs, état enregistré.
     const draftRead = programDraftStructure(routineProgramId)?.read;
     const today = programs.today();
-    const loading = draftRead !== undefined ? draftRead((scope) => scope.levelService?.summary(levelsRoutineId, today) ?? Promise.resolve(null)).then((summary) => summary ?? null) : service.summary(levelsRoutineId, today, null);
-    loading.then(
+    const key = `${levelsRoutineId}|${routineProgramId ?? ""}|${today}|${draftRead !== undefined ? "draft" : "saved"}`;
+    let request = levelsRequest.current;
+    if (request === null || request.key !== key) {
+      const loading = draftRead !== undefined ? draftRead((scope) => scope.levelService?.summary(levelsRoutineId, today) ?? Promise.resolve(null)).then((summary) => summary ?? null) : service.summary(levelsRoutineId, today, null);
+      const started = { key, loading };
+      request = started;
+      levelsRequest.current = started;
+      const release = () => {
+        if (levelsRequest.current === started) levelsRequest.current = null;
+      };
+      loading.then(release, release);
+    }
+    request.loading.then(
       (summary) => {
         if (!cancelled) setLevelsSummary(summary);
       },

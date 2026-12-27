@@ -50,6 +50,12 @@ export type ReminderSchedulerDeps = {
   readonly activeSessionNames: () => Promise<ReadonlyMap<string, string>>;
   /** Catégories des exercices de chaque Séance active (famille CAT-* des rappels) ; absent : aucune. */
   readonly sessionCategoryIds?: () => Promise<ReadonlyMap<string, readonly string[]>>;
+  /**
+   * Règle de performance des listes (Hermann, 27/12/2026) : noms et catégories des Séances actives d'une seule lecture du catalogue ;
+   * présent, il remplace `activeSessionNames` et `sessionCategoryIds`, dont il rend les mêmes valeurs. [Deux lectures du catalogue
+   * complet à chaque reprogrammation — remplacé ; choix technique.]
+   */
+  readonly activeSessions?: () => Promise<{ readonly names: ReadonlyMap<string, string>; readonly categoryIds: ReadonlyMap<string, readonly string[]> }>;
   /** Exécutions liées aux occurrences (familles FIRST et RESTART, `reminderHistory`) ; absent : aucune accroche d'historique. */
   readonly occurrenceExecutions?: () => Promise<readonly OccurrenceExecution[]>;
   readonly now: () => Date;
@@ -92,10 +98,12 @@ export class ReminderScheduler {
 
   private async apply(): Promise<void> {
     if ((await this.deps.notifications.permission()) !== "granted") return;
-    const [routines, names, categories, executions] = await Promise.all([
+    const activeSessions = this.deps.activeSessions;
+    const [routines, { names, categories }, executions] = await Promise.all([
       this.deps.listRoutines(),
-      this.deps.activeSessionNames(),
-      this.deps.sessionCategoryIds?.() ?? Promise.resolve(new Map<string, readonly string[]>()),
+      activeSessions !== undefined
+        ? activeSessions().then((read) => ({ names: read.names, categories: read.categoryIds }))
+        : Promise.all([this.deps.activeSessionNames(), this.deps.sessionCategoryIds?.() ?? Promise.resolve(new Map<string, readonly string[]>())]).then(([names, categories]) => ({ names, categories })),
       this.deps.occurrenceExecutions?.() ?? Promise.resolve(null),
     ]);
     const routinesById = new Map(routines.map((routine) => [routine.id, routine]));

@@ -51,6 +51,8 @@ export type RoutineLevelServiceDependencies = {
   readonly transaction: LevelTransaction;
   readonly routine: (routineId: string) => Promise<Routine | null>;
   readonly calendarVersions: (programId: string) => Promise<readonly CalendarVersion[]>;
+  /** Règle de performance (27/12/2026) : `calendarVersions` de plusieurs programmes en une lecture ; absent : une lecture par programme. */
+  readonly calendarVersionsMany?: (programIds: readonly string[]) => Promise<ReadonlyMap<string, readonly CalendarVersion[]>>;
   readonly occurrenceExecutions: () => Promise<readonly OccurrenceExecution[]>;
   /** Séance de référence (valeurs de référence des paramètres suivis, référence d'époque § 2.4) ; absente : références non relevées. */
   readonly loadSession?: (sessionId: string) => Promise<StructuredSession | null>;
@@ -1011,6 +1013,110 @@ export class RoutineLevelService {
       result.set(slot.key, { rank, assignments: sessions });
     }
     return { count: view.state.levels.length, slots: result };
+  }
+
+  /**
+   * Règle permanente de performance des listes (Hermann, 27/12/2026 : « La performance s'est dégradée sérieusement sur l'ensemble […]
+   * de l'affichage des listes ») : même service, lisant les paliers, paliers figés, paliers des exécutions et calendriers de
+   * `routines` lus d'avance en lot (`IN (…)`), les routines et les exécutions déjà lues par l'écran (`agendaData`, `journalData`),
+   * et chaque Mouvement résolu une fois. Les calculs (`slotLevels`, `summary`) sont ceux du service, inchangés. [Toutes ces lectures
+   * faites par routine, l'historique relu trois fois chacune — remplacé ; choix technique.]
+   */
+  private async prefetched(routines: readonly Routine[], executions: readonly OccurrenceExecution[]): Promise<RoutineLevelService> {
+    const deps = this.dependencies;
+    const repository = deps.levels;
+    const ids = routines.map((routine) => routine.id);
+    const programIds = [...new Set(routines.flatMap((routine) => (routine.programId == null ? [] : [routine.programId])))];
+    const perRoutine = async <T>(read: (routineId: string) => Promise<T>) => new Map<string, T>(await Promise.all(ids.map(async (id) => [id, await read(id)] as const)));
+    const [states, executionLevels, occurrenceLevels, versions] = await Promise.all([
+      repository.loadMany !== undefined ? repository.loadMany(ids) : perRoutine((id) => repository.load(id)),
+      repository.executionLevelsMany !== undefined ? repository.executionLevelsMany(ids) : perRoutine((id) => repository.executionLevels(id)),
+      repository.occurrenceLevelsMany !== undefined ? repository.occurrenceLevelsMany(ids) : Promise.resolve(null),
+      deps.calendarVersionsMany !== undefined
+        ? deps.calendarVersionsMany(programIds)
+        : Promise.all(programIds.map(async (id) => [id, await deps.calendarVersions(id)] as const)).then((entries) => new Map(entries)),
+    ]);
+    const byId = new Map(routines.map((routine) => [routine.id, routine]));
+    // Dépôt des paliers servant ces lectures depuis la mémoire ; toute autre opération passe au dépôt d'origine (prototype).
+    const levels: RoutineLevelRepository = Object.assign(Object.create(repository) as RoutineLevelRepository, {
+      load: (routineId: string) => {
+        const state = states.get(routineId);
+        return state === undefined ? repository.load(routineId) : Promise.resolve(state);
+      },
+      executionLevels: (routineId: string) => {
+        const found = executionLevels.get(routineId);
+        return found === undefined ? repository.executionLevels(routineId) : Promise.resolve(found);
+      },
+      occurrenceLevel: (routineId: string, occurrenceKey: string) => {
+        const found = occurrenceLevels?.get(routineId);
+        return found === undefined ? repository.occurrenceLevel(routineId, occurrenceKey) : Promise.resolve(found.get(occurrenceKey) ?? null);
+      },
+    });
+    const movements = new Map<string, Promise<Movement | null>>();
+    const movement = deps.movement;
+    return new RoutineLevelService({
+      ...deps,
+      levels,
+      routine: (routineId) => {
+        const routine = byId.get(routineId);
+        return routine === undefined ? deps.routine(routineId) : Promise.resolve(routine);
+      },
+      calendarVersions: (programId) => {
+        const found = versions.get(programId);
+        return found === undefined ? deps.calendarVersions(programId) : Promise.resolve(found);
+      },
+      occurrenceExecutions: () => Promise.resolve(executions),
+      ...(movement === undefined
+        ? {}
+        : {
+            movement: (movementId: string) => {
+              let pending = movements.get(movementId);
+              if (pending === undefined) {
+                pending = movement(movementId);
+                movements.set(movementId, pending);
+              }
+              return pending;
+            },
+          }),
+    });
+  }
+
+  /**
+   * Règle de performance (27/12/2026) : `slotLevels` de plusieurs routines (Agenda, Historique) en un nombre de lectures qui ne dépend
+   * pas du nombre de routines ; `routines` et `executions` : celles déjà lues par l'écran. Résultat identique à `slotLevels` routine par
+   * routine ; une routine sans créneau demandé est absente, comme une routine dont le calcul échoue (erreur journalisée).
+   */
+  async slotLevelsFor(
+    routines: readonly Routine[],
+    today: LocalDate,
+    slotsByRoutine: ReadonlyMap<string, readonly { readonly key: string; readonly date: LocalDate }[]>,
+    context: { readonly executions: readonly OccurrenceExecution[] },
+  ): Promise<ReadonlyMap<string, SlotLevels | null>> {
+    const concerned = routines.filter((routine) => (slotsByRoutine.get(routine.id)?.length ?? 0) > 0);
+    const result = new Map<string, SlotLevels | null>();
+    if (concerned.length === 0) return result;
+    const scoped = await this.prefetched(concerned, context.executions);
+    // Calculs en mémoire, routine après routine (aucune promesse par élément en parallèle).
+    for (const routine of concerned) {
+      try {
+        result.set(routine.id, await scoped.slotLevels(routine.id, today, slotsByRoutine.get(routine.id)!));
+      } catch (error: unknown) {
+        console.error("Les paliers des créneaux n'ont pas pu être lus.", routine.id, error);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Règle de performance (27/12/2026) : `summary` de plusieurs routines (Journal) en lectures groupées ; résultat identique à `summary`
+   * routine par routine (`null` : routine sans paliers lisibles).
+   */
+  async summariesFor(routines: readonly Routine[], today: LocalDate, context: { readonly executions: readonly OccurrenceExecution[] }): Promise<ReadonlyMap<string, RoutineLevelSummary | null>> {
+    const result = new Map<string, RoutineLevelSummary | null>();
+    if (routines.length === 0) return result;
+    const scoped = await this.prefetched(routines, context.executions);
+    for (const routine of routines) result.set(routine.id, await scoped.summary(routine.id, today));
+    return result;
   }
 
   /** Niveau du mouvement : contenu du Mouvement choisi joint à la valeur ; Mouvement introuvable : valeur brute (écartée, A-P3). */
