@@ -112,21 +112,28 @@ async function setup() {
   if (saved.status !== "SAVED") throw new Error(saved.status);
   const created = await sessions.createStructured(input("Gainage"));
   const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
-  render(
+  const tree = (params: Parameters<typeof PlanningScreen>[0]["params"]) => (
     <TestSafeAreaProvider>
       <SessionServiceContext.Provider value={new SessionService(sessions)}>
         <ReferentialServiceContext.Provider value={referentials}>
           <PlanningServiceContext.Provider value={planning}>
             <ProgramServiceContext.Provider value={programs}>
-              <PlanningScreen params={{ programId: saved.program.id, sessionId: created.id }} />
+              <PlanningScreen params={params} />
             </ProgramServiceContext.Provider>
           </PlanningServiceContext.Provider>
         </ReferentialServiceContext.Provider>
       </SessionServiceContext.Provider>
-    </TestSafeAreaProvider>,
+    </TestSafeAreaProvider>
   );
+  const view = render(tree({ programId: saved.program.id, sessionId: created.id }));
   await flush();
-  return { createCycleLevels, programId: saved.program.id };
+  /** Réouverture d'une routine enregistrée (modification). */
+  const reopen = async (routineId: string) => {
+    view.unmount();
+    render(tree({ routineId }));
+    await flush();
+  };
+  return { createCycleLevels, programId: saved.program.id, reopen };
 }
 
 /** Date choisie dans le calendrier d'une ligne (dépliée au besoin). */
@@ -215,6 +222,30 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
     expect(routine.repetition).toBeNull();
     expect(routine.cycleWindow).toEqual({ start: 2, end: "CYCLE_END" });
     expect(routineOccurrences(routine).map((occurrence) => occurrence.date)).toEqual(["2030-08-07", "2030-09-04", "2030-10-02"]);
+  });
+
+  // Recette du 27/12/2026 (Hermann, test 797 : « changement de la répétition d'une routine à aucune, puis de aucune à répétition : la
+  // durée de la routine se trouve réduite sans raison apparente ») : la répétition retrouve la fin du programme.
+  it("routine enregistrée « Aucune », rouverte, répétition remise : jusqu'à la fin du programme (recette du 27/12/2026)", async () => {
+    const { reopen } = await setup();
+    chooseRepetition("NONE");
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const stored = (await planning.listRoutines())[0]!;
+    expect(stored.repetition).toBeNull();
+    await reopen(stored.id);
+    chooseRepetition("ON");
+    fireEvent.press(screen.getByTestId("planning-weekday-3"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const confirm = screen.queryByTestId("planning-modify-confirm");
+    if (confirm !== null) {
+      fireEvent.press(confirm);
+      await flush();
+    }
+    const routine = (await planning.listRoutines())[0]!;
+    expect(routine.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-10-27" });
+    expect(routine.endMilestone).toEqual({ kind: "PROGRAM_END" });
   });
 
   // D-719, commit 9fa706da3 : « Semaine allégée : ses séances découlent de la même planification (mêmes jours, même heure), selon
