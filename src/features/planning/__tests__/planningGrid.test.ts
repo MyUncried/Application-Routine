@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { EVERY_TIME, REMINDER_PRESETS } from "@/domain/planning/Routine";
-import { commonCycle, entriesWithGrid, gridFromEntries, gridIssues, rowMention, togglePoint, withCycle, withoutColumn } from "@/features/planning/planningGrid";
-import { effectiveName, endLabel, everyLabel, everyPrefix, initialDraft, reminderValueLabel, repetitionLabel, unitLabel } from "@/features/planning/planningDraft";
+import { commonCycle, entriesWithGrid, gridFromEntries, gridIssues, normalizedGrid, rowMention, togglePoint, withCycle, withoutColumn } from "@/features/planning/planningGrid";
+import { draftFromRoutine, effectiveName, endLabel, everyLabel, everyPrefix, initialDraft, reminderValueLabel, repetitionLabel, unitLabel, withSelection } from "@/features/planning/planningDraft";
 
 const entry = (id: string, x = 1, n = 1, positions: readonly number[] = [1]) => ({ id, sessionId: `s-${id}`, frequency: { x, n, positions } });
 
@@ -17,7 +17,8 @@ describe("grille créneaux × rotation (D-519, RM-253 à RM-256, RM-260 à RM-26
     const grid = withCycle(gridFromEntries([entry("a")]), 3);
     expect(grid.points).toEqual([[true, true, true]]);
     expect(withCycle(grid, 9).cycle).toBe(7);
-    expect(withCycle(grid, 0).cycle).toBe(1);
+    // Recette du 27/12/2026 (Hermann : « il y a toujours au minimum deux créneaux »). [Borné à 1 — remplacé.]
+    expect(withCycle(grid, 0).cycle).toBe(2);
   });
 
   it("raccourcir : colonnes retirées avec leurs points ; ligne vidée → jouée partout ; le reste est conservé", () => {
@@ -76,6 +77,65 @@ describe("grille créneaux × rotation (D-519, RM-253 à RM-256, RM-260 à RM-26
     expect(withoutColumn(grid, 0)).toBe(grid);
     expect(withoutColumn(grid, 1)).toBe(grid);
     expect(withoutColumn(grid, 4)).toBe(grid);
+  });
+});
+
+// Recette du 27/12/2026 (Hermann : « Planifier une séance, deux séances A et B, A tout le temps, B uniquement sur le premier créneau, on
+// supprime A de la planification : B reste avec deux créneau dont un pas utilisé (une fois sur deux). Ca ne doit pas arriver. Il faut
+// alors respecter : * il y a toujours au minimum deux créneaux * un créneau a au moins un cercle actif parmi les séances * si une séance
+// reste seule elle a toujours deux créneau pleins. »).
+describe("grille normalisée après chaque opération (recette du 27/12/2026)", () => {
+  const draft = (entries: ReturnType<typeof entry>[], points: boolean[][]) => ({
+    ...initialDraft("2030-08-05", entries, new Date(2030, 0, 1)),
+    grid: { cycle: points[0]?.length ?? 2, points },
+  });
+
+  it("cas de Hermann : A partout, B en #1 seul, A retirée → B en #1 et #2, deux créneaux, enregistrée 2 fois sur 2", () => {
+    const form = withSelection(draft([entry("a"), entry("b")], [[true, true], [true, false]]), ["s-b"], () => "new");
+    expect(form.entries.map((item) => item.id)).toEqual(["b"]);
+    expect(form.grid).toEqual({ cycle: 2, points: [[true, true]] });
+    expect(entriesWithGrid(form.entries, form.grid).map((item) => item.frequency)).toEqual([{ x: 2, n: 2, positions: [1, 2] }]);
+  });
+
+  it("un créneau vidé est retiré tant qu'il en reste au moins deux", () => {
+    const form = withSelection(draft([entry("a"), entry("b"), entry("c")], [[true, true, false], [true, false, false], [false, false, true]]), ["s-a", "s-b"], () => "new");
+    expect(form.grid).toEqual({ cycle: 2, points: [[true, true], [true, false]] });
+    expect(normalizedGrid({ cycle: 4, points: [[true, false, true, false], [false, false, true, false]] })).toEqual({ cycle: 2, points: [[true, true], [false, true]] });
+  });
+
+  it("au moins deux créneaux : un créneau vide qui ne peut pas être retiré est joué par toutes les séances", () => {
+    expect(normalizedGrid({ cycle: 2, points: [[true, false], [true, false]] })).toEqual({ cycle: 2, points: [[true, true], [true, true]] });
+    expect(normalizedGrid({ cycle: 1, points: [[true], [true]] })).toEqual({ cycle: 2, points: [[true, true], [true, true]] });
+    expect(normalizedGrid({ cycle: 1, points: [] })).toEqual({ cycle: 2, points: [] });
+    expect(withCycle({ cycle: 3, points: [[true, false, true], [true, false, true]] }, 2)).toEqual({ cycle: 2, points: [[true, true], [true, true]] });
+  });
+
+  it("une séance seule a tous ses créneaux pleins", () => {
+    expect(normalizedGrid({ cycle: 3, points: [[true, true, true]] })).toEqual({ cycle: 3, points: [[true, true, true]] });
+    // Un créneau sans le point de la séance seule est vide : retiré (il en reste deux), puis tout est pointé.
+    expect(normalizedGrid({ cycle: 3, points: [[true, false, true]] })).toEqual({ cycle: 2, points: [[true, true]] });
+    expect(withoutColumn({ cycle: 3, points: [[false, true, true]] }, 2)).toEqual({ cycle: 2, points: [[true, true]] });
+    expect(withSelection(draft([entry("a")], [[true, true]]), [], () => "new").grid).toEqual({ cycle: 2, points: [] });
+  });
+
+  it("suppression d'un créneau non proposée à deux créneaux ; une grille déjà conforme est inchangée", () => {
+    const grid = { cycle: 2, points: [[true, true], [true, false]] };
+    expect(withoutColumn(grid, 1)).toBe(grid);
+    expect(withoutColumn(grid, 2)).toBe(grid);
+    expect(normalizedGrid({ cycle: 3, points: [[true, true, false], [false, true, true]] })).toEqual({ cycle: 3, points: [[true, true, false], [false, true, true]] });
+  });
+
+  it("décocher le dernier point d'un créneau reste refusé (RM-254 / RM-262)", () => {
+    const grid = { cycle: 2, points: [[true, false], [true, true]] };
+    expect(togglePoint(grid, 1, 1)).toBe(grid);
+    expect(togglePoint({ cycle: 2, points: [[true, true]] }, 0, 0)).toEqual({ cycle: 2, points: [[true, true]] });
+  });
+
+  it("planification enregistrée non conforme : ouverte telle quelle, normalisée à la première modification", () => {
+    const stored = { entries: [entry("b", 1, 2, [1])], startDate: "2030-08-05", time: "08:00", repetition: null, startMilestone: null, endMilestone: null } as const;
+    const opened = draftFromRoutine(stored);
+    expect(opened.grid).toEqual({ cycle: 2, points: [[true, false]] });
+    expect(withSelection(opened, ["s-b"], () => "new").grid).toEqual({ cycle: 2, points: [[true, true]] });
   });
 });
 
