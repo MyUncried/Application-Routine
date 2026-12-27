@@ -398,13 +398,22 @@ describe("CatalogueScreen — cadre commun", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    const before = screen.getByTestId("catalogue-segment-content");
+    // Décision de Hermann du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions d'écrans ») :
+    // fondu commun du haut d'écran à onglets (`ScreenTransitionFade`). [Fondu propre au Catalogue `catalogue-segment-content` — remplacé.]
+    const before = screen.getByTestId("tabbed-screen-content");
     expect(before.props.entering).toBe(FADE_ENTERING);
     fireEvent.press(screen.getByLabelText(strings.screens.sessions.programsSegment));
-    const after = screen.getByTestId("catalogue-segment-content");
+    const after = screen.getByTestId("tabbed-screen-content");
     // Nouveau contenu monté (clé du segment) : le fondu d'entrée se joue de nouveau.
     expect(after).not.toBe(before);
     expect(after.props.entering).toBe(FADE_ENTERING);
+    // Un seul fondu par changement de segment : aucun autre fondu d'entrée entre le corps du Catalogue et l'écran.
+    expect(screen.queryByTestId("catalogue-segment-content")).toBeNull();
+    const fadesAboveBody: unknown[] = [];
+    for (let node = screen.getByTestId("catalogue-body").parent; node !== null; node = node.parent) {
+      if (typeof node.type === "string" && node.props.entering !== undefined) fadesAboveBody.push(node.props.entering);
+    }
+    expect(fadesAboveBody).toEqual([FADE_ENTERING]);
   });
 
   it("E.8-a — aucun segment Exercices : le Catalogue ne lit plus les anciennes définitions", async () => {
