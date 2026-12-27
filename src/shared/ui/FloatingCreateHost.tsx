@@ -1,8 +1,8 @@
-import { useFocusEffect } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { FloatingCreateButton, floatingBottomAboveNavigation, type FloatingCreateVariant } from "@/shared/ui/FloatingCreateButton";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
+import { useVisibleFocusEffect } from "@/shared/ui/TopTabPanes";
 
 /**
  * D-594 (Hermann, 24/11/2026 : le bouton peut aller « partout », barre de navigation comprise) — hôte du bouton flottant des
@@ -64,7 +64,10 @@ export function FloatingCreateSlot({ config }: { readonly config: FloatingCreate
   return <HostedFloatingCreate host={host} config={config} />;
 }
 
-/** Montré tant que l'écran a le focus ; mis à jour quand le contenu ou le libellé changent, l'action la plus récente étant appelée. */
+/**
+ * Montré tant que l'écran a le focus ; mis à jour quand le contenu ou le libellé changent, l'action la plus récente étant appelée. Onglet du
+ * haut masqué (`TopTabPanes`, 27/12/2026) : non montré — seul l'onglet affiché déclare son bouton.
+ */
 function HostedFloatingCreate({ host, config }: { readonly host: HostApi; readonly config: FloatingCreateConfig }) {
   const [id] = useState(() => (nextId += 1));
   const latest = useRef(config);
@@ -73,7 +76,7 @@ function HostedFloatingCreate({ host, config }: { readonly host: HostApi; readon
   });
   const onPress = useCallback(() => latest.current.onPress(), []);
   const { variant, label } = config;
-  useFocusEffect(
+  useVisibleFocusEffect(
     useCallback(() => {
       host.show({ id, config: { variant, label, onPress } });
       return () => host.hide(id);

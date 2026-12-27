@@ -2010,7 +2010,6 @@ export const fr = {
         level: "Niveau",
         define: "Définir",
         none: "Aucun",
-        optional: "Optionnel",
         unset: "Non renseigné",
       },
       // Recette A/B B.10 (b2-4) : ↑ des Phases, qui ferme le clavier comme celui de la Description.
@@ -2272,8 +2271,6 @@ export const fr = {
       confirmAction: "Confirmer",
       closeAccessibilityLabel: "Fermer",
       retiredAccessibilityLabel: "{name}, retiré de la liste des choix",
-      selectedOne: "{count} sélectionné",
-      selectedMany: "{count} sélectionnés",
     },
     // Spécialités d'un mouvement personnel (Hermann, 27/12/2026) : même feuille que le Matériel, 18 valeurs fixes en 4 familles.
     specialty: {
@@ -2287,8 +2284,6 @@ export const fr = {
       confirmAction: "Confirmer",
       closeAccessibilityLabel: "Fermer",
       retiredAccessibilityLabel: "{name}",
-      selectedOne: "{count} sélectionnée",
-      selectedMany: "{count} sélectionnées",
       // Hermann, 27/12/2026 : ligne grise quand trois spécialités sont cochées.
       limitNotice: "3 spécialités au plus",
     },

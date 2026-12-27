@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen } from "@testing-library/react-native";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactElement } from "react";
 import { AccessibilityInfo, Text } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 
@@ -58,7 +58,7 @@ describe("Fondu commun (`FadeOnKeyChange`)", () => {
     });
     return <Text testID="probe">contenu</Text>;
   }
-  const ui = (contentKey: string, remount?: boolean): ReactNode => (
+  const ui = (contentKey: string, remount?: boolean): ReactElement => (
     <FadeOnKeyChange contentKey={contentKey} testID="fade" {...(remount === undefined ? {} : { remount })}>
       <Probe />
     </FadeOnKeyChange>

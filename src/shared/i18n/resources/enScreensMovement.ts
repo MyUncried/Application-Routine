@@ -494,7 +494,6 @@ export const enScreensMovement: Pick<
       level: "Level",
       define: "Set",
       none: "None",
-      optional: "Optional",
       unset: "Not set",
     },
     // Recette A/B B.10 (b2-4) : ↑ des Phases, qui ferme le clavier comme celui de la Description.

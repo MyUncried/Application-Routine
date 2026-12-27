@@ -10,7 +10,7 @@ import { CatalogueScreen } from "@/features/sessions/CatalogueScreen";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import type { SessionService } from "@/features/sessions/SessionService";
 import { strings } from "@/shared/i18n";
-import { FADE_ENTERING } from "@/shared/ui/Fade";
+import { MOTION_TAB_FADE_MS } from "@/shared/ui/motion";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors } from "@/shared/ui/tokens";
@@ -389,7 +389,7 @@ describe("CatalogueScreen — cadre commun", () => {
     expect(screen.getByLabelText(strings.screens.sessions.programsSegment).props.accessibilityState).toMatchObject({ selected: true });
   });
 
-  it("recette du 27/12/2026 : chaque changement de segment fait apparaître le nouveau contenu avec le fondu standard (FADE_ENTERING)", async () => {
+  it("décisions du 27/12/2026 : segment affiché en fondu de MOTION_TAB_FADE_MS, segment quitté gardé en mémoire (masqué)", async () => {
     const { service, listCatalogueSessions } = makeFakeService();
     listCatalogueSessions.mockResolvedValue([]);
     renderScreen(service);
@@ -398,22 +398,33 @@ describe("CatalogueScreen — cadre commun", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    // Décision de Hermann du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions d'écrans ») :
-    // fondu commun du haut d'écran à onglets (`ScreenTransitionFade`). [Fondu propre au Catalogue `catalogue-segment-content` — remplacé.]
-    const before = screen.getByTestId("tabbed-screen-content");
-    expect(before.props.entering).toBe(FADE_ENTERING);
-    fireEvent.press(screen.getByLabelText(strings.screens.sessions.programsSegment));
-    const after = screen.getByTestId("tabbed-screen-content");
-    // Nouveau contenu monté (clé du segment) : le fondu d'entrée se joue de nouveau.
-    expect(after).not.toBe(before);
-    expect(after.props.entering).toBe(FADE_ENTERING);
-    // Un seul fondu par changement de segment : aucun autre fondu d'entrée entre le corps du Catalogue et l'écran.
-    expect(screen.queryByTestId("catalogue-segment-content")).toBeNull();
+    // Hermann, 27/12/2026 : « Pour les seuls onglets du haut (Calendrier, Catalogues, Profil), on passe le fondu de 600 à 300 ms ? » — « ok » ;
+    // « Les onglets déjà ouverts restent en mémoire […] ? » — « ok ». [Corps remonté avec le fondu standard à chaque segment — remplacé.]
+    const body = screen.getByTestId("tabbed-screen-content");
+    const opacity = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style).opacity;
+    expect(opacity("catalogue-segment-sessions-fade")).toBe(1);
+    jest.useFakeTimers();
+    try {
+      fireEvent.press(screen.getByLabelText(strings.screens.sessions.programsSegment));
+      expect(screen.getByTestId("tabbed-screen-content")).toBe(body);
+      expect(opacity("catalogue-segment-programs-fade")).toBe(0);
+      act(() => {
+        jest.advanceTimersByTime(MOTION_TAB_FADE_MS);
+      });
+      expect(opacity("catalogue-segment-programs-fade")).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
+    // Segment quitté : toujours monté, masqué (ni appui ni VoiceOver).
+    const sessions = screen.getByTestId("catalogue-segment-sessions", { includeHiddenElements: true });
+    expect(sessions.props.accessibilityElementsHidden).toBe(true);
+    expect(sessions.props.pointerEvents).toBe("none");
+    // Aucun fondu d'entrée de mise en page au-dessus du corps (un seul fondu, celui du segment).
     const fadesAboveBody: unknown[] = [];
     for (let node = screen.getByTestId("catalogue-body").parent; node !== null; node = node.parent) {
       if (typeof node.type === "string" && node.props.entering !== undefined) fadesAboveBody.push(node.props.entering);
     }
-    expect(fadesAboveBody).toEqual([FADE_ENTERING]);
+    expect(fadesAboveBody).toEqual([]);
   });
 
   it("E.8-a — aucun segment Exercices : le Catalogue ne lit plus les anciennes définitions", async () => {

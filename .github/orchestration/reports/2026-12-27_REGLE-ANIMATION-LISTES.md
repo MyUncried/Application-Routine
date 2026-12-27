@@ -96,3 +96,9 @@ Classe **B** (évolution validée, « oui » de Hermann).
 ## Commit final / état Git
 
 Voir le commit de livraison sur `fix/regle-animation-listes` (hash communiqué dans le compte rendu) ; arbre propre après commit, rien poussé.
+
+## Fusion de l'intégration (f651d3b57, agent « onglets »)
+
+`git merge --no-ff origin/integration/fortime-programmes-20261211` lancé par le coordinateur ; un conflit, `CatalogueScreen.tsx`, résolu en gardant les deux : segments dans `TopTabPanes` (conditions `activeSegment === …` remplacées par les panneaux), fondus de liste `FadeOnKeyChange` à l'intérieur (bascule de vue des Mouvements, Programmes), clé commune pour les Séances. `Fade.tsx` fusionné automatiquement : `FadeOnKeyChange` reste à `MOTION_FADE_MS` (600 ms), indépendant de `MOTION_TAB_FADE_MS` (300 ms). `JournalScreen` et `CalendarWeekScreen` : fondus de liste conservés. Correction de typage du test `animationDesListes` (`ReactElement`).
+
+Contrôles après fusion : `tsc` OK ; ESLint sans erreur sur les fichiers fusionnés ; `rc.js` : composants compilés inchangés ; Jest ciblé (`--maxWorkers=2` : `animationDesListes`, `TopTabPanes`, `TabScreenTransition`, `CatalogueScreen*`, `src/features/planning/__tests__` dont `calendarTabSwitch.perf`, les 9 suites, listes Mouvements / Séances) : un seul échec, D-714 « recette 3 » (déjà présent) ; `calendarTabSwitch.perf` passe.

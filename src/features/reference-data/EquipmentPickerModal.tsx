@@ -1,3 +1,4 @@
+import { groupEquipment } from "@/domain/catalogue/dimensionReferentials";
 import {
   ReferentialPickerModal,
   type BodyZonePickerModalProps,
@@ -17,7 +18,10 @@ const EQUIPMENT_SOURCE: ReferentialPickerSource = {
   usedMessage: strings.referenceData.deleteConfirm.equipmentUsedMessage,
   // Un mouvement peut n'avoir aucun matériel.
   atLeastOneRequired: null,
-  selectedCountLabel: (count) => (count > 1 ? t.selectedMany : t.selectedOne).replace("{count}", String(count)),
+  // Hermann, 27/12/2026 : « Nouvelle fiche de mouvement : Zone corporelles / Matériel / : le contenu et le format de la modale ne
+  // correspond pas à celui du filtre zone corporelle. » — groupes du filtre Matériel (4 familles, matériels créés par l'utilisateur
+  // ensuite, sans titre : `groupEquipment`). [Liste unique du référentiel et ligne « N sélectionnés » — remplacées.]
+  groups: (equipment) => groupEquipment(equipment),
   list: (service) => service.listEquipment(),
   create: (service, name) => service.createEquipment({ name }),
   rename: (service, id, name) => service.renameEquipment(id, name),

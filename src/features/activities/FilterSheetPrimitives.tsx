@@ -250,6 +250,10 @@ export function FilterChip({
   testID,
   compact = false,
   labelColor,
+  retired = false,
+  onLongPress,
+  accessibilityActions,
+  onAccessibilityAction,
 }: {
   readonly label: string;
   readonly selected: boolean;
@@ -268,17 +272,35 @@ export function FilterChip({
    * sélectionné) — remplacé.] Absent : couleurs standard.
    */
   readonly labelColor?: string;
+  /**
+   * Hermann, 27/12/2026 : « Zone corporelles / Matériel / : le contenu et le format de la modale ne correspond pas à celui du filtre
+   * zone corporelle. » — puce des sélecteurs de la fiche de mouvement (`ReferentialPickerModal`) : valeur retirée affectée (Q53, fond
+   * rouge clair), appui long et action accessible « Modifier ou supprimer » (D4/D-259, story 4.6). Absents : puce inchangée.
+   */
+  readonly retired?: boolean;
+  readonly onLongPress?: () => void;
+  readonly accessibilityActions?: readonly { readonly name: string; readonly label: string }[];
+  readonly onAccessibilityAction?: (event: { readonly nativeEvent: { readonly actionName: string } }) => void;
 }) {
   const circleColor = dotColor ?? labelColor;
   return (
     <Pressable
       onPress={onPress}
+      {...(onLongPress !== undefined ? { onLongPress } : {})}
+      {...(accessibilityActions !== undefined ? { accessibilityActions: [...accessibilityActions] } : {})}
+      {...(onAccessibilityAction !== undefined ? { onAccessibilityAction } : {})}
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ checked: selected, disabled }}
       hitSlop={{ top: 6, bottom: 6 }}
-      style={[styles.chip, compact ? styles.chipCompact : null, selected ? styles.chipSelected : null, disabled ? styles.disabled : null]}
+      style={[
+        styles.chip,
+        compact ? styles.chipCompact : null,
+        selected ? styles.chipSelected : null,
+        retired ? styles.chipRetired : null,
+        disabled ? styles.disabled : null,
+      ]}
       testID={testID}
     >
       {circleColor ? <View style={[styles.dot, { backgroundColor: circleColor }]} testID={`${testID}-dot`} /> : null}
@@ -510,6 +532,10 @@ const styles = StyleSheet.create({
   chipSelected: {
     borderColor: colors.selection,
     backgroundColor: colors.selectionSurface,
+  },
+  // Q53 : fond rouge clair d'une valeur retirée affectée, cochée ou non (celui de `BodyZoneSelector`).
+  chipRetired: {
+    backgroundColor: colors.dangerSurface,
   },
   disabled: {
     opacity: 0.4,
