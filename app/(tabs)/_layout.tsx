@@ -29,6 +29,7 @@ import {
 import { colors, minTouchTarget, type } from "@/shared/ui/tokens";
 import { strings } from "@/shared/i18n";
 import { FloatingCreateHost } from "@/shared/ui/FloatingCreateHost";
+import { TabsOverlayHost } from "@/shared/ui/TabsOverlayHost";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 /**
@@ -51,6 +52,9 @@ import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 export default function TabsLayout() {
   return (
     <View style={styles.root}>
+      {/* Hermann, 27/12/2026 : « Le bouton flottant doit se retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il
+          doit être derrière le voile » — couche des menus ancrés des Catalogues et de leur voile, au-dessus de la barre et du bouton. */}
+      <TabsOverlayHost>
       {/* D-594 (24/11/2026) : le bouton flottant « Créer » de l'écran affiché est rendu ici, devant la barre de navigation. */}
       <FloatingCreateHost>
       {/* Décision de Hermann du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions
@@ -111,6 +115,7 @@ export default function TabsLayout() {
       </Tabs>
       </ScreenTransitionsHost>
       </FloatingCreateHost>
+      </TabsOverlayHost>
     </View>
   );
 }

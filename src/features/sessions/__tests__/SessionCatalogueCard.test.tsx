@@ -220,4 +220,27 @@ describe("pastille Spécialité (D-723)", () => {
     fireEvent.press(screen.getByTestId("session-card-s-specialty"));
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
+
+  // Hermann, 27/12/2026 : « assure toi que la pastille est sur une ligne, jamais sur deux ». D-723 § 1 : largeur du texte ; le nom
+  // passe sur deux lignes, à 8 de la pastille. Place manquante : nom de la spécialité tronqué par « … », « +N » toujours visible.
+  it.each([
+    ["Calisthénie / Street workout", "calisthenie", "+2", ["calisthenie", "yoga", "pilates"]],
+    ["Sport Santé / Senior", "sport-sante-senior", "+1", ["sport-sante-senior", "yoga"]],
+  ])("pastille sur une ligne : « %s » tronquable, « +N » à part et visible ; nom sur deux lignes", (label, _id, more, frozen) => {
+    const projection = withSpecialties({ "mov-A": ["yoga"] }, frozen);
+    render(<SessionCatalogueCard projection={projection} />);
+    expect(screen.getByTestId("session-card-s-specialty-label")).toHaveTextContent(`${label} ${more}`);
+    const main = screen.getByTestId("session-card-s-specialty-label-main");
+    expect(main.props.numberOfLines).toBe(1);
+    expect(main.props.ellipsizeMode).toBe("tail");
+    expect(StyleSheet.flatten(main.props.style).flexShrink).toBe(1);
+    const suffix = screen.getByTestId("session-card-s-specialty-label-more");
+    expect(suffix.props.children).toBe(` ${more}`);
+    expect(suffix.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(suffix.props.style).flexShrink).toBeUndefined();
+    const name = screen.getByTestId("session-card-s-name");
+    expect(name.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ flex: 1, minWidth: 88 });
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-name-row").props.style)).toMatchObject({ flexDirection: "row", gap: 8 });
+  });
 });

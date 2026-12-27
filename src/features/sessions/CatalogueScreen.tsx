@@ -46,6 +46,8 @@ import {
   DimensionMenu,
   type PillRect,
 } from "@/shared/ui/CatalogueDimensionFilters";
+import { FadePresence } from "@/shared/ui/Fade";
+import { TabsOverlaySlot } from "@/shared/ui/TabsOverlayHost";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { SessionCatalogueList } from "@/features/sessions/SessionCatalogueList";
 import {
@@ -592,6 +594,9 @@ export function CatalogueScreen() {
           footerLabel={null}
           footerAction={session.specialtiesFrozen === true ? { label: tDimensions.recompute, onPress: () => store(null) } : null}
           onDismiss={close}
+          // Hermann, 27/12/2026 : « Il faut un voile pour le second menu » — voile sur tout l'écran ; fermeture inchangée (chaque choix
+          // est déjà enregistré à l'appui).
+          screenVeil
           testID="session-specialties-menu"
         />
       );
@@ -863,7 +868,12 @@ export function CatalogueScreen() {
           choix « Liste sous la barre ») : la liste défile sous la barre en verre, comme dans le Calendrier et le Profil.] */}
       <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="catalogue-notice" />
     </TabbedScreen>
-      {/* D-722 § 3 : hôte des menus ancrés, sur tout l'écran ; transparent au toucher hors du menu ouvert. */}
+      {/* D-722 § 3 : hôte des menus ancrés, sur tout l'écran ; transparent au toucher hors du menu ouvert. Hermann, 27/12/2026 :
+          « la fenêtre des filtres doit apparaître et disparaître en fondu » — voile et panneau ensemble (`FadePresence`) ; passer
+          d'une pastille à une autre retire l'ancien panneau aussitôt, le nouveau apparaît en fondu. « Le bouton flottant doit se
+          retrouver derrière la fenêtre de filtre, et si il est déjà en dehors, il doit être derrière le voile » — le menu est rendu
+          dans la couche des onglets (`TabsOverlaySlot`), au-dessus de la barre de navigation et du bouton flottant ; même repère
+          (écran entier), mesuré ici. */}
       <View
         ref={menuHost}
         style={StyleSheet.absoluteFill}
@@ -871,7 +881,11 @@ export function CatalogueScreen() {
         onLayout={() => menuHost.current?.measureInWindow?.((_x, y) => setMenuHostTop(y))}
         testID="catalogue-dimension-menu-host"
       >
-        {menu}
+        <TabsOverlaySlot>
+          <FadePresence contentKey={menu === null || openMenu === null ? null : `${openMenu.catalogue}:${openMenu.dimension}`} style={StyleSheet.absoluteFill} testID="catalogue-dimension-menu-fade">
+            {menu}
+          </FadePresence>
+        </TabsOverlaySlot>
       </View>
     </View>
   );

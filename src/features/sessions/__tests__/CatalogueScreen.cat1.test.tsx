@@ -20,6 +20,7 @@ import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors, dimensions, layout } from "@/shared/ui/tokens";
 
@@ -170,6 +171,18 @@ const pressOutside = async (testID: string) => {
   await settle();
 };
 
+/**
+ * Hermann, 27/12/2026 : « la fenêtre des filtres doit apparaître et disparaître en fondu ». Fermeture : le menu reste affiché, sans
+ * toucher, le temps du fondu (`MOTION_FADE_MS`), puis il est retiré.
+ */
+const expectClosed = async (testID: string) => {
+  expect(screen.getByTestId("catalogue-dimension-menu-fade", { includeHiddenElements: true }).props.pointerEvents).toBe("none");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, MOTION_FADE_MS + 20));
+  });
+  expect(screen.queryByTestId(testID, { includeHiddenElements: true })).toBeNull();
+};
+
 const sessionsShown = () =>
   screen.queryAllByTestId(/^catalogue-session-item-(?!.*-content$)/).map((node) => (node.props.testID as string).replace("catalogue-session-item-", ""));
 const movementsShown = () => screen.queryAllByTestId(/^movement-card-name-/).map((node) => node.props.children as string);
@@ -258,7 +271,7 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     // Appui hors du menu : fermé, choix gardé.
     await press("session-dimension-menu-option-FREE");
     await pressOutside("session-dimension-menu-outside");
-    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    await expectClosed("session-dimension-menu");
     expect(sessionsShown()).toEqual(["libre"]);
     expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher (1 séance)…");
   });
@@ -270,12 +283,27 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     const setSessionSpecialties = jest.fn(async () => undefined);
     renderScreen([record("libre", "Libre", 2)], { setSessionSpecialties });
     await focus();
-    expect(text("session-card-libre-specialty-label")).toBe("Sans spécialité");
+    expect(text("session-card-libre-specialty-label-main")).toBe("Sans spécialité");
     await press("session-card-libre-specialty");
     expect(screen.getByTestId("session-specialties-menu")).toBeTruthy();
     expect(screen.queryByTestId("session-specialties-menu-action")).toBeNull();
     await press("session-specialties-menu-option-yoga");
     expect(setSessionSpecialties).toHaveBeenCalledWith("libre", ["yoga"]);
+  });
+
+  // Hermann, 27/12/2026 : « Il faut un voile pour le second menu » — même voile noir à 27 %, sur tout l'écran ; un appui le ferme sans
+  // rien enregistrer de plus (chaque choix est enregistré à l'appui).
+  it("menu des spécialités d'une carte : voile à 27 % sur tout l'écran ; un appui sur le voile ferme le menu", async () => {
+    const setSessionSpecialties = jest.fn(async () => undefined);
+    renderScreen([record("libre", "Libre", 2)], { setSessionSpecialties });
+    await focus();
+    await press("session-card-libre-specialty");
+    const veil = StyleSheet.flatten(screen.getByTestId("session-specialties-menu-outside", { includeHiddenElements: true }).props.style);
+    expect(veil).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0, 0, 0, 0.27)" });
+    expect(screen.queryByTestId("session-specialties-menu-outside-below", { includeHiddenElements: true })).toBeNull();
+    await pressOutside("session-specialties-menu-outside");
+    await expectClosed("session-specialties-menu");
+    expect(setSessionSpecialties).not.toHaveBeenCalled();
   });
 
   it("croix de la pastille : sa dimension seule ; bouton rond plein : tous les filtres ; option choisie passée à 0 reste décochable", async () => {
@@ -284,7 +312,7 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     await press("session-dimension-filters-pill-formats-open");
     await press("session-dimension-menu-option-TABATA");
     await press("session-dimension-filters-pill-formats-open");
-    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    await expectClosed("session-dimension-menu");
     expect(screen.getByTestId("catalogue-filter-action").props.accessibilityLabel).toBe("Effacer tous les filtres");
     await press("session-dimension-filters-pill-formats-clear");
     expect(sessionsShown()).toHaveLength(3);
@@ -429,7 +457,7 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     expect(shadows).toEqual(["0px 12px 24px rgba(10, 20, 79, 0.28)", "0px 12px 24px rgba(10, 20, 79, 0.28)"]);
     await press("session-dimension-menu-option-FREE");
     await pressOutside("session-dimension-menu-outside-below");
-    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    await expectClosed("session-dimension-menu");
     expect(sessionsShown()).toEqual(["libre"]);
     expect(text("session-dimension-filters-pill-formats-label")).toBe("Libre");
   });
@@ -448,7 +476,7 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     expect(style(pill).borderColor).toBe(colors.cardsBorder);
     expect(style("session-dimension-filters-pill-equipment").borderColor).toBe(colors.primary);
     await openAt("session-dimension-filters-pill-equipment", 260, 90);
-    expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
+    await expectClosed("session-dimension-menu");
     expect(style("session-dimension-filters-pill-equipment").borderColor).toBe(colors.cardsBorder);
   });
 

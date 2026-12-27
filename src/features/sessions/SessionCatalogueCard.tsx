@@ -125,15 +125,20 @@ export function SessionCatalogueCard({
       {/* Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. ») : une séance sans spécialité porte la
           pastille « Sans spécialité », même place et même gabarit ; son appui ouvre le même menu. [Aucune spécialité : pas de pastille —
           remplacé le 27/12/2026.] */}
-      <Text style={[styles.name, styles.nameWithSpecialty]} numberOfLines={1} testID={`session-card-${id}-name`}>
-        {projection.name}
-      </Text>
-      <SpecialtyPill
-        id={id}
-        specialties={specialties}
-        border={border}
-        {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})}
-      />
+      {/* Hermann, 27/12/2026 : « assure toi que la pastille est sur une ligne, jamais sur deux » — D-723 § 1 : la pastille prend la
+          largeur de son texte et c'est le nom qui passe sur deux lignes au besoin, à 8 de la pastille. Nom et pastille partagent une
+          ligne ; la pastille garde sa place (9,5 du haut, 15,5 du bord droit) sans changer la hauteur de la ligne du nom. [Nom sur une
+          ligne avec réserve fixe de 88 ; pastille absolue sur deux lignes au besoin — remplacé le 27/12/2026.] */}
+      <View style={styles.nameRow} testID={`session-card-${id}-name-row`}>
+        <Text style={styles.name} numberOfLines={2} testID={`session-card-${id}-name`}>
+          {projection.name}
+        </Text>
+        <SpecialtyPill
+          id={id}
+          specialties={specialties}
+          {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})}
+        />
+      </View>
       <View style={styles.content}>
         <Pressable onPress={onOpen} disabled={onOpen === undefined} accessible={false} testID={`session-card-${id}-visual-open`}>
           <Photos id={id} movements={movements} />
@@ -279,30 +284,25 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
 }
 
 /**
- * D-723 : pastille Spécialité, en haut à droite du nom — principale, « +N » pour les autres, sur deux lignes au besoin ; aucune
- * spécialité : « Sans spécialité » (recette du 27/12/2026). Un appui ouvre le
- * menu des spécialités de la séance ; son toucher n'est jamais transmis à la carte.
+ * D-723 : pastille Spécialité, en haut à droite du nom — principale, « +N » pour les autres ; aucune spécialité : « Sans spécialité »
+ * (recette du 27/12/2026). Un appui ouvre le menu des spécialités de la séance ; son toucher n'est jamais transmis à la carte.
+ * Hermann, 27/12/2026 : « assure toi que la pastille est sur une ligne, jamais sur deux » — une seule ligne, largeur du texte ; si la
+ * place manque, le nom de la spécialité se termine par « … » et « +N » reste visible. [Sur deux lignes au besoin — remplacé.]
  */
 function SpecialtyPill({
   id,
   specialties,
-  border,
   onPress,
 }: {
   readonly id: string;
   readonly specialties: readonly string[];
-  readonly border: number;
   readonly onPress?: (rect: PillRect) => void;
 }) {
   const size = useRef({ width: 0, height: SPECIALTY_PILL_HEIGHT });
-  const label =
-    specialties.length === 0
-      ? t.noSpecialty
-      : specialties.length === 1
-        ? specialtyLabel(specialties[0]!)
-        : `${specialtyLabel(specialties[0]!)} +${specialties.length - 1}`;
+  const main = specialties.length === 0 ? t.noSpecialty : specialtyLabel(specialties[0]!);
+  const more = specialties.length > 1 ? ` +${specialties.length - 1}` : null;
   return (
-    <View style={[styles.specialtyPill, { top: SPECIALTY_PILL_TOP - border, right: SPECIALTY_PILL_RIGHT - border }]}>
+    <View style={styles.specialtyPill}>
       <Pressable
         onPress={(event) => onPress?.(pressedRect(event, size.current))}
         onLayout={(event) => {
@@ -315,9 +315,16 @@ function SpecialtyPill({
         style={styles.specialtyPillPress}
         testID={`session-card-${id}-specialty`}
       >
-        <Text style={styles.specialtyPillText} numberOfLines={2} testID={`session-card-${id}-specialty-label`}>
-          {label}
-        </Text>
+        <View style={styles.specialtyPillLabel} testID={`session-card-${id}-specialty-label`}>
+          <Text style={[styles.specialtyPillText, styles.specialtyPillMain]} numberOfLines={1} ellipsizeMode="tail" testID={`session-card-${id}-specialty-label-main`}>
+            {main}
+          </Text>
+          {more !== null ? (
+            <Text style={styles.specialtyPillText} numberOfLines={1} testID={`session-card-${id}-specialty-label-more`}>
+              {more}
+            </Text>
+          ) : null}
+        </View>
       </Pressable>
     </View>
   );
@@ -342,9 +349,15 @@ const DURATION_ICON_SIZE = 15.2;
 const SPECIALTY_PILL_HEIGHT = 22;
 const SPECIALTY_PILL_TOP = 9.5;
 const SPECIALTY_PILL_RIGHT = 15.5;
+/** Haut et bord droit du nom : marges de la carte (12, 16) ; la pastille déborde de 2,5 au-dessus et de 0,5 à droite. */
+const SPECIALTY_PILL_RISE = CARD_PADDING_TOP - SPECIALTY_PILL_TOP;
+const SPECIALTY_PILL_OUTSET = CARD_PADDING - SPECIALTY_PILL_RIGHT;
+/** Hauteur d'une ligne du nom (Inter Semi Bold 15) : la pastille n'agrandit pas la ligne. */
+const NAME_LINE = 18;
+/** Nom à 8 de la pastille (D-723 § 1) ; il garde au moins 88 de large, la pastille se resserre au-delà. */
+const NAME_GAP = spacing[8];
+const NAME_MIN_WIDTH = 88;
 const START_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
-/** Nom : réserve de 88 à droite pour la pastille. */
-const NAME_RESERVE = 88;
 
 const styles = StyleSheet.create({
   card: {
@@ -362,9 +375,14 @@ const styles = StyleSheet.create({
   cardArchived: { backgroundColor: colors.surface, borderColor: colors.cardsArchiveBorder },
   cardIncomplete: { backgroundColor: colors.dangerSurface, borderWidth: FLAGGED_BORDER, borderColor: colors.danger },
   cardToVerify: { backgroundColor: toVerifyColors.surface, borderWidth: FLAGGED_BORDER, borderColor: "transparent" },
-  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
-  nameWithSpecialty: { paddingRight: NAME_RESERVE },
-  specialtyPill: { position: "absolute", maxWidth: NAME_RESERVE - spacing[4] },
+  nameRow: { flexDirection: "row", alignItems: "flex-start", gap: NAME_GAP },
+  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary, flex: 1, minWidth: NAME_MIN_WIDTH },
+  specialtyPill: {
+    flexShrink: 1,
+    marginTop: -SPECIALTY_PILL_RISE,
+    marginRight: -SPECIALTY_PILL_OUTSET,
+    marginBottom: NAME_LINE - SPECIALTY_PILL_HEIGHT + SPECIALTY_PILL_RISE,
+  },
   specialtyPillPress: {
     minHeight: SPECIALTY_PILL_HEIGHT,
     justifyContent: "center",
@@ -374,7 +392,9 @@ const styles = StyleSheet.create({
     borderColor: colors.filterChipBorder,
     backgroundColor: colors.filterChipSurface,
   },
-  specialtyPillText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: colors.textPrimary, textAlign: "center" },
+  specialtyPillLabel: { flexDirection: "row", justifyContent: "center" },
+  specialtyPillMain: { flexShrink: 1 },
+  specialtyPillText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: colors.textPrimary },
   content: { flexDirection: "row", alignItems: "center", gap: spacing[8] },
   photos: { flexDirection: "row", gap: spacing[8] },
   photo: { borderRadius: PHOTO_RADIUS, overflow: "hidden" },
