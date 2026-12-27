@@ -24,7 +24,7 @@ import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastr
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { settingAsPhaseSum } from "@/domain/programs/phaseSumMigration";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
-import { CIRCUIT_HIDE_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
 import { SessionService } from "@/features/sessions/SessionService";
@@ -33,6 +33,7 @@ import { SqliteSessionRepository } from "@/infrastructure/database/repositories/
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
+import * as reanimated from "react-native-reanimated";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
@@ -1114,14 +1115,16 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
       fireEvent(row, "layout", { nativeEvent: { layout: { x: 0, y: 700, width: 360, height: 44 } } });
       scrollTo.mockClear();
       jest.useFakeTimers();
+      const timing = jest.spyOn(reanimated, "withTiming");
       // Ouverture : la ligne en haut (8 + 700), atteignable une fois la liste ouverte (1100 + liste − 600).
-      // Recette du 27/12/2026 : un seul mouvement, une fois la liste ouverte (aucun défilement au toucher).
+      // Recette du 27/12/2026 (« Le défilement s'arrête et repart ») : défilement mené pendant l'ouverture du tiroir, même durée —
+      // aucun défilement différé.
       fireEvent.press(row);
       expect(screen.getByTestId("program-period-theme-drawer").props.accessibilityElementsHidden).toBe(false);
-      expect(scrollTo).not.toHaveBeenCalled();
+      expect(timing).toHaveBeenCalledWith(708, expect.objectContaining({ duration: CIRCUIT_REVEAL_DURATION_MS }), expect.any(Function));
+      timing.mockRestore();
       act(() => jest.runOnlyPendingTimers());
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(scrollTo).toHaveBeenCalledWith({ y: 708, animated: true });
+      expect(scrollTo).not.toHaveBeenCalled();
       fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 708 }, contentSize: { width: 360, height: 1300 }, layoutMeasurement: { width: 360, height: 600 } } });
       // Sélection d'un thème : la liste se referme, le contenu revient à sa position d'avant l'ouverture.
       scrollTo.mockClear();
