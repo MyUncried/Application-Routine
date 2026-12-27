@@ -78,6 +78,7 @@ import { applyMigration075 } from "./migrations/migration075";
 import { applyMigration076 } from "./migrations/migration076";
 import { applyMigration077 } from "./migrations/migration077";
 import { applyMigration078 } from "./migrations/migration078";
+import { applyMigration079 } from "./migrations/migration079";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -702,6 +703,12 @@ export async function migrateDatabase(
     if (pending(77)) {
       await applyMigration078(transaction, now());
       version = 78;
+    }
+
+    // Liste de Hermann du 27/12/2026 : matériel en 16 valeurs, fusions sans perte de rattachement. Un échec laisse `user_version` à 78.
+    if (pending(78)) {
+      await applyMigration079(transaction, now());
+      version = 79;
     }
 
     if (version !== targetVersion) {

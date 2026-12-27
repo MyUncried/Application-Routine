@@ -29,7 +29,7 @@ import { useBodyZonesReferential } from "@/features/activities/useBodyZonesRefer
 import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
 import { listAssignableCategories } from "@/domain/categories/Category";
 import { listAssignableBodyZones } from "@/domain/body-zones/BodyZone";
-import { SPECIALTY_GROUPS } from "@/domain/catalogue/dimensionReferentials";
+import { SPECIALTY_GROUPS, userEquipmentValues } from "@/domain/catalogue/dimensionReferentials";
 import { frozenSpecialtiesAfterEdit, toggledSessionSpecialty } from "@/domain/catalogue/sessionSpecialties";
 import {
   movementDimensionMenu,
@@ -283,6 +283,7 @@ export function CatalogueScreen() {
       onApply: (filters) => applyMovementFilters(filters),
       // D-722 § 5 : pied de la feuille — même total que la liste.
       countOf: (filters) => movementResultCount(movementEntries, listedMovementQuery, prunedGesturalFamilies(movementEntries, filters, movementDimensions), movementDimensions),
+      userEquipment,
     });
     router.push("/catalogue-filters");
   };
@@ -292,6 +293,7 @@ export function CatalogueScreen() {
       filters: sessionFilters,
       onApply: (filters) => setSessionFilters(filters),
       countOf: (filters) => sessionResultCount(sessionProjections, listedSessionQuery, filters),
+      userEquipment,
     });
     router.push("/catalogue-filters");
   };
@@ -308,7 +310,14 @@ export function CatalogueScreen() {
   const categoriesReferential = useCategoriesReferential(activityService, movementsReloadToken, true);
   const bodyZonesReferential = useBodyZonesReferential(movementsReloadToken, true);
   // Mémorisé par le React Compiler (aucun `useMemo` manuel).
-  const referentials = { categories: listAssignableCategories(categoriesReferential), bodyZones: listAssignableBodyZones(bodyZonesReferential) };
+  // Liste de Hermann du 27/12/2026 : « Les matériels créés par l'utilisateur sont conservés, en fin de liste et hors famille, comme les
+  // zones » — matériel actif lu avec les dimensions (aucune lecture de plus).
+  const referentials = {
+    categories: listAssignableCategories(categoriesReferential),
+    bodyZones: listAssignableBodyZones(bodyZonesReferential),
+    equipment: movementDimensions.equipment ?? [],
+  };
+  const userEquipment = userEquipmentValues(referentials.equipment);
   const sessionProjections = sessionCatalogue.state.status === "ready" ? sessionCatalogue.state.sessions : NO_SESSIONS;
   // Retirer une zone retire ses familles gestuelles (D-722 § 4).
   const applyMovementFilters = (next: MovementCatalogueFilters) => setMovementFilters(prunedGesturalFamilies(movementEntries, next, movementDimensions));

@@ -75,6 +75,11 @@ export type MovementDimensionValues = {
 export type MovementDimensionData = {
   readonly byMovement: ReadonlyMap<string, MovementDimensionValues>;
   readonly familyLabels: ReadonlyMap<string, string>;
+  /**
+   * Matériel actif du référentiel `equipment` (identifiant, nom), lu avec les liens : les matériels créés par l'utilisateur sont
+   * proposés en fin de liste, hors famille (liste de Hermann du 27/12/2026). Absent : aucun.
+   */
+  readonly equipment?: readonly { readonly id: string; readonly name: string }[];
 };
 
 export const NO_MOVEMENT_DIMENSIONS: MovementDimensionData = { byMovement: new Map(), familyLabels: new Map() };
@@ -301,9 +306,12 @@ export function movementResultCount(
 /**
  * D-722 § 3 (« N = nombre de mouvements obtenus si l'on ajoute cette option, les filtres des autres dimensions restant appliqués ») :
  * le OU s'appliquant dans une dimension, « ajouter » = union avec les options déjà choisies de cette dimension (correction du 27/12/2026).
- * Option non choisie : Mouvements de la liste avec les options choisies de la dimension plus celle-ci ; option déjà choisie : total
- * courant (lecture littérale : elle est déjà ajoutée). Recherche, Statut et autres dimensions appliqués. 0 : option grisée (non
- * sélectionnable, décochable si déjà choisie). [« cette seule option dans sa dimension » — remplacé le 27/12/2026.]
+ * Option non choisie : Mouvements de la liste avec les options choisies de la dimension plus celle-ci. Option déjà choisie : sa
+ * « Contribution propre » (Hermann, 27/12/2026 : « afficher la "Contribution propre" (le nombre d'éléments correspondant à cette
+ * pastille, compte tenu des autres axes de filtres) ») — Mouvements qui portent cette option, les autres options choisies de sa
+ * dimension ignorées. Recherche, Statut et autres dimensions appliqués. 0 : option grisée (non sélectionnable, décochable si déjà
+ * choisie). [« cette seule option dans sa dimension » — remplacé le 27/12/2026 ; « option déjà choisie : total courant (lecture
+ * littérale : elle est déjà ajoutée) » — remplacé le 27/12/2026.]
  */
 export function movementOptionCounts(
   entries: readonly MovementCatalogueEntry[],
@@ -315,6 +323,6 @@ export function movementOptionCounts(
 ): ReadonlyMap<string, number> {
   const chosen = movementDimensionSelection(filters, dimension);
   return new Map(
-    optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, new Set([...chosen, id])), dimensions)] as const),
+    optionIds.map((id) => [id, movementResultCount(entries, query, withMovementDimension(filters, dimension, chosen.has(id) ? new Set([id]) : new Set([...chosen, id])), dimensions)] as const),
   );
 }

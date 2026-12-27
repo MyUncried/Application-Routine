@@ -1,5 +1,5 @@
 import { canonicalBodyZoneKey } from "@/domain/body-zones/BodyZone";
-import { ADDED_BODY_ZONES, EQUIPMENT_SLOTS, equipmentSlotOfName } from "@/domain/catalogue/dimensionReferentials";
+import { ADDED_BODY_ZONES, dimensionNameKey } from "@/domain/catalogue/dimensionReferentials";
 import { canonicalEquipmentKey } from "@/domain/equipment/Equipment";
 
 import type { Database } from "../Database";
@@ -17,6 +17,30 @@ import type { Database } from "../Database";
  *    mouvements inchangés) quand aucun autre matériel ne porte déjà ce nom ; les emplacements manquants sont ajoutés. Orphelins
  *    (« Chaise », « Corde à sauter », matériels créés) : conservés tels quels.
  */
+/**
+ * Copie figée des 14 emplacements et de leurs noms rattachés tels qu'au 27/12/2026 (D-724, arbitrage B) : le référentiel courant
+ * (`dimensionReferentials`) est passé à 16 valeurs (liste de Hermann du 27/12/2026, migration 079) ; la 078 reste inchangée dans son
+ * effet. [Lecture du référentiel courant (`EQUIPMENT_SLOTS`, `equipmentSlotOfName`) — remplacée le 27/12/2026 par cette copie.]
+ */
+const SLOTS_078: readonly { readonly id: string; readonly label: string; readonly names: readonly string[] }[] = [
+  { id: "poids-du-corps", label: "Poids du corps", names: ["Poids du corps"] },
+  { id: "tapis", label: "Tapis / Sol", names: ["Tapis / Sol", "Tapis", "Sol"] },
+  { id: "banc", label: "Mur / Banc", names: ["Mur / Banc", "Mur", "Banc"] },
+  { id: "halteres", label: "Haltères", names: ["Haltères", "Haltère"] },
+  { id: "kettlebell", label: "Kettlebell", names: ["Kettlebell", "Kettlebells"] },
+  { id: "barre", label: "Barre & disques", names: ["Barre & disques", "Barre", "Disques", "Barre et disques"] },
+  { id: "medecine-ball", label: "Médecine ball", names: ["Médecine ball", "Médecine-ball"] },
+  { id: "elastique", label: "Élastiques", names: ["Élastiques", "Élastique"] },
+  { id: "sangles-trx", label: "Sangles (TRX)", names: ["Sangles (TRX)", "Sangles", "TRX"] },
+  { id: "barre-de-traction", label: "Barre de traction", names: ["Barre de traction"] },
+  { id: "box", label: "Box / Step", names: ["Box / Step", "Box", "Step"] },
+  { id: "swiss-ball", label: "Swiss ball", names: ["Swiss ball"] },
+  { id: "rouleau-balle", label: "Rouleau / Balle", names: ["Rouleau / Balle", "Rouleau", "Balle"] },
+  { id: "ergometre", label: "Ergomètre", names: ["Ergomètre"] },
+];
+const slotOfName078 = (name: string): string | null =>
+  SLOTS_078.find((slot) => slot.names.some((value) => dimensionNameKey(value) === dimensionNameKey(name)))?.id ?? null;
+
 export const MIGRATION_078_SESSION_SPECIALTIES = "ALTER TABLE sessions ADD COLUMN specialty_ids_json TEXT NULL";
 
 export async function applyMigration078(transaction: Database, now: string): Promise<void> {
@@ -31,14 +55,14 @@ export async function applyMigration078(transaction: Database, now: string): Pro
     }
   }
 
-  for (const slot of EQUIPMENT_SLOTS) {
+  for (const slot of SLOTS_078) {
     const key = canonicalEquipmentKey(slot.label);
     const taken = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM equipment WHERE canonical_key = ? AND id <> ?", [key, slot.id]);
     if (taken !== null) continue;
     const own = await transaction.getFirstAsync<{ id: string; name: string }>("SELECT id, name FROM equipment WHERE id = ?", [slot.id]);
     if (own === null) {
       await transaction.runAsync("INSERT INTO equipment (id, name, canonical_key, is_active, created_at) VALUES (?, ?, ?, 1, ?)", [slot.id, slot.label, key, now]);
-    } else if (equipmentSlotOfName(own.name) === slot.id && own.name !== slot.label) {
+    } else if (slotOfName078(own.name) === slot.id && own.name !== slot.label) {
       // Rattachement par nom seulement : un matériel de cet identifiant portant un autre nom n'est pas touché.
       await transaction.runAsync("UPDATE equipment SET name = ?, canonical_key = ? WHERE id = ?", [slot.label, key, slot.id]);
     }

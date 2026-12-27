@@ -57,8 +57,8 @@ const DATA: MovementDimensionData = buildMovementDimensionData({
     ["squat-saute", { specialties: [{ catalogueId: "pilote", id: "hyrox", label: "HYROX" }], gesturalFamilies: [family("saut", "Sauts")], clinicalProblems: [], anatomicalTargets: [] }],
     ["pompe", { specialties: [{ catalogueId: "pilote", id: "crossfit", label: "CrossFit" }, { catalogueId: "pilote", id: "stretching", label: "Stretching" }], gesturalFamilies: [family("poussee", "Poussée")], clinicalProblems: [], anatomicalTargets: [] }],
   ]),
-  equipmentNames: new Map([["tapis", "Tapis"], ["chaise", "Chaise"]]),
-  movementEquipment: new Map([["planche", ["tapis", "chaise"]]]),
+  equipmentNames: new Map([["tapis", "Tapis"], ["chaise", "Chaise"], ["u-anneaux", "Anneaux"]]),
+  movementEquipment: new Map([["planche", ["tapis", "chaise", "u-anneaux"]]]),
   importedEquipment: new Map([["squat", "Barre ou haltères"], ["pompe", "Aucun"], ["planche", "Kettlebell"]]),
 });
 const key = (id: string) => `pilote\u0000${id}`;
@@ -67,11 +67,14 @@ const ids = (filters: MovementCatalogueFilters) =>
   visibleMovementItems(ENTRIES, "", filters, DATA).flatMap((item) => (item.kind === "PILE" ? item.members.map((member) => member.movement.id) : [item.entry.movement.id]));
 
 describe("valeurs des dimensions", () => {
-  it("spécialités rattachées aux 18 (Stretching ignoré) ; familles des fiches ; matériel : liens du référentiel, sinon texte libre", () => {
+  it("spécialités rattachées aux 18 (Stretching → Postural & Dos) ; familles des fiches ; matériel : liens du référentiel, sinon texte libre", () => {
     expect(DATA.byMovement.get("squat")).toEqual({ specialties: ["cross-training"], gesturalFamilies: [key("flexion")], equipment: ["barre", "halteres"] });
-    expect(DATA.byMovement.get("pompe")).toEqual({ specialties: ["cross-training"], gesturalFamilies: [key("poussee")], equipment: [] });
-    // Liens `movement_equipment` prioritaires sur le texte libre ; « Chaise » orphelin.
-    expect(DATA.byMovement.get("planche")?.equipment).toEqual(["tapis"]);
+    // Hermann, 27/12/2026 : Stretching → Postural & Dos ; « Aucun » → Poids du corps (déduction à confirmer). [Stretching ignoré ; Aucun
+    // orphelin — remplacés.]
+    expect(DATA.byMovement.get("pompe")).toEqual({ specialties: ["cross-training", "postural-dos"], gesturalFamilies: [key("poussee")], equipment: ["poids-du-corps"] });
+    // Liens `movement_equipment` prioritaires sur le texte libre ; « Chaise » → « Chaise / Banc / Mur » ; matériel créé par
+    // l'utilisateur : sa propre valeur (liste de Hermann du 27/12/2026). [« Chaise » orphelin — remplacé.]
+    expect(DATA.byMovement.get("planche")?.equipment).toEqual(["tapis", "banc", "u-anneaux"]);
     expect(DATA.familyLabels.get(key("saut"))).toBe("Sauts");
   });
 });
@@ -105,6 +108,14 @@ describe("chiffres des options", () => {
     // Union dans la Spécialité : cross-training déjà choisie → hyrox ajoute squat-saute (2 + 1 = 3, autres dimensions vides).
     const chosen = with_({ specialtyIds: new Set(["cross-training"]) });
     expect([...movementOptionCounts(ENTRIES, "", chosen, DATA, "specialties", ["cross-training", "hyrox", "yoga"])]).toEqual([["cross-training", 2], ["hyrox", 3], ["yoga", 2]]);
+    // Hermann, 27/12/2026 : option cochée = « Contribution propre » (éléments qui la portent, autres dimensions appliquées, autres options
+    // cochées de sa dimension ignorées). Zones = cuisses + pectoraux (total 3) : cuisses 2, pectoraux 1 ; dos (non cochée) : union, 3.
+    const two = with_({ bodyZoneIds: new Set(["cuisses", "pectoraux"]) });
+    expect(movementResultCount(ENTRIES, "", two, DATA)).toBe(3);
+    expect([...movementOptionCounts(ENTRIES, "", two, DATA, "bodyZones", ["cuisses", "pectoraux", "dos"])]).toEqual([["cuisses", 2], ["pectoraux", 1], ["dos", 3]]);
+    // Autres pastilles appliquées : avec Spécialité = hyrox, cuisses ne compte que squat-saute.
+    const withHyrox = with_({ bodyZoneIds: new Set(["cuisses", "pectoraux"]), specialtyIds: new Set(["hyrox"]) });
+    expect(movementOptionCounts(ENTRIES, "", withHyrox, DATA, "bodyZones", ["cuisses"]).get("cuisses")).toBe(1);
     // 0 seulement si l'union donne 0 : aucune option choisie, zone sans mouvement.
     expect(movementOptionCounts(ENTRIES, "", EMPTY_MOVEMENT_FILTERS, DATA, "bodyZones", ["dos"]).get("dos")).toBe(0);
     expect(toggledSelection(new Set(), "dos", 0)).toEqual(new Set());
@@ -122,6 +133,17 @@ describe("chiffres des options", () => {
     expect(pills.map((pill) => pill.key)).toEqual(["categories", "bodyZones", "gesturalFamilies", "specialties", "equipment"]);
     expect(pills[1]!.activeLabel).toBe("Abdos / Core +1");
     expect(movementDimensionPills(referentials, ENTRIES, EMPTY_MOVEMENT_FILTERS, DATA, texts).map((pill) => pill.key)).toEqual(["categories", "bodyZones", "specialties", "equipment"]);
+  });
+
+  // Liste de Hermann du 27/12/2026 : « Les matériels créés par l'utilisateur sont conservés, en fin de liste et hors famille, comme les
+  // zones » ; 16 valeurs en 4 familles.
+  it("menu Matériel : les 4 familles puis le matériel créé par l'utilisateur, sans titre", () => {
+    const referentials = { categories: [], bodyZones: [], equipment: [{ id: "tapis", name: "Tapis / Sol" }, { id: "u-anneaux", name: "Anneaux" }] };
+    const menu = movementDimensionMenu("equipment", referentials, ENTRIES, "", EMPTY_MOVEMENT_FILTERS, DATA);
+    expect(menu.map((group) => group.label)).toEqual(["Sans matériel & Supports", "Poids libres & Charges", "Élastiques & Suspension", "Petit matériel & Cardio", ""]);
+    expect(menu.flatMap((group) => group.options)).toHaveLength(17);
+    expect(menu.at(-1)!.options).toEqual([{ id: "u-anneaux", label: "Anneaux", count: 1 }]);
+    expect(menu[0]!.options.find((option) => option.id === "banc")).toEqual({ id: "banc", label: "Chaise / Banc / Mur", count: 1 });
   });
 });
 

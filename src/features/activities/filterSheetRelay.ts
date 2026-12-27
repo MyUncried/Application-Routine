@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import type { DimensionValue } from "@/domain/catalogue/dimensionReferentials";
 import type { MovementCatalogueFilters } from "@/features/activities/movementCatalogueView";
 import type { SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 
@@ -17,6 +18,8 @@ export type FilterSheetRequest = (
       readonly onApply: (filters: MovementCatalogueFilters, labels: readonly string[], otherLabels?: readonly string[]) => void;
       /** D-722 (27/12/2026) : feuille du catalogue des Mouvements — total de la liste pour le brouillon (pied « N … correspondants »). */
       readonly countOf?: (filters: MovementCatalogueFilters) => number;
+      /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements (feuille du catalogue). */
+      readonly userEquipment?: readonly DimensionValue[];
     }
   | {
       readonly kind: "sessions";
@@ -30,6 +33,8 @@ export type FilterSheetRequest = (
       readonly programs?: readonly { readonly id: string; readonly name: string }[];
       /** D-723 (27/12/2026) : feuille du catalogue des Séances — total de la liste pour le brouillon ; absent : autres feuilles. */
       readonly countOf?: (filters: SessionCatalogueFilters) => number;
+      /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements (feuille du catalogue). */
+      readonly userEquipment?: readonly DimensionValue[];
     }
 ) & {
   /**

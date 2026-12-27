@@ -123,8 +123,8 @@ const referentials = {
   listLabels: jest.fn(async () => []),
 } as unknown as ReferentialService;
 
-function renderScreen(sessions: readonly CatalogueSessionRecord[] = SESSIONS) {
-  const service = { listCatalogueSessions: jest.fn(async () => sessions) } as unknown as SessionService;
+function renderScreen(sessions: readonly CatalogueSessionRecord[] = SESSIONS, extra: Partial<Record<keyof SessionService, unknown>> = {}) {
+  const service = { listCatalogueSessions: jest.fn(async () => sessions), ...extra } as unknown as SessionService;
   releaseFilterSheet();
   render(
     <TestSafeAreaProvider>
@@ -240,6 +240,11 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     await press("session-dimension-menu-option-AMRAP");
     expect(sessionsShown()).toEqual(["a", "t1", "t3"]);
     expect(text("session-dimension-menu-count")).toBe("3 séances correspondantes");
+    // Hermann, 27/12/2026 : option cochée = « Contribution propre » (séances qui la portent, autres pastilles appliquées) ; option non
+    // cochée = union avec les options cochées. [Option cochée : total courant — remplacé.]
+    expect(optionLabel("TABATA")).toBe("Tabata · 2");
+    expect(optionLabel("AMRAP")).toBe("AMRAP · 1");
+    expect(optionLabel("FREE")).toBe("Libre · 4");
     expect(pillLabel("formats")).toBe("Tabata +1");
     expect(screen.getByTestId("session-dimension-menu-action")).toHaveTextContent("Effacer (2)");
     await press("session-dimension-menu-action");
@@ -251,6 +256,21 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(screen.queryByTestId("session-dimension-menu")).toBeNull();
     expect(sessionsShown()).toEqual(["libre"]);
     expect(screen.getByTestId("session-catalogue-search").props.placeholder).toBe("Rechercher (1 séance)…");
+  });
+
+  // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. ») : séance sans spécialité calculable →
+  // pastille « Sans spécialité » ; son appui ouvre le menu des spécialités de la séance ; un choix les fige (enregistrées) ; pas de
+  // « Recalculer » tant qu'elles ne sont pas figées.
+  it("pastille « Sans spécialité » : ouvre le menu des spécialités ; un choix manuel les fige", async () => {
+    const setSessionSpecialties = jest.fn(async () => undefined);
+    renderScreen([record("libre", "Libre", 2)], { setSessionSpecialties });
+    await focus();
+    expect(text("session-card-libre-specialty-label")).toBe("Sans spécialité");
+    await press("session-card-libre-specialty");
+    expect(screen.getByTestId("session-specialties-menu")).toBeTruthy();
+    expect(screen.queryByTestId("session-specialties-menu-action")).toBeNull();
+    await press("session-specialties-menu-option-yoga");
+    expect(setSessionSpecialties).toHaveBeenCalledWith("libre", ["yoga"]);
   });
 
   it("croix de la pastille : sa dimension seule ; bouton rond plein : tous les filtres ; option choisie passée à 0 reste décochable", async () => {

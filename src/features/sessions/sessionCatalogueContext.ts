@@ -116,8 +116,11 @@ export function sessionResultCount(sessions: readonly SessionCatalogueProjection
 
 /**
  * D-723 § 3 (« Les chiffres des puces comptent des séances ») et D-722 § 3 : chiffre de chaque option = Séances de la liste avec les
- * options déjà choisies de sa dimension plus celle-ci (union, OU dans la dimension ; option déjà choisie : total courant), la recherche,
- * le Statut et les autres dimensions appliqués. 0 : option grisée. [« cette seule option dans sa dimension » — remplacé le 27/12/2026.]
+ * options déjà choisies de sa dimension plus celle-ci (union, OU dans la dimension), la recherche, le Statut et les autres dimensions
+ * appliqués. Option déjà choisie : sa « Contribution propre » (Hermann, 27/12/2026 : « afficher la "Contribution propre" (le nombre
+ * d'éléments correspondant à cette pastille, compte tenu des autres axes de filtres) ») — Séances qui la portent, les autres options
+ * choisies de sa dimension ignorées. 0 : option grisée. [« cette seule option dans sa dimension » — remplacé le 27/12/2026 ; « option
+ * déjà choisie : total courant » — remplacé le 27/12/2026.]
  */
 export function sessionOptionCounts(
   sessions: readonly SessionCatalogueProjection[],
@@ -130,7 +133,7 @@ export function sessionOptionCounts(
   const chosen = sessionDimensionSelection(filters, dimension);
   return new Map(
     optionIds.map((id) => {
-      const added = withSessionDimension(filters, dimension, new Set([...chosen, id]));
+      const added = withSessionDimension(filters, dimension, chosen.has(id) ? new Set([id]) : new Set([...chosen, id]));
       return [id, searched.filter((session) => matchesSessionFilters(session, added)).length] as const;
     }),
   );

@@ -355,7 +355,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Filtres des catalogues (version 78, `migration078`, 27/12/2026)** : `sessions.specialty_ids_json` (spécialités figées d'une séance,
  * `NULL` = calculées), zones Pectoraux, Abdos / Core et Fessier, matériel aligné sur les 14 emplacements (D-722 / D-723). 001..077 inchangées.
  */
-export const DATABASE_VERSION = 78;
+/**
+ * **Matériel en 16 valeurs (version 79, `migration079`, 27/12/2026)** : liste de Hermann du 27/12/2026 en 4 familles ; « Chaise », « Sandbag » et
+ * « Traîneau » fusionnés dans leur cible, liens des mouvements conservés sans doublon ; matériels créés conservés. 001..078 inchangées.
+ */
+export const DATABASE_VERSION = 79;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

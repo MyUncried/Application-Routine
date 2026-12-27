@@ -1,4 +1,4 @@
-import { EQUIPMENT_GROUPS, groupBodyZones, SPECIALTY_GROUPS, type DimensionGroup } from "@/domain/catalogue/dimensionReferentials";
+import { groupBodyZones, groupEquipment, SPECIALTY_GROUPS, type DimensionGroup } from "@/domain/catalogue/dimensionReferentials";
 import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
 import {
   gesturalFamilyGroups,
@@ -28,6 +28,11 @@ type Named = { readonly id: string; readonly name: string };
 export type DimensionReferentials = {
   readonly categories: readonly Named[];
   readonly bodyZones: readonly Named[];
+  /**
+   * Matériel du référentiel (actif) : les matériels créés par l'utilisateur sont proposés après les 4 familles, sans titre (liste de
+   * Hermann du 27/12/2026 : « Les matériels créés par l'utilisateur sont conservés, en fin de liste et hors famille, comme les zones »).
+   */
+  readonly equipment?: readonly Named[];
 };
 
 const flatGroup = (values: readonly Named[]): DimensionGroup[] =>
@@ -65,7 +70,7 @@ function movementGroups(
     case "specialties":
       return SPECIALTY_GROUPS;
     case "equipment":
-      return EQUIPMENT_GROUPS;
+      return groupEquipment(referentials.equipment ?? []);
   }
 }
 
@@ -80,7 +85,7 @@ function sessionGroups(dimension: SessionDimension, referentials: DimensionRefer
     case "formats":
       return [FORMAT_GROUP];
     case "equipment":
-      return EQUIPMENT_GROUPS;
+      return groupEquipment(referentials.equipment ?? []);
   }
 }
 

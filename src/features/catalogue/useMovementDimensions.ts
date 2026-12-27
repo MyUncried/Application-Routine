@@ -29,12 +29,16 @@ export async function readMovementDimensionData(referentials: ReferentialService
     has("listMovementEquipment") ? safely(() => referentials!.listMovementEquipment(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
     safely(() => importedMovementEquipment(), new Map<string, string>()),
   ]);
-  return buildMovementDimensionData({
-    classifications,
-    equipmentNames: new Map(equipment.map((item) => [item.id, item.name])),
-    movementEquipment,
-    importedEquipment,
-  });
+  return {
+    ...buildMovementDimensionData({
+      classifications,
+      equipmentNames: new Map(equipment.map((item) => [item.id, item.name])),
+      movementEquipment,
+      importedEquipment,
+    }),
+    // Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur proposés en fin de liste (même lecture, aucune requête de plus).
+    equipment: equipment.filter((item) => item.isActive !== false).map(({ id, name }) => ({ id, name })),
+  };
 }
 
 /**

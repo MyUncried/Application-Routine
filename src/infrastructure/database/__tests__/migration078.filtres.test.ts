@@ -25,8 +25,9 @@ describe("migration 078 — filtres des catalogues en pastilles", () => {
   it("version 78 ; colonne `specialty_ids_json` nullable, NULL par défaut", async () => {
     const database = await before078();
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 77 });
-    await migrateDatabase(database, () => NOW);
-    expect(DATABASE_VERSION).toBe(78);
+    await migrateDatabase(database, () => NOW, 78);
+    // Migration 079 (liste du matériel de Hermann du 27/12/2026) : version courante 79 ; la 078 est éprouvée jusqu'à 78.
+    expect(DATABASE_VERSION).toBe(79);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 78 });
     const column = (await database.getAllAsync<{ name: string; notnull: number; dflt_value: unknown }>("PRAGMA table_info(sessions)")).find(
       (item) => item.name === "specialty_ids_json",
@@ -56,7 +57,7 @@ describe("migration 078 — filtres des catalogues en pastilles", () => {
     const database = await before078();
     const kept = await equipment(database);
     await database.runAsync("INSERT INTO equipment (id, name, canonical_key, is_active, created_at) VALUES ('perso', 'Corde ondulatoire', 'corde ondulatoire', 1, ?)", [NOW]);
-    await migrateDatabase(database, () => NOW);
+    await migrateDatabase(database, () => NOW, 78);
     const after = await equipment(database);
     const byId = new Map(after.map((item) => [item.id, item.name]));
     expect(byId.get("tapis")).toBe("Tapis / Sol");
@@ -74,7 +75,7 @@ describe("migration 078 — filtres des catalogues en pastilles", () => {
 
   it("rejouée : sans effet", async () => {
     const database = await before078();
-    await migrateDatabase(database, () => NOW);
+    await migrateDatabase(database, () => NOW, 78);
     const snapshot = [await zones(database), await equipment(database)];
     await applyMigration078(database, NOW);
     expect([await zones(database), await equipment(database)]).toEqual(snapshot);
