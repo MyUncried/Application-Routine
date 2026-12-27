@@ -108,7 +108,10 @@ export type DimensionTexts = {
 };
 
 /**
- * Pastilles des Mouvements : Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie), Spécialité, Matériel.
+ * Pastilles des Mouvements : Spécialité, Catégorie, Zones, Famille gestuelle (seulement si une zone est choisie), Matériel. Hermann,
+ * 27/12/2026 : « ordre des pastilles : mouvements : spécialités, catégories, zones, matériel » ; Famille gestuelle, non citée, reste
+ * juste après Zones. [Catégorie, Zones, (Famille gestuelle), Spécialité, Matériel — remplacé.] Pastilles avec filtre ensuite placées en
+ * tête par la rangée (`orderedPillKeys`).
  */
 export function movementDimensionPills(
   referentials: DimensionReferentials,
@@ -117,7 +120,7 @@ export function movementDimensionPills(
   data: MovementDimensionData,
   texts: DimensionTexts,
 ): readonly DimensionPillSpec[] {
-  const dimensions: MovementDimension[] = ["categories", "bodyZones", ...(filters.bodyZoneIds.size > 0 ? (["gesturalFamilies"] as const) : []), "specialties", "equipment"];
+  const dimensions: MovementDimension[] = ["specialties", "categories", "bodyZones", ...(filters.bodyZoneIds.size > 0 ? (["gesturalFamilies"] as const) : []), "equipment"];
   return dimensions.map((dimension) =>
     pill(
       dimension,
@@ -147,9 +150,12 @@ export function movementDimensionMenu(
   }));
 }
 
-/** Pastilles des Séances : Spécialité, Catégorie, Zones, Format, Matériel. */
+/**
+ * Pastilles des Séances : Format, Spécialité, Catégorie, Zones, Matériel. Hermann, 27/12/2026 : « ordre des pastilles : séances :
+ * format, spécialités, catégories, zones, matériel ». [Spécialité, Catégorie, Zones, Format, Matériel — remplacé.]
+ */
 export function sessionDimensionPills(referentials: DimensionReferentials, filters: SessionCatalogueFilters, texts: DimensionTexts): readonly DimensionPillSpec[] {
-  const dimensions: readonly SessionDimension[] = ["specialties", "categories", "bodyZones", "formats", "equipment"];
+  const dimensions: readonly SessionDimension[] = ["formats", "specialties", "categories", "bodyZones", "equipment"];
   return dimensions.map((dimension) =>
     pill(dimension, texts.labels[dimension], sessionGroups(dimension, referentials), sessionDimensionSelection(filters, dimension), texts.clearPill(texts.labels[dimension])),
   );

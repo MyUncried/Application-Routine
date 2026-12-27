@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { StyleSheet, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, type ViewStyle } from "react-native";
 
 import type { Movement } from "@/domain/activities/Movement";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
@@ -20,6 +20,8 @@ import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { MASK, PILLS_FRAME_START, veilWithHole } from "@/shared/ui/CatalogueDimensionFilters";
+import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors, dimensions, layout } from "@/shared/ui/tokens";
@@ -227,9 +229,10 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     const row = screen.getByTestId("session-dimension-filters");
     expect(within(row).getByTestId("catalogue-filter-action")).toBeTruthy();
     const pills = within(row).queryAllByTestId(/^session-dimension-filters-pill-[a-zA-Z]+$/).map((node) => (node.props.testID as string).replace("session-dimension-filters-pill-", ""));
-    expect(pills).toEqual(["specialties", "categories", "bodyZones", "formats", "equipment"]);
+    // Hermann, 27/12/2026 : « ordre des pastilles : séances : format, spécialités, catégories, zones, matériel ».
+    expect(pills).toEqual(["formats", "specialties", "categories", "bodyZones", "equipment"]);
     expect(StyleSheet.flatten(screen.getByTestId("session-dimension-filters-pill-formats").props.style)).toMatchObject({ height: 34, borderRadius: 15 });
-    expect(["specialties", "categories", "bodyZones", "formats", "equipment"].map(pillLabel)).toEqual(["Spécialité", "Catégorie", "Zones", "Format", "Matériel"]);
+    expect(["formats", "specialties", "categories", "bodyZones", "equipment"].map(pillLabel)).toEqual(["Format", "Spécialité", "Catégorie", "Zones", "Matériel"]);
     expect(screen.queryByTestId("session-catalogue-chip-all")).toBeNull();
   });
 
@@ -250,14 +253,14 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-option-TABATA-dot").props.style)).toMatchObject({ width: 12, height: 12, backgroundColor: "#E32626" });
     // Puce à 0 grisée, cercle compris (opacité de toute la puce).
     expect(StyleSheet.flatten(option("EMOM").props.style).opacity).toBe(0.4);
-    expect(text("session-dimension-menu-count")).toBe("4 séances correspondantes");
+    expect(screen.getByTestId("session-dimension-menu-count")).toHaveTextContent("4 séances correspondantes");
     await press("session-dimension-menu-option-EMOM");
     expect(sessionsShown()).toHaveLength(4);
     await press("session-dimension-menu-option-TABATA");
     expect(sessionsShown()).toEqual(["t1", "t3"]);
     await press("session-dimension-menu-option-AMRAP");
     expect(sessionsShown()).toEqual(["a", "t1", "t3"]);
-    expect(text("session-dimension-menu-count")).toBe("3 séances correspondantes");
+    expect(screen.getByTestId("session-dimension-menu-count")).toHaveTextContent("3 séances correspondantes");
     // Comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il que chaque pastille affiche toujours ses propres séances […]
     // dans toutes les familles des trois catalogues ? » : « oui ») : chaque option, cochée ou non, compte ses propres séances, les
     // options cochées de la même pastille ignorées ; EMOM reste grisée. [Option non cochée : union avec les options cochées (Libre · 4) ;
@@ -294,15 +297,29 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(setSessionSpecialties).toHaveBeenCalledWith("libre", ["yoga"]);
   });
 
-  // Hermann, 27/12/2026 : « Il faut un voile pour le second menu » — même voile noir à 27 %, sur tout l'écran ; un appui le ferme sans
-  // rien enregistrer de plus (chaque choix est enregistré à l'appui).
-  it("menu des spécialités d'une carte : voile à 27 % sur tout l'écran ; un appui sur le voile ferme le menu", async () => {
+  // Hermann, 27/12/2026 : « Il faut un voile pour le second menu » — même voile noir à 27 % ; un appui le ferme sans rien enregistrer de
+  // plus (chaque choix est enregistré à l'appui). Puis « voile gris : il doit tout recouvrir sauf la fenêtre et la pastille
+  // sélectionnée » : la pastille de la carte est hors du voile (trou à sa forme, mesures simulées). [Voile sur tout l'écran, pastille
+  // comprise — remplacé.]
+  it("menu des spécialités d'une carte : voile à 27 % sur tout l'écran sauf la pastille de la carte ; un appui sur le voile ferme le menu", async () => {
     const setSessionSpecialties = jest.fn(async () => undefined);
     renderScreen([record("libre", "Libre", 2)], { setSessionSpecialties });
     await focus();
-    await press("session-card-libre-specialty");
+    await act(async () => {
+      fireEvent(screen.getByTestId("session-card-libre-specialty"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 110, height: 22 } } });
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("session-card-libre-specialty"), { nativeEvent: { pageX: 250 + 4, locationX: 4, pageY: 300 + 3, locationY: 3 } });
+    });
+    await settle();
     const veil = StyleSheet.flatten(screen.getByTestId("session-specialties-menu-outside", { includeHiddenElements: true }).props.style);
-    expect(veil).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0, 0, 0, 0.27)" });
+    expect(veil).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 });
+    const shape = screen.getByTestId("session-specialties-menu-outside-shape", { includeHiddenElements: true }).props as { d: string; fill: unknown; fillRule: unknown };
+    // Couleur traitée par react-native-svg : ARGB 0x45000000 (noir, alpha 69/255 = 27 %) ; règle pair-impair (`evenodd` = 0).
+    expect(shape).toMatchObject({ fill: { type: 0, payload: 0x45000000 }, fillRule: 0 });
+    // Trou exactement à la pastille (x 250..360, y 300..322, coins de 11), le reste de l'hôte couvert.
+    expect(shape.d).toBe(veilWithHole(750, 1334, { x: 250, y: 300, width: 110, height: 22 }));
+    expect(shape.d).toContain("M261 300H349A11 11 0 0 1 360 311V311A11 11 0 0 1 349 322H261A11 11 0 0 1 250 311V311A11 11 0 0 1 261 300Z");
     expect(screen.queryByTestId("session-specialties-menu-outside-below", { includeHiddenElements: true })).toBeNull();
     await pressOutside("session-specialties-menu-outside");
     await expectClosed("session-specialties-menu");
@@ -384,7 +401,7 @@ describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)",
     const line1 = screen.getByTestId("movement-catalogue-context-line1");
     for (const testID of ["movement-catalogue-search", "catalogue-sort-action", "movement-catalogue-view-toggle"]) expect(within(line1).getByTestId(testID)).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId("movement-catalogue-view-toggle").props.style)).toMatchObject({ width: 78, height: 34 });
-    expect(pills()).toEqual(["categories", "bodyZones", "specialties", "equipment"]);
+    expect(pills()).toEqual(["specialties", "categories", "bodyZones", "equipment"]);
     expect(screen.queryByTestId("movement-catalogue-chip-all")).toBeNull();
     expect(screen.queryByTestId("movement-catalogue-chip-families")).toBeNull();
     // Membres des piles repliées compris (même total que la liste).
@@ -398,13 +415,13 @@ describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)",
     expect(text("movement-dimension-menu-option-cuisses-label")).toBe("Cuisses · 5");
     expect(text("movement-dimension-menu-option-dos-label")).toBe("Dos · 0");
     expect(screen.getByTestId("movement-dimension-menu-option-dos").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(text("movement-dimension-menu-count")).toBe("5 mouvements correspondants");
+    expect(screen.getByTestId("movement-dimension-menu-count")).toHaveTextContent("5 mouvements correspondants");
     await press("movement-dimension-menu-option-cuisses");
-    expect(pills()).toEqual(["categories", "bodyZones", "gesturalFamilies", "specialties", "equipment"]);
+    expect(pills()).toEqual(["specialties", "categories", "bodyZones", "gesturalFamilies", "equipment"]);
     expect(text("movement-dimension-filters-pill-bodyZones-label")).toBe("Cuisses");
     await pressOutside("movement-dimension-menu-outside");
     await press("movement-dimension-filters-pill-bodyZones-clear");
-    expect(pills()).toEqual(["categories", "bodyZones", "specialties", "equipment"]);
+    expect(pills()).toEqual(["specialties", "categories", "bodyZones", "equipment"]);
     expect(placeholder()).toBe("Rechercher (5 mouvements)…");
   });
 
@@ -497,13 +514,142 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     expect(style("session-dimension-menu-arrow").left).toBeCloseTo(arrowLeftFor(160));
   });
 
-  it("la rangée commence après le bouton rond : plus de masque ni de défilement sous lui ; titres de groupe +4 avant et après", async () => {
+  // Hermann, 27/12/2026 : « à modifier : lorsqu'on glisse les pastilles vers la gauche, elles disparaissent derrière le bouton filtre
+  // global, mais la forme de la disparition doit être un cercle, pas une droite ». [Rangée après le bouton, sans masque — remplacé.]
+  it("la rangée défile sous le bouton rond, derrière un cache rond centré sur lui ; au repos la première pastille reste après lui ; groupes en texte normal, +6 avant et +4 après", async () => {
     renderScreen([record("libre", "Libre", 3)]);
     await focus();
-    expect(screen.queryByTestId("session-dimension-filters-mask")).toBeNull();
-    expect(style("session-dimension-filters-pills")).toMatchObject({ marginLeft: dimensions.catalogueCommand.visual + 6, marginRight: -layout.screenGutter });
+    const visual = dimensions.catalogueCommand.visual;
+    // Contenu défilant : commence sous le bouton (4 de son bord gauche), première pastille à 34 + 6 au repos.
+    expect(PILLS_FRAME_START).toBe(4);
+    expect(style("session-dimension-filters-pills")).toMatchObject({ marginLeft: PILLS_FRAME_START, marginRight: -layout.screenGutter });
+    const pills = screen.getByTestId("session-dimension-filters-pills");
+    expect(PILLS_FRAME_START + ((StyleSheet.flatten(pills.props.contentContainerStyle) as ViewStyle).paddingLeft as number)).toBe(visual + 6);
+    // Cache rond : Ø 44 (bouton + 5 de marge), centré sur le centre du bouton (17, 22), de la couleur de la bande, au-dessus des pastilles.
+    const mask = style("session-dimension-filters-mask");
+    expect(MASK).toBe(44);
+    expect(mask).toMatchObject({ position: "absolute", width: 44, height: 44, borderRadius: 22, backgroundColor: catalogueColors("sessions").context });
+    expect((mask.left as number) + 22).toBe(visual / 2);
+    expect((mask.top as number) + 22).toBe(dimensions.catalogueCommand.touchTarget / 2);
+    // Le bord du cache coupe le haut et le bas des pastilles (demi-hauteur 17) à gauche du début de la bande : disparition en cercle.
+    expect(visual / 2 - Math.sqrt(22 ** 2 - 17 ** 2)).toBeLessThan(PILLS_FRAME_START);
+    const row = screen.getByTestId("session-dimension-filters");
+    const order = (row.children as { props: { testID?: string } }[]).map((child) => child.props.testID);
+    expect(order.indexOf("session-dimension-filters-pills")).toBeLessThan(order.indexOf("session-dimension-filters-mask"));
     await openAt("session-dimension-filters-pill-specialties", 150, 80);
     const title = screen.queryAllByTestId(/^session-dimension-menu-group-.+-title$/)[0]!;
-    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ marginTop: 4, marginBottom: 4 });
+    // Hermann, 27/12/2026 : « Retirer le titre », puis « ne pas retirer le titre des fenêtre de filtre » : titre centré gardé.
+    // « écrire le nom de la famille en texte normal (pas de petites majuscules) » ; « augmenter l'espace avant les noms de 6px, et après
+    // de 4px » (avant 8 + 4 → 8 + 10, premier nom compris ; après 6 + 4 → 6 + 8 ; [marges 4 / 4 — remplacées]).
+    expect(screen.getByTestId("session-dimension-menu-title")).toHaveTextContent("Spécialités");
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-title").props.style)).toMatchObject({ textAlign: "center", marginBottom: 4 });
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ marginTop: 10, marginBottom: 8, fontFamily: "Inter_600SemiBold", fontSize: 12 });
+    const second = screen.queryAllByTestId(/^session-dimension-menu-group-.+-title$/)[1]!;
+    expect(StyleSheet.flatten(second.props.style)).toMatchObject({ marginTop: 10, marginBottom: 8 });
+    // Texte normal : le nom tel quel, sans majuscules ni première lettre agrandie.
+    expect(second.props.children).toBe(second.props.children.toString());
+    expect(second.props.children).not.toBe((second.props.children as string).toLocaleUpperCase("fr-FR"));
+    // Pied : noir, nombre en gras.
+    const count = screen.getByTestId("session-dimension-menu-count");
+    expect(StyleSheet.flatten(count.props.style)).toMatchObject({ color: colors.textPrimary, fontFamily: "Inter_400Regular" });
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-count-number").props.style)).toMatchObject({ fontFamily: "Inter_700Bold" });
+    expect(screen.getByTestId("session-dimension-menu-count-number")).toHaveTextContent("1");
+    expect(count).toHaveTextContent("1 séance correspondante");
+  });
+});
+
+// Hermann, 27/12/2026 : « voile gris : il doit tout recouvrir sauf la fenêtre et la pastille sélectionnée », corrigé par « non : il doit
+// recouvrir tout sauf la fenêtre et les pastilles ». Panneau ouvert : bandes du voile au-dessus et au-dessous de la rangée, et voile de la
+// rangée sous les pastilles et au-dessus du bouton rond ; les pastilles restent nettes et touchables.
+describe("Voile de la rangée — tout sauf le panneau et les pastilles (27/12/2026)", () => {
+  const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+  const openFormats = async () => {
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("session-dimension-filters-pill-formats-open"), { nativeEvent: { pageX: 160, locationX: 10, pageY: 205, locationY: 5 } });
+    });
+    await settle();
+  };
+  /** Ordre de rendu des enfants de la rangée : un élément rendu après un autre le couvre. */
+  const rowLayers = () => {
+    const row = screen.getByTestId("session-dimension-filters");
+    return row.findAll((node) => typeof node.props.testID === "string" && node.parent === row).map((node) => node.props.testID as string);
+  };
+
+  it("les pastilles ne sont pas couvertes ; le bouton rond et le fond de la bande le sont ; la recherche est sous la bande haute", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    expect(screen.queryByTestId("session-dimension-filters-veil", { includeHiddenElements: true })).toBeNull();
+    await openFormats();
+    expect(style("session-dimension-filters-veil")).toMatchObject({ backgroundColor: "rgba(0, 0, 0, 0.27)" });
+    expect(style("session-dimension-filters-veil-fade")).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: -layout.screenGutter, right: -layout.screenGutter });
+    expect(style("session-dimension-filters-mask-veil")).toMatchObject({ backgroundColor: "rgba(0, 0, 0, 0.27)", borderRadius: 22 });
+    expect(style("session-dimension-filters-mask-veil-fade")).toMatchObject({ width: 44, height: 44 });
+    const layers = rowLayers();
+    const at = (testID: string) => layers.indexOf(testID);
+    // Voile du fond sous les pastilles ; voile du bouton au-dessus du bouton et de son cache.
+    expect(at("session-dimension-filters-veil-fade")).toBeLessThan(at("session-dimension-filters-pills"));
+    expect(at("session-dimension-filters-mask-veil-fade")).toBeGreaterThan(at("session-dimension-filters-mask"));
+    expect(at("session-dimension-filters-mask-veil-fade")).toBe(layers.length - 1);
+    // Bouton rond sous le voile ; la recherche (au-dessus de la rangée) est sous la bande haute du voile du panneau.
+    expect(within(screen.getByTestId("session-dimension-filters")).getByTestId("catalogue-filter-action")).toBeTruthy();
+    const rowTop = 205 - 5 + 17 - dimensions.catalogueCommand.touchTarget / 2;
+    expect(style("session-dimension-menu-outside")).toMatchObject({ top: 0, height: rowTop });
+  });
+
+  it("un appui sur le voile du bouton rond ferme le panneau sans ouvrir la feuille ; un appui sur une autre pastille ouvre son panneau", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    await openFormats();
+    await press("session-dimension-menu-option-FREE");
+    await pressOutside("session-dimension-filters-mask-veil");
+    await expectClosed("session-dimension-menu");
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(text("session-dimension-filters-pill-formats-label")).toBe("Libre");
+    await openFormats();
+    await press("session-dimension-filters-pill-equipment-open");
+    expect(screen.getByTestId("session-dimension-menu-title")).toHaveTextContent("Matériels");
+    await press("session-dimension-filters-pill-equipment-open");
+    await expectClosed("session-dimension-menu");
+    // Voile du fond de la bande : même fermeture.
+    await openFormats();
+    await pressOutside("session-dimension-filters-veil");
+    await expectClosed("session-dimension-menu");
+  });
+});
+
+// Hermann, 27/12/2026 : « à modifier : les pastilles qui ont un filtre doivent glisser et s'aligner vers la gauche, les pastilles non
+// sélectionnée restant à droite ». Ordre figé tant que le panneau est ouvert ; appliqué à la fermeture ou à l'effacement par la croix.
+describe("Rangée : pastilles avec filtre en tête (27/12/2026)", () => {
+  const order = () =>
+    screen.queryAllByTestId(/^movement-dimension-filters-pill-[a-zA-Z]+$/).map((node) => (node.props.testID as string).replace("movement-dimension-filters-pill-", ""));
+
+  it("aucun réordonnancement panneau ouvert ; à la fermeture la pastille filtrée passe en tête ; la croix la rend à sa place ; la rangée revient au début", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    await seedMovements();
+    renderScreen();
+    await focus();
+    await press("catalogue-content-type-row-movements");
+    expect(order()).toEqual(["specialties", "categories", "bodyZones", "equipment"]);
+    await act(async () => {
+      fireEvent.scroll(screen.getByTestId("movement-dimension-filters-pills"), { nativeEvent: { contentOffset: { x: 60, y: 0 } } });
+    });
+    await press("movement-dimension-filters-pill-bodyZones-open");
+    await press("movement-dimension-menu-option-cuisses");
+    // Panneau ouvert : la pastille ouverte reste sous sa pointe ; Famille gestuelle apparaît à sa place, après Zones.
+    expect(order()).toEqual(["specialties", "categories", "bodyZones", "gesturalFamilies", "equipment"]);
+    await press("movement-dimension-filters-pill-specialties-open");
+    expect(order()).toEqual(["specialties", "categories", "bodyZones", "gesturalFamilies", "equipment"]);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await press("movement-dimension-filters-pill-specialties-open");
+    // Fermé : Zones (filtrée) en tête, les autres dans leur ordre d'origine ; la rangée revient au début.
+    expect(order()).toEqual(["bodyZones", "specialties", "categories", "gesturalFamilies", "equipment"]);
+    expect(scrollTo).toHaveBeenCalledWith({ x: 0, animated: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, MOTION_FADE_MS + 20));
+    });
+    // Croix, panneau fermé : retour à la place d'origine.
+    await press("movement-dimension-filters-pill-bodyZones-clear");
+    expect(order()).toEqual(["specialties", "categories", "bodyZones", "equipment"]);
+    scrollTo.mockRestore();
   });
 });

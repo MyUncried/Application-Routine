@@ -684,6 +684,9 @@ export function CatalogueScreen() {
                       onPressPill={(key, rect) => openPill("movements", key, rect)}
                       onClearPill={(key) => applyMovementFilters(withMovementDimension(movementFilters, key as MovementDimension, new Set()))}
                       onScrollPills={(offsetX) => scrollPills("movements", offsetX)}
+                      // Hermann, 27/12/2026 : « non : il doit recouvrir tout sauf la fenêtre et les pastilles » — voile de la rangée.
+                      onPressVeil={() => setOpenMenu(null)}
+                      maskColor={palette.context}
                       testID="movement-dimension-filters"
                       roundTestID="catalogue-filter-action"
                     />
@@ -716,6 +719,8 @@ export function CatalogueScreen() {
                         onPressPill={(key, rect) => openPill("sessions", key, rect)}
                         onClearPill={(key) => setSessionFilters(withSessionDimension(sessionFilters, key as SessionDimension, new Set()))}
                         onScrollPills={(offsetX) => scrollPills("sessions", offsetX)}
+                        onPressVeil={() => setOpenMenu(null)}
+                        maskColor={palette.context}
                         testID="session-dimension-filters"
                         roundTestID="catalogue-filter-action"
                       />
