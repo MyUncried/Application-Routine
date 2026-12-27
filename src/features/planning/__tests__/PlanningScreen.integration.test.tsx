@@ -679,6 +679,50 @@ describe("Planifier (CE-UI-12)", () => {
     expect(mention(0)).toBe("(2 fois sur 3)");
   });
 
+  // Recette du 27/12/2026 (Hermann : « Planifier une séance, deux séances A et B, A tout le temps, B uniquement sur le premier créneau, on
+  // supprime A de la planification : B reste avec deux créneau dont un pas utilisé (une fois sur deux). Ca ne doit pas arriver. » ;
+  // « il y a toujours au minimum deux créneaux » ; « un créneau a au moins un cercle actif parmi les séances » ; « si une séance reste
+  // seule elle a toujours deux créneau pleins »).
+  it("grille : A partout, B en #1 seul, A retirée par « Changer » → B jouée en #1 et #2, deux créneaux, enregistrée « à chaque fois »", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    await renderPlanning({ date: START });
+    await validateSelection([a.id, b.id]);
+    fireEvent.press(screen.getByTestId("planning-point-1-2"));
+    expect(mention(1)).toBe("(1 fois sur 2)");
+    fireEvent.press(screen.getByTestId("planning-change"));
+    act(() => pendingPlanningSheet("selection")!.onValidate([b.id]));
+    expect(within(screen.getByTestId("planning-row-0")).getByText("Bravo")).toBeTruthy();
+    expect(screen.getByTestId("planning-column-2")).toBeTruthy();
+    expect(screen.queryByTestId("planning-column-3")).toBeNull();
+    expect(played(0, 1) && played(0, 2)).toBe(true);
+    expect(mention(0)).toBe("(à chaque fois)");
+    // Séance seule : aucun de ses points ne peut être retiré (le créneau resterait vide).
+    fireEvent.press(screen.getByTestId("planning-point-0-2"));
+    expect(played(0, 2)).toBe(true);
+    await save();
+    const [routine] = await planning.listRoutines();
+    expect(routine?.entries.map((entry) => [entry.sessionId, entry.frequency])).toEqual([[b.id, { x: 2, n: 2, positions: [1, 2] }]]);
+  });
+
+  it("grille : un créneau vidé par le retrait d'une séance est retiré (il en reste au moins deux)", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    const c = await sessions.createStructured(input("Charlie"));
+    await renderPlanning({ date: START });
+    await validateSelection([a.id, b.id, c.id]);
+    fireEvent.press(screen.getByTestId("planning-add-slot"));
+    // Créneau 3 : Charlie seule ; Alpha et Bravo en #1 et #2.
+    fireEvent.press(screen.getByTestId("planning-point-0-3"));
+    fireEvent.press(screen.getByTestId("planning-point-1-3"));
+    fireEvent.press(screen.getByTestId("planning-change"));
+    act(() => pendingPlanningSheet("selection")!.onValidate([a.id, b.id]));
+    expect(screen.getByTestId("planning-column-2")).toBeTruthy();
+    expect(screen.queryByTestId("planning-column-3")).toBeNull();
+    expect(mention(0)).toBe("(à chaque fois)");
+    expect(mention(1)).toBe("(à chaque fois)");
+  });
+
   it("grille : une routine existante s'ouvre avec ses créneaux et ses points enregistrés (un créneau, trois créneaux)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const b = await sessions.createStructured(input("Bravo"));
@@ -903,10 +947,12 @@ describe("Planifier (CE-UI-12)", () => {
     expect(validateEnabled()).toBe(false);
     fireEvent.press(screen.getByTestId("planning-column-4"));
     expect(screen.queryByTestId("planning-cycle-too-long")).toBeNull();
-    // Colonnes 3 et 4 restées vides : au moins un point par colonne (RM-254) avant l’enregistrement.
-    expect(validateEnabled()).toBe(false);
-    fireEvent.press(screen.getByTestId("planning-point-0-3"));
-    fireEvent.press(screen.getByTestId("planning-point-1-4"));
+    // Recette du 27/12/2026 (Hermann : « un créneau a au moins un cercle actif parmi les séances ») : les colonnes 3 et 4, restées
+    // vides, sont retirées ; il reste deux créneaux, enregistrables. [Colonnes 3 et 4 gardées vides, à pointer avant l’enregistrement
+    // (RM-254) — remplacé.]
+    expect(screen.getByTestId("planning-column-2")).toBeTruthy();
+    expect(screen.queryByTestId("planning-column-3")).toBeNull();
+    expect(played(0, 1) && !played(0, 2) && !played(1, 1) && played(1, 2)).toBe(true);
     expect(validateEnabled()).toBe(true);
   });
 

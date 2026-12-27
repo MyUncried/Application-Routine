@@ -16,7 +16,7 @@ import {
   type RoutineEntry,
   type Weekday,
 } from "@/domain/planning/Routine";
-import { DEFAULT_CYCLE, entriesWithGrid, gridFromEntries, type PlanningGrid, withCycle } from "@/features/planning/planningGrid";
+import { DEFAULT_CYCLE, entriesWithGrid, gridFromEntries, normalizedGrid, type PlanningGrid, withCycle } from "@/features/planning/planningGrid";
 import { strings } from "@/shared/i18n";
 
 /**
@@ -297,6 +297,9 @@ export function applySelection(entries: readonly RoutineEntry[], selected: reado
  * Sélection appliquée au brouillon : lignes conservées avec leurs points, nouvelles lignes pointées dans tous les créneaux.
  * [Hypothèse technique, 18/11/2026 : aucune règle ne fixe les points d'une séance ajoutée ; « à chaque fois » reprend la
  * valeur de départ de la grille (RM-260 : « au départ … tous les points posés »).]
+ * Recette du 27/12/2026 (Hermann : « on supprime A de la planification : B reste avec deux créneau dont un pas utilisé (une fois sur
+ * deux). Ca ne doit pas arriver ») : la grille est ensuite normalisée (`normalizedGrid`) — créneau resté vide retiré ou rempli, séance
+ * restée seule jouée dans tous ses créneaux, au moins deux créneaux. [Lignes conservées telles quelles, créneau vide possible — remplacé.]
  */
 export function withSelection(form: FormDraft, selected: readonly string[], newId: () => string): FormDraft {
   const entries = applySelection(form.entries, selected, newId);
@@ -304,7 +307,7 @@ export function withSelection(form: FormDraft, selected: readonly string[], newI
     const previous = form.entries.findIndex((item) => item.id === entry.id);
     return previous >= 0 ? (form.grid.points[previous] ?? []) : Array.from({ length: form.grid.cycle }, () => true);
   });
-  return { ...form, entries, grid: { cycle: form.grid.cycle, points } };
+  return { ...form, entries, grid: normalizedGrid({ cycle: form.grid.cycle, points }) };
 }
 
 /** Chapitre 10 / recette du 17/11/2026 (d3) : le dernier jour coché ne peut pas être décoché. */
