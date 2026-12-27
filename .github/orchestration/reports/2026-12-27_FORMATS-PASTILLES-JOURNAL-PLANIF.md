@@ -74,7 +74,7 @@ Appliquer trois réponses de Hermann du 27/12/2026.
 - `npx tsc --noEmit -p .` : 0 erreur.
 - `npx eslint src/features/planning/planningGrid.ts` : 0 erreur, 0 avertissement.
 - `rc.js ../KODJO-FMTPAST/src/features/planning/planningGrid.ts` : aucun composant (module sans React), aucun KO.
-- Patch D-727 : voir la vérification ci-dessus (résultat dans la réponse au coordinateur et ci-dessous).
+- Patch D-727 : vérifié sur un index temporaire, avec les blobs de `6317d8740` (`git show HEAD:<patch>`). Le patch D-725 a été appliqué, puis le patch D-727 a passé `git apply --cached --check` : **OK**.
 
 ## À clarifier
 
