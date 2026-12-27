@@ -5,6 +5,7 @@ import { CatalogueNavigation, type CatalogueNavigationOption } from "@/features/
 import { CONTEXT_LINE_SELECTED, CONTEXT_SEPARATOR, CONTEXT_SEPARATOR_GAP, CONTEXT_TEXT_COLOR, CONTEXT_ZONE_GEOMETRY } from "@/shared/ui/catalogueContext";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { CatalogueContextZone } from "@/shared/ui/CatalogueContextZone";
+import { ScreenTransitionFade } from "@/shared/ui/Fade";
 import type { FloatingCreateVariant } from "@/shared/ui/FloatingCreateButton";
 import { FloatingCreateSlot } from "@/shared/ui/FloatingCreateHost";
 import { ContextBand, FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
@@ -154,7 +155,16 @@ export function TabbedScreen<T extends string>({
           )}
         </ContextBand>
       )}
-      {children}
+      {/* Décision de Hermann du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions
+          d'écrans ») : à chaque changement d'onglet, le corps de l'écran apparaît avec le fondu standard (`ScreenTransitionFade`,
+          clé = onglet affiché) ; l'en-tête et la zone de contexte restent en place, l'ancien corps disparaît aussitôt. Catalogue :
+          segments ; Calendrier : vues (écrans distincts, clé conservée par l'écran d'onglet). Onglets du Profil : routes distinctes,
+          fondu de l'écran d'onglet (`fadeTabScreenLayout`). [Corps rendu sans fondu ; fondu propre au Catalogue — remplacés.] */}
+      {children !== undefined ? (
+        <ScreenTransitionFade transitionKey={tabs.value} testID="tabbed-screen-content">
+          {children}
+        </ScreenTransitionFade>
+      ) : null}
       {/* D-594 : bouton confié à l'hôte des onglets (devant la barre de navigation) ; sans hôte, rendu sur place. */}
       {floatingCreate !== undefined ? <FloatingCreateSlot config={floatingCreate} /> : null}
     </ScreenShell>

@@ -1,6 +1,6 @@
 import { GlassView } from "expo-glass-effect";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
-import { fadeScreenLayout } from "@/shared/ui/Fade";
+import { fadeTabScreenLayout, ScreenTransitionsHost } from "@/shared/ui/Fade";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -53,7 +53,12 @@ export default function TabsLayout() {
     <View style={styles.root}>
       {/* D-594 (24/11/2026) : le bouton flottant « Créer » de l'écran affiché est rendu ici, devant la barre de navigation. */}
       <FloatingCreateHost>
-      <Tabs screenLayout={fadeScreenLayout}
+      {/* Décision de Hermann du 27/12/2026 (« l'animation est la parfaite, elle est à utiliser pour toutes les transitions
+          d'écrans ») : chaque écran des onglets, routes cachées comprises, apparaît avec le fondu standard quand il devient
+          l'écran affiché, sauf à l'ouverture de l'application (`fadeTabScreenLayout`, `ScreenTransitionsHost`). [`fadeScreenLayout`
+          seul, changement d'écran sans fondu — remplacé.] */}
+      <ScreenTransitionsHost>
+      <Tabs screenLayout={fadeTabScreenLayout}
         tabBar={(props) => <BottomTabBar {...props} />}
         screenOptions={{ headerShown: false }}
         // D-562 (23/11/2026) : onglet quitté, pour l'onglet ouvert à l'arrivée dans le calendrier.
@@ -104,6 +109,7 @@ export default function TabsLayout() {
         {/* PROG-CAT-01 (CE-PRF-01) : Profil › Confidentialité, écran de l'onglet Profil. */}
         <Tabs.Screen name="profile-privacy" options={{ href: null }} />
       </Tabs>
+      </ScreenTransitionsHost>
       </FloatingCreateHost>
     </View>
   );

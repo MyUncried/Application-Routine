@@ -1,6 +1,15 @@
-import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from "react-native-reanimated";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import Animated, {
+  cancelAnimation,
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
@@ -67,4 +76,152 @@ export function FadeScope({ children }: { readonly children: ReactNode }) {
 /** `screenLayout` des navigateurs : chaque écran dans sa `FadeScope`. */
 export function fadeScreenLayout({ children }: { readonly children: ReactNode }) {
   return <FadeScope>{children}</FadeScope>;
+}
+
+/*
+ * Transitions d'écran — décision de Hermann du 27/12/2026, à propos du fondu de changement de segment du Catalogue :
+ * « l'animation est la parfaite, elle est à utiliser pour toutes les transitions d'écrans ». Le nouveau contenu apparaît avec le
+ * fondu standard (`FADE_ENTERING`, `MOTION_FADE_MS`) ; l'ancien disparaît aussitôt, sans fondu de sortie ni superposition. Un seul
+ * fondu par transition. Règle générale des mouvements du 06/12/2026 (« un composant fondu appliqué partout »).
+ */
+
+/** Mémoire de transition d'un écran d'onglet (`TabScreenTransition`), lue par les `ScreenTransitionFade` qu'il contient. */
+type ScreenTransitionSlot = {
+  /** Fondu d'arrivée de l'écran en cours : un contenu qui change en même temps n'a pas de fondu propre (un seul fondu). */
+  readonly arriving: boolean;
+  /** Dernière clé affichée dans l'écran : une vue rendue par un autre composant (Calendrier) garde la clé précédente. */
+  readonly lastKey: () => string | undefined;
+  readonly rememberKey: (key: string) => void;
+};
+
+const ScreenTransitionSlotContext = createContext<ScreenTransitionSlot | null>(null);
+
+const fadeStyles = StyleSheet.create({ fill: { flex: 1 } });
+
+function isNewKey(lastKey: string | undefined, key: string): boolean {
+  return lastKey !== undefined && lastKey !== key;
+}
+
+/**
+ * Fondu de transition d'écran (27/12/2026), repris à l'identique du changement de segment du Catalogue : une nouvelle clé remonte
+ * le contenu, qui entre avec `FADE_ENTERING` ; l'ancien contenu est retiré aussitôt (`skipExiting` : ni sa sortie ni celle de ses
+ * éléments). Même clé qu'avant (remontage sans changement de vue, par exemple l'Agenda revenu au jour) : aucun fondu. Pendant le
+ * fondu d'arrivée de l'écran d'onglet : aucun fondu propre. À l'ouverture d'un écran, rien ne fond (`FadeScope`).
+ */
+export function ScreenTransitionFade({
+  transitionKey,
+  children,
+  style,
+  testID,
+}: {
+  readonly transitionKey: string;
+  readonly children: ReactNode;
+  /** Cadre du contenu ; absent : toute la place restante (`flex: 1`). */
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}) {
+  const slot = useContext(ScreenTransitionSlotContext);
+  const arriving = slot?.arriving === true;
+  const [shown, setShown] = useState(() => ({
+    key: transitionKey,
+    fade: slot === null ? true : isNewKey(slot.lastKey(), transitionKey) && !arriving,
+  }));
+  let current = shown;
+  if (shown.key !== transitionKey) {
+    current = { key: transitionKey, fade: !arriving };
+    setShown(current);
+  }
+  useEffect(() => {
+    slot?.rememberKey(transitionKey);
+  }, [slot, transitionKey]);
+  return (
+    <LayoutAnimationConfig key={current.key} skipExiting>
+      <Animated.View entering={current.fade ? FADE_ENTERING : undefined} style={style ?? fadeStyles.fill} testID={testID}>
+        {children}
+      </Animated.View>
+    </LayoutAnimationConfig>
+  );
+}
+
+/** Première ouverture de l'application : l'écran d'onglet affiché d'emblée n'a pas de fondu d'arrivée. */
+const TabScreenOpeningContext = createContext<(() => boolean) | null>(null);
+
+/** Posé autour du navigateur à onglets (`app/(tabs)/_layout.tsx`) : distingue l'ouverture de l'application des changements d'écran. */
+export function ScreenTransitionsHost({ children }: { readonly children: ReactNode }) {
+  const opening = useRef(true);
+  useEffect(() => {
+    opening.current = false;
+  }, []);
+  const isOpening = useCallback(() => opening.current, []);
+  return <TabScreenOpeningContext value={isOpening}>{children}</TabScreenOpeningContext>;
+}
+
+const TAB_SCREEN_FADE = { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System } as const;
+
+/**
+ * Écran de la barre d'onglets du bas (routes cachées comprises) : chaque fois qu'il devient l'écran affiché, sauf à l'ouverture de
+ * l'application, son contenu apparaît avec le fondu standard (même durée et même courbe que `FADE_ENTERING`), par l'opacité sur le
+ * fil UI. L'écran quitté est masqué aussitôt par le navigateur, sans fondu ; son opacité est remise à zéro pour son prochain
+ * affichage. Aucun démontage : état et position de défilement conservés. Une feuille ou une modale posée par-dessus ne change pas
+ * l'écran affiché des onglets : aucun fondu à sa fermeture. [Fondu croisé natif (`animation: "fade"` des onglets) écarté :
+ * l'écran quitté s'y efface pendant que le nouveau apparaît.]
+ */
+function TabScreenTransition({ active, testID, children }: { readonly active: boolean; readonly testID: string; readonly children: ReactNode }) {
+  const isOpening = useContext(TabScreenOpeningContext);
+  const [phase, setPhase] = useState(() => ({ active, arriving: active && isOpening !== null && !isOpening() }));
+  let current = phase;
+  if (phase.active !== active) {
+    current = { active, arriving: active };
+    setPhase(current);
+  }
+  const shownKey = useRef<string | undefined>(undefined);
+  const lastKey = useCallback(() => shownKey.current, []);
+  const rememberKey = useCallback((key: string) => {
+    shownKey.current = key;
+  }, []);
+  const opacity = useSharedValue(current.arriving ? 0 : 1);
+  useLayoutEffect(() => {
+    if (!current.active) {
+      cancelAnimation(opacity);
+      opacity.value = 0;
+      return undefined;
+    }
+    if (!current.arriving) return undefined;
+    opacity.value = 0;
+    opacity.value = withTiming(1, TAB_SCREEN_FADE);
+    const timer = setTimeout(() => setPhase((value) => (value.arriving ? { ...value, arriving: false } : value)), MOTION_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [current.active, current.arriving, opacity]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const slot = useMemo(() => ({ arriving: current.arriving, lastKey, rememberKey }), [current.arriving, lastKey, rememberKey]);
+  return (
+    <ScreenTransitionSlotContext value={slot}>
+      <Animated.View style={[fadeStyles.fill, animatedStyle]} testID={testID}>
+        {children}
+      </Animated.View>
+    </ScreenTransitionSlotContext>
+  );
+}
+
+/**
+ * `screenLayout` du navigateur à onglets : `FadeScope` (éléments internes sans fondu à l'ouverture) et fondu d'arrivée de l'écran.
+ * L'écran affiché est lu dans l'état des onglets (pas dans le focus, que retire aussi une feuille posée par-dessus).
+ */
+export function fadeTabScreenLayout({
+  route,
+  navigation,
+  children,
+}: {
+  readonly route: { readonly key: string; readonly name: string };
+  readonly navigation: { readonly getState: () => { readonly index: number; readonly routes: readonly { readonly key: string }[] } };
+  readonly children: ReactNode;
+}) {
+  const state = navigation.getState();
+  return (
+    <FadeScope>
+      <TabScreenTransition active={state.routes[state.index]?.key === route.key} testID={`tab-screen-transition-${route.name}`}>
+        {children}
+      </TabScreenTransition>
+    </FadeScope>
+  );
 }

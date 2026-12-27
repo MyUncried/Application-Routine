@@ -1,0 +1,20 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4314,3 +4314,16 @@
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++### D-723 — Transitions d'écran : un seul fondu commun, celui du changement de segment du Catalogue
++
++Décision de Hermann du 27/12/2026, à propos du fondu de changement de segment du Catalogue (le nouveau contenu entre en fondu standard, l'ancien disparaît aussitôt, sans sortie visible derrière lui) : « l'animation est la parfaite, elle est à utiliser pour toutes les transitions d'écrans ».
++
++- **Règle** : à chaque transition d'écran, le nouveau contenu apparaît avec le fondu standard (durée de la règle générale des mouvements, 600 ms) ; l'ancien disparaît aussitôt, sans fondu de sortie ni superposition. Un seul fondu par transition : aucun second fondu d'écran ou de contenu ne se superpose à celui de la transition (les fondus qui suivent une vraie attente de chargement — roue puis contenu — restent).
++- **Onglets du haut d'écran** (Catalogues : Mouvements · Séances · Programmes ; Calendrier : Routines · Historique · Agenda · Plan) : le corps de l'écran entre en fondu ; l'en-tête à onglets et la zone de contexte restent en place.
++- **Écrans de la barre de navigation du bas**, écrans de l'onglet Profil compris (Compte · Préférences · Confidentialité) : chaque fois qu'un écran devient l'écran affiché, il apparaît en fondu, sauf à la toute première ouverture de l'application. L'écran quitté est masqué aussitôt ; il garde son état et sa position de défilement. La fermeture d'une feuille ou d'une modale posée par-dessus n'est pas une transition d'écran : aucun fondu.
++- **Hors règle** : les présentations natives d'iOS (feuilles, modales, écrans poussés) gardent leur animation (règle permanente « Vitesse des modales et des écrans » du 06/11/2026, inchangée) ; les animations internes aux écrans sont inchangées.
++- **Règle générale des mouvements** (Hermann, 06/12/2026 : « rien ne doit jamais se faire brusquement mais toujours en fondu […] un composant fondu appliqué partout ») : [complétée le 27/12/2026 par D-723 — les transitions d'écran emploient le fondu commun ci-dessus.]
++- Choix technique (chapitre 12 non concerné) : composant commun `ScreenTransitionFade` et mise en page des écrans d'onglet `fadeTabScreenLayout` (`src/shared/ui/Fade.tsx`). Le fondu croisé natif des onglets n'est pas employé : l'écran quitté y reste visible pendant l'apparition du nouveau.
++
++Classe B.
