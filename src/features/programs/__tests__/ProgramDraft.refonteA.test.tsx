@@ -23,6 +23,9 @@ import { SqliteProgramRepository } from "@/infrastructure/database/repositories/
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
 import { createDefaultProfile } from "@/domain/preferences/Profile";
@@ -71,13 +74,16 @@ const names = { load: (n: number) => `Charge ${n}`, deload: (n: number) => `All�
 const setting = deloadSetting(newProgramSetting(28), 3, 3, names, (index) => `ph${index}`);
 
 let database: NodeSqliteDatabase;
+let dbFile = "";
 let planning: PlanningService;
 let sessions: SqliteSessionRepository;
 let ids = 0;
 
 beforeEach(async () => {
   mockBack.mockClear();
-  database = NodeSqliteDatabase.openInMemory();
+  // Connexion dédiée aux transactions, comme sur l'iPhone (le brouillon y est calculé).
+  dbFile = join(mkdtempSync(join(tmpdir(), "kodjo-brouillon-")), "kodjo.db");
+  database = NodeSqliteDatabase.openFileWithDedicatedTransactions(dbFile);
   await migrateDatabase(database);
   await database.runAsync(
     `INSERT INTO movements (id, name, normalized_name, description, category_id, next_phase_id, created_at, updated_at)
@@ -150,7 +156,7 @@ function services() {
   return { programs, levels };
 }
 
-async function mount(programs: ProgramService, programId: string, sessionId: string) {
+async function mount(programs: ProgramService, programId: string | null, sessionId: string) {
   const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
   let open: ((params: Record<string, string> | null) => void) | null = null;
   let openLevels: ((routineId: string | null) => void) | null = null;
@@ -163,7 +169,7 @@ async function mount(programs: ProgramService, programId: string, sessionId: str
     openLevels = setLevelsRoutineId;
     return (
       <>
-        <ProgramSheetScreen params={{ programId }} />
+        <ProgramSheetScreen params={programId === null ? { format: "FREE" } : { programId }} />
         {planningParams !== null ? <PlanningScreen params={planningParams} /> : null}
         {levelsRoutineId !== null ? (
           <RoutineLevelsSheet service={levelService} routineId={levelsRoutineId} today={programs.today()} now={() => programs.currentStamp()} newId={() => programs.nextId()} onClose={() => openLevels?.(null)} />
@@ -300,6 +306,64 @@ describe("Refonte A — brouillon du programme", () => {
     const ranks = (planProps().levelStarts.get(routineId) ?? []).map((start) => start.rank);
     expect(ranks.filter((rank) => rank === 1)).toHaveLength(3);
     expect(ranks.filter((rank) => rank === 2)).toHaveLength(3);
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("Hermann, 27/12/2026 : programme en cycles — paliers d'une routine existante, puis jours et paliers d'une autre routine existante : « Enregistrer » reste affiché", async () => {
+    const { programs } = services();
+    const saved = await programs.commitEdit({
+      programId: null,
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
+      detach: [],
+      attach: [],
+      adjust: false,
+      fingerprint: null,
+      setting,
+    });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const session = await sessions.createStructured(input("Force"));
+    const routine = await planning.createRoutine({
+      ...dailyDraft(saved.program.id, session.id, START, "2030-11-02"),
+      repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-11-02" } },
+      endMilestone: PROGRAM_END,
+    });
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    const other = await planning.createRoutine({
+      ...dailyDraft(saved.program.id, session.id, START, "2030-11-02"),
+      name: "Mobilité",
+      entries: [{ id: "e-2", sessionId: session.id, frequency: EVERY_TIME }],
+      repetition: { unit: "WEEK", every: 1, weekdays: [2, 5], end: { kind: "UNTIL", date: "2030-11-02" } },
+      endMilestone: PROGRAM_END,
+    });
+    if (other.status !== "SAVED") throw new Error(other.status);
+    await mount(programs, saved.program.id, session.id);
+    openRoutine(routine.routine.id);
+    await validateRealLevels(2);
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    // Autre routine existante : jours de la planification modifiés, paliers créés, coches.
+    openRoutine(other.routine.id);
+    await flush();
+    fireEvent.press(screen.getByTestId("planning-weekday-3"));
+    await validateRealLevels(2);
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("Hermann, 27/12/2026 : création d'un programme libre, nouvelle séance planifiée avec paliers — « Enregistrer » affiché", async () => {
+    const { programs } = services();
+    const session = await sessions.createStructured(input("Gainage"));
+    await mount(programs, null, session.id);
+    fireEvent.changeText(screen.getByTestId("program-format-name"), "Genou");
+    fireEvent.press(screen.getByTestId("program-format-header-validate"));
+    await flush();
+    await runFocus();
+    fireEvent.press(screen.getByTestId("program-floating-create"));
+    fireEvent.press(screen.getByTestId("program-plan"));
+    await flush();
+    // Répétition « Programmée » (la ligne « Paliers » n'existe qu'avec une répétition, D-715).
+    if (screen.getByTestId("planning-repetition-row").props.accessibilityState?.expanded !== true) fireEvent.press(screen.getByTestId("planning-repetition-row"));
+    const picker = screen.getByTestId("planning-repetition-segmented").findAll((node) => typeof node.type === "string" && typeof node.props.onSelectionChange === "function")[0]!;
+    fireEvent(picker, "selectionChange", { nativeEvent: { selection: "ON" } });
+    await validateRealLevels(2);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
   });
 
