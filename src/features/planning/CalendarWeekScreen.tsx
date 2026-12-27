@@ -12,6 +12,7 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
+import { primeOccurrenceOpening } from "@/features/planning/routineOpeningRelay";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { agendaFooter, cardProgramLabels, dayPrefix, dayToPlace, dateLabel, footerAccessibility } from "@/features/planning/agendaFooter";
 import { DateCalendar } from "@/features/planning/PlanningControls";
@@ -808,6 +809,9 @@ export function CalendarWeekScreen({
     const occurrence = card.occurrence;
     // D-568 : une carte « Supprimée » ne s'ouvre pas ; elle se rétablit au glisser.
     if (occurrence === undefined || occurrence.started || card.deleted === true) return;
+    // Vidéo du 27/12/2026, 19:00 (« une page blanche ») : créneau et routine déjà lus, déposés pour « Planifier » (première image).
+    const routine = routinesById.get(occurrence.routineId);
+    if (routine !== undefined) primeOccurrenceOpening({ routine, occurrence });
     router.push({ pathname: "/planning", params: { routineId: occurrence.routineId, occurrenceKey: occurrence.key } });
   };
 

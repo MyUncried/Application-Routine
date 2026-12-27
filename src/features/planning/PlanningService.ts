@@ -196,6 +196,14 @@ function withoutNull(milestones: Pick<Routine, "startMilestone" | "endMilestone"
 /** Règle de performance (27/12/2026) : lectures de l'Agenda et du Plan (`agendaRead`). */
 type AgendaReads = { readonly routines: readonly Routine[]; readonly executions: readonly OccurrenceExecution[]; readonly allExecutions: readonly AgendaExecution[] };
 
+/** Lectures de l'état actif / terminé (`activityRead`, 27/12/2026). */
+type ActivityReads = { readonly routines: readonly Routine[]; readonly isStarted: IsOccurrenceStarted };
+
+/** D-540, point 2 : état actif / terminé de chaque routine à `now` (calculé, jamais enregistré). */
+function activityAt(reads: ActivityReads, now: Date): ReadonlyMap<string, boolean> {
+  return new Map(reads.routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, reads.isStarted)]));
+}
+
 /** Période d'un programme (bornes incluses). */
 export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: LocalDate };
 
@@ -537,9 +545,53 @@ export class PlanningService {
    * enregistré.
    */
   async routineActivity(): Promise<ReadonlyMap<string, boolean>> {
-    const isStarted = await this.startedTest();
-    const now = this.deps.now();
-    return new Map((await this.deps.repository.list()).map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)]));
+    return activityAt(await this.activityRead(), this.deps.now());
+  }
+
+  /**
+   * Décision de Hermann du 27/12/2026 (Calendrier, reprise pour la planification : « quand les données sont en mémoire, l'écran
+   * s'affiche aussitôt, complet, sans écran vide ; [les informations] sont calculées avant l'affichage, et non ajoutées ensuite ») et
+   * règle de performance des listes (règle 4) : état actif / terminé (D-540) déjà lu pour la version courante des écritures, sans
+   * attente ; `undefined` si rien n'est lu pour cette version (ou sans version). Calculé à l'heure de l'appel : l'expiration suit le
+   * passage du temps sans relecture.
+   */
+  peekRoutineActivity(): ReadonlyMap<string, boolean> | undefined {
+    const current = this.deps.writeVersion?.() ?? null;
+    const cached = this.activityReads;
+    if (current === null || cached === null || cached.version !== current || cached.resolved === undefined) return undefined;
+    return activityAt(cached.resolved, this.deps.now());
+  }
+
+  /**
+   * Règle de performance (27/12/2026, règle 4) : routines et Exécutions liées lues pour l'état actif / terminé, gardées jusqu'à la
+   * prochaine écriture (version des écritures) ; une lecture en cours est partagée ; sans version, relues à chaque fois. Portée : le
+   * service ; capacité : une lecture. [Relues à chaque ouverture de la planification depuis un programme — remplacé ; choix technique.]
+   */
+  private activityReads: { readonly version: number; readonly reads: Promise<ActivityReads>; resolved?: ActivityReads } | null = null;
+
+  private activityRead(): Promise<ActivityReads> {
+    const current = this.deps.writeVersion?.() ?? null;
+    const read = (): Promise<ActivityReads> =>
+      Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]).then(([routines, executions]) => ({ routines, isStarted: startedTestOf(executions) }));
+    if (current === null) return read();
+    const cached = this.activityReads;
+    if (cached !== null && cached.version === current) return cached.reads;
+    const reads = read();
+    this.keepActivityReads(current, reads);
+    return reads;
+  }
+
+  private keepActivityReads(version: number, reads: Promise<ActivityReads>): void {
+    const entry: { readonly version: number; readonly reads: Promise<ActivityReads>; resolved?: ActivityReads } = { version, reads };
+    this.activityReads = entry;
+    reads.then(
+      (value) => {
+        entry.resolved = value;
+      },
+      () => {
+        if (this.activityReads === entry) this.activityReads = null;
+      },
+    );
   }
 
   /**
@@ -556,8 +608,13 @@ export class PlanningService {
     readonly isStarted: IsOccurrenceStarted;
     readonly executions: readonly OccurrenceExecution[];
   }> {
+    const before = this.deps.writeVersion?.() ?? null;
     const [routines, executions] = await Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]);
     const isStarted = startedTestOf(executions);
+    // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'écran s'affiche aussitôt, complet ») : mêmes lectures
+    // que l'état actif / terminé (`activityRead`) — gardées pour la planification ouverte ensuite si aucune écriture n'a eu lieu
+    // pendant la lecture. Lectures du Journal inchangées (choix technique).
+    if (before !== null && before === (this.deps.writeVersion?.() ?? null) && this.activityReads?.version !== before) this.keepActivityReads(before, Promise.resolve({ routines, isStarted }));
     const now = this.deps.now();
     return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted, executions };
   }

@@ -10,6 +10,7 @@ import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occ
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
+import { primeOccurrenceOpening } from "@/features/planning/routineOpeningRelay";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { formatAgendaMonth, sessionsDurationLabel } from "@/features/planning/agendaFormat";
@@ -350,6 +351,9 @@ export function PlanScreen({
   /** Case pleine : modification de tout le créneau ; un créneau commencé ne s'ouvre pas (D-536). */
   const openOccurrence = (occurrence: Occurrence | undefined) => {
     if (occurrence === undefined || occurrence.started) return;
+    // Vidéo du 27/12/2026, 19:00 (« une page blanche ») : créneau et routine déjà lus, déposés pour « Planifier » (première image).
+    const routine = routines.find((item) => item.id === occurrence.routineId);
+    if (routine !== undefined) primeOccurrenceOpening({ routine, occurrence });
     router.push({ pathname: "/planning", params: { routineId: occurrence.routineId, occurrenceKey: occurrence.key } });
   };
   const planFrom = () => (monday > today ? monday : today);

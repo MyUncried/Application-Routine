@@ -34,6 +34,7 @@ import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
 import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { ProgramRepository as ProgramRepositoryPort } from "@/domain/programs/ProgramRepository";
+import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
 /** Portée d'une transaction du programme : dépôts, planification et paliers liés à la transaction. */
 export type ProgramDraftScope = {
@@ -260,6 +261,18 @@ export type ProgramServiceDeps = {
   readonly now: () => Date;
 };
 
+/** Programmes gardés par lecture (programme, calendrier) : capacité bornée, le plus ancien sorti d'abord (27/12/2026). */
+const KEPT_PROGRAMS = 8;
+
+/** Lecture gardée de `key` (créée au besoin, rendue la plus récente). */
+function keptRead<T>(reads: Map<string, ReadUntilWrite<T>>, key: string): ReadUntilWrite<T> {
+  const found = reads.get(key) ?? new ReadUntilWrite<T>();
+  reads.delete(key);
+  reads.set(key, found);
+  while (reads.size > KEPT_PROGRAMS) reads.delete(reads.keys().next().value as string);
+  return found;
+}
+
 export class ProgramService {
   constructor(private readonly deps: ProgramServiceDeps) {}
 
@@ -299,8 +312,38 @@ export class ProgramService {
   }
 
   getProgram(programId: string): Promise<Program | null> {
-    return this.deps.repository.get(programId);
+    return keptRead(this.programReads, programId).get(() => this.deps.repository.get(programId));
   }
+
+  /**
+   * Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'écran s'affiche aussitôt, complet, sans écran vide ;
+   * [les informations] sont calculées avant l'affichage, et non ajoutées ensuite ») et règle de performance des listes (règle 4) :
+   * programme et calendrier déjà lus pour la version courante des écritures (`ReadUntilWrite`), sans attente — la planification ouverte
+   * depuis l'écran du programme, le Journal ou l'Agenda les montre dès sa première image. `undefined` : pas encore lus, périmés par
+   * une écriture, ou sans suivi des écritures. Portée : le service ; capacité : `KEPT_PROGRAMS` programmes. Choix technique.
+   */
+  peekProgram(programId: string): Program | null | undefined {
+    return this.programReads.get(programId)?.peek();
+  }
+
+  peekCalendarVersions(programId: string): readonly CalendarVersion[] | undefined {
+    return this.calendarReads.get(programId)?.peek();
+  }
+
+  /**
+   * Même décision (27/12/2026, planification d'une routine terminée ouverte depuis le programme : « Routine terminée » dès la première
+   * image, jamais l'état modifiable d'abord) : l'état actif / terminé des routines est lu en arrière-plan à l'ouverture de l'écran du
+   * programme (lecture gardée jusqu'à la prochaine écriture, `PlanningService.peekRoutineActivity`).
+   */
+  prefetchRoutineActivity(): void {
+    // Sans suivi des écritures, rien ne serait gardé : aucune lecture anticipée.
+    const planning = this.deps.planning as PlanningService | undefined;
+    if (planning === undefined || typeof planning.writeVersionKey !== "function" || planning.writeVersionKey() === null) return;
+    planning.routineActivity().catch(() => undefined);
+  }
+
+  private readonly programReads = new Map<string, ReadUntilWrite<Program | null>>();
+  private readonly calendarReads = new Map<string, ReadUntilWrite<readonly CalendarVersion[]>>();
 
   /**
    * Cartes du catalogue : programmes avec le nombre de planifications et de séances distinctes.
@@ -443,7 +486,7 @@ export class ProgramService {
 
   /** Lot 1 : versions du calendrier du programme (T1). */
   calendarVersions(programId: string): Promise<readonly CalendarVersion[]> {
-    return this.deps.repository.calendarVersions(programId);
+    return keptRead(this.calendarReads, programId).get(() => this.deps.repository.calendarVersions(programId));
   }
 
   /** Lot 4 (D-672) : dernière vue du plan choisie pour ce programme ; `null` : vue par défaut. */

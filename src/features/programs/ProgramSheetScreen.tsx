@@ -630,6 +630,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       focusReadRef.current = { version, storedId, day };
       loadRoutines();
       refreshAttaching();
+      // Vidéo du 27/12/2026, 19:00 : état actif / terminé des routines lu en arrière-plan (gardé jusqu'à la prochaine écriture) — la
+      // planification d'une routine terminée s'ouvre d'emblée en « Routine terminée ».
+      if (storedId !== null) programs.prefetchRoutineActivity?.();
       // Brouillon : recalculé au retour seulement après une écriture (le premier calcul suit le chargement du programme).
       if (written) setPlanReload((count) => count + 1);
     }, [loadRoutines, refreshAttaching, storedId, programs]),
@@ -1009,7 +1012,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // les échéances sont recalculées dans le brouillon s'ouvre telle qu'elle sera (dates affichées), plus avec ses dates enregistrées.
     // Refonte A : toujours telle que le brouillon la montre.
     const shown = listed.find((routine) => routine.id === routineId);
-    if (shown !== undefined) primeRoutineOpening({ routine: shown, program: undefined, startedOn: startedOn.get(routineId) ?? null });
+    // Vidéo iPhone de Hermann du 27/12/2026, 19:00 (« une page blanche, puis des informations affichées dans un drôle d'ordre ») :
+    // le programme enregistré, déjà lu par cet écran, est déposé avec la routine — la planification ne l'attend plus. [Programme non
+    // déposé (`undefined`, relu par la planification) — remplacé.]
+    if (shown !== undefined) primeRoutineOpening({ routine: shown, program: stored !== null && shown.programId === stored.id ? stored : undefined, startedOn: startedOn.get(routineId) ?? null });
     openInDraft(storedId ?? DRAFT_PROGRAM_ID);
     router.push({ pathname: "/planning", params: { routineId } });
   };
