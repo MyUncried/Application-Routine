@@ -2382,6 +2382,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   sur le programme, pas sur le format. ») : croix vers les formats seulement à la première ouverture. */}
               {creationFormat !== null ? (
                 <ProgramFormatHeader format={creationFormat} onCancel={screenShown ? cancelCard : () => router.back()} onValidate={validateCard} canValidate={draft.name.trim().length > 0} />
+              ) : stored?.format != null ? (
+                // Recette du 27/12/2026 (Hermann : « Création d'un programme, affichage de la modale, la photo est là. Enregistrement du
+                // programme, ouverture du programme, ouverture de la modale : pas de photo. ») : photo du format enregistré (migration 076),
+                // comme à la création. [En-tête sans photo pour un programme enregistré — remplacé.] Programme sans format : en-tête simple.
+                <ProgramFormatHeader
+                  format={stored.format}
+                  onCancel={cancelCard}
+                  onValidate={validateCard}
+                  canValidate
+                  cancelLabel={strings.programs.setting.cancel}
+                  validateLabel={strings.programs.setting.validate}
+                  testIDPrefix="program-period"
+                />
               ) : (
                 <ModalHeader
                   title={t.periodCardTitle}
@@ -2740,7 +2753,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   <PhaseThemeDots theme={phaseTheme} testID="program-period-theme-dots" />
                 </View>
               </Pressable>
-              <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
+              <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} contentAtTop separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
                 {/* Hermann, 20/12/2026 : « appuyer sur un thème de couleur doit directement refermer la liste des couleurs ». */}
                 <PhaseThemeList
                   value={phaseTheme}

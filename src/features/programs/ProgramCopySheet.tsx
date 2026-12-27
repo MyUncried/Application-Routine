@@ -186,7 +186,7 @@ function ProgramCopySheetContent({
                 <PhaseThemeDots theme={draft.phaseTheme} testID="program-copy-theme-dots" />
               </View>
             </Pressable>
-            <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} separator={<View style={styles.separator} />} testID="program-copy-theme-drawer">
+            <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} contentAtTop separator={<View style={styles.separator} />} testID="program-copy-theme-drawer">
               <PhaseThemeList value={draft.phaseTheme} onChange={(phaseTheme) => setDraft((current) => ({ ...current, phaseTheme }))} />
             </PeriodDrawer>
           </View>
