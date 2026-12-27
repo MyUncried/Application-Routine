@@ -97,7 +97,7 @@ const LEVEL_TABLES: readonly { readonly name: string; readonly key: readonly str
   { name: "routine_level_schedules", key: ["routine_id"], where: (marks) => `routine_id IN (${marks})` },
 ];
 
-/** État des paliers d'une routine à partir de ses lignes (lecture `load` ou groupée `loadMany`). */
+/** État des paliers d'une routine à partir de ses lignes (lecture `load`). */
 function assembleState(
   levels: readonly LevelRow[],
   natures: readonly NatureRow[],
@@ -229,44 +229,6 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       [routineId],
     );
     return assembleState(levels, natures, allParameters, values, passages);
-  }
-
-  /**
-   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Une lecture par écran, jamais par élément ») : état des
-   * paliers de plusieurs routines en cinq requêtes groupées (`IN`), assemblé routine par routine comme `load` — mêmes tris par routine ;
-   * routine sans palier : listes vides. Lecture seule.
-   */
-  async loadMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, RoutineLevelState>> {
-    const ids = [...new Set(routineIds)];
-    const result = new Map<string, RoutineLevelState>();
-    if (ids.length === 0) return result;
-    const marks = ids.map(() => "?").join(", ");
-    const levels = await this.database.getAllAsync<LevelRow>(`SELECT * FROM routine_levels WHERE routine_id IN (${marks}) ORDER BY routine_id, position`, ids);
-    const natures = await this.database.getAllAsync<NatureRow & { routine_id: string }>(
-      `SELECT routine_id, effective_from, nature FROM routine_level_natures WHERE routine_id IN (${marks}) ORDER BY routine_id, effective_from`,
-      ids,
-    );
-    const allParameters = await this.database.getAllAsync<ParameterRow>(`SELECT * FROM routine_tracked_parameters WHERE routine_id IN (${marks}) ORDER BY routine_id, position`, ids);
-    const values = await this.database.getAllAsync<ValueRow & { routine_id: string }>(
-      `SELECT l.routine_id, v.level_id, v.parameter_id, v.value_json FROM routine_level_values v JOIN routine_levels l ON l.id = v.level_id WHERE l.routine_id IN (${marks})`,
-      ids,
-    );
-    const passages = await this.database.getAllAsync<PassageRow & { routine_id: string }>(
-      `SELECT routine_id, level_id, effective_on, noted_at, origin, reference_json FROM routine_level_passages WHERE routine_id IN (${marks}) ORDER BY routine_id, effective_on, noted_at`,
-      ids,
-    );
-    const group = <T extends { routine_id: string }>(rows: readonly T[]) => {
-      const byRoutine = new Map<string, T[]>();
-      for (const row of rows) {
-        const list = byRoutine.get(row.routine_id) ?? [];
-        list.push(row);
-        byRoutine.set(row.routine_id, list);
-      }
-      return byRoutine;
-    };
-    const [l, n, p, v, s] = [group(levels), group(natures), group(allParameters), group(values), group(passages)];
-    for (const id of ids) result.set(id, assembleState(l.get(id) ?? [], n.get(id) ?? [], p.get(id) ?? [], v.get(id) ?? [], s.get(id) ?? []));
-    return result;
   }
 
   async routinesWithLevels(): Promise<readonly string[]> {
@@ -425,19 +387,6 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       [routineId],
     );
     return new Map(rows.map((row) => [row.id, row.level_id]));
-  }
-
-  /** Performance des listes (27/12/2026) : `executionLevels` de plusieurs routines en une requête. */
-  async executionLevelsMany(routineIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlyMap<string, string>>> {
-    const ids = [...new Set(routineIds)];
-    const result = new Map<string, Map<string, string>>(ids.map((id) => [id, new Map<string, string>()]));
-    if (ids.length === 0) return result;
-    const rows = await this.database.getAllAsync<{ routine_id: string; id: string; level_id: string }>(
-      `SELECT link.routine_id, e.id, e.level_id FROM occurrence_executions link JOIN executions e ON e.id = link.execution_id WHERE link.routine_id IN (${ids.map(() => "?").join(", ")}) AND e.level_id IS NOT NULL`,
-      ids,
-    );
-    for (const row of rows) result.get(row.routine_id)?.set(row.id, row.level_id);
-    return result;
   }
 }
 

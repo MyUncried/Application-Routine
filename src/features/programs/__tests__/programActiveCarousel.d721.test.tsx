@@ -287,6 +287,37 @@ describe("D-721 — bascule « Liste | Carrousel » (Hermann, 24/12/2026 ; recet
   });
 });
 
+describe("D-721 — « Prochaine séance » calculée à l'affichage (PERF-PROGRAMMES, 27/12/2026)", () => {
+  // Règle de Hermann du 27/12/2026 (« je ne suis pas d'accord pour que tu changes le comportement sans me dire ») : comme avant, le libellé
+  // dépend de l'heure du rendu, pas de l'heure de la dernière lecture des données.
+  it("même lecture, rendu un autre jour : « demain » devient « aujourd'hui »", async () => {
+    jest.useFakeTimers({ now: new Date(2030, 7, 10, 12, 0), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      const next = { date: "2030-08-11", time: "18:00", sessionName: "Force" };
+      const service = { carouselSource: async () => ({ details: () => ({ progress: { done: 1, total: 4 }, feedbacks: [], next }) }) } as unknown as ProgramService;
+      const profiles = { getProfile: async () => createDefaultProfile("profile-1", NOW.toISOString()) } as unknown as ProfileService;
+      const summaries = [summary(program())];
+      const view = (day: string) => (
+        <ProfileServiceContext.Provider value={profiles}>
+          <ProgramActiveCarousel service={service} summaries={summaries} today={day} topInset={0} bottomInset={0} onOpen={() => undefined} />
+        </ProfileServiceContext.Provider>
+      );
+      const { rerender } = render(view(TODAY));
+      await act(async () => undefined);
+      const label = () => screen.getByTestId("program-carousel-card-p1-next-when").props.children as string;
+      const before = label();
+      expect(before).toContain(nextSessionWhen(next, new Date(2030, 7, 10, 12, 0)).split(" ")[0]!);
+      jest.setSystemTime(new Date(2030, 7, 11, 9, 0));
+      rerender(view("2030-08-11"));
+      await act(async () => undefined);
+      expect(label()).not.toBe(before);
+      expect(label()).toContain(nextSessionWhen(next, new Date(2030, 7, 11, 9, 0)).split(" ")[0]!);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
 describe("D-721 — données lues par le service", () => {
   let database: NodeSqliteDatabase;
   let programs: ProgramService;

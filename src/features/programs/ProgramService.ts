@@ -578,34 +578,8 @@ export class ProgramService {
   }
 
   /**
-   * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 : « Un brouillon calculé "à blanc" n'est lancé qu'après une
-   * vraie modification, jamais à l'ouverture » ; audit F01) : état enregistré du programme, sous la forme du brouillon — programme,
-   * calendrier, routines du programme, plan de [`from`, `to`] (mêmes données que l'Agenda, `planData`), synthèse et débuts des paliers par
-   * routine (mêmes fonctions que `draft`), `differs` faux. Lu sans transaction : les paliers en lectures groupées, l'historique et le
-   * calendrier une fois. `null` : programme introuvable.
-   */
-  async savedState(programId: string, from: LocalDate, to: LocalDate): Promise<ProgramDraftState | null> {
-    const [program, versions, all] = await Promise.all([this.deps.repository.get(programId), this.deps.repository.calendarVersions(programId), this.deps.planning.listRoutines()]);
-    if (program === null) return null;
-    const routines = all.filter((routine) => routine.programId === program.id);
-    const plan = to < from ? null : await this.deps.planning.agendaData(from, to);
-    const today = this.today();
-    const levelSummaries = new Map<string, RoutineLevelSummary | null>();
-    const levelStarts = new Map<string, readonly LevelStart[]>();
-    const service = this.deps.levels;
-    if (service !== undefined) {
-      const reader = await service.batchReader(routines);
-      for (const routine of routines) {
-        levelSummaries.set(routine.id, await reader.summary(routine.id, today));
-        levelStarts.set(routine.id, (await reader.levelStarts(routine.id, today, to)) ?? []);
-      }
-    }
-    return { program, versions, routines, plan, levelSummaries, levelStarts, differs: false };
-  }
-
-  /**
-   * Audit F02 (27/12/2026) : lecture faite par la planification ouverte depuis la modale quand l'édition est identique à l'état enregistré —
-   * dépôts du service, sans transaction ni rejeu de l'enregistrement (mêmes données que le brouillon d'une édition vide).
+   * Audit F02 (27/12/2026) : lecture faite par la planification ouverte depuis la modale quand le brouillon de l'édition en cours s'est
+   * révélé identique à l'état enregistré (`differs` faux) — dépôts du service, sans transaction ni rejeu de l'enregistrement.
    */
   async withSaved<T>(programId: string, read: (scope: ProgramDraftScope, program: Program) => Promise<T>): Promise<T | null> {
     const program = await this.deps.repository.get(programId);

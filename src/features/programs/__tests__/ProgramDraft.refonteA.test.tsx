@@ -593,11 +593,10 @@ describe("Refonte A — brouillon du programme", () => {
   });
 
   /*
-   * Performance des listes (décision de Hermann du 27/12/2026 ; audit F01) : à l'ouverture sans modification, l'état enregistré est affiché
-   * d'abord, le brouillon de l'édition vide le confirme une seule fois — chargement du programme et premier passage au premier plan
-   * compris (écritures suivies, aucune écriture).
+   * Performance des listes (décision de Hermann du 27/12/2026 ; audit F01) : à l'ouverture sans modification, un seul brouillon —
+   * chargement du programme et premier passage au premier plan compris (écritures suivies, aucune écriture).
    */
-  it("performance : ouverture sans modification — état enregistré d'abord, un seul brouillon, rien recalculé au premier plan sans écriture", async () => {
+  it("performance : ouverture sans modification — un seul brouillon, rien recalculé au premier plan sans écriture", async () => {
     trackDatabaseWrites();
     try {
       const { programs } = services();
@@ -606,11 +605,9 @@ describe("Refonte A — brouillon du programme", () => {
       const session = await sessions.createStructured(input("Gainage"));
       const routine = await planning.createRoutine(dailyDraft(saved.program.id, session.id, "2030-08-12", "2030-08-18"));
       if (routine.status !== "SAVED") throw new Error(routine.status);
-      const savedState = jest.spyOn(programs, "savedState");
       const draft = jest.spyOn(programs, "draft");
       await mount(programs, saved.program.id, session.id);
       await runFocus();
-      expect(savedState).toHaveBeenCalledTimes(1);
       expect(draft).toHaveBeenCalledTimes(1);
       expect(planProps().model.routines.find((item) => item.routineId === routine.routine.id)?.marks.length ?? 0).toBe(7);
       expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });

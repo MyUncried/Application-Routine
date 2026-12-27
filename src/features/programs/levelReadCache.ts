@@ -46,24 +46,6 @@ export class CachedLevelRepository implements RoutineLevelRepository {
       };
   }
 
-  /** Lecture groupée des routines pas encore lues (`loadMany`, `executionLevelsMany`) ; sans lecture groupée : rien d'avance. */
-  async prefetch(routineIds: readonly string[]): Promise<void> {
-    const missing = [...new Set(routineIds)].filter((id) => !this.states.has(id));
-    const work: Promise<unknown>[] = [];
-    if (missing.length > 0 && this.inner.loadMany !== undefined) {
-      const many = this.inner.loadMany(missing);
-      for (const id of missing) this.remember(this.states, id, many.then((map) => map.get(id) ?? emptyState()));
-      work.push(many);
-    }
-    const missingExecutions = [...new Set(routineIds)].filter((id) => !this.executionLevelsOf.has(id));
-    if (missingExecutions.length > 0 && this.inner.executionLevelsMany !== undefined) {
-      const many = this.inner.executionLevelsMany(missingExecutions);
-      for (const id of missingExecutions) this.remember(this.executionLevelsOf, id, many.then((map) => map.get(id) ?? new Map<string, string>()));
-      work.push(many);
-    }
-    await Promise.all(work);
-  }
-
   /** Lecture mémorisée ; un échec n'est pas gardé. */
   private remember<T>(cache: Map<string, Promise<T>>, key: string, read: Promise<T>): Promise<T> {
     cache.set(key, read);
@@ -245,9 +227,6 @@ export function cachedWriteScope(raw: ProgramWriteScope): ProgramWriteScope & { 
   return { programs, routines, ...(levels === undefined ? {} : { levels }) };
 }
 
-function emptyState(): RoutineLevelState {
-  return { levels: [], natures: [], parameters: [], values: new Map(), passages: [] };
-}
 
 /** Lecture faite une fois pour un calcul (historique des exécutions, séance de référence…). */
 export function once<T>(read: () => Promise<T>): () => Promise<T> {

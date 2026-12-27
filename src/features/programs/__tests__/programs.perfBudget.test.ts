@@ -14,7 +14,7 @@ import { perfWorld, resetStats, seedCycleProgram, seedPrograms, type PerfWorld, 
  *
  * Mesures AVANT (code de départ `4df4ad3c2`, mêmes scénarios exécutés dans un arbre temporaire à ce commit) :
  * - ouverture de la modale, programme en cycles : 5 routines → 746 requêtes (731 SELECT, 1 064 lignes) ; 10 routines → 1 416 (1 391 SELECT,
- *   1 734 lignes) — brouillon complet avant tout affichage ;
+ *   1 734 lignes) — brouillon complet avant tout affichage (toujours le cas après : seul son coût baisse) ;
  * - brouillon après une modification : 5 routines → 735 (720 SELECT) ; 10 routines → 1 405 (1 380 SELECT) ;
  * - carrousel : 4 programmes → 44 (258 lignes) ; 16 → 176 (3 720 lignes) — noms et archives lus par une requête légère dans ce banc ; sur
  *   l'iPhone, deux catalogues complets des séances par carte ;
@@ -125,31 +125,22 @@ function shown(state: ProgramDraftState | null) {
   };
 }
 
-describe("modale du programme : ouverture sans modification (audit F01)", () => {
-  it.each([5, 10])("programme en cycles, %i routines avec paliers : état enregistré lu en requêtes bornées, identique au brouillon d'une édition vide", async (member) => {
+describe("modale du programme : ouverture et brouillon (audit F01)", () => {
+  it.each([5, 10])("programme en cycles, %i routines avec paliers : lectures de l'écran et brouillon de l'édition vide, lectures répétées supprimées", async (member) => {
     const w = await perfWorld(new Date(2030, 7, 10, 12, 0));
     const { programId, edit } = await seedCycleProgram(w, member, 20);
     const program = (await w.programs.getProgram(programId))!;
     resetStats(w.stats);
     const t0 = performance.now();
-    // Lectures de l'écran à l'ouverture : programme et calendrier, routines, vue mémorisée, état enregistré.
+    // Comme avant, rien n'est affiché avant le brouillon (règle de Hermann du 27/12/2026 : aucun changement de comportement sans accord).
     await Promise.all([w.programs.getProgram(programId), w.programs.calendarVersions(programId), w.programs.routinesOf(programId), w.programs.planView(programId)]);
-    const saved = await w.programs.savedState(programId, program.startDate, program.endDate);
-    const ms = performance.now() - t0;
-    report(`APRÈS ouverture de la modale, ${member} routines`, w.stats, ms);
-    // Budget fixe, quel que soit le nombre de routines (AVANT : 746 pour 5, 1 416 pour 10).
-    expect(w.stats.queries).toBeLessThanOrEqual(40);
-    expect(saved?.routines).toHaveLength(member);
-    // Confirmation par le brouillon de l'édition vide, après l'affichage (AVANT : ce brouillon seul, 735 et 1 405 requêtes, précédait
-    // tout affichage) : lectures répétées supprimées, une routine reste lue par routine.
-    resetStats(w.stats);
-    const t1 = performance.now();
     const draft = await w.programs.draft(edit, program.startDate, program.endDate);
-    report(`APRÈS confirmation par le brouillon, ${member} routines`, w.stats, performance.now() - t1);
-    expect(w.stats.queries).toBeLessThanOrEqual(40 + 32 * member);
+    report(`APRÈS ouverture de la modale (lectures + brouillon), ${member} routines`, w.stats, performance.now() - t0);
+    // AVANT : 746 (5 routines) et 1 416 (10 routines).
+    expect(w.stats.queries).toBeLessThanOrEqual(50 + 32 * member);
     expect(draft?.differs).toBe(false);
-    expect(shown(saved)).toEqual(shown(draft));
-    expect([...saved!.levelStarts.values()].every((starts) => starts.length > 0)).toBe(true);
+    expect(draft?.routines).toHaveLength(member);
+    expect([...draft!.levelStarts.values()].every((starts) => starts.length > 0)).toBe(true);
   });
 
   it.each([5, 10])("brouillon après une vraie modification, %i routines : moins de requêtes qu'avant, et le même état que l'enregistrement qui suit", async (member) => {
@@ -166,7 +157,10 @@ describe("modale du programme : ouverture sans modification (audit F01)", () => 
     expect(draft?.differs).toBe(true);
     const committed = await w.programs.commitEdit(changed);
     expect(committed.status).toBe("SAVED");
-    const after = await w.programs.savedState(programId, program.startDate, program.endDate);
+    // Brouillon (lectures mémorisées) = état réellement enregistré, relu par un nouveau brouillon de l'édition vide.
+    const saved = (await w.programs.getProgram(programId))!;
+    const after = await w.programs.draft({ ...changed, draft: { ...changed.draft, name: saved.name } }, program.startDate, program.endDate);
+    expect(after?.differs).toBe(false);
     expect({ ...shown(after), differs: true }).toEqual(shown(draft));
   });
 });

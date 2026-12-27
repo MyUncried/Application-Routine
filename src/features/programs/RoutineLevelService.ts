@@ -36,7 +36,7 @@ import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
-import { CachedLevelRepository, once, onceBy } from "@/features/programs/levelReadCache";
+import { once, onceBy } from "@/features/programs/levelReadCache";
 
 /**
  * Paliers d'une routine — lecture et consolidation (lot 5, étape 5A ; plan détaillé § 2.1, § 2.5). Lecture sans écriture partout
@@ -436,24 +436,6 @@ export class RoutineLevelService {
     });
   }
 
-  /**
-   * Performance des listes (27/12/2026) : lecteur des paliers de `routines` pour un seul chargement (état enregistré de la modale du
-   * programme) — paliers lus en lectures groupées, routines prises dans la liste déjà lue, calendrier et historique lus une fois. Mêmes
-   * fonctions de calcul (`summary`, `levelStarts`) que la lecture routine par routine. Lecture seule.
-   */
-  async batchReader(routines: readonly Routine[]): Promise<RoutineLevelService> {
-    const levels = new CachedLevelRepository(this.dependencies.levels);
-    await levels.prefetch(routines.map((routine) => routine.id));
-    const byId = new Map(routines.map((routine) => [routine.id, routine] as const));
-    const routine = this.dependencies.routine;
-    return new RoutineLevelService({
-      ...this.dependencies,
-      levels,
-      routine: async (routineId) => byId.get(routineId) ?? routine(routineId),
-      calendarVersions: onceBy(this.dependencies.calendarVersions),
-      occurrenceExecutions: once(this.dependencies.occurrenceExecutions),
-    });
-  }
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
   /**

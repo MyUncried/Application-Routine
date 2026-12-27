@@ -4,7 +4,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions,
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
-import { programPhase, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
+import { programPhase, type Program, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -23,8 +23,6 @@ import {
 import { ProgramCatalogueFrieze } from "./ProgramCatalogueFrieze";
 import { formatName, formatPhoto, useProfileSilhouette } from "./ProgramNewScreen";
 import { formatPeriod, programDurationShort, programWeek } from "./programPresentation";
-import type { Program } from "@/domain/programs/Program";
-
 import type { ProgramCarouselDetails, ProgramCarouselSource, ProgramService, ProgramSummary } from "./ProgramService";
 
 /**
@@ -142,15 +140,15 @@ function CarouselSymbol({ color }: { readonly color: string }) {
  * communes du carrousel lues une fois pour les programmes pas encore lus, puis chaque carte calculée quand la liste l'affiche
  * (`details`, mémorisé). Un programme est identifié par l'objet lu dans la liste : le catalogue relit la liste après une écriture ou un
  * changement de jour (nouveaux objets, donc relus ici) ; une recherche ou un retour sur un onglet déjà affiché ne relit rien.
- * `now` : heure de la dernière lecture, celle du calcul de la prochaine séance. [Toutes les cartes relues à chaque nouvelle liste, une
+ * [Toutes les cartes relues à chaque nouvelle liste, une
  * lecture complète par carte ; heure relue à chaque rendu — remplacé.]
  */
-function useCarouselDetails(service: ProgramService, actives: readonly ProgramSummary[]): { readonly detailsOf: (program: Program) => ProgramCarouselDetails | null; readonly now: Date } {
+function useCarouselDetails(service: ProgramService, actives: readonly ProgramSummary[]): (program: Program) => ProgramCarouselDetails | null {
   // Objets des programmes déjà lus ou en cours de lecture (une liste relue après une écriture apporte de nouveaux objets).
   const requested = useRef(new WeakSet<Program>());
   // `byId` : dernière lecture de chaque programme — la carte garde son affichage précédent pendant la relecture qui suit une écriture
   // (comme avant : données remplacées à la fin de la lecture).
-  const [loaded, setLoaded] = useState<{ readonly byId: ReadonlyMap<string, ProgramCarouselSource>; readonly now: Date }>(() => ({ byId: new Map(), now: new Date() }));
+  const [byId, setById] = useState<ReadonlyMap<string, ProgramCarouselSource>>(() => new Map());
   useEffect(() => {
     const known = requested.current;
     const missing = actives.map((summary) => summary.program).filter((program) => !known.has(program));
@@ -159,10 +157,10 @@ function useCarouselDetails(service: ProgramService, actives: readonly ProgramSu
     // Lecture jamais abandonnée : une frappe de recherche pendant la lecture garde son résultat (programmes encore à afficher).
     loadCarouselSource(service, missing).then(
       (source) =>
-        setLoaded((previous) => {
-          const byId = new Map(previous.byId);
-          for (const program of missing) byId.set(program.id, source);
-          return { byId, now: new Date() };
+        setById((previous) => {
+          const next = new Map(previous);
+          for (const program of missing) next.set(program.id, source);
+          return next;
         }),
       (error: unknown) => {
         for (const program of missing) known.delete(program);
@@ -171,8 +169,7 @@ function useCarouselDetails(service: ProgramService, actives: readonly ProgramSu
     );
     return undefined;
   }, [service, actives]);
-  const { byId, now } = loaded;
-  return { detailsOf: (program) => byId.get(program.id)?.details(program) ?? null, now };
+  return (program) => byId.get(program.id)?.details(program) ?? null;
 }
 
 /** Service sans lecture commune (doubles de test) : une lecture par carte, comme avant. */
@@ -208,7 +205,7 @@ type CarouselProps = {
 };
 
 export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty, today, topInset, bottomInset, onOpen }: CarouselProps) {
-  const { detailsOf, now } = useCarouselDetails(service, summaries);
+  const detailsOf = useCarouselDetails(service, summaries);
   const silhouette = useProfileSilhouette(summaries);
   const { width: screenWidth } = useWindowDimensions();
   // Recette du 24/12/2026 : carte centrée sur l'écran ; les voisines dépassent des deux côtés.
@@ -219,6 +216,7 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
     const index = Math.round(event.nativeEvent.contentOffset.x / (cardWidth + CARD_GAP));
     setPage(Math.max(0, Math.min(summaries.length - 1, index)));
   };
+  const now = new Date();
   // Cartes de largeur fixe séparées par `CARD_GAP`, après le retrait `sideInset` du contenu : position exacte de chaque carte.
   const getItemLayout = (_: ArrayLike<ProgramSummary> | null | undefined, index: number) => ({
     length: cardWidth,
