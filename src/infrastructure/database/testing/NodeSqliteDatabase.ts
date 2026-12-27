@@ -19,7 +19,21 @@ type NativeDatabase = {
 };
 
 export class NodeSqliteDatabase implements Database {
-  private constructor(private readonly nativeDatabase: NativeDatabase) {}
+  private constructor(
+    private readonly nativeDatabase: NativeDatabase,
+    private readonly dedicatedPath: string | null = null,
+  ) {}
+
+  /**
+   * Fichier en WAL dont les transactions exclusives passent par une connexion dédiée, comme sur l'appareil
+   * (`ExpoDatabase.withExclusiveTransactionAsync`) : une lecture faite hors de la transaction ne voit pas ses écritures non validées.
+   */
+  static openFileWithDedicatedTransactions(path: string): NodeSqliteDatabase {
+    const database = new DatabaseSync(path) as NativeDatabase;
+    database.exec("PRAGMA journal_mode = WAL");
+    database.exec("PRAGMA foreign_keys = ON");
+    return new NodeSqliteDatabase(database, path);
+  }
 
   static openInMemory(): NodeSqliteDatabase {
     const database = new DatabaseSync(":memory:") as NativeDatabase;
@@ -61,6 +75,21 @@ export class NodeSqliteDatabase implements Database {
   async withExclusiveTransactionAsync(
     task: (transaction: Database) => Promise<void>,
   ): Promise<void> {
+    if (this.dedicatedPath !== null) {
+      const connection = new DatabaseSync(this.dedicatedPath) as NativeDatabase;
+      connection.exec("PRAGMA foreign_keys = ON");
+      connection.exec("BEGIN IMMEDIATE");
+      try {
+        await task(new NodeSqliteDatabase(connection));
+        connection.exec("COMMIT");
+      } catch (error) {
+        connection.exec("ROLLBACK");
+        throw error;
+      } finally {
+        connection.close();
+      }
+      return;
+    }
     this.nativeDatabase.exec("BEGIN IMMEDIATE");
     try {
       await task(this);
