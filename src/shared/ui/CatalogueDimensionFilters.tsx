@@ -5,7 +5,6 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { AnchoredPanel } from "@/features/activities/AnchoredPanel";
 import { FilterChip } from "@/features/activities/FilterSheetPrimitives";
 import { CommandCircle, FilterGlyph } from "@/shared/ui/CatalogueCommands";
-import { FadePressable, FadeView } from "@/shared/ui/Fade";
 import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
 
 /**
@@ -23,11 +22,15 @@ import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
  *   ouvert » — style actif tant que son menu est ouvert, même sans choix (sans croix).
  * - `DimensionMenu` : carte ancrée sous la pastille (pas de « OK » ; un appui à l'extérieur ferme et valide), titre, groupes en petites
  *   majuscules, puces « Nom · N », pied « N … correspondants » et « Effacer (N) » avec le symbole Réinitialiser des feuilles. Apparition
- *   et disparition : fondu standard (`FadeView`). Hermann, 27/12/2026 : « voile noir 25-30 % sur l'écran derrière le panneau, rangée de
+ *   et disparition : fondu standard porté par l'hôte du menu (`FadePresence`, voile et panneau ensemble ; Hermann, 27/12/2026 : « la
+ *   fenêtre des filtres doit apparaître et disparaître en fondu »). [`FadeView` sur le panneau et `FadePressable` sur le voile —
+ *   remplacés le 27/12/2026 : fondus séparés, et sortie du panneau imbriquée dans une vue retirée sans fondu.] Hermann, 27/12/2026 : « voile noir 25-30 % sur l'écran derrière le panneau, rangée de
  *   filtres exceptée ; un appui sur le voile ferme le panneau ; ombre du panneau plus marquée que celle des cartes » (panneau d'un
  *   filtre : `filterRowVeil`). [« ni voile » — remplacé.] « Pointe du panneau (lien vers la pastille du filtre) : même fond que le
  *   panneau, avec le même liseré que son bord (la pointe et le panneau forment un seul contour, sans trait à leur jonction), et la même
  *   ombre. Placée sous le centre de la pastille du filtre ouvert. » [Pointe en image blanche sans liseré ni ombre — remplacé.]
+ *   Menu des spécialités d'une carte de séance (Hermann, 27/12/2026 : « Il faut un voile pour le second menu ») : même voile, sur tout
+ *   l'hôte (`screenVeil`) ; la pastille de la carte reste visible sous le voile, la pointe blanche au-dessus. [Sans voile — remplacé.]
  */
 
 const COMMAND = dimensions.catalogueCommand;
@@ -240,6 +243,7 @@ export function DimensionMenu({
   footerAction,
   onDismiss,
   filterRowVeil = false,
+  screenVeil = false,
   testID,
 }: {
   /**
@@ -247,6 +251,8 @@ export function DimensionMenu({
    * tactile, centrée sur la pastille), qui reste visible et touchable ; un appui sur le voile ferme et valide.
    */
   readonly filterRowVeil?: boolean;
+  /** Menu hors de la rangée (spécialités d'une carte de séance) : même voile, sur tout l'hôte ; un appui sur le voile ferme. */
+  readonly screenVeil?: boolean;
   /** Pastille ouverte (fenêtre) ; le menu est rendu dans un hôte qui couvre l'écran (`hostTop` : haut de l'hôte dans la fenêtre). */
   readonly anchor: PillRect & { readonly hostTop: number };
   readonly title: string;
@@ -269,13 +275,15 @@ export function DimensionMenu({
   const rowTop = anchor.y - anchor.hostTop + anchor.height / 2 - COMMAND.touchTarget / 2;
   const veil = filterRowVeil ? (
     <>
-      <FadePressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, height: Math.max(0, rowTop) }]} testID={`${testID}-outside`} />
-      <FadePressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: rowTop + COMMAND.touchTarget, bottom: 0 }]} testID={`${testID}-outside-below`} />
+      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, height: Math.max(0, rowTop) }]} testID={`${testID}-outside`} />
+      <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: rowTop + COMMAND.touchTarget, bottom: 0 }]} testID={`${testID}-outside-below`} />
     </>
+  ) : screenVeil ? (
+    <Pressable onPress={onDismiss} accessible={false} style={[styles.veil, { top: 0, bottom: 0 }]} testID={`${testID}-outside`} />
   ) : undefined;
   return (
     <AnchoredPanel placement={{ top, left: layout.screenGutter, right: layout.screenGutter }} onDismiss={onDismiss} outside={veil} testID={testID}>
-      <FadeView>
+      <View>
         {/* Pointe en un seul contour avec le panneau : un carré tourné porte l'ombre, sous le panneau ; un second, sans ombre, posé
             sur le panneau, porte le liseré de ses deux côtés hauts et recouvre le bord du panneau à la jonction. */}
         <View style={[styles.arrowSquare, styles.arrowShadow, arrowSquare]} pointerEvents="none" testID={`${testID}-arrow-shadow`} />
@@ -331,7 +339,7 @@ export function DimensionMenu({
           ) : null}
         </View>
         <View style={[styles.arrowSquare, styles.arrowCover, arrowSquare]} pointerEvents="none" testID={`${testID}-arrow`} />
-      </FadeView>
+      </View>
     </AnchoredPanel>
   );
 }
