@@ -283,6 +283,9 @@ export const planning = {
     titleEmpty: "Planifier",
     titleSession: "Planifier une séance",
     titleRoute: "Planifier un parcours",
+    // Test 764 v2 (Hermann, 27/12/2026 : « Changer le titre de la modale de planification et écrire "Routine terminée" ») :
+    // planification d'une routine terminée, ouverte en consultation seule.
+    titleFinished: "Routine terminée",
     cancel: "Fermer sans enregistrer",
     save: "Enregistrer la planification",
     change: "Changer",

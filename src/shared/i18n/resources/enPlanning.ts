@@ -205,6 +205,7 @@ export const planning: Widen<typeof frPlanning> = {
     titleEmpty: "Schedule",
     titleSession: "Schedule a workout",
     titleRoute: "Schedule a track",
+    titleFinished: "Routine completed",
     cancel: "Close without saving",
     save: "Save schedule",
     change: "Change",

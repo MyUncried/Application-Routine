@@ -258,6 +258,10 @@ export const colors = {
   // D-509 : bandeau de contexte des écrans hors catalogue (Composition, fiche Mouvement…) — #EAEAFF prévu par le
   // chapitre 06 ; `selectionSurface` reste réservé aux éléments sélectionnés.
   contextBand: "#EAEAFF",
+  // Recette du 27/12/2026 (Hermann, « Planifier un parcours » et « Paliers ») : « Gris système clair iOS (systemGroupedBackground) —
+  // #F2F2F7 », point de transition et bas du dégradé de fond des feuilles (`SheetGradient`). Gris froid, de la même famille bleutée que
+  // `contextBand` (#EAEAFF) et que les cadres `surfaceSubtle` (#F9FAFC), qui s'en détachent.
+  groupedBackground: "#F2F2F7",
   // D-510 : `color/status/positive-text` — fond du badge « New » du catalogue des mouvements.
   statusPositiveText: "#1F804F",
   // Recette iPhone du 07/11/2026 (Hermann, constat G) : fond désactivé unique de tous les interrupteurs,

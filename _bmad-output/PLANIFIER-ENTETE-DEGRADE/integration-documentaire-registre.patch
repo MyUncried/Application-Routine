@@ -1,0 +1,28 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+index b3e2a8e..cb7a113 100644
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4314,3 +4314,23 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
+ - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+ 
+ Classe B.
++
++### D-721 — Haut des feuilles « Planifier un parcours » et « Paliers » : fond en dégradé, en-tête abaissé, cadre du nom ; titre « Routine terminée »
++
++Demandes de Hermann, recette du 27/12/2026 :
++
++- « Abaisser les boutons de la croix et de la coche de manière à ce que la marge avec le bord en haut soit égale à la marge actuellement avec le bord à gauche (croix) et à droite (coche). Centrer verticalement le titre "Planifier un parcours" avec les boutons. » (même demande pour « Paliers »).
++- « Remplacer la zone de contexte colorée par un effet de fondu doux et moderne sans coupure nette en haut de la modale « Planifier un parcours », il s'agit d'un dégradé linéaire vertical placé en arrière-plan de la vue principale : Type : Dégradé linéaire vertical (LinearGradient) du haut vers le bas. Point de départ (startPoint) : Haut (top), tout en haut de la feuille modale (incluant la zone des boutons X et ✓). Couleur haute (0 %) : celle actuelle de la zone de contexte. Point de transition (35 % à 40 % de la hauteur de l'écran) : Gris système clair iOS (systemGroupedBackground) — #F2F2F7 (RGB 242, 242, 247). Point d'arrivée (100 %) : #F2F2F7 uni jusqu'en bas de l'écran. »
++- « Mettre l'information du nom du parcours et en dessous de la synthèse dans un cadre, en conservant leur police actuelle. »
++- Paliers : « Retirer la zone de contexte, le nom de la routine et le texte de synthèse. Remonter le cadre avec le tableau des paramètres et des paliers. Appliquer le même dégradé de couleur que l'écran "Planifier un parcours". »
++- Test 764 v2 : « Changer le titre de la modale de planification et écrire "Routine terminée" ».
++
++Règle :
++
++- Dégradé : `#EAEAFF` (zone de contexte de « Planifier un parcours ») à 0 %, `#F2F2F7` à 37,5 %, `#F2F2F7` uni jusqu'en bas ; même dégradé pour « Paliers ». Le haut fixe (en-tête, cadre du nom) repeint le même dégradé et s'efface en fondu sur la liste qui défile.
++- Croix et coche : haut du cercle à 16 du bord (marges latérales) ; titre centré verticalement avec elles.
++- « Planifier un parcours » : nom puis synthèse dans un cadre (fond et trait des cartes de la feuille, rayon 12) ; polices inchangées.
++- « Paliers » : ni zone de contexte, ni nom de la routine, ni synthèse ; le tableau remonte sous l'en-tête. La feuille « Paramètres suivis » est inchangée.
++- Planification d'une routine terminée ouverte en consultation seule : titre « Routine terminée ».
++
++Remplace, pour ces deux feuilles, la zone de contexte (D-509, D-521). Contrats d'écran : CE-UI-12 et CE-PROG-04 (chapitre 13). Classe B.

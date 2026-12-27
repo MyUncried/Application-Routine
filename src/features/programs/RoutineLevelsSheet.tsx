@@ -29,8 +29,8 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
-import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
-import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
+import { SheetGradient } from "@/shared/ui/SheetGradient";
+import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
@@ -65,7 +65,6 @@ import {
   formatLevelValue,
   formatPassValue,
   isMatrixParameter,
-  levelsSubtitle,
   levelTrend,
   editText,
   canAddLevelAfter,
@@ -84,7 +83,6 @@ import {
   storedValue,
   valueEntryMode,
 } from "./levelMatrixPresentation";
-import { formatDayMonth } from "./programPresentation";
 import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels } from "./programSheetRelay";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
 
@@ -114,6 +112,8 @@ const t = strings.programs.levels;
  * et la mention « actif » suivent le défilement des paliers (même décalage, fil natif).
  */
 const LABEL_WIDTH = 128;
+/** Fondu du haut fixe sur le dégradé (`SheetFixedTop`, `GRADIENT_TOP_FADE`) : l'en-tête collant commence sous sa part opaque. */
+const STICKY_FADE = spacing[12];
 const VISIBLE_LEVELS = 3;
 const MIN_COLUMN_WIDTH = 46;
 /** Largeur d'une colonne de palier : la référence et trois paliers se partagent la largeur à droite des libellés. */
@@ -339,6 +339,7 @@ export function RoutineLevelsSheet({
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
+  const [sheetHeight, setSheetHeight] = useState(0);
   const [editor, setEditor] = useState<RoutineLevelEditor | null>(null);
   const [draft, setDraft] = useState<LevelMatrixDraft | null>(null);
   const [page, setPage] = useState<"MATRIX" | "TRACKED">("MATRIX");
@@ -510,13 +511,8 @@ export function RoutineLevelsSheet({
   const withPass = (level: RoutineLevel): RoutineLevel => (opening(level) && level.passValue === null ? { ...level, passValue: 0 } : level);
   const cycles = schema ? cycleGroups(draft.levels) : [];
   const bandHeight = schema ? CYCLE_BAND_HEIGHT : 0;
-  const activeLevel = draft.levels.find((level) => level.id === draft.activeId);
-  const activeRank = activeLevel === undefined ? null : rankOf(activeLevel);
-  const subtitle = levelsSubtitle({
-    programName: editor.programName,
-    activeRank,
-    activeSince: editor.activeSince === null ? null : formatDayMonth(editor.activeSince),
-  });
+  // Recette du 27/12/2026 (Hermann : « Retirer la zone de contexte, le nom de la routine et le texte de synthèse ») : plus de phrase
+  // de synthèse. [`levelsSubtitle` (programme · palier actif depuis le …) sous le nom de la routine — remplacé.]
   const rows = matrixRows(editor, draft.parameters);
   const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
   // D-705, Par phase : phases de chaque palier ; `null` : palier non atteint (colonne grisée).
@@ -1204,24 +1200,21 @@ export function RoutineLevelsSheet({
       onClose={closeFields}
       unitMenu={repetitionUnitMenu}
     >
-    <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-sheet">
+    <View style={[styles.sheet, { backgroundColor: palette.background }]} onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)} testID="routine-levels-sheet">
+      {/* Recette du 27/12/2026 (Hermann, écran « Paliers ») : « Retirer la zone de contexte, le nom de la routine et le texte de
+          synthèse. Remonter le cadre avec le tableau des paramètres et des paliers. Appliquer le même dégradé de couleur que l'écran
+          "Planifier un parcours". » (`gradient`, sans `band`) ; « Abaisser les boutons de la croix et de la coche de manière à ce que la
+          marge avec le bord en haut soit égale à la marge actuellement avec le bord à gauche (croix) et à droite (coche). Centrer
+          verticalement le titre "Paliers" avec les boutons. » (`SHEET_ACTIONS_TOP_INSET`). [Zone de contexte des Programmes
+          (`palette.context`) portant le nom de la routine et la synthèse — remplacé.] */}
       <NativeSheetTop
         title={t.title}
         onClose={onClose}
         closeAccessibilityLabel={t.cancel}
         {...(consultation ? {} : { validate: { onPress: () => void save(), enabled: !saving && !noTrackedParameter && !missingLevelPhase(draft, (level) => levelOutOfPhases(draft.levels, level, routinePhaseIds)), accessibilityLabel: t.save } })}
         headerBackground={palette.background}
-        bandColor={palette.context}
-        band={
-          <View style={styles.band}>
-            <Text style={styles.routineName} numberOfLines={1} testID="routine-levels-name">
-              {editor.routineName}
-            </Text>
-            <Text style={styles.subtitle} testID="routine-levels-subtitle">
-              {subtitle}
-            </Text>
-          </View>
-        }
+        topInset={SHEET_ACTIONS_TOP_INSET}
+        gradient
         renderScroll={(topHeight) => (
           <ScrollView
             // Recette du 27/12/2026 (Hermann : « La première ligne avec les titres de colonnes doit toujours être visible pendant le
@@ -1236,10 +1229,14 @@ export function RoutineLevelsSheet({
             testID="routine-levels-scroll"
           >
             <View style={styles.stickyTop} pointerEvents="box-none" testID="routine-levels-sticky-header">
-              {/* Sous l'en-tête et la part peinte de la zone de contexte (posés par-dessus), transparent. */}
-              <View style={{ height: Math.max(0, topHeight - CONTEXT_BAND_FADE_HEIGHT) }} pointerEvents="none" />
-              {/* Part fondue de la zone et marge, au fond de la feuille : les lignes ne passent pas au-dessus des titres (comme le Plan). */}
-              <View style={[styles.stickyZone, { backgroundColor: palette.background }]} pointerEvents="box-none">
+              {/* Fond de l'en-tête collant : le dégradé de la feuille, peint aux mêmes hauteurs (l'en-tête collé part du haut de la feuille),
+                  pour que les lignes ne passent pas au-dessus des titres sans bande visible. [Fond uni de la feuille sous la part fondue de
+                  la zone de contexte — remplacé avec la zone (27/12/2026).] */}
+              {sheetHeight > 0 ? <SheetGradient sheetHeight={sheetHeight} testID="routine-levels-sticky-gradient" /> : null}
+              {/* Sous l'en-tête fixe (posé par-dessus), jusqu'au début de son fondu. */}
+              <View style={{ height: Math.max(0, topHeight - STICKY_FADE) }} pointerEvents="none" />
+              {/* Fondu de l'en-tête fixe et marge : les lignes ne passent pas au-dessus des titres (comme le Plan). */}
+              <View style={styles.stickyZone} pointerEvents="box-none">
                 <View style={[styles.card, styles.matrixHead]} testID="routine-levels-matrix-head">
                   {schema ? (
                 // D-719 (demande de Hermann du 26/12/2026) : ligne « Cycle » au-dessus des en-têtes — « Cycle 1 », « Cycle 2 »… sur les colonnes
@@ -1702,8 +1699,8 @@ const styles = StyleSheet.create({
   // haut pour l'en-tête, en bas pour le corps ; l'en-tête recouvre l'écart entre les deux.
   matrix: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   matrixHead: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  stickyTop: { marginBottom: -spacing[12] },
-  stickyZone: { paddingTop: CONTEXT_BAND_FADE_HEIGHT + spacing[8] },
+  stickyTop: { marginBottom: -spacing[12], overflow: "hidden" },
+  stickyZone: { paddingTop: STICKY_FADE + spacing[8] },
   addParameterRow: { height: ADD_ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
   addParameterRowText: { fontFamily: "Inter", fontWeight: "500", fontSize: 15, color: colors.primary },
   matrixColumns: { flexDirection: "row" },

@@ -2,8 +2,20 @@ import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ContextBand, FixedHeader } from "@/shared/ui/ScreenShell";
+import { SheetGradient } from "@/shared/ui/SheetGradient";
 
-import { dimensions } from "@/shared/ui/tokens";
+import { dimensions, layout, spacing } from "@/shared/ui/tokens";
+
+/**
+ * Recette du 27/12/2026 (Hermann, « Planifier un parcours » et « Paliers ») : « Abaisser les boutons de la croix et de la coche de
+ * manière à ce que la marge avec le bord en haut soit égale à la marge actuellement avec le bord à gauche (croix) et à droite
+ * (coche). Centrer verticalement le titre […] avec les boutons. » — marge haute de l'en-tête (`topInset`) qui place le haut du cercle
+ * de 38 à `layout.screenGutter` (16) du bord de la feuille, comme ses marges gauche et droite : le cercle est centré dans la hauteur
+ * de contenu de 48 (5 au-dessus), d'où 16 − 5 = 11. Le titre est centré dans la même hauteur que les boutons (`FixedHeader`).
+ */
+export const SHEET_ACTIONS_TOP_INSET = layout.screenGutter - (dimensions.header.contentHeight - dimensions.backAction.visualCircle) / 2;
+/** Fondu du haut fixe vers la liste, sur fond en dégradé (`gradient`). */
+const GRADIENT_TOP_FADE = spacing[12];
 
 /**
  * Haut fixe (en-tête + zone de contexte) d'un écran présenté en feuille native iOS (`formSheet`).
@@ -19,14 +31,34 @@ import { dimensions } from "@/shared/ui/tokens";
  * `paddingTop` mesuré), sorti en composant pour les deux feuilles de la planification. L'enveloppe seule, sans en-tête
  * posé par-dessus, ne suffit pas (contre-recette iPhone du 18/11/2026, `6777b886` : liste encore sous la recherche).
  */
-export function SheetFixedTop({ top, renderScroll }: { readonly top: ReactNode; readonly renderScroll: (topHeight: number) => ReactNode }) {
+export function SheetFixedTop({
+  top,
+  renderScroll,
+  gradient = false,
+}: {
+  readonly top: ReactNode;
+  readonly renderScroll: (topHeight: number) => ReactNode;
+  /**
+   * Recette du 27/12/2026 (Hermann : « un dégradé linéaire vertical placé en arrière-plan de la vue principale ») : fond de la feuille
+   * en dégradé (`SheetGradient`), repeint à l'identique derrière le haut fixe, qui s'efface en fondu vers la liste. Absent : rendu
+   * inchangé.
+   */
+  readonly gradient?: boolean;
+}) {
   const [topHeight, setTopHeight] = useState<number>(dimensions.header.contentHeight + dimensions.contextBand.height);
+  const [sheetHeight, setSheetHeight] = useState(0);
   return (
     <>
+      {gradient ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)} testID="sheet-gradient-host">
+          {sheetHeight > 0 ? <SheetGradient sheetHeight={sheetHeight} testID="sheet-gradient" /> : null}
+        </View>
+      ) : null}
       <View style={styles.scrollHost} collapsable={false}>
         {renderScroll(topHeight)}
       </View>
       <View style={styles.top} pointerEvents="box-none" onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)} testID="sheet-fixed-top">
+        {gradient && sheetHeight > 0 ? <SheetGradient sheetHeight={sheetHeight} height={topHeight} fadeHeight={GRADIENT_TOP_FADE} testID="sheet-fixed-top-gradient" /> : null}
         {top}
       </View>
     </>
@@ -43,6 +75,9 @@ export function SheetFixedTop({ top, renderScroll }: { readonly top: ReactNode; 
  *   sous la coche (`validateHalo`), de la couleur de l'en-tête ;
  * - posés par-dessus la liste (`SheetFixedTop`).
  * D-545 (« Rattacher un programme », 23/11/2026) : `validate` absent — feuille sans bouton Valider, ni coche ni halo à droite.
+ * Recette du 27/12/2026 (`gradient`, « Planifier un parcours » et « Paliers ») : la zone de contexte colorée est remplacée par le fond
+ * en dégradé de la feuille — en-tête sans fond propre, ni zone de contexte ni halos ; le contenu de `band` (facultatif) est posé sous
+ * l'en-tête, aux marges de l'écran.
  */
 export function NativeSheetTop({
   title,
@@ -55,6 +90,7 @@ export function NativeSheetTop({
   band,
   below,
   topInset = 0,
+  gradient = false,
   renderScroll,
 }: {
   readonly title: string;
@@ -66,7 +102,8 @@ export function NativeSheetTop({
   /** Couleur de la zone (défaut de `ContextBand`). */
   readonly bandColor?: string;
   readonly bandPadding?: { readonly top: number; readonly bottom: number };
-  readonly band: ReactNode;
+  /** Contenu de la zone de contexte ; facultatif avec `gradient` (Paliers, 27/12/2026 : « Retirer la zone de contexte »). */
+  readonly band?: ReactNode;
   /** Contenu fixe sous la zone de contexte (au-dessus de la liste qui défile), facultatif. */
   readonly below?: ReactNode;
   /**
@@ -74,8 +111,31 @@ export function NativeSheetTop({
    * du haut (recette du 12/12/2026, écran du programme : « il y a un composant standard à utiliser »).
    */
   readonly topInset?: number;
+  /** Fond en dégradé à la place de la zone de contexte (recette du 27/12/2026). Absent : rendu inchangé. */
+  readonly gradient?: boolean;
   readonly renderScroll: (topHeight: number) => ReactNode;
 }) {
+  if (gradient) {
+    return (
+      <SheetFixedTop
+        gradient
+        top={
+          <>
+            <FixedHeader title={title} closeIcon topInset={topInset} onBack={onClose} backAccessibilityLabel={closeAccessibilityLabel} {...(validate !== undefined ? { validate } : {})} />
+            {band != null ? (
+              <View style={styles.gradientBand} pointerEvents="box-none" testID="sheet-gradient-band">
+                {band}
+              </View>
+            ) : (
+              <View style={styles.gradientBottom} />
+            )}
+            {below ?? null}
+          </>
+        }
+        renderScroll={renderScroll}
+      />
+    );
+  }
   return (
     <SheetFixedTop
       top={
@@ -104,4 +164,7 @@ export function NativeSheetTop({
 const styles = StyleSheet.create({
   scrollHost: { flex: 1 },
   top: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 },
+  // Contenu sous l'en-tête, sur le dégradé : marges de l'écran, puis la place du fondu vers la liste.
+  gradientBand: { paddingHorizontal: layout.screenGutter, paddingTop: spacing[4], paddingBottom: GRADIENT_TOP_FADE },
+  gradientBottom: { height: GRADIENT_TOP_FADE },
 });
