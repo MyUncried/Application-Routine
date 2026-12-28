@@ -186,6 +186,8 @@ export const planning: Widen<typeof frPlanning> = {
     slotsNone: "No upcoming slots",
     empty: "No routines scheduled.",
     noResult: "No matching routines.",
+    matchingOne: "{count} matching routine",
+    matchingMany: "{count} matching routines",
   },
   modifyRoutine: {
     title: "Edit this routine",

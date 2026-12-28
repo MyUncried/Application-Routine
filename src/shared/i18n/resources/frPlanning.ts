@@ -262,6 +262,10 @@ export const planning = {
     slotsNone: "Aucun créneau à venir",
     empty: "Aucune routine planifiée.",
     noResult: "Aucune routine ne correspond.",
+    // Hermann, 28/12/2026 (lignes du catalogue des séances dans « Filtrer par routine ») : pied des fenêtres de filtre des pastilles,
+    // comme « N séances correspondantes » au catalogue des Séances.
+    matchingOne: "{count} routine correspondante",
+    matchingMany: "{count} routines correspondantes",
   },
   /** Constat E (Hermann, 20/11/2026) : « Modification dans le Journal : « N créneaux à venir seront modifiés. » ». */
   modifyRoutine: {

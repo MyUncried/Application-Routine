@@ -111,7 +111,7 @@ Demandes de Hermann, recopiées textuellement au registre (« Fiche Mouvement et
 - « Enregistrer » [« Créer le mouvement » — remplacé] : absent tant que le nom, la catégorie et au moins une zone corporelle ne sont pas renseignés, ou que le nom est déjà pris ; il apparaît et disparaît en fondu. En contexte de Séance, même règle d'affichage ; son libellé « Créer un exercice » est inchangé.
 - Choix de la catégorie : sans coche ; toucher une catégorie la choisit et ferme. Appui long inchangé (modifier, supprimer). Une catégorie créée rejoint la liste, où un toucher la choisit. Même feuille depuis l'éditeur d'un Exercice.
 - Choix des zones corporelles : inchangé (plusieurs zones, puis coche).
-- Ces deux feuilles se posent sur la fiche, qui ne bouge plus ; elles montent une fois leurs pastilles en place, à la hauteur de leur contenu, voile en fondu (durées générales de l'application). Choix technique : couche transparente au lieu de la feuille native iOS, qui abaisse toujours la feuille ouverte dessous.
+- Ces deux feuilles se posent sur la fiche, qui ne bouge plus ; elles montent une fois leurs pastilles en place, à la hauteur de leur contenu, voile en fondu (durées générales de l'application). Choix technique : couche transparente au lieu de la feuille native iOS, qui abaisse toujours la feuille ouverte dessous. [Fiche de mouvement : feuilles montées du bas — remplacées le 28/12/2026 par une fenêtre centrée en fondu, voir « Fenêtres de la Classification au centre de l'écran » ; éditeur d'un Exercice inchangé.]
 
 Choix de mise en œuvre de ces corrections, à confirmer sur iPhone : photo du formulaire de création, dans un cadre sous l'en-tête, toujours défilée avec le formulaire ; phases sans numéro aussi en saisie [remplacé le 24/12/2026] ; pastille Niveau et compteur de photos sans ombre ; feuille agrandie, si elle est courte, le temps du menu d'appui long ; feuille Étiquette inchangée.
 
@@ -122,9 +122,20 @@ Choix de mise en œuvre, non décidés par Hermann, à confirmer sur iPhone : me
 Demande de Hermann du 27/12/2026 : « Nouvelle fiche de mouvement : Zone corporelles / Matériel / : le contenu et le format de la modale ne correspond pas à celui du filtre zone corporelle. Spécialité / Familles gestuelles : adopter le même format que la fenêtre du filtre, taille des pastilles, supprimer la ligne "N sélectionnées", retirer Optionnel et remplacer par Définir ». Règles (fiche en création et en modification) :
 
 - Feuilles Zones corporelles, Matériel et Spécialité : groupes de la fenêtre de filtre de la même dimension (mêmes familles, même ordre, mêmes libellés ; valeurs créées par l'utilisateur ensuite, sans titre), titres de groupe et puces de cette fenêtre, sans compteur ni pied. Seules les valeurs enregistrables sur un mouvement sont proposées. [Zones et Matériel : liste unique ; Spécialité : titres de groupe gris de 12 ; pastilles de la feuille des Zones — remplacés.]
-- Ligne « N sélectionnés » / « N sélectionnées » retirée (Matériel, Spécialité). Limite de trois spécialités et ligne grise « 3 spécialités au plus » conservées. Cadre (✕, titre, ✓), création, appui long et valeurs retirées affectées inchangés. [« Choix des zones corporelles : inchangé (plusieurs zones, puis coche) » ci-dessus : toujours vrai pour le choix, la présentation change.]
+- Ligne « N sélectionnés » / « N sélectionnées » retirée (Matériel, Spécialité). Limite de trois spécialités et ligne grise « 3 spécialités au plus » conservées. Cadre (✕, titre, ✓), création, appui long et valeurs retirées affectées inchangés [cadre : feuille montée du bas — remplacée le 28/12/2026 par la fenêtre centrée, ✕, titre et ✓ conservés]. [« Choix des zones corporelles : inchangé (plusieurs zones, puis coche) » ci-dessus : toujours vrai pour le choix, la présentation change.]
 - Lignes Spécialité et Familles gestuelles vides : « Définir » au lieu de « Optionnel », comme les autres lignes ; Familles gestuelles reste grisée, sans action. Consultation inchangée. [« Optionnel » — remplacé.]
 - Feuille Zones corporelles de l'éditeur d'un Exercice : inchangée.
+
+### Fenêtres de la Classification au centre de l'écran — 28/12/2026
+
+Question posée à Hermann le 28/12/2026 : « Fiche mouvement : les fenêtres Zones, Matériel et Spécialité montent toujours du bas, avec ✕ et ✓. Faut-il plutôt le cadre de la fenêtre de filtre, ancrée à la ligne et validée par un appui à l'extérieur ? » Réponse : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre en fondu au centre de l'écran avec voile grisé ». Règles (fiche de mouvement, création et modification) :
+
+- Fenêtres concernées : Catégorie, Zones corporelles, Matériel et Spécialité (lignes de la carte Classification qui ouvrent une fenêtre). Familles gestuelles n'ouvre rien. Niveau (création) reste le menu natif iOS ancré à sa ligne : primitive native, non remplacée.
+- Fenêtre au centre de l'écran, aux marges latérales standard, sur un voile grisé couvrant tout l'écran (même voile que les panneaux de filtre) ; coins, liseré, ombre et fond de la fenêtre de filtre. Fenêtre et voile apparaissent et disparaissent ensemble en fondu, à la durée standard des fondus ; aucun glissement. [Feuilles montées du bas, à la hauteur du contenu, voile en fondu (24/12/2026) — remplacées.]
+- Hauteur au plus celle de l'espace disponible, marges comprises ; au-delà, le contenu défile. Clavier ouvert (création ou modification d'une valeur) : la fenêtre reste au-dessus du clavier.
+- Contenu et contrôles inchangés : titre, ✕ (annuler) et ✓ (valider) en tête de la fenêtre ; Catégorie : toucher d'une catégorie qui la choisit et ferme ; création, appui long (Modifier, Supprimer), limite de trois spécialités et ligne grise, valeurs retirées affectées. Un appui sur le voile ne fait rien, comme l'appui hors des anciennes feuilles.
+- Fenêtre modale pour VoiceOver.
+- Éditeur d'un Exercice : feuilles Catégorie et Zones corporelles inchangées (montées du bas).
 
 ### Sauvegarde — application de C03 depuis le catalogue
 

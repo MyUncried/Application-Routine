@@ -113,8 +113,10 @@ describe("Filtrer par routine (D-539)", () => {
     fireEvent.changeText(screen.getByTestId("routine-filter-search"), "dos");
     expect(screen.queryByTestId("routine-filter-card-r2")).toBeNull();
     expect(screen.getByTestId("routine-filter-card-r1")).toBeTruthy();
-    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
-    expect(listFadeKey("routine-filter-list-fade")).not.toBe(opened);
+    // Règle « Animation des listes » précisée le 28/12/2026 (Hermann : « La liste se mets à jour sans fondu pendant la frappe ») : la
+    // recherche ne refait pas le fondu de toute la liste (clé inchangée) ; un filtre le refait (`RoutineFilterSheet.lignes2812`).
+    // [Recherche = nouvelle clé de fondu (27/12/2026) — remplacé.]
+    expect(listFadeKey("routine-filter-list-fade")).toBe(opened);
     expectNoCardMotion("routine-filter-list-fade", /^routine-filter-card-r[0-9]+$/);
     fireEvent.press(screen.getByTestId("routine-filter-filter"));
     expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");

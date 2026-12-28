@@ -175,6 +175,11 @@ const TARGET_SLOP = (COMMAND.touchTarget - COMMAND.visual) / 2;
 const LINE2_TOP = 55;
 /** D-722 : haut des pastilles de dimension (34), sous le haut de la bande (Figma `y = 150`). */
 const ROW2_TOP = 58;
+/**
+ * Hauteur des deux lignes (haut de la bande → bas de la cible de la rangée des pastilles), pour les poser hors d'une bande de hauteur
+ * fixe — « Filtrer par routine » sur fond en dégradé (Hermann, 28/12/2026). Rendu des catalogues inchangé.
+ */
+export const TWO_LINE_CONTEXT_HEIGHT = ROW2_TOP - TARGET_SLOP + COMMAND.touchTarget;
 
 const styles = StyleSheet.create({
   zone: { flex: 1 },

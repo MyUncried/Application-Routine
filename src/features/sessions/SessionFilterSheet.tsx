@@ -156,7 +156,7 @@ export function selectedRoutineFilterLabels(
 const byLabel = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 /** Familles gestuelles des fiches importées ; Matériel du référentiel et des fiches importées, par nom. */
-async function readRoutineFilterOptions(listEquipment: (() => Promise<readonly { readonly name: string; readonly isActive?: boolean }[]>) | null): Promise<RoutineFilterOptions> {
+export async function readRoutineFilterOptions(listEquipment: (() => Promise<readonly { readonly name: string; readonly isActive?: boolean }[]>) | null): Promise<RoutineFilterOptions> {
   const safely = async <T,>(read: () => Promise<T>, fallback: T): Promise<T> => {
     try {
       return await read();
