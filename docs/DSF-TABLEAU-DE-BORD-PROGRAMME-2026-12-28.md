@@ -52,8 +52,8 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 
 ## 6. Évolution globale
 
-- En-tête : titre « ÉVOLUTION GLOBALE », à droite la même bascule **Séances | Durée** que le Cumul [28/12/2026, conforme au développement : remplace la pastille d'unité].
-- **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; écart « −N séances » en gris à droite de la ligne « Avancement », si le réalisé est sous le prévu à cette date, rien sinon ; sans légende, sans repère de semaine en cours [28/12/2026, conforme au développement].
+- En-tête : titre « ÉVOLUTION GLOBALE » seul sur sa ligne ; dessous, sur une même ligne, « Avancement · 18 / 36 séances » (ou « Temps cumulé · 8 h 15 ») à gauche et la bascule **Séances | Durée** à droite [28/12/2026, Hermann].
+- **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; écart « −N séances » en gris dans le graphique, juste après la fin de la courbe du réalisé, si le réalisé est sous le prévu à cette date, rien sinon ; sans légende, sans repère de semaine en cours [28/12/2026, Hermann].
 - **Mode Durée** : « Temps cumulé · 8 h 15 » ; courbe des heures cumulées réalisées, sans courbe du prévu.
 - Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. Teintes neutres, communes à l'Évolution et à la Répartition : bandes `#F9FAFC`, phase en cours `#F0F2FA`, noms de phase `#566173` [28/12/2026, Hermann : les couleurs de phase du programme, demandées le même jour, sont retirées].
 
