@@ -264,3 +264,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-719 : en cycles, Début / Jusqu'au modifiables dans le cycle, « Aucune » = une séance par cycle (classe B).
 - 28/12/2026 : D-721 (séance manquée d'un programme : Rattraper ou Planifier une séance qui la remplace ; tableau de bord, carte « Séances manquées »).
 - 28/12/2026 : D-722 et DSF Tableau de bord d'un programme (docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md) ; INDEX.
+- 28/12/2026 : D-723 (douleur de fin de séance rattachée aux exercices ; écran Figma de proposition).

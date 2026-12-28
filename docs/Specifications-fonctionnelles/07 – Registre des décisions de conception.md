@@ -4338,3 +4338,16 @@ Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · S
 - Complément du 28/12/2026 (Hermann) : Cumul à ce jour en un seul anneau avec bascule Catégories | Zones, valeurs dans les segments, légende à droite avec les valeurs et les manquées « (N) » en orange ; mini-histogrammes de la Synthèse à côté de leur valeur ; baisse hebdomadaire en gris.
 
 Classe B.
+
+### D-723 — Douleur de fin de séance rattachée aux exercices
+
+Décision de Hermann du 28/12/2026 : « relier la douleur à l'exercice […] un carrousel des photos des exercices en demandant de sélectionner ceux qui sont concernés par le niveau de douleur. Il n'y aurait qu'un niveau par séance ». Écran Figma : « P-Synthèse de séance — Terminée — Douleur rattachée aux exercices (proposition) », à droite de « P-Synthèse de séance — Terminée — Évaluation initiale ».
+
+- Écrans de fin de séance (terminée, partielle, arrêtée — D-613, D-615) : dès qu'une douleur supérieure à 0 est choisie, une ligne « Où as-tu eu mal ? » (mention « facultatif ») et un carrousel horizontal apparaissent sous l'échelle, dans le même cadre, sans modale.
+- Carrousel : les exercices réellement faits dans la séance (pas ceux sautés ou non commencés), photo 72 (coins 12) et nom sur une ligne ; sélection multiple : contour blanc et coche ; un nouvel appui désélectionne. Douleur remise à 0 : le carrousel disparaît et la sélection est effacée.
+- Facultatif : « Enregistrer » ne dépend pas de la sélection.
+- Enregistré : le niveau unique de la séance, rattaché aux mouvements des exercices sélectionnés (pour retrouver un même mouvement d'une séance à l'autre).
+- Tableau de bord, détail Douleur : bloc « Mouvements associés à la douleur », un mouvement par ligne : nombre de séances où il a été désigné, puis douleur moyenne de ces séances (« Fente avant · 4 séances · 5,2 / 10 ») ; tri par nombre de séances ; bloc affiché à partir de 3 séances douloureuses avec au moins un mouvement désigné. Présentation en fréquence : le niveau est celui de la séance, pas une mesure par mouvement.
+- Confidentialité (D-551) : relevés locaux ; « Effacer les relevés » efface aussi ces rattachements.
+
+Classe B.
