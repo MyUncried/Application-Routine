@@ -56,6 +56,9 @@ describe("HeaderGlassButton — verre natif d'iOS 26", () => {
     expect(glass.props).toMatchObject({ isInteractive: true, tintColor: "#123456", glassEffectStyle: "clear", colorScheme: "light" });
     // Recette du 28/12/2026 (croix et coche décentrées) : verre en fond, icône hors du verre, centrée dans le rond.
     expect(within(glass).queryByTestId("btn-icon")).toBeNull();
+    // Recette du 28/12/2026 (« pas de grossissement quand on appuie dessus ») : le verre reçoit le toucher ; l'icône par-dessus le laisse passer.
+    expect(glass.props.pointerEvents).not.toBe("none");
+    expect(screen.getByTestId("btn-content").props.pointerEvents).toBe("none");
     expect(screen.getByTestId("btn-icon")).toBeTruthy();
     const button = screen.getByTestId("btn");
     expect(button.props.accessibilityLabel).toBe("Fermer");

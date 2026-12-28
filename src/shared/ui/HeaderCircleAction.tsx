@@ -38,14 +38,17 @@ export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children
   const [glass] = useState(liquidGlassAvailable);
   // Recette du 28/12/2026 (Hermann : « La croix est décentrée ») : l'icône est centrée explicitement dans tout le rond, avec ou
   // sans verre (le cadre du fondu ne doit pas dépendre de la mise en page interne du verre natif).
+  // Recette du 28/12/2026 (Hermann : « il n'y en a plus (pas de grossissement quand on appuie dessus) ») : l'icône, posée par-dessus
+  // le verre, laisse passer le toucher (`pointerEvents="none"` sur tout son cadre) pour que l'appui atteigne le verre interactif.
+  // [Verre en `pointerEvents="none"` et cadre du fondu touchable — remplacé : l'appui n'atteignait plus le verre, plus d'effet.]
   const content = (
-    <FadeOnKeyChange contentKey={contentKey} style={glassStyles.fill}>
-      {/* Recette du 28/12/2026 (« toujours décentrées ») : le cadre remonté du fondu s'étire sur toute la hauteur et plaquait
-          l'icône en haut ; le centrage est porté par une vue dans ce cadre. [Centrage sur le cadre du fondu — remplacé.] */}
-      <View style={glassStyles.centered} pointerEvents="none">
-        {children}
-      </View>
-    </FadeOnKeyChange>
+    <View style={glassStyles.fill} pointerEvents="none" testID={`${testID}-content`}>
+      <FadeOnKeyChange contentKey={contentKey} style={glassStyles.fill}>
+        {/* Recette du 28/12/2026 (« toujours décentrées ») : le cadre remonté du fondu s'étire sur toute la hauteur et plaquait
+            l'icône en haut ; le centrage est porté par une vue dans ce cadre. [Centrage sur le cadre du fondu — remplacé.] */}
+        <View style={glassStyles.centered}>{children}</View>
+      </FadeOnKeyChange>
+    </View>
   );
   return (
     <Pressable {...pressable} {...(disabled !== undefined ? { disabled } : {})} testID={testID}>
@@ -58,7 +61,6 @@ export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children
           tintColor={glassTint}
           isInteractive={disabled !== true}
           style={[glassStyles.glass, { borderRadius: glassRadius }]}
-          pointerEvents="none"
           testID={`${testID}-glass`}
         />
       ) : null}
