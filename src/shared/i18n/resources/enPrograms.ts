@@ -110,7 +110,15 @@ export const programs: Widen<typeof frPrograms> = {
     unitSessions: "Sessions",
     unitDuration: "Time",
     ratio: "{done} / {planned}",
-    others: "{count} more",
+    // Hermann, 28/12/2026 : Cumul en anneaux — « Autres », « (N) » des manquées, Agrandir / Réduire, durée courte des secteurs.
+    // [others: "{count} more" — replaced.]
+    cumulOthers: "Others",
+    missedCount: "({count})",
+    expand: "Expand",
+    collapse: "Collapse",
+    shortMinutes: "{count}min",
+    shortHours: "{hours}h",
+    shortHoursMinutes: "{hours}h{minutes}",
     missedTitleOne: "{count} MISSED SESSION",
     missedTitleMany: "{count} MISSED SESSIONS",
     lateOne: "{count} day late",
@@ -134,7 +142,7 @@ export const programs: Widen<typeof frPrograms> = {
       CATEGORY: "Sessions done per week and per category, in minutes",
       ZONE: "Sessions done per week and per zone, in minutes",
     },
-    legendItem: "{name} · {value}",
+    // Hermann, 28/12/2026: distribution legend shows names only. [legendItem: "{name} · {value}" — replaced.]
     weekAxis: "W{week}",
     minutes: "{count} min",
     hours: "{hours} h",

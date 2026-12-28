@@ -138,7 +138,15 @@ export const programs = {
     unitSessions: "Séances",
     unitDuration: "Durée",
     ratio: "{done} / {planned}",
-    others: "{count} autres",
+    // Hermann, 28/12/2026 : Cumul en anneaux — « Autres », « (N) » des manquées, Agrandir / Réduire, durée courte des secteurs.
+    // [others: "{count} autres" — remplacé.]
+    cumulOthers: "Autres",
+    missedCount: "({count})",
+    expand: "Agrandir",
+    collapse: "Réduire",
+    shortMinutes: "{count}min",
+    shortHours: "{hours}h",
+    shortHoursMinutes: "{hours}h{minutes}",
     missedTitleOne: "{count} SÉANCE MANQUÉE",
     missedTitleMany: "{count} SÉANCES MANQUÉES",
     lateOne: "{count} jour de retard",
@@ -163,7 +171,7 @@ export const programs = {
       CATEGORY: "Séances réalisées par semaine et par catégorie, en minutes",
       ZONE: "Séances réalisées par semaine et par zone, en minutes",
     },
-    legendItem: "{name} · {value}",
+    // Hermann, 28/12/2026 : légende de la Répartition avec les noms seuls. [legendItem: "{name} · {value}" — remplacé.]
     weekAxis: "S{week}",
     minutes: "{count} min",
     hours: "{hours} h",

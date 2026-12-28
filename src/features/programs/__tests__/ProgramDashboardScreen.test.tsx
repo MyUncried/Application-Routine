@@ -300,12 +300,17 @@ describe("Tableau de bord — écran", () => {
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par zone");
   });
 
-  /** Hermann, 28/12/2026 : « Les deux courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme ». */
-  it("bandes de phase des deux graphiques à la couleur de chaque phase du programme", async () => {
+  /**
+   * Hermann, 28/12/2026 (second retour) : fonds neutres de Figma, plus les couleurs de phase du programme. [« chaque phase doit avoir
+   * la couleur de fond utilisée dans le programme » — remplacé.]
+   */
+  it("bandes de phase des deux graphiques aux teintes neutres de Figma, phase en cours plus soutenue", async () => {
     await mount();
-    // Deux graphiques × deux phases : chaque bande porte la couleur de sa phase (`ProgramSummaryPhase.color`).
     const bands = screen.UNSAFE_getAllByType(Rect).filter((rect) => /^program-dashboard-band-\d+$/.test(String(rect.props.testID)));
-    expect(bands.map((band) => String(band.props.fill).toUpperCase())).toEqual(["#E6E1FA", "#D5F0E3", "#E6E1FA", "#D5F0E3"]);
+    const fills = bands.map((band) => String(band.props.fill).toUpperCase());
+    expect(fills).toHaveLength(4);
+    expect(fills.every((fill) => fill === "#F9FAFC" || fill === "#F0F2FA")).toBe(true);
+    expect(fills.filter((fill) => fill === "#F0F2FA")).toHaveLength(2);
   });
 
   it("Synthèse : 3 réalisées · 1 manquée · 10 en fin de programme ; cette semaine 60 min −20 % (sans orange) ; distance 2 km", async () => {
@@ -348,16 +353,17 @@ describe("Tableau de bord — écran", () => {
 
   it("bascule d'unité Séances / Durée commune aux trois cartes (Cumul, Évolution, Répartition)", async () => {
     const { view } = await mount();
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("3 / 9");
+    expect(screen.UNSAFE_getByProps({ testID: "program-dashboard-cumul-categories-ring-c1-label" }).props.children).toBe("3");
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par catégorie");
-    expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent("Mobilité · 3");
+    // Hermann, 28/12/2026 : légende de la Répartition avec les noms seuls, sans totaux.
+    expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent(/^Mobilité$/);
     // Contrôle Séances | Durée de l'Évolution : le choix vaut pour tout l'écran (DSF § 8). [Pastille à un segment — remplacé, 28/12/2026.]
     fireEvent.press(screen.getByTestId("program-dashboard-evolution-unit-DURATION"));
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("2 h 15");
+    expect(screen.UNSAFE_getByProps({ testID: "program-dashboard-cumul-categories-ring-c1-label" }).props.children).toBe("2h15");
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par catégorie, en minutes");
-    expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent("Mobilité · 2 h 15");
+    expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent(/^Mobilité$/);
     // DSF § 8 : dernier choix conservé — rouvert, l'écran garde la Durée ; retour aux Séances pour les cas suivants.
     view.unmount();
     await mount();
@@ -375,8 +381,27 @@ describe("Tableau de bord — écran", () => {
     // Écart « −3 séances » : il compte des séances encore rattrapables (non manquées) — pas d'orange.
     expect(screen.getByTestId("program-dashboard-evolution-gap")).toHaveTextContent("−3 séances");
     expect(colorsOf(screen.getByTestId("program-dashboard-evolution-gap"))).not.toContain(MISSED);
-    // Cumul : la ligne qui a une manquée est en orange.
-    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-categories-c1-value"))).toContain(MISSED);
+    // Cumul : « (N) » orange à côté du nom de la ligne qui a des manquées, seulement elle.
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-missed")).toHaveTextContent("(1)");
+    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-categories-c1-missed"))).toContain(MISSED);
+    expect(screen.queryByTestId("program-dashboard-cumul-categories-c2-missed")).toBeNull();
+  });
+
+  /** Hermann, 28/12/2026 : Cumul en anneaux ; « Agrandir » agrandit la carte sur place pour ce graphique, « Réduire » revient. */
+  it("Cumul : légende sans valeur, (N) dans les deux modes ; Agrandir puis Réduire, sans modale", async () => {
+    await mount();
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c1")).toHaveTextContent("Mobilité (1)");
+    expect(screen.queryByTestId("program-dashboard-cumul-categories-c1-value")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-DURATION"));
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-missed")).toHaveTextContent("(1)");
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-SESSIONS"));
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-categories-expand"));
+    expect(screen.queryByTestId("program-dashboard-cumul-zones")).toBeNull();
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("· 3");
+    expect(screen.getByTestId("program-dashboard-cumul-categories-ring").props.width).toBe(140);
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-categories-collapse"));
+    expect(screen.getByTestId("program-dashboard-cumul-zones")).toBeTruthy();
+    expect(screen.queryByTestId("program-dashboard-cumul-categories-c1-value")).toBeNull();
   });
 });
 
@@ -411,8 +436,9 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     expect(screen.queryByTestId("program-dashboard-distance-week")).toBeNull();
     expect(screen.queryByTestId("program-dashboard-evolution-now")).toBeNull();
     // Cumul et Évolution sur toute la durée : Mobilité 3 / 9 (orange : manquées), Renforcement 0 / 1 ; 3 / 10 séances, écart −7.
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("3 / 9");
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c2-value")).toHaveTextContent("0 / 1");
+    expect(screen.UNSAFE_getByProps({ testID: "program-dashboard-cumul-categories-ring-c1-label" }).props.children).toBe("3");
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-missed")).toHaveTextContent("(6)");
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c2-missed")).toHaveTextContent("(1)");
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
     expect(screen.getByTestId("program-dashboard-evolution-gap")).toHaveTextContent("−7 séances");
     expect(colorsOf(screen.getByTestId("program-dashboard-bar-done"))).not.toContain(MISSED);
