@@ -16,7 +16,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 
 - **Titre** « Tableau de bord », bouton retour sans halo blanc.
 - **Fond** : dégradé linéaire vertical, de `#EFE8FF` (couleur de contexte des Programmes) tout en haut, derrière la barre d'état et l'en-tête, à `#F4F5F8` (fond de KODJO) à 37 % de la hauteur de l'écran, puis `#F4F5F8` uni. Pas de bandeau de contexte coupé net ; l'en-tête est transparent.
-- **Ligne du programme** : nom (13 Semi Bold) suivi d'un chevron ⌄ ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. À droite, pastille « S7 / 12 · Phase 2/3 » (sans « Phase » pour un programme sans phases).
+- **Ligne du programme** (cadre blanc, figé avec les tuiles lors du défilement) : nom (18 Semi Bold) suivi d'un chevron ⌄, pastille « S7 / 12 · Phase 2/3 » sur la ligne suivante [28/12/2026, conforme au développement] ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. Pastille sans « Phase » pour un programme sans phases.
 - **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée).
 
 ## 3. Synthèse (carte sans titre)
@@ -25,14 +25,14 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - Dans chaque tuile :
   - **mini-histogramme** à droite de la valeur et de son libellé, aligné en haut (pas en dessous) [précisé le 28/12/2026, Hermann] des semaines, de S1 à la semaine en cours (12 dernières au plus), semaine en cours en bleu KODJO, autres en bleu pâle ;
   - **ligne « cette semaine »** : valeur réalisée depuis lundi, puis la variation par rapport à la semaine précédente au même jour (du lundi au même jour de la semaine), en % arrondi : vert si en hausse ou égale, gris si en baisse [28/12/2026 : l'orange reste réservé au manqué] ; sans % si la semaine précédente est à zéro.
-- **Barre d'avancement** sur toute la largeur, sur N : réalisées (bleu), puis manquées (orange), puis le reste (gris). Légende : « 18 réalisées · 2 manquées · 36 en fin de programme », chaque chiffre de la couleur de sa part ; « · 0 manquée » n'est pas affiché.
+- **Barre d'avancement** sur toute la largeur, sur N : réalisées (bleu), puis manquées (orange), puis le reste (gris). Légende : « 18 réalisées · 2 manquées · 36 en fin de programme », en gris, « manquées » en orange [28/12/2026, conforme au développement] ; « · 0 manquée » n'est pas affiché.
 - Pas de tuile de répétitions (total non significatif, tous mouvements confondus).
 
 ## 4. Cumul à ce jour
 
 [Remplacé le 28/12/2026 (Hermann) : les barres par catégorie et par zone sont remplacées par deux anneaux ; écran Figma de référence « Programme · Suivi — Programme (essai anneaux) ».]
 
-- Une carte : titre « CUMUL À CE JOUR » à gauche, contrôle segmenté KODJO **Séances | Durée** à droite (segments de même largeur). Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical ; à droite de chaque sous-titre, une icône « Agrandir » (deux flèches en diagonale).
+- Une carte : titre « CUMUL À CE JOUR » à gauche, bascule texte **Séances | Durée** à droite (option choisie en bleu Semi Bold, l'autre en noir, filet vertical entre les deux) [28/12/2026, conforme au développement]. Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical ; à droite de chaque sous-titre, une icône « Agrandir » (deux flèches en diagonale).
 - **Anneau** par colonne : 60 pt, aligné à gauche, épais (trou central de 30 % du diamètre), sans texte au centre. Chaque catégorie (ou zone) compte la totalité de ses séances réalisées (mode Séances) ou de leur temps (mode Durée) ; une séance compte dans chacune de ses catégories et de ses zones ; les secteurs sont proportionnels à la somme de ces parts.
 - **Valeur dans le segment** (blanc, 9 Semi Bold) : nombre de séances, ou durée au format court « 4h10 » ; omise si elle ne tient pas dans le segment.
 - **Légende à droite de l'anneau**, 9 pt, centrée verticalement sur lui : pastille de couleur (5 pt), nom, puis, s'il y a des séances manquées dans cette catégorie ou cette zone, leur nombre entre parenthèses en orange (Medium) : « Renforcement (1) ». Ni valeur ni pourcentage dans la légende. Ordre : valeur décroissante ; quatre lignes au plus, puis « Autres ».
@@ -46,25 +46,27 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 
 ## 6. Évolution globale
 
-- En-tête : titre « ÉVOLUTION GLOBALE », à droite la **pastille d'unité** (contrôle segmenté à un seul segment, unité en cours). Un appui sur la pastille bascule l'unité de tout l'écran.
-- **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; repère vertical sur la semaine en cours ; écart « −N séances » (orange) si le réalisé est sous le prévu à cette date, rien sinon.
+- En-tête : titre « ÉVOLUTION GLOBALE », à droite la même bascule **Séances | Durée** que le Cumul [28/12/2026, conforme au développement : remplace la pastille d'unité].
+- **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; écart « −N séances » en gris à droite de la ligne « Avancement », si le réalisé est sous le prévu à cette date, rien sinon ; sans légende, sans repère de semaine en cours [28/12/2026, conforme au développement].
 - **Mode Durée** : « Temps cumulé · 8 h 15 » ; courbe des heures cumulées réalisées, sans courbe du prévu.
 - Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. Teintes neutres, communes à l'Évolution et à la Répartition : bandes `#F9FAFC`, phase en cours `#F0F2FA`, noms de phase `#566173` [28/12/2026, Hermann : les couleurs de phase du programme, demandées le même jour, sont retirées].
 
 ## 7. Répartition dans le temps
 
-- En-tête : titre et pastille d'unité, comme l'Évolution. Contrôle segmenté **Catégories | Zones | Spécialités**.
+- En-tête : titre et bascule **Séances | Durée**, comme l'Évolution ; dessous, bascule texte **Catégories | Zones** [28/12/2026, conforme au développement : sans Spécialités].
 - Histogramme empilé par semaine du réalisé : séances (mode Séances) ou minutes (mode Durée). Axe vertical en nombres seuls ; unité dans la mention sous le graphique (« Séances réalisées par semaine et par catégorie » ou « … , en minutes »).
 - Colonnes **alignées sur l'Évolution** : mêmes semaines (S1 à la fin du programme, semaines à venir vides), mêmes bandes et noms de phase, mêmes repères et styles de texte.
+- Mention (« Séances réalisées par semaine et par catégorie ») au-dessus de la légende.
 - Légende : une pastille par valeur, nom seul [28/12/2026 : totaux retirés, donnés par les anneaux du Cumul].
 - Les séances manquées n'y figurent pas.
 
 ## 8. Unité Séances / Durée
 
-- Un seul choix pour l'écran : le contrôle de la carte « Cumul à ce jour » et les pastilles d'unité de l'Évolution et de la Répartition en sont trois accès. Par défaut Séances, puis dernier choix conservé.
+- Un seul choix pour l'écran : les bascules du Cumul, de l'Évolution et de la Répartition en sont trois accès. Par défaut Séances, puis dernier choix conservé.
 - La Synthèse ne change pas de mode.
 
 ## 9. Couleurs et textes
 
+- Titres de carte en capitales, gris Medium ; sous-titres de colonne (« Par catégorie », « Par zone ») en noir Semi Bold.
 - Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
 - Échelle : nom du programme 13 ; chiffres clés 16 Semi Bold ; titres de carte, lignes, options 11 ; légendes, mentions, libellés de tuiles 10 ; axes et repères 9. Action « Replanifier » 13 Semi Bold.
