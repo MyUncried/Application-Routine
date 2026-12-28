@@ -1,6 +1,6 @@
 import { GlassView } from "expo-glass-effect";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
 import { FadeOnKeyChange } from "@/shared/ui/Fade";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -39,8 +39,12 @@ export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children
   // Recette du 28/12/2026 (Hermann : « La croix est décentrée ») : l'icône est centrée explicitement dans tout le rond, avec ou
   // sans verre (le cadre du fondu ne doit pas dépendre de la mise en page interne du verre natif).
   const content = (
-    <FadeOnKeyChange contentKey={contentKey} style={glassStyles.centered}>
-      {children}
+    <FadeOnKeyChange contentKey={contentKey} style={glassStyles.fill}>
+      {/* Recette du 28/12/2026 (« toujours décentrées ») : le cadre remonté du fondu s'étire sur toute la hauteur et plaquait
+          l'icône en haut ; le centrage est porté par une vue dans ce cadre. [Centrage sur le cadre du fondu — remplacé.] */}
+      <View style={glassStyles.centered} pointerEvents="none">
+        {children}
+      </View>
     </FadeOnKeyChange>
   );
   return (
@@ -67,8 +71,11 @@ const glassStyles = StyleSheet.create({
   glass: {
     ...StyleSheet.absoluteFill,
   },
-  centered: {
+  fill: {
     ...StyleSheet.absoluteFill,
+  },
+  centered: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
