@@ -921,8 +921,10 @@ export function CatalogueScreen() {
                     bottomInset={navigationBarTotalHeight()}
                     onOpen={(programId) => openProgram({ programId })}
                     // Hermann, 27-28/12/2026 : « Écran « Tableau de bord » ouvert par un appui sur la carte d'un programme du carrousel
-                    // « Programmes en cours » » — écran poussé, transition standard.
-                    {...(programStatus === "ACTIVE" ? { onOpenDashboard: (programId: string) => router.push({ pathname: "/program-dashboard", params: { programId } }) } : {})}
+                    // « Programmes en cours » » — écran poussé, transition standard. Hermann, 28/12/2026 : « Le tableau de bord de suivi du
+                    // programme doit rester actif pour les programmes terminés » — même ouverture depuis l'onglet « Terminés ». [Onglet
+                    // « Terminés » : la carte n'ouvrait rien — remplacé.]
+                    onOpenDashboard={(programId: string) => router.push({ pathname: "/program-dashboard", params: { programId } })}
                   />
                 ) : null}
                 {programView !== "CAROUSEL" && programService !== null ? (

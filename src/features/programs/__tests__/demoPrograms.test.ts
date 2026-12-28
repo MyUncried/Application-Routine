@@ -255,6 +255,38 @@ describe("programmes de démonstration — programme libre en cours", () => {
   });
 });
 
+/**
+ * Programme terminé (Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ») :
+ * tableau de bord de la Reprise (6 semaines, terminée le 15/11/2026), sur toute sa durée.
+ */
+describe("programmes de démonstration — tableau de bord d'un programme terminé", () => {
+  it("Reprise : terminé, S6 / 6 ; réalisées + manquées = créneaux ; cumul et évolution sur les 6 semaines", async () => {
+    const recovery = reportOf("RECOVERY");
+    const dashboard = await dashboardOf(world, recovery.programId);
+    expect(dashboard.finished).toBe(true);
+    expect([dashboard.currentWeek, dashboard.totalWeeks]).toEqual([6, 6]);
+    expect(dashboard.phase).toBeNull();
+    expect(dashboard.counts).toEqual({ done: recovery.completed + recovery.partial + recovery.interrupted, missed: recovery.missed, total: recovery.slots });
+    expect(dashboard.counts.done + dashboard.counts.missed).toBe(dashboard.counts.total);
+    expect(dashboard.missed).toHaveLength(recovery.missed);
+    expect(dashboard.duration.weeks).toHaveLength(6);
+    expect(dashboard.duration.weeks.some((week) => week.current)).toBe(false);
+    expect(dashboard.evolution.donePercent).toHaveLength(6);
+    expect(dashboard.evolution.gap).toBe(recovery.missed === 0 ? null : recovery.missed);
+    for (const line of dashboard.cumul.categories) expect(line.done + line.missed).toBe(line.planned);
+    const hours = (seconds: number) => Math.round((seconds / 3600) * 10) / 10;
+    // Valeurs citées dans le rapport de mission (cahier de recette).
+    console.log(
+      JSON.stringify({
+        seances: dashboard.counts,
+        heures: hours(dashboard.duration.total),
+        manquees: dashboard.missed.map((item) => `${item.name} ${item.date}`),
+        categories: dashboard.cumul.categories.map((line) => `${line.name} ${line.done}/${line.planned} (${line.missed} m)`),
+      }),
+    );
+  });
+});
+
 describe("programmes de démonstration — appuis répétés et données existantes", () => {
   it("le mouvement existant de même nom est réutilisé tel quel", async () => {
     const pushUps = await world.raw.getAllAsync<{ id: string; category_id: string }>("SELECT id, category_id FROM movements WHERE normalized_name = 'pompes'");

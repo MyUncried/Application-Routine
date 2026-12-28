@@ -1,3 +1,4 @@
+import { Section } from "@expo/ui/swift-ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
@@ -233,5 +234,61 @@ describe("Tableau de bord — écran", () => {
     expect(colorsOf(screen.getByTestId("program-dashboard-evolution-gap"))).not.toContain(MISSED);
     // Cumul : la ligne qui a une manquée est en orange.
     expect(colorsOf(screen.getByTestId("program-dashboard-cumul-categories-c1-value"))).toContain(MISSED);
+  });
+});
+
+/**
+ * Programme terminé — Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ».
+ * Même programme (fin le dimanche 25 août 2030), lu le mardi 10 septembre : 3 réalisées, 7 manquées sur 10.
+ */
+describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
+  const AFTER = new Date(2030, 8, 10, 12, 0);
+  beforeEach(() => {
+    jest.setSystemTime(AFTER);
+  });
+
+  it("affichage en un temps ; pastille « Terminé » ; réalisées et manquées sans « en fin de programme » ; ni « cette semaine » ni repère", async () => {
+    const { display } = await mount();
+    expectDisplayedInOneStep(display, {
+      within: "program-dashboard-content",
+      final: ["Rééducation genou droit", "Terminé", "2 h 15", "CUMUL À CE JOUR", "7 SÉANCES MANQUÉES", "ÉVOLUTION GLOBALE", "RÉPARTITION DANS LE TEMPS"],
+    });
+    expect(screen.getByTestId("program-dashboard-week")).toHaveTextContent("Terminé");
+    expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("3 réalisées · 7 manquées");
+    expect(screen.getByTestId("program-dashboard-counts")).not.toHaveTextContent("en fin de programme");
+    expect(screen.getByTestId("program-dashboard-duration-value")).toHaveTextContent("2 h 15");
+    expect(screen.queryByTestId("program-dashboard-duration-week")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-distance-week")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-evolution-now")).toBeNull();
+    // Cumul et Évolution sur toute la durée : Mobilité 3 / 9 (orange : manquées), Renforcement 0 / 1 ; 3 / 10 séances, écart −7.
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("3 / 9");
+    expect(screen.getByTestId("program-dashboard-cumul-categories-c2-value")).toHaveTextContent("0 / 1");
+    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
+    expect(screen.getByTestId("program-dashboard-evolution-gap")).toHaveTextContent("−7 séances");
+    expect(colorsOf(screen.getByTestId("program-dashboard-bar-done"))).not.toContain(MISSED);
+    expect(colorsOf(screen.getByTestId("program-dashboard-distribution-chart"))).not.toContain(MISSED);
+  });
+
+  it("séances manquées en lecture : date du créneau, sans « Replanifier »", async () => {
+    await mount();
+    const toggle = screen.getByTestId("program-dashboard-missed-toggle");
+    if (toggle.props.accessibilityState?.expanded !== true) fireEvent.press(toggle);
+    const row = screen.getByTestId("program-dashboard-missed-r2-2030-08-06T18:00-sB");
+    expect(within(row).getByText("6 août")).toBeTruthy();
+    expect(within(screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA")).getByText("9 août")).toBeTruthy();
+    expect(screen.queryAllByText(/jours? de retard/)).toHaveLength(0);
+    expect(screen.queryByText("Replanifier")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-replan-sA")).toBeNull();
+  });
+
+  it("menu natif : programmes terminés dans une section « Terminés », programme courant coché", async () => {
+    await mount();
+    const current = screen.getByTestId("program-dashboard-menu-p1", anyNode);
+    expect([current.props.label, current.props.systemImage]).toEqual(["Rééducation genou droit", "checkmark"]);
+    const sections = screen.UNSAFE_getAllByType(Section);
+    expect(sections.map((section) => section.props.title)).toEqual(["Terminés"]);
+    expect(within(sections[0]!).getByTestId("program-dashboard-menu-p2", anyNode)).toBeTruthy();
+    act(() => fireEvent(screen.getByTestId("program-dashboard-menu-p2", anyNode), "buttonPress"));
+    expect(mockSetParams).toHaveBeenCalledWith({ programId: "p2" });
   });
 });

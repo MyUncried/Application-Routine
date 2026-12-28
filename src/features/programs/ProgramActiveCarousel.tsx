@@ -231,7 +231,8 @@ type CarouselProps = {
   /**
    * Tableau de bord du programme (Hermann, 27-28/12/2026 : « Écran « Tableau de bord » ouvert par un appui sur la carte d'un programme du
    * carrousel « Programmes en cours » ») : appui sur la carte ; « Gérer le plan et les phases » garde sa destination. Absent : la carte
-   * n'ouvre rien (onglet « Terminés »).
+   * n'ouvre rien. [Onglet « Terminés » : absent — remplacé le 28/12/2026 (Hermann : « Le tableau de bord de suivi du programme doit
+   * rester actif pour les programmes terminés »).]
    */
   readonly onOpenDashboard?: (programId: string) => void;
 };

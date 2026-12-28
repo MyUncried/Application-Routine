@@ -141,3 +141,56 @@ describe("Aucune valeur estimée", () => {
     expect(empty.evolution.gap).toBeNull();
   });
 });
+
+/**
+ * Programme terminé — Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ».
+ * Même programme, lu le mardi 10 septembre 2030 (fin le 25 août) : toutes les séances non réalisées sont manquées.
+ */
+describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
+  const AFTER = new Date(2030, 8, 10, 12, 0);
+
+  it("3 réalisées, 7 manquées sur 10 ; toute la durée (S3 / 3), sans semaine en cours ni phase en cours", () => {
+    const result = dashboard([r1, r2], DONE, new Map([["x3", 2_000_000_000]]), AFTER);
+    expect(result.finished).toBe(true);
+    expect(result.counts).toEqual({ done: 3, missed: 7, total: 10 });
+    expect([result.currentWeek, result.totalWeeks]).toEqual([3, 3]);
+    expect(result.phase).toBeNull();
+    expect(result.bands.map((band) => band.current)).toEqual([false, false]);
+    expect(result.duration.total).toBe(8100);
+    expect(result.duration.weeks).toEqual([
+      { week: 1, value: 4500, current: false },
+      { week: 2, value: 3600, current: false },
+      { week: 3, value: 0, current: false },
+    ]);
+    // Cumul sur toute la durée : Mobilité 3 / 9 (6 manquées), Renforcement 0 / 1 (1 manquée) ; Genou 3 / 10.
+    const line = (lines: readonly { key: string; done: number; planned: number; missed: number }[], key: string) => lines.find((candidate) => candidate.key === key);
+    expect(line(result.cumul.categories, "c1")).toMatchObject({ done: 3, planned: 9, missed: 6, seconds: 8100 });
+    expect(line(result.cumul.categories, "c2")).toMatchObject({ done: 0, planned: 1, missed: 1 });
+    expect(line(result.cumul.zones, "z1")).toMatchObject({ done: 3, planned: 10, missed: 7 });
+    // Manquées conservées, la plus ancienne d'abord ; Évolution jusqu'à la dernière semaine, écart 7.
+    expect(result.missed.map((item) => item.date)).toEqual(["2030-08-06", "2030-08-09", "2030-08-14", "2030-08-16", "2030-08-19", "2030-08-21", "2030-08-23"]);
+    expect(result.evolution.donePercent).toEqual([20, 30, 30]);
+    expect(result.evolution.gap).toBe(7);
+  });
+
+  it("terminé avant sa date de fin (D-547) : terminé aussi, sur toute la durée", () => {
+    const result = computeProgramDashboard({
+      program: { startDate: "2030-08-05", endDate: "2030-08-25", terminatedAt: "2030-08-13T09:00:00.000Z" },
+      phases: [{ name: "Phase 1", start: "2030-08-05", days: 21 }],
+      reads: readsOf([r1, r2], DONE),
+      programId: "p1",
+      sessions: SESSIONS,
+      now: NOW,
+    });
+    expect(result.finished).toBe(true);
+    expect([result.currentWeek, result.totalWeeks]).toEqual([3, 3]);
+    expect(result.phase).toBeNull();
+  });
+
+  it("programme en cours : inchangé (pas terminé, semaine 2 en cours)", () => {
+    const result = dashboard([r1, r2]);
+    expect(result.finished).toBe(false);
+    expect(result.currentWeek).toBe(2);
+    expect(result.duration.weeks.at(-1)).toEqual({ week: 2, value: 3600, current: true });
+  });
+});

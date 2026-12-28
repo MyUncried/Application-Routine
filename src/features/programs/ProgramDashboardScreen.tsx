@@ -1,4 +1,4 @@
-import { Button as SwiftUIButton, Host, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { Button as SwiftUIButton, Host, Menu, Section, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
@@ -32,7 +32,7 @@ import {
   type ProgramDashboard,
   type SynthesisTile,
 } from "./programDashboard";
-import { visiblePrograms } from "./programPresentation";
+import { formatDayMonth, visiblePrograms } from "./programPresentation";
 import type { ProgramDashboardReads, ProgramSummary } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
 
@@ -43,6 +43,10 @@ import { useProgramService } from "./ProgramServiceContext";
  * (indicateurs non encore spécifiés) » ; « Calculs uniquement sur les séances exécutées […] et les séances prévues ; aucune estimation ».
  * FORBIDDEN : modale (sauf la feuille Planifier existante) ; orange pour autre chose que le manqué ; toute valeur estimée. Primitives
  * natives : menu déroulant iOS pour le changement de programme, contrôle segmenté KODJO existant.
+ *
+ * Programmes terminés (Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ») :
+ * même écran, ouvert depuis l'onglet « Terminés » ; calculs sur toute la durée du programme (`ProgramDashboard.finished`) ; pastille
+ * « Terminé » ; ni « cette semaine », ni « en fin de programme », ni repère de semaine ; manquées en lecture, sans « Replanifier ».
  *
  * Calculs : `programDashboard.ts` (module pur) ; données lues une fois (`ProgramService.dashboardReads`, gardées jusqu'à la prochaine
  * écriture). Contenu affiché d'un seul fondu, une fois tout lu (règle « Affichage en un temps », 27/12/2026).
@@ -164,6 +168,9 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
     [summary, loaded, catalogueReady, sessions, programId],
   );
   const active = summaries === null ? [] : visiblePrograms(summaries, "ACTIVE", "", today);
+  // Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés » — le menu propose
+  // aussi les programmes terminés, dans une section « Terminés » du menu natif.
+  const finished = summaries === null ? [] : visiblePrograms(summaries, "TERMINATED", "", today);
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.min(378, width - 24);
   const inner = cardWidth - 24;
@@ -178,6 +185,7 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
               summary={summary}
               dashboard={dashboard}
               active={active}
+              finished={finished}
               onSelect={(id) => {
                 if (id !== programId) router.setParams({ programId: id });
               }}
@@ -188,6 +196,7 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
               <Missed
                 missed={dashboard.missed}
                 projections={sessions.projections}
+                finished={dashboard.finished}
                 onReplan={(item) =>
                   // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
                   router.push({
@@ -206,23 +215,40 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
   );
 }
 
-/** DSF § 2 : nom du programme (13 SemiBold) et chevron ⌄ — menu natif iOS des programmes en cours ; pastille « S7 / 12 · Phase 2/3 ». */
+/**
+ * DSF § 2 : nom du programme (13 SemiBold) et chevron ⌄ — menu natif iOS des programmes en cours ; pastille « S7 / 12 · Phase 2/3 ».
+ * Programme terminé (Hermann, 28/12/2026) : pastille « Terminé » (libellé du statut des cartes) ; programmes terminés dans une section
+ * « Terminés » du menu.
+ */
 function ProgramLine({
   summary,
   dashboard,
   active,
+  finished,
   onSelect,
 }: {
   readonly summary: ProgramSummary;
   readonly dashboard: ProgramDashboard;
   readonly active: readonly ProgramSummary[];
+  readonly finished: readonly ProgramSummary[];
   readonly onSelect: (programId: string) => void;
 }) {
   const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
-  const pill = [
-    fillTemplate(t.weekPill, { week: String(dashboard.currentWeek), total: String(dashboard.totalWeeks) }),
-    ...(dashboard.phase === null ? [] : [fillTemplate(t.phasePill, { index: String(dashboard.phase.index), total: String(dashboard.phase.total) })]),
-  ].join(" · ");
+  const pill = dashboard.finished
+    ? strings.programs.catalogue.phase.TERMINATED
+    : [
+        fillTemplate(t.weekPill, { week: String(dashboard.currentWeek), total: String(dashboard.totalWeeks) }),
+        ...(dashboard.phase === null ? [] : [fillTemplate(t.phasePill, { index: String(dashboard.phase.index), total: String(dashboard.phase.total) })]),
+      ].join(" · ");
+  const option = (candidate: ProgramSummary) => (
+    <SwiftUIButton
+      key={candidate.program.id}
+      label={candidate.program.name}
+      {...(candidate.program.id === summary.program.id ? { systemImage: "checkmark" as const } : {})}
+      onPress={() => onSelect(candidate.program.id)}
+      testID={`program-dashboard-menu-${candidate.program.id}`}
+    />
+  );
   const trigger = (
     <View style={styles.programTrigger}>
       <Text style={styles.programName} numberOfLines={1} testID="program-dashboard-name">
@@ -253,15 +279,8 @@ function ProgramLine({
               }
               modifiers={[swiftUIAccessibilityLabel(t.changeProgram)]}
             >
-              {active.map((candidate) => (
-                <SwiftUIButton
-                  key={candidate.program.id}
-                  label={candidate.program.name}
-                  {...(candidate.program.id === summary.program.id ? { systemImage: "checkmark" as const } : {})}
-                  onPress={() => onSelect(candidate.program.id)}
-                  testID={`program-dashboard-menu-${candidate.program.id}`}
-                />
-              ))}
+              {active.map(option)}
+              {finished.length === 0 ? null : <Section title={strings.programs.catalogue.finished}>{finished.map(option)}</Section>}
             </Menu>
           </Host>
         </View>
@@ -307,16 +326,17 @@ function Synthesis({ dashboard }: { readonly dashboard: ProgramDashboard }) {
   const { done, missed, total } = dashboard.counts;
   const rest = Math.max(0, total - done - missed);
   const distanceText = (value: number) => formatDistance(value, readableUnit(value, "METRIC"));
+  // Programme terminé (Hermann, 28/12/2026) : réalisées et manquées sur tout le programme, sans « N en fin de programme ».
   const legend = [
     plural(done, t.doneOne, t.doneMany),
     ...(missed > 0 ? [plural(missed, t.missedOne, t.missedMany)] : []),
-    fillTemplate(t.endOfProgram, { count: String(total) }),
+    ...(dashboard.finished ? [] : [fillTemplate(t.endOfProgram, { count: String(total) })]),
   ];
   return (
     <Card testID="program-dashboard-synthesis">
       <View style={styles.tiles}>
-        <Tile tile={dashboard.duration} label={t.durationLabel} format={formatDashboardDuration} testID="program-dashboard-duration" />
-        {dashboard.distance === null ? null : <Tile tile={dashboard.distance} label={t.distanceLabel} format={distanceText} testID="program-dashboard-distance" />}
+        <Tile tile={dashboard.duration} label={t.durationLabel} format={formatDashboardDuration} finished={dashboard.finished} testID="program-dashboard-duration" />
+        {dashboard.distance === null ? null : <Tile tile={dashboard.distance} label={t.distanceLabel} format={distanceText} finished={dashboard.finished} testID="program-dashboard-distance" />}
       </View>
       <View style={styles.bar} testID="program-dashboard-bar">
         {done > 0 ? <View style={[styles.barPart, { flex: done, backgroundColor: BLUE }]} testID="program-dashboard-bar-done" /> : null}
@@ -334,7 +354,19 @@ function Synthesis({ dashboard }: { readonly dashboard: ProgramDashboard }) {
   );
 }
 
-function Tile({ tile, label, format, testID }: { readonly tile: SynthesisTile; readonly label: string; readonly format: (value: number) => string; readonly testID: string }) {
+function Tile({
+  tile,
+  label,
+  format,
+  finished,
+  testID,
+}: {
+  readonly tile: SynthesisTile;
+  readonly label: string;
+  readonly format: (value: number) => string;
+  readonly finished: boolean;
+  readonly testID: string;
+}) {
   const max = Math.max(1, ...tile.weeks.map((week) => week.value));
   // [interprétation] DSF § 3 : « vert si ≥ 0, orange si en baisse » — l'orange étant réservé au manqué (FORBIDDEN de Hermann), une baisse
   // est en gris secondaire.
@@ -350,14 +382,17 @@ function Tile({ tile, label, format, testID }: { readonly tile: SynthesisTile; r
           <View key={week.week} style={[styles.miniBar, { height: Math.max(2, (24 * week.value) / max), backgroundColor: week.current ? BLUE : BLUE_PALE }]} />
         ))}
       </View>
-      <Text style={styles.week} testID={`${testID}-week`}>
-        {fillTemplate(t.thisWeek, { value: format(tile.thisWeek) })}
-        {tile.variation === null ? null : (
-          <Text style={{ color: down ? TEXT_SECONDARY : GREEN }} testID={`${testID}-variation`}>
-            {` ${fillTemplate(down ? t.variationDown : t.variationUp, { percent: String(Math.abs(tile.variation)) })}`}
-          </Text>
-        )}
-      </Text>
+      {/* Programme terminé (Hermann, 28/12/2026) : ni « cette semaine » ni variation — plus de semaine en cours ; aucune valeur estimée. */}
+      {finished ? null : (
+        <Text style={styles.week} testID={`${testID}-week`}>
+          {fillTemplate(t.thisWeek, { value: format(tile.thisWeek) })}
+          {tile.variation === null ? null : (
+            <Text style={{ color: down ? TEXT_SECONDARY : GREEN }} testID={`${testID}-variation`}>
+              {` ${fillTemplate(down ? t.variationDown : t.variationUp, { percent: String(Math.abs(tile.variation)) })}`}
+            </Text>
+          )}
+        </Text>
+      )}
     </View>
   );
 }
@@ -414,10 +449,16 @@ function CumulColumn({ title, lines, unit, testID }: { readonly title: string; r
 function Missed({
   missed,
   projections,
+  finished,
   onReplan,
 }: {
   readonly missed: readonly MissedSession[];
   readonly projections: ReadonlyMap<string, SessionCatalogueProjection>;
+  /**
+   * Programme terminé (Hermann, 28/12/2026) : liste conservée, en lecture — sans « Replanifier » (aucun créneau rattrapable) ; date du
+   * créneau manqué à la place de « N jours de retard », qui croîtrait sans fin.
+   */
+  readonly finished: boolean;
   readonly onReplan: (item: MissedSession) => void;
 }) {
   const [open, setOpenState] = useState(lastMissedOpen);
@@ -441,13 +482,15 @@ function Missed({
                   {item.name}
                 </Text>
                 <Text style={styles.missedNote} numberOfLines={1}>
-                  <Text style={styles.missedText}>{plural(item.lateDays, t.lateOne, t.lateMany)}</Text>
+                  <Text style={styles.missedText}>{finished ? formatDayMonth(item.date) : plural(item.lateDays, t.lateOne, t.lateMany)}</Text>
                   {item.durationSeconds === null ? "" : ` · ${formatDashboardDuration(item.durationSeconds)}`}
                 </Text>
               </View>
-              <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
-                <Text style={styles.replan}>{t.replan}</Text>
-              </Pressable>
+              {finished ? null : (
+                <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
+                  <Text style={styles.replan}>{t.replan}</Text>
+                </Pressable>
+              )}
             </View>
           ))
         : null}
@@ -523,7 +566,8 @@ function Evolution({ dashboard, unit, width, onToggleUnit }: { readonly dashboar
       <Svg width={width} height={CHART_HEIGHT} testID="program-dashboard-evolution-chart">
         <PhaseBands dashboard={dashboard} width={width} />
         <Line x1={0} y1={CHART_HEIGHT - 0.5} x2={width} y2={CHART_HEIGHT - 0.5} stroke={GRID} strokeWidth={1} />
-        {dashboard.currentWeek > 0 ? (
+        {/* Programme terminé (Hermann, 28/12/2026) : plus de semaine en cours, pas de repère. */}
+        {dashboard.currentWeek > 0 && !dashboard.finished ? (
           <Line x1={center(dashboard.currentWeek - 1)} y1={14} x2={center(dashboard.currentWeek - 1)} y2={CHART_HEIGHT} stroke={GRID} strokeWidth={1} testID="program-dashboard-evolution-now" />
         ) : null}
         {sessions ? (

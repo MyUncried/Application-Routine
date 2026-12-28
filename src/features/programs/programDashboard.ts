@@ -1,5 +1,5 @@
 import { addDays, daysBetween, formatLocalDate, mondayOf, occurrenceInstant, type LocalDate } from "@/domain/planning/Routine";
-import type { Program } from "@/domain/programs/Program";
+import { programStatus, type Program } from "@/domain/programs/Program";
 import { periodItemsOf, type PlannedItem } from "@/features/planning/PlanningService";
 import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
 
@@ -29,7 +29,8 @@ export type DashboardSession = {
 export type DashboardPhase = { readonly name: string; readonly start: LocalDate; readonly days: number };
 
 export type DashboardInput = {
-  readonly program: Pick<Program, "startDate" | "endDate">;
+  /** `terminatedAt` : programme terminé avant sa date de fin (D-547) ; absent ou `null` : statut donné par la seule date de fin. */
+  readonly program: Pick<Program, "startDate" | "endDate"> & { readonly terminatedAt?: string | null };
   readonly phases: readonly DashboardPhase[];
   /** Routines du programme (celles rattachées, séances replanifiées comprises) et données communes lues une fois. */
   readonly reads: ProgramDashboardReads;
@@ -78,9 +79,15 @@ export type MissedSession = {
 export type DashboardBand = { readonly name: string; readonly from: number; readonly to: number; readonly current: boolean };
 
 export type ProgramDashboard = {
+  /**
+   * Programme terminé (statut D-545 / D-547 : date de fin passée ou terminé avant) — Hermann, 28/12/2026 : « Le tableau de bord de suivi du
+   * programme doit rester actif pour les programmes terminés ». Les calculs portent alors sur toute la durée du programme ; il n'y a plus
+   * de semaine en cours (aucune semaine mise en avant, aucun repère).
+   */
+  readonly finished: boolean;
   /** Nombre de semaines du programme (S1 à la semaine de sa fin, lundi au dimanche). */
   readonly totalWeeks: number;
-  /** Semaine en cours (1 à `totalWeeks`) ; 0 : programme pas encore commencé. */
+  /** Semaine en cours (1 à `totalWeeks`) ; 0 : programme pas encore commencé ; programme terminé : `totalWeeks` (toute la durée). */
   readonly currentWeek: number;
   /** Phase en cours (rang à partir de 1) ; `null` : programme sans phases, ou hors de toute phase. */
   readonly phase: { readonly index: number; readonly total: number } | null;
@@ -142,7 +149,7 @@ function isMissed(item: PlannedItem, now: Date): boolean {
 
 const percentOf = (value: number, total: number) => (total === 0 ? 0 : (value / total) * 100);
 
-function synthesisTile(byDay: ReadonlyMap<LocalDate, number>, start: LocalDate, currentWeek: number, today: LocalDate): SynthesisTile {
+function synthesisTile(byDay: ReadonlyMap<LocalDate, number>, start: LocalDate, currentWeek: number, today: LocalDate, finished: boolean): SynthesisTile {
   let total = 0;
   const weekly = new Map<number, number>();
   for (const [day, value] of byDay) {
@@ -151,7 +158,7 @@ function synthesisTile(byDay: ReadonlyMap<LocalDate, number>, start: LocalDate, 
     weekly.set(week, (weekly.get(week) ?? 0) + value);
   }
   const first = Math.max(1, currentWeek - SYNTHESIS_WEEKS + 1);
-  const weeks = currentWeek < 1 ? [] : Array.from({ length: currentWeek - first + 1 }, (_, index) => first + index).map((week) => ({ week, value: weekly.get(week) ?? 0, current: week === currentWeek }));
+  const weeks = currentWeek < 1 ? [] : Array.from({ length: currentWeek - first + 1 }, (_, index) => first + index).map((week) => ({ week, value: weekly.get(week) ?? 0, current: !finished && week === currentWeek }));
   // « Cette semaine » : depuis lundi jusqu'à aujourd'hui ; semaine précédente : du lundi au même jour (DSF § 3).
   const monday = mondayOf(today);
   const sumBetween = (from: LocalDate, to: LocalDate) => [...byDay].reduce((sum, [day, value]) => (day >= from && day <= to ? sum + value : sum), 0);
@@ -181,7 +188,9 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   const own = reads.routines.filter((routine) => routine.programId === input.programId);
   const { items } = periodItemsOf(own, program.startDate, program.endDate, (id) => reads.archived.has(id), reads.executions);
   const totalWeeks = Math.max(1, programWeekOf(program.startDate, program.endDate));
-  const currentWeek = today < program.startDate ? 0 : Math.min(totalWeeks, programWeekOf(program.startDate, today));
+  // Programme terminé (Hermann, 28/12/2026) : toute la durée du programme, de S1 à sa dernière semaine, même s'il a été arrêté avant.
+  const finished = programStatus({ endDate: program.endDate, terminatedAt: program.terminatedAt ?? null }, today) === "TERMINATED";
+  const currentWeek = finished ? totalWeeks : today < program.startDate ? 0 : Math.min(totalWeeks, programWeekOf(program.startDate, today));
   const weekOfDay = (day: LocalDate) => Math.min(totalWeeks, Math.max(1, programWeekOf(program.startDate, day)));
 
   const done = items.filter((item) => item.execution !== undefined);
@@ -286,17 +295,18 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   const origin = mondayOf(program.startDate);
   const bands = input.phases.map((phase) => {
     const end = addDays(phase.start, phase.days - 1);
-    return { name: phase.name, from: daysBetween(origin, phase.start) / 7, to: (daysBetween(origin, end) + 1) / 7, current: phase.start <= today && today <= end };
+    return { name: phase.name, from: daysBetween(origin, phase.start) / 7, to: (daysBetween(origin, end) + 1) / 7, current: !finished && phase.start <= today && today <= end };
   });
   const currentPhase = bands.findIndex((band) => band.current);
 
   return {
+    finished,
     totalWeeks,
     currentWeek,
     phase: currentPhase < 0 ? null : { index: currentPhase + 1, total: bands.length },
     counts: { done: done.length, missed: missedItems.length, total },
-    duration: synthesisTile(durationByDay, program.startDate, currentWeek, today),
-    distance: measuredDistance ? synthesisTile(distanceByDay, program.startDate, currentWeek, today) : null,
+    duration: synthesisTile(durationByDay, program.startDate, currentWeek, today, finished),
+    distance: measuredDistance ? synthesisTile(distanceByDay, program.startDate, currentWeek, today, finished) : null,
     cumul: { categories: cumulOf("CATEGORY"), zones: cumulOf("ZONE") },
     missed,
     evolution: {

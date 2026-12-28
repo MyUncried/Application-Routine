@@ -1,0 +1,36 @@
+--- a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
++++ b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+@@ -16,7 +16,7 @@
+ 
+ - **Titre** « Tableau de bord », bouton retour sans halo blanc.
+ - **Fond** : dégradé linéaire vertical, de `#EFE8FF` (couleur de contexte des Programmes) tout en haut, derrière la barre d'état et l'en-tête, à `#F4F5F8` (fond de KODJO) à 37 % de la hauteur de l'écran, puis `#F4F5F8` uni. Pas de bandeau de contexte coupé net ; l'en-tête est transparent.
+-- **Ligne du programme** : nom (13 Semi Bold) suivi d'un chevron ⌄ ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. À droite, pastille « S7 / 12 · Phase 2/3 » (sans « Phase » pour un programme sans phases).
++- **Ligne du programme** : nom (13 Semi Bold) suivi d'un chevron ⌄ ; un appui ouvre le menu déroulant natif iOS des programmes en cours, puis des programmes terminés dans une section « Terminés » (pas de modale), et affiche le tableau de bord du programme choisi. À droite, pastille « S7 / 12 · Phase 2/3 » (sans « Phase » pour un programme sans phases) ; « Terminé » pour un programme terminé (§ 10). [28/12/2026 — remplacé : « un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) » ; programmes terminés ajoutés, Hermann : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ».]
+ - **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée).
+ 
+ ## 3. Synthèse (carte sans titre)
+@@ -65,3 +65,15 @@
+ 
+ - Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
+ - Échelle : nom du programme 13 ; chiffres clés 16 Semi Bold ; titres de carte, lignes, options 11 ; légendes, mentions, libellés de tuiles 10 ; axes et repères 9. Action « Replanifier » 13 Semi Bold.
++
++## 10. Programme terminé
++
++Décision de Hermann du 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ». Programme terminé : date de fin passée, ou terminé avant sa fin (D-547).
++
++- **Ouverture** : un appui sur la carte d'un programme du carrousel de l'onglet « Terminés » ouvre ce même tableau de bord, avec la même transition que pour un programme en cours ; les autres actions de la carte sont inchangées. Le menu du § 2 propose aussi les programmes terminés.
++- **Période** : toute la durée du programme, de S1 à sa dernière semaine (y compris pour un programme terminé avant sa fin). Il n'y a plus de semaine en cours : aucune semaine mise en avant dans les mini-histogrammes, pas de repère vertical dans l'Évolution, aucune phase en cours.
++- **Pastille** : « Terminé » à la place de « S n / N · Phase i/p ».
++- **Synthèse** : durée et distance cumulées sur tout le programme ; pas de ligne « cette semaine » ni de variation (aucune valeur estimée). Légende : « N réalisées · N manquées », sans « en fin de programme » (« · 0 manquée » n'est toujours pas affiché).
++- **Cumul à ce jour, Évolution globale, Répartition dans le temps** : calculés sur toute la durée du programme, mêmes règles qu'aux § 4, § 6 et § 7.
++- **Séances manquées** : liste conservée, en lecture ; pas d'action « Replanifier » (aucun créneau n'est plus rattrapable) ; la date du créneau manqué remplace « N jours de retard ». Tri inchangé (la plus ancienne en premier).
++- **Couleurs** : § 9 inchangé ; rien en orange sauf le manqué.
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4334,5 +4334,6 @@
+ - De haut en bas : ligne du programme (changement de programme par menu natif), quatre tuiles, Synthèse (durée et distance cumulées avec semaine en cours, barre réalisées · manquées · fin de programme), Cumul à ce jour (par catégorie et par zone), Séances manquées (D-721), Évolution globale, Répartition dans le temps.
+ - Une seule unité Séances / Durée pour le Cumul, l'Évolution et la Répartition ; en Durée, réalisé seul, sans prévu ni manqué.
+ - Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
++- **Programmes terminés** (Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés ») : même tableau de bord, ouvert par un appui sur la carte du carrousel de l'onglet « Terminés » et proposé dans le menu de changement de programme (section « Terminés ») ; calculs sur toute la durée du programme ; pastille « Terminé » ; ni « cette semaine », ni « en fin de programme », ni repère de semaine ; séances manquées en lecture (date du créneau, sans « Replanifier »). Détail : DSF § 10.
+ 
+ Classe B.
