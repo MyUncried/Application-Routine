@@ -19,7 +19,7 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { FixedHeader } from "@/shared/ui/ScreenShell";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { SheetGradient } from "@/shared/ui/SheetGradient";
-import { colors } from "@/shared/ui/tokens";
+import { colors, dimensions } from "@/shared/ui/tokens";
 
 import {
   byDurationOrder,
@@ -310,9 +310,8 @@ function UnitPill({ unit, onToggle, testID }: { readonly unit: Unit; readonly on
     <SegmentedControl
       variant="inline"
       fixedOrder
-      compact
-      optionWidth={72}
-      height={28}
+      // Hermann, 28/12/2026 : cadre à la taille standard des paramètres d'exercice. [Compact, 72 × 28 — remplacé.]
+      optionWidth={dimensions.parametersSheet.executionOptionWidth}
       options={[{ value: unit, label: unit === "SESSIONS" ? t.unitSessions : t.unitDuration }]}
       value={unit}
       onChange={onToggle}
@@ -613,7 +612,12 @@ function Distribution({ dashboard, unit, width }: { readonly dashboard: ProgramD
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>{t.distributionTitle}</Text>
       </View>
+      {/* Hermann, 28/12/2026 : police, taille, graisse et taille de cadre des paramètres d'exercice — variante `inline` (32 de haut,
+          13/16, sélection Semi Bold). [Contrôle segmenté standard 16/20 Semi Bold — remplacé.] */}
       <SegmentedControl
+        variant="inline"
+        fixedOrder
+        optionWidth={dimensions.parametersSheet.executionOptionWidth}
         options={[
           { value: "CATEGORY", label: t.dimensionCategories },
           { value: "ZONE", label: t.dimensionZones },
