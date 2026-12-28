@@ -4322,5 +4322,6 @@ Décisions de Hermann du 28/12/2026 (tableau de bord du programme) : « si une s
 - **Séance manquée** : séance d'un créneau passé du programme, non réalisée et expirée (délai de rattrapage de D-540 écoulé). Tant qu'elle est rattrapable, elle n'est pas manquée : elle s'exécute depuis l'Agenda (« Rattraper »).
 - **Action unique : « Replanifier »**, qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). La séance ponctuelle ainsi planifiée est liée au créneau manqué : une fois réalisée, la séance manquée compte comme réalisée ; le nombre de séances prévues du programme ne change pas.
 - **Tableau de bord du programme** : carte « Séances manquées » sous la carte « Cumul à ce jour » ; une ligne par séance, sans cadre, séparées par un filet : photo (40, à gauche), nom, « N jours de retard » (orange) · durée, action « Replanifier » en toutes lettres ; carte masquée s'il n'y a aucune séance manquée sans remplacement.
+- **Repliable** (Hermann, 28/12/2026) : titre « N SÉANCES MANQUÉES » avec un chevron à droite ; repliée, la carte se réduit à ce titre ; dépliée, elle montre le détail ; un appui sur le titre bascule. Repliée à la première ouverture, puis dans le dernier état choisi.
 
 Classe B.
