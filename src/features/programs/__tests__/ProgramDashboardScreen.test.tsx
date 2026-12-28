@@ -8,7 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME } from "@/domain/programs/phaseThemes";
 import { ActiveProgramCard } from "@/features/programs/ProgramActiveCarousel";
-import { ProgramDashboardScreen } from "@/features/programs/ProgramDashboardScreen";
+import { chartBandsOf, ProgramDashboardScreen } from "@/features/programs/ProgramDashboardScreen";
 import type { ProgramDashboardReads, ProgramService, ProgramSummary } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { at, DONE, NOW, r1, r2, r3, readsOf } from "@/test-utils/programDashboardFixtures";
@@ -309,8 +309,22 @@ describe("Tableau de bord — écran", () => {
     const bands = screen.UNSAFE_getAllByType(Rect).filter((rect) => /^program-dashboard-band-\d+$/.test(String(rect.props.testID)));
     const fills = bands.map((band) => String(band.props.fill).toUpperCase());
     expect(fills).toHaveLength(4);
-    expect(fills.every((fill) => fill === "#F9FAFC" || fill === "#F0F2FA")).toBe(true);
-    expect(fills.filter((fill) => fill === "#F0F2FA")).toHaveLength(2);
+    // « Il faut une différence de ton entre les phases / les cycles » : deux bandes voisines n'ont jamais la même teinte.
+    // Teintes de Figma (`16084:30673`, `16084:30675`), alternées.
+    expect(fills).toEqual(["#F9FAFC", "#F0F2FA", "#F9FAFC", "#F0F2FA"]);
+  });
+
+  /** Hermann, 28/12/2026 : programme en cycles — séparation entre les cycles plutôt qu'entre charge et allègement. */
+  it("programme en cycles : une bande par cycle (charge puis allègement), « Cycle n », en cours si l'une de ses phases l'est", () => {
+    const band = (from: number, to: number, current = false) => ({ name: "Rééducation", from, to, current });
+    const cycles = chartBandsOf([band(0, 3), band(3, 4), band(4, 7, true), band(7, 8)], ["LOAD", "DELOAD", "LOAD", "DELOAD"]);
+    expect(cycles.map((c) => [c.name, c.shortName, c.from, c.to, c.current])).toEqual([
+      ["Cycle 1", "C1", 0, 4, false],
+      ["Cycle 2", "C2", 4, 8, true],
+    ]);
+    // Sans cycles : bandes de phase inchangées.
+    const plain = [band(0, 4), band(4, 8)];
+    expect(chartBandsOf(plain, [undefined, undefined])).toBe(plain);
   });
 
   /** Hermann, 28/12/2026 : « Retire le nom du programme de l'intérieur des graphiques » (phase sans nom propre, P-2). */

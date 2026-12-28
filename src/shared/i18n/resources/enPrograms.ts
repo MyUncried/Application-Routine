@@ -148,6 +148,9 @@ export const programs: Widen<typeof frPrograms> = {
     hours: "{hours} h",
     hoursMinutes: "{hours} h {minutes}",
     percentAxis: "{value}%",
+    // Hermann, 28/12/2026: cycle programmes, one band per cycle in the charts ("C1" when space is short).
+    cycleBand: "Cycle {n}",
+    cycleBandShort: "C{n}",
     tileProgram: "Program",
     tilePercent: "{value}%",
     tileAdherence: "Adherence",

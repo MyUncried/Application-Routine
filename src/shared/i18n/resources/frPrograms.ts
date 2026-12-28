@@ -177,6 +177,9 @@ export const programs = {
     hours: "{hours} h",
     hoursMinutes: "{hours} h {minutes}",
     percentAxis: "{value}%",
+    // Hermann, 28/12/2026 : programme en cycles, une bande par cycle dans les graphiques (« C1 » quand la place manque).
+    cycleBand: "Cycle {n}",
+    cycleBandShort: "C{n}",
     // Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs » — tuile Programme (Figma `16019:30575`).
     tileProgram: "Programme",
     tilePercent: "{value} %",

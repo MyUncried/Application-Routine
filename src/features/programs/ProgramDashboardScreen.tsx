@@ -34,6 +34,7 @@ import {
   programTile,
   type DashboardAxis,
   type CumulLine,
+  type DashboardBand,
   type DashboardDimension,
   type DashboardSession,
   type MissedSession,
@@ -75,8 +76,11 @@ const GREEN = "#087751";
 const feelingLabels = strings.execution.endSession.feelings;
 const CARD_BORDER = "#DCDFE6";
 const GRID = "#E2E5EC";
+// Hermann, 28/12/2026 : « Il faut une différence de ton entre les phases / les cycles » puis « Reprends les couleurs de fond de graphique
+// de Figma » — les deux teintes des bandes de Figma (`16084:30673`, `16084:30675`), alternées d'une phase (ou d'un cycle) à l'autre ; la
+// phase en cours se lit à son nom en Semi Bold. [Bandes `#F9FAFC`, seule la phase en cours `#F0F2FA` — remplacé.]
 const BAND = "#F9FAFC";
-const BAND_CURRENT = "#F0F2FA";
+const BAND_ALT = "#F0F2FA";
 const PILL = "#F0F4FA";
 const PILL_TEXT = "#2451BE";
 /** Tuile sélectionnée de la rangée des tuiles (Figma `16019:30575` : fond `#EDF3FF`, contour `#2451BE` de 1,5). */
@@ -210,6 +214,7 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
   // Hermann, 28/12/2026 : « Le tableau de bord de suivi du programme doit rester actif pour les programmes terminés » — le menu propose
   // aussi les programmes terminés, dans une section « Terminés » du menu natif.
   const finished = summaries === null ? [] : visiblePrograms(summaries, "TERMINATED", "", today);
+  const chartBands = dashboard === null || summary === null ? [] : chartBandsOf(dashboard.bands, summary.phases.map((phase) => phase.cycle));
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.min(378, width - 24);
   const inner = cardWidth - 24;
@@ -252,8 +257,8 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                   }
                 />
               )}
-              <Evolution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
-              <Distribution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
+              <Evolution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
+              <Distribution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
             </View>
           </ScrollView>
         </FadeView>
@@ -863,41 +868,67 @@ function columns(width: number, weeks: number) {
  * cours `#F0F2FA` ; noms de phase en `#566173`, Semi Bold pour la phase en cours. Tracés et barres dessinés par-dessus. [Couleur de la
  * phase dans le programme (`ProgramSummaryPhase.color`) et texte `phaseTextColor` — remplacé.]
  */
-function PhaseBands({ dashboard, width }: { readonly dashboard: ProgramDashboard; readonly width: number }) {
-  const { step } = columns(width, dashboard.totalWeeks);
+type ChartBand = DashboardBand & { readonly shortName?: string };
+
+/**
+ * Hermann, 28/12/2026 : « Dans un programme en cycle, sur les graphes on doit voir la séparation entre les cycles plutôt qu'entre charge
+ * et alléger (il n'y a pas la place) » — une bande par cycle (charge puis allègement, D-711), nommée « Cycle n », « Cn » quand la place
+ * manque ; en cours si l'une de ses phases l'est. Programme sans cycles : bandes de phase inchangées. Le calcul (`dashboard.bands`, pastille
+ * « Phase i/n ») n'est pas modifié.
+ */
+export function chartBandsOf(bands: readonly DashboardBand[], roles: readonly ("LOAD" | "DELOAD" | undefined)[]): readonly ChartBand[] {
+  if (!roles.some((role) => role !== undefined)) return bands;
+  const cycles: { from: number; to: number; current: boolean; deload: boolean }[] = [];
+  bands.forEach((band, index) => {
+    const role = roles[index];
+    const last = cycles[cycles.length - 1];
+    if (last === undefined || role !== "DELOAD" || last.deload) cycles.push({ from: band.from, to: band.to, current: band.current, deload: role === "DELOAD" });
+    else Object.assign(last, { to: band.to, current: last.current || band.current, deload: true });
+  });
+  return cycles.map((cycle, index) => ({
+    name: fillTemplate(t.cycleBand, { n: String(index + 1) }),
+    shortName: fillTemplate(t.cycleBandShort, { n: String(index + 1) }),
+    from: cycle.from,
+    to: cycle.to,
+    current: cycle.current,
+  }));
+}
+
+function PhaseBands({ bands, weeks, width }: { readonly bands: readonly ChartBand[]; readonly weeks: number; readonly width: number }) {
+  const { step } = columns(width, weeks);
+  // Nom long s'il tient dans la bande (9 pt ≈ 5 pt par caractère), sinon le nom court ; ni l'un ni l'autre : aucun libellé.
+  const labelOf = (band: ChartBand) => {
+    const room = (band.to - band.from) * step - 6;
+    if (band.name.length * 5 <= room || band.shortName === undefined) return band.name;
+    return band.shortName.length * 5 <= room ? band.shortName : "";
+  };
   return (
     <>
-      {dashboard.bands.map((band, index) => (
+      {bands.map((band, index) => (
         <Rect
           key={`${band.name}-${band.from}`}
           x={band.from * step}
           y={0}
           width={Math.max(0, (band.to - band.from) * step)}
           height={CHART_HEIGHT}
-          fill={band.current ? BAND_CURRENT : BAND}
+          fill={index % 2 === 0 ? BAND : BAND_ALT}
           testID={`program-dashboard-band-${index}`}
         />
       ))}
-      {dashboard.bands.map((band) =>
-        band.name === "" ? null : (
-        <SvgText
-          key={`label-${band.name}-${band.from}`}
-          x={band.from * step + 3}
-          y={10}
-          fontSize={9}
-          fill={TEXT_SECONDARY}
-          fontWeight={band.current ? "600" : "400"}
-        >
-          {band.name}
-        </SvgText>
-        ),
-      )}
+      {bands.map((band) => {
+        const label = labelOf(band);
+        return label === "" ? null : (
+          <SvgText key={`label-${band.name}-${band.from}`} x={band.from * step + 3} y={10} fontSize={9} fill={TEXT_SECONDARY} fontWeight={band.current ? "600" : "400"}>
+            {label}
+          </SvgText>
+        );
+      })}
     </>
   );
 }
 
 /** DSF § 6 : avancement (réalisé et prévu cumulés en % de N) ou temps cumulé ; repère de la semaine en cours ; bandes de phase. */
-function Evolution({ dashboard, unit, width, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number; readonly onChangeUnit: (next: Unit) => void }) {
+function Evolution({ dashboard, bands, unit, width, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly bands: readonly ChartBand[]; readonly unit: Unit; readonly width: number; readonly onChangeUnit: (next: Unit) => void }) {
   const plot = width - Y_AXIS_WIDTH;
   const { center } = columns(plot, dashboard.totalWeeks);
   const y = (ratio: number) => plotY(ratio);
@@ -933,7 +964,7 @@ function Evolution({ dashboard, unit, width, onChangeUnit }: { readonly dashboar
       <View style={styles.chartRow}>
       <YAxis axis={axis} label={axisLabel} testID="program-dashboard-evolution-y" />
       <Svg width={plot} height={CHART_HEIGHT} testID="program-dashboard-evolution-chart">
-        <PhaseBands dashboard={dashboard} width={plot} />
+        <PhaseBands bands={bands} weeks={dashboard.totalWeeks} width={plot} />
         <AxisGrid axis={axis} width={plot} testID="program-dashboard-evolution-grid" />
         {/* Programme terminé (Hermann, 28/12/2026) : plus de semaine en cours, pas de repère. */}
         {dashboard.currentWeek > 0 && !dashboard.finished ? (
@@ -999,7 +1030,7 @@ function WeekAxis({ weeks, width }: { readonly weeks: number; readonly width: nu
 const DIMENSIONS: readonly DashboardDimension[] = ["CATEGORY", "ZONE"];
 
 /** DSF § 7 : réalisé par semaine, empilé par valeur de la dimension (catégories, zones ou spécialités), sans les manquées. */
-function Distribution({ dashboard, unit, width, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number; readonly onChangeUnit: (next: Unit) => void }) {
+function Distribution({ dashboard, bands, unit, width, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly bands: readonly ChartBand[]; readonly unit: Unit; readonly width: number; readonly onChangeUnit: (next: Unit) => void }) {
   const [dimension, setDimension] = useState<DashboardDimension>("CATEGORY");
   const series = dashboard.distribution[dimension];
   const sessions = unit === "SESSIONS";
@@ -1038,7 +1069,7 @@ function Distribution({ dashboard, unit, width, onChangeUnit }: { readonly dashb
       <View style={[styles.chartRow, styles.distributionChart]}>
       <YAxis axis={axis} label={String} testID="program-dashboard-distribution-y" />
       <Svg width={plot} height={CHART_HEIGHT} testID="program-dashboard-distribution-chart">
-        <PhaseBands dashboard={dashboard} width={plot} />
+        <PhaseBands bands={bands} weeks={dashboard.totalWeeks} width={plot} />
         <AxisGrid axis={axis} width={plot} testID="program-dashboard-distribution-grid" />
         {series.weeks.map((week, weekIndex) => {
           let top = CHART_HEIGHT;
