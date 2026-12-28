@@ -491,15 +491,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: spacing[8],
   },
+  // Recette du 28/12/2026 (capture des Filtres : compte collé au bord gauche, « Réinitialiser » au bord droit) : même marge
+  // latérale que le contenu de la feuille (`body`, 24).
   countFooter: {
     alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing[12],
+    paddingHorizontal: spacing[24],
   },
   countFooterLabel: { ...type.supporting, flexShrink: 1, color: colors.textSecondary },
-  countFooterReset: { flexShrink: 0 },
+  // Annule la marge haute du bouton seul (`reset`, 8) : compte et bouton alignés sur la même ligne médiane.
+  countFooterReset: { flexShrink: 0, marginTop: -spacing[8] },
   sectionHeader: {
     alignSelf: "flex-start",
     flexDirection: "row",
