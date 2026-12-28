@@ -27,6 +27,7 @@ import {
   NAVIGATION_ROW_HORIZONTAL_MARGIN,
 } from "@/shared/ui/navigationLayout";
 import { colors, minTouchTarget, type } from "@/shared/ui/tokens";
+import { lastProgramDashboard } from "@/features/programs/lastProgramDashboard";
 import { strings } from "@/shared/i18n";
 import { FloatingCreateHost } from "@/shared/ui/FloatingCreateHost";
 import { TabsOverlayHost } from "@/shared/ui/TabsOverlayHost";
@@ -199,7 +200,11 @@ function BottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         canPreventDefault: true,
       });
       if (!isFocused && !event.defaultPrevented) {
-        navigation.navigate(route.name);
+        // Aide de conception (Hermann, 28/12/2026 : « Quand on appuie sur Suivi dans la barre de navigation, se connecter au dernier
+        // tableau de bord ouvert ») : Suivi ouvre le dernier tableau de bord de programme ouvert, s'il y en a un.
+        const dashboard = route.name === "history" ? lastProgramDashboard() : null;
+        if (dashboard !== null) navigation.navigate("program-dashboard", { programId: dashboard });
+        else navigation.navigate(route.name);
       }
     }
 

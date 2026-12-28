@@ -1,7 +1,7 @@
 import { Button as SwiftUIButton, Host, Menu, Section, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
@@ -43,6 +43,7 @@ import {
   type ProgramDashboard,
   type SynthesisTile,
 } from "./programDashboard";
+import { rememberProgramDashboard } from "./lastProgramDashboard";
 import { formatDayMonth, visiblePrograms } from "./programPresentation";
 import type { ProgramDashboardReads, ProgramSummary } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
@@ -141,6 +142,8 @@ function dashboardSession(projection: SessionCatalogueProjection): DashboardSess
 export function ProgramDashboardScreen({ programId }: { readonly programId: string }) {
   const router = useRouter();
   const service = useProgramService();
+  // Aide de conception (Hermann, 28/12/2026) : Suivi, dans la barre de navigation, rouvre le dernier tableau de bord ouvert.
+  useEffect(() => rememberProgramDashboard(programId), [programId]);
   const { state: catalogue, reload: reloadCatalogue } = useSessionCatalogue({ forCatalogue: true, untilWrite: true });
   // Données lues (une lecture groupée par ouverture et par retour sur l'écran) et instant de la lecture, qui date « aujourd'hui ».
   const [loaded, setLoaded] = useState<{ readonly reads: ProgramDashboardReads; readonly summaries: readonly ProgramSummary[]; readonly at: Date } | null>(null);
