@@ -372,6 +372,7 @@ export const enCore: Omit<FrResource, "screens"> & {
         gesturalFamilies: "Gestural families",
         equipment: "Equipment",
         programs: "Programs",
+        programPill: "Program",
         format: "Format",
         formatUnavailable: "{name} — unavailable",
         activeSummary: "{count} filters",

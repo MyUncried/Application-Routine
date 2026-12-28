@@ -1,8 +1,8 @@
 diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
 --- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
 +++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
-@@ -4314,3 +4314,19 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
- - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
+@@ -4336,3 +4336,20 @@ Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · S
+ - Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
  
  Classe B.
 +
@@ -18,6 +18,7 @@ diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions d
 +
 +- En-tête : haut du cercle ✕ à 16 du bord (sa marge gauche) ; titre centré verticalement avec lui. La feuille n'a pas de coche : la validation reste le bouton « Filtrer N routines ».
 +- Fond : même dégradé que « Planifier un parcours » et « Paliers » (D-721) — `#EAEAFF` (couleur de l'ancienne zone de contexte) à 0 %, `#F2F2F7` à 37,5 %, uni jusqu'en bas, zone du bouton du bas comprise.
-+- Lignes : ligne 1 = recherche (celle du Journal) et Tri (inactif) ; ligne 2 = bouton rond (vide : feuille globale du filtre par routine ; plein : efface tous les filtres) puis pastilles Format, Spécialité, Catégorie, Zones, Matériel, avec leurs fenêtres (voile, « Nom · N », « N routines correspondantes », « Effacer (N) »). Les chiffres comptent des routines, avec la règle par facettes des catalogues. Programmes et Familles gestuelles restent dans la feuille globale, sans pastille. Critères, recherche et résultats inchangés (D-539, recettes du 26/12 et du 27/12/2026). Même modale pour « Rattacher des routines existantes » d'un programme.
++- Lignes : ligne 1 = recherche (celle du Journal) et Tri (inactif) ; ligne 2 = bouton rond (vide : feuille globale du filtre par routine ; plein : efface tous les filtres) puis pastilles Format, Spécialité, Catégorie, Zones, Matériel, avec leurs fenêtres (voile, « Nom · N », « N routines correspondantes », « Effacer (N) »). Les chiffres comptent des routines, avec la règle par facettes des catalogues. Programmes et Familles gestuelles restent dans la feuille globale, sans pastille. [Remplacé le 28/12/2026 pour Programmes, voir le point suivant ; Familles gestuelles inchangé.] Critères, recherche et résultats inchangés (D-539, recettes du 26/12 et du 27/12/2026). Même modale pour « Rattacher des routines existantes » d'un programme.
++- Pastille Programmes — question de Claude et réponse de Hermann du 28/12/2026 : « Les filtres Programmes et Familles gestuelles n'ont pas de pastille dans « Filtrer par routine », ils passent par le bouton rond. On ajoute une pastille Programmes ? » — « oui une pastille Programme ». Pastille « Programmes » (titre de la section de la feuille globale), en tête de la ligne 2 (retenu par Claude : filtre propre à cette feuille) ; filtrée, elle passe en tête comme les autres. Fenêtre « Programmes » : programmes de la section de la feuille globale, même ordre, sans groupe, « Nom · N » (routines, règle par facettes). Même critère que la section (`programIds`), qui reste dans la feuille globale : une seule source de critères. Absente sans programme non terminé et dans « Rattacher des routines existantes ». Familles gestuelles : sans pastille.
 +
 +Classe B.

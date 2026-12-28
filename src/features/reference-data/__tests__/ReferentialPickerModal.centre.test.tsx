@@ -195,3 +195,135 @@ describe("Fiche de mouvement — contrôles inchangés dans la fenêtre centrée
     expect(screen.queryByTestId("category-picker-backdrop-window")).toBeNull();
   });
 });
+
+/**
+ * Hermann, 28/12/2026 (question : « Dans les fenêtres de classification centrées, un appui sur le voile ne fait rien. Faut-il qu'il
+ * ferme la fenêtre sans enregistrer, comme ✕ ? ») : « non un appui sur le voile valide ».
+ */
+describe("Fiche de mouvement — un appui sur le voile valide (28/12/2026)", () => {
+  type Multi = { readonly name: string; readonly prefix: string; readonly first: string; readonly second: string; readonly node: (props: { onClose: () => void; onConfirm: (ids: readonly string[]) => void }) => React.ReactElement };
+  const MULTI: readonly Multi[] = [
+    {
+      name: "Zones corporelles",
+      prefix: "body-zone-picker",
+      first: "body-zone-selector-tag-dos",
+      second: "body-zone-selector-tag-genoux",
+      node: ({ onClose, onConfirm }) => <BodyZonePickerModal filterLayout centered selectedIds={["cou"]} onConfirm={onConfirm} onClose={onClose} />,
+    },
+    {
+      name: "Matériel",
+      prefix: "equipment-picker",
+      first: "equipment-selector-tag-tapis",
+      second: "equipment-selector-tag-halteres",
+      node: ({ onClose, onConfirm }) => <EquipmentPickerModal centered selectedIds={[]} onConfirm={onConfirm} onClose={onClose} />,
+    },
+    {
+      name: "Spécialité",
+      prefix: "specialty-picker",
+      first: "specialty-selector-tag-yoga",
+      second: "specialty-selector-tag-pilates",
+      node: ({ onClose, onConfirm }) => <SpecialtyPickerModal centered selectedIds={[]} onConfirm={onConfirm} onClose={onClose} />,
+    },
+  ];
+
+  it.each(MULTI)("$name : l'appui sur le voile transmet la même sélection que ✓, puis ferme", async ({ prefix, first, second, node }) => {
+    const byCheck = { onClose: jest.fn(), onConfirm: jest.fn() };
+    render(wrap(node(byCheck)));
+    fireEvent.press(await screen.findByTestId(first));
+    fireEvent.press(screen.getByTestId(second));
+    fireEvent.press(screen.getByTestId(`${prefix}-confirm`));
+    screen.unmount();
+
+    const byVeil = { onClose: jest.fn(), onConfirm: jest.fn() };
+    render(wrap(node(byVeil)));
+    fireEvent.press(await screen.findByTestId(first));
+    fireEvent.press(screen.getByTestId(second));
+    // Le voile coloré reste celui du filtre, sous la surface touchable.
+    expect(StyleSheet.flatten(screen.getByTestId(`${prefix}-backdrop-veil`).props.style).backgroundColor).toBe(VEIL_COLOR);
+    fireEvent.press(screen.getByTestId(`${prefix}-backdrop-veil-press`));
+    expect(byVeil.onConfirm).toHaveBeenCalledTimes(1);
+    expect(byVeil.onConfirm.mock.calls[0]).toEqual(byCheck.onConfirm.mock.calls[0]);
+    expect(byVeil.onClose).toHaveBeenCalledTimes(1);
+    // Ordre de ✓ : la sélection est transmise avant la fermeture.
+    expect(byVeil.onConfirm.mock.invocationCallOrder[0]).toBeLessThan(byVeil.onClose.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("Fermeture en fondu après l'appui sur le voile ; pendant le fondu de sortie, le voile ne répond plus", async () => {
+    const onConfirm = jest.fn();
+    const view = render(wrap(<EquipmentPickerModal centered visible selectedIds={[]} onConfirm={onConfirm} onClose={jest.fn()} />));
+    fireEvent.press(await screen.findByTestId("equipment-selector-tag-tapis"));
+    fireEvent.press(screen.getByTestId("equipment-picker-backdrop-veil-press"));
+    timing.mockClear();
+    view.rerender(wrap(<EquipmentPickerModal centered visible={false} selectedIds={[]} onConfirm={onConfirm} onClose={jest.fn()} />));
+    expect(fadeCalls(0).length).toBeGreaterThanOrEqual(1);
+    // Un second appui pendant le fondu de sortie n'enregistre pas une seconde fois.
+    fireEvent.press(screen.getByTestId("equipment-picker-backdrop-veil-press", { includeHiddenElements: true }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("Catégorie (pas de ✓) : l'appui sur le voile ferme, sans changer la Catégorie", async () => {
+    const onSelect = jest.fn();
+    const onClose = jest.fn();
+    render(wrap(<CategoryPickerModal centered selectedId="force" onSelect={onSelect} onClose={onClose} />));
+    await screen.findByTestId("category-picker-tag-force");
+    fireEvent.press(screen.getByTestId("category-picker-backdrop-veil-press"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("Menu d'appui long ouvert (Zones, Catégorie) : le voile ne fait rien ; refermé, il valide de nouveau", async () => {
+    const onConfirm = jest.fn();
+    const onClose = jest.fn();
+    render(wrap(<BodyZonePickerModal filterLayout centered selectedIds={["cou"]} onConfirm={onConfirm} onClose={onClose} />));
+    const dos = await screen.findByTestId("body-zone-selector-tag-dos");
+    await act(async () => {
+      fireEvent(dos, "longPress");
+    });
+    expect(screen.queryByTestId("body-zone-picker-backdrop-veil-press", { includeHiddenElements: true })).toBeNull();
+    fireEvent.press(screen.getByTestId("body-zone-picker-backdrop-veil", { includeHiddenElements: true }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId("body-zone-picker-long-press-cancel"));
+    fireEvent.press(screen.getByTestId("body-zone-picker-backdrop-veil-press"));
+    expect(onConfirm).toHaveBeenCalledWith(["cou"]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    screen.unmount();
+
+    const onCategoryClose = jest.fn();
+    render(wrap(<CategoryPickerModal centered selectedId={null} onSelect={jest.fn()} onClose={onCategoryClose} />));
+    const force = await screen.findByTestId("category-picker-tag-force");
+    await act(async () => {
+      fireEvent(force, "longPress");
+    });
+    expect(screen.queryByTestId("category-picker-backdrop-veil-press", { includeHiddenElements: true })).toBeNull();
+    expect(onCategoryClose).not.toHaveBeenCalled();
+  });
+
+  it("Champ de création ouvert : l'appui sur le voile fait comme ✓ — sélection transmise, nom en cours non créé", async () => {
+    const onConfirm = jest.fn();
+    const create = jest.fn();
+    render(
+      <ReferentialServiceContext.Provider value={{ ...service, createEquipment: create } as unknown as ReferentialService}>
+        <EquipmentPickerModal centered selectedIds={["tapis"]} onConfirm={onConfirm} onClose={jest.fn()} />
+      </ReferentialServiceContext.Provider>,
+    );
+    await screen.findByTestId("equipment-selector-tag-tapis");
+    fireEvent.press(screen.getByTestId("equipment-picker-create-action"));
+    fireEvent.changeText(screen.getByTestId("equipment-picker-new-name-input"), "Kettlebell");
+    fireEvent.press(screen.getByTestId("equipment-picker-backdrop-veil-press"));
+    expect(onConfirm).toHaveBeenCalledWith(["tapis"]);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("Éditeur d'Exercice (sans `centered`) : voile de la feuille montée du bas sans appui", async () => {
+    const onConfirm = jest.fn();
+    const onClose = jest.fn();
+    render(wrap(<BodyZonePickerModal selectedIds={["cou"]} onConfirm={onConfirm} onClose={onClose} />));
+    await screen.findByTestId("body-zone-selector-tag-dos");
+    expect(screen.queryByTestId("body-zone-picker-backdrop-veil-press")).toBeNull();
+    expect(screen.getByTestId("body-zone-picker-backdrop-veil").props.pointerEvents).toBe("none");
+    fireEvent.press(screen.getByTestId("body-zone-picker-backdrop-veil"));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

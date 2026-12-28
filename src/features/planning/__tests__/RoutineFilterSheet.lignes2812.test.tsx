@@ -72,7 +72,7 @@ async function flush() {
   });
 }
 
-async function renderSheet() {
+async function renderSheet(programs?: readonly { readonly id: string; readonly name: string }[]) {
   const referentials = {
     listCategories: jest.fn(async () => [{ id: "c1", name: "Force", color: "#000", isActive: true }]),
     listBodyZones: jest.fn(async () => []),
@@ -81,7 +81,14 @@ async function renderSheet() {
   render(
     <TestSafeAreaProvider>
       <ReferentialServiceContext.Provider value={referentials}>
-        <RoutineFilterSheet choices={choices} loading={false} sessions={sessions} onClose={jest.fn()} onValidate={jest.fn()} />
+        <RoutineFilterSheet
+          choices={choices}
+          loading={false}
+          sessions={sessions}
+          onClose={jest.fn()}
+          onValidate={jest.fn()}
+          {...(programs !== undefined ? { programs } : {})}
+        />
       </ReferentialServiceContext.Provider>
     </TestSafeAreaProvider>,
   );
@@ -142,7 +149,7 @@ describe("Filtrer par routine — demande de Hermann du 28/12/2026", () => {
     for (const key of ["formats", "specialties", "categories", "bodyZones", "equipment"]) {
       expect(screen.getByTestId(`routine-filter-dimension-filters-pill-${key}`)).toBeTruthy();
     }
-    // Ni Programmes ni Familles gestuelles en pastille (absentes du catalogue des Séances) : feuille globale.
+    // Sans programme proposé : pas de pastille Programmes (28/12/2026) ; Familles gestuelles jamais en pastille : feuille globale.
     expect(screen.queryByTestId("routine-filter-dimension-filters-pill-programs")).toBeNull();
     expect(screen.queryByTestId("routine-filter-dimension-filters-pill-gesturalFamilies")).toBeNull();
     // Recherche inchangée.
@@ -199,5 +206,94 @@ describe("Filtrer par routine — demande de Hermann du 28/12/2026", () => {
     const chosen = withRoutineDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["EMOM"]));
     expect(routineOptionCounts(candidates, "", chosen, new Map(), "formats", ["EMOM", "FREE"])).toEqual(new Map([["EMOM", 1], ["FREE", 1]]));
     expect(routineOptionCounts(candidates, "", chosen, new Map(), "categories", ["c1"])).toEqual(new Map([["c1", 0]]));
+  });
+});
+
+/**
+ * Hermann, 28/12/2026 (« Les filtres Programmes et Familles gestuelles n'ont pas de pastille dans « Filtrer par routine », ils passent par
+ * le bouton rond. On ajoute une pastille Programmes ? » — « oui une pastille Programme ») : pastille Programmes en tête, même critère que
+ * la section « Programmes » de la feuille globale.
+ */
+describe("Filtrer par routine — pastille Programmes (28/12/2026)", () => {
+  const programs = [
+    { id: "p1", name: "Rééducation genou" },
+    { id: "p2", name: "Prépa trail" },
+  ];
+  const mockWindow = () =>
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(16, 200, 343, 44);
+    });
+
+  it("présente en tête de rangée avec des programmes, libellé « Programme » (singulier, comme Format) ; absente sans programme (liste vide)", async () => {
+    await renderSheet(programs);
+    const pill = screen.getByTestId("routine-filter-dimension-filters-pill-programs");
+    expect(pill).toHaveTextContent(/Programme(?!s)/);
+    const keys = screen
+      .queryAllByTestId(/^routine-filter-dimension-filters-pill-[a-zA-Z]+$/)
+      .map((node) => String(node.props.testID).replace("routine-filter-dimension-filters-pill-", ""));
+    expect(keys[0]).toBe("programs");
+    screen.unmount();
+    await renderSheet([]);
+    expect(screen.queryByTestId("routine-filter-dimension-filters-pill-programs")).toBeNull();
+  });
+
+  it("fenêtre « Programmes » : chiffres en routines, choix = même résultat que la feuille globale, effacement", async () => {
+    mockWindow();
+    await renderSheet(programs);
+    openPill("programs");
+    expect(screen.getByTestId("routine-filter-dimension-menu-title")).toHaveTextContent("Programmes");
+    expect(screen.getByTestId("routine-filter-dimension-menu-option-p1")).toHaveTextContent("Rééducation genou · 1");
+    expect(screen.getByTestId("routine-filter-dimension-menu-option-p2")).toHaveTextContent("Prépa trail · 0");
+    fireEvent.press(screen.getByTestId("routine-filter-dimension-menu-option-p1"));
+    expect(shown()).toEqual(["routine-filter-card-r2"]);
+    // Même résultat que la section « Programmes » de la feuille globale (`programIds`).
+    const global: SessionCatalogueFilters = { ...EMPTY_SESSION_FILTERS, programIds: new Set(["p1"]) };
+    expect(
+      choices
+        .filter((choice) => matchesRoutineFilter([sessions.get(`s-${choice.routine.id}`)!], global, new Map(), choice.routine.programId ?? null))
+        .map((choice) => choice.routine.id),
+    ).toEqual(["r2"]);
+    expect(screen.getByTestId("routine-filter-dimension-menu-count")).toHaveTextContent("1 routine correspondante");
+    // Programme à 0 non choisi : sans effet.
+    fireEvent.press(screen.getByTestId("routine-filter-dimension-menu-option-p2"));
+    expect(shown()).toEqual(["routine-filter-card-r2"]);
+    fireEvent.press(screen.getByTestId("routine-filter-dimension-menu-action"));
+    expect(shown()).toEqual(["routine-filter-card-r1", "routine-filter-card-r2"]);
+  });
+
+  it("chiffres par facettes : le choix d'un autre filtre s'applique, celui des programmes non", () => {
+    const candidates = choices.map((choice) => ({ routine: choice.routine, sessions: [sessions.get(`s-${choice.routine.id}`)!] }));
+    const ownChosen = withRoutineDimension(EMPTY_SESSION_FILTERS, "programs", new Set(["p2"]));
+    // Même champ que la section « Programmes » de la feuille globale.
+    expect(ownChosen.programIds).toEqual(new Set(["p2"]));
+    expect(routineDimensionSelection({ ...EMPTY_SESSION_FILTERS, programIds: new Set(["p1"]) }, "programs")).toEqual(new Set(["p1"]));
+    expect(routineOptionCounts(candidates, "", ownChosen, new Map(), "programs", ["p1", "p2"])).toEqual(new Map([["p1", 1], ["p2", 0]]));
+    const emom = withRoutineDimension(EMPTY_SESSION_FILTERS, "formats", new Set(["EMOM"]));
+    expect(routineOptionCounts(candidates, "", emom, new Map(), "programs", ["p1"])).toEqual(new Map([["p1", 0]]));
+    expect(routineOptionCounts(candidates, "genou", EMPTY_SESSION_FILTERS, new Map(), "programs", ["p1"])).toEqual(new Map([["p1", 1]]));
+  });
+
+  it("état partagé avec la feuille globale : un seul critère ; le bouton rond efface la pastille, un choix de la feuille la remplit", async () => {
+    mockWindow();
+    await renderSheet(programs);
+    openPill("programs");
+    fireEvent.press(screen.getByTestId("routine-filter-dimension-menu-option-p1"));
+    fireEvent.press(screen.getByTestId("routine-filter-dimension-filters-pill-programs-open"));
+    await flush();
+    expect(screen.getByTestId("routine-filter-dimension-filters-pill-programs")).toHaveTextContent("Rééducation genou");
+    // Bouton rond plein : il efface tout, pastille comprise ; vide, il ouvre la feuille globale avec les mêmes programmes.
+    fireEvent.press(screen.getByTestId("routine-filter-filter"));
+    expect(shown()).toEqual(["routine-filter-card-r1", "routine-filter-card-r2"]);
+    expect(screen.getByTestId("routine-filter-dimension-filters-pill-programs")).not.toHaveTextContent("Rééducation genou");
+    fireEvent.press(screen.getByTestId("routine-filter-filter"));
+    expect(mockRequest).toMatchObject({ kind: "sessions", routines: true, programs });
+    act(() => {
+      (mockRequest as Extract<FilterSheetRequest, { kind: "sessions" }>).onApply({ ...EMPTY_SESSION_FILTERS, programIds: new Set(["p1"]) }, ["Rééducation genou"]);
+    });
+    expect(screen.getByTestId("routine-filter-dimension-filters-pill-programs")).toHaveTextContent("Rééducation genou");
+    expect(shown()).toEqual(["routine-filter-card-r2"]);
+    // Effacement de la pastille (croix) : critère retiré.
+    fireEvent.press(screen.getByTestId("routine-filter-dimension-filters-pill-programs-clear"));
+    expect(shown()).toEqual(["routine-filter-card-r1", "routine-filter-card-r2"]);
   });
 });

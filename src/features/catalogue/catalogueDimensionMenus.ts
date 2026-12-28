@@ -198,13 +198,22 @@ export function toggledSelection(selection: ReadonlySet<string>, id: string, cou
  * Filtre par routine de l'Agenda et de l'Historique — Hermann, 28/12/2026 : « Appliquer les deux lignes de recherche / tri et des filtres
  * du catalogue des séances à la place de la ligne de recherche et de filtre actuelle ». Pastilles du catalogue des Séances (Format,
  * Spécialité, Catégorie, Zones, Matériel), portées par les critères que la feuille savait déjà filtrer : Format des mouvements
- * (`movementFormats`), Spécialités des mouvements (`specialties`, les 18), Catégories, Zones, Matériel par nom (`equipment`). Programmes
- * et Familles gestuelles restent dans la feuille globale (bouton rond), sans pastille, comme au catalogue des Séances.
+ * (`movementFormats`), Spécialités des mouvements (`specialties`, les 18), Catégories, Zones, Matériel par nom (`equipment`).
+ * Hermann, 28/12/2026 (« Les filtres Programmes et Familles gestuelles n'ont pas de pastille dans « Filtrer par routine », ils passent par
+ * le bouton rond. On ajoute une pastille Programmes ? » — « oui une pastille Programme ») : pastille Programmes (`programs`), même critère
+ * que la section « Programmes » de la feuille globale (`programIds`, programmes proposés par l'appelant), placée en tête de rangée — le
+ * filtre propre à cette feuille ; absente sans programme, comme Matériel sans valeur. Familles gestuelles reste dans la feuille globale
+ * (bouton rond), sans pastille. [Programmes et Familles gestuelles sans pastille, dans la feuille globale seulement — remplacé le
+ * 28/12/2026 pour Programmes.]
  */
-export type RoutineDimension = "formats" | "specialties" | "categories" | "bodyZones" | "equipment";
-export const ROUTINE_DIMENSIONS: readonly RoutineDimension[] = ["formats", "specialties", "categories", "bodyZones", "equipment"];
+export type RoutineDimension = "programs" | "formats" | "specialties" | "categories" | "bodyZones" | "equipment";
+export const ROUTINE_DIMENSIONS: readonly RoutineDimension[] = ["programs", "formats", "specialties", "categories", "bodyZones", "equipment"];
+
+/** Programme proposé par la feuille du filtre par routine (programmes non terminés de l'appelant). */
+export type RoutineFilterProgram = { readonly id: string; readonly name: string };
 
 const ROUTINE_DIMENSION_FIELD = {
+  programs: "programIds",
   formats: "movementFormats",
   specialties: "specialties",
   categories: "categoryIds",
@@ -224,28 +233,45 @@ export function withRoutineDimension(filters: SessionCatalogueFilters, dimension
   return { ...filters, [ROUTINE_DIMENSION_FIELD[dimension]]: selection };
 }
 
-/** Groupes d'une dimension : ceux du catalogue des Séances ; Matériel : les noms proposés par la feuille du filtre par routine. */
-export function routineDimensionGroups(dimension: RoutineDimension, referentials: DimensionReferentials, equipmentNames: readonly string[]): readonly DimensionGroup[] {
+/**
+ * Groupes d'une dimension : ceux du catalogue des Séances ; Matériel : les noms proposés par la feuille du filtre par routine ;
+ * Programmes : liste plate des programmes de la section « Programmes » de la feuille globale, dans son ordre, sans groupe.
+ */
+export function routineDimensionGroups(
+  dimension: RoutineDimension,
+  referentials: DimensionReferentials,
+  equipmentNames: readonly string[],
+  programs: readonly RoutineFilterProgram[] = [],
+): readonly DimensionGroup[] {
   if (dimension === "equipment") return flatGroup(equipmentNames.map((name) => ({ id: name, name })));
+  if (dimension === "programs") return flatGroup(programs);
   return sessionGroups(dimension, referentials);
 }
 
-/** Pastilles du filtre par routine, dans l'ordre du catalogue des Séances ; Matériel absent sans valeur (comme sa section). */
+/**
+ * Pastilles du filtre par routine : Programmes en tête (28/12/2026), puis l'ordre du catalogue des Séances ; Matériel absent sans valeur
+ * (comme sa section), Programmes absent sans programme (comme sa section). Libellé de Programmes : `programs.label`, titre de la section
+ * de la feuille globale.
+ */
 export function routineDimensionPills(
   referentials: DimensionReferentials,
   equipmentNames: readonly string[],
   filters: SessionCatalogueFilters,
   texts: DimensionTexts,
+  programs: { readonly values: readonly RoutineFilterProgram[]; readonly label: string } = { values: [], label: "" },
 ): readonly DimensionPillSpec[] {
-  return ROUTINE_DIMENSIONS.filter((dimension) => dimension !== "equipment" || equipmentNames.length > 0).map((dimension) =>
-    pill(
+  return ROUTINE_DIMENSIONS.filter(
+    (dimension) => (dimension !== "equipment" || equipmentNames.length > 0) && (dimension !== "programs" || programs.values.length > 0),
+  ).map((dimension) => {
+    const label = dimension === "programs" ? programs.label : texts.labels[dimension];
+    return pill(
       dimension,
-      texts.labels[dimension],
-      routineDimensionGroups(dimension, referentials, equipmentNames),
+      label,
+      routineDimensionGroups(dimension, referentials, equipmentNames, programs.values),
       routineDimensionSelection(filters, dimension),
-      texts.clearPill(texts.labels[dimension]),
-    ),
-  );
+      texts.clearPill(label),
+    );
+  });
 }
 
 /** Menu d'une dimension du filtre par routine : puces « Nom · N » (N : routines, `counts`) ; Format : couleur du format. */

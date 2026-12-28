@@ -410,6 +410,11 @@ export function ReferentialPickerModal({
       onClose={onClose}
       onDismissed={onDismissed}
       centered={centered}
+      // Hermann, 28/12/2026 : « non un appui sur le voile valide » — l'appui sur le voile fait exactement ce que fait ✓ (même
+      // fonction : sélection transmise, puis fermeture en fondu). Formulaire de création ou de modification ouvert : ✓ reste visible et
+      // ne crée ni ne renomme rien (↑ et Enregistrer le font) ; le voile non plus. Menu d'appui long ou confirmation ouverts : ✓ est
+      // sous leur calque, le voile ne fait rien.
+      onPressVeil={longPressTarget ? undefined : handleConfirm}
       testID={`${prefix}-backdrop`}
       dialog={longPressTarget ? (
         <ReferenceValueDialog

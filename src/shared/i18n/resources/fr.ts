@@ -382,6 +382,8 @@ export const fr = {
         gesturalFamilies: "Familles gestuelles",
         equipment: "Matériel",
         programs: "Programmes",
+        // Hermann, 28/12/2026 : « oui une pastille Programme » — libellé au singulier, comme Format, Catégorie ; fenêtre au pluriel.
+        programPill: "Programme",
         format: "Format",
         formatUnavailable: "{name} — indisponible",
         activeSummary: "{count} filtres",
