@@ -364,7 +364,11 @@ export const DATABASE_NAME = "kodjo.db";
  * des 18 spécialités), saisie manuelle dans la fiche Mouvement (Hermann : « Tu peux lancer la saisie manuelle des spécialités des
  * mouvements personnels dans la fiche mouvement. »). 001..079 inchangées.
  */
-export const DATABASE_VERSION = 80;
+/**
+ * **Séance replanifiée liée au créneau manqué (version 81, `migration081`, 28/12/2026)** : colonne additive `routines.replaces_slot_json`
+ * (créneau manqué remplacé, D-721 : « si une séance est manquée, on ne peut que la replanifier, pas l'exécuter »). 001..080 inchangées.
+ */
+export const DATABASE_VERSION = 81;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

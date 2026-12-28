@@ -1,6 +1,14 @@
 import { useLocalSearchParams } from "expo-router";
 
+import type { ReplacedSlot } from "@/domain/planning/Routine";
 import { PlanningScreen } from "@/features/planning/PlanningScreen";
+
+/** `routineId|occurrenceKey|sessionId` (D-721) ; illisible : `null`. */
+function parseReplacedSlot(value: string | undefined): ReplacedSlot | null {
+  const parts = value?.split("|") ?? [];
+  const [routineId, occurrenceKey, sessionId] = parts;
+  return parts.length === 3 && routineId && occurrenceKey && sessionId ? { routineId, occurrenceKey, sessionId } : null;
+}
 
 /**
  * Planifier (CE-UI-04/05). Paramètres : `routineId` (modifier une Routine), `duplicateOf` (brouillon de duplication),
@@ -12,7 +20,7 @@ import { PlanningScreen } from "@/features/planning/PlanningScreen";
  * (`app/_layout.tsx`). [Feuille native, détent plafonné sous le titre de l'écran du dessous — remplacée.]
  */
 export default function PlanningRoute() {
-  const params = useLocalSearchParams<{ routineId?: string; duplicateOf?: string; sessionId?: string; date?: string; occurrenceKey?: string; addTo?: string; programId?: string }>();
+  const params = useLocalSearchParams<{ routineId?: string; duplicateOf?: string; sessionId?: string; date?: string; occurrenceKey?: string; addTo?: string; programId?: string; replaces?: string }>();
   const pick = (value: unknown) => (typeof value === "string" && value.length > 0 ? value : undefined);
   const routineId = pick(params.routineId);
   const duplicateOf = pick(params.duplicateOf);
@@ -23,6 +31,8 @@ export default function PlanningRoute() {
   const addTo = pick(params.addTo);
   // PROG-CAT-01 (D-549) : « + Planifier une séance » depuis un programme.
   const programId = pick(params.programId);
+  // D-721 (Hermann, 28/12/2026) : « Replanifier » depuis le tableau de bord — créneau manqué remplacé, `routineId|occurrenceKey|sessionId`.
+  const replaces = parseReplacedSlot(pick(params.replaces));
   return (
     <>
       <PlanningScreen
@@ -34,6 +44,7 @@ export default function PlanningRoute() {
           ...(occurrenceKey !== undefined ? { occurrenceKey } : {}),
           ...(addTo !== undefined ? { addTo } : {}),
           ...(programId !== undefined ? { programId } : {}),
+          ...(replaces !== null && programId !== undefined ? { replaces } : {}),
         }}
       />
     </>

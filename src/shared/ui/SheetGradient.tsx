@@ -45,6 +45,8 @@ export function SheetGradient({
   sheetHeight,
   height,
   fadeHeight = 0,
+  topColor = SHEET_GRADIENT_TOP,
+  bottomColor = SHEET_GRADIENT_BOTTOM,
   testID = "sheet-gradient",
 }: {
   /** Hauteur de la feuille : repère du dégradé. */
@@ -53,6 +55,12 @@ export function SheetGradient({
   readonly height?: number;
   /** Fondu vers la transparence au bas de la zone peinte (haut fixe) ; 0 : aucun. */
   readonly fadeHeight?: number;
+  /**
+   * Tableau de bord du programme (DSF du 28/12/2026 § 2 : « dégradé #EFE8FF → #F4F5F8 à 37 % ») : couleurs haute et basse ; absentes :
+   * celles des feuilles (inchangées). Point de transition commun (37,5 %).
+   */
+  readonly topColor?: string;
+  readonly bottomColor?: string;
   readonly testID?: string;
 }) {
   const id = useId().replace(/[^A-Za-z0-9_-]/g, "");
@@ -70,9 +78,9 @@ export function SheetGradient({
       <Svg width="100%" height={painted}>
         <Defs>
           <LinearGradient id={`${id}-tint`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={span}>
-            <Stop offset="0" stopColor={SHEET_GRADIENT_TOP} />
-            <Stop offset={String(SHEET_GRADIENT_TRANSITION)} stopColor={SHEET_GRADIENT_BOTTOM} />
-            <Stop offset="1" stopColor={SHEET_GRADIENT_BOTTOM} />
+            <Stop offset="0" stopColor={topColor} />
+            <Stop offset={String(SHEET_GRADIENT_TRANSITION)} stopColor={bottomColor} />
+            <Stop offset="1" stopColor={bottomColor} />
           </LinearGradient>
           {fade > 0 ? (
             <>

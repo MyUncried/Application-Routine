@@ -961,6 +961,8 @@ export class PlanningService {
       ...(draft.programId != null && draft.deload !== undefined && draft.deload.length > 0 ? { deload: draft.deload } : {}),
       // D-719 : position dans le cycle (programme en cycles).
       ...(draft.programId != null && draft.cycleWindow !== undefined ? { cycleWindow: draft.cycleWindow } : {}),
+      // D-721 (Hermann, 28/12/2026) : séance replanifiée depuis le tableau de bord, liée au créneau manqué qu'elle remplace.
+      ...(draft.programId != null && draft.replacesSlot !== undefined ? { replacesSlot: draft.replacesSlot } : {}),
       createdAt: at,
       updatedAt: at,
     };
@@ -1578,6 +1580,29 @@ function withoutStaleTraces(routine: Routine, isStarted: IsOccurrenceStarted): R
 }
 
 /**
+ * D-717 / D-721 (tableau de bord du programme, Hermann, 28/12/2026) : séance prévue d'un programme — une séance d'un créneau de la période,
+ * chacune une fois (D-717), avec l'Exécution réalisée qui la compte. `catchUpEnd` : fin du délai de rattrapage du créneau (D-540, D-553),
+ * calculée par `withExpiry`.
+ */
+export type PlannedItem = {
+  readonly routineId: string;
+  readonly occurrenceKey: string;
+  readonly date: LocalDate;
+  readonly time: LocalTime;
+  readonly sessionId: string;
+  /** Rang de la séance dans le créneau, à partir de 1. */
+  readonly rank: number;
+  /**
+   * Exécution réalisée (terminée, partielle ou abandonnée, D-717) qui compte cette séance ; pour un créneau remplacé, celle de la séance
+   * replanifiée réalisée (D-721). Absente : séance non réalisée.
+   */
+  readonly execution?: OccurrenceExecution;
+  /** D-721 : routine de la séance replanifiée réalisée qui remplace ce créneau ; absente sinon. */
+  readonly replacedBy?: string;
+  readonly catchUpEnd?: number;
+};
+
+/**
  * `PlanningService.periodDone` sur un historique déjà lu (carrousel des programmes, performance des listes, décision de Hermann du
  * 27/12/2026 : calcul des cartes affichées seulement, sans lecture). Mêmes règles de décompte.
  */
@@ -1588,6 +1613,27 @@ export function periodDoneOf(
   isArchived: (sessionId: string) => boolean,
   executions: readonly OccurrenceExecution[],
 ): { readonly done: number; readonly total: number; readonly counted: ReadonlySet<string> } {
+  const { items, counted } = periodItemsOf(routines, start, end, isArchived, executions);
+  return { done: items.filter((item) => item.execution !== undefined).length, total: items.length, counted };
+}
+
+/**
+ * Séances prévues de la période, une par séance de créneau (D-717), avec leur Exécution réalisée — règle commune du « x / N » du carrousel
+ * et du tableau de bord du programme. [Décompte intégré à `periodDoneOf` — extrait le 28/12/2026 pour le tableau de bord, règles
+ * inchangées.]
+ *
+ * D-721 (Hermann, 28/12/2026 : oui à « une séance ponctuelle planifiée pour remplacer une séance manquée annule-t-elle la manquée ? ») :
+ * une routine qui remplace un créneau manqué (`replacesSlot`) n'ajoute aucune séance prévue (« le nombre de séances prévues du programme
+ * ne change pas ») ; une fois sa séance réalisée, la séance du créneau remplacé compte comme réalisée, avec l'Exécution de la séance
+ * replanifiée.
+ */
+export function periodItemsOf(
+  routines: readonly Routine[],
+  start: LocalDate,
+  end: LocalDate,
+  isArchived: (sessionId: string) => boolean,
+  executions: readonly OccurrenceExecution[],
+): { readonly items: readonly PlannedItem[]; readonly counted: ReadonlySet<string> } {
   const latest = new Map<string, OccurrenceExecution>();
   for (const execution of executions) {
     if (execution.businessStatus === null) continue;
@@ -1606,33 +1652,57 @@ export function periodDoneOf(
     if (list === undefined) bySession.set(key, [candidate]);
     else list.push(candidate);
   }
-  let done = 0;
-  let total = 0;
   const counted = new Set<string>();
+  // D-721 : séance replanifiée réalisée de chaque créneau remplacé (routine, créneau d'origine, séance).
+  const replacements = new Map<string, { readonly execution: OccurrenceExecution; readonly routineId: string }>();
   for (const routine of routines) {
-    for (const occurrence of routineOccurrences(routine, isStarted)) {
+    const slot = routine.replacesSlot;
+    if (slot === undefined) continue;
+    for (const occurrence of routineOccurrences(routine, isStarted))
+      for (const content of occurrence.contents) {
+        if (content.sessionId !== slot.sessionId) continue;
+        const execution = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
+        if (execution === undefined) continue;
+        const key = `${occurrenceExecutionKey(slot.routineId, slot.occurrenceKey)}|${slot.sessionId}`;
+        if (!replacements.has(key)) replacements.set(key, { execution, routineId: routine.id });
+      }
+  }
+  const items: PlannedItem[] = [];
+  for (const routine of routines) {
+    // D-721 : la séance replanifiée ne compte pas en plus — elle compte à la place du créneau qu'elle remplace.
+    if (routine.replacesSlot !== undefined) continue;
+    for (const occurrence of withExpiry(routineOccurrences(routine, isStarted), new Date(0))) {
       if (occurrence.date < start || occurrence.date > end) continue;
       for (const content of occurrence.contents) {
         const ranked = latest.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.rank + 1}`);
         // D-718 (Hermann, 27/12/2026 : la séance archivée d'un parcours « ne compte ni dans la durée ni dans le décompte du parcours, ni
         // dans les séances prévues du tableau de bord du programme (N de « x / N », D-717) ») : au lancement elle est sautée, les rangs
         // de la chaîne se décalent — l'Exécution d'un rang qui porte une autre séance est cherchée par sa séance dans le créneau.
-        const execution =
+        const own =
           ranked !== undefined && (ranked.sessionId == null || ranked.sessionId === content.sessionId)
             ? ranked
             : bySession.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.sessionId}`)?.find((candidate) => !counted.has(candidate.executionId));
         // [`[...latest.values()].find(…)` sur toutes les dernières exécutions, pour chaque séance — remplacé le 27/12/2026 par l'index.]
+        const replacement = own === undefined ? replacements.get(`${occurrenceExecutionKey(routine.id, occurrence.key)}|${content.sessionId}`) : undefined;
+        const execution = own ?? replacement?.execution;
         // Séance archivée non réalisée : hors du « N » ; réalisée avant son archivage, elle reste comptée (x et N).
         if (isArchived(content.sessionId) && execution === undefined) continue;
-        total += 1;
         // D-717 : séance réalisée = terminée, partielle ou abandonnée ; seule une Exécution en cours (sans statut) ne compte pas.
         // [Abandonnée exclue — remplacé.]
-        if (execution !== undefined && execution.businessStatus !== null) {
-          done += 1;
-          counted.add(execution.executionId);
-        }
+        if (execution !== undefined) counted.add(execution.executionId);
+        items.push({
+          routineId: routine.id,
+          occurrenceKey: occurrence.key,
+          date: occurrence.date,
+          time: occurrence.time,
+          sessionId: content.sessionId,
+          rank: content.rank + 1,
+          ...(execution !== undefined ? { execution } : {}),
+          ...(replacement !== undefined ? { replacedBy: replacement.routineId } : {}),
+          ...(occurrence.catchUpEnd !== undefined ? { catchUpEnd: occurrence.catchUpEnd } : {}),
+        });
       }
     }
   }
-  return { done, total, counted };
+  return { items, counted };
 }

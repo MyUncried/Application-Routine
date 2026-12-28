@@ -1304,6 +1304,39 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
   });
 
   /**
+   * D-721 (Hermann, 28/12/2026 : « si une séance est manquée, on ne peut que la replanifier, pas l'exécuter ») — « Replanifier » depuis le
+   * tableau de bord du programme : Planifier pré-rempli (séance, programme, sans répétition) ; la séance enregistrée est liée au créneau
+   * manqué qu'elle remplace.
+   */
+  it("Replanifier : séance et programme pré-remplis, sans répétition ; routine liée au créneau manqué", async () => {
+    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => "prog-1", now: () => new Date(2030, 0, 1) });
+    const saved = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-10", endDate: "2030-08-31", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const created = await sessions.createStructured(input("Gainage"));
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    const slot = { routineId: "r-origine", occurrenceKey: "2030-08-04T08:00", sessionId: created.id };
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ sessionId: created.id, date: START, programId: "prog-1", replaces: slot }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await flush();
+    expect(within(screen.getByTestId("planning-program")).getByText("Genou")).toBeTruthy();
+    expect(synthesis()).toMatch(/ le 10 août 2030, à 8h$/);
+    await save();
+    const [routine] = await planning.listRoutines();
+    expect(routine).toMatchObject({ programId: "prog-1", repetition: null, replacesSlot: slot, entries: [expect.objectContaining({ sessionId: created.id })] });
+  });
+
+  /**
    * D-698 (Hermann, 14/12/2026 ; Figma 14821:26824, 14820:26788) : Début et Fin « À une date | À une échéance » ; échéance choisie
    * dans une roulette (noms seuls) ; Heure séparée ; Pendant et Jusqu'au calculés, grisés ; défaut de la fin : « Fin du programme ».
    */

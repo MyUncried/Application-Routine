@@ -1,0 +1,677 @@
+import { Button as SwiftUIButton, Host, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Svg, { Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
+
+import { formatDistance, readableUnit } from "@/domain/activities/distance";
+import { formatLocalDate } from "@/domain/planning/Routine";
+import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
+import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
+import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { strings } from "@/shared/i18n";
+import { FadeView } from "@/shared/ui/Fade";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
+import { FixedHeader } from "@/shared/ui/ScreenShell";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { SheetGradient } from "@/shared/ui/SheetGradient";
+import { colors } from "@/shared/ui/tokens";
+
+import {
+  byDurationOrder,
+  bySessionsOrder,
+  computeProgramDashboard,
+  type CumulLine,
+  type DashboardDimension,
+  type DashboardSession,
+  type MissedSession,
+  type ProgramDashboard,
+  type SynthesisTile,
+} from "./programDashboard";
+import { visiblePrograms } from "./programPresentation";
+import type { ProgramDashboardReads, ProgramSummary } from "./ProgramService";
+import { useProgramService } from "./ProgramServiceContext";
+
+/**
+ * Tableau de bord d'un programme — D-722 ; DSF « Tableau de bord d'un programme » du 28/12/2026 (source normative) ; Figma « Programme ·
+ * Suivi — Programme (proposition) » (`16019:30399`). Demande de Hermann (27-28/12/2026) : « Écran « Tableau de bord » ouvert par un appui
+ * sur la carte d'un programme du carrousel « Programmes en cours » » ; « Contenu selon la DSF §2 à §9, SANS la rangée des quatre tuiles
+ * (indicateurs non encore spécifiés) » ; « Calculs uniquement sur les séances exécutées […] et les séances prévues ; aucune estimation ».
+ * FORBIDDEN : modale (sauf la feuille Planifier existante) ; orange pour autre chose que le manqué ; toute valeur estimée. Primitives
+ * natives : menu déroulant iOS pour le changement de programme, contrôle segmenté KODJO existant.
+ *
+ * Calculs : `programDashboard.ts` (module pur) ; données lues une fois (`ProgramService.dashboardReads`, gardées jusqu'à la prochaine
+ * écriture). Contenu affiché d'un seul fondu, une fois tout lu (règle « Affichage en un temps », 27/12/2026).
+ */
+
+const t = strings.programs.dashboard;
+
+/** DSF § 9 : bleu = réalisé ; orange = manqué seulement ; gris = à venir / prévu. Couleurs relevées sur Figma (`16019:30399`). */
+const BLUE = colors.primary;
+const BLUE_PALE = "#C7CCF5";
+const MISSED = "#E58C26";
+const PLANNED = "#E9EBF1";
+const TEXT = "#172031";
+const TEXT_SECONDARY = "#566173";
+const GREEN = "#087751";
+const CARD_BORDER = "#DCDFE6";
+const GRID = "#E2E5EC";
+const BAND = "#F9FAFC";
+const BAND_CURRENT = "#F0F2FA";
+const PILL = "#F0F4FA";
+const PILL_TEXT = "#2451BE";
+/** DSF § 2 : dégradé `#EFE8FF` → `#F4F5F8` à 37 %. */
+const GRADIENT_BOTTOM = "#F4F5F8";
+/**
+ * Zones et spécialités : aucune couleur au référentiel — teintes de la palette KODJO (bleus, violets, verts), jamais orange (réservé au
+ * manqué). Catégories : couleur du référentiel (DSF § 9 : « Étirements violet #8B5CF6 »).
+ */
+const SERIES = ["#0508E5", "#8B5CF6", "#2E9E5B", "#0EA5E9", "#5F60EE", "#14B8A6", "#64748B", "#A78BFA"] as const;
+/** DSF § 4 : 4 lignes au plus par colonne, puis « N autres › ». */
+const CUMUL_LINES = 4;
+const CHART_HEIGHT = 120;
+
+type Unit = "SESSIONS" | "DURATION";
+
+// DSF § 8 et § 5 : unité commune (Séances par défaut, puis dernier choix) et carte des manquées (repliée à la première ouverture, puis
+// dernier état choisi) — gardées pour la session de l'application. [interprétation : pas de persistance entre deux lancements]
+let lastUnit: Unit = "SESSIONS";
+let lastMissedOpen = false;
+
+const semiBold = { fontFamily: "Inter_600SemiBold", fontWeight: "600" } as const;
+const medium = { fontFamily: "Inter_500Medium", fontWeight: "500" } as const;
+
+/** « 4 h 10 », « 8 h », « 45 min » (DSF § 4, § 6). */
+export function formatDashboardDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return fillTemplate(t.minutes, { count: String(minutes) });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? fillTemplate(t.hours, { hours: String(hours) }) : fillTemplate(t.hoursMinutes, { hours: String(hours), minutes: String(rest).padStart(2, "0") });
+}
+
+const plural = (count: number, one: string, many: string) => fillTemplate(count <= 1 ? one : many, { count: String(count) });
+
+/** Séance du catalogue → données du tableau de bord ; durée seulement exacte (aucune estimation). */
+function dashboardSession(projection: SessionCatalogueProjection): DashboardSession {
+  return {
+    name: projection.name,
+    categories: projection.categories.map((category) => ({ key: category.id, name: category.name, color: category.color })),
+    zones: projection.bodyZoneIds.map((id, index) => ({ key: id, name: projection.zoneNames?.[index] ?? id })),
+    specialties: (projection.specialtyIds ?? []).map((id) => ({ key: id, name: specialtyLabel(id) })),
+    durationSeconds: projection.duration.kind === "exact" && projection.duration.seconds > 0 ? projection.duration.seconds : null,
+  };
+}
+
+export function ProgramDashboardScreen({ programId }: { readonly programId: string }) {
+  const router = useRouter();
+  const service = useProgramService();
+  const { state: catalogue, reload: reloadCatalogue } = useSessionCatalogue({ forCatalogue: true, untilWrite: true });
+  // Données lues (une lecture groupée par ouverture et par retour sur l'écran) et instant de la lecture, qui date « aujourd'hui ».
+  const [loaded, setLoaded] = useState<{ readonly reads: ProgramDashboardReads; readonly summaries: readonly ProgramSummary[]; readonly at: Date } | null>(null);
+  const [unit, setUnitState] = useState<Unit>(lastUnit);
+  const setUnit = (next: Unit) => {
+    lastUnit = next;
+    setUnitState(next);
+  };
+  // Relu au retour sur l'écran (séance replanifiée puis réalisée : la manquée disparaît, D-721).
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      Promise.all([service.dashboardReads(), service.listSummaries()]).then(
+        ([nextReads, nextSummaries]) => {
+          if (!alive) return;
+          setLoaded({ reads: nextReads, summaries: nextSummaries, at: new Date() });
+        },
+        (error: unknown) => console.error("Le tableau de bord du programme n'a pas pu être lu.", error),
+      );
+      reloadCatalogue();
+      return () => {
+        alive = false;
+      };
+    }, [service, reloadCatalogue]),
+  );
+  const summaries = loaded?.summaries ?? null;
+  const today = formatLocalDate(loaded?.at ?? new Date());
+  const summary = summaries?.find((candidate) => candidate.program.id === programId) ?? null;
+  const sessions = useMemo(() => {
+    const map = new Map<string, DashboardSession>();
+    const projections = new Map<string, SessionCatalogueProjection>();
+    if (catalogue.status === "ready")
+      for (const projection of catalogue.sessions) {
+        map.set(projection.id, dashboardSession(projection));
+        projections.set(projection.id, projection);
+      }
+    return { map, projections };
+  }, [catalogue]);
+  const catalogueReady = catalogue.status === "ready" || catalogue.status === "empty" || catalogue.status === "error";
+  const dashboard = useMemo(
+    () =>
+      summary === null || loaded === null || !catalogueReady
+        ? null
+        : computeProgramDashboard({
+            program: summary.program,
+            phases: summary.phases.map((phase) => ({ name: phase.name, start: phase.start, days: phase.days })),
+            reads: loaded.reads,
+            programId,
+            sessions: sessions.map,
+            now: loaded.at,
+          }),
+    [summary, loaded, catalogueReady, sessions, programId],
+  );
+  const active = summaries === null ? [] : visiblePrograms(summaries, "ACTIVE", "", today);
+  const { width, height } = useWindowDimensions();
+  const cardWidth = Math.min(378, width - 24);
+  const inner = cardWidth - 24;
+  return (
+    <View style={styles.screen} testID="program-dashboard">
+      <SheetGradient sheetHeight={height} topColor={colors.catalogueProgramsContext} bottomColor={GRADIENT_BOTTOM} testID="program-dashboard-gradient" />
+      <FixedHeader title={t.title} onBack={() => router.back()} backAccessibilityLabel={t.back} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
+        {dashboard === null || summary === null ? null : (
+          <FadeView style={[styles.column, { width: cardWidth }]} testID="program-dashboard-content">
+            <ProgramLine
+              summary={summary}
+              dashboard={dashboard}
+              active={active}
+              onSelect={(id) => {
+                if (id !== programId) router.setParams({ programId: id });
+              }}
+            />
+            <Synthesis dashboard={dashboard} />
+            <Cumul dashboard={dashboard} unit={unit} onToggleUnit={() => setUnit(unit === "SESSIONS" ? "DURATION" : "SESSIONS")} />
+            {dashboard.missed.length === 0 ? null : (
+              <Missed
+                missed={dashboard.missed}
+                projections={sessions.projections}
+                onReplan={(item) =>
+                  // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
+                  router.push({
+                    pathname: "/planning",
+                    params: { sessionId: item.sessionId, programId, replaces: `${item.routineId}|${item.occurrenceKey}|${item.sessionId}` },
+                  })
+                }
+              />
+            )}
+            <Evolution dashboard={dashboard} unit={unit} width={inner} onToggleUnit={() => setUnit(unit === "SESSIONS" ? "DURATION" : "SESSIONS")} />
+            <Distribution dashboard={dashboard} unit={unit} width={inner} />
+          </FadeView>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** DSF § 2 : nom du programme (13 SemiBold) et chevron ⌄ — menu natif iOS des programmes en cours ; pastille « S7 / 12 · Phase 2/3 ». */
+function ProgramLine({
+  summary,
+  dashboard,
+  active,
+  onSelect,
+}: {
+  readonly summary: ProgramSummary;
+  readonly dashboard: ProgramDashboard;
+  readonly active: readonly ProgramSummary[];
+  readonly onSelect: (programId: string) => void;
+}) {
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
+  const pill = [
+    fillTemplate(t.weekPill, { week: String(dashboard.currentWeek), total: String(dashboard.totalWeeks) }),
+    ...(dashboard.phase === null ? [] : [fillTemplate(t.phasePill, { index: String(dashboard.phase.index), total: String(dashboard.phase.total) })]),
+  ].join(" · ");
+  const trigger = (
+    <View style={styles.programTrigger}>
+      <Text style={styles.programName} numberOfLines={1} testID="program-dashboard-name">
+        {summary.program.name}
+      </Text>
+      <KodjoIcon name="control-chevron-down" tintColor={TEXT} />
+    </View>
+  );
+  return (
+    <View style={styles.programLine}>
+      {Platform.OS === "ios" ? (
+        <View
+          collapsable={false}
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+          }}
+          style={styles.programMenu}
+        >
+          <View pointerEvents="none">{trigger}</View>
+          {/* Menu déroulant natif iOS (primitive native, AGENTS.md ; même procédé que `CircuitNatureMenu`). */}
+          <Host style={StyleSheet.absoluteFill} testID="program-dashboard-menu">
+            <Menu
+              label={
+                <SwiftUIText modifiers={[...(size === null ? [] : [swiftUIFrame({ width: size.width, height: size.height })]), swiftUIContentShape(swiftUIShapes.rectangle())]}>
+                  {" "}
+                </SwiftUIText>
+              }
+              modifiers={[swiftUIAccessibilityLabel(t.changeProgram)]}
+            >
+              {active.map((candidate) => (
+                <SwiftUIButton
+                  key={candidate.program.id}
+                  label={candidate.program.name}
+                  {...(candidate.program.id === summary.program.id ? { systemImage: "checkmark" as const } : {})}
+                  onPress={() => onSelect(candidate.program.id)}
+                  testID={`program-dashboard-menu-${candidate.program.id}`}
+                />
+              ))}
+            </Menu>
+          </Host>
+        </View>
+      ) : (
+        trigger
+      )}
+      <View style={styles.pill}>
+        <Text style={styles.pillText} testID="program-dashboard-week">
+          {pill}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Card({ children, testID }: { readonly children: ReactNode; readonly testID: string }) {
+  return (
+    <View style={styles.card} testID={testID}>
+      {children}
+    </View>
+  );
+}
+
+/** Pastille d'unité à un segment (DSF § 6) : contrôle segmenté KODJO ; un appui bascule l'unité de tout l'écran (DSF § 8). */
+function UnitPill({ unit, onToggle, testID }: { readonly unit: Unit; readonly onToggle: () => void; readonly testID: string }) {
+  return (
+    <SegmentedControl
+      variant="inline"
+      fixedOrder
+      compact
+      optionWidth={72}
+      height={28}
+      options={[{ value: unit, label: unit === "SESSIONS" ? t.unitSessions : t.unitDuration }]}
+      value={unit}
+      onChange={onToggle}
+      testID={testID}
+    />
+  );
+}
+
+/** DSF § 3 : tuiles durée et distance cumulées, mini-histogramme, ligne « cette semaine », barre réalisées / manquées / reste sur N. */
+function Synthesis({ dashboard }: { readonly dashboard: ProgramDashboard }) {
+  const { done, missed, total } = dashboard.counts;
+  const rest = Math.max(0, total - done - missed);
+  const distanceText = (value: number) => formatDistance(value, readableUnit(value, "METRIC"));
+  const legend = [
+    plural(done, t.doneOne, t.doneMany),
+    ...(missed > 0 ? [plural(missed, t.missedOne, t.missedMany)] : []),
+    fillTemplate(t.endOfProgram, { count: String(total) }),
+  ];
+  return (
+    <Card testID="program-dashboard-synthesis">
+      <View style={styles.tiles}>
+        <Tile tile={dashboard.duration} label={t.durationLabel} format={formatDashboardDuration} testID="program-dashboard-duration" />
+        {dashboard.distance === null ? null : <Tile tile={dashboard.distance} label={t.distanceLabel} format={distanceText} testID="program-dashboard-distance" />}
+      </View>
+      <View style={styles.bar} testID="program-dashboard-bar">
+        {done > 0 ? <View style={[styles.barPart, { flex: done, backgroundColor: BLUE }]} testID="program-dashboard-bar-done" /> : null}
+        {missed > 0 ? <View style={[styles.barPart, { flex: missed, backgroundColor: MISSED }]} testID="program-dashboard-bar-missed" /> : null}
+        {rest > 0 ? <View style={[styles.barPart, { flex: rest, backgroundColor: PLANNED }]} testID="program-dashboard-bar-rest" /> : null}
+      </View>
+      <Text style={styles.legend} testID="program-dashboard-counts">
+        {legend.map((part, index) => (
+          <Text key={part} style={index === 1 && missed > 0 ? styles.missedText : null}>
+            {index === 0 ? part : ` · ${part}`}
+          </Text>
+        ))}
+      </Text>
+    </Card>
+  );
+}
+
+function Tile({ tile, label, format, testID }: { readonly tile: SynthesisTile; readonly label: string; readonly format: (value: number) => string; readonly testID: string }) {
+  const max = Math.max(1, ...tile.weeks.map((week) => week.value));
+  // [interprétation] DSF § 3 : « vert si ≥ 0, orange si en baisse » — l'orange étant réservé au manqué (FORBIDDEN de Hermann), une baisse
+  // est en gris secondaire.
+  const down = tile.variation !== null && tile.variation < 0;
+  return (
+    <View style={styles.tile} testID={testID}>
+      <Text style={styles.tileValue} testID={`${testID}-value`}>
+        {format(tile.total)}
+      </Text>
+      <Text style={styles.tileLabel}>{label}</Text>
+      <View style={styles.mini}>
+        {tile.weeks.map((week) => (
+          <View key={week.week} style={[styles.miniBar, { height: Math.max(2, (24 * week.value) / max), backgroundColor: week.current ? BLUE : BLUE_PALE }]} />
+        ))}
+      </View>
+      <Text style={styles.week} testID={`${testID}-week`}>
+        {fillTemplate(t.thisWeek, { value: format(tile.thisWeek) })}
+        {tile.variation === null ? null : (
+          <Text style={{ color: down ? TEXT_SECONDARY : GREEN }} testID={`${testID}-variation`}>
+            {` ${fillTemplate(down ? t.variationDown : t.variationUp, { percent: String(Math.abs(tile.variation)) })}`}
+          </Text>
+        )}
+      </Text>
+    </View>
+  );
+}
+
+/** DSF § 4 : cumul par catégorie et par zone — Séances (« réalisées / prévues ») ou Durée (barres proportionnelles à la plus longue). */
+function Cumul({ dashboard, unit, onToggleUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly onToggleUnit: () => void }) {
+  return (
+    <Card testID="program-dashboard-cumul">
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>{t.cumulTitle}</Text>
+        <UnitPill unit={unit} onToggle={onToggleUnit} testID="program-dashboard-cumul-unit" />
+      </View>
+      <View style={styles.cumulColumns}>
+        <CumulColumn title={t.byCategory} lines={dashboard.cumul.categories} unit={unit} testID="program-dashboard-cumul-categories" />
+        <CumulColumn title={t.byZone} lines={dashboard.cumul.zones} unit={unit} testID="program-dashboard-cumul-zones" />
+      </View>
+    </Card>
+  );
+}
+
+function CumulColumn({ title, lines, unit, testID }: { readonly title: string; readonly lines: readonly CumulLine[]; readonly unit: Unit; readonly testID: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const sorted = [...lines].sort(unit === "SESSIONS" ? bySessionsOrder : byDurationOrder);
+  const shown = expanded ? sorted : sorted.slice(0, CUMUL_LINES);
+  const longest = Math.max(1, ...lines.map((line) => line.seconds));
+  return (
+    <View style={styles.cumulColumn} testID={testID}>
+      <Text style={styles.columnTitle}>{title}</Text>
+      {shown.map((line) => (
+        <View key={line.key} style={styles.cumulLine} testID={`${testID}-${line.key}`}>
+          <View style={styles.cumulTexts}>
+            <Text style={styles.cumulName} numberOfLines={1}>
+              {line.name}
+            </Text>
+            <Text style={[styles.cumulValue, unit === "SESSIONS" && line.missed > 0 ? styles.missedText : null]} testID={`${testID}-${line.key}-value`}>
+              {unit === "SESSIONS" ? fillTemplate(t.ratio, { done: String(line.done), planned: String(line.planned) }) : formatDashboardDuration(line.seconds)}
+            </Text>
+          </View>
+          <View style={styles.cumulTrack}>
+            <View style={[styles.cumulFill, { width: `${(unit === "SESSIONS" ? (line.planned === 0 ? 0 : line.done / line.planned) : line.seconds / longest) * 100}%` }]} />
+          </View>
+        </View>
+      ))}
+      {!expanded && sorted.length > CUMUL_LINES ? (
+        <Pressable onPress={() => setExpanded(true)} accessibilityRole="button" testID={`${testID}-more`}>
+          <Text style={styles.more}>{`${fillTemplate(t.others, { count: String(sorted.length - CUMUL_LINES) })} ›`}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** DSF § 5, D-721 : séances manquées, la plus en retard d'abord ; repliable ; « Replanifier » ouvre Planifier pré-rempli. */
+function Missed({
+  missed,
+  projections,
+  onReplan,
+}: {
+  readonly missed: readonly MissedSession[];
+  readonly projections: ReadonlyMap<string, SessionCatalogueProjection>;
+  readonly onReplan: (item: MissedSession) => void;
+}) {
+  const [open, setOpenState] = useState(lastMissedOpen);
+  const setOpen = (next: boolean) => {
+    lastMissedOpen = next;
+    setOpenState(next);
+  };
+  return (
+    <Card testID="program-dashboard-missed">
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.cardHeader} testID="program-dashboard-missed-toggle">
+        <Text style={styles.cardTitle}>{plural(missed.length, t.missedTitleOne, t.missedTitleMany)}</Text>
+        <KodjoIcon name={open ? "control-chevron-up" : "control-chevron-down"} tintColor={TEXT_SECONDARY} />
+      </Pressable>
+      {open
+        ? missed.map((item, index) => (
+            // D-721 : une ligne par séance, sans cadre, séparées par un filet.
+            <View key={`${item.routineId}|${item.occurrenceKey}|${item.sessionId}`} style={[styles.missedRow, index > 0 ? styles.missedSeparator : null]} testID={`program-dashboard-missed-${item.routineId}-${item.occurrenceKey}-${item.sessionId}`}>
+              <MissedPhoto projection={projections.get(item.sessionId)} testID={`program-dashboard-missed-photo-${item.sessionId}`} />
+              <View style={styles.missedTexts}>
+                <Text style={styles.missedName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={styles.missedNote} numberOfLines={1}>
+                  <Text style={styles.missedText}>{plural(item.lateDays, t.lateOne, t.lateMany)}</Text>
+                  {item.durationSeconds === null ? "" : ` · ${formatDashboardDuration(item.durationSeconds)}`}
+                </Text>
+              </View>
+              <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
+                <Text style={styles.replan}>{t.replan}</Text>
+              </Pressable>
+            </View>
+          ))
+        : null}
+    </Card>
+  );
+}
+
+function MissedPhoto({ projection, testID }: { readonly projection: SessionCatalogueProjection | undefined; readonly testID: string }) {
+  const resolveUri = useMediaUriResolver();
+  const box = { width: 40, height: 40 };
+  const photo = projection?.mosaic[0];
+  return (
+    <View style={[box, styles.photo]}>
+      {photo === undefined ? null : (
+        <MediaPreview uri={resolveUri(photo.uri)} isVideo={photo.isVideo} imageStyle={box} fallbackStyle={box} crop={{ box, view: photo.view }} imageTestID={testID} fallbackTestID={`${testID}-fallback`} />
+      )}
+    </View>
+  );
+}
+
+/** Colonnes communes de l'Évolution et de la Répartition (DSF § 7 : colonnes alignées). */
+function columns(width: number, weeks: number) {
+  const step = width / Math.max(1, weeks);
+  return { step, center: (index: number) => step * index + step / 2 };
+}
+
+function PhaseBands({ dashboard, width }: { readonly dashboard: ProgramDashboard; readonly width: number }) {
+  const { step } = columns(width, dashboard.totalWeeks);
+  return (
+    <>
+      {dashboard.bands.map((band) => (
+        <Rect key={`${band.name}-${band.from}`} x={band.from * step} y={0} width={Math.max(0, (band.to - band.from) * step)} height={CHART_HEIGHT} fill={band.current ? BAND_CURRENT : BAND} />
+      ))}
+      {dashboard.bands.map((band) => (
+        <SvgText key={`label-${band.name}-${band.from}`} x={band.from * step + 3} y={10} fontSize={9} fill={band.current ? TEXT : TEXT_SECONDARY} fontWeight={band.current ? "600" : "400"}>
+          {band.name}
+        </SvgText>
+      ))}
+    </>
+  );
+}
+
+/** DSF § 6 : avancement (réalisé et prévu cumulés en % de N) ou temps cumulé ; repère de la semaine en cours ; bandes de phase. */
+function Evolution({ dashboard, unit, width, onToggleUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number; readonly onToggleUnit: () => void }) {
+  const { center } = columns(width, dashboard.totalWeeks);
+  const y = (ratio: number) => CHART_HEIGHT - Math.max(0, Math.min(1, ratio)) * (CHART_HEIGHT - 16);
+  const sessions = unit === "SESSIONS";
+  const seconds = dashboard.evolution.cumulatedSeconds;
+  const maxSeconds = Math.max(1, ...seconds);
+  const done = sessions ? dashboard.evolution.donePercent.map((value) => value / 100) : seconds.map((value) => value / maxSeconds);
+  const points = (values: readonly number[]) => values.map((value, index) => `${center(index)},${y(value)}`).join(" ");
+  const title = sessions
+    ? fillTemplate(t.progress, { done: String(dashboard.counts.done), total: String(dashboard.counts.total) })
+    : fillTemplate(t.cumulatedTime, { value: formatDashboardDuration(seconds.at(-1) ?? 0) });
+  return (
+    <Card testID="program-dashboard-evolution">
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>{t.evolutionTitle}</Text>
+        <UnitPill unit={unit} onToggle={onToggleUnit} testID="program-dashboard-evolution-unit" />
+      </View>
+      <View style={styles.evolutionTitleRow}>
+        <Text style={styles.evolutionTitle} testID="program-dashboard-evolution-title">
+          {title}
+        </Text>
+        {sessions && dashboard.evolution.gap !== null ? (
+          // [interprétation] DSF § 6 : écart « −N séances » en orange — mais il compte aussi les séances encore rattrapables, qui ne sont pas
+          // manquées ; l'orange étant réservé au manqué (FORBIDDEN de Hermann, 27-28/12/2026), l'écart est en gris secondaire.
+          <Text style={styles.evolutionGap} testID="program-dashboard-evolution-gap">
+            {plural(dashboard.evolution.gap, t.gapOne, t.gapMany)}
+          </Text>
+        ) : null}
+      </View>
+      <Svg width={width} height={CHART_HEIGHT} testID="program-dashboard-evolution-chart">
+        <PhaseBands dashboard={dashboard} width={width} />
+        <Line x1={0} y1={CHART_HEIGHT - 0.5} x2={width} y2={CHART_HEIGHT - 0.5} stroke={GRID} strokeWidth={1} />
+        {dashboard.currentWeek > 0 ? (
+          <Line x1={center(dashboard.currentWeek - 1)} y1={14} x2={center(dashboard.currentWeek - 1)} y2={CHART_HEIGHT} stroke={GRID} strokeWidth={1} testID="program-dashboard-evolution-now" />
+        ) : null}
+        {sessions ? (
+          <Polyline points={points(dashboard.evolution.plannedPercent.map((value) => value / 100))} fill="none" stroke={TEXT_SECONDARY} strokeWidth={1.5} strokeDasharray="4 3" testID="program-dashboard-evolution-planned" />
+        ) : null}
+        {done.length > 0 ? <Polyline points={points(done)} fill="none" stroke={BLUE} strokeWidth={2} testID="program-dashboard-evolution-done" /> : null}
+      </Svg>
+      <WeekAxis weeks={dashboard.totalWeeks} width={width} />
+    </Card>
+  );
+}
+
+function WeekAxis({ weeks, width }: { readonly weeks: number; readonly width: number }) {
+  const { step } = columns(width, weeks);
+  // Libellés espacés pour rester lisibles (1 sur n au-delà de 12 semaines).
+  const every = Math.max(1, Math.ceil(weeks / 12));
+  return (
+    <View style={[styles.axis, { width }]}>
+      {Array.from({ length: weeks }, (_, index) => (
+        <Text key={index} style={[styles.axisText, { width: step }]}>
+          {index % every === 0 ? fillTemplate(t.weekAxis, { week: String(index + 1) }) : ""}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+const DIMENSIONS: readonly DashboardDimension[] = ["CATEGORY", "ZONE", "SPECIALTY"];
+
+/** DSF § 7 : réalisé par semaine, empilé par valeur de la dimension (catégories, zones ou spécialités), sans les manquées. */
+function Distribution({ dashboard, unit, width }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number }) {
+  const [dimension, setDimension] = useState<DashboardDimension>("CATEGORY");
+  const series = dashboard.distribution[dimension];
+  const sessions = unit === "SESSIONS";
+  const valueOf = (cell: { readonly sessions: number; readonly seconds: number } | undefined) => (cell === undefined ? 0 : sessions ? cell.sessions : cell.seconds / 60);
+  const totals = series.weeks.map((week) => [...week.values()].reduce((sum, cell) => sum + valueOf(cell), 0));
+  const max = Math.max(1, ...totals);
+  const { step } = columns(width, dashboard.totalWeeks);
+  const colorOf = (index: number, color: string | undefined) => (dimension === "CATEGORY" && color !== undefined ? color : SERIES[index % SERIES.length]!);
+  const barWidth = Math.max(2, Math.min(18, step * 0.6));
+  return (
+    <Card testID="program-dashboard-distribution">
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>{t.distributionTitle}</Text>
+      </View>
+      <SegmentedControl
+        options={[
+          { value: "CATEGORY", label: t.dimensionCategories },
+          { value: "ZONE", label: t.dimensionZones },
+          { value: "SPECIALTY", label: t.dimensionSpecialties },
+        ]}
+        value={dimension}
+        onChange={(next: DashboardDimension) => {
+          if (DIMENSIONS.includes(next)) setDimension(next);
+        }}
+        testID="program-dashboard-distribution-dimension"
+      />
+      <Svg width={width} height={CHART_HEIGHT} style={styles.distributionChart} testID="program-dashboard-distribution-chart">
+        <PhaseBands dashboard={dashboard} width={width} />
+        <Line x1={0} y1={CHART_HEIGHT - 0.5} x2={width} y2={CHART_HEIGHT - 0.5} stroke={GRID} strokeWidth={1} />
+        {series.weeks.map((week, weekIndex) => {
+          let top = CHART_HEIGHT;
+          return series.values.map((value, valueIndex) => {
+            const amount = valueOf(week.get(value.key));
+            if (amount <= 0) return null;
+            const h = (amount / max) * (CHART_HEIGHT - 16);
+            top -= h;
+            return <Rect key={`${weekIndex}-${value.key}`} x={step * weekIndex + (step - barWidth) / 2} y={top} width={barWidth} height={h} fill={colorOf(valueIndex, value.color)} />;
+          });
+        })}
+      </Svg>
+      <WeekAxis weeks={dashboard.totalWeeks} width={width} />
+      <Text style={styles.note} testID="program-dashboard-distribution-note">
+        {sessions ? t.noteSessions[dimension] : t.noteMinutes[dimension]}
+      </Text>
+      <View style={styles.legendRow}>
+        {series.values.map((value, index) => (
+          <View key={value.key} style={styles.legendItem} testID={`program-dashboard-distribution-legend-${value.key}`}>
+            <View style={[styles.legendDot, { backgroundColor: colorOf(index, value.color) }]} />
+            <Text style={styles.legendText}>{fillTemplate(t.legendItem, { name: value.name, value: sessions ? String(value.sessions) : formatDashboardDuration(value.seconds) })}</Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: GRADIENT_BOTTOM },
+  content: { alignItems: "center", paddingTop: 4 },
+  column: { gap: 12 },
+  programLine: { gap: 6, paddingHorizontal: 4 },
+  programMenu: { alignSelf: "flex-start" },
+  programTrigger: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 28 },
+  programName: { ...semiBold, fontSize: 13, color: TEXT },
+  pill: { alignSelf: "flex-start", backgroundColor: PILL, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  pillText: { ...semiBold, fontSize: 10, color: PILL_TEXT },
+  card: {
+    backgroundColor: "#FFFFFF",
+    borderColor: CARD_BORDER,
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 12,
+    gap: 10,
+    shadowColor: "#001433",
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 28 },
+  cardTitle: { ...semiBold, fontSize: 11, color: TEXT_SECONDARY, letterSpacing: 0.3 },
+  tiles: { flexDirection: "row", gap: 12 },
+  tile: { flex: 1, gap: 2 },
+  tileValue: { ...semiBold, fontSize: 16, color: TEXT },
+  tileLabel: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
+  mini: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 26, marginTop: 4 },
+  miniBar: { flex: 1, borderRadius: 1 },
+  week: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
+  bar: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: PLANNED },
+  barPart: { height: 6 },
+  legend: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
+  missedText: { color: MISSED },
+  cumulColumns: { flexDirection: "row", gap: 16 },
+  cumulColumn: { flex: 1, gap: 8 },
+  columnTitle: { ...semiBold, fontSize: 11, color: TEXT },
+  cumulLine: { gap: 3 },
+  cumulTexts: { flexDirection: "row", justifyContent: "space-between", gap: 6 },
+  cumulName: { ...medium, fontSize: 11, color: TEXT, flexShrink: 1 },
+  cumulValue: { ...semiBold, fontSize: 11, color: TEXT },
+  cumulTrack: { height: 4, borderRadius: 2, backgroundColor: PLANNED, overflow: "hidden" },
+  cumulFill: { height: 4, borderRadius: 2, backgroundColor: BLUE },
+  more: { ...semiBold, fontSize: 11, color: BLUE },
+  missedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  missedSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GRID, paddingTop: 10 },
+  photo: { borderRadius: 8, overflow: "hidden", backgroundColor: PLANNED },
+  missedTexts: { flex: 1, gap: 2 },
+  missedName: { ...semiBold, fontSize: 13, color: TEXT },
+  missedNote: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
+  replan: { ...semiBold, fontSize: 13, color: BLUE },
+  evolutionTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+  evolutionTitle: { ...semiBold, fontSize: 13, color: TEXT },
+  evolutionGap: { ...semiBold, fontSize: 11, color: TEXT_SECONDARY },
+  axis: { flexDirection: "row" },
+  axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY, textAlign: "center" },
+  distributionChart: { marginTop: 4 },
+  note: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
+  legendRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { ...medium, fontSize: 10, color: TEXT },
+});

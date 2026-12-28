@@ -27,7 +27,7 @@ import {
 import { ProgramEditConflictError, type ProgramTransaction, type ProgramWriteScope } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { periodDoneOf, startedTestOf, type CollisionView, type PlanningService, type ProgramPeriodBounds } from "@/features/planning/PlanningService";
-import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { cachedWriteScope, type CachedLevelRepository } from "@/features/programs/levelReadCache";
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
@@ -178,6 +178,17 @@ type DraftReader = {
   readonly reject: (error: unknown) => void;
 };
 
+/** D-722 : données communes du tableau de bord d'un programme (`ProgramService.dashboardReads`). */
+export type ProgramDashboardReads = {
+  readonly routines: readonly Routine[];
+  readonly executions: readonly OccurrenceExecution[];
+  /** Début et fin de chaque Exécution, par identifiant. */
+  readonly times: ReadonlyMap<string, AgendaExecution>;
+  /** Distance mesurée de chaque Exécution, en micromètres ; absente : aucune distance enregistrée. */
+  readonly distances: ReadonlyMap<string, number>;
+  readonly archived: ReadonlySet<string>;
+};
+
 /** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
 export type ProgramCarouselSource = {
   readonly details: (program: Program) => ProgramCarouselDetails | null;
@@ -257,6 +268,13 @@ export type ProgramServiceDeps = {
    * D-717) ». Absent : aucune (tests qui ne le concernent pas).
    */
   readonly archivedSessionIds?: () => Promise<ReadonlySet<string>>;
+  /**
+   * Tableau de bord du programme (D-722, 28/12/2026) : toutes les Exécutions avec leur début et leur fin (durée réalisée, comme la carte de
+   * l'Agenda) ; absent : aucune (tests qui ne le concernent pas).
+   */
+  readonly executionTimes?: () => Promise<readonly AgendaExecution[]>;
+  /** D-722 : distance mesurée de chaque Exécution (micromètres) ; absente : aucune distance (tests qui ne le concernent pas). */
+  readonly executionDistances?: () => Promise<ReadonlyMap<string, number>>;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -343,6 +361,26 @@ export class ProgramService {
   }
 
   private readonly programReads = new Map<string, ReadUntilWrite<Program | null>>();
+  private readonly dashboardRead = new ReadUntilWrite<ProgramDashboardReads>();
+
+  /**
+   * Tableau de bord du programme (D-722, DSF du 28/12/2026) : données communes lues une fois — routines, historique des exécutions liées,
+   * début et fin de toutes les Exécutions, distances mesurées, séances archivées —, gardées jusqu'à la prochaine écriture (règle permanente
+   * « Performance des listes », 27/12/2026 : « Une lecture par écran, jamais par élément » ; « Relire seulement après une écriture »). Les
+   * calculs du tableau de bord se font ensuite en mémoire (`programDashboard`).
+   */
+  dashboardReads(): Promise<ProgramDashboardReads> {
+    return this.dashboardRead.get(async () => {
+      const [routines, executions, times, distances, archived] = await Promise.all([
+        this.deps.planning.listRoutines(),
+        this.deps.planning.listOccurrenceExecutions(),
+        this.deps.executionTimes?.() ?? Promise.resolve([] as readonly AgendaExecution[]),
+        this.deps.executionDistances?.() ?? Promise.resolve(new Map<string, number>() as ReadonlyMap<string, number>),
+        this.archivedSessions(),
+      ]);
+      return { routines, executions, times: new Map(times.map((execution) => [execution.executionId, execution] as const)), distances, archived };
+    });
+  }
   private readonly calendarReads = new Map<string, ReadUntilWrite<readonly CalendarVersion[]>>();
 
   /**
