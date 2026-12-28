@@ -4325,3 +4325,14 @@ Décisions de Hermann du 28/12/2026 (tableau de bord du programme) : « si une s
 - **Repliable** (Hermann, 28/12/2026) : titre « N SÉANCES MANQUÉES » avec un chevron à droite ; repliée, la carte se réduit à ce titre ; dépliée, elle montre le détail ; un appui sur le titre bascule. Repliée à la première ouverture, puis dans le dernier état choisi.
 
 Classe B.
+
+### D-722 — Tableau de bord d'un programme (indicateur Programme)
+
+Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · Suivi — Programme (proposition) » : spécification complète dans [DSF Tableau de bord d'un programme](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
+
+- Le tableau de bord ne montre que des mesures de séances exécutées, comparées quand c'est utile aux séances prévues ; aucune estimation (« c'est un tableau de bord, il n'y a pas d'estimation, que des mesures de séances exécutées »).
+- De haut en bas : ligne du programme (changement de programme par menu natif), quatre tuiles, Synthèse (durée et distance cumulées avec semaine en cours, barre réalisées · manquées · fin de programme), Cumul à ce jour (par catégorie et par zone), Séances manquées (D-721), Évolution globale, Répartition dans le temps.
+- Une seule unité Séances / Durée pour le Cumul, l'Évolution et la Répartition ; en Durée, réalisé seul, sans prévu ni manqué.
+- Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
+
+Classe B.

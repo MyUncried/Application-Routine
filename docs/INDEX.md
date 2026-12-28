@@ -208,3 +208,5 @@ D-669 (10/12/2026) : arbitrages de la revue indépendante (A01 à A12, P1 à P3)
 D-670 (10/12/2026) : propositions P1 à P9 du calendrier validées ; changer la durée d'une phase ou la terminer demande à l'utilisateur de décaler la fin du programme ou de compenser sur la phase suivante.
 
 [Paliers : réconciliation de la PR #464](KODJO-Paliers-reconciliation-2026-12-10.md) (10/12/2026, D-671) : contenu des paliers retenu (matrice, paramètres éligibles, référence, affichage), franchissement adapté, éléments remplacés ou reportés ; conception et contre-revue du 04/12/2026 importées comme historiques.
+
+**Tableau de bord d'un programme (28/12/2026)** : D-721 (séance manquée : Replanifier) et D-722 — [DSF Tableau de bord d'un programme](DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).

@@ -1,0 +1,67 @@
+# DSF — Tableau de bord d'un programme (28/12/2026)
+
+Décisions de Hermann du 27 et du 28/12/2026 (D-722, registre, chapitre 07 ; séances manquées : D-721). Écran Figma : « Programme · Suivi — Programme (proposition) » (page « Prototype MVP »). Il remplace, pour l'indicateur Programme, l'écran « Programme · Suivi — Programme ».
+
+Principe : le tableau de bord ne montre que des mesures de séances exécutées, comparées, quand c'est utile, aux séances prévues. Aucune estimation.
+
+## 1. Définitions
+
+- **Séance réalisée** : terminée, partielle ou abandonnée (D-717, définition unique).
+- **Séances prévues (N)** : séances prévues par les routines actuellement rattachées au programme, sur toute sa période, chacune une fois (D-717).
+- **Séance manquée** : séance d'un créneau passé, non réalisée, dont le délai de rattrapage est écoulé (D-540), et qui n'a pas été remplacée par une séance replanifiée réalisée (D-721). Une séance encore rattrapable n'est pas manquée.
+- **Catégories, zones, spécialités d'une séance** : celles de ses mouvements. Une séance compte dans chacune ; les totaux par catégorie ou par zone ne s'additionnent donc pas.
+- **Semaine** : semaine du programme (S1 = semaine de son début), du lundi au dimanche.
+
+## 2. Haut de l'écran
+
+- **Titre** « Tableau de bord », bouton retour sans halo blanc.
+- **Fond** : dégradé linéaire vertical, de `#EFE8FF` (couleur de contexte des Programmes) tout en haut, derrière la barre d'état et l'en-tête, à `#F4F5F8` (fond de KODJO) à 37 % de la hauteur de l'écran, puis `#F4F5F8` uni. Pas de bandeau de contexte coupé net ; l'en-tête est transparent.
+- **Ligne du programme** : nom (13 Semi Bold) suivi d'un chevron ⌄ ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. À droite, pastille « S7 / 12 · Phase 2/3 » (sans « Phase » pour un programme sans phases).
+- **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée).
+
+## 3. Synthèse (carte sans titre)
+
+- Deux tuiles : **durée cumulée** et **distance cumulée** des séances réalisées (valeurs 16 Semi Bold, libellés 10 Medium). La tuile distance est masquée si le programme n'a aucune distance mesurée ; la tuile durée prend alors toute la largeur.
+- Dans chaque tuile :
+  - **mini-histogramme** des semaines, de S1 à la semaine en cours (12 dernières au plus), semaine en cours en bleu KODJO, autres en bleu pâle ;
+  - **ligne « cette semaine »** : valeur réalisée depuis lundi, puis la variation par rapport à la semaine précédente au même jour (du lundi au même jour de la semaine), en % arrondi : vert si en hausse ou égale, orange si en baisse ; sans % si la semaine précédente est à zéro.
+- **Barre d'avancement** sur toute la largeur, sur N : réalisées (bleu), puis manquées (orange), puis le reste (gris). Légende : « 18 réalisées · 2 manquées · 36 en fin de programme », chaque chiffre de la couleur de sa part ; « · 0 manquée » n'est pas affiché.
+- Pas de tuile de répétitions (total non significatif, tous mouvements confondus).
+
+## 4. Cumul à ce jour
+
+- Une carte : titre « CUMUL À CE JOUR » à gauche, contrôle segmenté KODJO **Séances | Durée** à droite (segments de même largeur). Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical.
+- **Mode Séances** : une ligne par catégorie (ou zone) : nom, « réalisées / prévues », barre sur les prévues de la catégorie : réalisées en bleu, manquées en orange, reste en gris. Le chiffre est en orange quand la ligne a des manquées. Tri : la ligne qui a le plus de manquées en premier, puis par nom.
+- **Mode Durée** : temps réalisé par catégorie (ou zone), barres proportionnelles à la plus longue, valeur « 4 h 10 », sans orange (pas de durée prévue ni manquée). Tri décroissant.
+- Quatre lignes au plus par colonne ; au-delà, une ligne grise « N autres › » déplie le reste dans la carte.
+- Pas de légende de couleurs (déjà donnée par la Synthèse).
+
+## 5. Séances manquées (D-721)
+
+- Carte « N SÉANCES MANQUÉES », chevron à droite ; un appui sur le titre la replie (titre seul) ou la déplie. Repliée à la première ouverture, puis dans le dernier état choisi. Masquée s'il n'y a aucune séance manquée.
+- Une ligne par séance, sans cadre, séparées par un filet : photo 40 (coins 8) alignée à gauche, nom (13 Semi Bold), « N jours de retard » (orange) · durée, action **« Replanifier »** en toutes lettres (13 Semi Bold, bleu) qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). Tri : la plus en retard en premier.
+
+## 6. Évolution globale
+
+- En-tête : titre « ÉVOLUTION GLOBALE », à droite la **pastille d'unité** (contrôle segmenté à un seul segment, unité en cours). Un appui sur la pastille bascule l'unité de tout l'écran.
+- **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; repère vertical sur la semaine en cours ; écart « −N séances » (orange) si le réalisé est sous le prévu à cette date, rien sinon.
+- **Mode Durée** : « Temps cumulé · 8 h 15 » ; courbe des heures cumulées réalisées, sans courbe du prévu.
+- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes.
+
+## 7. Répartition dans le temps
+
+- En-tête : titre et pastille d'unité, comme l'Évolution. Contrôle segmenté **Catégories | Zones | Spécialités**.
+- Histogramme empilé par semaine du réalisé : séances (mode Séances) ou minutes (mode Durée). Axe vertical en nombres seuls ; unité dans la mention sous le graphique (« Séances réalisées par semaine et par catégorie » ou « … , en minutes »).
+- Colonnes **alignées sur l'Évolution** : mêmes semaines (S1 à la fin du programme, semaines à venir vides), mêmes bandes et noms de phase, mêmes repères et styles de texte.
+- Légende : une pastille par valeur avec son total (« Mobilité · 10 » ou « Mobilité · 4 h 10 »).
+- Les séances manquées n'y figurent pas.
+
+## 8. Unité Séances / Durée
+
+- Un seul choix pour l'écran : le contrôle de la carte « Cumul à ce jour » et les pastilles d'unité de l'Évolution et de la Répartition en sont trois accès. Par défaut Séances, puis dernier choix conservé.
+- La Synthèse ne change pas de mode.
+
+## 9. Couleurs et textes
+
+- Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
+- Échelle : nom du programme 13 ; chiffres clés 16 Semi Bold ; titres de carte, lignes, options 11 ; légendes, mentions, libellés de tuiles 10 ; axes et repères 9. Action « Replanifier » 13 Semi Bold.
