@@ -2,6 +2,7 @@ import { Section } from "@expo/ui/swift-ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
+import { Polyline, Rect } from "react-native-svg";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { Program } from "@/domain/programs/Program";
@@ -16,7 +17,7 @@ import { expectDisplayedInOneStep, recordDisplay } from "@/test-utils/displayInO
 
 /**
  * Tableau de bord d'un programme — écran (D-722, DSF du 28/12/2026 ; Figma `16019:30399`). Demande de Hermann (27-28/12/2026) : ouverture
- * par un appui sur la carte du carrousel « Programmes en cours » ; DSF § 2 à § 9 sans la rangée des quatre tuiles ; menu natif de changement
+ * par un appui sur la carte du carrousel « Programmes en cours » ; DSF § 2 à § 9 ; tuile Programme (28/12/2026) ; menu natif de changement
  * de programme ; Replanifier → Planifier pré-rempli ; orange réservé au manqué ; affichage en un temps. Une suite verte ne remplace pas la
  * recette sur iPhone.
  */
@@ -83,8 +84,8 @@ const SUMMARIES: readonly ProgramSummary[] = [
     routineCount: 2,
     sessionCount: 2,
     phases: [
-      { id: "ph1", name: "Phase 1", start: "2030-08-05", days: 7, color: "#C7CCF5" },
-      { id: "ph2", name: "Phase 2", start: "2030-08-12", days: 14, color: "#C7CCF5" },
+      { id: "ph1", name: "Phase 1", start: "2030-08-05", days: 7, color: "#E6E1FA" },
+      { id: "ph2", name: "Phase 2", start: "2030-08-12", days: 14, color: "#D5F0E3" },
     ],
     format: "FREE",
     progress: null,
@@ -160,14 +161,90 @@ describe("Ouverture depuis le carrousel « Programmes en cours »", () => {
 });
 
 describe("Tableau de bord — écran", () => {
-  it("affichage en un temps : en-tête, puis tout le contenu d'un coup ; pas de rangée de tuiles", async () => {
+  it("affichage en un temps : en-tête, puis tout le contenu d'un coup, tuile Programme et axes des ordonnées compris", async () => {
     const { display } = await mount();
     expectDisplayedInOneStep(display, {
       within: "program-dashboard-content",
-      final: ["Rééducation genou droit", "S2 / 3 · Phase 2/2", "2 h 15", "CUMUL À CE JOUR", "1 SÉANCE MANQUÉE", "ÉVOLUTION GLOBALE", "RÉPARTITION DANS LE TEMPS"],
+      final: ["Rééducation genou droit", "S2 / 3 · Phase 2/2", "Programme", "30 %", "3 / 10", "2 h 15", "CUMUL À CE JOUR", "1 SÉANCE MANQUÉE", "ÉVOLUTION GLOBALE", "100%", "RÉPARTITION DANS LE TEMPS"],
     });
     expect(screen.getByText("Tableau de bord")).toBeTruthy();
-    expect(screen.queryByTestId("program-dashboard-tiles")).toBeNull();
+  });
+
+  /**
+   * Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Seule la tuile Programme a une règle écrite
+   * (D-717 : « x / N séances ») ; Adhérence, Complètes et Douleur, sans règle de calcul écrite, ne sont pas affichées (à décider).
+   */
+  it("tuile Programme sélectionnée : 3 réalisées sur 10 → 30 %, « 3 / 10 » ; aucune tuile sans règle écrite", async () => {
+    await mount();
+    expect(screen.getByTestId("program-dashboard-tile-program-value")).toHaveTextContent("30 %");
+    expect(screen.getByTestId("program-dashboard-tile-program-note")).toHaveTextContent("3 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-program").props.accessibilityState).toEqual({ selected: true });
+    expect(within(screen.getByTestId("program-dashboard-tiles")).queryByText(/Adhérence|Complètes|Douleur/)).toBeNull();
+    expect(colorsOf(screen.getByTestId("program-dashboard-tiles"))).not.toContain(MISSED);
+  });
+
+  /** Hermann, 28/12/2026 : « Les Graphiques : il manque l'ordonnée du tableau ». */
+  it("axes des ordonnées gradués dans les 4 combinaisons (Évolution / Répartition × Séances / Durée), filets de grille compris", async () => {
+    await mount();
+    const labels = (testID: string) => screen.getAllByTestId(new RegExp(`^${testID}-\\d+$`)).map((node) => node.props.children as string);
+    const grid = (testID: string) => screen.getAllByTestId(new RegExp(`^${testID}-\\d+$`), anyNode).length;
+    // Séances : avancement 0 à 100 % ; séances par semaine (2, 1, 0) → 0, 1, 2 (nombres seuls, DSF § 7).
+    expect(labels("program-dashboard-evolution-y")).toEqual(["0%", "25%", "50%", "75%", "100%"]);
+    expect(grid("program-dashboard-evolution-grid")).toBe(5);
+    expect(labels("program-dashboard-distribution-y")).toEqual(["0", "1", "2"]);
+    expect(grid("program-dashboard-distribution-grid")).toBe(3);
+    fireEvent.press(screen.getByTestId("program-dashboard-evolution-unit-DURATION"));
+    // Durée : 2 h 15 cumulées → 0 à 3 h ; minutes par semaine (75, 60, 0) → 0 à 80 par 20.
+    expect(labels("program-dashboard-evolution-y")).toEqual(["0", "1 h", "2 h", "3 h"]);
+    expect(grid("program-dashboard-evolution-grid")).toBe(4);
+    expect(labels("program-dashboard-distribution-y")).toEqual(["0", "20", "40", "60", "80"]);
+    expect(grid("program-dashboard-distribution-grid")).toBe(5);
+    // Tracé rapporté au maximum de l'axe : dernier point à 2 h 15 / 3 h de la hauteur utile (104) → y = 120 − 78 = 42.
+    const done = screen.UNSAFE_getAllByType(Polyline).find((line) => line.props.testID === "program-dashboard-evolution-done")!;
+    expect(String(done.props.points).split(" ").at(-1)?.split(",")[1]).toBe("42");
+    fireEvent.press(screen.getByTestId("program-dashboard-evolution-unit-SESSIONS"));
+  });
+
+  /**
+   * Hermann, 28/12/2026 : « pas de cadre coloré ; l'option active en gras et bleu, les autres en noir regular ; les options séparées par
+   * une barre verticale ; séance et durée doivent apparaître sur les trois graphiques […], les trois contrôles sont dépendants ».
+   */
+  it("contrôles au format texte : Séances | Durée sur les trois cartes, liés ; Catégories | Zones sans Spécialités", async () => {
+    await mount();
+    const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style) as { color?: string; fontFamily?: string; fontSize?: number };
+    for (const card of ["cumul", "evolution", "distribution"]) {
+      const id = `program-dashboard-${card}-unit`;
+      expect(style(`${id}-SESSIONS-label`)).toMatchObject({ color: "#0508E5", fontFamily: "Inter_600SemiBold", fontSize: 13 });
+      expect(style(`${id}-DURATION-label`)).toMatchObject({ color: "#141414", fontFamily: "Inter_400Regular", fontSize: 13 });
+      expect(screen.getByTestId(`${id}-separator-1`)).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style)).not.toHaveProperty("backgroundColor");
+      expect(screen.queryByTestId(`${id}-indicator`)).toBeNull();
+      expect(screen.getByTestId(`${id}-SESSIONS`).props.accessibilityState).toMatchObject({ selected: true });
+    }
+    fireEvent.press(screen.getByTestId("program-dashboard-distribution-unit-DURATION"));
+    for (const card of ["cumul", "evolution", "distribution"]) {
+      expect(screen.getByTestId(`program-dashboard-${card}-unit-DURATION`).props.accessibilityState).toMatchObject({ selected: true });
+      expect(style(`program-dashboard-${card}-unit-DURATION-label`)).toMatchObject({ color: "#0508E5" });
+    }
+    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-SESSIONS"));
+    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
+    // Répartition : Catégories | Zones, au même format ; plus d'option Spécialités.
+    expect(screen.getByTestId("program-dashboard-distribution-dimension-CATEGORY")).toBeTruthy();
+    expect(screen.getByTestId("program-dashboard-distribution-dimension-ZONE")).toBeTruthy();
+    expect(screen.queryByTestId("program-dashboard-distribution-dimension-SPECIALTY")).toBeNull();
+    expect(screen.queryByText("Spécialités")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-dashboard-distribution-dimension-ZONE"));
+    expect(style("program-dashboard-distribution-dimension-ZONE-label")).toMatchObject({ color: "#0508E5", fontFamily: "Inter_600SemiBold" });
+    expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par zone");
+  });
+
+  /** Hermann, 28/12/2026 : « Les deux courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme ». */
+  it("bandes de phase des deux graphiques à la couleur de chaque phase du programme", async () => {
+    await mount();
+    // Deux graphiques × deux phases : chaque bande porte la couleur de sa phase (`ProgramSummaryPhase.color`).
+    const bands = screen.UNSAFE_getAllByType(Rect).filter((rect) => /^program-dashboard-band-\d+$/.test(String(rect.props.testID)));
+    expect(bands.map((band) => String(band.props.fill).toUpperCase())).toEqual(["#E6E1FA", "#D5F0E3", "#E6E1FA", "#D5F0E3"]);
   });
 
   it("Synthèse : 3 réalisées · 1 manquée · 10 en fin de programme ; cette semaine 60 min −20 % (sans orange) ; distance 2 km", async () => {
@@ -209,8 +286,8 @@ describe("Tableau de bord — écran", () => {
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par catégorie");
     expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent("Mobilité · 3");
-    // Pastille à un segment de l'Évolution : un appui bascule l'unité de tout l'écran (DSF § 6, § 8).
-    fireEvent.press(screen.getByTestId("program-dashboard-evolution-unit-SESSIONS"));
+    // Contrôle Séances | Durée de l'Évolution : le choix vaut pour tout l'écran (DSF § 8). [Pastille à un segment — remplacé, 28/12/2026.]
+    fireEvent.press(screen.getByTestId("program-dashboard-evolution-unit-DURATION"));
     expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("2 h 15");
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par catégorie, en minutes");
@@ -219,7 +296,7 @@ describe("Tableau de bord — écran", () => {
     view.unmount();
     await mount();
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
-    fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-DURATION"));
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-SESSIONS"));
     expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
   });
 
@@ -254,6 +331,9 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
       final: ["Rééducation genou droit", "Terminé", "2 h 15", "CUMUL À CE JOUR", "7 SÉANCES MANQUÉES", "ÉVOLUTION GLOBALE", "RÉPARTITION DANS LE TEMPS"],
     });
     expect(screen.getByTestId("program-dashboard-week")).toHaveTextContent("Terminé");
+    // Tuile Programme sur toute la durée du programme : 3 réalisées sur 10.
+    expect(screen.getByTestId("program-dashboard-tile-program-value")).toHaveTextContent("30 %");
+    expect(screen.getByTestId("program-dashboard-tile-program-note")).toHaveTextContent("3 / 10");
     expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("3 réalisées · 7 manquées");
     expect(screen.getByTestId("program-dashboard-counts")).not.toHaveTextContent("en fin de programme");
     expect(screen.getByTestId("program-dashboard-duration-value")).toHaveTextContent("2 h 15");

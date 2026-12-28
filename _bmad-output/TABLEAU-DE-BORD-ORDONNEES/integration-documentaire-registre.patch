@@ -1,0 +1,71 @@
+diff --git a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+index 426eaa7..97180da 100644
+--- a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
++++ b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+@@ -17,7 +17,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ - **Titre** « Tableau de bord », bouton retour sans halo blanc.
+ - **Fond** : dégradé linéaire vertical, de `#EFE8FF` (couleur de contexte des Programmes) tout en haut, derrière la barre d'état et l'en-tête, à `#F4F5F8` (fond de KODJO) à 37 % de la hauteur de l'écran, puis `#F4F5F8` uni. Pas de bandeau de contexte coupé net ; l'en-tête est transparent.
+ - **Ligne du programme** : nom (13 Semi Bold) suivi d'un chevron ⌄ ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. À droite, pastille « S7 / 12 · Phase 2/3 » (sans « Phase » pour un programme sans phases).
+-- **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée).
++- **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée). [Précisé le 28/12/2026 (D-723), Hermann : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Tuile **Programme**, sélectionnée : « Programme », séances réalisées sur N en % arrondi (« 50 % »), puis « 18 / 36 » (D-717) ; programme terminé : sur toute sa durée. **Adhérence**, **Complètes** et **Douleur** : aucune règle de calcul écrite, non affichées tant qu'elle n'est pas décidée.]
+ 
+ ## 3. Synthèse (carte sans titre)
+ 
+@@ -30,7 +30,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ 
+ ## 4. Cumul à ce jour
+ 
+-- Une carte : titre « CUMUL À CE JOUR » à gauche, contrôle segmenté KODJO **Séances | Durée** à droite (segments de même largeur). Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical.
++- Une carte : titre « CUMUL À CE JOUR » à gauche, contrôle segmenté KODJO **Séances | Durée** à droite (segments de même largeur) [remplacé le 28/12/2026 (D-723) : contrôle au format texte, en face du titre, voir § 8]. Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical.
+ - **Mode Séances** : une ligne par catégorie (ou zone) : nom, « réalisées / prévues », barre sur les prévues de la catégorie : réalisées en bleu, manquées en orange, reste en gris. Le chiffre est en orange quand la ligne a des manquées. Tri : la ligne qui a le plus de manquées en premier, puis par nom.
+ - **Mode Durée** : temps réalisé par catégorie (ou zone), barres proportionnelles à la plus longue, valeur « 4 h 10 », sans orange (pas de durée prévue ni manquée). Tri décroissant.
+ - Quatre lignes au plus par colonne ; au-delà, une ligne grise « N autres › » déplie le reste dans la carte.
+@@ -43,15 +43,16 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ 
+ ## 6. Évolution globale
+ 
+-- En-tête : titre « ÉVOLUTION GLOBALE », à droite la **pastille d'unité** (contrôle segmenté à un seul segment, unité en cours). Un appui sur la pastille bascule l'unité de tout l'écran.
++- En-tête : titre « ÉVOLUTION GLOBALE », à droite la **pastille d'unité** (contrôle segmenté à un seul segment, unité en cours). Un appui sur la pastille bascule l'unité de tout l'écran. [Remplacé le 28/12/2026 (D-723) : contrôle **Séances | Durée** au format texte, en face du titre, voir § 8.]
+ - **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; repère vertical sur la semaine en cours ; écart « −N séances » (orange) si le réalisé est sous le prévu à cette date, rien sinon.
+ - **Mode Durée** : « Temps cumulé · 8 h 15 » ; courbe des heures cumulées réalisées, sans courbe du prévu.
+-- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes.
++- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. [Précisé le 28/12/2026 (D-723), Hermann : « Les deux courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme » — chaque bande, dans l'Évolution comme dans la Répartition, a la couleur de sa phase dans le programme (thème de phases, celle de la frise et du calendrier) ; nom de phase dans la couleur de texte de la frise, en Semi Bold pour la phase en cours. Les gris `#F9FAFC` / `#F0F2FA` sont remplacés.]
++- **Axe des ordonnées** (28/12/2026, D-723, Hermann : « Les Graphiques : il manque l'ordonnée du tableau ») : à gauche du tracé, 3 à 5 graduations rondes depuis 0, chacune avec son libellé (texte 9) et un filet horizontal discret. Mode Séances : 0 à 100 % par 25 (« 50% ») ; mode Durée : durée cumulée, maximum arrondi au pas supérieur (« 0 », « 1 h », « 2 h », « 3 h »). Les tracés se rapportent au maximum de l'axe.
+ 
+ ## 7. Répartition dans le temps
+ 
+-- En-tête : titre et pastille d'unité, comme l'Évolution. Contrôle segmenté **Catégories | Zones | Spécialités**.
+-- Histogramme empilé par semaine du réalisé : séances (mode Séances) ou minutes (mode Durée). Axe vertical en nombres seuls ; unité dans la mention sous le graphique (« Séances réalisées par semaine et par catégorie » ou « … , en minutes »).
++- En-tête : titre et pastille d'unité, comme l'Évolution. Contrôle segmenté **Catégories | Zones | Spécialités**. [Remplacé le 28/12/2026 (D-723), Hermann : « Retire l'option Spécialité du graphique répartition dans le temps » — contrôle **Catégories | Zones**, au format texte (§ 8), sous le titre ; contrôle Séances | Durée en face du titre.]
++- Histogramme empilé par semaine du réalisé : séances (mode Séances) ou minutes (mode Durée). Axe vertical en nombres seuls [28/12/2026, D-723 : graduations rondes de 0 au maximum arrondi au pas supérieur, filets horizontaux discrets ; barres rapportées à ce maximum] ; unité dans la mention sous le graphique (« Séances réalisées par semaine et par catégorie » ou « … , en minutes »).
+ - Colonnes **alignées sur l'Évolution** : mêmes semaines (S1 à la fin du programme, semaines à venir vides), mêmes bandes et noms de phase, mêmes repères et styles de texte.
+ - Légende : une pastille par valeur avec son total (« Mobilité · 10 » ou « Mobilité · 4 h 10 »).
+ - Les séances manquées n'y figurent pas.
+@@ -59,6 +60,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ ## 8. Unité Séances / Durée
+ 
+ - Un seul choix pour l'écran : le contrôle de la carte « Cumul à ce jour » et les pastilles d'unité de l'Évolution et de la Répartition en sont trois accès. Par défaut Séances, puis dernier choix conservé.
++- **Format des contrôles** (28/12/2026, D-723), Hermann : « On change de format de ces contrôles segmentés : pas de cadre coloré ; l'option active en gras et bleu, les autres en noir regular ; les options séparées par une barre verticale par exemple ; séance et durée doivent apparaître sur les trois graphiques, à la même place en face du titre du cadre, les trois contrôles sont dépendants ». Les trois cartes (Cumul, Évolution, Répartition) portent **Séances | Durée** à droite, en face du titre ; texte 13/16, option active Semi Bold bleu KODJO, autres Regular noir, barre verticale fine 1 × 12 entre options, ni cadre ni fond ; zone tactile de 44 de haut. Même format pour **Catégories | Zones**. [Pastilles à un segment et contrôle segmenté encadré — remplacés.]
+ - La Synthèse ne change pas de mode.
+ 
+ ## 9. Couleurs et textes
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 0170b9d..bf075a3 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4336,3 +4336,15 @@ Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · S
+ - Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
+ 
+ Classe B.
++
++### D-723 — Tableau de bord d'un programme : ordonnées, format des contrôles, tuile Programme, Spécialités retirées, couleurs de phase
++
++Décisions de Hermann du 28/12/2026, sur le tableau de bord (D-722, [DSF](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md)) :
++
++- « Les Graphiques : il manque l'ordonnée du tableau » : axe des ordonnées gradué dans l'Évolution (0 à 100 % ; durée cumulée) et la Répartition (séances ou minutes par semaine, nombres seuls) ; 3 à 5 graduations rondes, maximum arrondi au pas supérieur, filets horizontaux discrets ; tracés rapportés à ce maximum.
++- « On change de format de ces contrôles segmentés : pas de cadre coloré ; l'option active en gras et bleu, les autres en noir regular ; les options séparées par une barre verticale par exemple ; séance et durée doivent apparaître sur les trois graphiques, à la même place en face du titre du cadre, les trois contrôles sont dépendants » : Séances | Durée sur le Cumul, l'Évolution et la Répartition, en face du titre ; une seule unité pour l'écran (DSF § 8). Variante « texte » du contrôle segmenté partagé (choix technique).
++- « il manque les quatre tuiles en haut de la page avec les indicateurs » : tuile Programme (réalisées / N, D-717), sélectionnée. Adhérence, Complètes, Douleur : règle de calcul **à décider** (Figma `16019:30399` : « 90 % · 18 / 20 · Début », « 89 % · 16 / 18 », « 2,4 / 10 · ↓ 1,6 pt »), non affichées d'ici là.
++- « Retire l'option Spécialité du graphique répartition dans le temps » : Catégories | Zones seules.
++- « Les deux courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme » : bandes de phase à la couleur de la phase dans le programme.
++
++Classe B.

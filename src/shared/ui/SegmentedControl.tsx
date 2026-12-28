@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -16,7 +16,7 @@ import { colors, dimensions, fixedRadii, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
 import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { FadeView } from "@/shared/ui/Fade";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /** Valeur interpolée entre deux options voisines pour une position fractionnaire (glissement du cadre, fil UI). */
 function valueAtPosition(position: number, values: readonly number[]): number {
@@ -206,8 +206,10 @@ export type SegmentedControlProps<T extends string> = {
    * `inline` (PRE-5 story 2.3, AD-24) : segmenté en ligne de la Feuille,
    * géométrie fixe relevée sur Figma (32 / 26, `optionWidth`), aligné à
    * droite ; ignore `labelStyle`, `minHeight` et `subtitle`.
+   * `text` (tableau de bord d'un programme, Hermann, 28/12/2026) : options en texte, sans cadre ni fond, séparées par une barre
+   * verticale fine ; ignore `labelStyle`, `minHeight`, `optionWidth` et `subtitle`.
    */
-  readonly variant?: "standard" | "parameters" | "inline";
+  readonly variant?: "standard" | "parameters" | "inline" | "text";
   /** Typographie des libellés (variantes « Paramètres » et standard, planification du 18/11/2026) ; couleurs gérées par le composant. */
   readonly labelStyle?: StyleProp<TextStyle>;
   /** Hauteur minimale de la variante « Paramètres » (42 par défaut ; 60 pour l’Ordre des côtés). */
@@ -471,6 +473,43 @@ export function SegmentedControl<T extends string>({
       />
     ) : null;
 
+  if (variant === "text") {
+    // Hermann, 28/12/2026 (tableau de bord d'un programme) : « On change de format de ces contrôles segmentés : pas de cadre coloré ;
+    // l'option active en gras et bleu, les autres en noir regular ; les options séparées par une barre verticale ». Texte 13/16 des
+    // paramètres (`parametersText` / `editableValue`) ; zone tactile de 44 de haut par option ; libellé changé en fondu commun
+    // (nouveau libellé en fondu, ancien retiré aussitôt — règle des transitions du 27/12/2026). Les autres variantes sont inchangées.
+    return (
+      <View style={styles.textContainer} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} testID={testID}>
+        {options.map((option, index) => {
+          const selected = value !== null && option.value === value;
+          return (
+            <Fragment key={option.value}>
+              {index > 0 ? <View style={styles.textSeparator} testID={testID ? `${testID}-separator-${index}` : undefined} /> : null}
+              <Pressable
+                disabled={option.disabled}
+                onPress={() => onChange(option.value)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected, disabled: Boolean(option.disabled) }}
+                accessibilityLabel={option.accessibilityLabel ?? option.label}
+                hitSlop={TEXT_OPTION_HIT_SLOP}
+                style={styles.textOption}
+                testID={testID ? `${testID}-${option.value}` : undefined}
+              >
+                <FadeText
+                  key={selected ? "selected" : "idle"}
+                  style={[styles.textLabel, selected ? styles.textLabelSelected : null]}
+                  testID={testID ? `${testID}-${option.value}-label` : undefined}
+                >
+                  {option.label}
+                </FadeText>
+              </Pressable>
+            </Fragment>
+          );
+        })}
+      </View>
+    );
+  }
+
   if (inline) {
     // PRE-5 story 2.3 (AD-24, FR-27, FR-28, FR-17, FR-20) : segmenté en ligne,
     // aligné à droite par sa ligne et centré verticalement (RC-8), sans
@@ -663,7 +702,17 @@ export function SegmentedControl<T extends string>({
   );
 }
 
+/** Variante `text` : option de 28 de haut, zone tactile portée à 44 (8 au-dessus, 8 au-dessous). */
+const TEXT_OPTION_HEIGHT = 28;
+const TEXT_OPTION_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 } as const;
+
 const styles = StyleSheet.create({
+  // Variante `text` (Hermann, 28/12/2026) : ni cadre ni fond.
+  textContainer: { flexDirection: "row", alignItems: "center" },
+  textOption: { minHeight: TEXT_OPTION_HEIGHT, justifyContent: "center", paddingHorizontal: 8 },
+  textLabel: { ...type.parametersText, color: colors.textPrimary },
+  textLabelSelected: { ...type.editableValue, color: colors.primary },
+  textSeparator: { width: 1, height: 12, backgroundColor: colors.divider },
   container: {
     flexDirection: "row",
     // VISUAL_CORRECTION (obligation 2) : centrage vertical explicite des

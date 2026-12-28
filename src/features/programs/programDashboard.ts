@@ -13,7 +13,7 @@ import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
  * ses catégories, zones et spécialités : les totaux par dimension ne s'additionnent pas (DSF § 1).
  */
 
-/** Valeur d'une dimension (catégorie, zone, spécialité) d'une séance : clé, nom affiché, couleur du référentiel (catégories). */
+/** Valeur d'une dimension (catégorie, zone) d'une séance : clé, nom affiché, couleur du référentiel (catégories). */
 export type DashboardDimensionValue = { readonly key: string; readonly name: string; readonly color?: string };
 
 /** Séance du catalogue, telle que le tableau de bord en a besoin. */
@@ -21,12 +21,15 @@ export type DashboardSession = {
   readonly name: string;
   readonly categories: readonly DashboardDimensionValue[];
   readonly zones: readonly DashboardDimensionValue[];
-  readonly specialties: readonly DashboardDimensionValue[];
   /** Durée prévue de la séance (secondes) ; `null` : non déterminable (aucune estimation). */
   readonly durationSeconds: number | null;
 };
 
-export type DashboardPhase = { readonly name: string; readonly start: LocalDate; readonly days: number };
+/**
+ * `color` : couleur de la phase dans le programme (`ProgramSummaryPhase.color`, thème de phases, D-694) — Hermann, 28/12/2026 : « Les deux
+ * courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme ».
+ */
+export type DashboardPhase = { readonly name: string; readonly start: LocalDate; readonly days: number; readonly color?: string };
 
 export type DashboardInput = {
   /** `terminatedAt` : programme terminé avant sa date de fin (D-547) ; absent ou `null` : statut donné par la seule date de fin. */
@@ -39,7 +42,8 @@ export type DashboardInput = {
   readonly now: Date;
 };
 
-export type DashboardDimension = "CATEGORY" | "ZONE" | "SPECIALTY";
+/** Hermann, 28/12/2026 : « Retire l'option Spécialité du graphique répartition dans le temps ». [« SPECIALTY » — remplacé.] */
+export type DashboardDimension = "CATEGORY" | "ZONE";
 
 /** Série hebdomadaire d'une tuile de la Synthèse (DSF § 3). */
 export type SynthesisTile = {
@@ -76,7 +80,8 @@ export type MissedSession = {
 };
 
 /** Bande de phase, en semaines du programme (positions fractionnaires : 0 = début de S1). */
-export type DashboardBand = { readonly name: string; readonly from: number; readonly to: number; readonly current: boolean };
+/** `color` : couleur de la phase dans le programme (absente : bande neutre). */
+export type DashboardBand = { readonly name: string; readonly from: number; readonly to: number; readonly current: boolean; readonly color?: string };
 
 export type ProgramDashboard = {
   /**
@@ -169,7 +174,7 @@ function synthesisTile(byDay: ReadonlyMap<LocalDate, number>, start: LocalDate, 
 
 function dimensionValues(session: DashboardSession | undefined, dimension: DashboardDimension): readonly DashboardDimensionValue[] {
   if (session === undefined) return [];
-  return dimension === "CATEGORY" ? session.categories : dimension === "ZONE" ? session.zones : session.specialties;
+  return dimension === "CATEGORY" ? session.categories : session.zones;
 }
 
 /** DSF § 4, mode Séances : la ligne qui a le plus de manquées en premier, puis par nom. */
@@ -295,7 +300,13 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   const origin = mondayOf(program.startDate);
   const bands = input.phases.map((phase) => {
     const end = addDays(phase.start, phase.days - 1);
-    return { name: phase.name, from: daysBetween(origin, phase.start) / 7, to: (daysBetween(origin, end) + 1) / 7, current: !finished && phase.start <= today && today <= end };
+    return {
+      name: phase.name,
+      from: daysBetween(origin, phase.start) / 7,
+      to: (daysBetween(origin, end) + 1) / 7,
+      current: !finished && phase.start <= today && today <= end,
+      ...(phase.color === undefined ? {} : { color: phase.color }),
+    };
   });
   const currentPhase = bands.findIndex((band) => band.current);
 
@@ -315,7 +326,51 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
       gap: gap > 0 ? gap : null,
       cumulatedSeconds: cumulative(secondsByWeek, currentWeek),
     },
-    distribution: { CATEGORY: distributionOf("CATEGORY"), ZONE: distributionOf("ZONE"), SPECIALTY: distributionOf("SPECIALTY") },
+    distribution: { CATEGORY: distributionOf("CATEGORY"), ZONE: distributionOf("ZONE") },
     bands,
   };
+}
+
+/**
+ * Axe des ordonnées des graphiques Évolution et Répartition — Hermann, 28/12/2026 : « Les Graphiques : il manque l'ordonnée du tableau ».
+ * Graduations rondes, de 0 au maximum arrondi au pas supérieur, 3 à 5 valeurs ; les tracés se rapportent à `max` (et non au maximum
+ * brut), pour que la valeur lue sur l'axe soit exacte. `minimum` : échelle minimale (aucune donnée : pas de division par zéro).
+ */
+export type DashboardAxis = { readonly max: number; readonly ticks: readonly number[] };
+
+/** Plus grand nombre d'intervalles entre deux graduations (5 graduations, 0 compris). */
+const AXIS_MAX_INTERVALS = 4;
+/** Plus petit nombre d'intervalles (3 graduations, 0 compris). */
+const AXIS_MIN_INTERVALS = 2;
+
+/** Pas « ronds » : chaque mantisse × unité × 10^k, croissants. */
+function roundSteps(mantissas: readonly number[], unit: number): number[] {
+  const steps: number[] = [];
+  for (let power = 1; power <= 1e9; power *= 10) for (const mantissa of mantissas) steps.push(mantissa * unit * power);
+  return steps;
+}
+
+/** Séances par semaine, minutes par semaine : 1, 2, 5, 10, 20, 50… */
+export const COUNT_AXIS_STEPS: readonly number[] = roundSteps([1, 2, 5], 1);
+/** Durée cumulée (secondes) : 5, 10, 15, 30 min, puis 1, 2, 3, 5, 10, 20, 30, 50 h… */
+export const DURATION_AXIS_STEPS: readonly number[] = [300, 600, 900, 1800, ...roundSteps([1, 2, 3, 5], 3600)];
+/** Avancement (Évolution, Séances) : 0 à 100 % par pas de 25. */
+export const PERCENT_AXIS_STEPS: readonly number[] = [25];
+
+export function dashboardAxis(maxValue: number, minimum: number, steps: readonly number[]): DashboardAxis {
+  const top = Math.max(minimum, Number.isFinite(maxValue) ? maxValue : 0, Number.MIN_VALUE);
+  // Tolérance d'arrondi flottant : 100,0000001 ne réclame pas un intervalle de plus.
+  const intervalsFor = (step: number) => Math.ceil(top / step - 1e-9);
+  const step = steps.find((candidate) => intervalsFor(candidate) <= AXIS_MAX_INTERVALS) ?? steps[steps.length - 1]!;
+  const intervals = Math.max(AXIS_MIN_INTERVALS, intervalsFor(step));
+  return { max: intervals * step, ticks: Array.from({ length: intervals + 1 }, (_, index) => index * step) };
+}
+
+/**
+ * Tuile « Programme » de la rangée des quatre tuiles (DSF § 2 ; Figma `16019:30575` : « Programme », « 50 % », « 18 / 36 ») — Hermann,
+ * 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Séances réalisées sur N (D-717 : « x / N séances »),
+ * en % arrondi ; programme terminé : sur toute sa durée (mêmes `counts`). N = 0 : 0 %.
+ */
+export function programTile(counts: ProgramDashboard["counts"]): { readonly percent: number; readonly done: number; readonly total: number } {
+  return { percent: counts.total === 0 ? 0 : Math.round((counts.done / counts.total) * 100), done: counts.done, total: counts.total };
 }

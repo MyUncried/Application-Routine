@@ -69,7 +69,6 @@ async function dashboardSessions(raw: NodeSqliteDatabase, sessions: SessionServi
       name: projection.name,
       categories: projection.categories.map((category) => ({ key: category.id, name: category.name, color: category.color })),
       zones: projection.bodyZoneIds.map((id) => ({ key: id, name: id })),
-      specialties: [],
       durationSeconds: projection.duration.kind === "exact" && projection.duration.seconds > 0 ? projection.duration.seconds : null,
     });
   }

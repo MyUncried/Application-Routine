@@ -2,7 +2,17 @@ import { describe, expect, it } from "@jest/globals";
 
 import type { Routine } from "@/domain/planning/Routine";
 import { periodDoneOf } from "@/features/planning/PlanningService";
-import { byDurationOrder, bySessionsOrder, computeProgramDashboard, programWeekOf } from "@/features/programs/programDashboard";
+import {
+  byDurationOrder,
+  bySessionsOrder,
+  computeProgramDashboard,
+  COUNT_AXIS_STEPS,
+  dashboardAxis,
+  DURATION_AXIS_STEPS,
+  PERCENT_AXIS_STEPS,
+  programTile,
+  programWeekOf,
+} from "@/features/programs/programDashboard";
 import { at, DONE, NOW, r1, r2, r3, readsOf, SESSIONS, type Done } from "@/test-utils/programDashboardFixtures";
 
 /**
@@ -111,6 +121,60 @@ describe("Tableau de bord — Évolution et Répartition (DSF § 6, § 7)", () =
       { name: "Phase 1", from: 0, to: 1, current: false },
       { name: "Phase 2", from: 1, to: 3, current: true },
     ]);
+  });
+});
+
+describe("Axe des ordonnées — Hermann, 28/12/2026 : « Les Graphiques : il manque l'ordonnée du tableau »", () => {
+  it("pas ronds, maximum arrondi au pas supérieur, 3 à 5 graduations depuis 0", () => {
+    expect(dashboardAxis(100, 100, PERCENT_AXIS_STEPS)).toEqual({ max: 100, ticks: [0, 25, 50, 75, 100] });
+    expect(dashboardAxis(3, 2, COUNT_AXIS_STEPS)).toEqual({ max: 3, ticks: [0, 1, 2, 3] });
+    expect(dashboardAxis(5, 2, COUNT_AXIS_STEPS)).toEqual({ max: 6, ticks: [0, 2, 4, 6] });
+    expect(dashboardAxis(75, 60, COUNT_AXIS_STEPS)).toEqual({ max: 80, ticks: [0, 20, 40, 60, 80] });
+    expect(dashboardAxis(130, 60, COUNT_AXIS_STEPS)).toEqual({ max: 150, ticks: [0, 50, 100, 150] });
+    expect(dashboardAxis(8100, 3600, DURATION_AXIS_STEPS)).toEqual({ max: 10800, ticks: [0, 3600, 7200, 10800] });
+    expect(dashboardAxis(5400, 3600, DURATION_AXIS_STEPS)).toEqual({ max: 5400, ticks: [0, 1800, 3600, 5400] });
+    expect(dashboardAxis(60 * 3600, 3600, DURATION_AXIS_STEPS)).toEqual({ max: 216000, ticks: [0, 72000, 144000, 216000] });
+    for (const max of [0.4, 1, 7, 13, 99, 1234, 98765]) {
+      const axis = dashboardAxis(max, 1, COUNT_AXIS_STEPS);
+      expect(axis.ticks.length).toBeGreaterThanOrEqual(3);
+      expect(axis.ticks.length).toBeLessThanOrEqual(5);
+      expect(axis.max).toBeGreaterThanOrEqual(max);
+      expect(axis.ticks[0]).toBe(0);
+      expect(axis.ticks.at(-1)).toBe(axis.max);
+    }
+  });
+
+  it("sans donnée (tout à 0, ou valeur non finie) : échelle minimale, jamais de maximum nul", () => {
+    expect(dashboardAxis(0, 2, COUNT_AXIS_STEPS)).toEqual({ max: 2, ticks: [0, 1, 2] });
+    expect(dashboardAxis(0, 60, COUNT_AXIS_STEPS)).toEqual({ max: 60, ticks: [0, 20, 40, 60] });
+    expect(dashboardAxis(0, 3600, DURATION_AXIS_STEPS)).toEqual({ max: 3600, ticks: [0, 900, 1800, 2700, 3600] });
+    expect(dashboardAxis(Number.NaN, 2, COUNT_AXIS_STEPS).max).toBe(2);
+  });
+});
+
+describe("Tuile Programme — Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs »", () => {
+  it("séances réalisées sur N (D-717), en % arrondi ; N = 0 : 0 %", () => {
+    expect(programTile({ done: 18, missed: 2, total: 36 })).toEqual({ percent: 50, done: 18, total: 36 });
+    expect(programTile({ done: 1, missed: 0, total: 3 })).toEqual({ percent: 33, done: 1, total: 3 });
+    expect(programTile({ done: 0, missed: 0, total: 0 })).toEqual({ percent: 0, done: 0, total: 0 });
+    expect(programTile(dashboard([r1, r2]).counts)).toEqual({ percent: 30, done: 3, total: 10 });
+  });
+});
+
+describe("Bandes de phase — Hermann, 28/12/2026 : « chaque phase doit avoir la couleur de fond utilisée dans le programme »", () => {
+  it("la couleur de la phase du programme est portée par sa bande", () => {
+    const result = computeProgramDashboard({
+      program: { startDate: "2030-08-05", endDate: "2030-08-25" },
+      phases: [
+        { name: "Phase 1", start: "2030-08-05", days: 7, color: "#E6E1FA" },
+        { name: "Phase 2", start: "2030-08-12", days: 14, color: "#D5F0E3" },
+      ],
+      reads: readsOf([r1, r2], DONE),
+      programId: "p1",
+      sessions: SESSIONS,
+      now: NOW,
+    });
+    expect(result.bands.map((band) => band.color)).toEqual(["#E6E1FA", "#D5F0E3"]);
   });
 });
 

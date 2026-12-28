@@ -45,11 +45,10 @@ export const SESSIONS = new Map<string, DashboardSession>([
         { key: "z1", name: "Genou" },
         { key: "z2", name: "Hanche" },
       ],
-      specialties: [{ key: "s1", name: "Rééducation" }],
       durationSeconds: 2700,
     },
   ],
-  ["sB", { name: "Renfo", categories: [{ key: "c2", name: "Renforcement", color: "#2E9E5B" }], zones: [{ key: "z1", name: "Genou" }], specialties: [], durationSeconds: null }],
+  ["sB", { name: "Renfo", categories: [{ key: "c2", name: "Renforcement", color: "#2E9E5B" }], zones: [{ key: "z1", name: "Genou" }], durationSeconds: null }],
 ]);
 
 export type Done = { readonly id: string; readonly routineId: string; readonly key: string; readonly sessionId: string; readonly start: Date; readonly minutes: number | null; readonly status?: OccurrenceExecution["businessStatus"] };

@@ -623,3 +623,39 @@ describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("seg").props.style).height).toBe(42);
   });
 });
+
+/** Variante `text` — Hermann, 28/12/2026 (tableau de bord) : « pas de cadre coloré ; l'option active en gras et bleu, les autres en noir regular ; les options séparées par une barre verticale ». */
+describe("SegmentedControl — variante text", () => {
+  const options = [
+    { value: "A" as const, label: "Séances" },
+    { value: "B" as const, label: "Durée" },
+    { value: "C" as const, label: "Zones" },
+  ];
+
+  it("options en texte 13/16 : active Semi Bold bleu, autres Regular noir ; barres verticales ; ni cadre ni fond", () => {
+    render(<SegmentedControl variant="text" options={options} value="B" onChange={jest.fn()} testID="seg" />);
+    const label = (value: string) => StyleSheet.flatten(screen.getByTestId(`seg-${value}-label`).props.style);
+    expect(label("B")).toMatchObject({ ...type.editableValue, color: colors.primary });
+    expect(label("A")).toMatchObject({ ...type.parametersText, color: colors.textPrimary });
+    expect(label("C")).toMatchObject({ ...type.parametersText, color: colors.textPrimary });
+    expect(StyleSheet.flatten(screen.getByTestId("seg-separator-1").props.style)).toMatchObject({ width: 1, height: 12, backgroundColor: colors.divider });
+    expect(screen.getByTestId("seg-separator-2")).toBeTruthy();
+    expect(screen.queryByTestId("seg-separator-0")).toBeNull();
+    expect(screen.queryByTestId("seg-indicator")).toBeNull();
+    expect(screen.queryByTestId("seg-tile-A")).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).not.toHaveProperty("backgroundColor");
+  });
+
+  it("zone tactile de 44 de haut, rôle onglet et état sélectionné ; un appui choisit l'option", () => {
+    const onChange = jest.fn();
+    render(<SegmentedControl variant="text" options={options} value="A" onChange={onChange} testID="seg" />);
+    const option = screen.getByTestId("seg-C");
+    const height = (StyleSheet.flatten(option.props.style) as { minHeight: number }).minHeight;
+    expect(height + option.props.hitSlop.top + option.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+    expect(option.props.accessibilityRole).toBe("tab");
+    expect(screen.getByTestId("seg-A").props.accessibilityState).toMatchObject({ selected: true });
+    expect(option.props.accessibilityState).toMatchObject({ selected: false });
+    fireEvent.press(option);
+    expect(onChange).toHaveBeenCalledWith("C");
+  });
+});

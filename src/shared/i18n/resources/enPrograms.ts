@@ -126,16 +126,13 @@ export const programs: Widen<typeof frPrograms> = {
     distributionTitle: "DISTRIBUTION OVER TIME",
     dimensionCategories: "Categories",
     dimensionZones: "Zones",
-    dimensionSpecialties: "Specialties",
     noteSessions: {
       CATEGORY: "Sessions done per week and per category",
       ZONE: "Sessions done per week and per zone",
-      SPECIALTY: "Sessions done per week and per specialty",
     },
     noteMinutes: {
       CATEGORY: "Sessions done per week and per category, in minutes",
       ZONE: "Sessions done per week and per zone, in minutes",
-      SPECIALTY: "Sessions done per week and per specialty, in minutes",
     },
     legendItem: "{name} · {value}",
     weekAxis: "W{week}",
@@ -143,6 +140,8 @@ export const programs: Widen<typeof frPrograms> = {
     hours: "{hours} h",
     hoursMinutes: "{hours} h {minutes}",
     percentAxis: "{value}%",
+    tileProgram: "Program",
+    tilePercent: "{value}%",
   },
   // Hermann, 13/12/2026. [title: "Delete this program"; withRoutines: "Delete with its routines"; keepRoutines: "Keep routines in the
   // calendar" — replaced.]
