@@ -14,6 +14,8 @@
 import type { ExecutablePlan, LeafSpec } from "@/domain/execution/plan";
 import { seriesLines, type BusinessStatus, type OccurrenceResult } from "@/domain/execution/results";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import { structureExercises } from "@/domain/sessions/structure";
+import type { MediaView } from "@/domain/media/MediaAsset";
 import { FEEDBACK_FEELINGS, type FeedbackFeeling, type SeriesDistanceWrite, type SeriesRepetitionsWrite } from "@/domain/feedback/ExecutionFeedbackRepository";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import type { DistanceUnit } from "@/domain/activities/distance";
@@ -60,6 +62,50 @@ export function plannedExerciseCount(snapshot: SessionSnapshot | null): number |
     }
   }
   return count;
+}
+
+/**
+ * D-723 (Hermann, 28/12/2026 : « un carrousel des photos des exercices en demandant de sélectionner ceux qui sont concernés par le niveau
+ * de douleur ») — exercice proposé sous « Quand as-tu eu mal ? » : clé de l'exercice de la séance, identifiant de définition du mouvement
+ * (`sourceMovementId`, enregistré ; `null` pour un instantané sans filiation), nom et premier média de sa galerie (URI de stockage, vue
+ * retenue) ; `photo` nul : aucun média.
+ */
+export type PainExercise = {
+  readonly key: string;
+  readonly movementId: string | null;
+  readonly name: string;
+  readonly photo: { readonly uri: string; readonly isVideo: boolean; readonly view: MediaView | null } | null;
+};
+
+/**
+ * D-723 : exercices réellement faits dans la séance (« pas ceux sautés ou non commencés »), dans l'ordre d'exécution, un par exercice
+ * (un exercice joué à plusieurs tours n'apparaît qu'une fois). Un exercice est fait si l'une de ses séries est allée à son terme ou a
+ * duré (temps actif) ; une occurrence jamais atteinte ne produit aucun résultat, une série passée (`SKIPPED`) ou close sans temps actif
+ * ne compte pas [interprétation technique de « sauté » et « non commencé »]. Nom, filiation et média lus dans l'instantané figé au
+ * lancement ; sans instantané (Exécution reprise sans Séance préparée) : aucun exercice.
+ */
+export function painExercisesOf(snapshot: SessionSnapshot | null, occurrences: readonly OccurrenceResult[]): readonly PainExercise[] {
+  if (snapshot === null) return [];
+  const byId = new Map(structureExercises(snapshot.structure).map((item) => [item.id, item] as const));
+  const seen = new Set<string>();
+  const exercises: PainExercise[] = [];
+  for (const occurrence of occurrences) {
+    if (seen.has(occurrence.exerciseId)) continue;
+    const done = occurrence.series.some((step) => step.completion !== "SKIPPED" && (step.completion === "COMPLETED" || step.cumulativeActiveMs > 0));
+    const item = byId.get(occurrence.exerciseId);
+    if (!done || item === undefined || item.exercise === null) continue;
+    seen.add(occurrence.exerciseId);
+    const first = [...item.exercise.media].map((media, index) => ({ media, index })).sort((a, b) => a.media.position - b.media.position || a.index - b.index)[0]?.media;
+    const asset = first?.asset ?? null;
+    const isVideo = asset === null ? false : asset.kind != null ? asset.kind === "VIDEO" : typeof asset.mimeType === "string" && asset.mimeType.toLowerCase().startsWith("video/");
+    exercises.push({
+      key: occurrence.exerciseId,
+      movementId: item.exercise.sourceMovementId,
+      name: item.exercise.name,
+      photo: asset === null ? null : { uri: asset.uri, isVideo, view: asset.view ?? null },
+    });
+  }
+  return exercises;
 }
 
 export function exerciseTally(occurrences: readonly OccurrenceResult[], planned: number | null): { readonly done: number; readonly total: number } {

@@ -46,8 +46,8 @@ describe("migration 079 — matériel en 16 valeurs", () => {
   it("version 79", async () => {
     const database = await before079();
     await migrateDatabase(database, () => NOW);
-    expect(DATABASE_VERSION).toBe(81);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 81 });
+    expect(DATABASE_VERSION).toBe(82);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 82 });
     database.close();
   });
 

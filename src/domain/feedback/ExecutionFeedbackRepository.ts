@@ -48,7 +48,24 @@ export type ExecutionFeedback = {
   readonly seriesRepetitions?: readonly SeriesRepetitionsWrite[];
   /** Distances corrigées (voir `SeriesDistanceWrite`) ; absent : aucune écriture. */
   readonly seriesDistances?: readonly SeriesDistanceWrite[];
+  /**
+   * D-723 (Hermann, 28/12/2026 : « relier la douleur à l'exercice […] Il n'y aurait qu'un niveau par séance ») : identifiants de
+   * définition des mouvements (`sourceMovementId`, pas l'exercice de la séance) des exercices désignés « Quand as-tu eu mal ? », pour
+   * retrouver un même mouvement d'une séance à l'autre. Rattachés au niveau unique `painAfter`, seulement s'il vaut 6 à 10
+   * (`painLinksMovements`) ; sinon aucun rattachement. Absent : aucun. Une seconde finalisation remplace les précédents.
+   */
+  readonly painMovementIds?: readonly string[];
 };
+
+/**
+ * D-723 (Hermann, 28/12/2026) : seuil du modèle de suivi de la douleur en rééducation (0–2 sûr, 3–5 acceptable, au-delà de 5 à haut
+ * risque) — de 6 à 10, la douleur de fin de séance est rattachée aux exercices désignés.
+ */
+export const PAIN_MOVEMENTS_THRESHOLD = 6;
+
+export function painLinksMovements(painAfter: number | null): boolean {
+  return painAfter !== null && painAfter >= PAIN_MOVEMENTS_THRESHOLD;
+}
 
 export interface ExecutionFeedbackRepository {
   save(feedback: ExecutionFeedback, at: string): Promise<void>;

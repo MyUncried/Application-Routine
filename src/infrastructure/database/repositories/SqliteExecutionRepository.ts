@@ -208,7 +208,8 @@ export class SqliteExecutionRepository implements ExecutionRepository {
    */
   async discard(executionId: string): Promise<void> {
     await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      for (const table of ["execution_feedback", "execution_pain_readings", "occurrence_executions", "execution_results"])
+      // D-723 (28/12/2026) : mouvements rattachés à la douleur compris.
+      for (const table of ["execution_feedback", "execution_pain_readings", "execution_pain_movements", "occurrence_executions", "execution_results"])
         await transaction.runAsync(`DELETE FROM ${table} WHERE execution_id = ?`, [executionId]);
       await transaction.runAsync("DELETE FROM executions WHERE id = ?", [executionId]);
     });

@@ -89,6 +89,6 @@ export interface ProgramRepository {
   painBeforeReadings?(): Promise<readonly ProgramPainReading[]>;
   /** Nombre de relevés de douleur enregistrés (Profil › Confidentialité, D-551). */
   painReadingCount(): Promise<number>;
-  /** « Effacer mes relevés » (D-551) : supprime tous les relevés de douleur. */
+  /** « Effacer mes relevés » (D-551) : supprime tous les relevés de douleur, et les mouvements qui leur sont rattachés (D-723, 28/12/2026). */
   erasePainReadings(): Promise<void>;
 }

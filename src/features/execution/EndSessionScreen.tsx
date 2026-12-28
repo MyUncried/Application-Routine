@@ -14,8 +14,10 @@ import {
   toggledUnit,
   type DistanceUnit,
 } from "@/domain/activities/distance";
+import { painLinksMovements } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { KeyboardAccessoryBar, KeyboardAccessoryContext } from "@/features/activities/KeyboardAccessoryBar";
 import { KeyboardField } from "@/features/activities/KeyboardField";
+import { MediaPreview, useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { strings } from "@/shared/i18n";
 import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
@@ -31,6 +33,7 @@ import {
   type EditedDistance,
   type EndState,
   type EnteredRow,
+  type PainExercise,
   type SessionFeeling,
 } from "./endSession";
 import { FeelingFace } from "./FeelingFace";
@@ -70,6 +73,12 @@ import { FadeText, FadeView } from "@/shared/ui/Fade";
  * Cycle, Série / Tour, Valeur saisie), répétitions et distances saisies à la main seulement (cases de mesure GPS incomplète comprises),
  * dans le champ clavier partagé (`KeyboardField`) et sa barre (`KeyboardAccessoryBar`, bouton d'unité pour une distance). [Titre
  * « Valeurs saisies » et colonnes S1, S2, S3 décrits ci-dessus — remplacés le 08/12/2026.]
+ * D-723 (Hermann, 28/12/2026 : « relier la douleur à l'exercice […] un carrousel des photos des exercices en demandant de sélectionner
+ * ceux qui sont concernés par le niveau de douleur. Il n'y aurait qu'un niveau par séance » ; Figma « P-Synthèse de séance — Terminée —
+ * Douleur rattachée aux exercices (proposition) ») : douleur de 6 à 10 — sous l'échelle, dans le même cadre, sans modale, ligne « Quand
+ * as-tu eu mal ? » avec le lien « À tous les exercices » et carrousel des exercices faits (sélection multiple, obligatoire : Enregistrer
+ * désactivé sans exercice coché, sans message) ; douleur ramenée à 5 ou moins : carrousel retiré, sélection effacée. Repère de la douleur
+ * notée avant la séance sous l'échelle (aucune présélection).
  */
 const t = strings.execution.endSession;
 const distanceLabels = strings.executionParameters.sheet.distance;
@@ -94,6 +103,11 @@ export type EndSessionInput = {
   readonly distances: Readonly<Record<string, EditedDistance>>;
   /** D-710 : « Passer au palier N » activé ; appliqué à l'enregistrement. */
   readonly passLevel?: boolean;
+  /**
+   * D-723 : mouvements (identifiants de définition) des exercices cochés sous « Quand as-tu eu mal ? » ; présent seulement avec une
+   * douleur de 6 à 10.
+   */
+  readonly painMovementIds?: readonly string[];
 };
 
 export function EndSessionScreen({
@@ -112,7 +126,13 @@ export function EndSessionScreen({
   onSave,
   onDelete = async () => undefined,
   levelPass = null,
+  painExercises = [],
+  painBefore = null,
 }: {
+  /** D-723 : exercices réellement faits dans la séance (`painExercisesOf`), proposés sous « Quand as-tu eu mal ? ». */
+  readonly painExercises?: readonly PainExercise[];
+  /** D-723 : douleur notée avant cette séance (`recordPainBefore`) ; `null` : aucun repère. */
+  readonly painBefore?: number | null;
   /**
    * D-710 (Hermann, 18/12/2026) : routine en mode « Manuellement » avec un palier après le palier actif — dernière ligne de la carte,
    * « Passer au palier N », interrupteur éteint par défaut, ce qui change en gris ; appliqué à l'enregistrement. `null` : pas de ligne.
@@ -174,8 +194,30 @@ export function EndSessionScreen({
   const [photo, setPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // D-723 : exercices cochés (clé de l'exercice de la séance) ; effacés quand la douleur revient à 5 ou moins.
+  const [painChecked, setPainChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const resolveMediaUri = useMediaUriResolver();
+  const painPhotos = painExercises.flatMap((exercise) => (exercise.photo === null ? [] : [{ uri: resolveMediaUri(exercise.photo.uri), isVideo: exercise.photo.isVideo }]));
+  // Vignettes préparées dès l'ouverture (même cache que `MediaPreview`) : le carrousel apparaît avec ses photos ; rien n'attend ce résultat.
+  useMediaPreviewsReady(painPhotos);
+  const painLinked = painOption && painLinksMovements(pain) && painExercises.length > 0;
+  const choosePain = (value: number) => {
+    setPain(value);
+    if (!painLinksMovements(value)) setPainChecked(new Set());
+  };
+  const togglePainExercise = (key: string) =>
+    setPainChecked((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  // « À tous les exercices » : coche tous les exercices ; un nouvel appui (tous cochés) les décoche tous.
+  const allPainChecked = painExercises.length > 0 && painExercises.every((exercise) => painChecked.has(exercise.key));
+  const togglePainAll = () => setPainChecked(allPainChecked ? new Set() : new Set(painExercises.map((exercise) => exercise.key)));
   const tooLong = comment.length > COMMENT_MAX;
-  const ready = feeling !== null && (!painOption || pain !== null) && !tooLong && !saving;
+  // D-723 (Hermann, 28/12/2026 : « si on suit la douleur c'est dans un but ») : de 6 à 10, au moins un exercice coché.
+  const ready = feeling !== null && (!painOption || pain !== null) && (!painLinked || painChecked.size > 0) && !tooLong && !saving;
   const buttonBottom = Math.max(insets.bottom - 10, 16);
   const sameDay = startedAt.toDateString() === now.toDateString();
   const day = sameDay ? t.today : startedAt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -382,6 +424,10 @@ export function EndSessionScreen({
       repetitions: editedRepetitions(),
       distances: editedDistances(),
       ...(levelPass !== null ? { passLevel } : {}),
+      // D-723 : mouvements (identifiant de définition, pas l'exercice de la séance) des exercices cochés, de 6 à 10 seulement.
+      ...(painLinked
+        ? { painMovementIds: [...new Set(painExercises.flatMap((exercise) => (painChecked.has(exercise.key) && exercise.movementId !== null ? [exercise.movementId] : [])))] }
+        : {}),
     }).then(
       () => setSaving(false),
       () => {
@@ -515,7 +561,46 @@ export function EndSessionScreen({
             {painOption ? (
               <>
                 <Text style={styles.heading}>{t.painLabel}</Text>
-                <PainScale value={pain} onChange={setPain} label={t.painLabel} outlined={state === "STOPPED"} testID="end-session-pain-scale" />
+                <PainScale
+                  value={pain}
+                  onChange={choosePain}
+                  label={t.painLabel}
+                  outlined={state === "STOPPED"}
+                  marker={painBefore}
+                  {...(painBefore !== null ? { markerLabel: t.painBeforeMarker(painBefore) } : {})}
+                  testID="end-session-pain-scale"
+                />
+                {/* D-723 (Hermann, 28/12/2026 ; Figma « P-Synthèse de séance — Terminée — Douleur rattachée aux exercices (proposition) ») :
+                    de 6 à 10, sous l'échelle et dans le même cadre, sans modale ; apparition et retrait en fondu standard. */}
+                {painLinked ? (
+                  <FadeView testID="end-session-pain-exercises">
+                    <View style={[styles.painWhenRow, painBefore !== null ? styles.painWhenRowAfterMarker : null]}>
+                      <Text style={styles.painWhen}>{t.painWhen}</Text>
+                      <Pressable onPress={togglePainAll} accessibilityRole="button" hitSlop={10} testID="end-session-pain-all">
+                        <Text style={styles.painAll}>{t.painAllExercises}</Text>
+                      </Pressable>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={styles.painCarousel}
+                      contentContainerStyle={styles.painCarouselContent}
+                      keyboardShouldPersistTaps="handled"
+                      testID="end-session-pain-carousel"
+                    >
+                      {painExercises.map((exercise) => (
+                        <PainExerciseItem
+                          key={exercise.key}
+                          exercise={exercise}
+                          uri={exercise.photo === null ? null : resolveMediaUri(exercise.photo.uri)}
+                          checked={painChecked.has(exercise.key)}
+                          checkColor={style.card}
+                          onPress={() => togglePainExercise(exercise.key)}
+                        />
+                      ))}
+                    </ScrollView>
+                  </FadeView>
+                ) : null}
               </>
             ) : null}
             <Text style={styles.heading}>{t.commentsQuestion}</Text>
@@ -613,6 +698,64 @@ function TrashGlyph() {
   );
 }
 
+/**
+ * D-723 — exercice du carrousel « Quand as-tu eu mal ? » (Figma `16133:30586`) : photo 72 aux coins de 12 (premier média du mouvement,
+ * `MediaPreview`, cadrée sur sa vue retenue), nom sur une ligne tronquée (11, blanc à 80 %, blanc coché) ; coché : contour blanc 3 et
+ * coche (rond blanc 20, trait de la couleur du cadre) en haut à droite, en fondu. Un nouvel appui décoche.
+ */
+const PAIN_PHOTO = { width: 72, height: 72 };
+
+function PainExerciseItem({
+  exercise,
+  uri,
+  checked,
+  checkColor,
+  onPress,
+}: {
+  readonly exercise: PainExercise;
+  readonly uri: string | null;
+  readonly checked: boolean;
+  readonly checkColor: string;
+  readonly onPress: () => void;
+}) {
+  const testID = `end-session-pain-exercise-${exercise.key}`;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityLabel={exercise.name}
+      accessibilityState={{ checked }}
+      style={styles.painItem}
+      testID={testID}
+    >
+      <View style={styles.painPhoto}>
+        {uri !== null && exercise.photo !== null ? (
+          <MediaPreview
+            uri={uri}
+            isVideo={exercise.photo.isVideo}
+            imageStyle={PAIN_PHOTO}
+            fallbackStyle={PAIN_PHOTO}
+            crop={{ box: PAIN_PHOTO, view: exercise.photo.view }}
+            imageTestID={`${testID}-photo`}
+            fallbackTestID={`${testID}-photo-fallback`}
+          />
+        ) : null}
+        {checked ? <View pointerEvents="none" style={styles.painPhotoChecked} testID={`${testID}-checked`} /> : null}
+      </View>
+      {checked ? (
+        <FadeView pointerEvents="none" style={styles.painCheck} testID={`${testID}-check`}>
+          <Svg width={12} height={12} viewBox="0 0 12 12">
+            <Path d="M2.5 6.2L5 8.6L9.5 3.6" stroke={checkColor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </Svg>
+        </FadeView>
+      ) : null}
+      <Text style={[styles.painName, checked ? styles.painNameChecked : null]} numberOfLines={1}>
+        {exercise.name}
+      </Text>
+    </Pressable>
+  );
+}
+
 function CameraGlyph() {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -672,6 +815,22 @@ const styles = StyleSheet.create({
   photoAction: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1.5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   photoActionText: { ...EXEC_FONT.bold, fontSize: 16, color: "#FFFFFF" },
   note: { ...EXEC_FONT.regular, fontSize: 14, color: "#FFFFFF", marginTop: 8 },
+  // D-723 — relevé Figma « Douleur rattachée aux exercices (proposition) » : titre 18 gras et lien 13 souligné sur la même ligne de base,
+  // lien aligné sur le bord droit de l'échelle ; carrousel 9 plus bas, jusqu'au bord du cadre (vignettes de 72 espacées de 12, nom 6 sous
+  // la photo).
+  painWhenRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: 16, marginBottom: 9 },
+  // Repère de la douleur d'avant la séance présent : la place sous l'échelle est déjà réservée (`PainScale`).
+  painWhenRowAfterMarker: { marginTop: 6 },
+  painWhen: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF", flexShrink: 1 },
+  painAll: { ...EXEC_FONT.regular, fontSize: 13, color: "#FFFFFF", textDecorationLine: "underline", marginLeft: 12 },
+  painCarousel: { marginRight: -12, marginBottom: 4 },
+  painCarouselContent: { gap: 12, paddingRight: 12 },
+  painItem: { width: 72, alignItems: "center" },
+  painPhoto: { width: 72, height: 72, borderRadius: 12, overflow: "hidden", backgroundColor: "rgba(255, 255, 255, 0.2)" },
+  painPhotoChecked: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12, borderWidth: 3, borderColor: "#FFFFFF" },
+  painCheck: { position: "absolute", top: 4, right: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  painName: { ...EXEC_FONT.regular, fontSize: 11, lineHeight: 14, color: "rgba(255, 255, 255, 0.8)", width: 76, marginHorizontal: -2, marginTop: 6, textAlign: "center" },
+  painNameChecked: { color: "#FFFFFF" },
   passRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   passTexts: { flex: 1, gap: 2 },
   passTitle: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF" },

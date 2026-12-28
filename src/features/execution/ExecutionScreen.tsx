@@ -73,7 +73,7 @@ import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./execut
 import { OccurrenceUnavailableError } from "@/domain/planning/occurrenceExecutions";
 import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
 import { BeforeSessionScreen } from "./BeforeSessionScreen";
-import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesDistanceWrites, seriesRepetitionWrites } from "./endSession";
+import { capturedValues, endStateOf, exerciseTally, painExercisesOf, plannedExerciseCount, seriesDistanceWrites, seriesRepetitionWrites } from "./endSession";
 import { EndSessionScreen } from "./EndSessionScreen";
 import { SESSION_CAMERA_IN_BUILD, takeSessionPhoto } from "@/infrastructure/media/SessionPhotoCamera";
 import { deleteSessionPhoto, storeSessionPhoto } from "@/infrastructure/media/SessionPhotoStore";
@@ -357,6 +357,9 @@ export function ExecutionScreen({
   const beforeMode = settingMode;
   // Douleur du parcours : choisie sur la première séance, reçue par la route pour les suivantes ; transmise à la séance suivante.
   const chosenPain = useRef<number | null>(chainPain);
+  // D-723 (Hermann, 28/12/2026) : douleur notée avant la séance, enregistrée sur l'Exécution démarrée (`recordPainBefore`) ; repère sous
+  // l'échelle de l'écran de fin de cette Exécution.
+  const [painBeforeRecorded, setPainBeforeRecorded] = useState<{ readonly executionId: string; readonly value: number } | null>(null);
   // Réponse de Hermann du 27/11/2026 (point 4) : l'écran revenu alors que la séance avait été exclue (composition changée) a la case
   // « Ne plus afficher cet écran » cochée par défaut.
   const dismissedBefore = useMemo(() => prepared?.status === "ready" && startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId) !== null, [prepared]);
@@ -617,7 +620,10 @@ export function ExecutionScreen({
       const pain = chosenPain.current;
       const executionId = service.current()?.executionId ?? null;
       if (pain !== null && executionId !== null && programService !== null)
-        await programService.recordPainBefore(executionId, pain).catch((error: unknown) => console.error("La douleur n'a pas pu être enregistrée.", error));
+        await programService.recordPainBefore(executionId, pain).then(
+          () => setPainBeforeRecorded({ executionId, value: pain }),
+          (error: unknown) => console.error("La douleur n'a pas pu être enregistrée.", error),
+        );
     } catch (error) {
       if (error instanceof ExecutionBlockedError) setBlocked(true);
       // Lot 1 des programmes (T3) : occurrence retirée ou déplacée entre l'affichage et le lancement — rien n'est lancé ; retour à
@@ -918,6 +924,8 @@ export function ExecutionScreen({
           onDiscardPhoto={deleteSessionPhoto}
           recipients={photoRecipients}
           levelPass={levelPassOffer}
+          painExercises={painExercisesOf(mediaSnapshot, occurrences)}
+          painBefore={painBeforeRecorded !== null && painBeforeRecorded.executionId === executionId ? painBeforeRecorded.value : null}
           onSave={async ({ photoUri, repetitions, distances, passLevel, ...input }) => {
             // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,
             // ou valeur corrigée), écrites dans le résultat de chaque série, avec le reste ; statut, durées et exercices terminés inchangés.

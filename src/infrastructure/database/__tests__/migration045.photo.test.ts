@@ -27,7 +27,8 @@ describe("migration045 — photo de fin de séance", () => {
     await migrateDatabase(database, undefined, 45);
     expect(DATABASE_VERSION).toBeGreaterThanOrEqual(45);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 45 });
-    expect(await new SqliteExecutionFeedbackRepository(database).get("exec-1")).toEqual({ executionId: "exec-1", feeling: "GOOD", comment: null, painAfter: null, photoPath: null });
+    // Lecture directe à la version 45 : le dépôt lit aussi les mouvements rattachés à la douleur (table de la version 82, D-723).
+    expect(await database.getFirstAsync("SELECT feeling, comment, photo_path FROM execution_feedback WHERE execution_id = 'exec-1'")).toEqual({ feeling: "GOOD", comment: null, photo_path: null });
     expect(await database.getFirstAsync("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'execution_repetition_corrections'")).toEqual({ count: 0 });
   });
 

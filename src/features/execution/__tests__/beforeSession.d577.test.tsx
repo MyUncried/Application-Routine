@@ -509,6 +509,9 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     // sur toutes les séances — remplacé.]
     expect(calls).toEqual([]);
     expect(screen.getByTestId("end-session-pain-scale")).toBeTruthy();
+    // D-723 (Hermann, 28/12/2026) : repère de la douleur notée avant la séance (6), sous sa case ; aucune présélection.
+    expect(screen.getByTestId("end-session-pain-before-marker-6")).toBeTruthy();
+    expect(screen.getByTestId("end-session-pain-6").props.accessibilityState).toMatchObject({ selected: false });
     await press("end-session-feeling-BAD");
     await press("end-session-pain-4");
     await press("end-session-save");

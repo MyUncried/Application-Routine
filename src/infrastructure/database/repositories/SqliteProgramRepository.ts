@@ -297,6 +297,11 @@ export class SqliteProgramRepository implements ProgramRepository {
   }
 
   async erasePainReadings(): Promise<void> {
-    await this.database.runAsync("DELETE FROM execution_pain_readings");
+    // D-723 / D-551 (Hermann, 28/12/2026 : « "Effacer les relevés" efface aussi ces rattachements ») : relevés et mouvements rattachés
+    // à la douleur, dans une seule transaction.
+    await this.database.withExclusiveTransactionAsync(async (transaction) => {
+      await transaction.runAsync("DELETE FROM execution_pain_movements");
+      await transaction.runAsync("DELETE FROM execution_pain_readings");
+    });
   }
 }

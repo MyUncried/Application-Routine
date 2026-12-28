@@ -25,7 +25,7 @@ import {
   type CalendarVersion,
 } from "@/domain/programs/ProgramStructure";
 import { ProgramEditConflictError, type ProgramTransaction, type ProgramWriteScope } from "@/domain/programs/ProgramTransaction";
-import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, painLinksMovements, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { periodDoneOf, startedTestOf, type CollisionView, type PlanningService, type ProgramPeriodBounds } from "@/features/planning/PlanningService";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { cachedWriteScope, type CachedLevelRepository } from "@/features/programs/levelReadCache";
@@ -1213,7 +1213,10 @@ export class ProgramService {
     // Répétitions faites par série (arbitrage de Hermann du 28/11/2026) : entiers positifs ou nuls.
     if ((feedback.seriesRepetitions ?? []).some((write) => !Number.isInteger(write.repetitions) || write.repetitions < 0))
       return Promise.reject(new Error("Répétitions négatives ou non entières."));
-    return this.deps.feedback.save({ ...feedback, comment }, this.stamp());
+    // D-723 (Hermann, 28/12/2026) : mouvements rattachés au niveau unique de la séance, seulement de 6 à 10 ; sinon aucun rattachement.
+    const { painMovementIds: designated, ...rest } = feedback;
+    const painMovementIds = painLinksMovements(feedback.painAfter) ? [...new Set((designated ?? []).filter((id) => id !== ""))] : [];
+    return this.deps.feedback.save({ ...rest, comment, ...(painMovementIds.length > 0 ? { painMovementIds } : {}) }, this.stamp());
   }
 
   /**

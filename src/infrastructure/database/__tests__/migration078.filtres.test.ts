@@ -27,7 +27,7 @@ describe("migration 078 — filtres des catalogues en pastilles", () => {
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 77 });
     await migrateDatabase(database, () => NOW, 78);
     // Migration 079 (liste du matériel de Hermann du 27/12/2026) : version courante 79 ; la 078 est éprouvée jusqu'à 78.
-    expect(DATABASE_VERSION).toBe(81);
+    expect(DATABASE_VERSION).toBe(82);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 78 });
     const column = (await database.getAllAsync<{ name: string; notnull: number; dflt_value: unknown }>("PRAGMA table_info(sessions)")).find(
       (item) => item.name === "specialty_ids_json",

@@ -161,6 +161,10 @@ export const execution = {
     feelingQuestion: "Comment s’est passée la séance ?",
     feelings: { VERY_BAD: "Très mal", BAD: "Mal", NEUTRAL: "Neutre", GOOD: "Bien", VERY_GOOD: "Très bien" },
     painLabel: "Douleur ressentie",
+    // D-723 (Hermann, 28/12/2026) : douleur de 6 à 10 rattachée aux exercices.
+    painWhen: "Quand as-tu eu mal ?",
+    painAllExercises: "À tous les exercices",
+    painBeforeMarker: (value: number) => `Douleur avant la séance : ${value} sur 10`,
     commentsQuestion: "Des commentaires ?",
     passLevel: (rank: number) => `Passer au palier ${rank}`,
     commentPlaceholder: "Ajouter un commentaire…",

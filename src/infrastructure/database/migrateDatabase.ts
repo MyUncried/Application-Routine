@@ -81,6 +81,7 @@ import { applyMigration078 } from "./migrations/migration078";
 import { applyMigration079 } from "./migrations/migration079";
 import { applyMigration080 } from "./migrations/migration080";
 import { applyMigration081 } from "./migrations/migration081";
+import { applyMigration082 } from "./migrations/migration082";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -725,6 +726,13 @@ export async function migrateDatabase(
     if (pending(80)) {
       await applyMigration081(transaction);
       version = 81;
+    }
+
+    // D-723 (Hermann, 28/12/2026 : « relier la douleur à l'exercice ») : mouvements rattachés à la douleur de fin de séance (6 à 10).
+    // Un échec laisse `user_version` à 81.
+    if (pending(81)) {
+      await applyMigration082(transaction);
+      version = 82;
     }
 
     if (version !== targetVersion) {

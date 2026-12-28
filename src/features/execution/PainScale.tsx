@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { strings } from "@/shared/i18n";
 
@@ -10,6 +11,8 @@ import { EXEC_FONT } from "./executionFonts";
  * vert au rouge, sans légende, sans présélection (`value` nul : aucune case choisie, jamais 0 par défaut). Case choisie 40 × 58,
  * chiffre 22, ombre portée noire 45 %, sans liseré. `outlined` (séance arrêtée, D-580) : contour blanc fin 0,75 pt sur les cases.
  * Accessibilité : groupe radio nommé, chaque case annoncée (« Douleur 3 sur 10 », sélectionnée) ; le chiffre est toujours écrit.
+ * D-723 (Hermann, 28/12/2026) : `marker` — repère de la douleur notée avant la séance, petit triangle blanc 10 × 6, sans texte, centré
+ * sous la case de cette valeur, sous la case choisie agrandie (4 pt plus bas) ; aucune présélection. Absent : rendu inchangé.
  */
 const PAIN_VALUES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
@@ -18,6 +21,8 @@ export function PainScale({
   onChange,
   label,
   outlined = false,
+  marker = null,
+  markerLabel,
   testID,
 }: {
   readonly value: number | null;
@@ -25,10 +30,14 @@ export function PainScale({
   /** Nom accessible du groupe (libellé de la rubrique). */
   readonly label: string;
   readonly outlined?: boolean;
+  /** D-723 : valeur de la douleur notée avant la séance ; `null` : aucun repère. */
+  readonly marker?: number | null;
+  /** Nom accessible du repère (« Douleur avant la séance : 3 sur 10 »). */
+  readonly markerLabel?: string;
   readonly testID: string;
 }) {
   return (
-    <View style={styles.scale} accessibilityRole="radiogroup" accessibilityLabel={label} testID={testID}>
+    <View style={[styles.scale, marker !== null ? styles.scaleWithMarker : null]} accessibilityRole="radiogroup" accessibilityLabel={label} testID={testID}>
       {PAIN_VALUES.map((cell) => {
         const selected = value === cell;
         return (
@@ -47,6 +56,20 @@ export function PainScale({
           </Pressable>
         );
       })}
+      {marker !== null ? (
+        // Même répartition que les cases (onze places de 30, espacées) : le repère tombe au centre de la case de sa valeur.
+        <View pointerEvents="none" style={styles.markerRow} testID={`${testID.replace(/-scale$/, "")}-before-marker`}>
+          {PAIN_VALUES.map((cell) => (
+            <View key={cell} style={styles.markerSlot}>
+              {cell === marker ? (
+                <Svg width={10} height={6} viewBox="0 0 10 6" accessibilityLabel={markerLabel} testID={`${testID.replace(/-scale$/, "")}-before-marker-${cell}`}>
+                  <Path d="M5 0L10 6H0L5 0Z" fill="#FFFFFF" />
+                </Svg>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -58,4 +81,8 @@ const styles = StyleSheet.create({
   cellSelected: { width: 40, height: 58, marginHorizontal: -5, borderRadius: 8, borderWidth: 0, boxShadow: "0px 4px 8px rgba(0, 0, 0, 0.45)", zIndex: 1 },
   digit: { fontSize: 14, ...EXEC_FONT.bold },
   digitSelected: { fontSize: 22 },
+  // D-723 : repère 4 pt sous la case choisie agrandie (58 de haut, centrée : 7 sous l'échelle) ; place réservée sous l'échelle.
+  scaleWithMarker: { marginBottom: 17 },
+  markerRow: { position: "absolute", left: 0, right: 0, top: 44 + 7 + 4, flexDirection: "row", justifyContent: "space-between" },
+  markerSlot: { width: 30, alignItems: "center" },
 });

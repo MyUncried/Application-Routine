@@ -368,7 +368,12 @@ export const DATABASE_NAME = "kodjo.db";
  * **Séance replanifiée liée au créneau manqué (version 81, `migration081`, 28/12/2026)** : colonne additive `routines.replaces_slot_json`
  * (créneau manqué remplacé, D-721 : « si une séance est manquée, on ne peut que la replanifier, pas l'exécuter »). 001..080 inchangées.
  */
-export const DATABASE_VERSION = 81;
+/**
+ * **Mouvements rattachés à la douleur de fin de séance (version 82, `migration082`, 28/12/2026)** : table additive
+ * `execution_pain_movements` (D-723 : « relier la douleur à l'exercice […] Il n'y aurait qu'un niveau par séance »), effacée par
+ * « Effacer les relevés » (D-551). 001..081 inchangées.
+ */
+export const DATABASE_VERSION = 82;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

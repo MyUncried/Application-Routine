@@ -2,6 +2,7 @@ import {
   FEEDBACK_FEELINGS,
   type ExecutionFeedback,
   type ExecutionFeedbackRepository,
+  painLinksMovements,
   type FeedbackFeeling,
   type SeriesDistanceWrite,
   type SeriesRepetitionsWrite,
@@ -12,8 +13,9 @@ import type { Database } from "../Database";
 
 /**
  * Finalisation d'une Exécution (D-578 à D-581, D-427 ; migrations 044 et 045) : ressenti, commentaire et photo
- * (`execution_feedback`), douleur après la séance (`execution_pain_readings`, moment `AFTER`) et répétitions faites par série
- * (`execution_results`), dans une seule transaction (CE-UI-08 § 15 : atomique, idempotente).
+ * (`execution_feedback`), douleur après la séance (`execution_pain_readings`, moment `AFTER`), mouvements rattachés à cette douleur
+ * (`execution_pain_movements`, D-723, migration 082) et répétitions faites par série (`execution_results`), dans une seule transaction
+ * (CE-UI-08 § 15 : atomique, idempotente).
  *
  * Répétitions faites (arbitrage de Hermann du 28/11/2026, option A ajustée) : seul le champ des répétitions du résultat de la série est
  * réécrit dans `execution_results.payload_json` — `repetitionsDone` du résultat d'étape (première étape de la série), ou, pour une série
@@ -100,6 +102,12 @@ export class SqliteExecutionFeedbackRepository implements ExecutionFeedbackRepos
            ON CONFLICT(execution_id, moment) DO UPDATE SET value = excluded.value, recorded_at = excluded.recorded_at`,
           [feedback.executionId, feedback.painAfter, at],
         );
+      // D-723 (Hermann, 28/12/2026) : mouvements rattachés au niveau unique de la séance, seulement de 6 à 10 ; une seconde finalisation
+      // remplace les précédents (idempotente, CE-UI-08 § 15).
+      await transaction.runAsync("DELETE FROM execution_pain_movements WHERE execution_id = ?", [feedback.executionId]);
+      if (painLinksMovements(feedback.painAfter))
+        for (const movementId of new Set(feedback.painMovementIds ?? []))
+          await transaction.runAsync("INSERT INTO execution_pain_movements (execution_id, movement_id, recorded_at) VALUES (?, ?, ?)", [feedback.executionId, movementId, at]);
     });
   }
 
@@ -110,6 +118,15 @@ export class SqliteExecutionFeedbackRepository implements ExecutionFeedbackRepos
     );
     if (row === null || !(FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling)) return null;
     const pain = await this.database.getFirstAsync<{ value: number }>("SELECT value FROM execution_pain_readings WHERE execution_id = ? AND moment = 'AFTER'", [executionId]);
-    return { executionId, feeling: row.feeling as FeedbackFeeling, comment: row.comment, painAfter: pain?.value ?? null, photoPath: row.photo_path };
+    const movements = await this.database.getAllAsync<{ movement_id: string }>("SELECT movement_id FROM execution_pain_movements WHERE execution_id = ? ORDER BY movement_id", [executionId]);
+    return {
+      executionId,
+      feeling: row.feeling as FeedbackFeeling,
+      comment: row.comment,
+      painAfter: pain?.value ?? null,
+      photoPath: row.photo_path,
+      // Champ facultatif : absent sans mouvement rattaché (lecture antérieure inchangée).
+      ...(movements.length > 0 ? { painMovementIds: movements.map((movement) => movement.movement_id) } : {}),
+    };
   }
 }
