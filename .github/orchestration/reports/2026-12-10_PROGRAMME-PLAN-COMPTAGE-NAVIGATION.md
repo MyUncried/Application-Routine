@@ -262,3 +262,4 @@ Communiqués dans le compte rendu de livraison.
 - 26/12/2026 — D-720 : semaine allégée, réduction du volume de l'extérieur vers l'intérieur, garde-fous intervalle et intensité (classe B).
 - 26/12/2026 — D-715 précisé : ligne Paliers seulement avec une répétition (classe B).
 - 26/12/2026 — D-719 : en cycles, Début / Jusqu'au modifiables dans le cycle, « Aucune » = une séance par cycle (classe B).
+- 28/12/2026 : D-721 (séance manquée d'un programme : Rattraper ou Planifier une séance qui la remplace ; tableau de bord, carte « Séances manquées »).

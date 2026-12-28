@@ -4314,3 +4314,14 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
 - **Exemples à −50 %** : Tabata seul 8 tours → 4 tours, 20″ / 10″ ; Tabata dans un circuit de 4 tours → circuit 2 tours, Tabata 8 tours ; exercice 1 × 23 rép. → 1 × 12 rép. ; 4 × 23 rép. → 2 × 23 rép. ; 3 × 23 rép. → 2 × 18 rép. ; cycle 3 passages + circuit 4 tours → 2 passages + circuit 3 tours.
 
 Classe B.
+
+### D-721 — Séance manquée d'un programme : rattraper ou planifier une séance qui la remplace
+
+Décision de Hermann du 28/12/2026 (tableau de bord du programme) : « soit elle est rattrapable, et on l'exécute, soit elle a expirée, et on en planifie une », et oui à la question « une séance ponctuelle planifiée pour remplacer une séance expirée annule-t-elle la manquée ? ».
+
+- **Séance manquée** : séance d'un créneau passé du programme, non réalisée.
+- **Encore rattrapable** (délai de D-540) : action « Rattraper », qui l'exécute comme depuis l'Agenda.
+- **Expirée** : action « Planifier », qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). La séance ponctuelle ainsi planifiée est liée au créneau manqué : une fois réalisée, la séance manquée compte comme réalisée ; le nombre de séances prévues du programme ne change pas.
+- **Tableau de bord du programme** : carte « Séances manquées » sous la carte « Cumul à ce jour », avec les cartes de séance de l'Agenda (bouton lecture pour Rattraper, bouton calendrier pour Planifier) ; carte masquée s'il n'y a aucune séance manquée sans remplacement.
+
+Classe B.
