@@ -4335,6 +4335,6 @@ Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · S
 - Une seule unité Séances / Durée pour le Cumul, l'Évolution et la Répartition ; en Durée, réalisé seul, sans prévu ni manqué.
 - Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
 - Tuiles Douleur et Ressenti (28/12/2026, Hermann) : moyenne des 8 dernières séances notées (ou relevés), flèche : 4 dernières face aux 4 précédentes, mêmes séances que les colonnes de la carte du carrousel (D-717).
-- Complément du 28/12/2026 (Hermann) : Cumul à ce jour en deux anneaux (catégories, zones) avec valeurs dans les segments, légende à droite avec les manquées « (N) » en orange, agrandissement sur place ; mini-histogrammes de la Synthèse à côté de leur valeur ; baisse hebdomadaire en gris.
+- Complément du 28/12/2026 (Hermann) : Cumul à ce jour en un seul anneau avec bascule Catégories | Zones, valeurs dans les segments, légende à droite avec les valeurs et les manquées « (N) » en orange ; mini-histogrammes de la Synthèse à côté de leur valeur ; baisse hebdomadaire en gris.
 
 Classe B.

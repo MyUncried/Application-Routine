@@ -37,13 +37,12 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 
 ## 4. Cumul à ce jour
 
-[Remplacé le 28/12/2026 (Hermann) : les barres par catégorie et par zone sont remplacées par deux anneaux ; écran Figma de référence « Programme · Suivi — Programme (essai anneaux) ».]
+[Remplacé le 28/12/2026 (Hermann) : deux colonnes à barres, puis deux petits anneaux avec « Agrandir », remplacés par un seul anneau avec une bascule ; écran Figma de référence « Programme · Suivi — Programme (essai anneaux) ».]
 
-- Une carte : titre « CUMUL À CE JOUR » à gauche, bascule texte **Séances | Durée** à droite (option choisie en bleu Semi Bold, l'autre en noir, filet vertical entre les deux) [28/12/2026, conforme au développement]. Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical ; à droite de chaque sous-titre, une icône « Agrandir » (deux flèches en diagonale).
-- **Anneau** par colonne : 60 pt, aligné à gauche, épais (trou central de 30 % du diamètre), sans texte au centre. Chaque catégorie (ou zone) compte la totalité de ses séances réalisées (mode Séances) ou de leur temps (mode Durée) ; une séance compte dans chacune de ses catégories et de ses zones ; les secteurs sont proportionnels à la somme de ces parts.
-- **Valeur dans le segment** (blanc, 9 Semi Bold) : nombre de séances, ou durée au format court « 4h10 » ; omise si elle ne tient pas dans le segment.
-- **Légende à droite de l'anneau**, 9 pt, centrée verticalement sur lui : pastille de couleur (5 pt), nom, puis, s'il y a des séances manquées dans cette catégorie ou cette zone, leur nombre entre parenthèses en orange (Medium) : « Renforcement (1) ». Ni valeur ni pourcentage dans la légende. Ordre : valeur décroissante ; quatre lignes au plus, puis « Autres ».
-- **Agrandir** : la carte s'agrandit sur place pour ce graphique (pas de modale) : anneau en grand sur toute la largeur, toutes les valeurs, légende complète avec les valeurs et les manquées ; l'icône devient « Réduire ».
+- Une carte : titre « CUMUL À CE JOUR » à gauche, bascule texte **Séances | Durée** à droite ; dessous, bascule texte **Catégories | Zones** (même présentation que dans la Répartition dans le temps).
+- **Un anneau** de 110 pt, aligné à gauche, épais (trou central de 30 % du diamètre), sans texte au centre. Chaque catégorie (ou zone) compte la totalité de ses séances réalisées (Séances) ou de leur temps (Durée) ; une séance compte dans chacune de ses catégories et de ses zones ; secteurs proportionnels à la somme de ces parts.
+- **Valeur dans le segment** (blanc, 11 Semi Bold) : nombre de séances ou durée courte « 4h10 » ; omise si elle ne tient pas.
+- **Légende à droite**, 12 pt, centrée verticalement sur l'anneau : pastille (7 pt), nom, puis le nombre de séances manquées de cette catégorie ou zone entre parenthèses en orange Medium (« Renforcement (1) ») ; valeur alignée à droite en gris. Pas de pourcentage. Ordre : valeur décroissante ; au-delà de six lignes, « Autres ».
 - Couleurs : catégories comme dans la Répartition dans le temps ; zones dans une palette propre ; jamais d'orange.
 
 ## 5. Séances manquées (D-721)
