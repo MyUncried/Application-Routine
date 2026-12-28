@@ -2,7 +2,7 @@ import { Section } from "@expo/ui/swift-ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
-import { Polyline, Rect } from "react-native-svg";
+import { Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { Program } from "@/domain/programs/Program";
@@ -311,6 +311,16 @@ describe("Tableau de bord — écran", () => {
     expect(fills).toHaveLength(4);
     expect(fills.every((fill) => fill === "#F9FAFC" || fill === "#F0F2FA")).toBe(true);
     expect(fills.filter((fill) => fill === "#F0F2FA")).toHaveLength(2);
+  });
+
+  /** Hermann, 28/12/2026 : « Retire le nom du programme de l'intérieur des graphiques » (phase sans nom propre, P-2). */
+  it("bandes : aucun libellé pour une phase qui porte le nom du programme ; les noms de phase saisis restent", async () => {
+    const [first, ...rest] = SUMMARIES;
+    const named = { ...first!, phases: [{ ...first!.phases[0]!, name: "Rééducation genou droit" }, first!.phases[1]!] };
+    await mount(undefined, [named, ...rest]);
+    const labels = screen.UNSAFE_getAllByType(SvgText).map((text) => text.props.children);
+    expect(labels).not.toContain("Rééducation genou droit");
+    expect(labels.filter((label) => label === "Phase 2")).toHaveLength(2);
   });
 
   it("Synthèse : 3 réalisées · 1 manquée · 10 en fin de programme ; cette semaine 60 min −20 % (sans orange) ; distance 2 km", async () => {

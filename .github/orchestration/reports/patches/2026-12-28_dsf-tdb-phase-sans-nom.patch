@@ -1,0 +1,13 @@
+diff --git a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+index e1c8eba..70fc9ae 100644
+--- a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
++++ b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+@@ -49,7 +49,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ - En-tête : titre « ÉVOLUTION GLOBALE », à droite la même bascule **Séances | Durée** que le Cumul [28/12/2026, conforme au développement : remplace la pastille d'unité].
+ - **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; écart « −N séances » en gris à droite de la ligne « Avancement », si le réalisé est sous le prévu à cette date, rien sinon ; sans légende, sans repère de semaine en cours [28/12/2026, conforme au développement].
+ - **Mode Durée** : « Temps cumulé · 8 h 15 » ; courbe des heures cumulées réalisées, sans courbe du prévu.
+-- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. Teintes neutres, communes à l'Évolution et à la Répartition : bandes `#F9FAFC`, phase en cours `#F0F2FA`, noms de phase `#566173` [28/12/2026, Hermann : les couleurs de phase du programme, demandées le même jour, sont retirées].
++- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. Teintes neutres, communes à l'Évolution et à la Répartition : bandes `#F9FAFC`, phase en cours `#F0F2FA`, noms de phase `#566173` [28/12/2026, Hermann : les couleurs de phase du programme, demandées le même jour, sont retirées]. Une phase sans nom propre (qui porte le nom du programme) n'a pas de libellé dans les graphiques [28/12/2026, Hermann : « Retire le nom du programme de l'intérieur des graphiques »].
+ 
+ ## 7. Répartition dans le temps
+ 

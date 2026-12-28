@@ -196,7 +196,9 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
         ? null
         : computeProgramDashboard({
             program: summary.program,
-            phases: summary.phases.map((phase) => ({ name: phase.name, start: phase.start, days: phase.days, color: phase.color })),
+            // Hermann, 28/12/2026 : « Retire le nom du programme de l'intérieur des graphiques » — une phase sans nom propre porte celui
+            // du programme (P-2) : aucun libellé dans les bandes ; les noms de phase saisis restent.
+            phases: summary.phases.map((phase) => ({ name: phase.name === summary.program.name ? "" : phase.name, start: phase.start, days: phase.days, color: phase.color })),
             reads: loaded.reads,
             programId,
             sessions: sessions.map,
@@ -876,7 +878,8 @@ function PhaseBands({ dashboard, width }: { readonly dashboard: ProgramDashboard
           testID={`program-dashboard-band-${index}`}
         />
       ))}
-      {dashboard.bands.map((band) => (
+      {dashboard.bands.map((band) =>
+        band.name === "" ? null : (
         <SvgText
           key={`label-${band.name}-${band.from}`}
           x={band.from * step + 3}
@@ -887,7 +890,8 @@ function PhaseBands({ dashboard, width }: { readonly dashboard: ProgramDashboard
         >
           {band.name}
         </SvgText>
-      ))}
+        ),
+      )}
     </>
   );
 }
