@@ -54,7 +54,9 @@ describe("HeaderGlassButton — verre natif d'iOS 26", () => {
     const onPress = renderButton();
     const glass = screen.getByTestId("btn-glass");
     expect(glass.props).toMatchObject({ isInteractive: true, tintColor: "#123456", glassEffectStyle: "clear", colorScheme: "light" });
-    expect(within(glass).getByTestId("btn-icon")).toBeTruthy();
+    // Recette du 28/12/2026 (croix et coche décentrées) : verre en fond, icône hors du verre, centrée dans le rond.
+    expect(within(glass).queryByTestId("btn-icon")).toBeNull();
+    expect(screen.getByTestId("btn-icon")).toBeTruthy();
     const button = screen.getByTestId("btn");
     expect(button.props.accessibilityLabel).toBe("Fermer");
     expect(button.props.hitSlop).toBe(5);
@@ -100,7 +102,7 @@ describe("Familles d'en-tête : toutes passent par le bouton rond partagé", () 
       </TestSafeAreaProvider>,
     );
     expect(screen.getByTestId("screen-header-back-glass").props).toMatchObject({ isInteractive: true, tintColor: HEADER_CIRCLE.surface });
-    expect(within(screen.getByTestId("screen-header-back-glass")).getByTestId("screen-header-back-icon")).toBeTruthy();
+    expect(screen.getByTestId("screen-header-back-icon")).toBeTruthy();
     expect(screen.getByTestId("screen-header-validate-glass").props).toMatchObject({ isInteractive: true, tintColor: colors.wheelActionValidateBackground });
     fireEvent.press(screen.getByTestId("screen-header-back"));
     fireEvent.press(screen.getByTestId("screen-header-validate"));
