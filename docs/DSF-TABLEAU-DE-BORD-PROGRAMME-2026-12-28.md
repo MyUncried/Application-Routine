@@ -32,7 +32,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - Dans chaque tuile :
   - **mini-histogramme** à droite de la valeur et de son libellé, aligné en haut (pas en dessous) [précisé le 28/12/2026, Hermann] des semaines, de S1 à la semaine en cours (12 dernières au plus), semaine en cours en bleu KODJO, autres en bleu pâle ;
   - **ligne « cette semaine »** : valeur réalisée depuis lundi, puis la variation par rapport à la semaine précédente au même jour (du lundi au même jour de la semaine), en % arrondi : vert si en hausse ou égale, gris si en baisse [28/12/2026 : l'orange reste réservé au manqué] ; sans % si la semaine précédente est à zéro.
-- **Barre d'avancement** sur toute la largeur, sur N : réalisées (bleu), puis manquées (orange), puis le reste (gris). Légende : « 18 réalisées · 2 manquées · 36 en fin de programme », en gris, « manquées » en orange [28/12/2026, conforme au développement] ; « · 0 manquée » n'est pas affiché.
+- **Frise d'avancement** sur toute la largeur : une case par séance prévue (N cases), dans l'ordre chronologique des créneaux ; bleu si réalisée (y compris faite en avance, ou remplacée par une séance replanifiée réalisée, D-721), orange si manquée, gris sinon (à venir ou encore rattrapable). Les cases contiguës de même couleur forment un seul segment ; les manquées apparaissent à leur place dans le temps [28/12/2026, Hermann : remplace réalisées, puis manquées, puis reste]. Légende : « 18 réalisées · 2 manquées · 36 en fin de programme », en gris, « manquées » en orange [28/12/2026, conforme au développement] ; « · 0 manquée » n'est pas affiché.
 - Pas de tuile de répétitions (total non significatif, tous mouvements confondus).
 
 ## 4. Cumul à ce jour
