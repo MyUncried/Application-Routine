@@ -62,7 +62,12 @@ export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children
           isInteractive={disabled !== true}
           style={[glassStyles.glass, { borderRadius: glassRadius }]}
           testID={`${testID}-glass`}
-        />
+        >
+          {/* Recette du 28/12/2026 (vidéos : retour du tableau de bord sans effet) : un verre natif sans enfant ne reçoit pas le
+              toucher lui-même (la vue React qui l'enveloppe le prend) ; une surface vide, à l'intérieur du verre, sur tout le rond,
+              porte l'appui jusqu'au verre interactif. L'icône reste par-dessus, centrée, sans toucher. */}
+          <View style={glassStyles.fill} testID={`${testID}-glass-touch`} />
+        </GlassView>
       ) : null}
       {content}
     </Pressable>
