@@ -49,7 +49,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - En-tête : titre « ÉVOLUTION GLOBALE », à droite la **pastille d'unité** (contrôle segmenté à un seul segment, unité en cours). Un appui sur la pastille bascule l'unité de tout l'écran.
 - **Mode Séances** : « Avancement · 18 / 36 séances » ; courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; repère vertical sur la semaine en cours ; écart « −N séances » (orange) si le réalisé est sous le prévu à cette date, rien sinon.
 - **Mode Durée** : « Temps cumulé · 8 h 15 » ; courbe des heures cumulées réalisées, sans courbe du prévu.
-- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes.
+- Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. Teintes neutres, communes à l'Évolution et à la Répartition : bandes `#F9FAFC`, phase en cours `#F0F2FA`, noms de phase `#566173` [28/12/2026, Hermann : les couleurs de phase du programme, demandées le même jour, sont retirées].
 
 ## 7. Répartition dans le temps
 
