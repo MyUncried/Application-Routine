@@ -6,10 +6,10 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions,
 import Svg, { Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
 import { formatDistance, readableUnit } from "@/domain/activities/distance";
+import { phaseTextColor } from "@/domain/programs/phaseThemes";
 import { formatLocalDate } from "@/domain/planning/Routine";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
@@ -19,12 +19,18 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { FixedHeader } from "@/shared/ui/ScreenShell";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { SheetGradient } from "@/shared/ui/SheetGradient";
-import { colors, dimensions } from "@/shared/ui/tokens";
+import { colors } from "@/shared/ui/tokens";
 
 import {
   byDurationOrder,
   bySessionsOrder,
   computeProgramDashboard,
+  COUNT_AXIS_STEPS,
+  dashboardAxis,
+  DURATION_AXIS_STEPS,
+  PERCENT_AXIS_STEPS,
+  programTile,
+  type DashboardAxis,
   type CumulLine,
   type DashboardDimension,
   type DashboardSession,
@@ -68,6 +74,10 @@ const BAND = "#F9FAFC";
 const BAND_CURRENT = "#F0F2FA";
 const PILL = "#F0F4FA";
 const PILL_TEXT = "#2451BE";
+/** Tuile sélectionnée de la rangée des tuiles (Figma `16019:30575` : fond `#EDF3FF`, contour `#2451BE` de 1,5). */
+const TILE_SELECTED = "#EDF3FF";
+/** Interligne des libellés de l'axe y (texte 9). */
+const Y_LABEL_LINE_HEIGHT = 11;
 /** DSF § 2 : dégradé `#EFE8FF` → `#F4F5F8` à 37 %. */
 const GRADIENT_BOTTOM = "#F4F5F8";
 /**
@@ -78,6 +88,17 @@ const SERIES = ["#0508E5", "#8B5CF6", "#2E9E5B", "#0EA5E9", "#5F60EE", "#14B8A6"
 /** DSF § 4 : 4 lignes au plus par colonne, puis « N autres › ». */
 const CUMUL_LINES = 4;
 const CHART_HEIGHT = 120;
+/** Haut de la zone de tracé (place des noms de phase) : la valeur maximale de l'axe y est tracée. */
+const PLOT_TOP = 16;
+/**
+ * Axe des ordonnées (Hermann, 28/12/2026 : « Les Graphiques : il manque l'ordonnée du tableau ») : colonne des libellés à gauche du
+ * tracé, 30 de large (Figma `16019:30399` : tracé à x = 41 dans la carte, libellés « 0% » à « 100% » à gauche, filets `#E2E5EC`).
+ */
+const Y_AXIS_WIDTH = 30;
+/** Échelle minimale sans donnée : 2 séances par semaine, 60 minutes par semaine, 1 h cumulée. */
+const MIN_AXIS_SESSIONS = 2;
+const MIN_AXIS_MINUTES = 60;
+const MIN_AXIS_SECONDS = 3600;
 
 type Unit = "SESSIONS" | "DURATION";
 
@@ -106,7 +127,6 @@ function dashboardSession(projection: SessionCatalogueProjection): DashboardSess
     name: projection.name,
     categories: projection.categories.map((category) => ({ key: category.id, name: category.name, color: category.color })),
     zones: projection.bodyZoneIds.map((id, index) => ({ key: id, name: projection.zoneNames?.[index] ?? id })),
-    specialties: (projection.specialtyIds ?? []).map((id) => ({ key: id, name: specialtyLabel(id) })),
     durationSeconds: projection.duration.kind === "exact" && projection.duration.seconds > 0 ? projection.duration.seconds : null,
   };
 }
@@ -159,7 +179,7 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
         ? null
         : computeProgramDashboard({
             program: summary.program,
-            phases: summary.phases.map((phase) => ({ name: phase.name, start: phase.start, days: phase.days })),
+            phases: summary.phases.map((phase) => ({ name: phase.name, start: phase.start, days: phase.days, color: phase.color })),
             reads: loaded.reads,
             programId,
             sessions: sessions.map,
@@ -190,8 +210,9 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                 if (id !== programId) router.setParams({ programId: id });
               }}
             />
+            <Tiles dashboard={dashboard} />
             <Synthesis dashboard={dashboard} />
-            <Cumul dashboard={dashboard} unit={unit} onToggleUnit={() => setUnit(unit === "SESSIONS" ? "DURATION" : "SESSIONS")} />
+            <Cumul dashboard={dashboard} unit={unit} onChangeUnit={setUnit} />
             {dashboard.missed.length === 0 ? null : (
               <Missed
                 missed={dashboard.missed}
@@ -206,8 +227,8 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                 }
               />
             )}
-            <Evolution dashboard={dashboard} unit={unit} width={inner} onToggleUnit={() => setUnit(unit === "SESSIONS" ? "DURATION" : "SESSIONS")} />
-            <Distribution dashboard={dashboard} unit={unit} width={inner} />
+            <Evolution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
+            <Distribution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
           </FadeView>
         )}
       </ScrollView>
@@ -304,19 +325,50 @@ function Card({ children, testID }: { readonly children: ReactNode; readonly tes
   );
 }
 
-/** Pastille d'unité à un segment (DSF § 6) : contrôle segmenté KODJO ; un appui bascule l'unité de tout l'écran (DSF § 8). */
-function UnitPill({ unit, onToggle, testID }: { readonly unit: Unit; readonly onToggle: () => void; readonly testID: string }) {
+const UNITS: readonly Unit[] = ["SESSIONS", "DURATION"];
+
+/**
+ * Contrôle d'unité Séances | Durée (DSF § 8 : un seul choix pour l'écran) — Hermann, 28/12/2026 : « séance et durée doivent apparaître
+ * sur les trois graphiques, à la même place en face du titre du cadre, les trois contrôles sont dépendants » ; format texte (variante
+ * `text` du contrôle segmenté partagé). [Pastille à un segment, variante `inline` 13/16 à la taille des cadres des paramètres, un appui
+ * basculant l'unité — remplacé.]
+ */
+function UnitControl({ unit, onChange, testID }: { readonly unit: Unit; readonly onChange: (next: Unit) => void; readonly testID: string }) {
   return (
     <SegmentedControl
-      variant="inline"
-      fixedOrder
-      // Hermann, 28/12/2026 : cadre à la taille standard des paramètres d'exercice. [Compact, 72 × 28 — remplacé.]
-      optionWidth={dimensions.parametersSheet.executionOptionWidth}
-      options={[{ value: unit, label: unit === "SESSIONS" ? t.unitSessions : t.unitDuration }]}
+      variant="text"
+      options={[
+        { value: "SESSIONS", label: t.unitSessions },
+        { value: "DURATION", label: t.unitDuration },
+      ]}
       value={unit}
-      onChange={onToggle}
+      onChange={(next: Unit) => {
+        if (UNITS.includes(next)) onChange(next);
+      }}
       testID={testID}
     />
+  );
+}
+
+/**
+ * Rangée des tuiles (DSF § 2 ; Figma `16019:30575`) — Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les
+ * indicateurs ». Seule la tuile Programme a une règle écrite (D-717, « x / N séances ») ; Adhérence, Complètes et Douleur n'ont aucune
+ * règle de calcul écrite : non affichées, à décider (rapport du 28/12/2026). Tuile sélectionnée : cet écran est celui de la tuile Programme.
+ */
+function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
+  const tile = programTile(dashboard.counts);
+  return (
+    <View style={styles.indicatorTiles} testID="program-dashboard-tiles">
+      <View style={[styles.indicatorTile, styles.indicatorTileSelected]} accessible accessibilityState={{ selected: true }} testID="program-dashboard-tile-program">
+        <Text style={styles.indicatorTileLabel}>{t.tileProgram}</Text>
+        <Text style={styles.indicatorTileValue} testID="program-dashboard-tile-program-value">
+          {fillTemplate(t.tilePercent, { value: String(tile.percent) })}
+        </Text>
+        <Text style={styles.indicatorTileNote} testID="program-dashboard-tile-program-note">
+          {fillTemplate(t.ratio, { done: String(tile.done), planned: String(tile.total) })}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -397,12 +449,12 @@ function Tile({
 }
 
 /** DSF § 4 : cumul par catégorie et par zone — Séances (« réalisées / prévues ») ou Durée (barres proportionnelles à la plus longue). */
-function Cumul({ dashboard, unit, onToggleUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly onToggleUnit: () => void }) {
+function Cumul({ dashboard, unit, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly onChangeUnit: (next: Unit) => void }) {
   return (
     <Card testID="program-dashboard-cumul">
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>{t.cumulTitle}</Text>
-        <UnitPill unit={unit} onToggle={onToggleUnit} testID="program-dashboard-cumul-unit" />
+        <UnitControl unit={unit} onChange={onChangeUnit} testID="program-dashboard-cumul-unit" />
       </View>
       <View style={styles.cumulColumns}>
         <CumulColumn title={t.byCategory} lines={dashboard.cumul.categories} unit={unit} testID="program-dashboard-cumul-categories" />
@@ -516,15 +568,36 @@ function columns(width: number, weeks: number) {
   return { step, center: (index: number) => step * index + step / 2 };
 }
 
+/**
+ * Bandes de phase — Hermann, 28/12/2026 : « Les deux courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme » :
+ * couleur de la phase dans le programme (`ProgramSummaryPhase.color`, celle de la frise et du calendrier), opaque comme la frise ; nom de
+ * la phase dans la couleur de texte de la frise (`phaseTextColor`), en Semi Bold pour la phase en cours. Tracés et barres dessinés
+ * par-dessus. [Gris `#F9FAFC`, phase en cours `#F0F2FA` — remplacé ; gardé pour une phase sans couleur.]
+ */
 function PhaseBands({ dashboard, width }: { readonly dashboard: ProgramDashboard; readonly width: number }) {
   const { step } = columns(width, dashboard.totalWeeks);
   return (
     <>
-      {dashboard.bands.map((band) => (
-        <Rect key={`${band.name}-${band.from}`} x={band.from * step} y={0} width={Math.max(0, (band.to - band.from) * step)} height={CHART_HEIGHT} fill={band.current ? BAND_CURRENT : BAND} />
+      {dashboard.bands.map((band, index) => (
+        <Rect
+          key={`${band.name}-${band.from}`}
+          x={band.from * step}
+          y={0}
+          width={Math.max(0, (band.to - band.from) * step)}
+          height={CHART_HEIGHT}
+          fill={band.color ?? (band.current ? BAND_CURRENT : BAND)}
+          testID={`program-dashboard-band-${index}`}
+        />
       ))}
       {dashboard.bands.map((band) => (
-        <SvgText key={`label-${band.name}-${band.from}`} x={band.from * step + 3} y={10} fontSize={9} fill={band.current ? TEXT : TEXT_SECONDARY} fontWeight={band.current ? "600" : "400"}>
+        <SvgText
+          key={`label-${band.name}-${band.from}`}
+          x={band.from * step + 3}
+          y={10}
+          fontSize={9}
+          fill={band.color === undefined ? (band.current ? TEXT : TEXT_SECONDARY) : phaseTextColor(band.color)}
+          fontWeight={band.current ? "600" : "400"}
+        >
           {band.name}
         </SvgText>
       ))}
@@ -533,13 +606,17 @@ function PhaseBands({ dashboard, width }: { readonly dashboard: ProgramDashboard
 }
 
 /** DSF § 6 : avancement (réalisé et prévu cumulés en % de N) ou temps cumulé ; repère de la semaine en cours ; bandes de phase. */
-function Evolution({ dashboard, unit, width, onToggleUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number; readonly onToggleUnit: () => void }) {
-  const { center } = columns(width, dashboard.totalWeeks);
-  const y = (ratio: number) => CHART_HEIGHT - Math.max(0, Math.min(1, ratio)) * (CHART_HEIGHT - 16);
+function Evolution({ dashboard, unit, width, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number; readonly onChangeUnit: (next: Unit) => void }) {
+  const plot = width - Y_AXIS_WIDTH;
+  const { center } = columns(plot, dashboard.totalWeeks);
+  const y = (ratio: number) => plotY(ratio);
   const sessions = unit === "SESSIONS";
   const seconds = dashboard.evolution.cumulatedSeconds;
-  const maxSeconds = Math.max(1, ...seconds);
-  const done = sessions ? dashboard.evolution.donePercent.map((value) => value / 100) : seconds.map((value) => value / maxSeconds);
+  // Axe y : 0 à 100 % (Séances) ; durée cumulée arrondie au pas supérieur (Durée) — le tracé se rapporte au maximum de l'axe.
+  const axis = sessions ? dashboardAxis(100, 100, PERCENT_AXIS_STEPS) : dashboardAxis(Math.max(0, ...seconds), MIN_AXIS_SECONDS, DURATION_AXIS_STEPS);
+  // Libellés courts : « 50% » (format Figma) ; « 0 », « 1 h », « 30 min ».
+  const axisLabel = (value: number) => (sessions ? fillTemplate(t.percentAxis, { value: String(value) }) : value === 0 ? String(value) : formatDashboardDuration(value));
+  const done = sessions ? dashboard.evolution.donePercent.map((value) => value / 100) : seconds.map((value) => value / axis.max);
   const points = (values: readonly number[]) => values.map((value, index) => `${center(index)},${y(value)}`).join(" ");
   const title = sessions
     ? fillTemplate(t.progress, { done: String(dashboard.counts.done), total: String(dashboard.counts.total) })
@@ -548,7 +625,7 @@ function Evolution({ dashboard, unit, width, onToggleUnit }: { readonly dashboar
     <Card testID="program-dashboard-evolution">
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>{t.evolutionTitle}</Text>
-        <UnitPill unit={unit} onToggle={onToggleUnit} testID="program-dashboard-evolution-unit" />
+        <UnitControl unit={unit} onChange={onChangeUnit} testID="program-dashboard-evolution-unit" />
       </View>
       <View style={styles.evolutionTitleRow}>
         <Text style={styles.evolutionTitle} testID="program-dashboard-evolution-title">
@@ -562,9 +639,11 @@ function Evolution({ dashboard, unit, width, onToggleUnit }: { readonly dashboar
           </Text>
         ) : null}
       </View>
-      <Svg width={width} height={CHART_HEIGHT} testID="program-dashboard-evolution-chart">
-        <PhaseBands dashboard={dashboard} width={width} />
-        <Line x1={0} y1={CHART_HEIGHT - 0.5} x2={width} y2={CHART_HEIGHT - 0.5} stroke={GRID} strokeWidth={1} />
+      <View style={styles.chartRow}>
+      <YAxis axis={axis} label={axisLabel} testID="program-dashboard-evolution-y" />
+      <Svg width={plot} height={CHART_HEIGHT} testID="program-dashboard-evolution-chart">
+        <PhaseBands dashboard={dashboard} width={plot} />
+        <AxisGrid axis={axis} width={plot} testID="program-dashboard-evolution-grid" />
         {/* Programme terminé (Hermann, 28/12/2026) : plus de semaine en cours, pas de repère. */}
         {dashboard.currentWeek > 0 && !dashboard.finished ? (
           <Line x1={center(dashboard.currentWeek - 1)} y1={14} x2={center(dashboard.currentWeek - 1)} y2={CHART_HEIGHT} stroke={GRID} strokeWidth={1} testID="program-dashboard-evolution-now" />
@@ -574,8 +653,39 @@ function Evolution({ dashboard, unit, width, onToggleUnit }: { readonly dashboar
         ) : null}
         {done.length > 0 ? <Polyline points={points(done)} fill="none" stroke={BLUE} strokeWidth={2} testID="program-dashboard-evolution-done" /> : null}
       </Svg>
-      <WeekAxis weeks={dashboard.totalWeeks} width={width} />
+      </View>
+      <WeekAxis weeks={dashboard.totalWeeks} width={plot} />
     </Card>
+  );
+}
+
+/** Ordonnée d'une valeur rapportée au maximum de l'axe (0 : ligne de base ; 1 : haut de la zone de tracé). */
+function plotY(ratio: number): number {
+  return CHART_HEIGHT - Math.max(0, Math.min(1, ratio)) * (CHART_HEIGHT - PLOT_TOP);
+}
+
+/** Libellés des graduations, à gauche du tracé, centrés sur leur filet (style `axisText`). */
+function YAxis({ axis, label, testID }: { readonly axis: DashboardAxis; readonly label: (value: number) => string; readonly testID: string }) {
+  return (
+    <View style={styles.yAxis} testID={testID}>
+      {axis.ticks.map((value, index) => (
+        <Text key={value} style={[styles.axisText, styles.yAxisText, { top: plotY(value / axis.max) - Y_LABEL_LINE_HEIGHT / 2 }]} numberOfLines={1} testID={`${testID}-${index}`}>
+          {label(value)}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** Filets horizontaux discrets des graduations (`GRID`) ; celui de 0 est la ligne de base. */
+function AxisGrid({ axis, width, testID }: { readonly axis: DashboardAxis; readonly width: number; readonly testID: string }) {
+  return (
+    <>
+      {axis.ticks.map((value, index) => {
+        const y = value === 0 ? CHART_HEIGHT - 0.5 : plotY(value / axis.max) + 0.5;
+        return <Line key={value} x1={0} y1={y} x2={width} y2={y} stroke={GRID} strokeWidth={1} testID={`${testID}-${index}`} />;
+      })}
+    </>
   );
 }
 
@@ -584,7 +694,7 @@ function WeekAxis({ weeks, width }: { readonly weeks: number; readonly width: nu
   // Libellés espacés pour rester lisibles (1 sur n au-delà de 12 semaines).
   const every = Math.max(1, Math.ceil(weeks / 12));
   return (
-    <View style={[styles.axis, { width }]}>
+    <View style={[styles.axis, { width, marginLeft: Y_AXIS_WIDTH }]}>
       {Array.from({ length: weeks }, (_, index) => (
         <Text key={index} style={[styles.axisText, { width: step }]}>
           {index % every === 0 ? fillTemplate(t.weekAxis, { week: String(index + 1) }) : ""}
@@ -594,34 +704,38 @@ function WeekAxis({ weeks, width }: { readonly weeks: number; readonly width: nu
   );
 }
 
-const DIMENSIONS: readonly DashboardDimension[] = ["CATEGORY", "ZONE", "SPECIALTY"];
+/** Hermann, 28/12/2026 : « Retire l'option Spécialité du graphique répartition dans le temps » — Catégories et Zones seules. */
+const DIMENSIONS: readonly DashboardDimension[] = ["CATEGORY", "ZONE"];
 
 /** DSF § 7 : réalisé par semaine, empilé par valeur de la dimension (catégories, zones ou spécialités), sans les manquées. */
-function Distribution({ dashboard, unit, width }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number }) {
+function Distribution({ dashboard, unit, width, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly width: number; readonly onChangeUnit: (next: Unit) => void }) {
   const [dimension, setDimension] = useState<DashboardDimension>("CATEGORY");
   const series = dashboard.distribution[dimension];
   const sessions = unit === "SESSIONS";
   const valueOf = (cell: { readonly sessions: number; readonly seconds: number } | undefined) => (cell === undefined ? 0 : sessions ? cell.sessions : cell.seconds / 60);
   const totals = series.weeks.map((week) => [...week.values()].reduce((sum, cell) => sum + valueOf(cell), 0));
-  const max = Math.max(1, ...totals);
-  const { step } = columns(width, dashboard.totalWeeks);
+  // Axe y (Hermann, 28/12/2026) : DSF § 7, « Axe vertical en nombres seuls ; unité dans la mention sous le graphique » — séances, ou
+  // minutes, par semaine ; barres rapportées au maximum de l'axe (arrondi au pas supérieur). [Maximum brut des semaines — remplacé.]
+  const axis = dashboardAxis(Math.max(0, ...totals), sessions ? MIN_AXIS_SESSIONS : MIN_AXIS_MINUTES, COUNT_AXIS_STEPS);
+  const plot = width - Y_AXIS_WIDTH;
+  const { step } = columns(plot, dashboard.totalWeeks);
   const colorOf = (index: number, color: string | undefined) => (dimension === "CATEGORY" && color !== undefined ? color : SERIES[index % SERIES.length]!);
   const barWidth = Math.max(2, Math.min(18, step * 0.6));
   return (
     <Card testID="program-dashboard-distribution">
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>{t.distributionTitle}</Text>
+        <UnitControl unit={unit} onChange={onChangeUnit} testID="program-dashboard-distribution-unit" />
       </View>
-      {/* Hermann, 28/12/2026 : police, taille, graisse et taille de cadre des paramètres d'exercice — variante `inline` (32 de haut,
-          13/16, sélection Semi Bold). [Contrôle segmenté standard 16/20 Semi Bold — remplacé.] */}
+      {/* Hermann, 28/12/2026 : « On change de format de ces contrôles segmentés : pas de cadre coloré ; l'option active en gras et bleu,
+          les autres en noir regular ; les options séparées par une barre verticale » — variante `text`, sous le titre. [Variante `inline`
+          (32 de haut, 13/16, sélection Semi Bold) — remplacé ; contrôle segmenté standard 16/20 Semi Bold — remplacé.] */}
+      <View style={styles.dimensionRow}>
       <SegmentedControl
-        variant="inline"
-        fixedOrder
-        optionWidth={dimensions.parametersSheet.executionOptionWidth}
+        variant="text"
         options={[
           { value: "CATEGORY", label: t.dimensionCategories },
           { value: "ZONE", label: t.dimensionZones },
-          { value: "SPECIALTY", label: t.dimensionSpecialties },
         ]}
         value={dimension}
         onChange={(next: DashboardDimension) => {
@@ -629,21 +743,25 @@ function Distribution({ dashboard, unit, width }: { readonly dashboard: ProgramD
         }}
         testID="program-dashboard-distribution-dimension"
       />
-      <Svg width={width} height={CHART_HEIGHT} style={styles.distributionChart} testID="program-dashboard-distribution-chart">
-        <PhaseBands dashboard={dashboard} width={width} />
-        <Line x1={0} y1={CHART_HEIGHT - 0.5} x2={width} y2={CHART_HEIGHT - 0.5} stroke={GRID} strokeWidth={1} />
+      </View>
+      <View style={[styles.chartRow, styles.distributionChart]}>
+      <YAxis axis={axis} label={String} testID="program-dashboard-distribution-y" />
+      <Svg width={plot} height={CHART_HEIGHT} testID="program-dashboard-distribution-chart">
+        <PhaseBands dashboard={dashboard} width={plot} />
+        <AxisGrid axis={axis} width={plot} testID="program-dashboard-distribution-grid" />
         {series.weeks.map((week, weekIndex) => {
           let top = CHART_HEIGHT;
           return series.values.map((value, valueIndex) => {
             const amount = valueOf(week.get(value.key));
             if (amount <= 0) return null;
-            const h = (amount / max) * (CHART_HEIGHT - 16);
+            const h = (amount / axis.max) * (CHART_HEIGHT - PLOT_TOP);
             top -= h;
             return <Rect key={`${weekIndex}-${value.key}`} x={step * weekIndex + (step - barWidth) / 2} y={top} width={barWidth} height={h} fill={colorOf(valueIndex, value.color)} />;
           });
         })}
       </Svg>
-      <WeekAxis weeks={dashboard.totalWeeks} width={width} />
+      </View>
+      <WeekAxis weeks={dashboard.totalWeeks} width={plot} />
       <Text style={styles.note} testID="program-dashboard-distribution-note">
         {sessions ? t.noteSessions[dimension] : t.noteMinutes[dimension]}
       </Text>
@@ -716,6 +834,16 @@ const styles = StyleSheet.create({
   evolutionGap: { ...semiBold, fontSize: 11, color: TEXT_SECONDARY },
   axis: { flexDirection: "row" },
   axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY, textAlign: "center" },
+  chartRow: { flexDirection: "row" },
+  yAxis: { width: Y_AXIS_WIDTH, height: CHART_HEIGHT },
+  yAxisText: { position: "absolute", left: 0, right: 4, textAlign: "right", lineHeight: Y_LABEL_LINE_HEIGHT },
+  dimensionRow: { flexDirection: "row" },
+  indicatorTiles: { flexDirection: "row", gap: 6 },
+  indicatorTile: { width: 90, minHeight: 62, borderRadius: 7, paddingHorizontal: 6.5, paddingVertical: 4.5, gap: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: CARD_BORDER },
+  indicatorTileSelected: { backgroundColor: TILE_SELECTED, borderColor: PILL_TEXT, borderWidth: 1.5 },
+  indicatorTileLabel: { ...semiBold, fontSize: 10, color: PILL_TEXT },
+  indicatorTileValue: { ...semiBold, fontSize: 16, color: TEXT },
+  indicatorTileNote: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
   distributionChart: { marginTop: 4 },
   note: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
   legendRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },

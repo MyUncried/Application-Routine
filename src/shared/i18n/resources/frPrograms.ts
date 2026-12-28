@@ -154,17 +154,14 @@ export const programs = {
     distributionTitle: "RÉPARTITION DANS LE TEMPS",
     dimensionCategories: "Catégories",
     dimensionZones: "Zones",
-    dimensionSpecialties: "Spécialités",
     /** DSF § 7 : mention sous le graphique. */
     noteSessions: {
       CATEGORY: "Séances réalisées par semaine et par catégorie",
       ZONE: "Séances réalisées par semaine et par zone",
-      SPECIALTY: "Séances réalisées par semaine et par spécialité",
     },
     noteMinutes: {
       CATEGORY: "Séances réalisées par semaine et par catégorie, en minutes",
       ZONE: "Séances réalisées par semaine et par zone, en minutes",
-      SPECIALTY: "Séances réalisées par semaine et par spécialité, en minutes",
     },
     legendItem: "{name} · {value}",
     weekAxis: "S{week}",
@@ -172,6 +169,9 @@ export const programs = {
     hours: "{hours} h",
     hoursMinutes: "{hours} h {minutes}",
     percentAxis: "{value}%",
+    // Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs » — tuile Programme (Figma `16019:30575`).
+    tileProgram: "Programme",
+    tilePercent: "{value} %",
   },
   /**
    * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la
