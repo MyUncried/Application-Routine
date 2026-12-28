@@ -180,12 +180,10 @@ export const programs = {
     tileNoValue: "—",
     painValue: "{value} / 10",
     painNoValue: "— / 10",
-    painNoReading: "Aucun relevé cette semaine",
     painDown: "↓ {value} pt",
     painUp: "↑ {value} pt",
     // Hermann, 28/12/2026 : tuile Ressenti à la place de la Douleur quand la douleur n'est pas suivie.
     tileFeeling: "Ressenti",
-    feelingNoReading: "Aucun ressenti cette semaine",
     feelingUp: "↑ en hausse",
     feelingDown: "↓ en baisse",
   },

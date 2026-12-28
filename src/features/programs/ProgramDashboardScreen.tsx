@@ -401,14 +401,15 @@ function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
 const oneDecimalText = (value: number) => value.toFixed(1).replace(".", decimalSeparator);
 
 /**
- * Tuile Douleur (Hermann, 28/12/2026) : « — / 10 » et « Aucun relevé cette semaine » sans relevé cette semaine ; flèche « ↓ 1,6 pt » en vert
+ * Tuile Douleur (Hermann, 28/12/2026) : « — / 10 » sans relevé cette semaine, sans texte dessous (« ne pas mettre de texte dans ce cas »,
+ * 28/12/2026) [« Aucun relevé cette semaine » — remplacé] ; flèche « ↓ 1,6 pt » en vert
  * (`GREEN`, Figma `16019:30600`) si la douleur baisse, « ↑ » en orange si elle monte — l'orange est réservé au manqué (DSF § 9), mais Hermann
  * le demande ici explicitement (« ↑ orange si elle monte ») ; rien si égal ou sans relevé la semaine précédente.
  */
 function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile> }) {
   const delta = pain.delta;
   const note =
-    pain.average === null ? t.painNoReading : delta === null ? null : fillTemplate(delta < 0 ? t.painDown : t.painUp, { value: oneDecimalText(Math.abs(delta)) });
+    pain.average === null || delta === null ? null : fillTemplate(delta < 0 ? t.painDown : t.painUp, { value: oneDecimalText(Math.abs(delta)) });
   return (
     <IndicatorTile
       label={t.tilePain}
@@ -422,11 +423,11 @@ function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile
 
 /**
  * Tuile Ressenti (Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ») : niveau
- * moyen de la semaine (libellés de fin de séance, D-579), « — » sans ressenti ; « ↑ en hausse » en vert, « ↓ en baisse » en orange, comme
+ * moyen de la semaine (libellés de fin de séance, D-579), « — » sans ressenti, sans texte dessous (Hermann, 28/12/2026) ; « ↑ en hausse » en vert, « ↓ en baisse » en orange, comme
  * la Douleur (vert = mieux, orange = moins bien).
  */
 function FeelingIndicatorTile({ feeling }: { readonly feeling: ReturnType<typeof feelingTile> }) {
-  const note = feeling.level === null ? t.feelingNoReading : feeling.trend === null ? null : feeling.trend === "UP" ? t.feelingUp : t.feelingDown;
+  const note = feeling.level === null || feeling.trend === null ? null : feeling.trend === "UP" ? t.feelingUp : t.feelingDown;
   return (
     <IndicatorTile
       label={t.tileFeeling}

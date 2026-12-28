@@ -465,7 +465,8 @@ const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 /**
  * Tuile « Douleur » — Hermann, 28/12/2026 : « valeur = moyenne des relevés de la semaine en cours (du lundi à aujourd'hui) ; flèche = écart
  * avec la moyenne de la semaine précédente entière, en points : ↓ vert si la douleur baisse, ↑ orange si elle monte, rien si égal ou si la
- * semaine précédente n'a pas de relevé ; aucun relevé cette semaine : « — / 10 », libellé « Aucun relevé cette semaine » ».
+ * semaine précédente n'a pas de relevé ; aucun relevé cette semaine : « — / 10 » ». [Libellé « Aucun relevé cette semaine » — retiré le
+ * 28/12/2026 : « ne pas mettre de texte dans ce cas ».]
  * `average` : moyenne à une décimale (`null` : aucun relevé cette semaine) ; `delta` : écart en points à une décimale, entre les moyennes
  * affichées (`null` : rien à afficher — égal, semaine précédente sans relevé, ou aucun relevé cette semaine). Programme terminé : la semaine
  * de son dernier jour et la semaine d'avant (même logique).

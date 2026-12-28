@@ -232,7 +232,8 @@ describe("Tableau de bord — écran", () => {
 
     await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3)]), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("— / 10");
-    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("Aucun relevé cette semaine");
+    // Hermann, 28/12/2026 : « ne pas mettre de texte dans ce cas ».
+    expect(screen.queryByTestId("program-dashboard-tile-pain-note")).toBeNull();
   });
 
   it("affichage en un temps avec les quatre tuiles, Douleur comprise", async () => {
