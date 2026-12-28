@@ -21,9 +21,9 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
   - **Programme** : réalisées ÷ N, « 17 / 32 ».
   - **Adhérence** : réalisées ÷ (réalisées + manquées) ; une séance encore rattrapable ne compte ni au numérateur ni au dénominateur.
   - **Complètes** : terminées ÷ réalisées (partielles et abandonnées non complètes).
-  - **Douleur** (si le suivi de la douleur est actif, D-551) : moyenne des 7 derniers relevés de douleur avant la séance, « 2,4 / 10 » ; flèche : écart, en points, avec la moyenne des 7 relevés précédents, ↓ vert si la douleur baisse, ↑ orange si elle monte ; pas de flèche s'il y a moins de 3 relevés précédents ; sans relevé, « — / 10 » sans texte dessous.
-  - **Ressenti** (à la place de Douleur si le suivi de la douleur est inactif) : moyenne du ressenti des 7 dernières séances réalisées et notées, exprimée par le libellé le plus proche (Très bien … Très mal) ; flèche : comparaison avec la moyenne des 7 précédentes, ↑ vert en hausse, ↓ gris en baisse ; mêmes seuils ; sans ressenti, « — » sans texte dessous.
-  - Les 7 séances (ou relevés) sont les mêmes que les colonnes de la carte du programme dans le carrousel (D-717), qui affiche la même moyenne.
+  - **Douleur** (si le suivi de la douleur est actif, D-551) : moyenne des 8 derniers relevés de douleur avant la séance, « 2,4 / 10 » ; flèche : écart, en points, entre la moyenne des 4 derniers et celle des 4 précédents, ↓ vert si la douleur baisse, ↑ orange si elle monte ; pas de flèche s'il y a moins de 2 relevés de chaque côté ; sans relevé, « — / 10 » sans texte dessous.
+  - **Ressenti** (à la place de Douleur si le suivi de la douleur est inactif) : moyenne du ressenti des 8 dernières séances réalisées et notées, exprimée par le libellé le plus proche (Très bien … Très mal) ; flèche : moyenne des 4 dernières comparée à celle des 4 précédentes, ↑ vert en hausse, ↓ gris en baisse ; mêmes seuils ; sans ressenti, « — » sans texte dessous.
+  - Les 8 séances (ou relevés) sont les colonnes de la carte du programme dans le carrousel (D-717), qui affiche la même moyenne ; la flèche compare la moitié droite des colonnes à la moitié gauche.
   [Remplacé le 28/12/2026 : moyennes de la semaine en cours pour Douleur et Ressenti — les deux écrans ne mesuraient pas la même chose.]
 
 ## 3. Synthèse (carte sans titre)
