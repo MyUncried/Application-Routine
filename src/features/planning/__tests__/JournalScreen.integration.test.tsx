@@ -1,5 +1,5 @@
 import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
-import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
+import { listFadeKey } from "@/test-utils/listFade";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
@@ -277,9 +277,9 @@ describe("Journal des routines (D-535)", () => {
     expect(screen.getByTestId("journal-group-p-new")).toBeTruthy();
     expect(screen.queryByTestId("journal-group-p-old")).toBeNull();
     expect(screen.queryByTestId("journal-group-no-program")).toBeNull();
-    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
-    expect(listFadeKey("journal-list-fade")).not.toBe(opened);
-    expectNoCardMotion("journal-list-fade", /^journal-card-/);
+    // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+    // remontent ») : la recherche ne change pas la clé du fondu ; les cartes sont animées une par une. [Fondu commun — remplacé.]
+    expect(listFadeKey("journal-list-fade")).toBe(opened);
   });
 
   it("suivi de la douleur (Hermann, 20/12/2026) : symbole après le nom du programme dans l'en-tête de groupe (20, à 8), seulement si suivi ; dates toujours à droite", async () => {

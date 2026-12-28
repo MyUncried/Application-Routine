@@ -158,6 +158,7 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { FadeOnKeyChange, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
+import { SearchMotionItem, SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 
 /**
  * PRE-9 C.3 — questionnaire et récapitulatif d'un modèle de la fenêtre Formats (référence Formats du
@@ -1013,6 +1014,15 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     [entries, picked],
   );
   const listedItems = useMemo(() => withoutPinned(catalogueItems, new Set(picked.keys())), [catalogueItems, picked]);
+  // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+  // remontent ») : filtres — fondu de toute la liste ; recherche — hors de la clé, cartes animées une par une (`SearchMotionItem`).
+  // [Recherche dans la clé — remplacé.]
+  const catalogueListKey = listContentKey({ filters: catalogueFilters });
+  const catalogueSearchIds = useMemo(
+    () => listedItems.flatMap((item) => (item.kind === "PILE" && !collapsedPiles.has(item.key) ? [item.key, ...item.members.map((member) => `${item.key}:${member.movement.id}`)] : [item.key])),
+    [listedItems, collapsedPiles],
+  );
+  const catalogueSearchMotion = useSearchListMotion({ query, contentKey: catalogueListKey, ids: catalogueSearchIds });
   // Complément du 5 novembre 2026 (Hermann), §19 : « + Ajouter » (ou « Changer ») ouvre directement le mode catalogue — champ de
   // recherche actif, clavier ouvert, filtres, tri et piles à côté du champ. [Étape intermédiaire de saisie avec suggestions et lien
   // « Ouvrir / Fermer le mode catalogue » (recette n° 3 du 03/11/2026, f3r-recherche ; MAJ 04/11 §3) — remplacés.]
@@ -2338,15 +2348,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       // (Hermann, remarque H : « aligner a droite les cartes de mouvement sans famille avec les cartes qui ont une famille ») :
       // une carte sans famille prend le retrait de 8 des cartes d'une pile (place du filet). [Avant : bord gauche de la liste —
       // remplacé.]
+      // Décision de Hermann du 28/12/2026 : pendant la frappe, carte retirée en fondu, les autres remontent (`SearchMotionItem`) ;
+      // hors recherche, glissement du repli ou du dépli inchangé.
       return (
-        <Reanimated.View
+        <SearchMotionItem
           key={key}
           layout={pilesMoving ? catalogueLayoutTransition : undefined}
           style={item.kind === "SINGLE" ? styles.familySingle : null}
           testID={`format-catalogue-item-${key}`}
         >
           {rendered}
-        </Reanimated.View>
+        </SearchMotionItem>
       );
     });
 
@@ -2502,7 +2514,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça
                   change à chaque fois. ») : recherche ou filtres changés — toute la liste est remplacée d'un seul fondu standard
                   (`FadeOnKeyChange`, clé `listContentKey`), sans remontage. [Remplacement instantané — remplacé.] */}
-              <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters: catalogueFilters, query })} style={styles.catalogueListFade} testID="format-catalogue-results-fade">
+              <FadeOnKeyChange remount={false} contentKey={catalogueListKey} style={styles.catalogueListFade} testID="format-catalogue-results-fade">
+              <SearchMotionProvider motion={catalogueSearchMotion}>
               {/* Recette du 05/11/2026 (k-aucun-resultat, Hermann : « je ne vois pas de message ») : « Aucun résultat » aussi en
                   mode catalogue. */}
               {query.trim().length > 0 && listedItems.length === 0 ? (
@@ -2528,6 +2541,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 false,
                 true,
               )}
+              </SearchMotionProvider>
               </FadeOnKeyChange>
             </View>
           </View>

@@ -11,6 +11,9 @@ import { projectSessionForCatalogue, type SessionCatalogueProjection } from "@/f
 import type { SessionService } from "@/features/sessions/SessionService";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import { fireSwipeReveal, swipeRevealSteps } from "@/shared/gestures/testing/fireSwipeReveal";
+import { hasOwnMotion } from "@/test-utils/listFade";
+// Décision de Hermann du 28/12/2026 (recherche animée carte par carte) : les cartes portent toujours des fonctions d'animation ;
+// « aucune animation propre » se vérifie au repos (`hasOwnMotion`). [`entering` / `exiting` / `layout` absents — remplacé.]
 
 /**
  * Règle « Performance des listes » (Hermann, 27/12/2026, règle 10) et demande du même jour pour le Catalogue des Séances (« Je
@@ -155,7 +158,7 @@ describe("Catalogue des Séances — liste virtualisée (27/12/2026)", () => {
 
   it("cartes présentes au montage : aucun effet d'entrée", () => {
     renderList(many(5));
-    for (const id of mountedIds()) expect(item(id).props.entering).toBeUndefined();
+    for (const id of mountedIds()) expect(hasOwnMotion(item(id), "entering")).toBe(false);
   });
 
   it("filtre : une carte qui revient reçoit l'effet d'entrée, les autres non", () => {
@@ -165,7 +168,7 @@ describe("Catalogue des Séances — liste virtualisée (27/12/2026)", () => {
     expect(screen.queryByTestId("catalogue-session-item-s2")).toBeNull();
     update(all);
     expect(item("s2").props.entering).toBeDefined();
-    for (const id of ["s0", "s1", "s3", "s4"]) expect(item(id).props.entering).toBeUndefined();
+    for (const id of ["s0", "s1", "s3", "s4"]) expect(hasOwnMotion(item(id), "entering")).toBe(false);
   });
 
   it("duplication et restauration : la carte ajoutée reçoit l'effet d'entrée", () => {
@@ -173,7 +176,7 @@ describe("Catalogue des Séances — liste virtualisée (27/12/2026)", () => {
     const { update } = renderList(all);
     update([session("copie"), ...all]);
     expect(item("copie").props.entering).toBeDefined();
-    expect(item("s0").props.entering).toBeUndefined();
+    expect(hasOwnMotion(item("s0"), "entering")).toBe(false);
     update([session("copie"), ...all, session("restauree")]);
     expect(item("restauree").props.entering).toBeDefined();
   });
@@ -193,10 +196,10 @@ describe("Catalogue des Séances — liste virtualisée (27/12/2026)", () => {
     const far = mountedIds();
     expect(far).toContain("s55");
     expect(far.length).toBeLessThan(61);
-    for (const id of far) expect(item(id).props.entering).toBeUndefined();
+    for (const id of far) expect(hasOwnMotion(item(id), "entering")).toBe(false);
     await scrollTo(withCopy, 2000);
-    expect(item("copie").props.entering).toBeUndefined();
-    for (const id of mountedIds()) expect(item(id).props.entering).toBeUndefined();
+    expect(hasOwnMotion(item("copie"), "entering")).toBe(false);
+    for (const id of mountedIds()) expect(hasOwnMotion(item(id), "entering")).toBe(false);
   });
 
   it("carte ouverte : conservée après un défilement aller-retour qui démonte sa cellule", async () => {
@@ -238,7 +241,7 @@ describe("Catalogue des Séances — liste virtualisée (27/12/2026)", () => {
       list().props.onViewableItemsChanged({ viewableItems: [{ key: "s0", index: 0, isViewable: true, item: null }], changed: [] });
     });
     expect(item("s0").props.exiting).toBeDefined();
-    expect(item("s4").props.exiting).toBeUndefined();
+    expect(hasOwnMotion(item("s4"), "exiting")).toBe(false);
   });
 
   it("archiver puis Annuler : message transitoire, restauration de la même Séance", async () => {

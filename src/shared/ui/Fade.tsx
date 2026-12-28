@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   cancelAnimation,
   FadeIn,
@@ -10,6 +10,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+
+import { runOnUISync } from "react-native-worklets";
 
 import { MOTION_FADE_MS, MOTION_TAB_FADE_MS } from "@/shared/ui/motion";
 
@@ -95,6 +97,17 @@ export function FadePressable(props: PressableProps) {
  * le retrait d'UNE carte (même clé) garde son animation propre. `remount={false}` : liste sans effet par carte dont la vue doit
  * rester montée (position de défilement, ancrage natif `maintainVisibleContentPosition`) — même fondu, sans remontage.
  * Durée : `MOTION_FADE_MS` (fondu de contenu, indépendant du fondu des onglets du haut).
+ *
+ * Vidéo iPhone de Hermann du 28/12/2026 (00:29, catalogue des Mouvements en liste, filtre « Cross-training +1 » effacé par sa croix ;
+ * réponse du même jour : « Il y a une réapparition du contenu. ») : la nouvelle liste s'affichait nette, puis disparaissait et
+ * réapparaissait en fondu. Cause : l'opacité était remise à 0 dans un `useLayoutEffect`, donc APRÈS la validation du rendu ; le fil UI
+ * montait et peignait le nouveau contenu à l'opacité courante (1) pendant que le fil JS exécutait encore les effets des cartes, puis
+ * recevait l'opacité 0 et le fondu (et, au remontage, la nouvelle vue animée n'était rattachée à son style animé qu'à son
+ * `componentDidMount`). Correction, une fois pour toutes les listes : l'opacité 0 est posée sur le fil UI de façon synchrone
+ * (`runOnUISync`) pendant le rendu qui porte la nouvelle clé — avant que ce rendu ne soit validé et monté — puis le fondu monte de 0 à
+ * 1 depuis l'effet qui suit. La vue animée n'est plus remontée : seul son contenu l'est (`LayoutAnimationConfig` à la clé du contenu).
+ * Aucune image du nouveau contenu n'est peinte à une opacité supérieure à 0 avant le fondu. [Opacité remise à 0 dans l'effet, vue
+ * animée remontée avec la clé — remplacé.]
  */
 export function FadeOnKeyChange({
   contentKey,
@@ -110,26 +123,37 @@ export function FadeOnKeyChange({
   readonly remount?: boolean;
 }) {
   const opacity = useSharedValue(1);
-  const shownKey = useRef(contentKey);
-  useLayoutEffect(() => {
-    if (shownKey.current === contentKey) return;
-    shownKey.current = contentKey;
-    opacity.value = 0;
-    opacity.value = withTiming(1, CONTENT_FADE);
-  }, [contentKey, opacity]);
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  if (!remount) {
-    return (
-      <Animated.View style={[style, animatedStyle]} pointerEvents="box-none" testID={testID}>
-        {children}
-      </Animated.View>
-    );
+  // Clé du contenu affiché et numéro du fondu. Une clé différente pendant le rendu : nouveau contenu, masqué avant d'être monté
+  // (état ajusté pendant le rendu, sans image intermédiaire).
+  const [shown, setShown] = useState({ key: contentKey, fade: 0 });
+  if (shown.key !== contentKey) {
+    // Le fil UI passe à 0 avant le montage du nouveau contenu.
+    runOnUISync(() => {
+      "worklet";
+      cancelAnimation(opacity);
+      opacity.value = 0;
+    });
+    setShown({ key: contentKey, fade: shown.fade + 1 });
   }
+  useLayoutEffect(() => {
+    if (shown.fade === 0) return;
+    opacity.value = withTiming(1, CONTENT_FADE);
+  }, [shown.fade, opacity]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <Animated.View key={contentKey} style={[style, animatedStyle]} pointerEvents="box-none" testID={testID}>
-      <LayoutAnimationConfig skipEntering skipExiting>
-        {children}
-      </LayoutAnimationConfig>
+    <Animated.View style={[style, animatedStyle]} pointerEvents="box-none" testID={testID}>
+      {remount ? (
+        // Un seul enfant sous `LayoutAnimationConfig` : avec plusieurs enfants, Reanimated enveloppe chacun dans sa propre
+        // `LayoutAnimationConfig skipExiting`, et une carte retirée seule (archivage, recherche) perdait sa sortie. Le cadre
+        // (`collapsable={false}`, vue réelle) porte le retrait de tout l'ancien contenu à la nouvelle clé.
+        <LayoutAnimationConfig key={contentKey} skipEntering skipExiting>
+          <View style={fadeStyles.content} collapsable={false} pointerEvents="box-none">
+            {children}
+          </View>
+        </LayoutAnimationConfig>
+      ) : (
+        children
+      )}
     </Animated.View>
   );
 }
@@ -232,7 +256,11 @@ export function useTabScreenArriving(): boolean {
   return useContext(TabScreenArrivingContext);
 }
 
-const fadeStyles = StyleSheet.create({ fill: { flex: 1 } });
+const fadeStyles = StyleSheet.create({
+  fill: { flex: 1 },
+  /** Cadre du contenu remonté de `FadeOnKeyChange` : taille du contenu, ou toute la place du fondu quand elle est fixée. */
+  content: { flexGrow: 1, flexShrink: 1 },
+});
 
 /** Fondu standard par l'opacité (même durée que `FADE_ENTERING`), des fondus enchaînés ci-dessus. */
 const TAB_SCREEN_FADE = { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System } as const;

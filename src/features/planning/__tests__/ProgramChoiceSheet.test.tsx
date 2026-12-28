@@ -8,7 +8,7 @@ import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProgramChoiceSheet } from "@/features/planning/ProgramChoiceSheet";
 import type { ProgramService, ProgramSummary } from "@/features/programs/ProgramService";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
-import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
+import { listFadeKey } from "@/test-utils/listFade";
 
 /**
  * D-545 (Hermann, 23/11/2026 ; contre-recette lot 4, x17) — modale « Rattacher un programme » : ✕ sans bouton Valider, titre,
@@ -95,8 +95,10 @@ describe("ProgramChoiceSheet (D-545)", () => {
     fireEvent.changeText(screen.getByTestId("program-catalogue-search"), "trail");
     expect(screen.getByTestId("program-choice-p-trail")).toBeTruthy();
     expect(screen.queryByTestId("program-choice-p-genou")).toBeNull();
-    // Règle « Animation des listes » (Hermann, 27/12/2026) : changement d'ensemble = un seul fondu commun, aucune carte animée.
-    expect(new Set([opened, active, listFadeKey("program-choice-list-fade")]).size).toBe(3);
-    expectNoCardMotion("program-choice-list-fade", /^program-choice-p-[a-z]+$/);
+    // Règle « Animation des listes » (Hermann, 27/12/2026) : statut changé = un seul fondu commun.
+    expect(active).not.toBe(opened);
+    // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+    // remontent ») : la recherche ne change pas la clé du fondu ; les cartes sont animées une par une. [Fondu commun — remplacé.]
+    expect(listFadeKey("program-choice-list-fade")).toBe(active);
   });
 });

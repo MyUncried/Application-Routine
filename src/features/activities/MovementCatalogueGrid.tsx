@@ -175,7 +175,10 @@ export function MovementCatalogueGrid({
       {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
           chaque fois. ») : filtres, recherche ou compteur changés — toute la grille est remplacée d'un seul fondu standard
           (`FadeOnKeyChange`, clé `listContentKey`), sans remontage (position de défilement gardée). [Remplacement instantané —
-          remplacé.] */}
+          remplacé.] Recherche (décision de Hermann du 28/12/2026, « La liste se mets à jour sans fondu pendant la frappe, le cartes
+          disparaissent;, et les autres remontent ») : NON appliquée à la grille, qui garde le fondu d'ensemble à la frappe (recherche
+          passée explicitement à `listContentKey`) — rangées natives de deux colonnes (`FlatList` `numColumns`) : une carte qui
+          remonte change de rangée et est remontée par la liste native, elle ne peut pas glisser ; à arbitrer (rapport du 28/12). */}
       {state.status === "ready" ? (
         <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query, scope: counter ?? null })} style={styles.container} testID="movement-catalogue-grid-fade">
         <FlatList

@@ -16,6 +16,7 @@ import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
+import { SearchMotionItem, SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 
 /** « DSF / Controls / Radio » (`5544:4736` sélectionné, `5544:4739` vide) — mêmes visuels que les cartes du catalogue des mouvements (D-508). */
 const RADIO_CHECKED = require("../../../assets/icons/radio-selectionne.svg");
@@ -58,7 +59,13 @@ export function ProgramChoiceSheet({
   const current = summaries?.find((summary) => summary.program.id === selectedId) ?? null;
   const shownStatus: ProgramStatus = status ?? (current !== null ? statusOf(current.program, today) : "ACTIVE");
   const counts = useMemo(() => (summaries === null ? null : programCounts(summaries.map((summary) => summary.program), today)), [summaries, today]);
-  const visible = summaries === null ? [] : visiblePrograms(summaries, shownStatus, query, today);
+  const visible = useMemo(() => (summaries === null ? [] : visiblePrograms(summaries, shownStatus, query, today)), [summaries, shownStatus, query, today]);
+  // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+  // remontent ») : statut — fondu de toute la liste ; recherche — hors de la clé, cartes animées une par une. [Recherche dans la clé
+  // — remplacé.]
+  const listKey = listContentKey({ scope: shownStatus });
+  const visibleIds = useMemo(() => visible.map((summary) => summary.program.id), [visible]);
+  const searchMotion = useSearchListMotion({ query, contentKey: listKey, ids: visibleIds });
 
   return (
     <ScreenShell backgroundColor={palette.background}>
@@ -81,15 +88,16 @@ export function ProgramChoiceSheet({
             {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
                 à chaque fois. ») : statut ou recherche changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
                 `listContentKey`), sans remontage ; cadre de la feuille et défilement inchangés. [Remplacement instantané — remplacé.] */}
-            <FadeOnKeyChange remount={false} contentKey={listContentKey({ scope: shownStatus, query })} style={styles.listFade} testID="program-choice-list-fade">
+            <FadeOnKeyChange remount={false} contentKey={listKey} style={styles.listFade} testID="program-choice-list-fade">
+            <SearchMotionProvider motion={searchMotion}>
             {summaries === null && !failed ? <ActivityIndicator color={colors.primary} /> : null}
             {failed ? <FadeText style={styles.message}>{t.loadError}</FadeText> : null}
             {visible.map((summary) => {
               const id = summary.program.id;
               const selected = id === selectedId;
               return (
+                <SearchMotionItem key={id}>
                 <Pressable
-                  key={id}
                   onPress={() => onChoose(selected ? null : id)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
@@ -111,8 +119,10 @@ export function ProgramChoiceSheet({
                     }
                   />
                 </Pressable>
+                </SearchMotionItem>
               );
             })}
+            </SearchMotionProvider>
             </FadeOnKeyChange>
           </ScrollView>
         )}

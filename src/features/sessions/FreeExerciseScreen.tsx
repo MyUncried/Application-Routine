@@ -32,6 +32,7 @@ import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { FadeOnKeyChange, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
+import { SearchMotionItem, SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 
 /**
  * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10 ; registre ch07 D-571 (2) et D-573 (5) de la branche de documentation) —
@@ -137,6 +138,12 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
     [chosen, entries],
   );
   const listedItems = useMemo(() => (chosen.length === 0 ? items : withoutPinned(items, chosenIds)), [chosen.length, chosenIds, items]);
+  // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+  // remontent ») : filtres — fondu de toute la liste ; recherche — hors de la clé, cartes animées une par une (`SearchMotionItem`).
+  // [Recherche dans la clé — remplacé.]
+  const listKey = listContentKey({ filters });
+  const searchIds = useMemo(() => listedItems.map((item) => item.key), [listedItems]);
+  const searchMotion = useSearchListMotion({ query: listedQuery, contentKey: listKey, ids: searchIds });
   const windowHeight = useWindowDimensions().height;
   // Recette iPhone du 27/11/2026 (matin) : réserve de la zone d'action « Ajouter ce mouvement » en fin de liste.
   const actionZone = usePrimaryActionZone();
@@ -440,7 +447,8 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
         {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
             chaque fois. ») : recherche ou filtres changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
             `listContentKey`), sans remontage. [Remplacement instantané — remplacé.] */}
-        <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query: listedQuery })} style={styles.listFade} testID="free-exercise-list-fade">
+        <FadeOnKeyChange remount={false} contentKey={listKey} style={styles.listFade} testID="free-exercise-list-fade">
+        <SearchMotionProvider motion={searchMotion}>
         {listedQuery.trim().length > 0 && listedItems.length === 0 ? (
           <FadeText style={styles.noResult} testID="free-exercise-empty">
             {tFormat.noSearchResult}
@@ -449,15 +457,15 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
         {listedItems.map((item) => {
           if (item.kind === "SINGLE") {
             return (
-              <View key={item.key} style={styles.single}>
+              <SearchMotionItem key={item.key} style={styles.single}>
                 {card(item.entry)}
-              </View>
+              </SearchMotionItem>
             );
           }
           const collapsed = collapsedPiles.has(item.key);
           const top = item.members[0]!;
           return (
-            <View key={item.key} style={styles.family} testID={`free-exercise-family-${item.key}`}>
+            <SearchMotionItem key={item.key} style={styles.family} testID={`free-exercise-family-${item.key}`}>
               {item.members.length > 1 ? (
                 <Pressable
                   onPress={() =>
@@ -481,9 +489,10 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
                 ? // Pile repliée : la carte du dessus déplie la pile, sans changer le choix.
                   card(top, item.key)
                 : item.members.map((entry) => card(entry))}
-            </View>
+            </SearchMotionItem>
           );
         })}
+        </SearchMotionProvider>
         </FadeOnKeyChange>
       </ScrollView>
       {/* Recette iPhone du 27/11/2026 (matin), Hermann : « Ajouter le bouton d'action en bas du catalogue "Ajouter ce mouvement". » —

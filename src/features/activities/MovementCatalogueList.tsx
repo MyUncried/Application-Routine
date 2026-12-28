@@ -86,6 +86,7 @@ import { SWIPE_ACTION_WIDTH, SwipeActionsRow, SwipeGestureRoot, type SwipeAccess
 import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { FadeOnKeyChange, FadeText, FadeView } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
+import { SearchMotionProvider, useSearchComposedMotion, useSearchListMotion } from "@/shared/ui/searchListMotion";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -1458,8 +1459,21 @@ export function MovementCatalogueList({
   const renderItem = (item: MovementCatalogueItem, index: number) => (item.kind === "SINGLE" ? renderSingle(item.entry, item.key, index) : renderPile(item, index));
 
   const searching = query.trim().length > 0;
-  // Règle « Animation des listes » (27/12/2026) : clé commune de l'ensemble affiché (filtres, recherche, compteur actif).
-  const contentKey = listContentKey({ filters: shownFilters, query, scope: counter ?? null });
+  // Règle « Animation des listes » (27/12/2026) : clé commune de l'ensemble affiché (filtres, compteur actif). Décision de Hermann du
+  // 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres remontent ») : la
+  // recherche n'est plus dans la clé ; ses changements sont animés carte par carte (`useSearchListMotion`). [Recherche dans la clé —
+  // remplacé.] Le passage du compteur (Familles ↔ Mouvements) reste un changement d'ensemble, en fondu.
+  const contentKey = listContentKey({ filters: shownFilters, scope: counter ?? null });
+  const searchIds = useMemo(
+    () =>
+      items.flatMap((item) =>
+        item.kind === "SINGLE"
+          ? [item.key]
+          : [item.key, ...(expanded.has(item.key) ? item.members : item.members.slice(0, 1)).map((member) => `${item.key}:${member.movement.id}`)],
+      ),
+    [items, expanded],
+  );
+  const searchMotion = useSearchListMotion({ query, contentKey, ids: searchIds });
 
   return (
     <View style={styles.container} testID="movement-catalogue">
@@ -1531,7 +1545,9 @@ export function MovementCatalogueList({
                         la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé `listContentKey`), sans entrée, sortie ni
                         glissement des cartes, sans trou. Pile dépliée, archivage, retrait d'une carte (même clé) : animations propres
                         conservées. [Révélation des cartes revenues, disparition de celles retirées et glissement des voisines au changement
-                        de filtre — remplacé.] Message de liste vide : dans le même fondu (même emplacement qu'avant, liste vide). */}
+                        de filtre — remplacé.] Message de liste vide : dans le même fondu (même emplacement qu'avant, liste vide).
+                        Recherche (Hermann, 28/12/2026) : hors de la clé, cartes animées une par une (`SearchMotionProvider`). */}
+                    <SearchMotionProvider motion={searchMotion}>
                     <FadeOnKeyChange contentKey={contentKey} testID="movement-catalogue-list-fade">
                     {items.length === 0 ? (
                       <FadeText style={styles.message} testID="movement-catalogue-empty">
@@ -1571,6 +1587,7 @@ export function MovementCatalogueList({
                       );
                     })}
                     </FadeOnKeyChange>
+                    </SearchMotionProvider>
                   </View>
                 </SheetMotionScrollView>
                 </SwipeGestureRoot>
@@ -1847,12 +1864,34 @@ function CatalogueMotionView({
     () => (slideFrom === null ? null : { entering: slideEntering(slideFrom), exiting: slideExiting(slideFrom) }),
     [slideFrom],
   );
+  // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+  // remontent ») : pendant un changement de recherche, la carte disparaît ou revient en fondu et les autres glissent
+  // (`useSearchComposedMotion`) ; hors recherche, ses animations propres (révélation, glissement de pile) sont inchangées. Aucune sous
+  // « Réduire les animations ».
+  const single = useSearchComposedMotion({
+    entering: animated && slide !== null ? slide.entering : undefined,
+    exiting: animated && slide !== null ? slide.exiting : undefined,
+    layout: layoutTransition,
+    ownLayoutOnly: true,
+  });
+  const frame = useSearchComposedMotion({
+    entering: appearing ? revealFrameEntering : undefined,
+    exiting: appearing ? revealFrameExiting : undefined,
+    layout: layoutTransition,
+    ownLayoutOnly: true,
+  });
+  const content = useSearchComposedMotion({
+    entering: appearing ? revealContentEntering : undefined,
+    exiting: appearing ? revealContentExiting : undefined,
+    secondary: true,
+  });
+  const searchable = animated;
   if (appear !== "reveal") {
     return (
       <Reanimated.View
-        entering={animated && slide !== null ? slide.entering : undefined}
-        exiting={animated && slide !== null ? slide.exiting : undefined}
-        layout={layoutTransition}
+        entering={searchable ? single.entering : undefined}
+        exiting={searchable ? single.exiting : undefined}
+        layout={single.layout as typeof layoutTransition}
         onLayout={onLayout}
         style={[style, raised ? styles.raisedFrame : null]}
         testID={testID}
@@ -1863,9 +1902,9 @@ function CatalogueMotionView({
   }
   return (
     <Reanimated.View
-      entering={appearing ? revealFrameEntering : undefined}
-      exiting={appearing ? revealFrameExiting : undefined}
-      layout={layoutTransition}
+      entering={appearing ? frame.entering : undefined}
+      exiting={appearing ? frame.exiting : undefined}
+      layout={frame.layout as typeof layoutTransition}
       onLayout={onLayout}
       style={[
         clip ? styles.clipFrame : null,
@@ -1875,8 +1914,8 @@ function CatalogueMotionView({
       testID={testID}
     >
       <Reanimated.View
-        entering={appearing ? revealContentEntering : undefined}
-        exiting={appearing ? revealContentExiting : undefined}
+        entering={appearing ? content.entering : undefined}
+        exiting={appearing ? content.exiting : undefined}
         style={style}
         testID={testID === undefined ? undefined : `${testID}-content`}
       >

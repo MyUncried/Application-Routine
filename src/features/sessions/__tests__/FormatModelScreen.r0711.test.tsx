@@ -14,6 +14,9 @@ import { SessionDraftContext, type SessionDraftContextValue } from "@/features/s
 import { KodjoIcon, preloadedKodjoIcon, resetPreloadedKodjoIconsForTests } from "@/shared/ui/KodjoIcon";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { hasOwnMotion } from "@/test-utils/listFade";
+// Décision de Hermann du 28/12/2026 (recherche animée carte par carte) : les cartes portent toujours des fonctions d'animation ;
+// « aucune animation propre » se vérifie au repos (`hasOwnMotion`). [`entering` / `exiting` / `layout` absents — remplacé.]
 
 /**
  * Recette iPhone du 07/11/2026 (Hermann) — mode catalogue d'un Format (« + Ajouter ») :
@@ -176,8 +179,8 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
     expect(loadAsync).toHaveBeenCalledWith(expect.objectContaining({ testUri: expect.stringContaining("icon-pastille-zone-corporelle") }));
     expect(preloadedKodjoIcon("card-body-zone-badge")).toBe(nativeImage);
     // Au repos : ni glissement ni transition de place.
-    expect(screen.getByTestId("format-family-grp-squats-member-sq-2").props.entering).toBeUndefined();
-    expect(screen.getByTestId("format-catalogue-item-fentes").props.layout).toBeUndefined();
+    expect(hasOwnMotion(screen.getByTestId("format-family-grp-squats-member-sq-2"), "entering")).toBe(false);
+    expect(hasOwnMotion(screen.getByTestId("format-catalogue-item-fentes"), "layout")).toBe(false);
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-family-grp-squats-rail"));
     });
@@ -185,7 +188,7 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-family-grp-squats-expand"));
     });
-    expect(screen.getByTestId("format-family-grp-squats-member-sq-3").props.entering).toBeUndefined();
+    expect(hasOwnMotion(screen.getByTestId("format-family-grp-squats-member-sq-3"), "entering")).toBe(false);
     expect(screen.getByTestId("format-family-grp-squats-member-sq-2").props.entering).toBeDefined();
     expect(screen.getByTestId("format-family-grp-squats-member-sq-2").props.exiting).toBeDefined();
     // Une pastille montée après le préchargement reçoit l'image native pour source (aucun chargement à l'affichage).
@@ -282,7 +285,7 @@ describe("Recette iPhone du 08/11/2026 — fondu enchaîné du mode catalogue d'
     expect(layer.getByTestId("format-search-zone")).toBeTruthy();
     expect(layer.getByTestId("format-catalogue-filter")).toBeTruthy();
     expect(layer.getByTestId("format-catalogue-add")).toBeTruthy();
-    expect(screen.getByTestId("format-catalogue-filter").props.entering).toBeUndefined();
+    expect(hasOwnMotion(screen.getByTestId("format-catalogue-filter"), "entering")).toBe(false);
   });
 
   it("zone de contexte : au-dessus de la couche du catalogue (zIndex), part fondue toujours rendue ; la recherche n'y est pas", async () => {

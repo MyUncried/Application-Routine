@@ -51,3 +51,84 @@ export function expectNoCardMotion(testID: string, cardTestID: RegExp): void {
     }
   }
 }
+
+/**
+ * Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+ * remontent ») : pendant la frappe, la clé ne change pas ; les cartes portent les animations de la recherche (`searchListMotion.tsx`).
+ * Jest ne joue aucune animation : on appelle les fonctions d'animation confiées aux vues, avec une carte visible à l'écran.
+ */
+const ON_SCREEN = {
+  targetOriginX: 0,
+  targetOriginY: 200,
+  targetWidth: 300,
+  targetHeight: 80,
+  targetGlobalOriginX: 0,
+  targetGlobalOriginY: 300,
+  targetBorderRadius: 0,
+  currentOriginX: 0,
+  currentOriginY: 300,
+  currentWidth: 300,
+  currentHeight: 80,
+  currentGlobalOriginX: 0,
+  currentGlobalOriginY: 400,
+  currentBorderRadius: 0,
+  windowWidth: 390,
+  windowHeight: 844,
+};
+/** Même carte, hors de l'écran (au-dessous). */
+const OFF_SCREEN = { ...ON_SCREEN, targetGlobalOriginY: 2000, currentGlobalOriginY: 2000 };
+
+type Animation = { readonly initialValues: Record<string, unknown>; readonly animations: Record<string, unknown> };
+type Animated = Pick<ReactTestInstance, "props">;
+function run(node: Animated, prop: "entering" | "exiting" | "layout", offscreen = false): Animation {
+  const animation = node.props[prop] as ((values: typeof ON_SCREEN) => Animation) | undefined;
+  expect(typeof animation).toBe("function");
+  return animation!(offscreen ? OFF_SCREEN : ON_SCREEN);
+}
+
+/** La carte retirée par la recherche (props lues avant son retrait) disparaît en fondu, à sa place (opacité 1 → 0) ; hors de l'écran, sans animation. */
+export function expectSearchFadeOut(node: Animated): void {
+  const exit = run(node, "exiting");
+  expect(exit.initialValues.opacity).toBe(1);
+  expect(exit.animations.opacity).toBeDefined();
+  expect(exit.animations.originY).toBeUndefined();
+  expect(run(node, "exiting", true).animations).toEqual({});
+}
+
+/** La carte revenue par la recherche apparaît en fondu à sa place (opacité 0 → 1) ; hors de l'écran, sans animation. */
+export function expectSearchFadeIn(node: Animated): void {
+  const enter = run(node, "entering");
+  expect(enter.initialValues.opacity).toBe(0);
+  expect(enter.animations.opacity).toBeDefined();
+  expect(enter.animations.transform).toBeUndefined();
+  expect(run(node, "entering", true).animations).toEqual({});
+}
+
+/** La carte restante glisse de son ancienne place vers la nouvelle (`layout` ou `itemLayoutAnimation`). */
+export function expectSearchSlide(node: Animated, prop: "layout" = "layout"): void {
+  const slide = run(node, prop);
+  expect(slide.initialValues.originY).toBe(ON_SCREEN.currentOriginY);
+  expect(slide.animations.originY).toBeDefined();
+}
+
+/** Hors d'un changement de recherche : la sortie n'est pas celle de la recherche (animation propre, ou aucune). */
+export function expectNoSearchFadeOut(node: Animated): void {
+  const exiting = node.props.exiting as ((values: typeof ON_SCREEN) => Animation) | undefined;
+  if (exiting === undefined) return;
+  expect(exiting(ON_SCREEN).initialValues.opacity).not.toBe(1);
+}
+
+/**
+ * Vrai : la vue porte une animation propre (hors recherche) pour `prop`. Les cartes d'une liste en recherche animée portent toujours
+ * des fonctions d'animation (une carte retirée doit avoir la sienne avant son retrait) : au repos, elles ne jouent rien (entrée et
+ * sortie vides, transition de place réduite à la place cible), sauf animation propre de la carte.
+ */
+export function hasOwnMotion(node: Animated, prop: "entering" | "exiting" | "layout"): boolean {
+  const animation = node.props[prop] as ((values: typeof ON_SCREEN) => Animation) | { build: () => (values: typeof ON_SCREEN) => Animation } | undefined;
+  if (animation === undefined || animation === null) return false;
+  const fn = typeof animation === "function" ? animation : animation.build();
+  const result = fn(ON_SCREEN);
+  if (Object.keys(result.animations ?? {}).length === 0) return false;
+  if (prop === "layout" && result.initialValues.originY === ON_SCREEN.targetOriginY && result.initialValues.originX === ON_SCREEN.targetOriginX) return false;
+  return true;
+}

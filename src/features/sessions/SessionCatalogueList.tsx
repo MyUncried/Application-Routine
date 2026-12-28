@@ -22,6 +22,7 @@ import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
+import { SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -115,6 +116,7 @@ export function SessionCatalogueList({
   emptyMessage,
   resetToken = 0,
   contentKey = "",
+  query = "",
   topInset,
   bottomInset = 0,
   onOpenSession,
@@ -138,6 +140,12 @@ export function SessionCatalogueList({
    * revenir : effet d'entrée propre — remplacé.]
    */
   readonly contentKey?: string;
+  /**
+   * Recherche affichée. Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes
+   * disparaissent;, et les autres remontent ») : hors de `contentKey`, ses changements animent les cartes une par une
+   * (`useSearchListMotion`). [Recherche dans `contentKey` — remplacé.]
+   */
+  readonly query?: string;
   /** Contre-recette n° 2 du 30/10 : réserve en tête de liste quand la liste défile sous la zone de contexte. */
   readonly topInset?: number;
   /** D-595 complément (Hermann, 24/11/2026, choix « Liste sous la barre ») : réserve sous la dernière carte quand la liste défile sous la barre de navigation. */
@@ -337,6 +345,9 @@ export function SessionCatalogueList({
     [onPlanSession],
   );
 
+  const searchIds = useMemo(() => sessions.map(sessionKey), [sessions]);
+  const searchMotion = useSearchListMotion({ query, contentKey, ids: searchIds });
+
   const renderItem = ({ item: projection }: ListRenderItemInfo<SessionCatalogueProjection>) => (
     <SessionCatalogueRow
       projection={projection}
@@ -368,6 +379,7 @@ export function SessionCatalogueList({
           pendant que la liste reste affichée (archivage, filtre…) jouent leur sortie. [Sortie des cartes visibles rejouée au démontage
           de toute la liste — remplacé.] */}
       <FadeOnKeyChange contentKey={contentKey} style={styles.container} testID="catalogue-session-list-fade">
+      <SearchMotionProvider motion={searchMotion}>
       <LayoutAnimationConfig skipExiting>
       <SheetMotionProvider reduceMotion={reduceMotion}>
         <SessionCardPhotoMemoryContext.Provider value={photoMemory}>
@@ -395,6 +407,7 @@ export function SessionCatalogueList({
         </SessionCardPhotoMemoryContext.Provider>
       </SheetMotionProvider>
       </LayoutAnimationConfig>
+      </SearchMotionProvider>
       </FadeOnKeyChange>
       {/* Recette du 27/12/2026 (p, Hermann : « Le snackbar d'archivage et de restauration d'une séance s'affiche sur la barre de
           navigation, il doit s'afficher un peu au dessus ») : liste sous la barre — ancrage au-dessus d'elle, comme le Journal.
@@ -488,6 +501,7 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
   return (
     <SheetMotionView
       bleed={layout.screenGutter}
+      searchMotion
       enter={entering}
       exit={exitAnimated ? "reveal" : "none"}
       style={styles.item}

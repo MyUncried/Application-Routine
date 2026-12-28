@@ -870,7 +870,10 @@ export function CatalogueScreen() {
                   <ReadyBody
                     sessions={sessionContext.visible}
                     searching={listedSessionQuery.trim().length > 0}
-                    contentKey={listContentKey({ filters: sessionFilters, query: listedSessionQuery })}
+                    // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes
+                    // disparaissent;, et les autres remontent ») : recherche hors de la clé, cartes animées une par une.
+                    contentKey={listContentKey({ filters: sessionFilters })}
+                    query={listedSessionQuery}
                     resetToken={movementsReloadToken}
                     topInset={LIST_TOP_INSET}
                     bottomInset={navigationBarTotalHeight()}
@@ -895,7 +898,10 @@ export function CatalogueScreen() {
               // fondu standard (`FadeOnKeyChange`, clé `listContentKey`), sans remontage. [Remplacement instantané — remplacé.]
               <FadeOnKeyChange
                 remount={false}
-                contentKey={listContentKey({ scope: programStatus, query: listedProgramQuery, view: programView })}
+                // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et
+                // les autres remontent ») : liste — recherche hors de la clé, cartes animées une par une (`ProgramCatalogueBody`) ;
+                // carrousel (pages horizontales) — fondu d'ensemble gardé à la frappe (recherche passée explicitement).
+                contentKey={listContentKey({ scope: programStatus, view: programView, ...(programView === "CAROUSEL" ? { query: listedProgramQuery } : {}) })}
                 style={styles.listFade}
                 testID="catalogue-program-list-fade"
               >
@@ -921,6 +927,8 @@ export function CatalogueScreen() {
                     service={programService}
                     summaries={programCatalogue.summaries}
                     visible={shownPrograms}
+                    query={listedProgramQuery}
+                    contentKey={listContentKey({ scope: programStatus, view: programView })}
                     failed={programCatalogue.failed}
                     today={today}
                     topInset={LIST_TOP_INSET}
@@ -1046,7 +1054,10 @@ function ReadyBody({
   onChanged,
   onEditSpecialties,
   contentKey,
+  query,
 }: {
+  /** Recherche affichée (28/12/2026) : ses changements animent les cartes une par une. */
+  query: string;
   /** D-723 : pastille Spécialité de la carte — ouvre le menu des spécialités de la séance. */
   onEditSpecialties: (sessionId: string, rect: PillRect) => void;
   /** Planification : « Planifier » du glissé (Séance préremplie). */
@@ -1073,6 +1084,7 @@ function ReadyBody({
       emptyMessage={searching ? strings.screens.sessions.noResult : strings.screens.sessions.noMatch}
       resetToken={resetToken}
       contentKey={contentKey}
+      query={query}
       topInset={topInset}
       bottomInset={bottomInset}
       onOpenSession={onOpenSession}

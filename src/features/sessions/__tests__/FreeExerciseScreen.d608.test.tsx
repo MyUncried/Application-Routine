@@ -18,7 +18,7 @@ import {
 } from "@/features/sessions/movementExercises";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
-import { expectNoCardMotion, listFadeKey } from "@/test-utils/listFade";
+import { listFadeKey } from "@/test-utils/listFade";
 
 import PILOT from "../../../../catalogue/pilote/mouvements-60-candidats.json";
 
@@ -192,8 +192,9 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(listFadeKey("free-exercise-list-fade")).not.toBe(opened);
-    expectNoCardMotion("free-exercise-list-fade", /^free-exercise-card-/);
+    // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+    // remontent ») : la recherche ne change pas la clé du fondu ; les cartes sont animées une par une. [Fondu commun — remplacé.]
+    expect(listFadeKey("free-exercise-list-fade")).toBe(opened);
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).not.toHaveBeenCalled();
     expectPosed();

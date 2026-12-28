@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, render, screen } from "@testing-library/react-native";
-import { useState, type ReactElement } from "react";
-import { AccessibilityInfo, Text } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { useLayoutEffect, useState, type ReactElement } from "react";
+import { AccessibilityInfo, StyleSheet, Text } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
@@ -21,20 +21,39 @@ import { SqliteMovementRepository } from "@/infrastructure/database/repositories
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { FadeOnKeyChange } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
-import { MOTION_FADE_MS } from "@/shared/ui/motion";
-import { expectNoCardMotion, listFade, listFadeKey } from "@/test-utils/listFade";
+import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { expectNoCardMotion, expectNoSearchFadeOut, expectSearchFadeIn, expectSearchFadeOut, expectSearchSlide, listFade, listFadeKey } from "@/test-utils/listFade";
 
 /**
  * Règle permanente « Animation des listes » (`.claude/rules/animation-des-listes.md`) — décision de Hermann du 27/12/2026 : « oui » à
  * « Fondu commun quand le filtre ou la recherche change ; glissement réservé à l'ajout ou au retrait d'une seule carte (duplication,
  * archivage). Je l'appliquerais d'un coup aux listes des catalogues, de l'Agenda et du Journal » ; vidéo 23:51 (effacement du filtre
  * Spécialité, catalogue des Mouvements en liste) : « Je veux une bonne fois pour toute une transition standard. Ça change à chaque fois. »
- * Jest ne joue aucune animation : on vérifie le fondu commun (clé, remontage, durée) et les animations confiées aux cartes. Le rendu
- * réel se juge sur iPhone.
+ * Décisions du 28/12/2026 : « Il y a une réapparition du contenu. » (fondu qui démarrait après une première image nette) ; « La liste se
+ * mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres remontent » (recherche animée carte par carte).
+ * Jest ne joue aucune animation : on vérifie le fondu commun (clé, opacité au montage, durée) et les animations confiées aux cartes. Le
+ * rendu réel se juge sur iPhone.
  */
 
 jest.mock("@/infrastructure/media/VideoPoster", () => ({ generateVideoPoster: jest.fn(async () => null) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid-copy" }));
+// Le simulacre livré recrée chaque valeur partagée à chaque rendu (`useSharedValue` sans état) : ici, valeur gardée d'un rendu à
+// l'autre, comme sur l'appareil — l'opacité du fondu et la phase de la recherche se lisent alors entre deux rendus.
+jest.mock("react-native-reanimated/mock", () => {
+  const reanimated = jest.requireActual<Record<string, unknown>>("react-native-reanimated/mock");
+  const { useRef } = jest.requireActual<typeof import("react")>("react");
+  const create = reanimated.useSharedValue as (mockInit: unknown) => unknown;
+  return {
+    ...reanimated,
+    LayoutAnimationConfig: ({ children }: { children: unknown }) => children,
+    useAnimatedKeyboard: () => ({ height: { value: 0, get: () => 0 }, state: { value: 0, get: () => 0 } }),
+    useSharedValue: (mockInit: unknown) => {
+      const ref = useRef<unknown>(null);
+      if (ref.current === null) ref.current = create(mockInit);
+      return ref.current;
+    },
+  };
+});
 
 describe("Clé commune des listes (`listContentKey`)", () => {
   it("ensembles sans ordre, recherche sans espaces de bord ; chaque critère change la clé", () => {
@@ -51,21 +70,31 @@ describe("Clé commune des listes (`listContentKey`)", () => {
 
 describe("Fondu commun (`FadeOnKeyChange`)", () => {
   let mounts = 0;
-  function Probe() {
+  // Opacité du cadre du fondu au moment où le contenu affiché est monté (validé), pour chaque clé.
+  let seen: { key: string; opacity: unknown }[] = [];
+  let rendered = false;
+  function Probe({ contentKey }: { readonly contentKey: string }) {
     useState(() => {
       mounts += 1;
       return null;
     });
-    return <Text testID="probe">contenu</Text>;
+    // Effet d'un enfant : joué au montage du contenu, avant l'effet du fondu (qui lance la montée de l'opacité).
+    useLayoutEffect(() => {
+      // Premier montage : `screen` n'existe pas encore (rendu en cours) ; aucun fondu au premier affichage.
+      seen.push({ key: contentKey, opacity: rendered ? StyleSheet.flatten(screen.getByTestId("fade").props.style).opacity : "premier" });
+    }, [contentKey]);
+    return <Text testID="probe">contenu {contentKey}</Text>;
   }
   const ui = (contentKey: string, remount?: boolean): ReactElement => (
     <FadeOnKeyChange contentKey={contentKey} testID="fade" {...(remount === undefined ? {} : { remount })}>
-      <Probe />
+      <Probe contentKey={contentKey} />
     </FadeOnKeyChange>
   );
 
   beforeEach(() => {
     mounts = 0;
+    seen = [];
+    rendered = false;
   });
   afterEach(() => {
     jest.restoreAllMocks();
@@ -96,6 +125,20 @@ describe("Fondu commun (`FadeOnKeyChange`)", () => {
     expect(timing).toHaveBeenCalledTimes(1);
     expect(mounts).toBe(1);
   });
+
+  // Vidéo iPhone du 28/12/2026 (00:29) : nouvelle liste nette, puis presque transparente, puis nette — « réapparition du contenu ».
+  it.each([true, false])("aucune image du nouveau contenu à une opacité supérieure à 0 au changement de clé (remontage : %s)", (remount) => {
+    const view = render(ui("a", remount));
+    rendered = true;
+    expect(seen).toEqual([{ key: "a", opacity: "premier" }]);
+    view.rerender(ui("b", remount));
+    view.rerender(ui("c", remount));
+    expect(seen).toEqual([
+      { key: "a", opacity: "premier" },
+      { key: "b", opacity: 0 },
+      { key: "c", opacity: 0 },
+    ]);
+  });
 });
 
 describe("Catalogue des Mouvements", () => {
@@ -104,7 +147,7 @@ describe("Catalogue des Mouvements", () => {
   let sequence = 0;
   const movements = () => new SqliteMovementRepository(database, () => `grp-${++sequence}`, () => NOW);
   const service = () => new ActivityDefinitionService(undefined, undefined, undefined, undefined, movements());
-  const movement = (id: string, name: string, categoryId = "cardio"): Movement => ({
+  const movement = (id: string, name: string, categoryId = "cardio", levelGroup: Movement["levelGroup"] = null): Movement => ({
     id,
     name,
     description: null,
@@ -114,7 +157,7 @@ describe("Catalogue des Mouvements", () => {
     phases: [],
     nextPhaseId: 1,
     aliases: [],
-    levelGroup: null,
+    levelGroup,
   });
   const settle = () =>
     act(async () => {
@@ -149,7 +192,7 @@ describe("Catalogue des Mouvements", () => {
     </ActivityDefinitionServiceContext.Provider>
   );
 
-  it("en liste : filtre posé puis effacé, recherche — liste remontée sous un seul fondu, aucune carte n'entre, ne sort ni ne glisse", async () => {
+  it("en liste : filtre posé puis effacé — liste remontée sous un seul fondu, aucune carte n'entre, ne sort ni ne glisse", async () => {
     const view = render(listUi({}));
     await settle();
     const first = listFadeKey("movement-catalogue-list-fade");
@@ -170,11 +213,36 @@ describe("Catalogue des Mouvements", () => {
     expect(listFadeKey("movement-catalogue-list-fade")).not.toBe(filtered);
     expect(screen.getByTestId("movement-item-squat")).not.toBe(squat);
     expectNoCardMotion("movement-catalogue-list-fade", /^movement-item-[a-z]+$/);
+  });
+
+  it("en liste : frappe — même clé, liste non remontée ; cartes retirées en fondu, restantes qui glissent ; lettres effacées : cartes revenues en fondu", async () => {
+    const delay = jest.spyOn(Reanimated, "withDelay");
+    const view = render(listUi({}));
+    await settle();
+    const key = listFadeKey("movement-catalogue-list-fade");
+    const squat = { props: screen.getByTestId("movement-item-squat").props };
+    const fentes = screen.getByTestId("movement-item-fentes");
 
     view.rerender(listUi({ query: "fen" }));
     await settle();
-    expect(screen.getByTestId("movement-item-fentes")).toBeTruthy();
-    expectNoCardMotion("movement-catalogue-list-fade", /^movement-item-[a-z]+$/);
+    expect(listFadeKey("movement-catalogue-list-fade")).toBe(key);
+    expect(screen.queryByTestId("movement-item-squat")).toBeNull();
+    // La carte restante n'est pas remontée.
+    expect(screen.getByTestId("movement-item-fentes")).toBe(fentes);
+    expectSearchFadeOut(squat);
+    expectSearchSlide(fentes);
+    // Fondu de sortie d'abord, glissement ensuite.
+    expect(delay).toHaveBeenCalledWith(MOTION_FADE_MS, expect.anything());
+
+    delay.mockClear();
+    view.rerender(listUi({ query: "" }));
+    await settle();
+    expect(listFadeKey("movement-catalogue-list-fade")).toBe(key);
+    expect(screen.getByTestId("movement-item-fentes")).toBe(fentes);
+    expectSearchFadeIn(screen.getByTestId("movement-item-squat"));
+    expectSearchSlide(fentes);
+    // Aucune carte retirée : les autres s'écartent d'abord, la carte revenue apparaît ensuite.
+    expect(delay).toHaveBeenCalledWith(MOTION_MOVE_MS, expect.anything());
   });
 
   it("en liste : retrait d'une seule carte (même ensemble) — même clé, cartes non remontées, animations propres actives", async () => {
@@ -188,9 +256,29 @@ describe("Catalogue des Mouvements", () => {
     expect(screen.queryByTestId("movement-item-squat")).toBeNull();
     expect(screen.getByTestId("movement-item-fentes")).toBe(fentes);
     expect(typeof fentes.props.exiting).toBe("function");
+    expectNoSearchFadeOut(fentes);
   });
 
-  it("en grille : filtre et recherche — un seul fondu sans remontage, aucune carte animée", async () => {
+  it("en liste : pile dépliée — même clé, aucune carte remontée, glissement propre des cartes de la pile (comme avant le 27/12)", async () => {
+    const repository = movements();
+    await repository.create(movement("p1", "Pompes au mur", "renforcement", { groupId: "grp-pompes", sortKey: 0 }));
+    await repository.create(movement("p2", "Pompes sur les genoux", "renforcement", { groupId: "grp-pompes", sortKey: 1 }));
+    render(listUi({}));
+    await settle();
+    const key = listFadeKey("movement-catalogue-list-fade");
+    const squat = screen.getByTestId("movement-item-squat");
+    fireEvent.press(screen.getByTestId("movement-card-p2"));
+    await settle();
+    expect(listFadeKey("movement-catalogue-list-fade")).toBe(key);
+    expect(screen.getByTestId("movement-item-squat")).toBe(squat);
+    const member = screen.getByTestId(/^movement-pile-.+-member-p1$/);
+    // Animation propre du membre : il glisse depuis la carte du dessus (translation), pas le fondu de la recherche.
+    const enter = (member.props.entering as (values: Record<string, number>) => { initialValues: { transform?: unknown; opacity?: unknown } })({});
+    expect(enter.initialValues.transform).toBeDefined();
+    expect(enter.initialValues.opacity).toBeUndefined();
+  });
+
+  it("en grille : filtre et recherche — un seul fondu sans remontage, aucune carte animée (recherche gardée dans la clé)", async () => {
     const gridUi = (props: { query?: string; filters?: MovementCatalogueFilters }) => (
       <ActivityDefinitionServiceContext.Provider value={service()}>
         <MovementCatalogueGrid reloadToken={0} query={props.query ?? ""} filters={props.filters ?? EMPTY_MOVEMENT_FILTERS} onOpenMovement={jest.fn()} />
@@ -244,20 +332,47 @@ describe("Catalogue des Séances", () => {
     deleteArchivedSession: jest.fn(done),
     duplicateSession: jest.fn(() => Promise.resolve({ status: "DUPLICATED" as const, session: {} })),
   };
-  const ui = (sessions: readonly SessionCatalogueProjection[], contentKey: string) => (
+  const ui = (sessions: readonly SessionCatalogueProjection[], contentKey: string, query = "") => (
     <SessionServiceContext.Provider value={service as unknown as SessionService}>
-      <SessionCatalogueList sessions={sessions} emptyMessage={null} contentKey={contentKey} onOpenSession={() => undefined} onChanged={() => undefined} />
+      <SessionCatalogueList sessions={sessions} emptyMessage={null} contentKey={contentKey} query={query} onOpenSession={() => undefined} onChanged={() => undefined} />
     </SessionServiceContext.Provider>
   );
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  beforeEach(() => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   it("filtre changé : liste remontée sous un seul fondu, sans entrée ni sortie de carte ; ajout d'une carte (même clé) : entrée propre", () => {
     const all = [session("a"), session("b"), session("c")];
-    const view = render(ui(all, listContentKey({ query: "" })));
-    view.rerender(ui([all[0]!, all[2]!], listContentKey({ query: "Séance" })));
-    expect(listFadeKey("catalogue-session-list-fade")).toBe(listContentKey({ query: "Séance" }));
+    const filtered = listContentKey({ filters: { statuses: new Set(["ACTIVE"]) } });
+    const view = render(ui(all, listContentKey({})));
+    view.rerender(ui([all[0]!, all[2]!], filtered));
+    expect(listFadeKey("catalogue-session-list-fade")).toBe(filtered);
     expectNoCardMotion("catalogue-session-list-fade", /^catalogue-session-item-[a-z]+$/);
     // Duplication (même ensemble) : la nouvelle carte garde son entrée propre.
-    view.rerender(ui([all[0]!, session("copie"), all[2]!], listContentKey({ query: "Séance" })));
+    view.rerender(ui([all[0]!, session("copie"), all[2]!], filtered));
     expect(screen.getByTestId("catalogue-session-item-copie").props.entering).toBeDefined();
+  });
+
+  it("frappe : même clé ; carte retirée en fondu ; lettres effacées : carte revenue en fondu", async () => {
+    const all = [session("a"), session("b"), session("c")];
+    const key = listContentKey({});
+    const view = render(ui(all, key));
+    await settle();
+    const b = { props: screen.getByTestId("catalogue-session-item-b").props };
+    view.rerender(ui([all[0]!, all[2]!], key, "a"));
+    await settle();
+    expect(listFadeKey("catalogue-session-list-fade")).toBe(key);
+    expect(screen.queryByTestId("catalogue-session-item-b")).toBeNull();
+    expectSearchFadeOut(b);
+    view.rerender(ui(all, key, ""));
+    await settle();
+    expectSearchFadeIn(screen.getByTestId("catalogue-session-item-b"));
   });
 });

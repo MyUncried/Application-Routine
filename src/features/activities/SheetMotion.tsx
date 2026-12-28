@@ -18,6 +18,7 @@ import { runOnUISync, scheduleOnUI } from "react-native-worklets";
 
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { useSearchComposedMotion, useSearchItemLayout } from "@/shared/ui/searchListMotion";
 
 /**
  * PRE-4 Q39 (Hermann, 2026-10-17, recette iPhone, E-13 ; NFR-10) — apparitions
@@ -371,7 +372,10 @@ export function SheetMotionView({
   style,
   testID,
   children,
+  searchMotion = false,
 }: {
+  /** Carte d'une liste à recherche animée (`SearchMotionProvider`, 28/12/2026) : entrée et sortie de la recherche pendant la frappe. */
+  searchMotion?: boolean;
   appear?: boolean;
   enter?: boolean;
   exit?: "reveal" | "hold" | "none";
@@ -401,6 +405,20 @@ export function SheetMotionView({
 }) {
   const motion = useContext(SheetMotionContext);
   const layout = useDrawerFollowingLayout(transition === "row" ? motion.rowLayout : transition ? motion.layout : undefined, followDrawer);
+  // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres
+  // remontent ») : carte d'une liste à recherche (`searchMotion`) — pendant un changement de recherche, entrée et sortie en fondu
+  // (`useSearchComposedMotion`) ; sinon révélation et sortie propres, inchangées. Sans `searchMotion` : inchangé.
+  const frameSearch = useSearchComposedMotion({
+    entering: enter ? motion.clipEntering : undefined,
+    exiting: exit === "reveal" ? motion.clipExiting : exit === "hold" ? motion.holdExiting : undefined,
+    ownLayoutOnly: true,
+  });
+  const contentSearch = useSearchComposedMotion({
+    entering: enter ? (drawer ? motion.drawerContentEntering : motion.contentEntering) : undefined,
+    exiting: exit === "reveal" ? (drawer ? motion.drawerContentExiting : motion.contentExiting) : undefined,
+    secondary: true,
+  });
+  const searching = searchMotion && motion !== NO_MOTION;
   if (!appear) {
     return (
       <Reanimated.View
@@ -416,8 +434,8 @@ export function SheetMotionView({
   }
   return (
     <Reanimated.View
-      entering={enter ? motion.clipEntering : undefined}
-      exiting={exit === "reveal" ? motion.clipExiting : exit === "hold" ? motion.holdExiting : undefined}
+      entering={searching ? frameSearch.entering : enter ? motion.clipEntering : undefined}
+      exiting={searching ? frameSearch.exiting : exit === "reveal" ? motion.clipExiting : exit === "hold" ? motion.holdExiting : undefined}
       layout={layout}
       onLayout={onLayout}
       style={[
@@ -428,8 +446,8 @@ export function SheetMotionView({
       testID={testID}
     >
       <Reanimated.View
-        entering={enter ? (drawer ? motion.drawerContentEntering : motion.contentEntering) : undefined}
-        exiting={exit === "reveal" ? (drawer ? motion.drawerContentExiting : motion.contentExiting) : undefined}
+        entering={searching ? contentSearch.entering : enter ? (drawer ? motion.drawerContentEntering : motion.contentEntering) : undefined}
+        exiting={searching ? contentSearch.exiting : exit === "reveal" ? (drawer ? motion.drawerContentExiting : motion.contentExiting) : undefined}
         style={style}
         testID={testID === undefined ? undefined : `${testID}-content`}
       >
@@ -489,6 +507,9 @@ export function SheetMotionFlatList<T>({
 }: Omit<FlatListPropsWithLayout<T>, "itemLayoutAnimation" | "layout" | "scrollEnabled"> & { ref?: Ref<FlatList<T>>; scrollEnabled?: boolean }) {
   const motion = useContext(SheetMotionContext);
   const layout = useDrawerFollowingLayout(motion.layout);
+  // Décision de Hermann du 28/12/2026 : pendant un changement de recherche (`SearchMotionProvider`), les cellules restantes glissent
+  // après le fondu de sortie des cartes retirées ; sinon transition de place de la feuille, inchangée.
+  const itemLayout = useSearchItemLayout(motion.layout);
   const [swipeLocked, setSwipeLocked] = useState(false);
   return (
     <SwipeScrollLockContext.Provider value={setSwipeLocked}>
@@ -497,7 +518,7 @@ export function SheetMotionFlatList<T>({
         scrollEnabled={scrollEnabled && !swipeLocked}
         ref={ref}
         layout={layout}
-        itemLayoutAnimation={motion.layout}
+        itemLayoutAnimation={itemLayout as typeof motion.layout}
       />
     </SwipeScrollLockContext.Provider>
   );

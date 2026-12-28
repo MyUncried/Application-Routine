@@ -20,6 +20,7 @@ import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
+import { SearchMotionItem, SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 
 /**
  * « Catalogue des séances » ouvert depuis la planification (CE-UI-04 ; Figma `7599:14197` une séance, `7594:34809`
@@ -96,6 +97,9 @@ export function PlanningSelection({
   // zone figée (la hauteur de cette zone est dynamique) ») : les Séances cochées, dans l'ordre de sélection, sont posées
   // sous la zone de contexte, hors défilement ; la liste ne montre que les autres.
   const pinned = selected.map((id) => sessions.find((session) => session.id === id)).filter((session): session is SessionCatalogueProjection => session !== undefined);
+  const listed = context.visible.filter((projection) => !selected.includes(projection.id));
+  const listKey = listContentKey({ filters, view });
+  const searchMotion = useSearchListMotion({ query, contentKey: listKey, ids: listed.map((projection) => projection.id) });
 
   return (
     <ScreenShell backgroundColor={palette.background}>
@@ -155,7 +159,11 @@ export function PlanningSelection({
             {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change
                 à chaque fois. ») : recherche, filtres ou vue changés — toute la liste est remplacée d'un seul fondu standard (`FadeOnKeyChange`, clé
                 `listContentKey`), sans remontage ; cadre de la feuille et défilement inchangés. [Remplacement instantané — remplacé.] */}
-            <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query, view })} style={styles.listFade} testID="planning-selection-list-fade">
+            {/* Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les
+                autres remontent ») : recherche hors de la clé — cartes animées une par une (`SearchMotionItem`). [Recherche dans la clé —
+                remplacé.] */}
+            <FadeOnKeyChange remount={false} contentKey={listKey} style={styles.listFade} testID="planning-selection-list-fade">
+            <SearchMotionProvider motion={searchMotion}>
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
             {failed ? <FadeText style={styles.message}>{t.loadError}</FadeText> : null}
             {!loading && !failed && sessions.length === 0 ? (
@@ -163,7 +171,10 @@ export function PlanningSelection({
                 {t.empty}
               </FadeText>
             ) : null}
-            {context.visible.filter((projection) => !selected.includes(projection.id)).map(renderItem)}
+            {listed.map((projection) => (
+              <SearchMotionItem key={projection.id}>{renderItem(projection)}</SearchMotionItem>
+            ))}
+            </SearchMotionProvider>
             </FadeOnKeyChange>
           </ScrollView>
         )}

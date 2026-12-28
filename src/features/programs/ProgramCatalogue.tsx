@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { programPhase, type ProgramStatus } from "@/domain/programs/Program";
@@ -21,6 +21,7 @@ import { formatName, useProfileSilhouetteState } from "./ProgramNewScreen";
 import { cardStatusLine, catalogueCardLabel, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
 import { FadeText } from "@/shared/ui/Fade";
+import { SearchMotionItem, SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 
 /**
  * Catalogue des programmes (CE-PROG-01, CE-PROG-03 ; D-544 à D-547 ; Figma « PROG — 7 » `12848:47040`, « PROG — 7b »
@@ -199,6 +200,8 @@ export function ProgramCatalogueBody({
   service,
   summaries,
   visible,
+  query = "",
+  contentKey = "",
   failed,
   today,
   topInset,
@@ -207,6 +210,13 @@ export function ProgramCatalogueBody({
   onChanged,
   onRetry,
 }: {
+  /**
+   * Recherche affichée et clé du fondu d'ensemble (statut, vue). Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans
+   * fondu pendant la frappe, le cartes disparaissent;, et les autres remontent ») : pendant la frappe, les cartes retirées
+   * disparaissent en fondu et les autres remontent (`useSearchListMotion`). Absents : aucune animation de recherche.
+   */
+  readonly query?: string;
+  readonly contentKey?: string;
   readonly service: ProgramService;
   /** `null` : chargement en cours. */
   readonly summaries: readonly ProgramSummary[] | null;
@@ -220,6 +230,8 @@ export function ProgramCatalogueBody({
   readonly onRetry: () => void;
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
+  const searchIds = useMemo(() => visible.map((summary) => summary.program.id), [visible]);
+  const searchMotion = useSearchListMotion({ query, contentKey, ids: searchIds });
   // Relue avec la liste : la préférence peut changer pendant que le catalogue reste ouvert derrière le Profil.
   // Affichage en un temps (constat de Hermann du 27/12/2026) : les cartes attendent la silhouette (photo du format), en mémoire dès le
   // premier rendu quand le Profil est déjà lu. [Cartes avec la photo par défaut, puis celle de la silhouette — remplacé.]
@@ -348,6 +360,7 @@ export function ProgramCatalogueBody({
               {t.noMatch}
             </FadeText>
           ) : null}
+          <SearchMotionProvider motion={searchMotion}>
           {visible.map((summary) => {
             const id = summary.program.id;
             const actions = programSwipeActions({
@@ -355,7 +368,9 @@ export function ProgramCatalogueBody({
               onDelete: () => askDelete(summary),
             });
             return (
-              <View key={id} style={styles.item} testID={`program-item-${id}`}>
+              // Décision de Hermann du 28/12/2026 : pendant la frappe, carte retirée en fondu, les autres remontent (`SearchMotionItem`) ;
+              // hors recherche, carte posée à sa place comme avant.
+              <SearchMotionItem key={id} style={styles.item} testID={`program-item-${id}`}>
                 <SwipeActionsRow
                   actions={actions}
                   revealed={revealed === id}
@@ -373,9 +388,10 @@ export function ProgramCatalogueBody({
                 >
                   <ProgramCatalogueCard summary={summary} today={today} silhouette={silhouette} />
                 </SwipeActionsRow>
-              </View>
+              </SearchMotionItem>
             );
           })}
+          </SearchMotionProvider>
         </ScrollView>
       </SwipeScrollLockContext.Provider>
       <ProgramCopySheet

@@ -11,6 +11,9 @@ import { MOTION_FADE_DURATION_MS } from "@/features/sessions/compositionMotion";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { hasOwnMotion } from "@/test-utils/listFade";
+// Décision de Hermann du 28/12/2026 (recherche animée carte par carte) : les cartes portent toujours des fonctions d'animation ;
+// « aucune animation propre » se vérifie au repos (`hasOwnMotion`). [`entering` / `exiting` / `layout` absents — remplacé.]
 
 /**
  * Recette iPhone du 06/11/2026 (Hermann) — Catalogue des Mouvements :
@@ -229,7 +232,7 @@ describe("t-catalogue (06/11/2026) : apparition de la liste et glissement des ca
     await settle();
     const frame = (id: string) => screen.getByTestId(`movement-pile-${group}-member-${id}`);
     // Carte du dessus : aucune entrée propre ; suivantes : entrée et sortie par glissement.
-    expect(frame("jump").props.entering).toBeUndefined();
+    expect(hasOwnMotion(frame("jump"), "entering")).toBe(false);
     expect(typeof frame("squat").props.entering).toBe("function");
     expect(typeof frame("squat").props.exiting).toBe("function");
     expect(typeof frame("assist").props.entering).toBe("function");
@@ -254,9 +257,9 @@ describe("t-catalogue (06/11/2026) : apparition de la liste et glissement des ca
     });
     await settle();
     const frame = screen.getByTestId(`movement-pile-${group}-member-assist`);
-    expect(frame.props.entering).toBeUndefined();
-    expect(frame.props.exiting).toBeUndefined();
-    expect(frame.props.layout).toBeUndefined();
+    expect(hasOwnMotion(frame, "entering")).toBe(false);
+    expect(hasOwnMotion(frame, "exiting")).toBe(false);
+    expect(hasOwnMotion(frame, "layout")).toBe(false);
   });
 });
 
@@ -274,8 +277,8 @@ describe("d-nonreg / t-glisser (recette du 06/11 au soir) : aucun glissement de 
     await settle();
     const frame = (id: string) => screen.getByTestId(`movement-pile-${group}-member-${id}`);
     const quiet = (id: string) => {
-      expect(frame(id).props.entering).toBeUndefined();
-      expect(frame(id).props.exiting).toBeUndefined();
+      expect(hasOwnMotion(frame(id), "entering")).toBe(false);
+      expect(hasOwnMotion(frame(id), "exiting")).toBe(false);
       expect(StyleSheet.flatten(frame(id).props.style).zIndex).toBeUndefined();
     };
     jest.useFakeTimers();
@@ -286,8 +289,8 @@ describe("d-nonreg / t-glisser (recette du 06/11 au soir) : aucun glissement de 
     await act(async () => {
       fireEvent(items(), "touchEnd", { nativeEvent: { pageX: 100, pageY: START_Y } });
     });
-    expect(frame("assist").props.entering).toBeUndefined();
-    expect(frame("assist").props.exiting).toBeUndefined();
+    expect(hasOwnMotion(frame("assist"), "entering")).toBe(false);
+    expect(hasOwnMotion(frame("assist"), "exiting")).toBe(false);
     expect(StyleSheet.flatten(frame("jump").props.style).zIndex).toBeUndefined();
     await advance(900);
     expect(typeof frame("assist").props.entering).toBe("function");

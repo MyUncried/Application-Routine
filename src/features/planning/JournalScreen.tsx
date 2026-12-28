@@ -53,6 +53,7 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { FadeOnKeyChange, FadeText } from "@/shared/ui/Fade";
 import { listContentKey } from "@/shared/ui/listContentKey";
+import { SearchMotionFlatList, SearchMotionItem, SearchMotionProvider, useSearchListMotion } from "@/shared/ui/searchListMotion";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 import { displayKey, displayMemory, keptRead, writeVersionOf } from "@/features/planning/calendarMemory";
 
@@ -162,6 +163,7 @@ type JournalRow =
   | { readonly kind: "header"; readonly group: JournalGroup }
   | { readonly kind: "routine"; readonly routine: Routine; readonly program: JournalGroup["program"] };
 const NO_ROWS: readonly JournalRow[] = [];
+const NO_IDS: readonly string[] = [];
 const journalRowKey = (row: JournalRow) => (row.kind === "header" ? `group-${row.group.key}` : row.routine.id);
 /**
  * Liste virtualisée (constat de Hermann du 27/12/2026, règle permanente « Performance des listes », règle 10) : de quoi remplir l'écran
@@ -353,6 +355,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     { kind: "header" as const, group },
     ...group.routines.map((routine) => ({ kind: "routine" as const, routine, program: group.program })),
   ]);
+  // Règle « Animation des listes » : compteur ou filtres — fondu de toute la liste. Décision de Hermann du 28/12/2026 (« La liste se
+  // mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres remontent ») : la recherche n'est plus dans la clé,
+  // ses changements animent les lignes une par une (`useSearchListMotion`). [Recherche dans la clé — remplacé.]
+  const listKey = listContentKey({ filters, scope: counterStatus });
+  const searchMotion = useSearchListMotion({ query, contentKey: listKey, ids: ready ? rows.map(journalRowKey) : NO_IDS });
 
   const tSessions = strings.screens.sessions;
   const filterSummary =
@@ -668,13 +675,15 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
           chaque fois. ») : compteur (Planifiées, Terminées), filtres ou recherche changés — toute la liste est remplacée d'un seul fondu
           standard (`FadeOnKeyChange`, clé `listContentKey`), sans remontage (position de défilement gardée). [Remplacement instantané
-          — remplacé.] */}
-      <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters, query, scope: counterStatus })} style={styles.listFade} testID="journal-list-fade">
-      <FlatList
+          — remplacé.] [Recherche : fondu de toute la liste — remplacé le 28/12/2026 par l'animation ligne par ligne
+          (`SearchMotionProvider`, décision de Hermann).] */}
+      <FadeOnKeyChange remount={false} contentKey={listKey} style={styles.listFade} testID="journal-list-fade">
+      <SearchMotionProvider motion={searchMotion}>
+      <SearchMotionFlatList
         ref={listRef}
         data={ready ? rows : NO_ROWS}
         keyExtractor={journalRowKey}
-        renderItem={({ item, index }) => renderRow(item, index)}
+        renderItem={({ item, index }) => <SearchMotionItem>{renderRow(item, index)}</SearchMotionItem>}
         initialNumToRender={JOURNAL_INITIAL_ROWS}
         windowSize={JOURNAL_WINDOW_SCREENS}
         scrollEnabled={!swipeLocked}
@@ -711,6 +720,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         }
         testID="journal-list"
       />
+      </SearchMotionProvider>
       </FadeOnKeyChange>
       </SwipeScrollLockContext.Provider>
 
