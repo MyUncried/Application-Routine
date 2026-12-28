@@ -75,3 +75,4 @@
 - 27/12/2026 (suite) : bouton Démarrer avec durée reporté sur la carte repliée de 72 pt (composant `13168:28159`) ; durée retirée de la ligne 2. Classe B. Aucun test applicable.
 - 27/12/2026 (suite) : prompt Claude Code refondu (logique de filtres existante à vérifier, étendre et non réécrire ; écrans impactés listés). Classe B. Aucun test applicable.
 - 27/12/2026 (suite) : feuilles de filtres globaux Mouvements et Séances (Figma `10462:23370`, `4168:11149`) : familles avec valeurs, Étiquettes retirées, total et Réinitialiser à droite en pied fixe ; zone de contexte remise sous le voile sur l'écran Séances. DSF filtres § 8, registre, prompt. Classe B. Aucun test applicable.
+- 28/12/2026 : carte de séance, écart entre blocs ramené de 10 à 8 (146 / 180), noms sur deux lignes conservés. Classe B. Aucun test applicable.
