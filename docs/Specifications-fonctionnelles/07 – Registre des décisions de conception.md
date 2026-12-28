@@ -4315,13 +4315,12 @@ Décisions de Hermann du 26/12/2026, sur constats de recette (Tabata 8 → 4 tou
 
 Classe B.
 
-### D-721 — Séance manquée d'un programme : rattraper ou planifier une séance qui la remplace
+### D-721 — Séance manquée d'un programme : on la replanifie
 
-Décision de Hermann du 28/12/2026 (tableau de bord du programme) : « soit elle est rattrapable, et on l'exécute, soit elle a expirée, et on en planifie une », et oui à la question « une séance ponctuelle planifiée pour remplacer une séance expirée annule-t-elle la manquée ? ».
+Décisions de Hermann du 28/12/2026 (tableau de bord du programme) : « si une séance est manquée, on ne peut que la replanifier, pas l'exécuter », et oui à la question « une séance ponctuelle planifiée pour remplacer une séance manquée annule-t-elle la manquée ? ».
 
-- **Séance manquée** : séance d'un créneau passé du programme, non réalisée.
-- **Encore rattrapable** (délai de D-540) : action « Rattraper », qui l'exécute comme depuis l'Agenda.
-- **Expirée** : action « Planifier », qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). La séance ponctuelle ainsi planifiée est liée au créneau manqué : une fois réalisée, la séance manquée compte comme réalisée ; le nombre de séances prévues du programme ne change pas.
-- **Tableau de bord du programme** : carte « Séances manquées » sous la carte « Cumul à ce jour », avec les cartes de séance de l'Agenda (bouton lecture pour Rattraper, bouton calendrier pour Planifier) ; carte masquée s'il n'y a aucune séance manquée sans remplacement.
+- **Séance manquée** : séance d'un créneau passé du programme, non réalisée et expirée (délai de rattrapage de D-540 écoulé). Tant qu'elle est rattrapable, elle n'est pas manquée : elle s'exécute depuis l'Agenda (« Rattraper »).
+- **Action unique : « Replanifier »**, qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). La séance ponctuelle ainsi planifiée est liée au créneau manqué : une fois réalisée, la séance manquée compte comme réalisée ; le nombre de séances prévues du programme ne change pas.
+- **Tableau de bord du programme** : carte « Séances manquées » sous la carte « Cumul à ce jour » ; une ligne par séance, sans cadre, séparées par un filet : photo (40, à gauche), nom, « N jours de retard » (orange) · durée, action « Replanifier » en toutes lettres ; carte masquée s'il n'y a aucune séance manquée sans remplacement.
 
 Classe B.
