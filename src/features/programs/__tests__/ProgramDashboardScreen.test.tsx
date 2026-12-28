@@ -316,6 +316,11 @@ describe("Tableau de bord — écran", () => {
     expect(screen.getByTestId("program-dashboard-distance-value")).toHaveTextContent("2 km");
   });
 
+  it("distance cumulée au dixième de kilomètre (Hermann, 28/12/2026) : 97,455 km → « 97,5 km »", async () => {
+    await mount(readsOf([r1, r2], DONE, new Map([["x3", 97_455_000_000]])));
+    expect(screen.getByTestId("program-dashboard-distance-value")).toHaveTextContent("97,5 km");
+  });
+
   it("menu natif des programmes en cours : programme courant coché ; un choix affiche l'autre programme", async () => {
     await mount();
     const current = screen.getByTestId("program-dashboard-menu-p1", anyNode);

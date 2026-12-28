@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
-import { formatDistance, readableUnit } from "@/domain/activities/distance";
+import { formatDistance, MICROMETRES_PER_UNIT, readableUnit } from "@/domain/activities/distance";
 import { phaseTextColor } from "@/domain/programs/phaseThemes";
 import { formatLocalDate } from "@/domain/planning/Routine";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
@@ -20,7 +20,7 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { FixedHeader } from "@/shared/ui/ScreenShell";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { SheetGradient } from "@/shared/ui/SheetGradient";
-import { colors } from "@/shared/ui/tokens";
+import { colors, type } from "@/shared/ui/tokens";
 
 import {
   adherenceTile,
@@ -208,9 +208,12 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
     <View style={styles.screen} testID="program-dashboard">
       <SheetGradient sheetHeight={height} topColor={colors.catalogueProgramsContext} bottomColor={GRADIENT_BOTTOM} testID="program-dashboard-gradient" />
       <FixedHeader title={t.title} onBack={() => router.back()} backAccessibilityLabel={t.back} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
-        {dashboard === null || summary === null ? null : (
-          <FadeView style={[styles.column, { width: cardWidth }]} testID="program-dashboard-content">
+      {/* Hermann, 28/12/2026 : « lorsqu'on défile le contenu, ce cadre et les tuiles + la marge jusqu'au cadre suivant doivent rester
+          figés » — cadre du programme et tuiles hors du défilement, avec la marge de 12 jusqu'au cadre suivant. [Dans le défilement —
+          remplacé.] Un seul fondu pour tout le contenu (affichage en un temps). */}
+      {dashboard === null || summary === null ? null : (
+        <FadeView style={styles.body} testID="program-dashboard-content">
+          <View style={[styles.fixedTop, { width: cardWidth }]} testID="program-dashboard-fixed">
             <ProgramLine
               summary={summary}
               dashboard={dashboard}
@@ -221,27 +224,31 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
               }}
             />
             <Tiles dashboard={dashboard} />
-            <Synthesis dashboard={dashboard} />
-            <Cumul dashboard={dashboard} unit={unit} onChangeUnit={setUnit} />
-            {dashboard.missed.length === 0 ? null : (
-              <Missed
-                missed={dashboard.missed}
-                projections={sessions.projections}
-                finished={dashboard.finished}
-                onReplan={(item) =>
-                  // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
-                  router.push({
-                    pathname: "/planning",
-                    params: { sessionId: item.sessionId, programId, replaces: `${item.routineId}|${item.occurrenceKey}|${item.sessionId}` },
-                  })
-                }
-              />
-            )}
-            <Evolution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
-            <Distribution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
-          </FadeView>
-        )}
-      </ScrollView>
+          </View>
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
+            <View style={[styles.column, { width: cardWidth }]}>
+              <Synthesis dashboard={dashboard} />
+              <Cumul dashboard={dashboard} unit={unit} onChangeUnit={setUnit} />
+              {dashboard.missed.length === 0 ? null : (
+                <Missed
+                  missed={dashboard.missed}
+                  projections={sessions.projections}
+                  finished={dashboard.finished}
+                  onReplan={(item) =>
+                    // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
+                    router.push({
+                      pathname: "/planning",
+                      params: { sessionId: item.sessionId, programId, replaces: `${item.routineId}|${item.occurrenceKey}|${item.sessionId}` },
+                    })
+                  }
+                />
+              )}
+              <Evolution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
+              <Distribution dashboard={dashboard} unit={unit} width={inner} onChangeUnit={setUnit} />
+            </View>
+          </ScrollView>
+        </FadeView>
+      )}
     </View>
   );
 }
@@ -288,8 +295,9 @@ function ProgramLine({
       <KodjoIcon name="control-chevron-down" tintColor={TEXT} />
     </View>
   );
+  // Hermann, 28/12/2026 : « mettre ces deux lignes dans un cadre blanc » — même cadre que les autres cartes de l'écran.
   return (
-    <View style={styles.programLine}>
+    <View style={[styles.card, styles.programLine]} testID="program-dashboard-program">
       {Platform.OS === "ios" ? (
         <View
           collapsable={false}
@@ -478,7 +486,13 @@ function IndicatorTile({
 function Synthesis({ dashboard }: { readonly dashboard: ProgramDashboard }) {
   const { done, missed, total } = dashboard.counts;
   const rest = Math.max(0, total - done - missed);
-  const distanceText = (value: number) => formatDistance(value, readableUnit(value, "METRIC"));
+  // Hermann, 28/12/2026 : « Distance cumulée : arrondir la distance à un chiffre après la virgule » — kilomètres au dixième (« 97,5 km ») ;
+  // mètres inchangés (entiers). [Trois décimales en kilomètres — remplacé.]
+  const distanceText = (value: number) => {
+    const unit = readableUnit(value, "METRIC");
+    const tenth = MICROMETRES_PER_UNIT.km / 10;
+    return formatDistance(unit === "km" ? Math.round(value / tenth) * tenth : value, unit);
+  };
   // Programme terminé (Hermann, 28/12/2026) : réalisées et manquées sur tout le programme, sans « N en fin de programme ».
   const legend = [
     plural(done, t.doneOne, t.doneMany),
@@ -881,14 +895,20 @@ function Distribution({ dashboard, unit, width, onChangeUnit }: { readonly dashb
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GRADIENT_BOTTOM },
-  content: { alignItems: "center", paddingTop: 4 },
+  content: { alignItems: "center", paddingTop: 0 },
+  body: { flex: 1 },
+  fixedTop: { alignSelf: "center", gap: 12, paddingTop: 4, paddingBottom: 12 },
   column: { gap: 12 },
-  programLine: { gap: 6, paddingHorizontal: 4 },
+  programLine: { gap: 6 },
   programMenu: { alignSelf: "flex-start" },
   programTrigger: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 28 },
-  programName: { ...semiBold, fontSize: 13, color: TEXT },
+  // Hermann, 28/12/2026 : nom « à la même taille que le nom d'une séance dans l'écran de composition » (`type.screenTitle`, Semi Bold
+  // 20/24, `CompositionContextHeader`). [Semi Bold 13 — remplacé.]
+  programName: { ...type.screenTitle, color: TEXT, flexShrink: 1 },
   pill: { alignSelf: "flex-start", backgroundColor: PILL, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  pillText: { ...semiBold, fontSize: 10, color: PILL_TEXT },
+  // Hermann, 28/12/2026 : « agrandir la taille de la ligne du dessous au format sous titre de la zone de contexte » (`type.contextLine`,
+  // Regular 14/17). [Semi Bold 10 — remplacé.]
+  pillText: { ...type.contextLine, color: PILL_TEXT },
   card: {
     backgroundColor: "#FFFFFF",
     borderColor: CARD_BORDER,
