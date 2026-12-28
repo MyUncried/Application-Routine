@@ -217,7 +217,6 @@ export function ProfileScreen() {
                 { value: "IMPERIAL", label: t.language.distanceSystems.IMPERIAL },
               ]}
               onChange={(system) => void commitDistanceUnitSystem(system)}
-              width={DISTANCE_UNITS_CONTROL_WIDTH}
               variant="screen"
               testID="profile-distance-units"
             />
@@ -288,8 +287,6 @@ export function ProfileScreen() {
 /** Message de fin des programmes de démonstration : bref (3 s, comme les messages d'appartenance des familles). */
 const DEMO_NOTICE_MS = 3000;
 
-/** Figma `13883:1432` : segmenté « Métrique | Impérial » de 189. */
-const DISTANCE_UNITS_CONTROL_WIDTH = 189;
 
 /** D-267 : un séparateur entre deux lignes consécutives d'un même groupe, jamais avant la première ni après la dernière. */
 function withSeparators(groupTestID: string, rows: readonly ReactNode[]): ReactNode {

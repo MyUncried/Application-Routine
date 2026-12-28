@@ -18,7 +18,7 @@ import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { switchNudge } from "@/shared/ui/switchNudge";
-import { colors, switchOffColors } from "@/shared/ui/tokens";
+import { colors, dimensions, switchOffColors } from "@/shared/ui/tokens";
 
 /**
  * Réglages du guidage sonore, communs au Profil (Préférences, enregistrés immédiatement) et à la modale « Guidage
@@ -210,7 +210,6 @@ export function GuidanceSegmentRow<T extends string>({
   value,
   options,
   onChange,
-  width,
   variant,
   testID,
 }: {
@@ -218,7 +217,6 @@ export function GuidanceSegmentRow<T extends string>({
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string }[];
   readonly onChange: (value: T) => void;
-  readonly width: number;
   readonly variant: GuidanceFormVariant;
   readonly testID: string;
 }) {
@@ -227,9 +225,19 @@ export function GuidanceSegmentRow<T extends string>({
       <Text style={[styles.label, styles.labelBlock]} numberOfLines={1} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {label}
       </Text>
-      <View style={{ width }}>
-        <SegmentedControl<T> options={options} value={value} onChange={onChange} accessibilityLabel={label} testID={`${testID}-control`} />
-      </View>
+      {/* Recette du 28/12/2026 (Hermann : « le contrôle segmenté n'est pas au format (dimensions, police, taille, grasse), le mettre
+          au format ») : format des cadres des paramètres d'exercice — variante `inline`, 38 de haut, 13/16, option choisie en Semi
+          Bold, options de 94. [Segmenté standard 16/20 Semi Bold de 189 de large — remplacé.] */}
+      <SegmentedControl<T>
+        variant="inline"
+        fixedOrder
+        optionWidth={dimensions.parametersSheet.executionOptionWidth}
+        options={options}
+        value={value}
+        onChange={onChange}
+        accessibilityLabel={label}
+        testID={`${testID}-control`}
+      />
     </View>
   );
 }
