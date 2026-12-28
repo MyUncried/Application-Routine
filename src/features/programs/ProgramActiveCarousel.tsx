@@ -228,9 +228,15 @@ type CarouselProps = {
   readonly bottomInset: number;
   /** « Gérer le plan et les phases » : même destination qu'un appui sur une carte de la liste (configuration du programme). */
   readonly onOpen: (programId: string) => void;
+  /**
+   * Tableau de bord du programme (Hermann, 27-28/12/2026 : « Écran « Tableau de bord » ouvert par un appui sur la carte d'un programme du
+   * carrousel « Programmes en cours » ») : appui sur la carte ; « Gérer le plan et les phases » garde sa destination. Absent : la carte
+   * n'ouvre rien (onglet « Terminés »).
+   */
+  readonly onOpenDashboard?: (programId: string) => void;
 };
 
-export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty, today, topInset, bottomInset, onOpen }: CarouselProps) {
+export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty, today, topInset, bottomInset, onOpen, onOpenDashboard }: CarouselProps) {
   const { detailsOf, ready: detailsReady } = useCarouselDetails(service, summaries);
   const { silhouette, loaded: silhouetteLoaded } = useProfileSilhouetteState(summaries);
   // Affichage en un temps (constat de Hermann du 27/12/2026) : cartes affichées une fois détails et silhouette connus, complètes d'un coup.
@@ -283,6 +289,7 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
                 width={cardWidth}
                 position={{ index: index + 1, total: summaries.length }}
                 onManage={() => onOpen(item.program.id)}
+                {...(onOpenDashboard !== undefined ? { onOpenDashboard: () => onOpenDashboard(item.program.id) } : {})}
               />
             )}
             testID="program-carousel-list"
@@ -318,9 +325,11 @@ type CardProps = {
   readonly width: number;
   readonly position: { readonly index: number; readonly total: number };
   readonly onManage: () => void;
+  /** Tableau de bord du programme (Hermann, 28/12/2026) : appui sur la carte ; absent : la carte n'ouvre rien. */
+  readonly onOpenDashboard?: () => void;
 };
 
-export function ActiveProgramCard({ summary, details, today, now, silhouette, width, position, onManage }: CardProps) {
+export function ActiveProgramCard({ summary, details, today, now, silhouette, width, position, onManage, onOpenDashboard }: CardProps) {
   const { program, format, phases } = summary;
   const phase = programPhase(program, today);
   const id = `program-carousel-card-${program.id}`;
@@ -332,6 +341,8 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
     <View style={[styles.cardShadow, { width }]} testID={id} accessibilityLabel={fillTemplate(t.pageAccessibility, { index: String(position.index), total: String(position.total) })}>
       {/* Contenu fixe quand il tient ; défile seulement si l'écran est trop petit ou le texte très agrandi, pour qu'aucun bloc ne soit coupé. */}
       <ScrollView style={styles.card} contentContainerStyle={styles.cardContent} bounces={false} showsVerticalScrollIndicator={false}>
+        {/* Hermann, 28/12/2026 : un appui sur la carte ouvre le tableau de bord du programme ; « Gérer le plan et les phases » garde le sien. */}
+        <Pressable onPress={onOpenDashboard} disabled={onOpenDashboard === undefined} accessibilityRole={onOpenDashboard === undefined ? undefined : "button"} testID={`${id}-open`}>
         <View style={styles.photo}>
           <Image source={formatPhoto(format ?? "FREE", silhouette)} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID={`${id}-photo`} />
           <View style={styles.status}>
@@ -401,14 +412,15 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
             <KodjoIcon name="chevron-aller-modale" tintColor={BLUE} />
           </Pressable>
         </View>
+        </Pressable>
       </ScrollView>
     </View>
   );
 }
 
 /**
- * Cadre « Tableau de bord & suivi » (DSF §2) : deux blocs de même hauteur (42) séparés par un trait. Le chevron n'ouvre rien (tableau de bord
- * reporté après le MVP).
+ * Cadre « Tableau de bord & suivi » (DSF §2) : deux blocs de même hauteur (42) séparés par un trait. [Le chevron n'ouvre rien (tableau de
+ * bord reporté après le MVP) — remplacé le 28/12/2026 : l'appui sur la carte ouvre le tableau de bord du programme.]
  */
 function Dashboard({ id, details, painTracking, started }: { readonly id: string; readonly details: ProgramCarouselDetails | null; readonly painTracking: boolean; readonly started: boolean }) {
   const total = details?.progress.total ?? 0;

@@ -112,6 +112,68 @@ export const programs = {
     pageAccessibility: "Programme {index} sur {total}",
   },
   /**
+   * Tableau de bord d'un programme (D-722, DSF du 28/12/2026 ; Figma « Programme · Suivi — Programme (proposition) » `16019:30399`).
+   * Textes de la DSF et de Figma ; « [interprétation] » pour ceux qui n'y figurent pas.
+   */
+  dashboard: {
+    title: "Tableau de bord",
+    back: "Retour",
+    changeProgram: "Changer de programme",
+    /** DSF § 2 : « S7 / 12 · Phase 2/3 ». */
+    weekPill: "S{week} / {total}",
+    phasePill: "Phase {index}/{total}",
+    durationLabel: "durée cumulée",
+    distanceLabel: "distance cumulée",
+    thisWeek: "{value} cette semaine",
+    variationUp: "+{percent} %",
+    variationDown: "−{percent} %",
+    doneOne: "{count} réalisée",
+    doneMany: "{count} réalisées",
+    missedOne: "{count} manquée",
+    missedMany: "{count} manquées",
+    endOfProgram: "{count} en fin de programme",
+    cumulTitle: "CUMUL À CE JOUR",
+    byCategory: "Par catégorie",
+    byZone: "Par zone",
+    unitSessions: "Séances",
+    unitDuration: "Durée",
+    ratio: "{done} / {planned}",
+    others: "{count} autres",
+    missedTitleOne: "{count} SÉANCE MANQUÉE",
+    missedTitleMany: "{count} SÉANCES MANQUÉES",
+    lateOne: "{count} jour de retard",
+    lateMany: "{count} jours de retard",
+    replan: "Replanifier",
+    evolutionTitle: "ÉVOLUTION GLOBALE",
+    progress: "Avancement · {done} / {total} séances",
+    cumulatedTime: "Temps cumulé · {value}",
+    gapOne: "−{count} séance",
+    gapMany: "−{count} séances",
+    legendDone: "Réalisé",
+    legendPlanned: "Prévu",
+    distributionTitle: "RÉPARTITION DANS LE TEMPS",
+    dimensionCategories: "Catégories",
+    dimensionZones: "Zones",
+    dimensionSpecialties: "Spécialités",
+    /** DSF § 7 : mention sous le graphique. */
+    noteSessions: {
+      CATEGORY: "Séances réalisées par semaine et par catégorie",
+      ZONE: "Séances réalisées par semaine et par zone",
+      SPECIALTY: "Séances réalisées par semaine et par spécialité",
+    },
+    noteMinutes: {
+      CATEGORY: "Séances réalisées par semaine et par catégorie, en minutes",
+      ZONE: "Séances réalisées par semaine et par zone, en minutes",
+      SPECIALTY: "Séances réalisées par semaine et par spécialité, en minutes",
+    },
+    legendItem: "{name} · {value}",
+    weekAxis: "S{week}",
+    minutes: "{count} min",
+    hours: "{hours} h",
+    hoursMinutes: "{hours} h {minutes}",
+    percentAxis: "{value}%",
+  },
+  /**
    * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la
    * place d'« Annuler » (`cancel` : nom accessible de la croix), plus de message ; effets inchangés (D-547, D-574, D-592). [title :
    * « Supprimer ce programme » ; withRoutines : « Supprimer avec ses routines » ; keepRoutines : « Garder les routines dans le

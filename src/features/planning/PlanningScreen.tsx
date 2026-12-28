@@ -26,6 +26,7 @@ import {
   type CycleWindow,
   type LocalDate,
   type LocalTime,
+  type ReplacedSlot,
   type RoutineEntry,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -206,6 +207,12 @@ type Params = {
   readonly occurrenceKey?: string;
   readonly addTo?: string;
   readonly programId?: string;
+  /**
+   * D-721 (Hermann, 28/12/2026 : « si une séance est manquée, on ne peut que la replanifier, pas l'exécuter ») : « Replanifier » depuis le
+   * tableau de bord du programme — créneau manqué remplacé (avec `sessionId` et `programId`) ; planification d'une séance seule, liée à
+   * ce créneau.
+   */
+  readonly replaces?: ReplacedSlot;
 };
 
 /** `occurrence` : modification d'une occurrence seule depuis l'Agenda (D-536, point 4, 20/11/2026). */
@@ -800,7 +807,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * modifiable (l'heure reste modifiable) ; Pendant et Jusqu'au « Fin du programme », grisés, non modifiables » ; « Routine créée en cours
    * de programme : Début = aujourd'hui, verrouillé » ; « Semaines allégées » : Séries −50 % par défaut.
    */
-  const cycleProgram = selectedProgram !== null && milestoneContext !== null && isCycleSetting({ phases: milestoneContext.phases });
+  // D-721 / DSF du tableau de bord § 5 (« Planifier pré-rempli (séance, programme, sans répétition) ») : séance replanifiée — séance
+  // seule, sans les préréglages des cycles (répétition, semaines allégées).
+  const cycleProgram = selectedProgram !== null && milestoneContext !== null && isCycleSetting({ phases: milestoneContext.phases }) && params.replaces === undefined;
   const [cycleDefaultFor, setCycleDefaultFor] = useState<string | null>(null);
   const [deloadSize, setDeloadSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   // Ajustement pendant le rendu (état dérivé du programme lu) : `withinWindow` rend le même objet une fois dans la fenêtre.
@@ -1174,7 +1183,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             routineChanged()
             ? planning.updateRoutine(mode.routineId, draft)
             : Promise.resolve({ status: "SAVED" })
-          : planning.createRoutine(creationProgramId !== null ? { ...draft, programId: creationProgramId } : draft);
+          : planning.createRoutine(
+              creationProgramId !== null
+                ? { ...draft, programId: creationProgramId, ...(params.replaces !== undefined ? { replacesSlot: params.replaces } : {}) }
+                : draft,
+            );
     const saved = mode.kind === "create" ? writing : writing.then(afterSave);
     // Lot 2b (B16) : paires gardées mémorisées après l'écriture ; B14 : snackbar lue par l'écran qui reprend le focus.
     const request = saved.then(async (result) => {

@@ -249,9 +249,19 @@ export type Routine = {
    * les paliers), jamais enregistrée avec la routine. Absente ou vide : créneaux inchangés.
    */
   readonly levelSchedule?: readonly LevelScheduleSegment[];
+  /**
+   * D-721 (Hermann, 28/12/2026 : « si une séance est manquée, on ne peut que la replanifier, pas l'exécuter » ; oui à « une séance
+   * ponctuelle planifiée pour remplacer une séance manquée annule-t-elle la manquée ? ») : séance ponctuelle planifiée par « Replanifier »
+   * depuis le tableau de bord du programme, liée au créneau manqué qu'elle remplace. Une fois réalisée, la séance manquée compte comme
+   * réalisée ; le nombre de séances prévues du programme ne change pas (`periodItemsOf`). Absent : routine ordinaire (migration 081).
+   */
+  readonly replacesSlot?: ReplacedSlot;
   readonly createdAt: string;
   readonly updatedAt: string;
 };
+
+/** D-721 : créneau manqué remplacé — routine, date/heure d'origine du créneau (`AAAA-MM-JJTHH:MM`) et séance. */
+export type ReplacedSlot = { readonly routineId: string; readonly occurrenceKey: string; readonly sessionId: string };
 
 /**
  * D-711 : réglage « Semaines allégées » — séries réduites de 30, 40, 50 (par défaut) ou 60 %, ou Pause (aucun créneau pendant les

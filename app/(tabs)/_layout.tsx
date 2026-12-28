@@ -114,6 +114,9 @@ export default function TabsLayout() {
         <Tabs.Screen name="profile-edit" options={{ href: null }} />
         {/* PROG-CAT-01 (CE-PRF-01) : Profil › Confidentialité, écran de l'onglet Profil. */}
         <Tabs.Screen name="profile-privacy" options={{ href: null }} />
+        {/* Tableau de bord d'un programme (Hermann, 27-28/12/2026 ; Figma « Programme · Suivi — Programme (proposition) » : barre de
+            navigation affichée, Suivi actif) : écran poussé depuis le carrousel des programmes, transition standard des écrans. */}
+        <Tabs.Screen name="program-dashboard" options={{ href: null }} />
       </Tabs>
       </ScreenTransitionsHost>
       </FloatingCreateHost>
@@ -129,7 +132,7 @@ const COMMUNITY_BEFORE_ROUTE = "profile";
  * Écrans d'onglet sans destination propre dans la barre, et la destination qui reste active pendant qu'ils sont
  * affichés (14/11/2026 : « Modifier le profil » garde Profil actif).
  */
-const ROUTES_SHOWN_AS: Readonly<Record<string, string>> = { "profile-edit": "profile", "profile-privacy": "profile" };
+const ROUTES_SHOWN_AS: Readonly<Record<string, string>> = { "profile-edit": "profile", "profile-privacy": "profile", "program-dashboard": "history" };
 
 /** Deux routes montrées sous la même destination de la barre : onglets du haut d'un même écran (Profil). */
 function sameDestination(a: string, b: string): boolean {

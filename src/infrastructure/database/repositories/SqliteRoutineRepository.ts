@@ -1,4 +1,4 @@
-import { DELOAD_MODES, type ContentFrequency, type CycleSpan, type CycleWindow, type DeloadChange, type LocalDate, type OccurrenceOverride, type OccurrenceSession, type ProgramRestDays, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
+import { DELOAD_MODES, type ContentFrequency, type CycleSpan, type CycleWindow, type DeloadChange, type LocalDate, type OccurrenceOverride, type OccurrenceSession, type ProgramRestDays, type ReplacedSlot, type Routine, type RoutineRepetition, type Weekday } from "@/domain/planning/Routine";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
 import { cycleSpans, deloadDays, deloadPhaseIds, isCycleSetting } from "@/domain/programs/deloadCycles";
 import { computeProgramCalendar, programRestDays } from "@/domain/programs/programCalendar";
@@ -32,6 +32,8 @@ type RoutineRow = {
   /** Migration 072 (D-711) : semaines allégées, liste datée en JSON ; `null` : aucun réglage. */
   deload_json: string | null;
   cycle_window_json?: string | null;
+  /** Migration 081 (D-721) : créneau manqué remplacé ; `NULL` : routine ordinaire. */
+  replaces_slot_json?: string | null;
   /** D-713 : planification datée (`routine_level_schedules`, migration 073) ; `NULL` : aucune. */
   level_schedule_json?: string | null;
   end_milestone: string | null;
@@ -71,7 +73,7 @@ type OccurrenceRow = {
 type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
 
 const ROUTINE_COLUMNS =
-  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, cycle_window_json, created_at, updated_at, (SELECT segments_json FROM routine_level_schedules WHERE routine_level_schedules.routine_id = routines.id) AS level_schedule_json";
+  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, cycle_window_json, replaces_slot_json, created_at, updated_at, (SELECT segments_json FROM routine_level_schedules WHERE routine_level_schedules.routine_id = routines.id) AS level_schedule_json";
 
 function parseSessions(value: string | null): OccurrenceSession[] | null {
   if (value === null) return null;
@@ -162,6 +164,18 @@ function parseCycleWindow(value: string | null): CycleWindow | null {
     if (typeof start !== "number" || !Number.isInteger(start) || start < 0) return null;
     if (end !== "CYCLE_END" && (typeof end !== "number" || !Number.isInteger(end) || end < start)) return null;
     return { start, end };
+  } catch {
+    return null;
+  }
+}
+
+/** Migration 081 (D-721) : créneau manqué remplacé ; illisible : routine ordinaire. */
+function parseReplacedSlot(value: string | null): ReplacedSlot | null {
+  if (value === null || value.trim() === "") return null;
+  try {
+    const raw = JSON.parse(value) as { routineId?: unknown; occurrenceKey?: unknown; sessionId?: unknown };
+    const { routineId, occurrenceKey, sessionId } = raw;
+    return typeof routineId === "string" && typeof occurrenceKey === "string" && typeof sessionId === "string" ? { routineId, occurrenceKey, sessionId } : null;
   } catch {
     return null;
   }
@@ -297,6 +311,7 @@ export class SqliteRoutineRepository implements RoutineRepository {
     const deload = parseDeload(row.deload_json);
     const cycleWindow = parseCycleWindow(row.cycle_window_json ?? null);
     const levelSchedule = parseLevelSchedule(row.level_schedule_json ?? null);
+    const replacesSlot = parseReplacedSlot(row.replaces_slot_json ?? null);
     return {
       id: row.id,
       name: row.name,
@@ -320,6 +335,8 @@ export class SqliteRoutineRepository implements RoutineRepository {
       ...(programDays?.cycles !== undefined ? { programCycles: programDays.cycles } : {}),
       // D-713 : créneaux par palier (planification datée, écrite par les paliers ; jamais réécrite par `save`).
       ...(levelSchedule.length > 0 ? { levelSchedule } : {}),
+      // D-721 : séance replanifiée, liée au créneau manqué qu'elle remplace.
+      ...(replacesSlot !== null && row.program_id !== null ? { replacesSlot } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -370,19 +387,20 @@ export class SqliteRoutineRepository implements RoutineRepository {
       routine.programId == null || repetition === null ? null : serializeMilestone(routine.endMilestone),
       routine.programId == null || routine.deload === undefined || routine.deload.length === 0 ? null : JSON.stringify(routine.deload),
       routine.programId == null || routine.cycleWindow === undefined ? null : JSON.stringify(routine.cycleWindow),
+      routine.programId == null || routine.replacesSlot === undefined ? null : JSON.stringify(routine.replacesSlot),
       routine.updatedAt,
     ];
     const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
     if (existing === null) {
       await transaction.runAsync(
-        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, cycle_window_json, updated_at, id, owner_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, deload_json, cycle_window_json, replaces_slot_json, updated_at, id, owner_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...parameters, routine.id, owner, routine.createdAt],
       );
     } else {
       await transaction.runAsync(
         `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
-         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, start_milestone = ?, end_milestone = ?, deload_json = ?, cycle_window_json = ?, updated_at = ? WHERE id = ?`,
+         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, start_milestone = ?, end_milestone = ?, deload_json = ?, cycle_window_json = ?, replaces_slot_json = ?, updated_at = ? WHERE id = ?`,
         [...parameters, routine.id],
       );
       await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);

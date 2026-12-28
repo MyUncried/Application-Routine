@@ -6,6 +6,7 @@ import {
   type ExecutionSave,
   type StoredResult,
 } from "@/domain/execution/ExecutionRepository";
+import { readDistanceResult, type DistanceResult } from "@/domain/execution/distanceResult";
 import type { ResultChange } from "@/domain/execution/kernel";
 import type { BusinessStatus } from "@/domain/execution/results";
 
@@ -230,6 +231,29 @@ export class SqliteExecutionRepository implements ExecutionRepository {
         ids,
       );
       for (const row of rows) result.set(row.id, row.snapshot_json);
+    }
+    return result;
+  }
+
+  /**
+   * Tableau de bord du programme (D-722, Hermann, 28/12/2026 : « c'est un tableau de bord, il n'y a pas d'estimation, que des mesures de
+   * séances exécutées ») : distance mesurée de chaque Exécution — somme des distances effectives enregistrées (`distanceDone`, D-664) de
+   * ses séries. Une Exécution sans distance enregistrée est absente (« Non renseigné » n'est jamais 0). Une seule lecture groupée
+   * (performance des listes, 27/12/2026).
+   */
+  async distancesByExecution(): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.database.getAllAsync<{ execution_id: string; payload_json: string }>(
+      "SELECT execution_id, payload_json FROM execution_results WHERE kind = 'STEP' AND payload_json LIKE '%\"distanceDone\"%'",
+    );
+    const result = new Map<string, number>();
+    for (const row of rows) {
+      let distance: DistanceResult | null = null;
+      try {
+        distance = readDistanceResult((JSON.parse(row.payload_json) as { distanceDone?: unknown }).distanceDone);
+      } catch {
+        // Résultat illisible : jamais interprété (`readDistanceResult`).
+      }
+      if (distance !== null) result.set(row.execution_id, (result.get(row.execution_id) ?? 0) + distance.micrometres);
     }
     return result;
   }
