@@ -23,18 +23,21 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 
 - Deux tuiles : **durée cumulée** et **distance cumulée** des séances réalisées (valeurs 16 Semi Bold, libellés 10 Medium). La tuile distance est masquée si le programme n'a aucune distance mesurée ; la tuile durée prend alors toute la largeur.
 - Dans chaque tuile :
-  - **mini-histogramme** des semaines, de S1 à la semaine en cours (12 dernières au plus), semaine en cours en bleu KODJO, autres en bleu pâle ;
-  - **ligne « cette semaine »** : valeur réalisée depuis lundi, puis la variation par rapport à la semaine précédente au même jour (du lundi au même jour de la semaine), en % arrondi : vert si en hausse ou égale, orange si en baisse ; sans % si la semaine précédente est à zéro.
+  - **mini-histogramme** à droite de la valeur et de son libellé, aligné en haut (pas en dessous) [précisé le 28/12/2026, Hermann] des semaines, de S1 à la semaine en cours (12 dernières au plus), semaine en cours en bleu KODJO, autres en bleu pâle ;
+  - **ligne « cette semaine »** : valeur réalisée depuis lundi, puis la variation par rapport à la semaine précédente au même jour (du lundi au même jour de la semaine), en % arrondi : vert si en hausse ou égale, gris si en baisse [28/12/2026 : l'orange reste réservé au manqué] ; sans % si la semaine précédente est à zéro.
 - **Barre d'avancement** sur toute la largeur, sur N : réalisées (bleu), puis manquées (orange), puis le reste (gris). Légende : « 18 réalisées · 2 manquées · 36 en fin de programme », chaque chiffre de la couleur de sa part ; « · 0 manquée » n'est pas affiché.
 - Pas de tuile de répétitions (total non significatif, tous mouvements confondus).
 
 ## 4. Cumul à ce jour
 
-- Une carte : titre « CUMUL À CE JOUR » à gauche, contrôle segmenté KODJO **Séances | Durée** à droite (segments de même largeur). Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical.
-- **Mode Séances** : une ligne par catégorie (ou zone) : nom, « réalisées / prévues », barre sur les prévues de la catégorie : réalisées en bleu, manquées en orange, reste en gris. Le chiffre est en orange quand la ligne a des manquées. Tri : la ligne qui a le plus de manquées en premier, puis par nom.
-- **Mode Durée** : temps réalisé par catégorie (ou zone), barres proportionnelles à la plus longue, valeur « 4 h 10 », sans orange (pas de durée prévue ni manquée). Tri décroissant.
-- Quatre lignes au plus par colonne ; au-delà, une ligne grise « N autres › » déplie le reste dans la carte.
-- Pas de légende de couleurs (déjà donnée par la Synthèse).
+[Remplacé le 28/12/2026 (Hermann) : les barres par catégorie et par zone sont remplacées par deux anneaux ; écran Figma de référence « Programme · Suivi — Programme (essai anneaux) ».]
+
+- Une carte : titre « CUMUL À CE JOUR » à gauche, contrôle segmenté KODJO **Séances | Durée** à droite (segments de même largeur). Deux colonnes, « Par catégorie » et « Par zone », séparées par un filet vertical ; à droite de chaque sous-titre, une icône « Agrandir » (deux flèches en diagonale).
+- **Anneau** par colonne : 60 pt, aligné à gauche, épais (trou central de 30 % du diamètre), sans texte au centre. Chaque catégorie (ou zone) compte la totalité de ses séances réalisées (mode Séances) ou de leur temps (mode Durée) ; une séance compte dans chacune de ses catégories et de ses zones ; les secteurs sont proportionnels à la somme de ces parts.
+- **Valeur dans le segment** (blanc, 9 Semi Bold) : nombre de séances, ou durée au format court « 4h10 » ; omise si elle ne tient pas dans le segment.
+- **Légende à droite de l'anneau**, 9 pt, centrée verticalement sur lui : pastille de couleur (5 pt), nom, puis, s'il y a des séances manquées dans cette catégorie ou cette zone, leur nombre entre parenthèses en orange (Medium) : « Renforcement (1) ». Ni valeur ni pourcentage dans la légende. Ordre : valeur décroissante ; quatre lignes au plus, puis « Autres ».
+- **Agrandir** : la carte s'agrandit sur place pour ce graphique (pas de modale) : anneau en grand sur toute la largeur, toutes les valeurs, légende complète avec les valeurs et les manquées ; l'icône devient « Réduire ».
+- Couleurs : catégories comme dans la Répartition dans le temps ; zones dans une palette propre ; jamais d'orange.
 
 ## 5. Séances manquées (D-721)
 
@@ -53,7 +56,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - En-tête : titre et pastille d'unité, comme l'Évolution. Contrôle segmenté **Catégories | Zones | Spécialités**.
 - Histogramme empilé par semaine du réalisé : séances (mode Séances) ou minutes (mode Durée). Axe vertical en nombres seuls ; unité dans la mention sous le graphique (« Séances réalisées par semaine et par catégorie » ou « … , en minutes »).
 - Colonnes **alignées sur l'Évolution** : mêmes semaines (S1 à la fin du programme, semaines à venir vides), mêmes bandes et noms de phase, mêmes repères et styles de texte.
-- Légende : une pastille par valeur avec son total (« Mobilité · 10 » ou « Mobilité · 4 h 10 »).
+- Légende : une pastille par valeur, nom seul [28/12/2026 : totaux retirés, donnés par les anneaux du Cumul].
 - Les séances manquées n'y figurent pas.
 
 ## 8. Unité Séances / Durée

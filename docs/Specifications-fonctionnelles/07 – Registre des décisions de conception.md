@@ -4334,5 +4334,6 @@ Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · S
 - De haut en bas : ligne du programme (changement de programme par menu natif), quatre tuiles, Synthèse (durée et distance cumulées avec semaine en cours, barre réalisées · manquées · fin de programme), Cumul à ce jour (par catégorie et par zone), Séances manquées (D-721), Évolution globale, Répartition dans le temps.
 - Une seule unité Séances / Durée pour le Cumul, l'Évolution et la Répartition ; en Durée, réalisé seul, sans prévu ni manqué.
 - Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
+- Complément du 28/12/2026 (Hermann) : Cumul à ce jour en deux anneaux (catégories, zones) avec valeurs dans les segments, légende à droite avec les manquées « (N) » en orange, agrandissement sur place ; mini-histogrammes de la Synthèse à côté de leur valeur ; baisse hebdomadaire en gris.
 
 Classe B.
