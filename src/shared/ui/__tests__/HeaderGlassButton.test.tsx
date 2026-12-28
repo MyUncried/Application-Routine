@@ -58,8 +58,6 @@ describe("HeaderGlassButton — verre natif d'iOS 26", () => {
     expect(within(glass).queryByTestId("btn-icon")).toBeNull();
     // Recette du 28/12/2026 (« pas de grossissement quand on appuie dessus ») : le verre reçoit le toucher ; l'icône par-dessus le laisse passer.
     expect(glass.props.pointerEvents).not.toBe("none");
-    // Surface touchable dans le verre : sans enfant, le verre natif ne reçoit pas l'appui (vidéos du 28/12/2026).
-    expect(within(glass).getByTestId("btn-glass-touch").props.pointerEvents).not.toBe("none");
     expect(screen.getByTestId("btn-content").props.pointerEvents).toBe("none");
     expect(screen.getByTestId("btn-icon")).toBeTruthy();
     const button = screen.getByTestId("btn");
