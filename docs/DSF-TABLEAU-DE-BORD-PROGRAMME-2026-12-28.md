@@ -17,7 +17,14 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - **Titre** « Tableau de bord », bouton retour sans halo blanc.
 - **Fond** : dégradé linéaire vertical, de `#EFE8FF` (couleur de contexte des Programmes) tout en haut, derrière la barre d'état et l'en-tête, à `#F4F5F8` (fond de KODJO) à 37 % de la hauteur de l'écran, puis `#F4F5F8` uni. Pas de bandeau de contexte coupé net ; l'en-tête est transparent.
 - **Ligne du programme** (cadre blanc, figé avec les tuiles lors du défilement) : nom (18 Semi Bold) suivi d'un chevron ⌄, pastille « S7 / 12 · Phase 2/3 » sur la ligne suivante [28/12/2026, conforme au développement] ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. Pastille sans « Phase » pour un programme sans phases.
-- **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée).
+- **Rangée des quatre tuiles** (figée avec la ligne du programme) ; cet écran est celui de la tuile Programme (sélectionnée). Règles de Hermann du 28/12/2026 :
+  - **Programme** : réalisées ÷ N, « 17 / 32 ».
+  - **Adhérence** : réalisées ÷ (réalisées + manquées) ; une séance encore rattrapable ne compte ni au numérateur ni au dénominateur.
+  - **Complètes** : terminées ÷ réalisées (partielles et abandonnées non complètes).
+  - **Douleur** (si le suivi de la douleur est actif, D-551) : moyenne des 7 derniers relevés de douleur avant la séance, « 2,4 / 10 » ; flèche : écart, en points, avec la moyenne des 7 relevés précédents, ↓ vert si la douleur baisse, ↑ orange si elle monte ; pas de flèche s'il y a moins de 3 relevés précédents ; sans relevé, « — / 10 » sans texte dessous.
+  - **Ressenti** (à la place de Douleur si le suivi de la douleur est inactif) : moyenne du ressenti des 7 dernières séances réalisées et notées, exprimée par le libellé le plus proche (Très bien … Très mal) ; flèche : comparaison avec la moyenne des 7 précédentes, ↑ vert en hausse, ↓ gris en baisse ; mêmes seuils ; sans ressenti, « — » sans texte dessous.
+  - Les 7 séances (ou relevés) sont les mêmes que les colonnes de la carte du programme dans le carrousel (D-717), qui affiche la même moyenne.
+  [Remplacé le 28/12/2026 : moyennes de la semaine en cours pour Douleur et Ressenti — les deux écrans ne mesuraient pas la même chose.]
 
 ## 3. Synthèse (carte sans titre)
 

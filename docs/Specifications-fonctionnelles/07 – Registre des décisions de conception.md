@@ -4260,7 +4260,7 @@ Décision de Hermann du 26/12/2026, sur le constat que le carrousel affichait 1 
 
 - Les deux indicateurs comptent le même ensemble : les séances prévues par les routines actuellement rattachées au programme, chacune une seule fois, d'après sa dernière exécution réalisée (terminée, partielle ou abandonnée, voir « Séance réalisée » ci-dessous).
 - « x / N séances » : inchangé.
-- « Ressenti » (ou douleur) : une colonne par séance comptée dans x, avec le ressenti de sa dernière exécution (pas de colonne si elle n'en a pas), les 8 plus récentes.
+- « Ressenti » (ou douleur) : une colonne par séance comptée dans x, avec le ressenti de sa dernière exécution (pas de colonne si elle n'en a pas), les 8 plus récentes. [Remplacé le 28/12/2026 (Hermann, harmonisation avec le tableau de bord, D-722) : les 7 plus récentes ; le libellé « Ressenti : … » est la moyenne de ces 7 séances, et non plus le ressenti de la dernière.]
 - Ne comptent plus : les relances d'une même séance (seule la dernière vaut), les séances des routines retirées du programme ou supprimées, les exécutions qui ne correspondent à aucune séance prévue.
 - **Séance réalisée — définition unique** (Hermann, 26/12/2026) : une séance terminée, partielle ou abandonnée. Elle vaut pour l'avancement « x / N », le ressenti, le verrouillage du début de routine (D-706) et le comptage « N séances » des paliers (D-708). Une séance abandonnée compte : le créneau a été honoré et ne se rattrape plus ; son ressenti est souvent la raison de l'abandon.
 
@@ -4334,6 +4334,7 @@ Décisions de Hermann des 27 et 28/12/2026, sur l'écran Figma « Programme · S
 - De haut en bas : ligne du programme (changement de programme par menu natif), quatre tuiles, Synthèse (durée et distance cumulées avec semaine en cours, barre réalisées · manquées · fin de programme), Cumul à ce jour (par catégorie et par zone), Séances manquées (D-721), Évolution globale, Répartition dans le temps.
 - Une seule unité Séances / Durée pour le Cumul, l'Évolution et la Répartition ; en Durée, réalisé seul, sans prévu ni manqué.
 - Orange réservé au manqué ; titre « Tableau de bord » ; fond en dégradé `#EFE8FF` → `#F4F5F8`.
+- Tuiles Douleur et Ressenti (28/12/2026, Hermann) : moyenne des 7 dernières séances notées (ou relevés), flèche par rapport aux 7 précédentes, mêmes séances que la carte du carrousel (D-717).
 - Complément du 28/12/2026 (Hermann) : Cumul à ce jour en deux anneaux (catégories, zones) avec valeurs dans les segments, légende à droite avec les manquées « (N) » en orange, agrandissement sur place ; mini-histogrammes de la Synthèse à côté de leur valeur ; baisse hebdomadaire en gris.
 
 Classe B.
