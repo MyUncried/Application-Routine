@@ -2,9 +2,10 @@ import { describe, expect, it } from "@jest/globals";
 
 import type { Routine } from "@/domain/planning/Routine";
 import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
-import type { ProgramExecutionFeedback, ProgramPainReading } from "@/domain/programs/ProgramRepository";
+import type { ProgramExecutionFeedback } from "@/domain/programs/ProgramRepository";
 import { periodDoneOf } from "@/features/planning/PlanningService";
 import { dashboardTracking } from "@/features/programs/programCarousel";
+import { timelineRuns } from "@/features/programs/ProgramDashboardScreen";
 import {
   adherenceTile,
   byDurationOrder,
@@ -185,6 +186,31 @@ describe("Bandes de phase — Hermann, 28/12/2026 : « chaque phase doit avoir l
   });
 });
 
+/** Hermann, 28/12/2026 : frise d'avancement chronologique — une case par séance prévue, dans l'ordre des créneaux. */
+describe("Frise d'avancement (Synthèse)", () => {
+  it("N cases dans l'ordre des créneaux : réalisées, manquée, puis à venir ; remplacée par une replanifiée réalisée : bleue (D-721)", () => {
+    const pending = dashboard([r1, r2, r3]).timeline;
+    expect(pending).toHaveLength(10);
+    expect(pending.filter((status) => status === "DONE")).toHaveLength(3);
+    expect(pending.filter((status) => status === "MISSED")).toHaveLength(1);
+    expect(pending.slice(pending.lastIndexOf("MISSED") + 1).every((status) => status !== "MISSED")).toBe(true);
+    expect(pending.at(-1)).toBe("PENDING");
+    const replanned = dashboard([r1, r2, r3], [...DONE, { id: "x4", routineId: "r3", key: "2030-08-13T18:00", sessionId: "sA", start: at(13, 18), minutes: 40 }]).timeline;
+    expect(replanned.filter((status) => status === "DONE")).toHaveLength(4);
+    expect(replanned).not.toContain("MISSED");
+    expect(replanned.indexOf("DONE")).toBe(pending.indexOf("DONE"));
+  });
+
+  it("cases voisines de même couleur fusionnées", () => {
+    expect(timelineRuns(["DONE", "DONE", "MISSED", "DONE", "PENDING", "PENDING"])).toEqual([
+      { status: "DONE", start: 0, count: 2 },
+      { status: "MISSED", start: 2, count: 1 },
+      { status: "DONE", start: 3, count: 1 },
+      { status: "PENDING", start: 4, count: 2 },
+    ]);
+  });
+});
+
 describe("D-721 — Replanifier puis réaliser fait disparaître la manquée ; N inchangé", () => {
   it("replanifiée non réalisée : la manquée reste ; réalisée : elle compte comme réalisée, la séance replanifiée ne s'ajoute pas à N", () => {
     const pending = dashboard([r1, r2, r3]);
@@ -308,21 +334,22 @@ describe("Tuile Complètes — Hermann, 28/12/2026", () => {
  * Tuiles Douleur et Ressenti — Hermann, 28/12/2026, harmonisation avec la carte du carrousel (DSF § 2) : moyenne des 8 dernières valeurs ;
  * flèche : 4 dernières contre 4 précédentes, rien s'il y a moins de 2 valeurs de chaque côté. [Moyennes de la semaine en cours — remplacé.]
  */
-const reading = (executionId: string, start: Date, value: number, programId = "p1"): ProgramPainReading => ({ programId, executionId, startedAt: start.toISOString(), value });
-const painDashboard = (painBefore: readonly ProgramPainReading[], options: { readonly tracking?: boolean } = {}) =>
+// Hermann, 28/12/2026 : « Les deux utilisent la douleur notée APRÈS la séance (fin de séance), comme les colonnes de la carte ».
+const after = (executionId: string, start: Date, painAfter: number | null): ProgramExecutionFeedback => ({ executionId, startedAt: start.toISOString(), feeling: "GOOD", painAfter });
+const painDashboard = (items: readonly ProgramExecutionFeedback[], options: { readonly tracking?: boolean; readonly other?: readonly ProgramExecutionFeedback[] } = {}) =>
   computeProgramDashboard({
     program: { startDate: "2030-08-05", endDate: "2030-08-25", painTracking: options.tracking ?? true },
     phases: [],
-    reads: readsOf([r1, r2], DONE, new Map(), painBefore),
+    reads: readsOf([r1, r2], DONE, new Map(), [{ programId: "p1", executionId: "z", startedAt: at(6).toISOString(), value: 9 }], new Map([["p1", items], ["p2", options.other ?? []]])),
     programId: "p1",
     sessions: SESSIONS,
     now: NOW,
   });
-const series = (values: readonly number[]) => values.map((value, index) => reading(`s${index}`, new Date(2030, 7, 5 + index, 8, 0), value));
+const series = (values: readonly number[]) => values.map((value, index) => after(`s${index}`, new Date(2030, 7, 5 + index, 8, 0), value));
 
-describe("Tuile Douleur — Hermann, 28/12/2026 (harmonisation)", () => {
-  it("tous les relevés avant la séance de ce programme, dans l'ordre chronologique quel que soit l'ordre de lecture", () => {
-    const pain = painDashboard([reading("b2", at(12, 18), 7), reading("a1", at(5), 4), reading("b1", at(12), 2), reading("c1", at(13, 9), 10, "p2")]).pain!;
+describe("Tuile Douleur — Hermann, 28/12/2026 (harmonisation, douleur d'après séance)", () => {
+  it("douleurs de fin de séance de ce programme, dans l'ordre chronologique ; ni relevé avant la séance, ni séance sans douleur notée", () => {
+    const pain = painDashboard([after("b2", at(12, 18), 7), after("a1", at(5), 4), after("b1", at(12), 2), after("b3", at(13), null)], { other: [after("c1", at(13, 9), 10)] }).pain!;
     expect(pain.readings).toEqual([4, 2, 7]);
   });
 
@@ -338,6 +365,12 @@ describe("Tuile Douleur — Hermann, 28/12/2026 (harmonisation)", () => {
     // 4 relevés : 2 contre 2.
     expect(painTile(painDashboard(series([6, 6, 2, 2])).pain!)).toEqual({ average: 4, delta: -4 });
     expect(painTile(painDashboard([]).pain!)).toEqual({ average: null, delta: null });
+  });
+
+  it("même valeur que la carte du carrousel pour les mêmes séances", () => {
+    const items = series([7, 6, 5, 5, 4, 4, 3, 3, 2, 2]);
+    const card = dashboardTracking(true, items);
+    expect(card.kind === "PAIN" ? card.value : null).toBe(painTile(painDashboard(items).pain!).average);
   });
 
   it("suivi de la douleur inactif (D-551) : pas de tuile, même avec des relevés", () => {

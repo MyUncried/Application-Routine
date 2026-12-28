@@ -142,8 +142,6 @@ export const programs = {
     // [others: "{count} autres" — remplacé.]
     cumulOthers: "Autres",
     missedCount: "({count})",
-    expand: "Agrandir",
-    collapse: "Réduire",
     shortMinutes: "{count}min",
     shortHours: "{hours}h",
     shortHoursMinutes: "{hours}h{minutes}",
@@ -153,8 +151,8 @@ export const programs = {
     lateMany: "{count} jours de retard",
     replan: "Replanifier",
     evolutionTitle: "ÉVOLUTION GLOBALE",
-    progress: "Avancement · {done} / {total} séances",
-    cumulatedTime: "Temps cumulé · {value}",
+    // Hermann, 28/12/2026 : retiré de l'Évolution. [progress: "Avancement · {done} / {total} séances" — remplacé.]
+    // Hermann, 28/12/2026 : retiré de l'Évolution. [cumulatedTime: "Temps cumulé · {value}" — remplacé.]
     gapOne: "−{count} séance",
     gapMany: "−{count} séances",
     legendDone: "Réalisé",

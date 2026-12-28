@@ -404,10 +404,8 @@ async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutc
   if (level !== null) await world.levels.recordLaunch(executionId, { link, level, dropped: application?.dropped ?? [] }, at);
   // Tuile Douleur (Hermann, 28/12/2026) : programme au suivi de la douleur actif — douleur avant la séance, saisie au lancement (D-577).
   const pain = slot.program.definition.pain;
-  if (pain !== undefined) {
-    const progress = daysBetween(slot.program.start, slot.date) / (slot.program.definition.weeks * 7);
-    await world.programs.recordPainBefore(executionId, demoPainBefore(pain, progress, executionId));
-  }
+  const progress = daysBetween(slot.program.start, slot.date) / (slot.program.definition.weeks * 7);
+  if (pain !== undefined) await world.programs.recordPainBefore(executionId, demoPainBefore(pain, progress, executionId));
   const results = new Map<string, ResultChange>();
   for (const change of started.results) results.set(`${change.type}:${change.key}`, change);
   let state = started.state;
@@ -481,7 +479,8 @@ async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutc
     executionId,
     feeling: FEELINGS[Math.floor(demoRandom(`feeling:${executionId}`) * FEELINGS.length)]!,
     comment: null,
-    painAfter: null,
+    // Hermann, 28/12/2026 : tuile Douleur et colonnes de la carte sur la douleur de fin de séance — notée pour les programmes au suivi actif.
+    painAfter: pain === undefined ? null : demoPainBefore(pain, progress, `${executionId}:after`),
     seriesDistances: runs.map((step) => ({
       stepKey: step.key,
       distance: gpsDistanceResult(Math.round(((step.activeMs / 1000 / step.pace) * 1_000_000_000) * (0.96 + demoRandom(`distance:${step.key}`) * 0.08)), "km"),

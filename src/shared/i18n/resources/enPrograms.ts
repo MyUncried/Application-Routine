@@ -114,8 +114,6 @@ export const programs: Widen<typeof frPrograms> = {
     // [others: "{count} more" — replaced.]
     cumulOthers: "Others",
     missedCount: "({count})",
-    expand: "Expand",
-    collapse: "Collapse",
     shortMinutes: "{count}min",
     shortHours: "{hours}h",
     shortHoursMinutes: "{hours}h{minutes}",
@@ -125,8 +123,8 @@ export const programs: Widen<typeof frPrograms> = {
     lateMany: "{count} days late",
     replan: "Reschedule",
     evolutionTitle: "OVERALL PROGRESS",
-    progress: "Progress · {done} / {total} sessions",
-    cumulatedTime: "Total time · {value}",
+    // Hermann, 28/12/2026: removed from the Evolution card. [progress: "Progress · {done} / {total} sessions" — replaced.]
+    // Hermann, 28/12/2026: removed from the Evolution card. [cumulatedTime: "Total time · {value}" — replaced.]
     gapOne: "−{count} session",
     gapMany: "−{count} sessions",
     legendDone: "Done",

@@ -137,6 +137,9 @@ async function mount(reads: ProgramDashboardReads = readsOf([r1, r2], DONE, new 
 }
 
 /** Couleurs de texte et de fond d'un sous-arbre. */
+/** Texte et couleur d'un texte SVG (react-native-svg : pas de texte hôte). */
+const svgText = (testID: string) => screen.UNSAFE_getByProps({ testID }).props as { children: unknown; fill: string };
+
 function colorsOf(node: ReturnType<typeof screen.getByTestId>): string[] {
   const found: string[] = [];
   const visit = (current: typeof node) => {
@@ -206,38 +209,41 @@ describe("Tableau de bord — écran", () => {
   });
 
   /**
-   * Tuile Douleur (Hermann, 28/12/2026, harmonisation) : moyenne des 8 derniers relevés avant la séance (4, 4, 2, 7, 3, 2 → 3,7) ; flèche :
+   * Tuile Douleur (Hermann, 28/12/2026, harmonisation) : moyenne des 8 derniers relevés d'après séance (4, 4, 2, 7, 3, 2 → 3,7) ; flèche :
    * 3 derniers (4,0) contre 3 précédents (3,3) → « ↑ 0,7 pt » en orange. [Moyenne de la semaine en cours — remplacé.]
    */
   it("Douleur : « 3,7 / 10 », « ↑ 0,7 pt » en orange, quatrième tuile ; ↓ en vert ; rien si moins de 2 de chaque côté ; « — / 10 » sans relevé", async () => {
-    const pain = (id: string, start: Date, value: number) => ({ programId: "p1", executionId: id, startedAt: start.toISOString(), value });
+    // Hermann, 28/12/2026 : douleur notée après la séance (comme les colonnes de la carte).
+    const pain = (id: string, start: Date, value: number) => ({ executionId: id, startedAt: start.toISOString(), feeling: "GOOD" as const, painAfter: value });
+    const reads = (items: ReturnType<typeof pain>[]) => readsOf([r1, r2], DONE, new Map(), [], new Map([["p1", items]]));
     const week = [pain("a1", at(5), 4), pain("a2", at(7), 4), pain("b1", at(12), 2), pain("b2", at(12, 18), 7), pain("b3", at(13, 18), 3), pain("b4", at(14), 2)];
-    const { view } = await mount(readsOf([r1, r2], DONE, new Map(), week), PAIN_SUMMARIES);
+    const { view } = await mount(reads(week), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tiles").children.length).toBe(4);
     expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("3,7 / 10");
     expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↑ 0,7 pt");
     expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual([MISSED]);
     view.unmount();
 
-    const down = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(5), 6), pain("a2", at(6), 6), pain("b1", at(12), 2), pain("b2", at(13), 2)]), PAIN_SUMMARIES);
+    const down = await mount(reads([pain("a1", at(5), 6), pain("a2", at(6), 6), pain("b1", at(12), 2), pain("b2", at(13), 2)]), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("4,0 / 10");
     expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↓ 4,0 pt");
     expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual(["#087751"]);
     down.view.unmount();
 
-    const few = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3), pain("b1", at(13), 5)]), PAIN_SUMMARIES);
+    const few = await mount(reads([pain("a1", at(6), 3), pain("b1", at(13), 5)]), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("4,0 / 10");
     expect(screen.queryByTestId("program-dashboard-tile-pain-note")).toBeNull();
     few.view.unmount();
 
-    await mount(readsOf([r1, r2], DONE, new Map(), []), PAIN_SUMMARIES);
+    await mount(reads([]), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("— / 10");
     // Hermann, 28/12/2026 : « ne pas mettre de texte dans ce cas ».
     expect(screen.queryByTestId("program-dashboard-tile-pain-note")).toBeNull();
   });
 
   it("affichage en un temps avec les quatre tuiles, Douleur comprise", async () => {
-    const { display } = await mount(readsOf([r1, r2], DONE, new Map(), [{ programId: "p1", executionId: "b1", startedAt: at(12).toISOString(), value: 2 }]), PAIN_SUMMARIES);
+    const feedback = { executionId: "b1", startedAt: at(12).toISOString(), feeling: "GOOD" as const, painAfter: 2 };
+    const { display } = await mount(readsOf([r1, r2], DONE, new Map(), [], new Map([["p1", [feedback]]])), PAIN_SUMMARIES);
     expectDisplayedInOneStep(display, {
       within: "program-dashboard-content",
       final: ["Programme", "30 %", "Adhérence", "75 %", "3 / 4", "Complètes", "67 %", "2 / 3", "Douleur", "2,0 / 10", "CUMUL À CE JOUR", "ÉVOLUTION GLOBALE"],
@@ -287,9 +293,9 @@ describe("Tableau de bord — écran", () => {
       expect(screen.getByTestId(`program-dashboard-${card}-unit-DURATION`).props.accessibilityState).toMatchObject({ selected: true });
       expect(style(`program-dashboard-${card}-unit-DURATION-label`)).toMatchObject({ color: "#0508E5" });
     }
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
+    expect(screen.getByTestId("program-dashboard-cumul-c1-value")).toHaveTextContent("2 h 15");
     fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-SESSIONS"));
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
+    expect(screen.getByTestId("program-dashboard-cumul-c1-value")).toHaveTextContent(/^3$/);
     // Répartition : Catégories | Zones, au même format ; plus d'option Spécialités.
     expect(screen.getByTestId("program-dashboard-distribution-dimension-CATEGORY")).toBeTruthy();
     expect(screen.getByTestId("program-dashboard-distribution-dimension-ZONE")).toBeTruthy();
@@ -377,55 +383,53 @@ describe("Tableau de bord — écran", () => {
 
   it("bascule d'unité Séances / Durée commune aux trois cartes (Cumul, Évolution, Répartition)", async () => {
     const { view } = await mount();
-    expect(screen.UNSAFE_getByProps({ testID: "program-dashboard-cumul-categories-ring-c1-label" }).props.children).toBe("3");
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
+    expect(svgText("program-dashboard-cumul-ring-c1-label").children).toBe("3");
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par catégorie");
     // Hermann, 28/12/2026 : légende de la Répartition avec les noms seuls, sans totaux.
     expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent(/^Mobilité$/);
     // Contrôle Séances | Durée de l'Évolution : le choix vaut pour tout l'écran (DSF § 8). [Pastille à un segment — remplacé, 28/12/2026.]
     fireEvent.press(screen.getByTestId("program-dashboard-evolution-unit-DURATION"));
-    expect(screen.UNSAFE_getByProps({ testID: "program-dashboard-cumul-categories-ring-c1-label" }).props.children).toBe("2h15");
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
+    expect(svgText("program-dashboard-cumul-ring-c1-label").children).toBe("2h15");
     expect(screen.getByTestId("program-dashboard-distribution-note")).toHaveTextContent("Séances réalisées par semaine et par catégorie, en minutes");
     expect(screen.getByTestId("program-dashboard-distribution-legend-c1")).toHaveTextContent(/^Mobilité$/);
     // DSF § 8 : dernier choix conservé — rouvert, l'écran garde la Durée ; retour aux Séances pour les cas suivants.
     view.unmount();
     await mount();
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Temps cumulé · 2 h 15");
+    expect(screen.getByTestId("program-dashboard-distribution-unit-DURATION").props.accessibilityState).toMatchObject({ selected: true });
     fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-SESSIONS"));
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
+    expect(screen.getByTestId("program-dashboard-distribution-unit-SESSIONS").props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it("orange seulement sur le manqué : ligne réalisée sans manquée et barre réalisée jamais orange", async () => {
     await mount();
-    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-categories-c2"))).not.toContain(MISSED);
-    expect(colorsOf(screen.getByTestId("program-dashboard-bar-done"))).not.toContain(MISSED);
-    expect(colorsOf(screen.getByTestId("program-dashboard-bar-missed"))).toContain(MISSED);
+    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-c2"))).not.toContain(MISSED);
+    expect(screen.getAllByTestId("program-dashboard-bar-done").flatMap(colorsOf)).not.toContain(MISSED);
+    expect(screen.getAllByTestId("program-dashboard-bar-missed").flatMap(colorsOf)).toContain(MISSED);
     expect(colorsOf(screen.getByTestId("program-dashboard-distribution-chart"))).not.toContain(MISSED);
     // Écart « −3 séances » : il compte des séances encore rattrapables (non manquées) — pas d'orange.
-    expect(screen.getByTestId("program-dashboard-evolution-gap")).toHaveTextContent("−3 séances");
-    expect(colorsOf(screen.getByTestId("program-dashboard-evolution-gap"))).not.toContain(MISSED);
+    // Hermann, 28/12/2026 : l'écart passe dans le graphique, en gris, après le dernier point du réalisé.
+    expect(svgText("program-dashboard-evolution-gap")).toMatchObject({ children: "−3 séances", fill: "#566173" });
     // Cumul : « (N) » orange à côté du nom de la ligne qui a des manquées, seulement elle.
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-missed")).toHaveTextContent("(1)");
-    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-categories-c1-missed"))).toContain(MISSED);
-    expect(screen.queryByTestId("program-dashboard-cumul-categories-c2-missed")).toBeNull();
+    expect(screen.getByTestId("program-dashboard-cumul-c1-missed")).toHaveTextContent("(1)");
+    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-c1-missed"))).toContain(MISSED);
+    expect(screen.queryByTestId("program-dashboard-cumul-c2-missed")).toBeNull();
   });
 
-  /** Hermann, 28/12/2026 : Cumul en anneaux ; « Agrandir » agrandit la carte sur place pour ce graphique, « Réduire » revient. */
-  it("Cumul : légende sans valeur, (N) dans les deux modes ; Agrandir puis Réduire, sans modale", async () => {
+  /** Hermann, 28/12/2026 (corrections consolidées) : un seul anneau ; Catégories | Zones et Séances | Durée sous le titre. */
+  it("Cumul : un anneau de 110, légende avec (N) orange et valeur ; Zones : (N) sur les zones de la séance manquée ; sans Agrandir", async () => {
     await mount();
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1")).toHaveTextContent("Mobilité (1)");
-    expect(screen.queryByTestId("program-dashboard-cumul-categories-c1-value")).toBeNull();
+    expect(screen.getByTestId("program-dashboard-cumul-ring").props.width).toBe(110);
+    expect(screen.getByTestId("program-dashboard-cumul-c1")).toHaveTextContent("Mobilité (1)3");
+    expect(screen.queryByTestId("program-dashboard-cumul-categories-expand")).toBeNull();
     fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-DURATION"));
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-missed")).toHaveTextContent("(1)");
+    expect(screen.getByTestId("program-dashboard-cumul-c1-missed")).toHaveTextContent("(1)");
+    fireEvent.press(screen.getByTestId("program-dashboard-cumul-dimension-ZONE"));
+    expect(screen.queryByTestId("program-dashboard-cumul-c1")).toBeNull();
+    expect(screen.getByTestId("program-dashboard-cumul-z1-missed")).toHaveTextContent("(1)");
+    expect(screen.getByTestId("program-dashboard-cumul-z2-missed")).toHaveTextContent("(1)");
+    expect(colorsOf(screen.getByTestId("program-dashboard-cumul-ring"))).not.toContain(MISSED);
+    // Dernier choix d'unité conservé (DSF § 8) : retour aux Séances pour les cas suivants.
     fireEvent.press(screen.getByTestId("program-dashboard-cumul-unit-SESSIONS"));
-    fireEvent.press(screen.getByTestId("program-dashboard-cumul-categories-expand"));
-    expect(screen.queryByTestId("program-dashboard-cumul-zones")).toBeNull();
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-value")).toHaveTextContent("· 3");
-    expect(screen.getByTestId("program-dashboard-cumul-categories-ring").props.width).toBe(140);
-    fireEvent.press(screen.getByTestId("program-dashboard-cumul-categories-collapse"));
-    expect(screen.getByTestId("program-dashboard-cumul-zones")).toBeTruthy();
-    expect(screen.queryByTestId("program-dashboard-cumul-categories-c1-value")).toBeNull();
   });
 });
 
@@ -460,12 +464,11 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     expect(screen.queryByTestId("program-dashboard-distance-week")).toBeNull();
     expect(screen.queryByTestId("program-dashboard-evolution-now")).toBeNull();
     // Cumul et Évolution sur toute la durée : Mobilité 3 / 9 (orange : manquées), Renforcement 0 / 1 ; 3 / 10 séances, écart −7.
-    expect(screen.UNSAFE_getByProps({ testID: "program-dashboard-cumul-categories-ring-c1-label" }).props.children).toBe("3");
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c1-missed")).toHaveTextContent("(6)");
-    expect(screen.getByTestId("program-dashboard-cumul-categories-c2-missed")).toHaveTextContent("(1)");
-    expect(screen.getByTestId("program-dashboard-evolution-title")).toHaveTextContent("Avancement · 3 / 10 séances");
-    expect(screen.getByTestId("program-dashboard-evolution-gap")).toHaveTextContent("−7 séances");
-    expect(colorsOf(screen.getByTestId("program-dashboard-bar-done"))).not.toContain(MISSED);
+    expect(svgText("program-dashboard-cumul-ring-c1-label").children).toBe("3");
+    expect(screen.getByTestId("program-dashboard-cumul-c1-missed")).toHaveTextContent("(6)");
+    expect(screen.getByTestId("program-dashboard-cumul-c2-missed")).toHaveTextContent("(1)");
+    expect(svgText("program-dashboard-evolution-gap").children).toBe("−7 séances");
+    expect(screen.getAllByTestId("program-dashboard-bar-done").flatMap(colorsOf)).not.toContain(MISSED);
     expect(colorsOf(screen.getByTestId("program-dashboard-distribution-chart"))).not.toContain(MISSED);
   });
 

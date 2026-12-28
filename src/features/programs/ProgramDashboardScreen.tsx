@@ -13,7 +13,7 @@ import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
 import { decimalSeparator } from "@/shared/i18n/format";
-import { FadeOnKeyChange, FadeView } from "@/shared/ui/Fade";
+import { FadeView } from "@/shared/ui/Fade";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { FixedHeader } from "@/shared/ui/ScreenShell";
@@ -33,13 +33,13 @@ import {
   PERCENT_AXIS_STEPS,
   programTile,
   type DashboardAxis,
-  type CumulLine,
   type DashboardBand,
   type DashboardDimension,
   type DashboardSession,
   type MissedSession,
   type ProgramDashboard,
   type SynthesisTile,
+  type TimelineStatus,
 } from "./programDashboard";
 import { rememberProgramDashboard } from "./lastProgramDashboard";
 import { formatDayMonth, visiblePrograms } from "./programPresentation";
@@ -95,14 +95,14 @@ const GRADIENT_BOTTOM = "#F4F5F8";
  */
 const SERIES = ["#0508E5", "#8B5CF6", "#2E9E5B", "#0EA5E9", "#5F60EE", "#14B8A6", "#64748B", "#A78BFA"] as const;
 /** DSF § 4 : 4 lignes au plus par colonne, puis « N autres › ». */
-const CUMUL_LINES = 4;
 /**
- * Cumul à ce jour en anneaux (Hermann, 28/12/2026 ; DSF § 4 ; Figma « essai anneaux » `16084:30788`) : anneau de 60, trou de 30 % du
- * diamètre ; agrandi sur place [interprétation : anneau de 140, la colonne sur toute la largeur de la carte].
+ * Cumul à ce jour : un seul anneau (Hermann, 28/12/2026, corrections consolidées ; DSF § 4 ; Figma « essai anneaux ») — 110 pt, trou de
+ * 30 % du diamètre, 6 lignes de légende puis « Autres ». [Un anneau de 60 par colonne, 4 lignes, Agrandir / Réduire — remplacé.]
  */
-const RING_SIZE = 60;
-const RING_SIZE_EXPANDED = 140;
+const CUMUL_LINES = 6;
+const RING_SIZE = 110;
 const RING_HOLE = 0.3;
+const RING_LABEL_SIZE = 11;
 /** Zones : palette propre, jamais d'orange (réservé au manqué). [interprétation : teintes de Figma `16084:30788`.] */
 const ZONE_SERIES = ["#0EA5E9", "#6366F1", "#EC4899", "#64748B", "#14B8A6", "#A855F7", "#22C55E", "#94A3B8"] as const;
 const OTHERS_COLOR = "#CBD5E1";
@@ -383,6 +383,27 @@ function UnitControl({ unit, onChange, testID }: { readonly unit: Unit; readonly
 }
 
 /**
+ * Bascule « Catégories | Zones » du Cumul et de la Répartition (format texte du contrôle segmenté partagé) — Hermann, 28/12/2026 :
+ * à gauche, sur la ligne sous le titre, « Séances | Durée » à droite.
+ */
+function DimensionControl({ dimension, onChange, testID }: { readonly dimension: DashboardDimension; readonly onChange: (next: DashboardDimension) => void; readonly testID: string }) {
+  return (
+    <SegmentedControl
+      variant="text"
+      options={[
+        { value: "CATEGORY", label: t.dimensionCategories },
+        { value: "ZONE", label: t.dimensionZones },
+      ]}
+      value={dimension}
+      onChange={(next: DashboardDimension) => {
+        if (DIMENSIONS.includes(next)) onChange(next);
+      }}
+      testID={testID}
+    />
+  );
+}
+
+/**
  * Rangée des tuiles (DSF § 2 ; Figma `16019:30575`, `16019:30582`, `16019:30589`, `16019:30596`) — Hermann, 28/12/2026 : « il manque les
  * quatre tuiles en haut de la page avec les indicateurs ». Programme (sélectionnée : cet écran est le sien), Adhérence, Complètes, Douleur,
  * dans l'ordre de Figma, de même largeur. Règles de Hermann du 28/12/2026 (`adherenceTile`, `completeTile`, `painTile`). [« Adhérence,
@@ -496,10 +517,19 @@ function IndicatorTile({
   );
 }
 
+/** Cases voisines de même statut fusionnées : `start` (rang de la première case), `count`. */
+export function timelineRuns(timeline: readonly TimelineStatus[]): readonly { readonly status: TimelineStatus; readonly start: number; readonly count: number }[] {
+  return timeline.reduce<{ status: TimelineStatus; start: number; count: number }[]>((runs, status, index) => {
+    const last = runs[runs.length - 1];
+    return last !== undefined && last.status === status
+      ? [...runs.slice(0, -1), { ...last, count: last.count + 1 }]
+      : [...runs, { status, start: index, count: 1 }];
+  }, []);
+}
+
 /** DSF § 3 : tuiles durée et distance cumulées, mini-histogramme, ligne « cette semaine », barre réalisées / manquées / reste sur N. */
 function Synthesis({ dashboard }: { readonly dashboard: ProgramDashboard }) {
   const { done, missed, total } = dashboard.counts;
-  const rest = Math.max(0, total - done - missed);
   // Hermann, 28/12/2026 : « Distance cumulée : arrondir la distance à un chiffre après la virgule » — kilomètres au dixième (« 97,5 km ») ;
   // mètres inchangés (entiers). [Trois décimales en kilomètres — remplacé.]
   const distanceText = (value: number) => {
@@ -519,10 +549,17 @@ function Synthesis({ dashboard }: { readonly dashboard: ProgramDashboard }) {
         <Tile tile={dashboard.duration} label={t.durationLabel} format={formatDashboardDuration} finished={dashboard.finished} testID="program-dashboard-duration" />
         {dashboard.distance === null ? null : <Tile tile={dashboard.distance} label={t.distanceLabel} format={distanceText} finished={dashboard.finished} testID="program-dashboard-distance" />}
       </View>
+      {/* Hermann, 28/12/2026 : frise d'avancement chronologique — une case par séance prévue, dans l'ordre des créneaux ; bleu réalisée
+          (en avance ou remplacée par une replanifiée réalisée, D-721), orange manquée, gris sinon ; cases voisines de même couleur
+          fusionnées, extrémités arrondies. [Barre réalisées / manquées / reste, en trois blocs — remplacé.] */}
       <View style={styles.bar} testID="program-dashboard-bar">
-        {done > 0 ? <View style={[styles.barPart, { flex: done, backgroundColor: BLUE }]} testID="program-dashboard-bar-done" /> : null}
-        {missed > 0 ? <View style={[styles.barPart, { flex: missed, backgroundColor: MISSED }]} testID="program-dashboard-bar-missed" /> : null}
-        {rest > 0 ? <View style={[styles.barPart, { flex: rest, backgroundColor: PLANNED }]} testID="program-dashboard-bar-rest" /> : null}
+        {timelineRuns(dashboard.timeline).map((run) => (
+          <View
+            key={run.start}
+            style={[styles.barPart, { flex: run.count, backgroundColor: run.status === "DONE" ? BLUE : run.status === "MISSED" ? MISSED : PLANNED }]}
+            testID={`program-dashboard-bar-${run.status === "DONE" ? "done" : run.status === "MISSED" ? "missed" : "rest"}`}
+          />
+        ))}
       </View>
       <Text style={styles.legend} testID="program-dashboard-counts">
         {legend.map((part, index) => (
@@ -583,51 +620,69 @@ function Tile({
 }
 
 /**
- * DSF § 4 : cumul par catégorie et par zone. Hermann, 28/12/2026 (Figma « essai anneaux » `16084:30788`) : un anneau par colonne, secteurs
- * proportionnels aux séances réalisées (Séances) ou au temps réalisé (Durée) — une séance compte dans chacune de ses catégories et zones ;
- * valeur dans le secteur si elle tient ; légende à droite : nom et « (N) » orange des manquées, sans valeur ni pourcentage ; 4 lignes puis
- * « Autres ». « Agrandir » : la carte s'agrandit sur place pour ce graphique (toutes les valeurs, légende avec valeurs et manquées), pas de
- * modale. [Lignes « réalisées / prévues » à barres, « N autres › » — remplacé.]
+ * DSF § 4 : cumul par catégorie ou par zone. Hermann, 28/12/2026 (corrections consolidées ; Figma « essai anneaux ») : titre seul, dessous
+ * « Catégories | Zones » à gauche et « Séances | Durée » à droite ; un anneau de 110, secteurs proportionnels aux séances réalisées
+ * (Séances) ou au temps réalisé (Durée) — une séance compte dans chacune de ses catégories et zones ; valeur blanche 11 Semi Bold dans le
+ * secteur si elle tient ; légende 12 pt à droite : pastille de 7, nom, « (N) » orange des manquées, valeur alignée à droite en gris, sans
+ * pourcentage ; 6 lignes puis « Autres ». Catégories aux couleurs de la Répartition ; zones dans une palette propre, jamais d'orange.
+ * [Deux colonnes, anneaux de 60, Agrandir / Réduire — remplacé ; lignes « réalisées / prévues » à barres — remplacé.]
  */
 function Cumul({ dashboard, unit, onChangeUnit }: { readonly dashboard: ProgramDashboard; readonly unit: Unit; readonly onChangeUnit: (next: Unit) => void }) {
-  const [expanded, setExpanded] = useState<"categories" | "zones" | null>(null);
-  // Catégories : couleurs de la Répartition dans le temps ; zones : palette propre, attribuée dans l'ordre des lignes.
+  const [dimension, setDimension] = useState<DashboardDimension>("CATEGORY");
+  const sessions = unit === "SESSIONS";
   const distribution = dashboard.distribution.CATEGORY.values;
-  const categoryColor = (key: string, index: number) => {
+  const colorOf = (key: string, index: number) => {
+    if (dimension === "ZONE") return ZONE_SERIES[index % ZONE_SERIES.length]!;
     const at = distribution.findIndex((value) => value.key === key);
     if (at < 0) return SERIES[(distribution.length + index) % SERIES.length]!;
     return distribution[at]!.color ?? SERIES[at % SERIES.length]!;
   };
-  const zoneColor = (_key: string, index: number) => ZONE_SERIES[index % ZONE_SERIES.length]!;
-  const column = (id: "categories" | "zones") => (
-    <CumulColumn
-      key={id}
-      title={id === "categories" ? t.byCategory : t.byZone}
-      lines={id === "categories" ? dashboard.cumul.categories : dashboard.cumul.zones}
-      colorOf={id === "categories" ? categoryColor : zoneColor}
-      unit={unit}
-      expanded={expanded === id}
-      onToggle={() => setExpanded(expanded === id ? null : id)}
-      testID={`program-dashboard-cumul-${id}`}
-    />
-  );
+  const lines = dimension === "CATEGORY" ? dashboard.cumul.categories : dashboard.cumul.zones;
+  const all: RingItem[] = lines
+    .map((line, index) => ({ key: line.key, name: line.name, value: sessions ? line.done : line.seconds, missed: line.missed, color: colorOf(line.key, index) }))
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "fr"));
+  const rest = all.slice(CUMUL_LINES);
+  const items: RingItem[] =
+    all.length <= CUMUL_LINES
+      ? all
+      : [
+          ...all.slice(0, CUMUL_LINES),
+          {
+            key: "others",
+            name: t.cumulOthers,
+            value: rest.reduce((sum, item) => sum + item.value, 0),
+            missed: rest.reduce((sum, item) => sum + item.missed, 0),
+            color: OTHERS_COLOR,
+          },
+        ];
   return (
     <Card testID="program-dashboard-cumul">
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>{t.cumulTitle}</Text>
+      <Text style={styles.cardTitle}>{t.cumulTitle}</Text>
+      <View style={styles.controlsRow}>
+        <DimensionControl dimension={dimension} onChange={setDimension} testID="program-dashboard-cumul-dimension" />
         <UnitControl unit={unit} onChange={onChangeUnit} testID="program-dashboard-cumul-unit" />
       </View>
-      <FadeOnKeyChange contentKey={expanded ?? "both"}>
-        {expanded === null ? (
-          <View style={styles.cumulColumns}>
-            {column("categories")}
-            <View style={styles.cumulSeparator} />
-            {column("zones")}
-          </View>
-        ) : (
-          column(expanded)
-        )}
-      </FadeOnKeyChange>
+      <View style={styles.ringRow}>
+        <CumulRing items={items} size={RING_SIZE} label={(value) => (sessions ? String(value) : shortDuration(value))} testID="program-dashboard-cumul-ring" />
+        <View style={styles.ringLegend}>
+          {items.map((item) => (
+            <View key={item.key} style={styles.ringLegendItem} testID={`program-dashboard-cumul-${item.key}`}>
+              <View style={[styles.ringDot, { backgroundColor: item.color }]} />
+              <Text style={styles.ringLegendText} numberOfLines={1}>
+                {item.name}
+                {item.missed > 0 ? (
+                  <Text style={styles.ringMissed} testID={`program-dashboard-cumul-${item.key}-missed`}>
+                    {` ${fillTemplate(t.missedCount, { count: String(item.missed) })}`}
+                  </Text>
+                ) : null}
+              </Text>
+              <Text style={styles.ringLegendValue} testID={`program-dashboard-cumul-${item.key}-value`}>
+                {sessions ? String(item.value) : formatDashboardDuration(item.value)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
     </Card>
   );
 }
@@ -643,98 +698,12 @@ function shortDuration(seconds: number): string {
   return rest === 0 ? fillTemplate(t.shortHours, { hours: String(hours) }) : fillTemplate(t.shortHoursMinutes, { hours: String(hours), minutes: String(rest).padStart(2, "0") });
 }
 
-function CumulColumn({
-  title,
-  lines,
-  colorOf,
-  unit,
-  expanded,
-  onToggle,
-  testID,
-}: {
-  readonly title: string;
-  readonly lines: readonly CumulLine[];
-  readonly colorOf: (key: string, index: number) => string;
-  readonly unit: Unit;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
-  readonly testID: string;
-}) {
-  const sessions = unit === "SESSIONS";
-  const all: RingItem[] = lines
-    .map((line, index) => ({ key: line.key, name: line.name, value: sessions ? line.done : line.seconds, missed: line.missed, color: colorOf(line.key, index) }))
-    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "fr"));
-  // 4 lignes puis « Autres » (regroupe le reste, manquées comprises) ; agrandi : toutes les lignes.
-  const items: RingItem[] =
-    expanded || all.length <= CUMUL_LINES
-      ? all
-      : [
-          ...all.slice(0, CUMUL_LINES),
-          {
-            key: "others",
-            name: t.cumulOthers,
-            value: all.slice(CUMUL_LINES).reduce((sum, item) => sum + item.value, 0),
-            missed: all.slice(CUMUL_LINES).reduce((sum, item) => sum + item.missed, 0),
-            color: OTHERS_COLOR,
-          },
-        ];
-  const valueText = (value: number) => (sessions ? String(value) : shortDuration(value));
-  return (
-    <View style={styles.cumulColumn} testID={testID}>
-      <View style={styles.columnHeader}>
-        <Text style={styles.columnTitle}>{title}</Text>
-        <Pressable
-          onPress={onToggle}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? t.collapse : t.expand}
-          testID={`${testID}-${expanded ? "collapse" : "expand"}`}
-        >
-          <Svg width={12} height={12} viewBox="0 0 12 12">
-            <Path
-              d={expanded ? "M7 1v4h4M7 5l4-4M5 11V7H1M5 7l-4 4" : "M7 1h4v4M11 1L7 5M5 11H1V7M1 11l4-4"}
-              stroke={TEXT_SECONDARY}
-              strokeWidth={1.3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </Svg>
-        </Pressable>
-      </View>
-      <View style={styles.ringRow}>
-        <CumulRing items={items} size={expanded ? RING_SIZE_EXPANDED : RING_SIZE} label={valueText} testID={`${testID}-ring`} />
-        <View style={styles.ringLegend}>
-          {items.map((item) => (
-            <View key={item.key} style={styles.ringLegendItem} testID={`${testID}-${item.key}`}>
-              <View style={[styles.ringDot, { backgroundColor: item.color }]} />
-              <Text style={styles.ringLegendText} numberOfLines={1}>
-                {item.name}
-                {expanded ? (
-                  <Text style={styles.ringLegendValue} testID={`${testID}-${item.key}-value`}>
-                    {` · ${sessions ? String(item.value) : formatDashboardDuration(item.value)}`}
-                  </Text>
-                ) : null}
-                {item.missed > 0 ? (
-                  <Text style={styles.ringMissed} testID={`${testID}-${item.key}-missed`}>
-                    {` ${fillTemplate(t.missedCount, { count: String(item.missed) })}`}
-                  </Text>
-                ) : null}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 /** Point de l'anneau : angle en radians depuis le haut, sens horaire. */
 function ringPoint(center: number, radius: number, angle: number): string {
   return `${(center + radius * Math.sin(angle)).toFixed(2)} ${(center - radius * Math.cos(angle)).toFixed(2)}`;
 }
 
-/** Anneau : trou central de 30 % du diamètre, sans texte au centre ; valeur blanche 9 Semi Bold dans le secteur, omise si elle ne tient pas. */
+/** Anneau : trou central de 30 % du diamètre, sans texte au centre ; valeur blanche 11 Semi Bold dans le secteur, omise si elle ne tient pas. */
 function CumulRing({ items, size, label, testID }: { readonly items: readonly RingItem[]; readonly size: number; readonly label: (value: number) => string; readonly testID: string }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const center = size / 2;
@@ -768,16 +737,16 @@ function CumulRing({ items, size, label, testID }: { readonly items: readonly Ri
       )}
       {sectors.map(({ item, from, sweep }) => {
         const text = label(item.value);
-        // Tient si la largeur estimée (9 Semi Bold ≈ 5,4 pt par caractère) entre dans l'arc médian et l'épaisseur de l'anneau.
-        const fits = thickness >= 11 && (sectors.length === 1 || sweep * middle >= text.length * 5.4 + 4);
+        // Tient si la largeur estimée (11 Semi Bold ≈ 6,6 pt par caractère) entre dans l'arc médian et l'épaisseur de l'anneau.
+        const fits = thickness >= RING_LABEL_SIZE + 2 && (sectors.length === 1 || sweep * middle >= text.length * RING_LABEL_SIZE * 0.6 + 4);
         if (!fits) return null;
         const mid = sectors.length === 1 ? 0 : from + sweep / 2;
         return (
           <SvgText
             key={`label-${item.key}`}
             x={center + middle * Math.sin(mid)}
-            y={center - middle * Math.cos(mid) + 3}
-            fontSize={9}
+            y={center - middle * Math.cos(mid) + RING_LABEL_SIZE * 0.35}
+            fontSize={RING_LABEL_SIZE}
             fontWeight="600"
             fontFamily="Inter_600SemiBold"
             fill="#FFFFFF"
@@ -940,26 +909,18 @@ function Evolution({ dashboard, bands, unit, width, onChangeUnit }: { readonly d
   const axisLabel = (value: number) => (sessions ? fillTemplate(t.percentAxis, { value: String(value) }) : value === 0 ? String(value) : formatDashboardDuration(value));
   const done = sessions ? dashboard.evolution.donePercent.map((value) => value / 100) : seconds.map((value) => value / axis.max);
   const points = (values: readonly number[]) => values.map((value, index) => `${center(index)},${y(value)}`).join(" ");
-  const title = sessions
-    ? fillTemplate(t.progress, { done: String(dashboard.counts.done), total: String(dashboard.counts.total) })
-    : fillTemplate(t.cumulatedTime, { value: formatDashboardDuration(seconds.at(-1) ?? 0) });
+  // Hermann, 28/12/2026 (corrections consolidées) : écart « −N séances » en gris dans le graphique, juste après le dernier point du
+  // réalisé ; rien si le réalisé n'est pas sous le prévu (`gap` nul). Près du bord droit : à gauche du point, au-dessus. [Écart et
+  // « Avancement · x / N séances » / « Temps cumulé » au-dessus du graphique — remplacé.]
+  const gapText = sessions && dashboard.evolution.gap !== null && done.length > 0 ? plural(dashboard.evolution.gap, t.gapOne, t.gapMany) : null;
+  const lastX = center(done.length - 1);
+  const lastY = y(done.at(-1) ?? 0);
+  const gapRight = gapText !== null && lastX + 4 + gapText.length * 5.5 > plot;
   return (
     <Card testID="program-dashboard-evolution">
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>{t.evolutionTitle}</Text>
+      <Text style={styles.cardTitle}>{t.evolutionTitle}</Text>
+      <View style={[styles.controlsRow, styles.controlsRowEnd]}>
         <UnitControl unit={unit} onChange={onChangeUnit} testID="program-dashboard-evolution-unit" />
-      </View>
-      <View style={styles.evolutionTitleRow}>
-        <Text style={styles.evolutionTitle} testID="program-dashboard-evolution-title">
-          {title}
-        </Text>
-        {sessions && dashboard.evolution.gap !== null ? (
-          // [interprétation] DSF § 6 : écart « −N séances » en orange — mais il compte aussi les séances encore rattrapables, qui ne sont pas
-          // manquées ; l'orange étant réservé au manqué (FORBIDDEN de Hermann, 27-28/12/2026), l'écart est en gris secondaire.
-          <Text style={styles.evolutionGap} testID="program-dashboard-evolution-gap">
-            {plural(dashboard.evolution.gap, t.gapOne, t.gapMany)}
-          </Text>
-        ) : null}
       </View>
       <View style={styles.chartRow}>
       <YAxis axis={axis} label={axisLabel} testID="program-dashboard-evolution-y" />
@@ -974,6 +935,19 @@ function Evolution({ dashboard, bands, unit, width, onChangeUnit }: { readonly d
           <Polyline points={points(dashboard.evolution.plannedPercent.map((value) => value / 100))} fill="none" stroke={TEXT_SECONDARY} strokeWidth={1.5} strokeDasharray="4 3" testID="program-dashboard-evolution-planned" />
         ) : null}
         {done.length > 0 ? <Polyline points={points(done)} fill="none" stroke={BLUE} strokeWidth={2} testID="program-dashboard-evolution-done" /> : null}
+        {gapText === null ? null : (
+          <SvgText
+            x={gapRight ? lastX - 4 : lastX + 4}
+            y={gapRight ? lastY - 6 : lastY + 3}
+            fontSize={10}
+            fontWeight="600"
+            fill={TEXT_SECONDARY}
+            textAnchor={gapRight ? "end" : "start"}
+            testID="program-dashboard-evolution-gap"
+          >
+            {gapText}
+          </SvgText>
+        )}
       </Svg>
       </View>
       <WeekAxis weeks={dashboard.totalWeeks} width={plot} />
@@ -1045,26 +1019,12 @@ function Distribution({ dashboard, bands, unit, width, onChangeUnit }: { readonl
   const barWidth = Math.max(2, Math.min(18, step * 0.6));
   return (
     <Card testID="program-dashboard-distribution">
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>{t.distributionTitle}</Text>
+      {/* Hermann, 28/12/2026 (corrections consolidées) : titre seul ; dessous « Catégories | Zones » à gauche, « Séances | Durée » à
+          droite. [Unité en face du titre, Catégories | Zones sur la ligne suivante — remplacé.] */}
+      <Text style={styles.cardTitle}>{t.distributionTitle}</Text>
+      <View style={styles.controlsRow}>
+        <DimensionControl dimension={dimension} onChange={setDimension} testID="program-dashboard-distribution-dimension" />
         <UnitControl unit={unit} onChange={onChangeUnit} testID="program-dashboard-distribution-unit" />
-      </View>
-      {/* Hermann, 28/12/2026 : « On change de format de ces contrôles segmentés : pas de cadre coloré ; l'option active en gras et bleu,
-          les autres en noir regular ; les options séparées par une barre verticale » — variante `text`, sous le titre. [Variante `inline`
-          (32 de haut, 13/16, sélection Semi Bold) — remplacé ; contrôle segmenté standard 16/20 Semi Bold — remplacé.] */}
-      <View style={styles.dimensionRow}>
-      <SegmentedControl
-        variant="text"
-        options={[
-          { value: "CATEGORY", label: t.dimensionCategories },
-          { value: "ZONE", label: t.dimensionZones },
-        ]}
-        value={dimension}
-        onChange={(next: DashboardDimension) => {
-          if (DIMENSIONS.includes(next)) setDimension(next);
-        }}
-        testID="program-dashboard-distribution-dimension"
-      />
       </View>
       <View style={[styles.chartRow, styles.distributionChart]}>
       <YAxis axis={axis} label={String} testID="program-dashboard-distribution-y" />
@@ -1129,6 +1089,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
   },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 28 },
+  controlsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 28 },
+  controlsRowEnd: { justifyContent: "flex-end" },
   cardTitle: { ...semiBold, fontSize: 11, color: TEXT_SECONDARY, letterSpacing: 0.3 },
   tiles: { flexDirection: "row", gap: 12 },
   tile: { flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 8 },
@@ -1142,17 +1104,12 @@ const styles = StyleSheet.create({
   barPart: { height: 6 },
   legend: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
   missedText: { color: MISSED },
-  cumulColumns: { flexDirection: "row", gap: 16 },
-  cumulColumn: { flex: 1, gap: 8 },
-  cumulSeparator: { width: StyleSheet.hairlineWidth, backgroundColor: GRID },
-  columnHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  columnTitle: { ...semiBold, fontSize: 11, color: TEXT },
-  ringRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  ringLegend: { flex: 1, gap: 3 },
-  ringLegendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  ringDot: { width: 5, height: 5, borderRadius: 2.5 },
-  ringLegendText: { ...medium, fontSize: 9, color: TEXT, flexShrink: 1 },
-  ringLegendValue: { ...semiBold },
+  ringRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  ringLegend: { flex: 1, gap: 5 },
+  ringLegendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  ringDot: { width: 7, height: 7, borderRadius: 3.5 },
+  ringLegendText: { ...medium, fontSize: 12, color: TEXT, flex: 1 },
+  ringLegendValue: { ...medium, fontSize: 12, color: TEXT_SECONDARY, textAlign: "right" },
   ringMissed: { ...medium, color: MISSED },
   missedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   missedSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GRID, paddingTop: 10 },
@@ -1161,15 +1118,12 @@ const styles = StyleSheet.create({
   missedName: { ...semiBold, fontSize: 13, color: TEXT },
   missedNote: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
   replan: { ...semiBold, fontSize: 13, color: BLUE },
-  evolutionTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   evolutionTitle: { ...semiBold, fontSize: 13, color: TEXT },
-  evolutionGap: { ...semiBold, fontSize: 11, color: TEXT_SECONDARY },
   axis: { flexDirection: "row" },
   axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY, textAlign: "center" },
   chartRow: { flexDirection: "row" },
   yAxis: { width: Y_AXIS_WIDTH, height: CHART_HEIGHT },
   yAxisText: { position: "absolute", left: 0, right: 4, textAlign: "right", lineHeight: Y_LABEL_LINE_HEIGHT },
-  dimensionRow: { flexDirection: "row" },
   indicatorTiles: { flexDirection: "row", gap: 6 },
   // Figma : 4 tuiles de 90 espacées de 6 (378) ; largeur partagée (trois tuiles sans la Douleur). [width: 90 — remplacé le 28/12/2026.]
   indicatorTile: { flex: 1, minWidth: 0, minHeight: 62, borderRadius: 7, paddingHorizontal: 6.5, paddingVertical: 4.5, gap: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: CARD_BORDER },

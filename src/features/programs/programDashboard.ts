@@ -62,6 +62,12 @@ export type SynthesisTile = {
   readonly variation: number | null;
 };
 
+/**
+ * Case de la frise d'avancement (Hermann, 28/12/2026, DSF § 3) : réalisée (y compris en avance, ou remplacée par une séance replanifiée
+ * réalisée, D-721), manquée (D-721), ou à venir / encore rattrapable.
+ */
+export type TimelineStatus = "DONE" | "MISSED" | "PENDING";
+
 /** Ligne du Cumul à ce jour (DSF § 4). */
 export type CumulLine = {
   readonly key: string;
@@ -106,6 +112,8 @@ export type ProgramDashboard = {
    * 28/12/2026 : « Complètes = terminées ÷ réalisées »).
    */
   readonly counts: { readonly done: number; readonly missed: number; readonly total: number; readonly completed: number };
+  /** Frise d'avancement (Hermann, 28/12/2026) : statut de chaque séance prévue (N), dans l'ordre des créneaux. */
+  readonly timeline: readonly TimelineStatus[];
   /** Tuile Douleur : `null` si le suivi de la douleur n'est pas actif pour le programme (D-551) — tuile absente. */
   readonly pain: DashboardPain | null;
   /** Tuile Ressenti : à la place de la Douleur quand le programme ne suit pas la douleur (`null` : douleur suivie). */
@@ -138,8 +146,9 @@ export type DistributionSeries = {
 };
 
 /**
- * Relevés de douleur avant la séance des Exécutions du programme, dans l'ordre chronologique (Hermann, 28/12/2026, harmonisation : les 8
- * derniers relevés). [Un relevé par jour (celui de la première séance) et jour de référence de la semaine en cours — remplacé.]
+ * Douleurs de fin de séance des Exécutions du programme, dans l'ordre chronologique (Hermann, 28/12/2026 : « Les deux utilisent la douleur
+ * notée APRÈS la séance », les 8 derniers relevés). [Relevés avant la séance ; un relevé par jour et jour de référence de la semaine en
+ * cours — remplacé.]
  */
 export type DashboardPain = { readonly readings: readonly number[] };
 
@@ -336,14 +345,22 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   });
   const currentPhase = bands.findIndex((band) => band.current);
 
-  // Douleur et Ressenti (Hermann, 28/12/2026, harmonisation avec la carte) : relevés d'avant la séance et ressentis des Exécutions de ce
-  // programme (programme figé sur l'Exécution), dans l'ordre chronologique ; les tuiles en prennent les 8 derniers.
+  // Douleur et Ressenti (Hermann, 28/12/2026, harmonisation avec la carte) : douleur et ressenti de fin de séance des Exécutions de ce
+  // programme (programme figé sur l'Exécution), dans l'ordre chronologique — la source des colonnes de la carte ; les tuiles en prennent
+  // les 8 derniers.
   const byStart = (a: { readonly startedAt: string }, b: { readonly startedAt: string }) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime();
   const feeling: DashboardFeeling | null =
     program.painTracking === true ? null : { feelings: [...(reads.feelings.get(input.programId) ?? [])].sort(byStart).map((item) => item.feeling) };
+  // Hermann, 28/12/2026 : « Les deux utilisent la douleur notée APRÈS la séance (fin de séance), comme les colonnes de la carte ».
+  // [Relevés avant la séance — remplacé.]
   const pain: DashboardPain | null =
     program.painTracking === true
-      ? { readings: reads.painBefore.filter((reading) => reading.programId === input.programId).sort(byStart).map((reading) => reading.value) }
+      ? {
+          readings: [...(reads.feelings.get(input.programId) ?? [])]
+            .filter((item) => item.painAfter !== null)
+            .sort(byStart)
+            .map((item) => item.painAfter!),
+        }
       : null;
 
   return {
@@ -352,6 +369,9 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
     currentWeek,
     phase: currentPhase < 0 ? null : { index: currentPhase + 1, total: bands.length },
     counts: { done: done.length, missed: missedItems.length, total, completed },
+    timeline: [...items]
+      .sort((a, b) => occurrenceInstant(a.date, a.time).getTime() - occurrenceInstant(b.date, b.time).getTime() || a.rank - b.rank)
+      .map((item): TimelineStatus => (item.execution !== undefined ? "DONE" : isMissed(item, now) ? "MISSED" : "PENDING")),
     pain,
     feeling,
     duration: synthesisTile(durationByDay, program.startDate, currentWeek, today, finished),
@@ -434,7 +454,7 @@ export function completeTile(counts: Pick<ProgramDashboard["counts"], "done" | "
 }
 
 /**
- * Tuile « Douleur » — Hermann, 28/12/2026 (harmonisation avec la carte, DSF § 2) : moyenne des 8 derniers relevés avant la séance,
+ * Tuile « Douleur » — Hermann, 28/12/2026 (harmonisation avec la carte, DSF § 2) : moyenne des 8 derniers relevés d'après séance,
  * « 2,4 / 10 » ; flèche : écart en points entre les 4 derniers relevés et les 4 précédents (↓ vert si la douleur baisse, ↑ orange si elle
  * monte), rien s'il y a moins de 2 relevés de chaque côté ; sans relevé : « — / 10 » sans texte dessous. [Moyenne de la semaine en cours
  * comparée à la semaine précédente — remplacé.] `average` : `null` sans relevé ; `delta` : `null` sans flèche.
