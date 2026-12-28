@@ -1,6 +1,7 @@
 import { EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { DashboardSession } from "@/features/programs/programDashboard";
+import type { ProgramPainReading } from "@/domain/programs/ProgramRepository";
 import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
 
 /**
@@ -53,7 +54,12 @@ export const SESSIONS = new Map<string, DashboardSession>([
 
 export type Done = { readonly id: string; readonly routineId: string; readonly key: string; readonly sessionId: string; readonly start: Date; readonly minutes: number | null; readonly status?: OccurrenceExecution["businessStatus"] };
 
-export function readsOf(routines: readonly Routine[], done: readonly Done[], distances: ReadonlyMap<string, number> = new Map()): ProgramDashboardReads {
+export function readsOf(
+  routines: readonly Routine[],
+  done: readonly Done[],
+  distances: ReadonlyMap<string, number> = new Map(),
+  painBefore: readonly ProgramPainReading[] = [],
+): ProgramDashboardReads {
   const executions: OccurrenceExecution[] = done.map((item) => ({
     executionId: item.id,
     routineId: item.routineId,
@@ -77,7 +83,7 @@ export function readsOf(routines: readonly Routine[], done: readonly Done[], dis
       },
     ]),
   );
-  return { routines, executions, times, distances, archived: new Set() };
+  return { routines, executions, times, distances, archived: new Set(), painBefore };
 }
 
 export const at = (day: number, hour = 8) => new Date(2030, 7, day, hour, 0);

@@ -13,6 +13,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
+import { decimalSeparator } from "@/shared/i18n/format";
 import { FadeView } from "@/shared/ui/Fade";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
@@ -22,12 +23,15 @@ import { SheetGradient } from "@/shared/ui/SheetGradient";
 import { colors } from "@/shared/ui/tokens";
 
 import {
+  adherenceTile,
   byDurationOrder,
   bySessionsOrder,
+  completeTile,
   computeProgramDashboard,
   COUNT_AXIS_STEPS,
   dashboardAxis,
   DURATION_AXIS_STEPS,
+  painTile,
   PERCENT_AXIS_STEPS,
   programTile,
   type DashboardAxis,
@@ -351,23 +355,94 @@ function UnitControl({ unit, onChange, testID }: { readonly unit: Unit; readonly
 }
 
 /**
- * Rangée des tuiles (DSF § 2 ; Figma `16019:30575`) — Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les
- * indicateurs ». Seule la tuile Programme a une règle écrite (D-717, « x / N séances ») ; Adhérence, Complètes et Douleur n'ont aucune
- * règle de calcul écrite : non affichées, à décider (rapport du 28/12/2026). Tuile sélectionnée : cet écran est celui de la tuile Programme.
+ * Rangée des tuiles (DSF § 2 ; Figma `16019:30575`, `16019:30582`, `16019:30589`, `16019:30596`) — Hermann, 28/12/2026 : « il manque les
+ * quatre tuiles en haut de la page avec les indicateurs ». Programme (sélectionnée : cet écran est le sien), Adhérence, Complètes, Douleur,
+ * dans l'ordre de Figma, de même largeur. Règles de Hermann du 28/12/2026 (`adherenceTile`, `completeTile`, `painTile`). [« Adhérence,
+ * Complètes et Douleur n'ont aucune règle de calcul écrite : non affichées » — remplacé le 28/12/2026.] Tuile Douleur seulement si le suivi
+ * de la douleur est actif pour le programme (D-551) ; sans elle, trois tuiles de même largeur (aucune variante dans Figma).
  */
 function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
-  const tile = programTile(dashboard.counts);
+  const program = programTile(dashboard.counts);
+  const adherence = adherenceTile(dashboard.counts);
+  const complete = completeTile(dashboard.counts);
+  const percent = (value: number | null) => (value === null ? t.tileNoValue : fillTemplate(t.tilePercent, { value: String(value) }));
   return (
     <View style={styles.indicatorTiles} testID="program-dashboard-tiles">
-      <View style={[styles.indicatorTile, styles.indicatorTileSelected]} accessible accessibilityState={{ selected: true }} testID="program-dashboard-tile-program">
-        <Text style={styles.indicatorTileLabel}>{t.tileProgram}</Text>
-        <Text style={styles.indicatorTileValue} testID="program-dashboard-tile-program-value">
-          {fillTemplate(t.tilePercent, { value: String(tile.percent) })}
+      <IndicatorTile
+        label={t.tileProgram}
+        value={fillTemplate(t.tilePercent, { value: String(program.percent) })}
+        note={fillTemplate(t.ratio, { done: String(program.done), planned: String(program.total) })}
+        selected
+        testID="program-dashboard-tile-program"
+      />
+      <IndicatorTile
+        label={t.tileAdherence}
+        value={percent(adherence.percent)}
+        note={fillTemplate(t.ratio, { done: String(adherence.done), planned: String(adherence.total) })}
+        testID="program-dashboard-tile-adherence"
+      />
+      <IndicatorTile
+        label={t.tileComplete}
+        value={percent(complete.percent)}
+        note={fillTemplate(t.ratio, { done: String(complete.completed), planned: String(complete.done) })}
+        testID="program-dashboard-tile-complete"
+      />
+      {dashboard.pain === null ? null : <PainIndicatorTile pain={painTile(dashboard.pain)} />}
+    </View>
+  );
+}
+
+/** Une décimale, séparateur de la région (« 2,4 ») — formateur commun (`decimalSeparator`). */
+const oneDecimalText = (value: number) => value.toFixed(1).replace(".", decimalSeparator);
+
+/**
+ * Tuile Douleur (Hermann, 28/12/2026) : « — / 10 » et « Aucun relevé cette semaine » sans relevé cette semaine ; flèche « ↓ 1,6 pt » en vert
+ * (`GREEN`, Figma `16019:30600`) si la douleur baisse, « ↑ » en orange si elle monte — l'orange est réservé au manqué (DSF § 9), mais Hermann
+ * le demande ici explicitement (« ↑ orange si elle monte ») ; rien si égal ou sans relevé la semaine précédente.
+ */
+function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile> }) {
+  const delta = pain.delta;
+  const note =
+    pain.average === null ? t.painNoReading : delta === null ? null : fillTemplate(delta < 0 ? t.painDown : t.painUp, { value: oneDecimalText(Math.abs(delta)) });
+  return (
+    <IndicatorTile
+      label={t.tilePain}
+      value={pain.average === null ? t.painNoValue : fillTemplate(t.painValue, { value: oneDecimalText(pain.average) })}
+      note={note}
+      noteColor={pain.average === null || delta === null ? undefined : delta < 0 ? GREEN : MISSED}
+      testID="program-dashboard-tile-pain"
+    />
+  );
+}
+
+function IndicatorTile({
+  label,
+  value,
+  note,
+  noteColor,
+  selected = false,
+  testID,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly note: string | null;
+  readonly noteColor?: string;
+  readonly selected?: boolean;
+  readonly testID: string;
+}) {
+  return (
+    <View style={[styles.indicatorTile, selected ? styles.indicatorTileSelected : null]} accessible accessibilityState={{ selected }} testID={testID}>
+      <Text style={[styles.indicatorTileLabel, selected ? styles.indicatorTileLabelSelected : null]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={styles.indicatorTileValue} numberOfLines={1} testID={`${testID}-value`}>
+        {value}
+      </Text>
+      {note === null ? null : (
+        <Text style={[styles.indicatorTileNote, noteColor === undefined ? null : { color: noteColor }]} numberOfLines={1} testID={`${testID}-note`}>
+          {note}
         </Text>
-        <Text style={styles.indicatorTileNote} testID="program-dashboard-tile-program-note">
-          {fillTemplate(t.ratio, { done: String(tile.done), planned: String(tile.total) })}
-        </Text>
-      </View>
+      )}
     </View>
   );
 }
@@ -839,9 +914,12 @@ const styles = StyleSheet.create({
   yAxisText: { position: "absolute", left: 0, right: 4, textAlign: "right", lineHeight: Y_LABEL_LINE_HEIGHT },
   dimensionRow: { flexDirection: "row" },
   indicatorTiles: { flexDirection: "row", gap: 6 },
-  indicatorTile: { width: 90, minHeight: 62, borderRadius: 7, paddingHorizontal: 6.5, paddingVertical: 4.5, gap: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: CARD_BORDER },
+  // Figma : 4 tuiles de 90 espacées de 6 (378) ; largeur partagée (trois tuiles sans la Douleur). [width: 90 — remplacé le 28/12/2026.]
+  indicatorTile: { flex: 1, minWidth: 0, minHeight: 62, borderRadius: 7, paddingHorizontal: 6.5, paddingVertical: 4.5, gap: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: CARD_BORDER },
   indicatorTileSelected: { backgroundColor: TILE_SELECTED, borderColor: PILL_TEXT, borderWidth: 1.5 },
-  indicatorTileLabel: { ...semiBold, fontSize: 10, color: PILL_TEXT },
+  // Figma `16019:30583` : libellé gris des tuiles non sélectionnées ; bleu pour la tuile sélectionnée (`16019:30576`).
+  indicatorTileLabel: { ...semiBold, fontSize: 10, color: TEXT_SECONDARY },
+  indicatorTileLabelSelected: { color: PILL_TEXT },
   indicatorTileValue: { ...semiBold, fontSize: 16, color: TEXT },
   indicatorTileNote: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
   distributionChart: { marginTop: 4 },

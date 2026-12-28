@@ -32,8 +32,11 @@ export type DashboardSession = {
 export type DashboardPhase = { readonly name: string; readonly start: LocalDate; readonly days: number; readonly color?: string };
 
 export type DashboardInput = {
-  /** `terminatedAt` : programme terminé avant sa date de fin (D-547) ; absent ou `null` : statut donné par la seule date de fin. */
-  readonly program: Pick<Program, "startDate" | "endDate"> & { readonly terminatedAt?: string | null };
+  /**
+   * `terminatedAt` : programme terminé avant sa date de fin (D-547) ; absent ou `null` : statut donné par la seule date de fin.
+   * `painTracking` : suivi de la douleur actif pour le programme (D-551) ; absent : inactif (tuile Douleur absente).
+   */
+  readonly program: Pick<Program, "startDate" | "endDate"> & { readonly terminatedAt?: string | null; readonly painTracking?: boolean };
   readonly phases: readonly DashboardPhase[];
   /** Routines du programme (celles rattachées, séances replanifiées comprises) et données communes lues une fois. */
   readonly reads: ProgramDashboardReads;
@@ -96,7 +99,13 @@ export type ProgramDashboard = {
   readonly currentWeek: number;
   /** Phase en cours (rang à partir de 1) ; `null` : programme sans phases, ou hors de toute phase. */
   readonly phase: { readonly index: number; readonly total: number } | null;
-  readonly counts: { readonly done: number; readonly missed: number; readonly total: number };
+  /**
+   * `completed` : séances réalisées terminées (statut « terminée » de leur dernière Exécution, D-717) — tuile Complètes (Hermann,
+   * 28/12/2026 : « Complètes = terminées ÷ réalisées »).
+   */
+  readonly counts: { readonly done: number; readonly missed: number; readonly total: number; readonly completed: number };
+  /** Tuile Douleur : `null` si le suivi de la douleur n'est pas actif pour le programme (D-551) — tuile absente. */
+  readonly pain: DashboardPain | null;
   readonly duration: SynthesisTile;
   /** `null` : aucune distance mesurée (tuile masquée, DSF § 3). */
   readonly distance: SynthesisTile | null;
@@ -122,6 +131,16 @@ export type DistributionSeries = {
   readonly values: readonly (DashboardDimensionValue & { readonly sessions: number; readonly seconds: number })[];
   /** Par semaine (index 0 = S1) : séances et secondes de chaque valeur. */
   readonly weeks: readonly ReadonlyMap<string, { readonly sessions: number; readonly seconds: number }>[];
+};
+
+/**
+ * Relevés de douleur du programme pour la tuile Douleur (Hermann, 28/12/2026) : un relevé par jour, celui d'avant la séance de la première
+ * séance du jour (« c'est l'état de base, comparable d'un jour à l'autre ») ; `reference` : jour de référence de la semaine en cours
+ * (aujourd'hui ; programme terminé : son dernier jour).
+ */
+export type DashboardPain = {
+  readonly days: readonly { readonly day: LocalDate; readonly value: number }[];
+  readonly reference: LocalDate;
 };
 
 /** DSF § 3 : 12 dernières semaines au plus dans le mini-histogramme. */
@@ -199,6 +218,7 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   const weekOfDay = (day: LocalDate) => Math.min(totalWeeks, Math.max(1, programWeekOf(program.startDate, day)));
 
   const done = items.filter((item) => item.execution !== undefined);
+  const completed = done.filter((item) => item.execution!.businessStatus === "COMPLETED").length;
   const missedItems = items.filter((item) => isMissed(item, now));
 
   // Synthèse : durée et distance des séances réalisées, par jour de leur Exécution.
@@ -310,12 +330,32 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   });
   const currentPhase = bands.findIndex((band) => band.current);
 
+  // Douleur (Hermann, 28/12/2026) : relevés d'avant la séance des Exécutions de ce programme (programme figé sur l'Exécution) ; un par jour,
+  // celui de la première séance du jour. Programme terminé : la dernière semaine du programme (jour de fin, ou jour de l'arrêt, D-547).
+  let pain: DashboardPain | null = null;
+  if (program.painTracking === true) {
+    const first = new Map<LocalDate, { readonly startedAt: string; readonly value: number }>();
+    for (const reading of reads.painBefore) {
+      if (reading.programId !== input.programId) continue;
+      const day = executionDay(reading.startedAt);
+      const kept = first.get(day);
+      if (kept === undefined || new Date(reading.startedAt).getTime() < new Date(kept.startedAt).getTime()) first.set(day, reading);
+    }
+    const stopped = program.terminatedAt == null ? program.endDate : formatLocalDate(new Date(program.terminatedAt));
+    const lastDay = stopped < program.endDate ? stopped : program.endDate;
+    pain = {
+      days: [...first].map(([day, reading]) => ({ day, value: reading.value })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
+      reference: finished ? lastDay : today,
+    };
+  }
+
   return {
     finished,
     totalWeeks,
     currentWeek,
     phase: currentPhase < 0 ? null : { index: currentPhase + 1, total: bands.length },
-    counts: { done: done.length, missed: missedItems.length, total },
+    counts: { done: done.length, missed: missedItems.length, total, completed },
+    pain,
     duration: synthesisTile(durationByDay, program.startDate, currentWeek, today, finished),
     distance: measuredDistance ? synthesisTile(distanceByDay, program.startDate, currentWeek, today, finished) : null,
     cumul: { categories: cumulOf("CATEGORY"), zones: cumulOf("ZONE") },
@@ -371,6 +411,49 @@ export function dashboardAxis(maxValue: number, minimum: number, steps: readonly
  * 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Séances réalisées sur N (D-717 : « x / N séances »),
  * en % arrondi ; programme terminé : sur toute sa durée (mêmes `counts`). N = 0 : 0 %.
  */
-export function programTile(counts: ProgramDashboard["counts"]): { readonly percent: number; readonly done: number; readonly total: number } {
+export function programTile(counts: Pick<ProgramDashboard["counts"], "done" | "missed" | "total">): { readonly percent: number; readonly done: number; readonly total: number } {
   return { percent: counts.total === 0 ? 0 : Math.round((counts.done / counts.total) * 100), done: counts.done, total: counts.total };
+}
+
+/**
+ * Tuile « Adhérence » — Hermann, 28/12/2026 : « Adhérence = réalisées ÷ (réalisées + manquées). Une séance encore rattrapable ne compte ni
+ * au numérateur ni au dénominateur : elle peut encore être faite (D-721 : manquée = délai de rattrapage écoulé). Réalisée = terminée,
+ * partielle ou abandonnée (D-717), y compris un rattrapage ou une séance faite en avance. C'est le même calcul que la barre de la Synthèse
+ * (18 réalisées, 2 manquées → 90 %, « 18 / 20 ») ». Mêmes compteurs que la Synthèse ; programme terminé : toute sa durée. Dénominateur
+ * nul : `percent` à `null` (« — »), jamais de division par zéro.
+ */
+export function adherenceTile(counts: Pick<ProgramDashboard["counts"], "done" | "missed">): { readonly percent: number | null; readonly done: number; readonly total: number } {
+  const total = counts.done + counts.missed;
+  return { percent: total === 0 ? null : Math.round((counts.done / total) * 100), done: counts.done, total };
+}
+
+/**
+ * Tuile « Complètes » — Hermann, 28/12/2026 : « Complètes = terminées ÷ réalisées. Oui : partielles et abandonnées comptent comme non
+ * complètes (« 16 / 18 » → 89 %) ». Aucune séance réalisée : `percent` à `null` (« — »).
+ */
+export function completeTile(counts: Pick<ProgramDashboard["counts"], "done" | "completed">): { readonly percent: number | null; readonly completed: number; readonly done: number } {
+  return { percent: counts.done === 0 ? null : Math.round((counts.completed / counts.done) * 100), completed: counts.completed, done: counts.done };
+}
+
+const oneDecimal = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * Tuile « Douleur » — Hermann, 28/12/2026 : « valeur = moyenne des relevés de la semaine en cours (du lundi à aujourd'hui) ; flèche = écart
+ * avec la moyenne de la semaine précédente entière, en points : ↓ vert si la douleur baisse, ↑ orange si elle monte, rien si égal ou si la
+ * semaine précédente n'a pas de relevé ; aucun relevé cette semaine : « — / 10 », libellé « Aucun relevé cette semaine » ».
+ * `average` : moyenne à une décimale (`null` : aucun relevé cette semaine) ; `delta` : écart en points à une décimale, entre les moyennes
+ * affichées (`null` : rien à afficher — égal, semaine précédente sans relevé, ou aucun relevé cette semaine). Programme terminé : la semaine
+ * de son dernier jour et la semaine d'avant (même logique).
+ */
+export function painTile(pain: DashboardPain): { readonly average: number | null; readonly delta: number | null } {
+  const monday = mondayOf(pain.reference);
+  const averageBetween = (from: LocalDate, to: LocalDate): number | null => {
+    const values = pain.days.filter((reading) => reading.day >= from && reading.day <= to).map((reading) => reading.value);
+    return values.length === 0 ? null : oneDecimal(values.reduce((sum, value) => sum + value, 0) / values.length);
+  };
+  const average = averageBetween(monday, pain.reference);
+  const previous = averageBetween(addDays(monday, -7), addDays(monday, -1));
+  if (average === null || previous === null) return { average, delta: null };
+  const delta = oneDecimal(average - previous);
+  return { average, delta: delta === 0 ? null : delta };
 }

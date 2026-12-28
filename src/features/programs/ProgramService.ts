@@ -14,7 +14,7 @@ import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCo
 import { DEFAULT_PHASE_THEME, phaseColorMap, phaseCycleRoles } from "@/domain/programs/phaseThemes";
 import type { ProgramFormat } from "@/domain/programs/programFormats";
 import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
-import type { ProgramExecutionFeedback, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramExecutionFeedback, ProgramPainReading, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
   hasInsertedRest,
   initialCalendarSetting,
@@ -187,6 +187,11 @@ export type ProgramDashboardReads = {
   /** Distance mesurée de chaque Exécution, en micromètres ; absente : aucune distance enregistrée. */
   readonly distances: ReadonlyMap<string, number>;
   readonly archived: ReadonlySet<string>;
+  /**
+   * Tuile Douleur (Hermann, 28/12/2026) : relevés de douleur avant la séance de tous les programmes (programme figé sur l'Exécution) ;
+   * le calcul garde ceux du programme affiché.
+   */
+  readonly painBefore: readonly ProgramPainReading[];
 };
 
 /** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
@@ -371,14 +376,15 @@ export class ProgramService {
    */
   dashboardReads(): Promise<ProgramDashboardReads> {
     return this.dashboardRead.get(async () => {
-      const [routines, executions, times, distances, archived] = await Promise.all([
+      const [routines, executions, times, distances, archived, painBefore] = await Promise.all([
         this.deps.planning.listRoutines(),
         this.deps.planning.listOccurrenceExecutions(),
         this.deps.executionTimes?.() ?? Promise.resolve([] as readonly AgendaExecution[]),
         this.deps.executionDistances?.() ?? Promise.resolve(new Map<string, number>() as ReadonlyMap<string, number>),
         this.archivedSessions(),
+        this.deps.repository.painBeforeReadings?.() ?? Promise.resolve([] as readonly ProgramPainReading[]),
       ]);
-      return { routines, executions, times: new Map(times.map((execution) => [execution.executionId, execution] as const)), distances, archived };
+      return { routines, executions, times: new Map(times.map((execution) => [execution.executionId, execution] as const)), distances, archived, painBefore };
     });
   }
   private readonly calendarReads = new Map<string, ReadUntilWrite<readonly CalendarVersion[]>>();

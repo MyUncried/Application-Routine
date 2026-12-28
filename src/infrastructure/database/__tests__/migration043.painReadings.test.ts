@@ -56,4 +56,26 @@ describe("migration043 — relevés de douleur", () => {
     await repository.erasePainReadings();
     expect(await repository.painReadingCount()).toBe(0);
   });
+
+  /**
+   * Tuile Douleur du tableau de bord (Hermann, 28/12/2026 : « relevé AVANT la séance […] celui de fin de séance dépend de l'effort de la
+   * séance ») : seuls les relevés d'avant la séance, avec le programme figé sur l'Exécution ; une Exécution hors programme est ignorée.
+   */
+  it("relevés d'avant la séance par programme : le relevé de fin de séance (AFTER) et les Exécutions hors programme sont exclus", async () => {
+    const database = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(database);
+    await database.execAsync("PRAGMA foreign_keys = OFF");
+    for (const id of ["exec-1", "exec-2", "exec-3"]) await seedExecution(database, id);
+    await database.runAsync("UPDATE executions SET program_id = 'p1', started_at = '2030-08-12T06:00:00.000Z' WHERE id = 'exec-1'");
+    await database.runAsync("UPDATE executions SET program_id = 'p2', started_at = '2030-08-13T06:00:00.000Z' WHERE id = 'exec-2'");
+    const repository = new SqliteProgramRepository(database);
+    await repository.recordPainBefore("exec-1", 3, "a");
+    await repository.recordPainBefore("exec-2", 6, "b");
+    await repository.recordPainBefore("exec-3", 9, "c");
+    await database.runAsync("INSERT INTO execution_pain_readings (execution_id, moment, value, recorded_at) VALUES ('exec-1', 'AFTER', 8, 'd')");
+    expect(await repository.painBeforeReadings()).toEqual([
+      { programId: "p1", executionId: "exec-1", startedAt: "2030-08-12T06:00:00.000Z", value: 3 },
+      { programId: "p2", executionId: "exec-2", startedAt: "2030-08-13T06:00:00.000Z", value: 6 },
+    ]);
+  });
 });

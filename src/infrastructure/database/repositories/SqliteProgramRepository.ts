@@ -2,7 +2,7 @@ import { FEEDBACK_FEELINGS, type FeedbackFeeling } from "@/domain/feedback/Execu
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
 import { isProgramFormat } from "@/domain/programs/programFormats";
-import type { ProgramExecutionFeedback, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramExecutionFeedback, ProgramPainReading, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
@@ -280,6 +280,15 @@ export class SqliteProgramRepository implements ProgramRepository {
        ON CONFLICT(execution_id, moment) DO UPDATE SET value = excluded.value, recorded_at = excluded.recorded_at`,
       [executionId, value, at],
     );
+  }
+
+  async painBeforeReadings(): Promise<readonly ProgramPainReading[]> {
+    const rows = await this.database.getAllAsync<{ program_id: string; id: string; started_at: string; value: number }>(
+      `SELECT e.program_id, e.id, e.started_at, p.value FROM executions e
+       JOIN execution_pain_readings p ON p.execution_id = e.id AND p.moment = 'BEFORE'
+       WHERE e.program_id IS NOT NULL ORDER BY e.program_id, e.started_at, e.id`,
+    );
+    return rows.map((row) => ({ programId: row.program_id, executionId: row.id, startedAt: row.started_at, value: row.value }));
   }
 
   async painReadingCount(): Promise<number> {

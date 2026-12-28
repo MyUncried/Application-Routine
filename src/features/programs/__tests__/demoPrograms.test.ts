@@ -7,7 +7,7 @@ import { programStatus } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { createDemoPrograms, type DemoReport } from "@/features/programs/demo/createDemoPrograms";
 import { isDemoProgramsAvailable, PRODUCTION_BUNDLE_IDENTIFIER } from "@/features/programs/demo/demoAvailability";
-import { computeProgramDashboard, type DashboardSession, type ProgramDashboard } from "@/features/programs/programDashboard";
+import { adherenceTile, completeTile, computeProgramDashboard, painTile, type DashboardSession, type ProgramDashboard } from "@/features/programs/programDashboard";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { projectSessionForCatalogue } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionService } from "@/features/sessions/SessionService";
@@ -265,7 +265,7 @@ describe("programmes de démonstration — tableau de bord d'un programme termin
     expect(dashboard.finished).toBe(true);
     expect([dashboard.currentWeek, dashboard.totalWeeks]).toEqual([6, 6]);
     expect(dashboard.phase).toBeNull();
-    expect(dashboard.counts).toEqual({ done: recovery.completed + recovery.partial + recovery.interrupted, missed: recovery.missed, total: recovery.slots });
+    expect(dashboard.counts).toEqual({ done: recovery.completed + recovery.partial + recovery.interrupted, missed: recovery.missed, total: recovery.slots, completed: recovery.completed });
     expect(dashboard.counts.done + dashboard.counts.missed).toBe(dashboard.counts.total);
     expect(dashboard.missed).toHaveLength(recovery.missed);
     expect(dashboard.duration.weeks).toHaveLength(6);
@@ -283,6 +283,36 @@ describe("programmes de démonstration — tableau de bord d'un programme termin
         categories: dashboard.cumul.categories.map((line) => `${line.name} ${line.done}/${line.planned} (${line.missed} m)`),
       }),
     );
+  });
+});
+
+/**
+ * Tuiles Adhérence, Complètes et Douleur (Hermann, 28/12/2026) : la Reprise (terminée) et le programme libre (en cours) activent le suivi de
+ * la douleur (D-551, accord donné) et ont des relevés d'avant la séance — pour que la tuile Douleur soit visible ; marathon et cycle non.
+ */
+describe("programmes de démonstration — tuiles du tableau de bord", () => {
+  it("suivi de la douleur et relevés d'avant la séance : Reprise et programme libre seulement ; accord donné (D-551)", async () => {
+    expect(await world.programs.painConsentAt()).not.toBeNull();
+    const tiles: Record<string, unknown> = {};
+    for (const key of ["MARATHON", "CYCLE", "RECOVERY", "FREE"]) {
+      const report = reportOf(key);
+      const dashboard = await dashboardOf(world, report.programId);
+      const tracked = key === "RECOVERY" || key === "FREE";
+      expect(dashboard.pain === null).toBe(!tracked);
+      expect(dashboard.counts.completed).toBe(report.completed + (key === "FREE" ? 1 : 0));
+      const pain = dashboard.pain === null ? null : painTile(dashboard.pain);
+      if (tracked) {
+        expect(dashboard.pain!.days.length).toBeGreaterThan(10);
+        for (const day of dashboard.pain!.days) expect(day.value).toBeGreaterThanOrEqual(0);
+        // Reprise terminée : sa dernière semaine a des relevés. Programme libre : aujourd'hui lundi, aucun créneau le lundi — « — / 10 » tant
+        // qu'aucune séance n'est faite cette semaine (le créneau rattrapable de dimanche peut l'être).
+        if (key === "RECOVERY") expect(pain!.average).not.toBeNull();
+        else expect(pain!.average).toBeNull();
+      }
+      tiles[key] = { adherence: adherenceTile(dashboard.counts), complete: completeTile(dashboard.counts), pain };
+    }
+    // Valeurs citées dans le rapport de mission (cahier de recette).
+    console.log(JSON.stringify(tiles));
   });
 });
 

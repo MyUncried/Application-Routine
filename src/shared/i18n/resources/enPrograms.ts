@@ -142,6 +142,15 @@ export const programs: Widen<typeof frPrograms> = {
     percentAxis: "{value}%",
     tileProgram: "Program",
     tilePercent: "{value}%",
+    tileAdherence: "Adherence",
+    tileComplete: "Complete",
+    tilePain: "Pain",
+    tileNoValue: "—",
+    painValue: "{value} / 10",
+    painNoValue: "— / 10",
+    painNoReading: "No reading this week",
+    painDown: "↓ {value} pt",
+    painUp: "↑ {value} pt",
   },
   // Hermann, 13/12/2026. [title: "Delete this program"; withRoutines: "Delete with its routines"; keepRoutines: "Keep routines in the
   // calendar" — replaced.]

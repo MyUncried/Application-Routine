@@ -63,7 +63,15 @@ export type DemoProgram = {
   readonly format: ProgramFormat;
   readonly weeks: number;
   readonly routines: readonly DemoRoutine[];
+  /**
+   * Suivi de la douleur actif (D-551) et douleur avant la séance (0–10) du début à la fin du programme — pour que la tuile Douleur du
+   * tableau de bord (Hermann, 28/12/2026) ait des relevés. Absent : suivi inactif, aucun relevé.
+   */
+  readonly pain?: DemoPainProfile;
 };
+
+/** Douleur avant la séance : valeur de départ, valeur d'arrivée (baisse progressive, à ±1 près selon la séance). */
+export type DemoPainProfile = { readonly from: number; readonly to: number };
 
 const RUN_SPECIALTY = ["course-trail"];
 
@@ -215,6 +223,7 @@ export const DEMO_PROGRAMS: readonly DemoProgram[] = [
       { session: "walk30", weekdays: [6], time: "10:00", fromWeek: 1, toWeek: 3 },
       { session: "runWalk", weekdays: [6], time: "10:00", fromWeek: 4, toWeek: 6 },
     ],
+    pain: { from: 5, to: 1 },
   },
   {
     key: "FREE",
@@ -228,6 +237,7 @@ export const DEMO_PROGRAMS: readonly DemoProgram[] = [
       { session: "long75", weekdays: [6], time: "09:30", fromWeek: 1, toWeek: 8 },
       { session: "gentleMobility", weekdays: [7], time: "18:00", fromWeek: 1, toWeek: 8 },
     ],
+    pain: { from: 4, to: 2 },
   },
 ];
 
@@ -265,6 +275,16 @@ export function demoRandom(key: string): number {
     hash = Math.imul(hash, 0x01000193);
   }
   return (hash >>> 0) / 0x1_0000_0000;
+}
+
+/**
+ * Douleur avant la séance d'une séance de démonstration (0–10, entier) : interpolée de `from` à `to` selon l'avancement du programme
+ * (`progress` : 0 au début, 1 à la fin), à ±1 près (valeur stable d'une clé).
+ */
+export function demoPainBefore(profile: DemoPainProfile, progress: number, key: string): number {
+  const base = profile.from + (profile.to - profile.from) * Math.min(1, Math.max(0, progress));
+  const noise = Math.floor(demoRandom(`pain:${key}`) * 3) - 1;
+  return Math.min(10, Math.max(0, Math.round(base) + noise));
 }
 
 export type DemoOutcome = "DONE" | "PARTIAL" | "ABANDONED" | "MISSED";

@@ -22,6 +22,17 @@ export type ProgramExecutionFeedback = {
   readonly painAfter: number | null;
 };
 
+/**
+ * Tableau de bord, tuile Douleur (Hermann, 28/12/2026 : « relevé AVANT la séance (celui de la première séance du jour) ») : douleur avant la
+ * séance (`execution_pain_readings`, moment `BEFORE`, D-577) d'une Exécution, avec le programme figé sur l'Exécution (`executions.program_id`).
+ */
+export type ProgramPainReading = {
+  readonly programId: string;
+  readonly executionId: string;
+  readonly startedAt: string;
+  readonly value: number;
+};
+
 export interface ProgramRepository {
   list(): Promise<readonly Program[]>;
   get(programId: string): Promise<Program | null>;
@@ -71,6 +82,11 @@ export interface ProgramRepository {
    * l'Exécution (`execution_pain_readings`, migration 043) ; une seule valeur par Exécution (remplacée si répétée).
    */
   recordPainBefore(executionId: string, value: number, at: string): Promise<void>;
+  /**
+   * Tuile Douleur du tableau de bord (Hermann, 28/12/2026) : tous les relevés de douleur avant la séance, avec le programme figé sur leur
+   * Exécution, en une lecture (règle « Performance des listes », 27/12/2026). Absent : aucun relevé (tuile « — / 10 »).
+   */
+  painBeforeReadings?(): Promise<readonly ProgramPainReading[]>;
   /** Nombre de relevés de douleur enregistrés (Profil › Confidentialité, D-551). */
   painReadingCount(): Promise<number>;
   /** « Effacer mes relevés » (D-551) : supprime tous les relevés de douleur. */

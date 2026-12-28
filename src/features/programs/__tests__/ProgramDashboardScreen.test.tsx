@@ -93,12 +93,15 @@ const SUMMARIES: readonly ProgramSummary[] = [
   { program: program("p2", "Course 10 km"), routineCount: 0, sessionCount: 0, phases: [], format: "FREE", progress: null },
 ];
 
-function fakeService(reads: ProgramDashboardReads): ProgramService {
+function fakeService(reads: ProgramDashboardReads, summaries: readonly ProgramSummary[] = SUMMARIES): ProgramService {
   return {
     dashboardReads: async () => reads,
-    listSummaries: async () => SUMMARIES,
+    listSummaries: async () => summaries,
   } as unknown as ProgramService;
 }
+
+/** Même programme, suivi de la douleur actif (D-551). */
+const PAIN_SUMMARIES: readonly ProgramSummary[] = SUMMARIES.map((summary) => (summary.program.id === "p1" ? { ...summary, program: { ...summary.program, painTracking: true } } : summary));
 
 const anyNode = { includeHiddenElements: true } as const;
 const MISSED = "#E58C26";
@@ -117,12 +120,12 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-async function mount(reads: ProgramDashboardReads = readsOf([r1, r2], DONE, new Map([["x3", 2_000_000_000]]))) {
+async function mount(reads: ProgramDashboardReads = readsOf([r1, r2], DONE, new Map([["x3", 2_000_000_000]])), summaries: readonly ProgramSummary[] = SUMMARIES) {
   const display = recordDisplay();
   const view = render(
     display.wrap(
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
-        <ProgramServiceContext.Provider value={fakeService(reads)}>
+        <ProgramServiceContext.Provider value={fakeService(reads, summaries)}>
           <ProgramDashboardScreen programId="p1" />
         </ProgramServiceContext.Provider>
       </SafeAreaProvider>,
@@ -171,16 +174,73 @@ describe("Tableau de bord — écran", () => {
   });
 
   /**
-   * Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Seule la tuile Programme a une règle écrite
-   * (D-717 : « x / N séances ») ; Adhérence, Complètes et Douleur, sans règle de calcul écrite, ne sont pas affichées (à décider).
+   * Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs », puis les règles d'Adhérence, de Complètes
+   * et de Douleur. Programme 3 / 10 ; Adhérence 3 réalisées, 1 manquée (le créneau rattrapable du 14 n'est pas compté) ; Complètes 2 terminées
+   * sur 3 réalisées (une partielle). Suivi de la douleur inactif : pas de tuile Douleur.
    */
-  it("tuile Programme sélectionnée : 3 réalisées sur 10 → 30 %, « 3 / 10 » ; aucune tuile sans règle écrite", async () => {
+  it("tuiles Programme (sélectionnée) 30 %, Adhérence 75 % « 3 / 4 », Complètes 67 % « 2 / 3 », dans cet ordre ; sans suivi : pas de Douleur", async () => {
     await mount();
     expect(screen.getByTestId("program-dashboard-tile-program-value")).toHaveTextContent("30 %");
     expect(screen.getByTestId("program-dashboard-tile-program-note")).toHaveTextContent("3 / 10");
     expect(screen.getByTestId("program-dashboard-tile-program").props.accessibilityState).toEqual({ selected: true });
-    expect(within(screen.getByTestId("program-dashboard-tiles")).queryByText(/Adhérence|Complètes|Douleur/)).toBeNull();
-    expect(colorsOf(screen.getByTestId("program-dashboard-tiles"))).not.toContain(MISSED);
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("75 %");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 4");
+    expect(screen.getByTestId("program-dashboard-tile-adherence").props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId("program-dashboard-tile-complete-value")).toHaveTextContent("67 %");
+    expect(screen.getByTestId("program-dashboard-tile-complete-note")).toHaveTextContent("2 / 3");
+    expect(screen.queryByTestId("program-dashboard-tile-pain")).toBeNull();
+    const tiles = screen.getByTestId("program-dashboard-tiles");
+    expect(tiles.children.map((child) => (typeof child === "string" ? child : child.props.testID))).toEqual(["program-dashboard-tile-program", "program-dashboard-tile-adherence", "program-dashboard-tile-complete"]);
+    // Trois tuiles de même largeur.
+    for (const id of ["program", "adherence", "complete"]) expect(StyleSheet.flatten(screen.getByTestId(`program-dashboard-tile-${id}`).props.style)).toMatchObject({ flex: 1 });
+    expect(colorsOf(tiles)).not.toContain(MISSED);
+  });
+
+  it("aucune séance réalisée ni manquée : Adhérence et Complètes « — », jamais de division par zéro", async () => {
+    jest.setSystemTime(new Date(2030, 7, 5, 6, 0));
+    await mount(readsOf([r1, r2], []));
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("—");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("0 / 0");
+    expect(screen.getByTestId("program-dashboard-tile-complete-value")).toHaveTextContent("—");
+    expect(screen.getByTestId("program-dashboard-tile-complete-note")).toHaveTextContent("0 / 0");
+  });
+
+  /**
+   * Tuile Douleur (Hermann, 28/12/2026) : moyenne des relevés d'avant la séance de la semaine en cours (lundi 12 au mercredi 14 : 2, 3, 2 →
+   * 2,3 ; la seconde séance du lundi ne compte pas), écart avec la semaine précédente entière (4, 4 → 4,0) : « ↓ 1,7 pt » en vert.
+   */
+  it("Douleur : « 2,3 / 10 », « ↓ 1,7 pt » en vert, quatrième tuile ; ↑ en orange ; rien si égal ; « — / 10 » sans relevé cette semaine", async () => {
+    const pain = (id: string, start: Date, value: number) => ({ programId: "p1", executionId: id, startedAt: start.toISOString(), value });
+    const week = [pain("a1", at(5), 4), pain("a2", at(7), 4), pain("b1", at(12), 2), pain("b2", at(12, 18), 7), pain("b3", at(13, 18), 3), pain("b4", at(14), 2)];
+    const { view } = await mount(readsOf([r1, r2], DONE, new Map(), week), PAIN_SUMMARIES);
+    expect(screen.getByTestId("program-dashboard-tiles").children.length).toBe(4);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("2,3 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↓ 1,7 pt");
+    expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual(["#087751"]);
+    view.unmount();
+
+    const up = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 2), pain("b1", at(13), 5)]), PAIN_SUMMARIES);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("5,0 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↑ 3,0 pt");
+    expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual([MISSED]);
+    up.view.unmount();
+
+    const equal = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3), pain("b1", at(13), 3)]), PAIN_SUMMARIES);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("3,0 / 10");
+    expect(screen.queryByTestId("program-dashboard-tile-pain-note")).toBeNull();
+    equal.view.unmount();
+
+    await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3)]), PAIN_SUMMARIES);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("— / 10");
+    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("Aucun relevé cette semaine");
+  });
+
+  it("affichage en un temps avec les quatre tuiles, Douleur comprise", async () => {
+    const { display } = await mount(readsOf([r1, r2], DONE, new Map(), [{ programId: "p1", executionId: "b1", startedAt: at(12).toISOString(), value: 2 }]), PAIN_SUMMARIES);
+    expectDisplayedInOneStep(display, {
+      within: "program-dashboard-content",
+      final: ["Programme", "30 %", "Adhérence", "75 %", "3 / 4", "Complètes", "67 %", "2 / 3", "Douleur", "2,0 / 10", "CUMUL À CE JOUR", "ÉVOLUTION GLOBALE"],
+    });
   });
 
   /** Hermann, 28/12/2026 : « Les Graphiques : il manque l'ordonnée du tableau ». */
@@ -334,6 +394,10 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     // Tuile Programme sur toute la durée du programme : 3 réalisées sur 10.
     expect(screen.getByTestId("program-dashboard-tile-program-value")).toHaveTextContent("30 %");
     expect(screen.getByTestId("program-dashboard-tile-program-note")).toHaveTextContent("3 / 10");
+    // Adhérence et Complètes sur toute la durée (Hermann, 28/12/2026) : 3 réalisées sur 3 + 7 manquées ; 2 terminées sur 3.
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("30 %");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-complete-value")).toHaveTextContent("67 %");
     expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("3 réalisées · 7 manquées");
     expect(screen.getByTestId("program-dashboard-counts")).not.toHaveTextContent("en fin de programme");
     expect(screen.getByTestId("program-dashboard-duration-value")).toHaveTextContent("2 h 15");

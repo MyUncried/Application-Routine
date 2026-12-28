@@ -172,6 +172,17 @@ export const programs = {
     // Hermann, 28/12/2026 : « il manque les quatre tuiles en haut de la page avec les indicateurs » — tuile Programme (Figma `16019:30575`).
     tileProgram: "Programme",
     tilePercent: "{value} %",
+    // Hermann, 28/12/2026 : règles des tuiles Adhérence, Complètes et Douleur (Figma `16019:30582`, `16019:30589`, `16019:30596`).
+    tileAdherence: "Adhérence",
+    tileComplete: "Complètes",
+    tilePain: "Douleur",
+    /** Dénominateur nul : aucune valeur (jamais de division par zéro). */
+    tileNoValue: "—",
+    painValue: "{value} / 10",
+    painNoValue: "— / 10",
+    painNoReading: "Aucun relevé cette semaine",
+    painDown: "↓ {value} pt",
+    painUp: "↑ {value} pt",
   },
   /**
    * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la

@@ -1,14 +1,18 @@
 import { describe, expect, it } from "@jest/globals";
 
 import type { Routine } from "@/domain/planning/Routine";
+import type { ProgramPainReading } from "@/domain/programs/ProgramRepository";
 import { periodDoneOf } from "@/features/planning/PlanningService";
 import {
+  adherenceTile,
   byDurationOrder,
   bySessionsOrder,
+  completeTile,
   computeProgramDashboard,
   COUNT_AXIS_STEPS,
   dashboardAxis,
   DURATION_AXIS_STEPS,
+  painTile,
   PERCENT_AXIS_STEPS,
   programTile,
   programWeekOf,
@@ -40,7 +44,7 @@ const dashboard = (routines: readonly Routine[], done: readonly Done[] = DONE, d
 describe("Tableau de bord — séances réalisées, manquées, fin de programme (DSF § 3, D-717, D-721)", () => {
   it("3 réalisées (partielle comprise), 1 manquée (délai écoulé), 10 en fin de programme ; semaine 2 sur 3, phase 2/2", () => {
     const result = dashboard([r1, r2]);
-    expect(result.counts).toEqual({ done: 3, missed: 1, total: 10 });
+    expect(result.counts).toEqual({ done: 3, missed: 1, total: 10, completed: 2 });
     expect([result.currentWeek, result.totalWeeks]).toEqual([2, 3]);
     expect(result.phase).toEqual({ index: 2, total: 2 });
     // Mercredi 14 à 8 h : délai jusqu'au vendredi 16 — pas encore manquée ; mardi 6 (dernier créneau de r2) : 10 jours de délai.
@@ -181,10 +185,10 @@ describe("Bandes de phase — Hermann, 28/12/2026 : « chaque phase doit avoir l
 describe("D-721 — Replanifier puis réaliser fait disparaître la manquée ; N inchangé", () => {
   it("replanifiée non réalisée : la manquée reste ; réalisée : elle compte comme réalisée, la séance replanifiée ne s'ajoute pas à N", () => {
     const pending = dashboard([r1, r2, r3]);
-    expect(pending.counts).toEqual({ done: 3, missed: 1, total: 10 });
+    expect(pending.counts).toEqual({ done: 3, missed: 1, total: 10, completed: 2 });
     const replanned = [...DONE, { id: "x4", routineId: "r3", key: "2030-08-13T18:00", sessionId: "sA", start: at(13, 18), minutes: 40 }];
     const after = dashboard([r1, r2, r3], replanned);
-    expect(after.counts).toEqual({ done: 4, missed: 0, total: 10 });
+    expect(after.counts).toEqual({ done: 4, missed: 0, total: 10, completed: 3 });
     expect(after.missed).toEqual([]);
     expect(after.duration.total).toBe(8100 + 2400);
     // Même règle pour le « x / N » du carrousel.
@@ -199,7 +203,7 @@ describe("Aucune valeur estimée", () => {
     expect(result.counts.done).toBe(3);
     expect(result.duration.total).toBe(4500);
     const empty = dashboard([r1, r2], [], new Map(), new Date(2030, 7, 5, 6, 0));
-    expect(empty.counts).toEqual({ done: 0, missed: 0, total: 10 });
+    expect(empty.counts).toEqual({ done: 0, missed: 0, total: 10, completed: 0 });
     expect(empty.duration).toMatchObject({ total: 0, thisWeek: 0, variation: null });
     expect(empty.distance).toBeNull();
     expect(empty.evolution.gap).toBeNull();
@@ -216,7 +220,7 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
   it("3 réalisées, 7 manquées sur 10 ; toute la durée (S3 / 3), sans semaine en cours ni phase en cours", () => {
     const result = dashboard([r1, r2], DONE, new Map([["x3", 2_000_000_000]]), AFTER);
     expect(result.finished).toBe(true);
-    expect(result.counts).toEqual({ done: 3, missed: 7, total: 10 });
+    expect(result.counts).toEqual({ done: 3, missed: 7, total: 10, completed: 2 });
     expect([result.currentWeek, result.totalWeeks]).toEqual([3, 3]);
     expect(result.phase).toBeNull();
     expect(result.bands.map((band) => band.current)).toEqual([false, false]);
@@ -256,5 +260,123 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     expect(result.finished).toBe(false);
     expect(result.currentWeek).toBe(2);
     expect(result.duration.weeks.at(-1)).toEqual({ week: 2, value: 3600, current: true });
+  });
+});
+
+/**
+ * Tuiles Adhérence et Complètes — règles de Hermann du 28/12/2026 : « Adhérence = réalisées ÷ (réalisées + manquées). Une séance encore
+ * rattrapable ne compte ni au numérateur ni au dénominateur […] Réalisée = terminée, partielle ou abandonnée (D-717), y compris un
+ * rattrapage ou une séance faite en avance » ; « Complètes = terminées ÷ réalisées ».
+ */
+describe("Tuile Adhérence — Hermann, 28/12/2026", () => {
+  it("18 réalisées, 2 manquées : 90 %, « 18 / 20 » ; dénominateur nul : aucune valeur", () => {
+    expect(adherenceTile({ done: 18, missed: 2 })).toEqual({ percent: 90, done: 18, total: 20 });
+    expect(adherenceTile({ done: 0, missed: 0 })).toEqual({ percent: null, done: 0, total: 0 });
+    expect(adherenceTile({ done: 0, missed: 3 })).toEqual({ percent: 0, done: 0, total: 3 });
+  });
+
+  it("mêmes compteurs que la Synthèse ; la séance rattrapable du mercredi 14 (8 h) n'est pas comptée : 3 / 4 = 75 %", () => {
+    const result = dashboard([r1, r2]);
+    // Créneaux passés : 5, 6 (r2, rattrapable jusqu'au 16), 7, 9 (manquée), 12, 14 (rattrapable) ; réalisées 5, 7, 12.
+    expect(adherenceTile(result.counts)).toEqual({ percent: 75, done: 3, total: 4 });
+  });
+
+  it("un rattrapage (créneau du 9 fait le 11) et une séance faite en avance (créneau du 16 fait le 13) comptent comme réalisées", () => {
+    const caughtUp = dashboard([r1, r2], [...DONE, { id: "x5", routineId: "r1", key: "2030-08-09T08:00", sessionId: "sA", start: at(11), minutes: 40 }]);
+    expect(adherenceTile(caughtUp.counts)).toEqual({ percent: 100, done: 4, total: 4 });
+    const early = dashboard([r1, r2], [...DONE, { id: "x6", routineId: "r1", key: "2030-08-16T08:00", sessionId: "sA", start: at(13), minutes: 40 }]);
+    expect(adherenceTile(early.counts)).toEqual({ percent: 80, done: 4, total: 5 });
+  });
+});
+
+describe("Tuile Complètes — Hermann, 28/12/2026", () => {
+  it("16 terminées sur 18 réalisées : 89 % ; aucune réalisée : aucune valeur", () => {
+    expect(completeTile({ done: 18, completed: 16 })).toEqual({ percent: 89, completed: 16, done: 18 });
+    expect(completeTile({ done: 0, completed: 0 })).toEqual({ percent: null, completed: 0, done: 0 });
+  });
+
+  it("partielle et abandonnée comptent comme non complètes : 2 terminées sur 4 réalisées = 50 %", () => {
+    const result = dashboard([r1, r2], [...DONE, { id: "x7", routineId: "r2", key: "2030-08-06T18:00", sessionId: "sB", start: at(6, 18), minutes: 10, status: "INTERRUPTED" }]);
+    expect(completeTile(result.counts)).toEqual({ percent: 50, completed: 2, done: 4 });
+  });
+});
+
+/**
+ * Tuile Douleur — Hermann, 28/12/2026 : « relevé AVANT la séance (celui de la première séance du jour) » ; « valeur = moyenne des relevés de
+ * la semaine en cours (du lundi à aujourd'hui) ; flèche = écart avec la moyenne de la semaine précédente entière, en points » ; « tuile
+ * affichée seulement si le suivi de la douleur est actif pour le programme (D-551) ». Aujourd'hui : mercredi 14 août ; semaine en cours du
+ * lundi 12 au 14 ; semaine précédente du lundi 5 au dimanche 11.
+ */
+const reading = (executionId: string, start: Date, value: number, programId = "p1"): ProgramPainReading => ({ programId, executionId, startedAt: start.toISOString(), value });
+const painDashboard = (painBefore: readonly ProgramPainReading[], options: { readonly tracking?: boolean; readonly now?: Date; readonly terminatedAt?: string } = {}) =>
+  computeProgramDashboard({
+    program: { startDate: "2030-08-05", endDate: "2030-08-25", painTracking: options.tracking ?? true, ...(options.terminatedAt === undefined ? {} : { terminatedAt: options.terminatedAt }) },
+    phases: [],
+    reads: readsOf([r1, r2], DONE, new Map(), painBefore),
+    programId: "p1",
+    sessions: SESSIONS,
+    now: options.now ?? NOW,
+  });
+
+const WEEK = [
+  reading("a1", at(5), 4),
+  reading("a2", at(7), 4),
+  reading("b1", at(12), 2),
+  // Seconde séance du lundi 12 : pas le relevé du jour (celui de la première séance).
+  reading("b2", at(12, 18), 7),
+  reading("b3", at(13, 18), 3),
+  reading("b4", at(14), 2),
+  // Relevé d'un autre programme : ignoré.
+  reading("c1", at(13, 9), 10, "p2"),
+];
+
+describe("Tuile Douleur — Hermann, 28/12/2026", () => {
+  it("moyenne de la semaine (2, 3, 2 → 2,3), première séance du jour seulement, relevés de ce programme seulement ; baisse de 1,7 pt", () => {
+    const pain = painDashboard(WEEK).pain!;
+    expect(pain.days).toEqual([
+      { day: "2030-08-05", value: 4 },
+      { day: "2030-08-07", value: 4 },
+      { day: "2030-08-12", value: 2 },
+      { day: "2030-08-13", value: 3 },
+      { day: "2030-08-14", value: 2 },
+    ]);
+    expect(painTile(pain)).toEqual({ average: 2.3, delta: -1.7 });
+  });
+
+  it("la première séance du jour l'emporte quel que soit l'ordre de lecture", () => {
+    const pain = painDashboard([reading("b2", at(12, 18), 7), reading("b1", at(12), 2)]).pain!;
+    expect(pain.days).toEqual([{ day: "2030-08-12", value: 2 }]);
+  });
+
+  it("douleur en hausse : écart positif (flèche ↑ orange à l'écran)", () => {
+    expect(painTile(painDashboard([reading("a1", at(6), 2), reading("b1", at(13), 5)]).pain!)).toEqual({ average: 5, delta: 3 });
+  });
+
+  it("égal : pas de flèche ; semaine précédente sans relevé : pas de flèche", () => {
+    expect(painTile(painDashboard([reading("a1", at(6), 3), reading("b1", at(13), 3)]).pain!)).toEqual({ average: 3, delta: null });
+    expect(painTile(painDashboard([reading("b1", at(13), 3)]).pain!)).toEqual({ average: 3, delta: null });
+  });
+
+  it("aucun relevé cette semaine (seulement la semaine précédente, ou aucun) : aucune valeur (« — / 10 »)", () => {
+    expect(painTile(painDashboard([reading("a1", at(6), 3)]).pain!)).toEqual({ average: null, delta: null });
+    expect(painTile(painDashboard([]).pain!)).toEqual({ average: null, delta: null });
+  });
+
+  it("suivi de la douleur inactif (D-551) : pas de tuile, même avec des relevés", () => {
+    expect(painDashboard(WEEK, { tracking: false }).pain).toBeNull();
+  });
+
+  it("programme terminé : la dernière semaine du programme (du lundi 19 au dimanche 25) et la semaine d'avant", () => {
+    const readings = [reading("a1", at(13), 5), reading("b1", at(19), 2), reading("b2", at(24, 10), 3)];
+    const pain = painDashboard(readings, { now: new Date(2030, 8, 10, 12, 0) }).pain!;
+    expect(pain.reference).toBe("2030-08-25");
+    expect(painTile(pain)).toEqual({ average: 2.5, delta: -2.5 });
+  });
+
+  it("programme arrêté avant sa fin (D-547) : la semaine de l'arrêt et la semaine d'avant", () => {
+    const readings = [reading("a1", at(6), 5), reading("b1", at(12), 2), reading("b2", at(19), 9)];
+    const pain = painDashboard(readings, { terminatedAt: new Date(2030, 7, 13, 9, 0).toISOString() }).pain!;
+    expect(pain.reference).toBe("2030-08-13");
+    expect(painTile(pain)).toEqual({ average: 2, delta: -3 });
   });
 });

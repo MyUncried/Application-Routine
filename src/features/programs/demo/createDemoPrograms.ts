@@ -12,6 +12,7 @@ import { routineOccurrences, withExpiry } from "@/domain/planning/occurrences";
 import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
   addDays,
+  daysBetween,
   deloadPercentOn,
   EVERY_TIME,
   formatLocalDate,
@@ -25,6 +26,7 @@ import {
   DEMO_PROGRAMS,
   DEMO_SESSIONS,
   demoOutcome,
+  demoPainBefore,
   demoProgramDay,
   demoProgramStarts,
   demoRandom,
@@ -276,7 +278,7 @@ async function createProgram(world: World, definition: DemoProgram, start: Local
   const end = demoWeekEnd(start, definition.weeks);
   const saved = await world.programs.commitEdit({
     programId: null,
-    draft: { name: definition.name, objective: definition.objective, startDate: start, endDate: end, painTracking: false, endFixed: false, format: definition.format },
+    draft: { name: definition.name, objective: definition.objective, startDate: start, endDate: end, painTracking: definition.pain !== undefined, endFixed: false, format: definition.format },
     detach: [],
     attach: [],
     adjust: false,
@@ -400,6 +402,12 @@ async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutc
     started.results,
   );
   if (level !== null) await world.levels.recordLaunch(executionId, { link, level, dropped: application?.dropped ?? [] }, at);
+  // Tuile Douleur (Hermann, 28/12/2026) : programme au suivi de la douleur actif — douleur avant la séance, saisie au lancement (D-577).
+  const pain = slot.program.definition.pain;
+  if (pain !== undefined) {
+    const progress = daysBetween(slot.program.start, slot.date) / (slot.program.definition.weeks * 7);
+    await world.programs.recordPainBefore(executionId, demoPainBefore(pain, progress, executionId));
+  }
   const results = new Map<string, ResultChange>();
   for (const change of started.results) results.set(`${change.type}:${change.key}`, change);
   let state = started.state;
@@ -515,6 +523,9 @@ async function writeDemo(database: Database, now: Date, newId: () => string): Pr
   clock.now = creationInstant(addDays(starts.MARATHON, -1));
   const movementIds = await ensureMovements(world);
   const sessionIds = await createSessions(world, movementIds);
+  // D-551 : un programme au suivi de la douleur actif suppose l'accord, valable pour toute l'application ; donné ici s'il manque (l'accord
+  // déjà donné est conservé tel quel).
+  if (DEMO_PROGRAMS.some((definition) => definition.pain !== undefined) && (await world.programs.painConsentAt()) === null) await world.programs.grantPainConsent();
   const created: CreatedProgram[] = [];
   for (const definition of DEMO_PROGRAMS) created.push(await createProgram(world, definition, starts[definition.key], sessionIds));
   const free = created.find((program) => program.definition.key === "FREE")!;

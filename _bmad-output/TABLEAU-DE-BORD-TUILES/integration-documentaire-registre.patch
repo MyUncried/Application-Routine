@@ -1,0 +1,50 @@
+diff --git a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+index 97180da..55182c4 100644
+--- a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
++++ b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
+@@ -17,7 +17,11 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ - **Titre** « Tableau de bord », bouton retour sans halo blanc.
+ - **Fond** : dégradé linéaire vertical, de `#EFE8FF` (couleur de contexte des Programmes) tout en haut, derrière la barre d'état et l'en-tête, à `#F4F5F8` (fond de KODJO) à 37 % de la hauteur de l'écran, puis `#F4F5F8` uni. Pas de bandeau de contexte coupé net ; l'en-tête est transparent.
+ - **Ligne du programme** : nom (13 Semi Bold) suivi d'un chevron ⌄ ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. À droite, pastille « S7 / 12 · Phase 2/3 » (sans « Phase » pour un programme sans phases).
+-- **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée). [Précisé le 28/12/2026 (D-723), Hermann : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Tuile **Programme**, sélectionnée : « Programme », séances réalisées sur N en % arrondi (« 50 % »), puis « 18 / 36 » (D-717) ; programme terminé : sur toute sa durée. **Adhérence**, **Complètes** et **Douleur** : aucune règle de calcul écrite, non affichées tant qu'elle n'est pas décidée.]
++- **Rangée des quatre tuiles** (Programme, Adhérence, Complètes, Douleur) : inchangée ; cet écran est celui de la tuile Programme (sélectionnée). [Précisé le 28/12/2026 (D-723), Hermann : « il manque les quatre tuiles en haut de la page avec les indicateurs ». Tuile **Programme**, sélectionnée : « Programme », séances réalisées sur N en % arrondi (« 50 % »), puis « 18 / 36 » (D-717) ; programme terminé : sur toute sa durée. **Adhérence**, **Complètes** et **Douleur** : aucune règle de calcul écrite, non affichées tant qu'elle n'est pas décidée.] [Remplacé le 28/12/2026 (D-731) : règles d'Adhérence, de Complètes et de Douleur décidées par Hermann, voir ci-dessous.]
++  - **Adhérence** (D-731), Hermann : « Adhérence = réalisées ÷ (réalisées + manquées). Une séance encore rattrapable ne compte ni au numérateur ni au dénominateur : elle peut encore être faite (D-721 : manquée = délai de rattrapage écoulé). Réalisée = terminée, partielle ou abandonnée (D-717), y compris un rattrapage ou une séance faite en avance. C'est le même calcul que la barre de la Synthèse (18 réalisées, 2 manquées → 90 %, « 18 / 20 ») ». Affichage : « Adhérence », « 90 % », « 18 / 20 » ; aucune séance réalisée ni manquée : « — », « 0 / 0 ».
++  - **Complètes** (D-731), Hermann : « Complètes = terminées ÷ réalisées. Oui : partielles et abandonnées comptent comme non complètes (« 16 / 18 » → 89 %) ». Affichage : « Complètes », « 89 % », « 16 / 18 » ; aucune séance réalisée : « — », « 0 / 0 ».
++  - **Douleur** (D-731), Hermann : « relevé AVANT la séance (celui de la première séance du jour) : c'est l'état de base, comparable d'un jour à l'autre ; celui de fin de séance dépend de l'effort de la séance ; valeur = moyenne des relevés de la semaine en cours (du lundi à aujourd'hui) ; flèche = écart avec la moyenne de la semaine précédente entière, en points : ↓ vert si la douleur baisse, ↑ orange si elle monte, rien si égal ou si la semaine précédente n'a pas de relevé ; aucun relevé cette semaine : « — / 10 », libellé « Aucun relevé cette semaine » ; tuile affichée seulement si le suivi de la douleur est actif pour le programme (D-551) ». Affichage : « Douleur », « 2,4 / 10 » (moyenne à une décimale), « ↓ 1,6 pt » (écart à une décimale, entre les moyennes affichées). Relevés des séances du programme (programme enregistré sur la séance réalisée), un par jour. L'orange de la flèche ↑ est une exception explicite au § 9 (orange réservé au manqué).
++  - Les quatre tuiles ont la même largeur ; sans la tuile Douleur, trois tuiles de même largeur. Programme terminé : Adhérence et Complètes sur toute sa durée ; Douleur sur la semaine de son dernier jour (fin, ou arrêt avant la fin) et la semaine d'avant.
+ 
+ ## 3. Synthèse (carte sans titre)
+ 
+@@ -65,5 +69,5 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
+ 
+ ## 9. Couleurs et textes
+ 
+-- Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
++- Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir. [Exception du 28/12/2026 (D-731), Hermann : « ↑ orange si elle monte » — flèche de la tuile Douleur quand la douleur augmente.]
+ - Échelle : nom du programme 13 ; chiffres clés 16 Semi Bold ; titres de carte, lignes, options 11 ; légendes, mentions, libellés de tuiles 10 ; axes et repères 9. Action « Replanifier » 13 Semi Bold.
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index bf075a3..864a07c 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4348,3 +4348,21 @@ Décisions de Hermann du 28/12/2026, sur le tableau de bord (D-722, [DSF](../DSF
+ - « Les deux courbes : chaque phase doit avoir la couleur de fond utilisée dans le programme » : bandes de phase à la couleur de la phase dans le programme.
+ 
+ Classe B.
++
++### D-731 — Tableau de bord d'un programme : tuiles Adhérence, Complètes et Douleur
++
++Décisions de Hermann du 28/12/2026, en réponse aux points à clarifier de D-723 (tuiles sans règle de calcul) ; [DSF](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md) § 2. [Numéro D-731 : D-724 à D-730 sont déjà pris par des patchs en attente d'autres chantiers.]
++
++- **Adhérence** : « Adhérence = réalisées ÷ (réalisées + manquées). Une séance encore rattrapable ne compte ni au numérateur ni au dénominateur : elle peut encore être faite (D-721 : manquée = délai de rattrapage écoulé). Réalisée = terminée, partielle ou abandonnée (D-717), y compris un rattrapage ou une séance faite en avance. C'est le même calcul que la barre de la Synthèse (18 réalisées, 2 manquées → 90 %, « 18 / 20 ») ».
++- **Complètes** : « Complètes = terminées ÷ réalisées. Oui : partielles et abandonnées comptent comme non complètes (« 16 / 18 » → 89 %) ».
++- **Douleur** :
++  - « relevé AVANT la séance (celui de la première séance du jour) : c'est l'état de base, comparable d'un jour à l'autre ; celui de fin de séance dépend de l'effort de la séance » ;
++  - « valeur = moyenne des relevés de la semaine en cours (du lundi à aujourd'hui) » ;
++  - « flèche = écart avec la moyenne de la semaine précédente entière, en points : ↓ vert si la douleur baisse, ↑ orange si elle monte, rien si égal ou si la semaine précédente n'a pas de relevé » ;
++  - « aucun relevé cette semaine : « — / 10 », libellé « Aucun relevé cette semaine » » ;
++  - « tuile affichée seulement si le suivi de la douleur est actif pour le programme (D-551) ».
++- Précisions d'affichage (sans nouvelle règle) : pourcentages arrondis comme la tuile Programme ; dénominateur nul : « — » ; moyenne et écart à une décimale, avec la virgule ; sans la tuile Douleur, trois tuiles de même largeur. Programme terminé : Adhérence et Complètes sur toute sa durée ; Douleur sur la semaine de son dernier jour et la semaine d'avant.
++- L'orange de la flèche ↑ est une exception explicite à la règle « orange réservé au manqué » (D-722, DSF § 9).
++- Remplace, dans D-723, « Adhérence, Complètes, Douleur : règle de calcul **à décider** […], non affichées d'ici là ».
++
++Classe B.
