@@ -184,6 +184,8 @@ export function routineFilterButtonLabel(count: number): string {
  *   feuille globale et pastilles (`DimensionFilterRow`, fenêtres `DimensionPanelLayer`). Critères, recherche et résultats inchangés.
  * [Fond de la zone de contexte du Journal (`ContextBand`, halo sous ✕) sous l'en-tête ; ligne Rechercher, Filtre (`FilterCommand`,
  * résumé des choix) et Tri — remplacés le 28/12/2026.]
+ * Hermann, 28/12/2026 (« oui une pastille Programme ») : pastille Programmes en tête de rangée, même critère que la section de la feuille
+ * globale, qui la garde ; absente sans programme (`programs` absent ou vide, ainsi au rattachement d'un programme).
  */
 export function RoutineFilterSheet({
   choices,
@@ -312,6 +314,9 @@ export function RoutineFilterSheet({
   }, [referentials]);
   const tDimensions = strings.screens.catalogueContext.dimensions;
   const dimensionTexts: DimensionTexts = { labels: tDimensions, clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension) };
+  // Hermann, 28/12/2026 (« oui une pastille Programme ») : pastille et titre de sa fenêtre = titre de la section « Programmes » de la
+  // feuille globale (même critère `programIds`, mêmes programmes) ; chiffres en routines comme les autres pastilles (`routineOptionCounts`).
+  const programsLabel = tSessions.catalogueFilters.programs;
   const [openMenu, setOpenMenu] = useState<RoutineDimension | null>(null);
   const [panelGeometry, setPanelGeometry] = useState<PanelGeometry | null>(null);
   // Couche des fenêtres : toute la feuille (pas de couche des onglets dans une feuille native, `TabsOverlaySlot` rend sur place) ; repère
@@ -352,7 +357,7 @@ export function RoutineFilterSheet({
     if (openMenu === null) return null;
     const dimension = openMenu;
     const selection = routineDimensionSelection(filters, dimension);
-    const groups = routineDimensionGroups(dimension, dimensionReferentials, equipmentNames);
+    const groups = routineDimensionGroups(dimension, dimensionReferentials, equipmentNames, programs ?? []);
     const counts = routineOptionCounts(candidates, query, filters, classifications, dimension, groups.flatMap((group) => group.values.map((value) => value.id)));
     return {
       key: dimension,
@@ -360,7 +365,7 @@ export function RoutineFilterSheet({
       render: (anchor) => (
         <DimensionMenu
           anchor={anchor}
-          title={tDimensions.menuTitles[dimension]}
+          title={dimension === "programs" ? programsLabel : tDimensions.menuTitles[dimension]}
           groups={routineDimensionMenu(groups, dimension, counts)}
           selected={selection}
           onToggle={(id) => setFilters(withRoutineDimension(filters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)))}
@@ -413,7 +418,7 @@ export function RoutineFilterSheet({
               }
               row2={
                 <DimensionFilterRow
-                  pills={routineDimensionPills(dimensionReferentials, equipmentNames, filters, dimensionTexts)}
+                  pills={routineDimensionPills(dimensionReferentials, equipmentNames, filters, dimensionTexts, { values: programs ?? [], label: programsLabel })}
                   filterActive={countActiveSessionFilters(filters) > 0}
                   roundLabel={tDimensions.openSheet}
                   roundClearLabel={tDimensions.clearAll}
