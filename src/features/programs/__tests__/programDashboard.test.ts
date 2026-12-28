@@ -4,6 +4,7 @@ import type { Routine } from "@/domain/planning/Routine";
 import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
 import type { ProgramExecutionFeedback, ProgramPainReading } from "@/domain/programs/ProgramRepository";
 import { periodDoneOf } from "@/features/planning/PlanningService";
+import { dashboardTracking } from "@/features/programs/programCarousel";
 import {
   adherenceTile,
   byDurationOrder,
@@ -304,89 +305,46 @@ describe("Tuile Complètes — Hermann, 28/12/2026", () => {
 });
 
 /**
- * Tuile Douleur — Hermann, 28/12/2026 : « relevé AVANT la séance (celui de la première séance du jour) » ; « valeur = moyenne des relevés de
- * la semaine en cours (du lundi à aujourd'hui) ; flèche = écart avec la moyenne de la semaine précédente entière, en points » ; « tuile
- * affichée seulement si le suivi de la douleur est actif pour le programme (D-551) ». Aujourd'hui : mercredi 14 août ; semaine en cours du
- * lundi 12 au 14 ; semaine précédente du lundi 5 au dimanche 11.
+ * Tuiles Douleur et Ressenti — Hermann, 28/12/2026, harmonisation avec la carte du carrousel (DSF § 2) : moyenne des 8 dernières valeurs ;
+ * flèche : 4 dernières contre 4 précédentes, rien s'il y a moins de 2 valeurs de chaque côté. [Moyennes de la semaine en cours — remplacé.]
  */
 const reading = (executionId: string, start: Date, value: number, programId = "p1"): ProgramPainReading => ({ programId, executionId, startedAt: start.toISOString(), value });
-const painDashboard = (painBefore: readonly ProgramPainReading[], options: { readonly tracking?: boolean; readonly now?: Date; readonly terminatedAt?: string } = {}) =>
+const painDashboard = (painBefore: readonly ProgramPainReading[], options: { readonly tracking?: boolean } = {}) =>
   computeProgramDashboard({
-    program: { startDate: "2030-08-05", endDate: "2030-08-25", painTracking: options.tracking ?? true, ...(options.terminatedAt === undefined ? {} : { terminatedAt: options.terminatedAt }) },
+    program: { startDate: "2030-08-05", endDate: "2030-08-25", painTracking: options.tracking ?? true },
     phases: [],
     reads: readsOf([r1, r2], DONE, new Map(), painBefore),
     programId: "p1",
     sessions: SESSIONS,
-    now: options.now ?? NOW,
+    now: NOW,
+  });
+const series = (values: readonly number[]) => values.map((value, index) => reading(`s${index}`, new Date(2030, 7, 5 + index, 8, 0), value));
+
+describe("Tuile Douleur — Hermann, 28/12/2026 (harmonisation)", () => {
+  it("tous les relevés avant la séance de ce programme, dans l'ordre chronologique quel que soit l'ordre de lecture", () => {
+    const pain = painDashboard([reading("b2", at(12, 18), 7), reading("a1", at(5), 4), reading("b1", at(12), 2), reading("c1", at(13, 9), 10, "p2")]).pain!;
+    expect(pain.readings).toEqual([4, 2, 7]);
   });
 
-const WEEK = [
-  reading("a1", at(5), 4),
-  reading("a2", at(7), 4),
-  reading("b1", at(12), 2),
-  // Seconde séance du lundi 12 : pas le relevé du jour (celui de la première séance).
-  reading("b2", at(12, 18), 7),
-  reading("b3", at(13, 18), 3),
-  reading("b4", at(14), 2),
-  // Relevé d'un autre programme : ignoré.
-  reading("c1", at(13, 9), 10, "p2"),
-];
-
-describe("Tuile Douleur — Hermann, 28/12/2026", () => {
-  it("moyenne de la semaine (2, 3, 2 → 2,3), première séance du jour seulement, relevés de ce programme seulement ; baisse de 1,7 pt", () => {
-    const pain = painDashboard(WEEK).pain!;
-    expect(pain.days).toEqual([
-      { day: "2030-08-05", value: 4 },
-      { day: "2030-08-07", value: 4 },
-      { day: "2030-08-12", value: 2 },
-      { day: "2030-08-13", value: 3 },
-      { day: "2030-08-14", value: 2 },
-    ]);
-    expect(painTile(pain)).toEqual({ average: 2.3, delta: -1.7 });
+  it("moyenne des 8 derniers relevés ; flèche : 4 derniers contre 4 précédents (baisse et hausse)", () => {
+    // 10 relevés : les 8 derniers (1, 1, 1, 1, 5, 5, 5, 5) → 3,0 ; 5,0 contre 1,0 → +4 pts.
+    expect(painTile(painDashboard(series([9, 9, 1, 1, 1, 1, 5, 5, 5, 5])).pain!)).toEqual({ average: 3, delta: 4 });
+    expect(painTile(painDashboard(series([6, 6, 6, 6, 2, 2, 2, 2])).pain!)).toEqual({ average: 4, delta: -4 });
   });
 
-  it("la première séance du jour l'emporte quel que soit l'ordre de lecture", () => {
-    const pain = painDashboard([reading("b2", at(12, 18), 7), reading("b1", at(12), 2)]).pain!;
-    expect(pain.days).toEqual([{ day: "2030-08-12", value: 2 }]);
-  });
-
-  it("douleur en hausse : écart positif (flèche ↑ orange à l'écran)", () => {
-    expect(painTile(painDashboard([reading("a1", at(6), 2), reading("b1", at(13), 5)]).pain!)).toEqual({ average: 5, delta: 3 });
-  });
-
-  it("égal : pas de flèche ; semaine précédente sans relevé : pas de flèche", () => {
-    expect(painTile(painDashboard([reading("a1", at(6), 3), reading("b1", at(13), 3)]).pain!)).toEqual({ average: 3, delta: null });
-    expect(painTile(painDashboard([reading("b1", at(13), 3)]).pain!)).toEqual({ average: 3, delta: null });
-  });
-
-  it("aucun relevé cette semaine (seulement la semaine précédente, ou aucun) : aucune valeur (« — / 10 »)", () => {
-    expect(painTile(painDashboard([reading("a1", at(6), 3)]).pain!)).toEqual({ average: null, delta: null });
+  it("égal, ou moins de 2 relevés de chaque côté : pas de flèche ; sans relevé : aucune valeur", () => {
+    expect(painTile(painDashboard(series([3, 3, 3, 3])).pain!)).toEqual({ average: 3, delta: null });
+    expect(painTile(painDashboard(series([3, 5, 4])).pain!)).toEqual({ average: 4, delta: null });
+    // 4 relevés : 2 contre 2.
+    expect(painTile(painDashboard(series([6, 6, 2, 2])).pain!)).toEqual({ average: 4, delta: -4 });
     expect(painTile(painDashboard([]).pain!)).toEqual({ average: null, delta: null });
   });
 
   it("suivi de la douleur inactif (D-551) : pas de tuile, même avec des relevés", () => {
-    expect(painDashboard(WEEK, { tracking: false }).pain).toBeNull();
-  });
-
-  it("programme terminé : la dernière semaine du programme (du lundi 19 au dimanche 25) et la semaine d'avant", () => {
-    const readings = [reading("a1", at(13), 5), reading("b1", at(19), 2), reading("b2", at(24, 10), 3)];
-    const pain = painDashboard(readings, { now: new Date(2030, 8, 10, 12, 0) }).pain!;
-    expect(pain.reference).toBe("2030-08-25");
-    expect(painTile(pain)).toEqual({ average: 2.5, delta: -2.5 });
-  });
-
-  it("programme arrêté avant sa fin (D-547) : la semaine de l'arrêt et la semaine d'avant", () => {
-    const readings = [reading("a1", at(6), 5), reading("b1", at(12), 2), reading("b2", at(19), 9)];
-    const pain = painDashboard(readings, { terminatedAt: new Date(2030, 7, 13, 9, 0).toISOString() }).pain!;
-    expect(pain.reference).toBe("2030-08-13");
-    expect(painTile(pain)).toEqual({ average: 2, delta: -3 });
+    expect(painDashboard(series([3, 4]), { tracking: false }).pain).toBeNull();
   });
 });
 
-/**
- * Tuile Ressenti — Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ».
- * Aujourd'hui : mercredi 14 août ; semaine en cours du lundi 12 au 14 ; semaine précédente du 5 au 11.
- */
 const felt = (executionId: string, start: Date, feeling: FeedbackFeeling): ProgramExecutionFeedback => ({ executionId, startedAt: start.toISOString(), feeling, painAfter: null });
 const feelingDashboard = (items: readonly ProgramExecutionFeedback[], tracking = false, other: readonly ProgramExecutionFeedback[] = []) =>
   computeProgramDashboard({
@@ -397,8 +355,9 @@ const feelingDashboard = (items: readonly ProgramExecutionFeedback[], tracking =
     sessions: SESSIONS,
     now: NOW,
   });
+const feltSeries = (feelings: readonly FeedbackFeeling[]) => feelings.map((feeling, index) => felt(`f${index}`, new Date(2030, 7, 5 + index, 8, 0), feeling));
 
-describe("Tuile Ressenti — Hermann, 28/12/2026", () => {
+describe("Tuile Ressenti — Hermann, 28/12/2026 (harmonisation)", () => {
   it("douleur non suivie : tuile Ressenti, pas de tuile Douleur ; douleur suivie : l'inverse", () => {
     expect(feelingDashboard([]).pain).toBeNull();
     expect(feelingDashboard([]).feeling).not.toBeNull();
@@ -406,19 +365,22 @@ describe("Tuile Ressenti — Hermann, 28/12/2026", () => {
     expect(feelingDashboard([], true).pain).not.toBeNull();
   });
 
-  it("niveau moyen des séances de la semaine (Bien, Très bien, Neutre → Bien), ressentis de ce programme seulement ; en hausse", () => {
-    const items = [felt("a1", at(6), "BAD"), felt("a2", at(8), "NEUTRAL"), felt("b1", at(12), "GOOD"), felt("b2", at(12, 18), "VERY_GOOD"), felt("b3", at(14), "NEUTRAL")];
-    const tile = feelingTile(feelingDashboard(items, false, [felt("c1", at(13), "VERY_BAD")]).feeling!);
-    expect(tile).toEqual({ level: "GOOD", trend: "UP" });
+  it("libellé le plus proche de la moyenne des 8 dernières séances, ressentis de ce programme seulement ; en hausse", () => {
+    // Mal, Neutre, Bien, Très bien, Neutre (2, 3, 4, 5, 3) → 3,4 → Neutre ; 3 dernières (4) contre 2 précédentes (2,5) → en hausse.
+    const tile = feelingTile(feelingDashboard(feltSeries(["BAD", "NEUTRAL", "GOOD", "VERY_GOOD", "NEUTRAL"]), false, [felt("c1", at(13), "VERY_BAD")]).feeling!);
+    expect(tile).toEqual({ level: "NEUTRAL", trend: "UP" });
   });
 
-  it("en baisse ; égal ou semaine précédente sans ressenti : pas de flèche", () => {
-    expect(feelingTile(feelingDashboard([felt("a1", at(6), "VERY_GOOD"), felt("b1", at(13), "BAD")]).feeling!)).toEqual({ level: "BAD", trend: "DOWN" });
-    expect(feelingTile(feelingDashboard([felt("a1", at(6), "GOOD"), felt("b1", at(13), "GOOD")]).feeling!)).toEqual({ level: "GOOD", trend: null });
-    expect(feelingTile(feelingDashboard([felt("b1", at(13), "GOOD")]).feeling!)).toEqual({ level: "GOOD", trend: null });
+  it("en baisse ; égal ou moins de 2 séances de chaque côté : pas de flèche ; sans ressenti : aucune valeur", () => {
+    expect(feelingTile(feelingDashboard(feltSeries(["VERY_GOOD", "VERY_GOOD", "BAD", "BAD"])).feeling!)).toEqual({ level: "GOOD", trend: "DOWN" });
+    expect(feelingTile(feelingDashboard(feltSeries(["GOOD", "GOOD", "GOOD", "GOOD"])).feeling!)).toEqual({ level: "GOOD", trend: null });
+    expect(feelingTile(feelingDashboard(feltSeries(["GOOD"])).feeling!)).toEqual({ level: "GOOD", trend: null });
+    expect(feelingTile(feelingDashboard([]).feeling!)).toEqual({ level: null, trend: null });
   });
 
-  it("aucun ressenti cette semaine : aucune valeur", () => {
-    expect(feelingTile(feelingDashboard([felt("a1", at(6), "GOOD")]).feeling!)).toEqual({ level: null, trend: null });
+  it("même valeur que la carte du carrousel pour les mêmes séances (8 dernières)", () => {
+    const items = feltSeries(["VERY_BAD", "VERY_BAD", "VERY_BAD", "GOOD", "GOOD", "VERY_GOOD", "GOOD", "NEUTRAL", "GOOD", "VERY_GOOD"]);
+    const card = dashboardTracking(false, items);
+    expect(card.kind === "FEELING" ? card.value : null).toBe(feelingTile(feelingDashboard(items).feeling!).level);
   });
 });

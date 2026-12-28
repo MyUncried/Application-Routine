@@ -69,7 +69,7 @@ function renderCard(value: Program, details: ProgramCarouselDetails) {
 const ID = "program-carousel-card-p1";
 
 describe("D-721 — calculs du cadre « Tableau de bord & suivi »", () => {
-  it("douleur : 8 colonnes au plus (les plus récentes), couleur de l'échelle, dernière mesure et évolution depuis la première colonne", () => {
+  it("douleur : 8 colonnes au plus (les plus récentes), couleur de l'échelle, moyenne des colonnes et évolution depuis la première colonne", () => {
     const feedbacks = [7, 5, 4, 4, 3, 3, 3, 2, 2].map((value, index) => feedback(index, value));
     const tracking = dashboardTracking(true, [...feedbacks, feedback(9, null)]);
     expect(tracking.kind).toBe("PAIN");
@@ -77,7 +77,8 @@ describe("D-721 — calculs du cadre « Tableau de bord & suivi »", () => {
     expect(tracking.columns).toHaveLength(8);
     expect(tracking.columns.map((column) => column.color)).toEqual([5, 4, 4, 3, 3, 3, 2, 2].map(painColor));
     expect(tracking.columns[0]!.height).toBeGreaterThan(tracking.columns[7]!.height);
-    expect(tracking.last).toBe(2);
+    // Hermann, 28/12/2026 (harmonisation) : moyenne des 8 colonnes (5, 4, 4, 3, 3, 3, 2, 2 → 3,3). [Dernière mesure — remplacé.]
+    expect(tracking.value).toBe(3.3);
     expect(tracking.evolution).toBe(-3);
     expect([evolutionTone(-3), evolutionTone(2), evolutionTone(0)]).toEqual(["DOWN", "UP", "STABLE"]);
     expect([evolutionLabel(-3), evolutionLabel(2), evolutionLabel(0)]).toEqual(["-3 pts", "+2 pts", "0 pt"]);
@@ -85,7 +86,8 @@ describe("D-721 — calculs du cadre « Tableau de bord & suivi »", () => {
 
   it("douleur non suivie : ressenti, une colonne par séance de la couleur du niveau, sans évolution", () => {
     const tracking = dashboardTracking(false, [feedback(1, null, "VERY_BAD"), feedback(2, null, "NEUTRAL"), feedback(3, null, "VERY_GOOD")]);
-    expect(tracking).toMatchObject({ kind: "FEELING", last: "VERY_GOOD" });
+    // Moyenne (Très mal, Neutre, Très bien → 3) : Neutre. [Ressenti de la dernière séance — remplacé.]
+    expect(tracking).toMatchObject({ kind: "FEELING", value: "NEUTRAL" });
     expect(tracking.columns.map((column) => column.color)).toEqual([FEELING_COLORS.VERY_BAD, FEELING_COLORS.NEUTRAL, FEELING_COLORS.VERY_GOOD]);
     expect(FEELING_COLORS).toEqual({ VERY_GOOD: "#2EA85C", GOOD: "#80B74B", NEUTRAL: "#FACC33", BAD: "#E87030", VERY_BAD: "#DB332E" });
   });
@@ -118,7 +120,7 @@ describe("D-721 — carte du carrousel", () => {
     expect(screen.getByTestId(`${ID}-sessions-count`)).toHaveTextContent("9 / 39 séances");
     expect(screen.getByTestId(`${ID}-sessions-percent`)).toHaveTextContent("23 % réalisé");
     expect(screen.getByTestId(`${ID}-ring-done`)).toBeTruthy();
-    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Douleur : 2/10");
+    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Douleur : 3,3/10");
     expect(screen.getByTestId(`${ID}-evolution`)).toHaveTextContent("-3 pts");
     expect(screen.getAllByTestId(`${ID}-column`)).toHaveLength(8);
     expect(screen.getByTestId(`${ID}-next-when`)).toHaveTextContent("Prochaine séance · demain à 8 h");
@@ -133,7 +135,8 @@ describe("D-721 — carte du carrousel", () => {
       next: null,
     });
     expect(screen.getByTestId(`${ID}-feeling-block`)).toBeTruthy();
-    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Ressenti : Bien");
+    // Mal et Bien → moyenne 3 : Neutre (harmonisation du 28/12/2026).
+    expect(screen.getByTestId(`${ID}-tracking-label`)).toHaveTextContent("Ressenti : Neutre");
     expect(screen.queryByTestId(`${ID}-evolution`)).toBeNull();
     expect(screen.queryByTestId(`${ID}-pain`)).toBeNull();
     expect(screen.getAllByTestId(`${ID}-column`).map((column) => column.props.style)).toEqual([

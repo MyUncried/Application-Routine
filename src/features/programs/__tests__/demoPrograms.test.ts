@@ -302,12 +302,10 @@ describe("programmes de démonstration — tuiles du tableau de bord", () => {
       expect(dashboard.counts.completed).toBe(report.completed + (key === "FREE" ? 1 : 0));
       const pain = dashboard.pain === null ? null : painTile(dashboard.pain);
       if (tracked) {
-        expect(dashboard.pain!.days.length).toBeGreaterThan(10);
-        for (const day of dashboard.pain!.days) expect(day.value).toBeGreaterThanOrEqual(0);
-        // Reprise terminée : sa dernière semaine a des relevés. Programme libre : aujourd'hui lundi, aucun créneau le lundi — « — / 10 » tant
-        // qu'aucune séance n'est faite cette semaine (le créneau rattrapable de dimanche peut l'être).
-        if (key === "RECOVERY") expect(pain!.average).not.toBeNull();
-        else expect(pain!.average).toBeNull();
+        expect(dashboard.pain!.readings.length).toBeGreaterThan(10);
+        for (const value of dashboard.pain!.readings) expect(value).toBeGreaterThanOrEqual(0);
+        // Harmonisation du 28/12/2026 : moyenne des 8 derniers relevés, quelle que soit la semaine.
+        expect(pain!.average).not.toBeNull();
       }
       tiles[key] = { adherence: adherenceTile(dashboard.counts), complete: completeTile(dashboard.counts), pain };
     }

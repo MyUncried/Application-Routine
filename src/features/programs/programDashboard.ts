@@ -3,6 +3,7 @@ import { addDays, daysBetween, formatLocalDate, mondayOf, occurrenceInstant, typ
 import { programStatus, type Program } from "@/domain/programs/Program";
 import { periodItemsOf, type PlannedItem } from "@/features/planning/PlanningService";
 import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
+import { averageFeeling, feelingTrend, halvesDelta, lastAverage } from "@/features/programs/trackingAverages";
 
 /**
  * Tableau de bord d'un programme — calculs purs (D-722 ; DSF « Tableau de bord d'un programme » du 28/12/2026, source normative ; D-721
@@ -137,23 +138,16 @@ export type DistributionSeries = {
 };
 
 /**
- * Relevés de douleur du programme pour la tuile Douleur (Hermann, 28/12/2026) : un relevé par jour, celui d'avant la séance de la première
- * séance du jour (« c'est l'état de base, comparable d'un jour à l'autre ») ; `reference` : jour de référence de la semaine en cours
- * (aujourd'hui ; programme terminé : son dernier jour).
+ * Relevés de douleur avant la séance des Exécutions du programme, dans l'ordre chronologique (Hermann, 28/12/2026, harmonisation : les 8
+ * derniers relevés). [Un relevé par jour (celui de la première séance) et jour de référence de la semaine en cours — remplacé.]
  */
-export type DashboardPain = {
-  readonly days: readonly { readonly day: LocalDate; readonly value: number }[];
-  readonly reference: LocalDate;
-};
+export type DashboardPain = { readonly readings: readonly number[] };
 
 /**
- * Ressentis du programme pour la tuile Ressenti (Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la
- * douleur n'est pas suivie ») : ressenti de fin de séance (D-579) de chaque Exécution du programme, par jour ; `reference` : comme la Douleur.
+ * Ressentis de fin de séance (D-579) des Exécutions du programme, dans l'ordre chronologique — la même source et le même ordre que les
+ * colonnes de la carte du carrousel (Hermann, 28/12/2026, harmonisation). [Ressentis par jour et jour de référence — remplacé.]
  */
-export type DashboardFeeling = {
-  readonly entries: readonly { readonly day: LocalDate; readonly feeling: FeedbackFeeling }[];
-  readonly reference: LocalDate;
-};
+export type DashboardFeeling = { readonly feelings: readonly FeedbackFeeling[] };
 
 /** DSF § 3 : 12 dernières semaines au plus dans le mini-histogramme. */
 export const SYNTHESIS_WEEKS = 12;
@@ -342,36 +336,15 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   });
   const currentPhase = bands.findIndex((band) => band.current);
 
-  // Douleur (Hermann, 28/12/2026) : relevés d'avant la séance des Exécutions de ce programme (programme figé sur l'Exécution) ; un par jour,
-  // celui de la première séance du jour. Programme terminé : la dernière semaine du programme (jour de fin, ou jour de l'arrêt, D-547).
-  let pain: DashboardPain | null = null;
-  const stoppedAt = program.terminatedAt == null ? program.endDate : formatLocalDate(new Date(program.terminatedAt));
-  const reference = finished ? (stoppedAt < program.endDate ? stoppedAt : program.endDate) : today;
-  // Ressenti (Hermann, 28/12/2026) : tuile à la place de la Douleur quand la douleur n'est pas suivie ; tous les ressentis du programme.
+  // Douleur et Ressenti (Hermann, 28/12/2026, harmonisation avec la carte) : relevés d'avant la séance et ressentis des Exécutions de ce
+  // programme (programme figé sur l'Exécution), dans l'ordre chronologique ; les tuiles en prennent les 8 derniers.
+  const byStart = (a: { readonly startedAt: string }, b: { readonly startedAt: string }) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime();
   const feeling: DashboardFeeling | null =
+    program.painTracking === true ? null : { feelings: [...(reads.feelings.get(input.programId) ?? [])].sort(byStart).map((item) => item.feeling) };
+  const pain: DashboardPain | null =
     program.painTracking === true
-      ? null
-      : {
-          entries: (reads.feelings.get(input.programId) ?? [])
-            .map((item) => ({ day: executionDay(item.startedAt), feeling: item.feeling }))
-            .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
-          reference,
-        };
-  if (program.painTracking === true) {
-    const first = new Map<LocalDate, { readonly startedAt: string; readonly value: number }>();
-    for (const reading of reads.painBefore) {
-      if (reading.programId !== input.programId) continue;
-      const day = executionDay(reading.startedAt);
-      const kept = first.get(day);
-      if (kept === undefined || new Date(reading.startedAt).getTime() < new Date(kept.startedAt).getTime()) first.set(day, reading);
-    }
-    const stopped = program.terminatedAt == null ? program.endDate : formatLocalDate(new Date(program.terminatedAt));
-    const lastDay = stopped < program.endDate ? stopped : program.endDate;
-    pain = {
-      days: [...first].map(([day, reading]) => ({ day, value: reading.value })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
-      reference: finished ? lastDay : today,
-    };
-  }
+      ? { readings: reads.painBefore.filter((reading) => reading.programId === input.programId).sort(byStart).map((reading) => reading.value) }
+      : null;
 
   return {
     finished,
@@ -460,51 +433,21 @@ export function completeTile(counts: Pick<ProgramDashboard["counts"], "done" | "
   return { percent: counts.done === 0 ? null : Math.round((counts.completed / counts.done) * 100), completed: counts.completed, done: counts.done };
 }
 
-const oneDecimal = (value: number) => Math.round(value * 10) / 10;
-
 /**
- * Tuile « Douleur » — Hermann, 28/12/2026 : « valeur = moyenne des relevés de la semaine en cours (du lundi à aujourd'hui) ; flèche = écart
- * avec la moyenne de la semaine précédente entière, en points : ↓ vert si la douleur baisse, ↑ orange si elle monte, rien si égal ou si la
- * semaine précédente n'a pas de relevé ; aucun relevé cette semaine : « — / 10 » ». [Libellé « Aucun relevé cette semaine » — retiré le
- * 28/12/2026 : « ne pas mettre de texte dans ce cas ».]
- * `average` : moyenne à une décimale (`null` : aucun relevé cette semaine) ; `delta` : écart en points à une décimale, entre les moyennes
- * affichées (`null` : rien à afficher — égal, semaine précédente sans relevé, ou aucun relevé cette semaine). Programme terminé : la semaine
- * de son dernier jour et la semaine d'avant (même logique).
+ * Tuile « Douleur » — Hermann, 28/12/2026 (harmonisation avec la carte, DSF § 2) : moyenne des 8 derniers relevés avant la séance,
+ * « 2,4 / 10 » ; flèche : écart en points entre les 4 derniers relevés et les 4 précédents (↓ vert si la douleur baisse, ↑ orange si elle
+ * monte), rien s'il y a moins de 2 relevés de chaque côté ; sans relevé : « — / 10 » sans texte dessous. [Moyenne de la semaine en cours
+ * comparée à la semaine précédente — remplacé.] `average` : `null` sans relevé ; `delta` : `null` sans flèche.
  */
 export function painTile(pain: DashboardPain): { readonly average: number | null; readonly delta: number | null } {
-  const monday = mondayOf(pain.reference);
-  const averageBetween = (from: LocalDate, to: LocalDate): number | null => {
-    const values = pain.days.filter((reading) => reading.day >= from && reading.day <= to).map((reading) => reading.value);
-    return values.length === 0 ? null : oneDecimal(values.reduce((sum, value) => sum + value, 0) / values.length);
-  };
-  const average = averageBetween(monday, pain.reference);
-  const previous = averageBetween(addDays(monday, -7), addDays(monday, -1));
-  if (average === null || previous === null) return { average, delta: null };
-  const delta = oneDecimal(average - previous);
-  return { average, delta: delta === 0 ? null : delta };
+  return { average: lastAverage(pain.readings), delta: halvesDelta(pain.readings) };
 }
 
-/** Rang de chaque niveau du ressenti (D-579), de Très mal (1) à Très bien (5), pour la moyenne de la tuile Ressenti. */
-const FEELING_LEVEL: Readonly<Record<FeedbackFeeling, number>> = { VERY_BAD: 1, BAD: 2, NEUTRAL: 3, GOOD: 4, VERY_GOOD: 5 };
-const FEELING_OF_LEVEL: readonly FeedbackFeeling[] = ["VERY_BAD", "BAD", "NEUTRAL", "GOOD", "VERY_GOOD"];
-
 /**
- * Tuile « Ressenti » — Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ».
- * [Interprétation, sur le modèle de la tuile Douleur : valeur = ressenti moyen des séances de la semaine en cours (du lundi au jour de
- * référence), rangs 1 à 5 arrondis au niveau le plus proche ; flèche = sens de l'écart avec la moyenne de la semaine précédente entière,
- * ↑ si le ressenti s'améliore, ↓ s'il baisse, rien si égal ou sans ressenti la semaine précédente.] `level` : `null` sans ressenti cette
- * semaine ; `trend` : `null`, `"UP"` ou `"DOWN"`.
+ * Tuile « Ressenti » — Hermann, 28/12/2026 (harmonisation avec la carte, DSF § 2) : moyenne du ressenti des 8 dernières séances réalisées
+ * et notées (les colonnes de la carte), libellé le plus proche ; flèche : 4 dernières contre 4 précédentes, ↑ en hausse, ↓ en baisse, rien
+ * s'il y a moins de 2 séances de chaque côté. [Ressenti moyen de la semaine en cours — remplacé.] `level` : `null` sans ressenti.
  */
 export function feelingTile(feeling: DashboardFeeling): { readonly level: FeedbackFeeling | null; readonly trend: "UP" | "DOWN" | null } {
-  const monday = mondayOf(feeling.reference);
-  const averageBetween = (from: LocalDate, to: LocalDate): number | null => {
-    const values = feeling.entries.filter((entry) => entry.day >= from && entry.day <= to).map((entry) => FEELING_LEVEL[entry.feeling]);
-    return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
-  };
-  const average = averageBetween(monday, feeling.reference);
-  if (average === null) return { level: null, trend: null };
-  const level = FEELING_OF_LEVEL[Math.min(5, Math.max(1, Math.round(average))) - 1]!;
-  const previous = averageBetween(addDays(monday, -7), addDays(monday, -1));
-  const delta = previous === null ? 0 : oneDecimal(average - previous);
-  return { level, trend: delta > 0 ? "UP" : delta < 0 ? "DOWN" : null };
+  return { level: averageFeeling(feeling.feelings), trend: feelingTrend(feeling.feelings) };
 }

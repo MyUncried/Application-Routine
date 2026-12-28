@@ -206,31 +206,31 @@ describe("Tableau de bord — écran", () => {
   });
 
   /**
-   * Tuile Douleur (Hermann, 28/12/2026) : moyenne des relevés d'avant la séance de la semaine en cours (lundi 12 au mercredi 14 : 2, 3, 2 →
-   * 2,3 ; la seconde séance du lundi ne compte pas), écart avec la semaine précédente entière (4, 4 → 4,0) : « ↓ 1,7 pt » en vert.
+   * Tuile Douleur (Hermann, 28/12/2026, harmonisation) : moyenne des 8 derniers relevés avant la séance (4, 4, 2, 7, 3, 2 → 3,7) ; flèche :
+   * 3 derniers (4,0) contre 3 précédents (3,3) → « ↑ 0,7 pt » en orange. [Moyenne de la semaine en cours — remplacé.]
    */
-  it("Douleur : « 2,3 / 10 », « ↓ 1,7 pt » en vert, quatrième tuile ; ↑ en orange ; rien si égal ; « — / 10 » sans relevé cette semaine", async () => {
+  it("Douleur : « 3,7 / 10 », « ↑ 0,7 pt » en orange, quatrième tuile ; ↓ en vert ; rien si moins de 2 de chaque côté ; « — / 10 » sans relevé", async () => {
     const pain = (id: string, start: Date, value: number) => ({ programId: "p1", executionId: id, startedAt: start.toISOString(), value });
     const week = [pain("a1", at(5), 4), pain("a2", at(7), 4), pain("b1", at(12), 2), pain("b2", at(12, 18), 7), pain("b3", at(13, 18), 3), pain("b4", at(14), 2)];
     const { view } = await mount(readsOf([r1, r2], DONE, new Map(), week), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tiles").children.length).toBe(4);
-    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("2,3 / 10");
-    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↓ 1,7 pt");
-    expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual(["#087751"]);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("3,7 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↑ 0,7 pt");
+    expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual([MISSED]);
     view.unmount();
 
-    const up = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 2), pain("b1", at(13), 5)]), PAIN_SUMMARIES);
-    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("5,0 / 10");
-    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↑ 3,0 pt");
-    expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual([MISSED]);
-    up.view.unmount();
+    const down = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(5), 6), pain("a2", at(6), 6), pain("b1", at(12), 2), pain("b2", at(13), 2)]), PAIN_SUMMARIES);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("4,0 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-pain-note")).toHaveTextContent("↓ 4,0 pt");
+    expect(colorsOf(screen.getByTestId("program-dashboard-tile-pain-note"))).toEqual(["#087751"]);
+    down.view.unmount();
 
-    const equal = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3), pain("b1", at(13), 3)]), PAIN_SUMMARIES);
-    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("3,0 / 10");
+    const few = await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3), pain("b1", at(13), 5)]), PAIN_SUMMARIES);
+    expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("4,0 / 10");
     expect(screen.queryByTestId("program-dashboard-tile-pain-note")).toBeNull();
-    equal.view.unmount();
+    few.view.unmount();
 
-    await mount(readsOf([r1, r2], DONE, new Map(), [pain("a1", at(6), 3)]), PAIN_SUMMARIES);
+    await mount(readsOf([r1, r2], DONE, new Map(), []), PAIN_SUMMARIES);
     expect(screen.getByTestId("program-dashboard-tile-pain-value")).toHaveTextContent("— / 10");
     // Hermann, 28/12/2026 : « ne pas mettre de texte dans ce cas ».
     expect(screen.queryByTestId("program-dashboard-tile-pain-note")).toBeNull();

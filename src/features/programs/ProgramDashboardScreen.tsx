@@ -426,10 +426,10 @@ function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
 const oneDecimalText = (value: number) => value.toFixed(1).replace(".", decimalSeparator);
 
 /**
- * Tuile Douleur (Hermann, 28/12/2026) : « — / 10 » sans relevé cette semaine, sans texte dessous (« ne pas mettre de texte dans ce cas »,
+ * Tuile Douleur (Hermann, 28/12/2026) : moyenne des 8 derniers relevés (`painTile`) ; « — / 10 » sans relevé, sans texte dessous (« ne pas mettre de texte dans ce cas »,
  * 28/12/2026) [« Aucun relevé cette semaine » — remplacé] ; flèche « ↓ 1,6 pt » en vert
  * (`GREEN`, Figma `16019:30600`) si la douleur baisse, « ↑ » en orange si elle monte — l'orange est réservé au manqué (DSF § 9), mais Hermann
- * le demande ici explicitement (« ↑ orange si elle monte ») ; rien si égal ou sans relevé la semaine précédente.
+ * le demande ici explicitement (« ↑ orange si elle monte ») ; rien si égal ou moins de 2 relevés de chaque côté.
  */
 function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile> }) {
   const delta = pain.delta;
@@ -448,8 +448,8 @@ function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile
 
 /**
  * Tuile Ressenti (Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ») : niveau
- * moyen de la semaine (libellés de fin de séance, D-579), « — » sans ressenti, sans texte dessous (Hermann, 28/12/2026) ; « ↑ en hausse » en vert, « ↓ en baisse » en orange, comme
- * la Douleur (vert = mieux, orange = moins bien).
+ * moyen des 8 dernières séances notées (`feelingTile`, même valeur que la carte), « — » sans ressenti, sans texte dessous ; « ↑ en hausse »
+ * en vert, « ↓ en baisse » en gris (harmonisation du 28/12/2026). [Niveau moyen de la semaine ; « ↓ » en orange — remplacé.]
  */
 function FeelingIndicatorTile({ feeling }: { readonly feeling: ReturnType<typeof feelingTile> }) {
   const note = feeling.level === null || feeling.trend === null ? null : feeling.trend === "UP" ? t.feelingUp : t.feelingDown;
@@ -458,7 +458,7 @@ function FeelingIndicatorTile({ feeling }: { readonly feeling: ReturnType<typeof
       label={t.tileFeeling}
       value={feeling.level === null ? t.tileNoValue : feelingLabels[feeling.level]}
       note={note}
-      noteColor={feeling.level === null || feeling.trend === null ? undefined : feeling.trend === "UP" ? GREEN : MISSED}
+      noteColor={feeling.level === null || feeling.trend === null ? undefined : feeling.trend === "UP" ? GREEN : TEXT_SECONDARY}
       testID="program-dashboard-tile-feeling"
     />
   );

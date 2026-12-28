@@ -7,6 +7,7 @@ import type { Silhouette } from "@/domain/preferences/Profile";
 import { programPhase, type Program, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
+import { decimalSeparator } from "@/shared/i18n/format";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors } from "@/shared/ui/tokens";
 
@@ -455,12 +456,12 @@ function Dashboard({ id, details, painTracking, started }: { readonly id: string
 function TrackingBlock({ id, tracking }: { readonly id: string; readonly tracking: DashboardTracking }) {
   const label =
     tracking.kind === "PAIN"
-      ? tracking.last === null
+      ? tracking.value === null
         ? t.painNone
-        : fillTemplate(t.pain, { value: String(tracking.last) })
-      : tracking.last === null
+        : fillTemplate(t.pain, { value: tracking.value.toFixed(1).replace(".", decimalSeparator) })
+      : tracking.value === null
         ? t.feelingNone
-        : fillTemplate(t.feeling, { value: feelings[tracking.last] });
+        : fillTemplate(t.feeling, { value: feelings[tracking.value] });
   const evolution = tracking.kind === "PAIN" ? tracking.evolution : null;
   const tone = evolution === null ? null : evolutionTone(evolution);
   return (

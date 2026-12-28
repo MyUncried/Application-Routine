@@ -6,6 +6,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 
 import { formatHour } from "./programPresentation";
+import { averageFeeling, lastAverage } from "./trackingAverages";
 import type { ProgramNextSession, ProgramProgress } from "./ProgramService";
 
 /**
@@ -40,13 +41,24 @@ export type DashboardColumn = { readonly key: string; readonly height: number; r
 export type DashboardTracking =
   | {
       readonly kind: "PAIN";
-      /** Dernière mesure ; `null` : aucune. */
-      readonly last: number | null;
+      /**
+       * Moyenne des mesures des colonnes, à une décimale ; `null` : aucune. Hermann, 28/12/2026 (harmonisation avec le tableau de bord) :
+       * même règle que le ressenti. [Dernière mesure — remplacé.]
+       */
+      readonly value: number | null;
       /** Dernière mesure moins la première colonne affichée ; `null` : moins de deux colonnes [interprétation]. */
       readonly evolution: number | null;
       readonly columns: readonly DashboardColumn[];
     }
-  | { readonly kind: "FEELING"; readonly last: FeedbackFeeling | null; readonly columns: readonly DashboardColumn[] };
+  | {
+      readonly kind: "FEELING";
+      /**
+       * Hermann, 28/12/2026 (harmonisation avec le tableau de bord) : « Ressenti : … » = moyenne du ressenti des 8 séances des colonnes,
+       * libellé le plus proche (`averageFeeling`, commun à la tuile Ressenti). [Ressenti de la dernière séance — remplacé.]
+       */
+      readonly value: FeedbackFeeling | null;
+      readonly columns: readonly DashboardColumn[];
+    };
 
 /** Colonne sans mesure : grise, à la hauteur minimale. */
 const EMPTY_COLUMN = { height: 4, color: "#D9DEEC" } as const;
@@ -77,7 +89,7 @@ export function dashboardTracking(painTracking: boolean, feedbacks: readonly Pro
     const last = values.length === 0 ? null : values[values.length - 1]!;
     return {
       kind: "PAIN",
-      last,
+      value: lastAverage(values),
       evolution: values.length < 2 ? null : last! - values[0]!,
       columns: measured.map((item) => ({ key: item.executionId, height: painColumnHeight(item.painAfter!), color: painColor(item.painAfter!) })),
     };
@@ -85,7 +97,7 @@ export function dashboardTracking(painTracking: boolean, feedbacks: readonly Pro
   const recent = feedbacks.slice(-CAROUSEL_MAX_COLUMNS);
   return {
     kind: "FEELING",
-    last: recent.length === 0 ? null : recent[recent.length - 1]!.feeling,
+    value: averageFeeling(recent.map((item) => item.feeling)),
     columns: recent.map((item) => ({ key: item.executionId, height: feelingColumnHeight(item.feeling), color: FEELING_COLORS[item.feeling] })),
   };
 }
