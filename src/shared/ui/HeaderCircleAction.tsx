@@ -36,9 +36,17 @@ export type HeaderGlassButtonProps = Omit<PressableProps, "style" | "children"> 
 
 export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children, disabled, testID, ...pressable }: HeaderGlassButtonProps) {
   const [glass] = useState(liquidGlassAvailable);
-  const content = <FadeOnKeyChange contentKey={contentKey}>{children}</FadeOnKeyChange>;
+  // Recette du 28/12/2026 (Hermann : « La croix est décentrée ») : l'icône est centrée explicitement dans tout le rond, avec ou
+  // sans verre (le cadre du fondu ne doit pas dépendre de la mise en page interne du verre natif).
+  const content = (
+    <FadeOnKeyChange contentKey={contentKey} style={glassStyles.centered}>
+      {children}
+    </FadeOnKeyChange>
+  );
   return (
     <Pressable {...pressable} {...(disabled !== undefined ? { disabled } : {})} testID={testID}>
+      {/* Verre en fond, icône par-dessus et centrée dans le rond : le contenu placé dans le verre natif remontait (recette du
+          28/12/2026, croix et coche décentrées). [Icône enfant du `GlassView` — remplacé.] */}
       {glass ? (
         <GlassView
           glassEffectStyle="clear"
@@ -46,19 +54,20 @@ export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children
           tintColor={glassTint}
           isInteractive={disabled !== true}
           style={[glassStyles.glass, { borderRadius: glassRadius }]}
+          pointerEvents="none"
           testID={`${testID}-glass`}
-        >
-          {content}
-        </GlassView>
-      ) : (
-        content
-      )}
+        />
+      ) : null}
+      {content}
     </Pressable>
   );
 }
 
 const glassStyles = StyleSheet.create({
   glass: {
+    ...StyleSheet.absoluteFill,
+  },
+  centered: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
