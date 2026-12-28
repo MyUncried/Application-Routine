@@ -379,6 +379,15 @@ export const enScreensMovement: Pick<
     },
     /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
     languageNames: { fr: "Français", en: "English" },
+    // Programmes de démonstration (28/12/2026) : outil de développement, visible dans Routine BMAD seulement.
+    demo: {
+      sectionTitle: "Development",
+      create: "Create a demo program",
+      hint: "Adds four programs with their history; your data is not changed",
+      running: "In progress…",
+      done: "Demo programs created",
+      failed: "The demo programs could not be created",
+    },
     settings: {
       sideChangeRecovery: { label: "Rest between sides", unit: "s" },
       exerciseCountdown: { label: "Exercise countdown", unit: "s" },

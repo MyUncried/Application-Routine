@@ -1897,6 +1897,15 @@ export const fr = {
       },
       /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
       languageNames: { fr: "Français", en: "English" },
+      // Programmes de démonstration (28/12/2026) : outil de développement, visible dans Routine BMAD seulement.
+      demo: {
+        sectionTitle: "Développement",
+        create: "Créer un programme de démonstration",
+        hint: "Ajoute quatre programmes avec leur historique ; vos données ne sont pas modifiées",
+        running: "En cours…",
+        done: "Programmes de démonstration créés",
+        failed: "Les programmes de démonstration n’ont pas pu être créés",
+      },
       settings: {
         sideChangeRecovery: { label: "Pause entre les côtés", unit: "s" },
         exerciseCountdown: { label: "Compte à rebours d’un exercice", unit: "s" },

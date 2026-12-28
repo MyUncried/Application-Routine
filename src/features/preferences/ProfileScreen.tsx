@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { Fragment, useCallback, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useRef, useState, type ReactNode } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 
 import type { DistanceUnitSystem } from "@/domain/activities/distance";
@@ -8,6 +8,8 @@ import { profileDurationBounds, profileGuidance, type Profile, type ProfileDurat
 import type { ProfilePreference } from "@/domain/preferences/ProfileRepository";
 import { GuidanceSection, GuidanceSegmentRow, GuidanceSettingsForm, GuidanceSwitchRow, GuidanceValueRow } from "@/features/preferences/GuidanceSettingsForm";
 import { startScreenStore } from "@/features/execution/startScreenStore";
+import { isDemoProgramsAvailable } from "@/features/programs/demo/demoAvailability";
+import { runDemoPrograms } from "@/features/programs/demo/runDemoPrograms";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import {
   getNotificationPermissionStatus,
@@ -17,10 +19,12 @@ import {
 import { strings } from "@/shared/i18n";
 import { appLanguage } from "@/shared/i18n/locale";
 import { PROFILE_UNIFORM_PALETTE, profileTabs } from "@/features/preferences/profileTabs";
+import { FadeView } from "@/shared/ui/Fade";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { ProfileNumberField } from "@/shared/ui/ProfileNumberField";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
-import { layout, spacing } from "@/shared/ui/tokens";
+import { TransientNotification } from "@/shared/ui/TransientNotification";
+import { layout, minTouchTarget, spacing } from "@/shared/ui/tokens";
 import { setDisplayDistanceSystem } from "@/shared/i18n/format";
 
 /**
@@ -66,6 +70,10 @@ export function ProfileScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermissionStatus>("undetermined");
   const [showStartScreen, setShowStartScreen] = useState(() => startScreenStore.state().showStartScreen);
+  // Programmes de démonstration (outil de développement, 28/12/2026) : écriture en cours, puis message de fin bref.
+  const [demoRunning, setDemoRunning] = useState(false);
+  const [demoNotice, setDemoNotice] = useState<string | null>(null);
+  const demoRunningRef = useRef(false);
   const t = strings.screens.profile;
 
   const reload = useCallback(() => {
@@ -127,6 +135,23 @@ export function ProfileScreen() {
       console.error("La vibration n'a pas pu être enregistrée.", error);
       reload();
     }
+  }
+
+  /** Un seul jeu à la fois ; chaque appui crée un jeu complet, sans toucher aux données existantes. */
+  function createDemoPrograms() {
+    if (demoRunningRef.current) return;
+    demoRunningRef.current = true;
+    setDemoRunning(true);
+    runDemoPrograms().then(
+      () => setDemoNotice(t.demo.done),
+      (error: unknown) => {
+        console.error("Les programmes de démonstration n'ont pas pu être créés.", error);
+        setDemoNotice(t.demo.failed);
+      },
+    ).finally(() => {
+      demoRunningRef.current = false;
+      setDemoRunning(false);
+    });
   }
 
   function renderDurationRow(setting: ProfileDurationSetting) {
@@ -236,11 +261,32 @@ export function ProfileScreen() {
             variant="screen"
             announcementSubtitles={{ distanceApproach: t.language.approachThresholds[profile.distanceUnitSystem ?? "METRIC"] }}
           />
+          {/* Programmes de démonstration (demande de Hermann du 28/12/2026) : Routine BMAD seulement, jamais en production. */}
+          {isDemoProgramsAvailable() ? (
+            <GuidanceSection title={t.demo.sectionTitle} variant="screen" testID="profile-group-demo">
+              <GuidanceValueRow
+                label={t.demo.create}
+                value={demoRunning ? t.demo.running : ""}
+                hint={t.demo.hint}
+                onPress={createDemoPrograms}
+                variant="screen"
+                testID="profile-demo-programs"
+              />
+            </GuidanceSection>
+          ) : null}
         </ScrollView>
+      ) : null}
+      {demoNotice !== null ? (
+        <FadeView pointerEvents="box-none" style={[styles.noticeAnchor, { bottom: navigationBarTotalHeight() + spacing[16] }]}>
+          <TransientNotification message={demoNotice} onDismiss={() => setDemoNotice(null)} durationMs={DEMO_NOTICE_MS} testID="profile-demo-notice" />
+        </FadeView>
       ) : null}
     </TabbedScreen>
   );
 }
+
+/** Message de fin des programmes de démonstration : bref (3 s, comme les messages d'appartenance des familles). */
+const DEMO_NOTICE_MS = 3000;
 
 /** Figma `13883:1432` : segmenté « Métrique | Impérial » de 189. */
 const DISTANCE_UNITS_CONTROL_WIDTH = 189;
@@ -269,4 +315,6 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "#E0E3E8",
   },
+  // Même ancrage que le message du Journal : au-dessus de la navigation basse.
+  noticeAnchor: { position: "absolute", left: layout.screenGutter, right: layout.screenGutter, height: minTouchTarget },
 });
