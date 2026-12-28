@@ -1,9 +1,16 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
-import { CloseCircleAction, HEADER_CIRCLE, HEADER_ICON_TINT, PHOTO_ACTION_SHADOW } from "@/shared/ui/HeaderCircleAction";
+import {
+  CloseCircleAction,
+  HEADER_CIRCLE,
+  HEADER_CIRCLE_GLASS_RADIUS,
+  HEADER_ICON_TINT,
+  HeaderGlassButton,
+  PHOTO_ACTION_SHADOW,
+} from "@/shared/ui/HeaderCircleAction";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { colors, dimensions, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
@@ -160,6 +167,7 @@ export function FixedHeader({
   const [rightStart, setRightStart] = useState<number | null>(null);
   const rightEdge = rightStart === null || headerWidth === 0 ? 0 : Math.max(0, headerWidth - rightStart);
   const sideReserve = Math.max(leftEdge, rightEdge, layout.screenGutter) + spacing[4];
+  const backIconName = !backIcon && (closeIcon || validate !== undefined) ? "control-close" : "control-back";
 
   return (
     <View
@@ -175,24 +183,24 @@ export function FixedHeader({
       {...(centered ? { onLayout: (event: LayoutChangeEvent) => setHeaderWidth(event.nativeEvent.layout.width) } : {})}
     >
       {onBack ? (
-        <Pressable
+        // Verre natif à l'appui (Hermann, 28/12/2026 : « Reproduit cette animation pour le bouton de la croix, du retour et de la
+        // coche en haut des différents écrans […] », `HeaderGlassButton`) ; croix ↔ retour en fondu. Rond, cible et action inchangés.
+        <HeaderGlassButton
           onPress={onBack}
           accessibilityRole="button"
-          accessibilityLabel={backAccessibilityLabel}
+          {...(backAccessibilityLabel !== undefined ? { accessibilityLabel: backAccessibilityLabel } : {})}
           hitSlop={backHitSlop}
           style={[styles.backCircle, raisedActions ? PHOTO_ACTION_SHADOW : null]}
+          glassTint={HEADER_CIRCLE.surface}
+          glassRadius={HEADER_CIRCLE_GLASS_RADIUS}
+          contentKey={backIconName}
           testID="screen-header-back"
           {...(centered
             ? { onLayout: (event: LayoutChangeEvent) => setLeftEdge(event.nativeEvent.layout.x + event.nativeEvent.layout.width + backHitSlop) }
             : {})}
         >
-          <KodjoIcon
-            name={!backIcon && (closeIcon || validate !== undefined) ? "control-close" : "control-back"}
-            size={dimensions.backAction.icon}
-            tintColor={BACK_ICON_TINT}
-            testID="screen-header-back-icon"
-          />
-        </Pressable>
+          <KodjoIcon name={backIconName} size={dimensions.backAction.icon} tintColor={BACK_ICON_TINT} testID="screen-header-back-icon" />
+        </HeaderGlassButton>
       ) : null}
       {content !== undefined ? (
         content

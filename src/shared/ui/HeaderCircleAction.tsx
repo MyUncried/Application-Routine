@@ -1,7 +1,69 @@
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { GlassView } from "expo-glass-effect";
+import { useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
+import { FadeOnKeyChange } from "@/shared/ui/Fade";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { liquidGlassAvailable } from "@/shared/ui/liquidGlass";
 import { colors, dimensions, minTouchTarget } from "@/shared/ui/tokens";
+
+/**
+ * Bouton rond d'en-tête en verre natif d'iOS 26 — Hermann, 28/12/2026 (vidéo d'un iPhone sous iOS 26) : « Reproduit cette animation
+ * pour le bouton de la croix, du retour et de la coche en haut des différents écrans, des modales et des fenêtres ».
+ *
+ * Primitive native : `GlassView` d'`expo-glass-effect` (déjà dans la build) avec `isInteractive` — c'est l'effet d'appui du verre
+ * d'iOS 26 lui-même (le rond grossit légèrement et un reflet traverse le verre pendant l'appui, puis il revient à sa taille), joué
+ * par le système, sans imitation Reanimated. Le verre est teinté de la couleur du rond (`glassTint`) et posé dans le rond, qui
+ * garde son fond, son liseré et son ombre : au repos, taille, couleur et icône sont inchangées. L'appui ne retarde pas l'action
+ * (`onPress` du `Pressable`, l'animation native n'attend rien). Désactivé : verre non interactif.
+ *
+ * Changement d'icône d'un même bouton (croix ↔ retour) : fondu standard (`FadeOnKeyChange`, `MOTION_FADE_MS`), aucun fondu au
+ * premier affichage ; le flou de l'icône des boutons système n'est pas offert par la primitive pour une icône dessinée (SVG).
+ *
+ * Sans verre natif (iOS antérieur à 26, Android) : le bouton d'origine, sans effet.
+ */
+export type HeaderGlassButtonProps = Omit<PressableProps, "style" | "children"> & {
+  readonly style?: StyleProp<ViewStyle>;
+  /** Couleur du rond, reprise par la teinte du verre. */
+  readonly glassTint: string;
+  /** Rayon du verre : celui du rond, moins son liseré éventuel. */
+  readonly glassRadius: number;
+  /** Clé de l'icône affichée : un changement la remplace en fondu. */
+  readonly contentKey: string;
+  readonly testID: string;
+  readonly children: ReactNode;
+};
+
+export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children, disabled, testID, ...pressable }: HeaderGlassButtonProps) {
+  const [glass] = useState(liquidGlassAvailable);
+  const content = <FadeOnKeyChange contentKey={contentKey}>{children}</FadeOnKeyChange>;
+  return (
+    <Pressable {...pressable} {...(disabled !== undefined ? { disabled } : {})} testID={testID}>
+      {glass ? (
+        <GlassView
+          glassEffectStyle="clear"
+          colorScheme="light"
+          tintColor={glassTint}
+          isInteractive={disabled !== true}
+          style={[glassStyles.glass, { borderRadius: glassRadius }]}
+          testID={`${testID}-glass`}
+        >
+          {content}
+        </GlassView>
+      ) : (
+        content
+      )}
+    </Pressable>
+  );
+}
+
+const glassStyles = StyleSheet.create({
+  glass: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 /**
  * Cercle Retour / Fermer de l'application, unique (D-593, Hermann, 24/11/2026 : « On doit assurer l'homogénéité de
@@ -65,16 +127,24 @@ export function CloseCircleAction({
   testID: string;
   icon?: "close" | "back";
 }) {
+  const iconName = icon === "back" ? "control-back" : "control-close";
+  // Verre natif à l'appui (Hermann, 28/12/2026, `HeaderGlassButton`) : rond, cible et action inchangés.
   return (
-    <Pressable
+    <HeaderGlassButton
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={HEADER_CIRCLE_HIT_SLOP}
       style={[headerCircleStyles.circle, style]}
+      glassTint={HEADER_CIRCLE.surface}
+      glassRadius={HEADER_CIRCLE_GLASS_RADIUS}
+      contentKey={iconName}
       testID={testID}
     >
-      <KodjoIcon name={icon === "back" ? "control-back" : "control-close"} size={dimensions.backAction.icon} tintColor={HEADER_ICON_TINT} testID={`${testID}-icon`} />
-    </Pressable>
+      <KodjoIcon name={iconName} size={dimensions.backAction.icon} tintColor={HEADER_ICON_TINT} testID={`${testID}-icon`} />
+    </HeaderGlassButton>
   );
 }
+
+/** Rayon du verre du cercle blanc standard : dans son liseré de 1. */
+export const HEADER_CIRCLE_GLASS_RADIUS = dimensions.backAction.visualCircle / 2 - 1;

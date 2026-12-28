@@ -148,6 +148,7 @@ import { readableUnit, systemOfUnit, type DistanceUnit, type DistanceUnitSystem 
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
+import { HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon, preloadKodjoIcons, whenKodjoIconsReady, type KodjoIconName } from "@/shared/ui/KodjoIcon";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
@@ -2990,16 +2991,22 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   Valider pour tous les formats ») : sans questionnaire, l'écran unique est la modale du Format — croix (Annuler, quitte
                   sans ajout) en face de la coche, pour tous les Formats. [Flèche Retour hors questionnaire et hors mode catalogue —
                   remplacée le 16/11/2026.] */}
-              <Pressable
+              {/* Verre natif à l'appui (Hermann, 28/12/2026 : « Reproduit cette animation pour le bouton de la croix, du retour et de
+                  la coche en haut des différents écrans, des modales et des fenêtres ») : bouton rond d'en-tête partagé ; rond blanc et
+                  action inchangés. */}
+              <HeaderGlassButton
                 onPress={close}
                 accessibilityRole="button"
                 accessibilityLabel={t().closeAccessibilityLabel}
                 hitSlop={(minTouchTarget - dimensions.backAction.visualCircle) / 2}
                 style={styles.headerCircle}
+                glassTint="#FFFFFF"
+                glassRadius={dimensions.backAction.visualCircle / 2}
+                contentKey="control-close"
                 testID="screen-header-back"
               >
                 <KodjoIcon name="control-close" size={dimensions.backAction.icon} testID="screen-header-back-icon" />
-              </Pressable>
+              </HeaderGlassButton>
               <Text style={styles.modalTitle} accessibilityRole="header" numberOfLines={1} testID="format-title">
                 {modelName}
               </Text>

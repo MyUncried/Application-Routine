@@ -5,7 +5,7 @@ import Reanimated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, wit
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
+import { CloseCircleAction, HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
@@ -137,16 +137,21 @@ export function FilterSheetFrame({
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <Pressable
+        {/* Verre natif à l'appui (Hermann, 28/12/2026 : « Reproduit cette animation pour le bouton de la croix, du retour et de la coche
+            en haut des différents écrans, des modales et des fenêtres ») : bouton rond d'en-tête partagé ; rond et action inchangés. */}
+        <HeaderGlassButton
           onPress={apply}
           accessibilityRole="button"
           accessibilityLabel={applyLabel}
           hitSlop={HEADER_ACTION_HIT_SLOP}
           style={styles.validateCircle}
+          glassTint={colors.wheelActionValidateBackground}
+          glassRadius={HEADER_ACTION_SIZE / 2}
+          contentKey="wheel-action-validate"
           testID={`${testIDPrefix}-apply`}
         >
           <KodjoIcon name="wheel-action-validate" />
-        </Pressable>
+        </HeaderGlassButton>
       </View>
   );
   const headerDivider = <View style={styles.headerDivider} testID={`${testIDPrefix}-header-divider`} />;

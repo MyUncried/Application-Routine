@@ -1,0 +1,21 @@
+diff --git a/docs/DSF-CARTES-ICONES-APPUIS-2026-09-30.md b/docs/DSF-CARTES-ICONES-APPUIS-2026-09-30.md
+index a45e382..b9618fd 100644
+--- a/docs/DSF-CARTES-ICONES-APPUIS-2026-09-30.md
++++ b/docs/DSF-CARTES-ICONES-APPUIS-2026-09-30.md
+@@ -153,6 +153,7 @@ Segmentés à trois choix : largeur 354, padding 4 de chaque côté, deux gaps d
+ | Stepper | `6000:3310` / `6000:3311` / `6012:3303` | Seul + ou − touché réagit, 120 ms ease-in ; valeur/autre bouton fixes | 700 ms Gentle |
+ | Réduire les animations | `6000:3329` / `6000:3330` | Opacité seule, sans dilatation ; 80 ms ease-in | 150 ms linéaire |
+ | Barre de navigation complète | `5993:3540` → `3541` → `3542` → `3543` | 200 ms ease-in puis 400 ms ease-out | 700 ms Bouncy |
++| Bouton rond d’en-tête (✕, Retour, ✓ des écrans, modales et fenêtres) | Vidéo iPhone iOS 26 de Hermann du 28/12/2026 | Effet d’appui natif du verre d’iOS 26 (`GlassView` interactif) : le rond grossit légèrement et un reflet traverse le verre | Retour natif à la taille d’origine ; changement d’icône en fondu standard |
+ 
+ La source d’interaction complémentaire `specification-animation-appui.md`, **figée v2 du 29/09/2026**, a été relue intégralement. Elle précise une règle déjà arbitrée : **l’action se déclenche au relâchement/tap, sans attendre la fin de l’animation**. La dilatation commence au contact ; le retour commence au relâchement. Cette règle supersède l’ancienne formulation « action après l’animation » et ne doit pas être reposée comme question ouverte. La localisation historique de cette spécification est remplacée par la page actuelle `6016:3303`.
+ 
+@@ -164,6 +165,8 @@ Stepper : tap1 ; maintien≈500ms, répétition150ms, après2s pas5 et après4s
+ 
+ Réduction des animations : opacité 100 % → environ 55 % → 100 %, sans mise à l’échelle, pour toutes les familles. Annulation par sortie du doigt : pas d’action, retour animé à 100 %. Appuis rapides : interruption du ressort puis reprise depuis l’état courant, sans attendre la fin du rebond.
+ 
++[Précisé le 28/12/2026 (Hermann : « Reproduit cette animation pour le bouton de la croix, du retour et de la coche en haut des différents écrans, des modales et des fenêtres ») : les boutons ronds d’en-tête prennent l’effet d’appui natif du verre d’iOS 26, joué par le système, au lieu du motif Rebond ×1,2 ; l’action reste immédiate. Sans verre natif (iOS antérieur à 26) : aucun effet d’appui, rendu inchangé.]
++
+ Les réactions Figma utilisent ON_CLICK puis AFTER_TIMEOUT de 10 ms pour la démonstration ; ce timeout n’est pas une règle métier. La lecture des réactions ne constitue pas un test interactif ni une preuve d’implémentation des gestes dans l’application. Aucun câblage exhaustif des écrans n’est déclaré ici.
+ 
+ ## Journal des changements et statuts

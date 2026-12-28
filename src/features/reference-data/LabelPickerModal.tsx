@@ -20,7 +20,7 @@ import { NATIVE_PICKER_MODAL, nativePickerKeyboardOffset } from "@/features/refe
 import { ReferenceValueDialog } from "@/features/reference-data/ReferenceValueDialog";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { strings } from "@/shared/i18n";
-import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
+import { CloseCircleAction, HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
@@ -260,16 +260,21 @@ export function LabelPickerModal({ selectedId, onSelect, onClose, onLabelRetired
             <Text style={styles.sheetTitle} accessibilityRole="header">
               {t.title}
             </Text>
-            <Pressable
+            {/* Verre natif à l'appui (Hermann, 28/12/2026 : « Reproduit cette animation pour le bouton de la croix, du retour et de la
+                coche en haut des différents écrans, des modales et des fenêtres ») : bouton rond d'en-tête partagé ; rond et action inchangés. */}
+            <HeaderGlassButton
               onPress={handleConfirm}
               accessibilityRole="button"
               accessibilityLabel={sheet.labelConfirmAction}
               hitSlop={5}
               style={styles.sheetValidate}
+              glassTint={colors.primary}
+              glassRadius={19}
+              contentKey="wheel-action-validate"
               testID="label-picker-confirm"
             >
               <KodjoIcon name="wheel-action-validate" />
-            </Pressable>
+            </HeaderGlassButton>
           </View>
           <ScrollView
             ref={scrollRef}

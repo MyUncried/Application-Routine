@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
-import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
+import { CloseCircleAction, HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
@@ -35,8 +35,9 @@ export type ModalValidateActionProps = {
 
 export function ModalValidateAction({ onPress, enabled, disabled, accessibilityLabel, testID, style }: ModalValidateActionProps) {
   const refused = disabled ?? !enabled;
+  // Verre natif à l'appui (Hermann, 28/12/2026, `HeaderGlassButton`) : teinte du rond (bleue ou grise), action inchangée.
   return (
-    <Pressable
+    <HeaderGlassButton
       onPress={onPress}
       disabled={refused}
       accessibilityRole="button"
@@ -44,10 +45,13 @@ export function ModalValidateAction({ onPress, enabled, disabled, accessibilityL
       accessibilityState={{ disabled: refused }}
       hitSlop={HIT_SLOP}
       style={[styles.validateCircle, enabled ? null : styles.validateCircleDisabled, style]}
+      glassTint={enabled ? colors.wheelActionValidateBackground : colors.disabled}
+      glassRadius={MODAL_HEADER_ACTION_SIZE / 2}
+      contentKey="wheel-action-validate"
       testID={testID}
     >
       <KodjoIcon name="wheel-action-validate" />
-    </Pressable>
+    </HeaderGlassButton>
   );
 }
 

@@ -35,6 +35,7 @@ import {
   type WheelTargetBounds,
 } from "@/features/sessions/wheelPickerMath";
 import { WheelSelectionOverlay } from "@/features/sessions/WheelSelectionOverlay";
+import { HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
@@ -604,12 +605,17 @@ function PickerToolbar({
 }) {
   return (
     <View style={styles.toolbar} testID="duration-wheel-toolbar">
-      <Pressable
+      {/* Verre natif à l'appui (Hermann, 28/12/2026 : « Reproduit cette animation pour le bouton de la croix, du retour et de la coche
+          en haut des différents écrans, des modales et des fenêtres ») : bouton rond d'en-tête partagé ; ronds et actions inchangés. */}
+      <HeaderGlassButton
         onPress={onCancel}
         accessibilityRole="button"
         accessibilityLabel={cancelAccessibilityLabel}
         hitSlop={WHEEL_ACTION_HIT_SLOP}
         style={styles.actionCancel}
+        glassTint={colors.wheelActionCancelBackground}
+        glassRadius={WHEEL_ACTION_VISUAL_CIRCLE / 2}
+        contentKey="wheel-action-cancel"
         testID="duration-wheel-cancel"
       >
         <KodjoIcon
@@ -617,18 +623,21 @@ function PickerToolbar({
           size={WHEEL_ACTION_ICON}
           testID="duration-wheel-cancel-icon"
         />
-      </Pressable>
+      </HeaderGlassButton>
       {title !== undefined ? (
         <Text style={styles.toolbarTitle} numberOfLines={1} accessibilityRole="header" testID="duration-wheel-title">
           {title}
         </Text>
       ) : null}
-      <Pressable
+      <HeaderGlassButton
         onPress={onValidate}
         accessibilityRole="button"
         accessibilityLabel={validateAccessibilityLabel}
         hitSlop={WHEEL_ACTION_HIT_SLOP}
         style={validateDisabled ? [styles.actionValidate, styles.validateDisabled] : styles.actionValidate}
+        glassTint={colors.wheelActionValidateBackground}
+        glassRadius={WHEEL_ACTION_VISUAL_CIRCLE / 2}
+        contentKey="wheel-action-validate"
         {...(validateDisabled ? { disabled: true, accessibilityState: { disabled: true } } : {})}
         testID="duration-wheel-validate"
       >
@@ -637,7 +646,7 @@ function PickerToolbar({
           size={WHEEL_ACTION_ICON}
           testID="duration-wheel-validate-icon"
         />
-      </Pressable>
+      </HeaderGlassButton>
     </View>
   );
 }
