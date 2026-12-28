@@ -224,10 +224,10 @@ describe("Filtrer par routine — pastille Programmes (28/12/2026)", () => {
       (args[0] as (x: number, y: number, width: number, height: number) => void)(16, 200, 343, 44);
     });
 
-  it("présente en tête de rangée avec des programmes, libellé « Programmes » ; absente sans programme (liste vide)", async () => {
+  it("présente en tête de rangée avec des programmes, libellé « Programme » (singulier, comme Format) ; absente sans programme (liste vide)", async () => {
     await renderSheet(programs);
     const pill = screen.getByTestId("routine-filter-dimension-filters-pill-programs");
-    expect(pill).toHaveTextContent("Programmes");
+    expect(pill).toHaveTextContent(/Programme(?!s)/);
     const keys = screen
       .queryAllByTestId(/^routine-filter-dimension-filters-pill-[a-zA-Z]+$/)
       .map((node) => String(node.props.testID).replace("routine-filter-dimension-filters-pill-", ""));

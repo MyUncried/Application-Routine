@@ -418,7 +418,7 @@ export function RoutineFilterSheet({
               }
               row2={
                 <DimensionFilterRow
-                  pills={routineDimensionPills(dimensionReferentials, equipmentNames, filters, dimensionTexts, { values: programs ?? [], label: programsLabel })}
+                  pills={routineDimensionPills(dimensionReferentials, equipmentNames, filters, dimensionTexts, { values: programs ?? [], label: tSessions.catalogueFilters.programPill })}
                   filterActive={countActiveSessionFilters(filters) > 0}
                   roundLabel={tDimensions.openSheet}
                   roundClearLabel={tDimensions.clearAll}
