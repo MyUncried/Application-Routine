@@ -1,9 +1,8 @@
 import { GlassView } from "expo-glass-effect";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
-import { FadeOnKeyChange, useTabScreenArriving } from "@/shared/ui/Fade";
-import { MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FadeOnKeyChange } from "@/shared/ui/Fade";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { liquidGlassAvailable } from "@/shared/ui/liquidGlass";
 import { colors, dimensions, minTouchTarget } from "@/shared/ui/tokens";
@@ -37,17 +36,6 @@ export type HeaderGlassButtonProps = Omit<PressableProps, "style" | "children"> 
 
 export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children, disabled, testID, ...pressable }: HeaderGlassButtonProps) {
   const [glass] = useState(liquidGlassAvailable);
-  // Recette du 28/12/2026 (Hermann : pas de grossissement sur le retour du tableau de bord ni sur la feuille Filtres, même doigt posé ;
-  // il marche sur la fiche Mouvement et la composition) : [interprétation] le verre créé pendant une arrivée en fondu (onglets) ou une
-  // montée de feuille ne réagit plus à l'appui ; il est recréé une fois l'écran posé — à la fin de l'arrivée de l'onglet, et après la
-  // plus longue montée (`MOTION_ZONE_MS`). Invisible au repos (verre clair teinté de la couleur du rond).
-  const arriving = useTabScreenArriving();
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!glass) return undefined;
-    const timer = setTimeout(() => setSettled(true), MOTION_ZONE_MS);
-    return () => clearTimeout(timer);
-  }, [glass]);
   // Recette du 28/12/2026 (Hermann : « La croix est décentrée ») : l'icône est centrée explicitement dans tout le rond, avec ou
   // sans verre (le cadre du fondu ne doit pas dépendre de la mise en page interne du verre natif).
   // Recette du 28/12/2026 (Hermann : « il n'y en a plus (pas de grossissement quand on appuie dessus) ») : l'icône, posée par-dessus
@@ -68,7 +56,6 @@ export function HeaderGlassButton({ glassTint, glassRadius, contentKey, children
           28/12/2026, croix et coche décentrées). [Icône enfant du `GlassView` — remplacé.] */}
       {glass ? (
         <GlassView
-          key={`${arriving ? "arriving" : "shown"}-${settled ? "settled" : "mounting"}`}
           glassEffectStyle="clear"
           colorScheme="light"
           tintColor={glassTint}
