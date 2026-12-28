@@ -1,7 +1,7 @@
 import { EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { DashboardSession } from "@/features/programs/programDashboard";
-import type { ProgramPainReading } from "@/domain/programs/ProgramRepository";
+import type { ProgramExecutionFeedback, ProgramPainReading } from "@/domain/programs/ProgramRepository";
 import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
 
 /**
@@ -59,6 +59,7 @@ export function readsOf(
   done: readonly Done[],
   distances: ReadonlyMap<string, number> = new Map(),
   painBefore: readonly ProgramPainReading[] = [],
+  feelings: ReadonlyMap<string, readonly ProgramExecutionFeedback[]> = new Map(),
 ): ProgramDashboardReads {
   const executions: OccurrenceExecution[] = done.map((item) => ({
     executionId: item.id,
@@ -83,7 +84,7 @@ export function readsOf(
       },
     ]),
   );
-  return { routines, executions, times, distances, archived: new Set(), painBefore };
+  return { routines, executions, times, distances, archived: new Set(), painBefore, feelings };
 }
 
 export const at = (day: number, hour = 8) => new Date(2030, 7, day, hour, 0);

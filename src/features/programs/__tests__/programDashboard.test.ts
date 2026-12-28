@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 
 import type { Routine } from "@/domain/planning/Routine";
-import type { ProgramPainReading } from "@/domain/programs/ProgramRepository";
+import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
+import type { ProgramExecutionFeedback, ProgramPainReading } from "@/domain/programs/ProgramRepository";
 import { periodDoneOf } from "@/features/planning/PlanningService";
 import {
   adherenceTile,
@@ -12,6 +13,7 @@ import {
   COUNT_AXIS_STEPS,
   dashboardAxis,
   DURATION_AXIS_STEPS,
+  feelingTile,
   painTile,
   PERCENT_AXIS_STEPS,
   programTile,
@@ -378,5 +380,45 @@ describe("Tuile Douleur — Hermann, 28/12/2026", () => {
     const pain = painDashboard(readings, { terminatedAt: new Date(2030, 7, 13, 9, 0).toISOString() }).pain!;
     expect(pain.reference).toBe("2030-08-13");
     expect(painTile(pain)).toEqual({ average: 2, delta: -3 });
+  });
+});
+
+/**
+ * Tuile Ressenti — Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ».
+ * Aujourd'hui : mercredi 14 août ; semaine en cours du lundi 12 au 14 ; semaine précédente du 5 au 11.
+ */
+const felt = (executionId: string, start: Date, feeling: FeedbackFeeling): ProgramExecutionFeedback => ({ executionId, startedAt: start.toISOString(), feeling, painAfter: null });
+const feelingDashboard = (items: readonly ProgramExecutionFeedback[], tracking = false, other: readonly ProgramExecutionFeedback[] = []) =>
+  computeProgramDashboard({
+    program: { startDate: "2030-08-05", endDate: "2030-08-25", painTracking: tracking },
+    phases: [],
+    reads: readsOf([r1, r2], DONE, new Map(), [], new Map([["p1", items], ["p2", other]])),
+    programId: "p1",
+    sessions: SESSIONS,
+    now: NOW,
+  });
+
+describe("Tuile Ressenti — Hermann, 28/12/2026", () => {
+  it("douleur non suivie : tuile Ressenti, pas de tuile Douleur ; douleur suivie : l'inverse", () => {
+    expect(feelingDashboard([]).pain).toBeNull();
+    expect(feelingDashboard([]).feeling).not.toBeNull();
+    expect(feelingDashboard([], true).feeling).toBeNull();
+    expect(feelingDashboard([], true).pain).not.toBeNull();
+  });
+
+  it("niveau moyen des séances de la semaine (Bien, Très bien, Neutre → Bien), ressentis de ce programme seulement ; en hausse", () => {
+    const items = [felt("a1", at(6), "BAD"), felt("a2", at(8), "NEUTRAL"), felt("b1", at(12), "GOOD"), felt("b2", at(12, 18), "VERY_GOOD"), felt("b3", at(14), "NEUTRAL")];
+    const tile = feelingTile(feelingDashboard(items, false, [felt("c1", at(13), "VERY_BAD")]).feeling!);
+    expect(tile).toEqual({ level: "GOOD", trend: "UP" });
+  });
+
+  it("en baisse ; égal ou semaine précédente sans ressenti : pas de flèche", () => {
+    expect(feelingTile(feelingDashboard([felt("a1", at(6), "VERY_GOOD"), felt("b1", at(13), "BAD")]).feeling!)).toEqual({ level: "BAD", trend: "DOWN" });
+    expect(feelingTile(feelingDashboard([felt("a1", at(6), "GOOD"), felt("b1", at(13), "GOOD")]).feeling!)).toEqual({ level: "GOOD", trend: null });
+    expect(feelingTile(feelingDashboard([felt("b1", at(13), "GOOD")]).feeling!)).toEqual({ level: "GOOD", trend: null });
+  });
+
+  it("aucun ressenti cette semaine : aucune valeur", () => {
+    expect(feelingTile(feelingDashboard([felt("a1", at(6), "GOOD")]).feeling!)).toEqual({ level: null, trend: null });
   });
 });

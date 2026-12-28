@@ -31,6 +31,7 @@ import {
   COUNT_AXIS_STEPS,
   dashboardAxis,
   DURATION_AXIS_STEPS,
+  feelingTile,
   painTile,
   PERCENT_AXIS_STEPS,
   programTile,
@@ -72,6 +73,8 @@ const PLANNED = "#E9EBF1";
 const TEXT = "#172031";
 const TEXT_SECONDARY = "#566173";
 const GREEN = "#087751";
+/** Libellés des niveaux du ressenti, ceux de l'écran de fin de séance (D-579). */
+const feelingLabels = strings.execution.endSession.feelings;
 const CARD_BORDER = "#DCDFE6";
 const GRID = "#E2E5EC";
 const BAND = "#F9FAFC";
@@ -359,7 +362,8 @@ function UnitControl({ unit, onChange, testID }: { readonly unit: Unit; readonly
  * quatre tuiles en haut de la page avec les indicateurs ». Programme (sélectionnée : cet écran est le sien), Adhérence, Complètes, Douleur,
  * dans l'ordre de Figma, de même largeur. Règles de Hermann du 28/12/2026 (`adherenceTile`, `completeTile`, `painTile`). [« Adhérence,
  * Complètes et Douleur n'ont aucune règle de calcul écrite : non affichées » — remplacé le 28/12/2026.] Tuile Douleur seulement si le suivi
- * de la douleur est actif pour le programme (D-551) ; sans elle, trois tuiles de même largeur (aucune variante dans Figma).
+ * de la douleur est actif pour le programme (D-551) ; sinon tuile Ressenti à sa place (Hermann, 28/12/2026). [Sans elle, trois tuiles de
+ * même largeur — remplacé le 28/12/2026.]
  */
 function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
   const program = programTile(dashboard.counts);
@@ -388,6 +392,7 @@ function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
         testID="program-dashboard-tile-complete"
       />
       {dashboard.pain === null ? null : <PainIndicatorTile pain={painTile(dashboard.pain)} />}
+      {dashboard.feeling === null ? null : <FeelingIndicatorTile feeling={feelingTile(dashboard.feeling)} />}
     </View>
   );
 }
@@ -411,6 +416,24 @@ function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile
       note={note}
       noteColor={pain.average === null || delta === null ? undefined : delta < 0 ? GREEN : MISSED}
       testID="program-dashboard-tile-pain"
+    />
+  );
+}
+
+/**
+ * Tuile Ressenti (Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ») : niveau
+ * moyen de la semaine (libellés de fin de séance, D-579), « — » sans ressenti ; « ↑ en hausse » en vert, « ↓ en baisse » en orange, comme
+ * la Douleur (vert = mieux, orange = moins bien).
+ */
+function FeelingIndicatorTile({ feeling }: { readonly feeling: ReturnType<typeof feelingTile> }) {
+  const note = feeling.level === null ? t.feelingNoReading : feeling.trend === null ? null : feeling.trend === "UP" ? t.feelingUp : t.feelingDown;
+  return (
+    <IndicatorTile
+      label={t.tileFeeling}
+      value={feeling.level === null ? t.tileNoValue : feelingLabels[feeling.level]}
+      note={note}
+      noteColor={feeling.level === null || feeling.trend === null ? undefined : feeling.trend === "UP" ? GREEN : MISSED}
+      testID="program-dashboard-tile-feeling"
     />
   );
 }

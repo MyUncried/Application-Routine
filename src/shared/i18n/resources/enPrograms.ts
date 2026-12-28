@@ -151,6 +151,10 @@ export const programs: Widen<typeof frPrograms> = {
     painNoReading: "No reading this week",
     painDown: "↓ {value} pt",
     painUp: "↑ {value} pt",
+    tileFeeling: "Feeling",
+    feelingNoReading: "No feeling this week",
+    feelingUp: "↑ improving",
+    feelingDown: "↓ declining",
   },
   // Hermann, 13/12/2026. [title: "Delete this program"; withRoutines: "Delete with its routines"; keepRoutines: "Keep routines in the
   // calendar" — replaced.]

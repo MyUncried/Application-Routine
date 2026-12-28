@@ -183,6 +183,11 @@ export const programs = {
     painNoReading: "Aucun relevé cette semaine",
     painDown: "↓ {value} pt",
     painUp: "↑ {value} pt",
+    // Hermann, 28/12/2026 : tuile Ressenti à la place de la Douleur quand la douleur n'est pas suivie.
+    tileFeeling: "Ressenti",
+    feelingNoReading: "Aucun ressenti cette semaine",
+    feelingUp: "↑ en hausse",
+    feelingDown: "↓ en baisse",
   },
   /**
    * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la

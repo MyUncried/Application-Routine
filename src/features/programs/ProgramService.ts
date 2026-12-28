@@ -192,6 +192,11 @@ export type ProgramDashboardReads = {
    * le calcul garde ceux du programme affiché.
    */
   readonly painBefore: readonly ProgramPainReading[];
+  /**
+   * Tuile Ressenti (Hermann, 28/12/2026 : « remplacer la tuile douleur par une tuile Ressenti lorsque la douleur n'est pas suivie ») :
+   * ressentis de fin de séance (D-579) des Exécutions de chaque programme, par programme.
+   */
+  readonly feelings: ReadonlyMap<string, readonly ProgramExecutionFeedback[]>;
 };
 
 /** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
@@ -376,15 +381,22 @@ export class ProgramService {
    */
   dashboardReads(): Promise<ProgramDashboardReads> {
     return this.dashboardRead.get(async () => {
-      const [routines, executions, times, distances, archived, painBefore] = await Promise.all([
+      const repository = this.deps.repository;
+      const feelingsOf = async (): Promise<ReadonlyMap<string, readonly ProgramExecutionFeedback[]>> => {
+        const ids = (await repository.list()).map((program) => program.id);
+        if (repository.executionFeedbacksFor !== undefined) return repository.executionFeedbacksFor(ids);
+        return new Map(await Promise.all(ids.map(async (id) => [id, await repository.executionFeedbacks(id)] as const)));
+      };
+      const [routines, executions, times, distances, archived, painBefore, feelings] = await Promise.all([
         this.deps.planning.listRoutines(),
         this.deps.planning.listOccurrenceExecutions(),
         this.deps.executionTimes?.() ?? Promise.resolve([] as readonly AgendaExecution[]),
         this.deps.executionDistances?.() ?? Promise.resolve(new Map<string, number>() as ReadonlyMap<string, number>),
         this.archivedSessions(),
         this.deps.repository.painBeforeReadings?.() ?? Promise.resolve([] as readonly ProgramPainReading[]),
+        feelingsOf(),
       ]);
-      return { routines, executions, times: new Map(times.map((execution) => [execution.executionId, execution] as const)), distances, archived, painBefore };
+      return { routines, executions, times: new Map(times.map((execution) => [execution.executionId, execution] as const)), distances, archived, painBefore, feelings };
     });
   }
   private readonly calendarReads = new Map<string, ReadUntilWrite<readonly CalendarVersion[]>>();
