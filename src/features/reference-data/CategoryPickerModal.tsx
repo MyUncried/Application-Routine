@@ -310,6 +310,10 @@ export function CategoryPickerModal({
       onClose={onClose}
       onDismissed={onDismissed}
       centered={centered}
+      // Hermann, 28/12/2026 : « non un appui sur le voile valide ». Pas de ✓ : un toucher choisit et ferme déjà ; rien n'est en attente,
+      // l'appui sur le voile ferme en gardant la Catégorie en place (même fermeture que ✕). Menu d'appui long ou confirmation ouverts :
+      // ✕ est sous leur calque, le voile ne fait rien.
+      onPressVeil={longPressTarget ? undefined : onClose}
       testID="category-picker-backdrop"
       dialog={longPressTarget ? (
         <ReferenceValueDialog

@@ -36,6 +36,11 @@ export type FittedPickerSheetProps = {
    * d'Exercice).
    */
   readonly centered?: boolean;
+  /**
+   * Fenêtre centrée seulement (Hermann, 28/12/2026 : « non un appui sur le voile valide ») : action de l'appui sur le voile, celle de
+   * ✓ de l'appelant ; absente (menu d'appui long ouvert), l'appui sur le voile ne fait rien. Ignorée par la feuille montée du bas.
+   */
+  readonly onPressVeil?: (() => void) | undefined;
 };
 
 /** Hauteur maximale de la feuille : sous le titre de l'écran ouvert dessous, et au-dessus du clavier ou de la barre d'accueil. */
@@ -65,6 +70,7 @@ export function FittedPickerSheet(props: FittedPickerSheetProps) {
         visible={visible}
         {...(props.ready === undefined ? {} : { ready: props.ready })}
         onRequestClose={onClose}
+        onPressVeil={props.onPressVeil}
         onDismissed={onDismissed}
         minHeight={dialog === null ? undefined : DIALOG_MIN_HEIGHT}
         testID={testID}

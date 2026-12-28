@@ -1,7 +1,7 @@
 diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
 --- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
 +++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
-@@ -4324,3 +4324,13 @@
+@@ -4324,3 +4324,14 @@
  - **Hors périmètre** : la feuille Zones corporelles de l'éditeur d'un Exercice garde sa présentation.
  
  Classe B.
@@ -11,7 +11,8 @@ diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions d
 +- **Question** : « Fiche mouvement : les fenêtres Zones, Matériel et Spécialité montent toujours du bas, avec ✕ et ✓. Faut-il plutôt le cadre de la fenêtre de filtre, ancrée à la ligne et validée par un appui à l'extérieur ? »
 +- **Décision** : « faire apparaître / disparaitre toutes les fenêtre de classification dans une fenêtre en fondu au centre de l'écran avec voile grisé ».
 +- **Contenu** : dans la fiche Mouvement (création et modification), les fenêtres Catégorie, Zones corporelles, Matériel et Spécialité s'ouvrent au centre de l'écran, aux marges latérales standard, sur un voile grisé couvrant tout l'écran (voile des panneaux de filtre) ; coins, liseré, ombre et fond de la fenêtre de filtre. Fenêtre et voile apparaissent et disparaissent ensemble en fondu, à la durée standard ; aucun glissement. Hauteur au plus l'espace disponible, le contenu défile au-delà ; la fenêtre reste au-dessus du clavier. Fenêtre modale pour VoiceOver.
-+- **Inchangé** : titre, ✕ (annuler), ✓ (valider), choix de la catégorie au toucher, création, appui long (Modifier, Supprimer), limite de trois spécialités et sa ligne grise, valeurs retirées affectées (Q53). Un appui sur le voile ne fait rien (comme l'appui hors des anciennes feuilles).
++- **Inchangé** : titre, ✕ (annuler), ✓ (valider), choix de la catégorie au toucher, création, appui long (Modifier, Supprimer), limite de trois spécialités et sa ligne grise, valeurs retirées affectées (Q53). [Un appui sur le voile ne fait rien (comme l'appui hors des anciennes feuilles) — remplacé le 28/12/2026, voir « Appui sur le voile ».]
 +- **Hors périmètre** : Niveau (menu natif iOS, primitive native conservée) ; Familles gestuelles (aucune fenêtre) ; feuilles Catégorie et Zones de l'éditeur d'un Exercice, inchangées. [Feuilles montées du bas de la fiche Mouvement (24/12/2026) — remplacées.]
++- **Appui sur le voile (28/12/2026, branche `fix/classification-voile-valide`)** : question « Dans les fenêtres de classification centrées, un appui sur le voile ne fait rien. Faut-il qu'il ferme la fenêtre sans enregistrer, comme ✕ ? » ; décision : « non un appui sur le voile valide ». Zones corporelles, Matériel et Spécialité : l'appui sur le voile fait exactement ce que fait ✓ (sélection enregistrée, puis fermeture en fondu) ; formulaire de création ou de modification ouvert : comme ✓, le nom en cours n'est ni créé ni renommé. Catégorie (pas de ✓) : l'appui sur le voile ferme, la catégorie reste en place. Menu d'appui long ou confirmation de suppression ouverts : l'appui sur le voile ne fait rien. Éditeur d'un Exercice inchangé.
 +
 +Classe B.
