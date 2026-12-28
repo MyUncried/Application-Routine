@@ -109,13 +109,17 @@ function detailsText(): string {
 }
 
 describe("ligne basse et Démarrer", () => {
-  // D-723 (27/12/2026) : ligne du bas « zones • matériel » ; la durée passe dans la capsule de Démarrer (Semi Bold 12).
-  // [« durée • zones • matériel », durée en gras — remplacé.]
-  it("zones • matériel, sans doublon ; durée dans la capsule de Démarrer ; Démarrer ne se confond pas avec l'ouverture", () => {
+  // D-723 (27/12/2026) : la durée passe dans la capsule de Démarrer (Semi Bold 12). Hermann, 28/12/2026 : « Ligne du bas : retirer
+  // les zones corporelles. À gauche, la pastille de spécialité […], puis le matériel en gris 12 […]. À droite, le bouton Démarrer
+  // avec durée inchangé. » [« zones • matériel » — remplacé le 28/12/2026.]
+  it("matériel seul, sans doublon ni zones ; durée dans la capsule de Démarrer ; Démarrer ne se confond pas avec l'ouverture", () => {
     const onStart = jest.fn();
     const onOpen = jest.fn();
-    render(<SessionCatalogueCard projection={flat([exercise("M1", { bodyZoneIds: ["cuisses"] }), exercise("M2", { bodyZoneIds: ["cuisses", "tronc"] })])} onStart={onStart} onOpen={onOpen} />);
-    expect(detailsText()).toBe("Cuisses, Tronc  •  Tapis, Banc");
+    const projection = flat([exercise("M1", { bodyZoneIds: ["cuisses"] }), exercise("M2", { bodyZoneIds: ["cuisses", "tronc"] })]);
+    render(<SessionCatalogueCard projection={projection} onStart={onStart} onOpen={onOpen} />);
+    expect(detailsText()).toBe("Tapis, Banc");
+    expect(screen.queryByText(/Cuisses|Tronc/)).toBeNull();
+    expect(sessionCatalogueCardAccessibilityLabel(projection)).not.toMatch(/Cuisses|Tronc/);
     const capsule = screen.getByTestId("session-card-s-duration-capsule");
     expect(within(capsule).getByTestId("session-card-s-duration")).toHaveStyle({ fontWeight: "600", fontSize: 12 });
     expect(within(capsule).getByTestId("session-card-s-start")).toBeTruthy();
@@ -129,6 +133,7 @@ describe("ligne basse et Démarrer", () => {
     render(<SessionCatalogueCard projection={projection} />);
     // D-723 : sans la durée, il ne reste que « Sans matériel ». [Deux parts « durée • matériel » — remplacé.]
     expect(detailsText()).toBe("Sans matériel");
+    expect(screen.getByTestId("session-card-s-details-text").props.numberOfLines).toBe(1);
     expect(sessionCatalogueCardAccessibilityLabel(projection)).toContain("Sans matériel");
   });
 
@@ -255,9 +260,64 @@ describe("pastille Spécialité (D-723)", () => {
     expect(suffix.props.children).toBe(` ${more}`);
     expect(suffix.props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(suffix.props.style).flexShrink).toBeUndefined();
+  });
+});
+
+// Hermann, 28/12/2026 : « Carte de séance (SessionCard) et carte repliée : changement de présentation uniquement, comportements
+// inchangés. » — pastille en bas à gauche puis matériel ; nom sur toute la largeur ; écarts de 8 ; marges 12 / 8 / 16 ; pastille 22,
+// texte + 24.
+describe("révision du 28/12/2026 (présentation)", () => {
+  it("ligne du bas : pastille, puis matériel, puis Démarrer avec durée ; aucune zone", () => {
+    render(<SessionCatalogueCard projection={flat([exercise("M1", { bodyZoneIds: ["cuisses"] })])} onStart={jest.fn()} />);
+    const details = screen.getByTestId("session-card-s-details");
+    const order = within(details).getAllByTestId(/^session-card-s-(specialty|details-text|duration-capsule)$/).map((node) => node.props.testID);
+    expect(order).toEqual(["session-card-s-specialty", "session-card-s-details-text", "session-card-s-duration-capsule"]);
+    expect(within(details).getByTestId("session-card-s-start")).toBeTruthy();
+    expect(screen.queryByText(/Cuisses/)).toBeNull();
+  });
+
+  it("matériel : gris 12, une ligne, coupé en premier (base 0) ; pastille resserrable ensuite ; Démarrer jamais", () => {
+    render(<SessionCatalogueCard projection={flat([exercise("M2")])} onStart={jest.fn()} />);
+    const text = StyleSheet.flatten(screen.getByTestId("session-card-s-details-text").props.style);
+    expect(text).toMatchObject({ fontSize: 12, color: colors.textSecondary, flex: 1, minWidth: 0 });
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-duration-capsule").props.style).flexShrink).toBe(0);
+  });
+
+  it("pastille : 22 de haut, 12 de chaque côté (texte + 24), une ligne", () => {
+    render(<SessionCatalogueCard projection={flat([exercise("M1")])} />);
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-specialty").props.style)).toMatchObject({ height: 22, paddingHorizontal: 12 });
+    expect(screen.getByTestId("session-card-s-specialty-label-main").props.numberOfLines).toBe(1);
+  });
+
+  it("nom : toute la largeur, deux lignes au plus, sans ligne partagée avec la pastille", () => {
+    render(<SessionCatalogueCard projection={flat([exercise("M1")])} />);
     const name = screen.getByTestId("session-card-s-name");
     expect(name.props.numberOfLines).toBe(2);
-    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ flex: 1, minWidth: 88 });
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-name-row").props.style)).toMatchObject({ flexDirection: "row", gap: 8 });
+    const style = StyleSheet.flatten(name.props.style);
+    expect(style.flex).toBeUndefined();
+    expect(style.minWidth).toBeUndefined();
+    expect(screen.queryByTestId("session-card-s-name-row")).toBeNull();
+  });
+
+  it("écart de 8 entre blocs ; marges 12 haut, 8 bas, 16 côtés (liseré déduit) ; trois et plus : noms à 2 de la ligne du bas", () => {
+    render(<SessionCatalogueCard projection={flat(many(4))} />);
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s").props.style)).toMatchObject({ gap: 8, paddingTop: 11.5, paddingBottom: 7.5, paddingHorizontal: 15.5 });
+    const group = screen.getByTestId("session-card-s-names-and-bottom");
+    expect(StyleSheet.flatten(group.props.style)).toMatchObject({ gap: 2 });
+    expect(within(group).getByTestId("session-card-s-movements")).toBeTruthy();
+    expect(within(group).getByTestId("session-card-s-details")).toBeTruthy();
+  });
+
+  it("appui sur la pastille en bas de carte : menu ouvert avec le cadre mesuré ; ne lance ni Démarrer ni l'ouverture", () => {
+    const onEdit = jest.fn();
+    const onStart = jest.fn();
+    const onOpen = jest.fn();
+    measurePills();
+    render(<SessionCatalogueCard projection={flat([exercise("M1")])} onEditSpecialties={onEdit} onStart={onStart} onOpen={onOpen} />);
+    fireEvent.press(screen.getByTestId("session-card-s-specialty"));
+    expect(onEdit).toHaveBeenCalledWith(PILL_FRAME);
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 });

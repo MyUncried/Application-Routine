@@ -158,11 +158,14 @@ function from(display: DisplayRecorder): DisplayRecorder {
   return { wrap: display.wrap, frames: display.frames.slice(start), framesWithin: (testID, except) => display.framesWithin(testID, except).slice(start) };
 }
 
-/** Cartes complètes : noms, zones, spécialité, badge de format et photo. */
+/**
+ * Cartes complètes : noms, ligne du bas, spécialité, badge de format et photo. Hermann, 28/12/2026 : zones corporelles retirées de
+ * la carte. [Repère de zone « Cuisses » — remplacé par la ligne du bas le 28/12/2026.]
+ */
 const FINAL = [
   "Jambes du lundi",
   "Gainage express",
-  /Cuisses/,
+  { testID: "session-card-s1-details" },
   { testID: "session-card-s1-specialty" },
   { testID: "session-card-s1-photo-0-format" },
   { testID: "session-card-s1-photo-0" },

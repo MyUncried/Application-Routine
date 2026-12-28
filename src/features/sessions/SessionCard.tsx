@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react
 
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
-import { AgendaPlayButton, AGENDA_ICON_TOUCH, AGENDA_ICON_SIZE } from "@/features/planning/AgendaStatusIcon";
 import { formatActivityCount } from "@/features/sessions/formatSessionSummary";
+import { SessionDurationStartButton } from "@/features/sessions/SessionCatalogueCard";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { FREE_SESSION_FORMAT, sessionFormatOf } from "@/features/sessions/sessionFormats";
 import { MOSAIC_SIZE, mosaicLayout } from "@/features/sessions/sessionMosaic";
@@ -27,6 +27,8 @@ import { FadePressable } from "@/shared/ui/Fade";
  *   ligne ; ce qui ne tient pas devient « +N ».
  * - Démarrer : icône ronde de 28 à droite, centrée en hauteur, relief et état appuyé de D-599 (D-566 de la branche de
  *   documentation), ombre de la couleur du fond de la zone de contexte (`catalogueSessionsContext`). Action inchangée.
+ *   D-723 (28/12/2026) : bouton Démarrer avec durée (`SessionDurationStartButton`, partagé avec la carte du catalogue) ; la ligne 2
+ *   ne garde que les formats. [Icône seule ; ligne 2 « chronomètre, durée · formats » — remplacé, sauf variante « Sélection ».]
  * - Variante « Sélection » (`context="planning"`, modale « Planifier une séance — Sélectionner une séance ») : identique,
  *   sans Démarrer ; la pastille de la modale occupe la droite.
  * - Retirés de la carte repliée : chevron, catégories, nombre d'exercices, nombre de circuits, volume.
@@ -119,9 +121,11 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, onM
   const border = flagged ? INCOMPLETE_BORDER : CARD_BORDER;
   const id = projection.id;
   const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
-  // Démarrer masqué sur une carte archivée et dans la variante « Sélection ».
-  const showStart = !archived && context !== "planning";
-  const startAvailable = onStart !== undefined;
+  // D-723 § 1 (DSF du 27/12/2026, rappelé par Hermann le 28/12/2026 : « Carte repliée de 72 pt : aucun changement autre que ce qui
+  // concerne la durée, déjà décrit. ») : même bouton Démarrer avec durée que la carte du catalogue ; la durée, le chronomètre et le
+  // point médian quittent la ligne 2, qui ne garde que les formats. Variante « Sélection » (sans Démarrer) inchangée.
+  // [Ligne 2 « chronomètre, durée · formats » et Démarrer seul — remplacé le 28/12/2026 hors variante « Sélection ».]
+  const durationInCapsule = context !== "planning";
 
   return (
     <View
@@ -142,24 +146,27 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, onM
         <View
           style={[
             styles.texts,
-            { paddingTop: TEXT_EDGE - border, marginRight: (showStart ? START_COLUMN : context === "planning" ? SELECTION_COLUMN : RIGHT_EDGE) - border },
+            {
+              paddingTop: TEXT_EDGE - border,
+              marginRight: durationInCapsule ? CAPSULE_TEXT_GAP : SELECTION_COLUMN - border,
+            },
           ]}
           testID={`session-card-${id}-texts`}
         >
           <Text style={styles.name} numberOfLines={1} testID={`session-card-${id}-name`}>
             {projection.name}
           </Text>
-          {/* Ligne 2 (D-601) : chronomètre, durée · formats (semi-gras). */}
+          {/* Ligne 2 (D-601) : chronomètre, durée · formats (semi-gras) ; D-723 : formats seuls quand la durée est dans la capsule. */}
           <View style={styles.durationRow} testID={`session-card-${id}-duration-line`}>
-            <Image source={CHRONOMETER_ICON} style={styles.chronometerIcon} contentFit="contain" accessible={false} />
+            {durationInCapsule ? null : <Image source={CHRONOMETER_ICON} style={styles.chronometerIcon} contentFit="contain" accessible={false} />}
             <Text style={styles.meta} numberOfLines={1}>
               {timeLabel !== undefined ? (
                 <Text style={styles.time} testID={`session-card-${id}-time`}>
                   {`${timeLabel}${MIDDLE_DOT}`}
                 </Text>
               ) : null}
-              <Text testID={`session-card-${id}-duration`}>{duration}</Text>
-              {MIDDLE_DOT}
+              {durationInCapsule ? null : <Text testID={`session-card-${id}-duration`}>{duration}</Text>}
+              {durationInCapsule ? null : MIDDLE_DOT}
               {/* Demande de Hermann du 01/12/2026 : « dans le catalogue des séances, met le nom du format de la deuxième ligne des
                   cartes des séances en bleu Kodjo » — catalogue seulement (sélection de la Planification inchangée). */}
               <Text style={[styles.formats, context === "catalogue" ? styles.formatsCatalogue : null]} testID={`session-card-${id}-formats`}>
@@ -170,19 +177,13 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, onM
           {/* Ligne 3 (D-601) : haltère, mouvements distincts, « +N » pour ce qui ne tient pas. */}
           <MovementLine names={projection.movementNames} testID={`session-card-${id}-movements`} />
         </View>
+        {durationInCapsule ? (
+          // Figma `16007:30301` : capsule centrée en hauteur, bord droit à 12 ; carte archivée : durée seule.
+          <View style={[styles.capsuleSlot, { marginRight: RIGHT_EDGE - border }]} testID={`session-card-${id}-duration-start`}>
+            <SessionDurationStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
+          </View>
+        ) : null}
       </View>
-      {showStart ? (
-        // Démarrer intercepte son toucher, jamais transmis à la carte. Icône ronde de 28 (D-599), centrée en hauteur, bord
-        // droit à 12 ; emplacement de toucher de 44 centré sur l'icône.
-        <AgendaPlayButton
-          onPress={onStart ?? (() => undefined)}
-          disabled={!startAvailable}
-          accessibilityLabel={startAvailable ? t.start : t.startUnavailableAccessibilityLabel}
-          shadowColor={colors.catalogueSessionsContext}
-          style={[styles.start, { top: (SESSION_CARD_HEADER_HEIGHT - AGENDA_ICON_TOUCH) / 2 - border, right: START_SLOT_RIGHT - border }]}
-          testID={`session-card-${id}-start`}
-        />
-      ) : null}
       {expanded ? (
         // Variante Déployée (conservée) : toute la zone déployée ouvre la Séance en modification.
         <FadePressable onPress={onOpen} accessible={false} testID={`session-card-${id}-expanded-open`}>
@@ -310,11 +311,12 @@ const CARD_ARCHIVED_BORDER_COLOR = "rgba(217, 217, 217, 0.5)";
 const PHOTO_EDGE = spacing[4];
 const VISUAL_TEXT_GAP = spacing[8];
 const TEXT_EDGE = spacing[8];
-/** Bord droit de l'icône Démarrer à 12 de la carte ; textes arrêtés à 8 avant elle. */
+/**
+ * Bord droit du bouton Démarrer avec durée à 12 de la carte ; textes arrêtés à 8 avant lui (D-723, Figma `16007:30301`).
+ * [Icône Démarrer seule, positionnée en absolu, textes arrêtés à 12 + 28 + 8 — remplacé le 28/12/2026.]
+ */
 const RIGHT_EDGE = spacing[12];
-const START_COLUMN = RIGHT_EDGE + AGENDA_ICON_SIZE + spacing[8];
-/** L'emplacement de toucher de 44 dépasse l'icône de 8 de chaque côté. */
-const START_SLOT_RIGHT = RIGHT_EDGE - (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
+const CAPSULE_TEXT_GAP = spacing[8];
 /** Case ronde de la sélection de planification (`PlanningSelection` : 24, à 12 du bord droit) et 8 d'écart. */
 const SELECTION_COLUMN = 24 + spacing[12] + spacing[8];
 const LINE_HEIGHT = 16;
@@ -450,7 +452,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
   },
-  start: {
-    position: "absolute",
+  // Bouton Démarrer avec durée centré en hauteur dans les 72 de la carte.
+  capsuleSlot: {
+    alignSelf: "center",
+    flexShrink: 0,
   },
 });

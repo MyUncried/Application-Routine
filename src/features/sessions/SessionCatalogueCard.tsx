@@ -38,6 +38,12 @@ import { colors, fixedRadii, layout, spacing, type } from "@/shared/ui/tokens";
  * de format des photos aux couleurs de l'arbitrage D ; pastille Spécialité en haut à droite du nom (« +N »), qui ouvre le menu des
  * spécialités de la séance ; marges 12 en haut, 8 en bas. [Ligne « durée • zones • matériel » avec chronomètre, durée en gras ;
  * photos de 78,5 ; noms 13 / 20 ; marges de 16 — remplacés.]
+ *
+ * Révision du 28/12/2026 (Hermann : « Carte de séance (SessionCard) et carte repliée : changement de présentation uniquement,
+ * comportements inchangés. ») : ligne du bas = pastille Spécialité, matériel (« Sans matériel » si aucun), Démarrer avec durée ;
+ * zones corporelles retirées ; nom sur toute la largeur, deux lignes au plus ; pastille de 22, texte + 24 ; écart de 8 entre les
+ * blocs. Hauteurs (nom sur une ligne) : 146 (un ou deux mouvements, sans photo), 180 (trois et plus). [Ligne « zones • matériel »,
+ * pastille en haut à droite du nom, écart de 10 — remplacés le 28/12/2026.]
  */
 
 const DURATION_ICON = require("../../../assets/icons/icon-carte-seance-duree.svg");
@@ -68,7 +74,7 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
       ...movements.map(({ name, volume }) => (volume !== null && movements.length <= SIDE_BY_SIDE_MAX ? `${name} ${volume}` : name)),
       ...formats,
       formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
-      ...(projection.zoneNames ?? []),
+      // Hermann, 28/12/2026 : zones corporelles retirées de la carte, donc de son nom accessible. [Zones lues — remplacé.]
       equipmentLabel(projection),
       projection.status === "ARCHIVED" ? t.archivedAccessibility : "",
     ]
@@ -118,11 +124,20 @@ export function SessionCatalogueCard({
   const border = incomplete || toVerify ? FLAGGED_BORDER : CARD_BORDER;
   const movements = movementsOf(projection);
   const sideBySide = movements.length <= SIDE_BY_SIDE_MAX;
-  // Hermann, 24/12/2026 : « mettre en gras la durée » — seule la durée de la ligne basse passe en gras.
   const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
-  const rest = [(projection.zoneNames ?? []).join(t.listSeparator), equipmentLabel(projection)].filter((part) => part.length > 0);
-  const restText = rest.join(`  ${BULLET}  `);
   const specialties = projection.specialtyIds ?? [];
+  // Hermann, 28/12/2026 : « Ligne du bas : retirer les zones corporelles. À gauche, la pastille de spécialité (qui était en haut à
+  // droite du nom), puis le matériel en gris 12, coupé en premier si la place manque ; « Sans matériel » si aucun. À droite, le bouton
+  // Démarrer avec durée inchangé. » (D-723 § 1.) [Ligne « zones • matériel » ; pastille en haut à droite du nom — remplacé le 28/12/2026.]
+  const bottomRow = (
+    <View style={styles.details} testID={`session-card-${id}-details`}>
+      <SpecialtyPill id={id} specialties={specialties} {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})} />
+      <Text style={styles.detailsText} numberOfLines={1} testID={`session-card-${id}-details-text`}>
+        {equipmentLabel(projection)}
+      </Text>
+      <SessionDurationStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
+    </View>
+  );
   return (
     <View
       style={[
@@ -133,23 +148,12 @@ export function SessionCatalogueCard({
       ]}
       testID={`session-card-${id}`}
     >
-      {/* Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. ») : une séance sans spécialité porte la
-          pastille « Sans spécialité », même place et même gabarit ; son appui ouvre le même menu. [Aucune spécialité : pas de pastille —
-          remplacé le 27/12/2026.] */}
-      {/* Hermann, 27/12/2026 : « assure toi que la pastille est sur une ligne, jamais sur deux » — D-723 § 1 : la pastille prend la
-          largeur de son texte et c'est le nom qui passe sur deux lignes au besoin, à 8 de la pastille. Nom et pastille partagent une
-          ligne ; la pastille garde sa place (9,5 du haut, 15,5 du bord droit) sans changer la hauteur de la ligne du nom. [Nom sur une
-          ligne avec réserve fixe de 88 ; pastille absolue sur deux lignes au besoin — remplacé le 27/12/2026.] */}
-      <View style={styles.nameRow} testID={`session-card-${id}-name-row`}>
-        <Text style={styles.name} numberOfLines={2} testID={`session-card-${id}-name`}>
-          {projection.name}
-        </Text>
-        <SpecialtyPill
-          id={id}
-          specialties={specialties}
-          {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})}
-        />
-      </View>
+      {/* Hermann, 28/12/2026 : « Nom de la séance : il retrouve toute la largeur de la carte (plus de réserve à droite pour la
+          pastille) ; deux lignes au plus. » [Nom et pastille sur une même ligne, nom à 8 de la pastille, largeur minimale de 88 —
+          remplacé le 28/12/2026.] */}
+      <Text style={styles.name} numberOfLines={2} testID={`session-card-${id}-name`}>
+        {projection.name}
+      </Text>
       <View style={styles.content}>
         <Pressable onPress={onOpen} disabled={onOpen === undefined} accessible={false} testID={`session-card-${id}-visual-open`}>
           <Photos id={id} movements={movements} />
@@ -174,44 +178,63 @@ export function SessionCatalogueCard({
           </View>
         ) : null}
       </View>
-      {sideBySide ? null : (
-        <Text style={styles.names} numberOfLines={2} testID={`session-card-${id}-movements`}>
-          {movements.map((movement) => movement.name).join(` ${BULLET} `)}
-        </Text>
+      {/* D-723 § 1 (Figma `15797:31248`) : trois mouvements ou plus, noms à 2 de la ligne du bas (hauteur 180). */}
+      {sideBySide ? (
+        bottomRow
+      ) : (
+        <View style={styles.namesAndBottom} testID={`session-card-${id}-names-and-bottom`}>
+          <Text style={styles.names} numberOfLines={2} testID={`session-card-${id}-movements`}>
+            {movements.map((movement) => movement.name).join(` ${BULLET} `)}
+          </Text>
+          {bottomRow}
+        </View>
       )}
-      <View style={styles.details} testID={`session-card-${id}-details`}>
-        <Text style={styles.detailsText} numberOfLines={1} testID={`session-card-${id}-details-text`}>
-          {restText}
-        </Text>
-      {/* Capsule de la durée, qui prolonge Démarrer vers la gauche (Figma `15797:31248`) ; séance archivée : durée seule (sans Démarrer). */}
-      <View style={styles.capsule} pointerEvents="box-none" testID={`session-card-${id}-duration-capsule`}>
-        {duration.length > 0 ? (
-          <Pressable
-            onPress={onStart}
-            disabled={archived || onStart === undefined}
-            accessible={false}
-            style={[styles.capsuleDuration, archived ? styles.capsuleDurationAlone : null]}
-            testID={`session-card-${id}-duration-zone`}
-          >
-            <Image source={DURATION_ICON} style={styles.durationIcon} contentFit="contain" accessible={false} />
-            <Text style={styles.capsuleText} numberOfLines={1} testID={`session-card-${id}-duration`}>
-              {duration}
-            </Text>
-          </Pressable>
-        ) : null}
-        {archived ? null : (
-          // Démarrer intercepte son toucher, jamais transmis à la carte ; emplacement de 44 centré sur l'icône de 28.
-          <AgendaPlayButton
-            onPress={onStart ?? (() => undefined)}
-            disabled={onStart === undefined}
-            accessibilityLabel={onStart === undefined ? t.startUnavailableAccessibilityLabel : t.start}
-            shadowColor={colors.catalogueSessionsContext}
-            style={styles.start}
-            testID={`session-card-${id}-start`}
-          />
-        )}
-      </View>
-      </View>
+    </View>
+  );
+}
+
+/**
+ * Bouton Démarrer avec durée (D-723 ; Figma `15797:31248`, `16007:30301`) : capsule horloge fine + durée qui prolonge vers la gauche
+ * le bouton rond Démarrer inchangé ; séance archivée : durée seule (sans Démarrer). Partagé avec la carte repliée de 72 (`SessionCard`).
+ */
+export function SessionDurationStartButton({
+  id,
+  duration,
+  archived,
+  onStart,
+}: {
+  readonly id: string;
+  readonly duration: string;
+  readonly archived: boolean;
+  readonly onStart?: () => void;
+}) {
+  return (
+    <View style={styles.capsule} pointerEvents="box-none" testID={`session-card-${id}-duration-capsule`}>
+      {duration.length > 0 ? (
+        <Pressable
+          onPress={onStart}
+          disabled={archived || onStart === undefined}
+          accessible={false}
+          style={[styles.capsuleDuration, archived ? styles.capsuleDurationAlone : null]}
+          testID={`session-card-${id}-duration-zone`}
+        >
+          <Image source={DURATION_ICON} style={styles.durationIcon} contentFit="contain" accessible={false} />
+          <Text style={styles.capsuleText} numberOfLines={1} testID={`session-card-${id}-duration`}>
+            {duration}
+          </Text>
+        </Pressable>
+      ) : null}
+      {archived ? null : (
+        // Démarrer intercepte son toucher, jamais transmis à la carte ; emplacement de 44 centré sur l'icône de 28.
+        <AgendaPlayButton
+          onPress={onStart ?? (() => undefined)}
+          disabled={onStart === undefined}
+          accessibilityLabel={onStart === undefined ? t.startUnavailableAccessibilityLabel : t.start}
+          shadowColor={colors.catalogueSessionsContext}
+          style={styles.start}
+          testID={`session-card-${id}-start`}
+        />
+      )}
     </View>
   );
 }
@@ -295,10 +318,13 @@ function Photos({ id, movements }: { readonly id: string; readonly movements: re
 }
 
 /**
- * D-723 : pastille Spécialité, en haut à droite du nom — principale, « +N » pour les autres ; aucune spécialité : « Sans spécialité »
- * (recette du 27/12/2026). Un appui ouvre le menu des spécialités de la séance ; son toucher n'est jamais transmis à la carte.
+ * D-723 : pastille Spécialité, en bas à gauche de la carte, avant le matériel — principale, « +N » pour les autres ; aucune spécialité :
+ * « Sans spécialité » (recette du 27/12/2026). Un appui ouvre le menu des spécialités de la séance ; son toucher n'est jamais transmis à
+ * la carte. Hermann, 28/12/2026 : « Pastille : même contenu (spécialité principale + « +N »), même appui = menu des spécialités de la
+ * séance ; 22 de haut, largeur = texte + 24 ». [En haut à droite du nom, largeur = texte + 16 — remplacé le 28/12/2026.]
  * Hermann, 27/12/2026 : « assure toi que la pastille est sur une ligne, jamais sur deux » — une seule ligne, largeur du texte ; si la
- * place manque, le nom de la spécialité se termine par « … » et « +N » reste visible. [Sur deux lignes au besoin — remplacé.]
+ * place manque, le matériel est coupé d'abord, puis le nom de la spécialité se termine par « … » et « +N » reste visible.
+ * [Sur deux lignes au besoin — remplacé.]
  */
 function SpecialtyPill({
   id,
@@ -361,18 +387,16 @@ const PHOTO_RADIUS = 10;
 const CAPSULE_HEIGHT = AGENDA_ICON_SIZE;
 const CAPSULE_PADDING = 4.2;
 const DURATION_ICON_SIZE = 15.2;
-/** Pastille Spécialité : 22 de haut, à 9,5 du haut et 15,5 du bord droit (Figma). */
+/**
+ * Pastille Spécialité (Hermann, 28/12/2026) : 22 de haut, largeur = texte + 24 (12 de chaque côté). [À 9,5 du haut et 15,5 du bord
+ * droit, retrait de 8 — remplacé le 28/12/2026.]
+ */
 const SPECIALTY_PILL_HEIGHT = 22;
-const SPECIALTY_PILL_TOP = 9.5;
-const SPECIALTY_PILL_RIGHT = 15.5;
-/** Haut et bord droit du nom : marges de la carte (12, 16) ; la pastille déborde de 2,5 au-dessus et de 0,5 à droite. */
-const SPECIALTY_PILL_RISE = CARD_PADDING_TOP - SPECIALTY_PILL_TOP;
-const SPECIALTY_PILL_OUTSET = CARD_PADDING - SPECIALTY_PILL_RIGHT;
-/** Hauteur d'une ligne du nom (Inter Semi Bold 15) : la pastille n'agrandit pas la ligne. */
-const NAME_LINE = 18;
-/** Nom à 8 de la pastille (D-723 § 1) ; il garde au moins 88 de large, la pastille se resserre au-delà. */
-const NAME_GAP = spacing[8];
-const NAME_MIN_WIDTH = 88;
+const SPECIALTY_PILL_PADDING = spacing[12];
+/** Hermann, 28/12/2026 : « Écart entre blocs ramené à 8 ». [10 — remplacé.] */
+const BLOCK_GAP = spacing[8];
+/** D-723 § 1 : noms des mouvements (trois et plus) à 2 de la ligne du bas. */
+const NAMES_BOTTOM_GAP = spacing[2];
 const START_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
 
 const styles = StyleSheet.create({
@@ -386,23 +410,18 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
-    gap: spacing[10],
+    gap: BLOCK_GAP,
   },
   cardArchived: { backgroundColor: colors.surface, borderColor: colors.cardsArchiveBorder },
   cardIncomplete: { backgroundColor: colors.dangerSurface, borderWidth: FLAGGED_BORDER, borderColor: colors.danger },
   cardToVerify: { backgroundColor: toVerifyColors.surface, borderWidth: FLAGGED_BORDER, borderColor: "transparent" },
-  nameRow: { flexDirection: "row", alignItems: "flex-start", gap: NAME_GAP },
-  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary, flex: 1, minWidth: NAME_MIN_WIDTH },
-  specialtyPill: {
-    flexShrink: 1,
-    marginTop: -SPECIALTY_PILL_RISE,
-    marginRight: -SPECIALTY_PILL_OUTSET,
-    marginBottom: NAME_LINE - SPECIALTY_PILL_HEIGHT + SPECIALTY_PILL_RISE,
-  },
+  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
+  // Se resserre seulement quand le matériel est déjà réduit à rien (`detailsText`, base 0).
+  specialtyPill: { flexShrink: 1 },
   specialtyPillPress: {
-    minHeight: SPECIALTY_PILL_HEIGHT,
+    height: SPECIALTY_PILL_HEIGHT,
     justifyContent: "center",
-    paddingHorizontal: spacing[8],
+    paddingHorizontal: SPECIALTY_PILL_PADDING,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.filterChipBorder,
@@ -434,8 +453,10 @@ const styles = StyleSheet.create({
   movement: { ...type.parametersText, color: colors.textPrimary },
   volume: { color: colors.textSecondary },
   names: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+  namesAndBottom: { gap: NAMES_BOTTOM_GAP },
   details: { flexDirection: "row", alignItems: "center", minHeight: CAPSULE_HEIGHT, gap: spacing[8] },
-  detailsText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, flex: 1, color: colors.textSecondary },
+  // Matériel : gris 12, une ligne, coupé en premier (base 0 : la pastille et Démarrer prennent leur largeur avant lui).
+  detailsText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, flex: 1, minWidth: 0, color: colors.textSecondary },
   capsule: {
     flexShrink: 0,
     flexDirection: "row",

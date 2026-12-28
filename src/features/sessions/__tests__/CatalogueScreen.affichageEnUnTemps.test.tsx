@@ -128,8 +128,11 @@ async function focus() {
   for (let index = 0; index < 10; index += 1) await tick();
 }
 
-/** État final : les deux séances, avec leur repère de zone. */
-const FINAL = ["Jambes du lundi", "Gainage express", { testID: "catalogue-session-item-s1" }, /Cuisses/] as const;
+/**
+ * État final : les deux séances, avec leur ligne du bas. Hermann, 28/12/2026 : zones corporelles retirées de la carte. [Repère de
+ * zone « Cuisses » — remplacé par la ligne du bas (pastille, matériel) le 28/12/2026.]
+ */
+const FINAL = ["Jambes du lundi", "Gainage express", { testID: "catalogue-session-item-s1" }, { testID: "session-card-s1-details" }] as const;
 
 describe("Catalogue, onglet Séances — affichage en un temps (27/12/2026)", () => {
   it("à froid : roue, puis la liste complète d'un coup", async () => {

@@ -214,7 +214,9 @@ describe("PRE4-1.2/AC6 + AC7 — Séance sans occurrence : visible dans la liste
       expect(await screen.findByText("Séance b")).toBeTruthy();
       // [24/12/2026 (Hermann) : nouvelle carte — illustration Libre ; durée et matériel sur la ligne basse.]
       expect(screen.getByTestId("session-card-session-b-format-FREE")).toBeTruthy();
-      expect(screen.getByTestId("session-card-session-b-details-text")).toHaveTextContent(/^0″ .*Sans matériel$/);
+      // [D-723 (27/12/2026) : durée dans la capsule de Démarrer ; 28/12/2026 : ligne du bas = pastille, matériel — remplacé « 0″ • … ».]
+      expect(screen.getByTestId("session-card-session-b-details-text")).toHaveTextContent("Sans matériel");
+      expect(screen.getByTestId("session-card-session-b-duration")).toHaveTextContent("0″");
 
       // AC7 : l'écran existant s'ouvre sur la Séance, sans Exercice et sans erreur.
       fireEvent.press(screen.getByTestId("session-card-session-b-visual-open"));

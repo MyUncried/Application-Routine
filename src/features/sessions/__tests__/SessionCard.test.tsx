@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
@@ -270,13 +270,17 @@ describe("D-601 — trois lignes", () => {
 });
 
 describe("D-602 — Démarrer en icône ronde ; variante Sélection", () => {
-  it("icône de 28 en relief, ombre de la couleur de la zone de contexte, centrée en hauteur, bord droit à 12", () => {
+  // D-723 (28/12/2026) : bouton Démarrer avec durée, centré en hauteur, bord droit à 12. [Icône seule en absolu, 13,5 du haut et
+  // 3,5 du bord droit — remplacé.]
+  it("icône de 28 en relief au bout de la capsule de durée, ombre de la couleur de la zone de contexte, centrée en hauteur, bord droit à 12", () => {
     const onStart = jest.fn();
     render(<SessionCard projection={flat([exercise("Pompes")])} onStart={onStart} />);
     const start = screen.getByTestId("session-card-s1-start");
     expect(start.props.accessibilityLabel).toBe("Démarrer");
-    // Emplacement de toucher de 44 : (72 − 44) / 2 = 14 du haut ; 12 − 8 = 4 du bord droit (moins le liseré de 0,5).
-    expect(StyleSheet.flatten(start.props.style)).toMatchObject({ position: "absolute", top: 13.5, right: 3.5 });
+    const slot = screen.getByTestId("session-card-s1-duration-start");
+    expect(StyleSheet.flatten(slot.props.style)).toMatchObject({ alignSelf: "center", marginRight: 11.5 });
+    expect(within(slot).getByTestId("session-card-s1-duration-capsule")).toBeTruthy();
+    expect(within(slot).getByTestId("session-card-s1-start")).toBeTruthy();
     const disc = screen.getByTestId("session-card-s1-start-icon-disc");
     expect(StyleSheet.flatten(disc.props.style).boxShadow).toBe(`0px 2.5px 3.5px ${colors.catalogueSessionsContext}, 0px 0.8px 1px ${colors.catalogueSessionsContext}`);
     fireEvent.press(start);
@@ -297,9 +301,27 @@ describe("D-602 — Démarrer en icône ronde ; variante Sélection", () => {
     expect(screen.getByTestId("session-card-s1-movements-label")).toHaveTextContent("Pompes, Squat");
   });
 
-  it("carte archivée : pas de Démarrer", () => {
+  it("carte archivée : pas de Démarrer ; durée seule dans la capsule", () => {
     render(<SessionCard projection={projection([{ kind: "EXERCISE", exercise: exercise("Pompes") }], { status: "ARCHIVED" })} />);
     expect(screen.queryByTestId("session-card-s1-start")).toBeNull();
+    expect(within(screen.getByTestId("session-card-s1-duration-capsule")).getByTestId("session-card-s1-duration")).toHaveTextContent("1′00″");
+  });
+
+  // Hermann, 28/12/2026 : « Carte repliée de 72 pt : aucun changement autre que ce qui concerne la durée, déjà décrit. » (D-723 § 1 :
+  // la durée, le chronomètre et le point médian quittent la ligne 2, qui ne garde que les formats.)
+  it("carte repliée : durée dans la capsule de Démarrer ; ligne 2 = formats seuls ; hauteur 72 inchangée", () => {
+    render(<SessionCard projection={flat([exercise("Pompes")])} onStart={jest.fn()} />);
+    const line = screen.getByTestId("session-card-s1-duration-line");
+    expect(within(line).queryByTestId("session-card-s1-duration")).toBeNull();
+    expect(line).toHaveTextContent("Libre", { exact: true });
+    expect(within(screen.getByTestId("session-card-s1-duration-capsule")).getByTestId("session-card-s1-duration")).toHaveTextContent("1′00″");
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s1-header").props.style).height).toBe(71);
+  });
+
+  it("variante Sélection (sans Démarrer) : ligne 2 inchangée « durée · formats », pas de capsule", () => {
+    render(<SessionCard projection={flat([exercise("Pompes")])} context="planning" />);
+    expect(screen.queryByTestId("session-card-s1-duration-capsule")).toBeNull();
+    expect(within(screen.getByTestId("session-card-s1-duration-line")).getByTestId("session-card-s1-duration")).toHaveTextContent("1′00″");
   });
 
   it("toucher le visuel ouvre la Séance", () => {
