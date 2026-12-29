@@ -459,7 +459,9 @@ const styles = StyleSheet.create({
   movementColumn: { flex: 1, minWidth: 0, gap: spacing[4], paddingLeft: spacing[6] },
   movementRow: { flexDirection: "row", gap: spacing[4] },
   movementTexts: { flex: 1, minWidth: 0, gap: spacing[4] },
-  movement: { ...type.parametersText, color: colors.textPrimary },
+  // Hermann, 29/12/2026 : « la police et la couleur du nom […] doivent être les mêmes quel que soit le nombre d'exercices. Utilise
+  // celles de l'exemple à 3 exercices » : mêmes police et couleur que `names` (Inter Regular 12, gris). [Inter Regular 13, noir — remplacé.]
+  movement: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
   volume: { color: colors.textSecondary },
   names: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
   namesAndBottom: { gap: NAMES_BOTTOM_GAP },
