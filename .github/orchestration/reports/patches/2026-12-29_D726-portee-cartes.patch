@@ -1,0 +1,12 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 03108f2..efd13d7 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4384,6 +4384,6 @@ Décision de Hermann du 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement
+ - Réduction plutôt que dilatation : les cartes sont grandes et jointives ; une dilatation chevaucherait les voisines et serait coupée par les bords (convention iOS des cartes).
+ - Doigt qui sort de la carte ou défilement : pas d'action, retour animé à 100 %. Appui long et actions glissées inchangés.
+ - « Réduire les animations » : opacité seule (100 % → 55 % → 100 %), sans mise à l'échelle.
+-- Portée : toutes les cartes des catalogues (Mouvements en liste, carrousel et grille ; Séances ; Programmes), pour un seul comportement.
++- Portée : toutes les cartes des catalogues, pour un seul comportement. Précision de Hermann du 29/12/2026 : « La liste et la grille des mouvement, les séances, les formats d'exercice, les programmes, les formats des programmes » — Mouvements (liste, grille), Séances, formats d'exercice (fenêtre « Créer un exercice », carte « Exercice libre » comprise), Programmes (liste, carrousel des programmes en cours), formats des programmes (page « Nouveau programme »). [« Mouvements en liste, carrousel et grille ; Séances ; Programmes » — remplacé : le catalogue des Mouvements n'a pas de carrousel.] Remplace, sur les formats des programmes, l'appui du 20/12/2026 (carte grossie ×1,03 puis revenue, ombre gardée jusqu'à l'écran du programme) et, sur les formats d'exercice, l'opacité 0,7 pendant l'appui.
+ 
+ Classe B.

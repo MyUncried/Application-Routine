@@ -1,10 +1,12 @@
 import { Image } from "expo-image";
-import { createContext, useContext, useState, type ReactElement } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
+import Reanimated from "react-native-reanimated";
 
 import type { ElementFormatKey, PreconfigurationKey } from "@/domain/sessions/formats";
 import { strings } from "@/shared/i18n";
 import { CloseCircleAction } from "@/shared/ui/ScreenShell";
+import { useCardPress } from "@/shared/ui/useCardPress";
 
 /**
  * PRE-9 C.2 — fenêtre « Formats d'entraînement » (référence Formats du 02/11/2026 §7, CE-FMT-01,
@@ -413,15 +415,37 @@ export const FORMAT_MODEL_ORDER: readonly FormatModelKey[] = [
 
 const ORDERED_MODELS: readonly SessionModel[] = FORMAT_MODEL_ORDER.map((key) => [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].find((model) => model.key === key)!);
 
+/**
+ * D-726 (Hermann, 29/12/2026 : cartes concernées — « les formats d'exercice ») : animation d'appui des cartes de catalogue
+ * (`useCardPress`, partagée), carte entière. [Opacité 0,7 tant que le doigt appuie (`cardPressed`) — remplacé.]
+ */
+function PressCard({ onPress, accessibilityLabel, style, testID, children }: { readonly onPress: () => void; readonly accessibilityLabel: string; readonly style: StyleProp<ViewStyle>; readonly testID: string; readonly children: ReactNode }) {
+  const press = useCardPress();
+  return (
+    <Reanimated.View style={press.style} testID={`${testID}-press`}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={press.handlers.onPressIn}
+        onPressOut={press.handlers.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={style}
+        testID={testID}
+      >
+        {children}
+      </Pressable>
+    </Reanimated.View>
+  );
+}
+
 function ModelCard({ model, width, onPress }: { model: SessionModel; width: number; onPress: () => void }) {
   const texts = t().cards[model.key];
   const { Motif } = model;
   return (
-    <Pressable
+    <PressCard
       onPress={onPress}
-      accessibilityRole="button"
       accessibilityLabel={`${texts.title}, ${texts.subtitle}`}
-      style={({ pressed }) => [styles.card, { width, backgroundColor: model.background }, pressed ? styles.cardPressed : null]}
+      style={[styles.card, { width, backgroundColor: model.background }]}
       testID={`format-model-${model.key}`}
     >
       <View style={[styles.band, { backgroundColor: model.band }]}>
@@ -436,7 +460,7 @@ function ModelCard({ model, width, onPress }: { model: SessionModel; width: numb
       <Text style={styles.subtitle} numberOfLines={2}>
         {texts.subtitle}
       </Text>
-    </Pressable>
+    </PressCard>
   );
 }
 
@@ -477,16 +501,15 @@ export function FormatsWindow({
           titre centré, aucun sous-titre ; carte « Exercice libre » de la taille des autres, en première position, logo en cadre
           pointillé. [Carte pleine largeur avec l'haltère et titre de section « Formats d'entraînement » (05/11/2026) — remplacés.] */}
       <View style={styles.grid} testID="formats-window-grid">
-        <Pressable
+        <PressCard
           onPress={() => {
             if (chosen) return;
             setChosen(true);
             onFreeExercise();
             setTimeout(() => setChosen(false), 600);
           }}
-          accessibilityRole="button"
           accessibilityLabel={`${t().freeExercise.title}, ${t().freeExercise.subtitle}`}
-          style={({ pressed }) => [styles.card, { width: cardWidth, backgroundColor: FREE_BACKGROUND }, pressed ? styles.cardPressed : null]}
+          style={[styles.card, { width: cardWidth, backgroundColor: FREE_BACKGROUND }]}
           testID="formats-window-free-exercise"
         >
           <View style={[styles.band, { backgroundColor: FREE_BAND }]}>
@@ -500,7 +523,7 @@ export function FormatsWindow({
           <Text style={styles.subtitle} numberOfLines={2}>
             {t().freeExercise.subtitle}
           </Text>
-        </Pressable>
+        </PressCard>
         {ORDERED_MODELS.map((model) => (
           <ModelCard
             key={model.key}
@@ -591,9 +614,6 @@ const styles = StyleSheet.create({
     borderRadius: CARD_RADIUS,
     overflow: "hidden",
     paddingBottom: 6,
-  },
-  cardPressed: {
-    opacity: 0.7,
   },
   band: {
     height: BAND_HEIGHT,

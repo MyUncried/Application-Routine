@@ -103,12 +103,13 @@ function textOf(node: { props: { children?: unknown } }): string {
 
 describe("D-704 — page « Nouveau programme »", () => {
   // Hermann, 20/12/2026 : « on ne sait pas qu'on a appuyé, il faudrait une animation sur la carte, qu'elle grossisse avec un effet ombre ».
-  it("appui sur un format : cadre d'ombre autour de la carte, appui branché (grossit puis revient, ombre gardée jusqu'à la modale)", async () => {
+  // D-726 (Hermann, 29/12/2026) : animation d'appui commune des cartes de catalogue (`useCardPress`), testée par `useCardPress.test.tsx`.
+  // [« appui sur un format : cadre d'ombre autour de la carte, appui branché (grossit puis revient, ombre gardée jusqu'à la modale) »,
+  // avec le cadre d'ombre (rayon 16, ombre #000000, 12, décalage 6) — remplacé.]
+  it("appui sur un format : animation d'appui commune des cartes, l'ouverture part au relâchement", async () => {
     render(wrap(<ProgramNewScreen />));
     await flush();
-    // Le simulacre Reanimated recrée les valeurs animées à chaque rendu : la pulsation et l'ombre sont vérifiées sur iPhone (recette).
-    expect(StyleSheet.flatten(screen.getByTestId("program-new-format-FREE-press").props.style)).toMatchObject({ borderRadius: 16, shadowColor: "#000000", shadowRadius: 12, shadowOffset: { width: 0, height: 6 } });
-    expect(StyleSheet.flatten(screen.getByTestId("program-new-format-FREE-press").props.style).backgroundColor).toBeUndefined();
+    expect(screen.getByTestId("program-new-format-FREE-press")).toBeTruthy();
     const card = screen.getByTestId("program-new-format-FREE");
     fireEvent(card, "pressIn");
     fireEvent(card, "pressOut");

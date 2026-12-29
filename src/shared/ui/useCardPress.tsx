@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import type { ViewStyle } from "react-native";
 import { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 
 import {
@@ -31,7 +32,7 @@ export type CardPressHandlers = {
   readonly onPressOut: () => void;
 };
 
-export type CardPress = { readonly style: ReturnType<typeof useAnimatedStyle>; readonly handlers: CardPressHandlers };
+export type CardPress = { readonly style: ReturnType<typeof useAnimatedStyle<ViewStyle>>; readonly handlers: CardPressHandlers };
 
 export function useCardPress(): CardPress {
   return useCardPressMotion(useReduceMotion());
@@ -41,7 +42,7 @@ export function useCardPress(): CardPress {
 export function useCardPressMotion(reduceMotion: boolean): CardPress {
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
-  const style = useAnimatedStyle(() => (reduceMotion ? { opacity: opacity.value } : { transform: [{ scale: scale.value }] }));
+  const style = useAnimatedStyle<ViewStyle>(() => (reduceMotion ? { opacity: opacity.value } : { transform: [{ scale: scale.value }] }));
   const handlers = useMemo<CardPressHandlers>(() => {
     const easeIn = Easing.bezier(...MOTION_PRESS_EASE_IN_BEZIER);
     return {
