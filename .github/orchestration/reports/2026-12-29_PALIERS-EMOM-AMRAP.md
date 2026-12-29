@@ -10,7 +10,7 @@ Libellés et unité des leviers EMOM / AMRAP dans la matrice des paliers et dans
 ## Branche et commit de départ
 
 - Worktree `C:\Dev\KODJO-EMOM-AMRAP`, branche `fix/paliers-emom-amrap-20261229`.
-- Départ : `origin/integration/fortime-programmes-20261211` = `b741bce9c` (contient `1729181ae`).
+- Départ : `origin/integration/fortime-programmes-20261211` = `1729181ae`.
 
 ## Périmètre demandé / traité
 
