@@ -267,3 +267,4 @@ Communiqués dans le compte rendu de livraison.
 - 28/12/2026 : D-723 (douleur de fin de séance rattachée aux exercices ; écran Figma de proposition).
 - 29/12/2026 : D-725 (onglet Routines, filtres en pastilles ; écran Figma de proposition).
 - 29/12/2026 : D-727 (routine sélectionnée dans l'écran du programme, accès direct aux paliers, Choisir les paramètres) ; écrans Figma PROG 18e et 14d.
+- 2026-12-29 : Adhérence, carte Par routine — « Modifier la séance » et « Espacer les séances » remplacent « Alléger la routine » (Figma, DSF § 10, D-728).

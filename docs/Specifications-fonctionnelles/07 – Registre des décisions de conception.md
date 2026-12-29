@@ -4420,6 +4420,6 @@ Classe B.
 
 ### D-728 — Écran Adhérence du tableau de bord
 
-Décision de Hermann du 29/12/2026 : l'écran Adhérence sert à décider (déplacer, alléger une routine, alléger le programme) ; il montre l'adhérence par semaine, par jour de la semaine et par routine; chaque carte porte sa décision (alléger la routine, déplacer les séances d'un jour, alléger le programme), affichée seulement quand son graphique montre un problème. Spécification : [DSF Tableau de bord d'un programme, § 10](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
+Décision de Hermann du 29/12/2026 : l'écran Adhérence sert à décider (déplacer, alléger une routine, alléger le programme) ; il montre l'adhérence par semaine, par jour de la semaine et par routine; chaque carte porte sa décision (alléger la routine, déplacer les séances d'un jour, alléger le programme), affichée seulement quand son graphique montre un problème. Carte Par routine (précisé le 29/12/2026) : « Alléger la routine » est remplacé par deux liens, « Modifier la séance » (composition de la séance) et « Espacer les séances » (planification, Répétition) : une routine peu suivie vient soit d'une séance trop lourde, soit d'un rythme trop dense, et l'utilisateur en juge. Spécification : [DSF Tableau de bord d'un programme, § 10](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
 
 Classe B.
