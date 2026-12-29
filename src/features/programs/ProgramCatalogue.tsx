@@ -384,6 +384,8 @@ export function ProgramCatalogueBody({
                   actionWidth={PROGRAM_ACTION_WIDTH}
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
                   nativeGesture
+                  // D-726 (Hermann, 29/12/2026) : animation d'appui des cartes de catalogue (`useCardPress`, partagée).
+                  pressFeedback
                   testID={`program-item-${id}-swipe`}
                 >
                   <ProgramCatalogueCard summary={summary} today={today} silhouette={silhouette} />

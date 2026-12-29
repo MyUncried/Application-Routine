@@ -838,6 +838,8 @@ export function CatalogueScreen() {
                   <MovementCatalogueList
                     // Décision de Hermann du 27/12/2026 : catalogue des Mouvements déjà en mémoire affiché immédiatement (« Oui »).
                     fromMemory
+                    // D-726 (Hermann, 29/12/2026) : animation d'appui des cartes de catalogue.
+                    pressFeedback
                     known={knownMovements}
                     reloadToken={movementsReloadToken}
                     topInset={LIST_TOP_INSET}

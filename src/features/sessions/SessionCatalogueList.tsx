@@ -520,6 +520,8 @@ const SessionCatalogueRow = memo(function SessionCatalogueRow({
         // Actions de la hauteur de la carte, qui varie avec son contenu (24/12/2026). [72 fixe — remplacé.]
         // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
         nativeGesture
+        // D-726 (Hermann, 29/12/2026) : animation d'appui des cartes de catalogue (`useCardPress`, partagée).
+        pressFeedback
         testID={`session-card-${projection.id}-swipe`}
       >
         <SessionCatalogueCard

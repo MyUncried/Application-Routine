@@ -319,6 +319,7 @@ export function MovementCatalogueList({
   excludedIds,
   readOnly = false,
   fromMemory = false,
+  pressFeedback = false,
   dimensionData,
   known,
 }: {
@@ -341,6 +342,12 @@ export function MovementCatalogueList({
    * liste. Absent (sélection, Bibliothèques) : comportement d'avant.
    */
   readonly fromMemory?: boolean;
+  /**
+   * D-726 (Hermann, 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement du catalogue (mode liste ou carrousel) j'aimerais une
+   * animation standard qui marque l'appui sur la carte ») : segment Mouvements du Catalogue — animation d'appui « Carte » partagée
+   * (`useCardPress`) sur chaque carte. Absent (sélection, Bibliothèques) : aucune animation, comme avant.
+   */
+  readonly pressFeedback?: boolean;
   /**
    * Recette du 04/12/2026 (cf2-modifier-mvts) : Mouvements figés en tête par l'écran hôte (sélection d'un format en modification, D-572),
    * retirés de la liste qui défile dessous (`withoutPinned`). Absent : liste inchangée.
@@ -1210,6 +1217,8 @@ export function MovementCatalogueList({
               {...(choosing ? { accessibilityState: { selected } } : {})}
               // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
               nativeGesture
+              // D-726 : animation d'appui de la carte, dans le Catalogue seulement (jamais en sélection).
+              pressFeedback={pressFeedback && selection === undefined}
               testID={`movement-card-${id}`}
             >
               {selectedMovementCards ? (

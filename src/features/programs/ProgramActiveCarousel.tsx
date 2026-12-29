@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import Reanimated from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
@@ -10,6 +11,7 @@ import { strings } from "@/shared/i18n";
 import { decimalSeparator } from "@/shared/i18n/format";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors } from "@/shared/ui/tokens";
+import { useCardPress } from "@/shared/ui/useCardPress";
 
 import {
   CAROUSEL_COLUMNS_HEIGHT,
@@ -339,12 +341,25 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
   // Hermann, 24/12/2026 : mêmes informations, dans les mêmes blocs, que le programme ait commencé ou non ; avant le début : « Semaine 0 sur N ».
   const { week, total } = programWeek(program, today);
   const next = details?.next ?? null;
+  // D-726 (Hermann, 29/12/2026) : animation d'appui des cartes de catalogue (`useCardPress`, partagée) — la carte entière, ombre comprise.
+  const cardPress = useCardPress();
   return (
-    <View style={[styles.cardShadow, { width }]} testID={id} accessibilityLabel={fillTemplate(t.pageAccessibility, { index: String(position.index), total: String(position.total) })}>
+    <Reanimated.View
+      style={[styles.cardShadow, { width }, cardPress.style]}
+      testID={id}
+      accessibilityLabel={fillTemplate(t.pageAccessibility, { index: String(position.index), total: String(position.total) })}
+    >
       {/* Contenu fixe quand il tient ; défile seulement si l'écran est trop petit ou le texte très agrandi, pour qu'aucun bloc ne soit coupé. */}
       <ScrollView style={styles.card} contentContainerStyle={styles.cardContent} bounces={false} showsVerticalScrollIndicator={false}>
         {/* Hermann, 28/12/2026 : un appui sur la carte ouvre le tableau de bord du programme ; « Gérer le plan et les phases » garde le sien. */}
-        <Pressable onPress={onOpenDashboard} disabled={onOpenDashboard === undefined} accessibilityRole={onOpenDashboard === undefined ? undefined : "button"} testID={`${id}-open`}>
+        <Pressable
+          onPress={onOpenDashboard}
+          onPressIn={cardPress.handlers.onPressIn}
+          onPressOut={cardPress.handlers.onPressOut}
+          disabled={onOpenDashboard === undefined}
+          accessibilityRole={onOpenDashboard === undefined ? undefined : "button"}
+          testID={`${id}-open`}
+        >
         <View style={styles.photo}>
           <Image source={formatPhoto(format ?? "FREE", silhouette)} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID={`${id}-photo`} />
           <View style={styles.status}>
@@ -416,7 +431,7 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
         </View>
         </Pressable>
       </ScrollView>
-    </View>
+    </Reanimated.View>
   );
 }
 

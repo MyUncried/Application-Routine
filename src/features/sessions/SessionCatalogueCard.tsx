@@ -21,6 +21,7 @@ import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionForm
 import { strings } from "@/shared/i18n";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, fixedRadii, layout, spacing, type } from "@/shared/ui/tokens";
+import { useCardPressRelay } from "@/shared/ui/useCardPress";
 
 /**
  * Carte d'une séance du catalogue des séances (Hermann, 24/12/2026 ; Figma `P-Catalogue des séances`). Présentation pure de la projection.
@@ -118,6 +119,7 @@ export function SessionCatalogueCard({
   readonly onStart?: () => void;
 }) {
   const id = projection.id;
+  const cardPress = useCardPressRelay();
   const archived = projection.status === "ARCHIVED";
   const incomplete = projection.incomplete;
   const toVerify = !incomplete && projection.toVerify;
@@ -155,7 +157,14 @@ export function SessionCatalogueCard({
         {projection.name}
       </Text>
       <View style={styles.content}>
-        <Pressable onPress={onOpen} disabled={onOpen === undefined} accessible={false} testID={`session-card-${id}-visual-open`}>
+        {/* D-726 : les photos ouvrent la Séance comme la carte — leur appui anime aussi la carte entière (relais de `useCardPress`). */}
+        <Pressable
+          onPress={onOpen}
+          disabled={onOpen === undefined}
+          {...(cardPress !== null ? { onPressIn: cardPress.onPressIn, onPressOut: cardPress.onPressOut } : {})}
+          accessible={false}
+          testID={`session-card-${id}-visual-open`}
+        >
           <Photos id={id} movements={movements} />
         </Pressable>
         {sideBySide ? (

@@ -13,12 +13,14 @@ import {
   type ViewStyle,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Reanimated from "react-native-reanimated";
 
 import { MOTION_EASING, MOTION_SHIFT_DURATION_MS } from "@/features/sessions/compositionMotion";
 import { clampSwipeTranslateX, shouldFollowSwipe, shouldRevealAfterSwipe } from "@/features/sessions/compositionGesture";
 import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
+import { CardPressProvider, useCardPressMotion } from "@/shared/ui/useCardPress";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { colors, fixedRadii, type } from "@/shared/ui/tokens";
 
@@ -108,6 +110,7 @@ export function SwipeActionsRow({
   slideActions = false,
   nativeGesture = false,
   lockSwipeDirection = false,
+  pressFeedback = false,
   children,
   testID,
 }: {
@@ -171,6 +174,13 @@ export function SwipeActionsRow({
    * (`shouldFollowSwipe`). Absent : inchangé (Catalogue, Agenda, Journal).
    */
   readonly lockSwipeDirection?: boolean;
+  /**
+   * D-726 (Hermann, 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement du catalogue (mode liste ou carrousel) j'aimerais une
+   * animation standard qui marque l'appui sur la carte ») : carte d'un catalogue — animation d'appui « Carte » partagée
+   * (`useCardPress`), sur la carte entière. Carte ouverte ou inerte : appui neutre, pas d'animation. Appui long : la carte revient à
+   * 100 % avant le déplacement (geste inchangé). Absent : aucune animation (Agenda, Journal, Composition…).
+   */
+  readonly pressFeedback?: boolean;
   readonly children: ReactNode;
   readonly testID: string;
 }) {
@@ -192,6 +202,8 @@ export function SwipeActionsRow({
   const settleTokenRef = useRef(0);
   // Recette du 16/11/2026 (constats e et f) : la liste reste immobile pendant le glissement.
   const scrollLock = useSwipeScrollLock();
+  // D-726 : animation d'appui de la carte de catalogue (hook partagé ; valeurs animées sans effet hors `pressFeedback`).
+  const cardPress = useCardPressMotion(reduceMotion);
 
   const moveTo = useCallback(
     (target: number) => {
@@ -407,10 +419,22 @@ export function SwipeActionsRow({
           // Carte ouverte : appui neutre (seul un balayage droit la referme).
           if (!passive && !revealed && !isSwipingRef.current && !pannedRef.current) onPress();
         }}
+        // D-726 : réduction au contact, retour au relâchement ou à l'annulation (doigt sorti, défilement, glissement natif qui prend le
+        // toucher) ; l'ouverture (`onPress`) part au relâchement, sans attendre l'animation.
+        {...(pressFeedback
+          ? {
+              onPressIn: () => {
+                if (!passive && !revealed) cardPress.handlers.onPressIn();
+              },
+              onPressOut: cardPress.handlers.onPressOut,
+            }
+          : {})}
         onLongPress={
           onLongPress === undefined
             ? undefined
             : () => {
+                // D-726 : la carte portée par l'appui long garde sa taille (déplacement inchangé).
+                if (pressFeedback) cardPress.handlers.onPressOut();
                 if (!revealed && !isSwipingRef.current && !pannedRef.current) onLongPress();
               }
         }
@@ -438,7 +462,15 @@ export function SwipeActionsRow({
         style={{ transform: [{ translateX: swipeX }] }}
         testID={`${testID}-card`}
       >
-        {children}
+        {pressFeedback ? (
+          // D-726 : la carte entière (vue sans mise en page propre, comme le contenu posé directement dans la carte) ; les `Pressable`
+          // intérieurs qui ouvrent comme la carte relaient l'appui (`useCardPressRelay`).
+          <Reanimated.View style={cardPress.style} testID={`${testID}-press`}>
+            <CardPressProvider handlers={cardPress.handlers}>{children}</CardPressProvider>
+          </Reanimated.View>
+        ) : (
+          children
+        )}
       </AnimatedPressable>
     </View>
   );

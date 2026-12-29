@@ -1,11 +1,13 @@
 import { Image } from "expo-image";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Reanimated from "react-native-reanimated";
 
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { colors, fixedRadii, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { useCardPress } from "@/shared/ui/useCardPress";
 
 import type { MovementCatalogueEntry } from "./MovementCatalogueService";
 import { NEW_BADGES, useShownMovementCatalogue, type KnownMovementCatalogue, type NewState } from "./MovementCatalogueList";
@@ -284,20 +286,27 @@ function GridCellView({
     cell.kind === "PILE"
       ? [fillTemplate(t.pileAccessibilityLabel, { name: entry.movement.name, count: String(cell.count) }), newAccessibility].filter(Boolean).join(", ")
       : [entry.movement.name, entry.archived ? t.archivedAccessibility : null, newAccessibility].filter(Boolean).join(", ");
+  // D-726 (Hermann, 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement du catalogue (mode liste ou carrousel) j'aimerais une animation
+  // standard qui marque l'appui sur la carte ») : animation d'appui « Carte » partagée, sur la carte entière.
+  const cardPress = useCardPress();
   return (
     <View style={[styles.cell, { width }]} testID={`movement-grid-cell-${cell.key}`}>
       <View style={styles.cardFrame}>
         {cell.kind === "PILE" ? <View style={styles.leaf} pointerEvents="none" testID={`movement-grid-leaf-${id}`} /> : null}
-        <Pressable
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityHint={cell.kind === "PILE" ? t.pileExpandHint : t.openAccessibilityHint}
-          style={styles.stretch}
-          testID={`movement-grid-card-${id}`}
-        >
-          <MovementGridCard entry={entry} labels={labels} newState={cell.newState} />
-        </Pressable>
+        <Reanimated.View style={[styles.stretch, cardPress.style]} testID={`movement-grid-press-${id}`}>
+          <Pressable
+            onPress={onPress}
+            onPressIn={cardPress.handlers.onPressIn}
+            onPressOut={cardPress.handlers.onPressOut}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityHint={cell.kind === "PILE" ? t.pileExpandHint : t.openAccessibilityHint}
+            style={styles.stretch}
+            testID={`movement-grid-card-${id}`}
+          >
+            <MovementGridCard entry={entry} labels={labels} newState={cell.newState} />
+          </Pressable>
+        </Reanimated.View>
       </View>
       {cell.kind === "MEMBER" && onCollapse !== undefined ? (
         <Pressable
