@@ -9,7 +9,7 @@ import { strings } from "@/shared/i18n";
 import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
 import { countLabel } from "@/shared/ui/catalogueContext";
 
-import { FilterChip, FilterSectionToggle, FilterSheetCountFooter, FilterSheetFrame, ResetFiltersButton, filterSheetStyles } from "./FilterSheetPrimitives";
+import { FilterChip, FilterSectionToggle, FilterSectionValues, FilterSheetCountFooter, FilterSheetFrame, ResetFiltersButton, filterSheetStyles } from "./FilterSheetPrimitives";
 
 import {
   EMPTY_MOVEMENT_FILTERS,
@@ -17,7 +17,6 @@ import {
   type MovementPresenceFilter,
   type MovementStatusFilter,
 } from "./movementCatalogueView";
-import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (story B.7, Figma `10462:23370`) — feuille des filtres du Catalogue des Mouvements :
@@ -265,7 +264,7 @@ function FilterGroup({
   return (
     <View style={filterSheetStyles.group} testID={`movement-filter-section-${section}`}>
       <FilterSectionToggle title={title} open={open} onPress={onToggle} testID={`movement-filter-section-${section}-toggle`} />
-      {open ? <FadeView style={filterSheetStyles.chips}>{children}</FadeView> : null}
+      {open ? <FilterSectionValues>{children}</FilterSectionValues> : null}
     </View>
   );
 }

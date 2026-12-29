@@ -773,7 +773,7 @@ export function MovementSheet({
   const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
   // Hermann, 24/12/2026 : « Retirer le bouton […] tant que toutes les informations obligatoires ne sont pas renseignées. »
   const canSave = isValid && !originChoice.nameTaken;
-  // Hermann, 29/12/2026 (D-727) : croix ou glissement vers le bas de la fiche avec des modifications non enregistrées —
+  // Hermann, 29/12/2026 (D-728) : croix ou glissement vers le bas de la fiche avec des modifications non enregistrées —
   // « Enregistrer / Abandonner ». Enregistrer vaut la coche (la fiche reste ouverte si elle ne peut pas encore être enregistrée) ;
   // Abandonner rejoue la fermeture interceptée. Fermer le dialogue sans choisir reste sur la fiche.
   // [Dialogue « Abandonner les modifications ? » — Annuler / Confirmer (`ExerciseExitConfirmModal`) — remplacé.]

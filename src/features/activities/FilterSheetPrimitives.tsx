@@ -320,6 +320,20 @@ export function FilterChip({
 }
 
 /**
+ * Valeurs d'une section dépliée (feuilles des Séances, du Journal et des Mouvements). Recette du 29/12/2026 (Hermann, vidéo de la
+ * feuille des Routines : « les options chevauchent les familles pendant le repli ») : à l'ouverture, les valeurs apparaissent en
+ * fondu ; au repli, elles sont retirées aussitôt, sans fondu de sortie (règle du fondu commun : l'ancien contenu est retiré aussitôt),
+ * pour que les familles suivantes remontent sans passer sous elles. [Fondu de sortie des valeurs (`FadeView`) — remplacé.]
+ */
+export function FilterSectionValues({ children }: { readonly children: ReactNode }) {
+  return (
+    <Reanimated.View entering={FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System)} style={filterSheetStyles.chips}>
+      {children}
+    </Reanimated.View>
+  );
+}
+
+/**
  * Titre de section repliable (E.6, spécification du 27/10 §6 ; chevron `10671:20036`) : le titre est
  * le bouton qui ouvre ou ferme la section placée dessous, chevron accolé, vers le bas fermé, vers le
  * haut ouvert. Partagé par les feuilles des Séances et, depuis la recette iPhone CAT.1 du 30/10/2026

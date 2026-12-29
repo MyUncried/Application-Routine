@@ -1,0 +1,12 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "c/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 6a216d6..94c1fe0 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "c/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4372,6 +4372,7 @@ Décision de Hermann du 29/12/2026 : « il faut les mêmes filtres que le catalo
+ - **Programme** : programmes des routines affichées, plus « Sans programme ».
+ - Autres pastilles : une routine correspond à une valeur dès qu'une de ses séances l'a ; les nombres comptent des routines.
+ - Le bouton filtre n'est actif que si un filtre autre que le Statut est posé.
++- Feuille globale (bouton filtre) : sections Statut, **Programme** (mêmes valeurs que sa pastille, dont « Sans programme »), puis celles du catalogue des Séances (Hermann, 29/12/2026 : « ajouter le programme »). Avec plusieurs filtres, une même séance de la routine doit porter chacun d'eux ; les nombres d'un panneau tiennent compte de la recherche, du Statut et des autres pastilles (confirmé par Hermann le 29/12/2026).
+ - Regroupement par programme de la liste inchangé.
+ 
+ Classe B.

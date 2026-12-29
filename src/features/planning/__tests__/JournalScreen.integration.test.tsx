@@ -468,6 +468,8 @@ describe("Journal des routines (D-535)", () => {
     if (request.kind !== "sessions") throw new Error(request.kind);
     expect([...request.filters.statuses]).toEqual(["ACTIVE"]);
     expect(request.countTexts).toEqual({ one: "{count} routine correspondante", many: "{count} routines correspondantes" });
+    // Hermann, 29/12/2026 (« ajouter le programme ») : section Programme de la feuille, avec « Sans programme ».
+    expect(request.programs?.at(-1)?.name).toBe("Sans programme");
     expect(request.countOf?.({ ...request.filters, statuses: new Set(["ARCHIVED"]) })).toBe(1);
     expect(request.countOf?.({ ...request.filters, statuses: new Set(["ACTIVE"]), categoryIds: new Set(["mobilite"]) })).toBe(0);
     await act(async () => {
