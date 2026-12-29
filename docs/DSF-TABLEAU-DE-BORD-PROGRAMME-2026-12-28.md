@@ -76,3 +76,13 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - Titres de carte en capitales, gris Medium ; sous-titres de colonne (« Par catégorie », « Par zone ») en noir Semi Bold.
 - Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
 - Échelle : nom du programme 13 ; chiffres clés 16 Semi Bold ; titres de carte, lignes, options 11 ; légendes, mentions, libellés de tuiles 10 ; axes et repères 9. Action « Replanifier » 13 Semi Bold.
+
+## 10. Écran Adhérence (tuile Adhérence)
+
+Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi — Adhérence (proposition) ». But : comprendre pourquoi des séances sont manquées, pour décider de déplacer une routine (jours, heure), de l'alléger, ou d'alléger le programme. Le rattrapage reste dans la carte « Séances manquées » de l'écran Programme.
+
+- Même haut d'écran que le tableau de bord (ligne du programme, quatre tuiles, Adhérence sélectionnée). Mesure unique : le taux (pas de bascule Séances | Durée).
+- **Adhérence par semaine** : une colonne par semaine, alignée sur l'Évolution (mêmes semaines, bandes et noms de phase) ; hauteur = séances prévues de la semaine (100 %) ; réalisées en bleu en bas, manquées en orange au-dessus ; semaine en cours sur les séances échues ; semaines à venir vides. Axe 0 % et 100 %.
+- **Par jour de la semaine** : sept cases L … D ; taux réalisées / (réalisées + manquées) des séances prévues ce jour-là ; « — » sans séance prévue ; mini-barre bleu / orange ; valeur en orange sous 80 %.
+- **Par routine** : une ligne par routine, du taux le plus bas au plus haut : nom, « r / p séances », taux (orange sous 80 %), barre bleu / orange, chevron ; la ligne entière ouvre la planification de la routine.
+- Retirés de l'ancien écran : la répartition dans le temps (déjà dans l'écran Programme) et le choix Volume / Taux.

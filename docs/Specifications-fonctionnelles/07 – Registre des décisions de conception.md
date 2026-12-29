@@ -4411,3 +4411,9 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : « 
 - Paliers existants : l'ajout d'un paramètre se fait depuis la matrice (« + Ajouter un paramètre »).
 
 Classe B.
+
+### D-728 — Écran Adhérence du tableau de bord
+
+Décision de Hermann du 29/12/2026 : l'écran Adhérence sert à décider (déplacer, alléger une routine, alléger le programme) ; il montre l'adhérence par semaine, par jour de la semaine et par routine. Spécification : [DSF Tableau de bord d'un programme, § 10](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
+
+Classe B.
