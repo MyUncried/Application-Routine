@@ -468,8 +468,9 @@ function DimensionControl({ dimension, onChange, testID }: { readonly dimension:
  */
 /**
  * Hermann, 29/12/2026 (D-728) : « les tuiles deviennent touchables » — Programme et Adhérence ; la tuile du contenu affiché est sélectionnée
- * (même style). « Complètes et Douleur/Ressenti : non touchables pour l'instant. » Tuile Adhérence : pourcentage et « 18 / 20 » (DSF § 2,
- * Figma `16187:30932`), inchangée. [Programme toujours sélectionnée, tuiles non touchables — remplacé.]
+ * (même style). « Complètes et Douleur/Ressenti : non touchables pour l'instant. » « Tuile Adhérence : « 18 / 20 » seul (retirer toute
+ * autre mention) » : réalisées / prévues en valeur, sans pourcentage ni texte dessous. [Pourcentage et « 18 / 20 » (DSF § 2, Figma
+ * `16187:30932`) — remplacé le 29/12/2026.] [Programme toujours sélectionnée, tuiles non touchables — remplacé.]
  */
 function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashboard; readonly view: DashboardView; readonly onSelect: (next: DashboardView) => void }) {
   const program = programTile(dashboard.counts);
@@ -488,8 +489,8 @@ function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashb
       />
       <IndicatorTile
         label={t.tileAdherence}
-        value={percent(adherence.percent)}
-        note={fillTemplate(t.ratio, { done: String(adherence.done), planned: String(adherence.total) })}
+        value={fillTemplate(t.ratio, { done: String(adherence.done), planned: String(adherence.total) })}
+        note={null}
         selected={view === "ADHERENCE"}
         onPress={() => onSelect("ADHERENCE")}
         testID="program-dashboard-tile-adherence"
