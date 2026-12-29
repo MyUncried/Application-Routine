@@ -268,11 +268,13 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
             <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
               {view === "ADHERENCE" ? (
                 <View style={[styles.column, { width: cardWidth }]} testID="program-dashboard-adherence">
-                  <AdherenceRoutines
-                    adherence={dashboard.adherence}
-                    onOpenRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId } })}
-                    onEditSession={(sessionId) => router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) })}
-                    onSpaceRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId, open: "repetition" } })}
+                  {/* Hermann, 29/12/2026 (D-728) : « Adhérence par semaine, puis Par jour de la semaine, puis Par routine. Chaque carte garde son pied
+                      d'action. » [Par routine, Par jour de la semaine, Adhérence par semaine — remplacé.] */}
+                  <AdherenceWeeks
+                    dashboard={dashboard}
+                    bands={chartBands}
+                    width={inner}
+                    onLighten={() => router.push({ pathname: "/program-sheet", params: { programId } })}
                   />
                   <AdherenceWeekdays
                     adherence={dashboard.adherence}
@@ -282,11 +284,11 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                         : router.push({ pathname: "/calendar", params: { day: target.day, at: String(Date.now()) } })
                     }
                   />
-                  <AdherenceWeeks
-                    dashboard={dashboard}
-                    bands={chartBands}
-                    width={inner}
-                    onLighten={() => router.push({ pathname: "/program-sheet", params: { programId } })}
+                  <AdherenceRoutines
+                    adherence={dashboard.adherence}
+                    onOpenRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId } })}
+                    onEditSession={(sessionId) => router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) })}
+                    onSpaceRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId, open: "repetition" } })}
                   />
                 </View>
               ) : (

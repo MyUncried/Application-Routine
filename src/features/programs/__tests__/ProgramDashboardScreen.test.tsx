@@ -516,11 +516,12 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     expect(screen.getByTestId("program-dashboard-adherence")).toBeTruthy();
     expect(screen.queryByTestId("program-dashboard-synthesis")).toBeNull();
     expect(screen.getByTestId("program-dashboard-program")).toBeTruthy();
-    // Ordre des cartes : Par routine, Par jour de la semaine, Adhérence par semaine ; aucune bascule Séances | Durée.
+    // Ordre des cartes (Hermann, 29/12/2026, D-728) : Adhérence par semaine, Par jour de la semaine, Par routine ; aucune bascule
+    // Séances | Durée. [Par routine, Par jour de la semaine, Adhérence par semaine — remplacé.]
     expect(screen.getAllByTestId(/^program-dashboard-adherence-(routines|weekdays|weeks)$/).map((node) => node.props.testID)).toEqual([
-      "program-dashboard-adherence-routines",
-      "program-dashboard-adherence-weekdays",
       "program-dashboard-adherence-weeks",
+      "program-dashboard-adherence-weekdays",
+      "program-dashboard-adherence-routines",
     ]);
     expect(screen.queryByTestId("program-dashboard-evolution-unit-SESSIONS")).toBeNull();
     // Complètes et Ressenti : non touchables.
@@ -556,6 +557,10 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     jest.setSystemTime(LATER);
     await mount(readsOf([r1, r2], DONE));
     fireEvent.press(screen.getByTestId("program-dashboard-tile-adherence"));
+    // Hermann, 29/12/2026 (D-728) : chaque carte garde son pied d'action.
+    expect(within(screen.getByTestId("program-dashboard-adherence-weeks")).getByTestId("program-dashboard-adherence-week-action")).toBeTruthy();
+    expect(within(screen.getByTestId("program-dashboard-adherence-weekdays")).getByTestId("program-dashboard-adherence-weekday-action")).toBeTruthy();
+    expect(within(screen.getByTestId("program-dashboard-adherence-routines")).getByTestId("program-dashboard-adherence-routine-action")).toBeTruthy();
     expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité43 %3 / 7 séances");
     expect(screen.getByTestId("program-dashboard-adherence-routine-action")).toHaveTextContent("Mobilité n’est suivie qu’à 43 %.Modifier la séance →Espacer les séances →");
     expect(StyleSheet.flatten(screen.getByTestId("program-dashboard-adherence-routine-action").props.style)).toMatchObject({ backgroundColor: "#F4F3FF" });
