@@ -19,7 +19,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 - **Ligne du programme** (cadre blanc, figé avec les tuiles lors du défilement) : nom (18 Semi Bold) suivi d'un chevron ⌄, pastille « S7 / 12 · Phase 2/3 » sur la ligne suivante [28/12/2026, conforme au développement] ; un appui ouvre le menu déroulant natif iOS des programmes en cours (pas de modale) et affiche le tableau de bord du programme choisi. Pastille sans « Phase » pour un programme sans phases.
 - **Rangée des quatre tuiles** (figée avec la ligne du programme) ; cet écran est celui de la tuile Programme (sélectionnée). Règles de Hermann du 28/12/2026 :
   - **Programme** : réalisées ÷ N, « 17 / 32 ».
-  - **Adhérence** : réalisées ÷ (réalisées + manquées) ; une séance encore rattrapable ne compte ni au numérateur ni au dénominateur.
+  - **Adhérence** : réalisées ÷ (réalisées + manquées), « 18 / 20 » (sans autre mention) ; une séance encore rattrapable ne compte ni au numérateur ni au dénominateur.
   - **Complètes** : terminées ÷ réalisées (partielles et abandonnées non complètes).
   - **Douleur** (si le suivi de la douleur est actif, D-551) : moyenne des 8 derniers relevés de douleur avant la séance, « 2,4 / 10 » ; flèche : écart, en points, entre la moyenne des 4 derniers et celle des 4 précédents, ↓ vert si la douleur baisse, ↑ orange si elle monte ; pas de flèche s'il y a moins de 2 relevés de chaque côté ; sans relevé, « — / 10 » sans texte dessous.
   - **Ressenti** (à la place de Douleur si le suivi de la douleur est inactif) : moyenne du ressenti des 8 dernières séances réalisées et notées, exprimée par le libellé le plus proche (Très bien … Très mal) ; flèche : moyenne des 4 dernières comparée à celle des 4 précédentes, ↑ vert en hausse, ↓ gris en baisse ; mêmes seuils ; sans ressenti, « — » sans texte dessous.
@@ -48,12 +48,12 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 ## 5. Séances manquées (D-721)
 
 - Carte « N SÉANCES MANQUÉES », chevron à droite ; un appui sur le titre la replie (titre seul) ou la déplie. Repliée à la première ouverture, puis dans le dernier état choisi. Masquée s'il n'y a aucune séance manquée.
-- Une ligne par séance, sans cadre, séparées par un filet : photo 40 (coins 8) alignée à gauche, nom (13 Semi Bold), « N jours de retard » (orange) · durée, action **« Replanifier »** en toutes lettres (13 Semi Bold, bleu) qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). Tri : la plus en retard en premier.
+- Une ligne par séance, sans cadre, séparées par un filet : photo 40 (coins 8) alignée à gauche, nom (13 Semi Bold), « N jours de retard » (orange texte) · durée, puis deux actions en toutes lettres (13) : **« Ignorer »** (gris) et **« Replanifier »** (Semi Bold, bleu), qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). « Ignorer » retire la séance de la liste ; elle reste comptée comme manquée (Hermann, 29/12/2026). Tri : la plus en retard en premier.
 
 ## 6. Évolution globale
 
 - En-tête : titre « ÉVOLUTION GLOBALE » seul sur sa ligne ; dessous, la bascule **Séances | Durée** à droite [28/12/2026, Hermann : pas de ligne « Avancement » ni « Temps cumulé », déjà donnés par la tuile Programme et la Synthèse].
-- **Mode Séances** : courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; écart « −N séances » en gris dans le graphique, juste après la fin de la courbe du réalisé, si le réalisé est sous le prévu à cette date, rien sinon ; sans légende, sans repère de semaine en cours [28/12/2026, Hermann].
+- **Mode Séances** : courbe du réalisé cumulé en % de N, semaine par semaine jusqu'à la semaine en cours ; courbe pointillée du prévu cumulé jusqu'à la fin ; mot « prévu » en gris 9 au bout de la ligne pointillée [29/12/2026] ; écart « −N séances » en gris dans le graphique, juste après la fin de la courbe du réalisé, si le réalisé est sous le prévu à cette date, rien sinon ; sans légende, sans repère de semaine en cours [28/12/2026, Hermann].
 - **Mode Durée** : courbe des heures cumulées réalisées, sans courbe du prévu.
 - Fond : axe des semaines S1 à la dernière semaine du programme ; bandes de phase nommées, la phase en cours légèrement plus marquée ; sans phases, pas de bandes. Teintes neutres, communes à l'Évolution et à la Répartition : bandes `#F9FAFC`, phase en cours `#F0F2FA`, noms de phase `#566173` [28/12/2026, Hermann : les couleurs de phase du programme, demandées le même jour, sont retirées].
 
@@ -74,7 +74,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 ## 9. Couleurs et textes
 
 - Titres de carte en capitales, gris Medium ; sous-titres de colonne (« Par catégorie », « Par zone ») en noir Semi Bold.
-- Bleu KODJO : réalisé. Orange : manqué, et seulement lui (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
+- Bleu KODJO : réalisé. Orange : manqué, et seulement lui ; pour les barres l'orange des graphiques, pour les textes un orange foncé `#B45309`, lisible en petit sur fond blanc [29/12/2026, accessibilité] (une catégorie n'est jamais orange ; Étirements est violet `#8B5CF6`). Gris : à venir.
 - Échelle : nom du programme 13 ; chiffres clés 16 Semi Bold ; titres de carte, lignes, options 11 ; légendes, mentions, libellés de tuiles 10 ; axes et repères 9. Action « Replanifier » 13 Semi Bold.
 
 ## 10. Écran Adhérence (tuile Adhérence)
@@ -84,10 +84,10 @@ Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi
 - Même haut d'écran que le tableau de bord (ligne du programme, quatre tuiles, Adhérence sélectionnée). Mesure unique : le taux (pas de bascule Séances | Durée).
 - **Suggestion** (carte en haut, fond `#EFE8FF`, icône ampoule) : n'apparaît que si un motif net se dégage ; une seule à la fois, la plus prioritaire, avec un seul bouton ; croix pour l'écarter (elle ne revient que si le motif change) :
   1. les 2 dernières semaines échues sous 80 % → « Ton adhérence baisse depuis 2 semaines. » → **Alléger le programme** (écran du programme) ;
-  2. un jour sous 80 % avec au moins 3 séances prévues ce jour-là → « Tu manques surtout le dimanche (67 %). » + routine(s) prévue(s) ce jour-là → **Déplacer les séances du dimanche** (planification de la routine concernée ; s'il y en a plusieurs, celle qui a le plus de manquées ce jour-là) ;
+  2. un jour sous 80 % avec au moins 3 séances prévues ce jour-là → « Tu manques surtout le dimanche (67 %). » + routine(s) prévue(s) ce jour-là → **Déplacer les séances du dimanche** (planification de la routine concernée, ligne Jours déjà dépliée ; s'il y en a plusieurs, celle qui a le plus de manquées ce jour-là) ;
   3. une routine sous 80 % avec au moins 3 séances prévues → « Étirements du soir n'est suivi qu'à 67 %. » → **Modifier la routine** (sa planification).
   Rien si aucun motif.
-- **Adhérence par semaine** : une colonne par semaine, alignée sur l'Évolution (mêmes semaines, bandes et noms de phase) ; hauteur = séances prévues de la semaine (100 %) ; réalisées en bleu en bas, manquées en orange au-dessus ; semaine en cours sur les séances échues ; semaines à venir vides. Axe 0 % et 100 %.
-- **Par jour de la semaine** : sept cases L … D ; taux réalisées / (réalisées + manquées) des séances prévues ce jour-là ; « — » sans séance prévue ; mini-barre bleu / orange ; valeur en orange sous 80 %.
+- **Adhérence par semaine** : une colonne par semaine, alignée sur l'Évolution (mêmes semaines, bandes et noms de phase) ; hauteur = séances prévues de la semaine (100 %) ; réalisées en bleu en bas, puis manquées en orange, puis à venir ou encore rattrapables en gris clair (semaine en cours) ; semaines à venir vides. Axe 0 % et 100 %. Mention : « Séances réalisées, manquées et à venir… », « réalisées » en bleu et « manquées » en orange.
+- **Par jour de la semaine** : sept cases L … D ; dans chaque case une jauge verticale remplie au taux (réalisées en bleu en bas, manquées en orange au-dessus), taux dessous (orange sous 80 %) ; sans séance prévue : simple trait gris et « — ».
 - **Par routine** : une ligne par routine, du taux le plus bas au plus haut : nom, « r / p séances », taux (orange sous 80 %), barre bleu / orange, chevron ; la ligne entière ouvre la planification de la routine.
 - Retirés de l'ancien écran : la répartition dans le temps (déjà dans l'écran Programme) et le choix Volume / Taux.
