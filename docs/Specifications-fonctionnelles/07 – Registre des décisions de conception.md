@@ -4394,11 +4394,12 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : « 
 
 **Carte de la routine sélectionnée (sous la frise)**
 - Nom de la routine sur une ligne (tronqué). Dessous, en gris 12, le nom de la séance si elle est unique et que son nom diffère de celui de la routine, ou les noms des séances s'il y en a plusieurs (« Séance A · Séance B · +1 »), sur une ligne.
-- Bloc **Planification**, titre et lien « Modifier › » à droite : nombre de jours et rythme, sans le nom des jours, déjà visibles sur la frise (« 2 jours toutes les 2 semaines », « 3 jours par semaine »), puis en gris « Séance de 12'35" à 8 h » (durée de la séance, heure).
-- Bloc **Paliers**, titre et lien à droite : avec paliers, « Palier N en cours » puis en gris ce qui reste avant le passage suivant (« Palier 3 dans 4 séances », « Palier 3 dans 2 semaines » ; rien après le dernier palier), lien « Modifier › » ; sans palier, « Aucun palier », lien « Créer › ».
+- Bloc **Planification** : ligne touchable en entier, chevron › centré verticalement à droite, pas de mot « Modifier » : nombre de jours et rythme, sans le nom des jours, déjà visibles sur la frise (« 2 jours toutes les 2 semaines », « 3 jours par semaine »), puis en gris « Séance de 12'35" à 8 h » (durée de la séance, heure).
+- Bloc **Paliers** : même ligne touchable avec chevron ; avec paliers, « Palier N en cours » puis en gris ce qui reste avant le passage suivant (« Palier 3 dans 4 séances », « Palier 3 dans 2 semaines » ; rien après le dernier palier); sans palier, « Ajouter des paliers » en bleu, avec le chevron.
+- Le bouton flottant + est masqué tant qu'une routine est sélectionnée et sa carte ouverte ; il revient quand on la désélectionne.
 - Règle : ne pas écrire ce que la frise montre déjà (période de la routine, séances de la phase allégée, emplacement des paliers). [Remplace la phrase de synthèse, dont « N séances pendant la phase allégée ».]
-- « Modifier › » de Planification ouvre l'écran de planification, qui garde sa ligne Paliers (seul accès aux paliers des routines sans programme, D-715 ; pas de variante d'écran).
-- Lien Paliers : avec paliers, ouvre directement la matrice (PROG 14) ; sans palier, ouvre « Choisir les paramètres ».
+- La ligne Planification ouvre l'écran de planification, qui garde sa ligne Paliers (seul accès aux paliers des routines sans programme, D-715 ; pas de variante d'écran).
+- Ligne Paliers : avec paliers, ouvre directement la matrice (PROG 14) ; sans palier, ouvre « Choisir les paramètres ».
 
 **Choisir les paramètres (création des paliers)**
 - Titre « Choisir les paramètres » ; ni nom de routine, ni sous-titre, ni zone de contexte.
