@@ -25,3 +25,8 @@ L'essai ci-dessus, appui au centre du rond.
 
 ## Fichiers modifiés
 Ce rapport seul.
+
+## Résultats sur iPhone (29/12/2026)
+- Composition ouverte par « Créer » (écran poussé, racine commune) : le rond grossit ⇒ racine RNGH écartée.
+- Fondu des onglets retiré provisoirement (725543c98) : l'animation du bouton apparaît ⇒ fondu d'onglet en cause.
+- Correction f19f4f369 : fondu rendu par un voile (couleur du fond du navigateur, opacité 1 → 0) au-dessus de l'écran ; l'écran n'est plus sous une vue à opacité animée. Tests TabScreenTransition, TabsLayoutSearch, TabsOverlayHost verts. À vérifier sur iPhone : effet d'appui sur le retour du tableau de bord et fondu d'arrivée inchangé.
