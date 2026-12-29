@@ -4407,7 +4407,12 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : « 
 - Titre « Choisir les paramètres » ; ni nom de routine, ni sous-titre, ni zone de contexte.
 - En-tête : croix à gauche, marge en haut égale à la marge de gauche ; pas de coche. La croix abandonne la création.
 - Liste entièrement dépliée (ni chevron ni résumé des réglages suivis).
-- Circuits et cycles : une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle), sans retrait, en tête de la séance.
+- Circuits et cycles : une ligne par circuit (ou cycle), sans retrait, placée juste avant ses mouvements, avec le seul réglage qui fait progresser son format (même logique que D-720) [précisé le 29/12/2026] :
+  - formats en tours (Tabata, 30/30, HIIT, For time, circuit libre) : « Nombre de tours · <titre du circuit> » (« Circuit 1 »… sans titre) ; cycle : « Nombre de passages · <titre du cycle> » ;
+  - AMRAP : « Durée · <circuit> », ou « Durée par bloc · <circuit> » s'il a plusieurs blocs (la durée de chaque bloc évolue ; le nombre de blocs n'est pas proposé) ;
+  - EMOM : « Durée · <circuit> », affichée en minutes dans la matrice aussi (tours × intervalle ; valeur enregistrée : le nombre de tours ; pas d'un intervalle) ; jamais « Tours » ;
+  - Death by : aucune ligne.
+  Ni temps limite du For time ni durées d'intervalle (pas des leviers de progression ; D-720 interdit d'y toucher).
 - Bouton « Valider » fixe en bas, désactivé tant qu'aucun paramètre n'est coché ; il remplace le contenu de la feuille par la matrice des paliers, dans la même feuille (glissement), sans la fermer.
 - Paliers existants : l'ajout d'un paramètre se fait depuis la matrice (« + Ajouter un paramètre »).
 
