@@ -1,5 +1,5 @@
 diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
-index 6a216d6..36e4eb0 100644
+index b120419..d9e3827 100644
 --- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 +++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 @@ -1505,7 +1505,7 @@ Source : notes des points f3s-nom, f3s-clavier, f3s-recherche, f3s-fiche, f3s-pa
@@ -7,16 +7,16 @@ index 6a216d6..36e4eb0 100644
  - **Clavier des tableaux.** « Supprimer le bouton "Next" du clavier. » (AMRAP, For time, Progression) : pavé numérique sans touche de retour ; Précédent / Suivant / Fermer restent dans la barre au-dessus du clavier.
  - **Saisie d'un mouvement.** « appuyer sur entrer ou sur une autre partie de l'écran ne change rien, le clavier reste ouvert » ; « faire défiler vers le bas et le haut ne ferme pas le clavier ». Le champ se quitte en choisissant une suggestion, par « Ouvrir le catalogue » ou en quittant l'écran. Remplace, pour le toucher ailleurs, « Si l'utilisateur quitte le champ sans rien saisir, le champ se referme » (référence Formats §7.1).
 -- **Fiche d'un mouvement en modale.** « La modale doit remonter au maximum jusqu'à la limite du titre de l'écran, et présenter tout le contenu de la fiche, sans espace blanc inutile en bas » ; « Il y a une gros espace entre le haut de la modale et le titre » ; « retirer le bouton d'action en bas de la modale ». Feuille iOS à la hauteur de son contenu, plafonnée sous le titre de l'écran ouvert dessous (au-delà, la fiche défile) ; titre en haut de la feuille ; aucun bouton Terminer.
-+- **Fiche d'un mouvement en modale.** « La modale doit remonter au maximum jusqu'à la limite du titre de l'écran, et présenter tout le contenu de la fiche, sans espace blanc inutile en bas » ; « Il y a une gros espace entre le haut de la modale et le titre » ; « retirer le bouton d'action en bas de la modale ». Feuille iOS à la hauteur de son contenu, plafonnée sous le titre de l'écran ouvert dessous (au-delà, la fiche défile) ; titre en haut de la feuille ; aucun bouton Terminer. [29/12/2026 — D-728 : depuis le catalogue des mouvements (création, modification, ajout d'un niveau depuis une carte), feuille montée tout en haut — remplacé pour ces ouvertures.]
++- **Fiche d'un mouvement en modale.** « La modale doit remonter au maximum jusqu'à la limite du titre de l'écran, et présenter tout le contenu de la fiche, sans espace blanc inutile en bas » ; « Il y a une gros espace entre le haut de la modale et le titre » ; « retirer le bouton d'action en bas de la modale ». Feuille iOS à la hauteur de son contenu, plafonnée sous le titre de l'écran ouvert dessous (au-delà, la fiche défile) ; titre en haut de la feuille ; aucun bouton Terminer. [29/12/2026 — D-729 : depuis le catalogue des mouvements (création, modification, ajout d'un niveau depuis une carte), feuille montée tout en haut — remplacé pour ces ouvertures.]
  - **À l'échec.** « A l'échec : ne pas mettre le champ de la durée totale, retirer la ligne. »
  - **Progression.** « il manque la pause » (ligne Pause toujours affichée, valeur initiale = pause des Exercices de base, comme le Renforcement) ; « ne pas calculer de durée total sur l'écran Questionnaire, l'utilisateur ne voit pas les valeur par défaut utilisées » (Durée totale au récapitulatif seulement) ; « la ligne du mode d'exécution est la dernière, après la durée totale » ; « ajout de séries : réserver une largeur de zone protégée pour le titre des mouvements, décaler les séries vers la gauche, mais elles disparaissent à la limite de la zone protégée, faire défiler à droite et à gauche permet d'afficher les colonnes des séries ».
  - **Renforcement en alternance.** « le mot alternée et la durée ne sont pas alignés verticalement avec le reste de la ligne » : traité par la nouvelle disposition des colonnes (place réservée au compteur et à la durée) ; à vérifier à l'essai, la cause exacte n'ayant pas été reproduite hors appareil.
-@@ -4411,3 +4411,16 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : «
- - Paliers existants : l'ajout d'un paramètre se fait depuis la matrice (« + Ajouter un paramètre »).
+@@ -4418,3 +4418,16 @@ Classe B.
+ Décision de Hermann du 29/12/2026 : l'écran Adhérence sert à décider (déplacer, alléger une routine, alléger le programme) ; il montre l'adhérence par semaine, par jour de la semaine et par routine; chaque carte porte sa décision (alléger la routine, déplacer les séances d'un jour, alléger le programme), affichée seulement quand son graphique montre un problème. Spécification : [DSF Tableau de bord d'un programme, § 10](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
  
  Classe B.
 +
-+### D-728 — Fiche mouvement ouverte depuis le catalogue : feuille montée tout en haut, fermeture « Enregistrer / Abandonner »
++### D-729 — Fiche mouvement ouverte depuis le catalogue : feuille montée tout en haut, fermeture « Enregistrer / Abandonner »
 +
 +Décision de Hermann du 29/12/2026 (« Lorsqu’on ouvre la modale mouvement à partir du catalogue, en création ou en modification, elle doit être en plein écran »), précisée après explication de la différence entre feuille iOS et plein écran :
 +

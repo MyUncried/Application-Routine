@@ -605,6 +605,8 @@ export const programs = {
       sessionAtTime: "Séance à {time}",
       planningAccessibility: "Planification : {value}",
       levelCurrent: "Palier {rank} en cours",
+      // Hermann, 29/12/2026 : avant le premier palier, « Afficher \"paramètres de référence\" ». [« N paliers » — remplacé.]
+      levelReference: "Paramètres de référence",
       levelNextSessionOne: "Palier {rank} dans 1 séance",
       levelNextSessions: "Palier {rank} dans {count} séances",
       levelNextDayOne: "Palier {rank} dans 1 jour",
