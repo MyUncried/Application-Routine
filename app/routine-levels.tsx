@@ -9,7 +9,8 @@ export default function RoutineLevelsRoute() {
   const router = useRouter();
   const service = useProgramService();
   const detent = useTitleCappedSheetDetent(null);
-  const { routineId, consultation } = useLocalSearchParams<{ routineId?: string; consultation?: string }>();
+  // D-727 (29/12/2026) : `create=1` — « Ajouter des paliers » de la carte de la routine ouvre « Choisir les paramètres ».
+  const { routineId, consultation, create } = useLocalSearchParams<{ routineId?: string; consultation?: string; create?: string }>();
   const levels = service.routineLevels;
   if (levels === null || typeof routineId !== "string") return null;
   return (
@@ -23,6 +24,7 @@ export default function RoutineLevelsRoute() {
         newId={() => service.nextId()}
         onClose={() => router.back()}
         consultation={consultation === "1"}
+        create={create === "1"}
       />
     </>
   );

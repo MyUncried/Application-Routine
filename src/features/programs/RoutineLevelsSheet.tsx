@@ -2,7 +2,7 @@ import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as Swi
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Reanimated, { Easing, SlideInRight, SlideOutLeft, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -32,6 +32,8 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { SheetGradient } from "@/shared/ui/SheetGradient";
 import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { colors, spacing } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
@@ -323,6 +325,7 @@ export function RoutineLevelsSheet({
   newId,
   onClose,
   consultation = false,
+  create = false,
 }: {
   readonly service: RoutineLevelService;
   readonly routineId: string;
@@ -336,13 +339,22 @@ export function RoutineLevelsSheet({
    * terminée — tous les paliers lus comme passés (grisés, non modifiables).
    */
   readonly consultation?: boolean;
+  /**
+   * D-727 (Hermann, 29/12/2026 ; Figma PROG 14d) : création des paliers depuis « Ajouter des paliers » de la carte de la routine — la
+   * fenêtre s'ouvre sur « Choisir les paramètres » ; « Valider » remplace son contenu par la matrice des paliers, par glissement dans la
+   * même fenêtre, sans la fermer ; la croix abandonne la création.
+   */
+  readonly create?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
+  const reduceMotion = useReduceMotion();
   const [sheetHeight, setSheetHeight] = useState(0);
   const [editor, setEditor] = useState<RoutineLevelEditor | null>(null);
   const [draft, setDraft] = useState<LevelMatrixDraft | null>(null);
-  const [page, setPage] = useState<"MATRIX" | "TRACKED">("MATRIX");
+  const [page, setPage] = useState<"MATRIX" | "TRACKED" | "CHOOSE">(create && !consultation ? "CHOOSE" : "MATRIX");
+  // D-727 : matrice arrivée de « Choisir les paramètres » — elle entre par glissement (la page des paramètres sort à gauche).
+  const [fromChoose, setFromChoose] = useState(false);
   const [saving, setSaving] = useState(false);
   const [passEdit, setPassEdit] = useState<PassEdit | null>(null);
   const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
@@ -486,18 +498,30 @@ export function RoutineLevelsSheet({
     );
   }
 
+  const confirmTracked = (selection: readonly TrackedChoice[], planning: PlanningTracked) => {
+    update((current) => setPlanningTracked(setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }), planning));
+    if (!planning.weekdays) setDaysLevelId(null);
+    setPage("MATRIX");
+  };
+
   if (page === "TRACKED") {
+    return <TrackedParametersPage editor={editor} draft={draft} onCancel={() => setPage("MATRIX")} onConfirm={confirmTracked} />;
+  }
+
+  if (page === "CHOOSE") {
     return (
-      <TrackedParametersPage
-        editor={editor}
-        draft={draft}
-        onCancel={() => setPage("MATRIX")}
-        onConfirm={(selection, planning) => {
-          update((current) => setPlanningTracked(setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }), planning));
-          if (!planning.weekdays) setDaysLevelId(null);
-          setPage("MATRIX");
-        }}
-      />
+      <Reanimated.View key="choose" style={styles.sheet} exiting={reduceMotion ? undefined : SlideOutLeft.duration(MOTION_MOVE_MS)}>
+        <TrackedParametersPage
+          editor={editor}
+          draft={draft}
+          choose
+          onCancel={onClose}
+          onConfirm={(selection, planning) => {
+            setFromChoose(true);
+            confirmTracked(selection, planning);
+          }}
+        />
+      </Reanimated.View>
     );
   }
 
@@ -1192,6 +1216,7 @@ export function RoutineLevelsSheet({
   };
 
   return (
+    <Reanimated.View key="matrix" style={styles.sheet} entering={fromChoose && !reduceMotion ? SlideInRight.duration(MOTION_MOVE_MS) : undefined}>
     <EditableFieldScope
       canPrevious={neighbours.previous !== null}
       canNext={neighbours.next !== null}
@@ -1514,23 +1539,36 @@ export function RoutineLevelsSheet({
       <PlanningWheelPopover anchor={passWheel?.anchor ?? null} columns={passWheelColumns()} onDismiss={closePassWheel} android={null} testID="routine-levels-wheel" />
     </View>
     </EditableFieldScope>
+    </Reanimated.View>
   );
 }
 
-/** « Paramètres suivis » (PROG 14b) : séances, puis éléments repliables ; réglages éligibles dans l'ordre du référentiel ; coche bleue. */
+/**
+ * « Paramètres suivis » (PROG 14b) : séances, puis éléments repliables ; réglages éligibles dans l'ordre du référentiel ; coche bleue.
+ *
+ * `choose` — D-727 (Hermann, 29/12/2026 ; Figma PROG 14d), « Choisir les paramètres » (création des paliers) : « Titre « Choisir les
+ * paramètres » ; ni nom de routine, ni sous-titre, ni zone de contexte. En-tête : croix à gauche, marge haute égale à la marge gauche ;
+ * pas de coche. La croix abandonne la création. Liste entièrement dépliée : ni chevron ni résumé des réglages suivis. Circuits et
+ * cycles : une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle), non indentée, en tête de la séance. Bouton
+ * « Valider » fixe en bas (fondu au-dessus), inactif tant qu'aucun paramètre n'est coché. » La page ouverte par « + Ajouter un
+ * paramètre » de la matrice est inchangée.
+ */
 function TrackedParametersPage({
   editor,
   draft,
   onCancel,
   onConfirm,
+  choose = false,
 }: {
   readonly editor: RoutineLevelEditor;
   readonly draft: LevelMatrixDraft;
   readonly onCancel: () => void;
   readonly onConfirm: (selection: readonly TrackedChoice[], planning: PlanningTracked) => void;
+  readonly choose?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
+  const actionZone = usePrimaryActionZone();
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(draft.parameters.map(choiceOf)));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // Hermann, 21/12/2026 (point 4 ; PROG 14b) : Répétition et Grille des séances proposées comme les autres paramètres.
@@ -1546,14 +1584,17 @@ function TrackedParametersPage({
   };
   const sessions = editor.sessions.map((session) => {
     const elements: { key: string; name: string; parameters: EligibleParameter[] }[] = [];
-    for (const parameter of session.parameters.filter(isMatrixParameter)) {
+    // D-727 : en création, les tours des circuits et les passages des cycles forment une seule carte en tête de la séance.
+    const rounds = choose ? session.parameters.filter((parameter) => isMatrixParameter(parameter) && !hasPhoto(parameter.elementKind) && parameter.parameterKey === "ROUNDS") : [];
+    for (const parameter of session.parameters.filter((parameter) => isMatrixParameter(parameter) && !rounds.includes(parameter))) {
       const key = `${session.sessionId}|${parameter.elementId}`;
       const last = elements[elements.length - 1];
       if (last?.key === key) last.parameters.push(parameter);
       else elements.push({ key, name: elementName(parameter), parameters: [parameter] });
     }
-    return { sessionId: session.sessionId, name: session.name, elements };
+    return { sessionId: session.sessionId, name: session.name, rounds, elements };
   });
+  const nothingChecked = selected.size === 0 && !planning.repetition && !planning.weekdays;
   const keyOf = (sessionId: string, parameter: EligibleParameter) => trackedKey({ sessionId, elementId: parameter.elementId, parameterKey: parameter.parameterKey });
   const confirm = () => {
     const selection: TrackedChoice[] = [];
@@ -1565,24 +1606,31 @@ function TrackedParametersPage({
     onConfirm(selection, planning);
   };
   return (
-    <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-tracked">
+    <View style={[styles.sheet, { backgroundColor: palette.background }]} testID={choose ? "routine-levels-choose" : "routine-levels-tracked"}>
       <NativeSheetTop
-        title={t.trackedTitle}
+        title={choose ? t.chooseTitle : t.trackedTitle}
         onClose={onCancel}
-        closeAccessibilityLabel={t.trackedCancel}
-        validate={{ onPress: confirm, enabled: true, accessibilityLabel: t.trackedSave }}
+        closeAccessibilityLabel={choose ? t.chooseCancel : t.trackedCancel}
+        {...(choose
+          ? { topInset: SHEET_ACTIONS_TOP_INSET }
+          : {
+              validate: { onPress: confirm, enabled: true, accessibilityLabel: t.trackedSave },
+              bandColor: palette.context,
+              band: (
+                <View style={styles.band}>
+                  <Text style={styles.routineName} numberOfLines={1}>
+                    {editor.routineName}
+                  </Text>
+                  <Text style={styles.subtitle}>{t.trackedSubtitle}</Text>
+                </View>
+              ),
+            })}
         headerBackground={palette.background}
-        bandColor={palette.context}
-        band={
-          <View style={styles.band}>
-            <Text style={styles.routineName} numberOfLines={1}>
-              {editor.routineName}
-            </Text>
-            <Text style={styles.subtitle}>{t.trackedSubtitle}</Text>
-          </View>
-        }
         renderScroll={(topHeight) => (
-          <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}>
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: choose ? actionZone.scrollReserve + spacing[8] : insets.bottom + spacing[24] }]}
+            {...(choose ? { scrollIndicatorInsets: { bottom: actionZone.scrollReserve } } : {})}
+          >
             {/* Recette du 27/12/2026 (Hermann : « Les paramètres Répétition et Jours ne doivent pas apparaître dans la liste des paramètres
                 disponible si aucun répétition n'a été définie au niveau de la planification ») : section Planification proposée seulement
                 avec une répétition (planification ouverte, même non validée, sinon routine enregistrée — `planningReference`). */}
@@ -1629,16 +1677,38 @@ function TrackedParametersPage({
             {sessions.map((session) => (
               <View key={session.sessionId} style={styles.trackedSection}>
                 <Text style={styles.sessionName}>{session.name}</Text>
+                {session.rounds.length === 0 ? null : (
+                  <View style={[styles.card, styles.elementCard]} testID={`tracked-rounds-${session.sessionId}`}>
+                    {session.rounds.map((parameter, index) => {
+                      const key = keyOf(session.sessionId, parameter);
+                      const checked = selected.has(key);
+                      return (
+                        <Pressable
+                          key={key}
+                          style={[styles.planningParameterRow, index > 0 ? styles.parameterRule : null]}
+                          onPress={() => setSelected((current) => flip(current, key))}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked }}
+                          testID={`tracked-parameter-${key}`}
+                        >
+                          <Text style={styles.parameterName}>{parameter.elementKind === "CYCLE" ? t.cyclePasses : parameterName(parameter)}</Text>
+                          {checked ? <Text style={styles.check}>✓</Text> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
                 {session.elements.map((element) => {
-                  const expanded = open.has(element.key);
+                  const expanded = choose || open.has(element.key);
                   const chosen = element.parameters.filter((parameter) => selected.has(keyOf(session.sessionId, parameter)));
                   return (
                     <View key={element.key} style={[styles.card, styles.elementCard]}>
                       <Pressable
                         style={styles.elementRow}
                         onPress={() => setOpen((current) => flip(current, element.key))}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded }}
+                        disabled={choose}
+                        accessibilityRole={choose ? "header" : "button"}
+                        accessibilityState={choose ? undefined : { expanded }}
                         testID={`tracked-element-${element.key}`}
                       >
                         {hasPhoto(element.parameters[0]?.elementKind) ? <ElementPhoto photo={element.parameters[0]?.photo ?? null} testID={`tracked-photo-${element.key}`} /> : null}
@@ -1646,11 +1716,13 @@ function TrackedParametersPage({
                           <Text style={styles.elementName} numberOfLines={1}>
                             {element.name}
                           </Text>
-                          <Text style={styles.elementSummary} numberOfLines={1}>
-                            {chosen.length === 0 ? t.trackedNone : chosen.map(parameterName).join(", ")}
-                          </Text>
+                          {choose ? null : (
+                            <Text style={styles.elementSummary} numberOfLines={1}>
+                              {chosen.length === 0 ? t.trackedNone : chosen.map(parameterName).join(", ")}
+                            </Text>
+                          )}
                         </View>
-                        <KodjoIcon name={expanded ? "control-chevron-up" : "control-chevron-down"} size={14} tintColor={SECONDARY} />
+                        {choose ? null : <KodjoIcon name={expanded ? "control-chevron-up" : "control-chevron-down"} size={14} tintColor={SECONDARY} />}
                       </Pressable>
                       {expanded
                         ? element.parameters.map((parameter, index) => {
@@ -1679,6 +1751,18 @@ function TrackedParametersPage({
           </ScrollView>
         )}
       />
+      {choose ? (
+        <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} background={palette.background} testID="routine-levels-choose-action-zone">
+          <PrimaryActionButton
+            label={t.chooseValidate}
+            disabled={nothingChecked}
+            onPress={() => {
+              if (!nothingChecked) confirm();
+            }}
+            testID="routine-levels-choose-validate"
+          />
+        </PrimaryActionZone>
+      ) : null}
     </View>
   );
 }

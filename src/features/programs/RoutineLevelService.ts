@@ -70,6 +70,13 @@ export type RoutineLevelSummary = { readonly count: number; readonly activeRank:
 /** D-703 : début d'un palier sur la frise au jour (rang et date). */
 export type LevelStart = { readonly rank: number; readonly date: LocalDate };
 
+/**
+ * D-727 (29/12/2026) : palier actif (rang de la frise, `null` avant le premier) et prochain début après aujourd'hui — rang, date et
+ * créneaux non commencés d'aujourd'hui à la veille (`null` après le dernier palier, ou en passage manuel).
+ */
+export type NextLevelStart = { readonly rank: number; readonly date: LocalDate; readonly sessions: number };
+export type LevelOutlook = { readonly starts: readonly LevelStart[]; readonly active: number | null; readonly next: NextLevelStart | null };
+
 /** Matrice des paliers (PROG 14, étape 5C) : routine, état, séances de la routine et leurs paramètres éligibles (PROG 14b). */
 export type RoutineLevelEditor = {
   readonly routineId: string;
@@ -576,26 +583,44 @@ export class RoutineLevelService {
    * ses paliers (gardés par une routine détachée, D-635) sont projetés comme ceux des routines enregistrées.
    */
   async levelStarts(routineId: string, today: LocalDate, until: LocalDate, draftVersions?: readonly CalendarVersion[] | null, draftRoutine?: Routine | null): Promise<readonly LevelStart[] | null> {
+    return (await this.levelOutlook(routineId, today, until, draftVersions, draftRoutine))?.starts ?? null;
+  }
+
+  /**
+   * D-727 (Hermann, 29/12/2026, carte de la routine sélectionnée : « avec paliers, « Palier 2 en cours » puis en gris « Palier 3 dans 4
+   * séances » (ou « dans 2 semaines » ; rien après le dernier palier) ») : débuts des paliers de la frise (`levelStarts`, mêmes règles,
+   * même lecture), plus le rang du palier actif (numérotation de la frise) et le prochain début après aujourd'hui avec le nombre de
+   * créneaux non commencés d'ici là. Aucune règle nouvelle : la projection est celle de la frise (`projectLevelStarts`).
+   */
+  async levelOutlook(routineId: string, today: LocalDate, until: LocalDate, draftVersions?: readonly CalendarVersion[] | null, draftRoutine?: Routine | null): Promise<LevelOutlook | null> {
     const routine = draftRoutine ?? (await this.dependencies.routine(routineId));
     if (routine === null) return null;
     const executions = await this.dependencies.occurrenceExecutions();
     const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions, draftVersions);
     if (state.levels.length === 0) return null;
-    // Hermann, 18/12/2026 : « Manuellement : par définition on ne sait pas quand le palier sera déclenché, il ne faut donc pas en
-    // afficher sur le plan » — aucun palier sur la frise en mode Manuel. [P1 affiché à son début — remplacé.]
-    // D-719 : schéma des cycles — le premier palier de chaque cycle commence au début de sa charge, date connue.
-    if (input.cycleSchema !== true && natureOn(state.natures, today, input.hasPhases) === "MANUAL") return [];
-    const startedKeys = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
-    const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
     // D-719 (Hermann, 26/12/2026, recette : « P1 apparaît au début de chaque charge, et P2 après 4 séances de P1, dans chaque cycle ») :
     // paliers renumérotés dans chaque cycle.
     const rankOf = new Map(state.levels.map((level) => [level.id, input.cycleSchema === true ? (rankInCycle(state.levels, level.id) ?? level.position) : level.position] as const));
+    const activeId = deriveLevelPassages(input).activeLevelId;
+    const active = activeId === null ? null : (rankOf.get(activeId) ?? null);
+    // Hermann, 18/12/2026 : « Manuellement : par définition on ne sait pas quand le palier sera déclenché, il ne faut donc pas en
+    // afficher sur le plan » — aucun palier sur la frise en mode Manuel. [P1 affiché à son début — remplacé.]
+    // D-719 : schéma des cycles — le premier palier de chaque cycle commence au début de sa charge, date connue.
+    if (input.cycleSchema !== true && natureOn(state.natures, today, input.hasPhases) === "MANUAL") return { starts: [], active, next: null };
+    const startedKeys = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
+    const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
     const starts: LevelStart[] = [];
     for (const passage of projectLevelStarts(input, slots, until)) {
       const rank = rankOf.get(passage.levelId);
       if (rank !== undefined && passage.effectiveOn <= until) starts.push({ rank, date: passage.effectiveOn });
     }
-    return starts.sort((a, b) => (a.date === b.date ? a.rank - b.rank : a.date.localeCompare(b.date)));
+    starts.sort((a, b) => (a.date === b.date ? a.rank - b.rank : a.date.localeCompare(b.date)));
+    const upcoming = starts.find((start) => start.date > today);
+    const next =
+      upcoming === undefined
+        ? null
+        : { rank: upcoming.rank, date: upcoming.date, sessions: slots.filter((slot) => !slot.started && slot.date >= today && slot.date < upcoming.date).length };
+    return { starts, active, next };
   }
 
   /** Niveaux de la famille du Mouvement (rang 1 = le plus facile) ; `[]` sans famille. */

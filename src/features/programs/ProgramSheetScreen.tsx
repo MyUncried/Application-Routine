@@ -12,7 +12,7 @@ import { ActionSheetIOS, Alert, Animated, Easing, Keyboard, Platform, Pressable,
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { addDays, deloadModeOn, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   draftFromProgram,
   emptyProgramDraft,
@@ -64,8 +64,8 @@ import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./Progra
 import { ProgramStructureCard, SEGMENT_ZONE, Segmented } from "./ProgramStructureCard";
 import { planDuration, ProgramPlan, type PhaseMenuOption } from "./ProgramPlan";
 import { buildDescriptivePlan } from "./planDescription";
-import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, routinePhaseTotal, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
-import { levelsSummaryText } from "./levelMatrixPresentation";
+import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { routineLevelsLine, routineRhythmText, routineSessionText, routineSessionsLine } from "./routineCardPresentation";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
 import type { LevelStart, RoutineLevelSummary } from "./RoutineLevelService";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
@@ -74,6 +74,7 @@ import { routineOccurrences, type Occurrence } from "@/domain/planning/occurrenc
 import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { sessionsDurationLabel } from "@/features/planning/agendaFormat";
+import { formatSpokenTime } from "@/features/planning/planningSummary";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { CatalogueCategoryRef, SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -84,8 +85,11 @@ import { formatDayMonthYear, formatWeekdayDayMonthYear } from "./programPresenta
 import {
   programDraftStructure,
   releaseProgramDraftStructure,
+  releaseRoutineLevelsDraft,
   requestProgramRoutineEdit,
   requestProgramSheet,
+  routineLevelsDraft,
+  seedPendingRoutineLevels,
   shareProgramDraftStructure,
   type AttachedRoutine,
   type ProgramRoutineChange,
@@ -310,6 +314,34 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const keepRoutineChange = useCallback((change: ProgramRoutineChange) => {
     setRoutineChanges((current) => new Map(current).set(change.routineId, change));
   }, []);
+  /*
+   * D-727 (29/12/2026) : fenêtre Paliers ouverte depuis la carte de la routine — au retour, les paliers validés par sa coche rejoignent
+   * le brouillon du programme (D-716 : écrits par « Enregistrer », oubliés par « Abandonner ») ; une routine sans autre modification
+   * n'est pas réécrite (`draft` nul) ; la croix de la fenêtre ne laisse rien.
+   */
+  const levelsReturnRef = useRef<{ readonly routineId: string; readonly routine: Routine } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const opened = levelsReturnRef.current;
+      if (opened === null) return;
+      levelsReturnRef.current = null;
+      const matrix = routineLevelsDraft(opened.routineId)?.pending ?? null;
+      releaseRoutineLevelsDraft();
+      if (matrix === null) return;
+      const levels = {
+        ...matrix,
+        levels: matrix.levels.map((level) => ({ ...level, routineId: opened.routineId })),
+        parameters: matrix.parameters.map((parameter) => ({ ...parameter, routineId: opened.routineId })),
+      };
+      setRoutineChanges((current) => {
+        const change = current.get(opened.routineId);
+        return new Map(current).set(
+          opened.routineId,
+          change !== undefined ? { ...change, levels } : { routineId: opened.routineId, isNew: false, draft: null, routine: opened.routine, levels, keptCollisions: [] },
+        );
+      });
+    }, []),
+  );
   const dropRoutineChange = (routineId: string) =>
     setRoutineChanges((current) => {
       if (!current.has(routineId)) return current;
@@ -1084,6 +1116,30 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (shown !== undefined) primeRoutineOpening({ routine: shown, program: stored !== null && shown.programId === stored.id ? stored : undefined, startedOn: startedOn.get(routineId) ?? null });
     openInDraft(storedId ?? DRAFT_PROGRAM_ID);
     router.push({ pathname: "/planning", params: { routineId } });
+  };
+  /**
+   * D-727 (Hermann, 29/12/2026) : ligne Paliers de la carte — « avec paliers, […] ouvre directement la matrice des paliers. Sans palier :
+   * « Ajouter des paliers » en bleu → ouvre « Choisir les paramètres » ». Même fenêtre Paliers que depuis la planification, ouverte sur la
+   * routine telle que le brouillon la montre ; D-716 : sa coche n'écrit rien, elle valide dans le brouillon du programme (repris au retour,
+   * `takeLevelsReturn`), sa croix abandonne. Routine terminée : consultation seule (recette du 26/12/2026, test 756).
+   */
+  const openLevels = (routineId: string, create: boolean) => {
+    setRevealed(null);
+    const change = routineChanges.get(routineId) ?? null;
+    const open = (programId: string) => {
+      const shown = listed.find((routine) => routine.id === routineId);
+      if (shown === undefined) return;
+      const routine = { ...shown, programId };
+      seedPendingRoutineLevels(routine, change?.isNew === true, null);
+      levelsReturnRef.current = { routineId, routine };
+      const consultation = change?.isNew !== true && programs.peekRoutineActivity?.()?.get(routineId) === false;
+      router.push({ pathname: "/routine-levels", params: { routineId, ...(create && !consultation ? { create: "1" } : {}), ...(consultation ? { consultation: "1" } : {}) } });
+    };
+    if (change?.isNew === true || attaching.some((item) => item.routine.id === routineId)) {
+      withStoredProgram((program) => open(program.id));
+      return;
+    }
+    open(storedId ?? DRAFT_PROGRAM_ID);
   };
   // p4-rattacher : plusieurs routines, rendues sans écriture ; la période du brouillon sert aux décomptes (D-566).
   const attach = () => {
@@ -1910,36 +1966,40 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (span.bandStart > today) return `${sessions} · ${planned}`;
     return `${count.done} / ${sessions} · ${planDuration(count.doneSeconds)} / ${planned}`;
   };
-  /**
-   * Ligne « Planning » de la carte de la routine (Hermann, 13/12/2026) : « pas de liste de jours, uniquement la durée d'une séance, le
-   * nombre de séances par semaine, et le total sur la période de la phase » ; phase : celle d'aujourd'hui, avant le début la première
-   * phase où la routine a des séances, après la fin la dernière (choix de Hermann du 13/12/2026). [Synthèse RM-259 — remplacée.]
+  /*
+   * D-727 (Hermann, 29/12/2026 ; Figma PROG 18e) : carte de la routine sélectionnée — noms des séances, ligne Planification (« 2 jours
+   * toutes les 2 semaines », sans nom des jours ; « Séance de 12'35" à 8 h ») et ligne Paliers. « Retirer la phrase de synthèse actuelle,
+   * dont « N séances pendant la phase allégée » : ne jamais écrire ce que la frise montre (période, phase allégée, emplacement des
+   * paliers). » [Ligne « Planning » (Hermann, 13/12/2026 : durée d'une séance, séances par semaine, total sur la phase ; D-711 : semaines
+   * allégées) — remplacée.]
    */
-  const routinePlanning = (routine: Routine): string => {
-    const card = strings.programs.plan.routineCard;
+  const routineCardTexts = (routine: Routine) => {
     // D-718 (Hermann, 27/12/2026) : la séance archivée d'un parcours « ne compte ni dans la durée ni dans le décompte du parcours ».
-    const archived = (sessionId: string) => projections.get(sessionId)?.status === "ARCHIVED";
     const own = routine.entries
       .map((entry) => projections.get(entry.sessionId))
       .filter((projection): projection is SessionCatalogueProjection => projection !== undefined && projection.status !== "ARCHIVED");
-    const sessions = (count: number) => fillTemplate(count === 1 ? tpl.sessionsOne : tpl.sessionsMany, { count: String(count) });
-    const perOccurrence = Math.max(1, routine.entries.filter((entry) => !archived(entry.sessionId)).length);
-    const repetition = routine.repetition;
-    const rhythm =
-      repetition === null
-        ? null
-        : repetition.unit === "WEEK"
-          ? fillTemplate(repetition.every === 1 ? card.perWeek : card.everyWeeks, { sessions: sessions(perOccurrence * repetition.weekdays.length), n: String(repetition.every) })
-          : repetition.every === 1
-            ? fillTemplate(card.perWeek, { sessions: sessions(perOccurrence * 7) })
-            : fillTemplate(card.everyDays, { sessions: sessions(perOccurrence), n: String(repetition.every) });
-    const phaseTotal = planModel === null || planCalendar === null ? null : routinePhaseTotal(planModel, planCalendar.phases, routine.id, today);
-    const total = phaseTotal === null ? null : fillTemplate(card.phaseTotal, { count: String(phaseTotal.count), name: phaseNames.get(phaseTotal.phaseId) ?? "" });
-    // D-711 : « la synthèse mentionne « semaines allégées : séries −50 % » ou « en pause pendant les phases Allégée » ».
-    const deloadNow = deloadModeOn(routine.deload, today);
-    const deload = deloadNow === null ? null : deloadNow === "PAUSE" ? card.deloadPause : fillTemplate(card.deloadSeries, { n: String(deloadNow) });
-    return [sessionsDurationLabel(own), rhythm, total, deload].filter((part): part is string => part !== null && part !== "").join(card.separator);
+    const names = [...new Set(own.map((projection) => projection.name))];
+    const summary = draftState?.state.levelSummaries.get(routine.id) ?? null;
+    const count = summary?.count ?? 0;
+    return {
+      sessions: routineSessionsLine(routine.name, names),
+      planning: { rhythm: routineRhythmText(routine.repetition), session: routineSessionText(sessionsDurationLabel(own), formatSpokenTime(routine.time)) },
+      // D-715 : pas de paliers sans répétition — ligne absente, sauf paliers déjà définis.
+      levels: routine.repetition === null && count === 0 ? null : routineLevelsLine(draftState?.state.levelOutlooks?.get(routine.id) ?? null, summary?.nature ?? null, count, today),
+    };
   };
+  const selectedTexts = selectedRoutine === null ? null : routineCardTexts(selectedRoutine);
+  const selectedCard =
+    selectedTexts === null
+      ? null
+      : {
+          texts: selectedTexts,
+          planningLabel: fillTemplate(strings.programs.plan.routineCard.planningAccessibility, { value: `${selectedTexts.planning.rhythm}, ${selectedTexts.planning.session}` }),
+          levelsLabel:
+            selectedTexts.levels === null || selectedTexts.levels.kind === "ADD"
+              ? strings.programs.plan.routineCard.addLevels
+              : fillTemplate(strings.programs.levels.rowAccessibility, { value: [selectedTexts.levels.primary, selectedTexts.levels.secondary].filter((part) => part !== null).join(", ") }),
+        };
 
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
   const fixedUnavailable = !(draft.endFixed === true) && hasInsertedRest(current);
@@ -2332,7 +2392,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             phasesBlock
           ) : null}
           {/* Routine sélectionnée : frise au jour seulement (Hermann, 13/12/2026 : « pas de liste de routines » sous la liste, les
-              tableaux et le calendrier). Toucher la carte : planification ; glisser à gauche : « Retirer » (comme l'ancienne liste). */}
+              tableaux et le calendrier). Glisser à gauche : « Retirer » (comme l'ancienne liste). D-727 (29/12/2026) : la ligne
+              Planification ouvre la planification, la ligne Paliers la matrice ou « Choisir les paramètres ». [Toucher la carte :
+              planification — remplacé.] */}
           {selectedRoutine === null || effectiveWindow?.view !== "DAY" ? null : (
             <View style={styles.routineCardShell}>
               <SwipeActionsRow
@@ -2343,10 +2405,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 revealed={revealed === selectedRoutine.id}
                 onReveal={() => setRevealed(selectedRoutine.id)}
                 onHide={() => setRevealed((current) => (current === selectedRoutine.id ? null : current))}
-                onPress={() => edit(selectedRoutine.id)}
+                // D-727 : seules les deux lignes de la carte s'ouvrent ; ailleurs, l'appui est neutre.
+                onPress={() => undefined}
                 accessibilityLabel={selectedRoutine.name}
-                accessibilityHint={t.routineEditAccessibility}
                 extraAccessibilityActions={[
+                  { name: "planning", label: selectedCard!.planningLabel, onAction: () => edit(selectedRoutine.id) },
+                  ...(selectedCard!.texts.levels === null ? [] : [{ name: "levels", label: selectedCard!.levelsLabel, onAction: () => openLevels(selectedRoutine.id, selectedCard!.texts.levels!.kind === "ADD") }]),
                   { name: "detach", label: fillTemplate(t.detachAccessibility, { name: selectedRoutine.name }), onAction: () => askDetach(selectedRoutine) },
                   { name: "delete", label: fillTemplate(t.deleteRoutineTitle, { name: selectedRoutine.name }), onAction: () => askDelete(selectedRoutine) },
                 ]}
@@ -2354,7 +2418,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 nativeGesture
                 testID="program-routine-card-swipe"
               >
-                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={levelsSummaryText(draftState?.state.levelSummaries.get(selectedRoutine.id) ?? null)} />
+                <ProgramRoutineCard
+                  name={selectedRoutine.name}
+                  sessions={selectedCard!.texts.sessions}
+                  planning={selectedCard!.texts.planning}
+                  levels={selectedCard!.texts.levels}
+                  onPlanning={() => {
+                    if (revealed !== selectedRoutine.id) edit(selectedRoutine.id);
+                  }}
+                  onLevels={() => {
+                    if (revealed !== selectedRoutine.id) openLevels(selectedRoutine.id, selectedCard!.texts.levels?.kind === "ADD");
+                  }}
+                  planningAccessibilityLabel={selectedCard!.planningLabel}
+                  levelsAccessibilityLabel={selectedCard!.levelsLabel}
+                />
               </SwipeActionsRow>
             </View>
           )}
@@ -3036,7 +3113,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
         onPress={() => setMenuOpen(true)}
         bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
+        // D-727 (Hermann, 29/12/2026) : « Le bouton + flottant est masqué tant qu'une routine est sélectionnée, et revient à la
+        // désélection. » Effacé et rendu en fondu (règle des mouvements), sans toucher ni VoiceOver.
         hidden={menuOpen}
+        faded={selectedRoutine !== null}
         revealed={screenShown}
         onAnchorChange={setFloatingAnchor}
         testID="program-floating-create"

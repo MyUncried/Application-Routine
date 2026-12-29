@@ -110,7 +110,11 @@ export function releaseRoutineLevelsDraft(): void {
 export type ProgramRoutineChange = {
   readonly routineId: string;
   readonly isNew: boolean;
-  readonly draft: RoutineDraft;
+  /**
+   * D-727 (29/12/2026) : `null` — routine inchangée, seuls ses paliers ont été validés (fenêtre Paliers ouverte depuis la carte de la
+   * routine) ; elle n'est pas réécrite. Toujours présent pour une routine nouvelle.
+   */
+  readonly draft: RoutineDraft | null;
   readonly routine: Routine;
   readonly levels: LevelMatrixInput | null;
   readonly keptCollisions: readonly CollisionPair[];

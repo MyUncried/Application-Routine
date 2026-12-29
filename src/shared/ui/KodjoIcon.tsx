@@ -67,6 +67,12 @@ const sources = {
   "guidance-sound-light": require("../../../assets/icons/icon-guidage-sonore-light.svg"),
   "guidance-sound-fill": require("../../../assets/icons/icon-guidage-sonore-fill.svg"),
   "chevron-aller": require("../../../assets/icons/icon-chevron-aller.svg"),
+  // D-727 (Hermann, 29/12/2026 ; Figma PROG 18e `16158:30627`) : icônes de la carte de la routine sélectionnée — calendrier
+  // (« Icône — Planification » `16171:30749`), marches (« Icône — Paliers » `16171:30752`) et chevron gris (« Chevron — Ouvrir »
+  // `16158:30864`) ; exports SVG de l'outil MCP Figma en lecture seule, attributs racine preserveAspectRatio/overflow/style retirés.
+  "routine-planning": require("../../../assets/icons/icon-planification.svg"),
+  "routine-levels": require("../../../assets/icons/icon-paliers.svg"),
+  "chevron-ouvrir": require("../../../assets/icons/icon-chevron-ouvrir.svg"),
   // Modale Guidage sonore `12132:27436` (chevron 4 × 10) et Choix d'un son `12068:25044` (« Coche — Son choisi »).
   "chevron-aller-modale": require("../../../assets/icons/icon-chevron-aller-modale.svg"),
   "check-sound-chosen": require("../../../assets/icons/icon-coche-son-choisi.svg"),
@@ -324,6 +330,10 @@ const sizes = {
   "guidance-sound-light": [20, 20],
   "guidance-sound-fill": [20, 20],
   "chevron-aller": [7.8, 13.8],
+  // D-727 (PROG 18e) : dimensions racine des exports.
+  "routine-planning": [18, 18],
+  "routine-levels": [18, 18],
+  "chevron-ouvrir": [7, 12],
   "chevron-aller-modale": [5.50003, 11.5001],
   "check-sound-chosen": [17.2, 13.2],
   // V2-PRE-1/#287, V2-PRE-2 (T13) : glyphe intrinsèque `24×24` (export SVG

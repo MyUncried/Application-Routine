@@ -161,19 +161,23 @@ async function mount(programs: ProgramService, programId: string | null, session
   const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
   let open: ((params: Record<string, string> | null) => void) | null = null;
   let openLevels: ((routineId: string | null) => void) | null = null;
+  // D-727 : « Ajouter des paliers » de la carte ouvre la fenêtre Paliers en création (`create=1`).
+  let setCreate: ((create: boolean) => void) | null = null;
   mockCloseLevels = () => openLevels?.(null);
   const levelService = programs.routineLevels!;
   function Stack() {
     const [planningParams, setPlanningParams] = useState<Record<string, string> | null>(null);
     const [levelsRoutineId, setLevelsRoutineId] = useState<string | null>(null);
+    const [create, setCreateState] = useState(false);
     open = setPlanningParams;
     openLevels = setLevelsRoutineId;
+    setCreate = setCreateState;
     return (
       <>
         <ProgramSheetScreen params={programId === null ? { format: "FREE" } : { programId }} />
         {planningParams !== null ? <PlanningScreen params={planningParams} /> : null}
         {levelsRoutineId !== null ? (
-          <RoutineLevelsSheet service={levelService} routineId={levelsRoutineId} today={programs.today()} now={() => programs.currentStamp()} newId={() => programs.nextId()} onClose={() => openLevels?.(null)} />
+          <RoutineLevelsSheet service={levelService} routineId={levelsRoutineId} today={programs.today()} now={() => programs.currentStamp()} newId={() => programs.nextId()} onClose={() => openLevels?.(null)} create={create} />
         ) : null}
       </>
     );
@@ -181,7 +185,11 @@ async function mount(programs: ProgramService, programId: string | null, session
   mockPush.mockImplementation((route: unknown) => {
     const target = route as { pathname: string; params: Record<string, string> };
     if (target.pathname === "/planning") act(() => open!({ ...target.params, sessionId }));
-    if (target.pathname === "/routine-levels") act(() => openLevels!(target.params.routineId!));
+    if (target.pathname === "/routine-levels")
+      act(() => {
+        setCreate!(target.params.create === "1");
+        openLevels!(target.params.routineId!);
+      });
   });
   mockBack.mockImplementation(() => open?.(null));
   render(
@@ -213,7 +221,7 @@ function openRoutine(routineId: string) {
   if (day !== null) fireEvent.press(day);
   // Routine déjà sélectionnée (carte affichée) : la toucher de nouveau la désélectionnerait.
   if (screen.queryByTestId("program-routine-card-swipe-card") === null) fireEvent.press(screen.getByTestId(`program-plan-routine-${routineId}`));
-  fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+  fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
 }
 
 /** Planification ouverte : « Paliers », coche de la fenêtre Paliers (matrice déposée), retour, coche de la planification. */
@@ -262,6 +270,72 @@ const dailyDraft = (programId: string, sessionId: string, startDate: string, unt
   entries: [{ id: "e-1", sessionId, frequency: EVERY_TIME }],
   reminderMinutes: null,
   programId,
+});
+
+describe("D-727 — ligne Paliers de la carte de la routine (accès direct, brouillon du programme)", () => {
+  it("sans palier : « Choisir les paramètres », « Valider » puis la matrice dans la même feuille ; sa coche valide dans le brouillon — « Enregistrer » écrit les paliers, rien avant", async () => {
+    const { programs, levels } = services();
+    const saved = await programs.createProgram({ name: "Libre", objective: "", startDate: "2030-08-12", endDate: "2030-09-29", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const session = await sessions.createStructured(input("Gainage"));
+    const routine = await planning.createRoutine(dailyDraft(saved.program.id, session.id, "2030-08-12", "2030-09-29"));
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    const routineId = routine.routine.id;
+    await mount(programs, saved.program.id, session.id);
+    const day = screen.queryByTestId("program-plan-view-DAY");
+    if (day !== null) fireEvent.press(day);
+    fireEvent.press(screen.getByTestId(`program-plan-routine-${routineId}`));
+    expect(screen.getByTestId("program-routine-card-levels-add")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-routine-card-levels"));
+    await flush();
+    // Pas d'écran de planification : la fenêtre Paliers s'ouvre directement, sur « Choisir les paramètres ».
+    expect(screen.queryByTestId("planning-levels")).toBeNull();
+    expect(screen.getByTestId("routine-levels-choose")).toBeTruthy();
+    expect(screen.getByTestId("routine-levels-choose-validate").props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getAllByTestId(/^tracked-parameter-/)[0]!);
+    fireEvent.press(screen.getByTestId("routine-levels-choose-validate"));
+    expect(screen.queryByTestId("routine-levels-choose")).toBeNull();
+    expect(screen.getByTestId("routine-levels-sheet")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    await act(async () => {
+      fireEvent.press(screen.getAllByTestId("screen-header-validate").at(-1)!);
+    });
+    await flush();
+    await runFocus();
+    // D-716 : validés dans le brouillon du programme — « Enregistrer » actif, la carte montre les paliers, rien n'est écrit.
+    expect(screen.queryByTestId("routine-levels-sheet")).toBeNull();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.queryByTestId("program-routine-card-levels-add")).toBeNull();
+    expect(screen.getByTestId("program-routine-card-levels-current")).toBeTruthy();
+    expect((await levels.summary(routineId, "2030-08-10"))?.count ?? 0).toBe(0);
+    await act(async () => {
+      fireEvent.press(saveButton());
+    });
+    await flush();
+    expect((await levels.summary(routineId, "2030-08-10"))?.count).toBeGreaterThan(0);
+    // Routine inchangée (paliers seuls) : elle n'est pas réécrite.
+    expect((await planning.getRoutine(routineId))?.updatedAt).toBe(routine.routine.updatedAt);
+  });
+
+  it("avec paliers : la ligne Paliers ouvre directement la matrice", async () => {
+    const { programs } = services();
+    const saved = await programs.createProgram({ name: "Libre", objective: "", startDate: "2030-08-12", endDate: "2030-09-29", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const session = await sessions.createStructured(input("Gainage"));
+    const routine = await planning.createRoutine(dailyDraft(saved.program.id, session.id, "2030-08-12", "2030-09-29"));
+    if (routine.status !== "SAVED") throw new Error(routine.status);
+    const routineId = routine.routine.id;
+    await mount(programs, saved.program.id, session.id);
+    openRoutine(routineId);
+    const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: position === 1 ? 0 : 3, passUnit: "SESSION" as const });
+    await validateLevels(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "SESSIONS" });
+    mockPush.mockClear();
+    fireEvent.press(screen.getByTestId("program-routine-card-levels"));
+    await flush();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId } });
+    expect(screen.queryByTestId("routine-levels-choose")).toBeNull();
+    expect(screen.getByTestId("routine-levels-sheet")).toBeTruthy();
+  });
 });
 
 describe("Refonte A — brouillon du programme", () => {
@@ -447,7 +521,7 @@ describe("Refonte A — brouillon du programme", () => {
     // Rien ne change : le brouillon est identique à l'état enregistré — « Enregistrer » reste grisé (même état « modifié » que la croix).
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     expect(marks()).toBe(7);
-    expect(screen.getByTestId("program-routine-card-summary")).toBeTruthy();
+    expect(screen.getByTestId("program-routine-card-planning")).toBeTruthy();
   });
 
   it("recette du 27/12/2026, n°776 : trois cycles, un palier par cycle, cycle inséré entre le Cycle 1 et le Cycle 2 — carte, fenêtre Paliers et enregistrement", async () => {
@@ -483,7 +557,8 @@ describe("Refonte A — brouillon du programme", () => {
     const plan = screen.UNSAFE_getByType(ProgramPlan).props as { readonly dayPhases?: { readonly onAddAfter: (id: string) => void } };
     act(() => plan.dayPhases!.onAddAfter(loads[0]!));
     await flush();
-    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^4 paliers/);
+    // D-727 : la carte montre le palier en cours (le nombre de paliers, 4, est vérifié dans le brouillon ci-dessous).
+    expect(String(screen.getByTestId("program-routine-card-levels-current").props.children)).toBe("Palier 1 en cours");
     const read = programDraftStructure(saved.program.id)?.read;
     const shown = await read!((scope) => scope.levelService!.editor(routineId, "2030-08-10"));
     expect(shown?.cycleLoadIds).toHaveLength(4);
@@ -533,11 +608,13 @@ describe("Refonte A — brouillon du programme", () => {
     await mount(programs, saved.program.id, session.id);
     openRoutine(routineId);
     await validateLevels(routineId, matrixInput(startCycleSchema(draftOf(editor, "2030-08-10"), () => `n-${++ids}`, loads, new Map())));
-    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^3 paliers/);
+    // D-727 : la carte montre le palier en cours (le nombre de paliers, 3, est vérifié dans le brouillon ci-dessous).
+    expect(String(screen.getByTestId("program-routine-card-levels-current").props.children)).toBe("Palier 1 en cours");
     const plan = screen.UNSAFE_getByType(ProgramPlan).props as { readonly dayPhases?: { readonly onAddAfter: (id: string) => void } };
     act(() => plan.dayPhases!.onAddAfter(loads[0]!));
     await flush();
-    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^4 paliers/);
+    // D-727 : la carte montre le palier en cours (le nombre de paliers, 4, est vérifié dans le brouillon ci-dessous).
+    expect(String(screen.getByTestId("program-routine-card-levels-current").props.children)).toBe("Palier 1 en cours");
     const read = programDraftStructure(saved.program.id)?.read;
     const shown = await read!((scope) => scope.levelService!.editor(routineId, "2030-08-10"));
     expect(shown?.cycleLoadIds).toHaveLength(4);
@@ -558,7 +635,8 @@ describe("Refonte A — brouillon du programme", () => {
     fireEvent.press(screen.getAllByTestId("screen-header-validate").at(-1)!);
     await flush();
     await runFocus();
-    expect(String([screen.getByTestId("program-routine-card-levels").props.children].flat().at(-1))).toMatch(/^4 paliers/);
+    // D-727 : la carte montre le palier en cours (le nombre de paliers, 4, est vérifié dans le brouillon ci-dessous).
+    expect(String(screen.getByTestId("program-routine-card-levels-current").props.children)).toBe("Palier 1 en cours");
     await act(async () => {
       fireEvent.press(saveButton());
     });

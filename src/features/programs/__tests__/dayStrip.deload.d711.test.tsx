@@ -108,7 +108,7 @@ describe("D-711 — frise des semaines allégées", () => {
     const pieces = bar.findAll((node) => node.type === Rect && node.props.fill === "#FFFFFF" && node.props.stroke !== undefined);
     expect(pieces.length).toBeGreaterThanOrEqual(2);
     expect(pieces[0]!.props.x + pieces[0]!.props.width).toBeLessThanOrEqual(21 * DW);
-    const mid = bar.findAll((node) => node.type === Line && node.props.y1 === 12);
+    const mid = bar.findAll((node) => node.type === Line && node.props.y1 === 13); // D-727 : mi-hauteur de la barre de 26.
     expect(mid[0]!.props).toMatchObject({ x1: 21 * DW, x2: 28 * DW, strokeDasharray: "3 2" });
     expect(screen.getByTestId("program-plan-routine-name-r1", { includeHiddenElements: true })).toHaveTextContent("Force");
     expect(screen.getByTestId("program-plan-routine-name-r1-1", { includeHiddenElements: true })).toHaveTextContent("Force");

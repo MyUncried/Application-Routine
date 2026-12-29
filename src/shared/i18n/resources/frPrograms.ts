@@ -565,6 +565,31 @@ export const programs = {
       deloadPause: "aucune séance pendant les phases Allégée",
       // D-711 (PROG 18c) : badge de la semaine allégée sur la frise.
       deloadBadge: "−{n} %",
+      /*
+       * D-727 (Hermann, 29/12/2026 ; Figma PROG 18e) : carte de la routine sélectionnée — noms des séances sous le nom, ligne
+       * Planification (« 2 jours toutes les 2 semaines », sans nom des jours ; « Séance de 12'35" à 8 h ») et ligne Paliers (« Palier 2
+       * en cours », « Palier 3 dans 4 séances », « Ajouter des paliers »). [« Planning : » et « Paliers : » suivis d'une synthèse, dont
+       * « N séances sur la phase » et les semaines allégées (13/12/2026, D-711) — remplacés : la carte n'écrit pas ce que la frise montre.]
+       */
+      sessionsMore: "+{count}",
+      daysPerWeekOne: "{count} jour par semaine",
+      daysPerWeek: "{count} jours par semaine",
+      daysEveryWeeksOne: "{count} jour toutes les {n} semaines",
+      daysEveryWeeks: "{count} jours toutes les {n} semaines",
+      everyDay: "Tous les jours",
+      everyNDays: "Tous les {n} jours",
+      noRepetition: "Sans répétition",
+      sessionAt: "Séance de {duration} à {time}",
+      sessionAtTime: "Séance à {time}",
+      planningAccessibility: "Planification : {value}",
+      levelCurrent: "Palier {rank} en cours",
+      levelNextSessionOne: "Palier {rank} dans 1 séance",
+      levelNextSessions: "Palier {rank} dans {count} séances",
+      levelNextDayOne: "Palier {rank} dans 1 jour",
+      levelNextDays: "Palier {rank} dans {count} jours",
+      levelNextWeekOne: "Palier {rank} dans 1 semaine",
+      levelNextWeeks: "Palier {rank} dans {count} semaines",
+      addLevels: "Ajouter des paliers",
     },
     // D-692 (13/12/2026, essai) : liste par semaine (PROG 20d) et tableau par phase (PROG 20f).
     descriptive: {
@@ -966,6 +991,14 @@ export const programs = {
     trackedNone: "Aucun réglage suivi",
     trackedCancel: "Revenir aux paliers",
     trackedSave: "Valider les paramètres suivis",
+    /**
+     * D-727 (Hermann, 29/12/2026 ; Figma PROG 14d) : « Choisir les paramètres » (création des paliers) — titre seul, croix, « Valider »
+     * fixe en bas ; une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle).
+     */
+    chooseTitle: "Choisir les paramètres",
+    chooseCancel: "Abandonner la création des paliers",
+    chooseValidate: "Valider",
+    cyclePasses: "Nombre de passages",
     saveFailed: "Les paliers n’ont pas pu être enregistrés.",
     wheel: "{label}, {value}",
     /** Étape 5D : ligne « Paliers [Aucun | synthèse] » (plan détaillé § 4) ; synthèse [interprétation]. */

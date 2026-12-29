@@ -422,6 +422,9 @@ const MONTH_LABEL_TOP = 3;
 // D-703, « Jours de la semaine sur la frise » (Hermann, 17/12/2026 ; Figma PROG 19d) : ligne des initiales sous les numéros de jour, dans
 // la ligne des jours ; Hermann : « Il ne faut pas décaler la frise, mais réduire la taille du texte des jours » — numéros en 8,5 (Figma).
 // [Frise descendue de 11 (dayRowEnd 57, phaseTop 58, routinesTop 119) — remplacé.]
+// D-727 (Hermann, 29/12/2026 ; Figma PROG 18e, classe D) : « 8 pt de plus entre la ligne des initiales des jours et les cadres de phase
+// ou de cycle » ; « barres de routine de 26 pt (au lieu de 22) ; espacement entre deux routines de 46 pt (au lieu de 36) » ; « la
+// grille s'arrête juste sous la dernière routine ». [phaseTop 50, routinesTop 111, barHeight 24, rowPitch 36, bottom 11 — remplacés.]
 const DS = {
   monthRow: 22,
   /** Ligne des initiales des jours (L M M J V S D), sous les numéros : haut et hauteur (Figma PROG 19d : 395 − 358, 9). */
@@ -430,20 +433,23 @@ const DS = {
   dayRowEnd: 46,
   // Hermann, 20/12/2026 : « laisser un peu plus d'espace entre la ligne des jours et le cadre des phases » — cadres et barres descendus
   // de 3 (4 sous les initiales des jours au lieu de 1). [phaseTop 47, routinesTop 108 — remplacés.]
-  phaseTop: 50,
+  phaseTop: 58,
   phaseHeight: 50,
   /** Haut de la première barre : 11 sous les phases (Figma 19b : 452 − 347). */
-  routinesTop: 111,
-  barHeight: 24,
+  routinesTop: 119,
+  barHeight: 26,
   /**
    * Pas des routines : 36 (D-703, « Paliers sur la frise », Hermann, 17/12/2026 ; Figma PROG 19d : 470, 506, 542), le même avec ou sans
    * palier ; l'étiquette de palier fait partie de la routine. [30 (Figma 19b : 452, 482, 512, 542) — remplacé.]
    */
-  rowPitch: 36,
+  rowPitch: 46,
   /** Hauteur de l'étiquette de palier, collée sous la barre (D-703, PROG 19d). */
   levelTag: 11,
-  /** 11 sous l'étiquette de la dernière routine. [11 sous la dernière barre (Figma 19b : 564 → 576) — remplacé par D-703.] */
-  bottom: 11,
+  /**
+   * D-727 : la grille s'arrête juste sous l'étiquette de palier de la dernière routine (l'étiquette fait partie de la routine, D-703).
+   * [11 sous l'étiquette de la dernière routine (D-703) ; 11 sous la dernière barre (Figma 19b) — remplacés.]
+   */
+  bottom: 2,
   /** Cadre de phase en retrait de 2 de part et d'autre de son étendue (Figma) : la limite tombe au milieu de l'écart. */
   phaseInset: 2,
 } as const;
@@ -1439,7 +1445,9 @@ const styles = StyleSheet.create({
   // numéro de jour » (13/12/2026) : 12 [13 — remplacé].
   // D-703 (17/12/2026) : numéros réduits à 8,5 pour laisser la place aux initiales (Figma PROG 19d : haut 26, hauteur 10). [top 24, fontSize 12,
   // lineHeight 16 — remplacés.]
-  dayAxis: { position: "absolute", top: 26, fontFamily: "Inter_400Regular", fontSize: 8.5, lineHeight: 10, color: colors.textSecondary },
+  // D-727 (Hermann, 29/12/2026, classe D) : « numéro du premier jour de chaque période en 10,5 pt (au lieu de 8,5), même graisse, sans
+  // toucher à la ligne des initiales » — même bas (37, haut des initiales). [top 26, fontSize 8,5, lineHeight 10 — remplacés.]
+  dayAxis: { position: "absolute", top: 24, fontFamily: "Inter_400Regular", fontSize: 10.5, lineHeight: 13, color: colors.textSecondary },
   // Figma PROG 19d (« Jour de semaine ») : Inter 7, #8C8F9E ; lundi Inter demi-gras, #404252.
   dayWeekday: { position: "absolute", top: DS.weekdayTop, height: DS.weekdayRow, textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 7, lineHeight: DS.weekdayRow, color: "#8C8F9E" },
   dayWeekdayMonday: { fontFamily: "Inter_600SemiBold", color: "#404252" },

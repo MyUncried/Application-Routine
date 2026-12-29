@@ -206,7 +206,7 @@ describe("rendu : cadres dans le tableau", () => {
       </GestureHandlerRootView>,
     );
     const style = (id: string) => StyleSheet.flatten(screen.getByTestId(`program-phase-${id}`).props.style);
-    expect(style("A")).toMatchObject({ left: 2, width: 16 * DW - 4, top: 50, height: 50, backgroundColor: "#FFFFFF" });
+    expect(style("A")).toMatchObject({ left: 2, width: 16 * DW - 4, top: 58, height: 50, backgroundColor: "#FFFFFF" }); // D-727 : 8 de plus sous les initiales des jours.
     // Phase sélectionnée (Hermann, 15/12/2026) : fond inchangé, liseré bleu de 2. [Fond #E8EAFF — remplacé.]
     expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 16 * DW - 4, backgroundColor: "#FFFFFF", borderColor: "#0508E5", borderWidth: 2 });
     // Défilement continu (13/12/2026) : le tableau couvre tout le programme ; la phase C entière, coupée par le bord de la vue au défilement.
@@ -214,7 +214,7 @@ describe("rendu : cadres dans le tableau", () => {
     // [Petit cadre « + » au bout de la ligne, dernière phase raccourcie de 34 — remplacé.]
     expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 });
     expect(screen.getAllByTestId("program-phases-add")).toHaveLength(1);
-    expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style)).toMatchObject({ left: 34 * DW - 12, top: 50 + 13, width: 24, height: 24 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style)).toMatchObject({ left: 34 * DW - 12, top: 58 + 13, width: 24, height: 24 });
     expect(StyleSheet.flatten(screen.getByTestId("program-phases-add").props.style)).toMatchObject({ borderRadius: 12, borderWidth: 1.5, borderColor: "#0508E5", backgroundColor: "#FFFFFF" });
     expect(screen.getByTestId("program-phases-add").props.accessibilityLabel).toBe("Ajouter une phase après");
     // Liseré fin (recette du 12/12/2026), dans le cadre en retrait de 2 : il ne touche pas les limites verticales (1 pt, centrées sur le bord).
@@ -222,7 +222,7 @@ describe("rendu : cadres dans le tableau", () => {
     expect(style("B").left - 18 * DW).toBeGreaterThan(0.5);
     // PROG 19b : une ligne par routine, barre de 22 à 12 sous les phases ; titre dans la barre, tronqué ; aucune marque de séance.
     // Hermann, 13/12/2026 : 1 de plus en haut et en bas. [top 109, height 22 — remplacés.]
-    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 111, height: 24 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 119, height: 26 }); // D-727 (29/12/2026) : barres de 26.
     const name = screen.getByTestId("program-plan-routine-name-r1");
     expect(name.props.numberOfLines).toBe(1);
     expect(name.props.ellipsizeMode).toBe("tail");
@@ -241,7 +241,7 @@ describe("rendu : cadres dans le tableau", () => {
     expect(screen.getByTestId("program-plan-month-2026-09-15")).toHaveTextContent("septembre");
     // Numéros des jours : police et couleur du mois, un peu plus petits (recettes du 13/12/2026).
     const month = StyleSheet.flatten(screen.getByTestId("program-plan-month-2026-09-15").props.style);
-    expect(StyleSheet.flatten(screen.getByTestId("program-plan-day-label-2026-09-15").props.style)).toMatchObject({ fontFamily: month.fontFamily, fontSize: 8.5, color: month.color }); // D-703 : réduits pour les initiales des jours.
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-day-label-2026-09-15").props.style)).toMatchObject({ fontFamily: month.fontFamily, fontSize: 10.5, color: month.color }); // D-727 (29/12/2026) : 10,5 au lieu de 8,5, même graisse.
     expect(screen.getByTestId("program-plan-month-2026-10-01")).toHaveTextContent("octobre");
     expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");
   });
@@ -528,7 +528,7 @@ describe("paliers sur la frise (D-703, Hermann, 17/12/2026, PROG 19d)", () => {
 
   it("étiquette « P1 » juste après le début de la barre, « P2 » au début du palier, collées sous la barre ; trait à gauche", () => {
     renderLevels([{ rank: 1, date: START }, { rank: 2, date: addDays(START, 10) }]);
-    expect(flat("program-plan-levels-r1")).toMatchObject({ top: 111 + 24, height: 11 });
+    expect(flat("program-plan-levels-r1")).toMatchObject({ top: 119 + 26, height: 11 });
     expect(flat("program-plan-level-trait-r1-1")).toMatchObject({ left: 8, width: 1, height: 11, backgroundColor: "#595E66" });
     expect(flat("program-plan-level-r1-1")).toMatchObject({ left: 9, height: 11, backgroundColor: "#3A3D4A", borderTopRightRadius: 2.5, borderBottomRightRadius: 2.5 });
     expect(screen.getByTestId("program-plan-level-r1-1")).toHaveTextContent("P1");
@@ -549,11 +549,11 @@ describe("paliers sur la frise (D-703, Hermann, 17/12/2026, PROG 19d)", () => {
     expect(screen.queryByTestId("program-plan-level-r1-3")).toBeNull();
   });
 
-  it("écart de 36 entre deux routines, avec ou sans palier ; routine sans palier : aucune étiquette, espace réservé", () => {
+  it("écart de 46 entre deux routines (D-727), avec ou sans palier ; routine sans palier : aucune étiquette, espace réservé", () => {
     renderLevels([{ rank: 1, date: START }]);
-    expect(flat("program-plan-routine-r2").top).toBe(111 + 36);
+    expect(flat("program-plan-routine-r2").top).toBe(119 + 46);
     expect(screen.queryByTestId("program-plan-levels-r2")).toBeNull();
-    expect(flat("program-plan-day").height).toBe(111 + 36 + 24 + 11 + 11 + 11); // + espace des drapeaux
+    expect(flat("program-plan-day").height).toBe(119 + 46 + 26 + 11 + 2 + 11); // D-727 : grille arrêtée juste sous la dernière routine (2) ; + espace des drapeaux
   });
 });
 

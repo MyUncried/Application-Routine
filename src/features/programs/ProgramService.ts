@@ -32,7 +32,7 @@ import { cachedWriteScope, type CachedLevelRepository } from "@/features/program
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
-import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
+import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelOutlook, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { ProgramRepository as ProgramRepositoryPort } from "@/domain/programs/ProgramRepository";
 import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
@@ -54,6 +54,8 @@ export type ProgramDraftState = {
   readonly plan: Awaited<ReturnType<PlanningService["agendaData"]>> | null;
   readonly levelSummaries: ReadonlyMap<string, RoutineLevelSummary | null>;
   readonly levelStarts: ReadonlyMap<string, readonly LevelStart[]>;
+  /** D-727 (29/12/2026) : palier actif et prochain palier de chaque routine (carte de la routine sélectionnée). */
+  readonly levelOutlooks?: ReadonlyMap<string, LevelOutlook | null>;
   readonly differs: boolean;
 };
 
@@ -121,7 +123,8 @@ export type ProgramEdit = {
 export type ProgramRoutineWrite = {
   readonly routineId: string;
   readonly isNew: boolean;
-  readonly draft: RoutineDraft;
+  /** D-727 (29/12/2026) : `null` — paliers seuls, routine inchangée (non réécrite). */
+  readonly draft: RoutineDraft | null;
   readonly levels: LevelMatrixInput | null;
   readonly keptCollisions: readonly CollisionPair[];
 };
@@ -363,6 +366,12 @@ export class ProgramService {
    * image, jamais l'état modifiable d'abord) : l'état actif / terminé des routines est lu en arrière-plan à l'ouverture de l'écran du
    * programme (lecture gardée jusqu'à la prochaine écriture, `PlanningService.peekRoutineActivity`).
    */
+  /** D-727 (29/12/2026) : état actif / terminé des routines déjà lu (`prefetchRoutineActivity`), sans lecture ; `undefined` sinon. */
+  peekRoutineActivity(): ReadonlyMap<string, boolean> | undefined {
+    const planning = this.deps.planning as PlanningService | undefined;
+    return typeof planning?.peekRoutineActivity === "function" ? planning.peekRoutineActivity() : undefined;
+  }
+
   prefetchRoutineActivity(): void {
     // Sans suivi des écritures, rien ne serait gardé : aucune lecture anticipée.
     const planning = this.deps.planning as PlanningService | undefined;
@@ -661,12 +670,16 @@ export class ProgramService {
           const today = this.today();
           const levelSummaries = new Map<string, RoutineLevelSummary | null>();
           const levelStarts = new Map<string, readonly LevelStart[]>();
+          const levelOutlooks = new Map<string, LevelOutlook | null>();
           if (scope.levelService !== null)
             for (const routine of routines) {
               levelSummaries.set(routine.id, await scope.levelService.summary(routine.id, today));
-              levelStarts.set(routine.id, (await scope.levelService.levelStarts(routine.id, today, to)) ?? []);
+              // D-727 (29/12/2026) : même lecture que la frise, avec le palier actif et le prochain palier de la carte de la routine.
+              const outlook = await scope.levelService.levelOutlook(routine.id, today, to);
+              levelStarts.set(routine.id, outlook?.starts ?? []);
+              levelOutlooks.set(routine.id, outlook);
             }
-          throw new DraftRollback({ program, versions, routines, plan, levelSummaries, levelStarts, differs: before === null || before !== after } satisfies ProgramDraftState);
+          throw new DraftRollback({ program, versions, routines, plan, levelSummaries, levelStarts, levelOutlooks, differs: before === null || before !== after } satisfies ProgramDraftState);
         }),
       );
     } catch (error) {
@@ -827,6 +840,8 @@ export class ProgramService {
     // D-716 (26/12/2026) : routines du brouillon écrites dans la même transaction (mêmes règles que la planification) ; un refus
     // (créneau devenu passé, par exemple) annule tout l'enregistrement.
     for (const change of edit.routines ?? []) {
+      // D-727 (29/12/2026) : paliers seuls (routine inchangée) — la routine n'est pas réécrite ; ses paliers le sont plus bas.
+      if (change.draft === null) continue;
       const saved = change.isNew
         ? await planning.createRoutine({ ...change.draft, programId: program.id }, change.routineId)
         : await planning.updateRoutine(change.routineId, change.draft);

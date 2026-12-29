@@ -82,14 +82,14 @@ function planned(tracked = { repetition: true, weekdays: true }): RoutineLevelEd
 let ids = 0;
 const newId = () => `new-${(ids += 1)}`;
 
-async function renderSheet(load: () => RoutineLevelEditor = editor, consultation = false) {
+async function renderSheet(load: () => RoutineLevelEditor = editor, consultation = false, create = false) {
   ids = 0;
   const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
   const onClose = jest.fn();
   const service = { editor: jest.fn(async () => load()), saveMatrix } as unknown as RoutineLevelService;
   render(
     <TestSafeAreaProvider>
-      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} consultation={consultation} />
+      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} consultation={consultation} create={create} />
     </TestSafeAreaProvider>,
   );
   await act(async () => {
@@ -1213,5 +1213,69 @@ describe("recette du 27/12/2026 — tableau des paliers", () => {
     } finally {
       releaseRoutineLevelsDraft();
     }
+  });
+});
+
+/**
+ * D-727 (Hermann, 29/12/2026 ; Figma PROG 14d) : « Choisir les paramètres » — création des paliers depuis « Ajouter des paliers » de la
+ * carte de la routine : titre seul, croix sans coche, liste dépliée, une ligne « Nombre de tours » / « Nombre de passages » en tête de la
+ * séance, « Valider » fixe en bas, inactif sans paramètre coché, puis la matrice dans la même feuille.
+ */
+function withoutLevels(): RoutineLevelEditor {
+  const base = editor();
+  const circuit: EligibleParameter = { elementId: "c-1", elementKind: "CIRCUIT", elementName: null, parameterKey: "ROUNDS", reference: 3 };
+  const cycle: EligibleParameter = { elementId: "y-1", elementKind: "CYCLE", elementName: null, parameterKey: "ROUNDS", reference: 2 };
+  return {
+    ...base,
+    sessions: [{ ...base.sessions[0]!, parameters: [...base.sessions[0]!.parameters, circuit, cycle] }],
+    activeSince: null,
+    view: {
+      ...base.view,
+      state: { ...base.view.state, levels: [], parameters: [], values: new Map(), passages: [] },
+      derivation: { passages: [], activeLevelId: null } as unknown as RoutineLevelEditor["view"]["derivation"],
+      activeLevel: null,
+      pastIds: new Set(),
+    },
+  };
+}
+
+describe("D-727 — Choisir les paramètres (création des paliers)", () => {
+  it("titre seul, croix sans coche ; liste dépliée sans chevron ni résumé ; tours et passages en tête de la séance", async () => {
+    await renderSheet(withoutLevels, false, true);
+    expect(screen.getByTestId("routine-levels-choose")).toBeTruthy();
+    expect(screen.getByText("Choisir les paramètres")).toBeTruthy();
+    expect(screen.queryByText("Routine du soir")).toBeNull();
+    expect(screen.queryByText("Réglages qui évoluent d’un palier à l’autre")).toBeNull();
+    expect(screen.queryByTestId("screen-header-validate")).toBeNull();
+    // Dépliée d'emblée : les paramètres de l'exercice sont visibles, sans toucher l'élément.
+    expect(screen.getByTestId("tracked-parameter-s-1|squat|LOAD")).toBeTruthy();
+    expect(screen.queryByText("Aucun réglage suivi")).toBeNull();
+    const rounds = within(screen.getByTestId("tracked-rounds-s-1"));
+    expect(rounds.getByText("Nombre de tours")).toBeTruthy();
+    expect(rounds.getByText("Nombre de passages")).toBeTruthy();
+  });
+
+  it("« Valider » inactif tant qu'aucun paramètre n'est coché ; puis la matrice remplace le contenu, sans fermer la feuille", async () => {
+    const { onClose, saveMatrix } = await renderSheet(withoutLevels, false, true);
+    // Planification (Répétition / Grille) non cochée par défaut ici.
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
+    fireEvent.press(screen.getByTestId("tracked-planning-weekdays"));
+    expect(screen.getByTestId("routine-levels-choose-validate").props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByTestId("tracked-parameter-s-1|squat|LOAD"));
+    expect(screen.getByTestId("routine-levels-choose-validate").props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(screen.getByTestId("routine-levels-choose-validate"));
+    expect(screen.queryByTestId("routine-levels-choose")).toBeNull();
+    expect(screen.getByTestId("routine-levels-sheet")).toBeTruthy();
+    expect(screen.getByText("Charge")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(saveMatrix).not.toHaveBeenCalled();
+  });
+
+  it("la croix abandonne la création : rien n'est enregistré", async () => {
+    const { onClose, saveMatrix } = await renderSheet(withoutLevels, false, true);
+    fireEvent.press(screen.getByTestId("tracked-parameter-s-1|squat|LOAD"));
+    fireEvent.press(screen.getByLabelText("Abandonner la création des paliers"));
+    expect(onClose).toHaveBeenCalled();
+    expect(saveMatrix).not.toHaveBeenCalled();
   });
 });

@@ -2128,7 +2128,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     expect((await planning.listRoutines()).length).toBe(count);
     expect(validated).toHaveLength(1);
     expect(validated[0]!.isNew).toBe(true);
-    expect(validated[0]!.routine.programId).toBe(validated[0]!.draft.programId);
+    expect(validated[0]!.routine.programId).toBe(validated[0]!.draft!.programId);
     expect(validated[0]!.routine.id).toBe(validated[0]!.routineId);
   });
 

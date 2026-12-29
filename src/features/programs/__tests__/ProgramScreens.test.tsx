@@ -643,6 +643,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await runFocus();
     openRoutineCard(kept.routine.id);
     fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
+    // D-727 : le bouton « + » revient quand la routine est désélectionnée.
+    if (screen.queryByTestId("program-routine-card") !== null) fireEvent.press(screen.getByTestId(`program-plan-routine-${kept.routine.id}`));
     openMenu();
     fireEvent.press(screen.getByTestId("program-plan"));
     // D-716 (26/12/2026) : la coche de la planification rend la routine au brouillon, sans l'écrire. [Routine créée par la planification,
@@ -681,7 +683,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await runFocus();
     openRoutineCard(routineId);
     expect(screen.queryByTestId(`program-plan-level-${routineId}-1`)).toBeNull();
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "SESSIONS" });
     await runFocus();
     await flush();
@@ -713,7 +715,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     // Programme > routine > Paliers : un palier ajouté, validé (Paliers puis planification) ; retour au programme. D-716 : rien n'est écrit.
     // [Paliers écrits par la feuille, instantané rétabli par la croix — remplacé.]
     openRoutineCard(routineId);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" });
     await runFocus();
     expect((await levels.summary(routineId, "2030-08-10"))?.count).toBe(1);
@@ -743,7 +745,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     // Programme > routine > Planifier : heure changée, coche de la planification ; retour au programme. D-716 : validée dans le brouillon.
     openRoutineCard(routineId);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries, time: "18:30" });
     await runFocus();
     expect((await planning.getRoutine(routineId))?.time).toBe(created.routine.time);
@@ -769,7 +771,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     await runFocus();
     openRoutineCard(routineId);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(routineId, { ...routineDraft(), startDate: created.routine.startDate, entries: created.routine.entries, time: "18:30" });
     await runFocus();
     fireEvent.press(saveButton());
@@ -947,8 +949,10 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     await runFocus();
     openRoutineCard(own.routine.id);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: own.routine.id } });
+    // D-727 : bouton « + » masqué tant qu'une routine est sélectionnée ; il revient à la désélection.
+    fireEvent.press(screen.getByTestId(`program-plan-routine-${own.routine.id}`));
     openMenu();
     fireEvent.press(screen.getByTestId("program-attach"));
     const request = requests[0];
@@ -956,7 +960,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
     await flush();
     openRoutineCard(free.routine.id);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: free.routine.id } });
     // Ouverte déjà rattachée à ce programme (ligne Paliers), sans rien écrire.
     expect(takeRoutineOpening(free.routine.id)?.routine.programId).toBe(program.id);
@@ -2467,7 +2471,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 7]);
     // Correction acceptée le 17/12/2026 : toucher la routine, avant d'enregistrer le programme, l'ouvre telle qu'elle sera.
     openRoutineCard(linked.routine.id);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     const opening = takeRoutineOpening(linked.routine.id);
     expect(opening?.routine.startDate).toBe("2030-09-02");
     expect(opening?.routine.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-08" });
@@ -2989,7 +2993,7 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(screen.queryByTestId("program-phases")).toBeNull();
   });
 
-  it("toucher une barre sélectionne la routine : carte « Planning » / « Paliers », toucher ouvre la planification ; frise au jour seulement ; une phase la remplace", async () => {
+  it("toucher une barre sélectionne la routine : carte Planification / Paliers (D-727), la ligne Planification ouvre la planification ; frise au jour seulement ; une phase la remplace", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
     const created = await createRoutineBeforeStart(planning, { ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-10-26" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -2999,19 +3003,20 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     await runFocus();
     fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
     expect(screen.getByTestId("program-routine-card")).toBeTruthy();
-    // Hermann, 13/12/2026 : nom, trait, « Planning : » synthèse (durée d'une séance, séances par semaine, total sur la phase en cours ;
-    // avant le début, la première phase où la routine a des séances), trait, « Paliers : » palier. Pas de liste de jours.
-    const text = (testID: string) => (screen.getByTestId(testID).props.children as unknown[]).map((child) => (typeof child === "string" ? child : ((child as { props: { children: string } }).props.children))).join("");
-    const summary = text("program-routine-card-summary");
-    expect(summary.startsWith("Planning\u00a0: ")).toBe(true);
-    // 2 contenus par créneau × lundi et jeudi ; total sur la phase (pas de marques de séance sans projection dans ce test : 0, voir
-    // routinePhaseTotal dans calendar.prog21.test.tsx).
-    expect(summary).toContain("4 séances par semaine · ");
-    expect(summary).toContain(" sur la phase Rééducation genou");
-    expect(summary).not.toContain("lundis");
-    expect(text("program-routine-card-levels")).toBe("Paliers\u00a0: Aucun");
-    expect(screen.queryByTestId("program-routine-card-edit")).toBeNull();
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    // D-727 (Hermann, 29/12/2026 ; PROG 18e) : rythme sans nom des jours, « Séance de … à … » ; sans palier, « Ajouter des paliers » ;
+    // aucune phrase de synthèse (ni total sur la phase, ni semaines allégées) ; pas de mot « Modifier ».
+    expect(screen.getByTestId("program-routine-card-planning-rhythm").props.children).toBe("2 jours par semaine");
+    expect(String(screen.getByTestId("program-routine-card-planning-session").props.children)).toMatch(/^Séance (de .+ )?à \d+ h/);
+    expect(screen.getByTestId("program-routine-card-levels-add").props.children).toBe("Ajouter des paliers");
+    expect(screen.queryByTestId("program-routine-card-summary")).toBeNull();
+    expect(within(screen.getByTestId("program-routine-card")).queryByText(/Modifier/)).toBeNull();
+    expect(within(screen.getByTestId("program-routine-card")).queryByText(/sur la phase/)).toBeNull();
+    // D-727 : bouton « + » effacé tant qu'une routine est sélectionnée (fondu, sans toucher ni VoiceOver).
+    expect(screen.getByTestId("program-floating-create-fade", { includeHiddenElements: true }).props.pointerEvents).toBe("none");
+    // D-727 : sans palier, la ligne Paliers ouvre « Choisir les paramètres » (fenêtre Paliers en création).
+    fireEvent.press(screen.getByTestId("program-routine-card-levels"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId: id, create: "1" } });
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: id } });
     for (const option of ["LIST", "TABLE", "MONTH"] as const) {
       fireEvent.press(view(option));
@@ -3411,7 +3416,7 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     await flush();
     // Routine > Paliers : un palier ajouté, validé (Paliers puis planification), retour au programme. D-716 : rien n'est écrit.
     openRoutineCard(routineId);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(routineId, { ...routineDraft({ name: "Hanche" }), startDate: free.routine.startDate, entries: free.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" });
     await runFocus();
     expect((await new SqliteRoutineLevelRepository(database).load(routineId)).levels).toHaveLength(1);
@@ -3454,7 +3459,7 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     await flush();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     openRoutineCard(routineId);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(routineId, { ...routineDraft({ name: "Hanche" }), startDate: free.routine.startDate, entries: free.routine.entries }, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" });
     await runFocus();
     await flush();
@@ -3568,7 +3573,7 @@ describe("recette du 26/12/2026 — frise du brouillon, semaines allégées « A
     fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
     await flush();
     openRoutineCard(free.routine.id);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     const opened = takeRoutineOpening(free.routine.id)?.routine;
     if (opened === undefined) throw new Error("ouverture");
     await validateFromPlanning(free.routine.id, { ...routineDraft({ name: "Course", startDate: opened.startDate, repetition: opened.repetition }), entries: free.routine.entries, programId: program.id, deload: [{ from: "2030-08-10", mode: "PAUSE" }] });
@@ -3591,7 +3596,7 @@ describe("recette du 26/12/2026 — frise du brouillon, semaines allégées « A
     await flush();
     expect(dot(own.routine.id, "2030-08-20")).toBeTruthy();
     openRoutineCard(own.routine.id);
-    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     await validateFromPlanning(own.routine.id, { ...routineDraft({ name: "Course", startDate: "2030-08-12", repetition: daily }), entries: own.routine.entries, programId: program.id, deload: [{ from: "2030-08-10", mode: "PAUSE" }] });
     await runFocus();
     expect(dot(own.routine.id, "2030-08-13")).toBeTruthy();
