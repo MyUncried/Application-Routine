@@ -132,7 +132,9 @@ export const execution = {
   // D-578 à D-581 (27/11/2026) : écran de fin de séance (terminée, partielle, arrêtée).
   endSession: {
     // Hermann, 01/12/2026 : « Remplacer le titre "Séance Partielle" par "Séance partiellement terminée" ». [« Séance partielle » — remplacé.]
-    title: { COMPLETED: "Séance terminée", PARTIAL: "Séance partiellement terminée", STOPPED: "Séance arrêtée" },
+    // Hermann, 29/12/2026 (recette vidéo, point 5) : « « Séance partiellement terminée » passe sur deux lignes (« Séance » /
+    // « partiellement terminée ») pour ne plus passer sous le bouton corbeille » — espace insécable entre les deux derniers mots.
+    title: { COMPLETED: "Séance terminée", PARTIAL: "Séance partiellement\u00a0terminée", STOPPED: "Séance arrêtée" },
     icon: { COMPLETED: "Complétée", PARTIAL: "Partielle", STOPPED: "Arrêtée" },
     today: "Aujourd’hui",
     time: (hours: number, minutes: number) => `${hours} h ${String(minutes).padStart(2, "0")}`,

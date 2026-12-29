@@ -21,12 +21,16 @@ export const CAROUSEL_MAX_COLUMNS = 8;
 /** Hauteur de la rangée des colonnes (Figma : 20). */
 export const CAROUSEL_COLUMNS_HEIGHT = 20;
 
-/** Prompt du 24/12/2026 (proposition du DSF §3) : couleur de chaque niveau du ressenti (cinq valeurs de l'échelle de douleur). */
+/**
+ * Prompt du 24/12/2026 (proposition du DSF §3) : couleur de chaque niveau du ressenti (cinq valeurs de l'échelle de douleur).
+ * D-724 (Hermann, 29/12/2026) : « Ressenti — couleurs alignées sur l'échelle de douleur » — Très bien case 0, Bien case 2, Neutre case 5,
+ * Mal case 7, Très mal case 10 ; même palette pour le surlignage du ressenti choisi en fin de séance. [Mal #E87030 — remplacé.]
+ */
 export const FEELING_COLORS: Readonly<Record<FeedbackFeeling, string>> = {
   VERY_GOOD: "#2EA85C",
   GOOD: "#80B74B",
   NEUTRAL: "#FACC33",
-  BAD: "#E87030",
+  BAD: "#EE8F31",
   VERY_BAD: "#DB332E",
 };
 

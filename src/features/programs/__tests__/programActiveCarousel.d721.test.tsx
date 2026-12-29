@@ -89,7 +89,7 @@ describe("D-721 — calculs du cadre « Tableau de bord & suivi »", () => {
     // Moyenne (Très mal, Neutre, Très bien → 3) : Neutre. [Ressenti de la dernière séance — remplacé.]
     expect(tracking).toMatchObject({ kind: "FEELING", value: "NEUTRAL" });
     expect(tracking.columns.map((column) => column.color)).toEqual([FEELING_COLORS.VERY_BAD, FEELING_COLORS.NEUTRAL, FEELING_COLORS.VERY_GOOD]);
-    expect(FEELING_COLORS).toEqual({ VERY_GOOD: "#2EA85C", GOOD: "#80B74B", NEUTRAL: "#FACC33", BAD: "#E87030", VERY_BAD: "#DB332E" });
+    expect(FEELING_COLORS).toEqual({ VERY_GOOD: "#2EA85C", GOOD: "#80B74B", NEUTRAL: "#FACC33", BAD: "#EE8F31", VERY_BAD: "#DB332E" });
   });
 
   it("pourcentage réalisé et date de la prochaine séance", () => {

@@ -28,6 +28,7 @@ export function DrawerReveal({
   testID,
   flowOpening = false,
   appearOpen = false,
+  fade = false,
   fixedTop,
   children,
 }: {
@@ -42,6 +43,13 @@ export function DrawerReveal({
    * apparaît avec son conteneur) ; ses ouvertures suivantes restent en tiroir.
    */
   readonly appearOpen?: boolean;
+  /**
+   * Hermann, 29/12/2026 (fin de séance, carrousel de la douleur : « le cadre s'étend et se rétracte progressivement […] ; le fondu des
+   * vignettes est synchronisé avec ce changement de hauteur (même durée, même courbe). Réutiliser le mécanisme d'animation déjà employé
+   * pour ces cadres ») — la zone s'étend et se rétracte de même, le contenu reste en place et fond avec elle (mode des cartes d'un
+   * Circuit de `useCircuitCardsReveal`, même progression), au lieu de glisser.
+   */
+  readonly fade?: boolean;
   /**
    * Recette iPhone du 09/12/2026 (« Résultat mesuré ») : élément immobile posé au-dessus de la zone tant qu'elle est montée (séparateur
    * sous la ligne du dessus, présent pendant tout le mouvement — recette du 08/12) ; le contenu sort de sous lui.
@@ -58,7 +66,7 @@ export function DrawerReveal({
   useEffect(() => {
     setArmed(true);
   }, []);
-  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true, flowOpening);
+  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, !fade, flowOpening && !fade);
   // 09/12/2026 : ouverture dans le flux — hauteur du contenu fixée à sa mesure pendant le mouvement (commandes natives non tassées).
   const fixedHeight = flowOpening && open && drawer.animating && !drawer.waiting && drawer.measuredHeight > 0 ? drawer.measuredHeight : null;
   // Le conteneur n'est prévenu qu'aux changements (départ, fin) : aucun rendu du conteneur au montage ni au démontage d'un tiroir immobile.
@@ -100,7 +108,9 @@ export function DrawerReveal({
    * React ne la rend pas de nouveau) tant que l'état du tiroir ne change pas (départ, attente, fin).
    */
   const frameKey = `${open}|${drawer.animating}|${drawer.waiting}|${drawer.mounted}|${fixedHeight}`;
-  if (drawer.animating && frozenRef.current !== null && frozenRef.current.key === frameKey) return frozenRef.current.element;
+  // Mode `fade` (29/12/2026) : rien ne glisse, le contenu reste en place — pas de zone figée, une vignette touchée pendant le mouvement
+  // se coche aussitôt (hauteur et opacité suivent la progression, sans translation à reprendre).
+  if (!fade && drawer.animating && frozenRef.current !== null && frozenRef.current.key === frameKey) return frozenRef.current.element;
   const zone = (
     <Reanimated.View
       style={drawer.style}

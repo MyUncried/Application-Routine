@@ -40,6 +40,9 @@ import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
+import { FEELING_COLORS } from "@/features/programs/programCarousel";
 
 /**
  * D-578 à D-581 / D-427 (décisions de Hermann du 27/11/2026) — écran de fin de séance (CE-UI-08), un seul écran à trois états :
@@ -455,7 +458,10 @@ export function EndSessionScreen({
           <View style={[styles.card, { backgroundColor: style.card }]} testID="end-session-card">
             {/* D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : corbeille en haut à droite du cadre, traits fins blancs (1,25), 24 × 24 dans un cercle de 40 blanc à 20 %,
                 marges de 16 mesurées sur le cercle ; zone de toucher de 44. */}
-            <Pressable
+            {/* Hermann, 29/12/2026 (recette vidéo, point 6) : « Bouton corbeille : même animation d'appui que le bouton croix, en gardant
+                sa couleur et sa transparence actuelles » — même bouton en verre natif que la croix (`HeaderGlassButton`), verre sans
+                teinte : le rond garde son blanc à 20 %. [`Pressable` sans effet d'appui — remplacé.] */}
+            <HeaderGlassButton
               onPress={confirmDelete}
               disabled={saving}
               hitSlop={2}
@@ -463,10 +469,13 @@ export function EndSessionScreen({
               accessibilityLabel={t.delete}
               accessibilityState={{ disabled: saving }}
               style={styles.delete}
+              glassTint={DELETE_GLASS_TINT}
+              glassRadius={20}
+              contentKey="trash"
               testID="end-session-delete"
             >
               <TrashGlyph />
-            </Pressable>
+            </HeaderGlassButton>
             <View style={styles.symbol} testID="end-session-symbol">
               <View style={styles.symbolScale}>
                 <AgendaStateIcon kind={style.icon} accessibilityLabel={t.icon[state]} testID={`end-session-icon-${style.icon}`} />
@@ -553,7 +562,7 @@ export function EndSessionScreen({
                     {/* Hermann, 01/12/2026 : sélection plus clairement identifiée — « laisser le fond blanc et les traits noirs, mais
                         1. grossir un peu plus le symbole et 2. entourer les traits du symbole en jaune ». [Visage de la couleur de l’état,
                         même taille — remplacé.] */}
-                    <FeelingFace feeling={level} color="#1C1C1E" {...(selected ? { size: 34, halo: FEELING_HALO } : {})} />
+                    <FeelingFace feeling={level} color="#1C1C1E" {...(selected ? { size: 34, halo: FEELING_COLORS[level] } : {})} />
                   </Pressable>
                 );
               })}
@@ -571,9 +580,12 @@ export function EndSessionScreen({
                   testID="end-session-pain-scale"
                 />
                 {/* D-723 (Hermann, 28/12/2026 ; Figma « P-Synthèse de séance — Terminée — Douleur rattachée aux exercices (proposition) ») :
-                    de 6 à 10, sous l'échelle et dans le même cadre, sans modale ; apparition et retrait en fondu standard. */}
-                {painLinked ? (
-                  <FadeView testID="end-session-pain-exercises">
+                    de 6 à 10, sous l'échelle et dans le même cadre, sans modale.
+                    Hermann, 29/12/2026 (recette vidéo, point 7) : « le cadre s'étend et se rétracte progressivement, de façon fluide, sans
+                    changement brusque de taille ; le fondu des vignettes est synchronisé avec ce changement de hauteur (même durée, même
+                    courbe) » — zone des cadres (`DrawerReveal`, mode `fade`). [Fondu standard seul, cadre redimensionné d'un coup — remplacé.] */}
+                <DrawerReveal open={painLinked} fade testID="end-session-pain-exercises">
+                  <View>
                     <View style={[styles.painWhenRow, painBefore !== null ? styles.painWhenRowAfterMarker : null]}>
                       <Text style={styles.painWhen}>{t.painWhen}</Text>
                       <Pressable onPress={togglePainAll} accessibilityRole="button" hitSlop={10} testID="end-session-pain-all">
@@ -599,8 +611,8 @@ export function EndSessionScreen({
                         />
                       ))}
                     </ScrollView>
-                  </FadeView>
-                ) : null}
+                  </View>
+                </DrawerReveal>
               </>
             ) : null}
             <Text style={styles.heading}>{t.commentsQuestion}</Text>
@@ -767,7 +779,10 @@ function CameraGlyph() {
 }
 
 /** Halo jaune du ressenti sélectionné (Hermann, 01/12/2026 : « en jaune par exemple ») — jaune système iOS. */
-const FEELING_HALO = "#FFCC00";
+// D-724 (Hermann, 29/12/2026) : surlignage du ressenti choisi à la couleur de son niveau (`FEELING_COLORS`, alignée sur l'échelle de
+// douleur). [Halo jaune #FFCC00 pour tous les niveaux — remplacé.]
+/** Point 6 du 29/12/2026 : verre de la corbeille sans teinte — le rond garde son blanc à 20 %. */
+const DELETE_GLASS_TINT = "rgba(255, 255, 255, 0)";
 
 const styles = StyleSheet.create({
   // Demande de Hermann du 01/12/2026 : « centre verticalement le cadre de la séance terminée » — cadre centré entre le haut
@@ -778,7 +793,10 @@ const styles = StyleSheet.create({
   delete: { position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255, 255, 255, 0.2)", alignItems: "center", justifyContent: "center", zIndex: 1 },
   symbol: { position: "absolute", top: -22, alignSelf: "center", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   symbolScale: { transform: [{ scale: 44 / 28 }] },
-  title: { fontSize: 26, lineHeight: 32, ...EXEC_FONT.bold, color: "#FFFFFF", textAlign: "center" },
+  // Hermann, 29/12/2026 (point 5) : « Même règle pour tout titre qui atteindrait la corbeille » — le titre, centré, s'arrête avant le
+  // rond de la corbeille (16 + 40 du bord du cadre, 12 de marge intérieure, 4 d'écart), des deux côtés pour rester centré ; au-delà,
+  // il passe à la ligne.
+  title: { fontSize: 26, lineHeight: 32, ...EXEC_FONT.bold, color: "#FFFFFF", textAlign: "center", paddingHorizontal: 16 + 40 - 12 + 4 },
   when: { ...EXEC_FONT.regular, fontSize: 15, color: "rgba(255, 255, 255, 0.85)", textAlign: "center", marginTop: 2 },
   columns: { flexDirection: "row", marginTop: 18, alignItems: "stretch" },
   column: { flex: 1, alignItems: "center" },

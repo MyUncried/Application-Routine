@@ -15,6 +15,13 @@ import { EXEC_FONT } from "./executionFonts";
  * sous la case de cette valeur, sous la case choisie agrandie (4 pt plus bas) ; aucune présélection. Absent : rendu inchangé.
  */
 const PAIN_VALUES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+/**
+ * Hermann, 29/12/2026 (recette vidéo, point 8) : « le triangle touche le bas de la case qu'il désigne (aucun espace entre les deux) » —
+ * sous une case normale (44 de haut) ou sous la case choisie agrandie (58, centrée : 7 sous l'échelle).
+ * [Repère 4 pt sous la case choisie agrandie, quelle que soit la case — remplacé.]
+ */
+const MARKER_TOP = 44;
+const MARKER_TOP_SELECTED = 44 + 7;
 
 export function PainScale({
   value,
@@ -58,7 +65,7 @@ export function PainScale({
       })}
       {marker !== null ? (
         // Même répartition que les cases (onze places de 30, espacées) : le repère tombe au centre de la case de sa valeur.
-        <View pointerEvents="none" style={styles.markerRow} testID={`${testID.replace(/-scale$/, "")}-before-marker`}>
+        <View pointerEvents="none" style={[styles.markerRow, { top: value === marker ? MARKER_TOP_SELECTED : MARKER_TOP }]} testID={`${testID.replace(/-scale$/, "")}-before-marker`}>
           {PAIN_VALUES.map((cell) => (
             <View key={cell} style={styles.markerSlot}>
               {cell === marker ? (
@@ -81,8 +88,8 @@ const styles = StyleSheet.create({
   cellSelected: { width: 40, height: 58, marginHorizontal: -5, borderRadius: 8, borderWidth: 0, boxShadow: "0px 4px 8px rgba(0, 0, 0, 0.45)", zIndex: 1 },
   digit: { fontSize: 14, ...EXEC_FONT.bold },
   digitSelected: { fontSize: 22 },
-  // D-723 : repère 4 pt sous la case choisie agrandie (58 de haut, centrée : 7 sous l'échelle) ; place réservée sous l'échelle.
+  // D-723 : place réservée sous l'échelle.
   scaleWithMarker: { marginBottom: 17 },
-  markerRow: { position: "absolute", left: 0, right: 0, top: 44 + 7 + 4, flexDirection: "row", justifyContent: "space-between" },
+  markerRow: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "space-between" },
   markerSlot: { width: 30, alignItems: "center" },
 });

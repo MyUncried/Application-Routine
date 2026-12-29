@@ -1,8 +1,9 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { OccurrenceResult } from "@/domain/execution/results";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import { CIRCUIT_HIDE_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { expectDisplayedInOneStep, recordDisplay } from "@/test-utils/displayInOneStep";
 
@@ -91,7 +92,14 @@ describe("carrousel « Quand as-tu eu mal ? » (D-723)", () => {
     fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
     fireEvent.press(screen.getByTestId("end-session-pain-7"));
     fireEvent.press(screen.getByTestId("end-session-pain-exercise-ex-fente"));
-    fireEvent.press(screen.getByTestId("end-session-pain-5"));
+    jest.useFakeTimers();
+    try {
+      fireEvent.press(screen.getByTestId("end-session-pain-5"));
+      // 29/12/2026 (point 7) : le cadre se rétracte, vignettes en fondu, puis la zone est retirée.
+      act(() => jest.advanceTimersByTime(CIRCUIT_HIDE_DURATION_MS + 100));
+    } finally {
+      jest.useRealTimers();
+    }
     expect(screen.queryByTestId("end-session-pain-exercises")).toBeNull();
     expect(saveDisabled()).toBe(false);
     fireEvent.press(screen.getByTestId("end-session-pain-6"));
