@@ -10,6 +10,7 @@ import {
   levelTrend,
   natureChoices,
   parameterLabel,
+  parameterName,
   parameterWheel,
   parseEditText,
   storedValue,
@@ -161,5 +162,48 @@ describe("ligne du passage (Hermann, 14/12/2026)", () => {
     const removed = [level("a", 1, "marche"), level("b", 2, "course"), level("c", 3, "supprimée")];
     expect(levelPhasePosition(removed[2]!, phases)).toBeNull();
     expect(unreachedMessage(removed, phases)).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+  });
+});
+
+/**
+ * Hermann, 29/12/2026 : EMOM « même libellé et même unité partout » — durée = tours × intervalle, saisie en minutes par pas d'un
+ * intervalle, valeur enregistrée = tours ; AMRAP « Durée par bloc » (plusieurs blocs) / « Durée » (un bloc).
+ */
+describe("EMOM en durée, AMRAP « Durée par bloc » (Hermann, 29/12/2026)", () => {
+  const emom = (interval?: number) => ({ parameterKey: "ROUNDS" as const, formatKey: "EMOM" as const, ...(interval === undefined ? {} : { emomIntervalSeconds: interval }) });
+  const amrap = (blocks: number) => ({ parameterKey: "FORMAT:blockSeconds" as const, formatKey: "AMRAP" as const, circuitRepeatCount: blocks });
+
+  it("EMOM : libellé « Durée », valeur « N min » = tours × intervalle ; intervalle absent : 1 min", () => {
+    expect(parameterLabel(emom(60))).toBe("Durée");
+    expect(parameterName(emom(60))).toBe("Durée");
+    expect(formatLevelValue(emom(60), 12)).toBe("12 min");
+    expect(formatLevelValue(emom(120), 6)).toBe("12 min");
+    expect(formatLevelValue(emom(), 10)).toBe("10 min");
+    // Intervalle hors minute entière : durée M′SS″.
+    expect(formatLevelValue(emom(90), 3)).toBe("4′30″");
+    // Tours d'un circuit sans format : inchangé.
+    expect(parameterLabel({ parameterKey: "ROUNDS" })).toBe("Tours");
+    expect(formatLevelValue({ parameterKey: "ROUNDS" }, 12)).toBe("12");
+  });
+
+  it("EMOM : saisie en minutes, par pas d'un intervalle, convertie en tours", () => {
+    expect(valueEntryMode(emom(120))).toBe("cellInteger");
+    expect(editText(emom(120), 6)).toBe("12");
+    expect(parseEditText(emom(120), "16")).toBe(8);
+    expect(parseEditText(emom(120), "15")).toBe(8);
+    expect(parseEditText(emom(60), "13")).toBe(13);
+    expect(parseEditText(emom(120), "1")).toBe(1);
+    expect(parseEditText(emom(60), "0")).toBeNull();
+    expect(parseEditText(emom(60), "x")).toBeNull();
+    expect(valueEntryMode(emom(90))).toBe("cellDuration");
+    expect(editText(emom(90), 3)).toBe("0430");
+    expect(parseEditText(emom(90), "600")).toBe(4);
+  });
+
+  it("AMRAP : « Durée » pour un bloc, « Durée par bloc » pour plusieurs ; « + Ajouter un paramètre » garde « Durée du bloc »", () => {
+    expect(parameterLabel(amrap(1))).toBe("Durée");
+    expect(parameterLabel(amrap(3))).toBe("Durée par bloc");
+    expect(parameterName(amrap(3))).toBe("Durée du bloc");
+    expect(parameterLabel({ parameterKey: "FORMAT:blockSeconds" })).toBe("Durée du bloc");
   });
 });

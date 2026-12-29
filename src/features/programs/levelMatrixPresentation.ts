@@ -14,7 +14,37 @@ import { formatDecimal } from "@/shared/i18n/format";
  */
 const t = strings.programs.levels;
 
-type Parameter = Pick<EligibleParameter, "parameterKey" | "mode" | "distanceUnit" | "movementLevels">;
+type Parameter = Pick<EligibleParameter, "parameterKey" | "mode" | "distanceUnit" | "movementLevels" | "formatKey" | "circuitRepeatCount" | "emomIntervalSeconds">;
+
+/**
+ * Hermann, 29/12/2026 : « EMOM : oui, même libellé et même unité partout. La matrice affiche une durée (« 12 min »), calculée comme
+ * nombre de tours × intervalle ; la valeur enregistrée reste le nombre de tours. Saisie en minutes, par pas d'un intervalle (1 min pour
+ * un EMOM d'une minute, 2 min pour un EMOM de 2 minutes). Ne jamais afficher « Tours » pour un EMOM, ni dans « Choisir les
+ * paramètres » ni dans la matrice. » Intervalle : celui du circuit (`windowSeconds`) ; absent, 1 min (valeur initiale du format).
+ * [Choix technique : intervalle qui n'est pas un nombre entier de minutes — durée « M′SS″ » (`formatPrimeDuration`), saisie en
+ * minutes et secondes, arrondie au multiple de l'intervalle le plus proche.]
+ */
+const EMOM_DEFAULT_INTERVAL_SECONDS = 60;
+
+/** Intervalle (secondes) des tours d'un circuit EMOM, `null` pour tout autre paramètre. */
+export function emomRoundsInterval(parameter: Parameter): number | null {
+  if (parameter.parameterKey !== "ROUNDS" || parameter.formatKey !== "EMOM") return null;
+  const interval = parameter.emomIntervalSeconds;
+  return isNumber(interval) && interval > 0 ? interval : EMOM_DEFAULT_INTERVAL_SECONDS;
+}
+
+/** EMOM : saisie en minutes entières quand l'intervalle est un nombre entier de minutes. */
+const emomInMinutes = (interval: number) => interval % 60 === 0;
+
+/**
+ * Hermann, 29/12/2026 : « AMRAP en plusieurs blocs : […] la ligne fait évoluer la durée de chaque bloc […]. Libellé honnête dans ce
+ * cas : « Durée par bloc · <circuit> » (« Durée · <circuit> » pour un AMRAP d'un seul bloc), dans « Choisir les paramètres » comme
+ * dans la matrice. » Nombre de blocs : celui de la séance de référence (`circuitRepeatCount`). `null` : pas un AMRAP connu.
+ */
+export function amrapBlockLabel(parameter: Parameter): string | null {
+  if (parameter.parameterKey !== "FORMAT:blockSeconds" || parameter.formatKey !== "AMRAP") return null;
+  return (parameter.circuitRepeatCount ?? 1) > 1 ? t.blockDurationEach : t.blockDurationSingle;
+}
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -38,6 +68,10 @@ function targetKey(parameter: Parameter): "TARGET_REPETITIONS" | "TARGET_DURATIO
 /** Libellé court d'une ligne de la matrice. */
 export function parameterLabel(parameter: Parameter): string {
   const key = parameter.parameterKey;
+  // Hermann, 29/12/2026 : jamais « Tours » pour un EMOM ; AMRAP « Durée par bloc » / « Durée ». [« Tours », « Durée du bloc » — remplacés.]
+  if (emomRoundsInterval(parameter) !== null) return t.emomDuration;
+  const block = amrapBlockLabel(parameter);
+  if (block !== null) return block;
   if (key === "TARGET") return t.parameters[targetKey(parameter)];
   if (key.startsWith("FORMAT:")) {
     const setting = key.slice(7) as keyof typeof t.parameters;
@@ -50,6 +84,10 @@ export function parameterLabel(parameter: Parameter): string {
 export function parameterName(parameter: Parameter): string {
   const key = parameter.parameterKey;
   if (key === "TARGET") return t.parameterNames[targetKey(parameter)];
+  // Hermann, 29/12/2026 : jamais « Tours » pour un EMOM, ni « Nombre de tours » (« + Ajouter un paramètre », résumés). La durée du bloc
+  // d'AMRAP garde son nom sur cette page (décision limitée à « Choisir les paramètres » et à la matrice).
+  if (emomRoundsInterval(parameter) !== null) return t.emomDuration;
+  if (key === "FORMAT:blockSeconds") return t.parameters.blockSeconds;
   if (key in t.parameterNames) return t.parameterNames[key as keyof typeof t.parameterNames];
   return parameterLabel(parameter);
 }
@@ -92,6 +130,12 @@ export function formatLevelValue(parameter: Parameter, value: unknown): string {
   }
   if (key === "SERIES_TABLE") return Array.isArray(value) ? fillTemplate(t.seriesCount, { count: String(value.length) }) : t.none_value;
   if (!isNumber(value)) return t.none_value;
+  const interval = emomRoundsInterval(parameter);
+  if (interval !== null) {
+    // Hermann, 29/12/2026 : EMOM affiché en durée, nombre de tours × intervalle (« 12 min »). [Nombre de tours — remplacé.]
+    const seconds = value * interval;
+    return emomInMinutes(interval) ? fillTemplate(t.emomMinutes, { count: String(seconds / 60) }) : formatPrimeDuration(seconds);
+  }
   if (key === "LOAD") return value === 0 ? t.noLoad : formatLoadKg(value);
   if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return formatPrimeDuration(value);
   return String(value);
@@ -163,6 +207,9 @@ export function parameterWheel(parameter: Parameter): MatrixWheel {
 export type ValueEntryMode = "cellDuration" | "cellDecimal" | "cellInteger";
 
 export function valueEntryMode(parameter: Parameter): ValueEntryMode {
+  // Hermann, 29/12/2026 : EMOM saisi en minutes (entier) ; intervalle hors minute entière : minutes et secondes.
+  const interval = emomRoundsInterval(parameter);
+  if (interval !== null) return emomInMinutes(interval) ? "cellInteger" : "cellDuration";
   if (parameterWheel(parameter).kind === "DURATION") return "cellDuration";
   if (parameter.parameterKey === "LOAD" || (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE")) return "cellDecimal";
   return "cellInteger";
@@ -172,6 +219,8 @@ export function valueEntryMode(parameter: Parameter): ValueEntryMode {
 export function editText(parameter: Parameter, value: unknown): string {
   const number = numericValue(parameter, value);
   if (number === null) return "";
+  const interval = emomRoundsInterval(parameter);
+  if (interval !== null) return emomInMinutes(interval) ? String((number * interval) / 60) : mmssDigitsOf(number * interval);
   if (parameterWheel(parameter).kind === "DURATION") return mmssDigitsOf(number);
   if (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
     return formatDecimal(Math.round((number / MICROMETRES_PER_UNIT[parameter.distanceUnit]) * 1000) / 1000);
@@ -189,6 +238,8 @@ export function editText(parameter: Parameter, value: unknown): string {
 export function parseEditText(parameter: Parameter, text: string): number | null {
   const raw = text.trim().replace(",", ".");
   if (raw === "") return null;
+  const interval = emomRoundsInterval(parameter);
+  if (interval !== null) return parseEmomText(raw, interval);
   const spec = parameterWheel(parameter);
   if (spec.kind === "DURATION") {
     const match = /^(\d+)(?::(\d{1,2}))?$/.exec(raw);
@@ -210,6 +261,28 @@ export function parseEditText(parameter: Parameter, text: string): number | null
   if (parameter.parameterKey === "LOAD") return Math.round(number * 100) / 100;
   const integer = Math.round(number);
   return integer >= (spec.values[0] ?? 0) ? integer : null;
+}
+
+/**
+ * EMOM (Hermann, 29/12/2026 : « Saisie en minutes, par pas d'un intervalle […] ; la valeur enregistrée reste le nombre de tours ») :
+ * minutes entières (ou « m:ss » / chiffres lus en minutes et secondes si l'intervalle n'est pas une minute entière), converties en
+ * nombre de tours, arrondi au multiple de l'intervalle le plus proche, au moins un tour. `null` : saisie vide, invalide ou nulle.
+ */
+function parseEmomText(raw: string, interval: number): number | null {
+  let seconds: number;
+  if (emomInMinutes(interval)) {
+    if (!/^\d+$/.test(raw)) return null;
+    seconds = Number(raw) * 60;
+  } else {
+    const match = /^(\d+)(?::(\d{1,2}))?$/.exec(raw);
+    if (match === null) return null;
+    const digits = match[1]!;
+    const [minutes, rest] = match[2] !== undefined ? [Number(digits), Number(match[2])] : [Number(digits.slice(0, -2) || "0"), Number(digits.slice(-2))];
+    if (rest >= 60) return null;
+    seconds = minutes * 60 + rest;
+  }
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return Math.max(1, Math.round(seconds / interval));
 }
 
 /** Valeur stockée à partir du nombre choisi (objectif : `{ kind: "NUMBER", value }`). */

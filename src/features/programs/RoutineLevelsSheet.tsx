@@ -1580,7 +1580,10 @@ function progressionLever(parameters: readonly EligibleParameter[]): { readonly 
   if (formatKey === "DEATH_BY") return null;
   if (formatKey === "AMRAP") {
     const block = parameters.find((parameter) => parameter.parameterKey === "FORMAT:blockSeconds");
-    return block === undefined ? null : { parameter: block, template: t.chooseDuration };
+    // Hermann, 29/12/2026 : « AMRAP en plusieurs blocs : […] « Durée par bloc · <circuit> » (« Durée · <circuit> » pour un AMRAP d'un
+    // seul bloc) » ; le nombre de blocs n'est pas proposé ici. Blocs : tours de la séance de référence.
+    const blocks = block?.circuitRepeatCount ?? (typeof rounds?.reference === "number" ? rounds.reference : 1);
+    return block === undefined ? null : { parameter: block, template: blocks > 1 ? t.chooseDurationPerBlock : t.chooseDuration };
   }
   if (rounds === undefined) return null;
   return { parameter: rounds, template: formatKey === "EMOM" ? t.chooseDuration : t.chooseRounds };

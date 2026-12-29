@@ -41,6 +41,17 @@ describe("levelApplication", () => {
     expect(referenceValue(session, { elementId: "k", parameterKey: "ROUNDS" })).toBe(3);
   });
 
+  it("Hermann, 29/12/2026 : circuit — nombre de tours et intervalle d'un EMOM portés en lecture seule (libellés, durée affichée)", () => {
+    const emom: StructureCircuit<Activity> = { id: "e", repeatCount: 12, nature: "TOURS", exercises: [gainage], format: { key: "EMOM", settings: { windowSeconds: 120 } } } as StructureCircuit<Activity>;
+    const amrap: StructureCircuit<Activity> = { id: "m", repeatCount: 3, nature: "TOURS", exercises: [gainage], format: { key: "AMRAP", settings: { blockSeconds: 300 } } } as StructureCircuit<Activity>;
+    const parameters = eligibleParameters(structuredSession({ elements: [{ kind: "CIRCUIT", circuit: emom }, { kind: "CIRCUIT", circuit: amrap }], stopPoints: [] }));
+    const rounds = parameters.find((p) => p.elementId === "e" && p.parameterKey === "ROUNDS");
+    expect(rounds).toMatchObject({ formatKey: "EMOM", circuitRepeatCount: 12, emomIntervalSeconds: 120, reference: 12 });
+    const block = parameters.find((p) => p.elementId === "m" && p.parameterKey === "FORMAT:blockSeconds");
+    expect(block).toMatchObject({ formatKey: "AMRAP", circuitRepeatCount: 3, reference: 300 });
+    expect(block?.emomIntervalSeconds).toBeUndefined();
+  });
+
   it("valeurs du palier appliquées ; structure, identités et autres valeurs inchangées ; la séance se compile", () => {
     const { session: applied, dropped } = applyLevel(session, [
       { elementId: "a", parameterKey: "SERIES_COUNT", value: 4 },

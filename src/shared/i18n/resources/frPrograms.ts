@@ -1030,6 +1030,16 @@ export const programs = {
     chooseRounds: "Nombre de tours · {name}",
     choosePasses: "Nombre de passages · {name}",
     chooseDuration: "Durée · {name}",
+    /**
+     * Hermann, 29/12/2026 : « AMRAP en plusieurs blocs : […] « Durée par bloc · <circuit> » (« Durée · <circuit> » pour un AMRAP d'un
+     * seul bloc), dans « Choisir les paramètres » comme dans la matrice » ; « EMOM : oui, même libellé et même unité partout. La
+     * matrice affiche une durée (« 12 min ») ». [Matrice : « Durée du bloc » (AMRAP), « Tours » (EMOM) — remplacés.]
+     */
+    chooseDurationPerBlock: "Durée par bloc · {name}",
+    blockDurationEach: "Durée par bloc",
+    blockDurationSingle: "Durée",
+    emomDuration: "Durée",
+    emomMinutes: "{count} min",
     circuitNumbered: "Circuit {n}",
     cycleNumbered: "Cycle {n}",
     saveFailed: "Les paliers n’ont pas pu être enregistrés.",

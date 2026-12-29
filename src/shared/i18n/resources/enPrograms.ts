@@ -765,6 +765,12 @@ export const programs: Widen<typeof frPrograms> = {
     chooseRounds: "Number of rounds · {name}",
     choosePasses: "Number of passes · {name}",
     chooseDuration: "Duration · {name}",
+    // 29/12/2026: multi-block AMRAP “Duration per block”, single block “Duration”; EMOM shown as a duration (“12 min”), never “Rounds”.
+    chooseDurationPerBlock: "Duration per block · {name}",
+    blockDurationEach: "Duration per block",
+    blockDurationSingle: "Duration",
+    emomDuration: "Duration",
+    emomMinutes: "{count} min",
     circuitNumbered: "Circuit {n}",
     cycleNumbered: "Cycle {n}",
     saveFailed: "The levels couldn’t be saved.",

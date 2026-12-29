@@ -1,0 +1,12 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 95df74877..8412b07c2 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4413,6 +4413,7 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : «
+   - EMOM : « Durée · <circuit> », affichée en minutes dans la matrice aussi (tours × intervalle ; valeur enregistrée : le nombre de tours ; pas d'un intervalle) ; jamais « Tours » ;
+   - Death by : aucune ligne.
+   Ni temps limite du For time ni durées d'intervalle (pas des leviers de progression ; D-720 interdit d'y toucher).
++  [Choix techniques (29/12/2026) : intervalle de l'EMOM = celui du circuit (1 min s'il est absent) ; un intervalle qui n'est pas un nombre entier de minutes s'affiche en « M′SS″ » et se saisit en minutes et secondes ; une saisie hors pas est arrondie au multiple de l'intervalle le plus proche (au moins un tour). Le même libellé « Durée » remplace « Tours » / « Nombre de tours » de l'EMOM sur la page « + Ajouter un paramètre » ; la durée du bloc d'AMRAP y garde « Durée du bloc ». Nombre de blocs de l'AMRAP lu dans la séance de référence.]
+ - Bouton « Valider » fixe en bas, désactivé tant qu'aucun paramètre n'est coché ; il remplace le contenu de la feuille par la matrice des paliers, dans la même feuille (glissement), sans la fermer.
+ - Paliers existants : l'ajout d'un paramètre se fait depuis la matrice (« + Ajouter un paramètre »).
+ 

@@ -1377,7 +1377,9 @@ describe("Choisir les paramètres — une ligne de progression par circuit / cyc
     expect(screen.getByTestId("tracked-parameter-s-1|c-amrap|FORMAT:blockSeconds").props.accessibilityState).toMatchObject({ checked: true });
     fireEvent.press(screen.getByTestId("routine-levels-choose-validate"));
     expect(screen.getByTestId("routine-levels-sheet")).toBeTruthy();
-    expect(screen.getByText("Durée du bloc")).toBeTruthy();
+    // Hermann, 29/12/2026 : AMRAP d'un seul bloc « Durée ». [« Durée du bloc » — remplacé.]
+    expect(screen.getByText("Durée")).toBeTruthy();
+    expect(screen.queryByText("Durée du bloc")).toBeNull();
   });
 
   it("« + Ajouter un paramètre » de la matrice (page Paramètres suivis) inchangé : réglages de format toujours proposés", async () => {
@@ -1386,5 +1388,136 @@ describe("Choisir les paramètres — une ligne de progression par circuit / cyc
     fireEvent.press(screen.getByTestId("tracked-element-s-1|c-ft"));
     expect(screen.getByTestId("tracked-parameter-s-1|c-ft|FORMAT:timeCapSeconds")).toBeTruthy();
     expect(screen.queryByTestId("tracked-lever-s-1|c-ft")).toBeNull();
+  });
+});
+
+/**
+ * Hermann, 29/12/2026 : « EMOM : oui, même libellé et même unité partout. La matrice affiche une durée (« 12 min »), calculée comme
+ * nombre de tours × intervalle ; la valeur enregistrée reste le nombre de tours. Saisie en minutes, par pas d'un intervalle […]. Ne
+ * jamais afficher « Tours » pour un EMOM » ; « AMRAP en plusieurs blocs : […] « Durée par bloc · <circuit> » (« Durée · <circuit> »
+ * pour un AMRAP d'un seul bloc), dans « Choisir les paramètres » comme dans la matrice ».
+ */
+function withEmomAmrap(): RoutineLevelEditor {
+  const base = editor();
+  const circuit = (elementId: string, elementName: string, formatKey: "EMOM" | "AMRAP", repeatCount: number, parameterKey: EligibleParameter["parameterKey"], reference: unknown, interval?: number): EligibleParameter => ({
+    elementId,
+    elementKind: "CIRCUIT",
+    elementName,
+    formatKey,
+    circuitRepeatCount: repeatCount,
+    ...(interval === undefined ? {} : { emomIntervalSeconds: interval }),
+    parameterKey,
+    reference,
+  });
+  const parameters: EligibleParameter[] = [
+    circuit("e1", "EMOM 1 min", "EMOM", 12, "ROUNDS", 12, 60),
+    circuit("e1", "EMOM 1 min", "EMOM", 12, "FORMAT:windowSeconds", 60, 60),
+    circuit("e2", "EMOM 2 min", "EMOM", 6, "ROUNDS", 6, 120),
+    circuit("e2", "EMOM 2 min", "EMOM", 6, "FORMAT:windowSeconds", 120, 120),
+    circuit("a1", "AMRAP court", "AMRAP", 1, "ROUNDS", 1),
+    circuit("a1", "AMRAP court", "AMRAP", 1, "FORMAT:blockSeconds", 720),
+    circuit("a3", "AMRAP long", "AMRAP", 3, "ROUNDS", 3),
+    circuit("a3", "AMRAP long", "AMRAP", 3, "FORMAT:blockSeconds", 300),
+  ];
+  const tracked = (id: string, elementId: string, parameterKey: EligibleParameter["parameterKey"], reference: number, position: number) => ({
+    id,
+    routineId: ROUTINE,
+    sessionId: "s-1",
+    elementId,
+    parameterKey,
+    addedOn: "2030-10-01",
+    lastReference: reference,
+    position,
+  });
+  const values = (e1: number, e2: number) =>
+    new Map<string, unknown>([
+      ["pe1", e1],
+      ["pe2", e2],
+      ["pa1", 720],
+      ["pa3", 300],
+    ]);
+  return {
+    ...base,
+    sessions: [{ sessionId: "s-1", name: "Renforcement du genou", parameters }],
+    view: {
+      ...base.view,
+      state: {
+        ...base.view.state,
+        parameters: [tracked("pe1", "e1", "ROUNDS", 12, 1), tracked("pe2", "e2", "ROUNDS", 6, 2), tracked("pa1", "a1", "FORMAT:blockSeconds", 720, 3), tracked("pa3", "a3", "FORMAT:blockSeconds", 300, 4)],
+        values: new Map([
+          ["L1", values(12, 6)],
+          ["L2", values(12, 6)],
+          ["L3", values(14, 7)],
+        ]),
+      },
+    },
+  };
+}
+
+describe("EMOM en durée, AMRAP « Durée par bloc » (Hermann, 29/12/2026)", () => {
+  it("matrice EMOM : « 12 min » pour 12 tours × 1 min et pour 6 tours × 2 min ; ligne « Durée » ; aucun « Tours »", async () => {
+    await renderSheet(withEmomAmrap);
+    expect(text("levels-cell-pe1-ref")).toBe("12 min");
+    expect(text("levels-cell-pe2-ref")).toBe("12 min");
+    expect(text("levels-cell-pe1-2")).toBe("12 min");
+    expect(text("levels-cell-pe1-3")).toBe("14 min ▲");
+    expect(text("levels-cell-pe2-3")).toBe("14 min ▲");
+    expect(screen.queryByText("Tours")).toBeNull();
+    expect(screen.queryByText(/Tours|tours/)).toBeNull();
+    expect(screen.getAllByText("Durée").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("saisie EMOM en minutes, par pas d'un intervalle : la valeur enregistrée reste le nombre de tours", async () => {
+    const { saveMatrix } = await renderSheet(withEmomAmrap);
+    open("levels-cell-pe2-2", "levels-input-pe2-2");
+    const input = screen.getByTestId("levels-input-pe2-2-input");
+    expect(input.props.keyboardType).toBe("number-pad");
+    expect(input.props.value).toBe("12");
+    // 2 min par intervalle : 16 min → 8 tours.
+    typeKeys("levels-input-pe2-2", "16");
+    leave("levels-input-pe2-2");
+    expect(text("levels-cell-pe2-2")).toBe("16 min ▲");
+    // 15 min n'est pas un multiple de 2 min : arrondi au pas le plus proche (16 min).
+    open("levels-cell-pe2-3", "levels-input-pe2-3");
+    typeKeys("levels-input-pe2-3", "15");
+    leave("levels-input-pe2-3");
+    expect(text("levels-cell-pe2-3")).toBe("16 min");
+    // 1 min par intervalle : 13 min → 13 tours.
+    open("levels-cell-pe1-3", "levels-input-pe1-3");
+    typeKeys("levels-input-pe1-3", "13");
+    leave("levels-input-pe1-3");
+    expect(text("levels-cell-pe1-3")).toBe("13 min ▲");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    const saved = JSON.stringify(saveMatrix.mock.calls.at(-1)?.[1]?.values, (_key, value: unknown) => (value instanceof Map ? Object.fromEntries(value) : value));
+    expect(saved).toContain('"L2":{"pe1":12,"pe2":8');
+    expect(saved).toContain('"L3":{"pe1":13,"pe2":8');
+  });
+
+  it("matrice AMRAP : « Durée » pour un bloc, « Durée par bloc » pour trois blocs", async () => {
+    await renderSheet(withEmomAmrap);
+    expect(screen.getByText("Durée par bloc")).toBeTruthy();
+    expect(screen.queryByText("Durée du bloc")).toBeNull();
+    // EMOM (2 lignes) + AMRAP d'un bloc.
+    expect(screen.getAllByText("Durée")).toHaveLength(3);
+  });
+
+  it("« Choisir les paramètres » : AMRAP « Durée · » (1 bloc) / « Durée par bloc · » (3 blocs) ; EMOM « Durée · » ; aucun « Tours »", async () => {
+    await renderSheet(() => ({ ...withoutLevels(), sessions: withEmomAmrap().sessions }), false, true);
+    expect(within(screen.getByTestId("tracked-lever-s-1|a1")).getByText("Durée · AMRAP court")).toBeTruthy();
+    expect(within(screen.getByTestId("tracked-lever-s-1|a3")).getByText("Durée par bloc · AMRAP long")).toBeTruthy();
+    expect(within(screen.getByTestId("tracked-lever-s-1|e1")).getByText("Durée · EMOM 1 min")).toBeTruthy();
+    expect(within(screen.getByTestId("tracked-lever-s-1|e2")).getByText("Durée · EMOM 2 min")).toBeTruthy();
+    expect(screen.queryByText(/Tours|tours/)).toBeNull();
+  });
+
+  it("« + Ajouter un paramètre » : la ligne des tours d'un EMOM s'appelle « Durée », jamais « Nombre de tours »", async () => {
+    await renderSheet(withEmomAmrap);
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    fireEvent.press(screen.getByTestId("tracked-element-s-1|e1"));
+    expect(within(screen.getByTestId("tracked-parameter-s-1|e1|ROUNDS")).getByText("Durée")).toBeTruthy();
+    expect(screen.queryByText(/Tours|tours/)).toBeNull();
   });
 });

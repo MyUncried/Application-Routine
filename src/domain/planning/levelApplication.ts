@@ -70,6 +70,14 @@ export type EligibleParameter = LevelParameterRef & {
    * Hermann, 29/12/2026 (« Choisir les paramètres ») : « Ne garder, par circuit, que le réglage qui fait progresser son format ».
    */
   readonly formatKey?: ElementFormat["key"] | null;
+  /**
+   * Circuit : nombre de tours (de blocs pour un AMRAP) et intervalle d'un EMOM (`windowSeconds`), en lecture seule pour les libellés
+   * et l'affichage. Hermann, 29/12/2026 : « EMOM : […] La matrice affiche une durée (« 12 min »), calculée comme nombre de tours ×
+   * intervalle ; la valeur enregistrée reste le nombre de tours » ; « AMRAP en plusieurs blocs : […] « Durée par bloc · <circuit> »
+   * (« Durée · <circuit> » pour un AMRAP d'un seul bloc) ».
+   */
+  readonly circuitRepeatCount?: number;
+  readonly emomIntervalSeconds?: number;
 };
 
 const isResolvedMovement = (value: unknown): value is ResolvedMovementLevel =>
@@ -137,7 +145,15 @@ function activityParameters(activity: Activity): EligibleParameter[] {
 }
 
 function circuitParameters(circuit: StructureCircuit<Activity>): EligibleParameter[] {
-  const base = { elementId: circuit.id, elementKind: "CIRCUIT" as const, elementName: circuit.name ?? null, formatKey: circuit.format?.key ?? null };
+  const window = circuit.format?.key === "EMOM" ? circuit.format.settings?.windowSeconds : undefined;
+  const base = {
+    elementId: circuit.id,
+    elementKind: "CIRCUIT" as const,
+    elementName: circuit.name ?? null,
+    formatKey: circuit.format?.key ?? null,
+    circuitRepeatCount: circuit.repeatCount,
+    ...(typeof window === "number" && window > 0 ? { emomIntervalSeconds: window } : {}),
+  };
   const result: EligibleParameter[] = [{ ...base, parameterKey: "ROUNDS", reference: circuit.repeatCount }];
   for (const [id, value] of Object.entries(circuit.format?.settings ?? {})) {
     if (ELIGIBLE_FORMAT_SETTINGS.includes(id) && typeof value === "number") result.push({ ...base, parameterKey: `FORMAT:${id}`, reference: value });
