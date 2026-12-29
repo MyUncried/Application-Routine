@@ -10,13 +10,16 @@ export default function MovementRoute() {
   // Hermann, 04/11/2026 : « catalogue des mouvements, appuyer sur la photo ouvre la fiche des mouvements en modification, elle doit être ouverte sous forme de modale iOS » : feuille native (`app/_layout.tsx`) à pleine hauteur de feuille, plafonnée sous le titre de l'écran, dans tous
   // les cas (création, modification, consultation, ajout d'un niveau).
   const capped = useTitleCappedSheetDetent(null);
-  // D-726 (Hermann, 29/12/2026) : création et modification d'une fiche ouverte depuis le catalogue des mouvements — feuille montée
+  // D-727 (Hermann, 29/12/2026) : création et modification d'une fiche ouverte depuis le catalogue des mouvements — feuille montée
   // tout en haut (fine bande du catalogue visible), fermeture par glissement conservée. Création : ni fiche, ni variante, ni contexte
-  // (Composition, Exercice libre) ; modification : `mode=edit`. Les autres ouvertures gardent la feuille plafonnée sous le titre.
+  // (Composition, Exercice libre) ; modification : `mode=edit` ; ajout d'un niveau depuis une carte du catalogue (Hermann, 29/12/2026 :
+  // « Oui ») — `variantOf` sans `returnDepth`, que porte l'ajout ouvert depuis une fiche. Les autres ouvertures gardent la feuille
+  // plafonnée sous le titre.
   // [Plafonnée sous le titre de l'écran dans tous les cas — remplacé pour ces deux ouvertures.]
-  const params = useLocalSearchParams<{ movementId?: string; variantOf?: string; mode?: string; context?: string }>();
+  const params = useLocalSearchParams<{ movementId?: string; variantOf?: string; mode?: string; context?: string; returnDepth?: string }>();
   const fromCatalogue =
-    params.mode === MOVEMENT_EDIT_MODE_PARAM || (!params.movementId && !params.variantOf && !params.context);
+    params.mode === MOVEMENT_EDIT_MODE_PARAM ||
+    (!params.movementId && !params.context && (!params.variantOf || !params.returnDepth));
   const detent = fromCatalogue ? 1 : capped;
   // Fiche d'un mouvement choisi, posée sur la création : le geste fermerait les deux ; seul son bouton Retour la retire.
   const [isCovered, setIsCovered] = useState(false);

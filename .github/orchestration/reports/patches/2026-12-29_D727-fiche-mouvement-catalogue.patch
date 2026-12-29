@@ -1,5 +1,5 @@
 diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
-index a67a6e0..1eb757e 100644
+index 03108f2..3c625b2 100644
 --- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 +++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 @@ -1505,7 +1505,7 @@ Source : notes des points f3s-nom, f3s-clavier, f3s-recherche, f3s-fiche, f3s-pa
@@ -7,24 +7,24 @@ index a67a6e0..1eb757e 100644
  - **Clavier des tableaux.** « Supprimer le bouton "Next" du clavier. » (AMRAP, For time, Progression) : pavé numérique sans touche de retour ; Précédent / Suivant / Fermer restent dans la barre au-dessus du clavier.
  - **Saisie d'un mouvement.** « appuyer sur entrer ou sur une autre partie de l'écran ne change rien, le clavier reste ouvert » ; « faire défiler vers le bas et le haut ne ferme pas le clavier ». Le champ se quitte en choisissant une suggestion, par « Ouvrir le catalogue » ou en quittant l'écran. Remplace, pour le toucher ailleurs, « Si l'utilisateur quitte le champ sans rien saisir, le champ se referme » (référence Formats §7.1).
 -- **Fiche d'un mouvement en modale.** « La modale doit remonter au maximum jusqu'à la limite du titre de l'écran, et présenter tout le contenu de la fiche, sans espace blanc inutile en bas » ; « Il y a une gros espace entre le haut de la modale et le titre » ; « retirer le bouton d'action en bas de la modale ». Feuille iOS à la hauteur de son contenu, plafonnée sous le titre de l'écran ouvert dessous (au-delà, la fiche défile) ; titre en haut de la feuille ; aucun bouton Terminer.
-+- **Fiche d'un mouvement en modale.** « La modale doit remonter au maximum jusqu'à la limite du titre de l'écran, et présenter tout le contenu de la fiche, sans espace blanc inutile en bas » ; « Il y a une gros espace entre le haut de la modale et le titre » ; « retirer le bouton d'action en bas de la modale ». Feuille iOS à la hauteur de son contenu, plafonnée sous le titre de l'écran ouvert dessous (au-delà, la fiche défile) ; titre en haut de la feuille ; aucun bouton Terminer. [29/12/2026 — D-726 : depuis le catalogue des mouvements, en création et en modification, feuille montée tout en haut — remplacé pour ces deux ouvertures.]
++- **Fiche d'un mouvement en modale.** « La modale doit remonter au maximum jusqu'à la limite du titre de l'écran, et présenter tout le contenu de la fiche, sans espace blanc inutile en bas » ; « Il y a une gros espace entre le haut de la modale et le titre » ; « retirer le bouton d'action en bas de la modale ». Feuille iOS à la hauteur de son contenu, plafonnée sous le titre de l'écran ouvert dessous (au-delà, la fiche défile) ; titre en haut de la feuille ; aucun bouton Terminer. [29/12/2026 — D-727 : depuis le catalogue des mouvements (création, modification, ajout d'un niveau depuis une carte), feuille montée tout en haut — remplacé pour ces ouvertures.]
  - **À l'échec.** « A l'échec : ne pas mettre le champ de la durée totale, retirer la ligne. »
  - **Progression.** « il manque la pause » (ligne Pause toujours affichée, valeur initiale = pause des Exercices de base, comme le Renforcement) ; « ne pas calculer de durée total sur l'écran Questionnaire, l'utilisateur ne voit pas les valeur par défaut utilisées » (Durée totale au récapitulatif seulement) ; « la ligne du mode d'exécution est la dernière, après la durée totale » ; « ajout de séries : réserver une largeur de zone protégée pour le titre des mouvements, décaler les séries vers la gauche, mais elles disparaissent à la limite de la zone protégée, faire défiler à droite et à gauche permet d'afficher les colonnes des séries ».
  - **Renforcement en alternance.** « le mot alternée et la durée ne sont pas alignés verticalement avec le reste de la ligne » : traité par la nouvelle disposition des colonnes (place réservée au compteur et à la durée) ; à vérifier à l'essai, la cause exacte n'ayant pas été reproduite hors appareil.
-@@ -4375,3 +4375,16 @@ Décision de Hermann du 29/12/2026 : « il faut les mêmes filtres que le catalo
- - Regroupement par programme de la liste inchangé.
+@@ -4387,3 +4387,16 @@ Décision de Hermann du 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement
+ - Portée : toutes les cartes des catalogues (Mouvements en liste, carrousel et grille ; Séances ; Programmes), pour un seul comportement.
  
  Classe B.
 +
-+### D-726 — Fiche mouvement ouverte depuis le catalogue : feuille montée tout en haut
++### D-727 — Fiche mouvement ouverte depuis le catalogue : feuille montée tout en haut, fermeture « Enregistrer / Abandonner »
 +
 +Décision de Hermann du 29/12/2026 (« Lorsqu’on ouvre la modale mouvement à partir du catalogue, en création ou en modification, elle doit être en plein écran »), précisée après explication de la différence entre feuille iOS et plein écran :
 +
-+- Création et modification d'une fiche mouvement depuis le catalogue des mouvements : feuille montée tout en haut (fine bande du catalogue visible), fermeture par glissement conservée.
++- Création et modification d'une fiche mouvement depuis le catalogue des mouvements, et ajout d'un niveau depuis une carte du catalogue (« Oui ») : feuille montée tout en haut (fine bande du catalogue visible), fermeture par glissement conservée.
 +- Sans modification : le glissement ferme.
-+- Avec des modifications non enregistrées : le glissement ne ferme pas directement et propose le même dialogue que la croix (comportement natif de la feuille iOS : fermeture interactive bloquée + confirmation). [Texte de Hermann : « propose « Enregistrer / Abandonner », comme la croix (D-716) » ; le dialogue de la croix porte « Annuler » / « Confirmer » depuis la recette du 26/12/2026 (r2512-routine-rattachee-croix) — libellés de la croix conservés.]
-+- Validation par la coche de l'en-tête.
++- Avec des modifications non enregistrées : le glissement ne ferme pas directement et propose « Enregistrer / Abandonner », comme la croix (comportement natif de la feuille iOS : fermeture interactive bloquée + confirmation). La croix de la fiche propose le même dialogue. [Dialogue « Abandonner les modifications ? » (Annuler / Confirmer) de la fiche mouvement — remplacé.]
++- Validation par la coche de l'en-tête ; « Enregistrer » du dialogue vaut la coche.
 +- Le défilement de la fiche ne déclenche la fermeture qu'une fois revenu en haut (natif).
-+- Inchangé : consultation, ajout d'un niveau, fiche ouverte depuis la Composition ou l'Exercice libre (feuille plafonnée sous le titre, contre-recette n° 3 bis du 03/11/2026).
++- Inchangé : consultation, ajout d'un niveau depuis une fiche, fiche ouverte depuis la Composition ou l'Exercice libre (feuille plafonnée sous le titre, contre-recette n° 3 bis du 03/11/2026).
 +
 +Classe B.
