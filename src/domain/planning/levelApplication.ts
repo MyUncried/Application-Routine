@@ -2,6 +2,7 @@ import type { StructuredSession } from "@/domain/sessions/SessionRepository";
 import { transferParametersByRank, type MovementPhase } from "@/domain/activities/Movement";
 import type { MediaAsset, MediaView } from "@/domain/media/MediaAsset";
 import type { Activity } from "@/domain/sessions/Session";
+import type { ElementFormat } from "@/domain/sessions/formats/elementFormat";
 import type { StructureCircuit, StructureElement } from "@/domain/sessions/structure";
 import { reduceElementVolume } from "@/domain/planning/deloadVolume";
 
@@ -64,6 +65,11 @@ export type EligibleParameter = LevelParameterRef & {
   readonly photo?: { readonly uri: string; readonly isVideo: boolean; readonly view: MediaView | null } | null;
   /** `MOVEMENT` : niveaux de la famille, complétés par le service (absents : paramètre non proposé). */
   readonly movementLevels?: readonly MovementLevelChoice[];
+  /**
+   * Circuit : format porté (AMRAP, For time, EMOM, Death by), `null` pour un circuit sans format (circuit libre, Tabata, 30/30, HIIT).
+   * Hermann, 29/12/2026 (« Choisir les paramètres ») : « Ne garder, par circuit, que le réglage qui fait progresser son format ».
+   */
+  readonly formatKey?: ElementFormat["key"] | null;
 };
 
 const isResolvedMovement = (value: unknown): value is ResolvedMovementLevel =>
@@ -131,7 +137,7 @@ function activityParameters(activity: Activity): EligibleParameter[] {
 }
 
 function circuitParameters(circuit: StructureCircuit<Activity>): EligibleParameter[] {
-  const base = { elementId: circuit.id, elementKind: "CIRCUIT" as const, elementName: circuit.name ?? null };
+  const base = { elementId: circuit.id, elementKind: "CIRCUIT" as const, elementName: circuit.name ?? null, formatKey: circuit.format?.key ?? null };
   const result: EligibleParameter[] = [{ ...base, parameterKey: "ROUNDS", reference: circuit.repeatCount }];
   for (const [id, value] of Object.entries(circuit.format?.settings ?? {})) {
     if (ELIGIBLE_FORMAT_SETTINGS.includes(id) && typeof value === "number") result.push({ ...base, parameterKey: `FORMAT:${id}`, reference: value });

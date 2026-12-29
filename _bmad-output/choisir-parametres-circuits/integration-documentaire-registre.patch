@@ -1,0 +1,15 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index b12041939..3b2a29de3 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4407,7 +4407,9 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : «
+ - Titre « Choisir les paramètres » ; ni nom de routine, ni sous-titre, ni zone de contexte.
+ - En-tête : croix à gauche, marge en haut égale à la marge de gauche ; pas de coche. La croix abandonne la création.
+ - Liste entièrement dépliée (ni chevron ni résumé des réglages suivis).
+-- Circuits et cycles : une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle), sans retrait, en tête de la séance.
++- [Circuits et cycles : une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle), sans retrait, en tête de la séance. — remplacé le 29/12/2026 par la règle ci-dessous.]
++- Circuits et cycles (Hermann, 29/12/2026) : une ligne par circuit, sans retrait, placée juste avant les mouvements de ce circuit : « Nombre de tours · <titre du circuit> » (« Circuit 1 », « Circuit 2 »… si le circuit n'a pas de titre). Raison : chaque circuit progresse à son rythme (on peut ajouter un tour au circuit de renforcement sans toucher à l'échauffement) ; une ligne commune serait ambiguë dès que les circuits n'ont pas le même nombre de tours. Même règle pour les cycles : « Nombre de passages · <titre du cycle> ».
++- Par circuit, seul le réglage qui fait progresser son format, sur cette même ligne unique (même logique que D-720 pour l'allègement) : formats en tours (Tabata, 30/30, HIIT, For time, circuit libre) : « Nombre de tours · <circuit> » ; AMRAP et EMOM : « Durée · <circuit> » (durée totale) ; Death by : aucune ligne. Le temps limite du For time et les durées d'intervalle (EMOM, Tabata, 30/30, HIIT) sont retirés de cet écran : ce ne sont pas des leviers de progression, et D-720 interdit déjà d'y toucher. [Choix technique : AMRAP → durée du bloc ; EMOM → nombre de tours (1 tour = 1 intervalle) ; les mêmes réglages (temps limite, intervalle) sont retirés des exercices portant un format.]
+ - Bouton « Valider » fixe en bas, désactivé tant qu'aucun paramètre n'est coché ; il remplace le contenu de la feuille par la matrice des paliers, dans la même feuille (glissement), sans la fermer.
+ - Paliers existants : l'ajout d'un paramètre se fait depuis la matrice (« + Ajouter un paramètre »).
+ 

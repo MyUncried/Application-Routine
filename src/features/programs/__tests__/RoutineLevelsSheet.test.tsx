@@ -1240,7 +1240,7 @@ function withoutLevels(): RoutineLevelEditor {
 }
 
 describe("D-727 — Choisir les paramètres (création des paliers)", () => {
-  it("titre seul, croix sans coche ; liste dépliée sans chevron ni résumé ; tours et passages en tête de la séance", async () => {
+  it("titre seul, croix sans coche ; liste dépliée sans chevron ni résumé ; une ligne nommée par circuit et par cycle", async () => {
     await renderSheet(withoutLevels, false, true);
     expect(screen.getByTestId("routine-levels-choose")).toBeTruthy();
     expect(screen.getByText("Choisir les paramètres")).toBeTruthy();
@@ -1250,9 +1250,10 @@ describe("D-727 — Choisir les paramètres (création des paliers)", () => {
     // Dépliée d'emblée : les paramètres de l'exercice sont visibles, sans toucher l'élément.
     expect(screen.getByTestId("tracked-parameter-s-1|squat|LOAD")).toBeTruthy();
     expect(screen.queryByText("Aucun réglage suivi")).toBeNull();
-    const rounds = within(screen.getByTestId("tracked-rounds-s-1"));
-    expect(rounds.getByText("Nombre de tours")).toBeTruthy();
-    expect(rounds.getByText("Nombre de passages")).toBeTruthy();
+    // Hermann, 29/12/2026 : une ligne par circuit / cycle, nommée. [Carte unique en tête de la séance — remplacé.]
+    expect(screen.queryByTestId("tracked-rounds-s-1")).toBeNull();
+    expect(within(screen.getByTestId("tracked-lever-s-1|c-1")).getByText("Nombre de tours · Circuit 1")).toBeTruthy();
+    expect(within(screen.getByTestId("tracked-lever-s-1|y-1")).getByText("Nombre de passages · Cycle 1")).toBeTruthy();
   });
 
   it("« Valider » inactif tant qu'aucun paramètre n'est coché ; puis la matrice remplace le contenu, sans fermer la feuille", async () => {
@@ -1277,5 +1278,113 @@ describe("D-727 — Choisir les paramètres (création des paliers)", () => {
     fireEvent.press(screen.getByLabelText("Abandonner la création des paliers"));
     expect(onClose).toHaveBeenCalled();
     expect(saveMatrix).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Hermann, 29/12/2026 (« Choisir les paramètres ») : une ligne par circuit (« Nombre de tours · <titre> », « Circuit N » sans titre) ou
+ * cycle (« Nombre de passages · <titre> »), sans retrait, juste avant ses mouvements ; seul le levier du format : AMRAP et EMOM
+ * « Durée · <circuit> », Death by aucune ligne ; temps limite du For time et durées d'intervalle retirés de cet écran.
+ */
+function withCircuits(): RoutineLevelEditor {
+  const base = withoutLevels();
+  const circuit = (elementId: string, elementName: string | null, formatKey: EligibleParameter["formatKey"], parameterKey: EligibleParameter["parameterKey"], reference: unknown): EligibleParameter => ({
+    elementId,
+    elementKind: "CIRCUIT",
+    elementName,
+    formatKey,
+    parameterKey,
+    reference,
+  });
+  const exercise = (elementId: string, elementName: string, parameterKey: EligibleParameter["parameterKey"], reference: unknown): EligibleParameter => ({
+    elementId,
+    elementKind: "EXERCISE",
+    elementName,
+    parameterKey,
+    reference,
+    mode: "REPETITIONS",
+  });
+  const parameters: EligibleParameter[] = [
+    circuit("c-warm", "Échauffement", null, "ROUNDS", 2),
+    exercise("jack", "Jumping jacks", "SERIES_COUNT", 2),
+    circuit("c-ft", null, "FOR_TIME", "ROUNDS", 3),
+    circuit("c-ft", null, "FOR_TIME", "FORMAT:timeCapSeconds", 600),
+    exercise("burpee", "Burpees", "SERIES_COUNT", 3),
+    circuit("c-amrap", null, "AMRAP", "ROUNDS", 1),
+    circuit("c-amrap", null, "AMRAP", "FORMAT:blockSeconds", 720),
+    exercise("row", "Rameur", "FORMAT:incrementPerRound", 1),
+    circuit("c-emom", null, "EMOM", "ROUNDS", 10),
+    circuit("c-emom", null, "EMOM", "FORMAT:windowSeconds", 60),
+    exercise("swing", "Swing", "FORMAT:intervalSeconds", 60),
+    exercise("swing", "Swing", "SERIES_COUNT", 10),
+    circuit("c-death", null, "DEATH_BY", "ROUNDS", 1),
+    circuit("c-death", null, "DEATH_BY", "FORMAT:windowSeconds", 60),
+    exercise("thruster", "Thrusters", "FORMAT:incrementPerRound", 1),
+    exercise("plank", "Gainage", "FORMAT:durationSeconds", 600),
+    exercise("plank", "Gainage", "FORMAT:timeCapSeconds", 300),
+  ];
+  return { ...base, sessions: [{ sessionId: "s-1", name: "Renforcement du genou", parameters }] };
+}
+
+describe("Choisir les paramètres — une ligne de progression par circuit / cycle (Hermann, 29/12/2026)", () => {
+  /** Textes de la page dans l'ordre d'affichage. */
+  const texts = () => screen.getAllByText(/./).map((node) => String(node.props.children));
+
+  it("deux circuits : deux lignes nommées (titre, sinon « Circuit N »), sans retrait, chacune juste avant ses mouvements", async () => {
+    await renderSheet(withCircuits, false, true);
+    const order = texts();
+    expect(screen.getByTestId("tracked-parameter-s-1|c-warm|ROUNDS")).toBeTruthy();
+    expect(within(screen.getByTestId("tracked-lever-s-1|c-warm")).getByText("Nombre de tours · Échauffement")).toBeTruthy();
+    expect(within(screen.getByTestId("tracked-lever-s-1|c-ft")).getByText("Nombre de tours · Circuit 2")).toBeTruthy();
+    const warm = order.indexOf("Nombre de tours · Échauffement");
+    const ft = order.indexOf("Nombre de tours · Circuit 2");
+    expect(warm).toBeLessThan(order.indexOf("Jumping jacks"));
+    expect(order.indexOf("Jumping jacks")).toBeLessThan(ft);
+    expect(ft).toBeLessThan(order.indexOf("Burpees"));
+    // Ligne non indentée (style des lignes de planification), pas de ligne sous un en-tête « Circuit ».
+    expect(StyleSheet.flatten(screen.getByTestId("tracked-parameter-s-1|c-warm|ROUNDS").props.style).marginLeft).toBeUndefined();
+    expect(screen.queryByTestId("tracked-element-s-1|c-warm")).toBeNull();
+  });
+
+  it("AMRAP : « Durée · … » sur la durée du bloc ; EMOM : « Durée · … » sur les tours ; Death by : aucune ligne", async () => {
+    await renderSheet(withCircuits, false, true);
+    expect(within(screen.getByTestId("tracked-lever-s-1|c-amrap")).getByText("Durée · Circuit 3")).toBeTruthy();
+    expect(screen.getByTestId("tracked-parameter-s-1|c-amrap|FORMAT:blockSeconds")).toBeTruthy();
+    expect(screen.queryByTestId("tracked-parameter-s-1|c-amrap|ROUNDS")).toBeNull();
+    expect(within(screen.getByTestId("tracked-lever-s-1|c-emom")).getByText("Durée · Circuit 4")).toBeTruthy();
+    expect(screen.getByTestId("tracked-parameter-s-1|c-emom|ROUNDS")).toBeTruthy();
+    expect(screen.queryByTestId("tracked-lever-s-1|c-death")).toBeNull();
+    expect(screen.queryByTestId("tracked-parameter-s-1|c-death|ROUNDS")).toBeNull();
+    // Les mouvements du Death by restent proposés (incrément par tour).
+    expect(screen.getByTestId("tracked-parameter-s-1|thruster|FORMAT:incrementPerRound")).toBeTruthy();
+  });
+
+  it("temps limite et durées d'intervalle absents (circuits et exercices) ; levier d'un exercice au format conservé", async () => {
+    await renderSheet(withCircuits, false, true);
+    for (const key of ["c-ft|FORMAT:timeCapSeconds", "c-emom|FORMAT:windowSeconds", "c-death|FORMAT:windowSeconds", "swing|FORMAT:intervalSeconds", "plank|FORMAT:timeCapSeconds"]) {
+      expect(screen.queryByTestId(`tracked-parameter-s-1|${key}`)).toBeNull();
+    }
+    expect(screen.queryByText("Temps limite")).toBeNull();
+    expect(screen.queryByText("Intervalle")).toBeNull();
+    expect(screen.queryByText("Fenêtre")).toBeNull();
+    expect(screen.getByTestId("tracked-parameter-s-1|plank|FORMAT:durationSeconds")).toBeTruthy();
+    expect(screen.getByTestId("tracked-parameter-s-1|swing|SERIES_COUNT")).toBeTruthy();
+  });
+
+  it("la ligne cochée devient un paramètre de la matrice", async () => {
+    await renderSheet(withCircuits, false, true);
+    fireEvent.press(screen.getByTestId("tracked-parameter-s-1|c-amrap|FORMAT:blockSeconds"));
+    expect(screen.getByTestId("tracked-parameter-s-1|c-amrap|FORMAT:blockSeconds").props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(screen.getByTestId("routine-levels-choose-validate"));
+    expect(screen.getByTestId("routine-levels-sheet")).toBeTruthy();
+    expect(screen.getByText("Durée du bloc")).toBeTruthy();
+  });
+
+  it("« + Ajouter un paramètre » de la matrice (page Paramètres suivis) inchangé : réglages de format toujours proposés", async () => {
+    await renderSheet(() => ({ ...editor(), sessions: withCircuits().sessions }));
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    fireEvent.press(screen.getByTestId("tracked-element-s-1|c-ft"));
+    expect(screen.getByTestId("tracked-parameter-s-1|c-ft|FORMAT:timeCapSeconds")).toBeTruthy();
+    expect(screen.queryByTestId("tracked-lever-s-1|c-ft")).toBeNull();
   });
 });

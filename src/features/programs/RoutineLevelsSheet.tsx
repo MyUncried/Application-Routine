@@ -1552,7 +1552,68 @@ export function RoutineLevelsSheet({
  * cycles : une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle), non indentée, en tête de la séance. Bouton
  * « Valider » fixe en bas (fondu au-dessus), inactif tant qu'aucun paramètre n'est coché. » La page ouverte par « + Ajouter un
  * paramètre » de la matrice est inchangée.
+ * [« Circuits et cycles : une seule ligne … en tête de la séance » — remplacé le 29/12/2026 par une ligne par circuit ou cycle
+ * (`chooseItems`).]
  */
+/**
+ * Hermann, 29/12/2026 (« Choisir les paramètres ») : « une ligne par circuit, sans retrait, placée juste avant les mouvements de ce
+ * circuit : « Nombre de tours · <titre du circuit> » (« Circuit 1 », « Circuit 2 »… si le circuit n'a pas de titre). […] Même règle
+ * pour les cycles : « Nombre de passages · <titre du cycle> ». » « Ne garder, par circuit, que le réglage qui fait progresser son
+ * format, sur cette même ligne unique (même logique que D-720 pour l'allègement) : formats en tours (Tabata, 30/30, HIIT, For time,
+ * circuit libre) : « Nombre de tours · <circuit> » ; AMRAP et EMOM : « Durée · <circuit> » (durée totale) ; Death by : aucune ligne.
+ * Retirer de cet écran le temps limite du For time et les durées d'intervalle (EMOM, Tabata, 30/30, HIIT). »
+ * Choix techniques (paramètres réels de la matrice, sans nouvelle règle de calcul) : AMRAP → durée du bloc (`FORMAT:blockSeconds`) ;
+ * EMOM → tours (`ROUNDS`, 1 tour = 1 intervalle, comme D-720 : « EMOM : durée totale = tours »). Les mêmes réglages (temps limite,
+ * intervalle, fenêtre) sont retirés des exercices portant un format (même liste `FORMAT:*`).
+ */
+const CHOOSE_HIDDEN_SETTINGS: ReadonlySet<string> = new Set(["FORMAT:timeCapSeconds", "FORMAT:intervalSeconds", "FORMAT:windowSeconds"]);
+
+type ChooseItem =
+  | { readonly kind: "LEVER"; readonly key: string; readonly parameter: EligibleParameter; readonly label: string }
+  | { readonly kind: "ELEMENT"; readonly key: string; readonly name: string; readonly parameters: EligibleParameter[] };
+
+/** Levier de progression d'un circuit ou d'un cycle (paramètres de l'élément lui-même) ; `null` : aucune ligne (Death by). */
+function progressionLever(parameters: readonly EligibleParameter[]): { readonly parameter: EligibleParameter; readonly template: string } | null {
+  const rounds = parameters.find((parameter) => parameter.parameterKey === "ROUNDS");
+  if (parameters[0]?.elementKind === "CYCLE") return rounds === undefined ? null : { parameter: rounds, template: t.choosePasses };
+  const formatKey = parameters[0]?.formatKey ?? null;
+  if (formatKey === "DEATH_BY") return null;
+  if (formatKey === "AMRAP") {
+    const block = parameters.find((parameter) => parameter.parameterKey === "FORMAT:blockSeconds");
+    return block === undefined ? null : { parameter: block, template: t.chooseDuration };
+  }
+  if (rounds === undefined) return null;
+  return { parameter: rounds, template: formatKey === "EMOM" ? t.chooseDuration : t.chooseRounds };
+}
+
+/** Contenu d'une séance dans « Choisir les paramètres » : ligne du levier de chaque circuit ou cycle, puis ses mouvements. */
+export function chooseItems(sessionId: string, parameters: readonly EligibleParameter[]): ChooseItem[] {
+  const groups: { key: string; parameters: EligibleParameter[] }[] = [];
+  for (const parameter of parameters) {
+    const key = `${sessionId}|${parameter.elementId}`;
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.parameters.push(parameter);
+    else groups.push({ key, parameters: [parameter] });
+  }
+  const items: ChooseItem[] = [];
+  let circuits = 0;
+  let cycles = 0;
+  for (const group of groups) {
+    const first = group.parameters[0]!;
+    if (first.elementKind === "EXERCISE") {
+      const kept = group.parameters.filter((parameter) => !CHOOSE_HIDDEN_SETTINGS.has(parameter.parameterKey));
+      if (kept.length > 0) items.push({ kind: "ELEMENT", key: group.key, name: elementName(first), parameters: kept });
+      continue;
+    }
+    const rank = first.elementKind === "CYCLE" ? (cycles += 1) : (circuits += 1);
+    const titled = first.elementName?.trim() ?? "";
+    const name = titled !== "" ? titled : fillTemplate(first.elementKind === "CYCLE" ? t.cycleNumbered : t.circuitNumbered, { n: String(rank) });
+    const lever = progressionLever(group.parameters);
+    if (lever !== null) items.push({ kind: "LEVER", key: group.key, parameter: lever.parameter, label: fillTemplate(lever.template, { name }) });
+  }
+  return items;
+}
+
 function TrackedParametersPage({
   editor,
   draft,
@@ -1583,16 +1644,17 @@ function TrackedParametersPage({
     return next;
   };
   const sessions = editor.sessions.map((session) => {
-    const elements: { key: string; name: string; parameters: EligibleParameter[] }[] = [];
-    // D-727 : en création, les tours des circuits et les passages des cycles forment une seule carte en tête de la séance.
-    const rounds = choose ? session.parameters.filter((parameter) => isMatrixParameter(parameter) && !hasPhoto(parameter.elementKind) && parameter.parameterKey === "ROUNDS") : [];
-    for (const parameter of session.parameters.filter((parameter) => isMatrixParameter(parameter) && !rounds.includes(parameter))) {
+    // Hermann, 29/12/2026 : en création, une ligne par circuit ou cycle juste avant ses mouvements (`chooseItems`). [D-727 : tours
+    // des circuits et passages des cycles en une seule carte en tête de la séance — remplacé.]
+    if (choose) return { sessionId: session.sessionId, name: session.name, items: chooseItems(session.sessionId, session.parameters.filter(isMatrixParameter)) };
+    const items: ChooseItem[] = [];
+    for (const parameter of session.parameters.filter(isMatrixParameter)) {
       const key = `${session.sessionId}|${parameter.elementId}`;
-      const last = elements[elements.length - 1];
-      if (last?.key === key) last.parameters.push(parameter);
-      else elements.push({ key, name: elementName(parameter), parameters: [parameter] });
+      const last = items[items.length - 1];
+      if (last?.kind === "ELEMENT" && last.key === key) last.parameters.push(parameter);
+      else items.push({ kind: "ELEMENT", key, name: elementName(parameter), parameters: [parameter] });
     }
-    return { sessionId: session.sessionId, name: session.name, rounds, elements };
+    return { sessionId: session.sessionId, name: session.name, items };
   });
   const nothingChecked = selected.size === 0 && !planning.repetition && !planning.weekdays;
   const keyOf = (sessionId: string, parameter: EligibleParameter) => trackedKey({ sessionId, elementId: parameter.elementId, parameterKey: parameter.parameterKey });
@@ -1677,28 +1739,26 @@ function TrackedParametersPage({
             {sessions.map((session) => (
               <View key={session.sessionId} style={styles.trackedSection}>
                 <Text style={styles.sessionName}>{session.name}</Text>
-                {session.rounds.length === 0 ? null : (
-                  <View style={[styles.card, styles.elementCard]} testID={`tracked-rounds-${session.sessionId}`}>
-                    {session.rounds.map((parameter, index) => {
-                      const key = keyOf(session.sessionId, parameter);
-                      const checked = selected.has(key);
-                      return (
+                {session.items.map((element) => {
+                  if (element.kind === "LEVER") {
+                    // Hermann, 29/12/2026 : ligne du circuit ou du cycle, sans retrait, juste avant ses mouvements.
+                    const key = keyOf(session.sessionId, element.parameter);
+                    const checked = selected.has(key);
+                    return (
+                      <View key={element.key} style={[styles.card, styles.elementCard]} testID={`tracked-lever-${element.key}`}>
                         <Pressable
-                          key={key}
-                          style={[styles.planningParameterRow, index > 0 ? styles.parameterRule : null]}
+                          style={styles.planningParameterRow}
                           onPress={() => setSelected((current) => flip(current, key))}
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked }}
                           testID={`tracked-parameter-${key}`}
                         >
-                          <Text style={styles.parameterName}>{parameter.elementKind === "CYCLE" ? t.cyclePasses : parameterName(parameter)}</Text>
+                          <Text style={styles.parameterName}>{element.label}</Text>
                           {checked ? <Text style={styles.check}>✓</Text> : null}
                         </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-                {session.elements.map((element) => {
+                      </View>
+                    );
+                  }
                   const expanded = choose || open.has(element.key);
                   const chosen = element.parameters.filter((parameter) => selected.has(keyOf(session.sessionId, parameter)));
                   return (

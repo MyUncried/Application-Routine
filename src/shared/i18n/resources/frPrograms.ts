@@ -1022,7 +1022,16 @@ export const programs = {
     chooseTitle: "Choisir les paramètres",
     chooseCancel: "Abandonner la création des paliers",
     chooseValidate: "Valider",
-    cyclePasses: "Nombre de passages",
+    /**
+     * Hermann, 29/12/2026 : « une ligne par circuit, sans retrait, placée juste avant les mouvements de ce circuit : « Nombre de tours ·
+     * <titre du circuit> » (« Circuit 1 », « Circuit 2 »… si le circuit n'a pas de titre) » ; cycles : « Nombre de passages · <titre du
+     * cycle> » ; AMRAP et EMOM : « Durée · <circuit> ». [« Nombre de passages » seul, en tête de la séance — remplacé.]
+     */
+    chooseRounds: "Nombre de tours · {name}",
+    choosePasses: "Nombre de passages · {name}",
+    chooseDuration: "Durée · {name}",
+    circuitNumbered: "Circuit {n}",
+    cycleNumbered: "Cycle {n}",
     saveFailed: "Les paliers n’ont pas pu être enregistrés.",
     wheel: "{label}, {value}",
     /** Étape 5D : ligne « Paliers [Aucun | synthèse] » (plan détaillé § 4) ; synthèse [interprétation]. */

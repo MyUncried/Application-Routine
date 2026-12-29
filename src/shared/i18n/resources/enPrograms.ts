@@ -761,7 +761,12 @@ export const programs: Widen<typeof frPrograms> = {
     chooseTitle: "Choose the settings",
     chooseCancel: "Discard the new levels",
     chooseValidate: "Confirm",
-    cyclePasses: "Number of passes",
+    // 29/12/2026: one progression line per circuit or cycle, just before its movements.
+    chooseRounds: "Number of rounds · {name}",
+    choosePasses: "Number of passes · {name}",
+    chooseDuration: "Duration · {name}",
+    circuitNumbered: "Circuit {n}",
+    cycleNumbered: "Cycle {n}",
     saveFailed: "The levels couldn’t be saved.",
     wheel: "{label}, {value}",
     row: "Levels",
