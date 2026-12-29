@@ -2207,24 +2207,33 @@ function ScreenFade({ testID, children }: { readonly testID: string; readonly ch
   );
 }
 
+/*
+ * Recette du 29/12/2026 (Hermann : bouton retour de l'écran de démarrage, « même chose » que la corbeille) : l'apparition passe par un
+ * voile de la couleur du fond posé par-dessus (1 → 0), l'opacité de l'écran restant à 1 tant qu'il est interactif ; elle ne descend
+ * qu'à la disparition, quand l'écran est déjà inerte et doit laisser voir la séance dessous. Même durée, même courbe.
+ * [Opacité animée de l'écran à l'apparition — remplacé.]
+ */
 function BeforeSessionFade({ children }: { readonly children: ReactNode }) {
   const shown = children !== null && children !== undefined && children !== false;
   const last = useRef<ReactNode>(null);
   if (shown) last.current = children;
   const [mounted, setMounted] = useState(shown);
-  const opacity = useSharedValue(0);
+  const opacity = useSharedValue(1);
+  const veil = useSharedValue(1);
   useEffect(() => {
     const config = { duration: BEFORE_SESSION_FADE_MS, reduceMotion: ReduceMotion.System };
     if (shown) {
       setMounted(true);
-      opacity.value = withTiming(1, config);
+      opacity.value = 1;
+      veil.value = withTiming(0, config);
       return;
     }
     opacity.value = withTiming(0, config, (finished) => {
       if (finished === true) scheduleOnRN(setMounted, false);
     });
-  }, [shown, opacity]);
+  }, [shown, opacity, veil]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
   if (!shown && !mounted) return null;
   return (
     <Reanimated.View
@@ -2235,6 +2244,7 @@ function BeforeSessionFade({ children }: { readonly children: ReactNode }) {
       testID={shown ? "before-session-fade" : "before-session-fade-out"}
     >
       {shown ? children : last.current}
+      <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }, veilStyle]} testID="before-session-veil" />
     </Reanimated.View>
   );
 }
