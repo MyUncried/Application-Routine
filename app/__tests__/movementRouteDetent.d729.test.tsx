@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { render } from "@testing-library/react-native";
 
 /**
- * D-728 (Hermann, 29/12/2026) : création et modification d'une fiche mouvement ouverte depuis le catalogue — feuille montée tout en
+ * D-729 (Hermann, 29/12/2026) : création et modification d'une fiche mouvement ouverte depuis le catalogue — feuille montée tout en
  * haut ; les autres ouvertures (consultation, ajout d'un niveau depuis une fiche, Composition, Exercice libre) gardent la feuille plafonnée sous le titre.
  */
 let mockParams: Record<string, string> = {};
@@ -29,7 +29,7 @@ function detentFor(params: Record<string, string>) {
   return mockOptions[mockOptions.length - 1]?.sheetAllowedDetents;
 }
 
-describe("route /movement — hauteur de la feuille (D-728)", () => {
+describe("route /movement — hauteur de la feuille (D-729)", () => {
   it("catalogue : création, modification et ajout d'un niveau montent tout en haut", () => {
     expect(detentFor({})).toEqual([1]);
     expect(detentFor({ movementId: "m1", mode: "edit" })).toEqual([1]);

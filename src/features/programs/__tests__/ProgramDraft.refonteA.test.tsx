@@ -460,7 +460,7 @@ describe("Refonte A — brouillon du programme", () => {
     // Frise des paliers : P1 et P2.
     expect((planProps().levelStarts.get(routineId) ?? []).map((start) => start.rank)).toEqual([1, 2]);
     // Synthèse des paliers (carte de la routine).
-    expect(within(screen.getByTestId("program-routine-card-levels")).getByText(/2 paliers/)).toBeTruthy();
+    expect(within(screen.getByTestId("program-routine-card-levels")).getByText("Paramètres de référence")).toBeTruthy(); // Hermann, 29/12/2026 : avant le premier palier. [« 2 paliers » — remplacé.]
     // Rien n'est écrit avant « Enregistrer ».
     expect((await levels.summary(routineId, "2030-08-10"))?.count ?? 0).toBe(0);
     fireEvent.press(saveButton());

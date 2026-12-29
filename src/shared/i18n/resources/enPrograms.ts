@@ -306,6 +306,7 @@ export const programs: Widen<typeof frPrograms> = {
       sessionAtTime: "Session at {time}",
       planningAccessibility: "Schedule: {value}",
       levelCurrent: "Level {rank} in progress",
+      levelReference: "Reference settings",
       levelNextSessionOne: "Level {rank} in 1 session",
       levelNextSessions: "Level {rank} in {count} sessions",
       levelNextDayOne: "Level {rank} in 1 day",

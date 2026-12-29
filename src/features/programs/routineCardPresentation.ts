@@ -11,7 +11,6 @@ import type { LevelOutlook } from "./RoutineLevelService";
  * « durée · rythme · total sur la phase · semaines allégées » (13/12/2026, D-711) — remplacée.]
  */
 const t = strings.programs.plan.routineCard;
-const tl = strings.programs.levels;
 
 /** Noms des séances affichés avant « +N » (« Séance A · Séance B · +1 ») [interprétation : deux noms, puis le reste en nombre]. */
 const SHOWN_SESSION_NAMES = 2;
@@ -51,12 +50,13 @@ export type RoutineLevelsLine =
  * Ligne Paliers : sans palier, « Ajouter des paliers » ; avec paliers, « Palier N en cours » puis ce qui reste avant le passage suivant
  * — « Palier 3 dans 4 séances » (passage après N séances : créneaux non commencés d'ici le début du palier, projection de la frise),
  * sinon le temps jusqu'à ce début, en semaines quand il tombe juste, en jours sinon — ; rien après le dernier palier ni en passage
- * manuel (date inconnue). Avant le premier palier : leur nombre (« 3 paliers »), comme la synthèse existante.
+ * manuel (date inconnue). Avant le premier palier : « Paramètres de référence » (Hermann, 29/12/2026). [Leur nombre (« 3 paliers »)
+ * — remplacé.]
  */
 export function routineLevelsLine(outlook: LevelOutlook | null, nature: LevelNature | null, count: number, today: LocalDate): RoutineLevelsLine {
   if (outlook === null || count === 0) return { kind: "ADD" };
   const primary =
-    outlook.active !== null ? fillTemplate(t.levelCurrent, { rank: String(outlook.active) }) : count === 1 ? tl.summaryOne : fillTemplate(tl.summaryWaiting, { count: String(count) });
+    outlook.active !== null ? fillTemplate(t.levelCurrent, { rank: String(outlook.active) }) : t.levelReference;
   const next = outlook.next;
   if (next === null) return { kind: "LEVELS", primary, secondary: null };
   const rank = String(next.rank);

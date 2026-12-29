@@ -30,5 +30,7 @@ describe("D-727 — carte de la routine sélectionnée", () => {
     expect(routineLevelsLine(outlook, "DURATION", 3, "2030-08-25")).toMatchObject({ secondary: "Palier 3 dans 1 jour" });
     expect(routineLevelsLine({ ...outlook, active: 3, next: null }, "SESSIONS", 3, "2030-08-12")).toEqual({ kind: "LEVELS", primary: "Palier 3 en cours", secondary: null });
     expect(routineLevelsLine(null, null, 0, "2030-08-12")).toEqual({ kind: "ADD" });
+    // Hermann, 29/12/2026 : avant le premier palier, « Paramètres de référence ».
+    expect(routineLevelsLine({ ...outlook, active: null, next: { rank: 1, date: "2030-08-26", sessions: 4 } }, "SESSIONS", 3, "2030-08-12")).toEqual({ kind: "LEVELS", primary: "Paramètres de référence", secondary: "Palier 1 dans 4 séances" });
   });
 });
