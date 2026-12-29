@@ -4394,8 +4394,8 @@ Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : « 
 
 **Carte de la routine sélectionnée (sous la frise)**
 - Nom de la routine sur une ligne (tronqué). Dessous, en gris 12, le nom de la séance si elle est unique et que son nom diffère de celui de la routine, ou les noms des séances s'il y en a plusieurs (« Séance A · Séance B · +1 »), sur une ligne.
-- Bloc **Planification**, titre et lien « Modifier › » à droite : rythme et jours (« Toutes les 2 semaines · lundi, jeudi »), puis en gris heure et durée de séance (« 8 h · séance de 12'35" »).
-- Bloc **Paliers**, titre et lien à droite : avec paliers, « Palier N en cours » puis en gris le prochain passage et ce qui reste (« Palier 3 après 10 séances · encore 4 »), lien « Modifier › » ; sans palier, « Aucun palier », lien « Créer › ».
+- Bloc **Planification**, titre et lien « Modifier › » à droite : nombre de jours et rythme, sans le nom des jours, déjà visibles sur la frise (« 2 jours toutes les 2 semaines », « 3 jours par semaine »), puis en gris heure et durée de séance (« 8 h · séance de 12'35" »).
+- Bloc **Paliers**, titre et lien à droite : avec paliers, « Palier N en cours » puis en gris ce qui reste avant le passage suivant (« Palier 3 dans 4 séances », « Palier 3 dans 2 semaines » ; rien après le dernier palier), lien « Modifier › » ; sans palier, « Aucun palier », lien « Créer › ».
 - Règle : ne pas écrire ce que la frise montre déjà (période de la routine, séances de la phase allégée, emplacement des paliers). [Remplace la phrase de synthèse, dont « N séances pendant la phase allégée ».]
 - « Modifier › » de Planification ouvre l'écran de planification, qui garde sa ligne Paliers (seul accès aux paliers des routines sans programme, D-715 ; pas de variante d'écran).
 - Lien Paliers : avec paliers, ouvre directement la matrice (PROG 14) ; sans palier, ouvre « Choisir les paramètres ».
