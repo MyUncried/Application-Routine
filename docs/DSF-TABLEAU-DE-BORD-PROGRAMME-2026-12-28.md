@@ -82,6 +82,11 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi — Adhérence (proposition) ». But : comprendre pourquoi des séances sont manquées, pour décider de déplacer une routine (jours, heure), de l'alléger, ou d'alléger le programme. Le rattrapage reste dans la carte « Séances manquées » de l'écran Programme.
 
 - Même haut d'écran que le tableau de bord (ligne du programme, quatre tuiles, Adhérence sélectionnée). Mesure unique : le taux (pas de bascule Séances | Durée).
+- **Suggestion** (carte en haut, fond `#EFE8FF`, icône ampoule) : n'apparaît que si un motif net se dégage ; une seule à la fois, la plus prioritaire, avec un seul bouton ; croix pour l'écarter (elle ne revient que si le motif change) :
+  1. les 2 dernières semaines échues sous 80 % → « Ton adhérence baisse depuis 2 semaines. » → **Alléger le programme** (écran du programme) ;
+  2. un jour sous 80 % avec au moins 3 séances prévues ce jour-là → « Tu manques surtout le dimanche (67 %). » + routine(s) prévue(s) ce jour-là → **Déplacer les séances du dimanche** (planification de la routine concernée ; s'il y en a plusieurs, celle qui a le plus de manquées ce jour-là) ;
+  3. une routine sous 80 % avec au moins 3 séances prévues → « Étirements du soir n'est suivi qu'à 67 %. » → **Modifier la routine** (sa planification).
+  Rien si aucun motif.
 - **Adhérence par semaine** : une colonne par semaine, alignée sur l'Évolution (mêmes semaines, bandes et noms de phase) ; hauteur = séances prévues de la semaine (100 %) ; réalisées en bleu en bas, manquées en orange au-dessus ; semaine en cours sur les séances échues ; semaines à venir vides. Axe 0 % et 100 %.
 - **Par jour de la semaine** : sept cases L … D ; taux réalisées / (réalisées + manquées) des séances prévues ce jour-là ; « — » sans séance prévue ; mini-barre bleu / orange ; valeur en orange sous 80 %.
 - **Par routine** : une ligne par routine, du taux le plus bas au plus haut : nom, « r / p séances », taux (orange sous 80 %), barre bleu / orange, chevron ; la ligne entière ouvre la planification de la routine.
