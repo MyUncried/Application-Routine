@@ -4352,3 +4352,12 @@ Décision de Hermann du 28/12/2026 : « relier la douleur à l'exercice […] un
 - Confidentialité (D-551) : relevés locaux ; « Effacer les relevés » efface aussi ces rattachements.
 
 Classe B.
+
+### D-724 — Couleurs du ressenti alignées sur l'échelle de douleur
+
+Décision de Hermann du 29/12/2026 : « La couleur du surligné du ressenti doit être alignée avec la couleur de la douleur correspondante 0, 2/3, 5, 6/7, 10 ».
+
+- Une seule palette pour le ressenti, reprise de l'échelle de douleur : Très bien = case 0 `#2EA85C` ; Bien = case 2 `#80B74B` ; Neutre = case 5 `#FACC33` ; Mal = case 7 `#EE8F31` ; Très mal = case 10 `#DB332E`.
+- S'applique au surlignage du ressenti choisi en fin de séance (D-613, D-615) et aux colonnes de ressenti de la carte du programme (carrousel, D-717) : Mal y passe de `#E87030` à `#EE8F31`, les autres couleurs sont déjà celles-ci.
+
+Classe B.
