@@ -422,7 +422,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const filterActive = countJournalFilters(filters) > 0;
   // D-725 (« même bouton filtre » que le catalogue des Séances) : feuille globale du catalogue des Séances — Statut (Actives / Terminées),
   // Spécialité, Catégories, Zones, Format, Matériel ; pied « N routines correspondantes ». Le Statut choisi dans la feuille devient celui
-  // de la pastille ; aucun ou les deux : Statut inchangé (toujours renseigné). Le Programme reste dans sa pastille.
+  // de la pastille ; aucun ou les deux : Statut inchangé (toujours renseigné). [Le Programme reste dans sa pastille — remplacé.]
+  // Hermann, 29/12/2026 (« ajouter le programme ») : la feuille porte aussi la section Programme, mêmes valeurs que sa pastille
+  // (programmes des routines du Statut affiché, puis « Sans programme »).
   const statusOf = (next: SessionCatalogueFilters): JournalStatus => (next.statuses.size === 1 ? [...next.statuses][0]! : status);
   const openSheet = () => {
     setOpenMenu(null);
@@ -430,6 +432,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       kind: "sessions",
       filters: { ...filters, statuses: new Set([status]) },
       statusLabels: { active: t.filterActive, archived: t.filterFinished },
+      programs: journalDimensionGroups("programs", dimensionReferentials, candidates, status, filters, programs, filterTexts).flatMap((group) =>
+        group.values.map((value) => ({ id: value.id, name: value.label })),
+      ),
       countOf: (next) => visibleJournal(candidates, statusOf(next), query, { ...next, statuses: new Set() }, programs).length,
       countTexts: tMatching,
       userEquipment: userEquipmentValues(dimensionReferentials.equipment ?? []),

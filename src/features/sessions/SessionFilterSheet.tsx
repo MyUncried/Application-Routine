@@ -13,6 +13,7 @@ import { countLabel } from "@/shared/ui/catalogueContext";
 import {
   FilterChip,
   FilterSectionToggle,
+  FilterSectionValues,
   FilterSheetCountFooter,
   FilterSheetFrame,
   ResetFiltersButton,
@@ -34,7 +35,6 @@ import {
   type SessionStatusFilter,
 } from "./sessionCatalogueFilters";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
-import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (epic E, story E.6 ; spécification du 27/10 §6 ; Figma `4168:11149`) — panneau de filtres du
@@ -331,6 +331,22 @@ export function SessionFilterSheet({
         </View>
       </View>
       )}
+      {/* Hermann, 29/12/2026 (feuille globale de l'onglet Routines : « ajouter le programme ») : section Programme après le Statut, dans
+          l'ordre des pastilles (D-725) — programmes des routines affichées, puis « Sans programme ». Catalogue des Séances (sans
+          `programs`) : absente, inchangé. */}
+      {inCatalogue && programs.length > 0 ? (
+        <Section section="PROGRAMS" title={t.programs} open={open.has("PROGRAMS")} onToggle={toggleSection}>
+          {programs.map((program) => (
+            <FilterChip
+              key={program.id}
+              label={program.name}
+              selected={draft.programIds.has(program.id)}
+              onPress={() => toggle("programIds", program.id)}
+              testID={`session-filter-program-${program.id}`}
+            />
+          ))}
+        </Section>
+      ) : null}
       {inCatalogue ? specialtySection("specialtyIds") : null}
       <Section section="CATEGORIES" title={t.categories} open={open.has("CATEGORIES")} onToggle={toggleSection}>
         {categories.map((category) => (
@@ -461,7 +477,7 @@ function Section({
   return (
     <View style={filterSheetStyles.group} testID={`session-filter-section-${section}`}>
       <FilterSectionToggle title={title} open={open} onPress={() => onToggle(section)} testID={`session-filter-section-${section}-toggle`} />
-      {open ? <FadeView style={filterSheetStyles.chips}>{children}</FadeView> : null}
+      {open ? <FilterSectionValues>{children}</FilterSectionValues> : null}
     </View>
   );
 }
