@@ -99,7 +99,7 @@ export type DemoReport = {
 };
 
 /** Base liée à une transaction déjà ouverte : les transactions des services s'y déroulent directement (une seule transaction). */
-function withinTransaction(transaction: Database): Database {
+export function withinTransaction(transaction: Database): Database {
   const bound: Database = {
     execAsync: (source) => transaction.execAsync(source),
     runAsync: (source, parameters) => transaction.runAsync(source, parameters),
@@ -135,9 +135,9 @@ function freeName(name: string, taken: ReadonlySet<string>): string {
   for (let rank = 2; ; rank += 1) if (!keys.has(key(`${name} (${rank})`))) return `${name} (${rank})`;
 }
 
-type Clock = { now: Date };
+export type Clock = { now: Date };
 
-type World = {
+export type World = {
   readonly clock: Clock;
   readonly newId: () => string;
   readonly planning: PlanningService;
@@ -151,7 +151,7 @@ type World = {
   readonly demoSessions: Map<string, DemoSession>;
 };
 
-function worldOf(database: Database, clock: Clock, newId: () => string): World {
+export function worldOf(database: Database, clock: Clock, newId: () => string): World {
   const stamp = () => clock.now.toISOString();
   const routines = new SqliteRoutineRepository(database, { inTransaction: true });
   const occurrenceExecutions = new SqliteOccurrenceExecutionRepository(database);
@@ -189,7 +189,7 @@ function worldOf(database: Database, clock: Clock, newId: () => string): World {
 }
 
 /** Mouvements de la démonstration : ceux du référentiel de même nom sont réutilisés tels quels, les autres créés. */
-async function ensureMovements(world: World): Promise<ReadonlyMap<string, string>> {
+export async function ensureMovements(world: World): Promise<ReadonlyMap<string, string>> {
   const ids = new Map<string, string>();
   for (const movement of DEMO_MOVEMENTS) {
     const key = normalizeMovementName(movement.name);
@@ -217,10 +217,13 @@ async function ensureMovements(world: World): Promise<ReadonlyMap<string, string
   return ids;
 }
 
-async function createSessions(world: World, movementIds: ReadonlyMap<string, string>): Promise<ReadonlyMap<string, string>> {
+/**
+ * Séances de `list` (toutes celles de la démonstration par défaut) ; jeux de test Adhérence (29/12/2026) : une partie seulement.
+ */
+export async function createSessions(world: World, movementIds: ReadonlyMap<string, string>, list: readonly DemoSession[] = DEMO_SESSIONS): Promise<ReadonlyMap<string, string>> {
   const taken = new Set((await world.sessions.listActiveSessions()).map((summary) => summary.name));
   const ids = new Map<string, string>();
-  for (const session of DEMO_SESSIONS) {
+  for (const session of list) {
     const name = freeName(session.name, taken);
     taken.add(name);
     const created = await world.sessionRepository.create({
@@ -247,7 +250,7 @@ const tn = strings.programs.newProgram;
 const phaseId = (newId: () => string) => () => `phase-${newId()}`;
 
 /** Réglage du calendrier d'un format (structure de départ de l'écran « Nouveau programme », D-704). */
-function settingOf(program: DemoProgram, start: LocalDate, newId: () => string): CalendarSetting {
+function settingOf(program: DemoProgramDefinition, start: LocalDate, newId: () => string): CalendarSetting {
   const base = newProgramSetting(28);
   const id = phaseId(newId);
   switch (program.format) {
@@ -266,13 +269,16 @@ function settingOf(program: DemoProgram, start: LocalDate, newId: () => string):
 }
 
 /** Instant de création simulé : le samedi soir avant le début du programme (création avant le début, comme dans l'application). */
-function creationInstant(start: LocalDate): Date {
+export function creationInstant(start: LocalDate): Date {
   return occurrenceInstant(addDays(start, -2), "20:00");
 }
 
-type CreatedProgram = { readonly definition: DemoProgram; readonly id: string; readonly start: LocalDate; readonly end: LocalDate; readonly routineIds: readonly string[] };
+/** Définition d'un programme écrit par `createProgram` : programme de démonstration ou jeu de test Adhérence (29/12/2026). */
+export type DemoProgramDefinition = Omit<DemoProgram, "key"> & { readonly key: string };
 
-async function createProgram(world: World, definition: DemoProgram, start: LocalDate, sessionIds: ReadonlyMap<string, string>): Promise<CreatedProgram> {
+export type CreatedProgram<D extends DemoProgramDefinition = DemoProgram> = { readonly definition: D; readonly id: string; readonly start: LocalDate; readonly end: LocalDate; readonly routineIds: readonly string[] };
+
+export async function createProgram<D extends DemoProgramDefinition>(world: World, definition: D, start: LocalDate, sessionIds: ReadonlyMap<string, string>): Promise<CreatedProgram<D>> {
   world.clock.now = creationInstant(start);
   const setting = settingOf(definition, start, world.newId);
   const end = demoWeekEnd(start, definition.weeks);
@@ -347,9 +353,9 @@ function progressed(key: string | undefined, value: unknown, rank: number): unkn
 }
 
 /** Créneau planifié d'un programme. */
-type Slot = { readonly program: CreatedProgram; readonly routine: Routine; readonly key: string; readonly date: LocalDate; readonly time: string; readonly sessionId: string };
+export type Slot = { readonly program: CreatedProgram<DemoProgramDefinition>; readonly routine: Routine; readonly key: string; readonly date: LocalDate; readonly time: string; readonly sessionId: string };
 
-async function slotsOf(world: World, program: CreatedProgram): Promise<Slot[]> {
+export async function slotsOf(world: World, program: CreatedProgram<DemoProgramDefinition>): Promise<Slot[]> {
   const slots: Slot[] = [];
   for (const routineId of program.routineIds) {
     const routine = (await world.planning.getRoutine(routineId))!;
@@ -366,7 +372,7 @@ const FEELINGS: readonly FeedbackFeeling[] = ["VERY_GOOD", "GOOD", "GOOD", "GOOD
  * chronométré), une série de répétitions environ 3 s par répétition. Partielle : un effort arrêté à mi-durée ; abandonnée : arrêt après la
  * moitié des étapes (D-717 : réalisée dans les deux cas).
  */
-async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutcome, "MISSED">, startAt: Date, dedicated?: Routine): Promise<BusinessStatus> {
+export async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutcome, "MISSED">, startAt: Date, dedicated?: Routine): Promise<BusinessStatus> {
   const routine = dedicated ?? slot.routine;
   const link: OccurrenceLink = { routineId: routine.id, occurrenceKey: slot.key, rank: 1, expectedDate: slot.date };
   const at = startAt.toISOString();

@@ -38,7 +38,8 @@ jest.mock("@/features/preferences/notificationPermission", () => ({
 const mockAvailable = jest.fn(() => false);
 jest.mock("@/features/programs/demo/demoAvailability", () => ({ isDemoProgramsAvailable: () => mockAvailable() }));
 const mockRun = jest.fn<() => Promise<unknown>>(async () => ({ programs: [] }));
-jest.mock("@/features/programs/demo/runDemoPrograms", () => ({ runDemoPrograms: () => mockRun() }));
+const mockRunAdherence = jest.fn<() => Promise<unknown>>(async () => ({ programs: [] }));
+jest.mock("@/features/programs/demo/runDemoPrograms", () => ({ runDemoPrograms: () => mockRun(), runAdherenceDemo: () => mockRunAdherence() }));
 
 function aProfile(overrides: Partial<Profile> = {}): Profile {
   return { ...createDefaultProfile("profile-1", "2026-01-01T00:00:00.000Z"), ...overrides };
@@ -76,6 +77,7 @@ describe("ProfileScreen — programmes de démonstration", () => {
   beforeEach(() => {
     mockAvailable.mockReset();
     mockRun.mockClear();
+    mockRunAdherence.mockClear();
   });
 
   it("hors variante de développement (production) : aucun bouton ni groupe Développement", async () => {
@@ -84,6 +86,7 @@ describe("ProfileScreen — programmes de démonstration", () => {
     expect(screen.queryByTestId("profile-demo-programs")).toBeNull();
     expect(screen.queryByTestId("profile-group-demo")).toBeNull();
     expect(screen.queryByLabelText(t.demo.create)).toBeNull();
+    expect(screen.queryByTestId("profile-demo-adherence")).toBeNull();
   });
 
   it("Routine BMAD : « Créer un programme de démonstration » crée le jeu, puis un message bref", async () => {
@@ -96,6 +99,38 @@ describe("ProfileScreen — programmes de démonstration", () => {
     });
     expect(mockRun).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(t.demo.done)).toBeTruthy();
+  });
+
+  it("Routine BMAD : « Créer les jeux de test Adhérence » (29/12/2026) crée ce jeu seul, puis son message bref", async () => {
+    mockAvailable.mockReturnValue(true);
+    await renderScreen();
+    expect(screen.getByLabelText(t.demo.adherence.create)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("profile-demo-adherence"));
+    });
+    expect(mockRunAdherence).toHaveBeenCalledTimes(1);
+    expect(mockRun).not.toHaveBeenCalled();
+    expect(await screen.findByText(t.demo.adherence.done)).toBeTruthy();
+  });
+
+  it("un seul jeu à la fois : pendant l'écriture des jeux Adhérence, aucun autre appui n'écrit", async () => {
+    mockAvailable.mockReturnValue(true);
+    let finish: (value: unknown) => void = () => undefined;
+    mockRunAdherence.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("profile-demo-adherence"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("profile-demo-programs"));
+      fireEvent.press(screen.getByTestId("profile-demo-adherence"));
+    });
+    expect(mockRunAdherence).toHaveBeenCalledTimes(1);
+    expect(mockRun).not.toHaveBeenCalled();
+    await act(async () => {
+      finish({ programs: [] });
+    });
+    expect(await screen.findByText(t.demo.adherence.done)).toBeTruthy();
   });
 
   it("échec : message d'échec, sans plantage", async () => {

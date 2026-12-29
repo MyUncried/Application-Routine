@@ -9,7 +9,7 @@ import type { ProfilePreference } from "@/domain/preferences/ProfileRepository";
 import { GuidanceSection, GuidanceSegmentRow, GuidanceSettingsForm, GuidanceSwitchRow, GuidanceValueRow } from "@/features/preferences/GuidanceSettingsForm";
 import { startScreenStore } from "@/features/execution/startScreenStore";
 import { isDemoProgramsAvailable } from "@/features/programs/demo/demoAvailability";
-import { runDemoPrograms } from "@/features/programs/demo/runDemoPrograms";
+import { runAdherenceDemo, runDemoPrograms } from "@/features/programs/demo/runDemoPrograms";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import {
   getNotificationPermissionStatus,
@@ -70,8 +70,9 @@ export function ProfileScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermissionStatus>("undetermined");
   const [showStartScreen, setShowStartScreen] = useState(() => startScreenStore.state().showStartScreen);
-  // Programmes de démonstration (outil de développement, 28/12/2026) : écriture en cours, puis message de fin bref.
-  const [demoRunning, setDemoRunning] = useState(false);
+  // Programmes de démonstration (outil de développement, 28/12/2026) : écriture en cours, puis message de fin bref. Jeux de test Adhérence
+  // (29/12/2026) : même mécanique, un seul jeu à la fois pour les deux lignes ; « En cours… » sur la ligne appuyée.
+  const [demoRunning, setDemoRunning] = useState<"PROGRAMS" | "ADHERENCE" | null>(null);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const demoRunningRef = useRef(false);
   const t = strings.screens.profile;
@@ -138,19 +139,20 @@ export function ProfileScreen() {
   }
 
   /** Un seul jeu à la fois ; chaque appui crée un jeu complet, sans toucher aux données existantes. */
-  function createDemoPrograms() {
+  function createDemoSet(kind: "PROGRAMS" | "ADHERENCE") {
     if (demoRunningRef.current) return;
     demoRunningRef.current = true;
-    setDemoRunning(true);
-    runDemoPrograms().then(
-      () => setDemoNotice(t.demo.done),
+    setDemoRunning(kind);
+    const texts = kind === "PROGRAMS" ? t.demo : t.demo.adherence;
+    (kind === "PROGRAMS" ? runDemoPrograms() : runAdherenceDemo()).then(
+      () => setDemoNotice(texts.done),
       (error: unknown) => {
-        console.error("Les programmes de démonstration n'ont pas pu être créés.", error);
-        setDemoNotice(t.demo.failed);
+        console.error(kind === "PROGRAMS" ? "Les programmes de démonstration n'ont pas pu être créés." : "Les jeux de test Adhérence n'ont pas pu être créés.", error);
+        setDemoNotice(texts.failed);
       },
     ).finally(() => {
       demoRunningRef.current = false;
-      setDemoRunning(false);
+      setDemoRunning(null);
     });
   }
 
@@ -265,11 +267,20 @@ export function ProfileScreen() {
             <GuidanceSection title={t.demo.sectionTitle} variant="screen" testID="profile-group-demo">
               <GuidanceValueRow
                 label={t.demo.create}
-                value={demoRunning ? t.demo.running : ""}
+                value={demoRunning === "PROGRAMS" ? t.demo.running : ""}
                 hint={t.demo.hint}
-                onPress={createDemoPrograms}
+                onPress={() => createDemoSet("PROGRAMS")}
                 variant="screen"
                 testID="profile-demo-programs"
+              />
+              {/* Jeux de test de l'écran Adhérence (Hermann, 29/12/2026 : « Génère des jeux de test pour pouvoir tester ces cas »). */}
+              <GuidanceValueRow
+                label={t.demo.adherence.create}
+                value={demoRunning === "ADHERENCE" ? t.demo.running : ""}
+                hint={t.demo.adherence.hint}
+                onPress={() => createDemoSet("ADHERENCE")}
+                variant="screen"
+                testID="profile-demo-adherence"
               />
             </GuidanceSection>
           ) : null}

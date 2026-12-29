@@ -4,6 +4,7 @@ import * as SQLite from "expo-sqlite";
 import { DATABASE_NAME } from "@/infrastructure/database/constants";
 import { ExpoDatabase } from "@/infrastructure/database/ExpoDatabase";
 
+import { createAdherenceDemo, type AdherenceDemoReport } from "./createAdherenceDemo";
 import { createDemoPrograms, type DemoReport } from "./createDemoPrograms";
 
 /**
@@ -16,6 +17,16 @@ export async function runDemoPrograms(now: Date = new Date()): Promise<DemoRepor
   const connection = await SQLite.openDatabaseAsync(DATABASE_NAME, { useNewConnection: true });
   try {
     return await createDemoPrograms(new ExpoDatabase(connection), { now, newId: () => Crypto.randomUUID() });
+  } finally {
+    await connection.closeAsync();
+  }
+}
+
+/** Jeux de test de l'écran Adhérence (29/12/2026) : même connexion dédiée, même transaction exclusive. */
+export async function runAdherenceDemo(now: Date = new Date()): Promise<AdherenceDemoReport> {
+  const connection = await SQLite.openDatabaseAsync(DATABASE_NAME, { useNewConnection: true });
+  try {
+    return await createAdherenceDemo(new ExpoDatabase(connection), { now, newId: () => Crypto.randomUUID() });
   } finally {
     await connection.closeAsync();
   }

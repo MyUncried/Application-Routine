@@ -387,6 +387,13 @@ export const enScreensMovement: Pick<
       running: "In progress…",
       done: "Demo programs created",
       failed: "The demo programs could not be created",
+      // Jeux de test de l’écran Adhérence (29/12/2026).
+      adherence: {
+        create: "Create the Adherence test sets",
+        hint: "Adds three programs that trigger, or not, the adherence advice; your data is not changed",
+        done: "Adherence test sets created",
+        failed: "The Adherence test sets could not be created",
+      },
     },
     settings: {
       sideChangeRecovery: { label: "Rest between sides", unit: "s" },

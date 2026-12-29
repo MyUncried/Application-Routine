@@ -1905,6 +1905,13 @@ export const fr = {
         running: "En cours…",
         done: "Programmes de démonstration créés",
         failed: "Les programmes de démonstration n’ont pas pu être créés",
+        // Jeux de test de l’écran Adhérence (29/12/2026).
+        adherence: {
+          create: "Créer les jeux de test Adhérence",
+          hint: "Ajoute trois programmes qui déclenchent ou non les conseils d’adhérence ; vos données ne sont pas modifiées",
+          done: "Jeux de test Adhérence créés",
+          failed: "Les jeux de test Adhérence n’ont pas pu être créés",
+        },
       },
       settings: {
         sideChangeRecovery: { label: "Pause entre les côtés", unit: "s" },
