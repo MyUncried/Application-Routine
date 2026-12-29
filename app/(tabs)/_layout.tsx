@@ -1,6 +1,6 @@
 import { GlassView } from "expo-glass-effect";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
-import { fadeTabScreenLayout, ScreenTransitionsHost } from "@/shared/ui/Fade";
+import { fadeScreenLayout, ScreenTransitionsHost } from "@/shared/ui/Fade";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -65,7 +65,8 @@ export default function TabsLayout() {
           Profil), on passe le fondu de 600 à 300 ms ? » : « ok ») : les écrans montrés sous la même destination (onglets du haut du
           Profil) se succèdent au fondu des onglets du haut (`sameDestination`). */}
       <ScreenTransitionsHost sameScreen={sameDestination}>
-      <Tabs screenLayout={fadeTabScreenLayout}
+      {/* ESSAI DIAGNOSTIC PROVISOIRE (29/12/2026, verre des boutons ronds) : fondu des onglets retiré — à rétablir après l'essai. */}
+      <Tabs screenLayout={fadeScreenLayout}
         tabBar={(props) => <BottomTabBar {...props} />}
         screenOptions={{ headerShown: false }}
         // D-562 (23/11/2026) : onglet quitté, pour l'onglet ouvert à l'arrivée dans le calendrier.
