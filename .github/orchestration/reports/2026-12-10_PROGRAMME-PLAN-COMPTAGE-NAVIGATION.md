@@ -266,3 +266,4 @@ Communiqués dans le compte rendu de livraison.
 - 28/12/2026 : D-722 et DSF Tableau de bord d'un programme (docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md) ; INDEX.
 - 28/12/2026 : D-723 (douleur de fin de séance rattachée aux exercices ; écran Figma de proposition).
 - 29/12/2026 : D-725 (onglet Routines, filtres en pastilles ; écran Figma de proposition).
+- 29/12/2026 : D-727 (routine sélectionnée dans l'écran du programme, accès direct aux paliers, Choisir les paramètres) ; écrans Figma PROG 18e et 14d.

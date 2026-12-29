@@ -4387,3 +4387,25 @@ Décision de Hermann du 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement
 - Portée : toutes les cartes des catalogues (Mouvements en liste, carrousel et grille ; Séances ; Programmes), pour un seul comportement.
 
 Classe B.
+
+### D-727 — Écran du programme : routine sélectionnée, accès direct aux paliers
+
+Décisions de Hermann du 29/12/2026 (ergonomie des paliers). Écrans Figma : « PROG 18e Programme — Détail d'une routine, planification et paliers (proposition) » et « PROG 14d Paliers — Choisir les paramètres (proposition) ».
+
+**Carte de la routine sélectionnée (sous la frise)**
+- Nom de la routine sur une ligne (tronqué). Dessous, en gris 12, le nom de la séance si elle est unique et que son nom diffère de celui de la routine, ou les noms des séances s'il y en a plusieurs (« Séance A · Séance B · +1 »), sur une ligne.
+- Bloc **Planification**, titre et lien « Modifier › » à droite : rythme et jours (« Toutes les 2 semaines · lundi, jeudi »), puis en gris heure et durée de séance (« 8 h · séance de 12'35" »).
+- Bloc **Paliers**, titre et lien à droite : avec paliers, « Palier N en cours » puis en gris le prochain passage et ce qui reste (« Palier 3 après 10 séances · encore 4 »), lien « Modifier › » ; sans palier, « Aucun palier », lien « Créer › ».
+- Règle : ne pas écrire ce que la frise montre déjà (période de la routine, séances de la phase allégée, emplacement des paliers). [Remplace la phrase de synthèse, dont « N séances pendant la phase allégée ».]
+- « Modifier › » de Planification ouvre l'écran de planification, qui garde sa ligne Paliers (seul accès aux paliers des routines sans programme, D-715 ; pas de variante d'écran).
+- Lien Paliers : avec paliers, ouvre directement la matrice (PROG 14) ; sans palier, ouvre « Choisir les paramètres ».
+
+**Choisir les paramètres (création des paliers)**
+- Titre « Choisir les paramètres » ; ni nom de routine, ni sous-titre, ni zone de contexte.
+- En-tête : croix à gauche, marge en haut égale à la marge de gauche ; pas de coche. La croix abandonne la création.
+- Liste entièrement dépliée (ni chevron ni résumé des réglages suivis).
+- Circuits et cycles : une seule ligne « Nombre de tours » (circuit) ou « Nombre de passages » (cycle), sans retrait, en tête de la séance.
+- Bouton « Valider » fixe en bas, désactivé tant qu'aucun paramètre n'est coché ; il remplace le contenu de la feuille par la matrice des paliers, dans la même feuille (glissement), sans la fermer.
+- Paliers existants : l'ajout d'un paramètre se fait depuis la matrice (« + Ajouter un paramètre »).
+
+Classe B.
