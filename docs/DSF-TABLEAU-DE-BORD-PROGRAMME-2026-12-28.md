@@ -82,6 +82,7 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi — Adhérence (proposition) ». But : comprendre pourquoi des séances sont manquées, pour décider de déplacer une routine (jours, heure), de l'alléger, ou d'alléger le programme. Le rattrapage reste dans la carte « Séances manquées » de l'écran Programme.
 
 - Même haut d'écran que le tableau de bord (ligne du programme, quatre tuiles, Adhérence sélectionnée). Mesure unique : le taux (pas de bascule Séances | Durée).
+- Ordre des cartes (Hermann, 29/12/2026, cohérent avec l'écran Programme : répartitions d'abord, temps ensuite) : Suggestion, Par routine, Par jour de la semaine, Adhérence par semaine.
 - **Suggestion** (carte en haut, fond `#EFE8FF`, icône ampoule) : n'apparaît que si un motif net se dégage ; une seule à la fois, la plus prioritaire, avec un seul bouton ; croix pour l'écarter (elle ne revient que si le motif change) :
   1. les 2 dernières semaines échues sous 80 % → « Ton adhérence baisse depuis 2 semaines. » → **Alléger le programme** (écran du programme) ;
   2. un jour sous 80 % avec au moins 3 séances prévues ce jour-là → « Tu manques surtout le dimanche (67 %). » + routine(s) prévue(s) ce jour-là → **Déplacer les séances du dimanche** (planification de la routine concernée, ligne Jours déjà dépliée ; s'il y en a plusieurs, celle qui a le plus de manquées ce jour-là) ;
