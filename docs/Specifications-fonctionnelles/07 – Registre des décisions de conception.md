@@ -4375,3 +4375,15 @@ Décision de Hermann du 29/12/2026 : « il faut les mêmes filtres que le catalo
 - Regroupement par programme de la liste inchangé.
 
 Classe B.
+
+### D-726 — Animation d'appui des cartes de catalogue
+
+Décision de Hermann du 29/12/2026 : « Lorsque j'appuie sur une fiche mouvement du catalogue (mode liste ou carrousel) j'aimerais une animation standard qui marque l'appui sur la carte ».
+
+- Nouvelle famille de la spécification d'animation d'appui (DSF Cartes, icônes et appuis, D-237) : **Carte**. Au contact, la carte entière se réduit légèrement (×0,97), centrée, en 120 ms ease-in ; au relâchement, retour à 100 % avec le ressort Gentle (700 ms). L'action (ouverture de la fiche) part au relâchement, sans attendre la fin de l'animation.
+- Réduction plutôt que dilatation : les cartes sont grandes et jointives ; une dilatation chevaucherait les voisines et serait coupée par les bords (convention iOS des cartes).
+- Doigt qui sort de la carte ou défilement : pas d'action, retour animé à 100 %. Appui long et actions glissées inchangés.
+- « Réduire les animations » : opacité seule (100 % → 55 % → 100 %), sans mise à l'échelle.
+- Portée : toutes les cartes des catalogues (Mouvements en liste, carrousel et grille ; Séances ; Programmes), pour un seul comportement.
+
+Classe B.
