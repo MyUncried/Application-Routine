@@ -13,6 +13,8 @@ import Animated, {
 
 import { runOnUISync } from "react-native-worklets";
 
+import { useTheme } from "expo-router";
+
 import { MOTION_FADE_MS, MOTION_TAB_FADE_MS } from "@/shared/ui/motion";
 
 /**
@@ -314,6 +316,12 @@ export function ScreenTransitionsHost({
  * aussitôt par le navigateur, sans fondu ; son opacité est remise à zéro pour son prochain affichage. Aucun démontage : état et position de
  * défilement conservés. Une feuille ou une modale posée par-dessus ne change pas l'écran affiché des onglets : aucun fondu à sa fermeture.
  * [Fondu croisé natif (`animation: "fade"` des onglets) écarté : l'écran quitté s'y efface pendant que le nouveau apparaît.]
+ *
+ * Recette du 29/12/2026 (Hermann : l'effet d'appui du verre des boutons ronds manquait dans les écrans des onglets ; essai sans ce
+ * fondu : « L'animation du bouton apparaît ») : l'écran n'est plus sous une vue dont l'opacité est animée — le verre natif y perdait
+ * son effet d'appui. Le fondu est rendu par un voile de la couleur du fond des écrans d'onglet (thème du navigateur), posé par-dessus
+ * et dont l'opacité va de 1 à 0, retiré à la fin de l'arrivée : même rendu (contenu × α + fond × (1 − α)), mêmes durées.
+ * [Opacité animée sur la vue qui contient l'écran — remplacé.]
  */
 function TabScreenTransition({
   active,
@@ -356,12 +364,16 @@ function TabScreenTransition({
     const timer = setTimeout(() => setPhase((value) => (value.arriving ? { ...value, arriving: false } : value)), current.durationMs);
     return () => clearTimeout(timer);
   }, [current.active, current.arriving, current.durationMs, opacity]);
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const { colors: theme } = useTheme();
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 1 - opacity.value }));
   return (
     <TabScreenArrivingContext value={current.arriving}>
-      <Animated.View style={[fadeStyles.fill, animatedStyle]} testID={testID}>
+      <View style={fadeStyles.fill} testID={testID}>
         {children}
-      </Animated.View>
+        {current.arriving || !current.active ? (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }, veilStyle]} testID={`${testID}-veil`} />
+        ) : null}
+      </View>
     </TabScreenArrivingContext>
   );
 }

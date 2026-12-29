@@ -21,8 +21,12 @@ import { TopTabPanes } from "@/shared/ui/TopTabPanes";
  * rendu porte la valeur de départ de l'opacité : 0 pendant l'arrivée, 1 ensuite.
  * [`ScreenTransitionFade` (corps remonté avec `FADE_ENTERING` à chaque nouvelle clé) — remplacé le 27/12/2026 par `TopTabPanes`.]
  */
+// Recette du 29/12/2026 : le fondu est rendu par un voile posé par-dessus l'écran (opacité 1 → 0) ; opacité visible du contenu
+// = 1 − opacité du voile, 1 sans voile. [Opacité lue sur la vue qui contient l'écran — remplacé.]
 function tabOpacity(name: string): unknown {
-  return StyleSheet.flatten(routerScreen.getByTestId(`tab-screen-transition-${name}`, { includeHiddenElements: true }).props.style).opacity;
+  const veil = routerScreen.queryByTestId(`tab-screen-transition-${name}-veil`, { includeHiddenElements: true });
+  if (veil === null) return 1;
+  return 1 - (StyleSheet.flatten(veil.props.style).opacity as number);
 }
 function fadeOpacity(testID: string): unknown {
   return StyleSheet.flatten(routerScreen.getByTestId(testID, { includeHiddenElements: true }).props.style).opacity;
