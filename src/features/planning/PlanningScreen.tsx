@@ -213,6 +213,8 @@ type Params = {
    * ce créneau.
    */
   readonly replaces?: ReplacedSlot;
+  /** D-728 (Hermann, 29/12/2026) : « Espacer les séances → » depuis l'écran Adhérence — ligne Répétition dépliée à l'ouverture. */
+  readonly openRepetition?: boolean;
 };
 
 /** `occurrence` : modification d'une occurrence seule depuis l'Agenda (D-536, point 4, 20/11/2026). */
@@ -338,7 +340,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const [nameTouched, setNameTouched] = useState(false);
   const reduceMotion = useReduceMotion();
   // D-697 : une seule ligne dépliée à la fois.
-  const [openRow, setOpenRow] = useState<OpenRow | null>(null);
+  const [openRow, setOpenRow] = useState<OpenRow | null>(params.openRepetition === true ? "REPETITION" : null);
   const calendarWidth = usePeriodCalendarWidth();
   // Une ligne du tableau est portée (réordonnancement) : le formulaire fige son défilement.
   const [reordering, setReordering] = useState(false);

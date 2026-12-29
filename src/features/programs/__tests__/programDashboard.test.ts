@@ -465,7 +465,7 @@ describe("Écran Adhérence — regroupements et actions (D-728, Hermann, 29/12/
       ["r2", 0, 1, 0],
       ["r1", 3, 4, 43],
     ]);
-    expect(adherence.actions.routine).toMatchObject({ routineId: "r1", percent: 43 });
+    expect(adherence.actions.routine).toMatchObject({ routineId: "r1", percent: 43, sessionId: "sA" });
     // Vendredi : 9 et 16 manquées (r1 seule) → planification de r1.
     expect(adherence.weekdays.map((day) => day.percent)).toEqual([67, 0, 50, null, 0, null, null]);
     expect(adherence.actions.weekday).toEqual({ weekday: 5, percent: 0, routineName: "Mobilité", target: { kind: "ROUTINE", routineId: "r1" } });

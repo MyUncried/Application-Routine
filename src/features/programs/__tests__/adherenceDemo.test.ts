@@ -131,7 +131,7 @@ describe.each(DATES.map((now) => [formatLocalDate(now), now] as const))("jeux de
       [6, 3, 1, 0],
     ]);
     const marche = adherence.routines.find((routine) => routine.name === "Marche active 30 min")!;
-    expect(adherence.actions.routine).toEqual(adherence.routines[0]);
+    expect(adherence.actions.routine).toMatchObject(adherence.routines[0]!);
     expect(adherence.actions.weekday).toEqual({ weekday: 3, percent: 67, routineName: "Marche active 30 min", target: { kind: "ROUTINE", routineId: marche.routineId } });
     expect(adherence.actions.decline).toBe(true);
   });

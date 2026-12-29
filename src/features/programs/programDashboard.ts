@@ -169,8 +169,11 @@ export type ProgramAdherence = {
   /** S1 à la dernière semaine du programme (index 0 = S1). */
   readonly weeks: readonly AdherenceWeek[];
   readonly actions: {
-    /** Routine la plus basse sous le seuil avec au moins 2 manquées ; `null` : pas d'action. */
-    readonly routine: AdherenceRoutine | null;
+    /**
+     * Routine la plus basse sous le seuil avec au moins 2 manquées ; `null` : pas d'action. `sessionId` : séance que « Modifier la séance »
+     * ouvre — Hermann, 29/12/2026 : « si la routine a plusieurs séances : celle qui a le plus de manquées ».
+     */
+    readonly routine: (AdherenceRoutine & { readonly sessionId: string }) | null;
     /** Jour sous le seuil avec au moins 2 manquées ce jour-là ; routine qui y a le plus de manquées. */
     readonly weekday: { readonly weekday: Weekday; readonly percent: number; readonly routineName: string; readonly target: AdherenceMoveTarget } | null;
     /** Les 2 dernières semaines complètes sous le seuil. */
@@ -467,6 +470,8 @@ function programAdherence(input: {
   const routineNames = new Map(input.routines.map((routine) => [routine.id, routineDisplayName(routine, (id) => input.sessions.get(id)?.name)] as const));
   const byRoutine = new Map<string, { done: number; missed: number }>();
   const byWeekday = new Map<Weekday, { done: number; missed: number; missedByRoutine: Map<string, number> }>();
+  // Manquées par séance de chaque routine (« Modifier la séance », D-728 du 29/12/2026) ; ordre d'insertion = ordre des créneaux.
+  const missedBySession = new Map<string, Map<string, number>>();
   const weeks = Array.from({ length: totalWeeks }, (_, index) => ({ week: index + 1, planned: 0, done: 0, missed: 0, pending: 0 }));
   for (const item of items) {
     const done = item.execution !== undefined;
@@ -480,7 +485,12 @@ function programAdherence(input: {
     if (!done && !missed) continue;
     const routine = byRoutine.get(item.routineId) ?? { done: 0, missed: 0 };
     if (done) routine.done += 1;
-    else routine.missed += 1;
+    else {
+      routine.missed += 1;
+      const sessions = missedBySession.get(item.routineId) ?? new Map<string, number>();
+      sessions.set(item.sessionId, (sessions.get(item.sessionId) ?? 0) + 1);
+      missedBySession.set(item.routineId, sessions);
+    }
     byRoutine.set(item.routineId, routine);
     const weekday = weekdayOf(item.date);
     const day = byWeekday.get(weekday) ?? { done: 0, missed: 0, missedByRoutine: new Map<string, number>() };
@@ -500,7 +510,10 @@ function programAdherence(input: {
   });
 
   const low = (percent: number | null, missed: number) => percent !== null && percent < ADHERENCE_LOW_PERCENT && missed >= ADHERENCE_ACTION_MIN_MISSED;
-  const routineAction = routines.find((routine) => low(routine.percent, routine.missed)) ?? null;
+  const lowRoutine = routines.find((routine) => low(routine.percent, routine.missed));
+  // Égalité de manquées : la séance manquée la première (tri stable sur l'ordre d'insertion).
+  const mostMissedSession = lowRoutine === undefined ? undefined : [...missedBySession.get(lowRoutine.routineId)!].sort((a, b) => b[1] - a[1])[0]![0];
+  const routineAction = lowRoutine === undefined || mostMissedSession === undefined ? null : { ...lowRoutine, sessionId: mostMissedSession };
   // Plusieurs jours sous le seuil : le plus bas, puis celui qui a le plus de manquées, puis le premier de la semaine.
   const lowDay = weekdays
     .filter((day) => low(day.percent, day.missed))

@@ -20,7 +20,7 @@ function parseReplacedSlot(value: string | undefined): ReplacedSlot | null {
  * (`app/_layout.tsx`). [Feuille native, détent plafonné sous le titre de l'écran du dessous — remplacée.]
  */
 export default function PlanningRoute() {
-  const params = useLocalSearchParams<{ routineId?: string; duplicateOf?: string; sessionId?: string; date?: string; occurrenceKey?: string; addTo?: string; programId?: string; replaces?: string }>();
+  const params = useLocalSearchParams<{ routineId?: string; duplicateOf?: string; sessionId?: string; date?: string; occurrenceKey?: string; addTo?: string; programId?: string; replaces?: string; open?: string }>();
   const pick = (value: unknown) => (typeof value === "string" && value.length > 0 ? value : undefined);
   const routineId = pick(params.routineId);
   const duplicateOf = pick(params.duplicateOf);
@@ -33,6 +33,8 @@ export default function PlanningRoute() {
   const programId = pick(params.programId);
   // D-721 (Hermann, 28/12/2026) : « Replanifier » depuis le tableau de bord — créneau manqué remplacé, `routineId|occurrenceKey|sessionId`.
   const replaces = parseReplacedSlot(pick(params.replaces));
+  // D-728 (Hermann, 29/12/2026) : « Espacer les séances → » ouvre la planification de la routine, « avec la ligne Répétition dépliée ».
+  const openRepetition = pick(params.open) === "repetition";
   return (
     <>
       <PlanningScreen
@@ -45,6 +47,7 @@ export default function PlanningRoute() {
           ...(addTo !== undefined ? { addTo } : {}),
           ...(programId !== undefined ? { programId } : {}),
           ...(replaces !== null && programId !== undefined ? { replaces } : {}),
+          ...(openRepetition ? { openRepetition: true } : {}),
         }}
       />
     </>

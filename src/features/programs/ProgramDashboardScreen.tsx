@@ -10,6 +10,7 @@ import { formatDistance, MICROMETRES_PER_UNIT, readableUnit } from "@/domain/act
 import { formatLocalDate, type Weekday } from "@/domain/planning/Routine";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
@@ -270,6 +271,8 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                   <AdherenceRoutines
                     adherence={dashboard.adherence}
                     onOpenRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId } })}
+                    onEditSession={(sessionId) => router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) })}
+                    onSpaceRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId, open: "repetition" } })}
                   />
                   <AdherenceWeekdays
                     adherence={dashboard.adherence}
@@ -1186,15 +1189,22 @@ function Distribution({ dashboard, bands, unit, width, onChangeUnit }: { readonl
 const lowRate = (percent: number | null) => percent !== null && percent < ADHERENCE_LOW_PERCENT;
 
 /** Pied d'action d'une carte de l'écran Adhérence : ampoule, phrase, lien bleu. */
-function AdherenceAction({ text, link, onPress, testID }: { readonly text: string; readonly link: string; readonly onPress: () => void; readonly testID: string }) {
+type AdherenceActionLink = { readonly label: string; readonly onPress: () => void; readonly testID: string };
+
+/** Pied d'action : phrase puis un ou plusieurs liens bleus côte à côte (Par routine : deux liens, Hermann, 29/12/2026). */
+function AdherenceAction({ text, links, testID }: { readonly text: string; readonly links: readonly AdherenceActionLink[]; readonly testID: string }) {
   return (
     <View style={styles.adherenceAction} testID={testID}>
       <KodjoIcon name="dashboard-suggestion" />
       <View style={styles.adherenceActionTexts}>
         <Text style={styles.adherenceActionText}>{text}</Text>
-        <Pressable onPress={onPress} accessibilityRole="link" hitSlop={8} testID={`${testID}-link`}>
-          <Text style={styles.adherenceActionLink}>{link}</Text>
-        </Pressable>
+        <View style={styles.adherenceActionLinks}>
+          {links.map((link) => (
+            <Pressable key={link.testID} onPress={link.onPress} accessibilityRole="link" hitSlop={8} testID={link.testID}>
+              <Text style={styles.adherenceActionLink}>{link.label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -1230,7 +1240,17 @@ function AdherenceRoutineRow({ routine, onPress }: { readonly routine: Adherence
  * PAR ROUTINE — Hermann, 29/12/2026 : « une ligne par routine ayant des manquées, du taux le plus bas au plus haut […]. Routines à 100 % :
  * une ligne repliée « N routines suivies à 100 % ⌄ » qui se déplie sur place (dépliée d'office si toutes sont à 100 %) ».
  */
-function AdherenceRoutines({ adherence, onOpenRoutine }: { readonly adherence: ProgramAdherence; readonly onOpenRoutine: (routineId: string) => void }) {
+function AdherenceRoutines({
+  adherence,
+  onOpenRoutine,
+  onEditSession,
+  onSpaceRoutine,
+}: {
+  readonly adherence: ProgramAdherence;
+  readonly onOpenRoutine: (routineId: string) => void;
+  readonly onEditSession: (sessionId: string) => void;
+  readonly onSpaceRoutine: (routineId: string) => void;
+}) {
   const withMissed = adherence.routines.filter((routine) => routine.missed > 0);
   const full = adherence.routines.filter((routine) => routine.missed === 0);
   const [open, setOpen] = useState(withMissed.length === 0);
@@ -1266,8 +1286,13 @@ function AdherenceRoutines({ adherence, onOpenRoutine }: { readonly adherence: P
       {action === null ? null : (
         <AdherenceAction
           text={fillTemplate(t.adherenceRoutineAction, { routine: action.name, percent: String(action.percent) })}
-          link={t.adherenceRoutineLink}
-          onPress={() => onOpenRoutine(action.routineId)}
+          // Hermann, 29/12/2026 (D-728) : « Le pied d'action « Alléger la routine → » est remplacé par deux liens bleus côte à côte, sous
+          // la même phrase et sous la même condition ». Les deux liens toujours ensemble (FORBIDDEN : un seul lien choisi selon une cause
+          // supposée). [« Alléger la routine → », planification de la routine — remplacé.]
+          links={[
+            { label: t.adherenceRoutineSessionLink, onPress: () => onEditSession(action.sessionId), testID: "program-dashboard-adherence-routine-action-session" },
+            { label: t.adherenceRoutineSpaceLink, onPress: () => onSpaceRoutine(action.routineId), testID: "program-dashboard-adherence-routine-action-space" },
+          ]}
           testID="program-dashboard-adherence-routine-action"
         />
       )}
@@ -1314,8 +1339,13 @@ function AdherenceWeekdays({ adherence, onMove }: { readonly adherence: ProgramA
       {action === null ? null : (
         <AdherenceAction
           text={fillTemplate(t.adherenceWeekdayAction, { day: dayName(action.weekday), percent: String(action.percent), routine: action.routineName })}
-          link={fillTemplate(t.adherenceWeekdayLink, { day: strings.planning.weekdayNamesInSentence[action.weekday - 1] ?? "" })}
-          onPress={() => onMove(action.target)}
+          links={[
+            {
+              label: fillTemplate(t.adherenceWeekdayLink, { day: strings.planning.weekdayNamesInSentence[action.weekday - 1] ?? "" }),
+              onPress: () => onMove(action.target),
+              testID: "program-dashboard-adherence-weekday-action-link",
+            },
+          ]}
           testID="program-dashboard-adherence-weekday-action"
         />
       )}
@@ -1385,8 +1415,7 @@ function AdherenceWeeks({
       {dashboard.adherence.actions.decline ? (
         <AdherenceAction
           text={fillTemplate(t.adherenceWeekAction, { count: String(ADHERENCE_DECLINE_WEEKS) })}
-          link={t.adherenceWeekLink}
-          onPress={onLighten}
+          links={[{ label: t.adherenceWeekLink, onPress: onLighten, testID: "program-dashboard-adherence-week-action-link" }]}
           testID="program-dashboard-adherence-week-action"
         />
       ) : null}
@@ -1495,6 +1524,7 @@ const styles = StyleSheet.create({
   },
   adherenceActionTexts: { flex: 1, gap: 4 },
   adherenceActionText: { ...medium, fontSize: 12, color: TEXT },
+  adherenceActionLinks: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 },
   adherenceActionLink: { ...semiBold, fontSize: 12, color: BLUE },
   adherenceRoutineRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   adherenceRoutineTexts: { flex: 1, gap: 2 },

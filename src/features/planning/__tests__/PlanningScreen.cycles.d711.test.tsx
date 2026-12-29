@@ -128,9 +128,9 @@ async function setup() {
   const view = render(tree({ programId: saved.program.id, sessionId: created.id }));
   await flush();
   /** Réouverture d'une routine enregistrée (modification). */
-  const reopen = async (routineId: string) => {
+  const reopen = async (routineId: string, extra: { readonly openRepetition?: boolean } = {}) => {
     view.unmount();
-    render(tree({ routineId }));
+    render(tree({ routineId, ...extra }));
     await flush();
   };
   return { createCycleLevels, programId: saved.program.id, reopen };
@@ -226,6 +226,19 @@ describe("D-711 — planification d'une routine d'un programme en cycles", () =>
 
   // Recette du 27/12/2026 (Hermann, test 797 : « changement de la répétition d'une routine à aucune, puis de aucune à répétition : la
   // durée de la routine se trouve réduite sans raison apparente ») : la répétition retrouve la fin du programme.
+  it("D-728 (Hermann, 29/12/2026) : « Espacer les séances → » rouvre la routine avec la ligne Répétition dépliée", async () => {
+    const { reopen } = await setup();
+    // Sans le paramètre : ligne repliée à l'ouverture.
+    expect(screen.getByTestId("planning-repetition-row").props.accessibilityState?.expanded).not.toBe(true);
+    chooseRepetition("NONE");
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    const stored = (await planning.listRoutines())[0]!;
+    await reopen(stored.id, { openRepetition: true });
+    expect(screen.getByTestId("planning-repetition-row").props.accessibilityState?.expanded).toBe(true);
+    expect(screen.getByTestId("planning-repetition-segmented")).toBeTruthy();
+  });
+
   it("routine enregistrée « Aucune », rouverte, répétition remise : jusqu'à la fin du programme (recette du 27/12/2026)", async () => {
     const { reopen } = await setup();
     chooseRepetition("NONE");

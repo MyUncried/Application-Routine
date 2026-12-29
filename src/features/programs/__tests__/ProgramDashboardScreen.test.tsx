@@ -500,7 +500,7 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
 
 /**
  * Écran Adhérence (D-728, DSF § 10 ; Figma `16187:30749`) et compléments de l'écran Programme — demande de Hermann du 29/12/2026. Recette
- * iPhone : appui Adhérence ↔ Programme ; routine à 1 / 3 avec 2 manquées → « Alléger la routine » ; jour avec 2 manquées → « Déplacer » ;
+ * iPhone : appui Adhérence ↔ Programme ; routine à 1 / 3 avec 2 manquées → « Modifier la séance » et « Espacer les séances » ; jour avec 2 manquées → « Déplacer » ;
  * aucune action si tout est ≥ 80 % ; séance rattrapable non comptée ; semaine en cours avec séances restantes en gris.
  */
 describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
@@ -552,15 +552,18 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     expect(screen.getByTestId("program-dashboard-adherence-weeks-note")).toHaveTextContent("Séances réalisées, manquées et à venir, sur les séances prévues de la semaine");
   });
 
-  it("actions : « Alléger la routine », « Déplacer les séances du vendredi », « Alléger le programme » ouvrent leur écran", async () => {
+  it("actions : « Modifier la séance » et « Espacer les séances », « Déplacer les séances du vendredi », « Alléger le programme » ouvrent leur écran", async () => {
     jest.setSystemTime(LATER);
     await mount(readsOf([r1, r2], DONE));
     fireEvent.press(screen.getByTestId("program-dashboard-tile-adherence"));
     expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité43 %3 / 7 séances");
-    expect(screen.getByTestId("program-dashboard-adherence-routine-action")).toHaveTextContent("Mobilité n’est suivie qu’à 43 %.Alléger la routine →");
+    expect(screen.getByTestId("program-dashboard-adherence-routine-action")).toHaveTextContent("Mobilité n’est suivie qu’à 43 %.Modifier la séance →Espacer les séances →");
     expect(StyleSheet.flatten(screen.getByTestId("program-dashboard-adherence-routine-action").props.style)).toMatchObject({ backgroundColor: "#F4F3FF" });
-    fireEvent.press(screen.getByTestId("program-dashboard-adherence-routine-action-link"));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: "r1" } });
+    // Hermann, 29/12/2026 (D-728) : composition de la séance de la routine ; planification avec la ligne Répétition dépliée.
+    fireEvent.press(screen.getByTestId("program-dashboard-adherence-routine-action-session"));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/composition", params: { sessionId: "sA", presentation: "modal" } });
+    fireEvent.press(screen.getByTestId("program-dashboard-adherence-routine-action-space"));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: "r1", open: "repetition" } });
     expect(screen.getByTestId("program-dashboard-adherence-weekday-action")).toHaveTextContent("Vendredi à 0 % : Mobilité souvent manquée.Déplacer les séances du vendredi →");
     fireEvent.press(screen.getByTestId("program-dashboard-adherence-weekday-action-link"));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: "r1" } });

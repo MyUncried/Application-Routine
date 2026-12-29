@@ -206,7 +206,9 @@ export const programs = {
     adherenceAllDoneMany: "{count} routines suivies à 100 %",
     adherenceRoutineNote: "Séances réalisées sur prévues, depuis le début du programme",
     adherenceRoutineAction: "{routine} n’est suivie qu’à {percent} %.",
-    adherenceRoutineLink: "Alléger la routine →",
+    // Hermann, 29/12/2026 (D-728) : deux liens côte à côte. [« Alléger la routine → » — remplacé.]
+    adherenceRoutineSessionLink: "Modifier la séance →",
+    adherenceRoutineSpaceLink: "Espacer les séances →",
     adherenceWeekdayTitle: "PAR JOUR DE LA SEMAINE",
     adherenceWeekdayNote: "Séances réalisées sur prévues, selon le jour prévu, depuis le début du programme",
     adherenceWeekdayAction: "{day} à {percent} % : {routine} souvent manquée.",
