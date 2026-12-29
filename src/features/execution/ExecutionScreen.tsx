@@ -2181,6 +2181,12 @@ export const BEFORE_SESSION_FADE_MS = MOTION_FADE_MS; // Règle générale des m
  * Écran de fin de séance (Hermann, 01/12/2026) : même fondu que l’écran de démarrage — apparition à l’affichage, disparition sur
  * demande (`fadeOut(then)`), puis `then` une fois l’écran devenu transparent. Mouvement réduit du système respecté.
  */
+/*
+ * Recette du 29/12/2026 (Hermann : « la corbeille qui n'a pas l'effet demandé, il n'y a pas d'effet tout court ») : l'effet d'appui du
+ * verre natif ne se déclenche pas sous une vue dont l'opacité est animée (même cause que le fondu des onglets, `TabScreenTransition`).
+ * Le fondu est donc rendu par un voile de la couleur du fond, posé par-dessus l'écran (opacité 1 → 0 à l'apparition, 0 → 1 à la
+ * disparition) : même durée, même courbe, même rendu. [Opacité animée sur la vue qui contient l'écran — remplacé.]
+ */
 function ScreenFade({ testID, children }: { readonly testID: string; readonly children: (fadeOut: (then: () => void) => void) => ReactNode }) {
   const opacity = useSharedValue(0);
   const config = { duration: BEFORE_SESSION_FADE_MS, reduceMotion: ReduceMotion.System };
@@ -2192,11 +2198,12 @@ function ScreenFade({ testID, children }: { readonly testID: string; readonly ch
       if (finished === true) scheduleOnRN(then);
     });
   };
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 1 - opacity.value }));
   return (
-    <Reanimated.View style={[StyleSheet.absoluteFill, style]} testID={testID}>
+    <View style={StyleSheet.absoluteFill} testID={testID}>
       {children(fadeOut)}
-    </Reanimated.View>
+      <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }, veilStyle]} testID={`${testID}-veil`} />
+    </View>
   );
 }
 
