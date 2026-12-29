@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Alert, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -41,7 +41,6 @@ import { SpecialtyPickerModal } from "@/features/reference-data/SpecialtyPickerM
 import { equipmentNamesOf, useEquipmentReferentialState } from "@/features/reference-data/useEquipmentReferential";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { useReferenceSheet } from "@/features/reference-data/useReferenceSheet";
-import { ExerciseExitConfirmModal } from "@/features/sessions/ExerciseExitConfirmModal";
 import { EditMovementAction, EditorHeader } from "@/features/sessions/ExerciseScreen";
 import { handMovementsToComposition, handMovementToFreeExercise, requestFormatsWindowClose } from "@/features/sessions/movementExercises";
 import { useCompositionExitGuard } from "@/features/sessions/useCompositionExitGuard";
@@ -774,6 +773,31 @@ export function MovementSheet({
   const shownTitle = mode === "create" && !isSessionContext ? t.sheet.createTitle : title;
   // Hermann, 24/12/2026 : « Retirer le bouton […] tant que toutes les informations obligatoires ne sont pas renseignées. »
   const canSave = isValid && !originChoice.nameTaken;
+  // Hermann, 29/12/2026 (D-727) : croix ou glissement vers le bas de la fiche avec des modifications non enregistrées —
+  // « Enregistrer / Abandonner ». Enregistrer vaut la coche (la fiche reste ouverte si elle ne peut pas encore être enregistrée) ;
+  // Abandonner rejoue la fermeture interceptée. Fermer le dialogue sans choisir reste sur la fiche.
+  // [Dialogue « Abandonner les modifications ? » — Annuler / Confirmer (`ExerciseExitConfirmModal`) — remplacé.]
+  useEffect(() => {
+    if (!isPendingExit) return;
+    const l = t.leaveDialog;
+    Alert.alert(
+      l.title,
+      mode === "create" ? l.createMessage : l.editMessage,
+      [
+        {
+          text: l.save,
+          onPress: () => {
+            cancelExit();
+            if (canSave) void handleFinish();
+          },
+        },
+        { text: l.discard, style: "destructive", onPress: confirmExit },
+      ],
+      { cancelable: true, onDismiss: cancelExit },
+    );
+    // Un dialogue par fermeture interceptée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPendingExit]);
 
   return (
     <ScreenShell>
@@ -946,7 +970,6 @@ export function MovementSheet({
         />
       ) : null}
 
-      {isPendingExit ? <ExerciseExitConfirmModal isCreation={mode === "create"} onCancel={cancelExit} onConfirm={confirmExit} confirmAfterDismiss /> : null}
 
       {pendingDecision !== null && catalogue ? (
         pendingDecision.decision.kind === "CHOICE" ? (

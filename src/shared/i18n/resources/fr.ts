@@ -1961,6 +1961,14 @@ export const fr = {
     // PRE-8 (B.2, B.3, CE-MVT-01, Figma `10415:21706` à `10453:23030`) : fiche Mouvement et
     // Catalogue des Mouvements. Libellés relevés dans Figma ; C03 réutilise `activities.editor`.
     movement: {
+      /** Hermann, 29/12/2026 (D-727) : croix ou glissement de la fiche avec des modifications non enregistrées — « Enregistrer / Abandonner ». */
+      leaveDialog: {
+        title: "Modifications non enregistrées",
+        createMessage: "Ce nouveau mouvement n’est pas encore enregistré.",
+        editMessage: "Les modifications de ce mouvement ne sont pas encore enregistrées.",
+        save: "Enregistrer",
+        discard: "Abandonner",
+      },
       titles: {
         create: "Créer un mouvement",
         consult: "Mouvement",

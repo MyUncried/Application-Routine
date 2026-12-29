@@ -443,6 +443,13 @@ export const enScreensMovement: Pick<
   // PRE-8 (B.2, B.3, CE-MVT-01, Figma `10415:21706` à `10453:23030`) : fiche Mouvement et
   // Catalogue des Mouvements. Libellés relevés dans Figma ; C03 réutilise `activities.editor`.
   movement: {
+    leaveDialog: {
+      title: "Unsaved changes",
+      createMessage: "This new movement has not been saved yet.",
+      editMessage: "Changes to this movement have not been saved yet.",
+      save: "Save",
+      discard: "Discard",
+    },
     titles: {
       create: "Create movement",
       consult: "Movement",
