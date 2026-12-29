@@ -2088,6 +2088,20 @@
       "usage": [
         "Exercice libre — « Personnaliser chaque série » (23/12/2026)"
       ]
+    },
+    {
+      "key": "programDashboard.suggestion",
+      "file": "icon-suggestion",
+      "figmaNodeId": "16212:30787",
+      "figmaName": "Icône — Suggestion",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "16187:30749",
+      "width": 18,
+      "height": 18,
+      "usage": [
+        "Tableau de bord — écran Adhérence, pied d'action des cartes (D-728, 29/12/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-12-29; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
     }
   ],
   "branding": {

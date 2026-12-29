@@ -82,6 +82,7 @@ import { applyMigration079 } from "./migrations/migration079";
 import { applyMigration080 } from "./migrations/migration080";
 import { applyMigration081 } from "./migrations/migration081";
 import { applyMigration082 } from "./migrations/migration082";
+import { applyMigration083 } from "./migrations/migration083";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -733,6 +734,13 @@ export async function migrateDatabase(
     if (pending(81)) {
       await applyMigration082(transaction);
       version = 82;
+    }
+
+    // D-721, complément de Hermann du 29/12/2026 (« Ignorer » : « retire la séance de la liste, elle reste comptée comme manquée ») :
+    // séances manquées ignorées. Un échec laisse `user_version` à 82.
+    if (pending(82)) {
+      await applyMigration083(transaction);
+      version = 83;
     }
 
     if (version !== targetVersion) {

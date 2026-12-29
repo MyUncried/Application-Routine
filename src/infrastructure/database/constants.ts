@@ -373,7 +373,11 @@ export const DATABASE_NAME = "kodjo.db";
  * `execution_pain_movements` (D-723 : « relier la douleur à l'exercice […] Il n'y aurait qu'un niveau par séance »), effacée par
  * « Effacer les relevés » (D-551). 001..081 inchangées.
  */
-export const DATABASE_VERSION = 82;
+/**
+ * **Séances manquées ignorées (version 83, `migration083`, 29/12/2026)** : table additive `program_missed_ignored` (D-721, Hermann,
+ * 29/12/2026 : « Ignorer » « retire la séance de la liste, elle reste comptée comme manquée »). 001..082 inchangées.
+ */
+export const DATABASE_VERSION = 83;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

@@ -263,6 +263,10 @@ export const colors = {
   sessionMosaicCounterSurface: "#E3E6F2",
   sessionMosaicCounterText: "#404573",
   catalogueProgramsContext: "#EFE8FF",
+  // Tableau de bord du programme (Hermann, 29/12/2026, DSF § 9 et § 10) : textes du manqué en orange foncé, lisible en petit sur fond blanc
+  // (les barres gardent l'orange des graphiques) ; pied de carte des actions de l'écran Adhérence, lavande clair.
+  missedText: "#B45309",
+  adherenceActionSurface: "#F4F3FF",
   catalogueProgramsBackground: "#F9F6FF",
   // D-509 : bandeau de contexte des écrans hors catalogue (Composition, fiche Mouvement…) — #EAEAFF prévu par le
   // chapitre 06 ; `selectionSurface` reste réservé aux éléments sélectionnés.

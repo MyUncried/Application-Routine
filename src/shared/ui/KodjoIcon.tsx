@@ -212,6 +212,8 @@ const sources = {
   "profile-photo-camera": require("../../../assets/icons/icon-profil-appareil-photo.svg"),
   "profile-silhouette-homme": require("../../../assets/icons/icon-profil-silhouette-homme.svg"),
   "profile-silhouette-femme": require("../../../assets/icons/icon-profil-silhouette-femme.svg"),
+  // Tableau de bord, écran Adhérence (D-728, 29/12/2026) : ampoule du pied d'action des cartes (Figma `16212:30787`, export MCP en lecture seule).
+  "dashboard-suggestion": require("../../../assets/icons/icon-suggestion.svg"),
 } as const;
 
 const sizes = {
@@ -415,6 +417,7 @@ const sizes = {
   "profile-photo-camera": [16, 16],
   "profile-silhouette-homme": [9.30769, 27.5],
   "profile-silhouette-femme": [9.01882, 27.5],
+  "dashboard-suggestion": [18, 18],
 } as const;
 
 /**

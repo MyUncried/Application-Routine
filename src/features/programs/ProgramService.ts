@@ -1,4 +1,4 @@
-import { daysBetween, formatLocalDate, occurrenceInstant, type LocalDate, type LocalTime, type Routine, type RoutineDraft } from "@/domain/planning/Routine";
+import { daysBetween, formatLocalDate, occurrenceInstant, type LocalDate, type LocalTime, type ReplacedSlot, type Routine, type RoutineDraft } from "@/domain/planning/Routine";
 import { routineOccurrences } from "@/domain/planning/occurrences";
 import {
   programPhase,
@@ -35,6 +35,7 @@ import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepos
 import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelOutlook, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { ProgramRepository as ProgramRepositoryPort } from "@/domain/programs/ProgramRepository";
 import { ReadUntilWrite } from "@/shared/utils/writeVersion";
+import { missedSlotKey } from "@/features/programs/programDashboard";
 
 /** Portée d'une transaction du programme : dépôts, planification et paliers liés à la transaction. */
 export type ProgramDraftScope = {
@@ -200,6 +201,12 @@ export type ProgramDashboardReads = {
    * ressentis de fin de séance (D-579) des Exécutions de chaque programme, par programme.
    */
   readonly feelings: ReadonlyMap<string, readonly ProgramExecutionFeedback[]>;
+  /**
+   * « Ignorer » de la carte Séances manquées (Hermann, 29/12/2026, D-721 : « retire la séance de la liste, elle reste comptée comme
+   * manquée ») : clés `routineId|occurrenceKey|sessionId` (`missedSlotKey`) des séances manquées ignorées, lues avec le reste. Absent :
+   * aucune.
+   */
+  readonly ignoredMissed?: ReadonlySet<string>;
 };
 
 /** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
@@ -396,7 +403,7 @@ export class ProgramService {
         if (repository.executionFeedbacksFor !== undefined) return repository.executionFeedbacksFor(ids);
         return new Map(await Promise.all(ids.map(async (id) => [id, await repository.executionFeedbacks(id)] as const)));
       };
-      const [routines, executions, times, distances, archived, painBefore, feelings] = await Promise.all([
+      const [routines, executions, times, distances, archived, painBefore, feelings, ignored] = await Promise.all([
         this.deps.planning.listRoutines(),
         this.deps.planning.listOccurrenceExecutions(),
         this.deps.executionTimes?.() ?? Promise.resolve([] as readonly AgendaExecution[]),
@@ -404,9 +411,28 @@ export class ProgramService {
         this.archivedSessions(),
         this.deps.repository.painBeforeReadings?.() ?? Promise.resolve([] as readonly ProgramPainReading[]),
         feelingsOf(),
+        this.deps.repository.ignoredMissedSlots?.() ?? Promise.resolve([] as readonly ReplacedSlot[]),
       ]);
-      return { routines, executions, times: new Map(times.map((execution) => [execution.executionId, execution] as const)), distances, archived, painBefore, feelings };
+      return {
+        routines,
+        executions,
+        times: new Map(times.map((execution) => [execution.executionId, execution] as const)),
+        distances,
+        archived,
+        painBefore,
+        feelings,
+        ignoredMissed: new Set(ignored.map(missedSlotKey)),
+      };
     });
+  }
+
+  /**
+   * « Ignorer » une séance manquée (Hermann, 29/12/2026, D-721, DSF § 5) : « retire la séance de la liste, elle reste comptée comme
+   * manquée » — enregistrée (elle ne revient pas à la réouverture), sans toucher à la routine ni au créneau. L'écriture périme la lecture
+   * gardée du tableau de bord (`ReadUntilWrite`). Dépôt sans cette écriture : sans effet.
+   */
+  async ignoreMissedSession(slot: ReplacedSlot): Promise<void> {
+    await this.deps.repository.ignoreMissedSlot?.(slot, this.stamp());
   }
   private readonly calendarReads = new Map<string, ReadUntilWrite<readonly CalendarVersion[]>>();
 

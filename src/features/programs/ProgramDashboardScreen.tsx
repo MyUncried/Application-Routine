@@ -3,17 +3,18 @@ import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftU
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
 import { formatDistance, MICROMETRES_PER_UNIT, readableUnit } from "@/domain/activities/distance";
-import { formatLocalDate } from "@/domain/planning/Routine";
+import { formatLocalDate, type Weekday } from "@/domain/planning/Routine";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { strings } from "@/shared/i18n";
 import { decimalSeparator } from "@/shared/i18n/format";
-import { FadeView } from "@/shared/ui/Fade";
+import { Fade, FADE_EXITING, FadeOnKeyChange, FadeView } from "@/shared/ui/Fade";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { FixedHeader } from "@/shared/ui/ScreenShell";
@@ -22,6 +23,8 @@ import { SheetGradient } from "@/shared/ui/SheetGradient";
 import { colors, type } from "@/shared/ui/tokens";
 
 import {
+  ADHERENCE_DECLINE_WEEKS,
+  ADHERENCE_LOW_PERCENT,
   adherenceTile,
   completeTile,
   computeProgramDashboard,
@@ -35,8 +38,11 @@ import {
   type DashboardAxis,
   type DashboardBand,
   type DashboardDimension,
+  type AdherenceRoutine,
   type DashboardSession,
+  missedSlotKey,
   type MissedSession,
+  type ProgramAdherence,
   type ProgramDashboard,
   type SynthesisTile,
   type TimelineStatus,
@@ -68,6 +74,15 @@ const t = strings.programs.dashboard;
 const BLUE = colors.primary;
 const BLUE_PALE = "#C7CCF5";
 const MISSED = "#E58C26";
+/**
+ * Hermann, 29/12/2026 (DSF § 9) : « Textes en orange sur tout le tableau de bord (taux faibles, « (N) », « N jours de retard »,
+ * « manquées ») : orange foncé #B45309 ; les barres gardent l'orange actuel. » [Textes en `MISSED` — remplacé.]
+ */
+const MISSED_TEXT = colors.missedText;
+/** Écran Adhérence (Figma `16187:30749`) : à venir ou encore rattrapable, trait des jours sans séance, mentions. */
+const PENDING = "#D6DBE5";
+const NOTE_TEXT = "#949EAD";
+const DAY_CELL = "#F3F4F8";
 const PLANNED = "#E9EBF1";
 const TEXT = "#172031";
 const TEXT_SECONDARY = "#566173";
@@ -120,6 +135,8 @@ const MIN_AXIS_MINUTES = 60;
 const MIN_AXIS_SECONDS = 3600;
 
 type Unit = "SESSIONS" | "DURATION";
+/** Contenu défilant affiché sous les tuiles (D-728) : écran Programme ou écran Adhérence. */
+type DashboardView = "PROGRAM" | "ADHERENCE";
 
 // DSF § 8 et § 5 : unité commune (Séances par défaut, puis dernier choix) et carte des manquées (repliée à la première ouverture, puis
 // dernier état choisi) — gardées pour la session de l'application. [interprétation : pas de persistance entre deux lancements]
@@ -159,6 +176,11 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
   // Données lues (une lecture groupée par ouverture et par retour sur l'écran) et instant de la lecture, qui date « aujourd'hui ».
   const [loaded, setLoaded] = useState<{ readonly reads: ProgramDashboardReads; readonly summaries: readonly ProgramSummary[]; readonly at: Date } | null>(null);
   const [unit, setUnitState] = useState<Unit>(lastUnit);
+  // Hermann, 29/12/2026 (D-728) : « Un appui sur Adhérence la sélectionne […] et remplace le contenu défilant par l'écran Adhérence, dans
+  // le même écran ; ligne du programme et tuiles restent figées. Un appui sur Programme revient au contenu actuel. »
+  const [view, setView] = useState<DashboardView>("PROGRAM");
+  // « Ignorer » (Hermann, 29/12/2026, D-721) : retirée de la liste aussitôt, enregistrée en arrière-plan.
+  const [ignoredNow, setIgnoredNow] = useState<ReadonlySet<string>>(new Set());
   const setUnit = (next: Unit) => {
     lastUnit = next;
     setUnitState(next);
@@ -215,6 +237,7 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
   // aussi les programmes terminés, dans une section « Terminés » du menu natif.
   const finished = summaries === null ? [] : visiblePrograms(summaries, "TERMINATED", "", today);
   const chartBands = dashboard === null || summary === null ? [] : chartBandsOf(dashboard.bands, summary.phases.map((phase) => phase.cycle));
+  const missedShown = dashboard === null ? [] : dashboard.missed.filter((item) => !ignoredNow.has(missedSlotKey(item)));
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.min(378, width - 24);
   const inner = cardWidth - 24;
@@ -237,30 +260,62 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                 if (id !== programId) router.setParams({ programId: id });
               }}
             />
-            <Tiles dashboard={dashboard} />
+            <Tiles dashboard={dashboard} view={view} onSelect={setView} />
           </View>
-          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
-            <View style={[styles.column, { width: cardWidth }]}>
-              <Synthesis dashboard={dashboard} />
-              <Cumul dashboard={dashboard} unit={unit} onChangeUnit={setUnit} />
-              {dashboard.missed.length === 0 ? null : (
-                <Missed
-                  missed={dashboard.missed}
-                  projections={sessions.projections}
-                  finished={dashboard.finished}
-                  onReplan={(item) =>
-                    // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
-                    router.push({
-                      pathname: "/planning",
-                      params: { sessionId: item.sessionId, programId, replaces: `${item.routineId}|${item.occurrenceKey}|${item.sessionId}` },
-                    })
-                  }
-                />
+          {/* Changement de contenu (Programme ↔ Adhérence) : fondu commun de contenu (`FadeOnKeyChange`, règle du 27/12/2026). */}
+          <FadeOnKeyChange contentKey={view} style={styles.body} testID="program-dashboard-view">
+            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
+              {view === "ADHERENCE" ? (
+                <View style={[styles.column, { width: cardWidth }]} testID="program-dashboard-adherence">
+                  <AdherenceRoutines
+                    adherence={dashboard.adherence}
+                    onOpenRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId } })}
+                  />
+                  <AdherenceWeekdays
+                    adherence={dashboard.adherence}
+                    onMove={(target) =>
+                      target.kind === "ROUTINE"
+                        ? router.push({ pathname: "/planning", params: { routineId: target.routineId } })
+                        : router.push({ pathname: "/calendar", params: { day: target.day, at: String(Date.now()) } })
+                    }
+                  />
+                  <AdherenceWeeks
+                    dashboard={dashboard}
+                    bands={chartBands}
+                    width={inner}
+                    onLighten={() => router.push({ pathname: "/program-sheet", params: { programId } })}
+                  />
+                </View>
+              ) : (
+                <View style={[styles.column, { width: cardWidth }]}>
+                  <Synthesis dashboard={dashboard} />
+                  <Cumul dashboard={dashboard} unit={unit} onChangeUnit={setUnit} />
+                  {missedShown.length === 0 ? null : (
+                    <Missed
+                      missed={missedShown}
+                      projections={sessions.projections}
+                      finished={dashboard.finished}
+                      onReplan={(item) =>
+                        // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
+                        router.push({
+                          pathname: "/planning",
+                          params: { sessionId: item.sessionId, programId, replaces: missedSlotKey(item) },
+                        })
+                      }
+                      onIgnore={(item) => {
+                        setIgnoredNow((current) => new Set([...current, missedSlotKey(item)]));
+                        service
+                          .ignoreMissedSession({ routineId: item.routineId, occurrenceKey: item.occurrenceKey, sessionId: item.sessionId })
+                          .catch((error: unknown) => console.error("La séance manquée n'a pas pu être ignorée.", error));
+                      }}
+                    />
+                  )}
+                  <Evolution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
+                  <Distribution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
+                </View>
               )}
-              <Evolution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
-              <Distribution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
-            </View>
-          </ScrollView>
+            </ScrollView>
+          </FadeOnKeyChange>
         </FadeView>
       )}
     </View>
@@ -411,7 +466,12 @@ function DimensionControl({ dimension, onChange, testID }: { readonly dimension:
  * de la douleur est actif pour le programme (D-551) ; sinon tuile Ressenti à sa place (Hermann, 28/12/2026). [Sans elle, trois tuiles de
  * même largeur — remplacé le 28/12/2026.]
  */
-function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
+/**
+ * Hermann, 29/12/2026 (D-728) : « les tuiles deviennent touchables » — Programme et Adhérence ; la tuile du contenu affiché est sélectionnée
+ * (même style). « Complètes et Douleur/Ressenti : non touchables pour l'instant. » Tuile Adhérence : pourcentage et « 18 / 20 » (DSF § 2,
+ * Figma `16187:30932`), inchangée. [Programme toujours sélectionnée, tuiles non touchables — remplacé.]
+ */
+function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashboard; readonly view: DashboardView; readonly onSelect: (next: DashboardView) => void }) {
   const program = programTile(dashboard.counts);
   const adherence = adherenceTile(dashboard.counts);
   const complete = completeTile(dashboard.counts);
@@ -422,13 +482,16 @@ function Tiles({ dashboard }: { readonly dashboard: ProgramDashboard }) {
         label={t.tileProgram}
         value={fillTemplate(t.tilePercent, { value: String(program.percent) })}
         note={fillTemplate(t.ratio, { done: String(program.done), planned: String(program.total) })}
-        selected
+        selected={view === "PROGRAM"}
+        onPress={() => onSelect("PROGRAM")}
         testID="program-dashboard-tile-program"
       />
       <IndicatorTile
         label={t.tileAdherence}
         value={percent(adherence.percent)}
         note={fillTemplate(t.ratio, { done: String(adherence.done), planned: String(adherence.total) })}
+        selected={view === "ADHERENCE"}
+        onPress={() => onSelect("ADHERENCE")}
         testID="program-dashboard-tile-adherence"
       />
       <IndicatorTile
@@ -461,7 +524,7 @@ function PainIndicatorTile({ pain }: { readonly pain: ReturnType<typeof painTile
       label={t.tilePain}
       value={pain.average === null ? t.painNoValue : fillTemplate(t.painValue, { value: oneDecimalText(pain.average) })}
       note={note}
-      noteColor={pain.average === null || delta === null ? undefined : delta < 0 ? GREEN : MISSED}
+      noteColor={pain.average === null || delta === null ? undefined : delta < 0 ? GREEN : MISSED_TEXT}
       testID="program-dashboard-tile-pain"
     />
   );
@@ -491,6 +554,7 @@ function IndicatorTile({
   note,
   noteColor,
   selected = false,
+  onPress,
   testID,
 }: {
   readonly label: string;
@@ -498,10 +562,12 @@ function IndicatorTile({
   readonly note: string | null;
   readonly noteColor?: string;
   readonly selected?: boolean;
+  /** Tuile touchable (D-728 : Programme et Adhérence) ; absente : tuile non touchable. */
+  readonly onPress?: () => void;
   readonly testID: string;
 }) {
-  return (
-    <View style={[styles.indicatorTile, selected ? styles.indicatorTileSelected : null]} accessible accessibilityState={{ selected }} testID={testID}>
+  const content = (
+    <>
       <Text style={[styles.indicatorTileLabel, selected ? styles.indicatorTileLabelSelected : null]} numberOfLines={1}>
         {label}
       </Text>
@@ -513,6 +579,23 @@ function IndicatorTile({
           {note}
         </Text>
       )}
+    </>
+  );
+  if (onPress !== undefined)
+    return (
+      <Pressable
+        onPress={onPress}
+        style={[styles.indicatorTile, selected ? styles.indicatorTileSelected : null]}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        testID={testID}
+      >
+        {content}
+      </Pressable>
+    );
+  return (
+    <View style={[styles.indicatorTile, selected ? styles.indicatorTileSelected : null]} accessible accessibilityState={{ selected }} testID={testID}>
+      {content}
     </View>
   );
 }
@@ -766,6 +849,7 @@ function Missed({
   projections,
   finished,
   onReplan,
+  onIgnore,
 }: {
   readonly missed: readonly MissedSession[];
   readonly projections: ReadonlyMap<string, SessionCatalogueProjection>;
@@ -775,6 +859,8 @@ function Missed({
    */
   readonly finished: boolean;
   readonly onReplan: (item: MissedSession) => void;
+  /** Hermann, 29/12/2026 (D-721) : « Ignorer » — « retire la séance de la liste, elle reste comptée comme manquée ». */
+  readonly onIgnore: (item: MissedSession) => void;
 }) {
   const [open, setOpenState] = useState(lastMissedOpen);
   const setOpen = (next: boolean) => {
@@ -787,10 +873,19 @@ function Missed({
         <Text style={styles.cardTitle}>{plural(missed.length, t.missedTitleOne, t.missedTitleMany)}</Text>
         <KodjoIcon name={open ? "control-chevron-up" : "control-chevron-down"} tintColor={TEXT_SECONDARY} />
       </Pressable>
-      {open
-        ? missed.map((item, index) => (
+      {/* Ligne ignorée : sortie en fondu (règle des mouvements) ; repli de la carte inchangé — sorties sautées quand toute la liste est
+          retirée (`LayoutAnimationConfig skipExiting`, un seul enfant, patron de `FadeOnKeyChange`). */}
+      {open ? (
+        <LayoutAnimationConfig skipExiting>
+          <View style={styles.missedRows} collapsable={false}>
+            {missed.map((item, index) => (
             // D-721 : une ligne par séance, sans cadre, séparées par un filet.
-            <View key={`${item.routineId}|${item.occurrenceKey}|${item.sessionId}`} style={[styles.missedRow, index > 0 ? styles.missedSeparator : null]} testID={`program-dashboard-missed-${item.routineId}-${item.occurrenceKey}-${item.sessionId}`}>
+            <Animated.View
+              key={missedSlotKey(item)}
+              exiting={FADE_EXITING}
+              style={[styles.missedRow, index > 0 ? styles.missedSeparator : null]}
+              testID={`program-dashboard-missed-${item.routineId}-${item.occurrenceKey}-${item.sessionId}`}
+            >
               <MissedPhoto projection={projections.get(item.sessionId)} testID={`program-dashboard-missed-photo-${item.sessionId}`} />
               <View style={styles.missedTexts}>
                 <Text style={styles.missedName} numberOfLines={1}>
@@ -802,13 +897,20 @@ function Missed({
                 </Text>
               </View>
               {finished ? null : (
-                <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
-                  <Text style={styles.replan}>{t.replan}</Text>
-                </Pressable>
+                <View style={styles.missedActions}>
+                  <Pressable onPress={() => onIgnore(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-ignore-${item.sessionId}`}>
+                    <Text style={styles.ignore}>{t.ignore}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
+                    <Text style={styles.replan}>{t.replan}</Text>
+                  </Pressable>
+                </View>
               )}
-            </View>
-          ))
-        : null}
+            </Animated.View>
+            ))}
+          </View>
+        </LayoutAnimationConfig>
+      ) : null}
     </Card>
   );
 }
@@ -933,6 +1035,19 @@ function Evolution({ dashboard, bands, unit, width, onChangeUnit }: { readonly d
         ) : null}
         {sessions ? (
           <Polyline points={points(dashboard.evolution.plannedPercent.map((value) => value / 100))} fill="none" stroke={TEXT_SECONDARY} strokeWidth={1.5} strokeDasharray="4 3" testID="program-dashboard-evolution-planned" />
+        ) : null}
+        {/* Hermann, 29/12/2026 : mot « prévu » (gris 9) au bout de la ligne pointillée — au-dessus de son dernier point, aligné à droite. */}
+        {sessions && dashboard.evolution.plannedPercent.length > 0 ? (
+          <SvgText
+            x={center(dashboard.evolution.plannedPercent.length - 1)}
+            y={y((dashboard.evolution.plannedPercent.at(-1) ?? 0) / 100) - 4}
+            fontSize={9}
+            fill={TEXT_SECONDARY}
+            textAnchor="end"
+            testID="program-dashboard-evolution-planned-label"
+          >
+            {t.plannedEnd}
+          </SvgText>
         ) : null}
         {done.length > 0 ? <Polyline points={points(done)} fill="none" stroke={BLUE} strokeWidth={2} testID="program-dashboard-evolution-done" /> : null}
         {gapText === null ? null : (
@@ -1060,6 +1175,224 @@ function Distribution({ dashboard, bands, unit, width, onChangeUnit }: { readonl
   );
 }
 
+/**
+ * Écran Adhérence (D-728, DSF § 10 ; Figma « Programme · Suivi — Adhérence (proposition) », `16187:30749`). Demande de Hermann du
+ * 29/12/2026 : trois cartes, dans l'ordre Par routine, Par jour de la semaine, Adhérence par semaine ; « titres gris Medium en capitales
+ * comme les autres cartes, pas de bascule Séances | Durée » ; « Action dans chaque carte, seulement si le graphique montre un problème :
+ * pied de carte #F4F3FF, ampoule, phrase, lien bleu ». FORBIDDEN : modale, estimation, bascule Volume / Taux, répartition dans le temps.
+ * Calculs : `ProgramDashboard.adherence` (module pur).
+ */
+const lowRate = (percent: number | null) => percent !== null && percent < ADHERENCE_LOW_PERCENT;
+
+/** Pied d'action d'une carte de l'écran Adhérence : ampoule, phrase, lien bleu. */
+function AdherenceAction({ text, link, onPress, testID }: { readonly text: string; readonly link: string; readonly onPress: () => void; readonly testID: string }) {
+  return (
+    <View style={styles.adherenceAction} testID={testID}>
+      <KodjoIcon name="dashboard-suggestion" />
+      <View style={styles.adherenceActionTexts}>
+        <Text style={styles.adherenceActionText}>{text}</Text>
+        <Pressable onPress={onPress} accessibilityRole="link" hitSlop={8} testID={`${testID}-link`}>
+          <Text style={styles.adherenceActionLink}>{link}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** Ligne d'une routine : nom, « r / p séances », taux, barre réalisées (bleu) / manquées (orange), chevron ; toute la ligne ouvre sa planification. */
+function AdherenceRoutineRow({ routine, onPress }: { readonly routine: AdherenceRoutine; readonly onPress: () => void }) {
+  const planned = routine.done + routine.missed;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.adherenceRoutineRow} testID={`program-dashboard-adherence-routine-${routine.routineId}`}>
+      <View style={styles.adherenceRoutineTexts}>
+        <View style={styles.adherenceRoutineLine}>
+          <Text style={styles.adherenceRoutineName} numberOfLines={1}>
+            {routine.name}
+          </Text>
+          <Text style={[styles.adherenceRoutineRate, lowRate(routine.percent) ? styles.adherenceLowRate : null]} testID={`program-dashboard-adherence-routine-${routine.routineId}-rate`}>
+            {fillTemplate(t.tilePercent, { value: String(routine.percent) })}
+          </Text>
+        </View>
+        <Text style={styles.adherenceRoutineSessions}>
+          {fillTemplate(planned <= 1 ? t.adherenceRoutineSessionsOne : t.adherenceRoutineSessionsMany, { done: String(routine.done), planned: String(planned) })}
+        </Text>
+        <View style={styles.adherenceRoutineBar}>
+          <View style={[styles.adherenceRoutineBarDone, { width: `${routine.percent}%` }]} />
+        </View>
+      </View>
+      <KodjoIcon name="chevron-aller" />
+    </Pressable>
+  );
+}
+
+/**
+ * PAR ROUTINE — Hermann, 29/12/2026 : « une ligne par routine ayant des manquées, du taux le plus bas au plus haut […]. Routines à 100 % :
+ * une ligne repliée « N routines suivies à 100 % ⌄ » qui se déplie sur place (dépliée d'office si toutes sont à 100 %) ».
+ */
+function AdherenceRoutines({ adherence, onOpenRoutine }: { readonly adherence: ProgramAdherence; readonly onOpenRoutine: (routineId: string) => void }) {
+  const withMissed = adherence.routines.filter((routine) => routine.missed > 0);
+  const full = adherence.routines.filter((routine) => routine.missed === 0);
+  const [open, setOpen] = useState(withMissed.length === 0);
+  const action = adherence.actions.routine;
+  return (
+    <Card testID="program-dashboard-adherence-routines">
+      <Text style={styles.cardTitle}>{t.adherenceRoutineTitle}</Text>
+      {withMissed.map((routine) => (
+        <AdherenceRoutineRow key={routine.routineId} routine={routine} onPress={() => onOpenRoutine(routine.routineId)} />
+      ))}
+      {full.length === 0 ? null : (
+        <View style={withMissed.length > 0 ? styles.adherenceSeparator : null}>
+          <Pressable
+            onPress={() => setOpen(!open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            style={styles.adherenceFullToggle}
+            testID="program-dashboard-adherence-full-toggle"
+          >
+            <Text style={styles.adherenceFullText}>{plural(full.length, t.adherenceAllDoneOne, t.adherenceAllDoneMany)}</Text>
+            <KodjoIcon name={open ? "control-chevron-up" : "control-chevron-down"} tintColor={TEXT_SECONDARY} />
+          </Pressable>
+          {open ? (
+            <Fade style={styles.adherenceFullRows} testID="program-dashboard-adherence-full-rows">
+              {full.map((routine) => (
+                <AdherenceRoutineRow key={routine.routineId} routine={routine} onPress={() => onOpenRoutine(routine.routineId)} />
+              ))}
+            </Fade>
+          ) : null}
+        </View>
+      )}
+      <Text style={styles.adherenceNote}>{t.adherenceRoutineNote}</Text>
+      {action === null ? null : (
+        <AdherenceAction
+          text={fillTemplate(t.adherenceRoutineAction, { routine: action.name, percent: String(action.percent) })}
+          link={t.adherenceRoutineLink}
+          onPress={() => onOpenRoutine(action.routineId)}
+          testID="program-dashboard-adherence-routine-action"
+        />
+      )}
+    </Card>
+  );
+}
+
+/** Hauteur de la jauge d'un jour (Figma `16199:30786` : 14 × 40, coins 4). */
+const DAY_GAUGE_HEIGHT = 40;
+
+/**
+ * PAR JOUR DE LA SEMAINE — Hermann, 29/12/2026 : « sept cases L … D ; jauge verticale remplie au taux (bleu en bas, orange au-dessus),
+ * taux dessous (orange foncé sous 80 %) ; sans séance prévue : trait gris et « — » ».
+ */
+function AdherenceWeekdays({ adherence, onMove }: { readonly adherence: ProgramAdherence; readonly onMove: (target: NonNullable<ProgramAdherence["actions"]["weekday"]>["target"]) => void }) {
+  const action = adherence.actions.weekday;
+  const dayName = (weekday: Weekday) => strings.planning.weekdayNames[weekday - 1] ?? "";
+  return (
+    <Card testID="program-dashboard-adherence-weekdays">
+      <Text style={styles.cardTitle}>{t.adherenceWeekdayTitle}</Text>
+      <View style={styles.adherenceDays}>
+        {adherence.weekdays.map((day) => (
+          <View key={day.weekday} style={styles.adherenceDay} testID={`program-dashboard-adherence-day-${day.weekday}`}>
+            <Text style={styles.adherenceDayLetter}>{strings.planning.weekdayLetters[day.weekday - 1]}</Text>
+            <View style={styles.adherenceGaugeBox}>
+              {day.percent === null ? (
+                <View style={styles.adherenceDayEmpty} />
+              ) : (
+                <View style={styles.adherenceGauge}>
+                  <View style={[styles.adherenceGaugeDone, { height: (DAY_GAUGE_HEIGHT * day.percent) / 100 }]} />
+                </View>
+              )}
+            </View>
+            <Text
+              style={[styles.adherenceDayRate, day.percent === null ? styles.adherenceDayNone : lowRate(day.percent) ? styles.adherenceLowRate : null]}
+              testID={`program-dashboard-adherence-day-${day.weekday}-rate`}
+            >
+              {day.percent === null ? t.tileNoValue : fillTemplate(t.tilePercent, { value: String(day.percent) })}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.adherenceNote}>{t.adherenceWeekdayNote}</Text>
+      {action === null ? null : (
+        <AdherenceAction
+          text={fillTemplate(t.adherenceWeekdayAction, { day: dayName(action.weekday), percent: String(action.percent), routine: action.routineName })}
+          link={fillTemplate(t.adherenceWeekdayLink, { day: strings.planning.weekdayNamesInSentence[action.weekday - 1] ?? "" })}
+          onPress={() => onMove(action.target)}
+          testID="program-dashboard-adherence-weekday-action"
+        />
+      )}
+    </Card>
+  );
+}
+
+/**
+ * ADHÉRENCE PAR SEMAINE — Hermann, 29/12/2026 : « colonnes alignées sur l'Évolution (mêmes semaines S1 à fin, mêmes bandes de phase
+ * neutres) ; hauteur = prévues de la semaine (100 %) ; réalisées bleu en bas, manquées orange, puis à venir ou rattrapables en gris clair
+ * (semaine en cours) ; axe 0 % / 100 % ». Semaines à venir vides (DSF § 10).
+ */
+function AdherenceWeeks({
+  dashboard,
+  bands,
+  width,
+  onLighten,
+}: {
+  readonly dashboard: ProgramDashboard;
+  readonly bands: readonly ChartBand[];
+  readonly width: number;
+  readonly onLighten: () => void;
+}) {
+  const plot = width - Y_AXIS_WIDTH;
+  const { step } = columns(plot, dashboard.totalWeeks);
+  const barWidth = Math.max(2, Math.min(18, step * 0.6));
+  const axis = dashboardAxis(100, 100, PERCENT_AXIS_STEPS);
+  // Figma : seuls « 0 % » et « 100 % » sont écrits ; les filets intermédiaires restent.
+  const axisLabel = (value: number) => (value === 0 || value === axis.max ? fillTemplate(t.adherencePercentAxis, { value: String(value) }) : "");
+  const shown = dashboard.finished ? dashboard.totalWeeks : dashboard.currentWeek;
+  const height = CHART_HEIGHT - PLOT_TOP;
+  const note = t.adherenceWeekNote;
+  return (
+    <Card testID="program-dashboard-adherence-weeks">
+      <Text style={styles.cardTitle}>{t.adherenceWeekTitle}</Text>
+      <View style={[styles.chartRow, styles.distributionChart]}>
+        <YAxis axis={axis} label={axisLabel} testID="program-dashboard-adherence-weeks-y" />
+        <Svg width={plot} height={CHART_HEIGHT} testID="program-dashboard-adherence-weeks-chart">
+          <PhaseBands bands={bands} weeks={dashboard.totalWeeks} width={plot} />
+          <AxisGrid axis={axis} width={plot} testID="program-dashboard-adherence-weeks-grid" />
+          {dashboard.adherence.weeks.slice(0, shown).map((week, index) => {
+            if (week.planned === 0) return null;
+            const x = step * index + (step - barWidth) / 2;
+            const parts = [
+              { key: "done", value: week.done, color: BLUE },
+              { key: "missed", value: week.missed, color: MISSED },
+              { key: "pending", value: week.pending, color: PENDING },
+            ];
+            let top = CHART_HEIGHT;
+            return parts.map((part) => {
+              if (part.value <= 0) return null;
+              const h = (part.value / week.planned) * height;
+              top -= h;
+              return <Rect key={`${week.week}-${part.key}`} x={x} y={top} width={barWidth} height={h} fill={part.color} testID={`program-dashboard-adherence-week-${week.week}-${part.key}`} />;
+            });
+          })}
+        </Svg>
+      </View>
+      <WeekAxis weeks={dashboard.totalWeeks} width={plot} />
+      <Text style={styles.adherenceNote} testID="program-dashboard-adherence-weeks-note">
+        {note.before}
+        <Text style={[styles.adherenceNoteStrong, { color: BLUE }]}>{note.done}</Text>
+        {note.between}
+        <Text style={[styles.adherenceNoteStrong, { color: MISSED_TEXT }]}>{note.missed}</Text>
+        {note.after}
+      </Text>
+      {dashboard.adherence.actions.decline ? (
+        <AdherenceAction
+          text={fillTemplate(t.adherenceWeekAction, { count: String(ADHERENCE_DECLINE_WEEKS) })}
+          link={t.adherenceWeekLink}
+          onPress={onLighten}
+          testID="program-dashboard-adherence-week-action"
+        />
+      ) : null}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GRADIENT_BOTTOM },
   content: { alignItems: "center", paddingTop: 0 },
@@ -1103,14 +1436,15 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: PLANNED },
   barPart: { height: 6 },
   legend: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
-  missedText: { color: MISSED },
+  missedText: { color: MISSED_TEXT },
   ringRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   ringLegend: { flex: 1, gap: 5 },
   ringLegendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   ringDot: { width: 7, height: 7, borderRadius: 3.5 },
   ringLegendText: { ...medium, fontSize: 12, color: TEXT, flex: 1 },
   ringLegendValue: { ...medium, fontSize: 12, color: TEXT_SECONDARY, textAlign: "right" },
-  ringMissed: { ...medium, color: MISSED },
+  ringMissed: { ...medium, color: MISSED_TEXT },
+  missedRows: { gap: 10 },
   missedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   missedSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GRID, paddingTop: 10 },
   photo: { borderRadius: 8, overflow: "hidden", backgroundColor: PLANNED },
@@ -1118,6 +1452,9 @@ const styles = StyleSheet.create({
   missedName: { ...semiBold, fontSize: 13, color: TEXT },
   missedNote: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
   replan: { ...semiBold, fontSize: 13, color: BLUE },
+  // Hermann, 29/12/2026 : « Ignorer » (gris, 13) à gauche de « Replanifier ».
+  missedActions: { flexDirection: "row", alignItems: "center", gap: 16 },
+  ignore: { ...medium, fontSize: 13, color: TEXT_SECONDARY },
   evolutionTitle: { ...semiBold, fontSize: 13, color: TEXT },
   axis: { flexDirection: "row" },
   axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY, textAlign: "center" },
@@ -1139,4 +1476,44 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { ...medium, fontSize: 10, color: TEXT },
+  // Écran Adhérence (Figma `16187:30749`).
+  adherenceNote: { fontFamily: "Inter_400Regular", fontSize: 10, color: NOTE_TEXT },
+  adherenceNoteStrong: { ...medium },
+  adherenceLowRate: { color: MISSED_TEXT },
+  adherenceAction: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    marginHorizontal: -12,
+    marginBottom: -12,
+    paddingHorizontal: 11,
+    paddingVertical: 12,
+    backgroundColor: colors.adherenceActionSurface,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
+  },
+  adherenceActionTexts: { flex: 1, gap: 4 },
+  adherenceActionText: { ...medium, fontSize: 12, color: TEXT },
+  adherenceActionLink: { ...semiBold, fontSize: 12, color: BLUE },
+  adherenceRoutineRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  adherenceRoutineTexts: { flex: 1, gap: 2 },
+  adherenceRoutineLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  adherenceRoutineName: { fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT, flexShrink: 1 },
+  adherenceRoutineRate: { ...semiBold, fontSize: 12, color: TEXT },
+  adherenceRoutineSessions: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY },
+  adherenceRoutineBar: { height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: MISSED, marginTop: 4 },
+  adherenceRoutineBarDone: { height: 4, backgroundColor: BLUE },
+  adherenceSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARD_BORDER, paddingTop: 10, gap: 10 },
+  adherenceFullToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 24 },
+  adherenceFullText: { fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT_SECONDARY },
+  adherenceFullRows: { gap: 10 },
+  adherenceDays: { flexDirection: "row", gap: 6 },
+  adherenceDay: { flex: 1, height: 96, borderRadius: 8, backgroundColor: DAY_CELL, alignItems: "center", paddingTop: 8, gap: 4 },
+  adherenceDayLetter: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
+  adherenceGaugeBox: { height: DAY_GAUGE_HEIGHT, justifyContent: "flex-end", alignItems: "center", marginTop: 4 },
+  adherenceGauge: { width: 14, height: DAY_GAUGE_HEIGHT, borderRadius: 4, overflow: "hidden", backgroundColor: MISSED, justifyContent: "flex-end" },
+  adherenceGaugeDone: { width: 14, backgroundColor: BLUE },
+  adherenceDayEmpty: { width: 14, height: 2, borderRadius: 1, backgroundColor: PENDING, marginBottom: 2 },
+  adherenceDayRate: { ...semiBold, fontSize: 12, color: TEXT, marginTop: 4 },
+  adherenceDayNone: { color: NOTE_TEXT },
 });

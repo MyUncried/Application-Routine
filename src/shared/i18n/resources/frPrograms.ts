@@ -195,6 +195,28 @@ export const programs = {
     tileFeeling: "Ressenti",
     feelingUp: "↑ en hausse",
     feelingDown: "↓ en baisse",
+    // Hermann, 29/12/2026 (D-721) : « Ignorer » à gauche de « Replanifier » ; mot « prévu » au bout de la ligne pointillée de l'Évolution.
+    ignore: "Ignorer",
+    plannedEnd: "prévu",
+    // Écran Adhérence (D-728, DSF § 10 ; Hermann, 29/12/2026 ; Figma « Programme · Suivi — Adhérence (proposition) »).
+    adherenceRoutineTitle: "PAR ROUTINE",
+    adherenceRoutineSessionsOne: "{done} / {planned} séance",
+    adherenceRoutineSessionsMany: "{done} / {planned} séances",
+    adherenceAllDoneOne: "{count} routine suivie à 100 %",
+    adherenceAllDoneMany: "{count} routines suivies à 100 %",
+    adherenceRoutineNote: "Séances réalisées sur prévues, depuis le début du programme",
+    adherenceRoutineAction: "{routine} n’est suivie qu’à {percent} %.",
+    adherenceRoutineLink: "Alléger la routine →",
+    adherenceWeekdayTitle: "PAR JOUR DE LA SEMAINE",
+    adherenceWeekdayNote: "Séances réalisées sur prévues, selon le jour prévu, depuis le début du programme",
+    adherenceWeekdayAction: "{day} à {percent} % : {routine} souvent manquée.",
+    adherenceWeekdayLink: "Déplacer les séances du {day} →",
+    adherenceWeekTitle: "ADHÉRENCE PAR SEMAINE",
+    /** Mention : « réalisées » en bleu, « manquées » en orange foncé (trois morceaux). */
+    adherenceWeekNote: { before: "Séances ", done: "réalisées", between: ", ", missed: "manquées", after: " et à venir, sur les séances prévues de la semaine" },
+    adherenceWeekAction: "L’adhérence baisse depuis {count} semaines.",
+    adherenceWeekLink: "Alléger le programme →",
+    adherencePercentAxis: "{value} %",
   },
   /**
    * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la

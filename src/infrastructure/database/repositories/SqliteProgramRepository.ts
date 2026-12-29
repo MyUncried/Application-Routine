@@ -1,4 +1,5 @@
 import { FEEDBACK_FEELINGS, type FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
+import type { ReplacedSlot } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
 import { isProgramFormat } from "@/domain/programs/programFormats";
@@ -303,5 +304,20 @@ export class SqliteProgramRepository implements ProgramRepository {
       await transaction.runAsync("DELETE FROM execution_pain_movements");
       await transaction.runAsync("DELETE FROM execution_pain_readings");
     });
+  }
+
+  /** « Ignorer » (Hermann, 29/12/2026, D-721) : séances manquées ignorées, en une lecture (migration 083). */
+  async ignoredMissedSlots(): Promise<readonly ReplacedSlot[]> {
+    const rows = await this.database.getAllAsync<{ routine_id: string; occurrence_key: string; session_id: string }>(
+      "SELECT routine_id, occurrence_key, session_id FROM program_missed_ignored ORDER BY routine_id, occurrence_key, session_id",
+    );
+    return rows.map((row) => ({ routineId: row.routine_id, occurrenceKey: row.occurrence_key, sessionId: row.session_id }));
+  }
+
+  async ignoreMissedSlot(slot: ReplacedSlot, at: string): Promise<void> {
+    await this.database.runAsync(
+      "INSERT OR IGNORE INTO program_missed_ignored (routine_id, occurrence_key, session_id, ignored_at) VALUES (?, ?, ?, ?)",
+      [slot.routineId, slot.occurrenceKey, slot.sessionId, at],
+    );
   }
 }

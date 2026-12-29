@@ -1,5 +1,5 @@
 import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
-import { addDays, daysBetween, formatLocalDate, mondayOf, occurrenceInstant, type LocalDate } from "@/domain/planning/Routine";
+import { addDays, daysBetween, formatLocalDate, mondayOf, occurrenceInstant, routineDisplayName, weekdayOf, type LocalDate, type Routine, type Weekday } from "@/domain/planning/Routine";
 import { programStatus, type Program } from "@/domain/programs/Program";
 import { periodItemsOf, type PlannedItem } from "@/features/planning/PlanningService";
 import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
@@ -136,6 +136,46 @@ export type ProgramDashboard = {
   /** Répartition : réalisé de chaque semaine (S1 à la dernière), par valeur de la dimension ; séances et secondes. */
   readonly distribution: Readonly<Record<DashboardDimension, DistributionSeries>>;
   readonly bands: readonly DashboardBand[];
+  /** Écran Adhérence (D-728, DSF § 10, Hermann, 29/12/2026). */
+  readonly adherence: ProgramAdherence;
+};
+
+/**
+ * Écran Adhérence — seuils des actions (Hermann, 29/12/2026, D-728) : « routine < 80 % ET ≥ 2 manquées », « jour < 80 % ET ≥ 2 manquées ce
+ * jour-là », « les 2 dernières semaines complètes < 80 % » ; « Seuils en constantes nommées ». Le taux affiché (sous 80 % : texte orange
+ * foncé) suit le même seuil.
+ */
+export const ADHERENCE_LOW_PERCENT = 80;
+export const ADHERENCE_ACTION_MIN_MISSED = 2;
+export const ADHERENCE_DECLINE_WEEKS = 2;
+
+/** Ligne « Par routine » : séances échues réalisées et manquées depuis le début du programme ; `percent` arrondi. */
+export type AdherenceRoutine = { readonly routineId: string; readonly name: string; readonly done: number; readonly missed: number; readonly percent: number };
+
+/** Case « Par jour de la semaine » (jour PRÉVU du créneau) ; `percent` : `null` sans séance échue ce jour-là (trait gris, « — »). */
+export type AdherenceWeekday = { readonly weekday: Weekday; readonly done: number; readonly missed: number; readonly percent: number | null };
+
+/** Colonne « Adhérence par semaine » : prévues de la semaine (100 %), réalisées, manquées, à venir ou encore rattrapables. */
+export type AdherenceWeek = { readonly week: number; readonly planned: number; readonly done: number; readonly missed: number; readonly pending: number };
+
+/** Destination de « Déplacer les séances du … » : planification de la routine, ou l'Agenda à ce jour (plusieurs routines concernées). */
+export type AdherenceMoveTarget = { readonly kind: "ROUTINE"; readonly routineId: string } | { readonly kind: "AGENDA"; readonly day: LocalDate };
+
+export type ProgramAdherence = {
+  /** Routines ayant au moins une séance échue, du taux le plus bas au plus haut (puis par nom). */
+  readonly routines: readonly AdherenceRoutine[];
+  /** Lundi à dimanche. */
+  readonly weekdays: readonly AdherenceWeekday[];
+  /** S1 à la dernière semaine du programme (index 0 = S1). */
+  readonly weeks: readonly AdherenceWeek[];
+  readonly actions: {
+    /** Routine la plus basse sous le seuil avec au moins 2 manquées ; `null` : pas d'action. */
+    readonly routine: AdherenceRoutine | null;
+    /** Jour sous le seuil avec au moins 2 manquées ce jour-là ; routine qui y a le plus de manquées. */
+    readonly weekday: { readonly weekday: Weekday; readonly percent: number; readonly routineName: string; readonly target: AdherenceMoveTarget } | null;
+    /** Les 2 dernières semaines complètes sous le seuil. */
+    readonly decline: boolean;
+  };
 };
 
 export type DistributionSeries = {
@@ -270,7 +310,11 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
     return [...lines].map(([key, line]) => ({ key, ...line }));
   };
 
+  // « Ignorer » (Hermann, 29/12/2026, D-721) : « retire la séance de la liste, elle reste comptée comme manquée » — seule la liste de la
+  // carte Séances manquées l'omet ; compteurs, tuiles, frise et Adhérence la gardent.
+  const ignored = reads.ignoredMissed ?? new Set<string>();
   const missed: MissedSession[] = missedItems
+    .filter((item) => !ignored.has(missedSlotKey(item)))
     .map((item) => {
       const session = sessions.get(item.sessionId);
       return {
@@ -386,7 +430,104 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
     },
     distribution: { CATEGORY: distributionOf("CATEGORY"), ZONE: distributionOf("ZONE") },
     bands,
+    adherence: programAdherence({ items, routines: own, sessions, now, today, start: program.startDate, totalWeeks, finished }),
   };
+}
+
+/** Clé d'une séance manquée (routine, créneau d'origine, séance) — celle de « Replanifier » (D-721) et de « Ignorer ». */
+export function missedSlotKey(slot: { readonly routineId: string; readonly occurrenceKey: string; readonly sessionId: string }): string {
+  return `${slot.routineId}|${slot.occurrenceKey}|${slot.sessionId}`;
+}
+
+const rateOf = (done: number, missed: number): number | null => (done + missed === 0 ? null : Math.round((done / (done + missed)) * 100));
+
+/**
+ * Écran Adhérence (D-728, DSF § 10) — demande de Hermann du 29/12/2026 : « séances échues du programme, statut réalisée ou manquée, jour =
+ * jour PRÉVU du créneau. Exclure séances à venir et encore rattrapables. Faite en avance ou remplacée par une séance replanifiée réalisée
+ * (D-721) = réalisée à sa date prévue. Taux = réalisées ÷ (réalisées + manquées). Trois regroupements : par routine, par jour de la semaine,
+ * par semaine du programme. Par routine et par jour : cumul depuis le début du programme. »
+ *
+ * Réalisée : séance prévue qui porte une Exécution réalisée (D-717), y compris en avance ou remplacée (D-721), placée à la date de son
+ * créneau ; manquée : `isMissed` (délai de rattrapage écoulé, D-540). Mêmes compteurs que la tuile Adhérence (« 18 / 20 »).
+ * [interprétation] Semaines : colonnes de S1 à la semaine en cours (programme terminé : toutes) ; les semaines à venir restent vides (DSF
+ * § 10) — une séance faite en avance d'une semaine à venir n'y apparaît qu'à l'arrivée de sa semaine, mais compte déjà par routine et par
+ * jour, comme dans la tuile. « Semaine complète » : semaine dont le dimanche est passé (programme terminé : toutes).
+ */
+function programAdherence(input: {
+  readonly items: readonly PlannedItem[];
+  readonly routines: readonly Routine[];
+  readonly sessions: ReadonlyMap<string, DashboardSession>;
+  readonly now: Date;
+  readonly today: LocalDate;
+  readonly start: LocalDate;
+  readonly totalWeeks: number;
+  readonly finished: boolean;
+}): ProgramAdherence {
+  const { items, now, today, start, totalWeeks } = input;
+  const routineNames = new Map(input.routines.map((routine) => [routine.id, routineDisplayName(routine, (id) => input.sessions.get(id)?.name)] as const));
+  const byRoutine = new Map<string, { done: number; missed: number }>();
+  const byWeekday = new Map<Weekday, { done: number; missed: number; missedByRoutine: Map<string, number> }>();
+  const weeks = Array.from({ length: totalWeeks }, (_, index) => ({ week: index + 1, planned: 0, done: 0, missed: 0, pending: 0 }));
+  for (const item of items) {
+    const done = item.execution !== undefined;
+    const missed = !done && isMissed(item, now);
+    const week = weeks[Math.min(totalWeeks, Math.max(1, programWeekOf(start, item.date))) - 1]!;
+    week.planned += 1;
+    if (done) week.done += 1;
+    else if (missed) week.missed += 1;
+    else week.pending += 1;
+    // À venir ou encore rattrapable : ni par routine ni par jour.
+    if (!done && !missed) continue;
+    const routine = byRoutine.get(item.routineId) ?? { done: 0, missed: 0 };
+    if (done) routine.done += 1;
+    else routine.missed += 1;
+    byRoutine.set(item.routineId, routine);
+    const weekday = weekdayOf(item.date);
+    const day = byWeekday.get(weekday) ?? { done: 0, missed: 0, missedByRoutine: new Map<string, number>() };
+    if (done) day.done += 1;
+    else {
+      day.missed += 1;
+      day.missedByRoutine.set(item.routineId, (day.missedByRoutine.get(item.routineId) ?? 0) + 1);
+    }
+    byWeekday.set(weekday, day);
+  }
+  const routines: AdherenceRoutine[] = [...byRoutine]
+    .map(([routineId, count]) => ({ routineId, name: routineNames.get(routineId) ?? "", done: count.done, missed: count.missed, percent: rateOf(count.done, count.missed)! }))
+    .sort((a, b) => a.percent - b.percent || a.name.localeCompare(b.name, "fr"));
+  const weekdays: AdherenceWeekday[] = ([1, 2, 3, 4, 5, 6, 7] as const).map((weekday) => {
+    const day = byWeekday.get(weekday);
+    return { weekday, done: day?.done ?? 0, missed: day?.missed ?? 0, percent: day === undefined ? null : rateOf(day.done, day.missed) };
+  });
+
+  const low = (percent: number | null, missed: number) => percent !== null && percent < ADHERENCE_LOW_PERCENT && missed >= ADHERENCE_ACTION_MIN_MISSED;
+  const routineAction = routines.find((routine) => low(routine.percent, routine.missed)) ?? null;
+  // Plusieurs jours sous le seuil : le plus bas, puis celui qui a le plus de manquées, puis le premier de la semaine.
+  const lowDay = weekdays
+    .filter((day) => low(day.percent, day.missed))
+    .sort((a, b) => a.percent! - b.percent! || b.missed - a.missed || a.weekday - b.weekday)[0];
+  let weekdayAction: ProgramAdherence["actions"]["weekday"] = null;
+  if (lowDay !== undefined) {
+    const missedByRoutine = [...byWeekday.get(lowDay.weekday)!.missedByRoutine].sort(
+      (a, b) => b[1] - a[1] || (routineNames.get(a[0]) ?? "").localeCompare(routineNames.get(b[0]) ?? "", "fr"),
+    );
+    const [routineId] = missedByRoutine[0]!;
+    // Prochain jour de ce nom, aujourd'hui compris : l'Agenda s'ouvre sur la semaine à réorganiser [interprétation : l'Agenda n'a pas de
+    // filtre par jour de la semaine].
+    const day = addDays(today, (lowDay.weekday - weekdayOf(today) + 7) % 7);
+    weekdayAction = {
+      weekday: lowDay.weekday,
+      percent: lowDay.percent!,
+      routineName: routineNames.get(routineId) ?? "",
+      target: missedByRoutine.length === 1 ? { kind: "ROUTINE", routineId } : { kind: "AGENDA", day },
+    };
+  }
+  const lastComplete = input.finished ? totalWeeks : Math.min(totalWeeks, programWeekOf(start, today) - 1);
+  const recent = weeks.slice(Math.max(0, lastComplete - ADHERENCE_DECLINE_WEEKS), Math.max(0, lastComplete));
+  const decline = recent.length === ADHERENCE_DECLINE_WEEKS && recent.every((week) => {
+    const percent = rateOf(week.done, week.missed);
+    return percent !== null && percent < ADHERENCE_LOW_PERCENT;
+  });
+  return { routines, weekdays, weeks, actions: { routine: routineAction, weekday: weekdayAction, decline } };
 }
 
 /**

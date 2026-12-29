@@ -1,4 +1,5 @@
 import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
+import type { ReplacedSlot } from "@/domain/planning/Routine";
 
 import type { Program } from "./Program";
 import type { CalendarVersion } from "./ProgramStructure";
@@ -91,4 +92,12 @@ export interface ProgramRepository {
   painReadingCount(): Promise<number>;
   /** « Effacer mes relevés » (D-551) : supprime tous les relevés de douleur, et les mouvements qui leur sont rattachés (D-723, 28/12/2026). */
   erasePainReadings(): Promise<void>;
+  /**
+   * « Ignorer » de la carte Séances manquées du tableau de bord (Hermann, 29/12/2026, D-721 : « retire la séance de la liste, elle reste
+   * comptée comme manquée ») — séances manquées ignorées (routine, créneau d'origine, séance), en une lecture (migration 083). Absent :
+   * aucune.
+   */
+  ignoredMissedSlots?(): Promise<readonly ReplacedSlot[]>;
+  /** Enregistre une séance manquée ignorée (rejouable sans effet). Absent : sans effet. */
+  ignoreMissedSlot?(slot: ReplacedSlot, at: string): Promise<void>;
 }
