@@ -133,6 +133,12 @@ export type DimensionPillSpec = {
   /** Première option choisie et « +N » ; `null` : dimension sans choix. */
   readonly activeLabel: string | null;
   readonly clearLabel: string;
+  /**
+   * D-725 (Hermann, 29/12/2026 : « Pastille Statut : choix unique […] ; toujours renseignée […] ; la pastille affiche la valeur choisie en
+   * style actif, sans croix ») : `false` — pastille active sans croix (valeur toujours renseignée). Absent : croix sur une pastille active,
+   * comme avant.
+   */
+  readonly clearable?: boolean;
 };
 
 /** Pastille de la rangée, dans le contenu défilant (mise en page, sans le défilement). */
@@ -474,6 +480,8 @@ function DimensionPill({
   readonly testID: string;
 }) {
   const active = spec.activeLabel !== null;
+  // D-725 (29/12/2026) : pastille toujours renseignée (Statut des Routines) — style actif, sans croix ni réserve de la croix.
+  const clearable = active && spec.clearable !== false;
   // Pastille ouverte : en évidence (style actif), même sans choix.
   const highlighted = active || open;
   return (
@@ -484,14 +492,14 @@ function DimensionPill({
         accessibilityLabel={active ? `${spec.label}, ${spec.activeLabel}` : spec.label}
         accessibilityState={{ expanded: open, selected: active }}
         hitSlop={{ top: (COMMAND.touchTarget - PILL_HEIGHT) / 2, bottom: (COMMAND.touchTarget - PILL_HEIGHT) / 2 }}
-        style={[styles.pillLabelZone, active ? styles.pillLabelZoneActive : null]}
+        style={[styles.pillLabelZone, clearable ? styles.pillLabelZoneActive : null]}
         testID={`${testID}-open`}
       >
         <Text style={[styles.pillLabel, highlighted ? styles.pillLabelActive : null]} numberOfLines={1} testID={`${testID}-label`}>
           {spec.activeLabel ?? spec.label}
         </Text>
       </Pressable>
-      {active ? (
+      {clearable ? (
         <Pressable
           onPress={onClear}
           accessibilityRole="button"

@@ -211,10 +211,6 @@ const ownText = (testID: string) => {
   return ([] as unknown[]).concat(children).filter((part): part is string => typeof part === "string").join("");
 };
 
-const counter = (testID: string) => {
-  const children = screen.getByTestId(testID).props.children as unknown;
-  return Array.isArray(children) ? children.join("") : String(children ?? "");
-};
 
 /** Séance faite hors planification le lundi (carte de l'Historique). */
 const free = (sessionId: string): AgendaExecution => ({
@@ -309,15 +305,16 @@ describe("Routines (Journal) — affichage immédiat et en un seul temps", () =>
     await flush();
     // Routines et catalogue lus, programmes et paliers retenus : ni carte ni compteur.
     expect(screen.queryByTestId(`journal-card-${routine.id}`)).toBeNull();
-    expect(counter("journal-count-active")).toBe("");
+    // D-725 (29/12/2026) : nombre de routines dans la recherche (« Rechercher (N routines)… »). [Compteur « Actives N » — remplacé.]
+    expect(screen.getByTestId("journal-search").props.placeholder).toBe("Rechercher");
     gate.release();
     await flush();
     const card = `journal-card-${routine.id}`;
     expect(screen.getByTestId(`${card}-level`)).toBeTruthy();
     expect(ownText(`${card}-exercises-label`)).toBe("Squat");
     expect(screen.getByTestId(`journal-group-${PROGRAM.id}`)).toBeTruthy();
-    const active = counter("journal-count-active");
-    expect(active).not.toBe("");
+    const active = screen.getByTestId("journal-search").props.placeholder as string;
+    expect(active).toBe("Rechercher (1 routine)…");
     const journalFinal = [{ testID: card }, { testID: `${card}-level` }, { testID: `journal-group-${PROGRAM.id}` }, "Squat"];
     expectDisplayedInOneStep(coldDisplay, { final: journalFinal, within: "journal-list" });
     first.unmount();
@@ -326,7 +323,7 @@ describe("Routines (Journal) — affichage immédiat et en un seul temps", () =>
     const warm = programsDouble();
     const warmDisplay = recordDisplay();
     const second = mount(<JournalScreen onChangeView={() => undefined} />, warm.service, warmDisplay);
-    expect(counter("journal-count-active")).toBe(active);
+    expect(screen.getByTestId("journal-search").props.placeholder).toBe(active);
     expect(ownText(`${card}-exercises-label`)).toBe("Squat");
     expect(screen.getByTestId(`${card}-level`)).toBeTruthy();
     expect(screen.getByTestId(`journal-group-${PROGRAM.id}`)).toBeTruthy();

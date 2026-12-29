@@ -1,8 +1,8 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { listFadeKey } from "@/test-utils/listFade";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
@@ -86,9 +86,10 @@ beforeEach(async () => {
 
 afterEach(() => {
   database.close();
+  jest.restoreAllMocks();
 });
 
-const input = (name: string): StructuredSessionInput => ({
+const input = (name: string, movementId = "mv-squat"): StructuredSessionInput => ({
   name,
   labelId: null,
   initialCountdownSeconds: 10,
@@ -102,7 +103,7 @@ const input = (name: string): StructuredSessionInput => ({
           repeatCount: 1,
           nature: "TOURS" as const,
           exercises: [
-            { id: `${name}-0`, type: "EXERCISE" as const, executionParameters: durationParameters(30), postActivityRecoverySeconds: 0, sourceMovementId: "mv-squat" },
+            { id: `${name}-0`, type: "EXERCISE" as const, executionParameters: durationParameters(30), postActivityRecoverySeconds: 0, sourceMovementId: movementId },
           ],
         },
       },
@@ -117,8 +118,8 @@ async function flush() {
   });
 }
 
-async function renderJournal(programs: ProgramService | null = null) {
-  const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+async function renderJournal(programs: ProgramService | null = null, referentialDouble: object = { listCategories: jest.fn(async () => []) }) {
+  const referentials = referentialDouble as unknown as ReferentialService;
   render(
     <TestSafeAreaProvider>
       <SessionServiceContext.Provider value={new SessionService(sessions)}>
@@ -146,6 +147,16 @@ const plan = async (draft: Partial<RoutineDraft> & Pick<RoutineDraft, "entries" 
 };
 const entry = (sessionId: string, id = `entry-${sessionId}`) => ({ id, sessionId, frequency: EVERY_TIME });
 const cards = () => screen.queryAllByTestId(/^journal-card-[^-]+-\d+$/).map((node) => node.props.testID as string);
+/** D-725 : ouvre le panneau d'une pastille (mise en page de la pastille, puis appui ; mesure de la rangée simulée). */
+function openPill(key: string) {
+  jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+    (args[0] as (x: number, y: number, width: number, height: number) => void)(16, 200, 343, 44);
+  });
+  fireEvent(screen.getByTestId(`journal-dimension-filters-pill-${key}-slot`), "layout", { nativeEvent: { layout: { x: 36, y: 0, width: 80, height: 34 } } });
+  fireEvent.press(screen.getByTestId(`journal-dimension-filters-pill-${key}-open`));
+}
+const pillOrder = () =>
+  screen.queryAllByTestId(/^journal-dimension-filters-pill-[a-zA-Z]+$/).map((node) => String(node.props.testID).replace("journal-dimension-filters-pill-", ""));
 const text = (testID: string) => {
   const children = screen.getByTestId(testID).props.children as unknown;
   return Array.isArray(children) ? children.join("") : String(children);
@@ -346,7 +357,7 @@ describe("Journal des routines (D-535)", () => {
     expect(data.activity).toEqual(await planning.routineActivity());
   });
 
-  it("D-540 : compteurs Actives · Terminées ; liste par défaut = routines actives", async () => {
+  it("D-725 (29/12/2026) : pastille Statut — Actives par défaut, sans croix ; « Rechercher (N routines)… » ; Terminées → seules les terminées", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     await plan({ name: "Avenir", entries: [entry(a.id, "c1")] });
     await plan({ name: "Passée", startDate: "2020-01-06", entries: [entry(a.id, "c2")] });
@@ -357,43 +368,117 @@ describe("Journal des routines (D-535)", () => {
       entries: [entry(a.id, "c3")],
     });
     await renderJournal();
-    expect(text("journal-count-active")).toBe("2");
-    expect(text("journal-count-finished")).toBe("1");
-    // Compteurs au format des Catalogues : libellé, nombre à 6, « · » à 8 (ContextCounters).
-    expect(screen.getByText("Actives")).toBeTruthy();
-    expect(screen.getByTestId("context-counters")).toBeTruthy();
-    // Liste par défaut : la routine terminée (« Passée », créneau de 2020 expiré) n'apparaît pas.
+    // Plus de compteurs « Actives N · Terminées N » dans la bande.
+    expect(screen.queryByTestId("journal-count-active")).toBeNull();
+    expect(screen.queryByTestId("context-counters")).toBeNull();
+    // Statut : valeur choisie en style actif, sans croix ; liste par défaut = routines actives.
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-label")).toHaveTextContent("Actives");
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-open").props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId("journal-dimension-filters-pill-status-clear")).toBeNull();
+    expect(screen.getByTestId("journal-search").props.placeholder).toBe("Rechercher (2 routines)…");
     expect(screen.queryByText("Passée")).toBeNull();
     expect(screen.getByText("Avenir")).toBeTruthy();
+    // Pastilles dans l'ordre de D-725 (Statut renseigné en tête).
+    expect(pillOrder()).toEqual(["status", "programs", "specialties", "categories", "bodyZones", "formats", "equipment"]);
+    // Panneau : choix unique avec leur nombre (en routines).
+    openPill("status");
+    expect(screen.getByTestId("journal-dimension-panel-veil")).toBeTruthy();
+    expect(screen.getByTestId("journal-dimension-menu-title")).toHaveTextContent("Statut");
+    expect(screen.getByTestId("journal-dimension-menu-option-ACTIVE")).toHaveTextContent("Actives · 2");
+    expect(screen.getByTestId("journal-dimension-menu-option-ARCHIVED")).toHaveTextContent("Terminées · 1");
+    fireEvent.press(screen.getByTestId("journal-dimension-menu-option-ARCHIVED"));
+    expect(screen.queryByText("Avenir")).toBeNull();
+    expect(screen.getByText("Passée")).toBeTruthy();
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-label")).toHaveTextContent("Terminées");
+    expect(screen.getByTestId("journal-dimension-menu-count")).toHaveTextContent("1 routine correspondante");
+    // Toujours renseigné : retoucher la valeur choisie ne l'enlève pas ; aucune action « Effacer ».
+    fireEvent.press(screen.getByTestId("journal-dimension-menu-option-ARCHIVED"));
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-label")).toHaveTextContent("Terminées");
+    expect(screen.queryByTestId("journal-dimension-menu-action")).toBeNull();
+    // Bouton filtre inactif avec le seul Statut.
+    expect(screen.getByTestId("journal-filter").props.accessibilityLabel).toBe("Filtres");
   });
 
-  it("lot 5, 23/11/2026 (constat a) : « Actives » sélectionné par défaut ; le toucher l'enlève (toutes) ; « Terminées » seul ; le retoucher, toutes", async () => {
+  it("D-725 : pastille Programme — programmes des routines affichées et « Sans programme » ; bouton filtre actif ; bouton plein : tout effacé sauf le Statut", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const repository = new SqliteProgramRepository(database);
+    const base = { objective: null, endFixed: false, painTracking: false, phaseTheme: "OCEAN" as const, durationUnit: null, terminatedAt: null, createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" };
+    await repository.save({ ...base, id: "p-genou", name: "Genou", startDate: "2030-08-01", endDate: "2030-10-31" } as Program);
+    await repository.save({ ...base, id: "p-vide", name: "Sans routine", startDate: "2030-09-01", endDate: "2030-10-31" } as Program);
+    const attached = await plan({ name: "Rattachée", programId: "p-genou", entries: [entry(a.id, "g1")] });
+    const free = await plan({ name: "Libre", startDate: "2030-08-06", entries: [entry(a.id, "g2")] });
+    const free2 = await plan({ name: "Libre 2", startDate: "2030-08-07", entries: [entry(a.id, "g3")] });
+    await renderJournal({ listPrograms: () => repository.list() } as unknown as ProgramService);
+    openPill("programs");
+    expect(screen.getByTestId("journal-dimension-menu-title")).toHaveTextContent("Programmes");
+    expect(screen.getByTestId("journal-dimension-menu-option-p-genou")).toHaveTextContent("Genou · 1");
+    expect(screen.getByTestId("journal-dimension-menu-option-no-program")).toHaveTextContent("Sans programme · 2");
+    // Programme sans routine affichée : non proposé.
+    expect(screen.queryByTestId("journal-dimension-menu-option-p-vide")).toBeNull();
+    fireEvent.press(screen.getByTestId("journal-dimension-menu-option-no-program"));
+    expect(cards()).toEqual([`journal-card-${free2.id}`, `journal-card-${free.id}`]);
+    expect(screen.getByTestId("journal-dimension-filters-pill-programs-label")).toHaveTextContent("Sans programme");
+    expect(screen.getByTestId("journal-search").props.placeholder).toBe("Rechercher (2 routines)…");
+    // Un filtre autre que le Statut : bouton filtre plein ; il efface tout, le Statut reste.
+    expect(screen.getByTestId("journal-filter").props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(screen.getByTestId("journal-filter"));
+    expect(cards()).toContain(`journal-card-${attached.id}`);
+    expect(screen.getByTestId("journal-filter").props.accessibilityLabel).toBe("Filtres");
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-label")).toHaveTextContent("Actives");
+  });
+
+  it("D-725 : une catégorie → les routines dont une séance a cette catégorie ; nombres en routines ; croix de la pastille", async () => {
+    await database.runAsync(
+      `INSERT INTO movements (id, name, normalized_name, description, category_id, next_phase_id, created_at, updated_at)
+       VALUES ('mv-planche', 'Planche', 'planche', NULL, 'mobilite', 1, '2026-10-28T08:00:00.000Z', '2026-10-28T08:00:00.000Z')`,
+    );
+    await database.runAsync("INSERT INTO movement_body_zones (movement_id, body_zone_id) VALUES ('mv-planche', 'dos')");
+    const alpha = await sessions.createStructured(input("Alpha"));
+    const bravo = await sessions.createStructured(input("Bravo"));
+    const planche = await sessions.createStructured(input("Planche", "mv-planche"));
+    const parcours = await plan({ name: "Parcours", entries: [entry(alpha.id, "p1"), entry(bravo.id, "p2"), entry(planche.id, "p3")] });
+    const simple = await plan({ name: "Simple", startDate: "2030-08-04", entries: [entry(alpha.id, "s1")] });
+    const categories = [
+      { id: "cardio", name: "Cardio", isActive: true },
+      { id: "mobilite", name: "Mobilité", isActive: true },
+    ];
+    await renderJournal(null, { listCategories: jest.fn(async () => categories) });
+    openPill("categories");
+    // Cardio : 3 séances, mais 2 routines.
+    expect(screen.getByTestId("journal-dimension-menu-option-cardio")).toHaveTextContent("Cardio · 2");
+    expect(screen.getByTestId("journal-dimension-menu-option-mobilite")).toHaveTextContent("Mobilité · 1");
+    fireEvent.press(screen.getByTestId("journal-dimension-menu-option-mobilite"));
+    expect(cards()).toEqual([`journal-card-${parcours.id}`]);
+    expect(screen.getByTestId("journal-dimension-menu-count")).toHaveTextContent("1 routine correspondante");
+    // Pastille choisie : libellé de la valeur, croix ; la croix efface ce filtre.
+    expect(screen.getByTestId("journal-dimension-filters-pill-categories-label")).toHaveTextContent("Mobilité");
+    fireEvent.press(screen.getByTestId("journal-dimension-filters-pill-categories-clear"));
+    expect(cards()).toEqual([`journal-card-${parcours.id}`, `journal-card-${simple.id}`]);
+  });
+
+  it("D-725 : bouton filtre — feuille du catalogue des Séances, pied en routines ; le Statut de la feuille devient celui de la pastille", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     await plan({ name: "Avenir", entries: [entry(a.id, "c1")] });
     await plan({ name: "Passée", startDate: "2020-01-06", entries: [entry(a.id, "c2")] });
+    const sheet = jest.spyOn(filterSheetRelay, "requestFilterSheet");
     await renderJournal();
-    const selected = (testID: string) => screen.getByTestId(`${testID}-toggle`).props.accessibilityState?.selected as boolean;
-    // Défaut : « Actives » actif (bleu, style sélectionné de ContextCounters), liste des actives.
-    expect(selected("journal-count-active")).toBe(true);
-    expect(selected("journal-count-finished")).toBe(false);
-    expect(screen.getByText("Avenir")).toBeTruthy();
-    expect(screen.queryByText("Passée")).toBeNull();
-    // Toucher « Actives » l'enlève : aucun filtre, toutes les routines.
-    fireEvent.press(screen.getByTestId("journal-count-active-toggle"));
-    expect(selected("journal-count-active")).toBe(false);
-    expect(screen.getByText("Avenir")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("journal-filter"));
+    expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
+    const request = sheet.mock.calls.at(-1)![0];
+    if (request.kind !== "sessions") throw new Error(request.kind);
+    expect([...request.filters.statuses]).toEqual(["ACTIVE"]);
+    expect(request.countTexts).toEqual({ one: "{count} routine correspondante", many: "{count} routines correspondantes" });
+    expect(request.countOf?.({ ...request.filters, statuses: new Set(["ARCHIVED"]) })).toBe(1);
+    expect(request.countOf?.({ ...request.filters, statuses: new Set(["ACTIVE"]), categoryIds: new Set(["mobilite"]) })).toBe(0);
+    await act(async () => {
+      request.onApply({ ...request.filters, statuses: new Set(["ARCHIVED"]) }, ["Terminées"]);
+    });
+    sheet.mockRestore();
     expect(screen.getByText("Passée")).toBeTruthy();
-    // « Terminées » : sélection unique, les terminées seules.
-    fireEvent.press(screen.getByTestId("journal-count-finished-toggle"));
-    expect(selected("journal-count-finished")).toBe(true);
-    expect(selected("journal-count-active")).toBe(false);
     expect(screen.queryByText("Avenir")).toBeNull();
-    expect(screen.getByText("Passée")).toBeTruthy();
-    // Le retoucher l'enlève : toutes.
-    fireEvent.press(screen.getByTestId("journal-count-finished-toggle"));
-    expect(selected("journal-count-finished")).toBe(false);
-    expect(screen.getByText("Avenir")).toBeTruthy();
-    expect(screen.getByText("Passée")).toBeTruthy();
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-label")).toHaveTextContent("Terminées");
+    // Statut seul : bouton filtre inactif.
+    expect(screen.getByTestId("journal-filter").props.accessibilityLabel).toBe("Filtres");
   });
 
   it("toucher la carte la déploie (récapitulation puis composition) ; plus de crayon (recette du 20/11/2026)", async () => {
@@ -528,9 +613,9 @@ describe("Journal des routines (D-535)", () => {
     expect(finished?.overrides?.map((item) => [item.key, item.startedAt !== null])).toEqual([["2030-08-05T08:00", true]]);
     // Seule l'occurrence commencée reste (historique, Agenda passé).
     expect((await planning.rangeOccurrences("2030-08-01", "2030-08-31", () => true)).map((item) => item.key)).toEqual(["2030-08-05T08:00"]);
-    // Terminée : hors de la liste par défaut ; compteurs « Actives 0 · Terminées 1 ».
+    // Terminée : hors de la liste par défaut (Statut « Actives », D-725).
     expect(cards()).toEqual([]);
-    expect(screen.getByTestId("journal-count-active")).toBeTruthy();
+    expect(screen.getByTestId("journal-dimension-filters-pill-status-label")).toHaveTextContent("Actives");
   });
 
   it("r21-j-supprimer : aucun créneau à supprimer — titre « La routine <nom> sera supprimée », sans message", async () => {
@@ -571,7 +656,7 @@ describe("Journal des routines (D-535)", () => {
   });
 
   // UI-FAB-01 (D-558, D-559) : Planifier quitte la zone de contexte ; bouton flottant calendrier « + », créer une routine.
-  it("zone de contexte : filtre du Catalogue des séances, tri inactif, champ élargi ; bouton flottant Créer une routine ; onglet Agenda", async () => {
+  it("zone de contexte : filtre du Catalogue des séances, tri inactif ; bouton flottant Créer une routine ; onglet Agenda", async () => {
     await renderJournal();
     expect(screen.getByTestId("journal-empty")).toBeTruthy();
     fireEvent.press(screen.getByTestId("journal-filter"));
@@ -579,7 +664,8 @@ describe("Journal des routines (D-535)", () => {
     expect(screen.getByTestId("catalogue-sort-action").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId("journal-plan")).toBeNull();
     expect(screen.queryByTestId("catalogue-create-action")).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId("journal-search-field").props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+    // D-725 : bande du catalogue des Séances (deux lignes). [Champ élargi de la zone de contexte du Journal — remplacé.]
+    expect(screen.getByTestId("journal-context")).toBeTruthy();
     expect(screen.getByTestId("floating-create-glyph-calendar")).toBeTruthy();
     fireEvent.press(screen.getByLabelText(strings.shared.floatingCreate.createRoutine));
     expect(mockPush).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/planning" }));

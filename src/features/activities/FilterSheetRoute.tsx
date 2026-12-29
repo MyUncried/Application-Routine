@@ -51,7 +51,9 @@ export function PendingFilterSheet({
       {...(request.statusLabels !== undefined ? { statusLabels: request.statusLabels } : {})}
       {...(request.routines === true ? { routines: true } : {})}
       {...(request.programs !== undefined ? { programs: request.programs } : {})}
-      {...(request.countOf !== undefined ? { catalogue: { countOf: request.countOf, userEquipment: request.userEquipment ?? [] } } : {})}
+      {...(request.countOf !== undefined
+        ? { catalogue: { countOf: request.countOf, userEquipment: request.userEquipment ?? [], ...(request.countTexts !== undefined ? { countTexts: request.countTexts } : {}) } }
+        : {})}
       onApply={(filters, labels) => leave(() => request.onApply(filters, labels))}
       onClose={() => leave()}
     />

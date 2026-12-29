@@ -1,0 +1,13 @@
+diff --git a/docs/DSF-JOURNAL-2026-11-19.md b/docs/DSF-JOURNAL-2026-11-19.md
+index be4d245..23ba1ff 100644
+--- a/docs/DSF-JOURNAL-2026-11-19.md
++++ b/docs/DSF-JOURNAL-2026-11-19.md
+@@ -9,7 +9,7 @@ Le Journal est la **liste des routines créées**, et non leur planification dan
+ 
+ ## 2. Zone de contexte
+ 
+-Bande de 402 × 115 (inchangée), onglet « Journal » actif (voir DSF Barre de titre à onglets).
++Bande de 402 × 115 (inchangée), onglet « Journal » actif (voir DSF Barre de titre à onglets). [Remplacé le 29/12/2026 par D-725 (Hermann : « il faut les mêmes filtres que le catalogue des séances à partir de l'agenda, avec une pastille pour les statuts Actives et terminées ») : bande du catalogue des Séances — ligne 1 recherche « Rechercher (N routines)… » et tri ; ligne 2 bouton filtre puis pastilles Statut, Programme, Spécialité, Catégorie, Zones, Format, Matériel. Statut : choix unique Actives / Terminées avec leur nombre, toujours renseigné, Actives par défaut, sans croix ; il remplace les compteurs de la ligne 1 ci-dessous. Programme : programmes des routines affichées, plus « Sans programme ». Autres pastilles : une routine correspond à une valeur dès qu'une de ses séances l'a ; les nombres comptent des routines. Bouton filtre actif seulement si un filtre autre que le Statut est posé. Lignes 1 et 2 ci-dessous conservées pour l'historique.]
+ - Ligne 1 : « Actives N · Terminées N » (compteurs). [Remplacé en partie le 23/11/2026 (D-584 ; Hermann : « la liste est filtrée par défaut sur les routines actives, il faut que dans ce cas le filtre Actives soit actif en bleu. Appuyer sur le filtre pour l'enlever, idem pour les Terminées, ne rien sélectionner affiche toutes les routines sans filtre ») : « Actives » est sélectionné par défaut, en bleu ; un appui le désélectionne ; « Terminées » suit la même règle (sélection unique) ; sans sélection, toutes les routines. Remplace « sans choix, la liste par défaut (routines actives) » ci-dessous.] [« Planifiées N · Terminées N » depuis la recette du 19/11/2026 au soir (j1-compteurs).] [Recette du 21/11/2026 (Hermann : « Cliquer sur Actives ou Terminées doit filtrer la liste ») : chaque libellé filtre la liste sur ce statut, comme la bascule « Un exercice · Plusieurs » du Catalogue (libellé actif en bleu ; retoucher le retire) ; sans choix, la liste par défaut (routines actives, D-540).] **D-540 (20/11/2026)** : une routine est active si elle a au moins un créneau à venir ou rattrapable, terminée sinon (état calculé). La liste n’affiche par défaut que les routines actives ; les terminées s’obtiennent avec le statut « Terminées » du filtre [remplace « Archivées »].
+ - Ligne 2 : champ Rechercher, contrôle Filtre, contrôle Tri, bouton Planifier.
+ - Aucune navigation par date.

@@ -173,6 +173,11 @@ export const planning = {
     searchPlaceholder: "Rechercher",
     searchAccessibility: "Rechercher une routine",
     searchClear: "Effacer la recherche",
+    // D-725 (Hermann, 29/12/2026) : « recherche « Rechercher (N routines)… » » ; pastille et menu « Statut ».
+    searchRoutinesCount: "Rechercher ({routines})…",
+    routinesOne: "{count} routine",
+    routinesMany: "{count} routines",
+    statusPill: "Statut",
     sort: "Trier",
     expand: "Déplier la routine",
     collapse: "Replier la routine",

@@ -89,6 +89,14 @@ function sessionGroups(dimension: SessionDimension, referentials: DimensionRefer
   }
 }
 
+/**
+ * D-725 (Hermann, 29/12/2026 : onglet Routines « comme le catalogue des Séances ») : groupes d'une dimension du catalogue des Séances,
+ * pour les menus de l'onglet Routines (mêmes valeurs, chiffres en routines).
+ */
+export function sessionDimensionGroups(dimension: SessionDimension, referentials: DimensionReferentials): readonly DimensionGroup[] {
+  return sessionGroups(dimension, referentials);
+}
+
 /** Libellés des options choisies, dans l'ordre des groupes (première option de la pastille). */
 function selectedLabels(groups: readonly DimensionGroup[], selection: ReadonlySet<string>): readonly string[] {
   // Une famille gestuelle présente sous deux zones n'est comptée qu'une fois.

@@ -1,10 +1,13 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FlatList, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { firstRealizedDates, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { IsOccurrenceStarted } from "@/domain/planning/occurrences";
+import { listAssignableBodyZones } from "@/domain/body-zones/BodyZone";
+import { userEquipmentValues } from "@/domain/catalogue/dimensionReferentials";
+import { listAssignableCategories } from "@/domain/categories/Category";
 import { formatLocalDate, type Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -12,20 +15,35 @@ import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import {
   groupJournalByProgram,
-  journalCounts,
   journalDateColumn,
   journalExerciseNames,
   journalGroupColor,
   journalGroupDeepColor,
   journalRepetitionLabel,
-  isJournalRoutineVisible,
   isSameJournalName,
-  matchesJournalQuery,
   routineProgress,
   routineTitle,
   sortJournal,
 } from "@/features/planning/journal";
 import { JOURNAL_ROW_HEIGHT, JournalRoutineCard, JournalRoutineExpansion } from "@/features/planning/JournalRoutineCard";
+import {
+  countJournalFilters,
+  journalDimensionGroups,
+  journalDimensionMenu,
+  journalDimensionPills,
+  journalDimensionSelection,
+  journalOptionCounts,
+  visibleJournal,
+  withJournalDimension,
+  type JournalCandidate,
+  type JournalDimension,
+  type JournalFilterTexts,
+  type JournalStatus,
+} from "@/features/planning/journalFilters";
+import { toggledSelection, type DimensionReferentials } from "@/features/catalogue/catalogueDimensionMenus";
+import type { ReferentialService } from "@/features/reference-data/ReferentialService";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { SessionCatalogueContextBand } from "@/features/sessions/SessionCatalogueContextBand";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
@@ -43,7 +61,16 @@ import type { SessionCatalogueProjection } from "@/features/sessions/sessionCata
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
-import { FilterCommand } from "@/shared/ui/CatalogueCommands";
+import { countLabel } from "@/shared/ui/catalogueContext";
+import {
+  DimensionFilterRow,
+  DimensionMenu,
+  DimensionPanelLayer,
+  MENU_BOUNDS_MARGIN,
+  type MenuAnchor,
+  type PanelGeometry,
+} from "@/shared/ui/CatalogueDimensionFilters";
+import { TabsOverlaySlot, useTabsOverlayTop } from "@/shared/ui/TabsOverlayHost";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
@@ -62,8 +89,11 @@ import { displayKey, displayMemory, keptRead, writeVersionOf } from "@/features/
  * `1992:5510`). Remplace la vue Jour : la liste des routines créées, et non leur planification dans le temps — une carte
  * par routine, quelle que soit sa récurrence ou son nombre de séances.
  *
- * - Zone de contexte (bande 402 × 115 inchangée, composant partagé des Catalogues `CatalogueContextZone`) : ligne 1
- *   « Planifiées N · Terminées N » (recette du 19/11 au soir ; [« Actives » — remplacé]) ; ligne 2 Rechercher, Filtre, Tri, Planifier. Aucune navigation par date.
+ * - Zone de contexte : D-725 (Hermann, 29/12/2026 : « Onglet Routines — filtres en pastilles, comme le catalogue des Séances ») — bande
+ *   du catalogue des Séances (`SessionCatalogueContextBand`) : ligne 1 recherche « Rechercher (N routines)… » et tri ; ligne 2 bouton
+ *   filtre puis pastilles Statut, Programme, Spécialité, Catégorie, Zones, Format, Matériel (`DimensionFilterRow`, panneaux
+ *   `DimensionPanelLayer`, `journalFilters`). [Bande 402 × 115 (`CatalogueContextZone`) : ligne 1 « Actives N · Terminées N », ligne 2
+ *   Rechercher, Filtre, Tri — remplacé le 29/12/2026.] Aucune navigation par date.
  * - Liste : cartes espacées de 4 (D-695, 14/12/2026), sans séparateur, sans date de regroupement. [Cartes espacées de 8 —
  *   remplacé.]
  * - Tri par défaut : D-695 (Hermann, 13/12/2026) — date de début, la plus récente en haut (`sortJournal`). [Création /
@@ -76,9 +106,9 @@ import { displayKey, displayMemory, keptRead, writeVersionOf } from "@/features/
  *   collants). Recherche, filtres et compteurs inchangés : les groupes sont construits sur les routines retenues.
  * - Carte : D-695 — dates de début et de fin, jauge d'avancement, exercices, fréquence (`JournalRoutineCard`). [13/12/2026 :
  *   pastille du programme sur la carte, barre d'avancement sur la largeur — remplacé.]
- * - Filtres : feuille des filtres du Catalogue des séances, réutilisée telle quelle ; une routine est retenue quand
- *   l'une de ses séances l'est. [À CLARIFIER (D-535) : écran de filtre du Journal non dessiné ; « spécialité » et
- *   « programme » absents du modèle.]
+ * - Filtres : D-725 — pastilles et feuille globale du catalogue des Séances ; une routine correspond à une valeur dès qu'une de ses
+ *   séances l'a ; Statut (Actives / Terminées) et Programme propres à l'onglet. [Feuille des filtres du Catalogue des séances seule,
+ *   statut des compteurs ; À CLARIFIER (D-535) — remplacé le 29/12/2026.]
  * - Toucher la carte la déploie (filet, puis composition des séances, comme l'Agenda) ; le crayon ouvre la routine.
  *   Recette du 14/12/2026 (Hermann, Routines) : déploiement et repli en tiroir, zone dépliée aux repères et au fond de la carte,
  *   nom de séance identique à celui de la carte non rappelé.
@@ -207,15 +237,19 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
+  // D-725 (Hermann, 29/12/2026) : filtres posés hors Statut (pastilles et feuille globale). Le Statut est porté à part.
   const [filters, setFilters] = useState<SessionCatalogueFilters>(EMPTY_SESSION_FILTERS);
-  const [filterLabels, setFilterLabels] = useState<readonly string[]>([]);
-  // Recette du 21/11/2026 (Hermann : « Cliquer sur Actives ou Terminées doit filtrer la liste ») : statut choisi par les
-  // compteurs, bascule des Catalogues. Lot 5, 23/11/2026 (constat a — Hermann : « la liste est filtrée par défaut sur les
-  // routines actives, il faut que dans ce cas le filtre Actives soit actif en bleu. Appuyer sur le filtre pour l'enlever,
-  // idem pour les Terminées, ne rien sélectionner affiche toutes les routines sans filtre ») : « Actives » choisi par
-  // défaut ; `null` : statut de la feuille des filtres s'il y en a un, sinon toutes les routines.
-  // [Avant : `null` par défaut, liste des actives sans compteur sélectionné — remplacé.]
-  const [counterStatus, setCounterStatus] = useState<"ACTIVE" | "ARCHIVED" | null>("ACTIVE");
+  // D-725 (Hermann, 29/12/2026 : « Pastille Statut : choix unique Actives (en cours ou à venir) / Terminées (date de fin passée), avec
+  // leur nombre ; toujours renseignée, Actives par défaut ») : statut choisi dans la pastille. [Recette du 21/11/2026 et lot 5 du
+  // 23/11/2026 (constat a) : compteurs « Actives N · Terminées N » de la zone de contexte, « Actives » par défaut, le retoucher
+  // l'enlevait (toutes les routines) — remplacé le 29/12/2026.]
+  const [status, setStatus] = useState<JournalStatus>("ACTIVE");
+  // D-725 : panneau de la pastille ouverte (`DimensionPanelLayer`, comme au catalogue des Séances).
+  const [openMenu, setOpenMenu] = useState<JournalDimension | null>(null);
+  const [panelGeometry, setPanelGeometry] = useState<PanelGeometry | null>(null);
+  // Valeurs des pastilles : catégories et zones actives, matériel du référentiel (comme au catalogue des Séances).
+  const referentialService = useContext(ReferentialServiceContext);
+  const [dimensionReferentials, setDimensionReferentials] = useState<DimensionReferentials>(NO_REFERENTIALS);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<{ readonly routine: Routine; readonly plan: RoutineDeletionPlan } | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
@@ -238,6 +272,14 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
     // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
     traceLatency("Routines : lecture");
+    // D-725 : valeurs des pastilles (catégories, zones, matériel), lues une fois par version des écritures (`keptRead` : un retour sur
+    // l'onglet sans écriture ne relit rien) ; sans effet sur l'affichage des cartes (les pastilles n'en ont besoin qu'une valeur choisie).
+    if (referentialService !== null)
+      void keptRead(referentialService, "journal-dimension-referentials", displayKey(writeVersionOf(planning)), () => readDimensionReferentials(referentialService)).then(
+        (read) => {
+          if (id === requestId.current) setDimensionReferentials(read);
+        },
+      );
     // Constat de Hermann du 27/12/2026 : programmes gardés pour la version des écritures (`keptRead`, partagés avec le Plan).
     const programsRead: Promise<ReadonlyMap<string, Program> | null> =
       programService === null
@@ -288,7 +330,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
           setLoadFailed(true);
         },
       );
-  }, [planning, programService, journalMemory]);
+  }, [planning, programService, journalMemory, referentialService]);
 
   // Onglet du Calendrier gardé en mémoire (Hermann, 27/12/2026) : effet de premier plan joué quand la vue est affichée, arrêté quand
   // elle est masquée (`useVisibleFocusEffect`). [`useFocusEffect` de l'écran, vue remontée à chaque changement d'onglet — remplacé.]
@@ -305,6 +347,8 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       return () => {
         cancelPending();
         setRevealed(null);
+        // D-725 : panneau d'une pastille fermé quand l'onglet est masqué.
+        setOpenMenu(null);
       };
     }, [reloadCatalogue, cancelPending, load]),
   );
@@ -339,17 +383,20 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     return new Map((routines ?? []).map((routine) => [routine.id, routineProgress(routine, byRoutine.get(routine.id) ?? [], isStarted).ratio] as const));
   }, [routines, executions, isStarted]);
   const isActive = (routine: Routine) => activeRoutines.get(routine.id) === true;
-  const counts = journalCounts(all, isActive);
   const sessionsOf = (routine: Routine) =>
     routine.entries.map((entry) => projections.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined);
-  const visible = all.filter((routine) => {
-    const sessions = sessionsOf(routine);
-    // Lot 5, 23/11/2026 (constat a) : aucun statut choisi (ni compteur ni feuille) — toutes les routines.
-    const statuses: SessionCatalogueFilters["statuses"] =
-      counterStatus !== null ? new Set([counterStatus]) : filters.statuses.size > 0 ? filters.statuses : new Set(["ACTIVE", "ARCHIVED"]);
-    const effective = { ...filters, statuses };
-    return matchesJournalQuery(routine, sessions, query) && isJournalRoutineVisible(isActive(routine), sessions, effective);
-  });
+  // D-725 : routines avec leurs séances (catalogue déjà lu) et leur statut, une fois par lecture — liste, recherche, pastilles et chiffres
+  // des panneaux en dérivent, sans lecture de plus (règle permanente « Performance des listes »).
+  const candidates = useMemo<readonly JournalCandidate[]>(
+    () =>
+      all.map((routine) => ({
+        routine,
+        sessions: routine.entries.map((entry) => projections.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined),
+        active: activeRoutines.get(routine.id) === true,
+      })),
+    [all, projections, activeRoutines],
+  );
+  const visible = visibleJournal(candidates, status, query, filters, programs).map((candidate) => candidate.routine);
   // D-695 (Hermann, 14/12/2026) : groupes par programme, sur les routines retenues (un groupe vide n'est pas affiché).
   const rows = groupJournalByProgram(visible, programs).flatMap((group) => [
     { kind: "header" as const, group },
@@ -358,16 +405,85 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   // Règle « Animation des listes » : compteur ou filtres — fondu de toute la liste. Décision de Hermann du 28/12/2026 (« La liste se
   // mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres remontent ») : la recherche n'est plus dans la clé,
   // ses changements animent les lignes une par une (`useSearchListMotion`). [Recherche dans la clé — remplacé.]
-  const listKey = listContentKey({ filters, scope: counterStatus });
+  const listKey = listContentKey({ filters, scope: status });
   const searchMotion = useSearchListMotion({ query, contentKey: listKey, ids: ready ? rows.map(journalRowKey) : NO_IDS });
 
   const tSessions = strings.screens.sessions;
-  const filterSummary =
-    filterLabels.length === 0
-      ? null
-      : filterLabels.length === 1
-        ? filterLabels[0]!
-        : fillTemplate(tSessions.catalogueFilters.activeSummary, { count: String(filterLabels.length) });
+  const tDimensions = strings.screens.catalogueContext.dimensions;
+  const tMatching = { one: strings.planning.routineFilter.matchingOne, many: strings.planning.routineFilter.matchingMany };
+  const filterTexts: JournalFilterTexts = {
+    statusLabel: t.statusPill,
+    statusValues: { ACTIVE: t.filterActive, ARCHIVED: t.filterFinished },
+    programLabel: tSessions.catalogueFilters.programPill,
+    noProgram: strings.planning.plan.noProgram,
+    labels: tDimensions,
+    clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
+  };
+  const filterActive = countJournalFilters(filters) > 0;
+  // D-725 (« même bouton filtre » que le catalogue des Séances) : feuille globale du catalogue des Séances — Statut (Actives / Terminées),
+  // Spécialité, Catégories, Zones, Format, Matériel ; pied « N routines correspondantes ». Le Statut choisi dans la feuille devient celui
+  // de la pastille ; aucun ou les deux : Statut inchangé (toujours renseigné). Le Programme reste dans sa pastille.
+  const statusOf = (next: SessionCatalogueFilters): JournalStatus => (next.statuses.size === 1 ? [...next.statuses][0]! : status);
+  const openSheet = () => {
+    setOpenMenu(null);
+    requestFilterSheet({
+      kind: "sessions",
+      filters: { ...filters, statuses: new Set([status]) },
+      statusLabels: { active: t.filterActive, archived: t.filterFinished },
+      countOf: (next) => visibleJournal(candidates, statusOf(next), query, { ...next, statuses: new Set() }, programs).length,
+      countTexts: tMatching,
+      userEquipment: userEquipmentValues(dimensionReferentials.equipment ?? []),
+      onApply: (next) => {
+        setStatus(statusOf(next));
+        setFilters({ ...next, statuses: new Set() });
+      },
+    });
+    router.push("/catalogue-filters");
+  };
+  // D-725 : place des panneaux — du bas de la zone de contexte au haut de la barre d'onglets, marges déduites (comme au catalogue).
+  const overlayTop = useTabsOverlayTop();
+  const [menuHostTop, setMenuHostTop] = useState(0);
+  const menuHost = useRef<View>(null);
+  const [contextBottom, setContextBottom] = useState(0);
+  const body = useRef<View>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const menuBounds = { top: contextBottom + MENU_BOUNDS_MARGIN, bottom: windowHeight - navigationBarTotalHeight() - MENU_BOUNDS_MARGIN };
+  const panel = ((): { readonly key: string; readonly anchorKey: string | null; readonly render: (anchor: MenuAnchor) => ReactNode } | null => {
+    if (openMenu === null) return null;
+    const dimension = openMenu;
+    const groups = journalDimensionGroups(dimension, dimensionReferentials, candidates, status, filters, programs, filterTexts);
+    const counts = journalOptionCounts(candidates, status, query, filters, programs, dimension, groups.flatMap((group) => group.values.map((value) => value.id)));
+    const selection = journalDimensionSelection(filters, status, dimension);
+    const title = dimension === "status" ? t.statusPill : dimension === "programs" ? tSessions.catalogueFilters.programs : tDimensions.menuTitles[dimension];
+    return {
+      key: dimension,
+      anchorKey: dimension,
+      render: (anchor) => (
+        <DimensionMenu
+          anchor={anchor}
+          title={title}
+          groups={journalDimensionMenu(groups, dimension, counts)}
+          selected={selection}
+          onToggle={(id) => {
+            // Statut : choix unique, toujours renseigné (la valeur choisie reste choisie).
+            if (dimension === "status") {
+              if ((counts.get(id) ?? 0) > 0 || id === status) setStatus(id as JournalStatus);
+              return;
+            }
+            setFilters(withJournalDimension(filters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)));
+          }}
+          footerLabel={countLabel(visible.length, tMatching)}
+          footerAction={
+            dimension === "status" || selection.size === 0
+              ? null
+              : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setFilters(withJournalDimension(filters, dimension, new Set())) }
+          }
+          onDismiss={() => setOpenMenu(null)}
+          testID="journal-dimension-menu"
+        />
+      ),
+    };
+  })();
 
   const toggle = (id: string) =>
     setExpanded((current) => {
@@ -595,72 +711,57 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   };
 
   return (
-    // Haut d'écran partagé `TabbedScreen` (Hermann, 19/11/2026) : barre de titre à onglets du Calendrier et zone de contexte
-    // standard des Catalogues — ligne 1 « Planifiées N · Terminées N », ligne 2 Rechercher, Filtre, Tri, Planifier.
+    <View style={styles.screen}>
+    {/* Haut d'écran partagé `TabbedScreen` (Hermann, 19/11/2026) : barre de titre à onglets du Calendrier et zone de contexte. D-725
+        (Hermann, 29/12/2026) : bande du catalogue des Séances — recherche « Rechercher (N routines)… » et tri, puis bouton filtre et
+        pastilles. [Ligne 1 « Actives N · Terminées N » (`ContextCounters`), ligne 2 Rechercher, Filtre (`FilterCommand`), Tri — remplacé.] */}
     <TabbedScreen
       title={strings.planning.calendar.title}
       palette={CALENDAR_PALETTE}
       tabs={calendarTabs("journal", onChangeView)}
       context={{
-        kind: "catalogue",
-        // Compteurs au format des Catalogues (`ContextCounters`). [Avant : ligne de texte avec espaces tapées — remplacée.]
-        summary: {
-          counters: [
-            {
-              label: t.active,
-              value: !ready ? "" : String(counts.active),
-              testID: "journal-count-active",
-              selected: counterStatus === "ACTIVE",
-              onPress: () => setCounterStatus((current) => (current === "ACTIVE" ? null : "ACTIVE")),
-            },
-            {
-              label: t.finished,
-              value: !ready ? "" : String(counts.finished),
-              testID: "journal-count-finished",
-              selected: counterStatus === "ARCHIVED",
-              onPress: () => setCounterStatus((current) => (current === "ARCHIVED" ? null : "ARCHIVED")),
-            },
-          ],
-        },
-        results: null,
-        search: {
-          value: query,
-          onChangeText: setQuery,
-          placeholder: t.searchPlaceholder,
-          accessibilityLabel: t.searchAccessibility,
-          clearLabel: t.searchClear,
-          testID: "journal-search",
-        },
-        filter: (
-          <FilterCommand
-            label={tSessions.filterAction}
-            title={tSessions.catalogueFilters.command}
-            summary={filterSummary}
-            clearLabel={tSessions.catalogueFilters.clearAccessibility}
-            editLabel={tSessions.catalogueFilters.editAccessibility}
-            onOpen={() => {
-              requestFilterSheet({
-                kind: "sessions",
-                filters,
-                // D-540 : au Journal, le statut porte sur la routine — « Actives » / « Terminées ».
-                statusLabels: { active: t.filterActive, archived: t.filterFinished },
-                onApply: (next, labels) => {
-                  setFilters(next);
-                  setFilterLabels(labels);
-                  // Un statut choisi dans la feuille remplace celui des compteurs.
-                  if (next.statuses.size > 0) setCounterStatus(null);
-                },
-              });
-              router.push("/catalogue-filters");
+        kind: "custom",
+        layout: "centered",
+        content: (
+          <SessionCatalogueContextBand
+            total={ready ? visible.length : null}
+            query={query}
+            onChangeQuery={setQuery}
+            texts={{
+              placeholder: t.searchPlaceholder,
+              countPlaceholder: (total) => t.searchRoutinesCount.replace("{routines}", countLabel(total, { one: t.routinesOne, many: t.routinesMany })),
+              accessibilityLabel: t.searchAccessibility,
+              clearLabel: t.searchClear,
+              sortLabel: t.sort,
+              testID: "journal-context",
+              searchTestID: "journal-search",
             }}
-            onClear={() => {
-              setFilters(EMPTY_SESSION_FILTERS);
-              setFilterLabels([]);
-            }}
-            testID="journal-filter"
+            dimensionRow={
+              <DimensionFilterRow
+                pills={journalDimensionPills(dimensionReferentials, candidates, status, filters, programs, filterTexts)}
+                // D-725 : « Bouton filtre actif seulement si un filtre autre que le Statut est posé ».
+                filterActive={filterActive}
+                roundLabel={tDimensions.openSheet}
+                roundClearLabel={tDimensions.clearAll}
+                openKey={openMenu}
+                // Bouton rond : plein, il efface tous les filtres (le Statut reste) ; sinon il ouvre la feuille globale.
+                onPressRound={() => {
+                  setOpenMenu(null);
+                  if (filterActive) setFilters(EMPTY_SESSION_FILTERS);
+                  else openSheet();
+                }}
+                onPressPill={(key) => setOpenMenu((current) => (current === key ? null : (key as JournalDimension)))}
+                onGeometry={setPanelGeometry}
+                onClearPill={(key) => {
+                  if (key !== "status") setFilters(withJournalDimension(filters, key as Exclude<JournalDimension, "status">, new Set()));
+                }}
+                maskColor={CALENDAR_PALETTE.context}
+                testID="journal-dimension-filters"
+                roundTestID="journal-filter"
+              />
+            }
           />
         ),
-        sortLabel: t.sort,
       }}
       // UI-FAB-01 (D-558, D-559) : bouton flottant calendrier « + » — créer une routine (planification habituelle, même action
       // que l'ancien bouton Planifier de la zone de contexte, retiré).
@@ -671,6 +772,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       }}
     >
 
+      <View ref={body} style={styles.listFade} onLayout={() => body.current?.measureInWindow?.((_x, y) => setContextBottom(y + CONTEXT_BAND_FADE_HEIGHT))} testID="journal-body">
       <SwipeScrollLockContext.Provider value={lockList}>
       {/* Règle « Animation des listes » (Hermann, 27/12/2026 : « Je veux une bonne fois pour toute une transition standard. Ça change à
           chaque fois. ») : compteur (Planifiées, Terminées), filtres ou recherche changés — toute la liste est remplacée d'un seul fondu
@@ -723,6 +825,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       </SearchMotionProvider>
       </FadeOnKeyChange>
       </SwipeScrollLockContext.Provider>
+      </View>
 
       {/* Recette du 23/11/2026 (d3) : nombre de créneaux supprimés par D-566 « Supprimer », message déposé par « Planifier ». */}
       <View pointerEvents="box-none" style={[styles.noticeAnchor, { bottom: navigationBarTotalHeight() + insets.bottom + spacing[16] }]}>
@@ -762,7 +865,50 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         />
       ) : null}
     </TabbedScreen>
+      {/* D-725 : panneaux des pastilles, dans la couche des onglets (au-dessus de la barre et du bouton flottant), comme au catalogue des
+          Séances (`DimensionPanelLayer`). */}
+      <View
+        ref={menuHost}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="box-none"
+        onLayout={() => menuHost.current?.measureInWindow?.((_x, y) => setMenuHostTop(y))}
+        testID="journal-dimension-menu-host"
+      >
+        <TabsOverlaySlot>
+          <DimensionPanelLayer
+            panel={panel}
+            geometry={panelGeometry}
+            hostTop={overlayTop ?? menuHostTop}
+            bounds={menuBounds}
+            onDismiss={() => setOpenMenu(null)}
+            testID="journal-dimension-panel"
+          />
+        </TabsOverlaySlot>
+      </View>
+    </View>
   );
+}
+
+const NO_REFERENTIALS: DimensionReferentials = { categories: [], bodyZones: [], equipment: [] };
+
+/** D-725 : catégories et zones actives, matériel actif (comme au catalogue des Séances) ; une lecture en échec laisse sa liste vide. */
+function readDimensionReferentials(service: ReferentialService): Promise<DimensionReferentials> {
+  const safely = <T,>(read: (() => Promise<readonly T[]>) | null): Promise<readonly T[]> =>
+    read === null
+      ? Promise.resolve([])
+      : read().catch((error: unknown) => {
+          console.error("Les valeurs des filtres des routines n'ont pas pu être lues.", error);
+          return [] as readonly T[];
+        });
+  return Promise.all([
+    safely(typeof service.listCategories === "function" ? () => service.listCategories() : null),
+    safely(typeof service.listBodyZones === "function" ? () => service.listBodyZones() : null),
+    safely(typeof service.listEquipment === "function" ? () => service.listEquipment() : null),
+  ]).then(([categories, bodyZones, equipment]) => ({
+    categories: listAssignableCategories(categories).map(({ id, name }) => ({ id, name })),
+    bodyZones: listAssignableBodyZones(bodyZones).map(({ id, name }) => ({ id, name })),
+    equipment: equipment.filter((item) => item.isActive !== false).map(({ id, name }) => ({ id, name })),
+  }));
 }
 
 /** Message du dialogue de suppression (D-537) : sans historique, « La routine et ses N créneaux… » ; avec, archivage. */
@@ -815,6 +961,7 @@ function SmallCapsTitle({ text, testID }: { readonly text: string; readonly test
 const JOURNAL_ACTION_WIDTH = 90;
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   // Figma : « Planifiées » (« Actives » sur la maquette) et « Terminées » en gris #595E66, nombres en #333 (14).
   list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
   /** Cadre du fondu commun de la liste (règle « Animation des listes », 27/12/2026). */

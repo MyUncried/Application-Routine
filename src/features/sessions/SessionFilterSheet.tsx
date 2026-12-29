@@ -199,6 +199,8 @@ export function SessionFilterSheet({
     readonly countOf: (filters: SessionCatalogueFilters) => number;
     /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements, hors famille. */
     readonly userEquipment?: readonly DimensionValue[];
+    /** D-725 (29/12/2026, onglet Routines) : pied « N routines correspondantes » ; absent : « N séances correspondantes ». */
+    readonly countTexts?: { readonly one: string; readonly many: string };
   };
   /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés, section « Programmes » de la feuille du filtre par routine ; vide : section absente. */
   readonly programs?: readonly { readonly id: string; readonly name: string }[];
@@ -310,7 +312,7 @@ export function SessionFilterSheet({
           countLabel={
             catalogue === undefined
               ? null
-              : countLabel(catalogue.countOf(draft), { one: tDimensions.sessionsMatchingOne, many: tDimensions.sessionsMatchingMany })
+              : countLabel(catalogue.countOf(draft), catalogue.countTexts ?? { one: tDimensions.sessionsMatchingOne, many: tDimensions.sessionsMatchingMany })
           }
           reset={<ResetFiltersButton label={t.reset} onPress={() => setDraft(draftOf(EMPTY_SESSION_FILTERS))} testID="session-filter-reset" />}
           testID="session-filter-count-footer"

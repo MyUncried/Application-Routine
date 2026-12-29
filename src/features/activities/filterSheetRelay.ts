@@ -33,6 +33,11 @@ export type FilterSheetRequest = (
       readonly programs?: readonly { readonly id: string; readonly name: string }[];
       /** D-723 (27/12/2026) : feuille du catalogue des Séances — total de la liste pour le brouillon ; absent : autres feuilles. */
       readonly countOf?: (filters: SessionCatalogueFilters) => number;
+      /**
+       * D-725 (Hermann, 29/12/2026 : « même bouton filtre » que le catalogue des Séances, pour l'onglet Routines) : pied « N routines
+       * correspondantes » ; absent : « N séances correspondantes », comme avant.
+       */
+      readonly countTexts?: { readonly one: string; readonly many: string };
       /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements (feuille du catalogue). */
       readonly userEquipment?: readonly DimensionValue[];
     }
