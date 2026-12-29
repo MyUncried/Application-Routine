@@ -4361,3 +4361,17 @@ Décision de Hermann du 29/12/2026 : « La couleur du surligné du ressenti doit
 - S'applique au surlignage du ressenti choisi en fin de séance (D-613, D-615) et aux colonnes de ressenti de la carte du programme (carrousel, D-717) : Mal y passe de `#E87030` à `#EE8F31`, les autres couleurs sont déjà celles-ci.
 
 Classe B.
+
+### D-725 — Onglet Routines : filtres en pastilles, comme le catalogue des Séances
+
+Décision de Hermann du 29/12/2026 : « il faut les mêmes filtres que le catalogue des séances à partir de l'agenda, avec une pastille pour les statuts Actives et terminées ». Écran Figma : « Calendrier — Routines — Filtres en pastilles (proposition) », à droite de « Calendrier — Journal — MVP ».
+
+- Bande de l'onglet Routines identique à celle du catalogue des Séances (D-722 des filtres, même composant) : recherche « Rechercher (N routines)… » et tri sur la première ligne ; bouton filtre puis rangée de pastilles défilante sur la seconde.
+- Pastilles, dans l'ordre : **Statut**, **Programme**, Spécialité, Catégorie, Zones, Format, Matériel.
+- **Statut** : choix unique Actives (en cours ou à venir) / Terminées (date de fin passée), avec leur nombre ; toujours renseigné, Actives par défaut ; la pastille affiche la valeur choisie (style actif), sans croix. Remplace le sélecteur « Actives N · Terminées N » de la zone de contexte.
+- **Programme** : programmes des routines affichées, plus « Sans programme ».
+- Autres pastilles : une routine correspond à une valeur dès qu'une de ses séances l'a ; les nombres comptent des routines.
+- Le bouton filtre n'est actif que si un filtre autre que le Statut est posé.
+- Regroupement par programme de la liste inchangé.
+
+Classe B.
