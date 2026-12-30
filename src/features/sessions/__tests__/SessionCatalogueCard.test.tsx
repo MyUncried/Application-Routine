@@ -104,7 +104,7 @@ describe("objectifs à gauche (30/12/2026)", () => {
     expect(column("value").join(" ")).not.toMatch(/× \d+ ×/);
   });
 
-  it("séries variables en plage, au plus court (« 3 × 1′39″–2′01″ », « 3 × 10–15 rép. ») ; à l'échec : « 2 × échec »", () => {
+  it("séries variables en plage, au plus court (« 3 × 1′39″–2′01″ », « 3 × 10–15 rép. ») ; à l'échec : « 2 × à l’échec »", () => {
     const variable = (name: string, mode: "DURATION" | "REPETITIONS", values: readonly (number | "FAILURE")[]) =>
       exercise(name, { executionParameters: variableParameters({ mode, rows: values.map((value) => [value, 0] as const) }) });
     render(
@@ -117,7 +117,7 @@ describe("objectifs à gauche (30/12/2026)", () => {
         ])}
       />,
     );
-    expect(column("value")).toEqual(["3 × 1′39″–2′01″", "3 × 10–15 rép.", "2 × échec", "2 × 12 rép."]);
+    expect(column("value")).toEqual(["3 × 1′39″–2′01″", "3 × 10–15 rép.", "2 × à l’échec", "2 × 12 rép."]);
   });
 
   it("quatre mouvements au plus ; en-tête gardé seulement devant un mouvement montré", () => {

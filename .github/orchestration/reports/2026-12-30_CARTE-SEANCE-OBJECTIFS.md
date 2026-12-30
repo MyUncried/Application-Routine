@@ -49,6 +49,10 @@ Réalisé : `CatalogueObjectiveLine` porte un seul texte `objective` ; tête de 
 
 À vérifier sur iPhone : « Air squat douleur », « Air squat For Time Pause go », « Test de valeurs saisies », « Mobilité du matin » — noms lisibles, objectifs alignés à droite.
 
+## Complément 4 du 30/12/2026 — séries à l'échec
+
+« 2 × à l’échec » à la place de « 2 × échec » (Hermann : « écrire "2x à l'échec" »). Tests de la carte rejoués.
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).

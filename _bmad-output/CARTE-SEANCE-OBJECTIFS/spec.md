@@ -75,3 +75,9 @@ Classe **B**. Source normative citée : D-730, sur `docs/programmes-paliers-reco
 > D-730, complément du 30/12/2026 (Hermann, recette du rendu) : colonne des objectifs en deux colonnes — objectif complet en un seul texte aligné à droite (largeur du plus large, 45 % de la zone de texte au plus, tronqué au-delà), puis le nom ; aucune largeur réservée. Un seul multiplicateur : les comptes qui se suivent sur une même ligne se multiplient (2 passages × 2 tours → « 4 × »). Séries variables en plage (« 3 × 10–15 rép. »), à l'échec « 2 × échec » ; incréments inchangés.
 
 Interprétations techniques (règle 4 appliquée à toute la ligne) : premier mouvement d'un circuit avec ses propres séries → séries multipliées par les tours (3 tours × 2 séries → « 6 × 20″ ») ; mouvement suivant : « + 2 × 30″ » (séries par tour) ; une seule série à l'échec : « à l'échec » (inchangé) ; plage d'une seule valeur : la valeur (« 2 × 12 rép. ») ; unité commune écrite une fois (« 400–800 m ») ; séries variables dont une partie va à l'échec : plage chiffrée puis « · échec ». [Premier mouvement « 3 × 2 × » — remplacé le 30/12/2026.]
+
+### Complément de Hermann (30/12/2026, recopié)
+
+> "2 séries à l'échec" est trop long, écrire "2x à l'échec"
+
+Mise en œuvre : « 2 × à l’échec » (signe « × » de la notation de l'app, comme « 2 × 12 rép. »). [« 2 × échec » — remplacé le 30/12/2026.]

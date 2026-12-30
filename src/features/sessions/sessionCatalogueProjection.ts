@@ -556,8 +556,8 @@ function valueRange(min: string, max: string): string {
 
 /**
  * Séries et cible d'un mouvement sur la carte (Hermann, 30/12/2026) : séries identiques telles que la prescription les écrit (« 3 × 12 rép. »,
- * incréments inchangés « 12 rép. +2/10″ ») ; séries variables en plage (« 3 × 10–15 rép. ») ; toutes à l'échec : « 2 × échec » (une seule :
- * « à l'échec », inchangé). `null` : paramètres à compléter ou à vérifier.
+ * incréments inchangés « 12 rép. +2/10″ ») ; séries variables en plage (« 3 × 10–15 rép. ») ; toutes à l'échec : « 2 × à l’échec » (une seule :
+ * « à l'échec », inchangé ; Hermann, 30/12/2026 : « écrire "2x à l'échec" », notation « × » de l'app). `null` : paramètres à compléter ou à vérifier.
  */
 function objectiveVolumeOf(exercise: Activity): { readonly series: number | null; readonly target: string | null } {
   const prescription = formatOccurrencePrescription({ executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify, format: exercise.format });
