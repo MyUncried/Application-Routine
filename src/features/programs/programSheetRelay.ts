@@ -1,6 +1,6 @@
 import type { LocalDate, Routine, RoutineDraft } from "@/domain/planning/Routine";
 import type { CollisionPair } from "@/domain/planning/collisions";
-import type { LevelMatrixInput } from "./RoutineLevelService";
+import type { LevelMatrixInput, RoutineLevelEditor } from "./RoutineLevelService";
 import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
 import type { ProgramDraftScope } from "./ProgramService";
@@ -51,6 +51,11 @@ export type ProgramDraftStructure = {
    * (`ProgramService.withDraft`). Absent : programme non ouvert dans sa modale.
    */
   readonly read?: <T>(read: (scope: ProgramDraftScope) => Promise<T>) => Promise<T | null>;
+  /**
+   * Hermann, 30/12/2026 (« Oui accélère », ouverture des Paliers) : données de la fenêtre Paliers d'une routine, déjà lues dans le brouillon
+   * affiché, quand ce brouillon est celui de l'édition en cours ; `undefined` sinon (la fenêtre lit alors par `read`).
+   */
+  readonly levelEditor?: (routineId: string) => RoutineLevelEditor | null | undefined;
 };
 
 let draftStructure: ProgramDraftStructure | null = null;

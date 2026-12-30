@@ -140,6 +140,9 @@ describe("D-719 — recette du 27/12/2026 (n°776) : cycle inséré entre deux c
     const editor = await services.programs.withDraft(edit, (scope) => scope.levelService!.editor(routineId, today));
     expect(editor?.cycleLoadIds).toEqual([LOADS[0], "x1", LOADS[1], LOADS[2]]);
     expect(editor?.view.state.levels.map((level) => level.startPhaseId)).toEqual([LOADS[0], "x1", LOADS[1], LOADS[2]]);
+    // Hermann, 30/12/2026 (« Oui accélère ») : mêmes données de la fenêtre Paliers lues dans le brouillon affiché.
+    expect(shown?.levelEditors?.get(routineId)?.cycleLoadIds).toEqual(editor?.cycleLoadIds);
+    expect(shown?.levelEditors?.get(routineId)?.view.state.levels.map((level) => level.startPhaseId)).toEqual([LOADS[0], "x1", LOADS[1], LOADS[2]]);
     // Enregistrement, puis réouverture.
     expect((await services.programs.commitEdit(edit)).status).toBe("SAVED");
     const after = await services.repository.load(routineId);

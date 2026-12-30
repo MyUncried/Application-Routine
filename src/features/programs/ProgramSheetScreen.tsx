@@ -766,6 +766,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   );
   // Affichage en un temps (27/12/2026) : premier calcul du brouillon terminé (réussi ou non) — l'écran l'attend pour s'afficher.
   const [draftSettled, setDraftSettled] = useState(opening !== undefined);
+  const draftStateRef = useRef(draftState);
+  useEffect(() => {
+    draftStateRef.current = draftState;
+  }, [draftState]);
   const draftInputRef = useRef<DraftInput | null>(null);
   const draftRunningRef = useRef(false);
   const draftLiveRef = useRef(true);
@@ -845,6 +849,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               return uneditedRef.current && edit.programId !== null && savedMatchesRef.current === edit
                 ? programs.withSaved(edit.programId, (scope) => read(scope))
                 : programs.withDraft(edit, read);
+            },
+            // Hermann, 30/12/2026 (« Oui accélère ») : Paliers lus dans le brouillon affiché, s'il est celui de l'édition en cours.
+            levelEditor: (routineId: string) => {
+              const shown = draftStateRef.current;
+              return shown !== null && shown.edit === draftEditRef.current && shown.state.levelEditors !== undefined ? shown.state.levelEditors.get(routineId) : undefined;
             },
           },
     [storedId, shownCalendar, shownVersions, sharedStart, sharedEnd, programs],

@@ -32,7 +32,7 @@ import { cachedWriteScope, type CachedLevelRepository } from "@/features/program
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
-import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelOutlook, type LevelStart, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
+import { droppedCycleLevels, levelsFromCycleSchema, type LevelMatrixInput, type LevelOutlook, type LevelStart, type RoutineLevelEditor, type RoutineLevelService, type RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { ProgramRepository as ProgramRepositoryPort } from "@/domain/programs/ProgramRepository";
 import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 import { missedSlotKey } from "@/features/programs/programDashboard";
@@ -57,6 +57,12 @@ export type ProgramDraftState = {
   readonly levelStarts: ReadonlyMap<string, readonly LevelStart[]>;
   /** D-727 (29/12/2026) : palier actif et prochain palier de chaque routine (carte de la routine sélectionnée). */
   readonly levelOutlooks?: ReadonlyMap<string, LevelOutlook | null>;
+  /**
+   * Hermann, 30/12/2026 (« Oui accélère » : ouverture des Paliers) : données de la fenêtre Paliers de chaque routine, lues dans ce même
+   * brouillon — la fenêtre ouverte depuis la modale s'affiche aussitôt, sans rejouer le brouillon. [Brouillon rejoué à chaque ouverture des
+   * Paliers — remplacé.]
+   */
+  readonly levelEditors?: ReadonlyMap<string, RoutineLevelEditor | null>;
   readonly differs: boolean;
 };
 
@@ -697,15 +703,18 @@ export class ProgramService {
           const levelSummaries = new Map<string, RoutineLevelSummary | null>();
           const levelStarts = new Map<string, readonly LevelStart[]>();
           const levelOutlooks = new Map<string, LevelOutlook | null>();
+          const levelEditors = new Map<string, RoutineLevelEditor | null>();
           if (scope.levelService !== null)
             for (const routine of routines) {
+              // Mêmes arguments que la fenêtre Paliers ouverte depuis la modale (routine du brouillon).
+              levelEditors.set(routine.id, await scope.levelService.editor(routine.id, today, undefined, routine));
               levelSummaries.set(routine.id, await scope.levelService.summary(routine.id, today));
               // D-727 (29/12/2026) : même lecture que la frise, avec le palier actif et le prochain palier de la carte de la routine.
               const outlook = await scope.levelService.levelOutlook(routine.id, today, to);
               levelStarts.set(routine.id, outlook?.starts ?? []);
               levelOutlooks.set(routine.id, outlook);
             }
-          throw new DraftRollback({ program, versions, routines, plan, levelSummaries, levelStarts, levelOutlooks, differs: before === null || before !== after } satisfies ProgramDraftState);
+          throw new DraftRollback({ program, versions, routines, plan, levelSummaries, levelStarts, levelOutlooks, levelEditors, differs: before === null || before !== after } satisfies ProgramDraftState);
         }),
       );
     } catch (error) {

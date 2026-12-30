@@ -1557,6 +1557,38 @@ describe("feuille des paliers — affichage en un temps (30/12/2026)", () => {
     expectDisplayedInOneStep(display, { within: "routine-levels-scroll", final: [{ testID: "routine-levels-matrix-head" }, "Squats sautés"] });
   });
 
+  it("ouverte depuis la modale du programme : données déjà lues dans le brouillon, tableau dès le premier rendu, sans lecture (« Oui accélère »)", async () => {
+    const routine = { id: ROUTINE, name: "Genou", startDate: "2030-10-20", time: "08:00", repetition: null, entries: [], exclusions: [], reminderMinutes: null, programId: "prog", createdAt: "", updatedAt: "" };
+    shareRoutineLevelsDraft(routine as unknown as Parameters<typeof shareRoutineLevelsDraft>[0], false);
+    const read = jest.fn(async () => null);
+    shareProgramDraftStructure({
+      programId: "prog",
+      period: { start: "2030-08-01", end: "2030-12-30" },
+      calendar: { start: "2030-08-01", end: "2030-12-30", phases: [] } as unknown as ProgramDraftStructure["calendar"],
+      phases: [],
+      read: read as unknown as ProgramDraftStructure["read"],
+      levelEditor: (routineId) => (routineId === ROUTINE ? { ...editor(), programId: "prog" } : undefined),
+    });
+    const editorSpy = jest.fn(async () => editor());
+    const service = { editor: editorSpy, saveMatrix: jest.fn() } as unknown as RoutineLevelService;
+    const display = recordDisplay();
+    render(
+      display.wrap(
+        <TestSafeAreaProvider>
+          <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={jest.fn()} />
+        </TestSafeAreaProvider>,
+      ),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(editorSpy).not.toHaveBeenCalled();
+    expectDisplayedInOneStep(display, { warm: true, final: [{ testID: "routine-levels-matrix-head" }, "Squats sautés"] });
+    releaseProgramDraftStructure("prog");
+    releaseRoutineLevelsDraft();
+  });
+
   it("haut fixe sans zone de contexte : hauteur attendue dès le premier rendu (en-tête + fondu)", () => {
     const heights: number[] = [];
     render(

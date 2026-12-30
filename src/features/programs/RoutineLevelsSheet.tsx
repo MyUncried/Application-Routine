@@ -85,7 +85,7 @@ import {
   storedValue,
   valueEntryMode,
 } from "./levelMatrixPresentation";
-import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels } from "./programSheetRelay";
+import { programDraftStructure, routineLevelsDraft, setPendingRoutineLevels, type RoutineLevelsDraft } from "./programSheetRelay";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
 
 /**
@@ -280,6 +280,31 @@ function applyEdit(draft: LevelMatrixDraft, cell: CellEdit): LevelMatrixDraft {
 }
 
 /**
+ * Feuille des paliers prête à afficher à partir des données lues (brouillon de la matrice, paliers en attente de la planification, phases).
+ * Partagé par la lecture et par les données déjà lues dans le brouillon du programme (Hermann, 30/12/2026, « Oui accélère »).
+ */
+function preparedLevels(loaded: RoutineLevelEditor, today: LocalDate, planningDraft: RoutineLevelsDraft | null, consultation: boolean): { readonly editor: RoutineLevelEditor; readonly draft: LevelMatrixDraft } {
+  // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent
+  // sans phase (Hermann, 18/12/2026). [Phase attribuée d'office à chaque palier — remplacé.]
+  const loadedDraft = draftOf(loaded, today);
+  // Constat h : paliers déjà validés et en attente de la coche de la planification. D-716 (Hermann, 26/12/2026) : toute routine
+  // ouverte depuis la planification, pas seulement une nouvelle. [Nouvelle routine seulement (`isNew`) — remplacé.]
+  const pendingMatrix = planningDraft !== null ? planningDraft.pending : null;
+  const draft = withoutVanishedPhases(
+    pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature, planningTracked: pendingMatrix.planningTracked ?? loadedDraft.planningTracked },
+    loaded.phaseIds,
+  );
+  const activated = (levelId: string) => {
+    const index = loaded.levelPhaseIndex.get(levelId);
+    return index === undefined ? undefined : loaded.phaseIds[index];
+  };
+  // D-719 : schéma des cycles — le mode vaut pour les paliers suivants de chaque cycle (séances ou temps passé) ; le premier palier
+  // démarre au début de la charge.
+  const shown = draft.cycleSchema === true ? { ...draft, nature: cycleSchemaNature(draft.nature) } : draft.nature === "PHASE_TRANSITION" ? withStartedLevelPhases(draft, activated) : draft;
+  return { editor: withDraftPhaseNames(loaded), draft: consultation ? { ...shown, pastIds: new Set(shown.levels.map((level) => level.id)) } : shown };
+}
+
+/**
  * Hermann, 18/12/2026 (« quand je change le nom d'une phase […] la roulette des paliers n'est pas mise à jour ») : feuille ouverte
  * depuis le programme en cours de modification — noms des phases du brouillon (structure déposée par l'écran du programme, point 101),
  * plus ceux enregistrés. Un nom vidé reprend le nom du programme, comme à la lecture.
@@ -352,8 +377,16 @@ export function RoutineLevelsSheet({
   // Hermann, 30/12/2026 : dégradé de l'en-tête collant posé d'emblée (hauteur attendue, corrigée par la mesure). [0 jusqu'à la mesure — remplacé.]
   const { height: windowHeight } = useWindowDimensions();
   const [sheetHeight, setSheetHeight] = useState(() => estimatedSheetHeight(windowHeight));
-  const [editor, setEditor] = useState<RoutineLevelEditor | null>(null);
-  const [draft, setDraft] = useState<LevelMatrixDraft | null>(null);
+  // Constats g et h (18/12/2026) : routine réglée dans la planification ouverte (même non validée) ; nouvelle routine : paliers en attente.
+  const [planningDraft] = useState(() => routineLevelsDraft(routineId));
+  // Hermann, 30/12/2026 (« Oui accélère ») : ouverte depuis la modale du programme, données déjà lues dans le brouillon affiché — feuille
+  // complète dès le premier rendu (règle « Affichage en un temps », 4), sans rejouer le brouillon. [Brouillon rejoué à l'ouverture — remplacé.]
+  const [preloaded] = useState(() => {
+    const known = planningDraft === null ? undefined : programDraftStructure(planningDraft.routine.programId)?.levelEditor?.(routineId);
+    return known == null ? null : preparedLevels(known, today, planningDraft, consultation);
+  });
+  const [editor, setEditor] = useState<RoutineLevelEditor | null>(preloaded?.editor ?? null);
+  const [draft, setDraft] = useState<LevelMatrixDraft | null>(preloaded?.draft ?? null);
   const [page, setPage] = useState<"MATRIX" | "TRACKED" | "CHOOSE">(create && !consultation ? "CHOOSE" : "MATRIX");
   // D-727 : matrice arrivée de « Choisir les paramètres » — elle entre par glissement (la page des paramètres sort à gauche).
   const [fromChoose, setFromChoose] = useState(false);
@@ -363,8 +396,6 @@ export function RoutineLevelsSheet({
   // D-713 : répétition en saisie ; case Jours encadrée (pastilles sous le tableau).
   const [repetitionEdit, setRepetitionEdit] = useState<RepetitionEdit | null>(null);
   const [daysLevelId, setDaysLevelId] = useState<string | null>(null);
-  // Constats g et h (18/12/2026) : routine réglée dans la planification ouverte (même non validée) ; nouvelle routine : paliers en attente.
-  const [planningDraft] = useState(() => routineLevelsDraft(routineId));
   // Recette du 18/12/2026, constat b (« Précédent » et « Suivant » ferment le clavier) : champ quitté par Précédent / Suivant, gardé
   // monté jusqu'à ce que le suivant ait pris le focus ; le retirer avant ferme le clavier. Démonté à sa perte de focus.
   // Constat b : entrées natives des champs montés (en saisie ou préparés), pour Précédent / Suivant.
@@ -421,7 +452,12 @@ export function RoutineLevelsSheet({
     updateLevelsEnd(levelsOffset.current);
   }, [levelCount, matrixWidth, updateLevelsEnd]);
 
+  const skipFirstLoad = useRef(preloaded !== null);
   useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return undefined;
+    }
     let alive = true;
     // Refonte A (26/12/2026) : ouverte depuis la planification d'une routine du programme ouvert dans sa modale — paliers lus dans le
     // brouillon du programme (tels que « Enregistrer » les écrirait : schéma du cycle, cycles ajoutés), routine telle que la planification
@@ -433,25 +469,9 @@ export function RoutineLevelsSheet({
         : service.editor(routineId, today, (programId) => programDraftStructure(programId)?.versions ?? null, planningDraft?.routine ?? null);
     void loading.then((loaded) => {
       if (!alive || loaded === null) return;
-      setEditor(withDraftPhaseNames(loaded));
-      // D-705, Par phase : un palier déjà commencé sans phase enregistrée prend celle où il a commencé ; les paliers à venir restent
-      // sans phase (Hermann, 18/12/2026). [Phase attribuée d'office à chaque palier — remplacé.]
-      const loadedDraft = draftOf(loaded, today);
-      // Constat h : paliers déjà validés et en attente de la coche de la planification. D-716 (Hermann, 26/12/2026) : toute routine
-      // ouverte depuis la planification, pas seulement une nouvelle. [Nouvelle routine seulement (`isNew`) — remplacé.]
-      const pendingMatrix = planningDraft !== null ? planningDraft.pending : null;
-      const draft = withoutVanishedPhases(
-        pendingMatrix === null ? loadedDraft : { ...loadedDraft, levels: [...pendingMatrix.levels].sort((a, b) => a.position - b.position), parameters: pendingMatrix.parameters, values: pendingMatrix.values, nature: pendingMatrix.nature, planningTracked: pendingMatrix.planningTracked ?? loadedDraft.planningTracked },
-        loaded.phaseIds,
-      );
-      const activated = (levelId: string) => {
-        const index = loaded.levelPhaseIndex.get(levelId);
-        return index === undefined ? undefined : loaded.phaseIds[index];
-      };
-      // D-719 : schéma des cycles — le mode vaut pour les paliers suivants de chaque cycle (séances ou temps passé) ; le premier palier
-      // démarre au début de la charge.
-      const shown = draft.cycleSchema === true ? { ...draft, nature: cycleSchemaNature(draft.nature) } : draft.nature === "PHASE_TRANSITION" ? withStartedLevelPhases(draft, activated) : draft;
-      setDraft(consultation ? { ...shown, pastIds: new Set(shown.levels.map((level) => level.id)) } : shown);
+      const prepared = preparedLevels(loaded, today, planningDraft, consultation);
+      setEditor(prepared.editor);
+      setDraft(prepared.draft);
     });
     return () => {
       alive = false;
