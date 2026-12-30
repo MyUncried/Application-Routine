@@ -269,3 +269,4 @@ Communiqués dans le compte rendu de livraison.
 - 29/12/2026 : D-727 (routine sélectionnée dans l'écran du programme, accès direct aux paliers, Choisir les paramètres) ; écrans Figma PROG 18e et 14d.
 - 2026-12-29 : Adhérence, carte Par routine — « Modifier la séance » et « Espacer les séances » remplacent « Alléger la routine » (Figma, DSF § 10, D-728).
 - 2026-12-29 : Adhérence — ordre des cartes Semaine > Jour > Routine (Figma, DSF § 10, D-728).
+- 2026-12-30 : écran Complètes (Figma « Programme · Suivi — Complètes (proposition) », DSF § 11, D-729).

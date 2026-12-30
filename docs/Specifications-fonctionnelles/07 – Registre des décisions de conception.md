@@ -4423,3 +4423,9 @@ Classe B.
 Décision de Hermann du 29/12/2026 : l'écran Adhérence sert à décider (déplacer, alléger une routine, alléger le programme) ; il montre l'adhérence par semaine, par jour de la semaine et par routine; chaque carte porte sa décision (alléger la routine, déplacer les séances d'un jour, alléger le programme), affichée seulement quand son graphique montre un problème. Carte Par routine (précisé le 29/12/2026) : « Alléger la routine » est remplacé par deux liens, « Modifier la séance » (composition de la séance) et « Espacer les séances » (planification, Répétition) : une routine peu suivie vient soit d'une séance trop lourde, soit d'un rythme trop dense, et l'utilisateur en juge. Ordre des cartes : par semaine, par jour, par routine (du général au détail). Spécification : [DSF Tableau de bord d'un programme, § 10](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
 
 Classe B.
+
+### D-729 — Écran Complètes du tableau de bord
+
+Décision de Hermann du 30/12/2026 : l'écran Complètes sert à comprendre pourquoi des séances réalisées ne sont pas terminées, pour ajuster la séance, l'exercice ou le palier. Trois cartes, du général au détail : par semaine (action : alléger le programme), par routine (action : revenir au palier précédent si les séances non terminées suivent un passage de palier, sinon modifier la séance), par exercice (action : ajuster l'exercice). Pas de carte par jour, ni par catégorie ou zone : l'adhérence par catégorie et zone est déjà lisible dans le Cumul de l'écran Programme, l'action passe par la routine, et une séance a plusieurs catégories. Spécification : [DSF Tableau de bord d'un programme, § 11](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
+
+Classe B.
