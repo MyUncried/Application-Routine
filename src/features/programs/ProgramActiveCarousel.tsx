@@ -400,6 +400,7 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
           onPressOut={cardPress.handlers.onPressOut}
           disabled={onOpenDashboard === undefined}
           accessibilityRole={onOpenDashboard === undefined ? undefined : "button"}
+          style={styles.cardPress}
           testID={`${id}-open`}
         >
         <View style={styles.photo}>
@@ -421,13 +422,12 @@ export function ActiveProgramCard({ summary, details, today, now, silhouette, wi
             </Defs>
             <Rect x="0" y="0" width="100%" height={SHADE_HEIGHT} fill={`url(#${id}-shade)`} />
           </Svg>
-          {/* En bas à gauche : semaine en pastille, puis type de programme en blanc (Hermann, 24/12/2026) ; type inconnu : ligne absente. */}
+          {/* En bas à gauche : semaine, puis type de programme, en blanc (Hermann, 24/12/2026) ; type inconnu : ligne absente.
+              Hermann, 30/12/2026 : semaine sans pastille, texte blanc aligné à gauche. [Semaine en pastille — remplacé.] */}
           <View style={styles.photoFoot}>
-            <View style={styles.week}>
-              <Text maxFontSizeMultiplier={1.2} style={[styles.statusText, styles.weekText]} testID={`${id}-week`}>
-                {fillTemplate(t.week, { week: String(phase === "UPCOMING" ? 0 : week), total: String(total) })}
-              </Text>
-            </View>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.statusText, styles.weekText]} testID={`${id}-week`}>
+              {fillTemplate(t.week, { week: String(phase === "UPCOMING" ? 0 : week), total: String(total) })}
+            </Text>
             {format === null ? null : (
               <Text maxFontSizeMultiplier={1.2} style={styles.format} numberOfLines={1} testID={`${id}-format`}>
                 {formatName(format)}
@@ -601,14 +601,15 @@ const styles = StyleSheet.create({
   cardShadow: { flex: 1, borderRadius: 10, backgroundColor: "#FFFFFF", shadowColor: "#1A1A26", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
   card: { flex: 1, borderRadius: 10, borderWidth: 0.5, borderColor: colors.cardsBorder, backgroundColor: "#FFFFFF", overflow: "hidden" },
   cardContent: { flexGrow: 1 },
+  // Hermann, 30/12/2026 (« la photo a été réduite ») : l'appui sur la carte (28/12) enveloppe photo et blocs ; il doit remplir la carte
+  // pour que la photo reprenne la hauteur libre et que « Gérer le plan et les phases » reste en bas.
+  cardPress: { flexGrow: 1 },
   photo: { flexGrow: 1, minHeight: PHOTO_MIN_HEIGHT },
   status: { position: "absolute", left: 8, top: 9, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 11, paddingLeft: 8, paddingRight: 9, paddingVertical: 4 },
   shade: { position: "absolute", left: 0, bottom: 0 },
   photoFoot: { position: "absolute", left: 8, right: 8, bottom: 9, alignItems: "flex-start", gap: 5 },
-  // Pastille de la semaine : même forme que le statut.
-  week: { backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 11, paddingHorizontal: 9, paddingVertical: 4 },
   format: { marginLeft: 2, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, lineHeight: 18, color: "#FFFFFF" },
-  weekText: { color: "#333840" },
+  weekText: { marginLeft: 2, color: "#FFFFFF" },
   statusDot: { width: 5, height: 5, borderRadius: 2.5 },
   statusText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11 },
   progressLine: { position: "absolute", left: 0, bottom: 0, height: 2, backgroundColor: BLUE },
