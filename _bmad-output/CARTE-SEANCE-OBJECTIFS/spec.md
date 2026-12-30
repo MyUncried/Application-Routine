@@ -1,5 +1,7 @@
 # Carte de séance du catalogue — objectifs à gauche (30/12/2026)
 
+[Présentation « objectifs à gauche » décrite dans les sections suivantes, jusqu'à « colonne des objectifs au plus près » : remplacée le 30/12/2026 par le carrousel structuré — voir la dernière section « Nouvelle présentation — carrousel structuré ». Texte d'origine conservé.]
+
 ## Décision de Hermann (recopiée textuellement)
 
 > Carte de séance du catalogue des Séances (SessionCard) : nouvelle présentation. Figma (page « Prototype MVP ») : écran « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche » `16218:31014`. […] Ne change ni les comportements, ni le bouton Démarrer avec durée, ni la pastille de spécialité (menu inchangé).
@@ -101,3 +103,38 @@ Règle unique : un en-tête (« N tours : », « AMRAP 12′00″ : »…), puis
 > Il faut aligner garder les alignements mais aligner au maximum vers la gauche pour laisser le plus de place possible au nom, et pas trop d'espace entre les chiffres / unités et leur nom
 
 Mise en œuvre (technique, D) : chaque objectif garde la largeur de son texte et est poussé au bord droit de la colonne, qui prend exactement la largeur du plus large (45 % au plus) ; écart de 6 avant le nom inchangé (Figma). Cause probable du rendu : un texte aligné à droite (`textAlign: "right"`) se mesure sur iOS à toute la largeur disponible, la colonne montait à 45 %. Non vérifié sur l'appareil.
+
+## Nouvelle présentation — carrousel structuré (Hermann, 30/12/2026, recopiée textuellement)
+
+> Carte de séance du catalogue — nouvelle présentation (Hermann, 30/12/2026). Remplace le prompt précédent sur la colonne des objectifs (deux colonnes, alignement à droite) : ne pas le poursuivre. Classe B, règle : registre D-730 (branche docs/programmes-paliers-reconciliation-20261210), Figma « Catalogue des séances — Carrousel structuré (proposition) ».
+>
+> Carte, de haut en bas :
+> 1. Ligne 1 : titre (2 lignes au plus puis « … ») ; pastille de spécialité alignée à droite, sur la première ligne du titre.
+> 2. Ligne 2, gris 12, 2 pt sous le titre : « <format> · N mouvements · Équipements : <liste> » (« Sans équipement » si aucun). Plusieurs formats : les deux premiers puis « +N ». Plus de pastille de format.
+> 3. Cadre arrondi 12 pt, fond #ECEEF2, à 8 pt des bords de la carte ; marges intérieures 8 pt (haut, gauche, bas, entre carrousel et bouton), sans marge à droite. Il contient :
+>    a) Le carrousel horizontal, une vignette par mouvement dans l'ordre de la séance : photo 96 pt ; nom sur 2 lignes au plus (texte entre parenthèses retiré) ; objectif propre du mouvement en gris (« 45″ », « 2 × 30″ », « 2 × 15 rép. » ; séries variables en plage « 3 × 10–15 rép. », « 3 × 1′39″–2′01″ » ; « 2 × échec » ; incréments conservés). Première photo alignée sur le titre. Le carrousel va jusqu'au bord droit du cadre, où la dernière photo visible disparaît dans un fondu (32 pt, vers #ECEEF2).
+>    b) Au-dessus des vignettes, la structure : trait fin gris avec étiquette (fond #ECEEF2) couvrant les vignettes du bloc — circuit « 2 tours » ; format « AMRAP 12′ », « EMOM 10′ », « Tabata · 8 tours » ; cycle « 2 passages » sur un niveau au-dessus. Mouvement libre : aucun trait. Le nombre de tours n'est jamais répété dans l'objectif. Sans bloc : aucune hauteur réservée.
+>    c) Le bouton de démarrage, à la largeur de son contenu, centré : triangle lecture bleu sans cercle (taille de l'horloge), « Démarrer la séance », « · », horloge, durée. Même action que le bouton actuel.
+>
+> Supprimés : notation « N tours de : » et « N × / + », colonne d'objectifs à gauche des photos, ligne « Équipements » sous les photos, pastille de format, cercle autour du symbole lecture.
+>
+> PRESERVE : données et calculs (durée, équipements, formats), tri, filtres, recherche, appui sur la carte.
+> FORBIDDEN : modale, nouvelle donnée.
+>
+> Recette iPhone : une séance libre, une séance en circuit, une séance cycle + circuit + format (traits et étiquettes corrects), une séance sans équipement. Pas de test de migration, pas de contrôle du rendu.
+
+[Objectifs à gauche (« N tours : », « + », « N × », en-têtes de format), étiquettes de format à droite du nom, carrousel de photos 64 dans une colonne de 148, « Équipements : … » sous les photos, pastille de spécialité en bas à gauche, bouton rond Démarrer avec capsule de durée, « 2 × à l’échec » — remplacés le 30/12/2026.]
+
+Classe **B**. Source normative citée : D-730, sur `docs/programmes-paliers-reconciliation-20261210` (absente de cette branche) — complément de registre **préparé, non appliqué** :
+
+> D-730, complément du 30/12/2026 (Hermann) — carte de séance du catalogue, carrousel structuré : titre (deux lignes) et pastille de spécialité à droite ; ligne 2 « <format> · N mouvements · Équipements : <liste> » (« Sans équipement ») ; cadre #ECEEF2 contenant un carrousel d'une vignette par mouvement dans l'ordre de la séance (photo 96, nom deux lignes sans parenthèses, objectif propre « 2 × 15 rép. », plages, « 2 × échec »), surmonté de traits de structure étiquetés (circuit « N tours », format « AMRAP 12′ » / « Tabata · 8 tours », cycle « N passages » un niveau au-dessus ; mouvement libre sans trait ; nombre de tours jamais répété dans l'objectif), et le bouton « ▶ Démarrer la séance · ⏱ durée ». Remplace la colonne des objectifs (« N tours : », « + », « N × ») du même jour.
+
+Interprétations (à confirmer si besoin) :
+- Durées des étiquettes dans la notation de l'app « M′SS″ » (Hermann, 08/11/2026 : « Partout veut bien dire partout ») : « AMRAP 12′00″ », « EMOM 10′00″ », « For time ≤ 20′00″ » (Hermann écrit « AMRAP 12′ »).
+- Niveaux : un bloc qui en contient d'autres est au-dessus d'eux ; les blocs les plus intérieurs (circuits, formats) sont tous sur le niveau du bas, y compris hors d'un cycle (Figma : « AMRAP 12′ » au niveau de « 2 tours »). Cycle sans circuit : niveau du bas.
+- Pas de trait pour un circuit d'un tour sans format ni pour un cycle d'un passage (règle des en-têtes précédente) ; circuit d'un format compté en tours joué une fois : nom du format seul (« Tabata »).
+- N mouvements = nombre de vignettes (un mouvement repris dans deux blocs compte deux fois, comme ses deux vignettes) ; formats séparés par « , ».
+- Vignette sans photo ou photo illisible : illustration de son format, sinon Libre (une vignette doit rester pour que les traits couvrent les bons mouvements) ; séance sans mouvement : illustration Libre seule.
+- Mouvement au format non compté en tours hors d'un circuit (AMRAP sur l'exercice) : trait sur sa seule vignette.
+- Séance archivée : horloge et durée seules, sans Démarrer (inchangé). Bouton sans action : présent, atténué, annoncé indisponible (inchangé).
+- Écarts Figma retenus du texte : nom sur deux lignes (Figma : une) ; fond de carte blanc inchangé (Figma : gris clair) ; pastille de spécialité à la largeur de son texte (Figma : 138 fixe).

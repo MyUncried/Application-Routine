@@ -215,8 +215,9 @@ describe("PRE4-1.2/AC6 + AC7 — Séance sans occurrence : visible dans la liste
       // [24/12/2026 (Hermann) : nouvelle carte — illustration Libre ; durée et matériel sur la ligne basse.]
       expect(screen.getByTestId("session-card-session-b-format-FREE")).toBeTruthy();
       // [D-723 (27/12/2026) : durée dans la capsule de Démarrer ; 28/12/2026 : ligne du bas = pastille, matériel — remplacé « 0″ • … ».]
-      // Hermann, 30/12/2026 : « Équipements : aucun » sous les photos. [« Sans matériel » sur la ligne du bas — remplacé.]
-      expect(screen.getByTestId("session-card-session-b-equipment")).toHaveTextContent("Équipements : aucun");
+      // Hermann, 30/12/2026 (carrousel structuré) : ligne 2 « Format libre · 0 mouvement · Sans équipement ». [« Équipements : aucun » sous
+      // les photos — remplacé.]
+      expect(screen.getByTestId("session-card-session-b-info")).toHaveTextContent("Format libre · 0 mouvement · Sans équipement");
       expect(screen.getByTestId("session-card-session-b-duration")).toHaveTextContent("0″");
 
       // AC7 : l'écran existant s'ouvre sur la Séance, sans Exercice et sans erreur.

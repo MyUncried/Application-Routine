@@ -167,8 +167,8 @@ const FINAL = [
   "Gainage express",
   { testID: "session-card-s1-details" },
   { testID: "session-card-s1-specialty" },
-  // Hermann, 30/12/2026 : format en étiquette à droite du nom, plus sur les photos. [`session-card-s1-photo-0-format` — remplacé.]
-  { testID: "session-card-s1-format-label-0" },
+  // Hermann, 30/12/2026 (carrousel structuré) : format sur la ligne 2. [Étiquette `session-card-s1-format-label-0` — remplacée.]
+  { testID: "session-card-s1-info" },
   { testID: "session-card-s1-photo-0" },
   { testID: "session-card-s2-photo-0" },
 ] as const;

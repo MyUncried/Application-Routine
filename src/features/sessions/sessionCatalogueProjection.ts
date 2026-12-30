@@ -118,19 +118,30 @@ export type CatalogueMovement = {
 };
 
 /**
- * Carte du catalogue des Séances, objectifs à gauche (Hermann, 30/12/2026 ; Figma `16218:31014`). Lignes dans l'ordre de la structure :
- * - `MOVEMENT` : objectif complet en un seul texte — préfixe de circuit, séries et cible (« 4 × 12 rép. », « + 2 × 30″ », « + 15 rép. »,
- *   « 3 × 10–15 rép. », « 2 × échec » ; vide : paramètres à compléter ou à vérifier) — et nom du mouvement ;
- * - `HEADER` : en-tête d'un circuit dont le format ne se compte pas en tours (« AMRAP 12′00″ : »).
- * Valeurs lues dans la prescription réelle des mouvements (`formatOccurrencePrescription`, séries de l'exécution), jamais inventées.
- * [Multiplicateur et cible séparés (« + 2 × » / « 30″ ») — remplacé le 30/12/2026, révision de la colonne des objectifs.]
+ * Carte du catalogue des Séances, carrousel structuré (Hermann, 30/12/2026 ; Figma « Catalogue des séances — Carrousel structuré
+ * (proposition) ») : une vignette par mouvement, dans l'ordre de la séance — nom et objectif propre du mouvement (« 45″ », « 2 × 30″ »,
+ * « 2 × 15 rép. », « 3 × 10–15 rép. », « 2 × échec » ; vide : paramètres à compléter ou à vérifier ; le nombre de tours n'y est jamais
+ * répété). Valeurs lues dans la prescription réelle (`formatOccurrencePrescription`, séries de l'exécution), jamais inventées.
+ * [Objectifs à gauche : lignes « MOVEMENT » préfixées « + » / « N × » et en-têtes « N tours : » — remplacés le 30/12/2026.]
  */
-export type CatalogueObjectiveLine =
-  | { readonly kind: "MOVEMENT"; readonly key: string; readonly name: string; readonly objective: string }
-  | { readonly kind: "HEADER"; readonly key: string; readonly text: string };
+export type CatalogueVignette = {
+  readonly key: string;
+  readonly name: string;
+  readonly objective: string;
+  /** `null` : mouvement sans photo (illustration de son format). */
+  readonly image: CatalogueMosaicImage | null;
+  readonly format: CatalogueMovementFormat;
+};
 
-/** Quatre mouvements au plus ; un en-tête n'est gardé que devant un mouvement montré. */
-export type CatalogueObjectives = { readonly lines: readonly CatalogueObjectiveLine[] };
+/**
+ * Bloc de la structure, au-dessus des vignettes qu'il couvre (`first` à `last`, inclus) : circuit « 2 tours », format « AMRAP 12′ »,
+ * « Tabata · 8 tours », cycle « 2 passages ». `row` : niveau, 0 en haut ; un bloc qui en contient d'autres est au-dessus d'eux, les
+ * blocs les plus intérieurs sont tous sur le niveau du bas.
+ */
+export type CatalogueBlock = { readonly key: string; readonly label: string; readonly first: number; readonly last: number; readonly row: number };
+
+/** Carrousel de la carte : vignettes, blocs et nombre de niveaux (0 : aucun bloc, aucune hauteur réservée). */
+export type CatalogueCarousel = { readonly vignettes: readonly CatalogueVignette[]; readonly blocks: readonly CatalogueBlock[]; readonly rows: number };
 
 /** Noms lus à part (référentiels) pour la carte du catalogue ; absents : zones et matériel vides. */
 export type CatalogueCardReferences = {
@@ -173,8 +184,8 @@ export type SessionCatalogueProjection = {
    * format dans lequel ils sont joués. Facultatifs, comme les champs suivants : absents d'une projection d'une autre origine.
    */
   readonly movements?: readonly CatalogueMovement[];
-  /** Carte du catalogue des Séances (Hermann, 30/12/2026) : objectifs à gauche. Absent : déduits de `movements`. */
-  readonly objectives?: CatalogueObjectives;
+  /** Carte du catalogue des Séances (Hermann, 30/12/2026) : carrousel structuré. Absent : déduit de `movements`, sans bloc. */
+  readonly carousel?: CatalogueCarousel;
   /** Zones corporelles de la séance, dans l'ordre de la composition (noms du référentiel). */
   readonly zoneNames?: readonly string[];
   /** Matériel des mouvements de la séance, sans doublon. */
@@ -516,11 +527,7 @@ export function catalogueMovementsOf(elements: readonly StructureElement<Activit
   return [...found].map(([key, value]) => ({ key, name: value.name, volume: value.volumes.length > 0 ? value.volumes.join(" + ") : null, image: value.image, format: value.format }));
 }
 
-/** Nombre de mouvements montrés dans les objectifs de la carte du catalogue. */
-export const CATALOGUE_OBJECTIVES_MAX = 4;
-
 const timesPart = (count: number) => strings.screens.sessions.catalogueCard.timesPart.replace("{n}", String(count));
-const PLUS = "+";
 
 /**
  * Volume découpé en séries et cible : « 3 × 12 rép. » → 3 et « 12 rép. » ; une cible unique (« 45″ », « 1 × 45″ » : une série) ou un
@@ -534,10 +541,12 @@ export function splitCatalogueVolume(volume: string | null): { readonly series: 
   return { series: series === 1 ? null : series, target: match[2]! };
 }
 
-/** Objectifs déduits des mouvements distincts (projection d'une autre origine, sans structure). */
-export function objectivesFromMovements(movements: readonly CatalogueMovement[]): CatalogueObjectives {
+/** Carrousel déduit des mouvements distincts (projection d'une autre origine, sans structure) : aucun bloc. */
+export function carouselFromMovements(movements: readonly CatalogueMovement[]): CatalogueCarousel {
   return {
-    lines: movements.slice(0, CATALOGUE_OBJECTIVES_MAX).map((movement): CatalogueObjectiveLine => ({ kind: "MOVEMENT", key: movement.key, name: movement.name, objective: movement.volume ?? "" })),
+    vignettes: movements.map((movement) => ({ key: movement.key, name: movement.name, objective: movement.volume ?? "", image: movement.image, format: movement.format })),
+    blocks: [],
+    rows: 0,
   };
 }
 
@@ -556,8 +565,8 @@ function valueRange(min: string, max: string): string {
 
 /**
  * Séries et cible d'un mouvement sur la carte (Hermann, 30/12/2026) : séries identiques telles que la prescription les écrit (« 3 × 12 rép. »,
- * incréments inchangés « 12 rép. +2/10″ ») ; séries variables en plage (« 3 × 10–15 rép. ») ; toutes à l'échec : « 2 × à l’échec » (une seule :
- * « à l'échec », inchangé ; Hermann, 30/12/2026 : « écrire "2x à l'échec" », notation « × » de l'app). `null` : paramètres à compléter ou à vérifier.
+ * incréments inchangés « 12 rép. +2/10″ ») ; séries variables en plage (« 3 × 10–15 rép. ») ; toutes à l'échec : « 2 × échec » (une seule :
+ * « à l'échec », inchangé). `null` : paramètres à compléter ou à vérifier.
  */
 function objectiveVolumeOf(exercise: Activity): { readonly series: number | null; readonly target: string | null } {
   const prescription = formatOccurrencePrescription({ executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify, format: exercise.format });
@@ -584,6 +593,13 @@ function objectiveVolumeOf(exercise: Activity): { readonly series: number | null
   return { series: rows.length, target };
 }
 
+/** Objectif propre d'une vignette : « 2 × 15 rép. », « 45″ » ; circuit de séries alternées : la cible seule (les séries sont les tours). */
+function vignetteObjectiveOf(exercise: Activity, ignoreSeries: boolean): string {
+  const { series, target } = objectiveVolumeOf(exercise);
+  if (target === null) return "";
+  return !ignoreSeries && series !== null && series > 1 ? `${timesPart(series)} ${target}` : target;
+}
+
 /** Formats qui ne se comptent pas en tours (Hermann, 30/12/2026) : AMRAP, EMOM, Death by, For time avec temps limite. */
 function uncountedFormat(format: ElementFormat | null | undefined): format is ElementFormat {
   if (format === null || format === undefined) return false;
@@ -591,102 +607,89 @@ function uncountedFormat(format: ElementFormat | null | undefined): format is El
   return format.key === "AMRAP" || format.key === "EMOM" || format.key === "DEATH_BY";
 }
 
-/** En-tête « AMRAP 12′ : », « EMOM 10′ : », « For time ≤ 20′ : », « Death by : » (durée de l'en-tête du circuit dans la Composition). */
-function formatHeaderText(format: ElementFormat, nature: CircuitNature): string {
+const plural = (count: number, unit: { readonly singular: string; readonly plural: string }) =>
+  strings.screens.sessions.catalogueCard.repeatValue.replace("{count}", String(count)).replace("{unit}", count > 1 ? unit.plural : unit.singular);
+
+/** « 2 tours ». */
+const roundsLabel = (rounds: number) => plural(rounds, strings.screens.sessions.catalogueCard.roundUnit);
+
+/** Format non compté en tours : « AMRAP 12′ », « EMOM 10′ », « For time ≤ 20′ », « Death by » (durée de l'en-tête de la Composition). */
+function uncountedFormatLabel(format: ElementFormat, nature: CircuitNature): string {
   const card = strings.screens.sessions.catalogueCard;
-  const header = carrierHeaderOf({ nature, format }, undefined);
-  const duration = header?.duration;
+  const duration = carrierHeaderOf({ nature, format }, undefined)?.duration;
   const text = duration && duration.text !== "—" && duration.tone !== "MUTED" ? duration.text : null;
   const title = strings.screens.sessionModels.cards[format.key].title;
-  return text === null ? card.formatHeader.replace("{title}", title) : card.formatHeaderWithDuration.replace("{title}", title).replace("{duration}", text);
+  return text === null ? title : card.formatBlock.replace("{title}", title).replace("{duration}", text);
 }
-
-/** Tête d'une ligne : « + » (élément suivant d'un circuit ou d'un cycle) et tours reportés sur l'en-tête d'un circuit (cycle d'un seul circuit). */
-type ObjectiveHead = { readonly plus: boolean; readonly times: number };
-const START: ObjectiveHead = { plus: false, times: 1 };
-const FOLLOWER: ObjectiveHead = { plus: true, times: 1 };
-
-/** « + 2 × 30″ », « 2 × 12 rép. », « + » : un seul multiplicateur, un compte de 1 n'est jamais écrit. */
-function headText(head: ObjectiveHead, rest: string | null): string {
-  return [head.plus ? PLUS : "", head.times > 1 ? timesPart(head.times) : "", rest ?? ""].filter((part) => part.length > 0).join(" ");
-}
-
-/** En-tête « 3 tours : » (Hermann, 30/12/2026 : « Écrire maintenant systématiquement "N tours" sur une ligne à part »). */
-const roundsHeaderText = (rounds: number) => strings.screens.sessions.catalogueCard.roundsHeader.replace("{n}", String(rounds));
 
 /**
- * Objectifs de la carte du catalogue (Hermann, 30/12/2026) :
- * - mouvement seul : ses séries et sa cible (« 2 × 15 rép. ») ;
- * - circuit compté en tours, joué plus d'une fois : ligne à part « N tours : », puis ses mouvements, « + » à partir du deuxième ; les séries
- *   propres d'un mouvement s'écrivent avec sa cible (« 2 × 20″ », « + 2 × 30″ ») ; circuit de séries alternées : les séries du mouvement
- *   sont les tours, non répétées ;
- * - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : en-tête du format, puis ses
- *   mouvements, « + » à partir du deuxième (Hermann, 30/12/2026 : « Oui », plus de « + » sur le premier) ;
- * - cycle joué plus d'une fois : ligne à part « N tours : » (passages), puis ses éléments, « + » à partir du deuxième ; cycle d'un seul
- *   circuit compté en tours : une seule ligne, nombre total de tours (2 passages × 2 tours → « 4 tours : »), jamais « 2 × 2 × ».
- * Quatre mouvements au plus. [« + » sur le premier mouvement sous un en-tête de format ; « N × » sur le premier mouvement d'un circuit, « 4 × » d'un circuit dans un cycle, séries du premier
- * mouvement multipliées par les tours — remplacés le 30/12/2026 ; « N tours de : » pour une séance d'un seul circuit, multiplicateurs
- * empilés (« 2 × 3 × 3 × ») — remplacés le 30/12/2026.]
+ * Carrousel structuré de la carte du catalogue (Hermann, 30/12/2026) : une vignette par mouvement, dans l'ordre de la séance ; au-dessus,
+ * les blocs de la structure :
+ * - circuit joué plus d'une fois : « N tours » ; circuit porteur d'un format ou issu d'un modèle compté en tours : « Tabata · 8 tours »
+ *   (nom seul pour un tour) ; format non compté en tours (AMRAP, EMOM, Death by, For time avec temps limite) : « AMRAP 12′ » ;
+ * - cycle joué plus d'une fois : « N passages », un niveau au-dessus des blocs qu'il contient ;
+ * - mouvement libre, circuit d'un tour sans format, cycle d'un passage : aucun trait.
+ * Le nombre de tours n'est jamais répété dans l'objectif des vignettes. [Objectifs à gauche « N tours : », « + », « N × » — remplacés le
+ * 30/12/2026.]
  */
-export function catalogueObjectivesOf(elements: readonly StructureElement<Activity>[]): CatalogueObjectives {
-  const lines: CatalogueObjectiveLine[] = [];
-  let shown = 0;
-  let pendingHeaders: CatalogueObjectiveLine[] = [];
-  const pushHeader = (key: string, text: string) => {
-    pendingHeaders.push({ kind: "HEADER", key, text });
+export function catalogueCarouselOf(elements: readonly StructureElement<Activity>[]): CatalogueCarousel {
+  const vignettes: CatalogueVignette[] = [];
+  const found: { key: string; label: string; first: number; last: number; height: number }[] = [];
+  /** Ajoute un bloc sur les vignettes produites depuis `first` ; rend la hauteur de la pile (blocs intérieurs compris). */
+  const block = (key: string, label: string | null, first: number, inner: number): number => {
+    if (label === null || vignettes.length === first) return inner;
+    found.push({ key, label, first, last: vignettes.length - 1, height: inner + 1 });
+    return inner + 1;
   };
-  const pushMovement = (exercise: Activity, head: ObjectiveHead, ignoreSeries: boolean) => {
-    if (!isExercise(exercise) || shown >= CATALOGUE_OBJECTIVES_MAX) return;
-    const { series, target } = objectiveVolumeOf(exercise);
-    const own = !ignoreSeries && series !== null ? series : 1;
-    lines.push(...pendingHeaders);
-    pendingHeaders = [];
-    lines.push({ kind: "MOVEMENT", key: `${movementKeyOf(exercise)}:${lines.length}`, name: exercise.name, objective: headText({ plus: head.plus, times: own }, target) });
-    shown += 1;
-  };
-  /** Circuit : `head` s'applique à sa première ligne (en-tête compris) ; `head.times` : passages d'un cycle reportés sur ses tours. */
-  const circuit = (value: StructureCircuit<Activity>, head: ObjectiveHead) => {
-    const uncounted = uncountedFormat(value.format);
-    const alternated = value.nature === "SERIES";
-    const rounds = head.times * Math.max(1, value.repeatCount);
-    if (uncounted) pushHeader(`header:${value.id}`, headText({ plus: head.plus, times: 1 }, formatHeaderText(value.format!, value.nature)));
-    else if (rounds > 1) pushHeader(`header:${value.id}`, headText({ plus: head.plus, times: 1 }, roundsHeaderText(rounds)));
-    const headed = uncounted || rounds > 1;
-    circuitMemberViews(value).forEach((member, index) => {
-      const memberHead = index > 0 ? FOLLOWER : headed ? START : { plus: head.plus, times: 1 };
-      if (member.kind === "FORMAT") circuit(member.format, memberHead);
-      else pushMovement(member.exercise, memberHead, alternated);
+  const exercise = (value: Activity, carrier: CatalogueMovementFormat, ignoreSeries: boolean): number => {
+    if (!isExercise(value)) return 0;
+    const first = vignettes.length;
+    const media = value.media?.[0];
+    const source = firstMediaPreviewSource(value.media);
+    const key = movementKeyOf(value);
+    vignettes.push({
+      key: `${key}:${first}`,
+      name: value.name,
+      objective: vignetteObjectiveOf(value, ignoreSeries),
+      image: media && source ? { key, uri: source.uri, isVideo: source.isVideo, view: media.asset.view ?? null } : null,
+      format: carrier === "FREE" ? (value.format?.key ?? "FREE") : carrier,
     });
+    return block(`block:${value.id}`, uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0);
   };
-  const exercise = (value: Activity, head: ObjectiveHead) => {
-    if (isExercise(value) && uncountedFormat(value.format)) {
-      pushHeader(`header:${value.id}`, headText(head, formatHeaderText(value.format, "TOURS")));
-      pushMovement(value, START, false);
-      return;
+  const circuit = (value: StructureCircuit<Activity>, outer: CatalogueMovementFormat): number => {
+    const first = vignettes.length;
+    const carrier = value.format?.key ?? value.originModel ?? outer;
+    const rounds = Math.max(1, value.repeatCount);
+    let inner = 0;
+    for (const member of circuitMemberViews(value)) {
+      inner = Math.max(inner, member.kind === "FORMAT" ? circuit(member.format, carrier) : exercise(member.exercise, carrier, value.nature === "SERIES"));
     }
-    pushMovement(value, head, false);
+    const model = value.format?.key ?? value.originModel ?? null;
+    const label = uncountedFormat(value.format)
+      ? uncountedFormatLabel(value.format, value.nature)
+      : model !== null
+        ? rounds > 1
+          ? strings.screens.sessions.catalogueCard.formatBlockRounds.replace("{title}", strings.screens.sessionModels.cards[model].title).replace("{rounds}", roundsLabel(rounds))
+          : strings.screens.sessionModels.cards[model].title
+        : rounds > 1
+          ? roundsLabel(rounds)
+          : null;
+    return block(`block:${value.id}`, label, first, inner);
   };
   for (const element of elements) {
-    if (shown >= CATALOGUE_OBJECTIVES_MAX) break;
-    if (element.kind === "EXERCISE") exercise(element.exercise, START);
-    else if (element.kind === "CIRCUIT") circuit(element.circuit, START);
+    if (element.kind === "EXERCISE") exercise(element.exercise, "FREE", false);
+    else if (element.kind === "CIRCUIT") circuit(element.circuit, "FREE");
     else {
       const { cycle } = element;
+      const first = vignettes.length;
+      let inner = 0;
+      for (const member of cycle.members) inner = Math.max(inner, member.kind === "EXERCISE" ? exercise(member.exercise, "FREE", false) : circuit(member.circuit, "FREE"));
       const passes = Math.max(1, cycle.repeatCount);
-      const only = cycle.members.length === 1 ? cycle.members[0]! : null;
-      if (only !== null && only.kind === "CIRCUIT" && !uncountedFormat(only.circuit.format)) {
-        circuit(only.circuit, { plus: false, times: passes });
-        continue;
-      }
-      if (passes > 1) pushHeader(`header:${cycle.id}`, roundsHeaderText(passes));
-      cycle.members.forEach((member, index) => {
-        const head = index === 0 ? START : FOLLOWER;
-        if (member.kind === "EXERCISE") exercise(member.exercise, head);
-        else circuit(member.circuit, head);
-      });
+      block(`block:${cycle.id}`, passes > 1 ? plural(passes, strings.screens.sessions.catalogueCard.cycleUnit) : null, first, inner);
     }
   }
-  return { lines };
+  const rows = found.reduce((max, item) => Math.max(max, item.height), 0);
+  return { vignettes, blocks: found.map(({ key, label, first, last, height }) => ({ key, label, first, last, row: rows - height })), rows };
 }
 
 /**
@@ -761,7 +764,7 @@ export function projectSessionForCatalogue(
     movementNames,
     formatNames,
     movements,
-    objectives: catalogueObjectivesOf(record.structure.elements),
+    carousel: catalogueCarouselOf(record.structure.elements),
     ...(references
       ? {
           zoneNames: bodyZoneIds.flatMap((id) => references.zoneNames.get(id) ?? []),

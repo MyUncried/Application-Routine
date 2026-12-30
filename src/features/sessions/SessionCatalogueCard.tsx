@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -8,17 +8,16 @@ import { MediaPreview, useMediaUriResolver, type MediaPreviewSource } from "@/fe
 import { movementDisplayName } from "@/features/activities/movementDisplayName";
 import { AgendaPlayButton, AGENDA_ICON_SIZE, AGENDA_ICON_TOUCH } from "@/features/planning/AgendaStatusIcon";
 import {
+  carouselFromMovements,
   formatCatalogueSessionDuration,
   movementFormatLabel,
-  objectivesFromMovements,
-  type CatalogueMosaicImage,
+  type CatalogueBlock,
+  type CatalogueCarousel,
   type CatalogueMovement,
   type CatalogueMovementFormat,
-  type CatalogueObjectiveLine,
-  type CatalogueObjectives,
+  type CatalogueVignette,
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
-import { catalogueFormatLabelBackground } from "@/features/sessions/catalogueFormatColors";
 import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
 import type { PillRect } from "@/shared/ui/CatalogueDimensionFilters";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormat } from "@/features/sessions/sessionFormats";
@@ -31,69 +30,65 @@ import { useCardPressRelay } from "@/shared/ui/useCardPress";
  * Carte d'une séance du catalogue des séances (Hermann, 24/12/2026 ; Figma `P-Catalogue des séances`). Présentation pure de la projection.
  * La carte `SessionCard` reste celle de la sélection de la Planification, revue à part.
  *
- * - Un ou deux mouvements : photos à gauche, noms et volumes à droite.
- * - Trois mouvements ou plus : jusqu'à quatre photos ; au-delà, trois photos et « +N » ; noms dessous, sur deux lignes au plus.
- * - Nom du format sur chaque photo ; ligne « durée • zones • matériel » ; Démarrer en bas à droite, absent d'une séance archivée.
- * - Un mouvement sans photo (ou dont la photo est illisible) est absent des photos, pas des noms (D-600). Sans aucune photo :
- *   illustration du format de la séance, sinon Libre.
- *
- * D-723 (DSF « Carte de séance du catalogue — révision », demande de Hermann du 27/12/2026 ; Figma `15797:31248`) — présentation
- * seule, comportements inchangés : photos de 64 ; noms des mouvements (trois et plus) en 12 / 16, gris ; ligne du bas « zones •
- * matériel » ; durée dans une capsule qui prolonge Démarrer vers la gauche (horloge fine grise, durée Semi Bold 12 noire) ; libellé
- * de format des photos aux couleurs de l'arbitrage D ; pastille Spécialité en haut à droite du nom (« +N »), qui ouvre le menu des
- * spécialités de la séance ; marges 12 en haut, 8 en bas. [Ligne « durée • zones • matériel » avec chronomètre, durée en gras ;
- * photos de 78,5 ; noms 13 / 20 ; marges de 16 — remplacés.]
- *
- * Révision du 28/12/2026 (Hermann : « Carte de séance (SessionCard) et carte repliée : changement de présentation uniquement,
- * comportements inchangés. ») : ligne du bas = pastille Spécialité, matériel (« Sans matériel » si aucun), Démarrer avec durée ;
- * zones corporelles retirées ; nom sur toute la largeur, deux lignes au plus ; pastille de 22, texte + 24 ; écart de 8 entre les
- * blocs. Hauteurs (nom sur une ligne) : 146 (un ou deux mouvements, sans photo), 180 (trois et plus). [Ligne « zones • matériel »,
- * pastille en haut à droite du nom, écart de 10 — remplacés le 28/12/2026.]
- *
- * Révision du 30/12/2026 (Hermann ; Figma « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche » `16218:31014`) —
- * présentation seule ; comportements, bouton Démarrer avec durée et pastille de spécialité (menu) inchangés :
- * - ligne 1 : nom à gauche, étiquettes des formats utilisés à droite (couleurs du format, « Format libre » sans format ; plusieurs :
- *   rangée qui défile comme le carrousel) ; plus de format sur les photos ;
- * - corps en deux colonnes : à gauche les objectifs (quatre mouvements au plus ; multiplicateur « 3 × » / « + » / « + 2 × » aligné à
- *   droite, cible à gauche, écart 6, nom gris tronqué ; en-tête « AMRAP 12′ : » des formats non comptés en tours — révisé le même jour :
- *   objectif complet en un seul texte aligné à droite, puis le nom) ; à droite (148) un carrousel horizontal de photos
- *   64 × 64 (écart 4, une par mouvement, deux entières et le début de la troisième), puis « Équipements : … » (« aucun ») ;
- * - ligne du bas : pastille de spécialité à gauche, Démarrer avec durée à droite ; matériel et zones corporelles retirés ;
- * - noms des mouvements sans le texte entre parenthèses (`movementDisplayName`, affichage seul).
- * [Un ou deux mouvements : photos à gauche, noms et volumes à droite ; trois et plus : quatre photos au plus, « +N », noms dessous ;
- * format sur chaque photo ; matériel sur la ligne du bas — remplacés le 30/12/2026.]
+ * Nouvelle présentation du 30/12/2026 (Hermann ; Figma « Catalogue des séances — Carrousel structuré (proposition) ») — présentation seule ;
+ * données et calculs (durée, équipements, formats), tri, filtres, recherche, appui sur la carte et action de démarrage inchangés :
+ * 1. ligne 1 : titre (deux lignes au plus puis « … ») ; pastille de spécialité alignée à droite, sur la première ligne du titre (menu
+ *    des spécialités inchangé) ;
+ * 2. ligne 2, gris 12, à 2 sous le titre : « <format> · N mouvements · Équipements : <liste> » (« Sans équipement » si aucun) ; plusieurs
+ *    formats : les deux premiers puis « +N » ; plus de pastille de format ;
+ * 3. cadre arrondi 12, fond #ECEEF2, à 8 des bords de la carte ; marges intérieures 8 (haut, gauche, bas, entre carrousel et bouton), sans
+ *    marge à droite ; il contient :
+ *    a) le carrousel horizontal, une vignette par mouvement dans l'ordre de la séance : photo 96, nom sur deux lignes au plus (texte entre
+ *       parenthèses retiré), objectif propre du mouvement en gris ; première photo alignée sur le titre ; carrousel jusqu'au bord droit du
+ *       cadre, où la dernière photo visible disparaît dans un fondu (32, vers #ECEEF2) ;
+ *    b) au-dessus des vignettes, la structure : trait fin gris avec étiquette (fond #ECEEF2) sur les vignettes du bloc — circuit
+ *       « 2 tours », format « AMRAP 12′ », « EMOM 10′ », « Tabata · 8 tours », cycle « 2 passages » sur un niveau au-dessus ; mouvement libre :
+ *       aucun trait ; sans bloc : aucune hauteur réservée ;
+ *    c) le bouton de démarrage, à la largeur de son contenu, centré : triangle lecture bleu sans cercle (taille de l'horloge), « Démarrer
+ *       la séance », « · », horloge, durée ; même action que le bouton précédent.
+ * [Révision du 30/12/2026 (Figma `16218:31014`) : étiquettes des formats à droite du nom ; objectifs à gauche (« N tours : », « + »,
+ * « N × ») ; carrousel de photos 64 dans une colonne de 148 ; « Équipements : … » sous les photos ; pastille de spécialité en bas à
+ * gauche ; bouton rond Démarrer avec capsule de durée — remplacés le 30/12/2026. Révisions antérieures (24/12, D-723 du 27/12, 28/12) :
+ * voir l'historique Git de ce fichier.]
  */
 
 const DURATION_ICON = require("../../../assets/icons/icon-carte-seance-duree.svg");
+/** Triangle lecture bleu sans cercle (même dessin que l'état « à lancer » de l'Agenda). */
+const PLAY_ICON = require("../../../assets/icons/agenda-etat-lecture.svg");
 const t = strings.screens.sessions.catalogueCard;
-/** Vignettes attendues avant le premier affichage de la liste : celles du début du carrousel (deux entières et la troisième). */
+/** Vignettes attendues avant le premier affichage de la liste : celles du début du carrousel (trois entières et la quatrième). */
 const MAX_PHOTOS = 4;
 
 const movementsOf = (projection: SessionCatalogueProjection): readonly CatalogueMovement[] => projection.movements ?? [];
 
+/** Carrousel de la projection ; projection d'une autre origine : déduit des mouvements, sans bloc. */
+const carouselOf = (projection: SessionCatalogueProjection): CatalogueCarousel => projection.carousel ?? carouselFromMovements(movementsOf(projection));
+
 /**
  * Constat de Hermann du 27/12/2026 (« Le contenu des écrans du catalogue des séances et des mouvements ne s'affichent pas en une fois,
- * je pensais que c'était réglé. ») — règle « Affichage en un temps » : vignettes de la mosaïque d'une carte (quatre au plus, dans l'ordre
- * des photos montrées), URI d'affichage résolues, pour que la liste attende leurs miniatures avant son premier affichage.
+ * je pensais que c'était réglé. ») — règle « Affichage en un temps » : vignettes du début du carrousel d'une carte (quatre au plus, dans
+ * l'ordre des photos montrées), URI d'affichage résolues, pour que la liste attende leurs miniatures avant son premier affichage.
  */
 export function sessionCardPhotoSources(projection: SessionCatalogueProjection, resolveUri: (uri: string) => string): readonly MediaPreviewSource[] {
-  // Hermann, 30/12/2026 : photos du carrousel = images de `distinctMovementsOf` (ordre et dédoublonnage par mouvement, comme `SessionCard`).
-  return projection.mosaic.map((image) => ({ uri: resolveUri(image.uri), isVideo: image.isVideo })).slice(0, MAX_PHOTOS);
+  return carouselOf(projection)
+    .vignettes.slice(0, MAX_PHOTOS)
+    .flatMap((vignette) => (vignette.image === null ? [] : [{ uri: resolveUri(vignette.image.uri), isVideo: vignette.image.isVideo }]));
 }
 
 export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalogueProjection): string {
-  const objectives = objectivesOf(projection);
+  const { vignettes, blocks } = carouselOf(projection);
   return spokenDurations(
     [
       projection.name,
-      ...sessionCardFormats(projection).map(sessionFormatLabel),
-      ...objectives.lines.map((line) =>
-        // En-tête lu sans ses deux-points (« 3 tours », « AMRAP 12′00″ »).
-        line.kind === "HEADER" ? line.text.replace(/\s*:$/, "") : [line.objective, movementDisplayName(line.name)].filter((part) => part.length > 0).join(" "),
+      sessionInfoLine(projection),
+      ...vignettes.map((vignette, index) =>
+        [
+          // Étiquettes des blocs qui commencent sur cette vignette, du plus extérieur au plus intérieur.
+          ...blocks.filter((block) => block.first === index).sort((a, b) => a.row - b.row).map((block) => block.label),
+          [movementDisplayName(vignette.name), vignette.objective].filter((part) => part.length > 0).join(" "),
+        ].join(", "),
       ),
       formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
-      // Hermann, 28/12/2026 : zones corporelles retirées de la carte, donc de son nom accessible. [Zones lues — remplacé.]
-      equipmentLabel(projection),
       projection.status === "ARCHIVED" ? t.archivedAccessibility : "",
     ]
       .filter((part) => part.length > 0)
@@ -101,37 +96,39 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
   );
 }
 
-/** Hermann, 30/12/2026 : « Équipements : <valeur> », « Équipements : aucun » s'il n'y en a pas. [« Sans matériel » — remplacé.] */
-function equipmentLabel(projection: SessionCatalogueProjection): string {
-  const names = projection.equipmentNames ?? [];
-  return fillTemplate(t.equipmentLine, { value: names.length > 0 ? names.join(t.listSeparator) : t.equipmentNone });
-}
-
-/** Objectifs de la projection ; projection d'une autre origine : déduits des mouvements, sans tours. */
-const objectivesOf = (projection: SessionCatalogueProjection): CatalogueObjectives => projection.objectives ?? objectivesFromMovements(movementsOf(projection));
-
 /**
- * Formats de la séance, étiquettes de la ligne 1. Hermann, 30/12/2026 : « L'étiquette affiche les formats utilisés, s'il y en a trop ils
- * peuvent défiler avec le carrousel. » Formats distincts portés par les mouvements, dans l'ordre de la composition ; Libre seulement sans
- * aucun format (règle de D-601 pour les noms des formats). [Une seule étiquette, premier format — remplacé le 30/12/2026.]
+ * Formats de la séance (ligne 2). Formats distincts portés par les mouvements, dans l'ordre de la composition ; Libre seulement sans
+ * aucun format (règle de D-601 pour les noms des formats).
  */
 export function sessionCardFormats(projection: SessionCatalogueProjection): readonly CatalogueMovementFormat[] {
   const formats = [...new Set(movementsOf(projection).map((movement) => movement.format))].filter((format) => format !== "FREE");
   return formats.length > 0 ? formats : ["FREE"];
 }
 
-/** Libellé d'une étiquette : nom du format ; « Format libre » à la place de « Libre » (Hermann, 30/12/2026). */
+/** Nom d'un format : « Format libre » à la place de « Libre » (Hermann, 30/12/2026). */
 export function sessionFormatLabel(format: CatalogueMovementFormat): string {
   return format === "FREE" ? t.freeFormatLabel : movementFormatLabel(format);
 }
 
-/** Séance sans photo : illustration du premier format qui en a une, sinon Libre. */
-function illustrationOf(movements: readonly CatalogueMovement[]): SessionFormat {
-  for (const { format } of movements) {
-    const known = format === "FREE" ? undefined : SESSION_FORMATS.find((item) => item.key === format);
-    if (known) return known;
-  }
-  return sessionFormatOf(FREE_SESSION_FORMAT);
+/**
+ * Ligne 2 (Hermann, 30/12/2026) : « <format> · N mouvements · Équipements : <liste> » ; « Sans équipement » si aucun ; plusieurs formats :
+ * les deux premiers puis « +N ». N : vignettes du carrousel (un mouvement par vignette).
+ */
+export function sessionInfoLine(projection: SessionCatalogueProjection): string {
+  const formats = sessionCardFormats(projection).map(sessionFormatLabel);
+  const shown = formats.slice(0, 2).join(t.listSeparator);
+  const formatPart = formats.length > 2 ? `${shown} ${fillTemplate(t.movementsOverflow, { count: String(formats.length - 2) })}` : shown;
+  const count = carouselOf(projection).vignettes.length;
+  const countPart = (count > 1 ? t.movementCount.plural : t.movementCount.singular).replace("{n}", String(count));
+  const names = projection.equipmentNames ?? [];
+  const equipment = names.length > 0 ? fillTemplate(t.equipmentLine, { value: names.join(t.listSeparator) }) : t.noEquipmentLine;
+  return [formatPart, countPart, equipment].join(INFO_SEPARATOR);
+}
+
+/** Vignette sans photo : illustration de son format, sinon Libre. */
+function illustrationOf(format: CatalogueMovementFormat): SessionFormat {
+  const known = format === "FREE" ? undefined : SESSION_FORMATS.find((item) => item.key === format);
+  return known ?? sessionFormatOf(FREE_SESSION_FORMAT);
 }
 
 export function SessionCatalogueCard({
@@ -143,7 +140,7 @@ export function SessionCatalogueCard({
   readonly projection: SessionCatalogueProjection;
   /** D-723 : appui sur la pastille Spécialité — menu des spécialités de la séance, ancré sous la pastille. Absent : pastille en lecture. */
   readonly onEditSpecialties?: (rect: PillRect) => void;
-  /** Toucher des photos : ouvre la Séance, comme le reste de la carte. */
+  /** Toucher des vignettes : ouvre la Séance, comme le reste de la carte. */
   readonly onOpen?: () => void;
   /** Démarrer exécute la Séance ; absent, Démarrer reste présent et indisponible. */
   readonly onStart?: () => void;
@@ -154,9 +151,6 @@ export function SessionCatalogueCard({
   const incomplete = projection.incomplete;
   const toVerify = !incomplete && projection.toVerify;
   const border = incomplete || toVerify ? FLAGGED_BORDER : CARD_BORDER;
-  const movements = movementsOf(projection);
-  const objectives = objectivesOf(projection);
-  const formats = sessionCardFormats(projection);
   const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
   const specialties = projection.specialtyIds ?? [];
   return (
@@ -169,97 +163,72 @@ export function SessionCatalogueCard({
       ]}
       testID={`session-card-${id}`}
     >
-      {/* Ligne 1 (Hermann, 30/12/2026) : nom à gauche (deux lignes au plus, inchangé), étiquette du format à droite. */}
-      <View style={styles.nameRow} testID={`session-card-${id}-name-row`}>
-        <Text style={styles.name} numberOfLines={2} testID={`session-card-${id}-name`}>
-          {projection.name}
+      <View style={styles.header} testID={`session-card-${id}-header`}>
+        {/* Ligne 1 : titre (deux lignes au plus), pastille de spécialité à droite, sur la première ligne du titre. */}
+        <View style={styles.nameRow} testID={`session-card-${id}-name-row`}>
+          <Text style={styles.name} numberOfLines={2} testID={`session-card-${id}-name`}>
+            {projection.name}
+          </Text>
+          <SpecialtyPill id={id} specialties={specialties} {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})} />
+        </View>
+        <Text style={styles.info} testID={`session-card-${id}-info`}>
+          {sessionInfoLine(projection)}
         </Text>
-        <FormatLabels id={id} formats={formats} />
       </View>
-      <View style={styles.body} testID={`session-card-${id}-body`}>
-        <Objectives id={id} objectives={objectives} />
-        <View style={styles.side} testID={`session-card-${id}-side`}>
-          <Photos id={id} images={projection.mosaic} movements={movements} onOpen={onOpen} cardPress={cardPress} />
-          <Text style={styles.equipment} numberOfLines={1} testID={`session-card-${id}-equipment`}>
-            {equipmentLabel(projection)}
-          </Text>
+      <View style={styles.frame} testID={`session-card-${id}-frame`}>
+        <Carousel id={id} carousel={carouselOf(projection)} onOpen={onOpen} cardPress={cardPress} />
+        <View style={styles.details} testID={`session-card-${id}-details`}>
+          <SessionStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
         </View>
       </View>
-      {/* Ligne du bas : pastille de spécialité à gauche, Démarrer avec durée à droite. [Matériel entre les deux — remplacé le 30/12/2026.] */}
-      <View style={styles.details} testID={`session-card-${id}-details`}>
-        <SpecialtyPill id={id} specialties={specialties} {...(onEditSpecialties !== undefined ? { onPress: onEditSpecialties } : {})} />
-        <SessionDurationStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
+    </View>
+  );
+}
+
+/**
+ * Bouton de démarrage (Hermann, 30/12/2026) : à la largeur de son contenu, centré ; triangle lecture bleu sans cercle (taille de
+ * l'horloge), « Démarrer la séance », « · », horloge, durée. Même action que le bouton rond précédent ; son toucher n'est jamais transmis
+ * à la carte. Séance archivée : horloge et durée seules, sans Démarrer (inchangé). [Bouton rond avec capsule de durée — remplacé.]
+ */
+function SessionStartButton({ id, duration, archived, onStart }: { readonly id: string; readonly duration: string; readonly archived: boolean; readonly onStart?: () => void }) {
+  const durationPart =
+    duration.length > 0 ? (
+      <>
+        <Image source={DURATION_ICON} style={styles.buttonIcon} contentFit="contain" accessible={false} />
+        <Text style={styles.buttonText} numberOfLines={1} testID={`session-card-${id}-duration`}>
+          {duration}
+        </Text>
+      </>
+    ) : null;
+  if (archived) {
+    return durationPart === null ? null : (
+      <View style={styles.button} testID={`session-card-${id}-duration-zone`}>
+        {durationPart}
       </View>
-    </View>
-  );
-}
-
-/**
- * Étiquettes des formats (Hermann, 30/12/2026). Un format : étiquette seule, à droite du nom (Figma). Plusieurs : rangée qui défile
- * horizontalement comme le carrousel, dans une zone de la largeur du carrousel (148), alignée à droite ; défilement sans rebond.
- */
-function FormatLabels({ id, formats }: { readonly id: string; readonly formats: readonly CatalogueMovementFormat[] }) {
-  const labels = formats.map((format, index) => (
-    <View key={format} style={[styles.format, { backgroundColor: catalogueFormatLabelBackground(format) }]} testID={`session-card-${id}-format-label-${index}`}>
-      <Text style={styles.formatLabel} numberOfLines={1} testID={`session-card-${id}-format-label-${index}-text`}>
-        {sessionFormatLabel(format)}
-      </Text>
-    </View>
-  ));
-  if (formats.length === 1) return labels[0]!;
-  return (
-    <ScrollView
-      horizontal
-      bounces={false}
-      alwaysBounceHorizontal={false}
-      showsHorizontalScrollIndicator={false}
-      style={styles.formatsScroller}
-      contentContainerStyle={styles.formatsContent}
-      testID={`session-card-${id}-formats`}
-    >
-      {labels}
-    </ScrollView>
-  );
-}
-
-/**
- * Objectifs (Hermann, 30/12/2026, révision de la colonne des objectifs) : deux colonnes seulement — l'objectif complet en un seul texte
- * (préfixe de circuit, séries, cible), aligné à droite, puis le nom du mouvement (gris, à gauche, une ligne, tronqué), à 6 l'un de l'autre.
- * La colonne de l'objectif prend la largeur de l'objectif le plus large de la carte, 45 % de la zone de texte au plus ; au-delà, l'objectif
- * est tronqué (…), le nom garde le reste. Aucune largeur réservée : sans objectif, le nom part du bord gauche. L'en-tête d'un format non
- * compté en tours (« AMRAP 12′00″ : ») occupe une ligne entière : place réservée dans chaque colonne, texte posé par-dessus.
- * [Trois colonnes multiplicateur (30) / cible (44) / nom — remplacées le 30/12/2026.]
- */
-function Objectives({ id, objectives }: { readonly id: string; readonly objectives: CatalogueObjectives }) {
-  const { lines } = objectives;
-  const cell = (index: number, part: string) => `session-card-${id}-objective-${index}-${part}`;
-  const valued = lines.some((line) => line.kind === "MOVEMENT" && line.objective.length > 0);
-  const slot = (line: CatalogueObjectiveLine, index: number, part: "value" | "name") => {
-    if (line.kind === "HEADER") return <View key={line.key} style={styles.objectiveSlot} />;
-    return (
-      <Text key={line.key} style={part === "value" ? [styles.objectiveStrong, styles.objectiveValue] : styles.objectiveName} numberOfLines={1} testID={cell(index, part)}>
-        {part === "value" ? line.objective : movementDisplayName(line.name)}
-      </Text>
     );
-  };
+  }
+  const disabled = onStart === undefined;
   return (
-    <View style={styles.objectives} testID={`session-card-${id}-movements`}>
-      {valued ? (
-        <View style={[styles.objectiveColumn, styles.valueColumn]} testID={`session-card-${id}-objectives-value-column`}>
-          {lines.map((line, index) => slot(line, index, "value"))}
-        </View>
+    <Pressable
+      onPress={disabled ? () => undefined : onStart}
+      accessibilityRole="button"
+      accessibilityLabel={disabled ? t.startUnavailableAccessibilityLabel : t.startSession}
+      {...(disabled ? { accessibilityState: { disabled: true } } : {})}
+      hitSlop={{ top: BUTTON_SLOP, bottom: BUTTON_SLOP }}
+      style={({ pressed }) => [styles.button, disabled ? styles.buttonUnavailable : pressed ? styles.buttonPressed : null]}
+      testID={`session-card-${id}-start`}
+    >
+      <Image source={PLAY_ICON} style={styles.buttonIcon} contentFit="contain" accessible={false} testID={`session-card-${id}-start-icon`} />
+      <Text style={styles.buttonText} numberOfLines={1} testID={`session-card-${id}-start-label`}>
+        {t.startSession}
+      </Text>
+      {durationPart !== null ? (
+        <>
+          <Text style={styles.buttonText}>{INFO_DOT}</Text>
+          {durationPart}
+        </>
       ) : null}
-      <View style={[styles.objectiveColumn, styles.nameColumn, valued ? styles.nameColumnAfterValue : null]} testID={`session-card-${id}-objectives-name-column`}>
-        {lines.map((line, index) => slot(line, index, "name"))}
-      </View>
-      {lines.map((line, index) =>
-        line.kind === "HEADER" ? (
-          <Text key={line.key} style={[styles.objectiveStrong, styles.objectiveHeader, { top: index * (OBJECTIVE_LINE + OBJECTIVE_GAP) }]} numberOfLines={1} testID={cell(index, "header")}>
-            {line.text}
-          </Text>
-        ) : null,
-      )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -309,7 +278,7 @@ export function SessionDurationStartButton({
   );
 }
 
-const photoId = (image: CatalogueMosaicImage) => `${image.key}|${image.uri}`;
+const photoId = (image: NonNullable<CatalogueVignette["image"]>) => `${image.key}|${image.uri}`;
 
 /**
  * Liste virtualisée du Catalogue des Séances (Hermann, 27/12/2026 : « Je souhaite rien perdre en particulier. ») : photos
@@ -321,28 +290,22 @@ export const SessionCardPhotoMemoryContext = createContext<{
 } | null>(null);
 
 /**
- * Carrousel des photos (Hermann, 30/12/2026) : une photo par mouvement, 64 × 64, écart 4, défilement horizontal dans une zone de 148 (deux
- * photos entières et le début de la troisième) ; plus de mosaïque ni de case « +N », plus de format sur les photos. Hermann, 30/12/2026 :
- * « le carrousel réutilise le rendu d'image existant de SessionCard (cadrage `crop` avec `view`, indicateur vidéo, ordre et dédoublonnage
- * par mouvement de `distinctMovementsOf`) » — images de `projection.mosaic`, rendues par `MediaPreview` avec les mêmes arguments que la
- * mosaïque de `SessionCard` (`crop: { box, view }`, `isVideo` : affiche de la vidéo, photo illisible retirée) ; seules la disposition et la
- * taille changent. La logique de mosaïque 2 × 2 (`sessionMosaic`) reste à `SessionCard`, qui l'utilise encore. Défilement actif
- * seulement quand les photos dépassent la zone, sans rebond : une ou deux photos laissent le glissé à la carte. Un appui sur une photo
- * ouvre la Séance comme la carte (D-726 : il anime aussi la carte entière). [Quatre photos au plus, « +N », format sur chaque photo —
- * remplacés le 30/12/2026.]
+ * Carrousel structuré (Hermann, 30/12/2026) : une vignette par mouvement, dans l'ordre de la séance — photo 96, nom sur deux lignes au
+ * plus (texte entre parenthèses retiré, `movementDisplayName`), objectif propre en gris. Photo rendue par `MediaPreview` comme avant
+ * (cadrage `crop` avec la vue enregistrée, indicateur vidéo) ; photo absente ou illisible : illustration du format du mouvement, sinon Libre
+ * (jamais un cadre gris vide). Au-dessus, les blocs de la structure (`Blocks`). Le carrousel va jusqu'au bord droit du cadre, où un fondu
+ * de 32 vers le fond du cadre efface la dernière photo visible. Défilement sans rebond, actif seulement quand les vignettes dépassent ; un
+ * appui sur une vignette ouvre la Séance comme la carte (D-726 : il anime aussi la carte entière). Séance sans mouvement : illustration
+ * Libre seule (inchangé).
  */
-function Photos({
+function Carousel({
   id,
-  images,
-  movements,
+  carousel,
   onOpen,
   cardPress,
 }: {
   readonly id: string;
-  /** Images des mouvements distincts (`distinctMovementsOf`). */
-  readonly images: readonly CatalogueMosaicImage[];
-  /** Formats des mouvements : illustration d'une séance sans photo (inchangée). */
-  readonly movements: readonly CatalogueMovement[];
+  readonly carousel: CatalogueCarousel;
   readonly onOpen: (() => void) | undefined;
   readonly cardPress: ReturnType<typeof useCardPressRelay>;
 }) {
@@ -356,56 +319,107 @@ function Photos({
   const memory = useContext(SessionCardPhotoMemoryContext);
   const unavailable = memory?.unavailable ?? ownUnavailable;
   const markUnavailable = memory?.markUnavailable ?? ownMarkUnavailable;
-  const photos = images.filter((image) => !unavailable.has(photoId(image)));
+  const [width, setWidth] = useState(0);
+  const onLayout = useCallback((event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width), []);
   const pressProps = {
     onPress: onOpen,
     disabled: onOpen === undefined,
     ...(cardPress !== null ? { onPressIn: cardPress.onPressIn, onPressOut: cardPress.onPressOut } : {}),
     accessible: false,
   };
-  if (photos.length === 0) {
-    const format = illustrationOf(movements);
+  const { vignettes, blocks, rows } = carousel;
+  if (vignettes.length === 0) {
+    const format = illustrationOf("FREE");
     return (
-      <Pressable {...pressProps} style={styles.carousel} testID={`session-card-${id}-visual-open`}>
+      <Pressable {...pressProps} style={styles.photos} testID={`session-card-${id}-visual-open`}>
         <View style={[styles.photo, box]}>
           <Image source={format.thumbnail} style={box} accessible={false} testID={`session-card-${id}-format-${format.key}`} />
         </View>
       </Pressable>
     );
   }
-  const scrolls = photos.length * PHOTO + (photos.length - 1) * PHOTO_GAP > CAROUSEL_WIDTH;
+  const contentWidth = vignettes.length * PHOTO + (vignettes.length - 1) * VIGNETTE_GAP + FADE_WIDTH;
   return (
-    <ScrollView
-      horizontal
-      scrollEnabled={scrolls}
-      bounces={false}
-      alwaysBounceHorizontal={false}
-      showsHorizontalScrollIndicator={false}
-      style={styles.carousel}
-      testID={`session-card-${id}-photos`}
-    >
-      <Pressable {...pressProps} style={styles.photos} testID={`session-card-${id}-visual-open`}>
-        {photos.map((image, index) => (
-          <View key={image.key} style={[styles.photo, box]} testID={`session-card-${id}-photo-cell-${index}`}>
-            <MediaPreview
-              uri={resolveUri(image.uri)}
-              isVideo={image.isVideo}
-              imageStyle={box}
-              fallbackStyle={[box, styles.photoFallback]}
-              crop={{ box, view: image.view }}
-              onUnavailable={() => markUnavailable(photoId(image))}
-              imageTestID={`session-card-${id}-photo-${index}`}
-              fallbackTestID={`session-card-${id}-photo-${index}-fallback`}
-            />
-          </View>
-        ))}
-      </Pressable>
-    </ScrollView>
+    <View style={styles.carousel} onLayout={onLayout} testID={`session-card-${id}-carousel`}>
+      <ScrollView
+        horizontal
+        scrollEnabled={width > 0 && contentWidth > width}
+        bounces={false}
+        alwaysBounceHorizontal={false}
+        showsHorizontalScrollIndicator={false}
+        testID={`session-card-${id}-photos`}
+      >
+        <Pressable {...pressProps} style={[styles.vignettes, { paddingTop: rows * BLOCK_ROW }]} testID={`session-card-${id}-visual-open`}>
+          {vignettes.map((vignette, index) => {
+            const image = vignette.image !== null && !unavailable.has(photoId(vignette.image)) ? vignette.image : null;
+            const illustration = illustrationOf(vignette.format);
+            return (
+              <View key={vignette.key} style={styles.vignette} testID={`session-card-${id}-vignette-${index}`}>
+                <View style={[styles.photo, box]} testID={`session-card-${id}-photo-cell-${index}`}>
+                  {image !== null ? (
+                    <MediaPreview
+                      uri={resolveUri(image.uri)}
+                      isVideo={image.isVideo}
+                      imageStyle={box}
+                      fallbackStyle={[box, styles.photoFallback]}
+                      crop={{ box, view: image.view }}
+                      onUnavailable={() => markUnavailable(photoId(image))}
+                      imageTestID={`session-card-${id}-photo-${index}`}
+                      fallbackTestID={`session-card-${id}-photo-${index}-fallback`}
+                    />
+                  ) : (
+                    <Image source={illustration.thumbnail} style={box} accessible={false} testID={`session-card-${id}-vignette-${index}-format-${illustration.key}`} />
+                  )}
+                </View>
+                <Text style={styles.vignetteName} numberOfLines={2} testID={`session-card-${id}-vignette-${index}-name`}>
+                  {movementDisplayName(vignette.name)}
+                </Text>
+                {vignette.objective.length > 0 ? (
+                  <Text style={styles.vignetteObjective} numberOfLines={1} testID={`session-card-${id}-vignette-${index}-objective`}>
+                    {vignette.objective}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
+          <Blocks id={id} blocks={blocks} />
+        </Pressable>
+      </ScrollView>
+      <View pointerEvents="none" style={styles.fade} testID={`session-card-${id}-fade`} />
+    </View>
   );
 }
 
 /**
- * D-723 : pastille Spécialité, en bas à gauche de la carte, avant le matériel — principale, « +N » pour les autres ; aucune spécialité :
+ * Blocs de la structure (Hermann, 30/12/2026 ; Figma « Carrousel structuré ») : trait fin gris de 1 sur les vignettes du bloc, bords de
+ * 6 vers le bas, étiquette Inter Medium 10 grise sur le fond du cadre, à 3 du début du trait ; un niveau de 16 par rang, le bloc
+ * extérieur au-dessus.
+ */
+function Blocks({ id, blocks }: { readonly id: string; readonly blocks: readonly CatalogueBlock[] }) {
+  return (
+    <>
+      {blocks.map((block) => {
+        const left = block.first * (PHOTO + VIGNETTE_GAP);
+        const width = (block.last - block.first) * (PHOTO + VIGNETTE_GAP) + PHOTO;
+        const top = block.row * BLOCK_ROW;
+        return (
+          <View key={block.key} pointerEvents="none" style={[styles.block, { left, width, top }]} testID={`session-card-${id}-block-${block.key}`}>
+            <View style={styles.blockLine} />
+            <View style={[styles.blockEdge, styles.blockEdgeStart]} />
+            <View style={[styles.blockEdge, styles.blockEdgeEnd]} />
+            <Text style={styles.blockLabel} numberOfLines={1} testID={`session-card-${id}-block-label`}>
+              {block.label}
+            </Text>
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Pastille Spécialité — Hermann, 30/12/2026 : à droite du titre, sur sa première ligne (contenu et menu inchangés). [En bas à gauche de
+ * la carte — remplacé le 30/12/2026.] D-723 : pastille Spécialité, en bas à gauche de la carte, avant le matériel — principale, « +N » pour les autres ; aucune spécialité :
  * « Sans spécialité » (recette du 27/12/2026). Un appui ouvre le menu des spécialités de la séance ; son toucher n'est jamais transmis à
  * la carte. Hermann, 28/12/2026 : « Pastille : même contenu (spécialité principale + « +N »), même appui = menu des spécialités de la
  * séance ; 22 de haut, largeur = texte + 24 ». [En haut à droite du nom, largeur = texte + 16 — remplacé le 28/12/2026.]
@@ -462,37 +476,42 @@ function SpecialtyPill({
 const CARD_BORDER = 0.5;
 /** Séance incomplète ou à vérifier : même liseré que l'ancienne carte. */
 const FLAGGED_BORDER = 1;
-const CARD_PADDING = spacing[16];
+/** Hermann, 30/12/2026 : cadre à 8 des bords de la carte ; titre et ligne 2 alignés sur la première photo (8 + 8). */
+const CARD_PADDING = spacing[8];
 /** D-723 : marges de 12 en haut, 8 en bas. */
 const CARD_PADDING_TOP = spacing[12];
 const CARD_PADDING_BOTTOM = spacing[8];
-/** D-723 (Figma `15797:31248`) : photos de 64. [78,5 — remplacé.] */
-const PHOTO = 64;
-const PHOTO_RADIUS = 10;
-/** Capsule de la durée : 28 de haut, rayon 14, retrait gauche 4,2 ; horloge de 15,2. */
+/** Couleurs du carrousel structuré (Figma « Catalogue des séances — Carrousel structuré (proposition) »). */
+const FRAME_BACKGROUND = "#ECEEF2";
+const FRAME_FADE_FROM = "rgba(236, 238, 242, 0)";
+const BLOCK_LINE_COLOR = "#B9C0CC";
+const SECONDARY_TEXT = "#566173";
+const VIGNETTE_NAME_COLOR = "#172031";
+/** Vignettes : photo 96, rayon 15, à 8 l'une de l'autre ; nom à 5 sous la photo, objectif à 2 sous le nom (Figma). */
+const PHOTO = 96;
+const PHOTO_RADIUS = 15;
+const VIGNETTE_GAP = spacing[8];
+const FADE_WIDTH = 32;
+/** Un niveau de blocs : 16 (étiquette de 13, trait à 6 du haut). */
+const BLOCK_ROW = 16;
+const BLOCK_LINE_TOP = 6;
+const BLOCK_EDGE = 6;
+/** Bouton de démarrage : 28 de haut (zone tactile de 44), icônes de 15,2. */
+const BUTTON_HEIGHT = AGENDA_ICON_SIZE;
+const BUTTON_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
+const BUTTON_ICON = 15.2;
+const INFO_SEPARATOR = " · ";
+const INFO_DOT = "·";
+/** Pastille Spécialité (Hermann, 28/12/2026) : 22 de haut, largeur = texte + 24 (12 de chaque côté). */
+const SPECIALTY_PILL_HEIGHT = 22;
+const SPECIALTY_PILL_PADDING = spacing[12];
+/** Bouton Démarrer avec durée de la carte repliée (`SessionDurationStartButton`, inchangé). */
 const CAPSULE_HEIGHT = AGENDA_ICON_SIZE;
 const CAPSULE_PADDING = 4.2;
 const DURATION_ICON_SIZE = 15.2;
-/**
- * Pastille Spécialité (Hermann, 28/12/2026) : 22 de haut, largeur = texte + 24 (12 de chaque côté). [À 9,5 du haut et 15,5 du bord
- * droit, retrait de 8 — remplacé le 28/12/2026.]
- */
-const SPECIALTY_PILL_HEIGHT = 22;
-const SPECIALTY_PILL_PADDING = spacing[12];
-/** Hermann, 28/12/2026 : « Écart entre blocs ramené à 8 ». [10 — remplacé.] */
-const BLOCK_GAP = spacing[8];
-/** Hermann, 30/12/2026 (Figma `16218:31014`) : colonne des photos de 148, photos à 4 l'une de l'autre. [Photos à 8 — remplacé.] */
-const CAROUSEL_WIDTH = 148;
-const PHOTO_GAP = spacing[4];
-/**
- * Colonnes des objectifs (Hermann, 30/12/2026) : objectif à 45 % de la zone de texte au plus, écart 6 avant le nom ; lignes de 16 à 2 l'une
- * de l'autre. [Multiplicateur 30 et cible 44 au moins — remplacés le 30/12/2026.]
- */
-const OBJECTIVE_MAX_SHARE = "45%";
-const NAME_GAP = spacing[6];
-const OBJECTIVE_LINE = 16;
-const OBJECTIVE_GAP = spacing[2];
 const START_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
+
+const raisedGradient = `linear-gradient(to bottom, ${colors.agendaIconRaisedTop} 0%, ${colors.agendaIconRaisedBottom} 100%)`;
 
 const styles = StyleSheet.create({
   card: {
@@ -505,15 +524,18 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
-    gap: BLOCK_GAP,
+    gap: spacing[6],
   },
   cardArchived: { backgroundColor: colors.surface, borderColor: colors.cardsArchiveBorder },
   cardIncomplete: { backgroundColor: colors.dangerSurface, borderWidth: FLAGGED_BORDER, borderColor: colors.danger },
   cardToVerify: { backgroundColor: toVerifyColors.surface, borderWidth: FLAGGED_BORDER, borderColor: "transparent" },
-  // Hermann, 30/12/2026 : « Aligne le nom du format à droite de la carte » — le nom prend le reste de la ligne, l'étiquette va au bord droit.
+  // En-tête : titre et ligne 2, alignés sur la première photo (retrait de 8), ligne 2 à 2 sous le titre.
+  header: { paddingHorizontal: spacing[8], gap: spacing[2] },
+  nameRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
   name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary, flex: 1, minWidth: 0 },
-  // Se resserre si la place manque ; Démarrer avec durée jamais (Hermann, 30/12/2026 : plus de matériel entre les deux).
-  specialtyPill: { flexShrink: 1 },
+  info: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: SECONDARY_TEXT },
+  // Pastille : ne se resserre qu'après le titre ; une seule ligne.
+  specialtyPill: { flexShrink: 0, maxWidth: "50%" },
   specialtyPillPress: {
     height: SPECIALTY_PILL_HEIGHT,
     justifyContent: "center",
@@ -526,39 +548,62 @@ const styles = StyleSheet.create({
   specialtyPillLabel: { flexDirection: "row", justifyContent: "center" },
   specialtyPillMain: { flexShrink: 1 },
   specialtyPillText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: colors.textPrimary },
-  // Ligne 1 : nom (reste de la largeur) et étiquette du format, à 12 l'un de l'autre.
-  nameRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
-  // Étiquette du format (Figma `16234:30876`) : retraits 6 / 3, rayon 6, Inter Medium 10 blanc, couleur du format.
-  format: { flexShrink: 0, marginTop: 1, paddingHorizontal: spacing[6], paddingVertical: 3, borderRadius: 6 },
-  formatsScroller: { width: CAROUSEL_WIDTH, flexGrow: 0, flexShrink: 0 },
-  formatsContent: { flexGrow: 1, justifyContent: "flex-end", gap: spacing[4] },
-  formatLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, lineHeight: 12, color: colors.background },
-  // Corps : objectifs (reste de la largeur) et photos (148), à 12 l'un de l'autre.
-  body: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
-  objectives: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start" },
-  objectiveColumn: { gap: OBJECTIVE_GAP },
-  // Largeur de l'objectif le plus large, 45 % au plus ; chaque objectif occupe toute la colonne, aligné à droite.
-  // Hermann, 30/12/2026 : « garder les alignements mais aligner au maximum vers la gauche pour laisser le plus de place possible au nom, et
-  // pas trop d'espace entre les chiffres / unités et leur nom ». Chaque objectif garde la largeur de son texte, poussé au bord droit de la
-  // colonne : la colonne prend ainsi exactement la largeur du plus large. [Texte étiré sur la colonne avec `textAlign: "right"` — remplacé :
-  // sur iOS, un texte aligné à droite se mesure à toute la largeur disponible, la colonne montait à 45 % et repoussait les noms.]
-  valueColumn: { maxWidth: OBJECTIVE_MAX_SHARE, flexShrink: 0, alignItems: "flex-end" },
-  nameColumn: { flex: 1, minWidth: 0 },
-  nameColumnAfterValue: { marginLeft: NAME_GAP },
-  objectiveSlot: { height: OBJECTIVE_LINE },
-  // Objectif et en-tête : Inter Medium 12 / 16, noir ; nom : Inter Regular 12 / 16, gris.
-  objectiveStrong: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textPrimary },
-  objectiveValue: { maxWidth: "100%" },
-  objectiveHeader: { position: "absolute", left: 0, right: 0 },
-  objectiveName: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textSecondary },
-  side: { width: CAROUSEL_WIDTH, flexShrink: 0, gap: spacing[4] },
-  carousel: { width: CAROUSEL_WIDTH, height: PHOTO, flexGrow: 0 },
-  photos: { flexDirection: "row", gap: PHOTO_GAP },
+  // Cadre : rayon 12, fond #ECEEF2, marges 8 en haut, à gauche, en bas et entre carrousel et bouton, aucune à droite.
+  frame: { borderRadius: fixedRadii[12], backgroundColor: FRAME_BACKGROUND, paddingTop: spacing[8], paddingLeft: spacing[8], paddingBottom: spacing[8], gap: spacing[8], overflow: "hidden" },
+  carousel: { position: "relative" },
+  vignettes: { flexDirection: "row", alignItems: "flex-start", gap: VIGNETTE_GAP, paddingRight: FADE_WIDTH },
+  vignette: { width: PHOTO },
+  photos: { flexDirection: "row" },
   photo: { borderRadius: PHOTO_RADIUS, overflow: "hidden" },
   photoFallback: { backgroundColor: colors.surface },
-  // « Équipements : … » : gris 12 / 16, une ligne tronquée.
-  equipment: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
-  details: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: CAPSULE_HEIGHT, gap: spacing[8] },
+  vignetteName: { marginTop: 5, fontFamily: "Inter_400Regular", fontSize: 11, lineHeight: 13, color: VIGNETTE_NAME_COLOR },
+  vignetteObjective: { marginTop: spacing[2], fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, lineHeight: 13, color: SECONDARY_TEXT },
+  fade: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: FADE_WIDTH,
+    experimental_backgroundImage: `linear-gradient(to right, ${FRAME_FADE_FROM} 0%, ${FRAME_BACKGROUND} 100%)`,
+  },
+  block: { position: "absolute", height: BLOCK_ROW },
+  blockLine: { position: "absolute", left: 0, right: 0, top: BLOCK_LINE_TOP, height: 1, backgroundColor: BLOCK_LINE_COLOR },
+  blockEdge: { position: "absolute", top: BLOCK_LINE_TOP, width: 1, height: BLOCK_EDGE, backgroundColor: BLOCK_LINE_COLOR },
+  blockEdgeStart: { left: 0 },
+  blockEdgeEnd: { right: 0 },
+  blockLabel: {
+    position: "absolute",
+    left: 3,
+    top: 0,
+    maxWidth: "95%",
+    paddingHorizontal: 3,
+    backgroundColor: FRAME_BACKGROUND,
+    fontFamily: "Inter_500Medium",
+    fontWeight: "500",
+    fontSize: 10,
+    lineHeight: 13,
+    color: SECONDARY_TEXT,
+  },
+  // Ligne du bouton : centré sur la partie visible du cadre (retrait de 8 à droite, symétrique de la marge gauche).
+  details: { flexDirection: "row", justifyContent: "center", paddingRight: spacing[8] },
+  button: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: BUTTON_HEIGHT,
+    paddingLeft: spacing[12],
+    paddingRight: 14,
+    gap: spacing[6],
+    borderRadius: BUTTON_HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: colors.agendaIconRaisedStroke,
+    experimental_backgroundImage: raisedGradient,
+  },
+  buttonPressed: { opacity: 0.7 },
+  // CE-T03-01 : même atténuation que l'ancien Démarrer indisponible (0,55).
+  buttonUnavailable: { opacity: 0.55 },
+  buttonIcon: { width: BUTTON_ICON, height: BUTTON_ICON },
+  buttonText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, color: colors.sessionDurationText },
+  // Carte repliée de 72 (`SessionCard`) : capsule de durée et bouton rond Démarrer, inchangés.
   capsule: {
     flexShrink: 0,
     flexDirection: "row",
@@ -567,7 +612,7 @@ const styles = StyleSheet.create({
     borderRadius: CAPSULE_HEIGHT / 2,
     borderWidth: 1,
     borderColor: colors.agendaIconRaisedStroke,
-    experimental_backgroundImage: `linear-gradient(to bottom, ${colors.agendaIconRaisedTop} 0%, ${colors.agendaIconRaisedBottom} 100%)`,
+    experimental_backgroundImage: raisedGradient,
   },
   capsuleDuration: { flexDirection: "row", alignItems: "center", height: "100%", paddingLeft: CAPSULE_PADDING, gap: spacing[6] },
   capsuleDurationAlone: { paddingRight: spacing[10] },

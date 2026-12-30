@@ -65,9 +65,21 @@ Premier mouvement sous un en-tête AMRAP, EMOM, For time avec temps limite ou De
 
 Objectifs à la largeur de leur texte, poussés à droite (`alignItems: flex-end`) au lieu d'un texte étiré aligné à droite. Hypothèse non démontrée : sur iOS, `textAlign: right` faisait mesurer chaque objectif à 45 %. Tests de la carte : 33/33.
 
+## Complément 8 du 30/12/2026 — carrousel structuré (remplace la colonne des objectifs)
+
+Demande de Hermann du 30/12/2026 (texte intégral dans la spec du lot) : nouvelle présentation de la carte, qui remplace la colonne des objectifs des compléments 1 à 7 (non poursuivie). Classe **B** ; complément de D-730 préparé, non appliqué. Figma lu : « Catalogue des séances — Carrousel structuré (proposition) » (nœud 16267:31084).
+
+Réalisé : ligne 1 (titre 2 lignes, pastille à droite) ; ligne 2 grise « formats · N mouvements · Équipements : … / Sans équipement » (deux formats puis « +N ») ; cadre #ECEEF2 avec carrousel d'une vignette par occurrence de mouvement (photo 96, nom 2 lignes sans parenthèses, objectif propre), traits de structure au-dessus (circuit « N tours », format « AMRAP 12′00″ »…, cycle « N passages » un niveau au-dessus), fondu 32 au bord droit, bouton « ▶ Démarrer la séance · ⏱ durée » centré. Supprimés : notation « N tours de : » et « N × / + », colonne des objectifs, ligne Équipements sous les photos, pastille de format, cercle du symbole lecture.
+
+Écarts Figma retenus selon le texte : nom sur 2 lignes (Figma : 1) ; fond de carte blanc conservé (Figma : gris clair) ; pastille à la largeur du texte (Figma : 138 fixe).
+
+Interprétations : durées des étiquettes dans la notation de l'app « 12′00″ » (Hermann écrit « 12′ ») ; circuit d'un seul tour et cycle d'un seul passage sans trait ; N = nombre de vignettes ; vignette sans photo = illustration de son format ; carte archivée : durée seule, sans bouton.
+
+Tests : `tsc --noEmit` propre ; carte 28/28 ; suites ciblées (carte, e3, e7, EmptySessionOpenFlow, seancesUnTemps, CompositionScreen.recette1) 55/56, le seul échec étant e7 `catalogue-filter-action-clear`, antérieur et inchangé. Large passe `src/features/sessions src/features/catalogue` : 2462 réussis, 42 ignorés, 3 échecs — e7 (antérieur), EmptySessionOpenFlow (attente corrigée ensuite : la ligne 2 complète « Format libre · 0 mouvement · Sans équipement »), CompositionScreen.recette1 (réussi seul, échec dû à la charge des 2 workers).
+
 ## Hypothèses non démontrées
 
-Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).
+Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170). Complément 8 : position des traits et des étiquettes au-dessus des vignettes, fondu du bord droit, défilement du carrousel.
 
 ## Modifications réalisées
 
@@ -79,13 +91,13 @@ Autres écrans du catalogue qui affichent encore les noms avec parenthèses (non
 
 ## Vérifications restant à effectuer sur appareil réel
 
-Rendu de la carte, alignement des colonnes, carrousel (deux photos entières + début de la troisième), glissé des actions depuis les photos et depuis le reste de la carte, appui sur une photo (ouvre la séance), pastille (menu), Démarrer.
+Complément 8 : séance libre (aucun trait), séance en circuit, séance cycle + circuit + format (traits et étiquettes), séance sans équipement. Avant le complément 8 : rendu de la carte, alignement des colonnes, carrousel (deux photos entières + début de la troisième), glissé des actions depuis les photos et depuis le reste de la carte, appui sur une photo (ouvre la séance), pastille (menu), Démarrer.
 
 ## Fichiers modifiés
 
 - `src/features/sessions/SessionCatalogueCard.tsx`
 - `src/features/sessions/sessionCatalogueProjection.ts`
-- `src/features/activities/movementDisplayName.ts` (nouveau)
+- `src/features/activities/movementDisplayName.ts` (nouveau, complément 1)
 - `src/shared/i18n/resources/fr.ts`, `enCore.ts`
 - Tests : `SessionCatalogueCard.test.tsx`, `CatalogueScreen.seancesUnTemps.test.tsx`, `EmptySessionOpenFlow.integration.test.tsx`, `SessionCompositionTree.e3.test.tsx`, `CatalogueLifecycle.e7.integration.test.tsx`
 - `_bmad-output/CARTE-SEANCE-OBJECTIFS/spec.md`, ce rapport

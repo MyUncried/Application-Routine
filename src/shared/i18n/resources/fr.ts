@@ -275,18 +275,23 @@ export const fr = {
         // Hermann, 30/12/2026 (carte objectifs à gauche, Figma `16218:31014`) : « Équipements : <valeur> », « Équipements : aucun » ;
         // étiquette « Format libre » à la place de « Libre » ; multiplicateur des objectifs (« 3 × », « + 2 × ») et en-tête d'un format
         // qui ne se compte pas en tours (« AMRAP 12′ : »). [« N tours de : » — remplacé le 30/12/2026.]
+        // Hermann, 30/12/2026 (carrousel structuré) : ligne 2 « <format> · N mouvements · Équipements : <liste> », « Sans équipement » si
+        // aucun ; deux formats puis « +N ». [« Équipements : aucun » sous les photos ; en-têtes « N tours : », « AMRAP 12′ : » — remplacés.]
         equipmentLine: "Équipements : {value}",
-        equipmentNone: "aucun",
+        noEquipmentLine: "Sans équipement",
+        movementCount: { singular: "{n} mouvement", plural: "{n} mouvements" },
         freeFormatLabel: "Format libre",
         timesPart: "{n} ×",
-        // Hermann, 30/12/2026 (révision de la colonne des objectifs) : séries variables en plage (« 3 × 10–15 rép. »), à l'échec « 2 × échec ».
+        // Hermann, 30/12/2026 : séries variables en plage (« 3 × 10–15 rép. »), à l'échec « 2 × échec ».
         valueRange: "{min}–{max}",
-        // Hermann, 30/12/2026 : « "2 séries à l'échec" est trop long, écrire "2x à l'échec" ». [« échec » — remplacé.]
-        failure: "à l’échec",
-        // Hermann, 30/12/2026 : « Écrire maintenant systématiquement "N tours" sur une ligne à part ». [« N × » sur le premier mouvement — remplacé.]
-        roundsHeader: "{n} tours :",
-        formatHeader: "{title} :",
-        formatHeaderWithDuration: "{title} {duration} :",
+        // Hermann, 30/12/2026 (carrousel structuré) : « 2 × échec ». [« à l’échec » — remplacé.]
+        failure: "échec",
+        // Étiquettes des blocs du carrousel : circuit « 2 tours », format « AMRAP 12′ », « Tabata · 8 tours », cycle « 2 passages ».
+        roundUnit: { singular: "tour", plural: "tours" },
+        formatBlock: "{title} {duration}",
+        formatBlockRounds: "{title} · {rounds}",
+        // Bouton de démarrage : « Démarrer la séance · <horloge> <durée> ».
+        startSession: "Démarrer la séance",
         // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. »).
         noSpecialty: "Sans spécialité",
         movementWithVolume: "{name} ({volume})",
