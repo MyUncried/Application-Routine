@@ -203,8 +203,11 @@ describe("D-602 — toucher la carte ouvre la composition", () => {
     renderList();
     const label = screen.getByTestId("session-card-genou-swipe-card").props.accessibilityLabel as string;
     expect(label).toContain("Séance genou");
-    expect(label).toContain("Libre");
-    expect(label).toContain("Mobilisation du genou, Squat assisté, Extension de jambe");
+    // Hermann, 30/12/2026 : étiquette « Format libre » à la place de « Libre ».
+    expect(label).toContain("Format libre");
+    // Hermann, 30/12/2026 : le nom accessible lit les objectifs de la carte, ligne par ligne (cible puis nom).
+    // [Noms seuls, séparés par des virgules — remplacé.]
+    expect(label).toContain("45 secondes Mobilisation du genou, 3 × 12 rép. Squat assisté");
     expect(label).not.toContain("1 circuit · 4 exercices");
   });
 });

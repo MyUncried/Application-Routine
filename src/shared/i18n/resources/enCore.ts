@@ -266,6 +266,11 @@ export const enCore: Omit<FrResource, "screens"> & {
       catalogueCard: {
         repetitions: "reps",
         noEquipment: "No equipment",
+        equipmentLine: "Equipment: {value}",
+        equipmentNone: "none",
+        roundsLine: "{count} rounds of:",
+        freeFormatLabel: "Free format",
+        seriesSign: "×",
         noSpecialty: "No specialty",
         movementWithVolume: "{name} ({volume})",
         categoriesOverflow: "+{count}",

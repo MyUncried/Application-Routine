@@ -1,0 +1,31 @@
+# Carte de séance du catalogue — objectifs à gauche (30/12/2026)
+
+## Décision de Hermann (recopiée textuellement)
+
+> Carte de séance du catalogue des Séances (SessionCard) : nouvelle présentation. Figma (page « Prototype MVP ») : écran « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche » `16218:31014`. […] Ne change ni les comportements, ni le bouton Démarrer avec durée, ni la pastille de spécialité (menu inchangé).
+>
+> Noms de mouvements : tout texte entre parenthèses est retiré à l'affichage, systématiquement (ex. « Squats sautés (haltères) » devient « Squats sautés »). Un seul utilitaire d'affichage, sans toucher à la donnée stockée. Applique-le dans cette carte et signale-moi les autres écrans du catalogue qui affichent encore des noms avec parenthèses, sans les modifier.
+>
+> 1. Ligne 1 : nom de la séance à gauche, étiquette de format à droite (couleurs du format inchangées ; libellé « Format libre » à la place de « Libre »). Le format n'apparaît plus sur les photos.
+> 2. Corps en deux colonnes. À droite (148 de large) : un carrousel horizontal de photos 64 × 64, écart 4, une photo par mouvement, défilement horizontal, zone coupée de façon à voir deux photos entières et le début de la troisième ; plus de mosaïque ni de case « +N » ; sous le carrousel, « Équipements : <valeur> » en gris 12, « Équipements : aucun » s'il n'y en a pas, une ligne tronquée. À gauche : les objectifs.
+> 3. Objectifs (quatre mouvements au plus, texte 12 / 16) : si la séance est en tours, une première ligne « N tours de : » en Medium. Puis une ligne par mouvement en quatre colonnes fixes, identiques sur toute la carte : séries (alignées à droite, 16), « × » (centré, 14), objectif (aligné à gauche, 44 : « 20’’ », « 15 rép. », distance), espace 6, nom du mouvement en gris, une ligne tronquée. Un mouvement sans série laisse vides les colonnes séries et « × » : son objectif reste sur la même verticale que les autres. Valeurs prises dans la prescription réelle des mouvements de la séance (ne rien inventer ; si un champ manque, signale-le-moi).
+> 4. Ligne du bas : la pastille de spécialité à gauche, le bouton Démarrer avec durée à droite. Le matériel n'y figure plus (il est dans « Équipements »). Les zones corporelles ne figurent plus sur la carte.
+> 5. Marges 12 haut / 8 bas / 16 côtés, écart 8 entre blocs ; hauteur selon le contenu (environ 166 à 170).
+
+> Photos : le carrousel réutilise le rendu d'image existant de SessionCard (cadrage `crop` avec `view`, indicateur vidéo, ordre et dédoublonnage par mouvement de `distinctMovementsOf`). Seuls changent la disposition (une rangée horizontale défilante, 64 × 64) et la taille. Ne réécris pas ce rendu et ne perds aucune gestion de vue, de cadrage ou de vidéo. Retire seulement la logique de mosaïque 2 × 2 et de case « +N » (sessionMosaic / mosaicLayout) de cette carte, sans supprimer ce qui sert encore ailleurs.
+
+## Synchronisation code / documentation
+
+- **Classe B** (évolution validée) : présentation de la carte du catalogue des Séances (révision de D-723 § 1 du 28/12/2026) et règle d'affichage des noms de mouvements (parenthèses retirées, affichage seul).
+- Source normative (D-723, DSF « Carte de séance du catalogue — révision ») : absente de cette branche et de `main` (seulement dans des patchs de registre d'autres lots). Décision recopiée ici ; entrée de registre ci-dessous **préparée, non appliquée** (pas de `git apply --check` possible tant que D-723 n'est pas dans un registre commun).
+
+### Entrée de registre préparée (à placer sous D-723)
+
+> Révision du 30/12/2026 (Hermann ; Figma `16218:31014`) — présentation seule, comportements inchangés : ligne 1 = nom + étiquette du format de la séance (« Format libre » à la place de « Libre ») ; corps en deux colonnes : objectifs à gauche (quatre mouvements au plus ; « N tours de : » pour une séance en tours ; colonnes séries / « × » / cible / nom), carrousel de photos 64 × 64 à droite (148, écart 4) puis « Équipements : … » (« aucun ») ; ligne du bas = pastille de spécialité + Démarrer avec durée. Noms de mouvements : texte entre parenthèses retiré à l'affichage, donnée intacte. [Un ou deux mouvements à côté des photos, trois et plus dessous ; quatre photos au plus, « +N » ; format sur chaque photo ; matériel sur la ligne du bas — remplacés le 30/12/2026.]
+
+### Interprétations techniques (D, à confirmer si besoin)
+
+- Format de l'étiquette : premier format porté par un mouvement de la composition, sinon Libre.
+- « Séance en tours » : la séance entière est un seul circuit standard (sans format) en tours, joué au moins deux fois. Les autres séances comptent les tours dans les séries, comme avant.
+- Une seule série (« 1 × 30″ ») : colonnes séries et « × » vides (Figma : « 30’’ Mollets »).
+- Cible plus large que 44 (volumes réunis « … + … », séries variables, incrément) : la colonne s'élargit pour toute la carte, sans couper le texte.

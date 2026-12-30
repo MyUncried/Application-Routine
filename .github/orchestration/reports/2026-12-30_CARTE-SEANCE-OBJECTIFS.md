@@ -1,0 +1,61 @@
+# 2026-12-30 — CARTE-SEANCE-OBJECTIFS
+
+## Identifiant et objectif
+
+Nouvelle présentation de la carte de séance du catalogue des Séances (Figma `16218:31014`, « Cartes objectifs à gauche ») et retrait des parenthèses des noms de mouvements à l'affichage. Demande de Hermann du 30/12/2026 (texte complet : `_bmad-output/CARTE-SEANCE-OBJECTIFS/spec.md`).
+
+## Branche et commit de départ
+
+`integration/fortime-programmes-20261211`, commit `1903d7d5e30cfd21838fdb32f7f0b12a7b6d4012`.
+
+## Périmètre demandé
+
+Carte du catalogue des Séances : ligne 1 (nom + étiquette de format), corps en deux colonnes (objectifs / carrousel de photos + « Équipements »), ligne du bas (pastille + Démarrer avec durée), marges. Utilitaire unique de nom sans parenthèses. Tests de la carte. Signaler : autres écrans avec parenthèses, champs manquants, conflit carrousel / glissé, sort de la carte repliée de 72.
+
+## Périmètre réellement traité
+
+- La carte du catalogue est `SessionCatalogueCard` (c'est elle que rend `SessionCatalogueList`). `SessionCard.tsx` est la carte repliée de 72 (sélection de la Planification, Agenda, Historique via `SessionVisual`) : **non modifiée**, et `sessionMosaic` / `mosaicLayout` y restent (encore utilisés).
+- Projection : ajout de `objectives` (tours + lignes séries / cible / nom), sans changer les champs existants.
+- Carrousel : images de `projection.mosaic` (`distinctMovementsOf`), rendues par `MediaPreview` avec les mêmes arguments que la mosaïque de `SessionCard` (`crop: { box, view }`, `isVideo`, photo illisible retirée). Seules la disposition et la taille changent.
+
+## Constats
+
+- **Valeurs** : séries et cible lues dans la prescription réelle (`catalogueMovementsOf` → `formatOccurrencePrescription`). Aucune valeur inventée. Notation de l'app conservée (« 45″ », pas « 45’’ » comme sur Figma).
+- **Champs manquants** : un mouvement aux paramètres à compléter ou à vérifier n'a pas de cible. Ses colonnes séries / × / cible restent vides, son nom s'affiche.
+- **Volumes réunis** (même mouvement à deux endroits, « 3 × 20″ + 1 × 20″ ») et séries variables : non découpables en colonnes sans perte → texte entier dans la cible, et la colonne s'élargit pour toute la carte.
+- **Conflit carrousel / glissé** : le défilement n'est actif que si les photos dépassent la zone (trois photos ou plus), sans rebond. Avec une ou deux photos, le glissé reste à la carte. Avec trois photos ou plus, un glissé horizontal commencé sur les photos fait défiler les photos et ne révèle sans doute pas Planifier / Dupliquer / Archiver. Le glissé reste possible ailleurs sur la carte. Non vérifié sur iPhone.
+- **Carte repliée de 72** : inchangée.
+
+## Preuves et tests
+
+- `npx jest --maxWorkers=2` : `SessionCatalogueCard.test.tsx` (27 tests), suites `CatalogueScreen*`, `SessionCatalogueList*`, `sessionCatalogue*`, `SessionCard.test.tsx`, `EmptySessionOpenFlow` (215 tests) ; suites dépendantes (176 tests, 2 ignorés), dont `SessionCompositionTree.e3` (12/12 après mise à jour). Tout passe.
+- `npx tsc --noEmit` : propre.
+
+## Hypothèses non démontrées
+
+Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).
+
+## Modifications réalisées
+
+Voir « Fichiers modifiés ». Classe documentaire **B**. Entrée de registre **préparée, non appliquée** (`_bmad-output/CARTE-SEANCE-OBJECTIFS/spec.md`).
+
+## Éléments non corrigés ou hors périmètre
+
+Autres écrans du catalogue qui affichent encore les noms avec parenthèses (non modifiés) : liste et grille des Mouvements (`MovementCatalogueList`, `MovementCatalogueGrid`), fiche mouvement (`MovementScreen`, `MovementSheetCards`), résultats de recherche (`MovementResultCard`), composition d'une séance (cartes d'exercice), carte repliée de 72 (`SessionCard`, sélection de la Planification).
+
+## Vérifications restant à effectuer sur appareil réel
+
+Rendu de la carte, alignement des colonnes, carrousel (deux photos entières + début de la troisième), glissé des actions depuis les photos et depuis le reste de la carte, appui sur une photo (ouvre la séance), pastille (menu), Démarrer.
+
+## Fichiers modifiés
+
+- `src/features/sessions/SessionCatalogueCard.tsx`
+- `src/features/sessions/sessionCatalogueProjection.ts`
+- `src/features/activities/movementDisplayName.ts` (nouveau)
+- `src/shared/i18n/resources/fr.ts`, `enCore.ts`
+- Tests : `SessionCatalogueCard.test.tsx`, `CatalogueScreen.seancesUnTemps.test.tsx`, `EmptySessionOpenFlow.integration.test.tsx`, `SessionCompositionTree.e3.test.tsx`
+- `_bmad-output/CARTE-SEANCE-OBJECTIFS/spec.md`, ce rapport
+
+## Commit final et état Git
+
+Commit de livraison unique contenant ce rapport (hash communiqué dans le compte rendu) ; branche poussée sur `origin`, arbre propre.

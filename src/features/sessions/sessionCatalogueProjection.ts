@@ -115,6 +115,21 @@ export type CatalogueMovement = {
   readonly format: CatalogueMovementFormat;
 };
 
+/**
+ * Carte du catalogue des Séances, objectifs à gauche (Hermann, 30/12/2026 ; Figma `16218:31014`) : une ligne par mouvement — séries
+ * (`null` : colonne vide, cible unique), cible (« 45″ », « 15 rép. », distance), nom. Valeurs lues dans la prescription réelle
+ * (`catalogueMovementsOf`) ; `target` `null` : paramètres à compléter ou à vérifier.
+ */
+export type CatalogueObjectiveLine = {
+  readonly key: string;
+  readonly name: string;
+  readonly series: number | null;
+  readonly target: string | null;
+};
+
+/** `rounds` : séance en tours (« N tours de : ») ; `null` sinon. Quatre mouvements au plus. */
+export type CatalogueObjectives = { readonly rounds: number | null; readonly lines: readonly CatalogueObjectiveLine[] };
+
 /** Noms lus à part (référentiels) pour la carte du catalogue ; absents : zones et matériel vides. */
 export type CatalogueCardReferences = {
   readonly zoneNames: ReadonlyMap<string, string>;
@@ -156,6 +171,8 @@ export type SessionCatalogueProjection = {
    * format dans lequel ils sont joués. Facultatifs, comme les champs suivants : absents d'une projection d'une autre origine.
    */
   readonly movements?: readonly CatalogueMovement[];
+  /** Carte du catalogue des Séances (Hermann, 30/12/2026) : objectifs à gauche. Absent : déduits de `movements`, sans tours. */
+  readonly objectives?: CatalogueObjectives;
   /** Zones corporelles de la séance, dans l'ordre de la composition (noms du référentiel). */
   readonly zoneNames?: readonly string[];
   /** Matériel des mouvements de la séance, sans doublon. */
@@ -497,6 +514,44 @@ export function catalogueMovementsOf(elements: readonly StructureElement<Activit
   return [...found].map(([key, value]) => ({ key, name: value.name, volume: value.volumes.length > 0 ? value.volumes.join(" + ") : null, image: value.image, format: value.format }));
 }
 
+/** Nombre de mouvements montrés dans les objectifs de la carte du catalogue. */
+export const CATALOGUE_OBJECTIVES_MAX = 4;
+
+/**
+ * Volume découpé en colonnes « séries × cible » : « 3 × 12 rép. » → 3 et « 12 rép. » ; une cible unique (« 45″ », « 1 × 45″ ») ou un volume qui ne se
+ * découpe pas sans perte (volumes additionnés « … + … », incrément) reste entier dans la cible, sans séries.
+ */
+export function splitCatalogueVolume(volume: string | null): Pick<CatalogueObjectiveLine, "series" | "target"> {
+  if (volume === null) return { series: null, target: null };
+  const match = volume.includes(" + ") ? null : /^(\d+) × (.+)$/.exec(volume);
+  if (match === null) return { series: null, target: volume };
+  // Une seule série (« 1 × 30″ ») : cible seule, colonnes séries et « × » vides (Figma `16218:31014`, « 30’’ Mollets »).
+  const series = Number(match[1]);
+  return { series: series === 1 ? null : series, target: match[2]! };
+}
+
+/** Objectifs déduits des mouvements, sans tours (projection d'une autre origine). */
+export function objectivesFromMovements(movements: readonly CatalogueMovement[]): CatalogueObjectives {
+  return {
+    rounds: null,
+    lines: movements.slice(0, CATALOGUE_OBJECTIVES_MAX).map((movement) => ({ key: movement.key, name: movement.name, ...splitCatalogueVolume(movement.volume) })),
+  };
+}
+
+/**
+ * Objectifs de la carte du catalogue (Hermann, 30/12/2026). Séance « en tours » : la séance entière est un seul Circuit standard (sans
+ * Format) en tours, joué au moins deux fois — « N tours de : », puis la prescription d'un tour de chaque mouvement. Sinon : volumes de la
+ * carte (`catalogueMovementsOf`, tours déjà comptés).
+ */
+export function catalogueObjectivesOf(elements: readonly StructureElement<Activity>[]): CatalogueObjectives {
+  const only = elements.length === 1 ? elements[0]! : null;
+  if (only !== null && only.kind === "CIRCUIT" && only.circuit.nature === "TOURS" && (only.circuit.format ?? null) === null && only.circuit.repeatCount >= 2) {
+    const once: StructureElement<Activity> = { ...only, circuit: { ...only.circuit, repeatCount: 1 } };
+    return { ...objectivesFromMovements(catalogueMovementsOf([once])), rounds: only.circuit.repeatCount };
+  }
+  return objectivesFromMovements(catalogueMovementsOf(elements));
+}
+
 /**
  * D-601 / D-602 : noms des formats de la séance — Format porté par un Circuit (ou son modèle d'origine) ou par un Exercice,
  * distincts, dans l'ordre de la composition.
@@ -569,6 +624,7 @@ export function projectSessionForCatalogue(
     movementNames,
     formatNames,
     movements,
+    objectives: catalogueObjectivesOf(record.structure.elements),
     ...(references
       ? {
           zoneNames: bodyZoneIds.flatMap((id) => references.zoneNames.get(id) ?? []),

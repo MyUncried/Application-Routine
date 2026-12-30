@@ -272,6 +272,13 @@ export const fr = {
       catalogueCard: {
         repetitions: "répétitions",
         noEquipment: "Sans matériel",
+        // Hermann, 30/12/2026 (carte objectifs à gauche, Figma `16218:31014`) : « Équipements : <valeur> », « Équipements : aucun » ;
+        // première ligne d'une séance en tours ; étiquette « Format libre » à la place de « Libre ».
+        equipmentLine: "Équipements : {value}",
+        equipmentNone: "aucun",
+        roundsLine: "{count} tours de :",
+        freeFormatLabel: "Format libre",
+        seriesSign: "×",
         // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. »).
         noSpecialty: "Sans spécialité",
         movementWithVolume: "{name} ({volume})",
