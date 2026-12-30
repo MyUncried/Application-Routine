@@ -273,7 +273,6 @@ export const enCore: Omit<FrResource, "screens"> & {
         timesPart: "{n} ×",
         valueRange: "{min}–{max}",
         failure: "failure",
-        roundUnit: { singular: "round", plural: "rounds" },
         formatBlock: "{title} {duration}",
         formatBlockRounds: "{title} · {rounds}",
         startSession: "Start workout",

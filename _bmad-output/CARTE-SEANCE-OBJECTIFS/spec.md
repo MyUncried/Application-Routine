@@ -148,3 +148,15 @@ Questions : « Sur les étiquettes, préfères-tu « AMRAP 12′ » comme dans t
 
 - Étiquettes de format : minutes rondes sans secondes (« AMRAP 12′ », « EMOM 10′ », « For time ≤ 20′ ») ; une durée non ronde garde ses secondes (« AMRAP 12′30″ »). Classe B (complément D-730 préparé, non appliqué).
 - Circuit d'un tour, cycle d'un passage : aucun trait (confirmé, inchangé).
+
+### Écart de recette (Hermann, 31/12/2026)
+
+> « L'affichage ne correspond pas exactement à la séance »
+
+Séance « HIIT » : EMOM de 6 tours (intervalle 1′00″, Bhujangasana, Bitilasana), puis HIIT de 6 séries 40″ / 20″ (Deadlift, Bhujangasana). La carte montrait « EMOM 1′ » sans le nombre de tours, un trait « EMOM » sur chaque mouvement de l'EMOM, « 6 × 12″ » / « 6 × 12 rép. » (tours répétés dans l'objectif) et « HIIT · 6 tours » là où la Composition dit « 6 séries ».
+
+Correction (classe A : rejoint « Le nombre de tours n'est jamais répété dans l'objectif », « Mouvement au format non compté en tours hors d'un circuit » et la Composition) :
+- étiquette d'un format = nom (et durée pour AMRAP, EMOM, Death by, For time avec temps limite) puis le compte de la pastille de la carte de format de la Composition : « EMOM 1′ · 6 tours », « HIIT · 6 séries », « Tabata · 8 séries », « For time ≤ 20′ · 3 tours » ; AMRAP et Death by sans compte ; circuit ordinaire « N tours » inchangé ;
+- aucun trait propre aux mouvements d'un circuit (le trait du format couvre ses mouvements) ;
+- dans un format, séries d'un mouvement égales au compte de l'étiquette omises (« 12″ ») ; dans un circuit ordinaire, les séries propres restent (« 3 tours », « 3 × 12 rép. »).
+- [Exemple « Tabata · 8 tours » du texte du 30/12 : la Composition écrit « séries » pour Tabata, 30/30, HIIT ; la carte suit la Composition.]

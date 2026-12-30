@@ -113,3 +113,12 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Tests : tsc propre ; `SessionCatalogueCard.test.tsx` 28/28.
 - Classe B ; spec du lot mise à jour ; cahier inchangé (présentation).
 - Appareil réel : étiquettes à vérifier sur iPhone (non vu).
+
+## Complément 10 — écart « L'affichage ne correspond pas exactement à la séance » (31/12/2026)
+
+- Constat (captures iPhone, séance « HIIT ») : « EMOM 1′ » sans tours ; trait « EMOM » par mouvement ; « 6 × » répété ; « HIIT · 6 tours » au lieu de « 6 séries ».
+- Causes : chaque membre d'un circuit EMOM porte aussi le format EMOM et recevait son propre trait ; les séries des membres d'un EMOM portent les tours ; le compte des modèles venait de `repeatCount` au lieu de la pastille de la Composition (`modelStateOfCircuit` → `seriesCount`).
+- Modification : `sessionCatalogueProjection.ts` (`circuitCountOf`, trait de mouvement hors circuit seulement, séries égales au compte omises dans un format) ; clé i18n `catalogueCard.roundUnit` retirée (inutilisée) ; test de régression « séance HIIT ».
+- Tests : tsc propre ; carte 29/29 ; ciblés (carte, e3, e7, EmptySessionOpenFlow, seancesUnTemps, projection) 127/128, seul échec e7 préexistant `catalogue-filter-action-clear`.
+- Classe A ; spec du lot mise à jour ; cahier : n° 932 en v2.
+- Appareil réel : à vérifier sur iPhone (non vu).

@@ -287,7 +287,6 @@ export const fr = {
         // Hermann, 30/12/2026 (carrousel structuré) : « 2 × échec ». [« à l’échec » — remplacé.]
         failure: "échec",
         // Étiquettes des blocs du carrousel : circuit « 2 tours », format « AMRAP 12′ », « Tabata · 8 tours », cycle « 2 passages ».
-        roundUnit: { singular: "tour", plural: "tours" },
         formatBlock: "{title} {duration}",
         formatBlockRounds: "{title} · {rounds}",
         // Bouton de démarrage : « Démarrer la séance · <horloge> <durée> ».

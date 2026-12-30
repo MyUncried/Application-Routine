@@ -8,6 +8,8 @@ import type { SessionSnapshot, SessionSnapshotExercise } from "@/domain/sessions
 import { circuitMemberViews } from "@/domain/sessions/nestedFormats";
 import type { CircuitNature } from "@/domain/sessions/circuit";
 import type { FormatModelKey } from "@/domain/sessions/formatModels";
+import { modelStateOfCircuit } from "@/domain/sessions/formatReedit";
+import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import type { MediaView } from "@/domain/media/MediaAsset";
 import { firstMediaPreviewSource, type MediaPreviewSource } from "@/features/activities/MediaPreview";
@@ -594,10 +596,34 @@ function objectiveVolumeOf(exercise: Activity): { readonly series: number | null
 }
 
 /** Objectif propre d'une vignette : « 2 × 15 rép. », « 45″ » ; circuit de séries alternées : la cible seule (les séries sont les tours). */
-function vignetteObjectiveOf(exercise: Activity, ignoreSeries: boolean): string {
+function vignetteObjectiveOf(exercise: Activity, ignoreSeries: boolean, blockCount: number | null): string {
   const { series, target } = objectiveVolumeOf(exercise);
   if (target === null) return "";
-  return !ignoreSeries && series !== null && series > 1 ? `${timesPart(series)} ${target}` : target;
+  // « Le nombre de tours n'est jamais répété dans l'objectif » : dans un format (EMOM 6 tours), séries égales au compte de son étiquette
+  // omises — le format les porte ; dans un circuit ordinaire, les séries propres s'ajoutent aux tours et restent (« 3 tours », « 3 × 12 rép. »).
+  return !ignoreSeries && series !== null && series > 1 && series !== blockCount ? `${timesPart(series)} ${target}` : target;
+}
+
+/**
+ * Compte affiché sur l'étiquette d'un circuit, repris de la pastille de la carte de format de la Composition (`formatCardChips`) pour que
+ * la carte corresponde exactement à la séance (Hermann, 31/12/2026 : « L'affichage ne correspond pas exactement à la séance ») :
+ * Tabata, 30/30, HIIT, Renforcement, Progression, Jusqu'à l'échec : « N séries » ; AMRAP, Death by : aucun ; autres : « N tours » (plus d'un).
+ */
+function circuitCountOf(circuit: StructureCircuit<Activity>, model: FormatModelKey | null): { readonly count: number; readonly text: string } | null {
+  const forms = strings.screens.composition.formatCard;
+  const text = (unit: { readonly one: string; readonly other: string }, count: number) => (count === 1 ? unit.one : unit.other).replace("{count}", String(count));
+  if (model === "AMRAP" || model === "DEATH_BY") return null;
+  if (model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" || model === "STRENGTH" || model === "PROGRESSION" || model === "UNTIL_FAILURE") {
+    let count: number | undefined;
+    try {
+      count = modelStateOfCircuit(model, circuit as unknown as StructureCircuit<SessionDraftExercise>).answers.seriesCount;
+    } catch {
+      count = undefined;
+    }
+    return count === undefined ? null : { count, text: text(forms.series, count) };
+  }
+  const rounds = Math.max(1, circuit.repeatCount);
+  return rounds > 1 ? { count: rounds, text: text(forms.rounds, rounds) } : null;
 }
 
 /** Formats qui ne se comptent pas en tours (Hermann, 30/12/2026) : AMRAP, EMOM, Death by, For time avec temps limite. */
@@ -609,9 +635,6 @@ function uncountedFormat(format: ElementFormat | null | undefined): format is El
 
 const plural = (count: number, unit: { readonly singular: string; readonly plural: string }) =>
   strings.screens.sessions.catalogueCard.repeatValue.replace("{count}", String(count)).replace("{unit}", count > 1 ? unit.plural : unit.singular);
-
-/** « 2 tours ». */
-const roundsLabel = (rounds: number) => plural(rounds, strings.screens.sessions.catalogueCard.roundUnit);
 
 /** Format non compté en tours : « AMRAP 12′ », « EMOM 10′ », « For time ≤ 20′ », « Death by » (durée de l'en-tête de la Composition). */
 function uncountedFormatLabel(format: ElementFormat, nature: CircuitNature): string {
@@ -642,7 +665,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     found.push({ key, label, first, last: vignettes.length - 1, height: inner + 1 });
     return inner + 1;
   };
-  const exercise = (value: Activity, carrier: CatalogueMovementFormat, ignoreSeries: boolean): number => {
+  const exercise = (value: Activity, carrier: CatalogueMovementFormat, ignoreSeries: boolean, blockCount: number | null = null, inCircuit = false): number => {
     if (!isExercise(value)) return 0;
     const first = vignettes.length;
     const media = value.media?.[0];
@@ -651,30 +674,26 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     vignettes.push({
       key: `${key}:${first}`,
       name: value.name,
-      objective: vignetteObjectiveOf(value, ignoreSeries),
+      objective: vignetteObjectiveOf(value, ignoreSeries, blockCount),
       image: media && source ? { key, uri: source.uri, isVideo: source.isVideo, view: media.asset.view ?? null } : null,
       format: carrier === "FREE" ? (value.format?.key ?? "FREE") : carrier,
     });
-    return block(`block:${value.id}`, uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0);
+    // Trait propre au mouvement seulement hors d'un circuit (spec : « Mouvement au format non compté en tours hors d'un circuit ») : dans un
+    // circuit EMOM, chaque membre porte aussi le format, sans trait à lui.
+    return block(`block:${value.id}`, !inCircuit && uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0);
   };
   const circuit = (value: StructureCircuit<Activity>, outer: CatalogueMovementFormat): number => {
     const first = vignettes.length;
     const carrier = value.format?.key ?? value.originModel ?? outer;
-    const rounds = Math.max(1, value.repeatCount);
+    const model = value.format?.key ?? value.originModel ?? null;
+    const count = circuitCountOf(value, model);
     let inner = 0;
     for (const member of circuitMemberViews(value)) {
-      inner = Math.max(inner, member.kind === "FORMAT" ? circuit(member.format, carrier) : exercise(member.exercise, carrier, value.nature === "SERIES"));
+      inner = Math.max(inner, member.kind === "FORMAT" ? circuit(member.format, carrier) : exercise(member.exercise, carrier, value.nature === "SERIES", model !== null ? (count?.count ?? null) : null, true));
     }
-    const model = value.format?.key ?? value.originModel ?? null;
-    const label = uncountedFormat(value.format)
-      ? uncountedFormatLabel(value.format, value.nature)
-      : model !== null
-        ? rounds > 1
-          ? strings.screens.sessions.catalogueCard.formatBlockRounds.replace("{title}", strings.screens.sessionModels.cards[model].title).replace("{rounds}", roundsLabel(rounds))
-          : strings.screens.sessionModels.cards[model].title
-        : rounds > 1
-          ? roundsLabel(rounds)
-          : null;
+    const card = strings.screens.sessions.catalogueCard;
+    const title = uncountedFormat(value.format) ? uncountedFormatLabel(value.format, value.nature) : model !== null ? strings.screens.sessionModels.cards[model].title : null;
+    const label = title === null ? (count?.text ?? null) : count === null ? title : card.formatBlockRounds.replace("{title}", title).replace("{rounds}", count.text);
     return block(`block:${value.id}`, label, first, inner);
   };
   for (const element of elements) {
