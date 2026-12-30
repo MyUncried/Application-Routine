@@ -13,7 +13,8 @@ import type { MediaView } from "@/domain/media/MediaAsset";
 import { firstMediaPreviewSource, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { isDisplayableRecovery } from "@/features/sessions/ActivityRecoveryLine";
 import { carrierHeaderOf, circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
-import { formatOccurrencePrescription, formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
+import { COMPACT_LIST_SEPARATOR, formatCompactDuration, formatOccurrencePrescription, formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
+import { formatReadableDistance } from "@/shared/i18n/format";
 import { strings } from "@/shared/i18n";
 import { computeSessionSpecialties, effectiveSessionSpecialties } from "@/domain/catalogue/sessionSpecialties";
 import type { MovementDimensionData } from "@/features/activities/movementCatalogueView";
@@ -118,13 +119,14 @@ export type CatalogueMovement = {
 
 /**
  * Carte du catalogue des Séances, objectifs à gauche (Hermann, 30/12/2026 ; Figma `16218:31014`). Lignes dans l'ordre de la structure :
- * - `MOVEMENT` : multiplicateur (« 3 × », « + », « + 2 × », « 2 × 3 × », vide), cible (« 45″ », « 15 rép. », distance ; `null` :
- *   paramètres à compléter ou à vérifier), nom ;
- * - `HEADER` : en-tête d'un circuit dont le format ne se compte pas en tours (« AMRAP 12′ : »).
- * Valeurs lues dans la prescription réelle des mouvements (`formatOccurrencePrescription`), jamais inventées.
+ * - `MOVEMENT` : objectif complet en un seul texte — préfixe de circuit, séries et cible (« 4 × 12 rép. », « + 2 × 30″ », « + 15 rép. »,
+ *   « 3 × 10–15 rép. », « 2 × échec » ; vide : paramètres à compléter ou à vérifier) — et nom du mouvement ;
+ * - `HEADER` : en-tête d'un circuit dont le format ne se compte pas en tours (« AMRAP 12′00″ : »).
+ * Valeurs lues dans la prescription réelle des mouvements (`formatOccurrencePrescription`, séries de l'exécution), jamais inventées.
+ * [Multiplicateur et cible séparés (« + 2 × » / « 30″ ») — remplacé le 30/12/2026, révision de la colonne des objectifs.]
  */
 export type CatalogueObjectiveLine =
-  | { readonly kind: "MOVEMENT"; readonly key: string; readonly name: string; readonly multiplier: string; readonly target: string | null }
+  | { readonly kind: "MOVEMENT"; readonly key: string; readonly name: string; readonly objective: string }
   | { readonly kind: "HEADER"; readonly key: string; readonly text: string };
 
 /** Quatre mouvements au plus ; un en-tête n'est gardé que devant un mouvement montré. */
@@ -535,11 +537,51 @@ export function splitCatalogueVolume(volume: string | null): { readonly series: 
 /** Objectifs déduits des mouvements distincts (projection d'une autre origine, sans structure). */
 export function objectivesFromMovements(movements: readonly CatalogueMovement[]): CatalogueObjectives {
   return {
-    lines: movements.slice(0, CATALOGUE_OBJECTIVES_MAX).map((movement): CatalogueObjectiveLine => {
-      const { series, target } = splitCatalogueVolume(movement.volume);
-      return { kind: "MOVEMENT", key: movement.key, name: movement.name, multiplier: series !== null ? timesPart(series) : "", target };
-    }),
+    lines: movements.slice(0, CATALOGUE_OBJECTIVES_MAX).map((movement): CatalogueObjectiveLine => ({ kind: "MOVEMENT", key: movement.key, name: movement.name, objective: movement.volume ?? "" })),
   };
+}
+
+/**
+ * Plage « min–max » au plus court (Hermann, 30/12/2026 : « 3 × 1′39″–2′01″ », « 3 × 10–15 rép. ») : l'unité commune n'est écrite qu'une fois
+ * (« 400–800 m ») ; une seule valeur : la valeur.
+ */
+function valueRange(min: string, max: string): string {
+  if (min === max) return min;
+  const unitOf = (value: string) => /^(.*\d) (\D+)$/.exec(value);
+  const low = unitOf(min);
+  const high = unitOf(max);
+  const shortMin = low !== null && high !== null && low[2] === high[2] ? low[1]! : min;
+  return strings.screens.sessions.catalogueCard.valueRange.replace("{min}", shortMin).replace("{max}", max);
+}
+
+/**
+ * Séries et cible d'un mouvement sur la carte (Hermann, 30/12/2026) : séries identiques telles que la prescription les écrit (« 3 × 12 rép. »,
+ * incréments inchangés « 12 rép. +2/10″ ») ; séries variables en plage (« 3 × 10–15 rép. ») ; toutes à l'échec : « 2 × échec » (une seule :
+ * « à l'échec », inchangé). `null` : paramètres à compléter ou à vérifier.
+ */
+function objectiveVolumeOf(exercise: Activity): { readonly series: number | null; readonly target: string | null } {
+  const prescription = formatOccurrencePrescription({ executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify, format: exercise.format });
+  if (isIncompleteSummary(prescription) || isToVerifySummary(prescription)) return { series: null, target: null };
+  const parameters = exercise.executionParameters;
+  const count = seriesCountOf(parameters);
+  const rows = seriesRowsOf(parameters);
+  const card = strings.screens.sessions.catalogueCard;
+  if (count > 1 && rows.every((row) => row.target.kind === "FAILURE")) return { series: count, target: card.failure };
+  const variable = parameters.series.kind === "VARIABLE" && rows.length > 1 && exercise.format?.key !== "DEATH_BY" && !prescription.includes(" +") && !prescription.includes(" −");
+  if (!variable || parameters.mode === null) return splitCatalogueVolume(prescription);
+  const numbers = rows.flatMap((row) => (row.target.kind === "NUMBER" ? [row.target.value] : []));
+  if (numbers.length === 0) return splitCatalogueVolume(prescription);
+  const mode = parameters.mode;
+  const show = (value: number) =>
+    mode === "DURATION"
+      ? formatCompactDuration(value)
+      : mode === "DISTANCE" && parameters.distance !== undefined
+        ? formatReadableDistance(value)
+        : `${value} ${strings.executionParameters.sheet.repetitionsUnit}`;
+  const range = valueRange(show(Math.min(...numbers)), show(Math.max(...numbers)));
+  // Séries variables dont une partie va à l'échec : plage des valeurs chiffrées, puis « échec ».
+  const target = numbers.length < rows.length ? `${range}${COMPACT_LIST_SEPARATOR}${card.failure}` : range;
+  return { series: rows.length, target };
 }
 
 /** Formats qui ne se comptent pas en tours (Hermann, 30/12/2026) : AMRAP, EMOM, Death by, For time avec temps limite. */
@@ -559,69 +601,72 @@ function formatHeaderText(format: ElementFormat, nature: CircuitNature): string 
   return text === null ? card.formatHeader.replace("{title}", title) : card.formatHeaderWithDuration.replace("{title}", title).replace("{duration}", text);
 }
 
+/** Tête d'une ligne : « + » (élément suivant d'un circuit ou d'un cycle) et nombre de fois, déjà multiplié. */
+type ObjectiveHead = { readonly plus: boolean; readonly times: number };
+const START: ObjectiveHead = { plus: false, times: 1 };
+const FOLLOWER: ObjectiveHead = { plus: true, times: 1 };
+
+/** « + 2 × 30″ », « 4 × 12 rép. », « + » : un seul multiplicateur, un compte de 1 n'est jamais écrit. */
+function headText(head: ObjectiveHead, rest: string | null): string {
+  return [head.plus ? PLUS : "", head.times > 1 ? timesPart(head.times) : "", rest ?? ""].filter((part) => part.length > 0).join(" ");
+}
+
 /**
- * Objectifs de la carte du catalogue (Hermann, 30/12/2026) — l'information de répétition ne s'affiche qu'une fois :
+ * Objectifs de la carte du catalogue (Hermann, 30/12/2026) — l'information de répétition ne s'affiche qu'une fois, en un seul multiplicateur :
  * - mouvement seul : ses séries (« 3 × ») ;
- * - circuit compté en tours : « N × » sur le premier mouvement, « + » sur les suivants ; les séries propres d'un mouvement s'ajoutent à
- *   chaque tour (« + 2 × », « N × 2 × ») ; circuit de séries alternées : les séries du mouvement sont les tours, non répétées ;
+ * - circuit compté en tours : « N × » sur le premier mouvement, « + » sur les suivants ; les séries propres d'un mouvement suivant s'écrivent
+ *   après le « + » (« + 2 × 30″ ») ; circuit de séries alternées : les séries du mouvement sont les tours, non répétées ;
  * - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : en-tête du format, puis « + »
  *   sur tous ses mouvements, premier compris ;
- * - cycle : même règle avec le nombre de passages (« 2 × » sur son premier élément, « + » sur les éléments suivants).
- * Un compte de 1 ne s'écrit pas. Quatre mouvements au plus. [« N tours de : » pour une séance d'un seul circuit — remplacé le 30/12/2026.]
+ * - cycle : même règle avec le nombre de passages ; circuit dans un cycle : nombre total de tours faits (2 passages × 2 tours → « 4 × ») ;
+ *   les comptes qui se suivent sur une même ligne se multiplient, jamais « 2 × 2 × ».
+ * Quatre mouvements au plus. [« N tours de : » pour une séance d'un seul circuit — remplacé le 30/12/2026 ; multiplicateurs empilés
+ * (« 2 × 3 × 3 × ») — remplacés le 30/12/2026, révision de la colonne des objectifs.]
  */
 export function catalogueObjectivesOf(elements: readonly StructureElement<Activity>[]): CatalogueObjectives {
   const lines: CatalogueObjectiveLine[] = [];
   let shown = 0;
   let pendingHeaders: CatalogueObjectiveLine[] = [];
-  /** Parts qui précèdent la première ligne d'un groupe (compte d'un cycle, « + » d'un élément suivant). */
-  const prefixed = (prefix: readonly string[], parts: readonly string[]) => [...prefix, ...parts].filter((part) => part.length > 0).join(" ");
   const pushHeader = (key: string, text: string) => {
     pendingHeaders.push({ kind: "HEADER", key, text });
   };
-  const pushMovement = (exercise: Activity, parts: readonly string[], ignoreSeries: boolean) => {
+  const pushMovement = (exercise: Activity, head: ObjectiveHead, ignoreSeries: boolean) => {
     if (!isExercise(exercise) || shown >= CATALOGUE_OBJECTIVES_MAX) return;
-    const prescription = formatOccurrencePrescription({ executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify, format: exercise.format });
-    const missing = isIncompleteSummary(prescription) || isToVerifySummary(prescription);
-    const { series, target } = splitCatalogueVolume(missing ? null : prescription);
-    const own = !ignoreSeries && series !== null ? [timesPart(series)] : [];
+    const { series, target } = objectiveVolumeOf(exercise);
+    const own = !ignoreSeries && series !== null ? series : 1;
     lines.push(...pendingHeaders);
     pendingHeaders = [];
-    lines.push({ kind: "MOVEMENT", key: `${movementKeyOf(exercise)}:${lines.length}`, name: exercise.name, multiplier: prefixed(parts, own), target });
+    lines.push({ kind: "MOVEMENT", key: `${movementKeyOf(exercise)}:${lines.length}`, name: exercise.name, objective: headText({ plus: head.plus, times: head.times * own }, target) });
     shown += 1;
   };
-  const count = (n: number) => (n > 1 ? [timesPart(n)] : []);
-  /** Circuit : `prefix` s'applique à sa première ligne (en-tête compris). */
-  const circuit = (value: StructureCircuit<Activity>, prefix: readonly string[]) => {
+  /** Circuit : `head` s'applique à sa première ligne (en-tête compris). */
+  const circuit = (value: StructureCircuit<Activity>, head: ObjectiveHead) => {
     const uncounted = uncountedFormat(value.format);
     const alternated = value.nature === "SERIES";
-    let first = true;
-    if (uncounted) {
-      pushHeader(`header:${value.id}`, prefixed(prefix, [formatHeaderText(value.format!, value.nature)]));
-    }
-    for (const member of circuitMemberViews(value)) {
-      const head = uncounted ? [PLUS] : first ? [...prefix, ...count(value.repeatCount)] : [PLUS];
-      if (member.kind === "FORMAT") circuit(member.format, head);
-      else pushMovement(member.exercise, head, alternated);
-      first = false;
-    }
+    if (uncounted) pushHeader(`header:${value.id}`, headText(head, formatHeaderText(value.format!, value.nature)));
+    circuitMemberViews(value).forEach((member, index) => {
+      const memberHead = uncounted || index > 0 ? FOLLOWER : { plus: head.plus, times: head.times * Math.max(1, value.repeatCount) };
+      if (member.kind === "FORMAT") circuit(member.format, memberHead);
+      else pushMovement(member.exercise, memberHead, alternated);
+    });
   };
-  const exercise = (value: Activity, prefix: readonly string[]) => {
+  const exercise = (value: Activity, head: ObjectiveHead) => {
     if (isExercise(value) && uncountedFormat(value.format)) {
-      pushHeader(`header:${value.id}`, prefixed(prefix, [formatHeaderText(value.format, "TOURS")]));
-      pushMovement(value, [PLUS], false);
+      pushHeader(`header:${value.id}`, headText(head, formatHeaderText(value.format, "TOURS")));
+      pushMovement(value, FOLLOWER, false);
       return;
     }
-    pushMovement(value, prefix, false);
+    pushMovement(value, head, false);
   };
   for (const element of elements) {
     if (shown >= CATALOGUE_OBJECTIVES_MAX) break;
-    if (element.kind === "EXERCISE") exercise(element.exercise, []);
-    else if (element.kind === "CIRCUIT") circuit(element.circuit, []);
+    if (element.kind === "EXERCISE") exercise(element.exercise, START);
+    else if (element.kind === "CIRCUIT") circuit(element.circuit, START);
     else {
       element.cycle.members.forEach((member, index) => {
-        const prefix = index === 0 ? count(element.cycle.repeatCount) : [PLUS];
-        if (member.kind === "EXERCISE") exercise(member.exercise, prefix);
-        else circuit(member.circuit, prefix);
+        const head = index === 0 ? { plus: false, times: Math.max(1, element.cycle.repeatCount) } : FOLLOWER;
+        if (member.kind === "EXERCISE") exercise(member.exercise, head);
+        else circuit(member.circuit, head);
       });
     }
   }

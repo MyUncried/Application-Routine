@@ -123,7 +123,8 @@ async function renderCatalogue() {
   return repository;
 }
 
-const names = () => screen.queryAllByTestId(/^session-card-[^-]+(-[^-]+)*-name$/).map((node) => node.props.children as string);
+// Noms des cartes seulement, pas ceux des mouvements de la colonne des objectifs (carte du 30/12/2026).
+const names = () => screen.queryAllByTestId(/^session-card-[^-]+(-[^-]+)*-name$/).filter((node) => !/-objective-\d+-name$/.test(node.props.testID as string)).map((node) => node.props.children as string);
 const cardFor = (name: string) => {
   const nameNode = screen.getByText(name);
   const id = (nameNode.props.testID as string).replace(/^session-card-/, "").replace(/-name$/, "");

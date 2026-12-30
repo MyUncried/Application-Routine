@@ -49,3 +49,29 @@ Mise en œuvre : formats distincts des mouvements, dans l'ordre de la compositio
 [« N tours de : » pour une séance d'un seul circuit ; colonnes séries 16 et « × » 14 séparées — remplacés le 30/12/2026.]
 
 Interprétations techniques : un compte de 1 ne s'écrit pas ; premier mouvement avec séries propres : « 3 × 2 × » ; circuit de séries alternées : les séries du mouvement sont les tours (non répétées) ; Tabata et autres modèles sans format d'exécution : comptés en tours ; For time sans temps limite : compté en tours ; durées dans la notation de l'app (« 12′00″ ») ; objectifs dans l'ordre de la structure (un mouvement repris apparaît à chaque place), quatre mouvements au plus ; colonne du multiplicateur de 30 au moins.
+
+### Révision de Hermann (30/12/2026, recette du rendu, recopiée) — colonne des objectifs
+
+> Carte de séance du catalogue — colonne des objectifs (Hermann, 30/12/2026, recette du rendu actuel). Classe B, règle : registre D-730 (branche docs/programmes-paliers-reconciliation-20261210), Figma « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche ».
+>
+> Constats : textes trop décalés à droite, noms tronqués (« Air… », « Con… »), multiplicateurs empilés (« 2 × 2 × 2 × 12 rép. »), séries variables trop longues (« 1′39″ · 2′01″ · 2′01″ », « 2 séries à l'échec »).
+>
+> Corrections :
+> 1. Deux colonnes seulement : l'objectif complet en un seul texte (préfixe de circuit, séries, cible), ALIGNÉ À DROITE ; puis le nom du mouvement, aligné à gauche. Plus de colonnes séparées pour le multiplicateur et le « × ».
+> 2. Largeur de la colonne objectif = l'objectif le plus large de la carte, plafonnée à 45 % de la zone de texte ; au-delà, l'objectif est tronqué (…), jamais le nom en dessous d'une dizaine de caractères. Aucune colonne vide réservée : sans circuit, le texte part du bord gauche.
+> 3. Circuit en tours : « N × » sur le premier mouvement, « + » sur les suivants (ligne « N tours de : » supprimée, inchangé). Mouvement avec ses propres séries dans le circuit : « + 2 × 30″ ».
+> 4. Un seul multiplicateur : circuit dans un cycle → nombre total de tours faits (2 passages × 2 tours → « 4 × ») ; jamais « 2 × 2 × ».
+> 5. Séries variables en plage, au plus court : « 3 × 1′39″–2′01″ », « 3 × 10–15 rép. » ; à l'échec : « 2 × échec ». Incréments inchangés (« 12 rép. +2/10″ »).
+> 6. Formats non comptés en tours (AMRAP, EMOM, For time avec temps limite, Death by) : ligne d'en-tête du format (« AMRAP 1′00″ : »), puis tous les mouvements précédés de « + ».
+> 7. Noms de mouvements : retirer le texte entre parenthèses.
+>
+> PRESERVE : photos, équipements, pastilles de format, spécialité, durée et bouton lecture.
+> FORBIDDEN : modifier le contenu des séances ou les calculs de durée.
+
+[Colonnes multiplicateur (30) / cible (44) séparées ; « + 2 × » dans la colonne du multiplicateur ; multiplicateurs empilés (« 2 × 3 × 3 × ») ; séries variables « 1′39″ · 2′01″ · 2′01″ » ; « 2 séries à l'échec » — remplacés le 30/12/2026.]
+
+Classe **B**. Source normative citée : D-730, sur `docs/programmes-paliers-reconciliation-20261210` (absente de cette branche) — complément de registre ci-dessous **préparé, non appliqué** :
+
+> D-730, complément du 30/12/2026 (Hermann, recette du rendu) : colonne des objectifs en deux colonnes — objectif complet en un seul texte aligné à droite (largeur du plus large, 45 % de la zone de texte au plus, tronqué au-delà), puis le nom ; aucune largeur réservée. Un seul multiplicateur : les comptes qui se suivent sur une même ligne se multiplient (2 passages × 2 tours → « 4 × »). Séries variables en plage (« 3 × 10–15 rép. »), à l'échec « 2 × échec » ; incréments inchangés.
+
+Interprétations techniques (règle 4 appliquée à toute la ligne) : premier mouvement d'un circuit avec ses propres séries → séries multipliées par les tours (3 tours × 2 séries → « 6 × 20″ ») ; mouvement suivant : « + 2 × 30″ » (séries par tour) ; une seule série à l'échec : « à l'échec » (inchangé) ; plage d'une seule valeur : la valeur (« 2 × 12 rép. ») ; unité commune écrite une fois (« 400–800 m ») ; séries variables dont une partie va à l'échec : plage chiffrée puis « · échec ». [Premier mouvement « 3 × 2 × » — remplacé le 30/12/2026.]

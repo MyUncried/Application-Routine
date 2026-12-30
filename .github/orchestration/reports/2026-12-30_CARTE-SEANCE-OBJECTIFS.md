@@ -39,6 +39,16 @@ Carte du catalogue des Séances : ligne 1 (nom + étiquette de format), corps en
 
 Objectifs reconstruits depuis la structure : « N × » sur le premier mouvement d'un circuit ou d'un cycle, « + » sur les suivants ; en-tête « AMRAP 12′00″ : » (AMRAP, EMOM, For time avec temps limite, Death by) puis « + » partout ; séries propres dans la colonne du multiplicateur (« + 2 × »). Ligne « N tours de : » retirée. Étiquette(s) du format au bord droit (nom en `flex: 1`). Tests : carte 31/31, écrans dépendants 80/80 ; tsc propre.
 
+## Complément 3 du 30/12/2026 — colonne des objectifs (recette du rendu)
+
+Demande : deux colonnes (objectif complet aligné à droite, puis nom), largeur de l'objectif le plus large plafonnée à 45 %, un seul multiplicateur, séries variables en plage, « 2 × échec ». PRESERVE (photos, équipements, étiquettes de format, spécialité, durée, Démarrer) : non touchés — seuls `Objectives`, ses styles et le calcul des lignes changent. FORBIDDEN (contenu des séances, calculs de durée) : rien de modifié, lecture seule.
+
+Réalisé : `CatalogueObjectiveLine` porte un seul texte `objective` ; tête de ligne numérique (« + », nombre de fois multiplié) ; `objectiveVolumeOf` (plage, échec) ; colonne objectif sans largeur fixe (`maxWidth: 45%`, absente si aucun objectif). Tests : carte 33/33 ; suites `src/features/sessions` et `src/features/catalogue` : 2468 passés, 2 échecs dont 1 corrigé (sélecteur de noms d'e7 qui prenait aussi les noms des objectifs ; attente d'e3 « 18 × 12 rép. ») ; tsc propre.
+
+Échec antérieur, hors périmètre : `CatalogueLifecycle.e7` (« Dupliquer, Archiver… ») cherche `catalogue-filter-action-clear`, bouton retiré par `ba9d66cfd` (D-722, 27/12/2026) — non modifié.
+
+À vérifier sur iPhone : « Air squat douleur », « Air squat For Time Pause go », « Test de valeurs saisies », « Mobilité du matin » — noms lisibles, objectifs alignés à droite.
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).
@@ -61,7 +71,7 @@ Rendu de la carte, alignement des colonnes, carrousel (deux photos entières + d
 - `src/features/sessions/sessionCatalogueProjection.ts`
 - `src/features/activities/movementDisplayName.ts` (nouveau)
 - `src/shared/i18n/resources/fr.ts`, `enCore.ts`
-- Tests : `SessionCatalogueCard.test.tsx`, `CatalogueScreen.seancesUnTemps.test.tsx`, `EmptySessionOpenFlow.integration.test.tsx`, `SessionCompositionTree.e3.test.tsx`
+- Tests : `SessionCatalogueCard.test.tsx`, `CatalogueScreen.seancesUnTemps.test.tsx`, `EmptySessionOpenFlow.integration.test.tsx`, `SessionCompositionTree.e3.test.tsx`, `CatalogueLifecycle.e7.integration.test.tsx`
 - `_bmad-output/CARTE-SEANCE-OBJECTIFS/spec.md`, ce rapport
 
 ## Commit final et état Git

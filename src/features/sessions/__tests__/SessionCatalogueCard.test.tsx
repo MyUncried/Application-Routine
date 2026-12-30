@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { StyleSheet, View } from "react-native";
 
-import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { allFailureParameters, durationParameters, repetitionParameters, variableParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { MediaAsset } from "@/domain/media/MediaAsset";
 import type { Activity } from "@/domain/sessions/Session";
 import type { CatalogueSessionRecord } from "@/domain/sessions/SessionRepository";
@@ -39,69 +39,85 @@ const many = (count: number) => Array.from({ length: count }, (_, index) => exer
 const cells = () => screen.queryAllByTestId(/^session-card-s-photo-cell-\d$/);
 
 /** Texte d'une colonne des objectifs, ligne par ligne (en-têtes exclus). */
-const column = (part: "multiplier" | "target" | "name") => screen.queryAllByTestId(new RegExp(`^session-card-s-objective-\\d-${part}$`)).map((node) => String(node.props.children));
+const column = (part: "value" | "name") => screen.queryAllByTestId(new RegExp(`^session-card-s-objective-\\d-${part}$`)).map((node) => String(node.props.children));
 const headers = () => screen.queryAllByTestId(/^session-card-s-objective-\d-header$/).map((node) => String(node.props.children));
 const formatted = (key: string, settings: Record<string, number>, repeatCount: number, exercises: readonly Activity[], nature = "TOURS") =>
   ({ kind: "CIRCUIT", circuit: { id: `c-${++sequence}`, repeatCount, nature, exercises, format: { key, settings } } }) as unknown as StructureElement<Activity>;
 const reps = (name: string, value: number, series = 1) => exercise(name, { executionParameters: repetitionParameters(value, series) });
 const secs = (name: string, value: number, series = 1) => exercise(name, { executionParameters: durationParameters(value, series) });
+const cycleOf = (repeatCount: number, members: readonly unknown[]) => ({ kind: "CYCLE", cycle: { id: `cy-${++sequence}`, repeatCount, members } }) as unknown as StructureElement<Activity>;
 
 // Hermann, 30/12/2026 (Figma `16218:31014`, cartes objectifs à gauche) : présentation seule. Répétition affichée une seule fois : « N × »
-// sur le premier mouvement d'un circuit, « + » sur les suivants. [Un ou deux mouvements : photos à gauche, « nom (volume) » à droite ;
-// trois et plus : quatre photos, « +N », noms dessous ; format sur chaque photo ; ligne « N tours de : » — remplacés le 30/12/2026.]
+// sur le premier mouvement d'un circuit, « + » sur les suivants. Révision du même jour : objectif complet en un seul texte aligné à droite,
+// puis le nom ; un seul multiplicateur ; séries variables en plage ; « 2 × échec ». [Un ou deux mouvements : photos à gauche, « nom
+// (volume) » à droite ; trois et plus : quatre photos, « +N », noms dessous ; format sur chaque photo ; ligne « N tours de : » ; colonnes
+// multiplicateur / cible séparées ; multiplicateurs empilés — remplacés le 30/12/2026.]
 describe("objectifs à gauche (30/12/2026)", () => {
-  it("mouvements seuls : leurs séries (« 2 × ») ; une seule série : multiplicateur vide", () => {
+  it("mouvements seuls : leurs séries et leur cible en un seul texte (« 2 × 15 rép. ») ; une seule série : la cible", () => {
     render(<SessionCatalogueCard projection={flat([reps("M1", 15, 2), secs("M2", 30)])} />);
-    expect(column("multiplier")).toEqual(["2 ×", ""]);
-    expect(column("target")).toEqual(["15 rép.", "30″"]);
+    expect(column("value")).toEqual(["2 × 15 rép.", "30″"]);
     expect(column("name")).toEqual(["M1", "M2"]);
     expect(headers()).toEqual([]);
   });
 
-  it("circuit en tours : « 3 × » sur le premier mouvement, « + » sur les suivants ; mouvement seul avant : sans multiplicateur", () => {
+  it("circuit en tours : « 3 × » sur le premier mouvement, « + » sur les suivants ; mouvement seul avant : sa cible", () => {
     render(<SessionCatalogueCard projection={project([{ kind: "EXERCISE", exercise: secs("Corde", 60) }, circuit(null, 3, [reps("Squats", 15), reps("Pompes", 10)])])} />);
-    expect(column("multiplier")).toEqual(["", "3 ×", "+"]);
-    expect(column("target")).toEqual(["1′00″", "15 rép.", "10 rép."]);
+    expect(column("value")).toEqual(["1′00″", "3 × 15 rép.", "+ 10 rép."]);
   });
 
-  it("séries propres d'un mouvement du circuit : « + 2 × » dans la colonne du multiplicateur, cible dans la sienne ; premier : « 3 × 2 × »", () => {
+  it("séries propres d'un mouvement suivant du circuit : « + 2 × 30″ » ; premier mouvement : un seul multiplicateur (« 6 × 20″ »)", () => {
     const view = render(<SessionCatalogueCard projection={project([circuit(null, 2, [secs("Balasana", 45), secs("Bhujangasana", 30, 2)])])} />);
-    expect(column("multiplier")).toEqual(["2 ×", "+ 2 ×"]);
-    expect(column("target")).toEqual(["45″", "30″"]);
+    expect(column("value")).toEqual(["2 × 45″", "+ 2 × 30″"]);
     view.rerender(<SessionCatalogueCard projection={project([circuit(null, 3, [secs("M1", 20, 2), secs("M2", 20)])])} />);
-    expect(column("multiplier")).toEqual(["3 × 2 ×", "+"]);
+    expect(column("value")).toEqual(["6 × 20″", "+ 20″"]);
   });
 
   it("Tabata (modèle compté en tours) : « 8 × » puis « + » ; circuit de séries alternées : les séries sont les tours, non répétées", () => {
     const tabata = { kind: "CIRCUIT", circuit: { id: "tb", repeatCount: 8, nature: "TOURS", originModel: "TABATA", exercises: [secs("Gainage", 20), secs("Squats", 20)] } } as unknown as StructureElement<Activity>;
     const view = render(<SessionCatalogueCard projection={project([tabata])} />);
-    expect(column("multiplier")).toEqual(["8 ×", "+"]);
-    expect(column("target")).toEqual(["20″", "20″"]);
+    expect(column("value")).toEqual(["8 × 20″", "+ 20″"]);
     view.rerender(<SessionCatalogueCard projection={project([circuit(null, 3, [reps("M1", 12, 3), reps("M2", 10, 3)], "SERIES")])} />);
-    expect(column("multiplier")).toEqual(["3 ×", "+"]);
-    expect(column("target")).toEqual(["12 rép.", "10 rép."]);
+    expect(column("value")).toEqual(["3 × 12 rép.", "+ 10 rép."]);
   });
 
-  it("format non compté en tours : en-tête « AMRAP 12′ : », « EMOM 10′ : », « For time ≤ 20′ : », puis « + » sur tous ses mouvements", () => {
+  it("format non compté en tours : en-tête « AMRAP 12′00″ : », « EMOM 10′00″ : », « For time ≤ 20′00″ : », puis « + » sur tous ses mouvements", () => {
     const view = render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [reps("M1", 10), reps("M2", 8)])])} />);
     // Notation des durées de l'app (« M′SS″ », Hermann, 08/11/2026 : « Partout veut bien dire partout »).
     expect(headers()).toEqual(["AMRAP 12′00″ :"]);
-    expect(column("multiplier")).toEqual(["+", "+"]);
+    expect(column("value")).toEqual(["+ 10 rép.", "+ 8 rép."]);
     view.rerender(<SessionCatalogueCard projection={project([formatted("EMOM", { windowSeconds: 600 }, 10, [reps("M1", 12)])])} />);
     expect(headers()).toEqual(["EMOM 10′00″ :"]);
-    expect(column("multiplier")).toEqual(["+"]);
+    expect(column("value")).toEqual(["+ 12 rép."]);
     view.rerender(<SessionCatalogueCard projection={project([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [reps("M1", 12)])])} />);
     expect(headers()).toEqual(["For time ≤ 20′00″ :"]);
     // For time sans temps limite : compté en tours.
     view.rerender(<SessionCatalogueCard projection={project([formatted("FOR_TIME", {}, 3, [reps("M1", 12), reps("M2", 9)])])} />);
     expect(headers()).toEqual([]);
-    expect(column("multiplier")).toEqual(["3 ×", "+"]);
+    expect(column("value")).toEqual(["3 × 12 rép.", "+ 9 rép."]);
   });
 
-  it("cycle : « 2 × » sur son premier élément, « + » sur les suivants ; un circuit du cycle garde ses tours", () => {
-    const cycle = { kind: "CYCLE", cycle: { id: "cy", repeatCount: 2, members: [{ kind: "EXERCISE", exercise: reps("M1", 10) }, circuit(null, 3, [reps("M2", 8), reps("M3", 6)])] } } as unknown as StructureElement<Activity>;
-    render(<SessionCatalogueCard projection={project([cycle])} />);
-    expect(column("multiplier")).toEqual(["2 ×", "+ 3 ×", "+"]);
+  it("cycle : « 2 × » sur son premier élément, « + » sur les suivants ; circuit dans un cycle : nombre total de tours (« 4 × »), jamais « 2 × 2 × »", () => {
+    const view = render(<SessionCatalogueCard projection={project([cycleOf(2, [{ kind: "EXERCISE", exercise: reps("M1", 10) }, circuit(null, 3, [reps("M2", 8), reps("M3", 6)])])])} />);
+    expect(column("value")).toEqual(["2 × 10 rép.", "+ 3 × 8 rép.", "+ 6 rép."]);
+    view.rerender(<SessionCatalogueCard projection={project([cycleOf(2, [circuit(null, 2, [reps("Air squat", 12, 2), reps("Pompes", 10)])])])} />);
+    expect(column("value")).toEqual(["8 × 12 rép.", "+ 10 rép."]);
+    expect(column("value").join(" ")).not.toMatch(/× \d+ ×/);
+  });
+
+  it("séries variables en plage, au plus court (« 3 × 1′39″–2′01″ », « 3 × 10–15 rép. ») ; à l'échec : « 2 × échec »", () => {
+    const variable = (name: string, mode: "DURATION" | "REPETITIONS", values: readonly (number | "FAILURE")[]) =>
+      exercise(name, { executionParameters: variableParameters({ mode, rows: values.map((value) => [value, 0] as const) }) });
+    render(
+      <SessionCatalogueCard
+        projection={flat([
+          variable("V1", "DURATION", [99, 121, 121]),
+          variable("V2", "REPETITIONS", [10, 12, 15]),
+          exercise("E1", { executionParameters: allFailureParameters(2) }),
+          variable("V3", "REPETITIONS", [12, 12]),
+        ])}
+      />,
+    );
+    expect(column("value")).toEqual(["3 × 1′39″–2′01″", "3 × 10–15 rép.", "2 × échec", "2 × 12 rép."]);
   });
 
   it("quatre mouvements au plus ; en-tête gardé seulement devant un mouvement montré", () => {
@@ -110,20 +126,30 @@ describe("objectifs à gauche (30/12/2026)", () => {
     expect(headers()).toEqual([]);
   });
 
-  it("colonnes communes à toutes les lignes : multiplicateur (30 au moins, à droite), cible (44 au moins), écart 6, nom gris tronqué", () => {
+  it("deux colonnes : objectif (largeur du plus large, 45 % au plus, aligné à droite, tronqué), écart 6, nom gris tronqué", () => {
     render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [reps("M1", 10)]), { kind: "EXERCISE", exercise: reps("M2", 12, 3) }])} />);
     const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
-    expect(style("session-card-s-objectives-multiplier-column")).toMatchObject({ minWidth: 30 });
-    expect(style("session-card-s-objectives-target-column")).toMatchObject({ minWidth: 44 });
+    expect(style("session-card-s-objectives-value-column")).toMatchObject({ maxWidth: "45%" });
+    expect(style("session-card-s-objectives-value-column")).not.toHaveProperty("width");
+    expect(style("session-card-s-objectives-value-column")).not.toHaveProperty("minWidth");
     expect(style("session-card-s-objectives-name-column")).toMatchObject({ flex: 1, minWidth: 0, marginLeft: 6 });
+    expect(screen.queryByTestId("session-card-s-objectives-multiplier-column")).toBeNull();
     // L'en-tête occupe une ligne entière, au-dessus des colonnes, sur toute la largeur.
     expect(style("session-card-s-objective-0-header")).toMatchObject({ position: "absolute", left: 0, right: 0, top: 0, fontFamily: "Inter_500Medium" });
     for (const index of [1, 2]) {
-      expect(screen.getByTestId(`session-card-s-objective-${index}-multiplier`)).toHaveStyle({ textAlign: "right", fontSize: 12, lineHeight: 16 });
+      const value = screen.getByTestId(`session-card-s-objective-${index}-value`);
+      expect(value).toHaveStyle({ textAlign: "right", fontSize: 12, lineHeight: 16 });
+      expect(value.props.numberOfLines).toBe(1);
       const name = screen.getByTestId(`session-card-s-objective-${index}-name`);
       expect(name).toHaveStyle({ fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary });
       expect(name.props.numberOfLines).toBe(1);
     }
+  });
+
+  it("aucune colonne vide réservée : sans objectif, le nom part du bord gauche", () => {
+    render(<SessionCatalogueCard projection={flat([exercise("Nu", { executionParameters: repetitionParameters("UNSET") })])} />);
+    expect(screen.queryByTestId("session-card-s-objectives-value-column")).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-objectives-name-column").props.style)).not.toHaveProperty("marginLeft");
   });
 
   it("noms des mouvements : texte entre parenthèses retiré à l'affichage, donnée intacte", () => {

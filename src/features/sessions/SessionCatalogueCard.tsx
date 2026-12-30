@@ -55,7 +55,8 @@ import { useCardPressRelay } from "@/shared/ui/useCardPress";
  * - ligne 1 : nom à gauche, étiquettes des formats utilisés à droite (couleurs du format, « Format libre » sans format ; plusieurs :
  *   rangée qui défile comme le carrousel) ; plus de format sur les photos ;
  * - corps en deux colonnes : à gauche les objectifs (quatre mouvements au plus ; multiplicateur « 3 × » / « + » / « + 2 × » aligné à
- *   droite, cible à gauche, écart 6, nom gris tronqué ; en-tête « AMRAP 12′ : » des formats non comptés en tours) ; à droite (148) un carrousel horizontal de photos
+ *   droite, cible à gauche, écart 6, nom gris tronqué ; en-tête « AMRAP 12′ : » des formats non comptés en tours — révisé le même jour :
+ *   objectif complet en un seul texte aligné à droite, puis le nom) ; à droite (148) un carrousel horizontal de photos
  *   64 × 64 (écart 4, une par mouvement, deux entières et le début de la troisième), puis « Équipements : … » (« aucun ») ;
  * - ligne du bas : pastille de spécialité à gauche, Démarrer avec durée à droite ; matériel et zones corporelles retirés ;
  * - noms des mouvements sans le texte entre parenthèses (`movementDisplayName`, affichage seul).
@@ -87,7 +88,7 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
       projection.name,
       ...sessionCardFormats(projection).map(sessionFormatLabel),
       ...objectives.lines.map((line) =>
-        line.kind === "HEADER" ? line.text : [line.multiplier, line.target ?? "", movementDisplayName(line.name)].filter((part) => part.length > 0).join(" "),
+        line.kind === "HEADER" ? line.text : [line.objective, movementDisplayName(line.name)].filter((part) => part.length > 0).join(" "),
       ),
       formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
       // Hermann, 28/12/2026 : zones corporelles retirées de la carte, donc de son nom accessible. [Zones lues — remplacé.]
@@ -221,34 +222,33 @@ function FormatLabels({ id, formats }: { readonly id: string; readonly formats: 
 }
 
 /**
- * Objectifs (Hermann, 30/12/2026) : trois colonnes, identiques sur toute la carte — multiplicateur (« 3 × », « + », « + 2 × », au moins
- * 30, aligné à droite), cible (au moins 44, à gauche), écart 6, nom (gris, une ligne, tronqué). Les colonnes sont des piles verticales :
- * une valeur plus large élargit sa colonne pour toutes les lignes, jamais une seule. L'en-tête d'un format non compté en tours
- * (« AMRAP 12′ : ») occupe une ligne entière : place réservée dans chaque colonne, texte posé par-dessus sur toute la largeur.
- * [Colonnes séries (16) et « × » (14) séparées, ligne « N tours de : » — remplacées le 30/12/2026.]
+ * Objectifs (Hermann, 30/12/2026, révision de la colonne des objectifs) : deux colonnes seulement — l'objectif complet en un seul texte
+ * (préfixe de circuit, séries, cible), aligné à droite, puis le nom du mouvement (gris, à gauche, une ligne, tronqué), à 6 l'un de l'autre.
+ * La colonne de l'objectif prend la largeur de l'objectif le plus large de la carte, 45 % de la zone de texte au plus ; au-delà, l'objectif
+ * est tronqué (…), le nom garde le reste. Aucune largeur réservée : sans objectif, le nom part du bord gauche. L'en-tête d'un format non
+ * compté en tours (« AMRAP 12′00″ : ») occupe une ligne entière : place réservée dans chaque colonne, texte posé par-dessus.
+ * [Trois colonnes multiplicateur (30) / cible (44) / nom — remplacées le 30/12/2026.]
  */
 function Objectives({ id, objectives }: { readonly id: string; readonly objectives: CatalogueObjectives }) {
   const { lines } = objectives;
   const cell = (index: number, part: string) => `session-card-${id}-objective-${index}-${part}`;
-  const slot = (line: CatalogueObjectiveLine, index: number, part: "multiplier" | "target" | "name") => {
+  const valued = lines.some((line) => line.kind === "MOVEMENT" && line.objective.length > 0);
+  const slot = (line: CatalogueObjectiveLine, index: number, part: "value" | "name") => {
     if (line.kind === "HEADER") return <View key={line.key} style={styles.objectiveSlot} />;
-    const text = part === "multiplier" ? line.multiplier : part === "target" ? (line.target ?? "") : movementDisplayName(line.name);
-    const style = part === "multiplier" ? [styles.objectiveStrong, styles.multiplierText] : part === "target" ? styles.objectiveStrong : styles.objectiveName;
     return (
-      <Text key={line.key} style={style} numberOfLines={1} testID={cell(index, part)}>
-        {text}
+      <Text key={line.key} style={part === "value" ? [styles.objectiveStrong, styles.objectiveValue] : styles.objectiveName} numberOfLines={1} testID={cell(index, part)}>
+        {part === "value" ? line.objective : movementDisplayName(line.name)}
       </Text>
     );
   };
   return (
     <View style={styles.objectives} testID={`session-card-${id}-movements`}>
-      <View style={[styles.objectiveColumn, styles.multiplierColumn]} testID={`session-card-${id}-objectives-multiplier-column`}>
-        {lines.map((line, index) => slot(line, index, "multiplier"))}
-      </View>
-      <View style={[styles.objectiveColumn, styles.targetColumn]} testID={`session-card-${id}-objectives-target-column`}>
-        {lines.map((line, index) => slot(line, index, "target"))}
-      </View>
-      <View style={[styles.objectiveColumn, styles.nameColumn]} testID={`session-card-${id}-objectives-name-column`}>
+      {valued ? (
+        <View style={[styles.objectiveColumn, styles.valueColumn]} testID={`session-card-${id}-objectives-value-column`}>
+          {lines.map((line, index) => slot(line, index, "value"))}
+        </View>
+      ) : null}
+      <View style={[styles.objectiveColumn, styles.nameColumn, valued ? styles.nameColumnAfterValue : null]} testID={`session-card-${id}-objectives-name-column`}>
         {lines.map((line, index) => slot(line, index, "name"))}
       </View>
       {lines.map((line, index) =>
@@ -484,12 +484,10 @@ const BLOCK_GAP = spacing[8];
 const CAROUSEL_WIDTH = 148;
 const PHOTO_GAP = spacing[4];
 /**
- * Colonnes des objectifs : multiplicateur 30 au moins (séries 16 + « × » 14 de Figma, réunis le 30/12/2026), cible 44 au moins, écart 6
- * avant le nom ; lignes de 16 à 2 l'une de l'autre.
+ * Colonnes des objectifs (Hermann, 30/12/2026) : objectif à 45 % de la zone de texte au plus, écart 6 avant le nom ; lignes de 16 à 2 l'une
+ * de l'autre. [Multiplicateur 30 et cible 44 au moins — remplacés le 30/12/2026.]
  */
-const MULTIPLIER_WIDTH = 30;
-const MULTIPLIER_PADDING = 3;
-const TARGET_WIDTH = 44;
+const OBJECTIVE_MAX_SHARE = "45%";
 const NAME_GAP = spacing[6];
 const OBJECTIVE_LINE = 16;
 const OBJECTIVE_GAP = spacing[2];
@@ -538,14 +536,14 @@ const styles = StyleSheet.create({
   body: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
   objectives: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start" },
   objectiveColumn: { gap: OBJECTIVE_GAP },
-  multiplierColumn: { minWidth: MULTIPLIER_WIDTH, flexShrink: 0 },
-  targetColumn: { minWidth: TARGET_WIDTH, flexShrink: 0 },
-  nameColumn: { flex: 1, minWidth: 0, marginLeft: NAME_GAP },
+  // Largeur de l'objectif le plus large, 45 % au plus ; chaque objectif occupe toute la colonne, aligné à droite.
+  valueColumn: { maxWidth: OBJECTIVE_MAX_SHARE, flexShrink: 0 },
+  nameColumn: { flex: 1, minWidth: 0 },
+  nameColumnAfterValue: { marginLeft: NAME_GAP },
   objectiveSlot: { height: OBJECTIVE_LINE },
-  // Multiplicateur, cible et en-tête : Inter Medium 12 / 16, noir ; nom : Inter Regular 12 / 16, gris.
+  // Objectif et en-tête : Inter Medium 12 / 16, noir ; nom : Inter Regular 12 / 16, gris.
   objectiveStrong: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textPrimary },
-  // Aligné à droite ; « × » à 3 de la cible, comme au centre de l'ancienne colonne de 14 (Figma).
-  multiplierText: { textAlign: "right", paddingRight: MULTIPLIER_PADDING },
+  objectiveValue: { textAlign: "right" },
   objectiveHeader: { position: "absolute", left: 0, right: 0 },
   objectiveName: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textSecondary },
   side: { width: CAROUSEL_WIDTH, flexShrink: 0, gap: spacing[4] },

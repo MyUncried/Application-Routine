@@ -279,6 +279,9 @@ export const fr = {
         equipmentNone: "aucun",
         freeFormatLabel: "Format libre",
         timesPart: "{n} ×",
+        // Hermann, 30/12/2026 (révision de la colonne des objectifs) : séries variables en plage (« 3 × 10–15 rép. »), à l'échec « 2 × échec ».
+        valueRange: "{min}–{max}",
+        failure: "échec",
         formatHeader: "{title} :",
         formatHeaderWithDuration: "{title} {duration} :",
         // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. »).

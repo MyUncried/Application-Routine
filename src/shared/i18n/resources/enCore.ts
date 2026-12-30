@@ -270,6 +270,8 @@ export const enCore: Omit<FrResource, "screens"> & {
         equipmentNone: "none",
         freeFormatLabel: "Free format",
         timesPart: "{n} ×",
+        valueRange: "{min}–{max}",
+        failure: "failure",
         formatHeader: "{title}:",
         formatHeaderWithDuration: "{title} {duration}:",
         noSpecialty: "No specialty",
