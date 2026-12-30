@@ -4430,27 +4430,16 @@ Décision de Hermann du 30/12/2026 : l'écran Complètes identifie les séances 
 
 Classe B.
 
-### D-730 — Objectifs d'une carte de séance : notation des circuits
+### D-730 — Carte de séance du catalogue : carrousel structuré
 
-Décision de Hermann du 30/12/2026 (carte de séance du catalogue, objectifs à gauche ; Figma « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche »). Dans la liste des objectifs, un circuit en tours s'écrit « N × » sur la ligne de son premier mouvement et « + » sur les suivants ; la ligne « N tours de : » est supprimée (l'information ne s'affiche qu'une fois) :
+Décision de Hermann du 30/12/2026 (Figma « Catalogue des séances — Carrousel structuré (proposition) »). Objectifs et photos ne tenaient pas côte à côte sur la carte ; la carte présente désormais un seul carrousel où chaque vignette réunit le mouvement, et la structure de la séance est portée au-dessus des vignettes. Pas de bascule de vue.
 
-```
-   3 × 15 rép.  Squats
-     + 10 rép.  Pompes
-  + 2 × 30″     Bhujangasana
-```
+- **Vignette** (96 pt, défilement horizontal, une par mouvement dans l'ordre de la séance) : photo ; nom du mouvement sur 2 lignes au plus (texte entre parenthèses retiré) ; objectif propre du mouvement en gris (« 45″ », « 2 × 30″ », « 2 × 15 rép. » ; séries variables en plage : « 3 × 10–15 rép. », « 3 × 1′39″–2′01″ » ; à l'échec : « 2 × échec » ; incréments conservés).
+- **Structure au-dessus des vignettes** : un trait fin avec étiquette couvre les vignettes de chaque bloc — circuit « 2 tours » ; format « AMRAP 12′ », « EMOM 10′ », « Tabata · 8 tours » ; cycle « 2 passages » sur un niveau supérieur. Mouvement libre : aucun trait. Le nombre de tours n'est jamais répété dans l'objectif de la vignette. Sans bloc, aucune hauteur réservée.
+- **Sous le carrousel** : « N mouvements · Équipements : … ».
+- Inchangés : titre, pastilles de format, spécialité, durée et bouton lecture.
+- La liste complète lisible d'un coup d'œil reste dans le détail de la séance.
 
-- **Deux colonnes** : l'objectif complet (préfixe de circuit, séries, cible) **aligné à droite**, puis le nom du mouvement aligné à gauche. Largeur de la colonne objectif = l'objectif le plus large de la carte ; le texte de la carte part du bord gauche, sans colonne vide réservée.
-- **Les noms d'abord** : la colonne objectif occupe au plus 45 % de la zone de texte ; au-delà, c'est l'objectif qui est coupé (…), jamais le nom en dessous d'une dizaine de caractères.
-- Mouvement qui a ses propres séries dans un circuit : « + 2 × 30″ » ; ses séries s'ajoutent à chaque tour.
-- Circuit dans un cycle : un seul multiplicateur, le nombre total de tours réellement faits (2 passages × 2 tours → « 4 × »), jamais d'empilement « 2 × 2 × ».
-- Séries variables en plage, au plus court : « 3 × 1′39″–2′01″ », « 3 × 10–15 rép. » ; à l'échec : « 2 × échec » ; les incréments restent (« 12 rép. +2/10″ »).
-- Circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : ligne d'en-tête du format (« AMRAP 12′ : », « EMOM 10′ : »), puis tous les mouvements précédés de « + », premier compris.
-
-**Deux vues de la liste** (Hermann, 30/12/2026 ; Figma « Catalogue des séances — Vue Objectifs (proposition) » et « — Vue Photos (proposition) ») : objectifs et photos ne tiennent pas côte à côte sur une carte ; la liste propose deux vues, au niveau de la liste (pas par carte).
-- **Vue Objectifs** (par défaut) : les objectifs occupent toute la largeur de la carte, sans photos ; « Équipements : … » en dessous.
-- **Vue Photos** : les photos occupent toute la largeur, en plus grand (96 pt de haut, défilement horizontal), sans objectifs ; dessous « N mouvements · Équipements : … ».
-- Communs : titre, pastilles de format, spécialité, durée et bouton lecture.
-- Commande : bouton à icône entre la recherche et le tri ; l'icône montre la vue vers laquelle on bascule (grille en vue Objectifs, lignes en vue Photos). Le dernier choix est conservé.
+[Remplace le 30/12/2026 : la notation « N × / + » des objectifs à gauche des photos, puis la bascule Vue Objectifs / Vue Photos.]
 
 Classe B.
