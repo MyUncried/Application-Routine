@@ -272,6 +272,7 @@ export const enCore: Omit<FrResource, "screens"> & {
         timesPart: "{n} ×",
         valueRange: "{min}–{max}",
         failure: "to failure",
+        roundsHeader: "{n} rounds:",
         formatHeader: "{title}:",
         formatHeaderWithDuration: "{title} {duration}:",
         noSpecialty: "No specialty",

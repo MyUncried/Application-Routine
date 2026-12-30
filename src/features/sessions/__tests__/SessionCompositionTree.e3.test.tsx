@@ -207,8 +207,8 @@ describe("D-602 — toucher la carte ouvre la composition", () => {
     expect(label).toContain("Format libre");
     // Hermann, 30/12/2026 : le nom accessible lit les objectifs de la carte, ligne par ligne (cible puis nom).
     // [Noms seuls, séparés par des virgules — remplacé.]
-    // Cycle de 2 passages, circuit de 3 tours, 3 séries propres : la répétition ne s'écrit qu'une fois (30/12/2026).
-    expect(label).toContain("45 secondes Mobilisation du genou, 18 × 12 rép. Squat assisté, + 2 × 45 secondes Extension de jambe");
+    // Cycle de 2 passages d'un seul circuit de 3 tours : « 6 tours » sur une ligne à part, puis les 3 séries propres (30/12/2026).
+    expect(label).toContain("45 secondes Mobilisation du genou, 6 tours, 3 × 12 rép. Squat assisté, + 2 × 45 secondes Extension de jambe");
     expect(label).not.toContain("1 circuit · 4 exercices");
   });
 });

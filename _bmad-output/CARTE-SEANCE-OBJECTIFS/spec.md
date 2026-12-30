@@ -81,3 +81,9 @@ Interprétations techniques (règle 4 appliquée à toute la ligne) : premier mo
 > "2 séries à l'échec" est trop long, écrire "2x à l'échec"
 
 Mise en œuvre : « 2 × à l’échec » (signe « × » de la notation de l'app, comme « 2 × 12 rép. »). [« 2 × échec » — remplacé le 30/12/2026.]
+
+### Complément de Hermann (30/12/2026, recopié) — tours sur une ligne à part
+
+> Écrire maintenant systématiquement "N tours" sur une ligne à part.
+
+Mise en œuvre : circuit compté en tours joué plus d'une fois → en-tête « 3 tours : », puis ses mouvements, « + » à partir du deuxième (le premier sans « + ») ; séries propres d'un mouvement avec sa cible (« 2 × 20″ », « + 2 × 30″ »), plus multipliées par les tours ; cycle joué plus d'une fois → en-tête « 2 tours : » (passages), puis ses éléments ; circuit suivant d'un cycle : « + 3 tours : » ; cycle d'un seul circuit en tours : une seule ligne « 4 tours : » (règle 4, total des tours) ; un tour ou un passage : pas d'en-tête. Formats non comptés en tours : inchangés. Nom accessible : en-têtes lus sans les deux-points. [« N × » sur le premier mouvement d'un circuit ou d'un cycle ; « 4 × » d'un circuit dans un cycle ; premier mouvement « 6 × 20″ » — remplacés le 30/12/2026.]

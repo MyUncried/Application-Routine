@@ -601,27 +601,32 @@ function formatHeaderText(format: ElementFormat, nature: CircuitNature): string 
   return text === null ? card.formatHeader.replace("{title}", title) : card.formatHeaderWithDuration.replace("{title}", title).replace("{duration}", text);
 }
 
-/** Tête d'une ligne : « + » (élément suivant d'un circuit ou d'un cycle) et nombre de fois, déjà multiplié. */
+/** Tête d'une ligne : « + » (élément suivant d'un circuit ou d'un cycle) et tours reportés sur l'en-tête d'un circuit (cycle d'un seul circuit). */
 type ObjectiveHead = { readonly plus: boolean; readonly times: number };
 const START: ObjectiveHead = { plus: false, times: 1 };
 const FOLLOWER: ObjectiveHead = { plus: true, times: 1 };
 
-/** « + 2 × 30″ », « 4 × 12 rép. », « + » : un seul multiplicateur, un compte de 1 n'est jamais écrit. */
+/** « + 2 × 30″ », « 2 × 12 rép. », « + » : un seul multiplicateur, un compte de 1 n'est jamais écrit. */
 function headText(head: ObjectiveHead, rest: string | null): string {
   return [head.plus ? PLUS : "", head.times > 1 ? timesPart(head.times) : "", rest ?? ""].filter((part) => part.length > 0).join(" ");
 }
 
+/** En-tête « 3 tours : » (Hermann, 30/12/2026 : « Écrire maintenant systématiquement "N tours" sur une ligne à part »). */
+const roundsHeaderText = (rounds: number) => strings.screens.sessions.catalogueCard.roundsHeader.replace("{n}", String(rounds));
+
 /**
- * Objectifs de la carte du catalogue (Hermann, 30/12/2026) — l'information de répétition ne s'affiche qu'une fois, en un seul multiplicateur :
- * - mouvement seul : ses séries (« 3 × ») ;
- * - circuit compté en tours : « N × » sur le premier mouvement, « + » sur les suivants ; les séries propres d'un mouvement suivant s'écrivent
- *   après le « + » (« + 2 × 30″ ») ; circuit de séries alternées : les séries du mouvement sont les tours, non répétées ;
+ * Objectifs de la carte du catalogue (Hermann, 30/12/2026) :
+ * - mouvement seul : ses séries et sa cible (« 2 × 15 rép. ») ;
+ * - circuit compté en tours, joué plus d'une fois : ligne à part « N tours : », puis ses mouvements, « + » à partir du deuxième ; les séries
+ *   propres d'un mouvement s'écrivent avec sa cible (« 2 × 20″ », « + 2 × 30″ ») ; circuit de séries alternées : les séries du mouvement
+ *   sont les tours, non répétées ;
  * - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : en-tête du format, puis « + »
  *   sur tous ses mouvements, premier compris ;
- * - cycle : même règle avec le nombre de passages ; circuit dans un cycle : nombre total de tours faits (2 passages × 2 tours → « 4 × ») ;
- *   les comptes qui se suivent sur une même ligne se multiplient, jamais « 2 × 2 × ».
- * Quatre mouvements au plus. [« N tours de : » pour une séance d'un seul circuit — remplacé le 30/12/2026 ; multiplicateurs empilés
- * (« 2 × 3 × 3 × ») — remplacés le 30/12/2026, révision de la colonne des objectifs.]
+ * - cycle joué plus d'une fois : ligne à part « N tours : » (passages), puis ses éléments, « + » à partir du deuxième ; cycle d'un seul
+ *   circuit compté en tours : une seule ligne, nombre total de tours (2 passages × 2 tours → « 4 tours : »), jamais « 2 × 2 × ».
+ * Quatre mouvements au plus. [« N × » sur le premier mouvement d'un circuit, « 4 × » d'un circuit dans un cycle, séries du premier
+ * mouvement multipliées par les tours — remplacés le 30/12/2026 ; « N tours de : » pour une séance d'un seul circuit, multiplicateurs
+ * empilés (« 2 × 3 × 3 × ») — remplacés le 30/12/2026.]
  */
 export function catalogueObjectivesOf(elements: readonly StructureElement<Activity>[]): CatalogueObjectives {
   const lines: CatalogueObjectiveLine[] = [];
@@ -636,16 +641,19 @@ export function catalogueObjectivesOf(elements: readonly StructureElement<Activi
     const own = !ignoreSeries && series !== null ? series : 1;
     lines.push(...pendingHeaders);
     pendingHeaders = [];
-    lines.push({ kind: "MOVEMENT", key: `${movementKeyOf(exercise)}:${lines.length}`, name: exercise.name, objective: headText({ plus: head.plus, times: head.times * own }, target) });
+    lines.push({ kind: "MOVEMENT", key: `${movementKeyOf(exercise)}:${lines.length}`, name: exercise.name, objective: headText({ plus: head.plus, times: own }, target) });
     shown += 1;
   };
-  /** Circuit : `head` s'applique à sa première ligne (en-tête compris). */
+  /** Circuit : `head` s'applique à sa première ligne (en-tête compris) ; `head.times` : passages d'un cycle reportés sur ses tours. */
   const circuit = (value: StructureCircuit<Activity>, head: ObjectiveHead) => {
     const uncounted = uncountedFormat(value.format);
     const alternated = value.nature === "SERIES";
-    if (uncounted) pushHeader(`header:${value.id}`, headText(head, formatHeaderText(value.format!, value.nature)));
+    const rounds = head.times * Math.max(1, value.repeatCount);
+    if (uncounted) pushHeader(`header:${value.id}`, headText({ plus: head.plus, times: 1 }, formatHeaderText(value.format!, value.nature)));
+    else if (rounds > 1) pushHeader(`header:${value.id}`, headText({ plus: head.plus, times: 1 }, roundsHeaderText(rounds)));
+    const headed = uncounted || rounds > 1;
     circuitMemberViews(value).forEach((member, index) => {
-      const memberHead = uncounted || index > 0 ? FOLLOWER : { plus: head.plus, times: head.times * Math.max(1, value.repeatCount) };
+      const memberHead = uncounted || index > 0 ? FOLLOWER : headed ? START : { plus: head.plus, times: 1 };
       if (member.kind === "FORMAT") circuit(member.format, memberHead);
       else pushMovement(member.exercise, memberHead, alternated);
     });
@@ -663,8 +671,16 @@ export function catalogueObjectivesOf(elements: readonly StructureElement<Activi
     if (element.kind === "EXERCISE") exercise(element.exercise, START);
     else if (element.kind === "CIRCUIT") circuit(element.circuit, START);
     else {
-      element.cycle.members.forEach((member, index) => {
-        const head = index === 0 ? { plus: false, times: Math.max(1, element.cycle.repeatCount) } : FOLLOWER;
+      const { cycle } = element;
+      const passes = Math.max(1, cycle.repeatCount);
+      const only = cycle.members.length === 1 ? cycle.members[0]! : null;
+      if (only !== null && only.kind === "CIRCUIT" && !uncountedFormat(only.circuit.format)) {
+        circuit(only.circuit, { plus: false, times: passes });
+        continue;
+      }
+      if (passes > 1) pushHeader(`header:${cycle.id}`, roundsHeaderText(passes));
+      cycle.members.forEach((member, index) => {
+        const head = index === 0 ? START : FOLLOWER;
         if (member.kind === "EXERCISE") exercise(member.exercise, head);
         else circuit(member.circuit, head);
       });

@@ -88,7 +88,8 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
       projection.name,
       ...sessionCardFormats(projection).map(sessionFormatLabel),
       ...objectives.lines.map((line) =>
-        line.kind === "HEADER" ? line.text : [line.objective, movementDisplayName(line.name)].filter((part) => part.length > 0).join(" "),
+        // En-tête lu sans ses deux-points (« 3 tours », « AMRAP 12′00″ »).
+        line.kind === "HEADER" ? line.text.replace(/\s*:$/, "") : [line.objective, movementDisplayName(line.name)].filter((part) => part.length > 0).join(" "),
       ),
       formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
       // Hermann, 28/12/2026 : zones corporelles retirées de la carte, donc de son nom accessible. [Zones lues — remplacé.]

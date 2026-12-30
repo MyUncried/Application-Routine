@@ -60,24 +60,32 @@ describe("objectifs à gauche (30/12/2026)", () => {
     expect(headers()).toEqual([]);
   });
 
-  it("circuit en tours : « 3 × » sur le premier mouvement, « + » sur les suivants ; mouvement seul avant : sa cible", () => {
-    render(<SessionCatalogueCard projection={project([{ kind: "EXERCISE", exercise: secs("Corde", 60) }, circuit(null, 3, [reps("Squats", 15), reps("Pompes", 10)])])} />);
-    expect(column("value")).toEqual(["1′00″", "3 × 15 rép.", "+ 10 rép."]);
+  it("circuit en tours : ligne à part « 3 tours : », puis ses mouvements, « + » à partir du deuxième ; un tour : sans en-tête", () => {
+    const view = render(<SessionCatalogueCard projection={project([{ kind: "EXERCISE", exercise: secs("Corde", 60) }, circuit(null, 3, [reps("Squats", 15), reps("Pompes", 10)])])} />);
+    expect(headers()).toEqual(["3 tours :"]);
+    expect(screen.getByTestId("session-card-s-objective-1-header")).toBeTruthy();
+    expect(column("value")).toEqual(["1′00″", "15 rép.", "+ 10 rép."]);
+    view.rerender(<SessionCatalogueCard projection={project([circuit(null, 1, [reps("Squats", 15), reps("Pompes", 10)])])} />);
+    expect(headers()).toEqual([]);
+    expect(column("value")).toEqual(["15 rép.", "+ 10 rép."]);
   });
 
-  it("séries propres d'un mouvement suivant du circuit : « + 2 × 30″ » ; premier mouvement : un seul multiplicateur (« 6 × 20″ »)", () => {
+  it("séries propres d'un mouvement du circuit : avec sa cible (« 2 × 20″ », « + 2 × 30″ »), jamais multipliées par les tours", () => {
     const view = render(<SessionCatalogueCard projection={project([circuit(null, 2, [secs("Balasana", 45), secs("Bhujangasana", 30, 2)])])} />);
-    expect(column("value")).toEqual(["2 × 45″", "+ 2 × 30″"]);
+    expect(headers()).toEqual(["2 tours :"]);
+    expect(column("value")).toEqual(["45″", "+ 2 × 30″"]);
     view.rerender(<SessionCatalogueCard projection={project([circuit(null, 3, [secs("M1", 20, 2), secs("M2", 20)])])} />);
-    expect(column("value")).toEqual(["6 × 20″", "+ 20″"]);
+    expect(column("value")).toEqual(["2 × 20″", "+ 20″"]);
   });
 
   it("Tabata (modèle compté en tours) : « 8 × » puis « + » ; circuit de séries alternées : les séries sont les tours, non répétées", () => {
     const tabata = { kind: "CIRCUIT", circuit: { id: "tb", repeatCount: 8, nature: "TOURS", originModel: "TABATA", exercises: [secs("Gainage", 20), secs("Squats", 20)] } } as unknown as StructureElement<Activity>;
     const view = render(<SessionCatalogueCard projection={project([tabata])} />);
-    expect(column("value")).toEqual(["8 × 20″", "+ 20″"]);
+    expect(headers()).toEqual(["8 tours :"]);
+    expect(column("value")).toEqual(["20″", "+ 20″"]);
     view.rerender(<SessionCatalogueCard projection={project([circuit(null, 3, [reps("M1", 12, 3), reps("M2", 10, 3)], "SERIES")])} />);
-    expect(column("value")).toEqual(["3 × 12 rép.", "+ 10 rép."]);
+    expect(headers()).toEqual(["3 tours :"]);
+    expect(column("value")).toEqual(["12 rép.", "+ 10 rép."]);
   });
 
   it("format non compté en tours : en-tête « AMRAP 12′00″ : », « EMOM 10′00″ : », « For time ≤ 20′00″ : », puis « + » sur tous ses mouvements", () => {
@@ -92,16 +100,18 @@ describe("objectifs à gauche (30/12/2026)", () => {
     expect(headers()).toEqual(["For time ≤ 20′00″ :"]);
     // For time sans temps limite : compté en tours.
     view.rerender(<SessionCatalogueCard projection={project([formatted("FOR_TIME", {}, 3, [reps("M1", 12), reps("M2", 9)])])} />);
-    expect(headers()).toEqual([]);
-    expect(column("value")).toEqual(["3 × 12 rép.", "+ 9 rép."]);
+    expect(headers()).toEqual(["3 tours :"]);
+    expect(column("value")).toEqual(["12 rép.", "+ 9 rép."]);
   });
 
-  it("cycle : « 2 × » sur son premier élément, « + » sur les suivants ; circuit dans un cycle : nombre total de tours (« 4 × »), jamais « 2 × 2 × »", () => {
+  it("cycle : ligne à part « 2 tours : », puis ses éléments ; cycle d'un seul circuit : nombre total de tours (« 4 tours : »), jamais « 2 × 2 × »", () => {
     const view = render(<SessionCatalogueCard projection={project([cycleOf(2, [{ kind: "EXERCISE", exercise: reps("M1", 10) }, circuit(null, 3, [reps("M2", 8), reps("M3", 6)])])])} />);
-    expect(column("value")).toEqual(["2 × 10 rép.", "+ 3 × 8 rép.", "+ 6 rép."]);
+    expect(headers()).toEqual(["2 tours :", "+ 3 tours :"]);
+    expect(column("value")).toEqual(["10 rép.", "8 rép.", "+ 6 rép."]);
     view.rerender(<SessionCatalogueCard projection={project([cycleOf(2, [circuit(null, 2, [reps("Air squat", 12, 2), reps("Pompes", 10)])])])} />);
-    expect(column("value")).toEqual(["8 × 12 rép.", "+ 10 rép."]);
-    expect(column("value").join(" ")).not.toMatch(/× \d+ ×/);
+    expect(headers()).toEqual(["4 tours :"]);
+    expect(column("value")).toEqual(["2 × 12 rép.", "+ 10 rép."]);
+    expect([...headers(), ...column("value")].join(" ")).not.toMatch(/× \d+ ×/);
   });
 
   it("séries variables en plage, au plus court (« 3 × 1′39″–2′01″ », « 3 × 10–15 rép. ») ; à l'échec : « 2 × à l’échec »", () => {

@@ -283,6 +283,8 @@ export const fr = {
         valueRange: "{min}–{max}",
         // Hermann, 30/12/2026 : « "2 séries à l'échec" est trop long, écrire "2x à l'échec" ». [« échec » — remplacé.]
         failure: "à l’échec",
+        // Hermann, 30/12/2026 : « Écrire maintenant systématiquement "N tours" sur une ligne à part ». [« N × » sur le premier mouvement — remplacé.]
+        roundsHeader: "{n} tours :",
         formatHeader: "{title} :",
         formatHeaderWithDuration: "{title} {duration} :",
         // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. »).

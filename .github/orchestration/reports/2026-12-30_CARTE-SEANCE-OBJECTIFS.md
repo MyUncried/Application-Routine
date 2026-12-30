@@ -53,6 +53,10 @@ Réalisé : `CatalogueObjectiveLine` porte un seul texte `objective` ; tête de 
 
 « 2 × à l’échec » à la place de « 2 × échec » (Hermann : « écrire "2x à l'échec" »). Tests de la carte rejoués.
 
+## Complément 5 du 30/12/2026 — « N tours » sur une ligne à part
+
+En-tête « N tours : » pour tout circuit compté en tours et tout cycle joués plus d'une fois ; « N × » du premier mouvement retiré ; cycle d'un seul circuit : total des tours sur une ligne. Tests de la carte et des écrans Séances / Catalogue rejoués (résultats dans le compte rendu).
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).
