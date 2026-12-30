@@ -4447,4 +4447,10 @@ Décision de Hermann du 30/12/2026 (carte de séance du catalogue, objectifs à 
 - Séries variables en plage, au plus court : « 3 × 1′39″–2′01″ », « 3 × 10–15 rép. » ; à l'échec : « 2 × échec » ; les incréments restent (« 12 rép. +2/10″ »).
 - Circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : ligne d'en-tête du format (« AMRAP 12′ : », « EMOM 10′ : »), puis tous les mouvements précédés de « + », premier compris.
 
+**Deux vues de la liste** (Hermann, 30/12/2026 ; Figma « Catalogue des séances — Vue Objectifs (proposition) » et « — Vue Photos (proposition) ») : objectifs et photos ne tiennent pas côte à côte sur une carte ; la liste propose deux vues, au niveau de la liste (pas par carte).
+- **Vue Objectifs** (par défaut) : les objectifs occupent toute la largeur de la carte, sans photos ; « Équipements : … » en dessous.
+- **Vue Photos** : les photos occupent toute la largeur, en plus grand (96 pt de haut, défilement horizontal), sans objectifs ; dessous « N mouvements · Équipements : … ».
+- Communs : titre, pastilles de format, spécialité, durée et bouton lecture.
+- Commande : bouton à icône entre la recherche et le tri ; l'icône montre la vue vers laquelle on bascule (grille en vue Objectifs, lignes en vue Photos). Le dernier choix est conservé.
+
 Classe B.

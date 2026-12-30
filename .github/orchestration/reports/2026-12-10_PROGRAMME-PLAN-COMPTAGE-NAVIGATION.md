@@ -271,3 +271,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-29 : Adhérence — ordre des cartes Semaine > Jour > Routine (Figma, DSF § 10, D-728).
 - 2026-12-30 : écran Complètes (Figma « Programme · Suivi — Complètes (proposition) », DSF § 11, D-729).
 - 2026-12-30 : D-730 — notation des circuits dans les objectifs d'une carte de séance (Figma « Mobilité du matin »).
+- 2026-12-30 : D-730 — vues Objectifs / Photos de la liste des séances (Figma).
