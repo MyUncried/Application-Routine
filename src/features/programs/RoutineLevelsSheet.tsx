@@ -1,7 +1,7 @@
 import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, SlideInRight, SlideOutLeft, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -30,7 +30,7 @@ import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { SheetGradient } from "@/shared/ui/SheetGradient";
-import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
+import { estimatedSheetHeight, NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
@@ -349,7 +349,9 @@ export function RoutineLevelsSheet({
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
   const reduceMotion = useReduceMotion();
-  const [sheetHeight, setSheetHeight] = useState(0);
+  // Hermann, 30/12/2026 : dégradé de l'en-tête collant posé d'emblée (hauteur attendue, corrigée par la mesure). [0 jusqu'à la mesure — remplacé.]
+  const { height: windowHeight } = useWindowDimensions();
+  const [sheetHeight, setSheetHeight] = useState(() => estimatedSheetHeight(windowHeight));
   const [editor, setEditor] = useState<RoutineLevelEditor | null>(null);
   const [draft, setDraft] = useState<LevelMatrixDraft | null>(null);
   const [page, setPage] = useState<"MATRIX" | "TRACKED" | "CHOOSE">(create && !consultation ? "CHOOSE" : "MATRIX");
@@ -490,11 +492,37 @@ export function RoutineLevelsSheet({
   const daysSpacerStyle = useAnimatedStyle(() => ({ height: daysProgress.value * DAYS_ROW_HEIGHT }));
   const daysShiftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: daysProgress.value * DAYS_ROW_HEIGHT }] }));
 
+  // Hermann, 30/12/2026 (vidéo de l'ouverture des Paliers : « Quelle est cette animation ? il faut nettoyer et optimiser l'affichage du
+  // tableau des paliers lorsqu'on ouvre la fenêtre de la modale ») : pendant la lecture, le cadre permanent de la feuille (fond, en-tête
+  // fixe) est déjà en place, sans indicateur ; le tableau s'y pose en une fois (règle « Affichage en un temps », 5). Même arbre que la
+  // feuille chargée (`key="matrix"`, `EditableFieldScope`, en-tête) : l'en-tête n'est pas remonté, la croix ne réapparaît pas.
+  // [Feuille vide avec indicateur de chargement, puis en-tête et tableau — remplacé.]
   if (editor === null || draft === null) {
+    const noop = () => {};
+    if (create && !consultation) {
+      return (
+        <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-loading">
+          <NativeSheetTop title={t.chooseTitle} onClose={onClose} closeAccessibilityLabel={t.chooseCancel} topInset={SHEET_ACTIONS_TOP_INSET} headerBackground={palette.background} renderScroll={() => null} />
+        </View>
+      );
+    }
     return (
-      <View style={[styles.loading, { backgroundColor: palette.background }]} testID="routine-levels-loading">
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <Reanimated.View key="matrix" style={styles.sheet}>
+        <EditableFieldScope canPrevious={false} canNext={false} onPrevious={noop} onNext={noop} onClose={noop}>
+          <View style={[styles.sheet, { backgroundColor: palette.background }]} onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)} testID="routine-levels-loading">
+            <NativeSheetTop
+              title={t.title}
+              onClose={onClose}
+              closeAccessibilityLabel={t.cancel}
+              {...(consultation ? {} : { validate: { onPress: noop, enabled: false, accessibilityLabel: t.save } })}
+              headerBackground={palette.background}
+              topInset={SHEET_ACTIONS_TOP_INSET}
+              gradient
+              renderScroll={() => null}
+            />
+          </View>
+        </EditableFieldScope>
+      </Reanimated.View>
     );
   }
 
@@ -1832,7 +1860,6 @@ function TrackedParametersPage({
 
 const styles = StyleSheet.create({
   sheet: { flex: 1 },
-  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   band: { paddingHorizontal: spacing[16], gap: spacing[8] },
   routineName: { fontFamily: "Inter", fontWeight: "600", fontSize: 20, color: colors.textPrimary },
   subtitle: { fontFamily: "Inter", fontWeight: "500", fontSize: 14, color: "#666C7E" },

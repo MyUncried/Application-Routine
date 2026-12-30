@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+
+import { initialWindowMetrics } from "react-native-safe-area-context";
 
 import { ContextBand, FixedHeader } from "@/shared/ui/ScreenShell";
 import { SheetGradient } from "@/shared/ui/SheetGradient";
@@ -16,6 +18,11 @@ import { dimensions, layout, spacing } from "@/shared/ui/tokens";
 export const SHEET_ACTIONS_TOP_INSET = layout.screenGutter - (dimensions.header.contentHeight - dimensions.backAction.visualCircle) / 2;
 /** Fondu du haut fixe vers la liste, sur fond en dégradé (`gradient`). */
 const GRADIENT_TOP_FADE = spacing[12];
+
+/** Hauteur attendue d'une feuille native ouverte en grand (corrigée par la mesure) : fenêtre moins la zone sûre et l'en-tête. */
+export function estimatedSheetHeight(windowHeight: number): number {
+  return Math.max(0, windowHeight - (initialWindowMetrics?.insets.top ?? 0) - dimensions.header.contentHeight);
+}
 
 /**
  * Haut fixe (en-tête + zone de contexte) d'un écran présenté en feuille native iOS (`formSheet`).
@@ -35,6 +42,7 @@ export function SheetFixedTop({
   top,
   renderScroll,
   gradient = false,
+  initialTopHeight,
 }: {
   readonly top: ReactNode;
   readonly renderScroll: (topHeight: number) => ReactNode;
@@ -44,9 +52,15 @@ export function SheetFixedTop({
    * inchangé.
    */
   readonly gradient?: boolean;
+  /** Hauteur du haut fixe connue d'avance (sans zone de contexte) ; absente : en-tête + zone de contexte, corrigée par la mesure. */
+  readonly initialTopHeight?: number;
 }) {
-  const [topHeight, setTopHeight] = useState<number>(dimensions.header.contentHeight + dimensions.contextBand.height);
-  const [sheetHeight, setSheetHeight] = useState(0);
+  // Hermann, 30/12/2026 (ouverture des Paliers : « il faut nettoyer et optimiser l'affichage du tableau ») : haut fixe et dégradé posés
+  // d'emblée à leur valeur attendue, pour que la liste ne saute pas à l'arrivée des mesures. [Hauteur de la zone de contexte même
+  // absente ; dégradé attendant la mesure de la feuille — remplacés.]
+  const { height: windowHeight } = useWindowDimensions();
+  const [topHeight, setTopHeight] = useState<number>(initialTopHeight ?? dimensions.header.contentHeight + dimensions.contextBand.height);
+  const [sheetHeight, setSheetHeight] = useState(() => estimatedSheetHeight(windowHeight));
   return (
     <>
       {gradient ? (
@@ -119,6 +133,7 @@ export function NativeSheetTop({
     return (
       <SheetFixedTop
         gradient
+        {...(band == null && below == null ? { initialTopHeight: topInset + dimensions.header.contentHeight + GRADIENT_TOP_FADE } : {})}
         top={
           <>
             <FixedHeader title={title} closeIcon topInset={topInset} onBack={onClose} backAccessibilityLabel={closeAccessibilityLabel} {...(validate !== undefined ? { validate } : {})} />
@@ -138,6 +153,7 @@ export function NativeSheetTop({
   }
   return (
     <SheetFixedTop
+      {...(band == null && below == null ? { initialTopHeight: topInset + dimensions.header.contentHeight } : {})}
       top={
         <>
           {/* Recette du 24/11/2026 (entete-cercle-blanc) : au-dessus de la zone de contexte, ombre du cercle non coupée. */}

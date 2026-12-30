@@ -6,6 +6,8 @@ import { ActionSheetIOS, Alert, StyleSheet, TextInput, View } from "react-native
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { NativeSheetTop, SHEET_ACTIONS_TOP_INSET } from "@/shared/ui/SheetFixedTop";
+import { expectDisplayedInOneStep, recordDisplay } from "@/test-utils/displayInOneStep";
 
 import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
 import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
@@ -1519,5 +1521,52 @@ describe("EMOM en durée, AMRAP « Durée par bloc » (Hermann, 29/12/2026)", ()
     fireEvent.press(screen.getByTestId("tracked-element-s-1|e1"));
     expect(within(screen.getByTestId("tracked-parameter-s-1|e1|ROUNDS")).getByText("Durée")).toBeTruthy();
     expect(screen.queryByText(/Tours|tours/)).toBeNull();
+  });
+});
+
+/**
+ * Hermann, 30/12/2026 (vidéo de l'ouverture des Paliers : « Quelle est cette animation ? il faut nettoyer et optimiser l'affichage du
+ * tableau des paliers lorsqu'on ouvre la fenêtre de la modale ») : règle « Affichage en un temps » — cadre permanent (en-tête) présent
+ * pendant la lecture, sans indicateur ; tableau posé en une fois ; haut fixe à sa hauteur attendue dès le premier rendu (pas de saut).
+ */
+describe("feuille des paliers — affichage en un temps (30/12/2026)", () => {
+  it("en-tête présent pendant la lecture, sans indicateur ; tableau en une fois", async () => {
+    let release: (value: RoutineLevelEditor) => void = () => undefined;
+    const held = new Promise<RoutineLevelEditor>((resolve) => {
+      release = resolve;
+    });
+    const service = { editor: jest.fn(() => held), saveMatrix: jest.fn() } as unknown as RoutineLevelService;
+    const display = recordDisplay();
+    render(
+      display.wrap(
+        <TestSafeAreaProvider>
+          <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={jest.fn()} />
+        </TestSafeAreaProvider>,
+      ),
+    );
+    expect(screen.getByText("Paliers")).toBeTruthy();
+    expect(screen.UNSAFE_queryAllByType(require("react-native").ActivityIndicator)).toHaveLength(0);
+    const headerBefore = screen.getByTestId("sheet-fixed-top");
+    await act(async () => {
+      release(editor());
+      await held;
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    // Même en-tête (non remonté) : la croix ne réapparaît pas.
+    expect(screen.getByTestId("sheet-fixed-top")).toBe(headerBefore);
+    expectDisplayedInOneStep(display, { within: "routine-levels-scroll", final: [{ testID: "routine-levels-matrix-head" }, "Squats sautés"] });
+  });
+
+  it("haut fixe sans zone de contexte : hauteur attendue dès le premier rendu (en-tête + fondu)", () => {
+    const heights: number[] = [];
+    render(
+      <TestSafeAreaProvider>
+        <NativeSheetTop title="Paliers" onClose={() => undefined} closeAccessibilityLabel="Fermer" headerBackground="#FFFFFF" topInset={SHEET_ACTIONS_TOP_INSET} gradient renderScroll={(top) => {
+          heights.push(top);
+          return null;
+        }} />
+      </TestSafeAreaProvider>,
+    );
+    expect(heights[0]).toBe(SHEET_ACTIONS_TOP_INSET + 48 + 12);
   });
 });
