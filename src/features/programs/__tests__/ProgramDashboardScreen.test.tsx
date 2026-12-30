@@ -191,7 +191,8 @@ describe("Tableau de bord — écran", () => {
     expect(screen.getByTestId("program-dashboard-tile-program-value")).toHaveTextContent("30 %");
     expect(screen.getByTestId("program-dashboard-tile-program-note")).toHaveTextContent("3 / 10");
     expect(screen.getByTestId("program-dashboard-tile-program").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("3 / 4");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("75 %");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 4");
     expect(screen.getByTestId("program-dashboard-tile-adherence").props.accessibilityState).toEqual({ selected: false });
     expect(screen.getByTestId("program-dashboard-tile-complete-value")).toHaveTextContent("67 %");
     expect(screen.getByTestId("program-dashboard-tile-complete-note")).toHaveTextContent("2 / 3");
@@ -206,7 +207,8 @@ describe("Tableau de bord — écran", () => {
   it("aucune séance réalisée ni manquée : Adhérence et Complètes « — », jamais de division par zéro", async () => {
     jest.setSystemTime(new Date(2030, 7, 5, 6, 0));
     await mount(readsOf([r1, r2], []));
-    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("0 / 0");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("—");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("0 / 0");
     expect(screen.getByTestId("program-dashboard-tile-complete-value")).toHaveTextContent("—");
     expect(screen.getByTestId("program-dashboard-tile-complete-note")).toHaveTextContent("0 / 0");
   });
@@ -457,7 +459,8 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     expect(screen.getByTestId("program-dashboard-tile-program-value")).toHaveTextContent("30 %");
     expect(screen.getByTestId("program-dashboard-tile-program-note")).toHaveTextContent("3 / 10");
     // Adhérence et Complètes sur toute la durée (Hermann, 28/12/2026) : 3 réalisées sur 3 + 7 manquées ; 2 terminées sur 3.
-    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("3 / 10");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("30 %");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 10");
     expect(screen.getByTestId("program-dashboard-tile-complete-value")).toHaveTextContent("67 %");
     expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("3 réalisées · 7 manquées");
     expect(screen.getByTestId("program-dashboard-counts")).not.toHaveTextContent("en fin de programme");
@@ -608,13 +611,15 @@ describe("Tableau de bord — écran Programme, compléments du 29/12/2026", () 
     expect(screen.queryByTestId("program-dashboard-missed")).toBeNull();
     // Toujours manquée : Synthèse et tuile Adhérence inchangées.
     expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("3 réalisées · 1 manquée · 10 en fin de programme");
-    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("3 / 4");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("75 %");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 4");
   });
 
   it("séance déjà ignorée (lue avec le reste) : absente de la liste à la réouverture", async () => {
     await mount({ ...readsOf([r1, r2], DONE), ignoredMissed: new Set(["r1|2030-08-09T08:00|sA"]) });
     expect(screen.queryByTestId("program-dashboard-missed")).toBeNull();
-    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("3 / 4");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("75 %");
+    expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 4");
   });
 
   it("Évolution : mot « prévu » (gris 9) au bout de la ligne pointillée ; textes orange en orange foncé", async () => {

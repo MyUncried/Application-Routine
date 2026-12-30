@@ -476,6 +476,8 @@ function DimensionControl({ dimension, onChange, testID }: { readonly dimension:
  * (même style). « Complètes et Douleur/Ressenti : non touchables pour l'instant. » « Tuile Adhérence : « 18 / 20 » seul (retirer toute
  * autre mention) » : réalisées / prévues en valeur, sans pourcentage ni texte dessous. [Pourcentage et « 18 / 20 » (DSF § 2, Figma
  * `16187:30932`) — remplacé le 29/12/2026.] [Programme toujours sélectionnée, tuiles non touchables — remplacé.]
+ * Hermann, 30/12/2026 : « Oui » à « remettre le pourcentage au-dessus, avec « 15 / 18 » en dessous, comme sur les tuiles Programme et
+ * Complètes ». [« 18 / 20 » seul (29/12/2026) — remplacé.]
  */
 function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashboard; readonly view: DashboardView; readonly onSelect: (next: DashboardView) => void }) {
   const program = programTile(dashboard.counts);
@@ -494,8 +496,8 @@ function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashb
       />
       <IndicatorTile
         label={t.tileAdherence}
-        value={fillTemplate(t.ratio, { done: String(adherence.done), planned: String(adherence.total) })}
-        note={null}
+        value={percent(adherence.percent)}
+        note={fillTemplate(t.ratio, { done: String(adherence.done), planned: String(adherence.total) })}
         selected={view === "ADHERENCE"}
         onPress={() => onSelect("ADHERENCE")}
         testID="program-dashboard-tile-adherence"
