@@ -4436,8 +4436,9 @@ Décision de Hermann du 30/12/2026 (Figma « Catalogue des séances — Carrouse
 
 - **Vignette** (96 pt, défilement horizontal, une par mouvement dans l'ordre de la séance) : photo ; nom du mouvement sur 2 lignes au plus (texte entre parenthèses retiré) ; objectif propre du mouvement en gris (« 45″ », « 2 × 30″ », « 2 × 15 rép. » ; séries variables en plage : « 3 × 10–15 rép. », « 3 × 1′39″–2′01″ » ; à l'échec : « 2 × échec » ; incréments conservés).
 - **Structure au-dessus des vignettes** : un trait fin avec étiquette couvre les vignettes de chaque bloc — circuit « 2 tours » ; format « AMRAP 12′ », « EMOM 10′ », « Tabata · 8 tours » ; cycle « 2 passages » sur un niveau supérieur. Mouvement libre : aucun trait. Le nombre de tours n'est jamais répété dans l'objectif de la vignette. Sans bloc, aucune hauteur réservée.
-- **Sous le carrousel** : « N mouvements · Équipements : … ».
-- Inchangés : titre, pastilles de format, spécialité, durée et bouton lecture.
+- **Sous le titre**, en gris 12, à la place de la pastille de format : « <format> · N mouvements » (« AMRAP · 6 mouvements », « Format libre · 4 mouvements ») ; plusieurs formats : les deux premiers séparés par « · », puis « +N ». Pas de pastille de format.
+- **Sous le carrousel** : « Équipements : … ».
+- Inchangés : titre, spécialité, durée et bouton lecture.
 - La liste complète lisible d'un coup d'œil reste dans le détail de la séance.
 
 [Remplace le 30/12/2026 : la notation « N × / + » des objectifs à gauche des photos, puis la bascule Vue Objectifs / Vue Photos.]
