@@ -99,20 +99,31 @@ describe("objectifs à gauche (30/12/2026)", () => {
   });
 });
 
-describe("étiquette du format (ligne 1)", () => {
-  it("une seule étiquette à droite du nom, aux couleurs du format ; aucune sur les photos", () => {
+// Hermann, 30/12/2026 : « L'étiquette affiche les formats utilisés, s'il y en a trop ils peuvent défiler avec le carrousel. »
+// [Une seule étiquette, premier format — remplacé le 30/12/2026.]
+describe("étiquettes des formats (ligne 1)", () => {
+  const labels = () => screen.queryAllByTestId(/^session-card-s-format-label-\d-text$/).map((node) => String(node.props.children));
+  it("un format : une étiquette à droite du nom, aux couleurs du format ; aucune sur les photos", () => {
     render(<SessionCatalogueCard projection={project([circuit("TABATA", 8, [exercise("M1")]), { kind: "EXERCISE", exercise: exercise("M2") }])} />);
-    expect(screen.getAllByTestId(/^session-card-s-format-label$/)).toHaveLength(1);
-    expect(screen.getByTestId("session-card-s-format-label-text")).toHaveTextContent("Tabata");
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-format-label").props.style).backgroundColor).toBe("#E32626");
-    expect(within(screen.getByTestId("session-card-s-name-row")).getByTestId("session-card-s-name")).toBeTruthy();
+    expect(labels()).toEqual(["Tabata"]);
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-format-label-0").props.style).backgroundColor).toBe("#E32626");
+    expect(within(screen.getByTestId("session-card-s-name-row")).getByTestId("session-card-s-format-label-0")).toBeTruthy();
+    expect(screen.queryByTestId("session-card-s-formats")).toBeNull();
     expect(screen.queryByTestId(/photo-\d-format/)).toBeNull();
+  });
+
+  it("plusieurs formats : tous, dans l'ordre de la composition, sans doublon, dans une rangée qui défile (largeur du carrousel)", () => {
+    render(<SessionCatalogueCard projection={project([circuit("TABATA", 8, [exercise("M1")]), circuit("EMOM", 3, [exercise("M2")]), circuit("TABATA", 8, [exercise("M3")]), { kind: "EXERCISE", exercise: exercise("M4") }])} />);
+    expect(labels()).toEqual(["Tabata", "EMOM"]);
+    const scroller = screen.getByTestId("session-card-s-formats");
+    expect(scroller.props.horizontal).toBe(true);
+    expect(StyleSheet.flatten(scroller.props.style)).toMatchObject({ width: 148 });
   });
 
   it("sans format : « Format libre », couleur de Libre (inchangée)", () => {
     render(<SessionCatalogueCard projection={flat([exercise("M1")])} />);
-    expect(screen.getByTestId("session-card-s-format-label-text")).toHaveTextContent("Format libre");
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-format-label").props.style).backgroundColor).toBe("#584232E0");
+    expect(labels()).toEqual(["Format libre"]);
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-format-label-0").props.style).backgroundColor).toBe("#584232E0");
   });
 });
 

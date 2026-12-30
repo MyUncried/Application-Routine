@@ -25,7 +25,13 @@
 
 ### Interprétations techniques (D, à confirmer si besoin)
 
-- Format de l'étiquette : premier format porté par un mouvement de la composition, sinon Libre.
+- [Format de l'étiquette : premier format porté par un mouvement de la composition, sinon Libre — remplacé le 30/12/2026.]
+
+### Complément de Hermann (30/12/2026, recopié)
+
+> L'étiquette affiche les formats utilisés, s'il y en a trop ils peuvent défiler avec le carrousel.
+
+Mise en œuvre : formats distincts des mouvements, dans l'ordre de la composition ; « Format libre » seulement sans aucun format (règle de D-601). Un format : étiquette seule à droite du nom. Plusieurs : rangée horizontale qui défile comme le carrousel, dans une zone de 148 (largeur du carrousel), alignée à droite.
 - « Séance en tours » : la séance entière est un seul circuit standard (sans format) en tours, joué au moins deux fois. Les autres séances comptent les tours dans les séries, comme avant.
 - Une seule série (« 1 × 30″ ») : colonnes séries et « × » vides (Figma : « 30’’ Mollets »).
 - Cible plus large que 44 (volumes réunis « … + … », séries variables, incrément) : la colonne s'élargit pour toute la carte, sans couper le texte.

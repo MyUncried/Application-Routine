@@ -31,6 +31,10 @@ Carte du catalogue des Séances : ligne 1 (nom + étiquette de format), corps en
 - `npx jest --maxWorkers=2` : `SessionCatalogueCard.test.tsx` (27 tests), suites `CatalogueScreen*`, `SessionCatalogueList*`, `sessionCatalogue*`, `SessionCard.test.tsx`, `EmptySessionOpenFlow` (215 tests) ; suites dépendantes (176 tests, 2 ignorés), dont `SessionCompositionTree.e3` (12/12 après mise à jour). Tout passe.
 - `npx tsc --noEmit` : propre.
 
+## Complément du 30/12/2026
+
+Étiquettes de tous les formats utilisés (« Format libre » sans format) ; plusieurs formats : rangée qui défile, zone de 148. Tests de la carte et des écrans dépendants rejoués : 43/43 ; tsc propre.
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).

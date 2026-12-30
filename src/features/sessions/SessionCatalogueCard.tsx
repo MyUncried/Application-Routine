@@ -51,7 +51,8 @@ import { useCardPressRelay } from "@/shared/ui/useCardPress";
  *
  * Révision du 30/12/2026 (Hermann ; Figma « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche » `16218:31014`) —
  * présentation seule ; comportements, bouton Démarrer avec durée et pastille de spécialité (menu) inchangés :
- * - ligne 1 : nom à gauche, étiquette du format de la séance à droite (couleurs du format, « Format libre ») ; plus de format sur les photos ;
+ * - ligne 1 : nom à gauche, étiquettes des formats utilisés à droite (couleurs du format, « Format libre » sans format ; plusieurs :
+ *   rangée qui défile comme le carrousel) ; plus de format sur les photos ;
  * - corps en deux colonnes : à gauche les objectifs (quatre mouvements au plus ; « N tours de : » pour une séance en tours ; colonnes fixes
  *   séries 16 à droite, « × » 14 centré, cible 44 à gauche, écart 6, nom gris tronqué) ; à droite (148) un carrousel horizontal de photos
  *   64 × 64 (écart 4, une par mouvement, deux entières et le début de la troisième), puis « Équipements : … » (« aucun ») ;
@@ -83,7 +84,7 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
   return spokenDurations(
     [
       projection.name,
-      sessionFormatLabel(projection),
+      ...sessionCardFormats(projection).map(sessionFormatLabel),
       objectives.rounds !== null ? fillTemplate(t.roundsLine, { count: String(objectives.rounds) }) : "",
       ...objectives.lines.map((line) => [line.series !== null ? `${line.series} ${t.seriesSign}` : "", line.target ?? "", movementDisplayName(line.name)].filter((part) => part.length > 0).join(" ")),
       formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
@@ -106,16 +107,17 @@ function equipmentLabel(projection: SessionCatalogueProjection): string {
 const objectivesOf = (projection: SessionCatalogueProjection): CatalogueObjectives => projection.objectives ?? objectivesFromMovements(movementsOf(projection));
 
 /**
- * Format de la séance, étiquette de la ligne 1 (Hermann, 30/12/2026 : une seule étiquette) : premier format de la composition porté par un
- * mouvement, sinon Libre.
+ * Formats de la séance, étiquettes de la ligne 1. Hermann, 30/12/2026 : « L'étiquette affiche les formats utilisés, s'il y en a trop ils
+ * peuvent défiler avec le carrousel. » Formats distincts portés par les mouvements, dans l'ordre de la composition ; Libre seulement sans
+ * aucun format (règle de D-601 pour les noms des formats). [Une seule étiquette, premier format — remplacé le 30/12/2026.]
  */
-export function sessionCardFormat(projection: SessionCatalogueProjection): CatalogueMovementFormat {
-  return movementsOf(projection).find((movement) => movement.format !== "FREE")?.format ?? "FREE";
+export function sessionCardFormats(projection: SessionCatalogueProjection): readonly CatalogueMovementFormat[] {
+  const formats = [...new Set(movementsOf(projection).map((movement) => movement.format))].filter((format) => format !== "FREE");
+  return formats.length > 0 ? formats : ["FREE"];
 }
 
-/** Libellé de l'étiquette : nom du format ; « Format libre » à la place de « Libre » (Hermann, 30/12/2026). */
-export function sessionFormatLabel(projection: SessionCatalogueProjection): string {
-  const format = sessionCardFormat(projection);
+/** Libellé d'une étiquette : nom du format ; « Format libre » à la place de « Libre » (Hermann, 30/12/2026). */
+export function sessionFormatLabel(format: CatalogueMovementFormat): string {
   return format === "FREE" ? t.freeFormatLabel : movementFormatLabel(format);
 }
 
@@ -150,7 +152,7 @@ export function SessionCatalogueCard({
   const border = incomplete || toVerify ? FLAGGED_BORDER : CARD_BORDER;
   const movements = movementsOf(projection);
   const objectives = objectivesOf(projection);
-  const format = sessionCardFormat(projection);
+  const formats = sessionCardFormats(projection);
   const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
   const specialties = projection.specialtyIds ?? [];
   return (
@@ -168,11 +170,7 @@ export function SessionCatalogueCard({
         <Text style={styles.name} numberOfLines={2} testID={`session-card-${id}-name`}>
           {projection.name}
         </Text>
-        <View style={[styles.format, { backgroundColor: catalogueFormatLabelBackground(format) }]} testID={`session-card-${id}-format-label`}>
-          <Text style={styles.formatLabel} numberOfLines={1} testID={`session-card-${id}-format-label-text`}>
-            {sessionFormatLabel(projection)}
-          </Text>
-        </View>
+        <FormatLabels id={id} formats={formats} />
       </View>
       <View style={styles.body} testID={`session-card-${id}-body`}>
         <Objectives id={id} objectives={objectives} />
@@ -189,6 +187,34 @@ export function SessionCatalogueCard({
         <SessionDurationStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
       </View>
     </View>
+  );
+}
+
+/**
+ * Étiquettes des formats (Hermann, 30/12/2026). Un format : étiquette seule, à droite du nom (Figma). Plusieurs : rangée qui défile
+ * horizontalement comme le carrousel, dans une zone de la largeur du carrousel (148), alignée à droite ; défilement sans rebond.
+ */
+function FormatLabels({ id, formats }: { readonly id: string; readonly formats: readonly CatalogueMovementFormat[] }) {
+  const labels = formats.map((format, index) => (
+    <View key={format} style={[styles.format, { backgroundColor: catalogueFormatLabelBackground(format) }]} testID={`session-card-${id}-format-label-${index}`}>
+      <Text style={styles.formatLabel} numberOfLines={1} testID={`session-card-${id}-format-label-${index}-text`}>
+        {sessionFormatLabel(format)}
+      </Text>
+    </View>
+  ));
+  if (formats.length === 1) return labels[0]!;
+  return (
+    <ScrollView
+      horizontal
+      bounces={false}
+      alwaysBounceHorizontal={false}
+      showsHorizontalScrollIndicator={false}
+      style={styles.formatsScroller}
+      contentContainerStyle={styles.formatsContent}
+      testID={`session-card-${id}-formats`}
+    >
+      {labels}
+    </ScrollView>
   );
 }
 
@@ -506,6 +532,8 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
   // Étiquette du format (Figma `16234:30876`) : retraits 6 / 3, rayon 6, Inter Medium 10 blanc, couleur du format.
   format: { flexShrink: 0, marginTop: 1, paddingHorizontal: spacing[6], paddingVertical: 3, borderRadius: 6 },
+  formatsScroller: { width: CAROUSEL_WIDTH, flexGrow: 0, flexShrink: 0 },
+  formatsContent: { flexGrow: 1, justifyContent: "flex-end", gap: spacing[4] },
   formatLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, lineHeight: 12, color: colors.background },
   // Corps : objectifs (reste de la largeur) et photos (148), à 12 l'un de l'autre.
   body: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
