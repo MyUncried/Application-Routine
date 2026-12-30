@@ -105,3 +105,11 @@ Complément 8 : séance libre (aucun trait), séance en circuit, séance cycle +
 ## Commit final et état Git
 
 Commit de livraison unique contenant ce rapport (hash communiqué dans le compte rendu) ; branche poussée sur `origin`, arbre propre.
+
+## Complément 9 — étiquettes « AMRAP 12′ » (30/12/2026)
+
+- Demande : réponses « la deuxième » (étiquette « AMRAP 12′ ») et « non » (pas de trait « 1 tour »).
+- Modification : `sessionCatalogueProjection.ts` (`uncountedFormatLabel`, « ′00″ » → « ′ » sur l'étiquette seule) ; test de la carte ajusté + cas « AMRAP 12′30″ ».
+- Tests : tsc propre ; `SessionCatalogueCard.test.tsx` 28/28.
+- Classe B ; spec du lot mise à jour ; cahier inchangé (présentation).
+- Appareil réel : étiquettes à vérifier sur iPhone (non vu).

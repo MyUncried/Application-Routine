@@ -187,14 +187,15 @@ describe("carrousel : structure (30/12/2026)", () => {
     expect(blocksOf([circuit(null, 1, [exercise("B"), exercise("C")])])).toEqual({ rows: 0, blocks: [] });
   });
 
-  // Notation des durées de l'app (« M′SS″ », Hermann, 08/11/2026 : « Partout veut bien dire partout ») : « AMRAP 12′ » s'écrit « AMRAP 12′00″ ».
-  it("formats : « AMRAP 12′00″ », « EMOM 10′00″ », « For time ≤ 20′00″ », « Tabata · 8 tours » ; mouvement seul au format AMRAP", () => {
-    expect(blocksOf([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("A")])]).blocks).toEqual([["AMRAP 12′00″", 0, 0, 0]]);
-    expect(blocksOf([formatted("EMOM", { windowSeconds: 600 }, 10, [exercise("A")])]).blocks).toEqual([["EMOM 10′00″", 0, 0, 0]]);
-    expect(blocksOf([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [exercise("A")])]).blocks).toEqual([["For time ≤ 20′00″", 0, 0, 0]]);
+  // Étiquette : minutes rondes sans secondes, « AMRAP 12′ » (Hermann, 30/12/2026) ; « 12′30″ » garde ses secondes.
+  it("formats : « AMRAP 12′ », « EMOM 10′ », « For time ≤ 20′ », « Tabata · 8 tours » ; mouvement seul au format AMRAP", () => {
+    expect(blocksOf([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("A")])]).blocks).toEqual([["AMRAP 12′", 0, 0, 0]]);
+    expect(blocksOf([formatted("EMOM", { windowSeconds: 600 }, 10, [exercise("A")])]).blocks).toEqual([["EMOM 10′", 0, 0, 0]]);
+    expect(blocksOf([formatted("AMRAP", { blockSeconds: 750 }, 1, [exercise("A")])]).blocks).toEqual([["AMRAP 12′30″", 0, 0, 0]]);
+    expect(blocksOf([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [exercise("A")])]).blocks).toEqual([["For time ≤ 20′", 0, 0, 0]]);
     const tabata = { kind: "CIRCUIT", circuit: { id: "tb", repeatCount: 8, nature: "TOURS", originModel: "TABATA", exercises: [exercise("A"), exercise("B")] } } as unknown as StructureElement<Activity>;
     expect(blocksOf([tabata]).blocks).toEqual([["Tabata · 8 tours", 0, 1, 0]]);
-    expect(blocksOf([single(exercise("A", { format: { key: "AMRAP", settings: { blockSeconds: 300 } } } as Partial<Activity>))]).blocks).toEqual([["AMRAP 5′00″", 0, 0, 0]]);
+    expect(blocksOf([single(exercise("A", { format: { key: "AMRAP", settings: { blockSeconds: 300 } } } as Partial<Activity>))]).blocks).toEqual([["AMRAP 5′", 0, 0, 0]]);
   });
 
   it("cycle + circuit + format (exemple Figma) : « 2 passages » un niveau au-dessus ; circuits sur le niveau du bas", () => {
@@ -205,7 +206,7 @@ describe("carrousel : structure (30/12/2026)", () => {
     ];
     const { rows, blocks } = blocksOf(elements);
     expect(rows).toBe(2);
-    expect(blocks).toEqual(expect.arrayContaining([["2 tours", 1, 2, 1], ["2 passages", 1, 3, 0], ["AMRAP 12′00″", 4, 5, 1]]));
+    expect(blocks).toEqual(expect.arrayContaining([["2 tours", 1, 2, 1], ["2 passages", 1, 3, 0], ["AMRAP 12′", 4, 5, 1]]));
     render(<SessionCatalogueCard projection={project(elements)} />);
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-visual-open").props.style)).toMatchObject({ paddingTop: 32 });
     // Trait de la vignette 1 à la vignette 3 : 2 × (96 + 8) + 96 ; niveau du haut.

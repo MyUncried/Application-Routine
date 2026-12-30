@@ -617,7 +617,8 @@ const roundsLabel = (rounds: number) => plural(rounds, strings.screens.sessions.
 function uncountedFormatLabel(format: ElementFormat, nature: CircuitNature): string {
   const card = strings.screens.sessions.catalogueCard;
   const duration = carrierHeaderOf({ nature, format }, undefined)?.duration;
-  const text = duration && duration.text !== "—" && duration.tone !== "MUTED" ? duration.text : null;
+  // Minutes rondes sans secondes sur l’étiquette : « AMRAP 12′ », pas « 12′00″ » (Hermann, 30/12/2026) ; « 12′30″ » inchangé.
+  const text = duration && duration.text !== "—" && duration.tone !== "MUTED" ? duration.text.replace(/′00″/g, "′") : null;
   const title = strings.screens.sessionModels.cards[format.key].title;
   return text === null ? title : card.formatBlock.replace("{title}", title).replace("{duration}", text);
 }

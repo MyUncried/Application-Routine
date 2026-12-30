@@ -138,3 +138,13 @@ Interprétations (à confirmer si besoin) :
 - Mouvement au format non compté en tours hors d'un circuit (AMRAP sur l'exercice) : trait sur sa seule vignette.
 - Séance archivée : horloge et durée seules, sans Démarrer (inchangé). Bouton sans action : présent, atténué, annoncé indisponible (inchangé).
 - Écarts Figma retenus du texte : nom sur deux lignes (Figma : une) ; fond de carte blanc inchangé (Figma : gris clair) ; pastille de spécialité à la largeur de son texte (Figma : 138 fixe).
+
+### Réponses de Hermann (30/12/2026, après livraison du carrousel)
+
+Questions : « Sur les étiquettes, préfères-tu « AMRAP 12′ » comme dans ton texte, ou « AMRAP 12′00″ » […] ? » — « Un circuit d'un seul tour doit-il quand même avoir son trait « 1 tour » ? »
+
+> « - la deuxième
+> - non »
+
+- Étiquettes de format : minutes rondes sans secondes (« AMRAP 12′ », « EMOM 10′ », « For time ≤ 20′ ») ; une durée non ronde garde ses secondes (« AMRAP 12′30″ »). Classe B (complément D-730 préparé, non appliqué).
+- Circuit d'un tour, cycle d'un passage : aucun trait (confirmé, inchangé).
