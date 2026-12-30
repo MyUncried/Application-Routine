@@ -95,3 +95,9 @@ Question posée : « Je retire le « + » du premier mouvement sous les en-tête
 > Oui
 
 Règle unique : un en-tête (« N tours : », « AMRAP 12′00″ : »…), puis les mouvements, « + » à partir du deuxième. [« tous les mouvements du circuit commencent par « + », y compris le premier » — remplacé le 30/12/2026.]
+
+### Complément de Hermann (30/12/2026, recopié) — colonne des objectifs au plus près
+
+> Il faut aligner garder les alignements mais aligner au maximum vers la gauche pour laisser le plus de place possible au nom, et pas trop d'espace entre les chiffres / unités et leur nom
+
+Mise en œuvre (technique, D) : chaque objectif garde la largeur de son texte et est poussé au bord droit de la colonne, qui prend exactement la largeur du plus large (45 % au plus) ; écart de 6 avant le nom inchangé (Figma). Cause probable du rendu : un texte aligné à droite (`textAlign: "right"`) se mesure sur iOS à toute la largeur disponible, la colonne montait à 45 %. Non vérifié sur l'appareil.

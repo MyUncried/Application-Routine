@@ -139,7 +139,8 @@ describe("objectifs à gauche (30/12/2026)", () => {
   it("deux colonnes : objectif (largeur du plus large, 45 % au plus, aligné à droite, tronqué), écart 6, nom gris tronqué", () => {
     render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [reps("M1", 10)]), { kind: "EXERCISE", exercise: reps("M2", 12, 3) }])} />);
     const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
-    expect(style("session-card-s-objectives-value-column")).toMatchObject({ maxWidth: "45%" });
+    // Objectifs à la largeur de leur texte, poussés à droite de la colonne (jamais `textAlign: "right"`, mesuré à toute la largeur sur iOS).
+    expect(style("session-card-s-objectives-value-column")).toMatchObject({ maxWidth: "45%", alignItems: "flex-end" });
     expect(style("session-card-s-objectives-value-column")).not.toHaveProperty("width");
     expect(style("session-card-s-objectives-value-column")).not.toHaveProperty("minWidth");
     expect(style("session-card-s-objectives-name-column")).toMatchObject({ flex: 1, minWidth: 0, marginLeft: 6 });
@@ -148,7 +149,8 @@ describe("objectifs à gauche (30/12/2026)", () => {
     expect(style("session-card-s-objective-0-header")).toMatchObject({ position: "absolute", left: 0, right: 0, top: 0, fontFamily: "Inter_500Medium" });
     for (const index of [1, 2]) {
       const value = screen.getByTestId(`session-card-s-objective-${index}-value`);
-      expect(value).toHaveStyle({ textAlign: "right", fontSize: 12, lineHeight: 16 });
+      expect(value).toHaveStyle({ maxWidth: "100%", fontSize: 12, lineHeight: 16 });
+      expect(StyleSheet.flatten(value.props.style)).not.toHaveProperty("textAlign");
       expect(value.props.numberOfLines).toBe(1);
       const name = screen.getByTestId(`session-card-s-objective-${index}-name`);
       expect(name).toHaveStyle({ fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary });

@@ -538,13 +538,17 @@ const styles = StyleSheet.create({
   objectives: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start" },
   objectiveColumn: { gap: OBJECTIVE_GAP },
   // Largeur de l'objectif le plus large, 45 % au plus ; chaque objectif occupe toute la colonne, aligné à droite.
-  valueColumn: { maxWidth: OBJECTIVE_MAX_SHARE, flexShrink: 0 },
+  // Hermann, 30/12/2026 : « garder les alignements mais aligner au maximum vers la gauche pour laisser le plus de place possible au nom, et
+  // pas trop d'espace entre les chiffres / unités et leur nom ». Chaque objectif garde la largeur de son texte, poussé au bord droit de la
+  // colonne : la colonne prend ainsi exactement la largeur du plus large. [Texte étiré sur la colonne avec `textAlign: "right"` — remplacé :
+  // sur iOS, un texte aligné à droite se mesure à toute la largeur disponible, la colonne montait à 45 % et repoussait les noms.]
+  valueColumn: { maxWidth: OBJECTIVE_MAX_SHARE, flexShrink: 0, alignItems: "flex-end" },
   nameColumn: { flex: 1, minWidth: 0 },
   nameColumnAfterValue: { marginLeft: NAME_GAP },
   objectiveSlot: { height: OBJECTIVE_LINE },
   // Objectif et en-tête : Inter Medium 12 / 16, noir ; nom : Inter Regular 12 / 16, gris.
   objectiveStrong: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textPrimary },
-  objectiveValue: { textAlign: "right" },
+  objectiveValue: { maxWidth: "100%" },
   objectiveHeader: { position: "absolute", left: 0, right: 0 },
   objectiveName: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textSecondary },
   side: { width: CAROUSEL_WIDTH, flexShrink: 0, gap: spacing[4] },

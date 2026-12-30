@@ -61,6 +61,10 @@ En-tête « N tours : » pour tout circuit compté en tours et tout cycle joués
 
 Premier mouvement sous un en-tête AMRAP, EMOM, For time avec temps limite ou Death by : sans « + » (même règle que « N tours : »).
 
+## Complément 7 du 30/12/2026 — colonne des objectifs au plus près
+
+Objectifs à la largeur de leur texte, poussés à droite (`alignItems: flex-end`) au lieu d'un texte étiré aligné à droite. Hypothèse non démontrée : sur iOS, `textAlign: right` faisait mesurer chaque objectif à 45 %. Tests de la carte : 33/33.
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).
