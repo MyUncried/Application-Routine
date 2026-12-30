@@ -35,6 +35,10 @@ Carte du catalogue des Séances : ligne 1 (nom + étiquette de format), corps en
 
 Étiquettes de tous les formats utilisés (« Format libre » sans format) ; plusieurs formats : rangée qui défile, zone de 148. Tests de la carte et des écrans dépendants rejoués : 43/43 ; tsc propre.
 
+## Complément 2 du 30/12/2026 — notation des répétitions, étiquette au bord droit
+
+Objectifs reconstruits depuis la structure : « N × » sur le premier mouvement d'un circuit ou d'un cycle, « + » sur les suivants ; en-tête « AMRAP 12′00″ : » (AMRAP, EMOM, For time avec temps limite, Death by) puis « + » partout ; séries propres dans la colonne du multiplicateur (« + 2 × »). Ligne « N tours de : » retirée. Étiquette(s) du format au bord droit (nom en `flex: 1`). Tests : carte 31/31, écrans dépendants 80/80 ; tsc propre.
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).

@@ -273,12 +273,14 @@ export const fr = {
         repetitions: "répétitions",
         noEquipment: "Sans matériel",
         // Hermann, 30/12/2026 (carte objectifs à gauche, Figma `16218:31014`) : « Équipements : <valeur> », « Équipements : aucun » ;
-        // première ligne d'une séance en tours ; étiquette « Format libre » à la place de « Libre ».
+        // étiquette « Format libre » à la place de « Libre » ; multiplicateur des objectifs (« 3 × », « + 2 × ») et en-tête d'un format
+        // qui ne se compte pas en tours (« AMRAP 12′ : »). [« N tours de : » — remplacé le 30/12/2026.]
         equipmentLine: "Équipements : {value}",
         equipmentNone: "aucun",
-        roundsLine: "{count} tours de :",
         freeFormatLabel: "Format libre",
-        seriesSign: "×",
+        timesPart: "{n} ×",
+        formatHeader: "{title} :",
+        formatHeaderWithDuration: "{title} {duration} :",
         // Recette du 27/12/2026 (Hermann : « Mettre une pastille "sans spécialité" sur la carte. »).
         noSpecialty: "Sans spécialité",
         movementWithVolume: "{name} ({volume})",

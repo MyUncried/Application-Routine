@@ -35,3 +35,17 @@ Mise en œuvre : formats distincts des mouvements, dans l'ordre de la compositio
 - « Séance en tours » : la séance entière est un seul circuit standard (sans format) en tours, joué au moins deux fois. Les autres séances comptent les tours dans les séries, comme avant.
 - Une seule série (« 1 × 30″ ») : colonnes séries et « × » vides (Figma : « 30’’ Mollets »).
 - Cible plus large que 44 (volumes réunis « … + … », séries variables, incrément) : la colonne s'élargit pour toute la carte, sans couper le texte.
+
+### Complément de Hermann (30/12/2026, recopié) — notation des répétitions
+
+> 1. Oui, partout : « N × » sur le premier mouvement du circuit, « + » sur les suivants, et la ligne « N tours de : » disparaît, puisque l'information ne s'affiche qu'une fois. Deux exceptions :
+> - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : on garde une ligne d'en-tête avec le format (« AMRAP 12′ : », « EMOM 10′ : »), et tous les mouvements du circuit commencent par « + », y compris le premier ;
+> - cycle : même règle avec le nombre de passages (« 2 × » sur le premier élément du cycle).
+>
+> 2. Oui pour « + 2 × 30″ Bhujangasana », mais sans casser les colonnes : « + 2 × » se place tout entier dans la colonne du multiplicateur (aligné à droite), et « 30″ » reste dans la colonne de l'objectif, comme sur les autres lignes. Les séries du mouvement s'ajoutent à chaque tour du circuit.
+
+> Aligne le nom du format à droite de la carte
+
+[« N tours de : » pour une séance d'un seul circuit ; colonnes séries 16 et « × » 14 séparées — remplacés le 30/12/2026.]
+
+Interprétations techniques : un compte de 1 ne s'écrit pas ; premier mouvement avec séries propres : « 3 × 2 × » ; circuit de séries alternées : les séries du mouvement sont les tours (non répétées) ; Tabata et autres modèles sans format d'exécution : comptés en tours ; For time sans temps limite : compté en tours ; durées dans la notation de l'app (« 12′00″ ») ; objectifs dans l'ordre de la structure (un mouvement repris apparaît à chaque place), quatre mouvements au plus ; colonne du multiplicateur de 30 au moins.

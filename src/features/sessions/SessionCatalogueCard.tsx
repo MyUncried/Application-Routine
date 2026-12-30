@@ -14,6 +14,7 @@ import {
   type CatalogueMosaicImage,
   type CatalogueMovement,
   type CatalogueMovementFormat,
+  type CatalogueObjectiveLine,
   type CatalogueObjectives,
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
@@ -53,8 +54,8 @@ import { useCardPressRelay } from "@/shared/ui/useCardPress";
  * présentation seule ; comportements, bouton Démarrer avec durée et pastille de spécialité (menu) inchangés :
  * - ligne 1 : nom à gauche, étiquettes des formats utilisés à droite (couleurs du format, « Format libre » sans format ; plusieurs :
  *   rangée qui défile comme le carrousel) ; plus de format sur les photos ;
- * - corps en deux colonnes : à gauche les objectifs (quatre mouvements au plus ; « N tours de : » pour une séance en tours ; colonnes fixes
- *   séries 16 à droite, « × » 14 centré, cible 44 à gauche, écart 6, nom gris tronqué) ; à droite (148) un carrousel horizontal de photos
+ * - corps en deux colonnes : à gauche les objectifs (quatre mouvements au plus ; multiplicateur « 3 × » / « + » / « + 2 × » aligné à
+ *   droite, cible à gauche, écart 6, nom gris tronqué ; en-tête « AMRAP 12′ : » des formats non comptés en tours) ; à droite (148) un carrousel horizontal de photos
  *   64 × 64 (écart 4, une par mouvement, deux entières et le début de la troisième), puis « Équipements : … » (« aucun ») ;
  * - ligne du bas : pastille de spécialité à gauche, Démarrer avec durée à droite ; matériel et zones corporelles retirés ;
  * - noms des mouvements sans le texte entre parenthèses (`movementDisplayName`, affichage seul).
@@ -85,8 +86,9 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
     [
       projection.name,
       ...sessionCardFormats(projection).map(sessionFormatLabel),
-      objectives.rounds !== null ? fillTemplate(t.roundsLine, { count: String(objectives.rounds) }) : "",
-      ...objectives.lines.map((line) => [line.series !== null ? `${line.series} ${t.seriesSign}` : "", line.target ?? "", movementDisplayName(line.name)].filter((part) => part.length > 0).join(" ")),
+      ...objectives.lines.map((line) =>
+        line.kind === "HEADER" ? line.text : [line.multiplier, line.target ?? "", movementDisplayName(line.name)].filter((part) => part.length > 0).join(" "),
+      ),
       formatCatalogueSessionDuration(projection.duration, projection.forTimeBound),
       // Hermann, 28/12/2026 : zones corporelles retirées de la carte, donc de son nom accessible. [Zones lues — remplacé.]
       equipmentLabel(projection),
@@ -219,50 +221,43 @@ function FormatLabels({ id, formats }: { readonly id: string; readonly formats: 
 }
 
 /**
- * Objectifs (Hermann, 30/12/2026) : quatre colonnes fixes, identiques sur toute la carte — séries (16, à droite), « × » (14, centré), cible
- * (44, à gauche), écart 6, nom (gris, une ligne, tronqué). Les colonnes sont des piles verticales : une cible plus large que 44 (volumes
- * réunis, séries variables) élargit sa colonne pour toutes les lignes, jamais une seule. Sans séries : colonnes séries et « × » vides.
+ * Objectifs (Hermann, 30/12/2026) : trois colonnes, identiques sur toute la carte — multiplicateur (« 3 × », « + », « + 2 × », au moins
+ * 30, aligné à droite), cible (au moins 44, à gauche), écart 6, nom (gris, une ligne, tronqué). Les colonnes sont des piles verticales :
+ * une valeur plus large élargit sa colonne pour toutes les lignes, jamais une seule. L'en-tête d'un format non compté en tours
+ * (« AMRAP 12′ : ») occupe une ligne entière : place réservée dans chaque colonne, texte posé par-dessus sur toute la largeur.
+ * [Colonnes séries (16) et « × » (14) séparées, ligne « N tours de : » — remplacées le 30/12/2026.]
  */
 function Objectives({ id, objectives }: { readonly id: string; readonly objectives: CatalogueObjectives }) {
-  const { rounds, lines } = objectives;
+  const { lines } = objectives;
   const cell = (index: number, part: string) => `session-card-${id}-objective-${index}-${part}`;
+  const slot = (line: CatalogueObjectiveLine, index: number, part: "multiplier" | "target" | "name") => {
+    if (line.kind === "HEADER") return <View key={line.key} style={styles.objectiveSlot} />;
+    const text = part === "multiplier" ? line.multiplier : part === "target" ? (line.target ?? "") : movementDisplayName(line.name);
+    const style = part === "multiplier" ? [styles.objectiveStrong, styles.multiplierText] : part === "target" ? styles.objectiveStrong : styles.objectiveName;
+    return (
+      <Text key={line.key} style={style} numberOfLines={1} testID={cell(index, part)}>
+        {text}
+      </Text>
+    );
+  };
   return (
     <View style={styles.objectives} testID={`session-card-${id}-movements`}>
-      {rounds !== null ? (
-        <Text style={styles.objectiveStrong} numberOfLines={1} testID={`session-card-${id}-objectives-rounds`}>
-          {fillTemplate(t.roundsLine, { count: String(rounds) })}
-        </Text>
-      ) : null}
-      <View style={styles.objectiveColumns}>
-        <View style={[styles.objectiveColumn, styles.seriesColumn]} testID={`session-card-${id}-objectives-series-column`}>
-          {lines.map((line, index) => (
-            <Text key={line.key} style={[styles.objectiveStrong, styles.seriesText]} numberOfLines={1} testID={cell(index, "series")}>
-              {line.series !== null ? String(line.series) : ""}
-            </Text>
-          ))}
-        </View>
-        <View style={[styles.objectiveColumn, styles.signColumn]} testID={`session-card-${id}-objectives-sign-column`}>
-          {lines.map((line, index) => (
-            <Text key={line.key} style={[styles.objectiveStrong, styles.signText]} numberOfLines={1} testID={cell(index, "sign")}>
-              {line.series !== null ? t.seriesSign : ""}
-            </Text>
-          ))}
-        </View>
-        <View style={[styles.objectiveColumn, styles.targetColumn]} testID={`session-card-${id}-objectives-target-column`}>
-          {lines.map((line, index) => (
-            <Text key={line.key} style={styles.objectiveStrong} numberOfLines={1} testID={cell(index, "target")}>
-              {line.target ?? ""}
-            </Text>
-          ))}
-        </View>
-        <View style={[styles.objectiveColumn, styles.nameColumn]} testID={`session-card-${id}-objectives-name-column`}>
-          {lines.map((line, index) => (
-            <Text key={line.key} style={styles.objectiveName} numberOfLines={1} testID={cell(index, "name")}>
-              {movementDisplayName(line.name)}
-            </Text>
-          ))}
-        </View>
+      <View style={[styles.objectiveColumn, styles.multiplierColumn]} testID={`session-card-${id}-objectives-multiplier-column`}>
+        {lines.map((line, index) => slot(line, index, "multiplier"))}
       </View>
+      <View style={[styles.objectiveColumn, styles.targetColumn]} testID={`session-card-${id}-objectives-target-column`}>
+        {lines.map((line, index) => slot(line, index, "target"))}
+      </View>
+      <View style={[styles.objectiveColumn, styles.nameColumn]} testID={`session-card-${id}-objectives-name-column`}>
+        {lines.map((line, index) => slot(line, index, "name"))}
+      </View>
+      {lines.map((line, index) =>
+        line.kind === "HEADER" ? (
+          <Text key={line.key} style={[styles.objectiveStrong, styles.objectiveHeader, { top: index * (OBJECTIVE_LINE + OBJECTIVE_GAP) }]} numberOfLines={1} testID={cell(index, "header")}>
+            {line.text}
+          </Text>
+        ) : null,
+      )}
     </View>
   );
 }
@@ -488,9 +483,12 @@ const BLOCK_GAP = spacing[8];
 /** Hermann, 30/12/2026 (Figma `16218:31014`) : colonne des photos de 148, photos à 4 l'une de l'autre. [Photos à 8 — remplacé.] */
 const CAROUSEL_WIDTH = 148;
 const PHOTO_GAP = spacing[4];
-/** Colonnes des objectifs : séries 16, « × » 14, cible 44 (au moins), écart 6 avant le nom ; lignes de 16 à 2 l'une de l'autre. */
-const SERIES_WIDTH = 16;
-const SIGN_WIDTH = 14;
+/**
+ * Colonnes des objectifs : multiplicateur 30 au moins (séries 16 + « × » 14 de Figma, réunis le 30/12/2026), cible 44 au moins, écart 6
+ * avant le nom ; lignes de 16 à 2 l'une de l'autre.
+ */
+const MULTIPLIER_WIDTH = 30;
+const MULTIPLIER_PADDING = 3;
 const TARGET_WIDTH = 44;
 const NAME_GAP = spacing[6];
 const OBJECTIVE_LINE = 16;
@@ -513,7 +511,8 @@ const styles = StyleSheet.create({
   cardArchived: { backgroundColor: colors.surface, borderColor: colors.cardsArchiveBorder },
   cardIncomplete: { backgroundColor: colors.dangerSurface, borderWidth: FLAGGED_BORDER, borderColor: colors.danger },
   cardToVerify: { backgroundColor: toVerifyColors.surface, borderWidth: FLAGGED_BORDER, borderColor: "transparent" },
-  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
+  // Hermann, 30/12/2026 : « Aligne le nom du format à droite de la carte » — le nom prend le reste de la ligne, l'étiquette va au bord droit.
+  name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary, flex: 1, minWidth: 0 },
   // Se resserre si la place manque ; Démarrer avec durée jamais (Hermann, 30/12/2026 : plus de matériel entre les deux).
   specialtyPill: { flexShrink: 1 },
   specialtyPillPress: {
@@ -537,17 +536,17 @@ const styles = StyleSheet.create({
   formatLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, lineHeight: 12, color: colors.background },
   // Corps : objectifs (reste de la largeur) et photos (148), à 12 l'un de l'autre.
   body: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
-  objectives: { flex: 1, minWidth: 0, gap: OBJECTIVE_GAP },
-  objectiveColumns: { flexDirection: "row", alignItems: "flex-start" },
+  objectives: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start" },
   objectiveColumn: { gap: OBJECTIVE_GAP },
-  seriesColumn: { width: SERIES_WIDTH },
-  signColumn: { width: SIGN_WIDTH },
+  multiplierColumn: { minWidth: MULTIPLIER_WIDTH, flexShrink: 0 },
   targetColumn: { minWidth: TARGET_WIDTH, flexShrink: 0 },
   nameColumn: { flex: 1, minWidth: 0, marginLeft: NAME_GAP },
-  // Séries, « × », cible et « N tours de : » : Inter Medium 12 / 16, noir ; nom : Inter Regular 12 / 16, gris.
+  objectiveSlot: { height: OBJECTIVE_LINE },
+  // Multiplicateur, cible et en-tête : Inter Medium 12 / 16, noir ; nom : Inter Regular 12 / 16, gris.
   objectiveStrong: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textPrimary },
-  seriesText: { textAlign: "right" },
-  signText: { textAlign: "center" },
+  // Aligné à droite ; « × » à 3 de la cible, comme au centre de l'ancienne colonne de 14 (Figma).
+  multiplierText: { textAlign: "right", paddingRight: MULTIPLIER_PADDING },
+  objectiveHeader: { position: "absolute", left: 0, right: 0 },
   objectiveName: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: OBJECTIVE_LINE, height: OBJECTIVE_LINE, color: colors.textSecondary },
   side: { width: CAROUSEL_WIDTH, flexShrink: 0, gap: spacing[4] },
   carousel: { width: CAROUSEL_WIDTH, height: PHOTO, flexGrow: 0 },

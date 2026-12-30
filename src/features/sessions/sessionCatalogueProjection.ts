@@ -8,10 +8,11 @@ import type { SessionSnapshot, SessionSnapshotExercise } from "@/domain/sessions
 import { circuitMemberViews } from "@/domain/sessions/nestedFormats";
 import type { CircuitNature } from "@/domain/sessions/circuit";
 import type { FormatModelKey } from "@/domain/sessions/formatModels";
+import type { ElementFormat } from "@/domain/sessions/formats";
 import type { MediaView } from "@/domain/media/MediaAsset";
 import { firstMediaPreviewSource, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { isDisplayableRecovery } from "@/features/sessions/ActivityRecoveryLine";
-import { circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
+import { carrierHeaderOf, circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
 import { formatOccurrencePrescription, formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
 import { strings } from "@/shared/i18n";
 import { computeSessionSpecialties, effectiveSessionSpecialties } from "@/domain/catalogue/sessionSpecialties";
@@ -116,19 +117,18 @@ export type CatalogueMovement = {
 };
 
 /**
- * Carte du catalogue des Séances, objectifs à gauche (Hermann, 30/12/2026 ; Figma `16218:31014`) : une ligne par mouvement — séries
- * (`null` : colonne vide, cible unique), cible (« 45″ », « 15 rép. », distance), nom. Valeurs lues dans la prescription réelle
- * (`catalogueMovementsOf`) ; `target` `null` : paramètres à compléter ou à vérifier.
+ * Carte du catalogue des Séances, objectifs à gauche (Hermann, 30/12/2026 ; Figma `16218:31014`). Lignes dans l'ordre de la structure :
+ * - `MOVEMENT` : multiplicateur (« 3 × », « + », « + 2 × », « 2 × 3 × », vide), cible (« 45″ », « 15 rép. », distance ; `null` :
+ *   paramètres à compléter ou à vérifier), nom ;
+ * - `HEADER` : en-tête d'un circuit dont le format ne se compte pas en tours (« AMRAP 12′ : »).
+ * Valeurs lues dans la prescription réelle des mouvements (`formatOccurrencePrescription`), jamais inventées.
  */
-export type CatalogueObjectiveLine = {
-  readonly key: string;
-  readonly name: string;
-  readonly series: number | null;
-  readonly target: string | null;
-};
+export type CatalogueObjectiveLine =
+  | { readonly kind: "MOVEMENT"; readonly key: string; readonly name: string; readonly multiplier: string; readonly target: string | null }
+  | { readonly kind: "HEADER"; readonly key: string; readonly text: string };
 
-/** `rounds` : séance en tours (« N tours de : ») ; `null` sinon. Quatre mouvements au plus. */
-export type CatalogueObjectives = { readonly rounds: number | null; readonly lines: readonly CatalogueObjectiveLine[] };
+/** Quatre mouvements au plus ; un en-tête n'est gardé que devant un mouvement montré. */
+export type CatalogueObjectives = { readonly lines: readonly CatalogueObjectiveLine[] };
 
 /** Noms lus à part (référentiels) pour la carte du catalogue ; absents : zones et matériel vides. */
 export type CatalogueCardReferences = {
@@ -171,7 +171,7 @@ export type SessionCatalogueProjection = {
    * format dans lequel ils sont joués. Facultatifs, comme les champs suivants : absents d'une projection d'une autre origine.
    */
   readonly movements?: readonly CatalogueMovement[];
-  /** Carte du catalogue des Séances (Hermann, 30/12/2026) : objectifs à gauche. Absent : déduits de `movements`, sans tours. */
+  /** Carte du catalogue des Séances (Hermann, 30/12/2026) : objectifs à gauche. Absent : déduits de `movements`. */
   readonly objectives?: CatalogueObjectives;
   /** Zones corporelles de la séance, dans l'ordre de la composition (noms du référentiel). */
   readonly zoneNames?: readonly string[];
@@ -517,39 +517,115 @@ export function catalogueMovementsOf(elements: readonly StructureElement<Activit
 /** Nombre de mouvements montrés dans les objectifs de la carte du catalogue. */
 export const CATALOGUE_OBJECTIVES_MAX = 4;
 
+const timesPart = (count: number) => strings.screens.sessions.catalogueCard.timesPart.replace("{n}", String(count));
+const PLUS = "+";
+
 /**
- * Volume découpé en colonnes « séries × cible » : « 3 × 12 rép. » → 3 et « 12 rép. » ; une cible unique (« 45″ », « 1 × 45″ ») ou un volume qui ne se
- * découpe pas sans perte (volumes additionnés « … + … », incrément) reste entier dans la cible, sans séries.
+ * Volume découpé en séries et cible : « 3 × 12 rép. » → 3 et « 12 rép. » ; une cible unique (« 45″ », « 1 × 45″ » : une série) ou un
+ * volume qui ne se découpe pas sans perte (volumes additionnés « … + … », incrément) reste entier dans la cible, sans séries.
  */
-export function splitCatalogueVolume(volume: string | null): Pick<CatalogueObjectiveLine, "series" | "target"> {
+export function splitCatalogueVolume(volume: string | null): { readonly series: number | null; readonly target: string | null } {
   if (volume === null) return { series: null, target: null };
   const match = volume.includes(" + ") ? null : /^(\d+) × (.+)$/.exec(volume);
   if (match === null) return { series: null, target: volume };
-  // Une seule série (« 1 × 30″ ») : cible seule, colonnes séries et « × » vides (Figma `16218:31014`, « 30’’ Mollets »).
   const series = Number(match[1]);
   return { series: series === 1 ? null : series, target: match[2]! };
 }
 
-/** Objectifs déduits des mouvements, sans tours (projection d'une autre origine). */
+/** Objectifs déduits des mouvements distincts (projection d'une autre origine, sans structure). */
 export function objectivesFromMovements(movements: readonly CatalogueMovement[]): CatalogueObjectives {
   return {
-    rounds: null,
-    lines: movements.slice(0, CATALOGUE_OBJECTIVES_MAX).map((movement) => ({ key: movement.key, name: movement.name, ...splitCatalogueVolume(movement.volume) })),
+    lines: movements.slice(0, CATALOGUE_OBJECTIVES_MAX).map((movement): CatalogueObjectiveLine => {
+      const { series, target } = splitCatalogueVolume(movement.volume);
+      return { kind: "MOVEMENT", key: movement.key, name: movement.name, multiplier: series !== null ? timesPart(series) : "", target };
+    }),
   };
 }
 
+/** Formats qui ne se comptent pas en tours (Hermann, 30/12/2026) : AMRAP, EMOM, Death by, For time avec temps limite. */
+function uncountedFormat(format: ElementFormat | null | undefined): format is ElementFormat {
+  if (format === null || format === undefined) return false;
+  if (format.key === "FOR_TIME") return typeof format.settings.timeCapSeconds === "number";
+  return format.key === "AMRAP" || format.key === "EMOM" || format.key === "DEATH_BY";
+}
+
+/** En-tête « AMRAP 12′ : », « EMOM 10′ : », « For time ≤ 20′ : », « Death by : » (durée de l'en-tête du circuit dans la Composition). */
+function formatHeaderText(format: ElementFormat, nature: CircuitNature): string {
+  const card = strings.screens.sessions.catalogueCard;
+  const header = carrierHeaderOf({ nature, format }, undefined);
+  const duration = header?.duration;
+  const text = duration && duration.text !== "—" && duration.tone !== "MUTED" ? duration.text : null;
+  const title = strings.screens.sessionModels.cards[format.key].title;
+  return text === null ? card.formatHeader.replace("{title}", title) : card.formatHeaderWithDuration.replace("{title}", title).replace("{duration}", text);
+}
+
 /**
- * Objectifs de la carte du catalogue (Hermann, 30/12/2026). Séance « en tours » : la séance entière est un seul Circuit standard (sans
- * Format) en tours, joué au moins deux fois — « N tours de : », puis la prescription d'un tour de chaque mouvement. Sinon : volumes de la
- * carte (`catalogueMovementsOf`, tours déjà comptés).
+ * Objectifs de la carte du catalogue (Hermann, 30/12/2026) — l'information de répétition ne s'affiche qu'une fois :
+ * - mouvement seul : ses séries (« 3 × ») ;
+ * - circuit compté en tours : « N × » sur le premier mouvement, « + » sur les suivants ; les séries propres d'un mouvement s'ajoutent à
+ *   chaque tour (« + 2 × », « N × 2 × ») ; circuit de séries alternées : les séries du mouvement sont les tours, non répétées ;
+ * - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : en-tête du format, puis « + »
+ *   sur tous ses mouvements, premier compris ;
+ * - cycle : même règle avec le nombre de passages (« 2 × » sur son premier élément, « + » sur les éléments suivants).
+ * Un compte de 1 ne s'écrit pas. Quatre mouvements au plus. [« N tours de : » pour une séance d'un seul circuit — remplacé le 30/12/2026.]
  */
 export function catalogueObjectivesOf(elements: readonly StructureElement<Activity>[]): CatalogueObjectives {
-  const only = elements.length === 1 ? elements[0]! : null;
-  if (only !== null && only.kind === "CIRCUIT" && only.circuit.nature === "TOURS" && (only.circuit.format ?? null) === null && only.circuit.repeatCount >= 2) {
-    const once: StructureElement<Activity> = { ...only, circuit: { ...only.circuit, repeatCount: 1 } };
-    return { ...objectivesFromMovements(catalogueMovementsOf([once])), rounds: only.circuit.repeatCount };
+  const lines: CatalogueObjectiveLine[] = [];
+  let shown = 0;
+  let pendingHeaders: CatalogueObjectiveLine[] = [];
+  /** Parts qui précèdent la première ligne d'un groupe (compte d'un cycle, « + » d'un élément suivant). */
+  const prefixed = (prefix: readonly string[], parts: readonly string[]) => [...prefix, ...parts].filter((part) => part.length > 0).join(" ");
+  const pushHeader = (key: string, text: string) => {
+    pendingHeaders.push({ kind: "HEADER", key, text });
+  };
+  const pushMovement = (exercise: Activity, parts: readonly string[], ignoreSeries: boolean) => {
+    if (!isExercise(exercise) || shown >= CATALOGUE_OBJECTIVES_MAX) return;
+    const prescription = formatOccurrencePrescription({ executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify, format: exercise.format });
+    const missing = isIncompleteSummary(prescription) || isToVerifySummary(prescription);
+    const { series, target } = splitCatalogueVolume(missing ? null : prescription);
+    const own = !ignoreSeries && series !== null ? [timesPart(series)] : [];
+    lines.push(...pendingHeaders);
+    pendingHeaders = [];
+    lines.push({ kind: "MOVEMENT", key: `${movementKeyOf(exercise)}:${lines.length}`, name: exercise.name, multiplier: prefixed(parts, own), target });
+    shown += 1;
+  };
+  const count = (n: number) => (n > 1 ? [timesPart(n)] : []);
+  /** Circuit : `prefix` s'applique à sa première ligne (en-tête compris). */
+  const circuit = (value: StructureCircuit<Activity>, prefix: readonly string[]) => {
+    const uncounted = uncountedFormat(value.format);
+    const alternated = value.nature === "SERIES";
+    let first = true;
+    if (uncounted) {
+      pushHeader(`header:${value.id}`, prefixed(prefix, [formatHeaderText(value.format!, value.nature)]));
+    }
+    for (const member of circuitMemberViews(value)) {
+      const head = uncounted ? [PLUS] : first ? [...prefix, ...count(value.repeatCount)] : [PLUS];
+      if (member.kind === "FORMAT") circuit(member.format, head);
+      else pushMovement(member.exercise, head, alternated);
+      first = false;
+    }
+  };
+  const exercise = (value: Activity, prefix: readonly string[]) => {
+    if (isExercise(value) && uncountedFormat(value.format)) {
+      pushHeader(`header:${value.id}`, prefixed(prefix, [formatHeaderText(value.format, "TOURS")]));
+      pushMovement(value, [PLUS], false);
+      return;
+    }
+    pushMovement(value, prefix, false);
+  };
+  for (const element of elements) {
+    if (shown >= CATALOGUE_OBJECTIVES_MAX) break;
+    if (element.kind === "EXERCISE") exercise(element.exercise, []);
+    else if (element.kind === "CIRCUIT") circuit(element.circuit, []);
+    else {
+      element.cycle.members.forEach((member, index) => {
+        const prefix = index === 0 ? count(element.cycle.repeatCount) : [PLUS];
+        if (member.kind === "EXERCISE") exercise(member.exercise, prefix);
+        else circuit(member.circuit, prefix);
+      });
+    }
   }
-  return objectivesFromMovements(catalogueMovementsOf(elements));
+  return { lines };
 }
 
 /**

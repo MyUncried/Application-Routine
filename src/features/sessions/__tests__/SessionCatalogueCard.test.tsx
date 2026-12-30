@@ -38,56 +38,92 @@ const circuit = (key: string | null, repeatCount: number, exercises: readonly Ac
 const many = (count: number) => Array.from({ length: count }, (_, index) => exercise(`M${index + 1}`));
 const cells = () => screen.queryAllByTestId(/^session-card-s-photo-cell-\d$/);
 
-/** Texte d'une colonne des objectifs, ligne par ligne. */
-const column = (part: "series" | "sign" | "target" | "name") => screen.queryAllByTestId(new RegExp(`^session-card-s-objective-\\d-${part}$`)).map((node) => String(node.props.children));
+/** Texte d'une colonne des objectifs, ligne par ligne (en-têtes exclus). */
+const column = (part: "multiplier" | "target" | "name") => screen.queryAllByTestId(new RegExp(`^session-card-s-objective-\\d-${part}$`)).map((node) => String(node.props.children));
+const headers = () => screen.queryAllByTestId(/^session-card-s-objective-\d-header$/).map((node) => String(node.props.children));
+const formatted = (key: string, settings: Record<string, number>, repeatCount: number, exercises: readonly Activity[], nature = "TOURS") =>
+  ({ kind: "CIRCUIT", circuit: { id: `c-${++sequence}`, repeatCount, nature, exercises, format: { key, settings } } }) as unknown as StructureElement<Activity>;
+const reps = (name: string, value: number, series = 1) => exercise(name, { executionParameters: repetitionParameters(value, series) });
+const secs = (name: string, value: number, series = 1) => exercise(name, { executionParameters: durationParameters(value, series) });
 
-// Hermann, 30/12/2026 (Figma `16218:31014`, cartes objectifs à gauche) : présentation seule. [Un ou deux mouvements : photos à gauche,
-// « nom (volume) » à droite ; trois et plus : quatre photos, « +N », noms dessous ; format sur chaque photo — remplacés le 30/12/2026.]
+// Hermann, 30/12/2026 (Figma `16218:31014`, cartes objectifs à gauche) : présentation seule. Répétition affichée une seule fois : « N × »
+// sur le premier mouvement d'un circuit, « + » sur les suivants. [Un ou deux mouvements : photos à gauche, « nom (volume) » à droite ;
+// trois et plus : quatre photos, « +N », noms dessous ; format sur chaque photo ; ligne « N tours de : » — remplacés le 30/12/2026.]
 describe("objectifs à gauche (30/12/2026)", () => {
-  it("une ligne par mouvement en colonnes : séries, « × », cible, nom ; une seule série : colonnes séries et « × » vides", () => {
-    render(<SessionCatalogueCard projection={flat([exercise("M1", { executionParameters: repetitionParameters(15, 2) }), exercise("M2", { executionParameters: durationParameters(30) })])} />);
-    expect(column("series")).toEqual(["2", ""]);
-    expect(column("sign")).toEqual(["×", ""]);
+  it("mouvements seuls : leurs séries (« 2 × ») ; une seule série : multiplicateur vide", () => {
+    render(<SessionCatalogueCard projection={flat([reps("M1", 15, 2), secs("M2", 30)])} />);
+    expect(column("multiplier")).toEqual(["2 ×", ""]);
     expect(column("target")).toEqual(["15 rép.", "30″"]);
     expect(column("name")).toEqual(["M1", "M2"]);
-    expect(screen.queryByTestId("session-card-s-objectives-rounds")).toBeNull();
+    expect(headers()).toEqual([]);
   });
 
-  it("colonnes alignées sur toute la carte : séries 16 à droite, « × » 14 centré, cible 44 à gauche, écart 6, nom gris tronqué", () => {
-    render(<SessionCatalogueCard projection={flat(many(3))} />);
+  it("circuit en tours : « 3 × » sur le premier mouvement, « + » sur les suivants ; mouvement seul avant : sans multiplicateur", () => {
+    render(<SessionCatalogueCard projection={project([{ kind: "EXERCISE", exercise: secs("Corde", 60) }, circuit(null, 3, [reps("Squats", 15), reps("Pompes", 10)])])} />);
+    expect(column("multiplier")).toEqual(["", "3 ×", "+"]);
+    expect(column("target")).toEqual(["1′00″", "15 rép.", "10 rép."]);
+  });
+
+  it("séries propres d'un mouvement du circuit : « + 2 × » dans la colonne du multiplicateur, cible dans la sienne ; premier : « 3 × 2 × »", () => {
+    const view = render(<SessionCatalogueCard projection={project([circuit(null, 2, [secs("Balasana", 45), secs("Bhujangasana", 30, 2)])])} />);
+    expect(column("multiplier")).toEqual(["2 ×", "+ 2 ×"]);
+    expect(column("target")).toEqual(["45″", "30″"]);
+    view.rerender(<SessionCatalogueCard projection={project([circuit(null, 3, [secs("M1", 20, 2), secs("M2", 20)])])} />);
+    expect(column("multiplier")).toEqual(["3 × 2 ×", "+"]);
+  });
+
+  it("Tabata (modèle compté en tours) : « 8 × » puis « + » ; circuit de séries alternées : les séries sont les tours, non répétées", () => {
+    const tabata = { kind: "CIRCUIT", circuit: { id: "tb", repeatCount: 8, nature: "TOURS", originModel: "TABATA", exercises: [secs("Gainage", 20), secs("Squats", 20)] } } as unknown as StructureElement<Activity>;
+    const view = render(<SessionCatalogueCard projection={project([tabata])} />);
+    expect(column("multiplier")).toEqual(["8 ×", "+"]);
+    expect(column("target")).toEqual(["20″", "20″"]);
+    view.rerender(<SessionCatalogueCard projection={project([circuit(null, 3, [reps("M1", 12, 3), reps("M2", 10, 3)], "SERIES")])} />);
+    expect(column("multiplier")).toEqual(["3 ×", "+"]);
+    expect(column("target")).toEqual(["12 rép.", "10 rép."]);
+  });
+
+  it("format non compté en tours : en-tête « AMRAP 12′ : », « EMOM 10′ : », « For time ≤ 20′ : », puis « + » sur tous ses mouvements", () => {
+    const view = render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [reps("M1", 10), reps("M2", 8)])])} />);
+    // Notation des durées de l'app (« M′SS″ », Hermann, 08/11/2026 : « Partout veut bien dire partout »).
+    expect(headers()).toEqual(["AMRAP 12′00″ :"]);
+    expect(column("multiplier")).toEqual(["+", "+"]);
+    view.rerender(<SessionCatalogueCard projection={project([formatted("EMOM", { windowSeconds: 600 }, 10, [reps("M1", 12)])])} />);
+    expect(headers()).toEqual(["EMOM 10′00″ :"]);
+    expect(column("multiplier")).toEqual(["+"]);
+    view.rerender(<SessionCatalogueCard projection={project([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [reps("M1", 12)])])} />);
+    expect(headers()).toEqual(["For time ≤ 20′00″ :"]);
+    // For time sans temps limite : compté en tours.
+    view.rerender(<SessionCatalogueCard projection={project([formatted("FOR_TIME", {}, 3, [reps("M1", 12), reps("M2", 9)])])} />);
+    expect(headers()).toEqual([]);
+    expect(column("multiplier")).toEqual(["3 ×", "+"]);
+  });
+
+  it("cycle : « 2 × » sur son premier élément, « + » sur les suivants ; un circuit du cycle garde ses tours", () => {
+    const cycle = { kind: "CYCLE", cycle: { id: "cy", repeatCount: 2, members: [{ kind: "EXERCISE", exercise: reps("M1", 10) }, circuit(null, 3, [reps("M2", 8), reps("M3", 6)])] } } as unknown as StructureElement<Activity>;
+    render(<SessionCatalogueCard projection={project([cycle])} />);
+    expect(column("multiplier")).toEqual(["2 ×", "+ 3 ×", "+"]);
+  });
+
+  it("quatre mouvements au plus ; en-tête gardé seulement devant un mouvement montré", () => {
+    render(<SessionCatalogueCard projection={project([...many(4).map((value) => ({ kind: "EXERCISE" as const, exercise: value })), formatted("AMRAP", { blockSeconds: 600 }, 1, [reps("X", 5)])])} />);
+    expect(column("name")).toEqual(["M1", "M2", "M3", "M4"]);
+    expect(headers()).toEqual([]);
+  });
+
+  it("colonnes communes à toutes les lignes : multiplicateur (30 au moins, à droite), cible (44 au moins), écart 6, nom gris tronqué", () => {
+    render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [reps("M1", 10)]), { kind: "EXERCISE", exercise: reps("M2", 12, 3) }])} />);
     const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
-    // Une colonne par champ, commune à toutes les lignes : la même verticale quelle que soit la ligne.
-    expect(style("session-card-s-objectives-series-column")).toMatchObject({ width: 16 });
-    expect(style("session-card-s-objectives-sign-column")).toMatchObject({ width: 14 });
+    expect(style("session-card-s-objectives-multiplier-column")).toMatchObject({ minWidth: 30 });
     expect(style("session-card-s-objectives-target-column")).toMatchObject({ minWidth: 44 });
     expect(style("session-card-s-objectives-name-column")).toMatchObject({ flex: 1, minWidth: 0, marginLeft: 6 });
-    for (const index of [0, 1, 2]) {
-      expect(screen.getByTestId(`session-card-s-objective-${index}-series`)).toHaveStyle({ textAlign: "right", fontSize: 12, lineHeight: 16, fontFamily: "Inter_500Medium" });
-      expect(screen.getByTestId(`session-card-s-objective-${index}-sign`)).toHaveStyle({ textAlign: "center" });
+    // L'en-tête occupe une ligne entière, au-dessus des colonnes, sur toute la largeur.
+    expect(style("session-card-s-objective-0-header")).toMatchObject({ position: "absolute", left: 0, right: 0, top: 0, fontFamily: "Inter_500Medium" });
+    for (const index of [1, 2]) {
+      expect(screen.getByTestId(`session-card-s-objective-${index}-multiplier`)).toHaveStyle({ textAlign: "right", fontSize: 12, lineHeight: 16 });
       const name = screen.getByTestId(`session-card-s-objective-${index}-name`);
       expect(name).toHaveStyle({ fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary });
       expect(name.props.numberOfLines).toBe(1);
     }
-  });
-
-  it("quatre mouvements au plus dans les objectifs", () => {
-    render(<SessionCatalogueCard projection={flat(many(6))} />);
-    expect(column("name")).toEqual(["M1", "M2", "M3", "M4"]);
-  });
-
-  it("séance en tours : « N tours de : » en Medium, puis la prescription d'un tour", () => {
-    render(<SessionCatalogueCard projection={project([circuit(null, 2, [exercise("M1", { executionParameters: durationParameters(45) }), exercise("M2", { executionParameters: durationParameters(30, 2) })])])} />);
-    expect(screen.getByTestId("session-card-s-objectives-rounds")).toHaveTextContent("2 tours de :");
-    expect(screen.getByTestId("session-card-s-objectives-rounds")).toHaveStyle({ fontFamily: "Inter_500Medium", fontSize: 12 });
-    expect(column("series")).toEqual(["", "2"]);
-    expect(column("target")).toEqual(["45″", "30″"]);
-  });
-
-  it("hors séance en tours : tours d'un Circuit comptés dans les séries ; volumes réunis entiers dans la cible", () => {
-    render(<SessionCatalogueCard projection={project([circuit("TABATA", 8, [exercise("M1")]), circuit(null, 3, [exercise("M2")]), { kind: "EXERCISE", exercise: exercise("M2") }])} />);
-    expect(screen.queryByTestId("session-card-s-objectives-rounds")).toBeNull();
-    expect(column("series")).toEqual(["8", ""]);
-    expect(column("target")).toEqual(["20″", "3 × 20″ + 1 × 20″"]);
   });
 
   it("noms des mouvements : texte entre parenthèses retiré à l'affichage, donnée intacte", () => {
@@ -145,7 +181,7 @@ describe("carrousel des photos", () => {
   it("un mouvement repris compte une fois ; un mouvement sans photo est absent du carrousel, présent dans les objectifs", () => {
     render(<SessionCatalogueCard projection={flat([...many(3), exercise("M1"), exercise("Nu", {}, false)])} />);
     expect(cells()).toHaveLength(3);
-    expect(column("name")).toEqual(["M1", "M2", "M3", "Nu"]);
+    expect(column("name")).toEqual(["M1", "M2", "M3", "M1"]);
   });
 
   it("images de `distinctMovementsOf` (projection.mosaic) : même ordre, même dédoublonnage que `SessionCard`", () => {
@@ -357,6 +393,8 @@ describe("révision du 28/12/2026 (présentation), mise à jour le 30/12/2026", 
     const name = screen.getByTestId("session-card-s-name");
     expect(name.props.numberOfLines).toBe(2);
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-name-row").props.style)).toMatchObject({ flexDirection: "row", gap: 12 });
+    // Hermann, 30/12/2026 : « Aligne le nom du format à droite de la carte » — le nom occupe le reste de la ligne.
+    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
   });
 
   it("écart de 8 entre blocs ; marges 12 haut, 8 bas, 16 côtés (liseré déduit) ; corps : objectifs puis photos (148) à 12", () => {
