@@ -144,15 +144,19 @@ export function NativeSheetTop({
           <View style={{ backgroundColor: headerBackground, zIndex: 2 }}>
             <FixedHeader title={title} closeIcon topInset={topInset} onBack={onClose} backAccessibilityLabel={closeAccessibilityLabel} {...(validate !== undefined ? { validate } : {})} />
           </View>
-          <ContextBand
-            fadeToTransparent
-            backHalo={headerBackground}
-            {...(validate !== undefined ? { validateHalo: headerBackground } : {})}
-            {...(bandColor !== undefined ? { color: bandColor } : {})}
-            {...(bandPadding !== undefined ? { padding: bandPadding } : {})}
-          >
-            {band}
-          </ContextBand>
+          {/* Hermann, 30/12/2026 (« Choisir les paramètres ») : « retirer la zone de contexte et remonter les blocs de paramètres » — sans
+              contenu (`band` absent), pas de zone de contexte. [Zone vide affichée — remplacé.] */}
+          {band == null ? null : (
+            <ContextBand
+              fadeToTransparent
+              backHalo={headerBackground}
+              {...(validate !== undefined ? { validateHalo: headerBackground } : {})}
+              {...(bandColor !== undefined ? { color: bandColor } : {})}
+              {...(bandPadding !== undefined ? { padding: bandPadding } : {})}
+            >
+              {band}
+            </ContextBand>
+          )}
           {below ?? null}
         </>
       }
