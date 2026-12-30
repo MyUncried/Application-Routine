@@ -1212,7 +1212,7 @@ function AdherenceAction({ text, links, testID }: { readonly text: string; reado
   );
 }
 
-/** Ligne d'une routine : nom, « r / p séances », taux, barre réalisées (bleu) / manquées (orange), chevron ; toute la ligne ouvre sa planification. */
+/** Ligne d'une routine : nom, puis « r / p séances » à côté du taux (Hermann, 30/12/2026) [sous le nom — remplacé], barre réalisées (bleu) / manquées (orange), chevron ; toute la ligne ouvre sa planification. */
 function AdherenceRoutineRow({ routine, onPress }: { readonly routine: AdherenceRoutine; readonly onPress: () => void }) {
   const planned = routine.done + routine.missed;
   return (
@@ -1222,13 +1222,15 @@ function AdherenceRoutineRow({ routine, onPress }: { readonly routine: Adherence
           <Text style={styles.adherenceRoutineName} numberOfLines={1}>
             {routine.name}
           </Text>
-          <Text style={[styles.adherenceRoutineRate, lowRate(routine.percent) ? styles.adherenceLowRate : null]} testID={`program-dashboard-adherence-routine-${routine.routineId}-rate`}>
-            {fillTemplate(t.tilePercent, { value: String(routine.percent) })}
-          </Text>
+          <View style={styles.adherenceRoutineFigures}>
+            <Text style={styles.adherenceRoutineSessions} testID={`program-dashboard-adherence-routine-${routine.routineId}-sessions`}>
+              {fillTemplate(t.adherenceRoutineSessions, { done: String(routine.done), planned: String(planned) })}
+            </Text>
+            <Text style={[styles.adherenceRoutineRate, lowRate(routine.percent) ? styles.adherenceLowRate : null]} testID={`program-dashboard-adherence-routine-${routine.routineId}-rate`}>
+              {fillTemplate(t.tilePercent, { value: String(routine.percent) })}
+            </Text>
+          </View>
         </View>
-        <Text style={styles.adherenceRoutineSessions}>
-          {fillTemplate(planned <= 1 ? t.adherenceRoutineSessionsOne : t.adherenceRoutineSessionsMany, { done: String(routine.done), planned: String(planned) })}
-        </Text>
         <View style={styles.adherenceRoutineBar}>
           <View style={[styles.adherenceRoutineBarDone, { width: `${routine.percent}%` }]} />
         </View>
@@ -1532,6 +1534,7 @@ const styles = StyleSheet.create({
   adherenceRoutineTexts: { flex: 1, gap: 2 },
   adherenceRoutineLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   adherenceRoutineName: { fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT, flexShrink: 1 },
+  adherenceRoutineFigures: { flexDirection: "row", alignItems: "baseline", gap: 8, flexShrink: 0 },
   adherenceRoutineRate: { ...semiBold, fontSize: 12, color: TEXT },
   adherenceRoutineSessions: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY },
   adherenceRoutineBar: { height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: MISSED, marginTop: 4 },

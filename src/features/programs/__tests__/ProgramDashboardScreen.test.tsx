@@ -537,7 +537,7 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     fireEvent.press(screen.getByTestId("program-dashboard-tile-adherence"));
     // r1 : 3 / 4 (le créneau du 14, rattrapable, n'est pas compté) — 75 % en orange foncé, 1 seule manquée : pas d'action.
     const row = screen.getByTestId("program-dashboard-adherence-routine-r1");
-    expect(row).toHaveTextContent("Mobilité75 %3 / 4 séances");
+    expect(row).toHaveTextContent("Mobilité(3/4)75 %");
     expect(colorsOf(screen.getByTestId("program-dashboard-adherence-routine-r1-rate"))).toEqual([MISSED_TEXT]);
     expect(screen.queryByTestId("program-dashboard-adherence-routine-action")).toBeNull();
     expect(screen.queryByTestId("program-dashboard-adherence-weekday-action")).toBeNull();
@@ -561,7 +561,7 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     expect(within(screen.getByTestId("program-dashboard-adherence-weeks")).getByTestId("program-dashboard-adherence-week-action")).toBeTruthy();
     expect(within(screen.getByTestId("program-dashboard-adherence-weekdays")).getByTestId("program-dashboard-adherence-weekday-action")).toBeTruthy();
     expect(within(screen.getByTestId("program-dashboard-adherence-routines")).getByTestId("program-dashboard-adherence-routine-action")).toBeTruthy();
-    expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité43 %3 / 7 séances");
+    expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité(3/7)43 %");
     expect(screen.getByTestId("program-dashboard-adherence-routine-action")).toHaveTextContent("Mobilité n’est suivie qu’à 43 %.Modifier la séance →Espacer les séances →");
     expect(StyleSheet.flatten(screen.getByTestId("program-dashboard-adherence-routine-action").props.style)).toMatchObject({ backgroundColor: "#F4F3FF" });
     // Hermann, 29/12/2026 (D-728) : composition de la séance de la routine ; planification avec la ligne Répétition dépliée.
@@ -586,7 +586,7 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     fireEvent.press(screen.getByTestId("program-dashboard-tile-adherence"));
     expect(screen.getByTestId("program-dashboard-adherence-full-toggle")).toHaveTextContent("1 routine suivie à 100 %");
     expect(screen.getByTestId("program-dashboard-adherence-full-toggle").props.accessibilityState).toMatchObject({ expanded: true });
-    expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité100 %4 / 4 séances");
+    expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité(4/4)100 %");
     fireEvent.press(screen.getByTestId("program-dashboard-adherence-full-toggle"));
     expect(screen.queryByTestId("program-dashboard-adherence-routine-r1")).toBeNull();
     expect(screen.queryByTestId("program-dashboard-adherence-routine-action")).toBeNull();

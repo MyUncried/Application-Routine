@@ -200,8 +200,8 @@ export const programs = {
     plannedEnd: "prévu",
     // Écran Adhérence (D-728, DSF § 10 ; Hermann, 29/12/2026 ; Figma « Programme · Suivi — Adhérence (proposition) »).
     adherenceRoutineTitle: "PAR ROUTINE",
-    adherenceRoutineSessionsOne: "{done} / {planned} séance",
-    adherenceRoutineSessionsMany: "{done} / {planned} séances",
+    // Hermann, 30/12/2026 : sans le mot « séance », entre parenthèses, à côté du taux. [« {done} / {planned} séance(s) » — remplacé.]
+    adherenceRoutineSessions: "({done}/{planned})",
     adherenceAllDoneOne: "{count} routine suivie à 100 %",
     adherenceAllDoneMany: "{count} routines suivies à 100 %",
     adherenceRoutineNote: "Séances réalisées sur prévues, depuis le début du programme",
