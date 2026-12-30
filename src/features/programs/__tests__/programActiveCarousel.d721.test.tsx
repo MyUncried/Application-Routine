@@ -14,7 +14,7 @@ import { PlanningService } from "@/features/planning/PlanningService";
 import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
-import { ActiveProgramCard, DEFAULT_PROGRAM_VIEW, ProgramActiveCarousel, ProgramViewToggle, useProgramViewByStatus } from "@/features/programs/ProgramActiveCarousel";
+import { ActiveProgramCard, carouselCardScale, DEFAULT_PROGRAM_VIEW, ProgramActiveCarousel, ProgramViewToggle, useProgramViewByStatus } from "@/features/programs/ProgramActiveCarousel";
 import { dashboardTracking, evolutionLabel, evolutionTone, FEELING_COLORS, nextSessionWhen, progressPercent } from "@/features/programs/programCarousel";
 import { ProgramService, type ProgramCarouselDetails, type ProgramSummary } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
@@ -24,6 +24,7 @@ import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/r
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+
 
 /**
  * D-721 (24/12/2026) — carrousel des programmes actifs (DSF « Programmes actifs en carrousel », Figma « PROG 7g ») : données de la carte,
@@ -457,5 +458,24 @@ describe("D-721 — données lues par le service", () => {
     const created = await programs.createProgram({ name: "Vide", objective: "", startDate: "2030-09-01", endDate: "2030-09-30", painTracking: false });
     if (created.status !== "SAVED") throw new Error(created.status);
     expect(await programs.carouselDetails(created.program)).toEqual({ progress: { done: 0, total: 0 }, feedbacks: [], next: null });
+  });
+});
+
+describe("carrousel : cartes qui grossissent au centre, retour haptique (Hermann, 30/12/2026)", () => {
+  it("carte centrale pleine, voisine à 90 %, taille linéaire entre les deux", async () => {
+    const service = { carouselSource: async () => ({ details: () => ({ progress: { done: 3, total: 4 }, feedbacks: [], next: null }) }) } as unknown as ProgramService;
+    const profiles = { getProfile: async () => createDefaultProfile("profile-1", NOW.toISOString()) } as unknown as ProfileService;
+    render(
+      <ProfileServiceContext.Provider value={profiles}>
+        <ProgramActiveCarousel service={service} summaries={[summary(program({ id: "p1" })), summary(program({ id: "p2", name: "Épaule" }))]} today={TODAY} topInset={0} bottomInset={0} onOpen={() => undefined} />
+      </ProfileServiceContext.Provider>,
+    );
+    await act(async () => undefined);
+    expect(carouselCardScale(0, 0, 366)).toBe(1);
+    expect(carouselCardScale(0, 1, 366)).toBeCloseTo(0.9);
+    expect(carouselCardScale(183, 1, 366)).toBeCloseTo(0.95);
+    expect(carouselCardScale(0, 3, 366)).toBeCloseTo(0.9);
+    expect(screen.getByTestId("program-carousel-scale-1")).toBeTruthy();
+    // Retour haptique et point actif : gestionnaire de défilement sur le fil UI, non exécuté par Jest — contrôle sur iPhone.
   });
 });

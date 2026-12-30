@@ -1,8 +1,10 @@
+import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import Reanimated from "react-native-reanimated";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Reanimated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { scheduleOnRN } from "react-native-worklets";
 
 import type { Silhouette } from "@/domain/preferences/Profile";
 import { programPhase, type Program, type ProgramPhase, type ProgramStatus } from "@/domain/programs/Program";
@@ -43,6 +45,12 @@ const CARD_WIDTH = 354;
 const CARD_GAP = 12;
 /** Carte centrée : les voisines dépassent d'au moins 12 de chaque côté ; écran plus étroit, la carte se réduit [interprétation]. */
 const MIN_PEEK = 12;
+/**
+ * Hermann, 30/12/2026 (vidéo d'une application de référence) : « Applique pour le carrousel des programmes le même principe de défilement
+ * avec des cartes qui grossissent lorsqu'elles arrivent plein écran et rapetissent lorsqu'elles sortent de l'écran, avec un retour
+ * haptique ». Taille des voisines (90 %, celle de la vidéo) : interprétation technique ; la taille suit le défilement, sans durée propre.
+ */
+const SIDE_CARD_SCALE = 0.9;
 /**
  * Hermann, 24/12/2026 (« tous les blocs d'information doivent apparaître à l'écran ») : la photo prend la hauteur que laissent les autres
  * blocs, au moins celle-ci. [Hauteur fixe de 190, qui repoussait le bouton du bas hors de la carte — remplacée.]
@@ -209,6 +217,23 @@ async function loadCarouselSource(service: ProgramService, programs: readonly Pr
   return { details: (program) => byProgram.get(program) ?? null };
 }
 
+/** Taille d'une carte selon le défilement : 1 au centre, `SIDE_CARD_SCALE` à une carte ou plus du centre, linéaire entre les deux. */
+export function carouselCardScale(offset: number, index: number, pitch: number): number {
+  "worklet";
+  const distance = pitch <= 0 ? 0 : Math.min(1, Math.abs(offset - index * pitch) / pitch);
+  return 1 - (1 - SIDE_CARD_SCALE) * distance;
+}
+
+/** Carte du carrousel à sa taille : pleine au centre, `SIDE_CARD_SCALE` une carte plus loin (Hermann, 30/12/2026). */
+function ScaledCard({ index, pitch, scrollX, children }: { readonly index: number; readonly pitch: number; readonly scrollX: SharedValue<number>; readonly children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: carouselCardScale(scrollX.value, index, pitch) }] }));
+  return (
+    <Reanimated.View style={style} testID={`program-carousel-scale-${index}`}>
+      {children}
+    </Reanimated.View>
+  );
+}
+
 /** Espace entre deux cartes (composant défini une fois, hors du rendu). */
 function CardSeparator() {
   return <View style={styles.cardSeparator} />;
@@ -250,10 +275,25 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
   const cardWidth = Math.min(CARD_WIDTH, screenWidth - 2 * (CARD_GAP + MIN_PEEK));
   const sideInset = (screenWidth - cardWidth) / 2;
   const [page, setPage] = useState(0);
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const index = Math.round(event.nativeEvent.contentOffset.x / (cardWidth + CARD_GAP));
-    setPage(Math.max(0, Math.min(summaries.length - 1, index)));
+  const pitch = cardWidth + CARD_GAP;
+  const last = summaries.length - 1;
+  // Défilement lu sur le fil UI : taille de chaque carte selon son écart au centre, sans rendu React.
+  const scrollX = useSharedValue(0);
+  const shownPage = useSharedValue(0);
+  // Retour haptique quand une nouvelle carte arrive au centre (Hermann, 30/12/2026).
+  const arrive = (index: number) => {
+    setPage(index);
+    Haptics.selectionAsync().catch(() => undefined);
   };
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollX.value = event.contentOffset.x;
+      const index = Math.max(0, Math.min(last, Math.round(event.contentOffset.x / pitch)));
+      if (index === shownPage.value) return;
+      shownPage.value = index;
+      scheduleOnRN(arrive, index);
+    },
+  });
   const now = new Date();
   // Cartes de largeur fixe séparées par `CARD_GAP`, après le retrait `sideInset` du contenu : position exacte de chaque carte.
   const getItemLayout = (_: ArrayLike<ProgramSummary> | null | undefined, index: number) => ({
@@ -270,7 +310,7 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
         </Text>
       ) : (
         <>
-          <FlatList
+          <Reanimated.FlatList
             horizontal
             data={summaries}
             keyExtractor={cardKey}
@@ -284,6 +324,7 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
             contentContainerStyle={[styles.track, { paddingHorizontal: sideInset }]}
             ItemSeparatorComponent={CardSeparator}
             renderItem={({ item, index }) => (
+              <ScaledCard index={index} pitch={pitch} scrollX={scrollX}>
               <ActiveProgramCard
                 summary={item}
                 details={detailsOf(item.program)}
@@ -295,6 +336,7 @@ export function ProgramActiveCarousel({ service, summaries, emptyLabel = t.empty
                 onManage={() => onOpen(item.program.id)}
                 {...(onOpenDashboard !== undefined ? { onOpenDashboard: () => onOpenDashboard(item.program.id) } : {})}
               />
+              </ScaledCard>
             )}
             testID="program-carousel-list"
           />
