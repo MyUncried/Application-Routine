@@ -270,3 +270,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-29 : Adhérence, carte Par routine — « Modifier la séance » et « Espacer les séances » remplacent « Alléger la routine » (Figma, DSF § 10, D-728).
 - 2026-12-29 : Adhérence — ordre des cartes Semaine > Jour > Routine (Figma, DSF § 10, D-728).
 - 2026-12-30 : écran Complètes (Figma « Programme · Suivi — Complètes (proposition) », DSF § 11, D-729).
+- 2026-12-30 : D-730 — notation des circuits dans les objectifs d'une carte de séance (Figma « Mobilité du matin »).

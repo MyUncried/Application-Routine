@@ -4429,3 +4429,19 @@ Classe B.
 Décision de Hermann du 30/12/2026 : l'écran Complètes identifie les séances non terminées et ce qui les a fait échouer. Il commence par compter les exercices non terminés, regroupés par famille de mouvements (action : revenir au palier précédent ou ajuster l'exercice), puis liste les séances non terminées avec l'exercice en cause (mouvement, famille, catégorie), le fait sur cible, la cible du palier précédent et le contexte (passage de palier, douleur, ressenti). Pas de carte par jour, ni par catégorie ou zone : l'adhérence par catégorie et zone est déjà lisible dans le Cumul de l'écran Programme, et une séance a plusieurs catégories. Spécification : [DSF Tableau de bord d'un programme, § 11](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
 
 Classe B.
+
+### D-730 — Objectifs d'une carte de séance : notation des circuits
+
+Décision de Hermann du 30/12/2026 (carte de séance du catalogue, objectifs à gauche ; Figma « Catalogue des séances — Filtre actif Archivé — Cartes objectifs à gauche », carte « Mobilité du matin »). Dans la liste des objectifs, un circuit en tours s'écrit « N × » sur la ligne de son premier mouvement et « + » sur les suivants ; la ligne « N tours de : » est supprimée (l'information ne s'affiche qu'une fois) :
+
+```
+  3 × 15 rép.  Squats
+    + 10 rép.  Pompes
+```
+
+- Colonnes conservées : multiplicateur (aligné à droite), « × » ou « + », objectif, mouvement ; l'objectif reste sur la même verticale.
+- Mouvement qui a ses propres séries dans un circuit : « + 2 × » occupe la colonne du multiplicateur, l'objectif reste dans sa colonne (« + 2 × 30″ Bhujangasana ») ; ses séries s'ajoutent à chaque tour.
+- Circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : ligne d'en-tête du format (« AMRAP 12′ : », « EMOM 10′ : »), puis tous les mouvements précédés de « + », premier compris.
+- Cycle : même règle avec le nombre de passages (« 2 × » sur le premier élément du cycle).
+
+Classe B.
