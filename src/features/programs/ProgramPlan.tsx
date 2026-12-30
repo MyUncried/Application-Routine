@@ -560,8 +560,17 @@ function DayStripEnds({ model, columns, dayWidth, height, view, scrollX }: { rea
 /** D-703, PROG 19c : diamètre du « + » rond de la phase sélectionnée. [Cadre « + » de 32 au bout de la ligne — remplacé.] */
 const PHASE_ADD_SIZE = 24;
 
-function dayStripHeight(rows: number): number {
-  return DS.routinesTop + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.levelTag + DS.bottom;
+/**
+ * Hermann, 30/12/2026 : « lorsqu'il n'y a pas de phase, la première routine se pose beaucoup trop bas […] La poser là où la première
+ * phase serait posée avec le même espacement entre la routine et les jours de la semaine. » Sans phase, la première barre prend le haut
+ * des cadres de phase. [Première barre toujours sous la ligne des phases, même vide — remplacé.]
+ */
+function routinesTopOf(hasPhases: boolean): number {
+  return hasPhases ? DS.routinesTop : DS.phaseTop;
+}
+
+function dayStripHeight(rows: number, hasPhases: boolean): number {
+  return routinesTopOf(hasPhases) + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.levelTag + DS.bottom;
 }
 
 function monthName(date: LocalDate, form: "long" | "short"): string {
@@ -1068,7 +1077,7 @@ const DayStripContent = memo(function DayStripContent({
         const gaps = [...pauses, ...lights].sort((a, b) => a.start - b.start);
         const pieces = gaps.length === 0 ? null : barPieces(barWidth, dayWidth, gaps);
         const selected = routine.routineId === selectedRoutineId;
-        const rowTop = DS.routinesTop + row * DS.rowPitch;
+        const rowTop = routinesTopOf(dayPhases !== undefined) + row * DS.rowPitch;
         const titleWidth = Math.max(0, barWidth - 12);
         // Titre collé au bord gauche de la vue quand la barre commence avant (il reste dans la barre).
         const shift = scrollX.interpolate({ ...stickyTrack(left, titleWidth - Math.min(titleWidth, estimateTextWidth(routine.name, 10.5) + 4)), extrapolate: "clamp" });
@@ -1145,7 +1154,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   const columns = dayStripLength(model.start, model.end);
   const visibleColumns = dayStripVisibleColumns(columns);
   const dayWidth = width / visibleColumns;
-  const height = dayStripHeight(model.routines.length);
+  const height = dayStripHeight(model.routines.length, dayPhases !== undefined);
   const week = 7 * dayWidth;
   const target = daysBetween(model.start, window.first) * dayWidth;
   const [scrollX] = useState(() => new Animated.Value(target));

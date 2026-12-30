@@ -246,6 +246,30 @@ describe("rendu : cadres dans le tableau", () => {
     expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");
   });
 
+  it("sans phase, la première routine prend la place des cadres de phase (Hermann, 30/12/2026)", () => {
+    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    const routines = [{ routineId: "r1", name: "Routine", start: START, end: addDays(START, 13), marks: [] }] as unknown as ProgramPlanModel["routines"];
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={{ ...m, routines }}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+        />
+      </GestureHandlerRootView>,
+    );
+    expect(screen.queryByTestId("program-phases")).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 58, height: 26 });
+  });
+
   it("constat o (15/12/2026) : le « + » de la dernière phase est centré sur le bord droit du programme, dans un calque qui déborde de la vue", () => {
     const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
     const items = ["A", "B", "C"].map((id) => ({ id, name: `Phase ${id}`, storedName: "", durationText: "2 semaines", time: "FUTURE" as const }));
@@ -528,7 +552,7 @@ describe("paliers sur la frise (D-703, Hermann, 17/12/2026, PROG 19d)", () => {
 
   it("étiquette « P1 » juste après le début de la barre, « P2 » au début du palier, collées sous la barre ; trait à gauche", () => {
     renderLevels([{ rank: 1, date: START }, { rank: 2, date: addDays(START, 10) }]);
-    expect(flat("program-plan-levels-r1")).toMatchObject({ top: 119 + 26, height: 11 });
+    expect(flat("program-plan-levels-r1")).toMatchObject({ top: 58 + 26, height: 11 }); // Sans phase (30/12/2026) : première routine à 58. [119 — remplacé.]
     expect(flat("program-plan-level-trait-r1-1")).toMatchObject({ left: 8, width: 1, height: 11, backgroundColor: "#595E66" });
     expect(flat("program-plan-level-r1-1")).toMatchObject({ left: 9, height: 11, backgroundColor: "#3A3D4A", borderTopRightRadius: 2.5, borderBottomRightRadius: 2.5 });
     expect(screen.getByTestId("program-plan-level-r1-1")).toHaveTextContent("P1");
@@ -551,9 +575,9 @@ describe("paliers sur la frise (D-703, Hermann, 17/12/2026, PROG 19d)", () => {
 
   it("écart de 46 entre deux routines (D-727), avec ou sans palier ; routine sans palier : aucune étiquette, espace réservé", () => {
     renderLevels([{ rank: 1, date: START }]);
-    expect(flat("program-plan-routine-r2").top).toBe(119 + 46);
+    expect(flat("program-plan-routine-r2").top).toBe(58 + 46); // Sans phase (30/12/2026) : première routine à 58. [119 — remplacé.]
     expect(screen.queryByTestId("program-plan-levels-r2")).toBeNull();
-    expect(flat("program-plan-day").height).toBe(119 + 46 + 26 + 11 + 2 + 11); // D-727 : grille arrêtée juste sous la dernière routine (2) ; + espace des drapeaux
+    expect(flat("program-plan-day").height).toBe(58 + 46 + 26 + 11 + 2 + 11); // D-727 : grille arrêtée juste sous la dernière routine (2) ; + espace des drapeaux
   });
 });
 
