@@ -620,11 +620,11 @@ const roundsHeaderText = (rounds: number) => strings.screens.sessions.catalogueC
  * - circuit compté en tours, joué plus d'une fois : ligne à part « N tours : », puis ses mouvements, « + » à partir du deuxième ; les séries
  *   propres d'un mouvement s'écrivent avec sa cible (« 2 × 20″ », « + 2 × 30″ ») ; circuit de séries alternées : les séries du mouvement
  *   sont les tours, non répétées ;
- * - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : en-tête du format, puis « + »
- *   sur tous ses mouvements, premier compris ;
+ * - circuit dont le format ne se compte pas en tours (AMRAP, EMOM, For time avec temps limite, Death by) : en-tête du format, puis ses
+ *   mouvements, « + » à partir du deuxième (Hermann, 30/12/2026 : « Oui », plus de « + » sur le premier) ;
  * - cycle joué plus d'une fois : ligne à part « N tours : » (passages), puis ses éléments, « + » à partir du deuxième ; cycle d'un seul
  *   circuit compté en tours : une seule ligne, nombre total de tours (2 passages × 2 tours → « 4 tours : »), jamais « 2 × 2 × ».
- * Quatre mouvements au plus. [« N × » sur le premier mouvement d'un circuit, « 4 × » d'un circuit dans un cycle, séries du premier
+ * Quatre mouvements au plus. [« + » sur le premier mouvement sous un en-tête de format ; « N × » sur le premier mouvement d'un circuit, « 4 × » d'un circuit dans un cycle, séries du premier
  * mouvement multipliées par les tours — remplacés le 30/12/2026 ; « N tours de : » pour une séance d'un seul circuit, multiplicateurs
  * empilés (« 2 × 3 × 3 × ») — remplacés le 30/12/2026.]
  */
@@ -653,7 +653,7 @@ export function catalogueObjectivesOf(elements: readonly StructureElement<Activi
     else if (rounds > 1) pushHeader(`header:${value.id}`, headText({ plus: head.plus, times: 1 }, roundsHeaderText(rounds)));
     const headed = uncounted || rounds > 1;
     circuitMemberViews(value).forEach((member, index) => {
-      const memberHead = uncounted || index > 0 ? FOLLOWER : headed ? START : { plus: head.plus, times: 1 };
+      const memberHead = index > 0 ? FOLLOWER : headed ? START : { plus: head.plus, times: 1 };
       if (member.kind === "FORMAT") circuit(member.format, memberHead);
       else pushMovement(member.exercise, memberHead, alternated);
     });
@@ -661,7 +661,7 @@ export function catalogueObjectivesOf(elements: readonly StructureElement<Activi
   const exercise = (value: Activity, head: ObjectiveHead) => {
     if (isExercise(value) && uncountedFormat(value.format)) {
       pushHeader(`header:${value.id}`, headText(head, formatHeaderText(value.format, "TOURS")));
-      pushMovement(value, FOLLOWER, false);
+      pushMovement(value, START, false);
       return;
     }
     pushMovement(value, head, false);

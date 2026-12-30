@@ -57,6 +57,10 @@ Réalisé : `CatalogueObjectiveLine` porte un seul texte `objective` ; tête de 
 
 En-tête « N tours : » pour tout circuit compté en tours et tout cycle joués plus d'une fois ; « N × » du premier mouvement retiré ; cycle d'un seul circuit : total des tours sur une ligne. Tests de la carte et des écrans Séances / Catalogue rejoués (résultats dans le compte rendu).
 
+## Complément 6 du 30/12/2026 — « + » sous les en-têtes de format
+
+Premier mouvement sous un en-tête AMRAP, EMOM, For time avec temps limite ou Death by : sans « + » (même règle que « N tours : »).
+
 ## Hypothèses non démontrées
 
 Comportement du geste sur iPhone (carrousel contre glissé des actions) ; rendu réel (hauteur ≈ 166–170).

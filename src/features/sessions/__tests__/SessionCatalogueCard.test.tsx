@@ -88,14 +88,14 @@ describe("objectifs à gauche (30/12/2026)", () => {
     expect(column("value")).toEqual(["12 rép.", "+ 10 rép."]);
   });
 
-  it("format non compté en tours : en-tête « AMRAP 12′00″ : », « EMOM 10′00″ : », « For time ≤ 20′00″ : », puis « + » sur tous ses mouvements", () => {
+  it("format non compté en tours : en-tête « AMRAP 12′00″ : », « EMOM 10′00″ : », « For time ≤ 20′00″ : », puis ses mouvements, « + » à partir du deuxième", () => {
     const view = render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [reps("M1", 10), reps("M2", 8)])])} />);
     // Notation des durées de l'app (« M′SS″ », Hermann, 08/11/2026 : « Partout veut bien dire partout »).
     expect(headers()).toEqual(["AMRAP 12′00″ :"]);
-    expect(column("value")).toEqual(["+ 10 rép.", "+ 8 rép."]);
+    expect(column("value")).toEqual(["10 rép.", "+ 8 rép."]);
     view.rerender(<SessionCatalogueCard projection={project([formatted("EMOM", { windowSeconds: 600 }, 10, [reps("M1", 12)])])} />);
     expect(headers()).toEqual(["EMOM 10′00″ :"]);
-    expect(column("value")).toEqual(["+ 12 rép."]);
+    expect(column("value")).toEqual(["12 rép."]);
     view.rerender(<SessionCatalogueCard projection={project([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [reps("M1", 12)])])} />);
     expect(headers()).toEqual(["For time ≤ 20′00″ :"]);
     // For time sans temps limite : compté en tours.
