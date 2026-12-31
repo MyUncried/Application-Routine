@@ -96,7 +96,7 @@ Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi
 
 ## 11. Écran Complètes (tuile Complètes)
 
-Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 2 — causes) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme, sans culpabiliser : la complétion indique si le programme est calibré, ce n'est pas une note. Une carte = une décision.
+Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 2 — causes) », état sous le seuil : « … (proposition 2 — sous le seuil) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme, sans culpabiliser : la complétion indique si le programme est calibré, ce n'est pas une note. Une carte = une décision.
 
 **Définitions.** Séance non terminée = partielle (au moins un exercice non terminé, D-379) ou abandonnée. Exercice non terminé = exécution sous 80 % de sa cible (répétitions faites, temps fait, distance), ou passée, ou en cours lors de l'abandon ; les exercices non commencés d'une séance abandonnée ne comptent pas. Charge : charge prévue (la charge réelle n'est pas mesurée). Répétitions faites préremplies avec la cible, corrigées par l'utilisateur.
 
@@ -105,7 +105,8 @@ Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suiv
 **Seuils.**
 - Cartes Calibrage et Fatigue accumulée : à partir de 5 séances non terminées (hors manque de temps).
 - Carte Tolérance et douleur : dès 1 exercice interrompu désigné douloureux avec une douleur de 6 ou plus (D-723) — signal clinique immédiat ; sinon même seuil de 5.
-- Sous le seuil : à la place des cartes non affichées, un seul encart neutre : « Peu d'interruptions (2 sur 18). Les tendances apparaîtront si les arrêts se répètent. » Pas de jauge de progression vers le seuil.
+- Carte Tolérance et douleur affichée par l'exception (sous le seuil) : pas de comparaison ; ligne de l'exercice interrompu (« Accélérations interrompu, désigné douloureux », « Douleur 7 / 10 » en orange foncé), date, routine et statut de la séance dessous, puis l'action.
+- Sous le seuil : à la place des cartes non affichées, un seul encart neutre (fond `#F4F5F8`, sans contour, texte gris) : « Peu d'interruptions (2 sur 18). Les tendances apparaîtront si les arrêts se répètent. » Pas de jauge de progression vers le seuil.
 
 **Données suivies seulement.** Une ligne dont la donnée n'est pas suivie (douleur, effort) n'apparaît pas, sans message ; carte Tolérance et douleur sans douleur suivie : comparaison sur le ressenti « Mal » ou « Très mal ». Si les arrêts dépassent le seuil et que la douleur n'est pas suivie : ligne « Suivre la douleur pour comprendre ces arrêts → » (options du programme).
 
