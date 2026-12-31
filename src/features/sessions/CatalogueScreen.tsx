@@ -58,7 +58,9 @@ import {
   NO_SESSION_CHIPS,
   sessionCatalogueContext,
   sessionDimensionSelection,
+  isOnlyMovementFormats,
   sessionResultCount,
+  withOnlyMovementFormats,
   withSessionDimension,
   type SessionDimension,
 } from "@/features/sessions/sessionCatalogueContext";
@@ -357,6 +359,7 @@ export function CatalogueScreen() {
   const dimensionTexts: DimensionTexts = {
     labels: tDimensions,
     clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
+    onlyFormats: { one: tDimensions.onlyFormatsPillOne, many: tDimensions.onlyFormatsPillMany },
   };
   // Refonte du 27/12/2026 (Hermann : « oui » à « Un seul composant pour le panneau de filtre ») : géométrie du panneau d'une seule
   // source, la mesure du cadre (rangée ou pastille de la carte), prise à l'ouverture ; défilement de la rangée lu sur le fil UI (la
@@ -601,6 +604,17 @@ export function CatalogueScreen() {
             selection.size === 0
               ? null
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setSessionFilters(withSessionDimension(sessionFilters, dimension, new Set())) }
+          }
+          // D-731 : ligne « Uniquement ces formats » du menu Format, seulement avec au moins un format coché.
+          onlyFormats={
+            dimension === "formats" && selection.size > 0
+              ? {
+                  label: tDimensions.onlyFormats,
+                  help: tDimensions.onlyFormatsHelp,
+                  value: isOnlyMovementFormats(sessionFilters),
+                  onChange: (only) => setSessionFilters(withOnlyMovementFormats(sessionFilters, only)),
+                }
+              : null
           }
           onDismiss={close}
           testID="session-dimension-menu"

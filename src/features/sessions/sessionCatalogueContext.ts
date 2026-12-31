@@ -106,7 +106,28 @@ export function sessionDimensionSelection(filters: SessionCatalogueFilters, dime
 
 /** Filtres avec la sélection d'une dimension remplacée (vide : dimension effacée — croix, « Effacer (N) »). */
 export function withSessionDimension(filters: SessionCatalogueFilters, dimension: SessionDimension, selection: ReadonlySet<string>): SessionCatalogueFilters {
-  return { ...filters, [SESSION_DIMENSION_FIELD[dimension]]: selection };
+  const next = { ...filters, [SESSION_DIMENSION_FIELD[dimension]]: selection };
+  // D-731 : « tout décocher désactive l'option » (croix, « Effacer (N) », dernière puce décochée).
+  return dimension === "formats" && selection.size === 0 ? withOnlyMovementFormats(next, false) : next;
+}
+
+/**
+ * D-731 (Hermann, 31/12/2026) — option « Uniquement ces formats », partagée par le menu Format, la feuille Filtres et l'onglet Routines :
+ * activable seulement avec au moins un format coché (« La ligne n'apparaît que si au moins un format est coché »).
+ */
+export function withOnlyMovementFormats(filters: SessionCatalogueFilters, only: boolean): SessionCatalogueFilters {
+  const { onlyMovementFormats: _previous, ...rest } = filters;
+  return only && (filters.movementFormats?.size ?? 0) > 0 ? { ...rest, onlyMovementFormats: true } : rest;
+}
+
+/** Option « Uniquement ces formats » en vigueur : activée, avec au moins un format coché. */
+export function isOnlyMovementFormats(filters: SessionCatalogueFilters): boolean {
+  return filters.onlyMovementFormats === true && (filters.movementFormats?.size ?? 0) > 0;
+}
+
+/** Filtres d'un compteur de puce de la dimension : D-731, « compteurs des puces inchangés » — l'option ne s'applique pas au Format. */
+export function withoutOwnFormatOption(filters: SessionCatalogueFilters, dimension: string): SessionCatalogueFilters {
+  return dimension === "formats" ? withOnlyMovementFormats(filters, false) : filters;
 }
 
 /** Séances de la liste : Statut, filtres et recherche (même dérivation que `sessionCatalogueContext`, sans étiquettes). */
@@ -133,7 +154,7 @@ export function sessionOptionCounts(
   const searched = sessions.filter((session) => matchesSessionQuery(session, query));
   return new Map(
     optionIds.map((id) => {
-      const own = withSessionDimension(filters, dimension, new Set([id]));
+      const own = withoutOwnFormatOption(withSessionDimension(filters, dimension, new Set([id])), dimension);
       return [id, searched.filter((session) => matchesSessionFilters(session, own)).length] as const;
     }),
   );

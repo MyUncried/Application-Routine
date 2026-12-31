@@ -41,6 +41,7 @@ import {
   type JournalStatus,
 } from "@/features/planning/journalFilters";
 import { toggledSelection, type DimensionReferentials } from "@/features/catalogue/catalogueDimensionMenus";
+import { isOnlyMovementFormats, withOnlyMovementFormats } from "@/features/sessions/sessionCatalogueContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { SessionCatalogueContextBand } from "@/features/sessions/SessionCatalogueContextBand";
@@ -418,6 +419,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     noProgram: strings.planning.plan.noProgram,
     labels: tDimensions,
     clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
+    onlyFormats: { one: tDimensions.onlyFormatsPillOne, many: tDimensions.onlyFormatsPillMany },
   };
   const filterActive = countJournalFilters(filters) > 0;
   // D-725 (« même bouton filtre » que le catalogue des Séances) : feuille globale du catalogue des Séances — Statut (Actives / Terminées),
@@ -482,6 +484,17 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
             dimension === "status" || selection.size === 0
               ? null
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setFilters(withJournalDimension(filters, dimension, new Set())) }
+          }
+          // D-731 : même option qu'au catalogue des Séances, seulement avec au moins un format coché.
+          onlyFormats={
+            dimension === "formats" && selection.size > 0
+              ? {
+                  label: tDimensions.onlyFormats,
+                  help: tDimensions.onlyFormatsHelp,
+                  value: isOnlyMovementFormats(filters),
+                  onChange: (only) => setFilters(withOnlyMovementFormats(filters, only)),
+                }
+              : null
           }
           onDismiss={() => setOpenMenu(null)}
           testID="journal-dimension-menu"

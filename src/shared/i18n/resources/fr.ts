@@ -186,6 +186,11 @@ export const fr = {
         movementsMatchingMany: "{count} mouvements correspondants",
         sessionsMatchingOne: "{count} séance correspondante",
         sessionsMatchingMany: "{count} séances correspondantes",
+        // D-731 (Hermann, 31/12/2026) : option « Uniquement ces formats » du menu Format, de la feuille Filtres et de l'onglet Routines.
+        onlyFormats: "Uniquement ces formats",
+        onlyFormatsHelp: "Séances faites seulement des formats cochés",
+        onlyFormatsPillOne: "{label} seul",
+        onlyFormatsPillMany: "{count} formats seuls",
         sessionsOne: "{count} séance",
         sessionsMany: "{count} séances",
         searchSessionsCount: "Rechercher ({sessions})…",

@@ -1,0 +1,66 @@
+# 2026-12-31 — FILTRE-FORMAT-UNIQUEMENT
+
+## Identifiant et objectif
+
+Option « Uniquement ces formats » du filtre Format (catalogue des séances, feuille Filtres, onglet Routines) — demande de Hermann du 31/12/2026, registre D-731. Spécification du lot : `_bmad-output/FILTRE-FORMAT-UNIQUEMENT/spec.md`.
+
+## Branche et commit de départ
+
+`integration/fortime-programmes-20261211` @ `72f0e4ce1` ; travail sur `feat/filtre-format-uniquement` (worktree latéral `C:\Dev\KODJO-FILTRE-FMT`), puis fusion `--ff-only`.
+
+## Périmètre demandé
+
+Points 1 à 6 de la demande (menu Format, règle pure, visibilité de la ligne, pastille, total, feuille Filtres et onglet Routines, Réinitialiser). PRESERVE : couleurs et ordre des puces, autres dimensions, tri, recherche. FORBIDDEN : modale supplémentaire.
+
+## Périmètre traité
+
+Tout le périmètre demandé. Filtre par routine de l'Agenda non touché (non demandé).
+
+## Constats
+
+- Les formats cochés du catalogue des Séances et de l'onglet Routines sont un même critère (`movementFormats`) ; l'option s'y ajoute (`onlyMovementFormats`), donc l'état est partagé par construction entre menu et feuille.
+- Interrupteur natif déjà utilisé dans l'application : `Switch` de React Native (UISwitch iOS), avec `switchOffColors` / `switchNudge`.
+- D-731 est déjà inscrite sur la branche de documentation (`docs/programmes-paliers-reconciliation-20261210`).
+
+## Preuves et tests
+
+- `npx tsc --noEmit` : propre.
+- `npx eslint` sur les fichiers touchés : propre.
+- Nouvelle suite `src/features/sessions/__tests__/sessionCatalogueFilters.d731.test.ts` : 10 tests (règle : désactivé inchangé, Libre seul, Tabata seul, Tabata + Libre, Routines ; état : sans format pas d'activation, tout décocher désactive, autre format décoché, Réinitialiser, compteurs des puces inchangés ; libellé de pastille).
+- Suites des filtres et écrans touchés (`--maxWorkers=2`) : 71/73 puis 50/50 (JournalScreen, CatalogueScreen e4/e6/cat1). Deux échecs antérieurs, sans lien avec ce lot : `movementCatalogueView.d722` (ordre des pastilles des Mouvements changé le 27/12) et `hardcodedUserText` (`programPerfWorld.ts`).
+- Aucun test de rendu (consigne de Hermann).
+
+## Hypothèses non démontrées
+
+- Onglet Routines : une séance de la routine faite seulement des formats cochés suffit (voir À CLARIFIER de la spec).
+- Séance sans mouvement : jamais retenue par le filtre Format.
+
+## Modifications réalisées
+
+Règle pure et état (`sessionCatalogueFilters.ts`, `sessionCatalogueContext.ts`, `journalFilters.ts`), pastille (`catalogueDimensionMenus.ts`, `CatalogueDimensionFilters.tsx`), ligne à interrupteur (`OnlyFormatsSwitchRow`, menu `DimensionMenu`, `SessionFilterSheet.tsx`), écrans (`CatalogueScreen.tsx`, `JournalScreen.tsx`), textes fr / enCore.
+
+## Non corrigé / hors périmètre
+
+Les deux échecs antérieurs cités ; complément de registre D-731 préparé dans la spec, non appliqué (branche de documentation).
+
+## Vérifications sur appareil réel
+
+Recette iPhone de Hermann (cahier, lignes 937 et suivantes) ; présentation validée par Hermann directement.
+
+## Fichiers modifiés
+
+- `src/features/sessions/sessionCatalogueFilters.ts`
+- `src/features/sessions/sessionCatalogueContext.ts`
+- `src/features/planning/journalFilters.ts`
+- `src/features/catalogue/catalogueDimensionMenus.ts`
+- `src/shared/ui/CatalogueDimensionFilters.tsx`
+- `src/features/sessions/SessionFilterSheet.tsx`
+- `src/features/sessions/CatalogueScreen.tsx`
+- `src/features/planning/JournalScreen.tsx`
+- `src/shared/i18n/resources/fr.ts`, `src/shared/i18n/resources/enCore.ts`
+- `src/features/sessions/__tests__/sessionCatalogueFilters.d731.test.ts` (nouveau)
+- `_bmad-output/FILTRE-FORMAT-UNIQUEMENT/spec.md` (nouveau), ce rapport
+
+## Commit final et état Git
+
+Commit de livraison unique contenant ce rapport (hash communiqué dans le compte rendu) ; intégration avancée en `--ff-only` et poussée ; arbre propre.

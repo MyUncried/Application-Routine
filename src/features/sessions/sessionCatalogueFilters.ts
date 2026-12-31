@@ -35,6 +35,12 @@ export type SessionCatalogueFilters = {
    * (clé `catalogueId` + `id`) ; Matériel par nom.
    */
   readonly movementFormats?: ReadonlySet<CatalogueMovementFormat>;
+  /**
+   * D-731 (Hermann, 31/12/2026 : « Uniquement ces formats » — « activé : formats de la séance ⊆ formats cochés, avec au moins un format
+   * coché ») : séances faites seulement des formats cochés (`matchesMovementFormats`). N'a d'effet qu'avec au moins un format coché ;
+   * absent ou faux : règle d'avant (au moins un format coché).
+   */
+  readonly onlyMovementFormats?: boolean;
   readonly specialties?: ReadonlySet<string>;
   readonly gesturalFamilies?: ReadonlySet<string>;
   readonly equipment?: ReadonlySet<string>;
@@ -114,7 +120,7 @@ export function matchesSessionFilters(projection: SessionCatalogueProjection, fi
     (filters.formats.size === 0 || filters.formats.has(projection.format)) &&
     // D-723 : Spécialité, Format et Matériel du catalogue des Séances — OU dans la dimension, ET entre les dimensions.
     anyOf(filters.specialtyIds ?? NO_VALUE, projection.specialtyIds ?? []) &&
-    matchesMovementFormats(projection, filters.movementFormats) &&
+    matchesMovementFormats(projection, filters.movementFormats, filters.onlyMovementFormats) &&
     anyOf(filters.equipmentIds ?? NO_VALUE, projection.equipmentIds ?? [])
   );
 }
@@ -124,9 +130,20 @@ const NO_VALUE: ReadonlySet<string> = new Set();
 /**
  * Format des mouvements de la Séance (recette du 26/12/2026, filtre par routine de l'Agenda ; repris pour le catalogue des Séances,
  * arbitrage D du 27/12/2026) : au moins un mouvement joué dans l'un des formats choisis. Aucun format choisi : retenue.
+ * D-731 (Hermann, 31/12/2026), option « Uniquement ces formats » (`only`) : en plus, tous les mouvements de la Séance sont joués dans
+ * l'un des formats choisis (formats de la séance ⊆ formats cochés ; Libre = mouvement sans format). « Libre seul → séances 100 % libres ;
+ * Tabata + Libre → séances faites de Tabata et/ou de libre uniquement. » Séance sans mouvement : aucun format, jamais retenue (comme
+ * sans l'option).
  */
-export function matchesMovementFormats(projection: SessionCatalogueProjection, formats: ReadonlySet<CatalogueMovementFormat> | undefined): boolean {
-  return formats === undefined || formats.size === 0 || (projection.movements ?? []).some((movement) => formats.has(movement.format));
+export function matchesMovementFormats(
+  projection: SessionCatalogueProjection,
+  formats: ReadonlySet<CatalogueMovementFormat> | undefined,
+  only = false,
+): boolean {
+  if (formats === undefined || formats.size === 0) return true;
+  const movements = projection.movements ?? [];
+  const inFormats = (movement: (typeof movements)[number]) => formats.has(movement.format);
+  return movements.some(inFormats) && (!only || movements.every(inFormats));
 }
 
 /** Clé d'une valeur de classification (Spécialité, Famille gestuelle) : catalogue et identifiant. */
@@ -155,7 +172,7 @@ export function matchesRoutineFilterCriteria(
     selected.size === 0 ||
     movements.some((movement) => [...(keysOf(movement.key) ?? [])].some((key) => selected.has(key)));
   return (
-    matchesMovementFormats(projection, filters.movementFormats) &&
+    matchesMovementFormats(projection, filters.movementFormats, filters.onlyMovementFormats) &&
     some(filters.specialties, (key) => classifications.get(key)?.specialties) &&
     some(filters.gesturalFamilies, (key) => classifications.get(key)?.gesturalFamilies) &&
     (filters.equipment === undefined || filters.equipment.size === 0 || (projection.equipmentNames ?? []).some((name) => filters.equipment!.has(name)))

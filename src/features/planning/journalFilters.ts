@@ -3,10 +3,16 @@ import type { Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { sessionDimensionGroups, type DimensionReferentials } from "@/features/catalogue/catalogueDimensionMenus";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
-import { sessionDimensionSelection, withSessionDimension, type SessionDimension } from "@/features/sessions/sessionCatalogueContext";
+import {
+  isOnlyMovementFormats,
+  sessionDimensionSelection,
+  withoutOwnFormatOption,
+  withSessionDimension,
+  type SessionDimension,
+} from "@/features/sessions/sessionCatalogueContext";
 import { countActiveSessionFilters, matchesSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { CatalogueMovementFormat, SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { dimensionPillLabel, type DimensionMenuGroup, type DimensionPillSpec } from "@/shared/ui/CatalogueDimensionFilters";
+import { dimensionPillLabel, formatPillLabel, type DimensionMenuGroup, type DimensionPillSpec, type OnlyFormatsPillTexts } from "@/shared/ui/CatalogueDimensionFilters";
 
 import { groupJournalByProgram, JOURNAL_NO_PROGRAM_GROUP, matchesJournalQuery } from "./journal";
 
@@ -97,6 +103,8 @@ export type JournalFilterTexts = {
   readonly noProgram: string;
   readonly labels: Readonly<Record<SessionDimension, string>>;
   readonly clearPill: (label: string) => string;
+  /** D-731 : pastille Format, option « Uniquement ces formats » active ; absent : libellé d'avant. */
+  readonly onlyFormats?: OnlyFormatsPillTexts;
 };
 
 /**
@@ -152,7 +160,8 @@ export function journalDimensionPills(
     const selection = journalDimensionSelection(filters, status, dimension);
     const groups = selection.size === 0 ? [] : journalDimensionGroups(dimension, referentials, candidates, status, filters, programs, texts);
     const chosen = [...new Set(groups.flatMap((group) => group.values.filter((value) => selection.has(value.id)).map((value) => value.label)))];
-    return { key: dimension, label, activeLabel: dimensionPillLabel(chosen), clearLabel: texts.clearPill(label) };
+    const activeLabel = dimension === "formats" ? formatPillLabel(chosen, isOnlyMovementFormats(filters), texts.onlyFormats) : dimensionPillLabel(chosen);
+    return { key: dimension, label, activeLabel, clearLabel: texts.clearPill(label) };
   });
 }
 
@@ -177,7 +186,7 @@ export function journalOptionCounts(
   const ofStatus = searched.filter((candidate) => hasStatus(candidate, status));
   return new Map(
     optionIds.map((id) => {
-      const own = withJournalDimension(filters, dimension, new Set([id]));
+      const own = withoutOwnFormatOption(withJournalDimension(filters, dimension, new Set([id])), dimension);
       return [id, ofStatus.filter((candidate) => matchesJournalFilters(candidate, own, programs)).length] as const;
     }),
   );

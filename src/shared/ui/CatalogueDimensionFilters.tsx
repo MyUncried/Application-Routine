@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import Reanimated, {
   LinearTransition,
   ReduceMotion,
@@ -21,7 +21,8 @@ import { FilterChip } from "@/features/activities/FilterSheetPrimitives";
 import { CommandCircle, FilterGlyph } from "@/shared/ui/CatalogueCommands";
 import { FadeCrossPresence } from "@/shared/ui/Fade";
 import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
-import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
+import { switchNudge } from "@/shared/ui/switchNudge";
+import { colors, dimensions, layout, spacing, switchOffColors } from "@/shared/ui/tokens";
 
 /**
  * D-722 / D-723 (DSF « Filtres des catalogues en pastilles » § 1 à § 3, DSF carte § 2 et § 3 ; demande de Hermann du 27/12/2026 :
@@ -174,6 +175,18 @@ export type MenuAnchor = {
 export function dimensionPillLabel(selectedLabels: readonly string[]): string | null {
   if (selectedLabels.length === 0) return null;
   return selectedLabels.length === 1 ? selectedLabels[0]! : `${selectedLabels[0]} +${selectedLabels.length - 1}`;
+}
+
+/** Textes de la pastille Format, option « Uniquement ces formats » active (D-731) : « {label} seul », « {count} formats seuls ». */
+export type OnlyFormatsPillTexts = { readonly one: string; readonly many: string };
+
+/**
+ * D-731 (Hermann, 31/12/2026 : « Pastille Format, option active : « <format> seul » (un format), « N formats seuls » (plusieurs) ») ;
+ * option inactive : `dimensionPillLabel`.
+ */
+export function formatPillLabel(selectedLabels: readonly string[], only: boolean, texts: OnlyFormatsPillTexts | undefined): string | null {
+  if (!only || texts === undefined || selectedLabels.length === 0) return dimensionPillLabel(selectedLabels);
+  return selectedLabels.length === 1 ? texts.one.replace("{label}", selectedLabels[0]!) : texts.many.replace("{count}", String(selectedLabels.length));
 }
 
 /**
@@ -639,6 +652,49 @@ export function DimensionOptionGroups({
   );
 }
 
+/** D-731 : option « Uniquement ces formats » d'une fenêtre ou d'une section Format (libellé, aide, valeur). */
+export type OnlyFormatsOption = {
+  readonly label: string;
+  readonly help: string;
+  readonly value: boolean;
+  readonly onChange: (value: boolean) => void;
+};
+
+/**
+ * D-731 (Hermann, 31/12/2026 : « une ligne « Uniquement ces formats » avec un interrupteur iOS natif (primitive native, pas d'imitation),
+ * aide grise 11 « Séances faites seulement des formats cochés » ») : ligne entière touchable, interrupteur natif (`Switch`, couleurs et
+ * alignement communs des interrupteurs). Partagée par le menu Format et la section Format de la feuille Filtres.
+ */
+export function OnlyFormatsSwitchRow({ option, testID }: { readonly option: OnlyFormatsOption; readonly testID: string }) {
+  return (
+    <Pressable
+      onPress={() => option.onChange(!option.value)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: option.value }}
+      accessibilityLabel={option.label}
+      accessibilityHint={option.help}
+      style={styles.onlyRow}
+      testID={testID}
+    >
+      <View style={styles.onlyText} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Text style={styles.onlyLabel} numberOfLines={1}>
+          {option.label}
+        </Text>
+        <Text style={styles.onlyHelp}>{option.help}</Text>
+      </View>
+      <Switch
+        {...switchOffColors}
+        style={switchNudge}
+        value={option.value}
+        onValueChange={option.onChange}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        testID={`${testID}-switch`}
+      />
+    </Pressable>
+  );
+}
+
 /** Gauche de la pointe (repère du panneau) pour une pastille centrée en `center` : sous son centre, sans sortir des coins du panneau. */
 export function arrowLeft(center: number, windowWidth: number): number {
   "worklet";
@@ -657,6 +713,7 @@ export function DimensionMenu({
   onToggle,
   footerLabel,
   footerAction,
+  onlyFormats,
   onDismiss,
   testID,
 }: {
@@ -674,6 +731,8 @@ export function DimensionMenu({
   readonly footerLabel: string | null;
   /** « Effacer (N) » (option choisie) ou « Recalculer » (spécialités figées) ; `null` : aucune action. */
   readonly footerAction: { readonly label: string; readonly onPress: () => void } | null;
+  /** D-731 : menu Format — sous les puces, un trait puis la ligne « Uniquement ces formats » ; absent : aucune ligne. */
+  readonly onlyFormats?: OnlyFormatsOption | null;
   readonly onDismiss: () => void;
   readonly testID: string;
 }) {
@@ -722,6 +781,11 @@ export function DimensionMenu({
               {title}
             </Text>
             <DimensionOptionGroups groups={groups} selected={selected} onToggle={onToggle} testID={testID} />
+            {onlyFormats === undefined || onlyFormats === null ? null : (
+              <View style={styles.onlyDivider}>
+                <OnlyFormatsSwitchRow option={onlyFormats} testID={`${testID}-only-formats`} />
+              </View>
+            )}
           </ScrollView>
           {hasFooter ? (
             <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>
@@ -1007,5 +1071,11 @@ const styles = StyleSheet.create({
   footerCount: { fontFamily: "Inter_700Bold", fontWeight: "700" },
   footerAction: { flexDirection: "row", alignItems: "center", gap: spacing[6] },
   resetIcon: { width: 21, height: 16 },
+  // D-731 : trait au-dessus de la ligne « Uniquement ces formats » (le pied porte le trait du dessous).
+  onlyDivider: { marginTop: spacing[4], borderTopWidth: 1, borderTopColor: colors.filterMenuDivider },
+  onlyRow: { flexDirection: "row", alignItems: "center", gap: spacing[12], paddingTop: spacing[12], minHeight: 44 },
+  onlyText: { flex: 1, gap: 2 },
+  onlyLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 15, color: colors.textPrimary },
+  onlyHelp: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 11, color: colors.textSecondary },
   footerActionLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 13, color: colors.primary },
 });

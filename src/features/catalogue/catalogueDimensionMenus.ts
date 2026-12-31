@@ -10,11 +10,11 @@ import {
 } from "@/features/activities/movementCatalogueView";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
-import { sessionDimensionSelection, sessionOptionCounts, type SessionDimension } from "@/features/sessions/sessionCatalogueContext";
+import { isOnlyMovementFormats, sessionDimensionSelection, sessionOptionCounts, type SessionDimension } from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import { movementFormatLabel, type CatalogueMovementFormat, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import type { DimensionMenuGroup, DimensionPillSpec } from "@/shared/ui/CatalogueDimensionFilters";
-import { dimensionPillLabel } from "@/shared/ui/CatalogueDimensionFilters";
+import type { DimensionMenuGroup, DimensionPillSpec, OnlyFormatsPillTexts } from "@/shared/ui/CatalogueDimensionFilters";
+import { dimensionPillLabel, formatPillLabel } from "@/shared/ui/CatalogueDimensionFilters";
 
 /**
  * D-722 / D-723 (DSF « Filtres des catalogues en pastilles » § 2 et § 3, DSF carte § 3 ; demande de Hermann du 27/12/2026) — contenu
@@ -113,6 +113,8 @@ const pill = (key: string, label: string, groups: readonly DimensionGroup[], sel
 export type DimensionTexts = {
   readonly labels: Readonly<Record<MovementDimension | SessionDimension, string>>;
   readonly clearPill: (label: string) => string;
+  /** D-731 : pastille Format, option « Uniquement ces formats » active ; absent : libellé d'avant. */
+  readonly onlyFormats?: OnlyFormatsPillTexts;
 };
 
 /**
@@ -164,9 +166,12 @@ export function movementDimensionMenu(
  */
 export function sessionDimensionPills(referentials: DimensionReferentials, filters: SessionCatalogueFilters, texts: DimensionTexts): readonly DimensionPillSpec[] {
   const dimensions: readonly SessionDimension[] = ["formats", "specialties", "categories", "bodyZones", "equipment"];
-  return dimensions.map((dimension) =>
-    pill(dimension, texts.labels[dimension], sessionGroups(dimension, referentials), sessionDimensionSelection(filters, dimension), texts.clearPill(texts.labels[dimension])),
-  );
+  return dimensions.map((dimension) => {
+    const spec = pill(dimension, texts.labels[dimension], sessionGroups(dimension, referentials), sessionDimensionSelection(filters, dimension), texts.clearPill(texts.labels[dimension]));
+    // D-731 : « <format> seul » / « N formats seuls » quand l'option « Uniquement ces formats » est active.
+    if (dimension !== "formats" || !isOnlyMovementFormats(filters)) return spec;
+    return { ...spec, activeLabel: formatPillLabel(selectedLabels(sessionGroups(dimension, referentials), sessionDimensionSelection(filters, dimension)), true, texts.onlyFormats) };
+  });
 }
 
 /** Menu d'une dimension des Séances : puces « Nom · N » ; Format : texte de la couleur du format (arbitrage D). */

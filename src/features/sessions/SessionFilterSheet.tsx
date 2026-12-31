@@ -10,6 +10,7 @@ import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/cata
 import { CATALOGUE_FORMATS } from "@/features/catalogue/catalogueDimensionMenus";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import { countLabel } from "@/shared/ui/catalogueContext";
+import { OnlyFormatsSwitchRow } from "@/shared/ui/CatalogueDimensionFilters";
 import {
   FilterChip,
   FilterSectionToggle,
@@ -34,6 +35,7 @@ import {
   type SessionFilterSection,
   type SessionStatusFilter,
 } from "./sessionCatalogueFilters";
+import { isOnlyMovementFormats } from "./sessionCatalogueContext";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
 
 /**
@@ -61,6 +63,8 @@ type Draft = {
   labelIds: Set<string>;
   formats: Set<SessionFormatKey>;
   movementFormats: Set<CatalogueMovementFormat>;
+  /** D-731 : « Uniquement ces formats » — faux dès qu'aucun format n'est coché. */
+  onlyMovementFormats: boolean;
   specialties: Set<string>;
   gesturalFamilies: Set<string>;
   equipment: Set<string>;
@@ -77,6 +81,7 @@ function draftOf(filters: SessionCatalogueFilters): Draft {
     labelIds: new Set(filters.labelIds),
     formats: new Set(filters.formats),
     movementFormats: new Set(filters.movementFormats ?? []),
+    onlyMovementFormats: isOnlyMovementFormats(filters),
     specialties: new Set(filters.specialties ?? []),
     gesturalFamilies: new Set(filters.gesturalFamilies ?? []),
     equipment: new Set(filters.equipment ?? []),
@@ -253,6 +258,12 @@ export function SessionFilterSheet({
 
   const toggle = <K extends keyof Draft>(key: K, value: Draft[K] extends Set<infer V> ? V : never) =>
     setDraft((current) => ({ ...current, [key]: toggled(current[key] as Set<unknown>, value) }));
+  // D-731 : décocher le dernier format désactive « Uniquement ces formats ».
+  const toggleMovementFormat = (format: CatalogueMovementFormat) =>
+    setDraft((current) => {
+      const movementFormats = toggled(current.movementFormats, format);
+      return { ...current, movementFormats, onlyMovementFormats: current.onlyMovementFormats && movementFormats.size > 0 };
+    });
   const toggleSection = (section: SessionFilterSection) => setOpen((current) => toggled(current, section));
   // Spécialité : les 18 du référentiel, même section dans le catalogue (`specialtyIds`) et dans le filtre par routine (`specialties`).
   const specialtySection = (key: "specialtyIds" | "specialties") => (
@@ -278,15 +289,30 @@ export function SessionFilterSheet({
   // seul sélectionnable (`formats`) — remplacé le 27/12/2026.]
   // Hermann, 27/12/2026 : « Fenêtre des formats : mettre les textes des pastilles en noir, et ajouter un cercle plein de couleur à gauche
   // de chaque texte. » (`FilterChip`, `labelColor`). [Titre à la couleur du format — remplacé.]
+  // D-731 (Hermann, 31/12/2026 : « Même option, état partagé, dans la section Format de la feuille Filtres […] et dans les filtres de
+  // l'onglet Routines ») : sous les puces, la ligne « Uniquement ces formats », seulement avec au moins un format coché ; feuilles du
+  // catalogue des Séances et de l'onglet Routines (`catalogue`). Réinitialiser la remet à désactivée (`draftOf(EMPTY_SESSION_FILTERS)`).
+  const onlyFormatsRow =
+    inCatalogue && draft.movementFormats.size > 0 ? (
+      <OnlyFormatsSwitchRow
+        option={{
+          label: tDimensions.onlyFormats,
+          help: tDimensions.onlyFormatsHelp,
+          value: draft.onlyMovementFormats,
+          onChange: (only) => setDraft((current) => ({ ...current, onlyMovementFormats: only && current.movementFormats.size > 0 })),
+        }}
+        testID="session-filter-only-formats"
+      />
+    ) : null;
   const movementFormatSection = (
-    <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
+    <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection} after={onlyFormatsRow}>
       {CATALOGUE_FORMATS.map((key) => (
         <FilterChip
           key={key}
           label={movementFormatLabel(key)}
           labelColor={catalogueFormatColor(key)}
           selected={draft.movementFormats.has(key)}
-          onPress={() => toggle("movementFormats", key)}
+          onPress={() => toggleMovementFormat(key)}
           testID={`session-filter-format-${key}`}
         />
       ))}
@@ -467,17 +493,21 @@ function Section({
   open,
   onToggle,
   children,
+  after = null,
 }: {
   readonly section: SessionFilterSection;
   readonly title: string;
   readonly open: boolean;
   readonly onToggle: (section: SessionFilterSection) => void;
   readonly children: ReactNode;
+  /** Sous les valeurs, section ouverte (D-731 : « Uniquement ces formats »). */
+  readonly after?: ReactNode;
 }) {
   return (
     <View style={filterSheetStyles.group} testID={`session-filter-section-${section}`}>
       <FilterSectionToggle title={title} open={open} onPress={() => onToggle(section)} testID={`session-filter-section-${section}-toggle`} />
       {open ? <FilterSectionValues>{children}</FilterSectionValues> : null}
+      {open ? after : null}
     </View>
   );
 }
