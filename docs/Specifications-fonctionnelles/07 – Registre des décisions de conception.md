@@ -4455,6 +4455,7 @@ Décision de Hermann du 31/12/2026 (Figma « Catalogue des séances — Menu For
 - Activé : l'ensemble des formats de la séance est inclus dans les formats cochés (au moins un) — Libre seul : séances 100 % libres ; Tabata + Libre : séances faites de Tabata et/ou de libre, rien d'autre.
 - La ligne n'apparaît que si au moins un format est coché ; tout décocher la désactive.
 - Pastille Format quand l'option est active : « <format> seul » pour un format, « N formats seuls » pour plusieurs.
-- Total et compteurs mis à jour comme aujourd'hui ; l'option suit le cycle de vie des autres filtres (réinitialisation comprise).
+- Le total reflète l'option ; les compteurs des puces restent ceux d'aujourd'hui. L'option suit le cycle de vie des autres filtres (réinitialisation comprise).
+- Même option, mêmes règles, dans la section Format de la feuille Filtres et dans les filtres de l'onglet Routines : un seul état partagé entre le menu et la feuille.
 
 Classe B.
