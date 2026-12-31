@@ -73,7 +73,7 @@ describe("D-608 — migration 041 (HIIT admis par le stockage)", () => {
     const countsBefore = await counts();
 
     await migrateDatabase(database, () => T);
-    expect(DATABASE_VERSION).toBe(84);
+    expect(DATABASE_VERSION).toBe(85);
     expect(await version(database)).toBe(76);
     expect(await counts()).toEqual(countsBefore);
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);

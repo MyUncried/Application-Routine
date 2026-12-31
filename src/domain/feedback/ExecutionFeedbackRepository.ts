@@ -55,7 +55,33 @@ export type ExecutionFeedback = {
    * (`painLinksMovements`) ; sinon aucun rattachement. Absent : aucun. Une seconde finalisation remplace les précédents.
    */
   readonly painMovementIds?: readonly string[];
+  /**
+   * D-733 (Hermann, 31/12/2026) : « pour chaque exercice écourté ou passé, question facultative « Pourquoi as-tu écourté <exercice> ? »,
+   * mêmes choix en puces » — raison par exercice de la séance (clé de l'exercice) ; absent : aucune écriture. Une seconde finalisation
+   * remplace les précédentes.
+   */
+  readonly exerciseReasons?: readonly { readonly exerciseKey: string; readonly reason: StopReason }[];
+  /**
+   * D-733 : « Effort de la séance » (option du programme, désactivée par défaut), 0–10, échelle CR-10 modifiée de Foster ; s'ajoute au
+   * ressenti. `null` ou absent : non demandé (aucune valeur).
+   */
+  readonly effort?: number | null;
 };
+
+/**
+ * D-733 (Hermann, 31/12/2026) : raisons d'un arrêt, dans l'ordre de la fenêtre — Pas le temps, Douleur, Fatigue, Trop difficile, Autre.
+ */
+export const STOP_REASONS = ["NO_TIME", "PAIN", "FATIGUE", "TOO_HARD", "OTHER"] as const;
+export type StopReason = (typeof STOP_REASONS)[number];
+
+export function isStopReason(value: unknown): value is StopReason {
+  return typeof value === "string" && (STOP_REASONS as readonly string[]).includes(value);
+}
+
+/** D-733 : effort de la séance, entier de 0 à 10. */
+export function isEffortValue(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10;
+}
 
 /**
  * D-723 (Hermann, 28/12/2026) : seuil du modèle de suivi de la douleur en rééducation (0–2 sûr, 3–5 acceptable, au-delà de 5 à haut
@@ -70,4 +96,9 @@ export function painLinksMovements(painAfter: number | null): boolean {
 export interface ExecutionFeedbackRepository {
   save(feedback: ExecutionFeedback, at: string): Promise<void>;
   get(executionId: string): Promise<ExecutionFeedback | null>;
+  /**
+   * D-733 : raison déclarée de l'arrêt d'une séance (« chacun abandonne et enregistre la raison »), remplacée si répétée. Absent : sans
+   * effet (dépôts en mémoire des tests qui ne la concernent pas).
+   */
+  recordStopReason?(executionId: string, reason: StopReason, at: string): Promise<void>;
 }

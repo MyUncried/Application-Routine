@@ -3,7 +3,7 @@ import type { ReplacedSlot } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
 import { isProgramFormat } from "@/domain/programs/programFormats";
-import type { ProgramExecutionFeedback, ProgramPainReading, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramCompletionAction, ProgramExecutionFeedback, ProgramPainReading, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
@@ -18,6 +18,7 @@ type ProgramRow = {
   /** Migration 050 (D-673). */
   end_fixed: number;
   pain_tracking: number;
+  effort_tracking?: number | null;
   /** Migration 057 (D-694). */
   phase_theme: string;
   /** Migration 070. */
@@ -29,7 +30,7 @@ type ProgramRow = {
   updated_at: string;
 };
 
-const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, format, terminated_at, created_at, updated_at";
+const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, effort_tracking, phase_theme, duration_unit, format, terminated_at, created_at, updated_at";
 
 function toProgram(row: ProgramRow): Program {
   return {
@@ -40,6 +41,7 @@ function toProgram(row: ProgramRow): Program {
     endDate: row.end_date,
     endFixed: row.end_fixed === 1,
     painTracking: row.pain_tracking === 1,
+    effortTracking: row.effort_tracking === 1,
     phaseTheme: isPhaseTheme(row.phase_theme) ? row.phase_theme : DEFAULT_PHASE_THEME,
     durationUnit: row.duration_unit === "DAY" || row.duration_unit === "WEEK" || row.duration_unit === "MONTH" ? row.duration_unit : null,
     format: isProgramFormat(row.format) ? row.format : null,
@@ -82,10 +84,10 @@ export class SqliteProgramRepository implements ProgramRepository {
   async save(program: Program): Promise<void> {
     const owner = await this.ownerId();
     await this.database.runAsync(
-      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, duration_unit, format, terminated_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, effort_tracking, phase_theme, duration_unit, format, terminated_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, objective = excluded.objective, start_date = excluded.start_date,
-         end_date = excluded.end_date, end_fixed = excluded.end_fixed, pain_tracking = excluded.pain_tracking, phase_theme = excluded.phase_theme,
+         end_date = excluded.end_date, end_fixed = excluded.end_fixed, pain_tracking = excluded.pain_tracking, effort_tracking = excluded.effort_tracking, phase_theme = excluded.phase_theme,
          duration_unit = excluded.duration_unit, format = excluded.format, terminated_at = excluded.terminated_at, updated_at = excluded.updated_at`,
       [
         program.id,
@@ -96,6 +98,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         program.endDate,
         program.endFixed ? 1 : 0,
         program.painTracking ? 1 : 0,
+        program.effortTracking === true ? 1 : 0,
         program.phaseTheme,
         program.durationUnit,
         program.format ?? null,
@@ -318,6 +321,21 @@ export class SqliteProgramRepository implements ProgramRepository {
     await this.database.runAsync(
       "INSERT OR IGNORE INTO program_missed_ignored (routine_id, occurrence_key, session_id, ignored_at) VALUES (?, ?, ?, ?)",
       [slot.routineId, slot.occurrenceKey, slot.sessionId, at],
+    );
+  }
+
+  /** D-729 (31/12/2026, migration 085) : actions prioritaires appliquées de l'écran Complètes, de la plus ancienne à la plus récente. */
+  async completionActions(): Promise<readonly ProgramCompletionAction[]> {
+    const rows = await this.database.getAllAsync<{ program_id: string; track: string; action: string; subject: string; applied_at: string }>(
+      "SELECT program_id, track, action, subject, applied_at FROM program_completion_actions ORDER BY applied_at",
+    );
+    return rows.map((row) => ({ programId: row.program_id, track: row.track, action: row.action, subject: row.subject, appliedAt: row.applied_at }));
+  }
+
+  async recordCompletionAction(action: ProgramCompletionAction): Promise<void> {
+    await this.database.runAsync(
+      "INSERT OR REPLACE INTO program_completion_actions (program_id, track, action, subject, applied_at) VALUES (?, ?, ?, ?, ?)",
+      [action.programId, action.track, action.action, action.subject, action.appliedAt],
     );
   }
 }

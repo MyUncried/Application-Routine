@@ -1,13 +1,16 @@
 import { Button as SwiftUIButton, Host, Menu, Section, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
 import { formatDistance, MICROMETRES_PER_UNIT, readableUnit } from "@/domain/activities/distance";
 import { formatLocalDate, type Weekday } from "@/domain/planning/Routine";
+import { NO_MOVEMENT_DIMENSIONS, type MovementDimensionData } from "@/features/activities/movementCatalogueView";
+import { readMovementDimensionData } from "@/features/catalogue/useMovementDimensions";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
@@ -49,8 +52,11 @@ import {
   type TimelineStatus,
 } from "./programDashboard";
 import { rememberProgramDashboard } from "./lastProgramDashboard";
+import { ProgramCompletesView, type CompletesActionRequest } from "./ProgramCompletesView";
+import { computeCompletions } from "./programCompletions";
+import { completionSessionsOf, programRealizedExecutions } from "./programCompletionsData";
 import { formatDayMonth, visiblePrograms } from "./programPresentation";
-import type { ProgramDashboardReads, ProgramSummary } from "./ProgramService";
+import type { ProgramCompletionReads, ProgramDashboardReads, ProgramSummary } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
 
 /**
@@ -136,8 +142,11 @@ const MIN_AXIS_MINUTES = 60;
 const MIN_AXIS_SECONDS = 3600;
 
 type Unit = "SESSIONS" | "DURATION";
-/** Contenu défilant affiché sous les tuiles (D-728) : écran Programme ou écran Adhérence. */
-type DashboardView = "PROGRAM" | "ADHERENCE";
+/**
+ * Contenu défilant affiché sous les tuiles (D-728) : écran Programme ou écran Adhérence. Hermann, 31/12/2026 (D-729) : « Un appui sur la
+ * tuile Complètes la sélectionne et affiche l'écran Complètes dans le même écran, comme Adhérence. En-tête et tuiles restent figés. »
+ */
+type DashboardView = "PROGRAM" | "ADHERENCE" | "COMPLETES";
 
 // DSF § 8 et § 5 : unité commune (Séances par défaut, puis dernier choix) et carte des manquées (repliée à la première ouverture, puis
 // dernier état choisi) — gardées pour la session de l'application. [interprétation : pas de persistance entre deux lancements]
@@ -239,6 +248,54 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
   const finished = summaries === null ? [] : visiblePrograms(summaries, "TERMINATED", "", today);
   const chartBands = dashboard === null || summary === null ? [] : chartBandsOf(dashboard.bands, summary.phases.map((phase) => phase.cycle));
   const missedShown = dashboard === null ? [] : dashboard.missed.filter((item) => !ignoredNow.has(missedSlotKey(item)));
+  // Écran Complètes (D-729) : données d'exécution des séances réalisées, lues en arrière-plan une fois le tableau de bord lu (l'écran
+  // Programme n'attend pas cette lecture), pour un affichage en un temps à l'appui sur la tuile.
+  const referentials = useContext(ReferentialServiceContext);
+  const [completesRead, setCompletesRead] = useState<{ readonly reads: ProgramCompletionReads; readonly dimensions: MovementDimensionData; readonly source: ProgramDashboardReads } | null>(null);
+  useEffect(() => {
+    if (summary === null || loaded === null) return undefined;
+    let alive = true;
+    const executionIds = programRealizedExecutions(summary.program, programId, loaded.reads).map((item) => item.execution.executionId);
+    Promise.all([service.completionReads(programId, executionIds), readMovementDimensionData(referentials).catch(() => NO_MOVEMENT_DIMENSIONS)]).then(
+      ([reads, dimensions]) => {
+        if (alive) setCompletesRead({ reads, dimensions, source: loaded.reads });
+      },
+      (error: unknown) => console.error("L'écran Complètes n'a pas pu être lu.", error),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [summary, loaded, programId, service, referentials]);
+  const completions = useMemo(() => {
+    if (summary === null || loaded === null || completesRead === null || completesRead.source !== loaded.reads || dashboard === null) return null;
+    const info = new Map<string, { readonly name: string; readonly durationSeconds: number | null }>();
+    const categoryNames = new Map<string, string>();
+    for (const [id, session] of sessions.map) info.set(id, { name: session.name, durationSeconds: session.durationSeconds });
+    for (const session of sessions.map.values()) for (const category of session.categories) categoryNames.set(category.key, category.name);
+    return computeCompletions({
+      sessions: completionSessionsOf({
+        program: summary.program,
+        programId,
+        reads: loaded.reads,
+        data: completesRead.reads.data,
+        sessions: info,
+        categoryNames,
+        dimensions: completesRead.dimensions,
+      }),
+      painTracked: summary.program.painTracking,
+      actions: completesRead.reads.actions,
+      programStart: summary.program.startDate,
+      currentWeek: dashboard.finished ? dashboard.totalWeeks : dashboard.currentWeek,
+      now: loaded.at,
+    });
+  }, [summary, loaded, completesRead, dashboard, sessions, programId]);
+  const onCompletesAction = (request: CompletesActionRequest) => {
+    // D-729 : « Après application de l'action prioritaire (horodatée) » — enregistrée à l'appui, puis l'écran de réglage s'ouvre.
+    service
+      .recordCompletionAction({ programId, track: request.track, action: request.action, subject: request.subject })
+      .catch((error: unknown) => console.error("L'action prioritaire n'a pas pu être enregistrée.", error));
+    request.open();
+  };
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.min(378, width - 24);
   const inner = cardWidth - 24;
@@ -266,7 +323,26 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
           {/* Changement de contenu (Programme ↔ Adhérence) : fondu commun de contenu (`FadeOnKeyChange`, règle du 27/12/2026). */}
           <FadeOnKeyChange contentKey={view} style={styles.body} testID="program-dashboard-view">
             <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
-              {view === "ADHERENCE" ? (
+              {view === "COMPLETES" ? (
+                <View style={{ width: cardWidth }}>
+                  {completions === null ? null : (
+                    <FadeView>
+                      <ProgramCompletesView
+                        completions={completions}
+                        width={inner}
+                        onAction={onCompletesAction}
+                        navigation={{
+                          openLevels: (routineId) => router.push({ pathname: "/routine-levels", params: { routineId } }),
+                          openComposition: (sessionId) => router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) }),
+                          openRepetition: (routineId) => router.push({ pathname: "/planning", params: { routineId, open: "repetition" } }),
+                          openSession: (entry) => router.push({ pathname: "/calendar", params: { day: entry.date, at: String(Date.now()) } }),
+                          openProgramOptions: () => router.push({ pathname: "/program-sheet", params: { programId } }),
+                        }}
+                      />
+                    </FadeView>
+                  )}
+                </View>
+              ) : view === "ADHERENCE" ? (
                 <View style={[styles.column, { width: cardWidth }]} testID="program-dashboard-adherence">
                   {/* Hermann, 29/12/2026 (D-728) : « Adhérence par semaine, puis Par jour de la semaine, puis Par routine. Chaque carte garde son pied
                       d'action. » [Par routine, Par jour de la semaine, Adhérence par semaine — remplacé.] */}
@@ -409,7 +485,7 @@ function ProgramLine({
   );
 }
 
-function Card({ children, testID }: { readonly children: ReactNode; readonly testID: string }) {
+export function Card({ children, testID }: { readonly children: ReactNode; readonly testID: string }) {
   return (
     <View style={styles.card} testID={testID}>
       {children}
@@ -478,6 +554,8 @@ function DimensionControl({ dimension, onChange, testID }: { readonly dimension:
  * `16187:30932`) — remplacé le 29/12/2026.] [Programme toujours sélectionnée, tuiles non touchables — remplacé.]
  * Hermann, 30/12/2026 : « Oui » à « remettre le pourcentage au-dessus, avec « 15 / 18 » en dessous, comme sur les tuiles Programme et
  * Complètes ». [« 18 / 20 » seul (29/12/2026) — remplacé.]
+ * Hermann, 31/12/2026 (D-729) : « Un appui sur la tuile Complètes la sélectionne et affiche l'écran Complètes dans le même écran, comme
+ * Adhérence. » [Complètes non touchable (29/12/2026) — remplacé.]
  */
 function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashboard; readonly view: DashboardView; readonly onSelect: (next: DashboardView) => void }) {
   const program = programTile(dashboard.counts);
@@ -506,6 +584,8 @@ function Tiles({ dashboard, view, onSelect }: { readonly dashboard: ProgramDashb
         label={t.tileComplete}
         value={percent(complete.percent)}
         note={fillTemplate(t.ratio, { done: String(complete.completed), planned: String(complete.done) })}
+        selected={view === "COMPLETES"}
+        onPress={() => onSelect("COMPLETES")}
         testID="program-dashboard-tile-complete"
       />
       {dashboard.pain === null ? null : <PainIndicatorTile pain={painTile(dashboard.pain)} />}
@@ -778,7 +858,7 @@ function Cumul({ dashboard, unit, onChangeUnit }: { readonly dashboard: ProgramD
   );
 }
 
-type RingItem = { readonly key: string; readonly name: string; readonly value: number; readonly missed: number; readonly color: string };
+export type RingItem = { readonly key: string; readonly name: string; readonly value: number; readonly missed: number; readonly color: string };
 
 /** Durée courte d'un secteur : « 4h10 », « 4h », « 45min ». */
 function shortDuration(seconds: number): string {
@@ -795,7 +875,7 @@ function ringPoint(center: number, radius: number, angle: number): string {
 }
 
 /** Anneau : trou central de 30 % du diamètre, sans texte au centre ; valeur blanche 11 Semi Bold dans le secteur, omise si elle ne tient pas. */
-function CumulRing({ items, size, label, testID }: { readonly items: readonly RingItem[]; readonly size: number; readonly label: (value: number) => string; readonly testID: string }) {
+export function CumulRing({ items, size, label, testID }: { readonly items: readonly RingItem[]; readonly size: number; readonly label: (value: number) => string; readonly testID: string }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const center = size / 2;
   const outer = size / 2;
@@ -1193,10 +1273,10 @@ function Distribution({ dashboard, bands, unit, width, onChangeUnit }: { readonl
 const lowRate = (percent: number | null) => percent !== null && percent < ADHERENCE_LOW_PERCENT;
 
 /** Pied d'action d'une carte de l'écran Adhérence : ampoule, phrase, lien bleu. */
-type AdherenceActionLink = { readonly label: string; readonly onPress: () => void; readonly testID: string };
+export type AdherenceActionLink = { readonly label: string; readonly onPress: () => void; readonly testID: string };
 
 /** Pied d'action : phrase puis un ou plusieurs liens bleus côte à côte (Par routine : deux liens, Hermann, 29/12/2026). */
-function AdherenceAction({ text, links, testID }: { readonly text: string; readonly links: readonly AdherenceActionLink[]; readonly testID: string }) {
+export function AdherenceAction({ text, links, testID }: { readonly text: string; readonly links: readonly AdherenceActionLink[]; readonly testID: string }) {
   return (
     <View style={styles.adherenceAction} testID={testID}>
       <KodjoIcon name="dashboard-suggestion" />
@@ -1429,7 +1509,7 @@ function AdherenceWeeks({
   );
 }
 
-const styles = StyleSheet.create({
+export const dashboardStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GRADIENT_BOTTOM },
   content: { alignItems: "center", paddingTop: 0 },
   body: { flex: 1 },
@@ -1555,3 +1635,4 @@ const styles = StyleSheet.create({
   adherenceDayRate: { ...semiBold, fontSize: 12, color: TEXT, marginTop: 4 },
   adherenceDayNone: { color: NOTE_TEXT },
 });
+const styles = dashboardStyles;

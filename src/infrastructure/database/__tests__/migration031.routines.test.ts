@@ -37,8 +37,8 @@ describe("migration031 — Routines", () => {
     await migrateDatabase(database, undefined, 30);
     const before = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(84);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 84 });
+    expect(DATABASE_VERSION).toBe(85);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 85 });
     const after = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
     // Jusqu'à la version courante : la 033 ajoute le lien occurrence ↔ Exécution, la 034 les occurrences enregistrées.
     expect(after.map((row) => row.name).filter((name) => !before.some((row) => row.name === name))).toEqual([
@@ -47,10 +47,14 @@ describe("migration031 — Routines", () => {
       "distance_preferences",
       // Matériel des mouvements (migration 075).
       "equipment",
+      // Écran Complètes (migration 085, 31/12/2026) : effort, raisons d'exercice et d'arrêt, actions appliquées.
+      "execution_efforts",
+      "execution_exercise_reasons",
       "execution_feedback",
       // Mouvements rattachés à la douleur (migration 082, D-723).
       "execution_pain_movements",
       "execution_pain_readings",
+      "execution_stop_reasons",
       // Lot « Format objet » du 02/12/2026 (`migration046`).
       "format_migration_issues",
       "formats",
@@ -62,6 +66,7 @@ describe("migration031 — Routines", () => {
       "occurrence_executions",
       // Lot 1 des programmes (migration 050) : calendrier versionné.
       "program_calendar_versions",
+      "program_completion_actions",
       // Séances manquées ignorées (migration 083, D-721, 29/12/2026).
       "program_missed_ignored",
       "programs",

@@ -1,0 +1,836 @@
+import { useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Line, Text as SvgText } from "react-native-svg";
+
+import type { StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { strings } from "@/shared/i18n";
+import { decimalSeparator } from "@/shared/i18n/format";
+import { appLocaleTag } from "@/shared/i18n/locale";
+import { Fade } from "@/shared/ui/Fade";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { colors } from "@/shared/ui/tokens";
+
+import {
+  OBSERVATION_SESSIONS,
+  RECENT_UNFINISHED,
+  type CompletionExercise,
+  type CompletionStatus,
+  type CompletionTrack,
+  type DurationCard,
+  type FatigueCard,
+  type FatigueDay,
+  type PainCard,
+  type ProgramCompletions,
+  type ProgressionCard,
+  type UnfinishedEntry,
+  type ZoneStats,
+} from "./programCompletions";
+import { AdherenceAction, Card, CumulRing, dashboardStyles, type AdherenceActionLink, type RingItem } from "./ProgramDashboardScreen";
+import { formatDayMonth } from "./programPresentation";
+
+/**
+ * Écran Complètes du tableau de bord (D-729 ; DSF « Tableau de bord d'un programme » § 11 ; demande de Hermann du 31/12/2026 ; Figma
+ * « Programme · Suivi — Complètes (proposition 3 — visuels) » `16348:31344`, états « sous le seuil » `16346:31310` et « action en
+ * observation » `16465:31378`). Cartes dans l'ordre : Nature, Tolérance et douleur, Durée, Progression, Fatigue, Séances non terminées.
+ * « Une seule action à la fois » : seule la première carte en alerte porte ses liens et la pastille « Priorité ». Calculs :
+ * `programCompletions.ts` (module pur). Aucune modale (FORBIDDEN) : les liens ouvrent les écrans de réglage existants.
+ */
+
+const t = strings.programs.dashboard.completes;
+
+const BLUE = colors.primary;
+/** Frise : « bleu = terminée, #F3C08A = partielle, #E58C26 = abandonnée ». */
+const PARTIAL = "#F3C08A";
+const ABANDONED = "#E58C26";
+/** Orange des séances interrompues (nuages, grille) : orange du manqué, réservé aux arrêts sur cet écran. */
+const STOPPED = "#E58C26";
+const MISSED_TEXT = colors.missedText;
+/** « Fatigue #8E5CD9, Douleur #D9467A, Pas le temps #5B7DB1, Trop difficile #1F9E89, Autre #8C6A55 ». */
+const REASON_COLORS: Readonly<Record<StopReason, string>> = { FATIGUE: "#8E5CD9", PAIN: "#D9467A", NO_TIME: "#5B7DB1", TOO_HARD: "#1F9E89", OTHER: "#8C6A55" };
+const FAMILY_BAR = "#2A9DC4";
+/** Zones de la douleur : « ≤ 5 gris #F4F5F8 ; > 5 #FDF0E1 avec textes #B45309 ». */
+const ZONE_LOW = "#F4F5F8";
+const ZONE_HIGH = "#FDF0E1";
+/** Pastille « Priorité » : « #0508E5, texte blanc » ; « En observation » : « #EDF3FF / #2451BE ». */
+const PRIORITY_PILL = "#0508E5";
+const OBSERVING_PILL = "#EDF3FF";
+const OBSERVING_TEXT = "#2451BE";
+const TEXT = "#172031";
+const TEXT_SECONDARY = "#566173";
+const NOTE_TEXT = "#949EAD";
+const GRID = "#E2E5EC";
+const EMPTY_CELL = "#E9EBF1";
+/** DSF § 11 : anneau « Raison déclarée » de 64 pt, style du Cumul. */
+const REASON_RING_SIZE = 64;
+const DOT = 7;
+
+const ratioText = (value: number) => value.toFixed(1).replace(".", decimalSeparator).replace(`${decimalSeparator}0`, "");
+const countText = (count: number, one: string, many: string) => fillTemplate(count === 1 ? one : many, { count: String(count) });
+
+/** « Lun. 28 déc. » */
+function weekdayDate(date: LocalDate): string {
+  const weekday = parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short" });
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${formatDayMonth(date)}`;
+}
+
+/** Complément du nom (élision devant une voyelle ou un h). */
+function ofSubject(subject: string): string {
+  return fillTemplate(/^[aeiouyh\u00e0\u00e2\u00e4\u00e9\u00e8\u00ea\u00eb\u00ee\u00ef\u00f4\u00f6\u00f9\u00fb\u00fc\u0153]/i.test(subject) ? t.ofSubjectElided : t.ofSubject, { subject });
+}
+
+export type CompletesActionRequest = {
+  readonly track: CompletionTrack;
+  readonly action: string;
+  readonly subject: string;
+  readonly open: () => void;
+};
+
+export type CompletesNavigation = {
+  /** Matrice des paliers de la routine. */
+  readonly openLevels: (routineId: string) => void;
+  /** Composition de la séance (paramètres d'exécution, remplacement d'un mouvement). */
+  readonly openComposition: (sessionId: string) => void;
+  /** Planification de la routine, réglage de la répétition (espacement). */
+  readonly openRepetition: (routineId: string) => void;
+  /** Séance réalisée : jour de la séance dans le calendrier (carte de la séance réalisée). */
+  readonly openSession: (entry: UnfinishedEntry) => void;
+  /** Options du programme (« Suivre la douleur pour comprendre ces arrêts → »). */
+  readonly openProgramOptions: () => void;
+};
+
+/** Pastille et état de la carte selon la priorité et l'observation. */
+type CardState = { readonly kind: "PRIORITY" } | { readonly kind: "OBSERVING" } | { readonly kind: "SECONDARY"; readonly text: string };
+
+function cardState(completions: ProgramCompletions, track: CompletionTrack): CardState {
+  if (completions.observation !== null)
+    return completions.observation.track === track ? { kind: "OBSERVING" } : { kind: "SECONDARY", text: fillTemplate(t.waiting, { track: t.trackOf[completions.observation.track] }) };
+  if (completions.priority === track) return { kind: "PRIORITY" };
+  return { kind: "SECONDARY", text: fillTemplate(t.priorityFirst, { track: completions.priority === null ? "" : t.tracks[completions.priority] }) };
+}
+
+export function ProgramCompletesView({
+  completions,
+  width,
+  navigation,
+  onAction,
+}: {
+  readonly completions: ProgramCompletions;
+  /** Largeur intérieure des cartes (tracés). */
+  readonly width: number;
+  readonly navigation: CompletesNavigation;
+  /** Action prioritaire appliquée : enregistrée (horodatée), puis écran de réglage ouvert. */
+  readonly onAction: (request: CompletesActionRequest) => void;
+}) {
+  const shown = (track: CompletionTrack) => completions.shown.includes(track);
+  // DSF § 11 : « les pistes sans signal sont regroupées sur une seule ligne grise (« Rien de marquant côté durée et rythme. ») ».
+  const quietNames = completions.quiet.map((track) => t.trackNames[track]);
+  const quietText =
+    quietNames.length === 0 ? null : fillTemplate(t.quietLine, { track: quietNames.length === 1 ? quietNames[0]! : `${quietNames.slice(0, -1).join(", ")}${t.quietAnd}${quietNames[quietNames.length - 1]!}` });
+  return (
+    <View style={dashboardStyles.column} testID="program-dashboard-completes">
+      <NatureCard completions={completions} />
+      {completions.pain !== null && shown("PAIN") ? (
+        <PainTrackCard pain={completions.pain} completions={completions} navigation={navigation} onAction={onAction} width={width} />
+      ) : null}
+      {completions.neutral === null ? null : (
+        <View style={local.neutral} testID="program-dashboard-completes-neutral">
+          <Text style={local.neutralText}>{fillTemplate(t.neutral, { count: String(completions.neutral.unfinished), total: String(completions.neutral.realized) })}</Text>
+        </View>
+      )}
+      {completions.duration !== null && shown("DURATION") ? (
+        <DurationTrackCard duration={completions.duration} completions={completions} navigation={navigation} onAction={onAction} width={width} />
+      ) : null}
+      {completions.progression !== null && shown("PROGRESSION") ? (
+        <ProgressionTrackCard progression={completions.progression} completions={completions} navigation={navigation} onAction={onAction} width={width} />
+      ) : null}
+      {completions.fatigue !== null && shown("RHYTHM") ? (
+        <FatigueTrackCard fatigue={completions.fatigue} completions={completions} navigation={navigation} onAction={onAction} />
+      ) : null}
+      {quietText === null ? null : (
+        <Text style={local.quiet} testID="program-dashboard-completes-quiet">
+          {quietText}
+        </Text>
+      )}
+      {completions.suggestPainTracking ? (
+        <Pressable onPress={navigation.openProgramOptions} accessibilityRole="link" hitSlop={8} testID="program-dashboard-completes-track-pain">
+          <Text style={[dashboardStyles.adherenceActionLink, local.trackPain]}>{t.trackPain}</Text>
+        </Pressable>
+      ) : null}
+      <UnfinishedList list={completions.list} onOpen={navigation.openSession} />
+    </View>
+  );
+}
+
+/** Titre d'une carte de piste et sa pastille (« Priorité » pleine, ou « En observation »), à droite du titre. */
+function TrackTitle({ title, state, testID }: { readonly title: string; readonly state: CardState; readonly testID: string }) {
+  return (
+    <View style={local.titleRow}>
+      <Text style={dashboardStyles.cardTitle}>{title}</Text>
+      {state.kind === "PRIORITY" ? (
+        <View style={[local.pill, { backgroundColor: PRIORITY_PILL }]} testID={`${testID}-priority`}>
+          <Text style={[local.pillText, { color: "#FFFFFF" }]}>{t.priority}</Text>
+        </View>
+      ) : state.kind === "OBSERVING" ? (
+        <View style={[local.pill, { backgroundColor: OBSERVING_PILL }]} testID={`${testID}-observing`}>
+          <Text style={[local.pillText, { color: OBSERVING_TEXT }]}>{t.observing}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Pied d'une carte de piste : liens (piste prioritaire), observation en cours (« <Action> le <date>. On observe les 6 prochaines
+ * séances… » + « Encore N séances »), ou constat + mention grise sans lien.
+ */
+function TrackFooter({
+  completions,
+  state,
+  text,
+  links,
+  children,
+  testID,
+}: {
+  readonly completions: ProgramCompletions;
+  readonly state: CardState;
+  readonly text: string;
+  readonly links: readonly AdherenceActionLink[];
+  /** Piste prioritaire : entrées sous la phrase (exercices désignés de la douleur), dans le même pied. */
+  readonly children?: ReactNode;
+  readonly testID: string;
+}) {
+  if (state.kind === "PRIORITY")
+    return children === undefined ? (
+      <AdherenceAction text={text} links={links} testID={`${testID}-action`} />
+    ) : (
+      <View style={dashboardStyles.adherenceAction} testID={`${testID}-action`}>
+        <KodjoIcon name="dashboard-suggestion" />
+        <View style={dashboardStyles.adherenceActionTexts}>
+          <Text style={dashboardStyles.adherenceActionText}>{text}</Text>
+          {children}
+        </View>
+      </View>
+    );
+  if (state.kind === "OBSERVING" && completions.observation !== null) {
+    const observation = completions.observation;
+    const label = t.appliedActions[`${observation.track}_${observation.action}` as keyof typeof t.appliedActions] ?? "";
+    return (
+      <View style={dashboardStyles.adherenceAction} testID={`${testID}-observation`}>
+        <KodjoIcon name="dashboard-suggestion" />
+        <View style={dashboardStyles.adherenceActionTexts}>
+          <Text style={dashboardStyles.adherenceActionText}>
+            {fillTemplate(t.observationFooter, {
+              action: fillTemplate(label, { subject: observation.subject, ofSubject: ofSubject(observation.subject) }),
+              date: formatDayMonth(observation.appliedAt.slice(0, 10) as LocalDate),
+              count: String(OBSERVATION_SESSIONS),
+            })}
+          </Text>
+          <Text style={local.remaining} testID={`${testID}-remaining`}>
+            {countText(observation.remaining, t.remainingOne, t.remainingMany)}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={local.secondary}>
+      <Text style={dashboardStyles.adherenceActionText}>{text}</Text>
+      {state.kind === "SECONDARY" ? (
+        <Text style={local.secondaryNote} testID={`${testID}-secondary`}>
+          {state.text}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function NatureCard({ completions }: { readonly completions: ProgramCompletions }) {
+  const strip = (status: CompletionStatus) => (status === "COMPLETED" ? BLUE : status === "PARTIAL" ? PARTIAL : ABANDONED);
+  const reasons: RingItem[] = completions.reasons.map((item) => ({ key: item.reason, name: t.reasons[item.reason], value: item.count, missed: 0, color: REASON_COLORS[item.reason] }));
+  return (
+    <Card testID="program-dashboard-completes-nature">
+      <Text style={dashboardStyles.cardTitle}>{t.natureTitle}</Text>
+      <Text style={local.headline} testID="program-dashboard-completes-nature-count">
+        {completions.unfinished === 1
+          ? fillTemplate(t.natureCountOne, { total: String(completions.realized) })
+          : fillTemplate(t.natureCount, { count: String(completions.unfinished), total: String(completions.realized) })}
+      </Text>
+      <View style={local.strip} testID="program-dashboard-completes-strip">
+        {completions.strip.map((status, index) => (
+          <View key={index} style={[local.stripCell, { backgroundColor: strip(status) }]} />
+        ))}
+      </View>
+      <View style={local.legendRow}>
+        <Legend color={BLUE} text={countText(completions.completed, t.legendCompletedOne, t.legendCompleted)} />
+        <Legend color={PARTIAL} text={countText(completions.partial, t.legendPartialOne, t.legendPartial)} />
+        <Legend color={ABANDONED} text={countText(completions.abandoned, t.legendAbandonedOne, t.legendAbandoned)} />
+      </View>
+      <View style={local.natureBlocks}>
+        <View style={local.natureBlock} testID="program-dashboard-completes-reasons">
+          <Text style={local.blockTitle}>{t.reasonTitle}</Text>
+          {reasons.length === 0 ? (
+            <Text style={local.note}>{t.reasonNone}</Text>
+          ) : (
+            <View style={dashboardStyles.ringRow}>
+              <CumulRing items={reasons} size={REASON_RING_SIZE} label={(value) => String(value)} testID="program-dashboard-completes-reason-ring" />
+              <View style={dashboardStyles.ringLegend}>
+                {reasons.map((item) => (
+                  <View key={item.key} style={dashboardStyles.ringLegendItem} testID={`program-dashboard-completes-reason-${item.key}`}>
+                    <View style={[dashboardStyles.ringDot, { backgroundColor: item.color }]} />
+                    <Text style={dashboardStyles.ringLegendText} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+        </View>
+        <View style={local.natureRule} />
+        <View style={local.natureBlock} testID="program-dashboard-completes-families">
+          <Text style={local.blockTitle}>{t.familyTitle}</Text>
+          {completions.families.length === 0 ? (
+            <Text style={local.note}>{t.familyNone}</Text>
+          ) : (
+            completions.families.map((family) => (
+              <View key={family.key} style={local.familyRow} testID={`program-dashboard-completes-family-${family.key}`}>
+                <View style={local.familyLine}>
+                  <Text style={local.familyName} numberOfLines={1}>
+                    {family.label}
+                  </Text>
+                  <Text style={local.familyRatio}>{fillTemplate(t.familyRatio, { failed: String(family.failed), total: String(family.total) })}</Text>
+                  <Text style={local.familyRate}>{fillTemplate(strings.programs.dashboard.tilePercent, { value: String(family.percent) })}</Text>
+                </View>
+                <View style={local.familyBar}>
+                  <View style={[local.familyBarFill, { width: `${family.percent}%` }]} />
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+function Legend({ color, text, outline = false }: { readonly color: string; readonly text: string; readonly outline?: boolean }) {
+  return (
+    <View style={local.legendItem}>
+      <View style={[local.legendDot, outline ? { borderWidth: 1.5, borderColor: color } : { backgroundColor: color }]} />
+      <Text style={local.legendText}>{text}</Text>
+    </View>
+  );
+}
+
+/** Nuage de points d'une zone : un point par séance, empilés par niveau. */
+function ZoneCloud({ zone, from, to, width, testID }: { readonly zone: ZoneStats; readonly from: number; readonly to: number; readonly width: number; readonly testID: string }) {
+  const stacks = new Map<number, number>();
+  const placed = zone.points.map((point) => {
+    const level = stacks.get(point.value) ?? 0;
+    stacks.set(point.value, level + 1);
+    return { ...point, level };
+  });
+  const highest = Math.max(1, ...stacks.values());
+  const height = highest * (DOT + 2) + 6;
+  const span = Math.max(1, to - from);
+  const x = (value: number) => 6 + ((value - from) / span) * (width - 12);
+  return (
+    <Svg width={width} height={height} testID={testID}>
+      {placed.map((point, index) => (
+        <Circle
+          key={index}
+          cx={x(point.value)}
+          cy={height - 4 - point.level * (DOT + 2) - DOT / 2}
+          r={DOT / 2}
+          fill={point.interrupted ? STOPPED : BLUE}
+          {...(point.rise ? { stroke: STOPPED, strokeWidth: 1.5, fillOpacity: point.interrupted ? 1 : 0.9 } : {})}
+        />
+      ))}
+      {placed
+        .filter((point) => point.rise)
+        .map((point, index) => (
+          <Circle key={`rise-${index}`} cx={x(point.value)} cy={height - 4 - point.level * (DOT + 2) - DOT / 2} r={DOT / 2 + 2} fill="none" stroke={STOPPED} strokeWidth={1.2} />
+        ))}
+    </Svg>
+  );
+}
+
+function PainTrackCard({
+  pain,
+  completions,
+  navigation,
+  onAction,
+  width,
+}: {
+  readonly pain: PainCard;
+  readonly completions: ProgramCompletions;
+  readonly navigation: CompletesNavigation;
+  readonly onAction: (request: CompletesActionRequest) => void;
+  readonly width: number;
+}) {
+  const state = cardState(completions, "PAIN");
+  const feeling = pain.axis === "FEELING";
+  const zoneWidth = (width - 8) / 2;
+  const zone = (stats: ZoneStats, high: boolean) => (
+    <View style={[local.zone, { backgroundColor: high ? ZONE_HIGH : ZONE_LOW, width: zoneWidth }]} testID={`program-dashboard-completes-pain-${high ? "high" : "low"}`}>
+      <Text style={[local.zoneRate, high ? { color: MISSED_TEXT } : null]}>{fillTemplate(t.zoneRate, { percent: String(stats.percent) })}</Text>
+      <Text style={[local.zoneCount, high ? { color: MISSED_TEXT } : null]}>
+        {fillTemplate(stats.interrupted === 1 ? t.zoneCountOne : t.zoneCount, { count: String(stats.interrupted), total: String(stats.total) })}
+      </Text>
+      <ZoneCloud zone={stats} from={high ? (feeling ? 3 : 6) : 0} to={high ? (feeling ? 4 : 10) : feeling ? 2 : 5} width={zoneWidth - 16} testID={`program-dashboard-completes-pain-${high ? "high" : "low"}-cloud`} />
+      <Text style={[local.zoneLabel, high ? { color: MISSED_TEXT } : null]}>{feeling ? (high ? t.feelingHigh : t.feelingLow) : high ? t.painHigh : t.painLow}</Text>
+    </View>
+  );
+  const finding =
+    pain.mode === "EXCEPTION" && pain.exception !== null
+      ? fillTemplate(t.painExceptionText, { value: String(pain.exception.pain), exercise: pain.exception.exerciseName })
+      : pain.ratio !== null && pain.alert
+        ? fillTemplate(feeling ? t.feelingRatio : t.painRatio, { ratio: ratioText(pain.ratio) })
+        : t.painNoGap;
+  return (
+    <Card testID="program-dashboard-completes-pain">
+      <TrackTitle title={t.painTitle} state={state} testID="program-dashboard-completes-pain" />
+      {pain.mode === "EXCEPTION" && pain.exception !== null ? (
+        <View style={local.exception} testID="program-dashboard-completes-pain-exception">
+          <View style={local.familyLine}>
+            <Text style={local.exceptionTitle}>{fillTemplate(t.painExceptionTitle, { exercise: pain.exception.exerciseName })}</Text>
+            <Text style={[local.exceptionValue, { color: MISSED_TEXT }]}>{fillTemplate(t.painTag, { value: String(pain.exception.pain) })}</Text>
+          </View>
+          <Text style={local.note}>
+            {fillTemplate(t.painExceptionLine, {
+              date: weekdayDate(pain.exception.date),
+              routine: pain.exception.sessionName,
+              status: pain.exception.status === "INTERRUPTED" ? t.statusAbandoned : t.statusPartial,
+            })}
+          </Text>
+        </View>
+      ) : (
+        <>
+          <View style={local.zones}>
+            {zone(pain.low, false)}
+            {zone(pain.high, true)}
+          </View>
+          {feeling ? null : (
+            <View style={local.axis}>
+              {[t.axisZero, t.painLow, t.axisMid, t.painHigh, t.axisTen].map((label, index) => (
+                <Text key={index} style={local.axisText}>
+                  {label}
+                </Text>
+              ))}
+            </View>
+          )}
+          {feeling ? null : (
+            <View style={local.legendRow}>
+              <Legend color={STOPPED} outline text={t.painRise} />
+            </View>
+          )}
+        </>
+      )}
+      <TrackFooter completions={completions} state={state} text={finding} links={[]} testID="program-dashboard-completes-pain">
+        {pain.exercises.length === 0 ? undefined : (
+        <View style={local.exerciseEntries}>
+          {pain.exercises.map((entry) => (
+            <View key={entry.key} style={local.exerciseEntry} testID={`program-dashboard-completes-pain-exercise-${entry.key}`}>
+              <Text style={local.exerciseEntryText}>
+                <Text style={local.exerciseEntryName}>{entry.name}</Text>
+                {fillTemplate(entry.sessions === 1 ? t.painExerciseSessionsOne : t.painExerciseSessions, { session: entry.sessionName, count: String(entry.sessions) })}
+              </Text>
+              <View style={dashboardStyles.adherenceActionLinks}>
+                <Pressable
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  onPress={() =>
+                    onAction({
+                      track: "PAIN",
+                      action: "TARGET",
+                      subject: entry.name,
+                      // « Réduire la cible → » : routine à paliers → matrice des paliers ; sinon paramètres d'exécution dans la séance.
+                      open: () => (entry.routineHasLevels ? navigation.openLevels(entry.routineId) : navigation.openComposition(entry.sessionId)),
+                    })
+                  }
+                  testID={`program-dashboard-completes-pain-exercise-${entry.key}-target`}
+                >
+                  <Text style={dashboardStyles.adherenceActionLink}>{t.reduceTarget}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  // « Variante plus facile → » : remplacement du mouvement dans la composition de la séance.
+                  onPress={() => onAction({ track: "PAIN", action: "VARIANT", subject: entry.name, open: () => navigation.openComposition(entry.sessionId) })}
+                  testID={`program-dashboard-completes-pain-exercise-${entry.key}-variant`}
+                >
+                  <Text style={dashboardStyles.adherenceActionLink}>{t.easierVariant}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+        )}
+      </TrackFooter>
+    </Card>
+  );
+}
+
+const DURATION_HEIGHT = 150;
+const DURATION_LEFT = 26;
+const DURATION_BOTTOM = 18;
+
+function DurationTrackCard({
+  duration,
+  completions,
+  navigation,
+  onAction,
+  width,
+}: {
+  readonly duration: DurationCard;
+  readonly completions: ProgramCompletions;
+  readonly navigation: CompletesNavigation;
+  readonly onAction: (request: CompletesActionRequest) => void;
+  readonly width: number;
+}) {
+  const state = cardState(completions, "DURATION");
+  const quarter = 15 * 60;
+  const max = Math.max(3 * quarter, Math.ceil(Math.max(0, ...duration.points.map((point) => point.planned)) / quarter) * quarter);
+  const plotWidth = width - DURATION_LEFT;
+  const plotHeight = DURATION_HEIGHT - DURATION_BOTTOM;
+  const x = (seconds: number) => DURATION_LEFT + (seconds / max) * plotWidth;
+  const y = (seconds: number) => plotHeight - (seconds / max) * plotHeight;
+  const ticks = Array.from({ length: Math.floor(max / quarter) }, (_, index) => (index + 1) * quarter);
+  const capMinutes = duration.capSeconds === null ? null : Math.round(duration.capSeconds / 60);
+  const finding = duration.pattern === "CAP" && capMinutes !== null ? fillTemplate(t.durationCapText, { minutes: String(capMinutes) }) : t.durationEndText;
+  const sessionId = duration.sessionId;
+  const links: AdherenceActionLink[] =
+    sessionId === null
+      ? []
+      : duration.pattern === "CAP" && capMinutes !== null
+        ? [
+            {
+              label: fillTemplate(t.durationCapLink, { minutes: String(capMinutes) }),
+              onPress: () => onAction({ track: "DURATION", action: "CAP", subject: String(capMinutes), open: () => navigation.openComposition(sessionId) }),
+              testID: "program-dashboard-completes-duration-cap",
+            },
+          ]
+        : [
+            {
+              label: t.durationEndLink,
+              onPress: () => onAction({ track: "DURATION", action: "END", subject: "", open: () => navigation.openComposition(sessionId) }),
+              testID: "program-dashboard-completes-duration-end",
+            },
+          ];
+  return (
+    <Card testID="program-dashboard-completes-duration">
+      <TrackTitle title={t.durationTitle} state={state} testID="program-dashboard-completes-duration" />
+      <Text style={local.note}>{t.durationY}</Text>
+      <Svg width={width} height={DURATION_HEIGHT} testID="program-dashboard-completes-duration-chart">
+        {ticks.map((tick) => (
+          <Line key={`grid-${tick}`} x1={DURATION_LEFT} x2={width} y1={y(tick)} y2={y(tick)} stroke={GRID} strokeWidth={StyleSheet.hairlineWidth} />
+        ))}
+        {[0, ...ticks].map((tick) => (
+          <SvgText key={`y-${tick}`} x={DURATION_LEFT - 4} y={y(tick) + 3} fontSize={9} fill={TEXT_SECONDARY} textAnchor="end" fontFamily="Inter_500Medium">
+            {fillTemplate(t.durationMinutes, { minutes: String(tick / 60) })}
+          </SvgText>
+        ))}
+        {ticks.map((tick) => (
+          <SvgText key={`x-${tick}`} x={x(tick)} y={DURATION_HEIGHT - 4} fontSize={9} fill={TEXT_SECONDARY} textAnchor="middle" fontFamily="Inter_500Medium">
+            {fillTemplate(t.durationMinutes, { minutes: String(tick / 60) })}
+          </SvgText>
+        ))}
+        {/* Diagonale pointillée « fin de séance ». */}
+        <Line x1={x(0)} y1={y(0)} x2={x(max)} y2={y(max)} stroke={NOTE_TEXT} strokeWidth={1} strokeDasharray="3 3" />
+        <SvgText x={x(max) - 4} y={y(max) + 12} fontSize={9} fill={NOTE_TEXT} textAnchor="end" fontFamily="Inter_500Medium">
+          {t.durationEnd}
+        </SvgText>
+        {duration.capSeconds === null ? null : (
+          <>
+            <Line x1={DURATION_LEFT} x2={width} y1={y(duration.capSeconds)} y2={y(duration.capSeconds)} stroke={STOPPED} strokeWidth={1} strokeDasharray="4 3" testID="program-dashboard-completes-duration-cap-mark" />
+            <SvgText x={DURATION_LEFT + 4} y={y(duration.capSeconds) - 4} fontSize={9} fill={MISSED_TEXT} fontFamily="Inter_600SemiBold">
+              {fillTemplate(t.durationCapMark, { minutes: String(capMinutes) })}
+            </SvgText>
+          </>
+        )}
+        {duration.points.map((point, index) => (
+          <Circle key={index} cx={x(point.planned)} cy={y(point.stop)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} fillOpacity={point.interrupted ? 1 : 0.35} />
+        ))}
+      </Svg>
+      <Text style={[local.note, { textAlign: "right" }]}>{t.durationX}</Text>
+      <View style={local.legendRow}>
+        <Text style={local.legendText}>{t.durationLegend}</Text>
+        <Legend color={BLUE} text={t.durationLegendDone} />
+        <Legend color={STOPPED} text={`${t.durationLegendStopped} ${t.durationLegendNote}`} />
+      </View>
+      <TrackFooter completions={completions} state={state} text={finding} links={links} testID="program-dashboard-completes-duration" />
+    </Card>
+  );
+}
+
+function ProgressionTrackCard({
+  progression,
+  completions,
+  navigation,
+  onAction,
+  width,
+}: {
+  readonly progression: ProgressionCard;
+  readonly completions: ProgramCompletions;
+  readonly navigation: CompletesNavigation;
+  readonly onAction: (request: CompletesActionRequest) => void;
+  readonly width: number;
+}) {
+  const state = cardState(completions, "PROGRESSION");
+  const action = progression.action;
+  const finding =
+    action?.kind === "LEVEL"
+      ? fillTemplate(t.progressionLevelText, { rank: String(action.rank + 1) })
+      : action?.kind === "TARGET"
+        ? fillTemplate(t.progressionTargetText, { exercise: action.exerciseName })
+        : t.progressionTogether;
+  const links: AdherenceActionLink[] =
+    action === null
+      ? []
+      : action.kind === "LEVEL"
+        ? [
+            {
+              label: fillTemplate(t.levelBack, { rank: String(action.rank) }),
+              onPress: () => onAction({ track: "PROGRESSION", action: "LEVEL", subject: String(action.rank), open: () => navigation.openLevels(action.routineId) }),
+              testID: "program-dashboard-completes-progression-level",
+            },
+          ]
+        : [
+            {
+              label: t.reduceTarget,
+              onPress: () =>
+                onAction({
+                  track: "PROGRESSION",
+                  action: "TARGET",
+                  subject: action.exerciseName,
+                  open: () => (action.routineHasLevels ? navigation.openLevels(action.routineId) : navigation.openComposition(action.sessionId)),
+                }),
+              testID: "program-dashboard-completes-progression-target",
+            },
+          ];
+  const label = { TARGET: t.factorTarget, LOAD: t.factorLoad, LEVEL: t.factorLevel } as const;
+  const barWidth = width - 8;
+  return (
+    <Card testID="program-dashboard-completes-progression">
+      <TrackTitle title={t.progressionTitle} state={state} testID="program-dashboard-completes-progression" />
+      <Text style={local.note}>{t.progressionNote}</Text>
+      {progression.factors.map((factor) => {
+        const base = factor.factor === "LEVEL" ? fillTemplate(t.factorLevelValue, { rank: String(factor.base.rank ?? ""), percent: String(factor.base.percent) }) : fillTemplate(t.factorUnchanged, { percent: String(factor.base.percent) });
+        const raised = factor.factor === "LEVEL" ? fillTemplate(t.factorLevelValue, { rank: String(factor.raised.rank ?? ""), percent: String(factor.raised.percent) }) : fillTemplate(t.factorRaised, { percent: String(factor.raised.percent) });
+        const from = 4 + (factor.base.percent / 100) * barWidth;
+        const to = 4 + (factor.raised.percent / 100) * barWidth;
+        return (
+          <View key={factor.factor} style={local.factor} testID={`program-dashboard-completes-factor-${factor.factor}`}>
+            <View style={local.familyLine}>
+              <Text style={local.familyName}>{label[factor.factor]}</Text>
+              {factor.ratio === null ? null : <Text style={[local.familyRate, { color: MISSED_TEXT }]}>{fillTemplate(t.factorRatio, { ratio: ratioText(factor.ratio) })}</Text>}
+            </View>
+            <Svg width={width} height={14}>
+              <Line x1={4} x2={width - 4} y1={7} y2={7} stroke={GRID} strokeWidth={2} />
+              <Line x1={from} x2={to} y1={7} y2={7} stroke={STOPPED} strokeWidth={2} />
+              <Circle cx={from} cy={7} r={4.5} fill={BLUE} />
+              <Circle cx={to} cy={7} r={4.5} fill={STOPPED} />
+            </Svg>
+            <View style={local.familyLine}>
+              <Text style={local.note}>{base}</Text>
+              <Text style={[local.note, { color: MISSED_TEXT }]}>{raised}</Text>
+            </View>
+          </View>
+        );
+      })}
+      <Text style={local.note}>{t.progressionTogether}</Text>
+      <Text style={local.note}>{t.excludedNoTime}</Text>
+      <TrackFooter completions={completions} state={state} text={finding} links={links} testID="program-dashboard-completes-progression" />
+    </Card>
+  );
+}
+
+function FatigueTrackCard({
+  fatigue,
+  completions,
+  navigation,
+  onAction,
+}: {
+  readonly fatigue: FatigueCard;
+  readonly completions: ProgramCompletions;
+  readonly navigation: CompletesNavigation;
+  readonly onAction: (request: CompletesActionRequest) => void;
+}) {
+  const state = cardState(completions, "RHYTHM");
+  const routineId = fatigue.routineId;
+  const links: AdherenceActionLink[] =
+    routineId === null
+      ? []
+      : [{ label: t.fatigueLink, onPress: () => onAction({ track: "RHYTHM", action: "SPACE", subject: "", open: () => navigation.openRepetition(routineId) }), testID: "program-dashboard-completes-fatigue-space" }];
+  const cell = (day: FatigueDay) =>
+    day === "DONE" ? { backgroundColor: BLUE } : day === "INTERRUPTED" ? { backgroundColor: STOPPED } : day === "NO_TIME" ? { borderWidth: 1.5, borderColor: STOPPED } : { backgroundColor: EMPTY_CELL };
+  return (
+    <Card testID="program-dashboard-completes-fatigue">
+      <TrackTitle title={t.fatigueTitle} state={state} testID="program-dashboard-completes-fatigue" />
+      <View style={local.grid} testID="program-dashboard-completes-fatigue-grid">
+        {fatigue.weeks.map((week) => (
+          <View key={week.week} style={local.gridRow}>
+            <Text style={local.gridWeek}>{fillTemplate(t.weekShort, { n: String(week.week) })}</Text>
+            {week.days.map((day, index) => (
+              <View key={index} style={[local.gridCell, cell(day)]} testID={`program-dashboard-completes-fatigue-${week.week}-${index + 1}-${day}`} />
+            ))}
+          </View>
+        ))}
+      </View>
+      <View style={local.legendRow}>
+        <Legend color={BLUE} text={t.fatigueDone} />
+        <Legend color={STOPPED} text={t.fatigueStopped} />
+        <Legend color={STOPPED} outline text={t.fatigueNoTime} />
+      </View>
+      <Text style={local.note}>{t.fatigueNote}</Text>
+      <View style={local.pair}>
+        <View style={local.pairItem} testID="program-dashboard-completes-fatigue-rested">
+          <Text style={local.pairValue}>{fillTemplate(t.fatiguePercent, { percent: String(fatigue.rested.percent) })}</Text>
+          <Text style={local.note}>{t.fatigueRested}</Text>
+        </View>
+        <View style={local.pairItem} testID="program-dashboard-completes-fatigue-veille">
+          <Text style={[local.pairValue, { color: MISSED_TEXT }]}>{fillTemplate(t.fatiguePercent, { percent: String(fatigue.previousDay.percent) })}</Text>
+          <Text style={local.note}>
+            {t.fatigueVeille}
+            {fatigue.ratio === null ? "" : fillTemplate(t.fatigueRatio, { ratio: ratioText(fatigue.ratio) })}
+          </Text>
+        </View>
+      </View>
+      <TrackFooter completions={completions} state={state} text={t.fatigueText} links={links} testID="program-dashboard-completes-fatigue" />
+    </Card>
+  );
+}
+
+function amount(value: number, mode: CompletionExercise["mode"]): string {
+  return mode === "DURATION" ? fillTemplate(t.unitSeconds, { value: String(value) }) : fillTemplate(t.unitRepetitions, { value: String(value) });
+}
+
+function UnfinishedRow({ entry, onOpen }: { readonly entry: UnfinishedEntry; readonly onOpen: () => void }) {
+  const exercise = entry.exercise;
+  const tags = [
+    entry.levelTag === null ? null : entry.levelTag.order === 1 ? fillTemplate(t.levelTagFirst, { rank: String(entry.levelTag.rank) }) : fillTemplate(t.levelTag, { order: String(entry.levelTag.order), rank: String(entry.levelTag.rank) }),
+    entry.painAfter === null ? null : fillTemplate(t.painTag, { value: String(entry.painAfter) }),
+    entry.feeling === null ? null : fillTemplate(t.feelingTag, { feeling: strings.execution.endSession.feelings[entry.feeling] }),
+    entry.reason === null ? null : fillTemplate(t.reasonTag, { reason: t.reasons[entry.reason] }),
+  ].filter((tag): tag is string => tag !== null);
+  const doneLine =
+    exercise === null || exercise.done === null || exercise.planned === null
+      ? null
+      : `${fillTemplate(entry.status === "INTERRUPTED" ? t.doneStopped : t.donePartial, { done: String(exercise.done), target: amount(exercise.planned, exercise.mode) })}${
+          entry.previousLevelTarget === null || entry.levelTag === null ? "" : fillTemplate(t.previousLevel, { rank: String(entry.levelTag.rank - 1), target: amount(entry.previousLevelTarget, exercise.mode) })
+        }`;
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" style={local.listRow} testID={`program-dashboard-completes-list-${entry.executionId}`}>
+      <View style={local.listTexts}>
+        <View style={local.familyLine}>
+          <Text style={local.listHeader} numberOfLines={1}>
+            {fillTemplate(t.listHeader, { date: weekdayDate(entry.date), routine: entry.sessionName })}
+          </Text>
+          <Text style={[local.listStatus, { color: entry.status === "INTERRUPTED" ? MISSED_TEXT : TEXT_SECONDARY }]}>{entry.status === "INTERRUPTED" ? t.statusTagAbandoned : t.statusTagPartial}</Text>
+        </View>
+        {exercise === null ? null : <Text style={local.listExercise}>{[exercise.name, ...exercise.families.map((family) => family.label), ...(exercise.category === null ? [] : [exercise.category])].join(" · ")}</Text>}
+        {doneLine === null ? null : <Text style={local.note}>{doneLine}</Text>}
+        {tags.length === 0 ? null : (
+          <View style={local.tags}>
+            {tags.map((tag) => (
+              <View key={tag} style={local.tag}>
+                <Text style={local.tagText}>{tag}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+      <KodjoIcon name="chevron-aller" />
+    </Pressable>
+  );
+}
+
+function UnfinishedList({ list, onOpen }: { readonly list: readonly UnfinishedEntry[]; readonly onOpen: (entry: UnfinishedEntry) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, RECENT_UNFINISHED);
+  return (
+    <Card testID="program-dashboard-completes-list">
+      <Text style={dashboardStyles.cardTitle}>{t.listTitle}</Text>
+      {shown.map((entry, index) => (
+        <View key={entry.executionId} style={index === 0 ? null : dashboardStyles.adherenceSeparator}>
+          <UnfinishedRow entry={entry} onOpen={() => onOpen(entry)} />
+        </View>
+      ))}
+      <Text style={dashboardStyles.adherenceNote}>{all ? t.listAll : t.listRecent}</Text>
+      {list.length > RECENT_UNFINISHED ? (
+        <Pressable onPress={() => setAll(!all)} accessibilityRole="button" hitSlop={8} testID="program-dashboard-completes-list-toggle">
+          <Fade>
+            <Text style={dashboardStyles.adherenceActionLink}>{all ? t.listCollapse : fillTemplate(t.listSeeAll, { count: String(list.length) })}</Text>
+          </Fade>
+        </Pressable>
+      ) : null}
+    </Card>
+  );
+}
+
+const semiBold = { fontFamily: "Inter_600SemiBold", fontWeight: "600" } as const;
+const medium = { fontFamily: "Inter_500Medium", fontWeight: "500" } as const;
+
+const local = StyleSheet.create({
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  pillText: { ...semiBold, fontSize: 10 },
+  headline: { ...semiBold, fontSize: 14, color: TEXT },
+  strip: { flexDirection: "row", gap: 2, height: 10 },
+  stripCell: { flex: 1, borderRadius: 2 },
+  legendRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
+  natureBlocks: { flexDirection: "row", gap: 10 },
+  natureBlock: { flex: 1, gap: 6 },
+  natureRule: { width: StyleSheet.hairlineWidth, backgroundColor: GRID },
+  blockTitle: { ...semiBold, fontSize: 11, color: TEXT },
+  note: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY },
+  familyRow: { gap: 3 },
+  familyLine: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6 },
+  familyName: { fontFamily: "Inter_400Regular", fontSize: 11, color: TEXT, flexShrink: 1 },
+  familyRatio: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY },
+  familyRate: { ...semiBold, fontSize: 11, color: TEXT },
+  familyBar: { height: 4, borderRadius: 2, backgroundColor: EMPTY_CELL, overflow: "hidden" },
+  familyBarFill: { height: 4, borderRadius: 2, backgroundColor: FAMILY_BAR },
+  zones: { flexDirection: "row", gap: 8 },
+  zone: { borderRadius: 8, padding: 8, gap: 2 },
+  zoneRate: { ...semiBold, fontSize: 18, color: TEXT, textAlign: "center" },
+  zoneCount: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY, textAlign: "center" },
+  zoneLabel: { ...medium, fontSize: 10, color: TEXT_SECONDARY, textAlign: "center" },
+  axis: { flexDirection: "row", justifyContent: "space-between" },
+  axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY },
+  exception: { gap: 4 },
+  exceptionTitle: { ...semiBold, fontSize: 13, color: TEXT, flexShrink: 1 },
+  exceptionValue: { ...semiBold, fontSize: 12 },
+  exerciseEntries: { gap: 8 },
+  exerciseEntry: { gap: 4 },
+  exerciseEntryText: { fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT_SECONDARY },
+  exerciseEntryName: { ...semiBold, color: TEXT },
+  secondary: { gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GRID, paddingTop: 10 },
+  secondaryNote: { ...medium, fontSize: 11, color: NOTE_TEXT },
+  remaining: { ...semiBold, fontSize: 12, color: OBSERVING_TEXT },
+  quiet: { ...medium, fontSize: 12, color: NOTE_TEXT, paddingHorizontal: 4 },
+  trackPain: { paddingHorizontal: 4 },
+  neutral: { borderRadius: 9, backgroundColor: "#F4F5F8", padding: 12 },
+  neutralText: { ...medium, fontSize: 12, color: TEXT_SECONDARY },
+  factor: { gap: 2 },
+  grid: { gap: 3 },
+  gridRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  gridWeek: { ...medium, fontSize: 9, color: TEXT_SECONDARY, width: 24 },
+  gridCell: { flex: 1, height: 14, borderRadius: 3 },
+  pair: { flexDirection: "row", gap: 12 },
+  pairItem: { flex: 1, gap: 2 },
+  pairValue: { ...semiBold, fontSize: 16, color: TEXT },
+  listRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  listTexts: { flex: 1, gap: 3 },
+  listHeader: { ...semiBold, fontSize: 12, color: TEXT, flexShrink: 1 },
+  listStatus: { ...semiBold, fontSize: 11 },
+  listExercise: { fontFamily: "Inter_400Regular", fontSize: 11, color: TEXT },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  tag: { borderRadius: 999, backgroundColor: "#F0F4FA", paddingHorizontal: 7, paddingVertical: 2 },
+  tagText: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
+});

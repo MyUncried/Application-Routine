@@ -4926,7 +4926,7 @@ Nom/date/nombres dynamiques ; labels Enregistrer/Commentaire statiques ; 12/12 e
 
 #### 7. Structure de l’écran
 
-Nom/statut → durée et bilan → question de Ressenti et cinq niveaux [27/11/2026, D-614 : remplace « trois choix »] → Commentaire → Enregistrer.
+Nom/statut → durée et bilan → question de Ressenti et cinq niveaux [27/11/2026, D-614 : remplace « trois choix »] → Effort de la séance (si l'option du programme est active, D-733) → une question « Pourquoi as-tu écourté <exercice> ? » par exercice écourté ou passé (D-733) → Commentaire → Enregistrer. [31/12/2026, D-733 : Effort et raisons insérés entre le ressenti et le commentaire.]
 
 #### 8. Éléments obligatoires
 
@@ -5013,6 +5013,14 @@ Le MVP propose trois niveaux, conformément au wireframe.
 Le libellé `Comment s’est passée la séance ?` utilise `type.cardTitle` (`16/19`, Semi Bold — interligne Inter Auto depuis l’alignement DSF du 07/10/2026, ancien `16/20`). À la taille système standard, son conteneur occupe la largeur utile et maintient le libellé sur une ligne sur les largeurs prises en charge de `360` à `440` points ; la référence Figma `402` utilise une largeur de `322` points. Avec l’agrandissement d’accessibilité, le conteneur grandit verticalement et autorise le retour à la ligne sans chevaucher les choix de ressenti.
 
 Le bouton `Enregistrer` reste désactivé tant qu’aucun ressenti n’a été sélectionné.
+
+### Synthèse — séance ou exercice — Raisons d’écourtement et effort (D-733)
+
+Décision de Hermann du 31/12/2026 (D-733, branche `docs/programmes-paliers-reconciliation-20261210`) ; application du 31/12/2026, rapport `.github/orchestration/reports/2026-12-31_TABLEAU-DE-BORD-COMPLETES.md`.
+
+- **Raison d’un exercice écourté ou passé** : pour chaque exercice dont l’occurrence est partielle ou dont une série a été passée — l’exercice en cours lors d’un arrêt compris —, question facultative « Pourquoi as-tu écourté <exercice> ? », choix en puces Pas le temps · Douleur · Fatigue · Trop difficile · Autre ; un second appui sur la puce choisie la retire. Aucune question pendant l’exécution. Enregistrée avec l’Exécution (une raison par exercice).
+- **Effort de la séance** : seulement si l’option « Effort de la séance » du programme est active (désactivée par défaut, feuille du programme) ; ligne « Effort de la séance », valeur « — » tant qu’aucun choix n’est fait, roulette native 0–10 (échelle CR-10 modifiée de Foster : 0 Repos, 1 Très très facile, 2 Facile, 3 Modéré, 4 Un peu dur, 5 Dur, 7 Très dur, 10 Maximal). Facultatif ; s’ajoute au ressenti, ne le remplace pas ; « Enregistrer » reste conditionné au seul ressenti.
+- **Raison de l’arrêt de la séance** : la fenêtre de confirmation d’abandon décrite par D-733 n’existe pas (« Arrêter la séance » arrête sans confirmation) ; non réalisée (À CLARIFIER, spec du lot `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md`). La raison d’une séance non terminée est, en attendant, celle du premier exercice écourté qui en a une.
 
 ### Synthèse — séance ou exercice — Commentaire
 

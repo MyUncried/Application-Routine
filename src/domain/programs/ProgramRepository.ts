@@ -34,6 +34,19 @@ export type ProgramPainReading = {
   readonly value: number;
 };
 
+/**
+ * Écran Complètes (D-729, Hermann, 31/12/2026 : « Après application de l'action prioritaire (horodatée) : pastille « En observation » ») :
+ * action prioritaire appliquée — piste (douleur, progression, durée, rythme), action, objet (exercice, palier ou durée visée, pour la
+ * phrase du pied) et date.
+ */
+export type ProgramCompletionAction = {
+  readonly programId: string;
+  readonly track: string;
+  readonly action: string;
+  readonly subject: string;
+  readonly appliedAt: string;
+};
+
 export interface ProgramRepository {
   list(): Promise<readonly Program[]>;
   get(programId: string): Promise<Program | null>;
@@ -100,4 +113,8 @@ export interface ProgramRepository {
   ignoredMissedSlots?(): Promise<readonly ReplacedSlot[]>;
   /** Enregistre une séance manquée ignorée (rejouable sans effet). Absent : sans effet. */
   ignoreMissedSlot?(slot: ReplacedSlot, at: string): Promise<void>;
+  /** D-729 : actions prioritaires appliquées de l'écran Complètes, de toutes les programmes, en une lecture (migration 085). Absent : aucune. */
+  completionActions?(): Promise<readonly ProgramCompletionAction[]>;
+  /** D-729 : enregistre l'action prioritaire appliquée (horodatée). Absent : sans effet. */
+  recordCompletionAction?(action: ProgramCompletionAction): Promise<void>;
 }

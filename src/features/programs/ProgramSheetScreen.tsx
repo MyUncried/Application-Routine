@@ -2901,6 +2901,20 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   testID="program-pain-switch"
                 />
               </View>
+              {/* D-733 (Hermann, 31/12/2026) : option « Effort de la séance », désactivée par défaut, juste après le suivi de la douleur ;
+                  roulette 0–10 sur l'écran de synthèse. */}
+              <View style={styles.separator} />
+              <View style={[styles.switchRow, cardRow]} testID="program-effort">
+                <Text style={styles.periodRowLabel}>{t.effortTracking}</Text>
+                <Switch
+                  {...switchOffColors}
+                  style={switchNudge}
+                  value={draft.effortTracking === true}
+                  onValueChange={(value) => update({ effortTracking: value })}
+                  accessibilityLabel={t.effortTracking}
+                  testID="program-effort-switch"
+                />
+              </View>
               {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :
                   « Thème de couleurs » en dernière ligne, six pastilles du thème ; déployée comme les autres lignes, la liste des thèmes ;
                   toucher un thème l'applique (PROG 13e). */}
@@ -3446,6 +3460,7 @@ function sameDraft(a: ProgramDraft, b: ProgramDraft): boolean {
     a.startDate === b.startDate &&
     a.endDate === b.endDate &&
     a.painTracking === b.painTracking &&
+    (a.effortTracking ?? false) === (b.effortTracking ?? false) &&
     (a.endFixed ?? false) === (b.endFixed ?? false) &&
     (a.phaseTheme ?? DEFAULT_PHASE_THEME) === (b.phaseTheme ?? DEFAULT_PHASE_THEME) &&
     (a.durationUnit ?? null) === (b.durationUnit ?? null)

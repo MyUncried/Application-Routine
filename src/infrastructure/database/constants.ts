@@ -382,7 +382,12 @@ export const DATABASE_NAME = "kodjo.db";
  * `movement_gestural_families` (Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour une fiche créée aussi » ;
  * « Choix multiple limité à 3 […] »). 001..083 inchangées.
  */
-export const DATABASE_VERSION = 84;
+/**
+ * **Suivi des arrêts et écran Complètes (version 85, `migration085`, 31/12/2026)** : tables additives `execution_stop_reasons`,
+ * `execution_exercise_reasons`, `execution_efforts`, `program_completion_actions` et colonne `programs.effort_tracking` (D-733, D-729,
+ * Hermann, 31/12/2026). 001..084 inchangées.
+ */
+export const DATABASE_VERSION = 85;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

@@ -14,11 +14,13 @@ import {
   toggledUnit,
   type DistanceUnit,
 } from "@/domain/activities/distance";
-import { painLinksMovements } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { painLinksMovements, STOP_REASONS, type StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { KeyboardAccessoryBar, KeyboardAccessoryContext } from "@/features/activities/KeyboardAccessoryBar";
 import { KeyboardField } from "@/features/activities/KeyboardField";
 import { MediaPreview, useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
+import { PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { strings } from "@/shared/i18n";
 import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
 import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
@@ -111,7 +113,16 @@ export type EndSessionInput = {
    * douleur de 6 à 10.
    */
   readonly painMovementIds?: readonly string[];
+  /** D-733 : raisons données aux exercices écourtés ou passés (facultatives) ; présent seulement s'il y en a une. */
+  readonly exerciseReasons?: readonly { readonly exerciseKey: string; readonly reason: StopReason }[];
+  /** D-733 : effort de la séance (0–10), présent seulement avec l'option « Effort de la séance » du programme ; `null` : non renseigné. */
+  readonly effort?: number | null;
 };
+
+/** D-733 : valeurs de la roulette « Effort de la séance » (CR-10 de Foster, 0–10). */
+const EFFORT_VALUES = Array.from({ length: 11 }, (_, index) => index);
+/** Largeur de la roue : « 1 · Très très facile » écrit en entier. */
+const EFFORT_WHEEL_WIDTH = 200;
 
 export function EndSessionScreen({
   state,
@@ -131,7 +142,16 @@ export function EndSessionScreen({
   levelPass = null,
   painExercises = [],
   painBefore = null,
+  shortenedExercises = [],
+  effortOption = false,
 }: {
+  /**
+   * D-733 (Hermann, 31/12/2026) : exercices écourtés ou passés (`shortenedExercisesOf`) — question facultative « Pourquoi as-tu écourté
+   * <exercice> ? », choix en puces. Vide : aucune question.
+   */
+  readonly shortenedExercises?: readonly { readonly key: string; readonly name: string }[];
+  /** D-733 : option « Effort de la séance » du programme (désactivée par défaut) — ligne roulette 0–10, à côté du ressenti. */
+  readonly effortOption?: boolean;
   /** D-723 : exercices réellement faits dans la séance (`painExercisesOf`), proposés sous « Quand as-tu eu mal ? ». */
   readonly painExercises?: readonly PainExercise[];
   /** D-723 : douleur notée avant cette séance (`recordPainBefore`) ; `null` : aucun repère. */
@@ -199,6 +219,19 @@ export function EndSessionScreen({
   const [failed, setFailed] = useState(false);
   // D-723 : exercices cochés (clé de l'exercice de la séance) ; effacés quand la douleur revient à 5 ou moins.
   const [painChecked, setPainChecked] = useState<ReadonlySet<string>>(() => new Set());
+  // D-733 : raisons choisies (facultatives ; un nouvel appui sur la puce choisie la retire) et effort de la séance.
+  const [reasons, setReasons] = useState<Readonly<Record<string, StopReason>>>({});
+  const [effort, setEffort] = useState<number | null>(null);
+  const [effortWheel, setEffortWheel] = useState<{ readonly anchor: PopoverAnchor; readonly value: number } | null>(null);
+  const effortField = useRef<View | null>(null);
+  const openEffort = () => effortField.current?.measureInWindow((x, y, width, height) => setEffortWheel({ anchor: { x, y, width, height }, value: effort ?? 0 }));
+  const toggleReason = (key: string, reason: StopReason) =>
+    setReasons((current) => {
+      const next = { ...current };
+      if (next[key] === reason) delete next[key];
+      else next[key] = reason;
+      return next;
+    });
   const resolveMediaUri = useMediaUriResolver();
   const painPhotos = painExercises.flatMap((exercise) => (exercise.photo === null ? [] : [{ uri: resolveMediaUri(exercise.photo.uri), isVideo: exercise.photo.isVideo }]));
   // Vignettes préparées dès l'ouverture (même cache que `MediaPreview`) : le carrousel apparaît avec ses photos ; rien n'attend ce résultat.
@@ -428,6 +461,8 @@ export function EndSessionScreen({
       distances: editedDistances(),
       ...(levelPass !== null ? { passLevel } : {}),
       // D-723 : mouvements (identifiant de définition, pas l'exercice de la séance) des exercices cochés, de 6 à 10 seulement.
+      ...(effortOption ? { effort } : {}),
+      ...(Object.keys(reasons).length > 0 ? { exerciseReasons: shortenedExercises.flatMap((exercise) => (reasons[exercise.key] === undefined ? [] : [{ exerciseKey: exercise.key, reason: reasons[exercise.key]! }])) } : {}),
       ...(painLinked
         ? { painMovementIds: [...new Set(painExercises.flatMap((exercise) => (painChecked.has(exercise.key) && exercise.movementId !== null ? [exercise.movementId] : [])))] }
         : {}),
@@ -567,6 +602,23 @@ export function EndSessionScreen({
                 );
               })}
             </View>
+            {effortOption ? (
+              // D-733 : « Effort de la séance » (0–10, CR-10 de Foster), à côté du ressenti ; roulette native existante (popover des
+              // sélecteurs, `PlanningWheelPopover`), chaque cran s'applique.
+              <View style={styles.effortRow} testID="end-session-effort">
+                <Text style={styles.passTitle}>{t.effortLabel}</Text>
+                <Pressable
+                  ref={effortField}
+                  onPress={openEffort}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.effortAccessibility(effort)}
+                  style={styles.effortField}
+                  testID="end-session-effort-field"
+                >
+                  <Text style={styles.effortValue}>{effort === null ? t.effortNone : t.effortValue(effort)}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {painOption ? (
               <>
                 <Text style={styles.heading}>{t.painLabel}</Text>
@@ -615,6 +667,29 @@ export function EndSessionScreen({
                 </DrawerReveal>
               </>
             ) : null}
+            {shortenedExercises.map((exercise) => (
+              // D-733 : question facultative par exercice écourté ou passé, mêmes choix que la raison d'arrêt, en puces.
+              <View key={exercise.key} testID={`end-session-reason-${exercise.key}`}>
+                <Text style={styles.heading}>{t.shortenedQuestion(exercise.name)}</Text>
+                <View style={styles.reasonChips} accessibilityRole="radiogroup" accessibilityLabel={t.shortenedQuestion(exercise.name)}>
+                  {STOP_REASONS.map((reason) => {
+                    const selected = reasons[exercise.key] === reason;
+                    return (
+                      <Pressable
+                        key={reason}
+                        onPress={() => toggleReason(exercise.key, reason)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected, checked: selected }}
+                        style={[styles.reasonChip, selected ? styles.reasonChipSelected : null]}
+                        testID={`end-session-reason-${exercise.key}-${reason}`}
+                      >
+                        <Text style={[styles.reasonChipText, selected ? { color: style.card } : null]}>{t.reasons[reason]}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
             <Text style={styles.heading}>{t.commentsQuestion}</Text>
             <View style={styles.commentField}>
               <TextInput
@@ -686,6 +761,51 @@ export function EndSessionScreen({
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      {effortOption ? (
+        <PlanningWheelPopover
+          anchor={effortWheel?.anchor ?? null}
+          columns={
+            effortWheel === null
+              ? []
+              : [
+                  {
+                    values: EFFORT_VALUES,
+                    selected: effortWheel.value,
+                    onChange: (value) => {
+                      setEffortWheel((wheel) => (wheel === null ? wheel : { ...wheel, value }));
+                      setEffort(value);
+                    },
+                    // D-733 : valeurs de l'échelle CR-10 modifiée de Foster, avec leur libellé.
+                    format: (value) => t.effortWheelValue(value, t.effortScale[value]),
+                    width: EFFORT_WHEEL_WIDTH,
+                    accessibilityLabel: t.effortAccessibility(effortWheel.value),
+                    testID: "end-session-effort-wheel",
+                  },
+                ]
+          }
+          onDismiss={() => {
+            if (effortWheel !== null) setEffort(effortWheel.value);
+            setEffortWheel(null);
+          }}
+          android={
+            effortWheel === null ? null : (
+              <NumberWheelPicker
+                value={effortWheel.value}
+                targetBounds={{ min: 0, max: 10 }}
+                accessibilityLabel={t.effortLabel}
+                onCancel={() => setEffortWheel(null)}
+                onValidate={(value) => {
+                  setEffort(value);
+                  setEffortWheel(null);
+                }}
+                cancelAccessibilityLabel={t.effortLabel}
+                validateAccessibilityLabel={t.effortLabel}
+              />
+            )
+          }
+          testID="end-session-effort-popover"
+        />
+      ) : null}
       <PrimaryActionButton
         label={t.save}
         disabled={!ready}
@@ -851,6 +971,14 @@ const styles = StyleSheet.create({
   painNameChecked: { color: "#FFFFFF" },
   passRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   passTexts: { flex: 1, gap: 2 },
+  // D-733 : ligne « Effort de la séance » (titre et valeur 0–10) et puces des raisons.
+  effortRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 8, marginBottom: 6 },
+  effortField: { minWidth: 72, minHeight: 36, borderRadius: 10, backgroundColor: "rgba(255, 255, 255, 0.94)", alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
+  effortValue: { ...EXEC_FONT.bold, fontSize: 16, color: "#1C1C1E" },
+  reasonChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 6 },
+  reasonChip: { borderRadius: 999, borderWidth: 1, borderColor: "#FFFFFF", paddingHorizontal: 12, paddingVertical: 6 },
+  reasonChipSelected: { backgroundColor: "#FFFFFF" },
+  reasonChipText: { ...EXEC_FONT.regular, fontSize: 14, color: "#FFFFFF" },
   passTitle: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF" },
   passDetail: { ...EXEC_FONT.regular, fontSize: 14, color: "rgba(255,255,255,0.8)" },
   button: { position: "absolute", left: 24, right: 24 },

@@ -29,6 +29,11 @@ export type Program = {
    */
   readonly endFixed: boolean;
   readonly painTracking: boolean;
+  /**
+   * D-733 (Hermann, 31/12/2026, migration 085) : option « Effort de la séance », désactivée par défaut — ligne roulette 0–10 (CR-10 de
+   * Foster) sur l'écran de synthèse. Absent : désactivée.
+   */
+  readonly effortTracking?: boolean;
   /** D-694 (migration 057) : thème de couleurs des phases ; « Doux » par défaut, programmes existants compris. */
   readonly phaseTheme: PhaseTheme;
   /**
@@ -55,6 +60,8 @@ export type ProgramDraft = {
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
   readonly painTracking: boolean;
+  /** D-733 : option « Effort de la séance » ; absent : valeur enregistrée inchangée (désactivée pour un nouveau programme). */
+  readonly effortTracking?: boolean;
   /**
    * Lot 3 (D-673, A-E2) : « Date de fin fixe ». Absent : valeur enregistrée inchangée (non ferme pour un nouveau programme,
    * D-669 A01).
@@ -104,6 +111,7 @@ export function draftFromProgram(program: Program): ProgramDraft {
     startDate: program.startDate,
     endDate: program.endDate,
     painTracking: program.painTracking,
+    effortTracking: program.effortTracking === true,
     endFixed: program.endFixed,
     phaseTheme: program.phaseTheme,
     durationUnit: program.durationUnit,

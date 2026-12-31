@@ -140,6 +140,8 @@ export function copyProgram(input: {
     endDate: period.endDate,
     endFixed: source.endFixed,
     painTracking: source.painTracking,
+    // D-733 : option « Effort de la séance » copiée comme le suivi de la douleur.
+    effortTracking: source.effortTracking === true,
     phaseTheme: draft.phaseTheme,
     durationUnit: source.durationUnit,
     format: source.format ?? null,

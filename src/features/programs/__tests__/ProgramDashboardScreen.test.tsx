@@ -5,6 +5,7 @@ import { StyleSheet } from "react-native";
 import { Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { NO_COMPLETION_DATA } from "@/domain/execution/completionData";
 import type { Program } from "@/domain/programs/Program";
 import { DEFAULT_PHASE_THEME } from "@/domain/programs/phaseThemes";
 import { ActiveProgramCard } from "@/features/programs/ProgramActiveCarousel";
@@ -100,6 +101,8 @@ function fakeService(reads: ProgramDashboardReads, summaries: readonly ProgramSu
     dashboardReads: async () => reads,
     listSummaries: async () => summaries,
     ignoreMissedSession: mockIgnoreMissed,
+    // D-729 : données de l'écran Complètes, lues en arrière-plan.
+    completionReads: async () => ({ data: NO_COMPLETION_DATA, actions: [] }),
   } as unknown as ProgramService;
 }
 
@@ -527,9 +530,8 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
       "program-dashboard-adherence-routines",
     ]);
     expect(screen.queryByTestId("program-dashboard-evolution-unit-SESSIONS")).toBeNull();
-    // Complètes et Ressenti : non touchables.
-    expect(screen.getByTestId("program-dashboard-tile-complete").props.onClick).toBeUndefined();
-    expect(screen.getByTestId("program-dashboard-tile-complete").props.accessibilityRole).toBeUndefined();
+    // Hermann, 31/12/2026 (D-729) : la tuile Complètes ouvre l'écran Complètes (`ProgramDashboardScreen.completes.test.tsx`).
+    // [Complètes non touchable (29/12/2026) — remplacé.]
     fireEvent.press(screen.getByTestId("program-dashboard-tile-program"));
     expect(screen.getByTestId("program-dashboard-synthesis")).toBeTruthy();
     expect(screen.queryByTestId("program-dashboard-adherence")).toBeNull();

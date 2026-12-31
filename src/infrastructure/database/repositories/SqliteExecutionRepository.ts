@@ -1,4 +1,6 @@
 import { readCheckpoint, serializeCheckpoint } from "@/domain/execution/checkpoint";
+import type { ExecutionCompletionData } from "@/domain/execution/completionData";
+import { isStopReason, type StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import {
   ExecutionRevisionConflictError,
   type ExecutionRecord,
@@ -209,7 +211,7 @@ export class SqliteExecutionRepository implements ExecutionRepository {
   async discard(executionId: string): Promise<void> {
     await this.database.withExclusiveTransactionAsync(async (transaction) => {
       // D-723 (28/12/2026) : mouvements rattachés à la douleur compris.
-      for (const table of ["execution_feedback", "execution_pain_readings", "execution_pain_movements", "occurrence_executions", "execution_results"])
+      for (const table of ["execution_feedback", "execution_pain_readings", "execution_pain_movements", "execution_stop_reasons", "execution_exercise_reasons", "execution_efforts", "occurrence_executions", "execution_results"])
         await transaction.runAsync(`DELETE FROM ${table} WHERE execution_id = ?`, [executionId]);
       await transaction.runAsync("DELETE FROM executions WHERE id = ?", [executionId]);
     });
@@ -257,6 +259,69 @@ export class SqliteExecutionRepository implements ExecutionRepository {
       if (distance !== null) result.set(row.execution_id, (result.get(row.execution_id) ?? 0) + distance.micrometres);
     }
     return result;
+  }
+
+  /**
+   * Écran Complètes du tableau de bord (D-729, Hermann, 31/12/2026) : instantanés, résultats, palier appliqué, raisons d'arrêt et
+   * d'exercice (D-733), effort (D-733), douleur après la séance et mouvements désignés douloureux (D-723) des Exécutions demandées — une
+   * lecture groupée par table, par paquets (limite des paramètres SQLite). Lecture seule.
+   */
+  async completionDataFor(executionIds: readonly string[]): Promise<ExecutionCompletionData> {
+    const snapshots = new Map<string, string>();
+    const results = new Map<string, StoredResult[]>();
+    const levels = new Map<string, { readonly levelId: string; readonly rank: number }>();
+    const stopReasons = new Map<string, StopReason>();
+    const exerciseReasons = new Map<string, Map<string, StopReason>>();
+    const efforts = new Map<string, number>();
+    const painMovements = new Map<string, string[]>();
+    const painAfter = new Map<string, number>();
+    for (let start = 0; start < executionIds.length; start += 400) {
+      const ids = executionIds.slice(start, start + 400);
+      const marks = ids.map(() => "?").join(", ");
+      const executions = await this.database.getAllAsync<{ id: string; snapshot_json: string; level_id: string | null; position: number | null }>(
+        `SELECT execution.id, execution.snapshot_json, execution.level_id, level.position
+           FROM executions execution LEFT JOIN routine_levels level ON level.id = execution.level_id
+          WHERE execution.id IN (${marks})`,
+        ids,
+      );
+      for (const row of executions) {
+        snapshots.set(row.id, row.snapshot_json);
+        if (row.level_id !== null && row.position !== null) levels.set(row.id, { levelId: row.level_id, rank: row.position });
+      }
+      const resultRows = await this.database.getAllAsync<ResultRow & { execution_id: string }>(
+        `SELECT execution_id, result_key, kind, payload_json FROM execution_results WHERE execution_id IN (${marks}) ORDER BY rowid`,
+        ids,
+      );
+      for (const row of resultRows) {
+        const list = results.get(row.execution_id) ?? [];
+        list.push(row.kind === "STEP" ? { type: "STEP", key: row.result_key, result: JSON.parse(row.payload_json) } : { type: "SCOPE", key: row.result_key, result: JSON.parse(row.payload_json) });
+        results.set(row.execution_id, list);
+      }
+      for (const row of await this.database.getAllAsync<{ execution_id: string; reason: string }>(`SELECT execution_id, reason FROM execution_stop_reasons WHERE execution_id IN (${marks})`, ids))
+        if (isStopReason(row.reason)) stopReasons.set(row.execution_id, row.reason);
+      for (const row of await this.database.getAllAsync<{ execution_id: string; exercise_key: string; reason: string }>(
+        `SELECT execution_id, exercise_key, reason FROM execution_exercise_reasons WHERE execution_id IN (${marks})`,
+        ids,
+      )) {
+        if (!isStopReason(row.reason)) continue;
+        const byExercise = exerciseReasons.get(row.execution_id) ?? new Map<string, StopReason>();
+        byExercise.set(row.exercise_key, row.reason);
+        exerciseReasons.set(row.execution_id, byExercise);
+      }
+      for (const row of await this.database.getAllAsync<{ execution_id: string; value: number }>(`SELECT execution_id, value FROM execution_efforts WHERE execution_id IN (${marks})`, ids))
+        efforts.set(row.execution_id, row.value);
+      for (const row of await this.database.getAllAsync<{ execution_id: string; movement_id: string }>(
+        `SELECT execution_id, movement_id FROM execution_pain_movements WHERE execution_id IN (${marks}) ORDER BY movement_id`,
+        ids,
+      ))
+        painMovements.set(row.execution_id, [...(painMovements.get(row.execution_id) ?? []), row.movement_id]);
+      for (const row of await this.database.getAllAsync<{ execution_id: string; value: number }>(
+        `SELECT execution_id, value FROM execution_pain_readings WHERE moment = 'AFTER' AND execution_id IN (${marks})`,
+        ids,
+      ))
+        painAfter.set(row.execution_id, row.value);
+    }
+    return { snapshots, results, levels, stopReasons, exerciseReasons, efforts, painMovements, painAfter };
   }
 
   async listForAgenda(): Promise<readonly AgendaExecution[]> {

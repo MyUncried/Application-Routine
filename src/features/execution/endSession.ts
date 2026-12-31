@@ -108,6 +108,27 @@ export function painExercisesOf(snapshot: SessionSnapshot | null, occurrences: r
   return exercises;
 }
 
+/**
+ * D-733 (Hermann, 31/12/2026) : « pour chaque exercice écourté ou passé, question facultative « Pourquoi as-tu écourté <exercice> ? » ».
+ * Écourté : une série non menée à son terme (partielle, interrompue — l'exercice en cours à l'abandon — ou close par son bloc) ; passé :
+ * une série passée. Exercices non commencés (sans résultat) exclus. Une entrée par exercice de la séance, dans l'ordre d'exécution.
+ */
+export function shortenedExercisesOf(snapshot: SessionSnapshot | null, occurrences: readonly OccurrenceResult[]): readonly { readonly key: string; readonly name: string }[] {
+  if (snapshot === null) return [];
+  const byId = new Map(structureExercises(snapshot.structure).map((item) => [item.id, item] as const));
+  const seen = new Set<string>();
+  const exercises: { key: string; name: string }[] = [];
+  for (const occurrence of occurrences) {
+    if (seen.has(occurrence.exerciseId)) continue;
+    const item = byId.get(occurrence.exerciseId);
+    if (item === undefined || item.exercise === null) continue;
+    if (occurrence.status !== "PARTIAL" && !occurrence.series.some((step) => step.completion === "SKIPPED")) continue;
+    seen.add(occurrence.exerciseId);
+    exercises.push({ key: occurrence.exerciseId, name: item.exercise.name });
+  }
+  return exercises;
+}
+
 export function exerciseTally(occurrences: readonly OccurrenceResult[], planned: number | null): { readonly done: number; readonly total: number } {
   const done = occurrences.filter((occurrence) => occurrence.status === "COMPLETED").length;
   return { done, total: Math.max(planned ?? 0, occurrences.length) };

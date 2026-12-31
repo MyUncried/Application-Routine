@@ -4,6 +4,9 @@ import {
   type ExecutionFeedbackRepository,
   painLinksMovements,
   type FeedbackFeeling,
+  isEffortValue,
+  isStopReason,
+  type StopReason,
   type SeriesDistanceWrite,
   type SeriesRepetitionsWrite,
 } from "@/domain/feedback/ExecutionFeedbackRepository";
@@ -108,7 +111,38 @@ export class SqliteExecutionFeedbackRepository implements ExecutionFeedbackRepos
       if (painLinksMovements(feedback.painAfter))
         for (const movementId of new Set(feedback.painMovementIds ?? []))
           await transaction.runAsync("INSERT INTO execution_pain_movements (execution_id, movement_id, recorded_at) VALUES (?, ?, ?)", [feedback.executionId, movementId, at]);
+      // D-733 (Hermann, 31/12/2026) : raisons des exercices écourtés ou passés, et effort de la séance (option du programme) ; une
+      // seconde finalisation remplace les précédents.
+      if (feedback.exerciseReasons !== undefined) {
+        await transaction.runAsync("DELETE FROM execution_exercise_reasons WHERE execution_id = ?", [feedback.executionId]);
+        for (const entry of feedback.exerciseReasons) {
+          if (!isStopReason(entry.reason)) throw new Error(`Raison invalide : ${String(entry.reason)}`);
+          await transaction.runAsync("INSERT INTO execution_exercise_reasons (execution_id, exercise_key, reason, recorded_at) VALUES (?, ?, ?, ?)", [
+            feedback.executionId,
+            entry.exerciseKey,
+            entry.reason,
+            at,
+          ]);
+        }
+      }
+      if (feedback.effort !== undefined) {
+        await transaction.runAsync("DELETE FROM execution_efforts WHERE execution_id = ?", [feedback.executionId]);
+        if (feedback.effort !== null) {
+          if (!isEffortValue(feedback.effort)) throw new Error(`Effort invalide : ${feedback.effort}`);
+          await transaction.runAsync("INSERT INTO execution_efforts (execution_id, value, recorded_at) VALUES (?, ?, ?)", [feedback.executionId, feedback.effort, at]);
+        }
+      }
     });
+  }
+
+  /** D-733 : raison déclarée de l'arrêt, remplacée si répétée. */
+  async recordStopReason(executionId: string, reason: StopReason, at: string): Promise<void> {
+    if (!isStopReason(reason)) throw new Error(`Raison invalide : ${String(reason)}`);
+    await this.database.runAsync(
+      `INSERT INTO execution_stop_reasons (execution_id, reason, recorded_at) VALUES (?, ?, ?)
+       ON CONFLICT(execution_id) DO UPDATE SET reason = excluded.reason, recorded_at = excluded.recorded_at`,
+      [executionId, reason, at],
+    );
   }
 
   async get(executionId: string): Promise<ExecutionFeedback | null> {

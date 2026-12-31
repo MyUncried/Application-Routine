@@ -242,6 +242,8 @@ function SessionServiceInitializer({
         // D-722 (28/12/2026) : tableau de bord du programme — durées réalisées (début et fin, comme l'Agenda) et distances mesurées.
         executionTimes: () => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listForAgenda(),
         executionDistances: () => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).distancesByExecution(),
+        // D-729 (31/12/2026) : écran Complètes — données d'exécution des séances du programme, en une lecture groupée.
+        completionData: (executionIds) => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).completionDataFor(executionIds),
         // Lot 1 des programmes (T3) : édition du programme en une seule transaction.
         transaction: sqliteProgramTransaction(new ExpoDatabase(nativeDatabase)),
         newId: () => Crypto.randomUUID(),

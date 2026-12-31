@@ -73,7 +73,7 @@ import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./execut
 import { OccurrenceUnavailableError } from "@/domain/planning/occurrenceExecutions";
 import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
 import { BeforeSessionScreen } from "./BeforeSessionScreen";
-import { capturedValues, endStateOf, exerciseTally, painExercisesOf, plannedExerciseCount, seriesDistanceWrites, seriesRepetitionWrites } from "./endSession";
+import { capturedValues, endStateOf, exerciseTally, painExercisesOf, plannedExerciseCount, seriesDistanceWrites, seriesRepetitionWrites, shortenedExercisesOf } from "./endSession";
 import { EndSessionScreen } from "./EndSessionScreen";
 import { SESSION_CAMERA_IN_BUILD, takeSessionPhoto } from "@/infrastructure/media/SessionPhotoCamera";
 import { deleteSessionPhoto, storeSessionPhoto } from "@/infrastructure/media/SessionPhotoStore";
@@ -337,6 +337,23 @@ export function ExecutionScreen({
     };
   }, [painLookupNeeded, originRoutineId, originOccurrenceKey, programService]);
   const painOption = painLookupNeeded ? painLookup : false;
+  // D-733 (Hermann, 31/12/2026) : option « Effort de la séance » du programme de l'occurrence (désactivée par défaut) ; lue en arrière-plan,
+  // utile seulement à l'écran de fin.
+  const [effortOption, setEffortOption] = useState(false);
+  useEffect(() => {
+    if (!painLookupNeeded || originRoutineId === null || originOccurrenceKey === null || programService === null) return;
+    if (typeof programService.effortOptionFor !== "function") return;
+    let cancelled = false;
+    programService.effortOptionFor(originRoutineId, originOccurrenceKey).then(
+      (value) => {
+        if (!cancelled) setEffortOption(value);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [painLookupNeeded, originRoutineId, originOccurrenceKey, programService]);
   const fingerprint = useMemo(() => (prepared?.status === "ready" ? compositionFingerprint(prepared.snapshot) : null), [prepared]);
   const outline = useMemo(() => (prepared?.status === "ready" ? sessionOutline(prepared.snapshot) : []), [prepared]);
   const settingMode = useMemo(() => {
@@ -925,6 +942,8 @@ export function ExecutionScreen({
           recipients={photoRecipients}
           levelPass={levelPassOffer}
           painExercises={painExercisesOf(mediaSnapshot, occurrences)}
+          shortenedExercises={shortenedExercisesOf(mediaSnapshot, occurrences)}
+          effortOption={effortOption}
           painBefore={painBeforeRecorded !== null && painBeforeRecorded.executionId === executionId ? painBeforeRecorded.value : null}
           onSave={async ({ photoUri, repetitions, distances, passLevel, ...input }) => {
             // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,

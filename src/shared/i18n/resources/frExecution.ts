@@ -167,6 +167,16 @@ export const execution = {
     painWhen: "Quand as-tu eu mal ?",
     painAllExercises: "À tous les exercices",
     painBeforeMarker: (value: number) => `Douleur avant la séance : ${value} sur 10`,
+    // D-733 (Hermann, 31/12/2026) : raison d'un exercice écourté ou passé (facultative) et effort de la séance (option du programme).
+    shortenedQuestion: (name: string) => `Pourquoi as-tu écourté ${name} ?`,
+    reasons: { NO_TIME: "Pas le temps", PAIN: "Douleur", FATIGUE: "Fatigue", TOO_HARD: "Trop difficile", OTHER: "Autre" },
+    effortLabel: "Effort de la séance",
+    effortValue: (value: number) => `${value} / 10`,
+    effortNone: "—",
+    // D-733 : échelle CR-10 modifiée de Foster (0 Repos, 1 Très très facile, 2 Facile, 3 Modéré, 4 Un peu dur, 5 Dur, 7 Très dur, 10 Maximal).
+    effortScale: { 0: "Repos", 1: "Très très facile", 2: "Facile", 3: "Modéré", 4: "Un peu dur", 5: "Dur", 7: "Très dur", 10: "Maximal" } as Readonly<Record<number, string>>,
+    effortWheelValue: (value: number, label: string | undefined) => (label === undefined ? String(value) : `${value} · ${label}`),
+    effortAccessibility: (value: number | null) => (value === null ? "Effort de la séance, non renseigné" : `Effort de la séance : ${value} sur 10`),
     commentsQuestion: "Des commentaires ?",
     passLevel: (rank: number) => `Passer au palier ${rank}`,
     commentPlaceholder: "Ajouter un commentaire…",

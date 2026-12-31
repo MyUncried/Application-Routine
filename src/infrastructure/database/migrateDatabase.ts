@@ -84,6 +84,7 @@ import { applyMigration081 } from "./migrations/migration081";
 import { applyMigration082 } from "./migrations/migration082";
 import { applyMigration083 } from "./migrations/migration083";
 import { applyMigration084 } from "./migrations/migration084";
+import { applyMigration085 } from "./migrations/migration085";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -749,6 +750,13 @@ export async function migrateDatabase(
     if (pending(83)) {
       await applyMigration084(transaction);
       version = 84;
+    }
+
+    // D-733 et D-729 (Hermann, 31/12/2026) : raisons des arrêts, effort de la séance, option du programme et action appliquée de l'écran
+    // Complètes. Un échec laisse `user_version` à 84.
+    if (pending(84)) {
+      await applyMigration085(transaction);
+      version = 85;
     }
 
     if (version !== targetVersion) {

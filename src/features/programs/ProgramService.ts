@@ -14,7 +14,8 @@ import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCo
 import { DEFAULT_PHASE_THEME, phaseColorMap, phaseCycleRoles } from "@/domain/programs/phaseThemes";
 import type { ProgramFormat } from "@/domain/programs/programFormats";
 import { isCycleSetting, isLoadPhase } from "@/domain/programs/deloadCycles";
-import type { ProgramExecutionFeedback, ProgramPainReading, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramCompletionAction, ProgramExecutionFeedback, ProgramPainReading, ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
+import { NO_COMPLETION_DATA, type ExecutionCompletionData } from "@/domain/execution/completionData";
 import {
   hasInsertedRest,
   initialCalendarSetting,
@@ -25,7 +26,7 @@ import {
   type CalendarVersion,
 } from "@/domain/programs/ProgramStructure";
 import { ProgramEditConflictError, type ProgramTransaction, type ProgramWriteScope } from "@/domain/programs/ProgramTransaction";
-import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, painLinksMovements, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, isEffortValue, isStopReason, painLinksMovements, type ExecutionFeedback, type ExecutionFeedbackRepository, type StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { periodDoneOf, startedTestOf, type CollisionView, type PlanningService, type ProgramPeriodBounds } from "@/features/planning/PlanningService";
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { cachedWriteScope, type CachedLevelRepository } from "@/features/programs/levelReadCache";
@@ -215,6 +216,13 @@ export type ProgramDashboardReads = {
   readonly ignoredMissed?: ReadonlySet<string>;
 };
 
+/** D-729 : données de l'écran Complètes d'un programme (`ProgramService.completionReads`). */
+export type ProgramCompletionReads = {
+  readonly data: ExecutionCompletionData;
+  /** Actions prioritaires appliquées du programme, de la plus ancienne à la plus récente. */
+  readonly actions: readonly ProgramCompletionAction[];
+};
+
 /** Performance des listes (27/12/2026) : données communes du carrousel ; `details` calcule une carte (mémorisée), `null` : programme non lu. */
 export type ProgramCarouselSource = {
   readonly details: (program: Program) => ProgramCarouselDetails | null;
@@ -301,6 +309,11 @@ export type ProgramServiceDeps = {
   readonly executionTimes?: () => Promise<readonly AgendaExecution[]>;
   /** D-722 : distance mesurée de chaque Exécution (micromètres) ; absente : aucune distance (tests qui ne le concernent pas). */
   readonly executionDistances?: () => Promise<ReadonlyMap<string, number>>;
+  /**
+   * Écran Complètes (D-729, 31/12/2026) : données d'exécution des séances du programme (instantané, résultats, palier, raisons, effort,
+   * douleur), en une lecture groupée. Absent : aucune (tests qui ne le concernent pas).
+   */
+  readonly completionData?: (executionIds: readonly string[]) => Promise<ExecutionCompletionData>;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -430,6 +443,40 @@ export class ProgramService {
         ignoredMissed: new Set(ignored.map(missedSlotKey)),
       };
     });
+  }
+
+  private readonly completionRead = new Map<string, ReadUntilWrite<ProgramCompletionReads>>();
+
+  /**
+   * Écran Complètes (D-729, Hermann, 31/12/2026) : données d'exécution des séances du programme, lues une fois à l'ouverture de l'écran
+   * (pas à celle du tableau de bord : l'écran Programme est inchangé) et gardées jusqu'à la prochaine écriture (règle « Performance des
+   * listes », 27/12/2026). `executionIds` : Exécutions du programme (celles de ses routines, `dashboardReads`).
+   */
+  completionReads(programId: string, executionIds: readonly string[]): Promise<ProgramCompletionReads> {
+    return keptRead(this.completionRead, `${programId}|${executionIds.length}`).get(async () => {
+      const [data, actions] = await Promise.all([
+        this.deps.completionData?.(executionIds) ?? Promise.resolve(NO_COMPLETION_DATA),
+        this.deps.repository.completionActions?.() ?? Promise.resolve([] as readonly ProgramCompletionAction[]),
+      ]);
+      return { data, actions: actions.filter((action) => action.programId === programId) };
+    });
+  }
+
+  /**
+   * D-729 : « Après application de l'action prioritaire (horodatée) » — enregistrée à l'appui sur son lien, avant l'ouverture de l'écran
+   * de réglage [interprétation : l'appui sur le lien vaut application]. L'écriture périme les lectures gardées.
+   */
+  async recordCompletionAction(action: Omit<ProgramCompletionAction, "appliedAt">): Promise<void> {
+    await this.deps.repository.recordCompletionAction?.({ ...action, appliedAt: this.stamp() });
+  }
+
+  /**
+   * D-733 (Hermann, 31/12/2026) : raison déclarée de l'arrêt d'une séance (Pas le temps, Douleur, Fatigue, Trop difficile, Autre).
+   * Dépôt sans cette écriture : sans effet.
+   */
+  async recordStopReason(executionId: string, reason: StopReason): Promise<void> {
+    if (!isStopReason(reason)) throw new Error(`Raison inconnue : ${String(reason)}`);
+    await this.deps.feedback?.recordStopReason?.(executionId, reason, this.stamp());
   }
 
   /**
@@ -843,6 +890,7 @@ export class ProgramService {
       // calculée, dans les deux modes.
       endDate: edit.setting === undefined && !hasInsertedRest(last) ? endDate : calendarEnd,
       painTracking: draft.painTracking,
+      effortTracking: draft.effortTracking ?? base.effortTracking === true,
       endFixed: draft.endFixed ?? base.endFixed,
       phaseTheme: draft.phaseTheme ?? base.phaseTheme,
       durationUnit: draft.durationUnit !== undefined ? draft.durationUnit : base.durationUnit,
@@ -1228,6 +1276,20 @@ export class ProgramService {
    * est dans la période du Programme (même règle que le rattachement de l'exécution, D-564). Un lancement hors Agenda reste standard
    * (D-427) : l'appelant ne la demande que pour une occurrence d'origine. Lecture seule.
    */
+  /**
+   * D-733 (Hermann, 31/12/2026) : option « Effort de la séance » du programme de l'occurrence (désactivée par défaut), comme la douleur :
+   * occurrence d'une routine rattachée, dans la période du programme.
+   */
+  async effortOptionFor(routineId: string, occurrenceKey: string): Promise<boolean> {
+    const found = await this.deps.planning.getOccurrence(routineId, occurrenceKey);
+    const programId = found?.routine.programId ?? null;
+    if (found === null || programId === null) return false;
+    const program = await this.deps.repository.get(programId);
+    if (program === null || program.effortTracking !== true) return false;
+    const date = found.occurrence.date;
+    return date >= program.startDate && date <= program.endDate;
+  }
+
   async painOptionFor(routineId: string, occurrenceKey: string): Promise<boolean> {
     const found = await this.deps.planning.getOccurrence(routineId, occurrenceKey);
     const programId = found?.routine.programId ?? null;
@@ -1264,6 +1326,9 @@ export class ProgramService {
     if ((feedback.seriesRepetitions ?? []).some((write) => !Number.isInteger(write.repetitions) || write.repetitions < 0))
       return Promise.reject(new Error("Répétitions négatives ou non entières."));
     // D-723 (Hermann, 28/12/2026) : mouvements rattachés au niveau unique de la séance, seulement de 6 à 10 ; sinon aucun rattachement.
+    // D-733 : effort de 0 à 10 ; raisons de la liste.
+    if (feedback.effort != null && !isEffortValue(feedback.effort)) return Promise.reject(new Error(`Effort hors de 0..10 : ${feedback.effort}`));
+    if ((feedback.exerciseReasons ?? []).some((entry) => !isStopReason(entry.reason))) return Promise.reject(new Error("Raison d'exercice inconnue."));
     const { painMovementIds: designated, ...rest } = feedback;
     const painMovementIds = painLinksMovements(feedback.painAfter) ? [...new Set((designated ?? []).filter((id) => id !== ""))] : [];
     return this.deps.feedback.save({ ...rest, comment, ...(painMovementIds.length > 0 ? { painMovementIds } : {}) }, this.stamp());
