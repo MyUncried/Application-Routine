@@ -25,7 +25,7 @@ import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
  * brouillon vierge (création) ou de la Séance (`sessionId`), et le brouillon est remis à zéro quand la Composition se ferme.
  */
 export default function CompositionRoute() {
-  const params = useLocalSearchParams<{ sessionId?: string; keepDraft?: string; presentation?: string; consult?: string }>();
+  const params = useLocalSearchParams<{ sessionId?: string; keepDraft?: string; presentation?: string; consult?: string; reveal?: string }>();
   const { hydrateFromSession, resetDraft } = useSessionDraft();
   const sessionId =
     typeof params.sessionId === "string" && params.sessionId.length > 0 ? params.sessionId : null;
@@ -54,5 +54,7 @@ export default function CompositionRoute() {
   // défaut le temps d'une frame, avant que `editStatus` ne passe à
   // `"loading"`. Voir `CompositionScreenProps.sessionId`.
   // D-602 : ouverte depuis une carte du catalogue des séances, la Composition est en modale (feuille native).
-  return <CompositionScreen sessionId={sessionId} modal={isModalCompositionRoute(params)} consult={consult} />;
+  // Réponse de Hermann du 31/12/2026 (écran Complètes, « Changer de mouvement → ») : `reveal` = exercice amené à l'écran et mis en évidence.
+  const revealExerciseId = typeof params.reveal === "string" && params.reveal.length > 0 ? params.reveal : null;
+  return <CompositionScreen sessionId={sessionId} modal={isModalCompositionRoute(params)} consult={consult} revealExerciseId={revealExerciseId} />;
 }

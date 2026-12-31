@@ -1,11 +1,13 @@
 --- a/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
 +++ b/docs/DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md
-@@ -133,3 +133,5 @@
+@@ -133,3 +133,7 @@
  4. **Progression** : cible de l'exercice (en hausse à partir de +10 % et d'au moins une unité, par rapport à la fois précédente du même exercice, dans son unité), charge prévue en hausse, palier ; facteurs présentés comme liés ; action unique (palier, sinon cible).
  5. **Fatigue accumulée** : rang de la séance dans la semaine ; jours de repos avant ; charge des 7 jours précédents (durée, ou effort × durée si suivi) comparée à la moyenne des 4 semaines précédentes. Pas de ratio aigu/chronique ni de zone de risque. Action : **Espacer les séances →** (planification, ligne Répétition).
  6. **Séances non terminées** (toujours) : liste détaillée, la plus récente en premier (date et routine, statut, exercice en cause : mouvement · famille · catégorie, fait sur cible et cible du palier précédent, étiquettes : palier, douleur, ressenti, raison déclarée). La ligne ouvre la synthèse de la séance.
 +
 +[Application du 31/12/2026, rapport `.github/orchestration/reports/2026-12-31_TABLEAU-DE-BORD-COMPLETES.md`, spec `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md` : la tuile Complètes sélectionne l'écran dans le même écran, comme Adhérence ; en-tête et tuiles restent. Liens « Réduire la cible → » et « Revenir au palier N → » : matrice des paliers de la routine, sans présélection du palier ni de la ligne de l'exercice ; « Variante plus facile → » et « Réduire la cible » sans paliers : composition de la séance, sans ouverture directe des paramètres de l'exercice ni catalogue filtré sur la famille ; « Raccourcir les séances » et « Alléger la fin de séance » : composition de la séance ; « Espacer les séances → » : planification, ligne Répétition. L'appui sur le lien de l'action prioritaire vaut action appliquée (horodatée) et ouvre la fenêtre d'observation. Une ligne de la liste ouvre le Calendrier au jour de la séance (carte de la séance réalisée) : il n'existe pas d'écran de synthèse d'une séance passée (À CLARIFIER). Raison d'une séance : celle de l'arrêt si elle est enregistrée, sinon celle du premier exercice non terminé qui en a une (la fenêtre de confirmation d'abandon de D-733 n'existe pas, À CLARIFIER). Durée prévue : durée de la composition au moment de la séance ; repère « ≈ N′ » arrondi à 5 minutes.]
++
++[Réponses de Hermann du 31/12/2026 (rapport `.github/orchestration/reports/2026-12-31_TABLEAU-DE-BORD-COMPLETES.md`, spec `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md`) : « Réduire la cible » ouvre la matrice des paliers sur la colonne du palier en cours (pas la ligne de l'exercice). « Variante plus facile » est renommé « Changer de mouvement → » : composition de la séance défilée jusqu'à l'exercice concerné, mis en évidence brièvement ; la proposition de mouvements de la même famille est reportée. Une ligne de la liste ouvre le Calendrier au jour de la séance, la séance concernée mise en évidence brièvement (défilement jusqu'à elle si besoin). Raison de l'arrêt : « Arrêter la séance » ouvre une fenêtre de confirmation, les choix chacun dans une grande tuile avec un symbole (Pas le temps, Douleur, Fatigue, Trop difficile, Autre) et « Continuer la séance » ; la raison choisie est enregistrée avec l'arrêt et prime sur celle de l'exercice. Les mentions « sans présélection du palier », « Variante plus facile → » et « fenêtre de confirmation d'abandon de D-733 n'existe pas » de l'annotation précédente sont remplacées.]
 --- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
 +++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
 @@ -4430,6 +4430,8 @@
@@ -17,9 +19,11 @@
  ### D-730 — Carte de séance du catalogue : carrousel structuré
  
  Décision de Hermann du 30/12/2026 (Figma « Catalogue des séances — Carrousel structuré (proposition) »). Objectifs et photos ne tenaient pas côte à côte sur la carte ; la carte présente désormais un seul carrousel où chaque vignette réunit le mouvement, et la structure de la séance est portée au-dessus des vignettes. Pas de bascule de vue.
-@@ -4487,3 +4489,5 @@
+@@ -4487,3 +4489,7 @@
  - Ressenti, tuile Ressenti et couleurs D-724 inchangés.
  
  Classe B. Fenêtres non encore dessinées.
 +
 +[Application du 31/12/2026, rapport `.github/orchestration/reports/2026-12-31_TABLEAU-DE-BORD-COMPLETES.md`, spec `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md` : raison d'un exercice écourté ou passé (puces sur l'écran de synthèse, facultatives) et option « Effort de la séance » (feuille du programme, roulette native 0–10 sur l'écran de synthèse) réalisées ; contrat CE-UI-08 complété. Raison de l'arrêt : non réalisée — « Arrêter la séance » arrête sans fenêtre de confirmation, et la demande du 31/12/2026 interdit une modale nouvelle (À CLARIFIER). Douleur du lendemain : non développée (demande du 31/12/2026).]
++
++[Réponse de Hermann du 31/12/2026 (rapport `.github/orchestration/reports/2026-12-31_TABLEAU-DE-BORD-COMPLETES.md`, spec `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md`) : « une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec un symbole pour chacun » — fenêtre « Arrêter la séance ? » réalisée sur l'écran d'Exécution ; contrat CE-UI-08 mis à jour. La mention « Raison de l'arrêt : non réalisée » de l'annotation précédente est remplacée.]

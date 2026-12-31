@@ -202,7 +202,7 @@ export const programs: Widen<typeof frPrograms> = {
       ofSubject: "for {subject}",
       appliedActions: {
         PAIN_TARGET: "Target {ofSubject} reduced",
-        PAIN_VARIANT: "Easier variant {ofSubject} chosen",
+        PAIN_VARIANT: "Movement changed for {subject}",
         PROGRESSION_LEVEL: "Back to level {subject}",
         PROGRESSION_TARGET: "Target {ofSubject} reduced",
         DURATION_CAP: "Sessions shortened to {subject}′",
@@ -243,7 +243,7 @@ export const programs: Widen<typeof frPrograms> = {
       statusAbandoned: "session abandoned",
       statusPartial: "partial session",
       reduceTarget: "Reduce the target →",
-      easierVariant: "Easier variant →",
+      easierVariant: "Change movement →",
       adjustExercise: "Adjust the exercise →",
       axisZero: "0",
       axisMid: "5",

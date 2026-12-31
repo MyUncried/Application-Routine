@@ -9,7 +9,7 @@ import type { ProfilePreference } from "@/domain/preferences/ProfileRepository";
 import { GuidanceSection, GuidanceSegmentRow, GuidanceSettingsForm, GuidanceSwitchRow, GuidanceValueRow } from "@/features/preferences/GuidanceSettingsForm";
 import { startScreenStore } from "@/features/execution/startScreenStore";
 import { isDemoProgramsAvailable } from "@/features/programs/demo/demoAvailability";
-import { runAdherenceDemo, runDemoPrograms } from "@/features/programs/demo/runDemoPrograms";
+import { runAdherenceDemo, runCompletesDemo, runDemoPrograms } from "@/features/programs/demo/runDemoPrograms";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import {
   getNotificationPermissionStatus,
@@ -72,7 +72,7 @@ export function ProfileScreen() {
   const [showStartScreen, setShowStartScreen] = useState(() => startScreenStore.state().showStartScreen);
   // Programmes de démonstration (outil de développement, 28/12/2026) : écriture en cours, puis message de fin bref. Jeux de test Adhérence
   // (29/12/2026) : même mécanique, un seul jeu à la fois pour les deux lignes ; « En cours… » sur la ligne appuyée.
-  const [demoRunning, setDemoRunning] = useState<"PROGRAMS" | "ADHERENCE" | null>(null);
+  const [demoRunning, setDemoRunning] = useState<DemoSet | null>(null);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const demoRunningRef = useRef(false);
   const t = strings.screens.profile;
@@ -139,15 +139,22 @@ export function ProfileScreen() {
   }
 
   /** Un seul jeu à la fois ; chaque appui crée un jeu complet, sans toucher aux données existantes. */
-  function createDemoSet(kind: "PROGRAMS" | "ADHERENCE") {
+  function createDemoSet(kind: DemoSet) {
     if (demoRunningRef.current) return;
     demoRunningRef.current = true;
     setDemoRunning(kind);
-    const texts = kind === "PROGRAMS" ? t.demo : t.demo.adherence;
-    (kind === "PROGRAMS" ? runDemoPrograms() : runAdherenceDemo()).then(
+    const texts = kind === "PROGRAMS" ? t.demo : kind === "ADHERENCE" ? t.demo.adherence : t.demo.completes;
+    (kind === "PROGRAMS" ? runDemoPrograms() : kind === "ADHERENCE" ? runAdherenceDemo() : runCompletesDemo()).then(
       () => setDemoNotice(texts.done),
       (error: unknown) => {
-        console.error(kind === "PROGRAMS" ? "Les programmes de démonstration n'ont pas pu être créés." : "Les jeux de test Adhérence n'ont pas pu être créés.", error);
+        console.error(
+          kind === "PROGRAMS"
+            ? "Les programmes de démonstration n'ont pas pu être créés."
+            : kind === "ADHERENCE"
+              ? "Les jeux de test Adhérence n'ont pas pu être créés."
+              : "Les programmes de test Complètes n'ont pas pu être créés.",
+          error,
+        );
         setDemoNotice(texts.failed);
       },
     ).finally(() => {
@@ -282,6 +289,16 @@ export function ProfileScreen() {
                 variant="screen"
                 testID="profile-demo-adherence"
               />
+              {/* Jeux de test de l'écran Complètes (Hermann, 31/12/2026 : « Je ne peux ni visualisé les différents écrans ni tester s'il n'y a
+                  pas de scénarios et de données de test »). */}
+              <GuidanceValueRow
+                label={t.demo.completes.create}
+                value={demoRunning === "COMPLETES" ? t.demo.running : ""}
+                hint={t.demo.completes.hint}
+                onPress={() => createDemoSet("COMPLETES")}
+                variant="screen"
+                testID="profile-demo-completes"
+              />
             </GuidanceSection>
           ) : null}
         </ScrollView>
@@ -297,6 +314,9 @@ export function ProfileScreen() {
 
 /** Message de fin des programmes de démonstration : bref (3 s, comme les messages d'appartenance des familles). */
 const DEMO_NOTICE_MS = 3000;
+
+/** Jeux de l'outil de développement : démonstration, Adhérence (29/12/2026), Complètes (31/12/2026). */
+type DemoSet = "PROGRAMS" | "ADHERENCE" | "COMPLETES";
 
 
 /** D-267 : un séparateur entre deux lignes consécutives d'un même groupe, jamais avant la première ni après la dernière. */

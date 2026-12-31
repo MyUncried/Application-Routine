@@ -95,6 +95,14 @@ export const execution = {
   },
   /** D-635 : libellé du bouton « Passer » (rond de 72). [« Abandon » / « format » sur deux lignes — remplacé le 03/12/2026.] */
   skip: "Passer",
+  /**
+   * D-733, réponse de Hermann du 31/12/2026 (« une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec
+   * un symbole pour chacun ») : fenêtre de « Arrêter la séance » ; chaque tuile arrête la séance et enregistre la raison.
+   */
+  stopDialog: {
+    title: "Arrêter la séance ?",
+    continue: "Continuer la séance",
+  },
   resetDialog: {
     title: "Réinitialiser l’exercice ?",
     message: "L’exercice en cours recommencera depuis le début. La progression de la séance sera conservée.",

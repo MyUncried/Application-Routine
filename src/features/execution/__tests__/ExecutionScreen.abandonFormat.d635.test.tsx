@@ -282,6 +282,8 @@ describe("D-635 — abandon d'un format pendant l'exécution", () => {
     await inFormatWork(service, at);
     await pause(service);
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(screen.getByTestId("execution-partial-title")).toHaveTextContent("Arrêt du Death by");
     await press("execution-partial-value-1");
     await press("execution-partial-validate");

@@ -91,7 +91,8 @@ export type CompletesNavigation = {
   /** Matrice des paliers de la routine. */
   readonly openLevels: (routineId: string) => void;
   /** Composition de la séance (paramètres d'exécution, remplacement d'un mouvement). */
-  readonly openComposition: (sessionId: string) => void;
+  /** Composition de la séance ; `revealExerciseId` : exercice amené à l'écran et mis en évidence (« Changer de mouvement → »). */
+  readonly openComposition: (sessionId: string, revealExerciseId?: string) => void;
   /** Planification de la routine, réglage de la répétition (espacement). */
   readonly openRepetition: (routineId: string) => void;
   /** Séance réalisée : jour de la séance dans le calendrier (carte de la séance réalisée). */
@@ -457,8 +458,8 @@ function PainTrackCard({
                 <Pressable
                   accessibilityRole="link"
                   hitSlop={8}
-                  // « Variante plus facile → » : remplacement du mouvement dans la composition de la séance.
-                  onPress={() => onAction({ track: "PAIN", action: "VARIANT", subject: entry.name, open: () => navigation.openComposition(entry.sessionId) })}
+                  // Réponse de Hermann du 31/12/2026 : « Changer de mouvement → » ouvre la composition défilée jusqu'à l'exercice, mis en évidence brièvement. [« Variante plus facile → » — remplacé.]
+                  onPress={() => onAction({ track: "PAIN", action: "VARIANT", subject: entry.name, open: () => navigation.openComposition(entry.sessionId, entry.exerciseKey) })}
                   testID={`program-dashboard-completes-pain-exercise-${entry.key}-variant`}
                 >
                   <Text style={dashboardStyles.adherenceActionLink}>{t.easierVariant}</Text>

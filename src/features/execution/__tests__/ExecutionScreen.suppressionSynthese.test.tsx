@@ -116,7 +116,8 @@ async function setup() {
     await database.runAsync("INSERT INTO execution_pain_readings (execution_id, moment, value, recorded_at) VALUES (?, 'BEFORE', ?, ?)", [executionId, pain, new Date(clock.ms).toISOString()]);
   });
   const finalizeExecution = jest.fn(async (_feedback: unknown) => undefined);
-  const programService = { painOptionFor, recordPainBefore, finalizeExecution } as unknown as ProgramService;
+  const recordStopReason = jest.fn(async (_executionId: string, _reason: string) => undefined);
+  const programService = { painOptionFor, recordPainBefore, finalizeExecution, recordStopReason } as unknown as ProgramService;
 
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -162,7 +163,7 @@ async function setup() {
 
   const show = (sessionId: string, chain: ExecutionChain | null = null, origin: ExecutionOrigin | null = null, chainPain: number | null = null) =>
     render(<ExecutionScreen key={`${sessionId}|${chain?.rank ?? 0}`} sessionId={sessionId} chain={chain} origin={origin} chainPain={chainPain} />, { wrapper: Wrapper });
-  return { service, repository, advance, show, first, second, traces, painOptionFor, finalizeExecution };
+  return { service, repository, advance, show, first, second, traces, painOptionFor, finalizeExecution, recordStopReason };
 }
 
 async function press(testID: string) {
@@ -220,6 +221,8 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
       else {
         await press("execution-pause");
         await press("execution-stop");
+        // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+        if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
       }
     }
     await settle();
@@ -315,6 +318,62 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
     expect([...handlers].some((handler) => handler({} as Parameters<typeof handler>[0]) === true)).toBe(true);
     expect(screen.queryByTestId("end-session-close")).toBeNull();
     expect(mockBack).not.toHaveBeenCalled();
+    view.unmount();
+  });
+});
+
+/**
+ * D-733, réponse de Hermann du 31/12/2026 (« une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec un
+ * symbole pour chacun ») : « Arrêter la séance » ouvre la fenêtre des raisons ; chaque tuile arrête la séance et enregistre la raison ;
+ * « Continuer la séance » revient à la séance sans rien enregistrer.
+ */
+describe("D-733 — fenêtre d'arrêt : raisons en tuiles", () => {
+  beforeEach(() => {
+    const files = new Map<string, string>();
+    setStartScreenBackendForTests({ read: () => files.get("f") ?? null, write: (content) => void files.set("f", content) });
+  });
+  afterEach(() => {
+    setStartScreenBackendForTests();
+    jest.restoreAllMocks();
+  });
+
+  async function pausedAfterStart(ctx: Awaited<ReturnType<typeof setup>>) {
+    await screen.findByTestId("before-session-FULL");
+    await press("execution-start");
+    await ctx.advance(12);
+    await press("execution-pause");
+  }
+
+  it("cinq tuiles dans l'ordre, chacune avec un symbole ; « Continuer la séance » : la séance n'est pas arrêtée, aucune raison", async () => {
+    const ctx = await setup();
+    const view = ctx.show(ctx.first, null, origin);
+    await pausedAfterStart(ctx);
+    await press("execution-stop");
+    expect(screen.getByTestId("execution-stop-dialog")).toBeTruthy();
+    expect(screen.getAllByTestId(/^execution-stop-reason-/).map((node) => node.props.testID)).toEqual([
+      "execution-stop-reason-NO_TIME",
+      "execution-stop-reason-PAIN",
+      "execution-stop-reason-FATIGUE",
+      "execution-stop-reason-TOO_HARD",
+      "execution-stop-reason-OTHER",
+    ]);
+    expect(screen.getByTestId("execution-stop-reason-NO_TIME")).toHaveTextContent("Pas le temps");
+    await press("execution-stop-continue");
+    expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
+    expect(ctx.service.current()?.state.status).not.toBe("FINISHED");
+    expect(ctx.recordStopReason).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("une tuile arrête la séance et enregistre la raison avec l'Exécution arrêtée", async () => {
+    const ctx = await setup();
+    const view = ctx.show(ctx.first, null, origin);
+    await pausedAfterStart(ctx);
+    await press("execution-stop");
+    await press("execution-stop-reason-FATIGUE");
+    await settle();
+    expect(screen.getByTestId("end-session-STOPPED")).toBeTruthy();
+    expect(ctx.recordStopReason).toHaveBeenCalledWith("exec-1", "FATIGUE");
     view.unmount();
   });
 });

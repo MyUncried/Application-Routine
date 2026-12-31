@@ -207,4 +207,37 @@ describe("écran Complètes (D-729)", () => {
     expect(screen.getByTestId("program-dashboard-completes-pain-remaining")).toHaveTextContent("Encore 5 séances");
     expect(screen.queryByTestId("program-dashboard-completes-pain-exercise-mv-sprint-target")).toBeNull();
   });
+
+  // Réponses de Hermann du 31/12/2026 : « Réduire la cible » ouvre la matrice des paliers (sur la colonne du palier en cours, réglage
+  // existant de la feuille) ; « Changer de mouvement → » ouvre la composition défilée jusqu'à l'exercice ; une ligne ouvre le Calendrier
+  // au jour de la séance, la séance mise en évidence.
+  it("« Réduire la cible » avec paliers : matrice des paliers de la routine", async () => {
+    mockSessions = [session(), stopped({ painAfter: 7, painMovementIds: ["mv-sprint"], routineHasLevels: true }), session()];
+    await mount();
+    fireEvent.press(screen.getByTestId("program-dashboard-tile-complete"));
+    await tick();
+    fireEvent.press(screen.getByTestId("program-dashboard-completes-pain-exercise-mv-sprint-target"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId: "r1" } });
+  });
+
+  it("« Changer de mouvement → » : composition de la séance avec l'exercice à mettre en évidence", async () => {
+    mockSessions = [session(), stopped({ painAfter: 7, painMovementIds: ["mv-sprint"] }), session()];
+    await mount();
+    fireEvent.press(screen.getByTestId("program-dashboard-tile-complete"));
+    await tick();
+    expect(screen.getByTestId("program-dashboard-completes-pain-exercise-mv-sprint-variant")).toHaveTextContent("Changer de mouvement →");
+    fireEvent.press(screen.getByTestId("program-dashboard-completes-pain-exercise-mv-sprint-variant"));
+    expect(mockRecord).toHaveBeenCalledWith({ programId: "p1", track: "PAIN", action: "VARIANT", subject: "Accélérations" });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/composition", params: expect.objectContaining({ sessionId: "sA", reveal: "x" }) });
+  });
+
+  it("ligne d'une séance non terminée : Calendrier au jour de la séance, séance visée", async () => {
+    mockSessions = [session(), stopped({ painAfter: 3 }), session()];
+    await mount();
+    fireEvent.press(screen.getByTestId("program-dashboard-tile-complete"));
+    await tick();
+    const stoppedEntry = mockSessions[1]!;
+    fireEvent.press(screen.getByTestId(`program-dashboard-completes-list-${stoppedEntry.executionId}`));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/calendar", params: expect.objectContaining({ day: stoppedEntry.date, execution: stoppedEntry.executionId }) });
+  });
 });

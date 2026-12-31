@@ -241,7 +241,7 @@ export const programs = {
       ofSubject: "de {subject}",
       appliedActions: {
         PAIN_TARGET: "Cible {ofSubject} réduite",
-        PAIN_VARIANT: "Variante plus facile {ofSubject} choisie",
+        PAIN_VARIANT: "Mouvement changé pour {subject}",
         PROGRESSION_LEVEL: "Retour au palier {subject}",
         PROGRESSION_TARGET: "Cible {ofSubject} réduite",
         DURATION_CAP: "Séances raccourcies à {subject}′",
@@ -282,7 +282,8 @@ export const programs = {
       statusAbandoned: "séance abandonnée",
       statusPartial: "séance partielle",
       reduceTarget: "Réduire la cible →",
-      easierVariant: "Variante plus facile →",
+      // Réponse de Hermann du 31/12/2026 : « « Variante plus facile » est renommé « Changer de mouvement → » ». [« Variante plus facile → » — remplacé.]
+      easierVariant: "Changer de mouvement →",
       adjustExercise: "Ajuster l’exercice →",
       axisZero: "0",
       axisMid: "5",

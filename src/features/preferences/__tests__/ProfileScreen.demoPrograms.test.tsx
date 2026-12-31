@@ -39,7 +39,12 @@ const mockAvailable = jest.fn(() => false);
 jest.mock("@/features/programs/demo/demoAvailability", () => ({ isDemoProgramsAvailable: () => mockAvailable() }));
 const mockRun = jest.fn<() => Promise<unknown>>(async () => ({ programs: [] }));
 const mockRunAdherence = jest.fn<() => Promise<unknown>>(async () => ({ programs: [] }));
-jest.mock("@/features/programs/demo/runDemoPrograms", () => ({ runDemoPrograms: () => mockRun(), runAdherenceDemo: () => mockRunAdherence() }));
+const mockRunCompletes = jest.fn<() => Promise<unknown>>(async () => ({ programs: [] }));
+jest.mock("@/features/programs/demo/runDemoPrograms", () => ({
+  runDemoPrograms: () => mockRun(),
+  runAdherenceDemo: () => mockRunAdherence(),
+  runCompletesDemo: () => mockRunCompletes(),
+}));
 
 function aProfile(overrides: Partial<Profile> = {}): Profile {
   return { ...createDefaultProfile("profile-1", "2026-01-01T00:00:00.000Z"), ...overrides };
@@ -78,6 +83,7 @@ describe("ProfileScreen — programmes de démonstration", () => {
     mockAvailable.mockReset();
     mockRun.mockClear();
     mockRunAdherence.mockClear();
+    mockRunCompletes.mockClear();
   });
 
   it("hors variante de développement (production) : aucun bouton ni groupe Développement", async () => {
@@ -87,6 +93,20 @@ describe("ProfileScreen — programmes de démonstration", () => {
     expect(screen.queryByTestId("profile-group-demo")).toBeNull();
     expect(screen.queryByLabelText(t.demo.create)).toBeNull();
     expect(screen.queryByTestId("profile-demo-adherence")).toBeNull();
+    expect(screen.queryByTestId("profile-demo-completes")).toBeNull();
+  });
+
+  it("Routine BMAD : « Créer les programmes de test Complètes » (31/12/2026) crée ce jeu seul, puis son message bref", async () => {
+    mockAvailable.mockReturnValue(true);
+    await renderScreen();
+    expect(screen.getByLabelText(t.demo.completes.create)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("profile-demo-completes"));
+    });
+    expect(mockRunCompletes).toHaveBeenCalledTimes(1);
+    expect(mockRun).not.toHaveBeenCalled();
+    expect(mockRunAdherence).not.toHaveBeenCalled();
+    expect(await screen.findByText(t.demo.completes.done)).toBeTruthy();
   });
 
   it("Routine BMAD : « Créer un programme de démonstration » crée le jeu, puis un message bref", async () => {

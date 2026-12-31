@@ -131,6 +131,8 @@ export type ZoneStats = {
 
 export type PainExerciseEntry = {
   readonly key: string;
+  /** Clé de l'exercice dans la séance (première séance concernée) : « Changer de mouvement → » l'amène à l'écran dans la composition. */
+  readonly exerciseKey: string;
   readonly name: string;
   readonly movementId: string | null;
   readonly families: readonly CompletionFamily[];
@@ -311,7 +313,7 @@ function painCard(sessions: readonly CompletionSession[], painTracked: boolean, 
         if (!exercise.unfinished || exercise.movementId === null || !session.painMovementIds.includes(exercise.movementId)) continue;
         const key = exercise.movementId;
         const found = designated.get(key) ?? {
-          entry: { key, name: exercise.name, movementId: exercise.movementId, families: exercise.families, sessionName: session.sessionName, sessionId: session.sessionId, routineId: session.routineId, routineHasLevels: session.routineHasLevels },
+          entry: { key, exerciseKey: exercise.key, name: exercise.name, movementId: exercise.movementId, families: exercise.families, sessionName: session.sessionName, sessionId: session.sessionId, routineId: session.routineId, routineHasLevels: session.routineHasLevels },
           sessions: new Set<string>(),
         };
         found.sessions.add(session.executionId);

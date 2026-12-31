@@ -6,7 +6,7 @@ import { compileExecutablePlan, EXECUTABLE_PLAN_VERSION } from "@/domain/executi
 import { executionEnv } from "@/domain/execution/policies";
 import { businessStatusOf, occurrenceResults, type BusinessStatus } from "@/domain/execution/results";
 import { ENGINE_STATE_VERSION } from "@/domain/execution/kernel";
-import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
+import type { FeedbackFeeling, StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { applyLevel, reduceVolume } from "@/domain/planning/levelApplication";
 import { routineOccurrences, withExpiry } from "@/domain/planning/occurrences";
 import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
@@ -278,7 +278,14 @@ export type DemoProgramDefinition = Omit<DemoProgram, "key"> & { readonly key: s
 
 export type CreatedProgram<D extends DemoProgramDefinition = DemoProgram> = { readonly definition: D; readonly id: string; readonly start: LocalDate; readonly end: LocalDate; readonly routineIds: readonly string[] };
 
-export async function createProgram<D extends DemoProgramDefinition>(world: World, definition: D, start: LocalDate, sessionIds: ReadonlyMap<string, string>): Promise<CreatedProgram<D>> {
+/** `catalogue` : séances dont `definition.routines` cite les clés (jeux de test Complètes, 31/12/2026 : leurs propres séances). */
+export async function createProgram<D extends DemoProgramDefinition>(
+  world: World,
+  definition: D,
+  start: LocalDate,
+  sessionIds: ReadonlyMap<string, string>,
+  catalogue: readonly DemoSession[] = DEMO_SESSIONS,
+): Promise<CreatedProgram<D>> {
   world.clock.now = creationInstant(start);
   const setting = settingOf(definition, start, world.newId);
   const end = demoWeekEnd(start, definition.weeks);
@@ -296,7 +303,7 @@ export async function createProgram<D extends DemoProgramDefinition>(world: Worl
   for (const routine of definition.routines) {
     const first = demoProgramDay(start, routine.fromWeek, routine.weekdays[0]!);
     const draft: RoutineDraft = {
-      name: DEMO_SESSIONS.find((session) => session.key === routine.session)!.name,
+      name: catalogue.find((session) => session.key === routine.session)!.name,
       startDate: first,
       time: routine.time,
       repetition: { unit: "WEEK", every: 1, weekdays: routine.weekdays, end: { kind: "UNTIL", date: demoWeekEnd(start, routine.toWeek) } },
@@ -372,7 +379,21 @@ const FEELINGS: readonly FeedbackFeeling[] = ["VERY_GOOD", "GOOD", "GOOD", "GOOD
  * chronométré), une série de répétitions environ 3 s par répétition. Partielle : un effort arrêté à mi-durée ; abandonnée : arrêt après la
  * moitié des étapes (D-717 : réalisée dans les deux cas).
  */
-export async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutcome, "MISSED">, startAt: Date, dedicated?: Routine): Promise<BusinessStatus> {
+/**
+ * Jeux de test de l'écran Complètes (31/12/2026) : séance pilotée — arrêt imposé (dans une série d'un exercice, ou à un temps écoulé),
+ * raison de l'arrêt, ressenti, douleurs avant et après, exercice désigné douloureux. Absent : comportement des démonstrations inchangé.
+ */
+export type PlayControl = {
+  readonly stop?: { readonly exercise: number; readonly series: number } | { readonly atSeconds: number };
+  readonly stopReason?: StopReason;
+  readonly feeling?: FeedbackFeeling;
+  readonly painBefore?: number;
+  readonly painAfter?: number;
+  /** Rang (0 = premier) de l'exercice désigné douloureux, avec une douleur après la séance de 6 à 10 (D-723). */
+  readonly painExercise?: number;
+};
+
+export async function playExecution(world: World, slot: Slot, outcome: Exclude<DemoOutcome, "MISSED">, startAt: Date, dedicated?: Routine, control?: PlayControl): Promise<BusinessStatus> {
   const routine = dedicated ?? slot.routine;
   const link: OccurrenceLink = { routineId: routine.id, occurrenceKey: slot.key, rank: 1, expectedDate: slot.date };
   const at = startAt.toISOString();
@@ -411,7 +432,12 @@ export async function playExecution(world: World, slot: Slot, outcome: Exclude<D
   // Tuile Douleur (Hermann, 28/12/2026) : programme au suivi de la douleur actif — douleur avant la séance, saisie au lancement (D-577).
   const pain = slot.program.definition.pain;
   const progress = daysBetween(slot.program.start, slot.date) / (slot.program.definition.weeks * 7);
-  if (pain !== undefined) await world.programs.recordPainBefore(executionId, demoPainBefore(pain, progress, executionId));
+  if (control?.painBefore !== undefined) await world.programs.recordPainBefore(executionId, control.painBefore);
+  else if (pain !== undefined) await world.programs.recordPainBefore(executionId, demoPainBefore(pain, progress, executionId));
+  const exercises = session.structure.elements.flatMap((element) => (element.kind === "EXERCISE" ? [element.exercise] : []));
+  const startMs = nowMs;
+  const stop = control?.stop;
+  const stopExerciseId = stop !== undefined && "exercise" in stop ? exercises[stop.exercise]?.id : undefined;
   const results = new Map<string, ResultChange>();
   for (const change of started.results) results.set(`${change.type}:${change.key}`, change);
   let state = started.state;
@@ -436,6 +462,17 @@ export async function playExecution(world: World, slot: Slot, outcome: Exclude<D
     if (isActivity) activities += 1;
     const random = demoRandom(`${executionId}:${spec.key}`);
     const planned = spec.plannedMs ?? (spec.mode === "REPETITIONS" && spec.target?.kind === "NUMBER" ? spec.target.value * 3000 : 30_000);
+    // Séance pilotée : arrêt depuis la pause, au temps écoulé imposé ou au tiers de la série imposée.
+    if (stop !== undefined) {
+      const atTime = "atSeconds" in stop && nowMs - startMs + planned >= stop.atSeconds * 1000;
+      const atSeries = "exercise" in stop && isActivity && stopExerciseId !== undefined && spec.exerciseId === stopExerciseId && (spec.series ?? 1) >= stop.series;
+      if (atTime || atSeries) {
+        nowMs = "atSeconds" in stop ? startMs + stop.atSeconds * 1000 : nowMs + Math.round(planned / 3);
+        apply(send(state, { type: "PAUSE" }));
+        apply(send(state, { type: "STOP" }));
+        break;
+      }
+    }
     // Abandon : arrêt depuis la pause au troisième effort (ou pendant un long effort unique), après 40 % de l'effort en cours.
     if (outcome === "ABANDONED" && isActivity && (activities >= 3 || planned >= 20 * 60_000)) {
       nowMs += Math.round(planned * 0.4);
@@ -478,15 +515,17 @@ export async function playExecution(world: World, slot: Slot, outcome: Exclude<D
     savedAt: new Date(nowMs).toISOString(),
     clockWallMs: nowMs,
   });
+  if (control?.stopReason !== undefined) await world.programs.recordStopReason(executionId, control.stopReason);
   // Fin de séance : ressenti, et distance de chaque série courue (GPS), à l'allure de la séance (±4 %).
   const runs = runningSteps(world.demoSessions.get(slot.sessionId), session, results);
   world.clock.now = new Date(nowMs + 60_000);
   await world.programs.finalizeExecution({
     executionId,
-    feeling: FEELINGS[Math.floor(demoRandom(`feeling:${executionId}`) * FEELINGS.length)]!,
+    feeling: control?.feeling ?? FEELINGS[Math.floor(demoRandom(`feeling:${executionId}`) * FEELINGS.length)]!,
     comment: null,
     // Hermann, 28/12/2026 : tuile Douleur et colonnes de la carte sur la douleur de fin de séance — notée pour les programmes au suivi actif.
-    painAfter: pain === undefined ? null : demoPainBefore(pain, progress, `${executionId}:after`),
+    painAfter: control?.painAfter !== undefined ? control.painAfter : pain === undefined ? null : demoPainBefore(pain, progress, `${executionId}:after`),
+    ...(control?.painExercise !== undefined ? { painMovementIds: [exercises[control.painExercise]?.sourceMovementId ?? ""].filter((id) => id !== "") } : {}),
     seriesDistances: runs.map((step) => ({
       stepKey: step.key,
       distance: gpsDistanceResult(Math.round(((step.activeMs / 1000 / step.pace) * 1_000_000_000) * (0.96 + demoRandom(`distance:${step.key}`) * 0.08)), "km"),

@@ -5,6 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { sameValue } from "@/shared/utils/sameValue";
+import { RevealProvider, RevealTarget, scrollReveal } from "@/shared/ui/RevealHighlight";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 
 import { addDays, deloadPercentOn, formatLocalDate, mondayOf, parseLocalDate, weekdayOf, type LocalDate, type Routine } from "@/domain/planning/Routine";
@@ -376,10 +377,16 @@ const LIST_TOP = spacing[6];
 
 export function CalendarWeekScreen({
   initialDay,
+  revealExecutionId = null,
   list = "agenda",
   onChangeView = () => undefined,
 }: {
   readonly initialDay?: LocalDate;
+  /**
+   * Réponse de Hermann du 31/12/2026 (écran Complètes) : une ligne des séances non terminées ouvre le Calendrier au jour de la séance,
+   * « avec la séance concernée mise en évidence brièvement (défilement jusqu'à elle si besoin) ». Exécution visée ; `null` : aucune.
+   */
+  readonly revealExecutionId?: string | null;
   /**
    * D-714 (Hermann, 23/12/2026) : liste affichée — Agenda (ce qui est prévu, à la date prévue) ou Historique (ce qui s'est passé,
    * à la date réelle). Même écran : mêmes cartes, même navigation par semaine, même filtre.
@@ -907,6 +914,13 @@ export function CalendarWeekScreen({
   const photoOf = (card: AgendaCard) =>
     card.executed && (card.projection?.mosaic?.length ?? 0) === 0 && card.sessionId !== null ? (projections.get(card.sessionId) ?? card.projection) : card.projection;
 
+  // Réponse de Hermann du 31/12/2026 : carte d'une séance réalisée, mise en évidence quand elle est visée (`revealExecutionId`).
+  const revealable = (card: AgendaCard, node: ReactNode) =>
+    card.executionId === undefined ? node : (
+      <RevealTarget revealKey={card.executionId} testID={`calendar-item-${card.key}-reveal`}>
+        {node}
+      </RevealTarget>
+    );
   const renderCard = (card: AgendaCard, inParcours: boolean) => {
     const isExpanded = expanded.has(card.key);
     const occurrence = card.occurrence;
@@ -1225,7 +1239,7 @@ export function CalendarWeekScreen({
                     </View>
                     {group.cards.map((card, index) => (
                       <ParcoursStep key={card.key} last={index === group.cards.length - 1} testID={`calendar-parcours-${group.key}-step-${index + 1}`}>
-                        {renderCard(card, true)}
+                        {revealable(card, renderCard(card, true))}
                       </ParcoursStep>
                     ))}
                     {renderParcoursFooter(group)}
@@ -1235,7 +1249,7 @@ export function CalendarWeekScreen({
                 <View key={group.key}>
                   {group.cards.map((card) => (
                     <View key={card.key} style={styles.item}>
-                      <AgendaCardFrame testID={`calendar-item-${card.key}-frame`}>{renderCard(card, false)}</AgendaCardFrame>
+                      <AgendaCardFrame testID={`calendar-item-${card.key}-frame`}>{revealable(card, renderCard(card, false))}</AgendaCardFrame>
                     </View>
                   ))}
                 </View>
@@ -1259,9 +1273,18 @@ export function CalendarWeekScreen({
   const listPaddingBottom = Math.max(bottomReserve, listHeight - lastSectionHeight);
 
   return (
-    // Haut d'écran partagé `TabbedScreen` (Hermann, 19/11/2026) : même en-tête à onglets et même bande que le Journal et les
-    // Catalogues. DSF Agenda § 2 : trois lignes centrées verticalement dans la bande, espacées de 6 — mois, semaine,
-    // « Aujourd'hui » et Planifier.
+    // Réponse de Hermann du 31/12/2026 : séance visée amenée dans la liste (après le placement du jour en tête), puis mise en évidence.
+    <RevealProvider
+      target={revealExecutionId}
+      reveal={scrollReveal(
+        () => scrollRef.current as unknown as { measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void } | null,
+        () => lastScrollY.current,
+        (y) => scrollRef.current?.scrollTo({ y, animated: true }),
+      )}
+    >
+    {/* Haut d'écran partagé `TabbedScreen` (Hermann, 19/11/2026) : même en-tête à onglets et même bande que le Journal et les
+        Catalogues. DSF Agenda § 2 : trois lignes centrées verticalement dans la bande, espacées de 6 — mois, semaine,
+        « Aujourd'hui » et Planifier. */}
     <TabbedScreen
       title={t.calendar.title}
       palette={CALENDAR_PALETTE}
@@ -1504,6 +1527,7 @@ export function CalendarWeekScreen({
       </PlanningPopover>
       <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="agenda-notice" {...(planningNoticeDuration !== undefined ? { durationMs: planningNoticeDuration } : {})} />
     </TabbedScreen>
+    </RevealProvider>
   );
 }
 

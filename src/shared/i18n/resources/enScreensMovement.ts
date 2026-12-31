@@ -394,6 +394,13 @@ export const enScreensMovement: Pick<
         done: "Adherence test sets created",
         failed: "The Adherence test sets could not be created",
       },
+      // Jeux de test de l’écran Complètes (31/12/2026).
+      completes: {
+        create: "Create the Completed test programs",
+        hint: "Adds seven test programs, one per state of the Completed screen; your data is not changed",
+        done: "Completed test programs created",
+        failed: "The Completed test programs could not be created",
+      },
     },
     settings: {
       sideChangeRecovery: { label: "Rest between sides", unit: "s" },

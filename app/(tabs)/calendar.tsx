@@ -22,7 +22,8 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  *   paramètres `day` (date) et `at` (instant de la demande, pour qu’une même date redemandée soit prise en compte).
  */
 export default function CalendarScreen() {
-  const params = useLocalSearchParams<{ day?: string; at?: string }>();
+  // Réponse de Hermann du 31/12/2026 (écran Complètes) : `execution` = séance réalisée mise en évidence à l'arrivée sur ce jour.
+  const params = useLocalSearchParams<{ day?: string; at?: string; execution?: string }>();
   const navigation = useNavigation();
   const at = typeof params.at === "string" ? params.at : "";
   const requestedDay =
@@ -54,6 +55,7 @@ export default function CalendarScreen() {
     });
   }, [navigation, at]);
 
+  const revealExecutionId = typeof params.execution === "string" && params.execution.length > 0 ? params.execution : null;
   const pendingDay =
     requestedDay !== undefined && at !== tabPress.at ? requestedDay : undefined;
   const view: CalendarView =
@@ -88,11 +90,12 @@ export default function CalendarScreen() {
         <CalendarWeekScreen
           key={agendaKey}
           {...(pendingDay !== undefined ? { initialDay: pendingDay } : {})}
+          {...(pendingDay !== undefined && revealExecutionId !== null ? { revealExecutionId } : {})}
           onChangeView={setView}
         />
       ),
     }),
-    [setView, historyKey, agendaKey, pendingDay],
+    [setView, historyKey, agendaKey, pendingDay, revealExecutionId],
   );
   return <TopTabPanes value={view} fade={false} panes={panes} />;
 }

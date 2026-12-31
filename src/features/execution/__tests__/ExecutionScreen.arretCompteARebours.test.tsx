@@ -208,6 +208,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     expect(ctx.service.project()?.phase).toBe("INITIAL_COUNTDOWN");
     await press("execution-pause");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await settle();
     expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
     expect(screen.queryByTestId("execution-end-host")).toBeNull();
@@ -232,6 +234,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     await ctx.advance(2);
     await press("execution-pause");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await settle();
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
@@ -250,6 +254,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     await ctx.advance(3);
     await press("execution-pause");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await settle();
     expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
     expect(ctx.service.current()).toBeNull();
@@ -271,6 +277,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     expect(ctx.service.project()?.phase).toBe("ACTIVITY");
     await press("execution-pause");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(screen.getByTestId("end-session-STOPPED")).toBeTruthy();
     expect(screen.queryByTestId("before-session-FULL")).toBeNull();
     expect((await ctx.repository.findById("exec-1"))?.businessStatus).toBe("INTERRUPTED");
@@ -298,6 +306,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     await ctx.advance(5);
     await press("execution-pause");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await settle();
     expect(mockBack).toHaveBeenCalled();
     expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();

@@ -370,6 +370,7 @@ import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScr
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { Fade, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
+import { RevealFlash, RevealProvider, scrollReveal, useRevealFlash } from "@/shared/ui/RevealHighlight";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
 const FREE_EXERCISE_TINT = formatModelTint("FREE_EXERCISE");
@@ -977,6 +978,11 @@ export type CompositionScreenProps = {
   readonly modal?: boolean;
   /** Recette du 17/12/2026 (autres remarques, c) : Séance active en consultation seule (catalogue de la planification). */
   readonly consult?: boolean;
+  /**
+   * Réponse de Hermann du 31/12/2026 (écran Complètes, « Changer de mouvement → ») : composition « défilée jusqu'à l'exercice concerné et
+   * mis en évidence brièvement ». Identifiant de l'exercice ; `null` : aucun.
+   */
+  readonly revealExerciseId?: string | null;
 };
 
 /**
@@ -1042,7 +1048,7 @@ export type CompositionScreenProps = {
  * interceptée par `useCompositionExitGuard` exactement comme le geste
  * système.
  */
-export function CompositionScreen({ sessionId = null, modal = false, consult = false }: CompositionScreenProps = {}) {
+export function CompositionScreen({ sessionId = null, modal = false, consult = false, revealExerciseId = null }: CompositionScreenProps = {}) {
   const router = useRouter();
   // Recette du 25/11/2026 (Hermann : « je ne vois pas le bouton démarrer sur la modale en mode modification, pour pouvoir lancer
   // l'exécution directement de la modale ») : Démarrer enregistre d'abord les modifications éventuelles, puis lance l'exécution.
@@ -5429,7 +5435,17 @@ export function CompositionScreen({ sessionId = null, modal = false, consult = f
   );
 
   return (
-    // Recette du 26/11/2026 (après-midi) : racine des gestes natifs du glisser-pour-options (sans effet sur iOS, requise sur Android).
+    // Réponse de Hermann du 31/12/2026 (« Changer de mouvement → ») : exercice amené à l'écran sous la zone de contexte, puis mis en évidence.
+    <RevealProvider
+      target={revealExerciseId}
+      reveal={scrollReveal(
+        () => bodyScrollRef.current?.getNativeScrollRef?.() ?? null,
+        () => bodyOffsetRef.current,
+        (y) => bodyScrollRef.current?.scrollTo({ y, animated: true }),
+        CONTEXT_BAND_FADE_HEIGHT,
+      )}
+    >
+    {/* Recette du 26/11/2026 (après-midi) : racine des gestes natifs du glisser-pour-options (sans effet sur iOS, requise sur Android). */}
     <GestureHandlerRootView style={styles.gestureRoot}>
     <ScreenShell>
       <FixedHeader
@@ -6513,6 +6529,7 @@ export function CompositionScreen({ sessionId = null, modal = false, consult = f
           l'accès à l'étiquette pour l'instant ») ; la modale et son code sont conservés.] */}
     </ScreenShell>
     </GestureHandlerRootView>
+    </RevealProvider>
   );
 }
 
@@ -7863,6 +7880,8 @@ function CompositionActivityRow({
   const editHint = onOpenMovement !== null ? composition.exerciseRow.editParametersAccessibilityLabel : composition.exerciseRow.editAccessibilityLabel;
   const originRef = useRef<{ x: number; y: number } | null>(null);
   const cardRef = useRef<View>(null);
+  // Réponse de Hermann du 31/12/2026 (« Changer de mouvement → ») : mise en évidence brève de l'exercice visé.
+  const revealFlash = useRevealFlash(activity.id, cardRef);
   // Revue 6.2 : focus demandé sur la carte (pas d'une zone à l'autre — la carte peut avoir été
   // remontée dans une autre liste —, suppression refusée et son annonce) ; consommé une fois porté.
   useEffect(() => {
@@ -8688,6 +8707,7 @@ function CompositionActivityRow({
           // (`FormatChips`) ; prescription en texte quand elle est à compléter ou à vérifier. [« N × prescription » en texte — remplacé.]
           {...(freeChips !== null ? { summaryContent: <FormatChips chips={freeChips} executionChip={null} testID="composition-exercise" /> } : {})}
         />
+        <RevealFlash visible={revealFlash} radius={OCCURRENCE_CARD_RADIUS} testID={`composition-exercise-reveal-${activity.id}`} />
 
       </AnimatedPressable>
 

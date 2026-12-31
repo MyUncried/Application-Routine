@@ -184,6 +184,8 @@ describe("For time — exercices en durée à l'écran (16/11/2026)", () => {
     await press("execution-for-time-next");
     await at(55);
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(service.project()?.status).toBe("RUNNING");
     // Troisième recette du 17/11/2026 (ftr3-modale-duree : « Arrêt en durée : Titre : Arrêt du For Time ; Deux boutons Annuler et Valider ;
     // Nom de l'exercice ; Objectif : 00:00 ; Résultat : Durée de l'appui sur le bouton d'arrêt »). [« Durée tenue », nom et durée sur
@@ -210,6 +212,8 @@ describe("For time — exercices en durée à l'écran (16/11/2026)", () => {
     await press("execution-for-time-next"); // planche du tour 1
     await at(10);
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     // On laisse filer : la planche s'achève, les pompes s'ouvrent ; on va jusqu'au bout du For time sans valider.
     await at(130);
     expect(screen.getByTestId("execution-title").props.children).toBe("Mouvement planche");
@@ -259,6 +263,8 @@ describe("For time — exercices en durée à l'écran (16/11/2026)", () => {
     await press("execution-for-time-next");
     await at(10);
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await at(130); // la planche s'est achevée derrière la modale : écran figé
     expect(screen.getByTestId("execution-title").props.children).toBe("Mouvement planche");
     await press("execution-partial-cancel");

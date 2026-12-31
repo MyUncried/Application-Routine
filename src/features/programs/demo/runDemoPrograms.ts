@@ -5,6 +5,7 @@ import { DATABASE_NAME } from "@/infrastructure/database/constants";
 import { ExpoDatabase } from "@/infrastructure/database/ExpoDatabase";
 
 import { createAdherenceDemo, type AdherenceDemoReport } from "./createAdherenceDemo";
+import { createCompletesDemo, type CompletesDemoReport } from "./createCompletesDemo";
 import { createDemoPrograms, type DemoReport } from "./createDemoPrograms";
 
 /**
@@ -17,6 +18,16 @@ export async function runDemoPrograms(now: Date = new Date()): Promise<DemoRepor
   const connection = await SQLite.openDatabaseAsync(DATABASE_NAME, { useNewConnection: true });
   try {
     return await createDemoPrograms(new ExpoDatabase(connection), { now, newId: () => Crypto.randomUUID() });
+  } finally {
+    await connection.closeAsync();
+  }
+}
+
+/** Jeux de test de l'écran Complètes (31/12/2026) : même connexion dédiée, même transaction exclusive. */
+export async function runCompletesDemo(now: Date = new Date()): Promise<CompletesDemoReport> {
+  const connection = await SQLite.openDatabaseAsync(DATABASE_NAME, { useNewConnection: true });
+  try {
+    return await createCompletesDemo(new ExpoDatabase(connection), { now, newId: () => Crypto.randomUUID() });
   } finally {
     await connection.closeAsync();
   }

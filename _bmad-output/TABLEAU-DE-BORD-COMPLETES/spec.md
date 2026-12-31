@@ -41,6 +41,39 @@ Classe B (évolution validée). Branche de travail `wt/complètes-20261231`, iss
 
 ## À CLARIFIER
 
+[Résolus le 31/12/2026 par les réponses de Hermann — section suivante. Texte d'origine conservé.]
+
 1. **Raison de l'arrêt** : « Arrêter la séance » arrête sans fenêtre de confirmation ; en créer une serait une modale nouvelle (FORBIDDEN). Non réalisé. En attendant, la raison d'une séance est celle du premier exercice écourté (l'exercice en cours lors de l'arrêt reçoit la question en synthèse). Stockage prêt (`execution_stop_reasons`).
 2. **Destinations des liens** : matrice des paliers sans présélection du palier ni de la ligne ; composition de la séance sans ouverture directe des paramètres de l'exercice ni catalogue filtré sur la famille.
 3. **Ligne de la liste** : aucun écran de synthèse d'une séance passée n'existe ; la ligne ouvre le Calendrier au jour de la séance.
+
+## Réponses de Hermann (31/12/2026) — elles font foi (classe B)
+
+Texte transmis, recopié textuellement :
+
+> - une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec un symbole pour chacun
+> - OK pour la version simplifiée, avec deux ajustements :
+> 1. « Réduire la cible » : la matrice des paliers s'ouvre sur la colonne du palier en cours (pas besoin d'aller à la ligne de l'exercice).
+> 2. « Variante plus facile » est renommé « Changer de mouvement → » : il ouvre la composition de la séance, défilée jusqu'à l'exercice concerné et mis en évidence brièvement. La proposition de mouvements de la même famille est reportée.
+> - OK : une ligne ouvre le Calendrier au jour de la séance, avec la séance concernée mise en évidence brièvement (défilement jusqu'à elle si besoin).
+
+Cette réponse lève le FORBIDDEN « modale nouvelle » pour cette seule fenêtre.
+
+Ajout du même lot (Hermann, 31/12/2026) : « Je ne peux ni visualisé les différents écrans ni tester s'il n'y a pas de scénarios et de données de test ». Demande transmise : données de test de l'écran Complètes, uniquement dans la variante de développement, un programme par état (a à g), créés par les services existants, sans modifier ni supprimer de données.
+
+| Comportement | Classe | Documents |
+|---|---|---|
+| Fenêtre « Arrêter la séance ? » : cinq tuiles à symbole (Pas le temps, Douleur, Fatigue, Trop difficile, Autre), « Continuer la séance » ; raison enregistrée avec l'arrêt, prioritaire sur celle de l'exercice | B | Contrat d'écran CE-UI-08 **appliqué** (puce « Raison de l'arrêt de la séance », ancien texte annoté remplacé) ; DSF § 11 et registre D-733 : annotation **préparée, non appliquée** (patch régénéré) |
+| « Réduire la cible » → matrice des paliers sur la colonne du palier en cours | A | Comportement existant de la feuille des paliers (colonne du palier en cours amenée à l'écran et teintée, recette du 18/12/2026) : aucun code ; DSF § 11 : annotation préparée |
+| « Changer de mouvement → » (renommage) : composition défilée jusqu'à l'exercice, mise en évidence brève | B | DSF § 11 : annotation préparée ; libellés fr/en (ancien libellé annoté remplacé) |
+| Ligne des séances non terminées → Calendrier au jour, séance mise en évidence brièvement | B | DSF § 11 : annotation préparée |
+| Mise en évidence brève (voile teinté apparu puis retiré en fondu commun, `RevealHighlight`) | D | Mécanisme commun nouveau (aucun n'existait) : Composition et Agenda |
+| Programmes de test Complètes (Profil → Développement, Routine BMAD seulement) | D | Outil de développement, hors produit |
+
+Interprétations techniques :
+
+- Symboles : icônes du projet quand il en existe une (chronomètre, suivi de la douleur, niveau plus difficile), symboles système iOS sinon (batterie faible pour Fatigue, points de suspension pour Autre). Aucun dessin à la main.
+- Titre de la fenêtre : « Arrêter la séance ? ». Pendant le compte à rebours initial, l'arrêt efface la séance (recette du 01/12/2026) : pas de fenêtre. For time et EMOM en cours : le chrono continue derrière la fenêtre (comme la feuille des répétitions partielles) ; séance standard : la fenêtre s'ouvre depuis la pause.
+- « Changer de mouvement → » enregistre l'action « VARIANT » existante ; le libellé de l'action appliquée devient « Mouvement changé pour … ».
+- Mise en évidence : 600 ms d'attente (apparition de l'écran), défilement seulement si l'élément est hors de la zone visible (sous la zone de contexte en Composition), voile bleu léger affiché 1,2 s entre ses fondus (`MOTION_FADE_MS`).
+- Données de test : sept programmes de 8 semaines commencés le lundi d'il y a 6 semaines ; séances des semaines écoulées seulement ; mouvements propres aux jeux (« Squat (test) »…, famille gestuelle saisie) ; chaque appui crée de nouveaux exemplaires.

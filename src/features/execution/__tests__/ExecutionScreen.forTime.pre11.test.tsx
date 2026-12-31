@@ -264,6 +264,8 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     const { at, repository, service } = await started();
     await at(12);
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(screen.getByTestId("execution-partial")).toBeTruthy();
     expect(service.project()?.status).toBe("RUNNING");
     // Troisième recette du 17/11/2026 (ftr3-modale-duree) : « Arrêt du For Time », Annuler et Valider, Objectif, demi-roulette.
@@ -275,6 +277,8 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     expect(screen.queryByTestId("execution-partial")).toBeNull();
     expect(service.project()?.status).toBe("RUNNING");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     // Recette du 15/11/2026 (k5 : « Mettre la Valeur limite à 99 ») : jusqu'à 99, quelle que soit la cible.
     expect(screen.getByTestId("execution-partial-value-99")).toBeTruthy();
     expect(screen.queryByTestId("execution-partial-value-100")).toBeNull();
@@ -306,6 +310,8 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     const { at, repository } = await started(repetitionParameters(21, 2, 0), 60);
     await at(50);
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await press("execution-partial-value-5");
     await at(65); // borne atteinte derrière la modale
     expect(screen.queryByTestId("execution-closure")).toBeNull();
@@ -492,6 +498,8 @@ describe("répétitions partielles : roulette horizontale (14/11/2026)", () => {
     await at(10);
     await press("execution-pause");
     await press("execution-stop");
+    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
+    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await act(async () => {
       fireEvent(screen.getByTestId("execution-partial-frame").parent!, "layout", { nativeEvent: { layout: { width: 360, height: 56, x: 0, y: 0 } } });
     });

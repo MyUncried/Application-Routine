@@ -333,9 +333,10 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                         onAction={onCompletesAction}
                         navigation={{
                           openLevels: (routineId) => router.push({ pathname: "/routine-levels", params: { routineId } }),
-                          openComposition: (sessionId) => router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) }),
+                          openComposition: (sessionId, revealExerciseId) =>
+                            router.push({ pathname: "/composition", params: { ...catalogueCompositionParams(sessionId), ...(revealExerciseId === undefined ? {} : { reveal: revealExerciseId }) } }),
                           openRepetition: (routineId) => router.push({ pathname: "/planning", params: { routineId, open: "repetition" } }),
-                          openSession: (entry) => router.push({ pathname: "/calendar", params: { day: entry.date, at: String(Date.now()) } }),
+                          openSession: (entry) => router.push({ pathname: "/calendar", params: { day: entry.date, at: String(Date.now()), execution: entry.executionId } }),
                           openProgramOptions: () => router.push({ pathname: "/program-sheet", params: { programId } }),
                         }}
                       />
