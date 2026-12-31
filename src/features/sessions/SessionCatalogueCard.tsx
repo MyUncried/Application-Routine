@@ -432,7 +432,7 @@ function SpecialtyPill({
   const main = specialties.length === 0 ? t.noSpecialty : specialtyLabel(specialties[0]!);
   const more = specialties.length > 1 ? ` +${specialties.length - 1}` : null;
   return (
-    <View style={styles.specialtyPill}>
+    <View style={styles.specialtyPill} testID={`session-card-${id}-specialty-slot`}>
       <Pressable
         ref={pill}
         onPress={() =>
@@ -467,8 +467,15 @@ const CARD_BORDER = 0.5;
 const FLAGGED_BORDER = 1;
 /** Hermann, 30/12/2026 : cadre à 8 des bords de la carte ; titre et ligne 2 alignés sur la première photo (8 + 8). */
 const CARD_PADDING = spacing[8];
-/** D-723 : marges de 12 en haut, 8 en bas. */
-const CARD_PADDING_TOP = spacing[12];
+const SPECIALTY_PILL_HEIGHT = 22;
+/** Remontée de la pastille pour centrer son texte sur la première ligne du titre (22 contre 18). */
+const SPECIALTY_PILL_RAISE = (SPECIALTY_PILL_HEIGHT - type.listCardTitle.lineHeight) / 2;
+/**
+ * Marge du bas : 8 (D-723). Marge du haut : Hermann, 31/12/2026 : « Abaisse légèrement la hauteur du cadre de la séance pour que la marge
+ * en haut avec la pastille soit égale à la marge à droite et en bas entre les cadres » — pastille à 8 du haut de la carte (8 à droite du
+ * cadre, 8 sous le cadre) : 8 + sa remontée. [12 en haut (D-723) — remplacé le 31/12/2026.]
+ */
+const CARD_PADDING_TOP = spacing[8] + SPECIALTY_PILL_RAISE;
 const CARD_PADDING_BOTTOM = spacing[8];
 /** Couleurs du carrousel structuré (Figma « Catalogue des séances — Carrousel structuré (proposition) »). */
 const FRAME_BACKGROUND = "#ECEEF2";
@@ -491,7 +498,6 @@ const BUTTON_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
 const BUTTON_ICON = 15.2;
 const INFO_DOT = "·";
 /** Pastille Spécialité (Hermann, 28/12/2026) : 22 de haut, largeur = texte + 24 (12 de chaque côté). */
-const SPECIALTY_PILL_HEIGHT = 22;
 const SPECIALTY_PILL_PADDING = spacing[12];
 /** Bouton Démarrer avec durée de la carte repliée (`SessionDurationStartButton`, inchangé). */
 const CAPSULE_HEIGHT = AGENDA_ICON_SIZE;
@@ -522,8 +528,19 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing[12] },
   name: { ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary, flex: 1, minWidth: 0 },
   info: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: SECONDARY_TEXT },
-  // Pastille : ne se resserre qu'après le titre ; une seule ligne.
-  specialtyPill: { flexShrink: 0, maxWidth: "50%" },
+  // Pastille : ne se resserre qu'après le titre ; une seule ligne. Hermann, 31/12/2026 : « Ne change pas la hauteur des cartes et aligne
+  // le texte de la spécialité verticalement avec le nom de la séance, et à droite avec le cadre gris du carrousel » — centrée sur la
+  // première ligne du titre (remontée de la moitié de l'écart de hauteur, rendue en bas : place occupée et hauteur de la carte
+  // inchangées) ; bord droit sur celui du cadre (au-delà du retrait de 8 de l'en-tête, rendu à gauche : largeur du titre inchangée).
+  // [Pastille en haut de la ligne, bord droit au retrait de l'en-tête — remplacé le 31/12/2026.]
+  specialtyPill: {
+    flexShrink: 0,
+    maxWidth: "50%",
+    marginTop: -SPECIALTY_PILL_RAISE,
+    marginBottom: SPECIALTY_PILL_RAISE,
+    marginLeft: spacing[8],
+    marginRight: -spacing[8],
+  },
   specialtyPillPress: {
     height: SPECIALTY_PILL_HEIGHT,
     justifyContent: "center",

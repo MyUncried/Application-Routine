@@ -75,6 +75,12 @@ describe("ligne 1 et ligne 2 (30/12/2026)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-header").props.style)).toMatchObject({ gap: 2 });
   });
 
+  // Hermann, 31/12/2026 : spécialité centrée sur la première ligne du titre, bord droit sur le cadre gris, hauteur de carte inchangée.
+  it("pastille de spécialité : remontée de 2 rendue en bas, décalée de 8 à droite rendue à gauche", () => {
+    render(<SessionCatalogueCard projection={flat([exercise("M3")])} />);
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-specialty-slot").props.style)).toMatchObject({ marginTop: -2, marginBottom: 2, marginLeft: 8, marginRight: -8 });
+  });
+
   it("aucun équipement : « Sans équipement »", () => {
     render(<SessionCatalogueCard projection={flat([exercise("M3")])} />);
     expect(screen.getByTestId("session-card-s-info")).toHaveTextContent(/^Sans équipement$/);
@@ -275,7 +281,7 @@ describe("bouton de démarrage (30/12/2026)", () => {
 describe("cadre (30/12/2026)", () => {
   it("cadre arrondi 12, fond #ECEEF2, à 8 des bords ; marges 8 en haut, à gauche, en bas, entre carrousel et bouton, aucune à droite", () => {
     render(<SessionCatalogueCard projection={flat(many(2))} />);
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s").props.style)).toMatchObject({ paddingHorizontal: 7.5, paddingTop: 11.5, paddingBottom: 7.5 });
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s").props.style)).toMatchObject({ paddingHorizontal: 7.5, paddingTop: 9.5, paddingBottom: 7.5 });
     const frame = StyleSheet.flatten(screen.getByTestId("session-card-s-frame").props.style);
     expect(frame).toMatchObject({ borderRadius: 12, backgroundColor: "#ECEEF2", paddingTop: 8, paddingLeft: 8, paddingBottom: 8, gap: 8 });
     expect(frame).not.toHaveProperty("paddingRight");

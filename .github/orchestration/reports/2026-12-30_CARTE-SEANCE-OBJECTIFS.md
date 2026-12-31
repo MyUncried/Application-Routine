@@ -130,3 +130,9 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Tests : tsc propre ; ciblés 127/128 (seul échec e7 préexistant) ; suites des référentiels 131/131.
 - Classe B ; spec du lot mise à jour ; cahier : n° 279 en v3.
 - Appareil réel : à vérifier sur iPhone (non vu).
+
+## Complément 12 — pastille alignée, marge du haut (31/12/2026)
+
+- Modification : `SessionCatalogueCard.tsx` (`specialtyPill` : remontée 2 rendue en bas, 8 à droite rendus à gauche ; `CARD_PADDING_TOP` = 8 + 2).
+- Tests : tsc propre ; ciblés 128/129 (seul échec e7 préexistant).
+- Cahier inchangé (présentation). Appareil réel : à vérifier sur iPhone (non vu).

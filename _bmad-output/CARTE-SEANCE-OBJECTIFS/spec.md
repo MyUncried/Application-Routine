@@ -179,3 +179,11 @@ Classe B :
 - équipements : noms tels qu'écrits, un seul par emplacement de matériel (« Barre » et « Barre, disques » : le premier rencontré ; un texte importé couvrant un seul emplacement reste entier) ; texte sans emplacement une fois, casse ignorée ; « Aucun » / « Poids du corps » jamais écrit (seul : « Sans équipement ») ;
 - étiquettes du carrousel : nom du format en noir et en gras, durée et compte en gris.
 - Interprétation : « Aucun » seul → « Sans équipement » (même sens ; la règle du 30/12 écrit « Sans équipement » si aucun).
+
+### Pastille et marge du haut (Hermann, 31/12/2026)
+
+> « Ne change pas la hauteur des cartes et aligne le texte de la spécialité verticalement avec le nom de la séances, à à droite avec le cadre gris du carrousel »
+>
+> « Abaisse légèrement la hauteur du cadre de la séance pour que la marge en haut avec la pastille soit égale à la marge à droite et en bas entre les cadres »
+
+Classe B (présentation) : pastille centrée sur la première ligne du titre, bord droit sur celui du cadre gris, sans changer la largeur du titre ; marge du haut de la carte ramenée pour que la pastille soit à 8 du haut, comme le cadre à 8 du bord droit et du bas (carte plus basse de 2). [Marge du haut 12 (D-723) — remplacée le 31/12/2026.]
