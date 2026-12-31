@@ -178,3 +178,14 @@ export function matchesRoutineFilterCriteria(
     (filters.equipment === undefined || filters.equipment.size === 0 || (projection.equipmentNames ?? []).some((name) => filters.equipment!.has(name)))
   );
 }
+
+/**
+ * Filtres qui changent réellement la liste : « Uniquement ces formats » sans format coché est retiré (aucun effet, D-731). Sert de clé au
+ * fondu de la liste : basculer l'interrupteur sans effet ne refait pas disparaître puis réapparaître la liste (Hermann, 31/12/2026 :
+ * « Au changement de statut de l'interrupteur la liste du fond d'écran disparaît et réapparaît »).
+ */
+export function effectiveSessionFilters(filters: SessionCatalogueFilters): SessionCatalogueFilters {
+  if (filters.onlyMovementFormats !== true || (filters.movementFormats?.size ?? 0) > 0) return filters;
+  const { onlyMovementFormats: _ignored, ...rest } = filters;
+  return rest;
+}

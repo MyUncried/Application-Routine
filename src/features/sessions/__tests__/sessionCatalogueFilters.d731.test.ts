@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
+import { effectiveSessionFilters as effectiveFiltersForListKey } from "@/features/sessions/sessionCatalogueFilters";
+
 import { matchesJournalFilters, type JournalCandidate } from "@/features/planning/journalFilters";
 import { routineOptionCounts, matchesRoutineFilter } from "@/features/planning/RoutineFilterSheet";
 import { routineDimensionPills, withRoutineDimension } from "@/features/catalogue/catalogueDimensionMenus";
@@ -205,5 +207,16 @@ describe("D-731 étendue — feuille Filtres de Planifier", () => {
     expect(labelsOf(["FREE", "TABATA"], true)).toEqual(["2 formats seuls"]);
     expect(labelsOf(["FREE"], false)).toEqual(["Libre"]);
     expect(labelsOf([], true)).toEqual([]);
+  });
+});
+
+// Hermann, 31/12/2026 : « Au changement de statut de l'interrupteur la liste du fond d'écran disparaît et réapparaît » — sans format coché,
+// l'interrupteur ne compte pas dans la clé du fondu de la liste.
+describe("effectiveSessionFilters", () => {
+  const base = { formats: new Set<never>(), categories: new Set<string>(), bodyZones: new Set<string>() } as never;
+  it("sans format coché : l'interrupteur est ignoré ; avec un format : conservé", () => {
+    expect(effectiveFiltersForListKey({ ...(base as object), onlyMovementFormats: true } as never)).not.toHaveProperty("onlyMovementFormats");
+    const withFormat = { ...(base as object), movementFormats: new Set(["FREE"]), onlyMovementFormats: true } as never;
+    expect(effectiveFiltersForListKey(withFormat)).toBe(withFormat);
   });
 });

@@ -25,6 +25,7 @@ import { creationDateParts, matchesJournalQuery, routineLastDate, routineTitle }
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import {
+  effectiveSessionFilters,
   classificationKey,
   countActiveSessionFilters,
   EMPTY_SESSION_FILTERS,
@@ -474,7 +475,7 @@ export function RoutineFilterSheet({
                 Règle précisée par Hermann le 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et
                 les autres remontent ») : la recherche ne fait plus partie de la clé ; seul un changement de filtre refait le fondu de toute
                 la liste. [Clé `{ filters, query }` — remplacé le 28/12/2026.] */}
-            <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters })} testID="routine-filter-list-fade">
+            <FadeOnKeyChange remount={false} contentKey={listContentKey({ filters: effectiveSessionFilters(filters) })} testID="routine-filter-list-fade">
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
             {!loading && choices.length === 0 ? (
               <FadeText style={styles.message} testID="routine-filter-empty">

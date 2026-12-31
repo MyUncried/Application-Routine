@@ -65,7 +65,7 @@ import {
   type SessionDimension,
 } from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
-import { countActiveSessionFilters, EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import { countActiveSessionFilters, EMPTY_SESSION_FILTERS, effectiveSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import { SessionCatalogueContextBand } from "@/features/sessions/SessionCatalogueContextBand";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
@@ -888,7 +888,7 @@ export function CatalogueScreen() {
                     searching={listedSessionQuery.trim().length > 0}
                     // Décision de Hermann du 28/12/2026 (« La liste se mets à jour sans fondu pendant la frappe, le cartes
                     // disparaissent;, et les autres remontent ») : recherche hors de la clé, cartes animées une par une.
-                    contentKey={listContentKey({ filters: sessionFilters })}
+                    contentKey={listContentKey({ filters: effectiveSessionFilters(sessionFilters) })}
                     query={listedSessionQuery}
                     resetToken={movementsReloadToken}
                     topInset={LIST_TOP_INSET}

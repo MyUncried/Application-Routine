@@ -79,6 +79,10 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - **À vérifier sur iPhone** : lignes du cahier 937 à 942 (versions suivantes) et 943 et suivantes.
 - **Commit / état Git** : commit de livraison unique contenant ce complément, intégration avancée en `--ff-only`, poussée, worktree retiré.
 
+## Complément — liste qui clignote au basculement de l'interrupteur (31/12/2026)
+
+- `effectiveSessionFilters` (sessionCatalogueFilters.ts) comme clé du fondu dans CatalogueScreen, JournalScreen, RoutineFilterSheet. Classe A ; cahier inchangé. Tests : tsc propre ; 64/64 (filtres, Journal, Filtrer par routine).
+
 ## Complément 3 — feuille Filtres de Planifier (31/12/2026)
 
 - Demande : « Oui » (interrupteur dans la feuille Filtres du catalogue ouvert depuis Planifier). Branche de départ `integration/fortime-programmes-20261211` @ e0c828295, branche de travail `feat/filtres-oui-trois`.
