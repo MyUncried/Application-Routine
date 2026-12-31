@@ -205,8 +205,9 @@ describe("carrousel : structure (30/12/2026)", () => {
     expect(screen.getByTestId("session-card-s-single-side")).toContainElement(screen.getByTestId("session-card-s-start"));
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-details").props.style)).toMatchObject({ justifyContent: "center" });
     expect(screen.getAllByTestId("session-card-s-start")).toHaveLength(1);
-    // Marge de 8 entre le bouton et le bord droit du cadre (31/12/2026).
-    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-single-side").props.style)).toMatchObject({ paddingRight: 8 });
+    // Marge de 12 entre le bouton et le bord droit du cadre, comme l'écart avec la photo (31/12/2026).
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-single-side").props.style)).toMatchObject({ paddingRight: 12 });
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-single").props.style)).toMatchObject({ gap: 12 });
   });
 
   it("un seul mouvement dans un AMRAP : étiquette « AMRAP 12′00″ » à droite, sans trait", () => {

@@ -210,3 +210,5 @@ Classe B. Interprétations : étiquette au style des étiquettes de blocs (nom d
 > « Cas de la séance a un exercice : il faut préserver la large entre la pastille démarrer et le bord du cadre » (31/12/2026) — retrait de 8 à droite du bloc, comme le bouton des cartes à plusieurs mouvements.
 
 > « Formats : écrire les durées/intervalles 1'00" plutôt que 1' » (Hermann, 31/12/2026) — étiquettes de format en notation de l'app (« AMRAP 12′00″ », « EMOM 1′00″ · 6 tours »). [« AMRAP 12′ » (réponse « la deuxième », 30/12/2026) — remplacé le 31/12/2026.] Classe B.
+
+> « La marge à droite du bouton est encore un peu plus petite je crois » (31/12/2026) — retrait de droite porté à 12, comme l'écart entre la photo et le bloc.

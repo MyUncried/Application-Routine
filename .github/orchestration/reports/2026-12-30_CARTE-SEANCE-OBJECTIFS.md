@@ -154,3 +154,7 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 ## Complément 15 — durées « 1′00″ » sur les étiquettes (31/12/2026)
 
 - Modification : `uncountedFormatLabel` rend la durée telle que la Composition l'écrit. Classe B ; cahier inchangé (présentation). Tests : carte 32/32.
+
+## Complément 16 — marge droite du bouton à 12 (31/12/2026)
+
+- `singleSide` : retrait de droite 12 (écart photo–bloc). Classe D ; cahier inchangé. Tests : carte 32/32.

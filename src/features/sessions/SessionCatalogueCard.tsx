@@ -691,7 +691,9 @@ const styles = StyleSheet.create({
   single: { flexDirection: "row", alignItems: "center", gap: spacing[12] },
   // Hermann, 31/12/2026 : « il faut préserver la marge entre la pastille démarrer et le bord du cadre » — retrait de 8 à droite du bloc
   // (celui du bouton des cartes à plusieurs mouvements) ; bouton centré sur la zone restante. [Bouton collé au bord droit du cadre — remplacé.]
-  singleSide: { flex: 1, minWidth: 0, justifyContent: "center", gap: spacing[8], paddingRight: spacing[8] },
+  // Hermann, 31/12/2026 (« La marge à droite du bouton est encore un peu plus petite je crois ») : 12, comme l'écart photo–bloc, pour
+  // que le bouton, centré, ait la même marge des deux côtés. [8 — remplacé le 31/12/2026.]
+  singleSide: { flex: 1, minWidth: 0, justifyContent: "center", gap: spacing[8], paddingRight: spacing[12] },
   singleText: {},
   singleLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, lineHeight: 13, color: SECONDARY_TEXT, marginBottom: spacing[2] },
   singleName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, lineHeight: 17, color: VIGNETTE_NAME_COLOR },
