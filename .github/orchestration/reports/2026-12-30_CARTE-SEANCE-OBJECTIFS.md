@@ -136,3 +136,11 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Modification : `SessionCatalogueCard.tsx` (`specialtyPill` : remontée 2 rendue en bas, 8 à droite rendus à gauche ; `CARD_PADDING_TOP` = 8 + 2).
 - Tests : tsc propre ; ciblés 128/129 (seul échec e7 préexistant).
 - Cahier inchangé (présentation). Appareil réel : à vérifier sur iPhone (non vu).
+
+## Complément 13 — séance à un seul mouvement (31/12/2026)
+
+- Modification : `SessionCatalogueCard.tsx` (`SingleMovement`, `VignettePhoto`, `usePhotoMemory`, `BlockLabelText` extraits du carrousel sans changement de rendu).
+- PRESERVE : carrousel à partir de deux mouvements, séance sans mouvement, en-tête, ligne 2, bouton (même composant, même action).
+- Tests : tsc propre ; ciblés 130/131 (seul échec e7 préexistant) ; deux tests ajoutés (Death by, AMRAP).
+- Classe B ; spec du lot mise à jour ; cahier : n° 935.
+- Appareil réel : « Air squat New » et « AMRAP TEST » à vérifier sur iPhone (non vu).

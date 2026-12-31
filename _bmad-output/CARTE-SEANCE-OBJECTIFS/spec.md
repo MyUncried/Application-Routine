@@ -187,3 +187,22 @@ Classe B :
 > « Abaisse légèrement la hauteur du cadre de la séance pour que la marge en haut avec la pastille soit égale à la marge à droite et en bas entre les cadres »
 
 Classe B (présentation) : pastille centrée sur la première ligne du titre, bord droit sur celui du cadre gris, sans changer la largeur du titre ; marge du haut de la carte ramenée pour que la pastille soit à 8 du haut, comme le cadre à 8 du bord droit et du bas (carte plus basse de 2). [Marge du haut 12 (D-723) — remplacée le 31/12/2026.]
+
+### Séance à un seul mouvement (Hermann, 31/12/2026)
+
+> « Carte de séance du catalogue — cas d'une séance à un seul mouvement (Hermann, 31/12/2026). Classe B, règle : registre D-730, Figma « Catalogue des séances — Carrousel structuré (proposition) », carte « Air squat New ».
+>
+> Quand la séance ne contient qu'un seul mouvement, pas de carrousel. Dans le cadre (mêmes fond, arrondi et marges) :
+> - à gauche, la photo (96 pt, comme les vignettes) ;
+> - à droite, un bloc centré verticalement sur la photo, contenant :
+>   1. le format ou le circuit en petite étiquette grise (« Death by », « AMRAP 12′ »), à la place du trait au-dessus des vignettes ;
+>   2. le nom du mouvement, 14 Medium (texte entre parenthèses retiré) ;
+>   3. l'objectif, en gris (même notation que les vignettes) ;
+>   4. le bouton de démarrage actuel, centré horizontalement sur la zone comprise entre la photo et le bord droit du cadre.
+> - Plus de bouton sur une ligne à part sous le carrousel dans ce cas.
+>
+> À partir de deux mouvements : carrousel inchangé.
+>
+> PRESERVE : tout le reste de la carte tel que développé. »
+
+Classe B. Interprétations : étiquette au style des étiquettes de blocs (nom du format en noir et gras, règle du 31/12 sur les noms de format, reste en gris) ; plusieurs blocs (cycle + circuit) : une étiquette par ligne, l'extérieur en premier ; écart de 12 entre la photo et le bloc. Séance sans mouvement : inchangée (illustration Libre seule, bouton dessous). Complément D-730 (registre, branche docs) : préparé, non appliqué.

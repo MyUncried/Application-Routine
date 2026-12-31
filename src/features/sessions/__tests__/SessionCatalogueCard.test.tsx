@@ -185,9 +185,33 @@ describe("carrousel : vignettes (30/12/2026)", () => {
 describe("carrousel : structure (30/12/2026)", () => {
   it("mouvements libres : aucun trait, aucune hauteur réservée", () => {
     expect(blocksOf([single(exercise("M1")), single(exercise("M2"))])).toEqual({ rows: 0, blocks: [] });
-    render(<SessionCatalogueCard projection={flat([exercise("M1")])} />);
+    render(<SessionCatalogueCard projection={flat([exercise("M1"), exercise("M2")])} />);
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-visual-open").props.style)).toMatchObject({ paddingTop: 0 });
     expect(screen.queryAllByTestId("session-card-s-block-label")).toHaveLength(0);
+  });
+
+  // Hermann, 31/12/2026 (carte « Air squat New ») : un seul mouvement — pas de carrousel ; photo à gauche, à droite étiquette, nom, objectif
+  // et bouton, centrés verticalement sur la photo ; plus de bouton sur une ligne à part.
+  it("un seul mouvement : photo à gauche ; étiquette « Death by », nom, objectif et bouton à droite, centrés sur la photo", () => {
+    const deathBy = exercise("Air squat (au poids du corps)", { format: { key: "DEATH_BY", settings: {} }, executionParameters: repetitionParameters(12, 2) } as Partial<Activity>);
+    render(<SessionCatalogueCard projection={flat([deathBy])} onStart={() => undefined} />);
+    expect(screen.queryByTestId("session-card-s-carousel")).toBeNull();
+    expect(screen.getByTestId("session-card-s-photo-cell-0")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-single").props.style)).toMatchObject({ flexDirection: "row", alignItems: "center" });
+    expect(screen.getByTestId("session-card-s-block-label")).toHaveTextContent("Death by");
+    expect(screen.getByTestId("session-card-s-vignette-0-name")).toHaveTextContent(/^Air squat$/);
+    expect(screen.getByTestId("session-card-s-vignette-0-name")).toHaveStyle({ fontSize: 14, fontWeight: "500" });
+    // Bouton dans le bloc de droite, centré sur sa largeur ; aucun bouton sous le cadre.
+    expect(screen.getByTestId("session-card-s-single-side")).toContainElement(screen.getByTestId("session-card-s-start"));
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s-details").props.style)).toMatchObject({ justifyContent: "center" });
+    expect(screen.getAllByTestId("session-card-s-start")).toHaveLength(1);
+  });
+
+  it("un seul mouvement dans un AMRAP : étiquette « AMRAP 12′ » à droite, sans trait", () => {
+    render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("Burpee")])])} />);
+    expect(screen.getByTestId("session-card-s-block-label")).toHaveTextContent("AMRAP 12′");
+    expect(screen.queryAllByTestId(/^session-card-s-block-block:/)).toHaveLength(0);
+    expect(screen.getByTestId("session-card-s-vignette-0-objective")).toHaveTextContent("20″");
   });
 
   it("circuit : « 2 tours » sur ses vignettes ; un tour sans format : aucun trait", () => {

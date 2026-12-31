@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
@@ -133,6 +133,7 @@ export function SessionCatalogueCard({
   const border = incomplete || toVerify ? FLAGGED_BORDER : CARD_BORDER;
   const duration = formatCatalogueSessionDuration(projection.duration, projection.forTimeBound);
   const specialties = projection.specialtyIds ?? [];
+  const carousel = carouselOf(projection);
   return (
     <View
       style={[
@@ -156,10 +157,18 @@ export function SessionCatalogueCard({
         </Text>
       </View>
       <View style={styles.frame} testID={`session-card-${id}-frame`}>
-        <Carousel id={id} carousel={carouselOf(projection)} onOpen={onOpen} cardPress={cardPress} />
-        <View style={styles.details} testID={`session-card-${id}-details`}>
-          <SessionStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
-        </View>
+        {carousel.vignettes.length === 1 ? (
+          <SingleMovement id={id} carousel={carousel} onOpen={onOpen} cardPress={cardPress}>
+            <SessionStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
+          </SingleMovement>
+        ) : (
+          <>
+            <Carousel id={id} carousel={carousel} onOpen={onOpen} cardPress={cardPress} />
+            <View style={styles.details} testID={`session-card-${id}-details`}>
+              <SessionStartButton id={id} duration={duration} archived={archived} {...(onStart !== undefined ? { onStart } : {})} />
+            </View>
+          </>
+        )}
       </View>
     </View>
   );
@@ -289,16 +298,8 @@ function Carousel({
   readonly onOpen: (() => void) | undefined;
   readonly cardPress: ReturnType<typeof useCardPressRelay>;
 }) {
-  const resolveUri = useMediaUriResolver();
   const box = { width: PHOTO, height: PHOTO };
-  // Une photo définitivement illisible est traitée comme absente, jamais un cadre gris vide (recette du 26/11/2026).
-  const [ownUnavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
-  const ownMarkUnavailable = useCallback((key: string) => setUnavailable((current) => (current.has(key) ? current : new Set([...current, key]))), []);
-  // Liste virtualisée (27/12/2026, Hermann : « Je souhaite rien perdre en particulier. ») : la mémoire des photos illisibles est
-  // tenue par la liste quand elle la fournit, pour survivre au démontage de la carte par le défilement. Sans liste : celle de la carte.
-  const memory = useContext(SessionCardPhotoMemoryContext);
-  const unavailable = memory?.unavailable ?? ownUnavailable;
-  const markUnavailable = memory?.markUnavailable ?? ownMarkUnavailable;
+  const photoMemory = usePhotoMemory();
   const [width, setWidth] = useState(0);
   const onLayout = useCallback((event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width), []);
   const pressProps = {
@@ -331,26 +332,9 @@ function Carousel({
       >
         <Pressable {...pressProps} style={[styles.vignettes, { paddingTop: rows * BLOCK_ROW }]} testID={`session-card-${id}-visual-open`}>
           {vignettes.map((vignette, index) => {
-            const image = vignette.image !== null && !unavailable.has(photoId(vignette.image)) ? vignette.image : null;
-            const illustration = illustrationOf(vignette.format);
             return (
               <View key={vignette.key} style={styles.vignette} testID={`session-card-${id}-vignette-${index}`}>
-                <View style={[styles.photo, box]} testID={`session-card-${id}-photo-cell-${index}`}>
-                  {image !== null ? (
-                    <MediaPreview
-                      uri={resolveUri(image.uri)}
-                      isVideo={image.isVideo}
-                      imageStyle={box}
-                      fallbackStyle={[box, styles.photoFallback]}
-                      crop={{ box, view: image.view }}
-                      onUnavailable={() => markUnavailable(photoId(image))}
-                      imageTestID={`session-card-${id}-photo-${index}`}
-                      fallbackTestID={`session-card-${id}-photo-${index}-fallback`}
-                    />
-                  ) : (
-                    <Image source={illustration.thumbnail} style={box} accessible={false} testID={`session-card-${id}-vignette-${index}-format-${illustration.key}`} />
-                  )}
-                </View>
+                <VignettePhoto id={id} vignette={vignette} index={index} memory={photoMemory} />
                 <Text style={styles.vignetteName} numberOfLines={2} testID={`session-card-${id}-vignette-${index}-name`}>
                   {movementDisplayName(vignette.name)}
                 </Text>
@@ -366,6 +350,124 @@ function Carousel({
         </Pressable>
       </ScrollView>
       <View pointerEvents="none" style={styles.fade} testID={`session-card-${id}-fade`} />
+    </View>
+  );
+}
+
+/** Mémoire des photos illisibles : celle de la liste quand elle la fournit, sinon celle de la carte. */
+function usePhotoMemory(): { readonly unavailable: ReadonlySet<string>; readonly markUnavailable: (key: string) => void } {
+  // Une photo définitivement illisible est traitée comme absente, jamais un cadre gris vide (recette du 26/11/2026).
+  const [ownUnavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
+  const ownMarkUnavailable = useCallback((key: string) => setUnavailable((current) => (current.has(key) ? current : new Set([...current, key]))), []);
+  // Liste virtualisée (27/12/2026, Hermann : « Je souhaite rien perdre en particulier. ») : la mémoire des photos illisibles est
+  // tenue par la liste quand elle la fournit, pour survivre au démontage de la carte par le défilement. Sans liste : celle de la carte.
+  const memory = useContext(SessionCardPhotoMemoryContext);
+  return { unavailable: memory?.unavailable ?? ownUnavailable, markUnavailable: memory?.markUnavailable ?? ownMarkUnavailable };
+}
+
+/** Photo 96 d'une vignette ; sans photo lisible : illustration de son format. */
+function VignettePhoto({
+  id,
+  vignette,
+  index,
+  memory,
+}: {
+  readonly id: string;
+  readonly vignette: CatalogueVignette;
+  readonly index: number;
+  readonly memory: ReturnType<typeof usePhotoMemory>;
+}) {
+  const resolveUri = useMediaUriResolver();
+  const box = { width: PHOTO, height: PHOTO };
+  const image = vignette.image !== null && !memory.unavailable.has(photoId(vignette.image)) ? vignette.image : null;
+  const illustration = illustrationOf(vignette.format);
+  return (
+    <View style={[styles.photo, box]} testID={`session-card-${id}-photo-cell-${index}`}>
+      {image !== null ? (
+        <MediaPreview
+          uri={resolveUri(image.uri)}
+          isVideo={image.isVideo}
+          imageStyle={box}
+          fallbackStyle={[box, styles.photoFallback]}
+          crop={{ box, view: image.view }}
+          onUnavailable={() => memory.markUnavailable(photoId(image))}
+          imageTestID={`session-card-${id}-photo-${index}`}
+          fallbackTestID={`session-card-${id}-photo-${index}-fallback`}
+        />
+      ) : (
+        <Image source={illustration.thumbnail} style={box} accessible={false} testID={`session-card-${id}-vignette-${index}-format-${illustration.key}`} />
+      )}
+    </View>
+  );
+}
+
+/** Étiquette d'un bloc : nom du format en noir et en gras, le reste dans le style de l'étiquette. */
+function BlockLabelText({ id, block }: { readonly id: string; readonly block: CatalogueBlock }) {
+  return block.title !== null ? (
+    <>
+      <Text style={styles.blockTitle} testID={`session-card-${id}-block-title`}>
+        {block.title}
+      </Text>
+      {block.label.slice(block.title.length)}
+    </>
+  ) : (
+    <>{block.label}</>
+  );
+}
+
+/**
+ * Séance à un seul mouvement (Hermann, 31/12/2026 ; Figma « Carrousel structuré », carte « Air squat New ») : pas de carrousel. Dans le
+ * cadre, la photo de 96 à gauche ; à droite, un bloc centré verticalement sur la photo : étiquette du format ou du circuit (à la place
+ * du trait ; bloc extérieur en premier), nom du mouvement en 14 Medium (parenthèses retirées), objectif en gris, puis le bouton de
+ * démarrage centré sur la zone entre la photo et le bord droit du cadre. Plus de bouton sur une ligne à part.
+ */
+function SingleMovement({
+  id,
+  carousel,
+  onOpen,
+  cardPress,
+  children,
+}: {
+  readonly id: string;
+  readonly carousel: CatalogueCarousel;
+  readonly onOpen: (() => void) | undefined;
+  readonly cardPress: ReturnType<typeof useCardPressRelay>;
+  readonly children: ReactNode;
+}) {
+  const memory = usePhotoMemory();
+  const vignette = carousel.vignettes[0]!;
+  const blocks = [...carousel.blocks].sort((a, b) => a.row - b.row);
+  const pressProps = {
+    onPress: onOpen,
+    disabled: onOpen === undefined,
+    ...(cardPress !== null ? { onPressIn: cardPress.onPressIn, onPressOut: cardPress.onPressOut } : {}),
+    accessible: false,
+  };
+  return (
+    <View style={styles.single} testID={`session-card-${id}-single`}>
+      <Pressable {...pressProps} testID={`session-card-${id}-visual-open`}>
+        <VignettePhoto id={id} vignette={vignette} index={0} memory={memory} />
+      </Pressable>
+      <View style={styles.singleSide} testID={`session-card-${id}-single-side`}>
+        <Pressable {...pressProps} style={styles.singleText} testID={`session-card-${id}-single-open`}>
+          {blocks.map((block) => (
+            <Text key={block.key} style={styles.singleLabel} numberOfLines={1} testID={`session-card-${id}-block-label`}>
+              <BlockLabelText id={id} block={block} />
+            </Text>
+          ))}
+          <Text style={styles.singleName} numberOfLines={2} testID={`session-card-${id}-vignette-0-name`}>
+            {movementDisplayName(vignette.name)}
+          </Text>
+          {vignette.objective.length > 0 ? (
+            <Text style={styles.singleObjective} numberOfLines={1} testID={`session-card-${id}-vignette-0-objective`}>
+              {vignette.objective}
+            </Text>
+          ) : null}
+        </Pressable>
+        <View style={styles.singleButton} testID={`session-card-${id}-details`}>
+          {children}
+        </View>
+      </View>
     </View>
   );
 }
@@ -388,16 +490,7 @@ function Blocks({ id, blocks }: { readonly id: string; readonly blocks: readonly
             <View style={[styles.blockEdge, styles.blockEdgeStart]} />
             <View style={[styles.blockEdge, styles.blockEdgeEnd]} />
             <Text style={styles.blockLabel} numberOfLines={1} testID={`session-card-${id}-block-label`}>
-              {block.title !== null ? (
-                <>
-                  <Text style={styles.blockTitle} testID={`session-card-${id}-block-title`}>
-                    {block.title}
-                  </Text>
-                  {block.label.slice(block.title.length)}
-                </>
-              ) : (
-                block.label
-              )}
+              <BlockLabelText id={id} block={block} />
             </Text>
           </View>
         );
@@ -594,6 +687,14 @@ const styles = StyleSheet.create({
   },
   // Ligne du bouton : centré sur la partie visible du cadre (retrait de 8 à droite, symétrique de la marge gauche).
   details: { flexDirection: "row", justifyContent: "center", paddingRight: spacing[8] },
+  // Séance à un seul mouvement : photo à gauche, bloc à droite centré verticalement sur la photo ; bouton centré sur la zone de droite.
+  single: { flexDirection: "row", alignItems: "center", gap: spacing[12] },
+  singleSide: { flex: 1, minWidth: 0, justifyContent: "center", gap: spacing[8] },
+  singleText: { paddingRight: spacing[8] },
+  singleLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, lineHeight: 13, color: SECONDARY_TEXT, marginBottom: spacing[2] },
+  singleName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, lineHeight: 17, color: VIGNETTE_NAME_COLOR },
+  singleObjective: { marginTop: spacing[2], fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: SECONDARY_TEXT },
+  singleButton: { flexDirection: "row", justifyContent: "center" },
   button: {
     flexDirection: "row",
     alignItems: "center",
