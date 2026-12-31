@@ -96,17 +96,27 @@ Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi
 
 ## 11. Écran Complètes (tuile Complètes)
 
-Décision de Hermann du 30/12/2026 (D-729). Écran Figma : « Programme · Suivi — Complètes (proposition) ». But : identifier les séances non terminées et ce qui les a fait échouer (mouvement, famille, cible, changement de palier), pour ajuster l'exercice ou revenir au palier précédent. Non terminée = partielle (au moins un exercice écourté ou passé, D-379) ou abandonnée. Les incidents étant rares, l'écran les compte et les détaille plutôt qu'il ne calcule des taux.
+Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 2 — causes) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme. Ordre : nature, ce qui accompagne les arrêts, moment dans le temps, puis le détail.
 
-- Même haut d'écran que le tableau de bord, Complètes sélectionnée.
-- **Exercices non terminés** : en tête, « N exercices dans N séances · N partielles · N abandonnées » (zéro non affiché). Puis les exercices non terminés (écourtés, passés, ou en cours lors de l'abandon ; les exercices non commencés d'une séance abandonnée ne comptent pas), regroupés par famille de mouvements, la plus touchée en premier : nom de la famille, nombre à droite en orange, détail « N écourtés · N passés · N arrêts » ; dessous, les mouvements de la famille avec leur nombre, seulement s'il y en a plusieurs. Un mouvement sans famille forme sa propre ligne. Au-delà de 5 familles : « Voir tout ». Mention : « … par famille de mouvements, depuis le début du programme ». Pied d'action, sur la famille en tête, si elle compte au moins 2 exercices non terminés :
-  - tous postérieurs au dernier passage de palier de leur routine : « Les N exercices non terminés suivent le passage au palier 2 de <routine>. » → **Revenir au palier 1 →** (planification de la routine, ligne Paliers : le retour manuel à un palier précédent est toujours possible) ;
-  - sinon, un seul mouvement : « <Mouvement> n'est pas terminé N fois sur M. » → **Ajuster l'exercice →** (ses paramètres dans la séance : baisser la cible, ou le remplacer) ;
-  - sinon, rien.
-- **Séances non terminées** : une ligne par séance, la plus récente en premier, depuis le début du programme :
-  - date · routine ; statut à droite en orange (« Abandonnée » ou « Partielle ») ;
-  - l'exercice non terminé : « <mouvement> · <famille> · <catégorie> » ; s'il y en a plusieurs, le premier et « + N » ;
-  - fait sur cible, dans l'unité de l'exercice (répétitions, durée, distance ou tours) : « Écourté : 4 tours sur 6 » ou « Arrêt au tour 3 sur 6 » ; si la cible a changé au dernier passage de palier : « — palier 1 : 5 tours » ;
-  - étiquettes de contexte, seulement si elles apportent quelque chose : « Ne séance au palier 2 » (dans les 3 séances qui suivent un passage, fond `#EFE8FF`) ; « Douleur N / 10 » (au-dessus de 5) ; « Ressenti : Mal » ou « Très mal ».
-  - La ligne ouvre la synthèse de la séance.
-- Pas de carte par jour, ni par catégorie ou zone, ni de frise : on analyse les séances non terminées, pas l'ensemble des séances.
+**Définitions.** Séance non terminée = partielle (au moins un exercice non terminé, D-379) ou abandonnée. Exercice non terminé = exécution sous 80 % de sa cible (répétitions faites, temps fait, distance), ou passée, ou en cours lors de l'abandon ; les exercices non commencés d'une séance abandonnée ne comptent pas. La charge réelle n'est pas mesurée : on utilise la charge prévue. Les répétitions faites sont préremplies avec la cible et seulement corrigées par l'utilisateur.
+
+**Seuil minimal.** Sous 5 séances non terminées, les cartes 2 et 3 affichent « Pas encore assez de séances pour conclure » à la place de leurs lignes ; la carte 1 et la liste s'affichent toujours.
+
+**Données suivies seulement.** Une ligne dont la donnée n'est pas suivie par le programme (douleur, effort) n'apparaît pas, sans message. Si les arrêts dépassent le seuil et que la douleur n'est pas suivie, une ligne « Suivre la douleur pour comprendre ces arrêts → » ouvre les options du programme.
+
+1. **Nature des interruptions** : « N séances non terminées sur R · N partielles · N abandonnées » ; **raison déclarée** (D-733) : une ligne par raison (Fatigue, Douleur, Manque de temps, Trop difficile, Autre), nombre, barre ; **par famille gestuelle** : exercices non terminés ÷ exécutions de la famille (« Sprints · 4 / 12 · 33 % »), la plus touchée en premier, 5 au plus. Valeur la plus haute en orange foncé `#B45309`, barre orange ; autres en gris.
+2. **Ce qui accompagne les arrêts** (même présentation en lignes à barre) :
+   - moment de l'arrêt dans la séance : début, milieu, fin (tiers de la durée prévue) ;
+   - palier : taux d'interruption par palier appliqué ;
+   - volume prévu de la séance : plus ou moins que d'habitude (médiane des séances de la routine) ;
+   - douleur (si suivie) : taux d'interruption quand la douleur de la séance dépasse 5, contre 5 ou moins ; exercice interrompu désigné douloureux (D-723) compté comme tel ; douleur du lendemain (si suivie) : même comparaison ;
+   - effort (si suivi) : taux d'interruption quand l'effort dépasse l'habitude.
+   Pied d'action sur la ligne la plus marquée : arrêts en fin de séance → **Raccourcir la séance →** ; palier → **Revenir au palier N →** ; douleur → **Voir la douleur →** (écran Douleur).
+3. **Moment dans le temps** :
+   - rang de la séance dans la semaine (1re, 2e, 3e…) ;
+   - jours de repos avant la séance (aucun, 1, 2 ou plus) ;
+   - charge des 7 jours précédents (durée, ou effort × durée si l'effort est suivi) : plus que d'habitude (moyenne des 4 semaines précédentes) ou habituelle ou moins. Pas de ratio ni de zone de risque.
+   Pied d'action : arrêts après des séances rapprochées → **Espacer les séances →** (planification de la routine, ligne Répétition).
+4. **Séances non terminées** : liste détaillée, la plus récente en premier (date et routine, statut, exercice en cause : mouvement · famille · catégorie, fait sur cible et cible du palier précédent, étiquettes : palier, douleur, ressenti, raison déclarée). La ligne ouvre la synthèse de la séance.
+
+Une valeur n'est mise en avant (orange) que si elle dépasse nettement les autres (au moins le double du taux de la ligne de comparaison) ; un pied d'action n'apparaît que dans ce cas.

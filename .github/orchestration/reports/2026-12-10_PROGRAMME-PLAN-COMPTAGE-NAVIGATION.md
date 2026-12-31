@@ -275,3 +275,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-31 : D-730 — carte d'une séance à un seul mouvement (photo à gauche, texte et bouton à droite).
 - 2026-12-31 : D-731 — filtre Format « Uniquement ces formats » (Figma).
 - 2026-12-31 : D-732 — couleurs des familles de spécialités (pastille de carte, fenêtre de filtre).
+- 2026-12-31 : Complètes, proposition 2 (causes) — DSF § 11, D-729 ; D-733 données de suivi des arrêts.

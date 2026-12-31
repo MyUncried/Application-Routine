@@ -4426,7 +4426,7 @@ Classe B.
 
 ### D-729 — Écran Complètes du tableau de bord
 
-Décision de Hermann du 30/12/2026 : l'écran Complètes identifie les séances non terminées et ce qui les a fait échouer. Il commence par compter les exercices non terminés, regroupés par famille de mouvements (action : revenir au palier précédent ou ajuster l'exercice), puis liste les séances non terminées avec l'exercice en cause (mouvement, famille, catégorie), le fait sur cible, la cible du palier précédent et le contexte (passage de palier, douleur, ressenti). Pas de carte par jour, ni par catégorie ou zone : l'adhérence par catégorie et zone est déjà lisible dans le Cumul de l'écran Programme, et une séance a plusieurs catégories. Spécification : [DSF Tableau de bord d'un programme, § 11](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
+Décision de Hermann du 31/12/2026 : l'écran Complètes analyse la nature puis les causes des séances non terminées, dans cet ordre : nature (partielles / abandonnées, raison déclarée, familles gestuelles en pourcentage), ce qui accompagne les arrêts (moment dans la séance, palier, volume prévu, douleur et effort s'ils sont suivis), moment dans le temps (rang dans la semaine, repos, charge des 7 jours comparée à l'habitude, sans ratio aigu/chronique), puis la liste détaillée. Exercice non terminé sous 80 % de la cible ; seuil minimal de 5 séances non terminées avant toute corrélation ; lignes limitées aux données suivies. Spécification : [DSF Tableau de bord d'un programme, § 11](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
 
 Classe B.
 
@@ -4476,3 +4476,14 @@ Décision de Hermann du 31/12/2026. Chacune des 4 familles de spécialités (`SP
 - **Fenêtre du filtre Spécialité** (et feuille Spécialités de la fiche mouvement, même regroupement) : une pastille ronde de 10 pt de la couleur de texte de la famille devant le titre de chaque famille, comme les formats ont la leur ; les puces de spécialité restent neutres (non dessiné : seul ajout, la pastille ronde).
 
 Classe B.
+
+### D-733 — Données de suivi des arrêts : raison, effort, douleur du lendemain
+
+Décision de Hermann du 31/12/2026 (à la suite du benchmark : Foster, Silbernagel, TrainingPeaks, littérature sur l'adhérence). Saisie minimale par défaut : seul le ressenti est toujours demandé.
+
+- **Raison de l'arrêt** (toujours, seulement en cas d'arrêt) : dans la fenêtre de confirmation d'abandon, les raisons remplacent le bouton « Abandonner » — Manque de temps · Douleur · Fatigue · Trop difficile · Autre ; chacune abandonne la séance et enregistre la raison ; « Continuer la séance » reste. Exercice écourté ou passé : question facultative sur l'écran de synthèse, une fois par exercice concerné (« Pourquoi as-tu écourté <exercice> ? »), mêmes choix en puces. Aucune question pendant l'exécution.
+- **Effort de la séance** : option du programme, désactivée par défaut ; ligne « Effort de la séance » sur l'écran de synthèse, roulette 0–10, échelle CR-10 modifiée de Foster (0 Repos, 1 Très très facile, 2 Facile, 3 Modéré, 4 Un peu dur, 5 Dur, 7 Très dur, 10 Maximal). S'ajoute au ressenti, ne le remplace pas ; sert au calcul de la charge (effort × durée).
+- **Douleur du lendemain** : sous-option de la douleur (D-427), proposée au moment du choix de la douleur, avec une phrase annonçant qu'une question sera posée automatiquement le lendemain de chaque séance ; à étudier (mode de déclenchement).
+- Ressenti, tuile Ressenti et couleurs D-724 inchangés.
+
+Classe B. Fenêtres non encore dessinées.
