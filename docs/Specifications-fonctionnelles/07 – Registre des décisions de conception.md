@@ -4471,6 +4471,7 @@ Décision de Hermann du 31/12/2026. Chacune des 4 familles de spécialités (`SP
 | Corps, santé & rééducation | `#E3F2EA` | `#2E6B4A` |
 | Sports spécifiques | `#F6EEDC` | `#7A5A1E` |
 
+- Figma : variantes « État=Spécialité — Force / Conditionnement / Santé / Sports » du composant « DSF / Status & Tags / Catégorie sélectionnable ».
 - **Pastille de spécialité de la carte de séance** (catalogue, Figma « Catalogue des séances — Carrousel structuré (proposition) ») : fond et texte de la famille, sans contour ; « +N » : couleur de la spécialité affichée.
 - **Fenêtre du filtre Spécialité** (et feuille Spécialités de la fiche mouvement, même regroupement) : une pastille ronde de 10 pt de la couleur de texte de la famille devant le titre de chaque famille, comme les formats ont la leur ; les puces de spécialité restent neutres (non dessiné : seul ajout, la pastille ronde).
 
