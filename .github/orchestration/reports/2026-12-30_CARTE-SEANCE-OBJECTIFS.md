@@ -144,3 +144,9 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Tests : tsc propre ; ciblés 130/131 (seul échec e7 préexistant) ; deux tests ajoutés (Death by, AMRAP).
 - Classe B ; spec du lot mise à jour ; cahier : n° 935.
 - Appareil réel : « Air squat New » et « AMRAP TEST » à vérifier sur iPhone (non vu).
+
+## Complément 14 — marge du bouton, séance à un mouvement (31/12/2026)
+
+- Demande : « il faut préserver la large entre la pastille démarrer et le bord du cadre ».
+- Modification : `singleSide` retrait de 8 à droite. Classe D (présentation) ; cahier inchangé.
+- Tests : carte 32/32.

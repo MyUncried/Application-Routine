@@ -689,8 +689,10 @@ const styles = StyleSheet.create({
   details: { flexDirection: "row", justifyContent: "center", paddingRight: spacing[8] },
   // Séance à un seul mouvement : photo à gauche, bloc à droite centré verticalement sur la photo ; bouton centré sur la zone de droite.
   single: { flexDirection: "row", alignItems: "center", gap: spacing[12] },
-  singleSide: { flex: 1, minWidth: 0, justifyContent: "center", gap: spacing[8] },
-  singleText: { paddingRight: spacing[8] },
+  // Hermann, 31/12/2026 : « il faut préserver la marge entre la pastille démarrer et le bord du cadre » — retrait de 8 à droite du bloc
+  // (celui du bouton des cartes à plusieurs mouvements) ; bouton centré sur la zone restante. [Bouton collé au bord droit du cadre — remplacé.]
+  singleSide: { flex: 1, minWidth: 0, justifyContent: "center", gap: spacing[8], paddingRight: spacing[8] },
+  singleText: {},
   singleLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10, lineHeight: 13, color: SECONDARY_TEXT, marginBottom: spacing[2] },
   singleName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, lineHeight: 17, color: VIGNETTE_NAME_COLOR },
   singleObjective: { marginTop: spacing[2], fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: SECONDARY_TEXT },

@@ -206,3 +206,5 @@ Classe B (présentation) : pastille centrée sur la première ligne du titre, bo
 > PRESERVE : tout le reste de la carte tel que développé. »
 
 Classe B. Interprétations : étiquette au style des étiquettes de blocs (nom du format en noir et gras, règle du 31/12 sur les noms de format, reste en gris) ; plusieurs blocs (cycle + circuit) : une étiquette par ligne, l'extérieur en premier ; écart de 12 entre la photo et le bloc. Séance sans mouvement : inchangée (illustration Libre seule, bouton dessous). Complément D-730 (registre, branche docs) : préparé, non appliqué.
+
+> « Cas de la séance a un exercice : il faut préserver la large entre la pastille démarrer et le bord du cadre » (31/12/2026) — retrait de 8 à droite du bloc, comme le bouton des cartes à plusieurs mouvements.
