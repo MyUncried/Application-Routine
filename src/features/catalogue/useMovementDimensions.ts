@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 
+import type { MovementGesturalFamily } from "@/domain/activities/Movement";
 import type { MovementClassification } from "@/domain/catalogue/catalogueFilters";
 import { NO_MOVEMENT_DIMENSIONS, type MovementDimensionData } from "@/features/activities/movementCatalogueView";
 import { importedMovementClassifications, importedMovementEquipment } from "@/features/catalogue/importedMovements";
@@ -25,12 +26,14 @@ export async function readMovementDimensionData(referentials: ReferentialService
   const has = (name: keyof ReferentialService) => referentials !== null && typeof referentials[name] === "function";
   // Hermann, 27/12/2026 (« Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. ») :
   // spécialités saisies des mouvements personnels, lues avec le reste (une requête de plus, gardée jusqu'à la prochaine écriture).
-  const [classifications, equipment, movementEquipment, importedEquipment, movementSpecialties] = await Promise.all([
+  const [classifications, equipment, movementEquipment, importedEquipment, movementSpecialties, movementGesturalFamilies] = await Promise.all([
     safely(async () => (await importedMovementClassifications()).byMovement, new Map<string, MovementClassification>() as ReadonlyMap<string, MovementClassification>),
     has("listEquipment") ? safely(() => referentials!.listEquipment(), []) : [],
     has("listMovementEquipment") ? safely(() => referentials!.listMovementEquipment(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
     safely(() => importedMovementEquipment(), new Map<string, string>()),
     has("listMovementSpecialties") ? safely(() => referentials!.listMovementSpecialties(), new Map<string, readonly string[]>()) : new Map<string, readonly string[]>(),
+    // Familles gestuelles saisies des mouvements personnels (Hermann, 31/12/2026), lues avec le reste.
+    has("listMovementGesturalFamilies") ? safely(() => referentials!.listMovementGesturalFamilies(), new Map<string, readonly MovementGesturalFamily[]>()) : new Map<string, readonly MovementGesturalFamily[]>(),
   ]);
   return {
     ...buildMovementDimensionData({
@@ -39,6 +42,7 @@ export async function readMovementDimensionData(referentials: ReferentialService
       movementEquipment,
       importedEquipment,
       movementSpecialties,
+      movementGesturalFamilies,
     }),
     // Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur proposés en fin de liste (même lecture, aucune requête de plus).
     equipment: equipment.filter((item) => item.isActive !== false).map(({ id, name }) => ({ id, name })),

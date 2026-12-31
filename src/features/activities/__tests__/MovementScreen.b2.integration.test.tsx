@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { Dimensions, Animated, Keyboard, ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { disabled as swiftUIDisabled } from "@expo/ui/swift-ui/modifiers";
-import type { Movement } from "@/domain/activities/Movement";
+import { validateMovement, type Movement } from "@/domain/activities/Movement";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { Category } from "@/domain/categories/Category";
 import { createDefaultProfile } from "@/domain/preferences/Profile";
@@ -128,6 +128,7 @@ function fakeReferential(): ReferentialService {
     listCategories: jest.fn(async () => [CARDIO]),
     listEquipment: jest.fn(async () => new SqliteEquipmentRepository(database).listAll()),
     isBodyZoneUsed: jest.fn(async () => false),
+    listMovementBodyZones: jest.fn(async () => movements().listBodyZonesByMovement()),
   } as unknown as ReferentialService;
 }
 
@@ -1539,11 +1540,11 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
 describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
   // [« Spécialité et Famille gestuelle affichées grisées, sans action » — Spécialité remplacée le 27/12/2026 (Hermann : « Tu peux lancer la
   // saisie manuelle des spécialités des mouvements personnels dans la fiche mouvement. ») : en création, la ligne ouvre sa feuille.]
-  it("création : Famille gestuelle affichée grisée, sans action ; Spécialité (27/12/2026), Matériel (24/12/2026), Catégorie et Zones ouvrent les choix existants", async () => {
+  // [« Famille gestuelle affichée grisée, sans action » — remplacé le 31/12/2026 (Hermann : « la famille gestuelle doit être renseignée
+  // pour une fiche créée aussi »).]
+  it("création : Familles gestuelles (31/12/2026), Spécialité (27/12/2026), Matériel (24/12/2026), Catégorie et Zones ouvrent les choix existants", async () => {
     await renderSheet();
     const families = screen.getByTestId("movement-row-gestural-families", anyNode);
-    expect(families.props.onPress).toBeUndefined();
-    expect(families.props.onClick).toBeUndefined();
     expect(within(screen.getByTestId("movement-row-equipment", anyNode)).getByText(t.sheet.none)).toBeTruthy();
     // Hermann, 27/12/2026 : « retirer Optionnel et remplacer par Définir » (Spécialité, Familles gestuelles).
     expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.define)).toBeTruthy();
@@ -1552,6 +1553,9 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await press("movement-row-specialty");
     expect(screen.getByTestId("specialty-picker-sheet", anyNode)).toBeTruthy();
     await press("specialty-picker-close");
+    await press("movement-row-gestural-families");
+    expect(screen.getByTestId("gestural-family-picker-sheet", anyNode)).toBeTruthy();
+    await press("gestural-family-picker-close");
     expect(screen.getByTestId("activity-editor-category-button", anyNode).props.accessibilityState).toMatchObject({ disabled: false });
     await press("exercise-body-zones-open");
     expect(screen.getByTestId("exercise-body-zones-open", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
@@ -1601,6 +1605,89 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
     await press("screen-header-validate");
     await settle();
     expect((await movements().findById("m1"))?.specialtyIds).toEqual(["musculation", "yoga"]);
+  });
+
+  // Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour une fiche créée aussi » ; « Choix multiple limité à 3, avec au
+  // moins une famille obligatoire pour un mouvement du catalogue publié. »
+  it("Familles gestuelles (31/12/2026) : familles des catalogues sous les zones de la fiche, trois au plus, enregistrées avec le mouvement", async () => {
+    const imported = jest.requireMock("@/features/catalogue/importedMovements") as { importedMovementClassifications: () => Promise<unknown> };
+    const previous = imported.importedMovementClassifications;
+    const family = (id: string, label: string) => ({ catalogueId: "kodjo.pilote-60", id, label });
+    imported.importedMovementClassifications = async () => ({
+      byMovement: new Map([["imp", { specialties: [], gesturalFamilies: [family("squat", "Squat"), family("fente", "Fente")], anatomicalTargets: [], clinicalProblems: [] }]]),
+      options: { specialties: [], gesturalFamilies: [family("squat", "Squat"), family("fente", "Fente"), family("tirage", "Tirage"), family("rotation", "Rotation")], anatomicalTargets: [], clinicalProblems: [] },
+    });
+    try {
+      await movements().create(movement("imp", "Squat sauté", { bodyZoneIds: ["cuisses"] }));
+      await movements().create(movement("m1", "Pompes", { bodyZoneIds: ["cuisses"] }));
+      await renderSheet({ movementId: "m1", mode: "edit" });
+      expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText(t.sheet.define)).toBeTruthy();
+      await press("movement-row-gestural-families");
+      expect(screen.getByTestId("movement-row-gestural-families", anyNode).props.accessibilityState).toMatchObject({ expanded: true });
+      const sheet = within(screen.getByTestId("gestural-family-picker-sheet", anyNode));
+      expect(sheet.getByText(strings.referenceData.gesturalFamily.title)).toBeTruthy();
+      // Sous la zone de la fiche (Cuisses), les familles des mouvements qui la portent ; les autres familles ensuite, sans titre.
+      const zone = within(screen.getByTestId("gestural-family-picker-group-cuisses", anyNode));
+      expect(zone.getByTestId("gestural-family-selector-tag-kodjo.pilote-60\u0000fente", anyNode)).toBeTruthy();
+      expect(zone.getByTestId("gestural-family-selector-tag-kodjo.pilote-60\u0000squat", anyNode)).toBeTruthy();
+      expect(zone.queryByTestId("gestural-family-selector-tag-kodjo.pilote-60\u0000tirage", anyNode)).toBeNull();
+      expect(screen.getByTestId("gestural-family-picker-group-autres", anyNode)).toBeTruthy();
+      expect(screen.queryByTestId("gestural-family-picker-create-action", anyNode)).toBeNull();
+      await press("gestural-family-selector-tag-kodjo.pilote-60\u0000squat");
+      await press("gestural-family-selector-tag-kodjo.pilote-60\u0000tirage");
+      expect(screen.queryByText(strings.referenceData.gesturalFamily.limitNotice, anyNode)).toBeNull();
+      await press("gestural-family-selector-tag-kodjo.pilote-60\u0000fente");
+      // Trois cochées : ligne grise et quatrième grisée, sans effet.
+      expect(screen.getByText(strings.referenceData.gesturalFamily.limitNotice, anyNode)).toBeTruthy();
+      await press("gestural-family-selector-tag-kodjo.pilote-60\u0000rotation");
+      await press("gestural-family-picker-confirm");
+      // Ordre des catalogues (Squat, Fente, Tirage).
+      expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText("Squat, Fente, Tirage")).toBeTruthy();
+      await press("screen-header-validate");
+      await settle();
+      expect((await movements().findById("m1"))?.gesturalFamilies).toEqual([family("squat", "Squat"), family("fente", "Fente"), family("tirage", "Tirage")]);
+      expect((await movements().listGesturalFamiliesByMovement()).get("m1")?.map((item) => item.label)).toEqual(["Squat", "Fente", "Tirage"]);
+    } finally {
+      imported.importedMovementClassifications = previous;
+    }
+  });
+
+  // Hermann, 31/12/2026 (« Quel ordre unique pour les deux fiches ? » — « Spécialité, catégorie, zone, famille gestuelle, matériel. »).
+  const classificationRows = /^(movement-row-specialty|activity-editor-category-button|exercise-body-zones-open|movement-row-gestural-families|movement-row-equipment)$/;
+  const classificationOrder = () => screen.getAllByTestId(classificationRows, anyNode).map((node) => node.props.testID as string);
+  const ALL_ROWS = ["movement-row-specialty", "activity-editor-category-button", "exercise-body-zones-open", "movement-row-gestural-families", "movement-row-equipment"];
+
+  it("Classification (31/12/2026), modification : Spécialité, Catégorie, Zones, Familles gestuelles, Matériel", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    expect(classificationOrder()).toEqual(ALL_ROWS);
+  });
+
+  it("Classification (31/12/2026), consultation : même ordre", async () => {
+    await movements().create(movement("m1", "Tractions", { specialtyIds: ["musculation"] }));
+    await renderSheet({ movementId: "m1" });
+    expect(classificationOrder()).toEqual(ALL_ROWS);
+  });
+
+  it("Classification (31/12/2026), consultation sans spécialité : ligne Spécialité masquée (27/12/2026), le reste dans le même ordre", async () => {
+    await movements().create(movement("m1", "Pompes"));
+    await renderSheet({ movementId: "m1" });
+    expect(classificationOrder()).toEqual(ALL_ROWS.slice(1));
+  });
+
+  it("Familles gestuelles (31/12/2026) : plus de trois refusées à l'enregistrement ; tout décocher les retire", async () => {
+    const family = (id: string) => ({ catalogueId: "c", id, label: id });
+    expect(validateMovement(movement("m1", "Pompes", { gesturalFamilies: [family("a"), family("b"), family("c"), family("d")] })).ok).toBe(false);
+    await movements().create(movement("m1", "Pompes", { gesturalFamilies: [family("a")] }));
+    await renderSheet({ movementId: "m1", mode: "edit" });
+    expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText("a")).toBeTruthy();
+    await press("movement-row-gestural-families");
+    await press("gestural-family-selector-tag-c\u0000a");
+    await press("gestural-family-picker-confirm");
+    expect(within(screen.getByTestId("movement-row-gestural-families", anyNode)).getByText(t.sheet.define)).toBeTruthy();
+    await press("screen-header-validate");
+    await settle();
+    expect((await movements().findById("m1"))?.gesturalFamilies).toBeUndefined();
   });
 
   it("Spécialité (27/12/2026) : choix facultatif — tout décocher puis ✓ retire les spécialités ; ✕ ne change rien", async () => {

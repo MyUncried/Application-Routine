@@ -313,8 +313,9 @@ export type MovementPresentation = {
   /** Ouverture de la feuille Matériel (24/12/2026) ; absente : lecture seule (fiche ouverte de la Composition). */
   readonly equipmentAccess?: { readonly ref: RefObject<View | null>; readonly isOpen: boolean; readonly open: () => void };
   /**
-   * Spécialités : libellés (fiche importée, ou spécialités saisies d'un mouvement personnel). Familles gestuelles : champ pas encore
-   * développé, affiché grisé, valeur connue d'un mouvement importé comprise.
+   * Spécialités : libellés (fiche importée, ou spécialités saisies d'un mouvement personnel). Familles gestuelles : libellés (fiche
+   * importée, ou familles saisies d'un mouvement personnel, Hermann, 31/12/2026). [Familles gestuelles : champ pas encore développé,
+   * affiché grisé — remplacé le 31/12/2026.]
    */
   readonly specialties: readonly string[];
   /**
@@ -324,6 +325,11 @@ export type MovementPresentation = {
    */
   readonly specialtyAccess?: { readonly ref: RefObject<View | null>; readonly isOpen: boolean; readonly open: () => void };
   readonly gesturalFamilies: readonly string[];
+  /**
+   * Ouverture de la fenêtre Familles gestuelles d'un mouvement personnel (Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée
+   * pour une fiche créée aussi ») ; absente : lecture seule, grisée (mouvement importé, fiche ouverte de la Composition).
+   */
+  readonly gesturalFamilyAccess?: { readonly ref: RefObject<View | null>; readonly isOpen: boolean; readonly open: () => void };
   /** Hauteur de l'en-tête posé sur la photo. */
   readonly headerOverlap: number;
 };
@@ -1435,13 +1441,28 @@ export function ActivityEditorForm({
         testID="movement-row-specialty"
       />
     );
+    // Hermann, 31/12/2026 (« la famille gestuelle doit être renseignée pour une fiche créée aussi ») : mouvement personnel, la ligne ouvre
+    // la fenêtre Familles gestuelles, comme Spécialité ; sinon, lecture seule grisée, comme avant.
+    const familyAccess = presentation.gesturalFamilyAccess;
+    const familyValue = presentation.gesturalFamilies.length > 0 ? presentation.gesturalFamilies.join(", ") : null;
     const familiesRow = (
       <ClassificationRow
         label={text.gesturalFamilies}
-        value={presentation.gesturalFamilies.length > 0 ? presentation.gesturalFamilies.join(", ") : null}
+        value={familyValue}
         placeholder={missing}
         consult={isConsult}
-        unavailable
+        {...(familyAccess === undefined
+          ? { unavailable: true }
+          : {
+              onPress: () => {
+                Keyboard.dismiss();
+                familyAccess.open();
+              },
+              expanded: familyAccess.isOpen,
+              pressableRef: familyAccess.ref,
+              disabled: isBodyLocked,
+              accessibilityLabel: `${text.gesturalFamilies} ${familyValue ?? missing}`,
+            })}
         testID="movement-row-gestural-families"
       />
     );
@@ -1629,6 +1650,17 @@ export function ActivityEditorForm({
                       titleTestID="movement-classification-title"
                       addTestID="movement-classification-add"
                     />
+                    {/* Hermann, 31/12/2026 (« Quel ordre unique pour les deux fiches ? » — « Spécialité, catégorie, zone, famille gestuelle,
+                        matériel. ») : même ordre en consultation, création et modification. [Consultation : Catégorie, Zones, Spécialité,
+                        Familles gestuelles, Matériel ; création et modification : Catégorie, Zones, Matériel, Spécialité, Familles gestuelles —
+                        remplacé.] Hermann, 27/12/2026 : « Sans spécialité saisie, la ligne est masquée plutôt qu'affichée vide. » — en
+                        consultation seulement ; en modification, elle reste visible pour être saisie. */}
+                    {isConsult && specialtyLabels.length === 0 ? null : (
+                      <>
+                        {specialtyRow}
+                        <CardSeparator />
+                      </>
+                    )}
                     <ClassificationRow
                       label={text.category}
                       value={category?.name ?? null}
@@ -1665,17 +1697,9 @@ export function ActivityEditorForm({
                       testID="exercise-body-zones-open"
                     />
                     <CardSeparator />
-                    {/* Hermann, 27/12/2026 : « Sans spécialité saisie, la ligne est masquée plutôt qu'affichée vide. » — en consultation
-                        seulement ; en modification, elle reste visible (« Facultatif ») pour être saisie. */}
-                    {isConsult && specialtyLabels.length === 0 ? null : (
-                      <>
-                        {isConsult ? specialtyRow : equipmentRow}
-                        <CardSeparator />
-                      </>
-                    )}
-                    {isConsult ? familiesRow : specialtyRow}
+                    {familiesRow}
                     <CardSeparator />
-                    {isConsult ? equipmentRow : familiesRow}
+                    {equipmentRow}
                     {level !== null && hasLevel && (isCreate || level.position !== null) ? (
                       <>
                         <CardSeparator />

@@ -56,8 +56,8 @@ async function database() {
 describe("migration 081 — créneau manqué remplacé", () => {
   it("version 81 ; colonne additive NULL ; rejouable sans effet", async () => {
     const db = await database();
-    expect(DATABASE_VERSION).toBe(83);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 83 });
+    expect(DATABASE_VERSION).toBe(84);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 84 });
     const columns = (await db.getAllAsync<{ name: string }>("PRAGMA table_info(routines)")).map((column) => column.name);
     expect(columns).toContain("replaces_slot_json");
     await db.withExclusiveTransactionAsync((transaction) => applyMigration081(transaction));

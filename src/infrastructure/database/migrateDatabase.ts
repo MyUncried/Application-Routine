@@ -83,6 +83,7 @@ import { applyMigration080 } from "./migrations/migration080";
 import { applyMigration081 } from "./migrations/migration081";
 import { applyMigration082 } from "./migrations/migration082";
 import { applyMigration083 } from "./migrations/migration083";
+import { applyMigration084 } from "./migrations/migration084";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -741,6 +742,13 @@ export async function migrateDatabase(
     if (pending(82)) {
       await applyMigration083(transaction);
       version = 83;
+    }
+
+    // Hermann, 31/12/2026 (« la famille gestuelle doit être renseignée pour une fiche créée aussi ») : familles gestuelles des
+    // mouvements personnels. Un échec laisse `user_version` à 83.
+    if (pending(83)) {
+      await applyMigration084(transaction);
+      version = 84;
     }
 
     if (version !== targetVersion) {

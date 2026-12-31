@@ -2335,6 +2335,20 @@ export const fr = {
       // Hermann, 27/12/2026 : ligne grise quand trois spécialités sont cochées.
       limitNotice: "3 spécialités au plus",
     },
+    // Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour une fiche créée aussi » ; « Choix multiple limité à 3 ».
+    gesturalFamily: {
+      title: "Familles gestuelles",
+      createAction: "",
+      newEntry: {
+        placeholder: "",
+        cancelAccessibilityLabel: "Annuler",
+        addAccessibilityLabel: "Ajouter",
+      },
+      confirmAction: "Confirmer",
+      closeAccessibilityLabel: "Fermer",
+      retiredAccessibilityLabel: "{name}",
+      limitNotice: "3 familles au plus",
+    },
     label: {
       title: "Étiquettes",
       createAction: "Créer une étiquette",

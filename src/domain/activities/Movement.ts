@@ -117,6 +117,14 @@ export type Movement = {
    * les spécialités enregistrées sont conservées ; liste vide, elles sont retirées.
    */
   readonly specialtyIds?: readonly string[];
+  /**
+   * Familles gestuelles d'un mouvement personnel (Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour une fiche créée
+   * aussi » ; « Choix multiple limité à 3, avec au moins une famille obligatoire pour un mouvement du catalogue publié. ») : familles des
+   * catalogues installés (identité `catalogueId` + `id`, libellé gardé), facultatives, sans doublon, trois au plus. Même règle que les
+   * spécialités : lu, absent si le Mouvement n'en a aucune ; écrit, absent, les familles enregistrées sont conservées ; liste vide,
+   * elles sont retirées.
+   */
+  readonly gesturalFamilies?: readonly MovementGesturalFamily[];
   /** Structure ordonnée des phases ; `[]` = sans phases. */
   readonly phases: readonly MovementPhase[];
   /**
@@ -144,6 +152,17 @@ export type Movement = {
  */
 export const MOVEMENT_SPECIALTY_MAX = 3;
 
+/** Famille gestuelle portée par un mouvement personnel : celle d'un catalogue installé, repérée par son catalogue et son identifiant. */
+export type MovementGesturalFamily = { readonly catalogueId: string; readonly id: string; readonly label: string };
+
+/** Hermann, 31/12/2026 : « Choix multiple limité à 3 » (familles gestuelles d'un mouvement personnel). */
+export const MOVEMENT_GESTURAL_FAMILY_MAX = 3;
+
+/** Clé d'une famille gestuelle (même clé que les filtres, `classificationKey`). */
+export function gesturalFamilyKey(family: { readonly catalogueId: string; readonly id: string }): string {
+  return `${family.catalogueId}\u0000${family.id}`;
+}
+
 /**
  * Écart toléré à la lecture : spécialités déjà enregistrées au-delà de trois, avant la limite du 27/12/2026. Rien n'est tronqué ; la
  * fiche les affiche et ne peut être réenregistrée qu'à trois au plus.
@@ -161,6 +180,7 @@ export type MovementValidationField =
   | "movement.bodyZoneIds"
   | "movement.equipmentIds"
   | "movement.specialtyIds"
+  | "movement.gesturalFamilies"
   | "movement.phases"
   | "movement.nextPhaseId"
   | "movement.aliases"
@@ -278,6 +298,16 @@ export function validateMovement(movement: Movement): MovementValidationResult {
       violations.push({ code: "DUPLICATE", field: "movement.specialtyIds" });
     } else if (movement.specialtyIds.length > MOVEMENT_SPECIALTY_MAX) {
       violations.push({ code: "OUT_OF_RANGE", field: "movement.specialtyIds" });
+    }
+  }
+  // Familles gestuelles (31/12/2026) : identité renseignée, sans doublon, trois au plus (`MOVEMENT_GESTURAL_FAMILY_MAX`).
+  if (movement.gesturalFamilies !== undefined) {
+    if (movement.gesturalFamilies.some((family) => isBlank(family.catalogueId) || isBlank(family.id))) {
+      violations.push({ code: "UNRECOGNIZED", field: "movement.gesturalFamilies" });
+    } else if (new Set(movement.gesturalFamilies.map(gesturalFamilyKey)).size !== movement.gesturalFamilies.length) {
+      violations.push({ code: "DUPLICATE", field: "movement.gesturalFamilies" });
+    } else if (movement.gesturalFamilies.length > MOVEMENT_GESTURAL_FAMILY_MAX) {
+      violations.push({ code: "OUT_OF_RANGE", field: "movement.gesturalFamilies" });
     }
   }
   const phasesValid = movementPhasesProblem(movement.phases) === null;

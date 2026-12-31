@@ -21,6 +21,7 @@ import {
   MOVEMENT_CATALOGUE_FORMAT_VERSION,
   parseMovementCatalogueFile,
   sheetFingerprint,
+  sheetHasGesturalFamily,
   sheetPublicationAllowed,
   undiffusableSheets,
 } from "/domain/src/domain/catalogue/MovementCatalogueFile.js";
@@ -588,7 +589,10 @@ function renderSheetForm(panel) {
       labeled("Licence de la fiche", licenseInput(p), "Porte sur le texte de la fiche ; les médias gardent leurs droits. Ne change aucune permission.")),
     shown("Autorisation de publication (système)", sheetPublicationAllowed(sheet)
       ? "Accordée pour cette révision"
-      : "Non accordée — résultat des contrôles KODJO, jamais saisi (contrôle central à venir avec le partage)"),
+      // Hermann, 31/12/2026 : « au moins une famille obligatoire pour un mouvement du catalogue publié ».
+      : !sheetHasGesturalFamily(sheet)
+        ? "Non accordée — au moins une famille gestuelle est obligatoire pour publier ce mouvement"
+        : "Non accordée — résultat des contrôles KODJO, jamais saisi (contrôle central à venir avec le partage)"),
   ));
 
   // Section « Validation » retirée (Hermann, 11/11/2026 : « je n'ai exprimé aucun besoin, alors pourquoi les

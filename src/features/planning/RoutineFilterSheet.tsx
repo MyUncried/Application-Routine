@@ -1,3 +1,4 @@
+import type { MovementGesturalFamily } from "@/domain/activities/Movement";
 import { useRouter } from "expo-router";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
@@ -118,17 +119,21 @@ export function routineOptionCounts(
  * remplacé le 27/12/2026.] Familles gestuelles : clés `catalogueId` + `id`, inchangées.
  * Mouvements personnels (Hermann, 27/12/2026 : « Tu peux lancer la saisie manuelle des spécialités des mouvements personnels dans la
  * fiche mouvement. ») : spécialités saisies dans leur fiche (`ownSpecialties`), même règle que les catalogues (`movementSpecialtyIds`).
+ * Familles gestuelles saisies d'un mouvement personnel (Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour une fiche
+ * créée aussi ») : mêmes clés, elles priment sur celles d'une fiche importée (`ownFamilies`).
  */
 export function routineClassificationKeys(
   byMovement: ReadonlyMap<string, MovementClassification>,
   ownSpecialties: ReadonlyMap<string, readonly string[]> = new Map(),
+  ownFamilies: ReadonlyMap<string, readonly { readonly catalogueId: string; readonly id: string }[]> = new Map(),
 ): ReadonlyMap<string, MovementClassificationKeys> {
   const keys = new Map<string, MovementClassificationKeys>();
-  for (const movementId of new Set([...byMovement.keys(), ...ownSpecialties.keys()])) {
+  for (const movementId of new Set([...byMovement.keys(), ...ownSpecialties.keys(), ...ownFamilies.keys()])) {
     const value = byMovement.get(movementId);
+    const families = ownFamilies.get(movementId);
     keys.set(movementId, {
       specialties: new Set(movementSpecialtyIds((value?.specialties ?? []).map((item) => item.label), ownSpecialties.get(movementId))),
-      gesturalFamilies: new Set((value?.gesturalFamilies ?? []).map(classificationKey)),
+      gesturalFamilies: new Set((families !== undefined && families.length > 0 ? families : value?.gesturalFamilies ?? []).map(classificationKey)),
     });
   }
   return keys;
@@ -252,9 +257,16 @@ export function RoutineFilterSheet({
             return new Map<string, readonly string[]>();
           })
         : Promise.resolve(new Map<string, readonly string[]>());
-    Promise.all([importedMovementClassifications(), ownSpecialties]).then(
-      ([{ byMovement }, own]) => {
-        if (!cancelled) setClassifications(routineClassificationKeys(byMovement, own));
+    const ownFamilies =
+      referentials !== null && typeof referentials.listMovementGesturalFamilies === "function"
+        ? referentials.listMovementGesturalFamilies().catch((error: unknown) => {
+            console.error("Les familles gestuelles des mouvements personnels n'ont pas pu être lues.", error);
+            return new Map<string, readonly MovementGesturalFamily[]>();
+          })
+        : Promise.resolve(new Map<string, readonly MovementGesturalFamily[]>());
+    Promise.all([importedMovementClassifications(), ownSpecialties, ownFamilies]).then(
+      ([{ byMovement }, own, families]) => {
+        if (!cancelled) setClassifications(routineClassificationKeys(byMovement, own, families));
       },
       (error: unknown) => console.error("Les classifications des mouvements importés n'ont pas pu être lues.", error),
     );

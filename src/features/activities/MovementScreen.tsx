@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { createEmptyExecutionParameters } from "@/domain/activities/ExecutionParameters";
 import { decodeInstructionSteps, encodeInstructionSteps } from "@/domain/activities/instructionSteps";
-import { validateMovement, type Movement } from "@/domain/activities/Movement";
+import { gesturalFamilyKey, validateMovement, type Movement, type MovementGesturalFamily } from "@/domain/activities/Movement";
 import { savableMovementPhases, type MovementPhaseList } from "@/domain/activities/movementPhaseList";
 import type { MovementSaveDecision } from "@/domain/activities/movementSave";
 import { specialtyLabel, specialtyRank } from "@/domain/catalogue/dimensionReferentials";
@@ -31,12 +31,14 @@ import type { EditorLevel } from "@/features/activities/MovementLevelMenu";
 import { MovementLevelsScreen } from "@/features/activities/MovementLevelsScreen";
 import type { VariantPlacement } from "@/features/activities/MovementResultCard";
 import { MovementSaveDialog } from "@/features/activities/MovementSaveDialog";
+import { gesturalFamilyOptions, useGesturalFamilyChoices } from "@/features/activities/useGesturalFamilyChoices";
 import { useMovementOriginChoice } from "@/features/activities/useMovementOriginChoice";
 import { cachedProfileOf } from "@/features/preferences/ProfileService";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import { displayMemory } from "@/features/planning/calendarMemory";
 import { CategoryPickerModal } from "@/features/reference-data/CategoryPickerModal";
 import { EquipmentPickerModal } from "@/features/reference-data/EquipmentPickerModal";
+import { GesturalFamilyPickerModal, gesturalFamilyPickerGroups } from "@/features/reference-data/GesturalFamilyPickerModal";
 import { SpecialtyPickerModal } from "@/features/reference-data/SpecialtyPickerModal";
 import { equipmentNamesOf, useEquipmentReferentialState } from "@/features/reference-data/useEquipmentReferential";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
@@ -95,6 +97,8 @@ type Draft = {
   readonly equipmentIds: readonly string[];
   /** Spécialités d'un mouvement personnel (Hermann, 27/12/2026), facultatives : identifiants des 18. */
   readonly specialtyIds: readonly string[];
+  /** Familles gestuelles d'un mouvement personnel (Hermann, 31/12/2026), facultatives, trois au plus, dans l'ordre des catalogues. */
+  readonly gesturalFamilies: readonly MovementGesturalFamily[];
   readonly media: readonly DraftMediaItem[];
   readonly categoryId: string | null;
   readonly phases: MovementPhaseList;
@@ -107,6 +111,7 @@ const EMPTY_DRAFT: Draft = {
   bodyZoneIds: [],
   equipmentIds: [],
   specialtyIds: [],
+  gesturalFamilies: [],
   media: [],
   categoryId: null,
   phases: { phases: [], nextPhaseId: 1 },
@@ -133,6 +138,7 @@ function draftOf(movement: Movement): Draft {
     bodyZoneIds: [...movement.bodyZoneIds],
     equipmentIds: [...(movement.equipmentIds ?? [])],
     specialtyIds: [...(movement.specialtyIds ?? [])],
+    gesturalFamilies: [...(movement.gesturalFamilies ?? [])],
     media: [...movement.media],
     categoryId: movement.categoryId,
     phases: { phases: movement.phases, nextPhaseId: movement.nextPhaseId },
@@ -149,6 +155,7 @@ function draftKey(draft: Draft): string {
     bodyZoneIds: [...draft.bodyZoneIds].sort(),
     equipmentIds: [...draft.equipmentIds].sort(),
     specialtyIds: [...draft.specialtyIds].sort(),
+    gesturalFamilies: draft.gesturalFamilies.map(gesturalFamilyKey).sort(),
   });
 }
 
@@ -163,11 +170,29 @@ export function movementOfDraft(draft: Draft, id: string, levelGroup: Movement["
     bodyZoneIds: draft.bodyZoneIds,
     equipmentIds: draft.equipmentIds,
     specialtyIds: draft.specialtyIds,
+    gesturalFamilies: draft.gesturalFamilies,
     phases: savableMovementPhases(draft.phases.phases),
     nextPhaseId: draft.phases.nextPhaseId,
     aliases: draft.aliases,
     levelGroup,
   };
+}
+
+/**
+ * Familles cochées dans la fenêtre, dans l'ordre des catalogues ; une famille déjà choisie qui n'y figure plus (catalogue retiré) garde
+ * son identité et son libellé.
+ */
+function familiesOfKeys(keys: readonly string[], families: readonly MovementGesturalFamily[], current: readonly MovementGesturalFamily[]): readonly MovementGesturalFamily[] {
+  const chosen = new Set(keys);
+  const result: MovementGesturalFamily[] = [];
+  const seen = new Set<string>();
+  for (const family of [...families, ...current]) {
+    const key = gesturalFamilyKey(family);
+    if (!chosen.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(family);
+  }
+  return result;
 }
 
 function toEditorCategory(categoryId: string | null, categories: readonly Category[]): EditorCategory {
@@ -428,10 +453,27 @@ export function MovementSheet({
   const equipmentSheet = useReferenceSheet(equipmentAccessRef);
   const specialtyAccessRef = useRef<View>(null);
   const specialtySheet = useReferenceSheet(specialtyAccessRef);
+  const gesturalFamilyAccessRef = useRef<View>(null);
+  const gesturalFamilySheet = useReferenceSheet(gesturalFamilyAccessRef);
   const { equipment, loaded: equipmentLoaded } = useEquipmentReferentialState();
   // Affichage en un temps (27/12/2026) : une fiche existante (ou une variante) n'affiche son contenu — et ses commandes d'en-tête —
   // qu'une fois le mouvement, ses Zones, sa Catégorie, la silhouette et le matériel connus, tous ensemble ; jamais le matériel ajouté
   // après coup. La création reste affichée aussitôt, comme avant (rien à lire).
+  // Hermann, 31/12/2026 (« la famille gestuelle doit être renseignée pour une fiche créée aussi ») : familles des catalogues proposées
+  // sous les zones de la fiche (fenêtre du filtre Famille gestuelle des Mouvements), lues seulement pour un mouvement personnel modifiable.
+  const familyChoices = useGesturalFamilyChoices(!readOnly && importedFrom === null && loadState === "ready");
+  const familyOptions = useMemo(() => gesturalFamilyOptions(familyChoices.families, draft.gesturalFamilies), [familyChoices.families, draft.gesturalFamilies]);
+  const familyGroups = useMemo(
+    () =>
+      gesturalFamilyPickerGroups({
+        // Zones de la fiche, dans l'ordre du référentiel (même ordre que la fenêtre du filtre).
+        zones: bodyZones.filter((zone) => draft.bodyZoneIds.includes(zone.id)).map((zone) => ({ id: zone.id, name: zone.name })),
+        families: familyOptions,
+        familiesByMovement: familyChoices.familiesByMovement,
+        zonesByMovement: familyChoices.zonesByMovement,
+      }),
+    [draft.bodyZoneIds, bodyZones, familyOptions, familyChoices.familiesByMovement, familyChoices.zonesByMovement],
+  );
   const isShown =
     loadState === "ready" && (movementId === null && variantOf === null ? true : bodyZonesLoaded && categoriesLoaded && silhouetteLoaded && equipmentLoaded);
   const nameRef = useRef(draft.name);
@@ -570,7 +612,7 @@ export function MovementSheet({
     setChosen(movement);
   };
 
-  const onlyNameEntered = draftKey({ ...draft, name: "", categoryId: null, bodyZoneIds: [], equipmentIds: [], specialtyIds: [] }) === draftKey(EMPTY_DRAFT);
+  const onlyNameEntered = draftKey({ ...draft, name: "", categoryId: null, bodyZoneIds: [], equipmentIds: [], specialtyIds: [], gesturalFamilies: [] }) === draftKey(EMPTY_DRAFT);
   const searchContext = useMemo(() => ({ categoryId: draft.categoryId, bodyZoneIds: draft.bodyZoneIds }), [draft.categoryId, draft.bodyZoneIds]);
   // Recette A/B B.10 (remarque 7) : la recherche de mouvement similaire vaut aussi pour un nouveau
   // niveau (menu Niveau, Plus facile / Plus difficile du Catalogue), dès que le nom repris est modifié
@@ -912,7 +954,13 @@ export function MovementSheet({
             // saisies, choisies dans la feuille Spécialité.
             specialties: importedFrom !== null ? importedFrom.classification.specialties.map((item) => item.label) : draft.specialtyIds.map(specialtyLabel),
             ...(importedFrom === null ? { specialtyAccess: { ref: specialtyAccessRef, isOpen: specialtySheet.isOpen, open: specialtySheet.open } } : {}),
-            gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
+            // Hermann, 31/12/2026 (« la famille gestuelle doit être renseignée pour une fiche créée aussi ») : mouvement importé, familles
+            // de sa fiche, en lecture seule (inchangé) ; mouvement personnel, celles saisies, choisies dans la fenêtre Familles gestuelles.
+            gesturalFamilies:
+              importedFrom !== null ? importedFrom.classification.gesturalFamilies.map((item) => item.label) : draft.gesturalFamilies.map((item) => item.label),
+            ...(importedFrom === null
+              ? { gesturalFamilyAccess: { ref: gesturalFamilyAccessRef, isOpen: gesturalFamilySheet.isOpen, open: gesturalFamilySheet.open } }
+              : {}),
             headerOverlap: headerTopInset + dimensions.header.contentHeight,
           }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}
@@ -967,6 +1015,23 @@ export function MovementSheet({
             setDraft((current) => ({ ...current, specialtyIds: [...ids].sort((a, b) => specialtyRank(a) - specialtyRank(b)) }));
           }}
           onClose={specialtySheet.close}
+        />
+      ) : null}
+
+      {gesturalFamilySheet.isMounted ? (
+        <GesturalFamilyPickerModal
+          key={gesturalFamilySheet.generation}
+          centered
+          visible={gesturalFamilySheet.isOpen}
+          onDismissed={gesturalFamilySheet.dismissed}
+          families={familyOptions}
+          groups={familyGroups}
+          selectedIds={draft.gesturalFamilies.map(gesturalFamilyKey)}
+          onConfirm={(keys) => {
+            setSaveError(false);
+            setDraft((current) => ({ ...current, gesturalFamilies: familiesOfKeys(keys, familyChoices.families, current.gesturalFamilies) }));
+          }}
+          onClose={gesturalFamilySheet.close}
         />
       ) : null}
 

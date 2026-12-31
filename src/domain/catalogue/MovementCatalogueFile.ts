@@ -696,9 +696,18 @@ function validateLibraries(raw: Raw, sheetIds: ReadonlySet<string>, issue: Issue
   });
 }
 
-/** Autorisation système d'une révision de fiche : propriétaire identifié et contrôles KODJO favorables. */
+/**
+ * Autorisation système d'une révision de fiche : propriétaire identifié, contrôles KODJO favorables et au moins une famille gestuelle
+ * (Hermann, 31/12/2026 : « Choix multiple limité à 3, avec au moins une famille obligatoire pour un mouvement du catalogue publié. »).
+ * Sans famille gestuelle, la fiche n'est pas publiable, ni la Bibliothèque ni le catalogue qui la contiennent (synthèses calculées).
+ */
 export function sheetPublicationAllowed(sheet: CatalogueSheet): boolean {
-  return sheet.provenance.owner !== null && sheet.validation.publicationAllowed === true;
+  return sheet.provenance.owner !== null && sheet.validation.publicationAllowed === true && sheetHasGesturalFamily(sheet);
+}
+
+/** Hermann, 31/12/2026 : un mouvement du catalogue publié porte au moins une famille gestuelle. */
+export function sheetHasGesturalFamily(sheet: CatalogueSheet): boolean {
+  return sheet.classification.gesturalFamilyIds.length > 0;
 }
 
 /**

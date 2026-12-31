@@ -29,7 +29,7 @@
  * Fonctions pures — sans React, SQLite, Expo, i18n ni horloge.
  */
 
-import type { Movement, MovementPhase } from "./Movement";
+import { gesturalFamilyKey, type Movement, type MovementPhase } from "./Movement";
 
 /** Contenu partagé d'un Mouvement, tel qu'enregistré (`before`) ou saisi (`after`). */
 export type MovementContentSnapshot = {
@@ -44,6 +44,8 @@ export type MovementContentSnapshot = {
   readonly equipmentIds?: readonly string[];
   /** Spécialités d'un mouvement personnel (27/12/2026) ; absentes de la saisie : non modifiées par ce contexte. */
   readonly specialtyIds?: readonly string[];
+  /** Familles gestuelles d'un mouvement personnel (31/12/2026), par clé ; absentes de la saisie : non modifiées par ce contexte. */
+  readonly gesturalFamilyKeys?: readonly string[];
   readonly phases: readonly MovementPhase[];
 };
 
@@ -64,6 +66,7 @@ export function movementContentOf(movement: Movement): MovementContentSnapshot {
     bodyZoneIds: movement.bodyZoneIds,
     ...(movement.equipmentIds !== undefined ? { equipmentIds: movement.equipmentIds } : {}),
     ...(movement.specialtyIds !== undefined ? { specialtyIds: movement.specialtyIds } : {}),
+    ...(movement.gesturalFamilies !== undefined ? { gesturalFamilyKeys: movement.gesturalFamilies.map(gesturalFamilyKey) } : {}),
     phases: movement.phases,
   };
 }
@@ -114,6 +117,7 @@ export function movementContentChanged(before: MovementContentSnapshot, after: M
     !sameSet(before.bodyZoneIds, after.bodyZoneIds) ||
     (after.equipmentIds !== undefined && !sameSet(before.equipmentIds ?? [], after.equipmentIds)) ||
     (after.specialtyIds !== undefined && !sameSet(before.specialtyIds ?? [], after.specialtyIds)) ||
+    (after.gesturalFamilyKeys !== undefined && !sameSet(before.gesturalFamilyKeys ?? [], after.gesturalFamilyKeys)) ||
     !samePhases(before.phases, after.phases)
   );
 }

@@ -5,6 +5,7 @@ import {
   normalizeMovementName,
   validateMovement,
   type Movement,
+  type MovementGesturalFamily,
   type MovementPhase,
 } from "@/domain/activities/Movement";
 import {
@@ -190,6 +191,16 @@ async function insertSpecialties(transaction: Database, movementId: string, spec
   }
 }
 
+/** Familles gestuelles d'un mouvement personnel (`migration084`, 31/12/2026), dans l'ordre de saisie, même patron que les spécialités. */
+async function insertGesturalFamilies(transaction: Database, movementId: string, families: readonly MovementGesturalFamily[]): Promise<void> {
+  for (const [position, family] of families.entries()) {
+    await transaction.runAsync(
+      "INSERT INTO movement_gestural_families (movement_id, catalogue_id, family_id, label, position) VALUES (?, ?, ?, ?, ?)",
+      [movementId, family.catalogueId, family.id, family.label, position],
+    );
+  }
+}
+
 /**
  * Remplace les liens de médias du Mouvement (position = rang du tableau). Les
  * assets ne sont jamais supprimés ; un asset invalide ou absent annule la
@@ -250,6 +261,7 @@ export async function insertMovement(
   await insertBodyZones(transaction, movement.id, movement.bodyZoneIds);
   await insertEquipment(transaction, movement.id, movement.equipmentIds ?? []);
   await insertSpecialties(transaction, movement.id, movement.specialtyIds ?? []);
+  await insertGesturalFamilies(transaction, movement.id, movement.gesturalFamilies ?? []);
   await replaceMovementMediaLinks(transaction, movement.id, movement.media, mediaId);
 }
 
@@ -315,6 +327,11 @@ export async function updateMovementContent(
   if (movement.specialtyIds !== undefined) {
     await transaction.runAsync("DELETE FROM movement_specialties WHERE movement_id = ?", [movement.id]);
     await insertSpecialties(transaction, movement.id, movement.specialtyIds);
+  }
+  // Familles gestuelles (31/12/2026) : même règle ; absentes du contenu, celles du Mouvement sont conservées.
+  if (movement.gesturalFamilies !== undefined) {
+    await transaction.runAsync("DELETE FROM movement_gestural_families WHERE movement_id = ?", [movement.id]);
+    await insertGesturalFamilies(transaction, movement.id, movement.gesturalFamilies);
   }
   if (content.media !== undefined) {
     await replaceMovementMediaLinks(transaction, movement.id, content.media, mediaId);
@@ -408,14 +425,33 @@ async function assembleRecords(
     `SELECT movement_id, body_zone_id FROM movement_body_zones WHERE movement_id IN (${placeholders(ids)})`,
     ids,
   );
-  // Matériel et spécialités (27/12/2026) lus par la même requête : le budget de lecture de la liste reste inchangé (règle « Performance
-  // des listes », Hermann, 27/12/2026).
-  const linkRows = await database.getAllAsync<{ movement_id: string; kind: "EQUIPMENT" | "SPECIALTY"; value: string }>(
-    `SELECT movement_id, 'EQUIPMENT' AS kind, equipment_id AS value FROM movement_equipment WHERE movement_id IN (${placeholders(ids)})
+  // Matériel, spécialités (27/12/2026) et familles gestuelles (31/12/2026) lus par la même requête : le budget de lecture de la liste
+  // reste inchangé (règle « Performance des listes », Hermann, 27/12/2026).
+  const linkRows = await database.getAllAsync<{
+    movement_id: string;
+    kind: "EQUIPMENT" | "SPECIALTY" | "FAMILY";
+    value: string;
+    catalogue_id: string | null;
+    label: string | null;
+    position: number | null;
+  }>(
+    `SELECT movement_id, 'EQUIPMENT' AS kind, equipment_id AS value, NULL AS catalogue_id, NULL AS label, NULL AS position
+       FROM movement_equipment WHERE movement_id IN (${placeholders(ids)})
      UNION ALL
-     SELECT movement_id, 'SPECIALTY' AS kind, specialty_id AS value FROM movement_specialties WHERE movement_id IN (${placeholders(ids)})`,
-    [...ids, ...ids],
+     SELECT movement_id, 'SPECIALTY' AS kind, specialty_id AS value, NULL AS catalogue_id, NULL AS label, NULL AS position
+       FROM movement_specialties WHERE movement_id IN (${placeholders(ids)})
+     UNION ALL
+     SELECT movement_id, 'FAMILY' AS kind, family_id AS value, catalogue_id, label, position
+       FROM movement_gestural_families WHERE movement_id IN (${placeholders(ids)})`,
+    [...ids, ...ids, ...ids],
   );
+  const familiesById = new Map<string, { position: number; family: MovementGesturalFamily }[]>();
+  for (const row of linkRows) {
+    if (row.kind !== "FAMILY") continue;
+    const list = familiesById.get(row.movement_id) ?? [];
+    list.push({ position: row.position ?? 0, family: { catalogueId: row.catalogue_id ?? "", id: row.value, label: row.label ?? row.value } });
+    familiesById.set(row.movement_id, list);
+  }
   const equipmentRows: MovementEquipmentRow[] = linkRows.flatMap((row) => (row.kind === "EQUIPMENT" ? [{ movement_id: row.movement_id, equipment_id: row.value }] : []));
   const specialtyRows: MovementSpecialtyRow[] = linkRows.flatMap((row) => (row.kind === "SPECIALTY" ? [{ movement_id: row.movement_id, specialty_id: row.value }] : []));
   const mediaRows = await database.getAllAsync<MovementMediaRow>(
@@ -459,6 +495,7 @@ async function assembleRecords(
       bodyZoneIds: (zonesById.get(row.id) ?? []).map((zone) => zone.body_zone_id),
       ...(equipmentById.has(row.id) ? { equipmentIds: equipmentById.get(row.id)!.map((item) => item.equipment_id) } : {}),
       ...(specialtiesById.has(row.id) ? { specialtyIds: specialtiesById.get(row.id)!.map((item) => item.specialty_id).sort((a, b) => specialtyRank(a) - specialtyRank(b)) } : {}),
+      ...(familiesById.has(row.id) ? { gesturalFamilies: [...familiesById.get(row.id)!].sort((a, b) => a.position - b.position).map((item) => item.family) } : {}),
       // PRE-9 A.2b : durée par défaut portée seulement si elle est renseignée (absente sinon).
       phases: (phasesById.get(row.id) ?? []).map((phase) =>
         phase.duration_seconds === null
@@ -572,6 +609,29 @@ export class SqliteMovementRepository implements MovementRepository {
     const byMovement = new Map<string, string[]>();
     for (const row of rows) byMovement.set(row.movement_id, [...(byMovement.get(row.movement_id) ?? []), row.specialty_id]);
     for (const values of byMovement.values()) values.sort((a, b) => specialtyRank(a) - specialtyRank(b));
+    return byMovement;
+  }
+
+  /**
+   * Familles gestuelles de chaque mouvement personnel qui en a (Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour
+   * une fiche créée aussi »), dans l'ordre de saisie. Une seule requête, pour les pastilles et les filtres (`movementDimensionData`).
+   */
+  async listGesturalFamiliesByMovement(): Promise<ReadonlyMap<string, readonly MovementGesturalFamily[]>> {
+    const rows = await this.database.getAllAsync<{ movement_id: string; catalogue_id: string; family_id: string; label: string }>(
+      "SELECT movement_id, catalogue_id, family_id, label FROM movement_gestural_families ORDER BY movement_id ASC, position ASC",
+    );
+    const byMovement = new Map<string, MovementGesturalFamily[]>();
+    for (const row of rows) {
+      byMovement.set(row.movement_id, [...(byMovement.get(row.movement_id) ?? []), { catalogueId: row.catalogue_id, id: row.family_id, label: row.label }]);
+    }
+    return byMovement;
+  }
+
+  /** Zones corporelles de chaque mouvement (une requête) : familles gestuelles proposées sous les zones de la fiche (31/12/2026). */
+  async listBodyZonesByMovement(): Promise<ReadonlyMap<string, readonly string[]>> {
+    const rows = await this.database.getAllAsync<MovementBodyZoneRow>("SELECT movement_id, body_zone_id FROM movement_body_zones");
+    const byMovement = new Map<string, string[]>();
+    for (const row of rows) byMovement.set(row.movement_id, [...(byMovement.get(row.movement_id) ?? []), row.body_zone_id]);
     return byMovement;
   }
 

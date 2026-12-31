@@ -10,11 +10,17 @@ import type { CreateEquipmentInput, Equipment } from "@/domain/equipment/Equipme
 import type { EquipmentMutationResult, EquipmentRepository } from "@/domain/equipment/EquipmentRepository";
 import type { CreateLabelInput, Label, LabelColor } from "@/domain/labels/Label";
 import type { LabelMutationResult, LabelRepository } from "@/domain/labels/LabelRepository";
+import type { MovementGesturalFamily } from "@/domain/activities/Movement";
 import { ReadUntilWrite } from "@/shared/utils/writeVersion";
 
-/** Lecture des spécialités des mouvements personnels (`movement_specialties`, 27/12/2026). */
+/**
+ * Lecture des spécialités (`movement_specialties`, 27/12/2026) et des familles gestuelles (`movement_gestural_families`, 31/12/2026) des
+ * mouvements personnels, et des zones de chaque mouvement (familles proposées sous les zones de la fiche).
+ */
 export type MovementSpecialtyReader = {
   listSpecialtiesByMovement(): Promise<ReadonlyMap<string, readonly string[]>>;
+  listGesturalFamiliesByMovement?(): Promise<ReadonlyMap<string, readonly MovementGesturalFamily[]>>;
+  listBodyZonesByMovement?(): Promise<ReadonlyMap<string, readonly string[]>>;
 };
 
 /**
@@ -132,6 +138,21 @@ export class ReferentialService {
    */
   async listMovementSpecialties(): Promise<ReadonlyMap<string, readonly string[]>> {
     return this.movementSpecialties === undefined ? new Map() : this.movementSpecialties.listSpecialtiesByMovement();
+  }
+
+  /**
+   * Familles gestuelles saisies des mouvements personnels (Hermann, 31/12/2026 : « la famille gestuelle doit être renseignée pour une
+   * fiche créée aussi »), par mouvement qui en a.
+   */
+  async listMovementGesturalFamilies(): Promise<ReadonlyMap<string, readonly MovementGesturalFamily[]>> {
+    const reader = this.movementSpecialties;
+    return reader?.listGesturalFamiliesByMovement === undefined ? new Map() : reader.listGesturalFamiliesByMovement();
+  }
+
+  /** Zones corporelles de chaque mouvement (familles gestuelles proposées sous les zones de la fiche, 31/12/2026). */
+  async listMovementBodyZones(): Promise<ReadonlyMap<string, readonly string[]>> {
+    const reader = this.movementSpecialties;
+    return reader?.listBodyZonesByMovement === undefined ? new Map() : reader.listBodyZonesByMovement();
   }
 
   listLabels(): Promise<readonly Label[]> {

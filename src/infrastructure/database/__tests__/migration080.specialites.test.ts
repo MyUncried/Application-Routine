@@ -50,8 +50,8 @@ describe("migration 080 — spécialités des mouvements personnels", () => {
   it("version 80 ; table additive vide ; mouvements et matériel conservés ; rejouable sans effet", async () => {
     const database = await before080();
     await migrateDatabase(database, () => NOW);
-    expect(DATABASE_VERSION).toBe(83);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 83 });
+    expect(DATABASE_VERSION).toBe(84);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 84 });
     const columns = (await database.getAllAsync<{ name: string }>("PRAGMA table_info(movement_specialties)")).map((column) => column.name);
     expect(columns).toEqual(["movement_id", "specialty_id"]);
     expect(await database.getAllAsync("SELECT * FROM movement_specialties")).toEqual([]);

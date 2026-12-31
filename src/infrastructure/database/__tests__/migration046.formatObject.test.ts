@@ -20,6 +20,7 @@ import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { applyMigration046 } from "@/infrastructure/database/migrations/migration046";
 import { applyMigration075 } from "@/infrastructure/database/migrations/migration075";
 import { applyMigration080 } from "@/infrastructure/database/migrations/migration080";
+import { applyMigration084 } from "@/infrastructure/database/migrations/migration084";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { insertLegacySession } from "@/infrastructure/database/testing/legacySession";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -208,11 +209,15 @@ async function dump(database: Database, tables: readonly string[] = TREE, sessio
   return result;
 }
 
-/** Version 49, avec les tables du matériel (075) et des spécialités (080, 27/12/2026) : le dépôt courant des mouvements les lit toujours. */
+/**
+ * Version 49, avec les tables du matériel (075), des spécialités (080, 27/12/2026) et des familles gestuelles (084, 31/12/2026) : le dépôt
+ * courant des mouvements les lit toujours.
+ */
 async function migrateTo49(database: NodeSqliteDatabase) {
   await migrateDatabase(database, () => T, 49);
   await applyMigration075(database, T);
   await applyMigration080(database);
+  await applyMigration084(database);
 }
 
 /** Lecture de référence (« avant ») : mêmes séances écrites dans l'ancienne forme, relues par le dépôt (chemin de lecture inchangé). */
@@ -255,7 +260,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     const all = fixtures();
     const { database, before } = await migrated(all);
     // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
-    expect(DATABASE_VERSION).toBe(83);
+    expect(DATABASE_VERSION).toBe(84);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect((await database.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM activities"))?.n).toBe((before.activities as unknown[]).length);

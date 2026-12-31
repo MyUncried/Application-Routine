@@ -475,7 +475,7 @@ Classe A (le code rejoint les décisions MOUV-ADM, MOUV-ACC, MOUV-PART et MOUV-U
 | `phases[]` | `{ id, label, durationSeconds }` : contrat `MovementPhase` (au plus 6, identités entières ≥ 1 uniques, libellé de 1 à 20 points de code, durée 1..3535 s ou `null`). |
 | `levelGroup`, `install` | Inchangés. |
 
-Bibliothèque : `libraryId`, `title`, `description`, `revision`, `history`, `owner`, `visibility` (personnelle, partagée, publique), `members`. Catalogue : `id`, `title`, `revision`, `owner`, `notes` (internes). Publication de Bibliothèque et de catalogue : synthèses calculées (`libraryPublicationSynthesis`, `cataloguePublicationSynthesis`) — vraies seulement si le propriétaire est identifié et si chaque fiche a l'autorisation système. Le contrôle central reste hors lot.
+Bibliothèque : `libraryId`, `title`, `description`, `revision`, `history`, `owner`, `visibility` (personnelle, partagée, publique), `members`. Catalogue : `id`, `title`, `revision`, `owner`, `notes` (internes). Publication de Bibliothèque et de catalogue : synthèses calculées (`libraryPublicationSynthesis`, `cataloguePublicationSynthesis`) — vraies seulement si le propriétaire est identifié et si chaque fiche a l'autorisation système. [31/12/2026, Hermann : « Choix multiple limité à 3, avec au moins une famille obligatoire pour un mouvement du catalogue publié. » — l'autorisation système d'une fiche exige en plus au moins une famille gestuelle (`sheetPublicationAllowed`) ; l'outil d'administration l'indique. Le chargement sur le téléphone n'est pas bloqué.] Le contrôle central reste hors lot.
 
 ### 13.3 Lecture d'un fichier 2.0.0 (conversion déterministe)
 

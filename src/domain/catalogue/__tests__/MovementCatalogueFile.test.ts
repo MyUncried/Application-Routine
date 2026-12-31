@@ -14,6 +14,8 @@ import {
   serializeMovementCatalogueFile,
   sheetBeforeStartingPositionMerge,
   sheetFingerprint,
+  sheetHasGesturalFamily,
+  sheetPublicationAllowed,
   STARTING_POSITION_MERGE_SUMMARY,
   withoutInternalNotes,
   type CatalogueLibrary,
@@ -594,6 +596,21 @@ describe("format 3.0.0 — diffusion et publication", () => {
     expect(cataloguePublicationSynthesis(allowed)).toBe(true);
     expect(libraryPublicationSynthesis(allowed, { ...library, owner: null })).toBe(false);
     expect(libraryPublicationSynthesis(allowed, { ...library, members: [...library.members, { catalogueId: "autre", sheetId: "X" }] })).toBe(false);
+  });
+
+  it("Hermann, 31/12/2026 : sans famille gestuelle, un mouvement n'est pas publiable, ni son catalogue ni sa Bibliothèque", () => {
+    const file = catalogue() as MovementCatalogueFile;
+    const library = file.libraries[0]!;
+    const allowed = { ...file, sheets: file.sheets.map((sheet) => ({ ...sheet, validation: { ...sheet.validation, publicationAllowed: true } })) };
+    expect(sheetPublicationAllowed(allowed.sheets[0]!)).toBe(true);
+    const withoutFamily = {
+      ...allowed,
+      sheets: allowed.sheets.map((sheet) => ({ ...sheet, classification: { ...sheet.classification, gesturalFamilyIds: [] } })),
+    };
+    expect(sheetHasGesturalFamily(withoutFamily.sheets[0]!)).toBe(false);
+    expect(sheetPublicationAllowed(withoutFamily.sheets[0]!)).toBe(false);
+    expect(cataloguePublicationSynthesis(withoutFamily)).toBe(false);
+    expect(libraryPublicationSynthesis(withoutFamily, library)).toBe(false);
   });
 });
 

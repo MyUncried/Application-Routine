@@ -129,13 +129,14 @@ export function ExerciseSheet({
   const equipment = useEquipmentReferential();
   const referentials = useContext(ReferentialServiceContext);
   const [ownEquipment, setOwnEquipment] = useState<
-    { readonly id: string; readonly ids: readonly string[]; readonly specialtyIds: readonly string[] } | null
+    { readonly id: string; readonly ids: readonly string[]; readonly specialtyIds: readonly string[]; readonly familyLabels: readonly string[] } | null
   >(null);
   const readsOwnClassification = referentials !== null && typeof referentials.listMovementEquipment === "function";
   useEffect(() => {
     if (importedId === null || !referentials || typeof referentials.listMovementEquipment !== "function") return;
     let cancelled = false;
     const noSpecialties = new Map<string, readonly string[]>();
+    const noFamilies = new Map<string, readonly { readonly label: string }[]>();
     Promise.all([
       referentials.listMovementEquipment(),
       typeof referentials.listMovementSpecialties === "function"
@@ -144,16 +145,29 @@ export function ExerciseSheet({
             return noSpecialties;
           })
         : noSpecialties,
+      // Hermann, 31/12/2026 : familles gestuelles saisies d'un mouvement personnel, lues avec le reste (même information quel que soit
+      // le chemin d'accès), en lecture seule.
+      typeof referentials.listMovementGesturalFamilies === "function"
+        ? referentials.listMovementGesturalFamilies().catch((error: unknown) => {
+            console.error("Les familles gestuelles du mouvement n'ont pas pu être lues.", error);
+            return noFamilies;
+          })
+        : noFamilies,
     ]).then(
-      ([byMovement, specialtiesByMovement]) => {
+      ([byMovement, specialtiesByMovement, familiesByMovement]) => {
         if (!cancelled) {
-          setOwnEquipment({ id: importedId, ids: byMovement.get(importedId) ?? [], specialtyIds: specialtiesByMovement.get(importedId) ?? [] });
+          setOwnEquipment({
+            id: importedId,
+            ids: byMovement.get(importedId) ?? [],
+            specialtyIds: specialtiesByMovement.get(importedId) ?? [],
+            familyLabels: (familiesByMovement.get(importedId) ?? []).map((family) => family.label),
+          });
         }
       },
       (error: unknown) => {
         console.error("Le matériel du mouvement n'a pas pu être lu.", error);
         // Règle « Affichage en un temps » (6) : une lecture en échec ne bloque pas la fiche, affichée sans ces valeurs, comme avant.
-        if (!cancelled) setOwnEquipment({ id: importedId, ids: [], specialtyIds: [] });
+        if (!cancelled) setOwnEquipment({ id: importedId, ids: [], specialtyIds: [], familyLabels: [] });
       },
     );
     return () => {
@@ -239,7 +253,12 @@ export function ExerciseSheet({
               importedFrom !== null
                 ? importedFrom.classification.specialties.map((item) => item.label)
                 : movementSpecialtyIds([], ownEquipment?.id === importedId ? ownEquipment?.specialtyIds : undefined).map(specialtyLabel),
-            gesturalFamilies: importedFrom?.classification.gesturalFamilies.map((item) => item.label) ?? [],
+            gesturalFamilies:
+              importedFrom !== null
+                ? importedFrom.classification.gesturalFamilies.map((item) => item.label)
+                : ownEquipment?.id === importedId
+                  ? (ownEquipment?.familyLabels ?? [])
+                  : [],
             headerOverlap: spacing[8] + dimensions.header.contentHeight,
           }}
           {...(onBodyMeasure !== undefined ? { onBodyMeasure } : {})}

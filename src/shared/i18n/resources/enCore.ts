@@ -488,6 +488,19 @@ export const enCore: Omit<FrResource, "screens"> & {
       retiredAccessibilityLabel: "{name}",
       limitNotice: "3 specialties at most",
     },
+    gesturalFamily: {
+      title: "Movement families",
+      createAction: "",
+      newEntry: {
+        placeholder: "",
+        cancelAccessibilityLabel: "Cancel",
+        addAccessibilityLabel: "Add",
+      },
+      confirmAction: "Confirm",
+      closeAccessibilityLabel: "Close",
+      retiredAccessibilityLabel: "{name}",
+      limitNotice: "3 families at most",
+    },
     label: {
       title: "Tags",
       createAction: "Create a tag",
