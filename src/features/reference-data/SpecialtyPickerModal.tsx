@@ -1,5 +1,6 @@
 import { MOVEMENT_SPECIALTY_MAX } from "@/domain/activities/Movement";
 import { SPECIALTIES, SPECIALTY_GROUPS } from "@/domain/catalogue/dimensionReferentials";
+import { specialtyFamilyColorsOfGroup } from "@/domain/catalogue/specialtyFamilyColors";
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import {
   ReferentialPickerModal,
@@ -37,6 +38,8 @@ const SPECIALTY_SOURCE: ReferentialPickerSource = {
   fixed: true,
   // Groupes de la fenêtre de filtre Spécialité (mêmes 4 familles, même ordre).
   groups: () => SPECIALTY_GROUPS,
+  // D-732 (Hermann, 31/12/2026) : pastille ronde de la couleur de la famille devant son titre, comme la fenêtre du filtre Spécialité.
+  groupDot: (groupId) => specialtyFamilyColorsOfGroup(groupId)?.text,
   // Hermann, 27/12/2026 : « Oui, limiter à trois. […] Quand trois sont cochées, les autres sont grisées, avec une ligne grise
   // « 3 spécialités au plus » ; décocher en libère une. » (DSF filtres § 5 : « une à trois spécialités principales »).
   maxSelected: { count: MOVEMENT_SPECIALTY_MAX, notice: t.limitNotice },

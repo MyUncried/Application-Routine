@@ -9,6 +9,7 @@ import {
   type MovementDimensionData,
 } from "@/features/activities/movementCatalogueView";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
+import { specialtyFamilyColorsOfGroup } from "@/domain/catalogue/specialtyFamilyColors";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import { isOnlyMovementFormats, sessionDimensionSelection, sessionOptionCounts, type SessionDimension } from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
@@ -174,6 +175,12 @@ export function sessionDimensionPills(referentials: DimensionReferentials, filte
   });
 }
 
+/** D-732 (Hermann, 31/12/2026) : dimension Spécialité — pastille ronde de la couleur de la famille devant son titre. */
+export function familyDot(dimension: string, groupId: string): { readonly dot?: string } {
+  const family = dimension === "specialties" ? specialtyFamilyColorsOfGroup(groupId) : null;
+  return family === null ? {} : { dot: family.text };
+}
+
 /** Menu d'une dimension des Séances : puces « Nom · N » ; Format : texte de la couleur du format (arbitrage D). */
 export function sessionDimensionMenu(
   dimension: SessionDimension,
@@ -187,6 +194,7 @@ export function sessionDimensionMenu(
   return groups.map((group) => ({
     id: group.id,
     label: group.label,
+    ...familyDot(dimension, group.id),
     options: group.values.map((value) => ({
       id: value.id,
       label: value.label,

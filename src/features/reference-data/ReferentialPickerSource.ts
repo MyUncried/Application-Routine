@@ -47,6 +47,8 @@ export type ReferentialPickerSource = {
    * — remplacé le 27/12/2026.]
    */
   readonly groups?: (values: readonly BodyZone[]) => readonly DimensionGroup[];
+  /** D-732 : pastille ronde devant le titre d'un groupe (couleur de la famille de spécialités) ; absent ou `undefined` : aucune. */
+  readonly groupDot?: (groupId: string) => string | undefined;
   /**
    * Nombre maximal de valeurs cochées (Spécialités, Hermann, 27/12/2026 : « Quand trois sont cochées, les autres sont grisées, avec une
    * ligne grise « 3 spécialités au plus » ; décocher en libère une. ») : atteint ou dépassé, les valeurs non cochées sont grisées et ne

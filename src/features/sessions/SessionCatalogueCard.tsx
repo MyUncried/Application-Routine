@@ -18,6 +18,7 @@ import {
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
 import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
+import { specialtyFamilyColors } from "@/domain/catalogue/specialtyFamilyColors";
 import { readableFormatColor } from "@/features/sessions/catalogueFormatColors";
 import type { PillRect } from "@/shared/ui/CatalogueDimensionFilters";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormat } from "@/features/sessions/sessionFormats";
@@ -529,6 +530,10 @@ function SpecialtyPill({
   const pill = useRef<View>(null);
   const main = specialties.length === 0 ? t.noSpecialty : specialtyLabel(specialties[0]!);
   const more = specialties.length > 1 ? ` +${specialties.length - 1}` : null;
+  // D-732 (Hermann, 31/12/2026) : fond et texte de la famille de la spécialité affichée, sans contour (liseré de la couleur du fond :
+  // taille inchangée), « +N » de la même couleur ; inconnue ou « Sans spécialité » : pastille neutre.
+  const family = specialtyFamilyColors(specialties[0]);
+  const familyText = family !== null ? { color: family.text } : null;
   return (
     <View style={styles.specialtyPill} testID={`session-card-${id}-specialty-slot`}>
       <Pressable
@@ -542,15 +547,15 @@ function SpecialtyPill({
         accessibilityRole="button"
         accessibilityLabel={specialties.length === 0 ? t.noSpecialty : specialties.map(specialtyLabel).join(", ")}
         hitSlop={{ top: 11, bottom: 11 }}
-        style={styles.specialtyPillPress}
+        style={[styles.specialtyPillPress, family !== null ? { backgroundColor: family.background, borderColor: family.background } : null]}
         testID={`session-card-${id}-specialty`}
       >
         <View style={styles.specialtyPillLabel} testID={`session-card-${id}-specialty-label`}>
-          <Text style={[styles.specialtyPillText, styles.specialtyPillMain]} numberOfLines={1} ellipsizeMode="tail" testID={`session-card-${id}-specialty-label-main`}>
+          <Text style={[styles.specialtyPillText, styles.specialtyPillMain, familyText]} numberOfLines={1} ellipsizeMode="tail" testID={`session-card-${id}-specialty-label-main`}>
             {main}
           </Text>
           {more !== null ? (
-            <Text style={styles.specialtyPillText} numberOfLines={1} testID={`session-card-${id}-specialty-label-more`}>
+            <Text style={[styles.specialtyPillText, familyText]} numberOfLines={1} testID={`session-card-${id}-specialty-label-more`}>
               {more}
             </Text>
           ) : null}
