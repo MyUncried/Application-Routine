@@ -546,18 +546,29 @@ export type DimensionMenuOption = {
   readonly retired?: boolean;
   readonly editable?: boolean;
 };
-export type DimensionMenuGroup = { readonly id: string; readonly label: string; readonly options: readonly DimensionMenuOption[] };
+/** `dot` : pastille ronde de 10 devant le titre du groupe (D-732 : couleur de la famille de spécialités) ; absent : aucune. */
+export type DimensionMenuGroup = { readonly id: string; readonly label: string; readonly options: readonly DimensionMenuOption[]; readonly dot?: string };
 
 /**
  * Titre d'un groupe, en texte normal (Hermann, 27/12/2026 : « écrire le nom de la famille en texte normal (pas de petites majuscules) »).
  * [Petites majuscules, première lettre à 15, le reste à 12 — remplacé.]
  */
-function GroupTitle({ text, testID }: { readonly text: string; readonly testID: string }) {
+function GroupTitle({ text, dot, testID }: { readonly text: string; readonly dot?: string; readonly testID: string }) {
   if (text.length === 0) return null;
-  return (
-    <Text style={styles.groupTitle} accessibilityRole="header" testID={testID}>
+  const title = (
+    <Text style={[styles.groupTitle, dot !== undefined ? styles.groupTitleWithDot : null]} accessibilityRole="header" testID={testID}>
       {text}
     </Text>
+  );
+  // D-732 (Hermann, 31/12/2026) : « pastille ronde de 10 pt, couleur de texte de la famille, devant le titre de chaque famille, comme les
+  // formats ».
+  return dot === undefined ? (
+    title
+  ) : (
+    <View style={styles.groupTitleRow}>
+      <View style={[styles.groupDot, { backgroundColor: dot }]} testID={`${testID}-dot`} />
+      {title}
+    </View>
   );
 }
 
@@ -613,7 +624,7 @@ export function DimensionOptionGroups({
     <>
       {groups.map((group) => (
         <View key={group.id} style={styles.group} testID={`${testID}-group-${group.id}`}>
-          <GroupTitle text={group.label} testID={`${testID}-group-${group.id}-title`} />
+          <GroupTitle text={group.label} {...(group.dot !== undefined ? { dot: group.dot } : {})} testID={`${testID}-group-${group.id}-title`} />
           <View style={styles.options}>
             {group.options.map((option) => {
               const isSelected = selected.has(option.id);
@@ -1055,6 +1066,9 @@ const styles = StyleSheet.create({
   // du panneau 16 → 22), après 10 → 14 (écart 6 + 8). [Marges 4 / 4 — remplacées.]
   // Hermann, 27/12 : « Augmente la taille des titre de famille dans la fenêtre, à la taille du titre de la fenêtre » (15, comme menuTitle).
   groupTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginTop: spacing[10], marginBottom: spacing[8] },
+  groupTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing[8], marginTop: spacing[10], marginBottom: spacing[8] },
+  groupTitleWithDot: { marginTop: 0, marginBottom: 0, flexShrink: 1 },
+  groupDot: { width: 10, height: 10, borderRadius: 5 },
   options: { flexDirection: "row", flexWrap: "wrap", gap: spacing[8] },
   footer: {
     flexDirection: "row",

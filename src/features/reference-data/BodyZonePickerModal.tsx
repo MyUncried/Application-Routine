@@ -251,21 +251,25 @@ export function ReferentialPickerModal({
 
   /** Groupes du filtre en options de la fenêtre : limite, valeur retirée (Q53), valeur modifiable (D4/D-259, story 4.6). */
   function filterGroups(groups: readonly DimensionGroup[]): readonly DimensionMenuGroup[] {
-    return pickerGroups(groups, visibleZones).map((group) => ({
-      id: group.id,
-      label: group.label,
-      options: group.values.map((zone) => {
-        const isRetired = !zone.isActive;
-        return {
-          id: zone.id,
-          label: zone.name,
-          count: null,
-          ...(isSelectionFull ? { disabled: true } : {}),
-          ...(isRetired ? { retired: true, accessibilityLabel: t.retiredAccessibilityLabel.replace("{name}", () => zone.name) } : {}),
-          ...(source.fixed !== true && !isRetired ? { editable: true } : {}),
-        };
-      }),
-    }));
+    return pickerGroups(groups, visibleZones).map((group) => {
+      const dot = source.groupDot?.(group.id);
+      return {
+        id: group.id,
+        label: group.label,
+        ...(dot !== undefined ? { dot } : {}),
+        options: group.values.map((zone) => {
+          const isRetired = !zone.isActive;
+          return {
+            id: zone.id,
+            label: zone.name,
+            count: null,
+            ...(isSelectionFull ? { disabled: true } : {}),
+            ...(isRetired ? { retired: true, accessibilityLabel: t.retiredAccessibilityLabel.replace("{name}", () => zone.name) } : {}),
+            ...(source.fixed !== true && !isRetired ? { editable: true } : {}),
+          };
+        }),
+      };
+    });
   }
 
   function handleConfirm() {

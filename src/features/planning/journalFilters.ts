@@ -1,7 +1,7 @@
 import type { DimensionGroup } from "@/domain/catalogue/dimensionReferentials";
 import type { Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
-import { sessionDimensionGroups, type DimensionReferentials } from "@/features/catalogue/catalogueDimensionMenus";
+import { familyDot, sessionDimensionGroups, type DimensionReferentials } from "@/features/catalogue/catalogueDimensionMenus";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import {
   isOnlyMovementFormats,
@@ -197,6 +197,7 @@ export function journalDimensionMenu(groups: readonly DimensionGroup[], dimensio
   return groups.map((group) => ({
     id: group.id,
     label: group.label,
+    ...familyDot(dimension, group.id),
     options: group.values.map((value) => ({
       id: value.id,
       label: value.label,
