@@ -57,7 +57,7 @@ import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
-import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
+import { effectiveSessionFilters, EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
@@ -406,7 +406,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   // Règle « Animation des listes » : compteur ou filtres — fondu de toute la liste. Décision de Hermann du 28/12/2026 (« La liste se
   // mets à jour sans fondu pendant la frappe, le cartes disparaissent;, et les autres remontent ») : la recherche n'est plus dans la clé,
   // ses changements animent les lignes une par une (`useSearchListMotion`). [Recherche dans la clé — remplacé.]
-  const listKey = listContentKey({ filters, scope: status });
+  const listKey = listContentKey({ filters: effectiveSessionFilters(filters), scope: status });
   const searchMotion = useSearchListMotion({ query, contentKey: listKey, ids: ready ? rows.map(journalRowKey) : NO_IDS });
 
   const tSessions = strings.screens.sessions;
