@@ -4459,3 +4459,19 @@ Décision de Hermann du 31/12/2026 (Figma « Catalogue des séances — Menu For
 - Même option, mêmes règles, dans la section Format de la feuille Filtres et dans les filtres de l'onglet Routines : un seul état partagé entre le menu et la feuille.
 
 Classe B.
+
+### D-732 — Couleur des familles de spécialités
+
+Décision de Hermann du 31/12/2026. Chacune des 4 familles de spécialités (`SPECIALTY_GROUPS`) reçoit une couleur, sous forme d'un fond pâle et d'un texte foncé de même teinte — langage distinct du format, écrit en texte coloré sans fond :
+
+| Famille | Fond | Texte |
+|---|---|---|
+| Disciplines de force & poids de corps | `#E6ECF5` | `#2F4A6B` |
+| Conditionnement & cardio | `#FCE8E6` | `#9B2C2C` |
+| Corps, santé & rééducation | `#E3F2EA` | `#2E6B4A` |
+| Sports spécifiques | `#F6EEDC` | `#7A5A1E` |
+
+- **Pastille de spécialité de la carte de séance** (catalogue, Figma « Catalogue des séances — Carrousel structuré (proposition) ») : fond et texte de la famille, sans contour ; « +N » : couleur de la spécialité affichée.
+- **Fenêtre du filtre Spécialité** (et feuille Spécialités de la fiche mouvement, même regroupement) : une pastille ronde de 10 pt de la couleur de texte de la famille devant le titre de chaque famille, comme les formats ont la leur ; les puces de spécialité restent neutres (non dessiné : seul ajout, la pastille ronde).
+
+Classe B.
