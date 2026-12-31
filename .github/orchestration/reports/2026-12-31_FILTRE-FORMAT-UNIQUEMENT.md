@@ -78,3 +78,10 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - **Documentation** : classe B ; complément 2 de D-731 préparé, non appliqué (spec).
 - **À vérifier sur iPhone** : lignes du cahier 937 à 942 (versions suivantes) et 943 et suivantes.
 - **Commit / état Git** : commit de livraison unique contenant ce complément, intégration avancée en `--ff-only`, poussée, worktree retiré.
+
+## Complément 3 — feuille Filtres de Planifier (31/12/2026)
+
+- Demande : « Oui » (interrupteur dans la feuille Filtres du catalogue ouvert depuis Planifier). Branche de départ `integration/fortime-programmes-20261211` @ e0c828295, branche de travail `feat/filtres-oui-trois`.
+- Modifications : `SessionFilterSheet.tsx` (ligne affichée dans toutes les feuilles ; `selectedSessionFilterLabels` : « <format> seul » / « N formats seuls » option active).
+- Tests : `sessionCatalogueFilters.d731` + nouveau cas du résumé ; tsc propre. Suites ciblées : 1 échec préexistant (`movementCatalogueView.d722`, ordre des pastilles des Mouvements changé le 27/12).
+- Cahier : n° 946. Doc-sync classe B, complément 3 de D-731 préparé, non appliqué. Appareil réel : à vérifier (non vu).

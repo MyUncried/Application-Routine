@@ -6,11 +6,12 @@ import type { Category } from "@/domain/categories/Category";
 import type { Label } from "@/domain/labels/Label";
 import type { ClassificationValue } from "@/domain/catalogue/catalogueFilters";
 import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
-import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { EQUIPMENT_SLOTS, SPECIALTIES, SPECIALTY_GROUPS, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { specialtyFamilyColorsOfGroup } from "@/domain/catalogue/specialtyFamilyColors";
 import { CATALOGUE_FORMATS } from "@/features/catalogue/catalogueDimensionMenus";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import { countLabel } from "@/shared/ui/catalogueContext";
-import { OnlyFormatsSwitchRow } from "@/shared/ui/CatalogueDimensionFilters";
+import { formatPillLabel, GroupTitle, OnlyFormatsSwitchRow } from "@/shared/ui/CatalogueDimensionFilters";
 import {
   FilterChip,
   FilterSectionToggle,
@@ -35,7 +36,7 @@ import {
   type SessionFilterSection,
   type SessionStatusFilter,
 } from "./sessionCatalogueFilters";
-import { isOnlyMovementFormatsOn } from "./sessionCatalogueContext";
+import { isOnlyMovementFormats, isOnlyMovementFormatsOn } from "./sessionCatalogueContext";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
 
 /**
@@ -135,7 +136,11 @@ export function selectedSessionFilterLabels(
   for (const label of labels) if (draft.labelIds.has(label.id)) result.push(label.name);
   for (const format of SESSION_FORMATS) if (draft.formats.has(format.key)) result.push(format.label);
   // Hermann, 27/12/2026 (« A ») : formats des mouvements choisis (Journal, sélection de la Planification), dans l'ordre des puces.
-  for (const format of CATALOGUE_FORMATS) if (draft.movementFormats?.has(format) === true) result.push(movementFormatLabel(format));
+  const formats = CATALOGUE_FORMATS.filter((format) => draft.movementFormats?.has(format) === true).map(movementFormatLabel);
+  // D-731 (Hermann, 31/12/2026, « Oui » : interrupteur aussi dans la feuille Filtres du catalogue ouvert depuis Planifier) : option
+  // active, un seul libellé « <format> seul » / « N formats seuls », comme la pastille Format.
+  if (isOnlyMovementFormats(draft)) result.push(formatPillLabel(formats, true, { one: tDimensions.onlyFormatsPillOne, many: tDimensions.onlyFormatsPillMany })!);
+  else result.push(...formats);
   return result;
 }
 
@@ -268,15 +273,28 @@ export function SessionFilterSheet({
   // Spécialité : les 18 du référentiel, même section dans le catalogue (`specialtyIds`) et dans le filtre par routine (`specialties`).
   const specialtySection = (key: "specialtyIds" | "specialties") => (
     <Section section="SPECIALTIES" title={t.specialties} open={open.has("SPECIALTIES")} onToggle={toggleSection}>
-      {SPECIALTIES.map((value) => (
-        <FilterChip
-          key={value.id}
-          label={value.label}
-          selected={draft[key].has(value.id)}
-          onPress={() => toggle(key, value.id)}
-          testID={`session-filter-specialty-${value.id}`}
-        />
-      ))}
+      {/* D-732 étendue (Hermann, 31/12/2026, « Oui » : titres de famille dans la section Spécialité de la feuille Filtres) : les quatre
+          familles de `SPECIALTY_GROUPS`, pastille ronde de leur couleur devant le titre, puces neutres dans l'ordre du référentiel.
+          [18 puces sans titres — remplacé le 31/12/2026.] */}
+      {SPECIALTY_GROUPS.map((group) => {
+        const family = specialtyFamilyColorsOfGroup(group.id);
+        return (
+          <View key={group.id} style={styles.specialtyGroup} testID={`session-filter-specialty-group-${group.id}`}>
+            <GroupTitle text={group.label} {...(family !== null ? { dot: family.text } : {})} testID={`session-filter-specialty-group-${group.id}-title`} />
+            <View style={styles.specialtyChips}>
+              {group.values.map((value) => (
+                <FilterChip
+                  key={value.id}
+                  label={value.label}
+                  selected={draft[key].has(value.id)}
+                  onPress={() => toggle(key, value.id)}
+                  testID={`session-filter-specialty-${value.id}`}
+                />
+              ))}
+            </View>
+          </View>
+        );
+      })}
     </Section>
   );
   // Hermann, 27/12/2026 : « dans la feuille de filtre il ne faut pas de vignette pour les formats, uniquement leur titre dans la pastille
@@ -290,13 +308,15 @@ export function SessionFilterSheet({
   // Hermann, 27/12/2026 : « Fenêtre des formats : mettre les textes des pastilles en noir, et ajouter un cercle plein de couleur à gauche
   // de chaque texte. » (`FilterChip`, `labelColor`). [Titre à la couleur du format — remplacé.]
   // D-731 (Hermann, 31/12/2026 : « Même option, état partagé, dans la section Format de la feuille Filtres […] et dans les filtres de
-  // l'onglet Routines ») : sous les puces, la ligne « Uniquement ces formats », seulement avec au moins un format coché ; feuilles du
-  // catalogue des Séances et de l'onglet Routines (`catalogue`). Réinitialiser la remet à désactivée (`draftOf(EMPTY_SESSION_FILTERS)`).
+  // l'onglet Routines ») : sous les puces, la ligne « Uniquement ces formats ». Réinitialiser la remet à désactivée
+  // (`draftOf(EMPTY_SESSION_FILTERS)`).
   const onlyFormatsRow =
     // D-731 étendue (Hermann, 31/12/2026 : « Cet interrupteur doit exister dans les autres filtres de format (routine, agenda,
     // historique) ») : aussi dans la feuille du filtre par routine (Agenda, Historique).
     // Recette du 31/12/2026 (Hermann : « afficher l'interrupteur par défaut (non actif) ») : ligne toujours affichée.
-    inCatalogue || routines ? (
+    // Hermann, 31/12/2026 (« Oui ») : aussi dans la feuille Filtres du catalogue des séances ouvert depuis Planifier — toutes les feuilles.
+    // [Catalogue et filtre par routine seulement — remplacé le 31/12/2026.]
+    (
       <OnlyFormatsSwitchRow
         option={{
           label: tDimensions.onlyFormats,
@@ -306,7 +326,7 @@ export function SessionFilterSheet({
         }}
         testID="session-filter-only-formats"
       />
-    ) : null;
+    );
   const movementFormatSection = (
     <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection} after={onlyFormatsRow}>
       {CATALOGUE_FORMATS.map((key) => (
@@ -518,6 +538,9 @@ function Section({
 const tDimensions = strings.screens.catalogueContext.dimensions;
 
 const styles = StyleSheet.create({
+  // D-732 étendue : famille de spécialités sur toute la largeur de la section, puces comme les autres sections.
+  specialtyGroup: { width: "100%" },
+  specialtyChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing[8] },
   compactSection: {
     flexDirection: "row",
     alignItems: "center",

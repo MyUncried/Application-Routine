@@ -134,7 +134,7 @@ describe("Hermann, 27/12/2026 — Spécialité du filtre par routine : les 18, p
     renderSheet();
     await flush();
     fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-toggle"));
-    const chips = screen.getAllByTestId(/^session-filter-specialty-/).map((node) => node.props.testID as string).filter((id) => !id.endsWith("-label"));
+    const chips = screen.getAllByTestId(/^session-filter-specialty-/).map((node) => node.props.testID as string).filter((id) => !id.endsWith("-label") && !id.startsWith("session-filter-specialty-group-")); // titres de famille (D-732, 31/12/2026)
     expect(chips).toEqual(SPECIALTIES.map((value) => `session-filter-specialty-${value.id}`));
     expect(chips).toHaveLength(18);
     expect(screen.getByText("Cross-training")).toBeTruthy();

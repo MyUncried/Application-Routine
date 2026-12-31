@@ -82,3 +82,11 @@ Réponse à la question « Onglet Routines : une séance de la routine suffit, o
 Classe B. Complément 2 de D-731 **préparé, non appliqué** (branche de documentation) :
 
 > D-731, complément 2 du 31/12/2026 (Hermann) : l'option existe aussi dans la modale « Filtrer par routine » de l'Agenda et de l'Historique (menu Format et feuille Filtres). Une routine est retenue dès qu'une de ses séances est faite uniquement des formats cochés (« Oui c'est ce que je veux »), dans l'onglet Routines, l'Agenda et l'Historique. L'interrupteur est affiché par défaut, désactivé, même sans format coché ; activé sans format coché, il n'agit pas. Les chiffres des puces Format reflètent l'interrupteur : activé, chiffre d'une puce = éléments faits uniquement des formats cochés et de cette puce ; désactivé, inchangé. [« La ligne n'apparaît que si au moins un format est coché » ; « compteurs des puces inchangés » — remplacés le 31/12/2026.]
+
+### Complément 3 — feuille Filtres de Planifier (31/12/2026)
+
+Question : « Le catalogue des séances ouvert depuis Planifier a aussi une feuille Filtres avec une section Format. Faut-il y ajouter l'interrupteur ? » — Hermann : « Oui ».
+
+Classe B. La ligne « Uniquement ces formats » est affichée dans toutes les feuilles Filtres des séances (catalogue, Routines, filtre par routine, Planifier), mêmes règle et comportements ; dans le résumé des filtres de Planifier, option active : un libellé « <format> seul » / « N formats seuls ». Complément 3 de D-731 **préparé, non appliqué** :
+
+> D-731, complément 3 du 31/12/2026 (Hermann, « Oui ») : l'option existe aussi dans la feuille Filtres du catalogue des séances ouvert depuis Planifier.

@@ -13,3 +13,9 @@
 - Cahier : aucune ligne (présentation).
 - Doc-sync : classe B ; complément D-732 préparé, non appliqué.
 - Commit final et état Git : voir le compte rendu (commit de livraison contenant ce rapport, branche d'intégration poussée).
+
+## Complément 1 — feuille Filtres, Agenda, Historique, Mouvements (31/12/2026)
+
+- Demande : deux « Oui » de Hermann (titres de famille dans la feuille Filtres ; pastille dans le filtre par routine et le menu Spécialité des Mouvements).
+- Modifications : `SessionFilterSheet.tsx` (section Spécialité groupée, `GroupTitle` partagé), `CatalogueDimensionFilters.tsx` (`GroupTitle` exporté), `catalogueDimensionMenus.ts` (`familyDot` dans `movementDimensionMenu` et `routineDimensionMenu`), test `RoutineFilterSheet.filtres2612` ajusté (titres de famille ignorés).
+- Tests : suites touchées vertes sauf `movementCatalogueView.d722` (préexistant). Aucun test de rendu ajouté. Cahier : aucune ligne (présentation). Doc-sync classe B, complément D-732 préparé, non appliqué.

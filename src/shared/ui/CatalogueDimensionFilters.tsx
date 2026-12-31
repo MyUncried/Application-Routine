@@ -553,7 +553,7 @@ export type DimensionMenuGroup = { readonly id: string; readonly label: string; 
  * Titre d'un groupe, en texte normal (Hermann, 27/12/2026 : « écrire le nom de la famille en texte normal (pas de petites majuscules) »).
  * [Petites majuscules, première lettre à 15, le reste à 12 — remplacé.]
  */
-function GroupTitle({ text, dot, testID }: { readonly text: string; readonly dot?: string; readonly testID: string }) {
+export function GroupTitle({ text, dot, testID }: { readonly text: string; readonly dot?: string; readonly testID: string }) {
   if (text.length === 0) return null;
   const title = (
     <Text style={[styles.groupTitle, dot !== undefined ? styles.groupTitleWithDot : null]} accessibilityRole="header" testID={testID}>

@@ -14,6 +14,7 @@ import {
 import { EMPTY_SESSION_FILTERS, matchesSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { formatPillLabel } from "@/shared/ui/CatalogueDimensionFilters";
+import { selectedSessionFilterLabels } from "@/features/sessions/SessionFilterSheet";
 
 /**
  * D-731 (Hermann, 31/12/2026) — option « Uniquement ces formats » du filtre Format : désactivée, la séance contient au moins un format
@@ -192,5 +193,17 @@ describe("D-731 étendue — filtre par routine de l'Agenda et de l'Historique",
     expect(pillOf(routineFormats(["FREE"], true))).toBe("Libre seul");
     expect(pillOf(routineFormats(["FREE", "TABATA"], true))).toBe("2 formats seuls");
     expect(pillOf(routineFormats(["FREE"], false))).toBe("Libre");
+  });
+});
+
+// Hermann, 31/12/2026 (« Oui ») : interrupteur aussi dans la feuille Filtres du catalogue ouvert depuis Planifier — résumé des filtres.
+describe("D-731 étendue — feuille Filtres de Planifier", () => {
+  const labelsOf = (formats: readonly string[], only: boolean) =>
+    selectedSessionFilterLabels(withOnlyMovementFormats({ ...EMPTY_SESSION_FILTERS, movementFormats: new Set(formats) } as SessionCatalogueFilters, only), [], [], []);
+  it("option active : un libellé « Libre seul » / « 2 formats seuls » ; sans option ou sans format : libellés d'avant", () => {
+    expect(labelsOf(["FREE"], true)).toEqual(["Libre seul"]);
+    expect(labelsOf(["FREE", "TABATA"], true)).toEqual(["2 formats seuls"]);
+    expect(labelsOf(["FREE"], false)).toEqual(["Libre"]);
+    expect(labelsOf([], true)).toEqual([]);
   });
 });

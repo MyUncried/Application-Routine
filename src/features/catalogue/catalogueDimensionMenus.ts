@@ -160,9 +160,11 @@ export function movementDimensionMenu(
 ): readonly DimensionMenuGroup[] {
   const groups = movementGroups(dimension, referentials, entries, filters, data);
   const counts = movementOptionCounts(entries, query, filters, data, dimension, [...new Set(groups.flatMap((group) => group.values.map((value) => value.id)))]);
+  // D-732 étendue (Hermann, 31/12/2026, « Oui ») : pastille de la famille devant les titres du menu Spécialité des Mouvements.
   return groups.map((group) => ({
     id: group.id,
     label: group.label,
+    ...familyDot(dimension, group.id),
     options: group.values.map((value) => ({ id: value.id, label: value.label, count: counts.get(value.id) ?? 0 })),
   }));
 }
@@ -304,9 +306,12 @@ export function routineDimensionPills(
 
 /** Menu d'une dimension du filtre par routine : puces « Nom · N » (N : routines, `counts`) ; Format : couleur du format. */
 export function routineDimensionMenu(groups: readonly DimensionGroup[], dimension: RoutineDimension, counts: ReadonlyMap<string, number>): readonly DimensionMenuGroup[] {
+  // D-732 étendue (Hermann, 31/12/2026, « Oui ») : pastille de la famille devant les titres Spécialité du filtre par routine
+  // (Agenda, Historique).
   return groups.map((group) => ({
     id: group.id,
     label: group.label,
+    ...familyDot(dimension, group.id),
     options: group.values.map((value) => ({
       id: value.id,
       label: value.label,

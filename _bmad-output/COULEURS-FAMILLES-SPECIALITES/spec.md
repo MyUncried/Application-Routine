@@ -31,3 +31,11 @@ Classe B (registre D-732). Source : demande de Hermann du 31/12/2026, recopiée 
 ## Doc-sync
 
 Classe B. Complément D-732 (registre, branche de documentation) : préparé, non appliqué — « D-732 (31/12/2026) : couleurs des familles de spécialités (force #E6ECF5/#2F4A6B, conditionnement #FCE8E6/#9B2C2C, santé #E3F2EA/#2E6B4A, sports #F6EEDC/#7A5A1E) : pastille de spécialité de la carte de séance ; pastille ronde de 10 devant le titre de famille des fenêtres Spécialité ; inconnue/absente : neutre. »
+
+## Complément 1 — feuille Filtres, Agenda, Historique, Mouvements (31/12/2026)
+
+Questions et réponses de Hermann :
+- « Feuille Filtres du catalogue : faut-il ajouter les quatre titres de famille, chacun avec sa pastille de couleur, dans la section Spécialité, ou la laisser telle quelle ? » — « Oui ».
+- « Faut-il aussi la pastille de couleur devant chaque famille dans le filtre par routine de l'Agenda et de l'Historique, et dans le menu Spécialité du catalogue des Mouvements ? » — « Oui ».
+
+Classe B. Feuille Filtres des séances (catalogue, Routines, filtre par routine, Planifier — même composant) : section Spécialité groupée par famille, titre précédé de la pastille ronde, puces neutres dans l'ordre du référentiel. [18 puces sans titres — remplacé.] Menus Spécialité du filtre par routine (Agenda, Historique) et du catalogue des Mouvements : pastille devant chaque titre de famille. Complément D-732 **préparé, non appliqué** : « D-732, complément du 31/12/2026 (« Oui ») : titres de famille avec pastille dans la section Spécialité des feuilles Filtres ; pastille aussi dans les menus Spécialité du filtre par routine et du catalogue des Mouvements. »
