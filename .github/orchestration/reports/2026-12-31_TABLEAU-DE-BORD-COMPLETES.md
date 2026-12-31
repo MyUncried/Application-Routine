@@ -42,3 +42,51 @@ Voir `git show --stat ddd9039d4` (code, i18n, migration 085, tests, contrat CE-U
 
 ## Commit final / état Git
 Code : `ddd9039d4` ; rapport : commit suivant sur `wt/complètes-20261231`, fusionné ff-only dans `integration/fortime-programmes-20261211`.
+
+---
+
+# Complément du 31/12/2026 — réponses de Hermann et données de test
+
+## Identifiant et objectif
+Appliquer les réponses de Hermann aux trois questions du lot (texte recopié dans `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md`, section « Réponses de Hermann ») et l'ajout « Je ne peux ni visualisé les différents écrans ni tester s'il n'y a pas de scénarios et de données de test » (programmes de test Complètes, variante de développement seulement).
+
+## Branche et commit de départ
+`wt/complètes-2-20261231`, worktree `C:\Dev\KODJO-WT-COMPLETES2`, depuis `598b11109` (`integration/fortime-programmes-20261211`).
+
+## Périmètre demandé / traité
+1. « Arrêter la séance » → fenêtre « Arrêter la séance ? » : cinq grandes tuiles à symbole (Pas le temps, Douleur, Fatigue, Trop difficile, Autre) et « Continuer la séance ». Une tuile poursuit l'arrêt habituel et enregistre la raison avec l'Exécution arrêtée (`execution_stop_reasons`) ; elle remplace la raison de repli de l'exercice. Fenêtre de décision existante de l'Exécution (`ExecutionDialog`, Modal unique, fondu natif, voile) ; symboles : icônes du projet (chronomètre, suivi de la douleur, niveau plus difficile), symboles système iOS sinon (`battery.25percent`, `ellipsis.circle`, `expo-symbols`). — **Traité.**
+2. « Réduire la cible » → matrice des paliers sur la colonne du palier en cours. — **Déjà le comportement de la feuille des paliers** (colonne du palier en cours amenée à l'écran et teintée, recette du 18/12/2026) : classe A, aucun code ; test de navigation ajouté.
+3. « Variante plus facile → » renommé « Changer de mouvement → » : composition de la séance défilée jusqu'à l'exercice, mise en évidence brève. — **Traité** (paramètre `reveal` de la route `/composition`).
+4. Ligne des séances non terminées → Calendrier au jour, séance mise en évidence brièvement, défilement si besoin. — **Traité** (paramètre `execution` de la route `/calendar`).
+5. Mécanisme de mise en évidence : aucun n'existait ; nouveau composant commun `src/shared/ui/RevealHighlight.tsx` (attente `MOTION_FADE_MS`, défilement seulement si l'élément est hors de la zone visible, voile bleu léger apparu et retiré en fondu commun).
+6. Programmes de test Complètes. — **Traité.** Chemin pour Hermann : **Profil → section « Développement » → « Créer les programmes de test Complètes »** (Routine BMAD seulement ; absent en production). Sept programmes « Test Complètes — a) … g) » de 8 semaines commencés le lundi d'il y a 6 semaines (séances des semaines écoulées), créés par les services existants (programme, routines, noyau d'exécution réel, raison de l'arrêt, ressenti, douleurs, action appliquée), dans une transaction, sans modifier ni supprimer de données ; chaque appui crée de nouveaux exemplaires. États : a) sous le seuil (3 sur 24, encart neutre) ; b) douleur (Pompes (test) désigné, douleur 7, +4 sur la douleur d'avant ; 6 arrêts : zones et nuage) ; c) progression (« Force (hausse) » le jeudi : 5 arrêts sur 6) ; d) durée (7 arrêts vers 25′ sur 30 et 45 min, aucune course de 20 min interrompue) ; e) fatigue (5 arrêts sur 6 le lendemain d'une séance) ; f) en observation (comme b, « Réduire la cible » appliquée avant les 2 dernières séances : « Encore 4 séances ») ; g) raisons variées dont 2 « Pas le temps », cinq familles, 6 séances non terminées. Mouvements propres aux jeux (« Squat (test) »…, famille gestuelle saisie, catalogue `test-completes`).
+
+## Constats / non réalisé
+- Pendant le compte à rebours initial, l'arrêt efface la séance (recette du 01/12/2026) : pas de fenêtre. For time et EMOM en cours : le chrono continue derrière la fenêtre ; séance standard : la fenêtre s'ouvre depuis la pause.
+- « Changer de mouvement → » enregistre l'action existante « VARIANT » ; libellé de l'action appliquée : « Mouvement changé pour … ». La proposition de mouvements de la même famille est reportée (réponse de Hermann).
+- Vérification des doublons de numéros du cahier : les n° 950 à 955 apparaissent chacune une seule fois et 956 à 959 étaient libres (contrôle par l'éditeur de l'artifact). Le parcours exhaustif des numéros du cahier entier n'a pas été fait : la lecture complète (plus de 1 Mo) dépasse ce qu'une session peut lire.
+
+## Hypothèses non démontrées
+- Rendu de la fenêtre et des tuiles, défilement et voile de mise en évidence sur iPhone : non vérifiés (aucun contrôle visuel).
+- `expo-symbols` (`SymbolView`) : dépendance déjà présente, utilisée ici pour la première fois dans `src`.
+
+## Preuves et tests
+- `src/features/execution` : 296/296 (dont 2 nouveaux : fenêtre, tuiles dans l'ordre, « Continuer », raison enregistrée).
+- `ProgramDashboardScreen.completes.test.tsx` 8/8 (3 nouveaux : paliers, « Changer de mouvement → » avec l'exercice visé, ligne → Calendrier avec la séance visée).
+- `RevealHighlight.test.tsx` 5/5 (défilement seulement si nécessaire, sous l'en-tête ; seul l'élément visé s'éclaire, puis le voile disparaît).
+- `completesDemo.test.ts` 18/18 : base SQLite réelle, générateur réel, puis lecture et calculs réels de l'écran pour chaque programme, à deux dates « aujourd'hui » ; second appui sans modification des premiers ; disponibilité en développement seulement.
+- `ProfileScreen.demoPrograms.test.tsx` (nouveau cas, absent en production), `adherenceDemo` et `demoPrograms` inchangés (24/24).
+- `tsc --noEmit` propre.
+- Échecs préexistants (identiques sur la base) : `hardcodedUserText` (programPerfWorld.ts), `pre4Story11Controls`, `tokensSpecification`, `visualAssets`, `ProgramCreationAbandon`, et `CalendarWeekScreen.integration` (1 à 2 échecs instables, 2 échecs sur la base `598b11109`).
+
+## Modifications réalisées / doc-sync
+Classe B (fenêtre, renommage, destinations), A (colonne du palier en cours), D (mécanisme de mise en évidence, outil de développement). Contrat CE-UI-08 appliqué (puce « Raison de l'arrêt de la séance », ancien texte annoté remplacé). DSF § 11 et registre D-733 : annotations **préparées, non appliquées**, patch régénéré (`integration-documentaire-main.patch`, `git apply --cached --check` OK sur `origin/docs/programmes-paliers-reconciliation-20261210` @ `001e609da`). Libellé « Variante plus facile → » annoté remplacé.
+
+## Vérifications sur iPhone
+Cahier « Recette Programmes » : n° 951 (v2), 955 (v2), 956 à 959.
+
+## Fichiers modifiés
+Voir `git show --stat 78b343d1f` (40 fichiers : code, i18n, tests, contrat CE-UI-08, spec et patch du lot) et ce rapport.
+
+## Commit final / état Git
+Code : `78b343d1f` ; rapport : commit suivant sur `wt/complètes-2-20261231`, fusionné ff-only dans `integration/fortime-programmes-20261211` et poussé. Cahier : version `1798755693-be33`. Suites `src/features/sessions` et `src/features/preferences` : 2446 réussis ; échecs préexistants CatalogueLifecycle.e7 et CatalogueScreen.cat1.
