@@ -164,3 +164,7 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Modification : `catalogueFormatColors.ts` (`contrastRatio`, `readableFormatColor`, fonctions pures) ; `CatalogueBlock.format` ; `BlockLabelText` en Semi Bold couleur du format.
 - Tests : tsc propre ; nouvelle suite `catalogueFormatColors.readable` (Tabata #D12323, EMOM #256FAA, HIIT #5F712E, autres inchangés, ≥ 4,5:1) ; ciblés 142/143 (seul échec e7 préexistant).
 - Classe B ; cahier : n° 936. Appareil réel : à vérifier (non vu).
+
+## Complément 18 — AMRAP plus vif sur la carte (31/12/2026)
+
+- `readableFormatColor` : base #5B6CF0 pour AMRAP (→ #505FD3). Classe B ; cahier : lignes n° 935 et 936 retirées à la demande de Hermann (« J'espère que tu ne mets pas de cas de test pour ces changements de format, je les valide déjà directement »). Tests : 35/35.

@@ -20,7 +20,7 @@ describe("readableFormatColor", () => {
     for (const format of FORMATS) {
       const color = readableFormatColor(format, FRAME);
       expect(contrastRatio(color, FRAME)).toBeGreaterThanOrEqual(FORMAT_NAME_MIN_CONTRAST);
-      if (!["TABATA", "EMOM", "HIIT"].includes(format)) expect(color).toBe(catalogueFormatColor(format));
+      if (!["TABATA", "EMOM", "HIIT", "AMRAP"].includes(format)) expect(color).toBe(catalogueFormatColor(format));
     }
   });
 

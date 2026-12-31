@@ -224,3 +224,5 @@ Classe B. Interprétations : étiquette au style des étiquettes de blocs (nom d
 > PRESERVE : tout le reste de la carte, et les couleurs des formats ailleurs (menu Format, libellés sur photos). »
 
 Classe B. [Nom du format en noir et en gras (31/12/2026) — remplacé.] Constat : AMRAP garde sa couleur de catalogue #37406D (bleu nuit), proche du noir à l'œil (« J'ai l'impression que tous les formats ont une couleur sauf AMRAP ») — question posée à Hermann. Complément D-730 : préparé, non appliqué.
+
+> « Une couleur plus vive uniquement pour le catalogue. » (31/12/2026) — AMRAP : base indigo #5B6CF0 foncée par la règle 4,5:1 (#505FD3), étiquettes de la carte seulement ; menu Format et libellés sur photos inchangés (#37406D). Choix de teinte : à confirmer à l'œil par Hermann.

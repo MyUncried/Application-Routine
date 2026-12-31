@@ -56,8 +56,15 @@ export const FORMAT_NAME_DARKENING_STEP = 0.02;
  * (`catalogueFormatColor`), foncée par pas de 0,02 (`darkenedColor` de la couleur de départ) jusqu'à un contraste de 4,5:1 sur `background`.
  * Tabata #D12323, EMOM #256FAA, HIIT #5F712E sur #ECEEF2 ; les autres formats inchangés.
  */
+/**
+ * Hermann, 31/12/2026 (« Une couleur plus vive uniquement pour le catalogue ») : AMRAP, dont la couleur de catalogue (#37406D) se lit comme
+ * du noir, part d'un indigo vif de sa famille (#5B6CF0), foncé par la même règle (→ #505FD3) — étiquettes de la carte seulement ; menu
+ * Format et libellés sur photos inchangés.
+ */
+const CARD_LABEL_BASES: Partial<Record<CatalogueMovementFormat, string>> = { AMRAP: "#5B6CF0" };
+
 export function readableFormatColor(format: CatalogueMovementFormat, background: string): string {
-  const base = catalogueFormatColor(format);
+  const base = CARD_LABEL_BASES[format] ?? catalogueFormatColor(format);
   for (let step = 0; step * FORMAT_NAME_DARKENING_STEP < 1; step += 1) {
     const color = darkenedColor(base, step * FORMAT_NAME_DARKENING_STEP);
     if (contrastRatio(color, background) >= FORMAT_NAME_MIN_CONTRAST) return color;
