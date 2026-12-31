@@ -4445,3 +4445,16 @@ Décision de Hermann du 30/12/2026 (Figma « Catalogue des séances — Carrouse
 [Remplace le 30/12/2026 : la notation « N × / + » des objectifs à gauche des photos, puis la bascule Vue Objectifs / Vue Photos.]
 
 Classe B.
+
+### D-731 — Filtre Format du catalogue des séances : « Uniquement ces formats »
+
+Décision de Hermann du 31/12/2026 (Figma « Catalogue des séances — Menu Format — Uniquement ces formats (proposition) »). Besoin : retrouver les séances d'un format exclusif, par exemple les séances faites seulement d'exercices libres, sans autre format.
+
+- Dans le menu Formats, sous les puces : ligne « Uniquement ces formats » avec un interrupteur iOS natif, aide grise « Séances faites seulement des formats cochés », puis le total « N séances correspondantes ».
+- Désactivé (par défaut) : comportement actuel, la séance contient au moins un des formats cochés.
+- Activé : l'ensemble des formats de la séance est inclus dans les formats cochés (au moins un) — Libre seul : séances 100 % libres ; Tabata + Libre : séances faites de Tabata et/ou de libre, rien d'autre.
+- La ligne n'apparaît que si au moins un format est coché ; tout décocher la désactive.
+- Pastille Format quand l'option est active : « <format> seul » pour un format, « N formats seuls » pour plusieurs.
+- Total et compteurs mis à jour comme aujourd'hui ; l'option suit le cycle de vie des autres filtres (réinitialisation comprise).
+
+Classe B.
