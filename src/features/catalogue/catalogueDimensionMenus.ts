@@ -10,7 +10,13 @@ import {
 } from "@/features/activities/movementCatalogueView";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
-import { isOnlyMovementFormats, sessionDimensionSelection, sessionOptionCounts, type SessionDimension } from "@/features/sessions/sessionCatalogueContext";
+import {
+  isOnlyMovementFormats,
+  sessionDimensionSelection,
+  sessionOptionCounts,
+  withOnlyMovementFormats,
+  type SessionDimension,
+} from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import { movementFormatLabel, type CatalogueMovementFormat, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import type { DimensionMenuGroup, DimensionPillSpec, OnlyFormatsPillTexts } from "@/shared/ui/CatalogueDimensionFilters";
@@ -243,7 +249,10 @@ export function routineDimensionSelection(filters: SessionCatalogueFilters, dime
 
 /** Filtres avec la sélection d'une dimension remplacée (vide : dimension effacée). */
 export function withRoutineDimension(filters: SessionCatalogueFilters, dimension: RoutineDimension, selection: ReadonlySet<string>): SessionCatalogueFilters {
-  return { ...filters, [ROUTINE_DIMENSION_FIELD[dimension]]: selection };
+  const next = { ...filters, [ROUTINE_DIMENSION_FIELD[dimension]]: selection };
+  // D-731 étendue (Hermann, 31/12/2026 : « Cet interrupteur doit exister dans les autres filtres de format (routine, agenda,
+  // historique) ») : tout décocher désactive « Uniquement ces formats », comme au catalogue des Séances.
+  return dimension === "formats" && selection.size === 0 ? withOnlyMovementFormats(next, false) : next;
 }
 
 /**
@@ -277,13 +286,11 @@ export function routineDimensionPills(
     (dimension) => (dimension !== "equipment" || equipmentNames.length > 0) && (dimension !== "programs" || programs.values.length > 0),
   ).map((dimension) => {
     const label = dimension === "programs" ? programs.label : texts.labels[dimension];
-    return pill(
-      dimension,
-      label,
-      routineDimensionGroups(dimension, referentials, equipmentNames, programs.values),
-      routineDimensionSelection(filters, dimension),
-      texts.clearPill(label),
-    );
+    const groups = routineDimensionGroups(dimension, referentials, equipmentNames, programs.values);
+    const spec = pill(dimension, label, groups, routineDimensionSelection(filters, dimension), texts.clearPill(label));
+    // D-731 étendue : « <format> seul » / « N formats seuls » quand l'option « Uniquement ces formats » est active.
+    if (dimension !== "formats" || !isOnlyMovementFormats(filters)) return spec;
+    return { ...spec, activeLabel: formatPillLabel(selectedLabels(groups, routineDimensionSelection(filters, dimension)), true, texts.onlyFormats) };
   });
 }
 

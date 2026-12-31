@@ -58,7 +58,7 @@ import {
   NO_SESSION_CHIPS,
   sessionCatalogueContext,
   sessionDimensionSelection,
-  isOnlyMovementFormats,
+  isOnlyMovementFormatsOn,
   sessionResultCount,
   withOnlyMovementFormats,
   withSessionDimension,
@@ -607,11 +607,11 @@ export function CatalogueScreen() {
           }
           // D-731 : ligne « Uniquement ces formats » du menu Format, seulement avec au moins un format coché.
           onlyFormats={
-            dimension === "formats" && selection.size > 0
+            dimension === "formats"
               ? {
                   label: tDimensions.onlyFormats,
                   help: tDimensions.onlyFormatsHelp,
-                  value: isOnlyMovementFormats(sessionFilters),
+                  value: isOnlyMovementFormatsOn(sessionFilters),
                   onChange: (only) => setSessionFilters(withOnlyMovementFormats(sessionFilters, only)),
                 }
               : null

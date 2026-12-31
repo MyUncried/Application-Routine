@@ -35,7 +35,7 @@ import {
   type SessionFilterSection,
   type SessionStatusFilter,
 } from "./sessionCatalogueFilters";
-import { isOnlyMovementFormats } from "./sessionCatalogueContext";
+import { isOnlyMovementFormatsOn } from "./sessionCatalogueContext";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormatKey } from "./sessionFormats";
 
 /**
@@ -81,7 +81,7 @@ function draftOf(filters: SessionCatalogueFilters): Draft {
     labelIds: new Set(filters.labelIds),
     formats: new Set(filters.formats),
     movementFormats: new Set(filters.movementFormats ?? []),
-    onlyMovementFormats: isOnlyMovementFormats(filters),
+    onlyMovementFormats: isOnlyMovementFormatsOn(filters),
     specialties: new Set(filters.specialties ?? []),
     gesturalFamilies: new Set(filters.gesturalFamilies ?? []),
     equipment: new Set(filters.equipment ?? []),
@@ -293,13 +293,16 @@ export function SessionFilterSheet({
   // l'onglet Routines ») : sous les puces, la ligne « Uniquement ces formats », seulement avec au moins un format coché ; feuilles du
   // catalogue des Séances et de l'onglet Routines (`catalogue`). Réinitialiser la remet à désactivée (`draftOf(EMPTY_SESSION_FILTERS)`).
   const onlyFormatsRow =
-    inCatalogue && draft.movementFormats.size > 0 ? (
+    // D-731 étendue (Hermann, 31/12/2026 : « Cet interrupteur doit exister dans les autres filtres de format (routine, agenda,
+    // historique) ») : aussi dans la feuille du filtre par routine (Agenda, Historique).
+    // Recette du 31/12/2026 (Hermann : « afficher l'interrupteur par défaut (non actif) ») : ligne toujours affichée.
+    inCatalogue || routines ? (
       <OnlyFormatsSwitchRow
         option={{
           label: tDimensions.onlyFormats,
           help: tDimensions.onlyFormatsHelp,
           value: draft.onlyMovementFormats,
-          onChange: (only) => setDraft((current) => ({ ...current, onlyMovementFormats: only && current.movementFormats.size > 0 })),
+          onChange: (only) => setDraft((current) => ({ ...current, onlyMovementFormats: only })),
         }}
         testID="session-filter-only-formats"
       />
@@ -426,14 +429,14 @@ export function SessionFilterSheet({
               ))}
             </Section>
           ) : null}
-          <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection}>
+          <Section section="FORMAT" title={t.format} open={open.has("FORMAT")} onToggle={toggleSection} after={onlyFormatsRow}>
             {ROUTINE_FILTER_FORMATS.map((format) => (
               <FilterChip
                 key={format.key}
                 label={format.label}
                 dotColor={format.color}
                 selected={draft.movementFormats.has(format.key)}
-                onPress={() => toggle("movementFormats", format.key)}
+                onPress={() => toggleMovementFormat(format.key)}
                 testID={`session-filter-format-${format.key}`}
               />
             ))}

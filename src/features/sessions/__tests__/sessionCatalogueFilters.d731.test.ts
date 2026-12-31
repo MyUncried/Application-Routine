@@ -1,8 +1,12 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { matchesJournalFilters, type JournalCandidate } from "@/features/planning/journalFilters";
+import { routineOptionCounts, matchesRoutineFilter } from "@/features/planning/RoutineFilterSheet";
+import { routineDimensionPills, withRoutineDimension } from "@/features/catalogue/catalogueDimensionMenus";
+import { journalOptionCounts } from "@/features/planning/journalFilters";
 import {
   isOnlyMovementFormats,
+  isOnlyMovementFormatsOn,
   sessionOptionCounts,
   withOnlyMovementFormats,
   withSessionDimension,
@@ -14,7 +18,9 @@ import { formatPillLabel } from "@/shared/ui/CatalogueDimensionFilters";
 /**
  * D-731 (Hermann, 31/12/2026) — option « Uniquement ces formats » du filtre Format : désactivée, la séance contient au moins un format
  * coché (inchangé) ; activée, formats de la séance ⊆ formats cochés, avec au moins un format coché. Tout décocher la désactive ;
- * Réinitialiser la remet à désactivée ; compteurs des puces inchangés.
+ * Réinitialiser la remet à désactivée. Recette du 31/12/2026 : interrupteur affiché par défaut (non actif), activable sans format coché
+ * (sans effet tant qu'aucun format n'est coché) ; compteurs des puces Format selon l'interrupteur ; mêmes règles dans le filtre par
+ * routine de l'Agenda et de l'Historique (une routine reste affichée dès qu'une de ses séances est faite uniquement des formats cochés).
  */
 const session = (id: string, formats: readonly string[]): SessionCatalogueProjection =>
   ({
@@ -36,6 +42,8 @@ const SESSIONS = [
   session("emom-libre", ["EMOM", "FREE"]),
   session("vide", []),
 ];
+const candidate = (id: string, ids: readonly string[]): JournalCandidate =>
+  ({ routine: { id, entries: [], name: id } as never, sessions: SESSIONS.filter((item) => ids.includes(item.id)), active: true }) as JournalCandidate;
 const filtered = (filters: SessionCatalogueFilters) => SESSIONS.filter((item) => matchesSessionFilters(item, filters)).map((item) => item.id);
 const formats = (values: readonly string[], only: boolean) =>
   withOnlyMovementFormats(withSessionDimension(EMPTY_SESSION_FILTERS, "formats", new Set(values)), only);
@@ -69,12 +77,17 @@ describe("D-731 — règle « Uniquement ces formats »", () => {
 });
 
 describe("D-731 — état de l'option", () => {
-  it("sans format coché, l'option ne s'active pas ; tout décocher (ou Effacer) la désactive", () => {
-    expect(isOnlyMovementFormats(withOnlyMovementFormats(EMPTY_SESSION_FILTERS, true))).toBe(false);
+  it("sans format coché : interrupteur activable, sans effet sur le filtre ; tout décocher (ou Effacer) la désactive", () => {
+    const on = withOnlyMovementFormats(EMPTY_SESSION_FILTERS, true);
+    expect(isOnlyMovementFormatsOn(on)).toBe(true);
+    expect(isOnlyMovementFormats(on)).toBe(false);
+    expect(filtered(on)).toEqual(SESSIONS.map((item) => item.id));
+    // Interrupteur activé puis format coché : l'option agit.
+    expect(filtered(withSessionDimension(on, "formats", new Set(["FREE"])))).toEqual(["libre"]);
     const active = formats(["TABATA"], true);
     expect(isOnlyMovementFormats(active)).toBe(true);
     const cleared = withSessionDimension(active, "formats", new Set());
-    expect(isOnlyMovementFormats(cleared)).toBe(false);
+    expect(isOnlyMovementFormatsOn(cleared)).toBe(false);
     expect(cleared.onlyMovementFormats).toBeUndefined();
     // Recocher un format ensuite : l'option reste désactivée.
     expect(isOnlyMovementFormats(withSessionDimension(cleared, "formats", new Set(["TABATA"])))).toBe(false);
@@ -89,10 +102,41 @@ describe("D-731 — état de l'option", () => {
     expect(isOnlyMovementFormats(EMPTY_SESSION_FILTERS)).toBe(false);
   });
 
-  it("compteurs des puces Format inchangés par l'option ; total calculé avec l'option", () => {
+  it("compteurs des puces Format : interrupteur désactivé, puce seule (inchangé)", () => {
     const ids = ["FREE", "TABATA", "EMOM"];
+    expect([...sessionOptionCounts(SESSIONS, "", formats(["FREE"], false), "formats", ids)]).toEqual([
+      ["FREE", 3],
+      ["TABATA", 2],
+      ["EMOM", 1],
+    ]);
+  });
+
+  it("compteurs des puces Format : interrupteur activé, formats ⊆ cochés ∪ {puce}", () => {
+    const ids = ["FREE", "TABATA", "EMOM"];
+    // Libre coché : Libre → {libre} ; + Tabata → {libre, tabata, tabata-libre} ; + EMOM → {libre, emom-libre}.
     expect([...sessionOptionCounts(SESSIONS, "", formats(["FREE"], true), "formats", ids)]).toEqual([
-      ...sessionOptionCounts(SESSIONS, "", formats(["FREE"], false), "formats", ids),
+      ["FREE", 1],
+      ["TABATA", 3],
+      ["EMOM", 2],
+    ]);
+    // Interrupteur activé sans format coché : chaque puce seule, avec l'option.
+    expect([...sessionOptionCounts(SESSIONS, "", withOnlyMovementFormats(EMPTY_SESSION_FILTERS, true), "formats", ids)]).toEqual([
+      ["FREE", 1],
+      ["TABATA", 1],
+      ["EMOM", 0],
+    ]);
+  });
+
+  it("onglet Routines : compteurs des puces Format selon l'interrupteur", () => {
+    const candidates = [candidate("r1", ["libre"]), candidate("r2", ["tabata-libre"]), candidate("r3", ["emom-libre", "tabata"])];
+    const ids = ["FREE", "TABATA"];
+    expect([...journalOptionCounts(candidates, "ACTIVE", "", formats(["FREE"], false), new Map(), "formats", ids)]).toEqual([
+      ["FREE", 3],
+      ["TABATA", 2],
+    ]);
+    expect([...journalOptionCounts(candidates, "ACTIVE", "", formats(["FREE"], true), new Map(), "formats", ids)]).toEqual([
+      ["FREE", 1],
+      ["TABATA", 3],
     ]);
   });
 
@@ -101,5 +145,52 @@ describe("D-731 — état de l'option", () => {
     expect(formatPillLabel(["Libre"], true, texts)).toBe("Libre seul");
     expect(formatPillLabel(["Tabata", "Libre"], true, texts)).toBe("2 formats seuls");
     expect(formatPillLabel(["Tabata", "Libre"], false, texts)).toBe("Tabata +1");
+  });
+});
+
+describe("D-731 étendue — filtre par routine de l'Agenda et de l'Historique", () => {
+  const routine = (id: string, ids: readonly string[]) => ({ routine: { id, entries: [], name: id } as never, sessions: SESSIONS.filter((item) => ids.includes(item.id)) });
+  const routineFormats = (values: readonly string[], only: boolean) =>
+    withOnlyMovementFormats(withRoutineDimension(EMPTY_SESSION_FILTERS, "formats", new Set(values)), only);
+  const NO_CLASSIFICATIONS = new Map();
+
+  it("routine retenue dès qu'une de ses séances est faite uniquement des formats cochés", () => {
+    const only = routineFormats(["FREE"], true);
+    expect(matchesRoutineFilter(SESSIONS.filter((item) => ["libre", "emom-libre"].includes(item.id)), only, NO_CLASSIFICATIONS)).toBe(true);
+    expect(matchesRoutineFilter(SESSIONS.filter((item) => ["tabata-libre", "emom-libre"].includes(item.id)), only, NO_CLASSIFICATIONS)).toBe(false);
+    expect(matchesRoutineFilter(SESSIONS.filter((item) => item.id === "tabata-libre"), routineFormats(["FREE"], false), NO_CLASSIFICATIONS)).toBe(true);
+  });
+
+  it("tout décocher (ou Effacer) désactive l'interrupteur ; activé sans format : sans effet", () => {
+    const cleared = withRoutineDimension(routineFormats(["TABATA"], true), "formats", new Set());
+    expect(isOnlyMovementFormatsOn(cleared)).toBe(false);
+    const on = withOnlyMovementFormats(EMPTY_SESSION_FILTERS, true);
+    expect(matchesRoutineFilter(SESSIONS.filter((item) => item.id === "tabata-libre"), on, NO_CLASSIFICATIONS)).toBe(true);
+  });
+
+  it("compteurs des puces Format (en routines) selon l'interrupteur", () => {
+    const candidates = [routine("r1", ["libre"]), routine("r2", ["tabata-libre"]), routine("r3", ["emom-libre", "tabata"])];
+    const ids = ["FREE", "TABATA"];
+    expect([...routineOptionCounts(candidates, "", routineFormats(["FREE"], false), NO_CLASSIFICATIONS, "formats", ids)]).toEqual([
+      ["FREE", 3],
+      ["TABATA", 2],
+    ]);
+    expect([...routineOptionCounts(candidates, "", routineFormats(["FREE"], true), NO_CLASSIFICATIONS, "formats", ids)]).toEqual([
+      ["FREE", 1],
+      ["TABATA", 3],
+    ]);
+  });
+
+  it("pastille Format : « Libre seul » avec l'option, libellé d'avant sans", () => {
+    const texts = {
+      labels: { formats: "Format", specialties: "Spécialité", categories: "Catégorie", bodyZones: "Zone", equipment: "Matériel", programs: "Programmes" } as never,
+      clearPill: (label: string) => label,
+      onlyFormats: { one: "{label} seul", many: "{count} formats seuls" },
+    };
+    const pillOf = (filters: SessionCatalogueFilters) =>
+      routineDimensionPills({ categories: [], bodyZones: [] }, [], filters, texts).find((pill) => pill.key === "formats")?.activeLabel;
+    expect(pillOf(routineFormats(["FREE"], true))).toBe("Libre seul");
+    expect(pillOf(routineFormats(["FREE", "TABATA"], true))).toBe("2 formats seuls");
+    expect(pillOf(routineFormats(["FREE"], false))).toBe("Libre");
   });
 });

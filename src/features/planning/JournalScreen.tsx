@@ -41,7 +41,7 @@ import {
   type JournalStatus,
 } from "@/features/planning/journalFilters";
 import { toggledSelection, type DimensionReferentials } from "@/features/catalogue/catalogueDimensionMenus";
-import { isOnlyMovementFormats, withOnlyMovementFormats } from "@/features/sessions/sessionCatalogueContext";
+import { isOnlyMovementFormatsOn, withOnlyMovementFormats } from "@/features/sessions/sessionCatalogueContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { SessionCatalogueContextBand } from "@/features/sessions/SessionCatalogueContextBand";
@@ -487,11 +487,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
           }
           // D-731 : même option qu'au catalogue des Séances, seulement avec au moins un format coché.
           onlyFormats={
-            dimension === "formats" && selection.size > 0
+            dimension === "formats"
               ? {
                   label: tDimensions.onlyFormats,
                   help: tDimensions.onlyFormatsHelp,
-                  value: isOnlyMovementFormats(filters),
+                  value: isOnlyMovementFormatsOn(filters),
                   onChange: (only) => setFilters(withOnlyMovementFormats(filters, only)),
                 }
               : null

@@ -6,7 +6,7 @@ import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors"
 import {
   isOnlyMovementFormats,
   sessionDimensionSelection,
-  withoutOwnFormatOption,
+  optionCountFilters,
   withSessionDimension,
   type SessionDimension,
 } from "@/features/sessions/sessionCatalogueContext";
@@ -186,7 +186,7 @@ export function journalOptionCounts(
   const ofStatus = searched.filter((candidate) => hasStatus(candidate, status));
   return new Map(
     optionIds.map((id) => {
-      const own = withoutOwnFormatOption(withJournalDimension(filters, dimension, new Set([id])), dimension);
+      const own = optionCountFilters(filters, dimension, id, journalDimensionSelection(filters, status, dimension), (next, selection) => withJournalDimension(next, dimension, selection));
       return [id, ofStatus.filter((candidate) => matchesJournalFilters(candidate, own, programs)).length] as const;
     }),
   );

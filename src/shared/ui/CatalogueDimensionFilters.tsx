@@ -1073,7 +1073,9 @@ const styles = StyleSheet.create({
   resetIcon: { width: 21, height: 16 },
   // D-731 : trait au-dessus de la ligne « Uniquement ces formats » (le pied porte le trait du dessous).
   onlyDivider: { marginTop: spacing[4], borderTopWidth: 1, borderTopColor: colors.filterMenuDivider },
-  onlyRow: { flexDirection: "row", alignItems: "center", gap: spacing[12], paddingTop: spacing[12], minHeight: 44 },
+  // Recette du 31/12/2026 (Hermann : « le bas de l'interrupteur est légèrement tronqué ») : l'interrupteur natif (31 pt) est dessiné 7 pt
+  // plus bas que son cadre (`switchNudge`) ; marge du bas pour qu'il tienne dans la ligne. [paddingTop seul, minHeight 44 — remplacé.]
+  onlyRow: { flexDirection: "row", alignItems: "center", gap: spacing[12], paddingTop: spacing[12], paddingBottom: spacing[8], minHeight: 44 },
   onlyText: { flex: 1, gap: 2 },
   onlyLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 15, color: colors.textPrimary },
   onlyHelp: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 11, color: colors.textSecondary },

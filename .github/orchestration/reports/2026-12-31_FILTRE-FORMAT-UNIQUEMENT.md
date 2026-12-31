@@ -64,3 +64,17 @@ Recette iPhone de Hermann (cahier, lignes 937 et suivantes) ; présentation vali
 ## Commit final et état Git
 
 Commit de livraison unique contenant ce rapport (hash communiqué dans le compte rendu) ; intégration avancée en `--ff-only` et poussée ; arbre propre.
+
+## Complément du 31/12/2026 — autres filtres de format et corrections de recette
+
+- **Objectif** : « Cet interrupteur doit exister dans les autres filtres de format (routine, agenda, historique) » ; corrections « afficher l'interrupteur par défaut (non actif) », « les chiffres des pastilles doivent refléter l'activation ou pas de l'interrupteur », « le bas de l'interrupteur est légèrement tronqué » ; réponse « Oui c'est ce que je veux » (une séance de la routine suffit).
+- **Départ** : `integration/fortime-programmes-20261211` @ `188268689`, worktree `C:\Dev\KODJO-FFU2`, branche `feat/filtre-format-uniquement-agenda`.
+- **Traité** : modale « Filtrer par routine » (Agenda, Historique, et rattachement de routines d'un programme qui la réutilise) — menu Format et feuille Filtres ; corrections 1 à 3 partout (catalogue, Routines, Agenda, Historique).
+- **Non trouvé / non traité** : aucun autre filtre Format de routine ; la feuille du catalogue ouvert depuis Planifier (`PlanningSelection`) porte une section Format mais n'est pas citée — inchangée.
+- **Constats** : la règle passait déjà par `matchesRoutineFilter` ; seul l'état (option jamais posée) et l'affichage manquaient. Troncature : interrupteur dessiné 7 pt sous son cadre (`switchNudge`), ligne sans marge basse.
+- **Hypothèse non démontrée** : interrupteur activé sans format coché sans effet (interprétation notée dans la spec).
+- **Modifications** : `sessionCatalogueContext.ts` (`withOnlyMovementFormats` sans condition, `isOnlyMovementFormatsOn`, `optionCountFilters`), `journalFilters.ts`, `catalogueDimensionMenus.ts` (`withRoutineDimension`, `routineDimensionPills`), `RoutineFilterSheet.tsx`, `SessionFilterSheet.tsx`, `CatalogueScreen.tsx`, `JournalScreen.tsx`, `CatalogueDimensionFilters.tsx` (marge basse de la ligne), test `sessionCatalogueFilters.d731.test.ts` (16 tests), spec du lot.
+- **Tests** : `tsc` propre ; d731 16/16 ; suites ciblées (planning, feuilles de filtres, catalogue, ui partagée) 992 réussis, 5 échecs préexistants identiques sans le lot (CalendarWeekScreen Historique palier, visualAssets, pre4Story11Controls, tokensSpecification ×2).
+- **Documentation** : classe B ; complément 2 de D-731 préparé, non appliqué (spec).
+- **À vérifier sur iPhone** : lignes du cahier 937 à 942 (versions suivantes) et 943 et suivantes.
+- **Commit / état Git** : commit de livraison unique contenant ce complément, intégration avancée en `--ff-only`, poussée, worktree retiré.

@@ -112,12 +112,19 @@ export function withSessionDimension(filters: SessionCatalogueFilters, dimension
 }
 
 /**
- * D-731 (Hermann, 31/12/2026) — option « Uniquement ces formats », partagée par le menu Format, la feuille Filtres et l'onglet Routines :
- * activable seulement avec au moins un format coché (« La ligne n'apparaît que si au moins un format est coché »).
+ * D-731 (Hermann, 31/12/2026) — option « Uniquement ces formats », partagée par le menu Format, la feuille Filtres, l'onglet Routines et
+ * le filtre par routine (Agenda, Historique). Recette du 31/12/2026 (Hermann : « afficher l'interrupteur par défaut (non actif) ») :
+ * activable même sans format coché ; elle n'agit qu'avec au moins un format coché (`isOnlyMovementFormats`). [« activable seulement avec
+ * au moins un format coché (« La ligne n'apparaît que si au moins un format est coché ») » — remplacé le 31/12/2026.]
  */
 export function withOnlyMovementFormats(filters: SessionCatalogueFilters, only: boolean): SessionCatalogueFilters {
   const { onlyMovementFormats: _previous, ...rest } = filters;
-  return only && (filters.movementFormats?.size ?? 0) > 0 ? { ...rest, onlyMovementFormats: true } : rest;
+  return only ? { ...rest, onlyMovementFormats: true } : rest;
+}
+
+/** Position de l'interrupteur « Uniquement ces formats » (activé, avec ou sans format coché). */
+export function isOnlyMovementFormatsOn(filters: SessionCatalogueFilters): boolean {
+  return filters.onlyMovementFormats === true;
 }
 
 /** Option « Uniquement ces formats » en vigueur : activée, avec au moins un format coché. */
@@ -125,9 +132,23 @@ export function isOnlyMovementFormats(filters: SessionCatalogueFilters): boolean
   return filters.onlyMovementFormats === true && (filters.movementFormats?.size ?? 0) > 0;
 }
 
-/** Filtres d'un compteur de puce de la dimension : D-731, « compteurs des puces inchangés » — l'option ne s'applique pas au Format. */
-export function withoutOwnFormatOption(filters: SessionCatalogueFilters, dimension: string): SessionCatalogueFilters {
-  return dimension === "formats" ? withOnlyMovementFormats(filters, false) : filters;
+/**
+ * Filtres du compteur de la puce `id` d'une dimension (`withSelection` : sélection de la dimension remplacée). Hors Format, et Format
+ * interrupteur désactivé : D-723, la puce seule (« les options cochées de sa propre dimension sont ignorées »), sans l'option.
+ * Recette du 31/12/2026 (Hermann : « les chiffres des pastilles doivent refléter l'activation ou pas de l'interrupteur ») : Format,
+ * interrupteur activé — éléments qui resteraient si l'on cochait cette puce en plus des formats cochés, avec l'option (formats ⊆ cochés ∪
+ * {cette puce}). [« compteurs des puces inchangés » par l'option — remplacé le 31/12/2026.]
+ */
+export function optionCountFilters(
+  filters: SessionCatalogueFilters,
+  dimension: string,
+  id: string,
+  selection: ReadonlySet<string>,
+  withSelection: (filters: SessionCatalogueFilters, selection: ReadonlySet<string>) => SessionCatalogueFilters,
+): SessionCatalogueFilters {
+  if (dimension !== "formats") return withSelection(filters, new Set([id]));
+  if (isOnlyMovementFormatsOn(filters)) return withOnlyMovementFormats(withSelection(filters, new Set([...selection, id])), true);
+  return withOnlyMovementFormats(withSelection(filters, new Set([id])), false);
 }
 
 /** Séances de la liste : Statut, filtres et recherche (même dérivation que `sessionCatalogueContext`, sans étiquettes). */
@@ -154,7 +175,7 @@ export function sessionOptionCounts(
   const searched = sessions.filter((session) => matchesSessionQuery(session, query));
   return new Map(
     optionIds.map((id) => {
-      const own = withoutOwnFormatOption(withSessionDimension(filters, dimension, new Set([id])), dimension);
+      const own = optionCountFilters(filters, dimension, id, sessionDimensionSelection(filters, dimension), (next, selection) => withSessionDimension(next, dimension, selection));
       return [id, searched.filter((session) => matchesSessionFilters(session, own)).length] as const;
     }),
   );

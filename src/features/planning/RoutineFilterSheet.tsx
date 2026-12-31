@@ -33,6 +33,7 @@ import {
   type MovementClassificationKeys,
   type SessionCatalogueFilters,
 } from "@/features/sessions/sessionCatalogueFilters";
+import { isOnlyMovementFormatsOn, optionCountFilters, withOnlyMovementFormats } from "@/features/sessions/sessionCatalogueContext";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { readRoutineFilterOptions } from "@/features/sessions/SessionFilterSheet";
 import { strings } from "@/shared/i18n";
@@ -102,7 +103,8 @@ export function routineOptionCounts(
   const searched = candidates.filter((candidate) => matchesJournalQuery(candidate.routine, candidate.sessions, query));
   return new Map(
     optionIds.map((id) => {
-      const own = withRoutineDimension(filters, dimension, new Set([id]));
+      // D-731 étendue : compteurs des puces Format selon l'interrupteur « Uniquement ces formats » (même règle qu'au catalogue des Séances).
+      const own = optionCountFilters(filters, dimension, id, routineDimensionSelection(filters, dimension), (next, selection) => withRoutineDimension(next, dimension, selection));
       return [id, searched.filter((candidate) => matchesRoutineFilter(candidate.sessions, own, classifications, candidate.routine.programId ?? null)).length] as const;
     }),
   );
@@ -313,7 +315,11 @@ export function RoutineFilterSheet({
     };
   }, [referentials]);
   const tDimensions = strings.screens.catalogueContext.dimensions;
-  const dimensionTexts: DimensionTexts = { labels: tDimensions, clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension) };
+  const dimensionTexts: DimensionTexts = {
+    labels: tDimensions,
+    clearPill: (dimension) => tDimensions.clearPill.replace("{dimension}", dimension),
+    onlyFormats: { one: tDimensions.onlyFormatsPillOne, many: tDimensions.onlyFormatsPillMany },
+  };
   // Hermann, 28/12/2026 (« oui une pastille Programme ») : pastille et titre de sa fenêtre = titre de la section « Programmes » de la
   // feuille globale (même critère `programIds`, mêmes programmes) ; chiffres en routines comme les autres pastilles (`routineOptionCounts`).
   const programsLabel = tSessions.catalogueFilters.programs;
@@ -374,6 +380,18 @@ export function RoutineFilterSheet({
             selection.size === 0
               ? null
               : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setFilters(withRoutineDimension(filters, dimension, new Set())) }
+          }
+          // D-731 étendue (Hermann, 31/12/2026 : « Cet interrupteur doit exister dans les autres filtres de format (routine, agenda,
+          // historique) ») : même ligne qu'au catalogue des Séances, toujours affichée (recette du 31/12/2026).
+          onlyFormats={
+            dimension === "formats"
+              ? {
+                  label: tDimensions.onlyFormats,
+                  help: tDimensions.onlyFormatsHelp,
+                  value: isOnlyMovementFormatsOn(filters),
+                  onChange: (only) => setFilters(withOnlyMovementFormats(filters, only)),
+                }
+              : null
           }
           onDismiss={() => setOpenMenu(null)}
           testID="routine-filter-dimension-menu"
