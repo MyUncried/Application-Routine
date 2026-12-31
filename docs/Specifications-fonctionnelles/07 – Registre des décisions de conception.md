@@ -4426,7 +4426,7 @@ Classe B.
 
 ### D-729 — Écran Complètes du tableau de bord
 
-Décision de Hermann du 31/12/2026 : l'écran Complètes analyse la nature puis les causes des séances non terminées, dans cet ordre : nature (partielles / abandonnées, raison déclarée, familles gestuelles en pourcentage), ce qui accompagne les arrêts (moment dans la séance, palier, volume prévu, douleur et effort s'ils sont suivis), moment dans le temps (rang dans la semaine, repos, charge des 7 jours comparée à l'habitude, sans ratio aigu/chronique), puis la liste détaillée. Exercice non terminé sous 80 % de la cible ; seuil minimal de 5 séances non terminées avant toute corrélation ; lignes limitées aux données suivies. Spécification : [DSF Tableau de bord d'un programme, § 11](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
+Décision de Hermann du 31/12/2026 : l'écran Complètes analyse la nature puis les causes des séances non terminées, une carte par décision : Nature (toujours ; partielles / abandonnées, raison déclarée, familles gestuelles en pourcentage), Tolérance et douleur (dès un exercice interrompu désigné douloureux à 6 ou plus), Calibrage de la séance (moment, palier, volume prévu), Fatigue accumulée (rang dans la semaine, repos, charge des 7 jours comparée à l'habitude, sans ratio aigu/chronique), puis la liste des séances non terminées (toujours). Exercice non terminé sous 80 % de la cible ; seuil de 5 séances non terminées pour Calibrage et Fatigue ; arrêts pour manque de temps exclus de ces deux cartes ; sous le seuil, un encart neutre unique ; lignes limitées aux données suivies. Spécification : [DSF Tableau de bord d'un programme, § 11](../DSF-TABLEAU-DE-BORD-PROGRAMME-2026-12-28.md).
 
 Classe B.
 

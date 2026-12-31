@@ -96,27 +96,23 @@ Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi
 
 ## 11. Écran Complètes (tuile Complètes)
 
-Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 2 — causes) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme. Ordre : nature, ce qui accompagne les arrêts, moment dans le temps, puis le détail.
+Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 2 — causes) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme, sans culpabiliser : la complétion indique si le programme est calibré, ce n'est pas une note. Une carte = une décision.
 
-**Définitions.** Séance non terminée = partielle (au moins un exercice non terminé, D-379) ou abandonnée. Exercice non terminé = exécution sous 80 % de sa cible (répétitions faites, temps fait, distance), ou passée, ou en cours lors de l'abandon ; les exercices non commencés d'une séance abandonnée ne comptent pas. La charge réelle n'est pas mesurée : on utilise la charge prévue. Les répétitions faites sont préremplies avec la cible et seulement corrigées par l'utilisateur.
+**Définitions.** Séance non terminée = partielle (au moins un exercice non terminé, D-379) ou abandonnée. Exercice non terminé = exécution sous 80 % de sa cible (répétitions faites, temps fait, distance), ou passée, ou en cours lors de l'abandon ; les exercices non commencés d'une séance abandonnée ne comptent pas. Charge : charge prévue (la charge réelle n'est pas mesurée). Répétitions faites préremplies avec la cible, corrigées par l'utilisateur.
 
-**Seuil minimal.** Sous 5 séances non terminées, les cartes 2 et 3 affichent « Pas encore assez de séances pour conclure » à la place de leurs lignes ; la carte 1 et la liste s'affichent toujours.
+**Arrêts pour manque de temps.** Raison déclarée « Manque de temps » (D-733) : comptée dans la carte Nature et dans la liste, exclue des cartes Calibrage et Fatigue accumulée (un imprévu n'est pas un échec physique) ; mention « Hors arrêts pour manque de temps ».
 
-**Données suivies seulement.** Une ligne dont la donnée n'est pas suivie par le programme (douleur, effort) n'apparaît pas, sans message. Si les arrêts dépassent le seuil et que la douleur n'est pas suivie, une ligne « Suivre la douleur pour comprendre ces arrêts → » ouvre les options du programme.
+**Seuils.**
+- Cartes Calibrage et Fatigue accumulée : à partir de 5 séances non terminées (hors manque de temps).
+- Carte Tolérance et douleur : dès 1 exercice interrompu désigné douloureux avec une douleur de 6 ou plus (D-723) — signal clinique immédiat ; sinon même seuil de 5.
+- Sous le seuil : à la place des cartes non affichées, un seul encart neutre : « Peu d'interruptions (2 sur 18). Les tendances apparaîtront si les arrêts se répètent. » Pas de jauge de progression vers le seuil.
 
-1. **Nature des interruptions** : « N séances non terminées sur R · N partielles · N abandonnées » ; **raison déclarée** (D-733) : une ligne par raison (Fatigue, Douleur, Manque de temps, Trop difficile, Autre), nombre, barre ; **par famille gestuelle** : exercices non terminés ÷ exécutions de la famille (« Sprints · 4 / 12 · 33 % »), la plus touchée en premier, 5 au plus. Valeur la plus haute en orange foncé `#B45309`, barre orange ; autres en gris.
-2. **Ce qui accompagne les arrêts** (même présentation en lignes à barre) :
-   - moment de l'arrêt dans la séance : début, milieu, fin (tiers de la durée prévue) ;
-   - palier : taux d'interruption par palier appliqué ;
-   - volume prévu de la séance : plus ou moins que d'habitude (médiane des séances de la routine) ;
-   - douleur (si suivie) : taux d'interruption quand la douleur de la séance dépasse 5, contre 5 ou moins ; exercice interrompu désigné douloureux (D-723) compté comme tel ; douleur du lendemain (si suivie) : même comparaison ;
-   - effort (si suivi) : taux d'interruption quand l'effort dépasse l'habitude.
-   Pied d'action sur la ligne la plus marquée : arrêts en fin de séance → **Raccourcir la séance →** ; palier → **Revenir au palier N →** ; douleur → **Voir la douleur →** (écran Douleur).
-3. **Moment dans le temps** :
-   - rang de la séance dans la semaine (1re, 2e, 3e…) ;
-   - jours de repos avant la séance (aucun, 1, 2 ou plus) ;
-   - charge des 7 jours précédents (durée, ou effort × durée si l'effort est suivi) : plus que d'habitude (moyenne des 4 semaines précédentes) ou habituelle ou moins. Pas de ratio ni de zone de risque.
-   Pied d'action : arrêts après des séances rapprochées → **Espacer les séances →** (planification de la routine, ligne Répétition).
-4. **Séances non terminées** : liste détaillée, la plus récente en premier (date et routine, statut, exercice en cause : mouvement · famille · catégorie, fait sur cible et cible du palier précédent, étiquettes : palier, douleur, ressenti, raison déclarée). La ligne ouvre la synthèse de la séance.
+**Données suivies seulement.** Une ligne dont la donnée n'est pas suivie (douleur, effort) n'apparaît pas, sans message ; carte Tolérance et douleur sans douleur suivie : comparaison sur le ressenti « Mal » ou « Très mal ». Si les arrêts dépassent le seuil et que la douleur n'est pas suivie : ligne « Suivre la douleur pour comprendre ces arrêts → » (options du programme).
 
-Une valeur n'est mise en avant (orange) que si elle dépasse nettement les autres (au moins le double du taux de la ligne de comparaison) ; un pied d'action n'apparaît que dans ce cas.
+**Mise en avant.** Une valeur passe en orange (`#B45309`, barre orange) et un pied d'action apparaît seulement si son taux vaut au moins le double de celui de la ligne comparée.
+
+1. **Nature des interruptions** (toujours) : « N séances non terminées sur R · N partielles · N abandonnées » ; **raison déclarée** (Fatigue, Douleur, Manque de temps, Trop difficile, Autre), nombre et barre ; **par famille gestuelle** : exercices non terminés ÷ exécutions de la famille (« Sprints · 4 / 12 · 33 % »), du plus haut au plus bas, 5 au plus.
+2. **Tolérance et douleur** : taux d'arrêt quand la douleur de la séance dépasse 5, contre 5 ou moins (douleur du lendemain si suivie : même comparaison) ; ligne des exercices interrompus désignés douloureux (« Accélérations (2), Fentes (1) »). Action : **Ajuster l'exercice →** (exercice le plus cité) ou **Revenir au palier N →** si ces arrêts suivent un passage de palier.
+3. **Calibrage de la séance** : moment de l'arrêt (début, milieu, fin : tiers de la durée prévue) ; palier ; volume prévu (plus long que d'habitude — médiane des séances de la routine — ou habituel/plus court) ; effort si suivi. Action : arrêts en fin → **Raccourcir la séance →** ; arrêts au début ou depuis un palier → **Revenir au palier N →**.
+4. **Fatigue accumulée** : rang de la séance dans la semaine ; jours de repos avant ; charge des 7 jours précédents (durée, ou effort × durée si suivi) comparée à la moyenne des 4 semaines précédentes. Pas de ratio aigu/chronique ni de zone de risque. Action : **Espacer les séances →** (planification, ligne Répétition).
+5. **Séances non terminées** (toujours) : liste détaillée, la plus récente en premier (date et routine, statut, exercice en cause : mouvement · famille · catégorie, fait sur cible et cible du palier précédent, étiquettes : palier, douleur, ressenti, raison déclarée). La ligne ouvre la synthèse de la séance.
