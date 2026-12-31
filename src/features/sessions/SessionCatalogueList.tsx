@@ -550,9 +550,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
     paddingBottom: spacing[24],
   },
-  // Spécification §4 : 12 entre deux cartes, quelle que soit leur hauteur.
+  // Spécification §4 : 14 entre deux cartes, quelle que soit leur hauteur (Hermann, 31/12/2026 : +2). [12 — remplacé.]
   item: {
-    paddingBottom: spacing[12],
+    paddingBottom: spacing[12] + 2,
   },
   message: {
     ...type.body,

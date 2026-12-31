@@ -566,6 +566,7 @@ function SpecialtyPill({
 }
 
 const CARD_BORDER = 0.5;
+const CARD_EDGE = "rgba(0, 0, 0, 0.04)";
 /** Séance incomplète ou à vérifier : même liseré que l'ancienne carte. */
 const FLAGGED_BORDER = 1;
 /** Hermann, 30/12/2026 : cadre à 8 des bords de la carte ; titre et ligne 2 alignés sur la première photo (8 + 8). */
@@ -614,12 +615,13 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: fixedRadii[12],
     borderWidth: CARD_BORDER,
-    borderColor: colors.cardsBorder,
+    // Ombre de profondeur et contour ultra-fin (Hermann, 31/12/2026) : noir 6 %, rayon 8, y 3 ; contour noir 4 %.
+    borderColor: CARD_EDGE,
     backgroundColor: colors.background,
-    shadowColor: colors.movementCardShadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: "#000000",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
     elevation: 2,
     gap: spacing[6],
   },
