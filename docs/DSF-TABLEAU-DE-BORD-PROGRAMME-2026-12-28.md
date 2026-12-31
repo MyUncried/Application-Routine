@@ -96,7 +96,7 @@ Décision de Hermann du 29/12/2026 (D-728). Écran Figma : « Programme · Suivi
 
 ## 11. Écran Complètes (tuile Complètes)
 
-Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 2 — causes) », état sous le seuil : « … (proposition 2 — sous le seuil) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme, sans culpabiliser : la complétion indique si le programme est calibré, ce n'est pas une note. Une carte = une décision.
+Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suivi — Complètes (proposition 3 — visuels) » (présentation de référence), contenu : « … (proposition 2 — causes) », état sous le seuil : « … (proposition 2 — sous le seuil) » ; liste des séances : « Programme · Suivi — Complètes (proposition) ». But : comprendre la nature et les causes des séances non terminées, pour ajuster l'exercice, la séance, le palier ou le rythme, sans culpabiliser : la complétion indique si le programme est calibré, ce n'est pas une note. Une carte = une décision.
 
 **Définitions.** Séance non terminée = partielle (au moins un exercice non terminé, D-379) ou abandonnée. Exercice non terminé = exécution sous 80 % de sa cible (répétitions faites, temps fait, distance), ou passée, ou en cours lors de l'abandon ; les exercices non commencés d'une séance abandonnée ne comptent pas. Charge : charge prévue (la charge réelle n'est pas mesurée). Répétitions faites préremplies avec la cible, corrigées par l'utilisateur.
 
@@ -111,6 +111,13 @@ Décision de Hermann du 31/12/2026 (D-729). Écrans Figma : « Programme · Suiv
 **Données suivies seulement.** Une ligne dont la donnée n'est pas suivie (douleur, effort) n'apparaît pas, sans message ; carte Tolérance et douleur sans douleur suivie : comparaison sur le ressenti « Mal » ou « Très mal ». Si les arrêts dépassent le seuil et que la douleur n'est pas suivie : ligne « Suivre la douleur pour comprendre ces arrêts → » (options du programme).
 
 **Mise en avant.** Une valeur passe en orange (`#B45309`, barre orange) et un pied d'action apparaît seulement si son taux vaut au moins le double de celui de la ligne comparée.
+
+**Présentation** (Hermann, 31/12/2026 : pas une succession de listes ; à chaque donnée sa forme). Chaque carte commence par sa conclusion en une phrase (15 Semi Bold), puis un seul visuel qui la prouve, puis l'action en pied :
+- Nature : barre segmentée partielles (orange clair `#F3C08A`) / abandonnées (orange) ; barre 100 % des raisons (raison dominante en orange, autres en gris dégradés) avec légende à pastilles ; familles : 3 lignes classées à barre (seul classement de l'écran).
+- Tolérance et douleur : nuage de points sur un axe de douleur 0–10, un point par séance (bleu terminée, orange interrompue), points de même valeur empilés, zone au-dessus de 5 teintée `#FDF0E1`.
+- Calibrage : piste de la séance du début à la fin, un repère par arrêt (orange dans le dernier tiers, teinté), puis comparaisons en paire en grands chiffres (gris : référence ; orange : groupe concerné, avec le facteur « ×2,5 »).
+- Fatigue accumulée : grille du programme, une ligne par semaine (S1…), une colonne par jour (L…D) ; carré bleu séance terminée, orange interrompue, contour orange manque de temps, gris clair sans séance ; légende ; puis comparaison en paire sur la charge des 7 jours (rang dans la semaine et repos se lisent sur la grille).
+- Séances non terminées : les 2 plus récentes, puis « Voir les N séances ».
 
 1. **Nature des interruptions** (toujours) : « N séances non terminées sur R · N partielles · N abandonnées » ; **raison déclarée** (Fatigue, Douleur, Manque de temps, Trop difficile, Autre), nombre et barre ; **par famille gestuelle** : exercices non terminés ÷ exécutions de la famille (« Sprints · 4 / 12 · 33 % »), du plus haut au plus bas, 5 au plus.
 2. **Tolérance et douleur** : taux d'arrêt quand la douleur de la séance dépasse 5, contre 5 ou moins (douleur du lendemain si suivie : même comparaison) ; ligne des exercices interrompus désignés douloureux (« Accélérations (2), Fentes (1) »). Action : **Ajuster l'exercice →** (exercice le plus cité) ou **Revenir au palier N →** si ces arrêts suivent un passage de palier.
