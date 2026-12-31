@@ -143,7 +143,7 @@ export type CatalogueVignette = {
  * blocs les plus intérieurs sont tous sur le niveau du bas.
  */
 /** `title` : nom du format en tête de `label`, écrit en noir (Hermann, 31/12/2026 : « écrire le nom du format en noir pour le faire ressortir ») ; `null` : « 2 tours », « 2 passages ». */
-export type CatalogueBlock = { readonly key: string; readonly label: string; readonly title: string | null; readonly first: number; readonly last: number; readonly row: number };
+export type CatalogueBlock = { readonly key: string; readonly label: string; readonly title: string | null; readonly format: CatalogueMovementFormat | null; readonly first: number; readonly last: number; readonly row: number };
 
 /** Carrousel de la carte : vignettes, blocs et nombre de niveaux (0 : aucun bloc, aucune hauteur réservée). */
 export type CatalogueCarousel = { readonly vignettes: readonly CatalogueVignette[]; readonly blocks: readonly CatalogueBlock[]; readonly rows: number };
@@ -689,11 +689,13 @@ export function sessionEquipmentNames(names: readonly string[]): readonly string
  */
 export function catalogueCarouselOf(elements: readonly StructureElement<Activity>[]): CatalogueCarousel {
   const vignettes: CatalogueVignette[] = [];
-  const found: { key: string; label: string; title: string | null; first: number; last: number; height: number }[] = [];
+  const found: { key: string; label: string; title: string | null; format: CatalogueMovementFormat | null; first: number; last: number; height: number }[] = [];
   /** Ajoute un bloc sur les vignettes produites depuis `first` ; rend la hauteur de la pile (blocs intérieurs compris). */
-  const block = (key: string, label: string | null, first: number, inner: number, title: string | null = null): number => {
+  const block = (key: string, label: string | null, first: number, inner: number, format: CatalogueMovementFormat | null = null): number => {
     if (label === null || vignettes.length === first) return inner;
-    found.push({ key, label, title: title !== null && label.startsWith(title) ? title : null, first, last: vignettes.length - 1, height: inner + 1 });
+    const title = format !== null ? strings.screens.sessionModels.cards[format as FormatModelKey].title : null;
+    const named = title !== null && label.startsWith(title);
+    found.push({ key, label, title: named ? title : null, format: named ? format : null, first, last: vignettes.length - 1, height: inner + 1 });
     return inner + 1;
   };
   const exercise = (value: Activity, carrier: CatalogueMovementFormat, ignoreSeries: boolean, blockCount: number | null = null, inCircuit = false): number => {
@@ -711,7 +713,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     });
     // Trait propre au mouvement seulement hors d'un circuit (spec : « Mouvement au format non compté en tours hors d'un circuit ») : dans un
     // circuit EMOM, chaque membre porte aussi le format, sans trait à lui.
-    return block(`block:${value.id}`, !inCircuit && uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0, value.format ? strings.screens.sessionModels.cards[value.format.key].title : null);
+    return block(`block:${value.id}`, !inCircuit && uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0, value.format ? value.format.key : null);
   };
   const circuit = (value: StructureCircuit<Activity>, outer: CatalogueMovementFormat): number => {
     const first = vignettes.length;
@@ -725,7 +727,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     const card = strings.screens.sessions.catalogueCard;
     const title = uncountedFormat(value.format) ? uncountedFormatLabel(value.format, value.nature) : model !== null ? strings.screens.sessionModels.cards[model].title : null;
     const label = title === null ? (count?.text ?? null) : count === null ? title : card.formatBlockRounds.replace("{title}", title).replace("{rounds}", count.text);
-    return block(`block:${value.id}`, label, first, inner, model !== null ? strings.screens.sessionModels.cards[model].title : null);
+    return block(`block:${value.id}`, label, first, inner, model);
   };
   for (const element of elements) {
     if (element.kind === "EXERCISE") exercise(element.exercise, "FREE", false);
@@ -740,7 +742,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     }
   }
   const rows = found.reduce((max, item) => Math.max(max, item.height), 0);
-  return { vignettes, blocks: found.map(({ key, label, title, first, last, height }) => ({ key, label, title, first, last, row: rows - height })), rows };
+  return { vignettes, blocks: found.map(({ key, label, title, format, first, last, height }) => ({ key, label, title, format, first, last, row: rows - height })), rows };
 }
 
 /**

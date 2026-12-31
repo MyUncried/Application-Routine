@@ -212,3 +212,15 @@ Classe B. Interprétations : étiquette au style des étiquettes de blocs (nom d
 > « Formats : écrire les durées/intervalles 1'00" plutôt que 1' » (Hermann, 31/12/2026) — étiquettes de format en notation de l'app (« AMRAP 12′00″ », « EMOM 1′00″ · 6 tours »). [« AMRAP 12′ » (réponse « la deuxième », 30/12/2026) — remplacé le 31/12/2026.] Classe B.
 
 > « La marge à droite du bouton est encore un peu plus petite je crois » (31/12/2026) — retrait de droite porté à 12, comme l'écart entre la photo et le bloc.
+
+### Couleur du nom de format (Hermann, 31/12/2026)
+
+> « Carte de séance du catalogue — couleur du nom de format (Hermann, 31/12/2026). Classe B, règle : registre D-730.
+>
+> Dans les étiquettes de structure au-dessus des vignettes (« Tabata · 2 séries », « AMRAP », « Death by ») et dans l'étiquette d'une séance à un seul mouvement : le NOM DU FORMAT seul s'écrit en Semi Bold dans la couleur du format, catalogueFormatColor(format) (src/features/sessions/catalogueFormatColors.ts).
+> - Contraste minimal 4,5:1 sur le fond du cadre #ECEEF2 : si la couleur est en dessous, la foncer avec darkenedColor par pas de 0,02 jusqu'à l'atteindre (calcul en fonction pure, testée). Résultats attendus : Tabata #D12323, EMOM #256FAA, HIIT #5F712E ; les autres formats inchangés.
+> - Restent en gris : la suite de l'étiquette (« · 2 séries »), « N tours », « N passages » et le trait.
+>
+> PRESERVE : tout le reste de la carte, et les couleurs des formats ailleurs (menu Format, libellés sur photos). »
+
+Classe B. [Nom du format en noir et en gras (31/12/2026) — remplacé.] Constat : AMRAP garde sa couleur de catalogue #37406D (bleu nuit), proche du noir à l'œil (« J'ai l'impression que tous les formats ont une couleur sauf AMRAP ») — question posée à Hermann. Complément D-730 : préparé, non appliqué.

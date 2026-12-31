@@ -18,6 +18,7 @@ import {
   type SessionCatalogueProjection,
 } from "@/features/sessions/sessionCatalogueProjection";
 import { specialtyLabel } from "@/domain/catalogue/dimensionReferentials";
+import { readableFormatColor } from "@/features/sessions/catalogueFormatColors";
 import type { PillRect } from "@/shared/ui/CatalogueDimensionFilters";
 import { FREE_SESSION_FORMAT, SESSION_FORMATS, sessionFormatOf, type SessionFormat } from "@/features/sessions/sessionFormats";
 import { strings } from "@/shared/i18n";
@@ -401,11 +402,15 @@ function VignettePhoto({
   );
 }
 
-/** Étiquette d'un bloc : nom du format en noir et en gras, le reste dans le style de l'étiquette. */
+/**
+ * Étiquette d'un bloc : nom du format seul en Semi Bold, dans la couleur du format rendue lisible sur le cadre (contraste 4,5:1,
+ * `readableFormatColor` ; Hermann, 31/12/2026, registre D-730) ; le reste (« · 2 séries », durée), « N tours », « N passages » en gris.
+ * [Nom du format en noir et en gras — remplacé le 31/12/2026.]
+ */
 function BlockLabelText({ id, block }: { readonly id: string; readonly block: CatalogueBlock }) {
   return block.title !== null ? (
     <>
-      <Text style={styles.blockTitle} testID={`session-card-${id}-block-title`}>
+      <Text style={[styles.blockTitle, block.format !== null ? { color: readableFormatColor(block.format, FRAME_BACKGROUND) } : null]} testID={`session-card-${id}-block-title`}>
         {block.title}
       </Text>
       {block.label.slice(block.title.length)}
@@ -669,9 +674,9 @@ const styles = StyleSheet.create({
   blockEdge: { position: "absolute", top: BLOCK_LINE_TOP, width: 1, height: BLOCK_EDGE, backgroundColor: BLOCK_LINE_COLOR },
   blockEdgeStart: { left: 0 },
   blockEdgeEnd: { right: 0 },
-  // Nom du format en noir et en gras sur l'étiquette (Hermann, 31/12/2026 : « écrire le nom du format en noir pour le faire ressortir » ;
-  // « écrire le nom du format en gras ») ; le reste (durée, tours) garde le gris de l'étiquette.
-  blockTitle: { color: colors.textPrimary, fontFamily: "Inter_700Bold", fontWeight: "700" },
+  // Nom du format en Semi Bold (Hermann, 31/12/2026, registre D-730), couleur du format posée par `BlockLabelText` ; noir sans format
+  // connu. [Noir et gras (« en noir pour le faire ressortir », « en gras », 31/12/2026) — remplacé le 31/12/2026.]
+  blockTitle: { color: colors.textPrimary, fontFamily: "Inter_600SemiBold", fontWeight: "600" },
   blockLabel: {
     position: "absolute",
     left: 3,

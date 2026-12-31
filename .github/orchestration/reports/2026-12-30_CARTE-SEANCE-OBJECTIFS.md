@@ -158,3 +158,9 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 ## Complément 16 — marge droite du bouton à 12 (31/12/2026)
 
 - `singleSide` : retrait de droite 12 (écart photo–bloc). Classe D ; cahier inchangé. Tests : carte 32/32.
+
+## Complément 17 — couleur du nom de format (31/12/2026)
+
+- Modification : `catalogueFormatColors.ts` (`contrastRatio`, `readableFormatColor`, fonctions pures) ; `CatalogueBlock.format` ; `BlockLabelText` en Semi Bold couleur du format.
+- Tests : tsc propre ; nouvelle suite `catalogueFormatColors.readable` (Tabata #D12323, EMOM #256FAA, HIIT #5F712E, autres inchangés, ≥ 4,5:1) ; ciblés 142/143 (seul échec e7 préexistant).
+- Classe B ; cahier : n° 936. Appareil réel : à vérifier (non vu).

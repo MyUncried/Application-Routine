@@ -248,7 +248,9 @@ describe("carrousel : structure (30/12/2026)", () => {
     render(<SessionCatalogueCard projection={project([emom, hiit])} />);
     const titles = screen.getAllByTestId("session-card-s-block-title");
     expect(titles.map((node) => String(node.props.children))).toEqual(["EMOM", "HIIT"]);
-    expect(titles[0]).toHaveStyle({ fontWeight: "700", color: colors.textPrimary });
+    // Couleur du format lisible sur le cadre, Semi Bold (31/12/2026, D-730) ; la suite de l'étiquette reste grise.
+    expect(titles[0]).toHaveStyle({ fontWeight: "600", color: "#256FAA" });
+    expect(titles[1]).toHaveStyle({ fontWeight: "600", color: "#5F712E" });
     expect(screen.getAllByTestId("session-card-s-block-label")[0]).toHaveTextContent("EMOM 1′00″ · 6 tours");
   });
 

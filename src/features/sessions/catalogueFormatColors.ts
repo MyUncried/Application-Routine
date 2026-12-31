@@ -31,3 +31,36 @@ export function catalogueFormatLabelBackground(format: CatalogueMovementFormat):
   const alpha = Math.round(FORMAT_LABEL_OPACITY * 255).toString(16).padStart(2, "0").toUpperCase();
   return `${color}${alpha}`;
 }
+
+/** Luminance relative WCAG d'une couleur `#RRGGBB`. */
+function relativeLuminance(hex: string): number {
+  const value = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((index) => {
+    const channel = parseInt(value.slice(index, index + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/** Rapport de contraste WCAG entre deux couleurs `#RRGGBB` (1 à 21). */
+export function contrastRatio(a: string, b: string): number {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+export const FORMAT_NAME_MIN_CONTRAST = 4.5;
+export const FORMAT_NAME_DARKENING_STEP = 0.02;
+
+/**
+ * Hermann, 31/12/2026 (registre D-730) : nom du format sur les étiquettes de la carte du catalogue, dans la couleur du format
+ * (`catalogueFormatColor`), foncée par pas de 0,02 (`darkenedColor` de la couleur de départ) jusqu'à un contraste de 4,5:1 sur `background`.
+ * Tabata #D12323, EMOM #256FAA, HIIT #5F712E sur #ECEEF2 ; les autres formats inchangés.
+ */
+export function readableFormatColor(format: CatalogueMovementFormat, background: string): string {
+  const base = catalogueFormatColor(format);
+  for (let step = 0; step * FORMAT_NAME_DARKENING_STEP < 1; step += 1) {
+    const color = darkenedColor(base, step * FORMAT_NAME_DARKENING_STEP);
+    if (contrastRatio(color, background) >= FORMAT_NAME_MIN_CONTRAST) return color;
+  }
+  return "#000000";
+}
