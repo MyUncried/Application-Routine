@@ -150,3 +150,7 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Demande : « il faut préserver la large entre la pastille démarrer et le bord du cadre ».
 - Modification : `singleSide` retrait de 8 à droite. Classe D (présentation) ; cahier inchangé.
 - Tests : carte 32/32.
+
+## Complément 15 — durées « 1′00″ » sur les étiquettes (31/12/2026)
+
+- Modification : `uncountedFormatLabel` rend la durée telle que la Composition l'écrit. Classe B ; cahier inchangé (présentation). Tests : carte 32/32.

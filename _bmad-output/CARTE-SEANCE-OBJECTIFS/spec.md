@@ -208,3 +208,5 @@ Classe B (présentation) : pastille centrée sur la première ligne du titre, bo
 Classe B. Interprétations : étiquette au style des étiquettes de blocs (nom du format en noir et gras, règle du 31/12 sur les noms de format, reste en gris) ; plusieurs blocs (cycle + circuit) : une étiquette par ligne, l'extérieur en premier ; écart de 12 entre la photo et le bloc. Séance sans mouvement : inchangée (illustration Libre seule, bouton dessous). Complément D-730 (registre, branche docs) : préparé, non appliqué.
 
 > « Cas de la séance a un exercice : il faut préserver la large entre la pastille démarrer et le bord du cadre » (31/12/2026) — retrait de 8 à droite du bloc, comme le bouton des cartes à plusieurs mouvements.
+
+> « Formats : écrire les durées/intervalles 1'00" plutôt que 1' » (Hermann, 31/12/2026) — étiquettes de format en notation de l'app (« AMRAP 12′00″ », « EMOM 1′00″ · 6 tours »). [« AMRAP 12′ » (réponse « la deuxième », 30/12/2026) — remplacé le 31/12/2026.] Classe B.

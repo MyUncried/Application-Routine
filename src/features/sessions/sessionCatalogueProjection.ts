@@ -643,8 +643,9 @@ const plural = (count: number, unit: { readonly singular: string; readonly plura
 function uncountedFormatLabel(format: ElementFormat, nature: CircuitNature): string {
   const card = strings.screens.sessions.catalogueCard;
   const duration = carrierHeaderOf({ nature, format }, undefined)?.duration;
-  // Minutes rondes sans secondes sur l’étiquette : « AMRAP 12′ », pas « 12′00″ » (Hermann, 30/12/2026) ; « 12′30″ » inchangé.
-  const text = duration && duration.text !== "—" && duration.tone !== "MUTED" ? duration.text.replace(/′00″/g, "′") : null;
+  // Hermann, 31/12/2026 : « Formats : écrire les durées/intervalles 1'00" plutôt que 1' » — notation de l'app (« AMRAP 12′00″ »).
+  // [Minutes rondes sans secondes, « AMRAP 12′ » (30/12/2026) — remplacé le 31/12/2026.]
+  const text = duration && duration.text !== "—" && duration.tone !== "MUTED" ? duration.text : null;
   const title = strings.screens.sessionModels.cards[format.key].title;
   return text === null ? title : card.formatBlock.replace("{title}", title).replace("{duration}", text);
 }

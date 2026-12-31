@@ -209,9 +209,9 @@ describe("carrousel : structure (30/12/2026)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-single-side").props.style)).toMatchObject({ paddingRight: 8 });
   });
 
-  it("un seul mouvement dans un AMRAP : étiquette « AMRAP 12′ » à droite, sans trait", () => {
+  it("un seul mouvement dans un AMRAP : étiquette « AMRAP 12′00″ » à droite, sans trait", () => {
     render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("Burpee")])])} />);
-    expect(screen.getByTestId("session-card-s-block-label")).toHaveTextContent("AMRAP 12′");
+    expect(screen.getByTestId("session-card-s-block-label")).toHaveTextContent("AMRAP 12′00″");
     expect(screen.queryAllByTestId(/^session-card-s-block-block:/)).toHaveLength(0);
     expect(screen.getByTestId("session-card-s-vignette-0-objective")).toHaveTextContent("20″");
   });
@@ -221,34 +221,34 @@ describe("carrousel : structure (30/12/2026)", () => {
     expect(blocksOf([circuit(null, 1, [exercise("B"), exercise("C")])])).toEqual({ rows: 0, blocks: [] });
   });
 
-  // Étiquette : minutes rondes sans secondes, « AMRAP 12′ » (Hermann, 30/12/2026) ; « 12′30″ » garde ses secondes.
-  it("formats : « AMRAP 12′ », « EMOM 10′ », « For time ≤ 20′ », « Tabata · 8 tours » ; mouvement seul au format AMRAP", () => {
-    expect(blocksOf([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("A")])]).blocks).toEqual([["AMRAP 12′", 0, 0, 0]]);
-    expect(blocksOf([formatted("EMOM", { windowSeconds: 600 }, 10, [exercise("A")])]).blocks).toEqual([["EMOM 10′ · 10 tours", 0, 0, 0]]);
+  // Étiquette : durées en « M′SS″ » (Hermann, 31/12/2026 : « écrire les durées/intervalles 1'00" plutôt que 1' »).
+  it("formats : « AMRAP 12′00″ », « EMOM 10′00″ », « For time ≤ 20′00″ », « Tabata · 8 tours » ; mouvement seul au format AMRAP", () => {
+    expect(blocksOf([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("A")])]).blocks).toEqual([["AMRAP 12′00″", 0, 0, 0]]);
+    expect(blocksOf([formatted("EMOM", { windowSeconds: 600 }, 10, [exercise("A")])]).blocks).toEqual([["EMOM 10′00″ · 10 tours", 0, 0, 0]]);
     expect(blocksOf([formatted("AMRAP", { blockSeconds: 750 }, 1, [exercise("A")])]).blocks).toEqual([["AMRAP 12′30″", 0, 0, 0]]);
-    expect(blocksOf([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [exercise("A")])]).blocks).toEqual([["For time ≤ 20′ · 3 tours", 0, 0, 0]]);
+    expect(blocksOf([formatted("FOR_TIME", { timeCapSeconds: 1200 }, 3, [exercise("A")])]).blocks).toEqual([["For time ≤ 20′00″ · 3 tours", 0, 0, 0]]);
     const tabata = { kind: "CIRCUIT", circuit: { id: "tb", repeatCount: 8, nature: "SERIES", originModel: "TABATA", exercises: [exercise("A"), exercise("B")] } } as unknown as StructureElement<Activity>;
     expect(blocksOf([tabata]).blocks).toEqual([["Tabata · 8 séries", 0, 1, 0]]);
-    expect(blocksOf([single(exercise("A", { format: { key: "AMRAP", settings: { blockSeconds: 300 } } } as Partial<Activity>))]).blocks).toEqual([["AMRAP 5′", 0, 0, 0]]);
+    expect(blocksOf([single(exercise("A", { format: { key: "AMRAP", settings: { blockSeconds: 300 } } } as Partial<Activity>))]).blocks).toEqual([["AMRAP 5′00″", 0, 0, 0]]);
   });
 
   // Hermann, 31/12/2026 (séance « HIIT » : EMOM 6 tours de 1′00″, puis HIIT 6 séries 40″ / 20″) : « L'affichage ne correspond pas exactement
   // à la séance » — étiquettes reprises des pastilles de la Composition ; aucun trait par membre d'EMOM ; tours jamais répétés dans l'objectif.
-  it("séance HIIT : « EMOM 1′ · 6 tours » sans trait par membre, objectifs sans « 6 × » ; « HIIT · 6 séries »", () => {
+  it("séance HIIT : « EMOM 1′00″ · 6 tours » sans trait par membre, objectifs sans « 6 × » ; « HIIT · 6 séries »", () => {
     const member = (name: string) =>
       exercise(name, { format: { key: "EMOM", settings: { windowSeconds: 60 } }, executionParameters: durationParameters(12, 6) } as Partial<Activity>);
     const emom = formatted("EMOM", { windowSeconds: 60 }, 6, [member("Bhujangasana"), member("Bitilasana")]);
     const hiit = { kind: "CIRCUIT", circuit: { id: "hi", repeatCount: 6, nature: "SERIES", originModel: "HIIT", exercises: [exercise("Deadlift"), exercise("Cobra")] } } as unknown as StructureElement<Activity>;
     const { rows, blocks } = blocksOf([emom, hiit]);
     expect(rows).toBe(1);
-    expect(blocks).toEqual([["EMOM 1′ · 6 tours", 0, 1, 0], ["HIIT · 6 séries", 2, 3, 0]]);
+    expect(blocks).toEqual([["EMOM 1′00″ · 6 tours", 0, 1, 0], ["HIIT · 6 séries", 2, 3, 0]]);
     expect(project([emom, hiit]).carousel!.vignettes.slice(0, 2).map((v) => v.objective).some((objective) => objective.includes("6 ×"))).toBe(false);
     // Hermann, 31/12/2026 : « écrire le nom du format en noir pour le faire ressortir » ; « écrire le nom du format en gras ».
     render(<SessionCatalogueCard projection={project([emom, hiit])} />);
     const titles = screen.getAllByTestId("session-card-s-block-title");
     expect(titles.map((node) => String(node.props.children))).toEqual(["EMOM", "HIIT"]);
     expect(titles[0]).toHaveStyle({ fontWeight: "700", color: colors.textPrimary });
-    expect(screen.getAllByTestId("session-card-s-block-label")[0]).toHaveTextContent("EMOM 1′ · 6 tours");
+    expect(screen.getAllByTestId("session-card-s-block-label")[0]).toHaveTextContent("EMOM 1′00″ · 6 tours");
   });
 
   it("cycle + circuit + format (exemple Figma) : « 2 passages » un niveau au-dessus ; circuits sur le niveau du bas", () => {
@@ -259,7 +259,7 @@ describe("carrousel : structure (30/12/2026)", () => {
     ];
     const { rows, blocks } = blocksOf(elements);
     expect(rows).toBe(2);
-    expect(blocks).toEqual(expect.arrayContaining([["2 tours", 1, 2, 1], ["2 passages", 1, 3, 0], ["AMRAP 12′", 4, 5, 1]]));
+    expect(blocks).toEqual(expect.arrayContaining([["2 tours", 1, 2, 1], ["2 passages", 1, 3, 0], ["AMRAP 12′00″", 4, 5, 1]]));
     render(<SessionCatalogueCard projection={project(elements)} />);
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-visual-open").props.style)).toMatchObject({ paddingTop: 32 });
     // Trait de la vignette 1 à la vignette 3 : 2 × (96 + 8) + 96 ; niveau du haut.
