@@ -160,3 +160,22 @@ Correction (classe A : rejoint « Le nombre de tours n'est jamais répété dans
 - aucun trait propre aux mouvements d'un circuit (le trait du format couvre ses mouvements) ;
 - dans un format, séries d'un mouvement égales au compte de l'étiquette omises (« 12″ ») ; dans un circuit ordinaire, les séries propres restent (« 3 tours », « 3 × 12 rép. »).
 - [Exemple « Tabata · 8 tours » du texte du 30/12 : la Composition écrit « séries » pour Tabata, 30/30, HIIT ; la carte suit la Composition.]
+
+### Ligne 2 et étiquettes (Hermann, 31/12/2026)
+
+> « Texte sous le nom :
+> - Retirer la mention du format ou du format livre
+> - retirer les doublons dans les équipements
+> - ne pas indiquer "Aucun" lorsque la séance a des exercices qui utilisent des équipements.
+>
+> Carrousel : écrire le nom du format en noir pour le faire ressortir »
+>
+> « Carrousel : écrire le nom du format en gras »
+>
+> « Retirer le nombre de mouvements sous le nom. »
+
+Classe B :
+- ligne 2 = « Équipements : <liste> », ou « Sans équipement » ; [« <format> · N mouvements · Équipements : <liste> », deux formats puis « +N », « Format libre » (30/12/2026) — remplacé le 31/12/2026] ;
+- équipements : noms tels qu'écrits, un seul par emplacement de matériel (« Barre » et « Barre, disques » : le premier rencontré ; un texte importé couvrant un seul emplacement reste entier) ; texte sans emplacement une fois, casse ignorée ; « Aucun » / « Poids du corps » jamais écrit (seul : « Sans équipement ») ;
+- étiquettes du carrousel : nom du format en noir et en gras, durée et compte en gris.
+- Interprétation : « Aucun » seul → « Sans équipement » (même sens ; la règle du 30/12 écrit « Sans équipement » si aucun).

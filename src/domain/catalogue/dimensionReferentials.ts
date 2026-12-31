@@ -276,10 +276,20 @@ export function groupEquipment(equipment: readonly { readonly id: string; readon
  * « facultatif » et un nombre en tête. Renvoie les emplacements trouvés et les parties orphelines.
  */
 export function equipmentSlotsOfText(text: string): { readonly slots: readonly string[]; readonly orphans: readonly string[] } {
-  const whole = equipmentSlotOfName(text);
-  if (whole !== null) return { slots: [whole], orphans: [] };
   const slots: string[] = [];
   const orphans: string[] = [];
+  for (const part of equipmentPartsOfText(text)) {
+    if (part.slot === null) orphans.push(part.text);
+    else if (!slots.includes(part.slot)) slots.push(part.slot);
+  }
+  return { slots, orphans };
+}
+
+/** Parties d'un texte de matériel (même découpage que `equipmentSlotsOfText`), chacune telle qu'écrite, avec son emplacement (`null` : orpheline). */
+export function equipmentPartsOfText(text: string): readonly { readonly text: string; readonly slot: string | null }[] {
+  const whole = equipmentSlotOfName(text);
+  if (whole !== null) return [{ text: text.trim(), slot: whole }];
+  const parts: { text: string; slot: string | null }[] = [];
   for (const part of text.split(/[,;]| ou | et /i)) {
     const cleaned = part
       .replace(/\([^)]*\)/g, " ")
@@ -287,11 +297,9 @@ export function equipmentSlotsOfText(text: string): { readonly slots: readonly s
       .replace(/^\s*\d+\s+/, "")
       .trim();
     if (cleaned.length === 0) continue;
-    const slot = equipmentSlotOfName(cleaned);
-    if (slot === null) orphans.push(part.trim());
-    else if (!slots.includes(slot)) slots.push(slot);
+    parts.push({ text: part.trim(), slot: equipmentSlotOfName(cleaned) });
   }
-  return { slots, orphans };
+  return parts;
 }
 
 const ZONE_FAMILY_BY_KEY: ReadonlyMap<string, { readonly family: string; readonly rank: number }> = new Map(

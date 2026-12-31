@@ -203,8 +203,8 @@ describe("D-602 — toucher la carte ouvre la composition", () => {
     renderList();
     const label = screen.getByTestId("session-card-genou-swipe-card").props.accessibilityLabel as string;
     expect(label).toContain("Séance genou");
-    // Hermann, 30/12/2026 : étiquette « Format libre » à la place de « Libre ».
-    expect(label).toContain("Format libre");
+    // Hermann, 31/12/2026 : « Retirer la mention du format ou du format libre » sous le nom. [« Format libre » (30/12/2026) — remplacé.]
+    expect(label).not.toContain("Format libre");
     // Hermann, 30/12/2026 : le nom accessible lit les objectifs de la carte, ligne par ligne (cible puis nom).
     // [Noms seuls, séparés par des virgules — remplacé.]
     // Hermann, 30/12/2026 (carrousel structuré) : étiquettes des blocs (cycle « 2 passages », circuit « 3 tours ») avant leur première

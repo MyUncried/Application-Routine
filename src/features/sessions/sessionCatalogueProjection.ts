@@ -19,6 +19,8 @@ import { COMPACT_LIST_SEPARATOR, formatCompactDuration, formatOccurrencePrescrip
 import { formatReadableDistance } from "@/shared/i18n/format";
 import { strings } from "@/shared/i18n";
 import { computeSessionSpecialties, effectiveSessionSpecialties } from "@/domain/catalogue/sessionSpecialties";
+import { equipmentPartsOfText } from "@/domain/catalogue/dimensionReferentials";
+
 import type { MovementDimensionData } from "@/features/activities/movementCatalogueView";
 
 import { sessionExerciseVolumes, type ExerciseVolume } from "./sessionExerciseVolumes";
@@ -140,7 +142,8 @@ export type CatalogueVignette = {
  * « Tabata · 8 tours », cycle « 2 passages ». `row` : niveau, 0 en haut ; un bloc qui en contient d'autres est au-dessus d'eux, les
  * blocs les plus intérieurs sont tous sur le niveau du bas.
  */
-export type CatalogueBlock = { readonly key: string; readonly label: string; readonly first: number; readonly last: number; readonly row: number };
+/** `title` : nom du format en tête de `label`, écrit en noir (Hermann, 31/12/2026 : « écrire le nom du format en noir pour le faire ressortir ») ; `null` : « 2 tours », « 2 passages ». */
+export type CatalogueBlock = { readonly key: string; readonly label: string; readonly title: string | null; readonly first: number; readonly last: number; readonly row: number };
 
 /** Carrousel de la carte : vignettes, blocs et nombre de niveaux (0 : aucun bloc, aucune hauteur réservée). */
 export type CatalogueCarousel = { readonly vignettes: readonly CatalogueVignette[]; readonly blocks: readonly CatalogueBlock[]; readonly rows: number };
@@ -646,6 +649,33 @@ function uncountedFormatLabel(format: ElementFormat, nature: CircuitNature): str
   return text === null ? title : card.formatBlock.replace("{title}", title).replace("{duration}", text);
 }
 
+/** Emplacement « Poids du corps » (« Aucun ») : pas un équipement. */
+const NO_EQUIPMENT_SLOT = "poids-du-corps";
+
+/**
+ * Équipements de la ligne 2 (Hermann, 31/12/2026 : « retirer les doublons dans les équipements » ; « ne pas indiquer "Aucun" lorsque la
+ * séance a des exercices qui utilisent des équipements ») : noms tels qu'écrits, un seul par emplacement de matériel (« Barre » et le
+ * texte importé « Barre, disques » : un seul, le premier rencontré ; un texte qui couvre un seul emplacement reste entier) ; texte sans
+ * emplacement gardé une fois (casse ignorée) ; « Aucun » / « Poids du corps » jamais écrit — seul, la ligne dit « Sans équipement ».
+ */
+export function sessionEquipmentNames(names: readonly string[]): readonly string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const name of names) {
+    const parts = equipmentPartsOfText(name);
+    const slots = new Set(parts.map((part) => part.slot));
+    const single = parts.length > 0 && slots.size === 1 && !slots.has(null);
+    const entries = single ? [{ text: name.trim(), slot: parts[0]!.slot }] : parts;
+    for (const entry of entries) {
+      const key = entry.slot !== null ? `slot:${entry.slot}` : `text:${entry.text.toLocaleLowerCase("fr")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (entry.slot !== NO_EQUIPMENT_SLOT) result.push(entry.text);
+    }
+  }
+  return result;
+}
+
 /**
  * Carrousel structuré de la carte du catalogue (Hermann, 30/12/2026) : une vignette par mouvement, dans l'ordre de la séance ; au-dessus,
  * les blocs de la structure :
@@ -658,11 +688,11 @@ function uncountedFormatLabel(format: ElementFormat, nature: CircuitNature): str
  */
 export function catalogueCarouselOf(elements: readonly StructureElement<Activity>[]): CatalogueCarousel {
   const vignettes: CatalogueVignette[] = [];
-  const found: { key: string; label: string; first: number; last: number; height: number }[] = [];
+  const found: { key: string; label: string; title: string | null; first: number; last: number; height: number }[] = [];
   /** Ajoute un bloc sur les vignettes produites depuis `first` ; rend la hauteur de la pile (blocs intérieurs compris). */
-  const block = (key: string, label: string | null, first: number, inner: number): number => {
+  const block = (key: string, label: string | null, first: number, inner: number, title: string | null = null): number => {
     if (label === null || vignettes.length === first) return inner;
-    found.push({ key, label, first, last: vignettes.length - 1, height: inner + 1 });
+    found.push({ key, label, title: title !== null && label.startsWith(title) ? title : null, first, last: vignettes.length - 1, height: inner + 1 });
     return inner + 1;
   };
   const exercise = (value: Activity, carrier: CatalogueMovementFormat, ignoreSeries: boolean, blockCount: number | null = null, inCircuit = false): number => {
@@ -680,7 +710,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     });
     // Trait propre au mouvement seulement hors d'un circuit (spec : « Mouvement au format non compté en tours hors d'un circuit ») : dans un
     // circuit EMOM, chaque membre porte aussi le format, sans trait à lui.
-    return block(`block:${value.id}`, !inCircuit && uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0);
+    return block(`block:${value.id}`, !inCircuit && uncountedFormat(value.format) ? uncountedFormatLabel(value.format, "TOURS") : null, first, 0, value.format ? strings.screens.sessionModels.cards[value.format.key].title : null);
   };
   const circuit = (value: StructureCircuit<Activity>, outer: CatalogueMovementFormat): number => {
     const first = vignettes.length;
@@ -694,7 +724,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     const card = strings.screens.sessions.catalogueCard;
     const title = uncountedFormat(value.format) ? uncountedFormatLabel(value.format, value.nature) : model !== null ? strings.screens.sessionModels.cards[model].title : null;
     const label = title === null ? (count?.text ?? null) : count === null ? title : card.formatBlockRounds.replace("{title}", title).replace("{rounds}", count.text);
-    return block(`block:${value.id}`, label, first, inner);
+    return block(`block:${value.id}`, label, first, inner, model !== null ? strings.screens.sessionModels.cards[model].title : null);
   };
   for (const element of elements) {
     if (element.kind === "EXERCISE") exercise(element.exercise, "FREE", false);
@@ -709,7 +739,7 @@ export function catalogueCarouselOf(elements: readonly StructureElement<Activity
     }
   }
   const rows = found.reduce((max, item) => Math.max(max, item.height), 0);
-  return { vignettes, blocks: found.map(({ key, label, first, last, height }) => ({ key, label, first, last, row: rows - height })), rows };
+  return { vignettes, blocks: found.map(({ key, label, title, first, last, height }) => ({ key, label, title, first, last, row: rows - height })), rows };
 }
 
 /**
@@ -788,7 +818,7 @@ export function projectSessionForCatalogue(
     ...(references
       ? {
           zoneNames: bodyZoneIds.flatMap((id) => references.zoneNames.get(id) ?? []),
-          equipmentNames: [...new Set(exercises.flatMap((exercise) => (exercise.sourceMovementId ? (references.equipmentNames.get(exercise.sourceMovementId) ?? []) : [])))],
+          equipmentNames: sessionEquipmentNames(exercises.flatMap((exercise) => (exercise.sourceMovementId ? (references.equipmentNames.get(exercise.sourceMovementId) ?? []) : []))),
           ...sessionDimensionsOf(record.id, movements, references),
         }
       : {}),

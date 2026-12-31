@@ -122,3 +122,11 @@ Commit de livraison unique contenant ce rapport (hash communiqué dans le compte
 - Tests : tsc propre ; carte 29/29 ; ciblés (carte, e3, e7, EmptySessionOpenFlow, seancesUnTemps, projection) 127/128, seul échec e7 préexistant `catalogue-filter-action-clear`.
 - Classe A ; spec du lot mise à jour ; cahier : n° 932 en v2.
 - Appareil réel : à vérifier sur iPhone (non vu).
+
+## Complément 11 — ligne 2 et nom du format (31/12/2026)
+
+- Demandes : retirer le format et le nombre de mouvements sous le nom ; équipements sans doublon et sans « Aucun » ; nom du format en noir et en gras sur les étiquettes.
+- Modification : `SessionCatalogueCard.tsx` (`sessionInfoLine`, `blockTitle`), `sessionCatalogueProjection.ts` (`sessionEquipmentNames`, `CatalogueBlock.title`), `dimensionReferentials.ts` (`equipmentPartsOfText`, `equipmentSlotsOfText` inchangé en sortie) ; clés i18n `freeFormatLabel`, `movementCount` retirées.
+- Tests : tsc propre ; ciblés 127/128 (seul échec e7 préexistant) ; suites des référentiels 131/131.
+- Classe B ; spec du lot mise à jour ; cahier : n° 279 en v3.
+- Appareil réel : à vérifier sur iPhone (non vu).

@@ -9,7 +9,7 @@ import type { CatalogueSessionRecord } from "@/domain/sessions/SessionRepository
 import type { StructureElement } from "@/domain/sessions/structure";
 import { MediaPreview } from "@/features/activities/MediaPreview";
 import { SessionCatalogueCard, sessionCatalogueCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueCard";
-import { projectSessionForCatalogue } from "@/features/sessions/sessionCatalogueProjection";
+import { projectSessionForCatalogue, sessionEquipmentNames } from "@/features/sessions/sessionCatalogueProjection";
 import { buildMovementDimensionData } from "@/features/catalogue/movementDimensionData";
 import { EMPTY_SESSION_FILTERS, matchesSessionFilters } from "@/features/sessions/sessionCatalogueFilters";
 import { colors } from "@/shared/ui/tokens";
@@ -65,23 +65,25 @@ describe("ligne 1 et ligne 2 (30/12/2026)", () => {
     expect(screen.queryByTestId(/format-label/)).toBeNull();
   });
 
-  it("« <format> · N mouvements · Équipements : <liste> », gris 12, à 2 sous le titre", () => {
+  // Hermann, 31/12/2026 : « Retirer la mention du format ou du format libre » ; « retirer les doublons dans les équipements » ; « Retirer le
+  // nombre de mouvements sous le nom ». [« <format> · N mouvements · Équipements : <liste> » (30/12/2026) — remplacé.]
+  it("ligne 2 : « Équipements : <liste> » seule, sans format ni nombre de mouvements, sans doublon ; gris 12, à 2 sous le titre", () => {
     render(<SessionCatalogueCard projection={project([formatted("AMRAP", { blockSeconds: 720 }, 1, [exercise("M1"), exercise("M2")])])} />);
     const info = screen.getByTestId("session-card-s-info");
-    expect(info).toHaveTextContent("AMRAP · 2 mouvements · Équipements : Tapis, Banc");
+    expect(info).toHaveTextContent(/^Équipements : Tapis, Banc$/);
     expect(info).toHaveStyle({ fontSize: 12 });
     expect(StyleSheet.flatten(screen.getByTestId("session-card-s-header").props.style)).toMatchObject({ gap: 2 });
   });
 
-  it("aucun équipement : « Sans équipement » ; sans format : « Format libre » ; un mouvement : singulier", () => {
+  it("aucun équipement : « Sans équipement »", () => {
     render(<SessionCatalogueCard projection={flat([exercise("M3")])} />);
-    expect(screen.getByTestId("session-card-s-info")).toHaveTextContent("Format libre · 1 mouvement · Sans équipement");
+    expect(screen.getByTestId("session-card-s-info")).toHaveTextContent(/^Sans équipement$/);
   });
 
-  it("plusieurs formats : les deux premiers puis « +N », dans l'ordre de la composition, sans doublon", () => {
-    const projection = project([circuit("TABATA", 8, [exercise("A")]), circuit("EMOM", 3, [exercise("B")]), circuit("TABATA", 8, [exercise("C")]), circuit("AMRAP", 1, [exercise("D")]), circuit("DEATH_BY", 1, [exercise("E")])]);
-    render(<SessionCatalogueCard projection={projection} />);
-    expect(screen.getByTestId("session-card-s-info")).toHaveTextContent(/^Tabata, EMOM \+2 · 5 mouvements · /);
+  it("équipements : un par emplacement, noms tels qu'écrits ; « Aucun » retiré dès qu'un autre existe, seul : aucun équipement", () => {
+    expect(sessionEquipmentNames(["Tapis", "Barre, disques", "tapis", "Barre", "Aucun", "Haltères"])).toEqual(["Tapis", "Barre, disques", "Haltères"]);
+    expect(sessionEquipmentNames(["Aucun", "Poids du corps"])).toEqual([]);
+    expect(sessionEquipmentNames(["Gilet lesté", "gilet lesté"])).toEqual(["Gilet lesté"]);
   });
 });
 
@@ -209,6 +211,12 @@ describe("carrousel : structure (30/12/2026)", () => {
     expect(rows).toBe(1);
     expect(blocks).toEqual([["EMOM 1′ · 6 tours", 0, 1, 0], ["HIIT · 6 séries", 2, 3, 0]]);
     expect(project([emom, hiit]).carousel!.vignettes.slice(0, 2).map((v) => v.objective).some((objective) => objective.includes("6 ×"))).toBe(false);
+    // Hermann, 31/12/2026 : « écrire le nom du format en noir pour le faire ressortir » ; « écrire le nom du format en gras ».
+    render(<SessionCatalogueCard projection={project([emom, hiit])} />);
+    const titles = screen.getAllByTestId("session-card-s-block-title");
+    expect(titles.map((node) => String(node.props.children))).toEqual(["EMOM", "HIIT"]);
+    expect(titles[0]).toHaveStyle({ fontWeight: "700", color: colors.textPrimary });
+    expect(screen.getAllByTestId("session-card-s-block-label")[0]).toHaveTextContent("EMOM 1′ · 6 tours");
   });
 
   it("cycle + circuit + format (exemple Figma) : « 2 passages » un niveau au-dessus ; circuits sur le niveau du bas", () => {

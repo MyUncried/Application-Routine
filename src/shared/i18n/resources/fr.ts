@@ -279,8 +279,6 @@ export const fr = {
         // aucun ; deux formats puis « +N ». [« Équipements : aucun » sous les photos ; en-têtes « N tours : », « AMRAP 12′ : » — remplacés.]
         equipmentLine: "Équipements : {value}",
         noEquipmentLine: "Sans équipement",
-        movementCount: { singular: "{n} mouvement", plural: "{n} mouvements" },
-        freeFormatLabel: "Format libre",
         timesPart: "{n} ×",
         // Hermann, 30/12/2026 : séries variables en plage (« 3 × 10–15 rép. »), à l'échec « 2 × échec ».
         valueRange: "{min}–{max}",

@@ -10,7 +10,6 @@ import { AgendaPlayButton, AGENDA_ICON_SIZE, AGENDA_ICON_TOUCH } from "@/feature
 import {
   carouselFromMovements,
   formatCatalogueSessionDuration,
-  movementFormatLabel,
   type CatalogueBlock,
   type CatalogueCarousel,
   type CatalogueMovement,
@@ -97,32 +96,13 @@ export function sessionCatalogueCardAccessibilityLabel(projection: SessionCatalo
 }
 
 /**
- * Formats de la séance (ligne 2). Formats distincts portés par les mouvements, dans l'ordre de la composition ; Libre seulement sans
- * aucun format (règle de D-601 pour les noms des formats).
- */
-export function sessionCardFormats(projection: SessionCatalogueProjection): readonly CatalogueMovementFormat[] {
-  const formats = [...new Set(movementsOf(projection).map((movement) => movement.format))].filter((format) => format !== "FREE");
-  return formats.length > 0 ? formats : ["FREE"];
-}
-
-/** Nom d'un format : « Format libre » à la place de « Libre » (Hermann, 30/12/2026). */
-export function sessionFormatLabel(format: CatalogueMovementFormat): string {
-  return format === "FREE" ? t.freeFormatLabel : movementFormatLabel(format);
-}
-
-/**
- * Ligne 2 (Hermann, 30/12/2026) : « <format> · N mouvements · Équipements : <liste> » ; « Sans équipement » si aucun ; plusieurs formats :
- * les deux premiers puis « +N ». N : vignettes du carrousel (un mouvement par vignette).
+ * Ligne 2 : « Équipements : <liste> », « Sans équipement » si aucun. Hermann, 31/12/2026 : « Retirer la mention du format ou du format
+ * libre » ; « Retirer le nombre de mouvements sous le nom » — formats sur les étiquettes du carrousel. [« <format> · N mouvements ·
+ * Équipements : <liste> », deux formats puis « +N », « Format libre » (30/12/2026) — remplacé le 31/12/2026.]
  */
 export function sessionInfoLine(projection: SessionCatalogueProjection): string {
-  const formats = sessionCardFormats(projection).map(sessionFormatLabel);
-  const shown = formats.slice(0, 2).join(t.listSeparator);
-  const formatPart = formats.length > 2 ? `${shown} ${fillTemplate(t.movementsOverflow, { count: String(formats.length - 2) })}` : shown;
-  const count = carouselOf(projection).vignettes.length;
-  const countPart = (count > 1 ? t.movementCount.plural : t.movementCount.singular).replace("{n}", String(count));
   const names = projection.equipmentNames ?? [];
-  const equipment = names.length > 0 ? fillTemplate(t.equipmentLine, { value: names.join(t.listSeparator) }) : t.noEquipmentLine;
-  return [formatPart, countPart, equipment].join(INFO_SEPARATOR);
+  return names.length > 0 ? fillTemplate(t.equipmentLine, { value: names.join(t.listSeparator) }) : t.noEquipmentLine;
 }
 
 /** Vignette sans photo : illustration de son format, sinon Libre. */
@@ -408,7 +388,16 @@ function Blocks({ id, blocks }: { readonly id: string; readonly blocks: readonly
             <View style={[styles.blockEdge, styles.blockEdgeStart]} />
             <View style={[styles.blockEdge, styles.blockEdgeEnd]} />
             <Text style={styles.blockLabel} numberOfLines={1} testID={`session-card-${id}-block-label`}>
-              {block.label}
+              {block.title !== null ? (
+                <>
+                  <Text style={styles.blockTitle} testID={`session-card-${id}-block-title`}>
+                    {block.title}
+                  </Text>
+                  {block.label.slice(block.title.length)}
+                </>
+              ) : (
+                block.label
+              )}
             </Text>
           </View>
         );
@@ -500,7 +489,6 @@ const BLOCK_EDGE = 6;
 const BUTTON_HEIGHT = AGENDA_ICON_SIZE;
 const BUTTON_SLOP = (AGENDA_ICON_TOUCH - AGENDA_ICON_SIZE) / 2;
 const BUTTON_ICON = 15.2;
-const INFO_SEPARATOR = " · ";
 const INFO_DOT = "·";
 /** Pastille Spécialité (Hermann, 28/12/2026) : 22 de haut, largeur = texte + 24 (12 de chaque côté). */
 const SPECIALTY_PILL_HEIGHT = 22;
@@ -571,6 +559,9 @@ const styles = StyleSheet.create({
   blockEdge: { position: "absolute", top: BLOCK_LINE_TOP, width: 1, height: BLOCK_EDGE, backgroundColor: BLOCK_LINE_COLOR },
   blockEdgeStart: { left: 0 },
   blockEdgeEnd: { right: 0 },
+  // Nom du format en noir et en gras sur l'étiquette (Hermann, 31/12/2026 : « écrire le nom du format en noir pour le faire ressortir » ;
+  // « écrire le nom du format en gras ») ; le reste (durée, tours) garde le gris de l'étiquette.
+  blockTitle: { color: colors.textPrimary, fontFamily: "Inter_700Bold", fontWeight: "700" },
   blockLabel: {
     position: "absolute",
     left: 3,

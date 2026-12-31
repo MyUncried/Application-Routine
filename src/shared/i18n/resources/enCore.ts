@@ -268,8 +268,6 @@ export const enCore: Omit<FrResource, "screens"> & {
         noEquipment: "No equipment",
         equipmentLine: "Equipment: {value}",
         noEquipmentLine: "No equipment",
-        movementCount: { singular: "{n} movement", plural: "{n} movements" },
-        freeFormatLabel: "Free format",
         timesPart: "{n} ×",
         valueRange: "{min}–{max}",
         failure: "failure",

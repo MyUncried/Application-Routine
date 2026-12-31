@@ -217,7 +217,8 @@ describe("PRE4-1.2/AC6 + AC7 — Séance sans occurrence : visible dans la liste
       // [D-723 (27/12/2026) : durée dans la capsule de Démarrer ; 28/12/2026 : ligne du bas = pastille, matériel — remplacé « 0″ • … ».]
       // Hermann, 30/12/2026 (carrousel structuré) : ligne 2 « Format libre · 0 mouvement · Sans équipement ». [« Équipements : aucun » sous
       // les photos — remplacé.]
-      expect(screen.getByTestId("session-card-session-b-info")).toHaveTextContent("Format libre · 0 mouvement · Sans équipement");
+      // Hermann, 31/12/2026 : ni format ni nombre de mouvements sous le nom.
+      expect(screen.getByTestId("session-card-session-b-info")).toHaveTextContent(/^Sans équipement$/);
       expect(screen.getByTestId("session-card-session-b-duration")).toHaveTextContent("0″");
 
       // AC7 : l'écran existant s'ouvre sur la Séance, sans Exercice et sans erreur.
