@@ -4192,3 +4192,13 @@ Demandes de Hermann du 27/12/2026. Figma : composant `15797:31248`, écrans `159
 
 Classe B. Remplace, pour la carte du catalogue, l'emplacement de la durée et le visuel des étiquettes de format de D-600 à D-602.
 - Feuille de filtres globaux (Mouvements et Séances) : une section par famille avec ses valeurs, étiquettes retirées, total « N correspondants » et « Réinitialiser » à droite en pied fixe (DSF filtres § 8). Demande de Hermann du 27/12/2026.
+
+### D-724 — Famille gestuelle d'un mouvement : choix multiple limité à 3, obligatoire dans le catalogue publié
+
+Décision de Hermann du 31/12/2026.
+
+- À la création ou à la modification d'un mouvement par l'utilisateur, la famille gestuelle est un choix multiple limité à 3 (comme la spécialité) ; elle reste facultative.
+- Pour un mouvement du catalogue publié, au moins une famille gestuelle est obligatoire (condition de complétude à la publication, jusqu'ici question ouverte de la taxonomie).
+- La famille gestuelle reste distincte du groupe de niveaux ; ses valeurs viennent du référentiel (19 familles).
+
+Classe B. Complète D-722 (filtre Famille gestuelle dépendant des zones).
