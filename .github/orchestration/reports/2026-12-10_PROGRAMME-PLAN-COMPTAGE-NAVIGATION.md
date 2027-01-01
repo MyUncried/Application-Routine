@@ -282,3 +282,4 @@ Communiqués dans le compte rendu de livraison.
 - 2027-01-01 : carte Fatigue accumulée — semaine type à la place de la grille des semaines (DSF § 11). Classe B.
 - 2027-01-01 : séance manquée replanifiée — ouverture à aujourd'hui avec date prévue en rouge ; statut « Replanifiée », « Modifier » sans doublon (D-721, DSF § 5). Classe B (écart de code constaté : ligne conservée, doublons possibles).
 - 2027-01-01 : séances replanifiées gérées dans la fenêtre Planifier de la routine d'origine, sans carte dans la vue Routines (D-721, DSF § 5). Figma : « P-Planifier une séance — Séances replanifiées (proposition) ». Classe B.
+- 2027-01-01 : écran Adhérence — verdict en tête, lignes Par routine sans navigation (D-728, DSF § 10). Figma « Programme · Suivi — Adhérence (proposition) ». Classe B.
