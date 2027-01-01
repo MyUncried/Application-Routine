@@ -268,7 +268,7 @@ export const programs = {
       legendAbandonedOne: "1 abandonnée",
       reasonTitle: "Raison déclarée",
       reasonNone: "Aucune raison déclarée",
-      familyTitle: "Famille gestuelle · taux d’échec",
+      familyTitle: "Famille gestuelle", // Hermann, 01/01/2027 : « retirer "taux d'échec" ». [« Famille gestuelle · taux d’échec » — remplacé.]
       familyRatio: "{failed} / {total}",
       familyNone: "Aucune famille renseignée",
       painTitle: "TOLÉRANCE ET DOULEUR",

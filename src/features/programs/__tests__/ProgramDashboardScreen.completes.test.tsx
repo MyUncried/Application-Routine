@@ -153,7 +153,7 @@ describe("écran Complètes (D-729)", () => {
     expect(screen.getByTestId("program-dashboard-tile-program").props.accessibilityState).toEqual({ selected: false });
     expect(screen.getByTestId("program-dashboard-completes")).toBeTruthy();
     expect(screen.getByTestId("program-dashboard-fixed")).toBeTruthy();
-    expect(screen.getByTestId("program-dashboard-completes-nature-count")).toHaveTextContent("1 séance non terminée sur 3");
+    expect(screen.queryByTestId("program-dashboard-completes-nature-count")).toBeNull();
     fireEvent.press(screen.getByTestId("program-dashboard-tile-program"));
     await tick();
     expect(screen.queryByTestId("program-dashboard-completes")).toBeNull();
@@ -167,7 +167,7 @@ describe("écran Complètes (D-729)", () => {
     await tick();
     expectDisplayedInOneStep(display, {
       within: "program-dashboard-completes",
-      final: ["NATURE DES INTERRUPTIONS", "1 séance non terminée sur 3", { testID: "program-dashboard-completes-neutral" }, "SÉANCES NON TERMINÉES"],
+      final: ["NATURE DES INTERRUPTIONS", "1 abandonnée", { testID: "program-dashboard-completes-neutral" }, "SÉANCES NON TERMINÉES"],
     });
   });
 

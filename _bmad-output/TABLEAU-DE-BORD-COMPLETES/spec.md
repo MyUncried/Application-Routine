@@ -210,3 +210,13 @@ Application :
 - Sous le seuil, les calculs des analyses ne sont pas faits (inchangé) : dépliée, la carte affiche seulement « Pas encore assez de séances pour comparer ». [La DSF du 01/01 écrit « dépliables pour voir les points » : non réalisé, signalé à Hermann.]
 - Cartes en alerte ou en observation : inchangées (pastille, pied d'action, « Priorité : régler d'abord … »), non repliables.
 - L'encart compte toutes les séances non terminées (manque de temps compris), comme l'ancien encart ; le seuil de 5 compte hors manque de temps (inchangé).
+
+## Carte Nature des interruptions (Hermann, 01/01/2027)
+
+> « Graphique nature des interruptions : retirer la phrase sous le titre ; raison déclarées : mettre des pourcentage plutôt que des valeur absolues, la légende de la même taille / grasse que pour les familles gestuelles ; retirer "taux d'échec" ; laisser un peu plus d'espace après la légende de la frise ; la taille de police de titre de graphique est-elle standard parmi les graphiques des différents indicateurs ? »
+
+- Phrase « N séances non terminées sur M » retirée. [§ 2 a « N séances non terminées sur R » — remplacé.] — B.
+- Anneau des raisons : pourcentages (part des séances à raison déclarée) à la place des nombres. Légende au style des familles (nom 11 régulier) avec le pourcentage à droite (11 Semi Bold), pour que chaque part reste lisible quand le pourcentage ne tient pas dans son secteur. — B.
+- Titre du bloc : « Famille gestuelle ». [« Famille gestuelle · taux d'échec » — remplacé.] — B.
+- 8 points de plus entre la légende de la frise et les deux blocs (D).
+- Titres de cartes : style commun `cardTitle` (11 Semi Bold, gris, capitales) sur tous les indicateurs — aucun changement.

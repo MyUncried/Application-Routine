@@ -227,7 +227,7 @@ export const programs: Widen<typeof frPrograms> = {
       legendAbandonedOne: "1 abandoned",
       reasonTitle: "Stated reason",
       reasonNone: "No stated reason",
-      familyTitle: "Movement family · failure rate",
+      familyTitle: "Movement family",
       familyRatio: "{failed} / {total}",
       familyNone: "No family recorded",
       painTitle: "TOLERANCE AND PAIN",

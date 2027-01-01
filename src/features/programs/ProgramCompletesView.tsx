@@ -311,14 +311,13 @@ function TrackFooter({
 function NatureCard({ completions }: { readonly completions: ProgramCompletions }) {
   const strip = (status: CompletionStatus) => (status === "COMPLETED" ? BLUE : status === "PARTIAL" ? PARTIAL : ABANDONED);
   const reasons: RingItem[] = completions.reasons.map((item) => ({ key: item.reason, name: t.reasons[item.reason], value: item.count, missed: 0, color: REASON_COLORS[item.reason] }));
+  // Raisons en pourcentage des séances à raison déclarée (Hermann, 01/01/2027). [Valeurs absolues — remplacé.]
+  const reasonTotal = reasons.reduce((sum, item) => sum + item.value, 0);
+  const percentOf = (value: number) => (reasonTotal === 0 ? 0 : Math.round((value / reasonTotal) * 100));
   return (
     <Card testID="program-dashboard-completes-nature">
       <Text style={dashboardStyles.cardTitle}>{t.natureTitle}</Text>
-      <Text style={local.headline} testID="program-dashboard-completes-nature-count">
-        {completions.unfinished === 1
-          ? fillTemplate(t.natureCountOne, { total: String(completions.realized) })
-          : fillTemplate(t.natureCount, { count: String(completions.unfinished), total: String(completions.realized) })}
-      </Text>
+      {/* Phrase « N séances non terminées sur M » retirée (Hermann, 01/01/2027) : la frise et sa légende portent les nombres. */}
       <View style={local.strip} testID="program-dashboard-completes-strip">
         {completions.strip.map((status, index) => (
           <View key={index} style={[local.stripCell, { backgroundColor: strip(status) }]} />
@@ -329,21 +328,23 @@ function NatureCard({ completions }: { readonly completions: ProgramCompletions 
         <Legend color={PARTIAL} text={countText(completions.partial, t.legendPartialOne, t.legendPartial)} />
         <Legend color={ABANDONED} text={countText(completions.abandoned, t.legendAbandonedOne, t.legendAbandoned)} />
       </View>
-      <View style={local.natureBlocks}>
+      <View style={[local.natureBlocks, local.natureBlocksAfterLegend]}>
         <View style={local.natureBlock} testID="program-dashboard-completes-reasons">
           <Text style={local.blockTitle}>{t.reasonTitle}</Text>
           {reasons.length === 0 ? (
             <Text style={local.note}>{t.reasonNone}</Text>
           ) : (
             <View style={dashboardStyles.ringRow}>
-              <CumulRing items={reasons} size={REASON_RING_SIZE} label={(value) => String(value)} testID="program-dashboard-completes-reason-ring" />
+              <CumulRing items={reasons} size={REASON_RING_SIZE} label={(value) => fillTemplate(strings.programs.dashboard.tilePercent, { value: String(percentOf(value)) })} testID="program-dashboard-completes-reason-ring" />
               <View style={dashboardStyles.ringLegend}>
                 {reasons.map((item) => (
                   <View key={item.key} style={dashboardStyles.ringLegendItem} testID={`program-dashboard-completes-reason-${item.key}`}>
                     <View style={[dashboardStyles.ringDot, { backgroundColor: item.color }]} />
-                    <Text style={dashboardStyles.ringLegendText} numberOfLines={1}>
+                    {/* Légende au style des familles gestuelles (nom 11 régulier, pourcentage 11 Semi Bold) — Hermann, 01/01/2027. */}
+                    <Text style={[local.familyName, { flex: 1 }]} numberOfLines={1}>
                       {item.name}
                     </Text>
+                    <Text style={local.familyRate}>{fillTemplate(strings.programs.dashboard.tilePercent, { value: String(percentOf(item.value)) })}</Text>
                   </View>
                 ))}
               </View>
@@ -989,6 +990,7 @@ const local = StyleSheet.create({
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
   natureBlocks: { flexDirection: "row", gap: 10 },
+  natureBlocksAfterLegend: { marginTop: 8 },
   natureBlock: { flex: 1, gap: 6 },
   natureRule: { width: StyleSheet.hairlineWidth, backgroundColor: GRID },
   blockTitle: { ...semiBold, fontSize: 11, color: TEXT },
