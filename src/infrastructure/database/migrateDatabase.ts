@@ -85,6 +85,7 @@ import { applyMigration082 } from "./migrations/migration082";
 import { applyMigration083 } from "./migrations/migration083";
 import { applyMigration084 } from "./migrations/migration084";
 import { applyMigration085 } from "./migrations/migration085";
+import { applyMigration086 } from "./migrations/migration086";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -757,6 +758,13 @@ export async function migrateDatabase(
     if (pending(84)) {
       await applyMigration085(transaction);
       version = 85;
+    }
+
+    // Hermann, 01/01/2027 : ressenti retiré de la synthèse d'une séance arrêtée — `execution_feedback.feeling` facultatif. Un échec
+    // laisse `user_version` à 85.
+    if (pending(85)) {
+      await applyMigration086(transaction);
+      version = 86;
     }
 
     if (version !== targetVersion) {

@@ -118,3 +118,23 @@ Interprétations :
 - Symboles des causes d'arrêt (Hermann, 01/01/2027) : question « on garde la jauge rouge, ou en blanc avec le rouge une fois choisie ? » — réponse : « Il faudrait que chaque symbole soit dans un cadre blanc ce qui résous le problème ». Chaque symbole, de la couleur de la carte (jauge Fatigue : rouge du projet), dans un cadre blanc arrondi, quel que soit l'état du bloc. Présentation (classe D), aucune ligne de cahier.
 - Blocs des causes (Hermann, 01/01/2027) : « Mettre le texte à droite du symbole, réduire la hauteur d'autant » — cadre du symbole puis texte sur la même ligne, hauteur réduite (présentation, classe D).
 - Cause obligatoire (Hermann, 01/01/2027) : « La cause est obligatoire. » — classe B. Séance arrêtée : « Enregistrer » reste désactivé tant qu'aucune cause n'est choisie (libellé d'accessibilité « Choisissez d’abord pourquoi vous avez arrêté la séance ») ; un nouvel appui sur le bloc choisi le garde. [Facultative, nouvel appui qui retire le choix — remplacé.] Contrat d'écran et patch DSF/registre à annoter de même : préparé, non appliqué pour le DSF et le registre.
+
+## Écran de fin d'une séance arrêtée : ordre et allègement (Hermann, 01/01/2027) — classe B
+
+Texte de Hermann, recopié :
+
+> Écran de fin d'une séance arrêtée : ordre et allègement (Hermann, 01/01/2027).
+> 1. « Pourquoi as-tu arrêté la séance ? » en premier, en pastilles compactes sur une ou deux lignes (Pas le temps · Douleur · Fatigue · Trop difficile · Autre), choix unique — à la place des grandes cartes.
+> 2. « Comment s'est passée la séance ? » (ressenti) : retiré pour une séance arrêtée.
+> 3. « Douleur ressentie » : inchangée, seulement si le programme suit la douleur ; « Quand as-tu eu mal ? » seulement au-dessus de 5 (inchangé).
+> 4. « Des commentaires ? » : replié derrière un lien « Ajouter un commentaire ».
+> Enregistrer : visible et actif dès qu'une raison est choisie (et la douleur si elle est suivie), pas affiché sinon. 
+> PRESERVE : écran de fin d'une séance terminée ou partielle (inchangé), durée réelle, exercices terminés, suppression.
+
+Application :
+- Ordre (séance arrêtée) : en-tête, durée, exercices terminés, valeurs ; cause en pastilles ; effort (option, inchangé) ; douleur (option, inchangée) ; lien « Ajouter un commentaire » avec l'appareil photo à sa droite (retenu par Claude : la photo reste accessible sans ouvrir le commentaire). Un appui sur le lien fait apparaître en fondu le champ « Des commentaires ? », qui prend le focus.
+- Pastilles : mêmes mesures que les puces « Pourquoi as-tu écourté … ? » ; symbole réduit (13) dans un petit cadre blanc rond (20), conformément à « chaque symbole soit dans un cadre blanc ». Choix unique, obligatoire (un nouvel appui garde le choix).
+- Ressenti enregistré vide pour une séance arrêtée : migration 086 (`execution_feedback.feeling` facultatif, table reconstruite, lignes recopiées). Ressenti moyen (tuile, carte, carrousel) : séances sans ressenti écartées ; leur douleur reste lue.
+- Enregistrer (séance arrêtée) : absent tant que la cause (et la douleur si suivie, et les exercices de « Quand as-tu eu mal ? » au-dessus de 5) manque ; apparaît en fondu dès que c'est complet.
+- PRESERVE vérifié par les tests : synthèse terminée et partielle inchangées (ressenti, questions par exercice, commentaire, Enregistrer grisé avec son libellé).
+- À CLARIFIER : écran Complètes, carte Tolérance et douleur sans douleur suivie — la comparaison de repli sur le ressenti Mal/Très mal ne voit plus les séances arrêtées (sans ressenti). Question posée à Hermann.

@@ -48,7 +48,6 @@ describe("cause de l'arrêt sur la synthèse d'abandon", () => {
     for (const reason of reasons) expect(screen.getByTestId(`end-session-stop-reason-tiles-${reason}`)).toBeTruthy();
     expect(screen.getByLabelText("Pas le temps")).toBeTruthy();
     expect(screen.queryByText(/Pourquoi as-tu écourté/)).toBeNull();
-    fireEvent.press(screen.getByTestId("end-session-feeling-BAD"));
     fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-PAIN"));
     fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-FATIGUE"));
     expect(screen.getByTestId("end-session-stop-reason-tiles-FATIGUE").props.accessibilityState).toMatchObject({ selected: true });
@@ -57,16 +56,18 @@ describe("cause de l'arrêt sur la synthèse d'abandon", () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
     expect(onSave.mock.calls[0]![0].stopReason).toBe("FATIGUE");
+    expect(onSave.mock.calls[0]![0].feeling).toBeNull();
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty("exerciseReasons");
   });
 
   // Hermann, 01/01/2027 : « La cause est obligatoire. »
-  it("cause obligatoire : Enregistrer attend un choix, un nouvel appui garde le choix ; séance terminée : aucun bloc", async () => {
+  // Hermann, 01/01/2027 (ordre et allègement) : « Enregistrer : visible et actif dès qu'une raison est choisie (et la douleur si elle est
+  // suivie), pas affiché sinon. »
+  it("cause obligatoire : Enregistrer absent sans cause, affiché et actif dès le choix ; un nouvel appui garde le choix ; séance terminée : aucune pastille", async () => {
     const onSave = renderEnd();
-    fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
-    expect(screen.getByTestId("end-session-save").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByLabelText("Enregistrer. Choisissez d’abord pourquoi vous avez arrêté la séance")).toBeTruthy();
+    expect(screen.queryByTestId("end-session-save")).toBeNull();
     fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-OTHER"));
+    expect(screen.getByTestId("end-session-save").props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-OTHER"));
     expect(screen.getByTestId("end-session-stop-reason-tiles-OTHER").props.accessibilityState).toMatchObject({ selected: true });
     await act(async () => {
@@ -132,12 +133,38 @@ describe("Effort de la séance (D-733)", () => {
     const onSave = renderEnd({ effortOption: true });
     expect(screen.getByText("Effort de la séance")).toBeTruthy();
     expect(screen.getByTestId("end-session-effort-field")).toHaveTextContent("—");
-    fireEvent.press(screen.getByTestId("end-session-feeling-NEUTRAL"));
     fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-FATIGUE"));
     // Effort facultatif : non renseigné, enregistré comme tel.
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
     expect(onSave.mock.calls[0]![0].effort).toBeNull();
+  });
+});
+
+// Hermann, 01/01/2027 : « Écran de fin d'une séance arrêtée : ordre et allègement ».
+describe("écran de fin d'une séance arrêtée : ordre et allègement", () => {
+  it("séance arrêtée : la cause en premier, pas de ressenti, commentaire replié derrière « Ajouter un commentaire »", () => {
+    renderEnd({ painOption: true });
+    expect(screen.queryByTestId("end-session-feelings")).toBeNull();
+    expect(screen.queryByText("Comment s’est passée la séance ?")).toBeNull();
+    const texts = screen.UNSAFE_root.findAll((node) => typeof node.props.children === "string" && (node.type as unknown) === "Text").map((node) => node.props.children as string);
+    expect(texts.indexOf("Pourquoi as-tu arrêté la séance ?")).toBeGreaterThanOrEqual(0);
+    expect(texts.indexOf("Pourquoi as-tu arrêté la séance ?")).toBeLessThan(texts.indexOf("Douleur ressentie"));
+    expect(screen.queryByTestId("end-session-comment")).toBeNull();
+    fireEvent.press(screen.getByTestId("end-session-comment-link"));
+    expect(screen.getByTestId("end-session-comment").props.autoFocus).toBe(true);
+    expect(screen.getByTestId("end-session-camera")).toBeTruthy();
+  });
+
+  it("séance terminée et partielle : ressenti, commentaire ouvert et Enregistrer grisé inchangés", () => {
+    for (const state of ["COMPLETED", "PARTIAL"] as const) {
+      renderEnd({ state });
+      expect(screen.getByTestId("end-session-feelings")).toBeTruthy();
+      expect(screen.getByTestId("end-session-comment")).toBeTruthy();
+      expect(screen.queryByTestId("end-session-comment-link")).toBeNull();
+      expect(screen.getByTestId("end-session-save").props.accessibilityState).toMatchObject({ disabled: true });
+      screen.unmount();
+    }
   });
 });

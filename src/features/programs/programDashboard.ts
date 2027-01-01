@@ -397,7 +397,10 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   // les 8 derniers.
   const byStart = (a: { readonly startedAt: string }, b: { readonly startedAt: string }) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime();
   const feeling: DashboardFeeling | null =
-    program.painTracking === true ? null : { feelings: [...(reads.feelings.get(input.programId) ?? [])].sort(byStart).map((item) => item.feeling) };
+    program.painTracking === true
+      ? null
+      : // Hermann, 01/01/2027 : ressenti retiré pour une séance arrêtée : séances sans ressenti écartées.
+        { feelings: [...(reads.feelings.get(input.programId) ?? [])].sort(byStart).flatMap((item) => (item.feeling === null ? [] : [item.feeling])) };
   // Hermann, 28/12/2026 : « Les deux utilisent la douleur notée APRÈS la séance (fin de séance), comme les colonnes de la carte ».
   // [Relevés avant la séance — remplacé.]
   const pain: DashboardPain | null =

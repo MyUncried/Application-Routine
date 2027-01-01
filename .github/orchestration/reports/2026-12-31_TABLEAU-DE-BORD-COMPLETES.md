@@ -124,3 +124,14 @@ Cahier « Recette Programmes » : n° 951 v3.
 
 ## Commit final / état Git
 Code : `efae54e0d` ; rapport : commit suivant sur `wt/complètes-3-20270101` ; cahier : version `1798765252-3749` ; fusion ff-only dans `integration/fortime-programmes-20261211`, poussée.
+
+## Complément du 01/01/2027 — écran de fin d'une séance arrêtée : ordre et allègement
+
+- Demande de Hermann (01/01/2027), recopiée dans `_bmad-output/TABLEAU-DE-BORD-COMPLETES/spec.md` ; classe B. Départ : `3acb70379` (ligne d'intégration).
+- Fait : cause en premier, en pastilles compactes (symbole réduit dans un petit cadre blanc), choix unique obligatoire ; ressenti retiré (séance arrêtée) ; douleur inchangée ; commentaire replié derrière « Ajouter un commentaire » (appareil photo à droite du lien, retenu par Claude) ; Enregistrer absent tant que la séance arrêtée est incomplète, puis en fondu.
+- Données : migration 086 — `execution_feedback.feeling` facultatif (table reconstruite, lignes recopiées) ; `DATABASE_VERSION` 86 et tests de version mis à jour (94 assertions, 56 fichiers). Ressenti moyen (tuile, carte, carrousel) : séances sans ressenti écartées, douleur toujours lue.
+- PRESERVE : synthèse terminée et partielle inchangées (test dédié), durée, exercices terminés, suppression, répétitions, photo, effort.
+- Documentation : contrat d'écran CE-UI-08 (ressenti, Enregistrer, commentaire, raison de l'arrêt) annoté ; DSF et registre : aucun texte sur ce point sur la branche, rien à préparer au-delà du patch existant.
+- Tests : exécution, programmes, infrastructure 1781/1786 (2 échecs préexistants : migration041.hiit, ProgramCreationAbandon ; 3 ignorés) ; domaine, shared 3393/3402 (6 échecs préexistants : pre4Story11Controls, legacyModeConfinement, hardcodedUserText, visualAssets, tokensSpecification ×2). tsc et eslint propres.
+- À CLARIFIER : carte Tolérance et douleur sans douleur suivie — la comparaison de repli sur le ressenti ne voit plus les séances arrêtées.
+- Vérifications sur iPhone : ordre de l'écran, pastilles sur une ou deux lignes, lien commentaire et focus, apparition d'Enregistrer.

@@ -1317,7 +1317,8 @@ export class ProgramService {
    */
   finalizeExecution(feedback: ExecutionFeedback): Promise<void> {
     if (this.deps.feedback === undefined) return Promise.reject(new Error("Finalisation indisponible."));
-    if (!(FEEDBACK_FEELINGS as readonly string[]).includes(feedback.feeling)) return Promise.reject(new Error(`Ressenti inconnu : ${feedback.feeling}`));
+    // Hermann, 01/01/2027 : ressenti retiré pour une séance arrêtée : `null` admis (séance arrêtée) ; sinon un des cinq niveaux.
+    if (feedback.feeling !== null && !(FEEDBACK_FEELINGS as readonly string[]).includes(feedback.feeling)) return Promise.reject(new Error(`Ressenti inconnu : ${feedback.feeling}`));
     const comment = feedback.comment === null || feedback.comment.trim() === "" ? null : feedback.comment;
     if (comment !== null && comment.length > FEEDBACK_COMMENT_MAX) return Promise.reject(new Error("Commentaire de plus de 200 caractères."));
     if (feedback.painAfter !== null && (!Number.isInteger(feedback.painAfter) || feedback.painAfter < 0 || feedback.painAfter > 10))

@@ -34,7 +34,8 @@ export type SeriesDistanceWrite = {
 
 export type ExecutionFeedback = {
   readonly executionId: string;
-  readonly feeling: FeedbackFeeling;
+  /** `null` : séance arrêtée, sans ressenti (Hermann, 01/01/2027 : ressenti retiré pour une séance arrêtée, migration 086). */
+  readonly feeling: FeedbackFeeling | null;
   /** Commentaire facultatif ; vide → `null`. */
   readonly comment: string | null;
   /** Douleur après la séance (D-427, option du Programme) ; `null` : non demandée. Jamais 0 par défaut. */

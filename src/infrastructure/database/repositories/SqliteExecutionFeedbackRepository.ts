@@ -146,16 +146,16 @@ export class SqliteExecutionFeedbackRepository implements ExecutionFeedbackRepos
   }
 
   async get(executionId: string): Promise<ExecutionFeedback | null> {
-    const row = await this.database.getFirstAsync<{ feeling: string; comment: string | null; photo_path: string | null }>(
+    const row = await this.database.getFirstAsync<{ feeling: string | null; comment: string | null; photo_path: string | null }>(
       "SELECT feeling, comment, photo_path FROM execution_feedback WHERE execution_id = ?",
       [executionId],
     );
-    if (row === null || !(FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling)) return null;
+    if (row === null || (row.feeling !== null && !(FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling))) return null;
     const pain = await this.database.getFirstAsync<{ value: number }>("SELECT value FROM execution_pain_readings WHERE execution_id = ? AND moment = 'AFTER'", [executionId]);
     const movements = await this.database.getAllAsync<{ movement_id: string }>("SELECT movement_id FROM execution_pain_movements WHERE execution_id = ? ORDER BY movement_id", [executionId]);
     return {
       executionId,
-      feeling: row.feeling as FeedbackFeeling,
+      feeling: row.feeling as FeedbackFeeling | null,
       comment: row.comment,
       painAfter: pain?.value ?? null,
       photoPath: row.photo_path,

@@ -98,7 +98,8 @@ export function dashboardTracking(painTracking: boolean, feedbacks: readonly Pro
       columns: measured.map((item) => ({ key: item.executionId, height: painColumnHeight(item.painAfter!), color: painColor(item.painAfter!) })),
     };
   }
-  const recent = feedbacks.slice(-CAROUSEL_MAX_COLUMNS);
+  // Hermann, 01/01/2027 : ressenti retiré pour une séance arrêtée — séances sans ressenti écartées.
+  const recent = feedbacks.flatMap((item) => (item.feeling === null ? [] : [{ executionId: item.executionId, feeling: item.feeling }])).slice(-CAROUSEL_MAX_COLUMNS);
   return {
     kind: "FEELING",
     value: averageFeeling(recent.map((item) => item.feeling)),

@@ -32,8 +32,14 @@ export const STOP_REASON_ICONS: Readonly<Record<StopReason, StopReasonIcon>> = {
   OTHER: { symbol: "ellipsis.circle" },
 };
 
-const ICON_SIZE = 28;
-const ICON_FRAME = 48;
+/**
+ * Hermann, 01/01/2027 (« Écran de fin d'une séance arrêtée : ordre et allègement », point 1) : « en pastilles compactes sur une ou deux
+ * lignes (Pas le temps · Douleur · Fatigue · Trop difficile · Autre), choix unique — à la place des grandes cartes ». Pastilles des raisons
+ * de l'écran de synthèse (mêmes mesures que les puces « Pourquoi as-tu écourté … ? ») ; le symbole reste, réduit, dans son petit cadre blanc
+ * (« chaque symbole soit dans un cadre blanc »). [Grandes cartes, symbole encadré de 48 et texte à droite — remplacées.]
+ */
+const ICON_SIZE = 13;
+const ICON_FRAME = 20;
 const t = strings.execution.endSession;
 
 export function StopReasonTiles({
@@ -43,29 +49,27 @@ export function StopReasonTiles({
   testID,
 }: {
   readonly value: StopReason | null;
-  readonly onChange: (reason: StopReason | null) => void;
-  /** Couleur du texte et du symbole du bloc choisi (fond blanc) : celle de la carte de l'écran. */
+  readonly onChange: (reason: StopReason) => void;
+  /** Couleur du texte de la pastille choisie (fond blanc) et des symboles : celle de la carte de l'écran. */
   readonly selectedColor: string;
   readonly testID: string;
 }) {
   return (
-    <View style={styles.tiles} accessibilityRole="radiogroup" accessibilityLabel={t.stopQuestion} testID={testID}>
+    <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.stopQuestion} testID={testID}>
       {STOP_REASONS.map((reason) => {
         const selected = value === reason;
-        const color = selected ? selectedColor : "#FFFFFF";
         const icon = STOP_REASON_ICONS[reason];
         return (
           <Pressable
             key={reason}
+            // Cause obligatoire (« La cause est obligatoire. ») : un nouvel appui garde le choix.
             onPress={() => onChange(reason)}
             accessibilityRole="radio"
             accessibilityLabel={t.reasons[reason]}
             accessibilityState={{ selected, checked: selected }}
-            style={[styles.tile, selected ? styles.tileSelected : null]}
+            style={[styles.chip, selected ? styles.chipSelected : null]}
             testID={`${testID}-${reason}`}
           >
-            {/* Hermann, 01/01/2027 : « Il faudrait que chaque symbole soit dans un cadre blanc ce qui résous le problème » — symbole
-                de la couleur de la carte dans un cadre blanc, quel que soit l'état du bloc. [Symbole blanc sur le fond — remplacé.] */}
             <View style={styles.iconFrame} testID={`${testID}-${reason}-icon-frame`}>
               {"asset" in icon ? (
                 <Image source={icon.asset} style={styles.icon} tintColor={selectedColor} contentFit="contain" accessible={false} />
@@ -73,7 +77,7 @@ export function StopReasonTiles({
                 <SymbolView name={icon.symbol} size={ICON_SIZE} tintColor={icon.tint ?? selectedColor} style={styles.icon} />
               )}
             </View>
-            <Text style={[styles.label, { color }]} numberOfLines={1}>
+            <Text style={[styles.label, selected ? { color: selectedColor } : null]} numberOfLines={1}>
               {t.reasons[reason]}
             </Text>
           </Pressable>
@@ -84,24 +88,10 @@ export function StopReasonTiles({
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 6 },
-  tile: {
-    flexBasis: "45%",
-    flexGrow: 1,
-    // Hermann, 01/01/2027 : « Mettre le texte à droite du symbole, réduire la hauteur d'autant » — cadre du symbole puis texte sur une
-    // ligne ; hauteur = cadre + marges. [Symbole au-dessus du texte, 88 de haut au moins — remplacé.]
-    flexDirection: "row",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "flex-start",
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-  },
-  tileSelected: { backgroundColor: "#FFFFFF" },
-  iconFrame: { width: ICON_FRAME, height: ICON_FRAME, borderRadius: 12, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 6 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, borderColor: "#FFFFFF", paddingLeft: 6, paddingRight: 12, paddingVertical: 5 },
+  chipSelected: { backgroundColor: "#FFFFFF" },
+  iconFrame: { width: ICON_FRAME, height: ICON_FRAME, borderRadius: ICON_FRAME / 2, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   icon: { width: ICON_SIZE, height: ICON_SIZE },
-  label: { ...EXEC_FONT.regular, fontSize: 16, flexShrink: 1 },
+  label: { ...EXEC_FONT.regular, fontSize: 14, color: "#FFFFFF" },
 });

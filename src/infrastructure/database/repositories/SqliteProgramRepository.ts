@@ -208,16 +208,17 @@ export class SqliteProgramRepository implements ProgramRepository {
   }
 
   async executionFeedbacks(programId: string): Promise<readonly ProgramExecutionFeedback[]> {
-    const rows = await this.database.getAllAsync<{ id: string; started_at: string; feeling: string; pain: number | null }>(
+    const rows = await this.database.getAllAsync<{ id: string; started_at: string; feeling: string | null; pain: number | null }>(
       `SELECT e.id, e.started_at, f.feeling, p.value AS pain FROM executions e
        JOIN execution_feedback f ON f.execution_id = e.id
        LEFT JOIN execution_pain_readings p ON p.execution_id = e.id AND p.moment = 'AFTER'
        WHERE e.program_id = ? ORDER BY e.started_at, e.id`,
       [programId],
     );
+    // Hermann, 01/01/2027 : ressenti retiré pour une séance arrêtée : ligne sans ressenti gardée (douleur), ressenti `null`.
     return rows
-      .filter((row) => (FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling))
-      .map((row) => ({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling, painAfter: row.pain ?? null }));
+      .filter((row) => row.feeling === null || (FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling))
+      .map((row) => ({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling | null, painAfter: row.pain ?? null }));
   }
 
   /** Performance des listes (27/12/2026) : `executionFeedbacks` de plusieurs programmes en une requête, même ordre et même filtre. */
@@ -225,7 +226,7 @@ export class SqliteProgramRepository implements ProgramRepository {
     const ids = [...new Set(programIds)];
     const result = new Map<string, ProgramExecutionFeedback[]>(ids.map((id) => [id, []]));
     if (ids.length === 0) return result;
-    const rows = await this.database.getAllAsync<{ program_id: string; id: string; started_at: string; feeling: string; pain: number | null }>(
+    const rows = await this.database.getAllAsync<{ program_id: string; id: string; started_at: string; feeling: string | null; pain: number | null }>(
       `SELECT e.program_id, e.id, e.started_at, f.feeling, p.value AS pain FROM executions e
        JOIN execution_feedback f ON f.execution_id = e.id
        LEFT JOIN execution_pain_readings p ON p.execution_id = e.id AND p.moment = 'AFTER'
@@ -233,8 +234,8 @@ export class SqliteProgramRepository implements ProgramRepository {
       ids,
     );
     for (const row of rows) {
-      if (!(FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling)) continue;
-      result.get(row.program_id)?.push({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling, painAfter: row.pain ?? null });
+      if (row.feeling !== null && !(FEEDBACK_FEELINGS as readonly string[]).includes(row.feeling)) continue;
+      result.get(row.program_id)?.push({ executionId: row.id, startedAt: row.started_at, feeling: row.feeling as FeedbackFeeling | null, painAfter: row.pain ?? null });
     }
     return result;
   }

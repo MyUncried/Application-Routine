@@ -264,15 +264,14 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     const { onSave } = renderEnd({ painOption: true, state: "STOPPED" });
     for (let value = 0; value <= 10; value += 1) expect(screen.getByTestId(`end-session-pain-${value}`).props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
     expect(StyleSheet.flatten(screen.getByTestId("end-session-pain-4").props.style)).toEqual(expect.objectContaining({ borderWidth: 0.75, borderColor: "#FFFFFF" }));
-    fireEvent.press(screen.getByTestId("end-session-feeling-NEUTRAL"));
-    expect(screen.getByTestId("end-session-save").props.accessibilityState).toEqual({ disabled: true });
-    fireEvent.press(screen.getByTestId("end-session-pain-0"));
-    // Cause obligatoire sur la synthèse d'abandon (Hermann, 01/01/2027 : « La cause est obligatoire. »).
+    // Séance arrêtée (Hermann, 01/01/2027) : pas de ressenti ; Enregistrer absent tant que la cause et la douleur manquent.
     fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-PAIN"));
+    expect(screen.queryByTestId("end-session-save")).toBeNull();
+    fireEvent.press(screen.getByTestId("end-session-pain-0"));
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave).toHaveBeenCalledWith({ feeling: "NEUTRAL", comment: null, painAfter: 0, photoUri: null, repetitions: {}, distances: {}, stopReason: "PAIN" });
+    expect(onSave).toHaveBeenCalledWith({ feeling: null, comment: null, painAfter: 0, photoUri: null, repetitions: {}, distances: {}, stopReason: "PAIN" });
   });
 
   // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : la saisie s'arrête à 200 caractères

@@ -349,7 +349,6 @@ describe("cause de l'arrêt : synthèse d'abandon, sans fenêtre intermédiaire"
     expect(ctx.service.current()?.state.status).toBe("FINISHED");
     expect(ctx.recordStopReason).not.toHaveBeenCalled();
     await press("end-session-stop-reason-tiles-TOO_HARD");
-    await press("end-session-feeling-BAD");
     await press("end-session-save");
     await settle();
     expect(ctx.recordStopReason).toHaveBeenCalledWith("exec-1", "TOO_HARD");

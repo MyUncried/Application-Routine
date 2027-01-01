@@ -19,7 +19,8 @@ export type ProgramPlanView = "DAY" | "LIST" | "TABLE" | "MONTH";
 export type ProgramExecutionFeedback = {
   readonly executionId: string;
   readonly startedAt: string;
-  readonly feeling: FeedbackFeeling;
+  /** `null` : séance arrêtée enregistrée sans ressenti (Hermann, 01/01/2027 : ressenti retiré pour une séance arrêtée) ; sa douleur reste lue. */
+  readonly feeling: FeedbackFeeling | null;
   readonly painAfter: number | null;
 };
 

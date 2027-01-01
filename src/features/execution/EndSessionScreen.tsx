@@ -95,7 +95,8 @@ const SEPARATOR = "rgba(255, 255, 255, 0.22)";
 const COMMENT_MAX = 200;
 
 export type EndSessionInput = {
-  readonly feeling: SessionFeeling;
+  /** `null` : séance arrêtée, sans ressenti (Hermann, 01/01/2027 : « « Comment s'est passée la séance ? » (ressenti) : retiré pour une séance arrêtée. »). */
+  readonly feeling: SessionFeeling | null;
   readonly comment: string | null;
   readonly painAfter: number | null;
   /** Photo prise (adresse temporaire de l'appareil photo) ; `null` : aucune. */
@@ -193,6 +194,8 @@ export function EndSessionScreen({
   const [feeling, setFeeling] = useState<SessionFeeling | null>(null);
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
+  // Hermann, 01/01/2027 (point 4) : « « Des commentaires ? » : replié derrière un lien « Ajouter un commentaire » » — séance arrêtée.
+  const [commentOpen, setCommentOpen] = useState(false);
   const [passLevel, setPassLevel] = useState(false);
   // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026). Recette du 01/12/2026
   // (constat h) : seulement les séries saisies à la main.
@@ -258,8 +261,13 @@ export function EndSessionScreen({
   const tooLong = comment.length > COMMENT_MAX;
   // D-723 (Hermann, 28/12/2026 : « si on suit la douleur c'est dans un but ») : de 6 à 10, au moins un exercice coché.
   // Hermann, 01/01/2027 : « La cause est obligatoire. » — séance arrêtée : Enregistrer attend le choix d'une cause. [Facultative — remplacé.]
-  const stopReasonMissing = state === "STOPPED" && stopReason === null;
-  const ready = feeling !== null && (!painOption || pain !== null) && (!painLinked || painChecked.size > 0) && !stopReasonMissing && !tooLong && !saving;
+  // Hermann, 01/01/2027 (« Écran de fin d'une séance arrêtée : ordre et allègement ») : « Enregistrer : visible et actif dès qu'une raison
+  // est choisie (et la douleur si elle est suivie), pas affiché sinon. » — séance arrêtée : ni ressenti ni bouton grisé. [Ressenti exigé,
+  // Enregistrer grisé tant qu'il manque — remplacé pour la séance arrêtée.]
+  const stopped = state === "STOPPED";
+  const complete =
+    (stopped ? stopReason !== null : feeling !== null) && (!painOption || pain !== null) && (!painLinked || painChecked.size > 0) && !tooLong;
+  const ready = complete && !saving;
   const buttonBottom = Math.max(insets.bottom - 10, 16);
   const sameDay = startedAt.toDateString() === now.toDateString();
   const day = sameDay ? t.today : startedAt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -455,11 +463,11 @@ export function EndSessionScreen({
   };
 
   const save = () => {
-    if (!ready || feeling === null) return;
+    if (!ready || (!stopped && feeling === null)) return;
     setSaving(true);
     setFailed(false);
     onSave({
-      feeling,
+      feeling: stopped ? null : feeling,
       comment: comment.trim() === "" ? null : comment,
       painAfter: painOption ? pain : null,
       photoUri: photo,
@@ -586,7 +594,19 @@ export function EndSessionScreen({
                 <View style={styles.separator} />
               </>
             ) : null}
-            {/* Feedback */}
+            {/* Hermann, 01/01/2027 : « les options de cause d'arrêt doivent être présentées dans l'écran de synthèse d'abandon… » ; « Cinq
+                causes ». Ordre et allègement (01/01/2027, point 1) : « « Pourquoi as-tu arrêté la séance ? » en premier, en pastilles
+                compactes sur une ou deux lignes […], choix unique — à la place des grandes cartes ». [Blocs à symbole après la douleur —
+                remplacé.] */}
+            {stopped ? (
+              <View testID="end-session-stop-reason">
+                <Text style={styles.heading}>{t.stopQuestion}</Text>
+                <StopReasonTiles value={stopReason} onChange={setStopReason} selectedColor={style.card} testID="end-session-stop-reason-tiles" />
+              </View>
+            ) : null}
+            {/* Feedback — point 2 (01/01/2027) : ressenti retiré pour une séance arrêtée. */}
+            {stopped ? null : (
+              <>
             <Text style={styles.heading}>{t.feelingQuestion}</Text>
             <View style={styles.faces} accessibilityRole="radiogroup" accessibilityLabel={t.feelingQuestion} testID="end-session-feelings">
               {SESSION_FEELINGS.map((level) => {
@@ -609,6 +629,8 @@ export function EndSessionScreen({
                 );
               })}
             </View>
+              </>
+            )}
             {effortOption ? (
               // D-733 : « Effort de la séance » (0–10, CR-10 de Foster), à côté du ressenti ; roulette native existante (popover des
               // sélecteurs, `PlanningWheelPopover`), chaque cran s'applique.
@@ -674,16 +696,6 @@ export function EndSessionScreen({
                 </DrawerReveal>
               </>
             ) : null}
-            {/* Hermann, 01/01/2027 : « les options de cause d'arrêt doivent être présentées dans l'écran de synthèse d'abandon… il suffit y
-                remettre les quatre blocs et leur logo à la place » ; « Cinq causes ». Séance arrêtée : un choix pour la séance, en blocs à
-                symbole, à la place des questions par exercice. [Fenêtre « Arrêter la séance ? » ; question « Pourquoi as-tu écourté <exercice> ? »
-                sur la synthèse d'abandon — remplacées.] */}
-            {state === "STOPPED" ? (
-              <View testID="end-session-stop-reason">
-                <Text style={styles.heading}>{t.stopQuestion}</Text>
-                <StopReasonTiles value={stopReason} onChange={setStopReason} selectedColor={style.card} testID="end-session-stop-reason-tiles" />
-              </View>
-            ) : null}
             {(state === "STOPPED" ? [] : shortenedExercises).map((exercise) => (
               // D-733 : question facultative par exercice écourté ou passé, mêmes choix que la raison d'arrêt, en puces.
               <View key={exercise.key} testID={`end-session-reason-${exercise.key}`}>
@@ -707,9 +719,31 @@ export function EndSessionScreen({
                 </View>
               </View>
             ))}
+            {stopped && !commentOpen ? (
+              // Point 4 (01/01/2027) : lien « Ajouter un commentaire » ; l'appareil photo reste à sa droite (photo conservée).
+              <View style={styles.commentLinkRow} testID="end-session-comment-link-row">
+                <Pressable onPress={() => setCommentOpen(true)} accessibilityRole="button" hitSlop={10} testID="end-session-comment-link">
+                  <Text style={styles.commentLink}>{t.addComment}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={capture}
+                  disabled={!cameraAvailable}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.photo}
+                  accessibilityState={{ disabled: !cameraAvailable }}
+                  {...(cameraAvailable ? {} : { accessibilityHint: t.photoUnavailable })}
+                  style={[styles.camera, { backgroundColor: style.card }, styles.cameraOnLink, cameraAvailable ? null : styles.cameraUnavailable]}
+                  testID="end-session-camera"
+                >
+                  <CameraGlyph />
+                </Pressable>
+              </View>
+            ) : (
+              <FadeView testID="end-session-comment-block">
             <Text style={styles.heading}>{t.commentsQuestion}</Text>
             <View style={styles.commentField}>
               <TextInput
+                autoFocus={stopped}
                 value={comment}
                 onChangeText={setComment}
                 // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : saisie bloquée à
@@ -735,6 +769,8 @@ export function EndSessionScreen({
                 <CameraGlyph />
               </Pressable>
             </View>
+              </FadeView>
+            )}
             {photo !== null ? (
               <FadeView style={styles.photoBlock} testID="end-session-photo">
                 <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" accessibilityLabel={t.photoTaken} testID="end-session-photo-preview" />
@@ -823,14 +859,23 @@ export function EndSessionScreen({
           testID="end-session-effort-popover"
         />
       ) : null}
-      <PrimaryActionButton
-        label={t.save}
-        disabled={!ready}
-        onPress={save}
-        style={[styles.button, { bottom: buttonBottom }]}
-        testID="end-session-save"
-        {...(ready ? {} : { accessibilityLabel: `${t.save}. ${stopReasonMissing && feeling !== null ? t.saveDisabledStopReasonHint : t.saveDisabledHint}` })}
-      />
+      {stopped ? (
+        // « pas affiché sinon » : apparaît en fondu dès que la séance arrêtée est complète (raison, douleur si suivie).
+        complete || saving ? (
+          <FadeView pointerEvents="box-none" style={StyleSheet.absoluteFill} testID="end-session-save-reveal">
+            <PrimaryActionButton label={t.save} disabled={!ready} onPress={save} style={[styles.button, { bottom: buttonBottom }]} testID="end-session-save" />
+          </FadeView>
+        ) : null
+      ) : (
+        <PrimaryActionButton
+          label={t.save}
+          disabled={!ready}
+          onPress={save}
+          style={[styles.button, { bottom: buttonBottom }]}
+          testID="end-session-save"
+          {...(ready ? {} : { accessibilityLabel: `${t.save}. ${t.saveDisabledHint}` })}
+        />
+      )}
     </View>
   );
 }
@@ -977,6 +1022,9 @@ const styles = StyleSheet.create({
   // Repère de la douleur d'avant la séance présent : la place sous l'échelle est déjà réservée (`PainScale`).
   painWhenRowAfterMarker: { marginTop: 6 },
   painWhen: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF", flexShrink: 1 },
+  commentLinkRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
+  commentLink: { ...EXEC_FONT.regular, fontSize: 16, color: "#FFFFFF", textDecorationLine: "underline" },
+  cameraOnLink: { borderWidth: 1, borderColor: "#FFFFFF" },
   painAll: { ...EXEC_FONT.regular, fontSize: 13, color: "#FFFFFF", textDecorationLine: "underline", marginLeft: 12 },
   painCarousel: { marginRight: -12, marginBottom: 4 },
   painCarouselContent: { gap: 12, paddingRight: 12 },
