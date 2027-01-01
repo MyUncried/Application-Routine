@@ -1008,7 +1008,7 @@ const local = StyleSheet.create({
   familyRatio: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY },
   familyRate: { ...semiBold, fontSize: 11, color: TEXT },
   /** Colonne du pourcentage de largeur fixe : les comptes « 1 / 9 » s'alignent d'une ligne à l'autre. */
-  familyRateColumn: { minWidth: 34, textAlign: "right" },
+  familyRateColumn: { minWidth: 28, marginLeft: -2, textAlign: "right" },
   familyBar: { height: 4, borderRadius: 2, backgroundColor: EMPTY_CELL, overflow: "hidden" },
   familyBarFill: { height: 4, borderRadius: 2, backgroundColor: FAMILY_BAR },
   zones: { flexDirection: "row", gap: 8 },
