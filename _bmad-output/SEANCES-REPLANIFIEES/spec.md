@@ -36,3 +36,17 @@ Classe **B** (évolution validée). Sources normatives déjà mises à jour par 
 - Enregistrement immédiat d'une date, d'une heure ou d'une suppression dans le cadre « Séances replanifiées » (la croix ne l'annule pas) : « replanification, changement de date / heure : ok ».
 - Séance replanifiée à son tour manquée : garder « Ignorer » à côté de « Replanifier » : « oui ».
 - Aucun changement de code : les deux réponses confirment le comportement livré.
+
+## Séances replanifiées sur la frise du programme (Hermann, 02/01/2027) — classe B
+
+Question posée : « Comment veux-tu voir les séances replanifiées sur la frise du programme ? » (sur la ligne de leur routine d'origine, avec un repère ; pas du tout ; comme maintenant, une ligne chacune).
+
+Réponses textuelles de Hermann : « Sur la ligne de leur routine d'origine, avec quel repère ? », puis « 1 » pour : « Point bleu (je te le recommande) : un point bleu au jour où la séance a été replanifiée, à la place du point gris. Ça se lit d'un coup d'œil, sans rien ajouter. » — « Dans les trois cas, la ligne à part et la capsule disparaissent. »
+
+Mise en œuvre (frise de « Modifier le programme » seulement) :
+- la routine ponctuelle créée par « Replanifier » (D-721, `replacesSlot`) n'a plus de ligne ni de barre sur la frise ;
+- sa séance est un point bleu KODJO, de la taille des points gris d'occurrence, dans la bande des points de la routine d'origine, au jour replanifié ; un point gris du même jour est remplacé ; le point est posé même hors de la barre d'origine ;
+- routine d'origine absente du programme : la routine ponctuelle garde sa ligne (cas non tranché, comportement antérieur conservé) ;
+- comptes, paliers, sélection, vues liste, tableau et calendrier : inchangés (les vues liste et tableau agrègent par exercice, le calendrier par jour : aucune n'affiche de ligne par routine).
+
+Documentation **préparée, non appliquée** (DSF « Tableau de bord d'un programme » / frise, registre ch. 07 D-721, branche `docs/programmes-paliers-reconciliation-20261210`) — phrase à ajouter à D-721 : « Frise du programme (Hermann, 02/01/2027) : une séance replanifiée s'affiche par un point bleu sur la ligne de sa routine d'origine, au jour replanifié, à la place du point gris ; elle n'a pas de ligne à part. »

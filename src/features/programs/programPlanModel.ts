@@ -40,6 +40,8 @@ export type PlanMark = {
   readonly nature: DurationNature;
   /** Durée enregistrée d'une séance complétée (secondes) ; `null` sinon. */
   readonly realSeconds: number | null;
+  /** Frise : séance replanifiée (D-721) reportée sur la ligne de sa routine d'origine (Hermann, 02/01/2027). */
+  readonly replanned?: true;
 };
 
 export type DurationNature = "EXACT" | "ESTIMATED" | "LOWER_BOUND";
@@ -66,6 +68,8 @@ export type PlanRoutine = {
    * jour-là : pourcentage de réduction des séries, ou `"PAUSE"` (barre coupée). Absent : aucun.
    */
   readonly deload?: ReadonlyMap<LocalDate, DeloadMode>;
+  /** D-721 : routine ponctuelle d'une séance replanifiée — routine du créneau remplacé. Absent : routine ordinaire. */
+  readonly replacesRoutineId?: string;
 };
 
 export type PlanCount = {
@@ -196,6 +200,31 @@ function periodStarts(calendar: ProgramCalendar, versions: readonly CalendarVers
   return starts;
 }
 
+/**
+ * Lignes de la frise (Hermann, 02/01/2027, classe B) : une routine ponctuelle de replanification (D-721) n'a plus de ligne ; ses
+ * séances rejoignent les marques de la routine d'origine (créneau remplacé), marquées `replanned` (point bleu). Routine d'origine
+ * absente du programme : la routine ponctuelle garde sa ligne.
+ */
+export function friseRows(routines: readonly PlanRoutine[]): readonly PlanRoutine[] {
+  const ids = new Set(routines.map((routine) => routine.routineId));
+  const moved = new Map<string, PlanMark[]>();
+  for (const routine of routines) {
+    const origin = routine.replacesRoutineId;
+    if (origin === undefined || origin === routine.routineId || !ids.has(origin)) continue;
+    const list = moved.get(origin) ?? [];
+    for (const mark of routine.marks) list.push({ ...mark, replanned: true });
+    moved.set(origin, list);
+  }
+  if (moved.size === 0) return routines;
+  return routines
+    .filter((routine) => routine.replacesRoutineId === undefined || routine.replacesRoutineId === routine.routineId || !ids.has(routine.replacesRoutineId))
+    .map((routine) => {
+      const extra = moved.get(routine.routineId);
+      if (extra === undefined) return routine;
+      return { ...routine, marks: [...routine.marks, ...extra].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)) };
+    });
+}
+
 export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
   const { calendar, today } = input;
   const start = calendar.start;
@@ -287,7 +316,15 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
         const mode = deloadModeOn(routine.deload, day);
         if (mode !== null) deload.set(day, mode);
       }
-    return { routineId: routine.id, name: input.displayName(routine), start: barStart, end: barEnd, marks, ...(deload.size > 0 ? { deload } : {}) };
+    return {
+      routineId: routine.id,
+      name: input.displayName(routine),
+      start: barStart,
+      end: barEnd,
+      marks,
+      ...(deload.size > 0 ? { deload } : {}),
+      ...(routine.replacesSlot !== undefined ? { replacesRoutineId: routine.replacesSlot.routineId } : {}),
+    };
   });
 
   const count = (from: LocalDate, to: LocalDate, routineId?: string): PlanCount => {

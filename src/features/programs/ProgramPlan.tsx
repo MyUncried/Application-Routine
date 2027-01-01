@@ -23,7 +23,7 @@ import type { LevelStart } from "./RoutineLevelService";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
 import { weekIndexOf, type DescriptivePlan } from "./planDescription";
 import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
-import { isDescriptiveView, MONTH_BAND_INSET, MONTH_DOT, MONTH_DOT_PITCH, MONTH_NAME_LETTER_SPACING, MONTH_NAME_PILL_PADDING, MONTH_NAME_SIZE, monthDotsFit, monthNameRow, monthPhaseNameDays, type MonthNameSegment, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { friseRows, isDescriptiveView, MONTH_BAND_INSET, MONTH_DOT, MONTH_DOT_PITCH, MONTH_NAME_LETTER_SPACING, MONTH_NAME_PILL_PADDING, MONTH_NAME_SIZE, monthDotsFit, monthNameRow, monthPhaseNameDays, type MonthNameSegment, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 
 /**
  * Plan du programme — rendu (lot 4 ; D-633, D-672 ; Figma PROG 19 `14207:25691`, PROG 20 `14227:25776`, PROG 21 `14259:25942`,
@@ -740,13 +740,24 @@ const LEVEL_TAG_FILL = "#3A3D4A";
 const OCCURRENCE_DOT = 3.5;
 const OCCURRENCE_DOT_FILL = "#B3B5C2";
 
-function DayOccurrenceDots({ routine, model, first, from, to, dayWidth, top }: { readonly routine: ProgramPlanModel["routines"][number]; readonly model: ProgramPlanModel; readonly first: LocalDate; readonly from: LocalDate; readonly to: LocalDate; readonly dayWidth: number; readonly top: number }) {
-  const days = [...new Set(routine.marks.filter((mark) => mark.state !== "DELETED" && mark.day >= from && mark.day <= to && model.dayOf(mark.day)?.rest !== true).map((mark) => mark.day))];
-  if (days.length === 0) return null;
+/**
+ * Hermann, 02/01/2027 (classe B) : une séance replanifiée (D-721) est « un point bleu au jour où la séance a été replanifiée, à la place
+ * du point gris » sur la ligne de sa routine d'origine (`friseRows`) ; même taille ; un point gris du même jour est remplacé. Point bleu
+ * posé dans toute la fenêtre affichée (la séance peut tomber hors de la barre d'origine), y compris un jour de repos.
+ */
+function DayOccurrenceDots({ routine, model, first, last, from, to, dayWidth, top }: { readonly routine: ProgramPlanModel["routines"][number]; readonly model: ProgramPlanModel; readonly first: LocalDate; readonly last: LocalDate; readonly from: LocalDate; readonly to: LocalDate; readonly dayWidth: number; readonly top: number }) {
+  const live = routine.marks.filter((mark) => mark.state !== "DELETED");
+  const replanned = new Set(live.filter((mark) => mark.replanned === true && mark.day >= first && mark.day <= last).map((mark) => mark.day));
+  const days = [...new Set(live.filter((mark) => mark.replanned !== true && mark.day >= from && mark.day <= to && model.dayOf(mark.day)?.rest !== true).map((mark) => mark.day))].filter((day) => !replanned.has(day));
+  if (days.length === 0 && replanned.size === 0) return null;
+  const leftOf = (day: LocalDate) => daysBetween(first, day) * dayWidth + (dayWidth - OCCURRENCE_DOT) / 2;
   return (
     <View style={[styles.levelTags, { top }]} pointerEvents="none" testID={`program-plan-occurrences-${routine.routineId}`}>
       {days.map((day) => (
-        <View key={day} style={[styles.occurrenceDot, { left: daysBetween(first, day) * dayWidth + (dayWidth - OCCURRENCE_DOT) / 2 }]} testID={`program-plan-occurrence-${routine.routineId}-${day}`} />
+        <View key={day} style={[styles.occurrenceDot, { left: leftOf(day) }]} testID={`program-plan-occurrence-${routine.routineId}-${day}`} />
+      ))}
+      {[...replanned].map((day) => (
+        <View key={`r${day}`} style={[styles.occurrenceDot, styles.replannedDot, { left: leftOf(day) }]} testID={`program-plan-replanned-${routine.routineId}-${day}`} />
       ))}
     </View>
   );
@@ -1059,7 +1070,7 @@ const DayStripContent = memo(function DayStripContent({
       {dayLabels}
       {weekdays}
       {dayPhases === undefined ? null : <DayPhaseFrames model={model} dayWidth={dayWidth} columns={columns} phases={dayPhases} scrollX={scrollX} view={view} />}
-      {model.routines.map((routine, row) => {
+      {friseRows(model.routines).map((routine, row) => {
         const from = routine.start < first ? first : routine.start;
         const to = routine.end > last ? last : routine.end;
         if (to < from) return null;
@@ -1133,7 +1144,7 @@ const DayStripContent = memo(function DayStripContent({
               })}
             </View>
           </Pressable>
-          <DayOccurrenceDots routine={routine} model={model} first={first} from={from} to={to} dayWidth={dayWidth} top={rowTop + DS.barHeight} />
+          <DayOccurrenceDots routine={routine} model={model} first={first} last={last} from={from} to={to} dayWidth={dayWidth} top={rowTop + DS.barHeight} />
           {starts.length === 0 ? null : (
             <DayLevelTags routineId={routine.routineId} starts={starts} model={model} first={first} columns={columns} dayWidth={dayWidth} barLeft={left} barWidth={barWidth} from={from} top={rowTop + DS.barHeight} selected={selected} />
           )}
@@ -1154,7 +1165,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   const columns = dayStripLength(model.start, model.end);
   const visibleColumns = dayStripVisibleColumns(columns);
   const dayWidth = width / visibleColumns;
-  const height = dayStripHeight(model.routines.length, dayPhases !== undefined);
+  const height = dayStripHeight(friseRows(model.routines).length, dayPhases !== undefined);
   const week = 7 * dayWidth;
   const target = daysBetween(model.start, window.first) * dayWidth;
   const [scrollX] = useState(() => new Animated.Value(target));
@@ -1502,6 +1513,7 @@ const styles = StyleSheet.create({
   levelTags: { position: "absolute", left: 0, right: 0, height: DS.levelTag },
   levelTrait: { position: "absolute", top: 0, height: DS.levelTag },
   occurrenceDot: { position: "absolute", top: (DS.levelTag - OCCURRENCE_DOT) / 2, width: OCCURRENCE_DOT, height: OCCURRENCE_DOT, borderRadius: OCCURRENCE_DOT / 2, backgroundColor: OCCURRENCE_DOT_FILL },
+  replannedDot: { backgroundColor: colors.primary },
   levelTag: { position: "absolute", top: 0, height: DS.levelTag, paddingHorizontal: LEVEL_TAG_PADDING, justifyContent: "center", backgroundColor: LEVEL_TAG_FILL, borderTopRightRadius: 2.5, borderBottomRightRadius: 2.5 },
   levelTagText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 7, lineHeight: 8, color: "#FFFFFF" },
   weekdays: { flexDirection: "row", paddingVertical: 4 },
