@@ -328,7 +328,7 @@ function NatureCard({ completions }: { readonly completions: ProgramCompletions 
       </View>
       <View style={local.legendRow}>
         <Legend color={BLUE} text={countText(completions.completed, t.legendCompletedOne, t.legendCompleted)} />
-        <Legend color={PARTIAL} text={fillTemplate(completions.partial <= 1 ? t.legendPartialOne : t.legendPartial, { count: String(completions.partial) })} />
+        <Legend color={PARTIAL} text={countText(completions.partial, t.legendPartialOne, t.legendPartial)} />
         <Legend color={ABANDONED} text={countText(completions.abandoned, t.legendAbandonedOne, t.legendAbandoned)} />
       </View>
       <View style={[local.natureBlocks, local.natureBlocksAfterLegend]}>

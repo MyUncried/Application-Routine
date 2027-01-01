@@ -228,3 +228,4 @@ Application :
 - Légende des raisons : nom seul. [Pourcentage à droite — remplacé.] — B.
 - Pourcentages de l'anneau en 8 pt (au lieu de 11), centrés dans l'épaisseur du secteur ; trou central réduit à 20 % du diamètre (au lieu de 30 %) ; un pourcentage qui ne tient pas dans son secteur n'est pas écrit (règle existante de l'anneau). Options propres à cet anneau, anneau du Cumul inchangé (D).
 - Légende de la frise : « N partiellement terminée » pour 0 et 1, « N partiellement terminées » au-delà. [« N partielles » — remplacé.] — B.
+- Légende de la frise (Hermann, 01/01/2027 : « Écrire "0 partiellement exécutées" ») : « 1 partiellement exécutée », sinon « N partiellement exécutées » (0 au pluriel, comme « 0 abandonnées »). [« partiellement terminée(s) » — remplacé.] — B.

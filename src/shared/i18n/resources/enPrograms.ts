@@ -223,7 +223,7 @@ export const programs: Widen<typeof frPrograms> = {
       legendPartial: "{count} partial",
       legendAbandoned: "{count} abandoned",
       legendCompletedOne: "1 finished",
-      legendPartialOne: "{count} partial",
+      legendPartialOne: "1 partial",
       legendAbandonedOne: "1 abandoned",
       reasonTitle: "Stated reason",
       reasonNone: "No stated reason",
