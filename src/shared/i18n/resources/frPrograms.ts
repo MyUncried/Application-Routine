@@ -145,8 +145,12 @@ export const programs = {
     shortMinutes: "{count}min",
     shortHours: "{hours}h",
     shortHoursMinutes: "{hours}h{minutes}",
-    missedTitleOne: "{count} SÉANCE MANQUÉE",
-    missedTitleMany: "{count} SÉANCES MANQUÉES",
+    // Hermann, 01/01/2027 : carte « N SÉANCES MANQUÉES » retirée de l'écran Programme. [missedTitleOne: "{count} SÉANCE MANQUÉE",
+    // missedTitleMany: "{count} SÉANCES MANQUÉES" — remplacé par la carte Par routine en lecture seule.]
+    routineProgressTitle: "PAR ROUTINE",
+    routineFinishedOne: "{count} routine terminée",
+    routineFinishedMany: "{count} routines terminées",
+    routineProgressNote: "Séances réalisées, manquées et à venir, sur tout le programme",
     lateOne: "{count} jour de retard",
     lateMany: "{count} jours de retard",
     replan: "Replanifier",
@@ -200,6 +204,8 @@ export const programs = {
     // Hermann, 01/01/2027 (D-721) : créneau manqué déjà replanifié, pas encore réalisé.
     replanned: "Replanifiée · {date}",
     modifyReplan: "Modifier",
+    // Hermann, 01/01/2027 : séances manquées dans la carte Par routine de l'écran Adhérence.
+    doNow: "Faire maintenant",
     plannedEnd: "prévu",
     // Écran Adhérence (D-728, DSF § 10 ; Hermann, 29/12/2026 ; Figma « Programme · Suivi — Adhérence (proposition) »).
     adherenceRoutineTitle: "PAR ROUTINE",
@@ -222,6 +228,22 @@ export const programs = {
     adherenceWeekAction: "L’adhérence baisse depuis {count} semaines.",
     adherenceWeekLink: "Alléger le programme →",
     adherencePercentAxis: "{value} %",
+    // Verdict en tête de l'écran Adhérence (Hermann, 01/01/2027, DSF § 10 ; Figma « 00 · Verdict »).
+    verdictFix: "À corriger : {text}",
+    verdictNothing: "Rien à corriger : {text}",
+    verdictAllFollowed: "chaque routine et chaque jour sont suivis à plus de 80 %.",
+    verdictNoneYet: "aucune séance prévue n’est encore passée.",
+    verdictRoutine: "{routine} n’est suivie qu’à {percent} %.",
+    verdictRoutineDay: "{routine} n’est suivie qu’à {percent} %, surtout le {day}.",
+    verdictSee: "Voir {cards}.",
+    verdictCards: { WEEKS: "Adhérence par semaine", WEEKDAYS: "Par jour de la semaine", ROUTINES: "Par routine" },
+    verdictAnd: " et ",
+    verdictSingleBoth: "{routine} et le {day} sont à {percent} %, mais pour une seule séance manquée.",
+    verdictSingleBothApart: "{routine} est à {percent} % et le {day} à {dayPercent} %, mais pour une seule séance manquée.",
+    verdictSingleRoutine: "{routine} est à {percent} %, mais pour une seule séance manquée.",
+    verdictSingleDay: "Le {day} est à {percent} %, mais pour une seule séance manquée.",
+    toTreatOne: "{count} séance manquée à traiter →",
+    toTreatMany: "{count} séances manquées à traiter →",
     // Écran Complètes (D-729, DSF § 11 ; Hermann, 31/12/2026 ; Figma « Programme · Suivi — Complètes (proposition 3 — visuels) »).
     completes: {
       reasons: { NO_TIME: "Pas le temps", PAIN: "Douleur", FATIGUE: "Fatigue", TOO_HARD: "Trop difficile", OTHER: "Autre" },

@@ -1,9 +1,9 @@
 import { Button as SwiftUIButton, Host, Menu, Section, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import Animated from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
 import { formatDistance, MICROMETRES_PER_UNIT, readableUnit } from "@/domain/activities/distance";
@@ -11,8 +11,8 @@ import { formatLocalDate, type Weekday } from "@/domain/planning/Routine";
 import { NO_MOVEMENT_DIMENSIONS, type MovementDimensionData } from "@/features/activities/movementCatalogueView";
 import { readMovementDimensionData } from "@/features/catalogue/useMovementDimensions";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
-import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { executionParams } from "@/features/execution/executionChain";
 import { catalogueCompositionParams } from "@/features/sessions/compositionRoutePresentation";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -30,6 +30,7 @@ import {
   ADHERENCE_DECLINE_WEEKS,
   ADHERENCE_LOW_PERCENT,
   adherenceTile,
+  adherenceVerdict,
   completeTile,
   computeProgramDashboard,
   COUNT_AXIS_STEPS,
@@ -43,19 +44,22 @@ import {
   type DashboardBand,
   type DashboardDimension,
   type AdherenceRoutine,
+  type AdherenceVerdict,
   type DashboardSession,
   missedSlotKey,
   type MissedSession,
   type ProgramAdherence,
   type ProgramDashboard,
+  type RoutineProgress,
   type SynthesisTile,
   type TimelineStatus,
+  untreatedMissedCount,
 } from "./programDashboard";
 import { rememberProgramDashboard } from "./lastProgramDashboard";
 import { ProgramCompletesView, type CompletesActionRequest } from "./ProgramCompletesView";
 import { computeCompletions } from "./programCompletions";
 import { completionSessionsOf, programRealizedExecutions } from "./programCompletionsData";
-import { formatDayMonth, formatWeekdayDayMonth, visiblePrograms } from "./programPresentation";
+import { formatWeekdayDayMonth, visiblePrograms } from "./programPresentation";
 import type { ProgramCompletionReads, ProgramDashboardReads, ProgramSummary } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
 
@@ -97,6 +101,8 @@ const GREEN = "#087751";
 /** Libellés des niveaux du ressenti, ceux de l'écran de fin de séance (D-579). */
 const feelingLabels = strings.execution.endSession.feelings;
 const CARD_BORDER = "#DCDFE6";
+/** Filet entre créneaux manqués et avant « N routines terminées » (Figma `16510:31453`, `16510:31472`). */
+const FILET = "#EEF0F4";
 const GRID = "#E2E5EC";
 // Hermann, 28/12/2026 : « Il faut une différence de ton entre les phases / les cycles » puis « Reprends les couleurs de fond de graphique
 // de Figma » — les deux teintes des bandes de Figma (`16084:30673`, `16084:30675`), alternées d'une phase (ou d'un cycle) à l'autre ; la
@@ -148,10 +154,9 @@ type Unit = "SESSIONS" | "DURATION";
  */
 type DashboardView = "PROGRAM" | "ADHERENCE" | "COMPLETES";
 
-// DSF § 8 et § 5 : unité commune (Séances par défaut, puis dernier choix) et carte des manquées (repliée à la première ouverture, puis
-// dernier état choisi) — gardées pour la session de l'application. [interprétation : pas de persistance entre deux lancements]
+// DSF § 8 : unité commune (Séances par défaut, puis dernier choix), gardée pour la session de l'application. [interprétation : pas de
+// persistance entre deux lancements] [Carte des manquées repliée puis dernier état choisi (`lastMissedOpen`) — carte retirée le 01/01/2027.]
 let lastUnit: Unit = "SESSIONS";
-let lastMissedOpen = false;
 
 const semiBold = { fontFamily: "Inter_600SemiBold", fontWeight: "600" } as const;
 const medium = { fontFamily: "Inter_500Medium", fontWeight: "500" } as const;
@@ -248,6 +253,43 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
   const finished = summaries === null ? [] : visiblePrograms(summaries, "TERMINATED", "", today);
   const chartBands = dashboard === null || summary === null ? [] : chartBandsOf(dashboard.bands, summary.phases.map((phase) => phase.cycle));
   const missedShown = dashboard === null ? [] : dashboard.missed.filter((item) => !ignoredNow.has(missedSlotKey(item)));
+  // Hermann, 01/01/2027 : séances manquées traitées dans la carte Par routine de l'écran Adhérence. [Carte « N SÉANCES MANQUÉES » de
+  // l'écran Programme — remplacé.] Comportements D-721 inchangés.
+  const onReplan = (item: MissedSession) =>
+    // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué. Hermann, 01/01/2027 :
+    // créneau déjà replanifié (séance non réalisée, même à son tour manquée) — « Modifier » / « Replanifier » ouvre la fenêtre Planifier de
+    // la routine d'origine (cadre « Séances replanifiées ») ; plus de doublon.
+    item.replacement !== null
+      ? router.push({ pathname: "/planning", params: { routineId: item.routineId } })
+      : router.push({ pathname: "/planning", params: { sessionId: item.sessionId, programId, replaces: missedSlotKey(item) } });
+  const onIgnore = (item: MissedSession) => {
+    setIgnoredNow((current) => new Set([...current, missedSlotKey(item)]));
+    service
+      .ignoreMissedSession({ routineId: item.routineId, occurrenceKey: item.occurrenceKey, sessionId: item.sessionId })
+      .catch((error: unknown) => console.error("La séance manquée n'a pas pu être ignorée.", error));
+  };
+  // Hermann, 01/01/2027 : « « Faire maintenant » lance la séance. Elle est enregistrée comme séance replanifiée aujourd'hui, liée au
+  // créneau (replacesSlot) ; une fois réalisée, elle compte à la place du créneau manqué. » Lancement rattaché à son créneau, comme
+  // « Démarrer » dans l'Agenda ; la ligne disparaît au retour, une fois la séance réalisée (relecture au retour sur l'écran).
+  const onDoNow = (item: MissedSession) => {
+    service
+      .replanMissedNow({
+        slot: { routineId: item.routineId, occurrenceKey: item.occurrenceKey, sessionId: item.sessionId },
+        programId,
+        name: item.name,
+        replacementRoutineId: item.replacement?.routineId ?? null,
+      })
+      .then(
+        (origin) => {
+          if (origin !== null) router.push({ pathname: "/execution", params: executionParams([item.sessionId], 1, origin) });
+        },
+        (error: unknown) => console.error("La séance manquée n'a pas pu être lancée.", error),
+      );
+  };
+  // Verdict (Hermann, 01/01/2027) : le lien « N séances manquées à traiter → » fait défiler l'écran jusqu'à la carte Par routine.
+  const scrollRef = useRef<ScrollView>(null);
+  const adherenceY = useRef({ column: 0, routines: 0 });
+  const scrollToRoutines = () => scrollRef.current?.scrollTo({ y: adherenceY.current.column + adherenceY.current.routines, animated: true });
   // Écran Complètes (D-729) : données d'exécution des séances réalisées, lues en arrière-plan une fois le tableau de bord lu (l'écran
   // Programme n'attend pas cette lecture), pour un affichage en un temps à l'appui sur la tuile.
   const referentials = useContext(ReferentialServiceContext);
@@ -322,7 +364,7 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
           </View>
           {/* Changement de contenu (Programme ↔ Adhérence) : fondu commun de contenu (`FadeOnKeyChange`, règle du 27/12/2026). */}
           <FadeOnKeyChange contentKey={view} style={styles.body} testID="program-dashboard-view">
-            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
+            <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: navigationBarTotalHeight() + 16 }]} showsVerticalScrollIndicator={false}>
               {view === "COMPLETES" ? (
                 <View style={{ width: cardWidth }}>
                   {completions === null ? null : (
@@ -344,7 +386,15 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                   )}
                 </View>
               ) : view === "ADHERENCE" ? (
-                <View style={[styles.column, { width: cardWidth }]} testID="program-dashboard-adherence">
+                <View
+                  style={[styles.column, { width: cardWidth }]}
+                  onLayout={(event: LayoutChangeEvent) => {
+                    adherenceY.current.column = event.nativeEvent.layout.y;
+                  }}
+                  testID="program-dashboard-adherence"
+                >
+                  {/* Hermann, 01/01/2027 (DSF § 10) : verdict toujours présent en tête, au-dessus des autres cartes. */}
+                  <AdherenceVerdictCard adherence={dashboard.adherence} toTreat={untreatedMissedCount(missedShown)} onShowMissed={scrollToRoutines} />
                   {/* Hermann, 29/12/2026 (D-728) : « Adhérence par semaine, puis Par jour de la semaine, puis Par routine. Chaque carte garde son pied
                       d'action. » [Par routine, Par jour de la semaine, Adhérence par semaine — remplacé.] */}
                   <AdherenceWeeks
@@ -363,40 +413,24 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                   />
                   <AdherenceRoutines
                     adherence={dashboard.adherence}
-                    onOpenRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId } })}
+                    missed={missedShown}
+                    finished={dashboard.finished}
+                    onLayoutY={(y) => {
+                      adherenceY.current.routines = y;
+                    }}
                     onEditSession={(sessionId) => router.push({ pathname: "/composition", params: catalogueCompositionParams(sessionId) })}
                     onSpaceRoutine={(routineId) => router.push({ pathname: "/planning", params: { routineId, open: "repetition" } })}
+                    onReplan={onReplan}
+                    onIgnore={onIgnore}
+                    onDoNow={onDoNow}
                   />
                 </View>
               ) : (
                 <View style={[styles.column, { width: cardWidth }]}>
                   <Synthesis dashboard={dashboard} />
                   <Cumul dashboard={dashboard} unit={unit} onChangeUnit={setUnit} />
-                  {missedShown.length === 0 ? null : (
-                    <Missed
-                      missed={missedShown}
-                      projections={sessions.projections}
-                      finished={dashboard.finished}
-                      onReplan={(item) =>
-                        // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
-                        // Hermann, 01/01/2027 : créneau déjà replanifié (séance non réalisée, même à son tour manquée) — « Modifier » /
-                        // « Replanifier » ouvre la fenêtre Planifier de la routine d'origine (cadre « Séances replanifiées ») ; plus de
-                        // doublon.
-                        item.replacement !== null
-                          ? router.push({ pathname: "/planning", params: { routineId: item.routineId } })
-                          : router.push({
-                              pathname: "/planning",
-                              params: { sessionId: item.sessionId, programId, replaces: missedSlotKey(item) },
-                            })
-                      }
-                      onIgnore={(item) => {
-                        setIgnoredNow((current) => new Set([...current, missedSlotKey(item)]));
-                        service
-                          .ignoreMissedSession({ routineId: item.routineId, occurrenceKey: item.occurrenceKey, sessionId: item.sessionId })
-                          .catch((error: unknown) => console.error("La séance manquée n'a pas pu être ignorée.", error));
-                      }}
-                    />
-                  )}
+                  {/* Hermann, 01/01/2027 : carte Par routine en lecture seule à la place de « N SÉANCES MANQUÉES » (passées dans l'Adhérence). */}
+                  <RoutineProgressCard routines={dashboard.routineProgress} />
                   <Evolution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
                   <Distribution dashboard={dashboard} bands={chartBands} unit={unit} width={inner} onChangeUnit={setUnit} />
                 </View>
@@ -491,9 +525,9 @@ function ProgramLine({
   );
 }
 
-export function Card({ children, testID }: { readonly children: ReactNode; readonly testID: string }) {
+export function Card({ children, testID, onLayout }: { readonly children: ReactNode; readonly testID: string; readonly onLayout?: (event: LayoutChangeEvent) => void }) {
   return (
-    <View style={styles.card} testID={testID}>
+    <View style={styles.card} onLayout={onLayout} testID={testID}>
       {children}
     </View>
   );
@@ -958,105 +992,73 @@ export function CumulRing({
   );
 }
 
-function Missed({
-  missed,
-  projections,
-  finished,
-  onReplan,
-  onIgnore,
-}: {
-  readonly missed: readonly MissedSession[];
-  readonly projections: ReadonlyMap<string, SessionCatalogueProjection>;
-  /**
-   * Programme terminé (Hermann, 28/12/2026) : liste conservée, en lecture — sans « Replanifier » (aucun créneau rattrapable) ; date du
-   * créneau manqué à la place de « N jours de retard », qui croîtrait sans fin.
-   */
-  readonly finished: boolean;
-  readonly onReplan: (item: MissedSession) => void;
-  /** Hermann, 29/12/2026 (D-721) : « Ignorer » — « retire la séance de la liste, elle reste comptée comme manquée ». */
-  readonly onIgnore: (item: MissedSession) => void;
-}) {
-  const [open, setOpenState] = useState(lastMissedOpen);
-  const setOpen = (next: boolean) => {
-    lastMissedOpen = next;
-    setOpenState(next);
-  };
+/**
+ * PAR ROUTINE de l'écran Programme — demande de Hermann du 01/01/2027 (DSF § 5 ; Figma « Programme · Suivi — Programme (proposition) »,
+ * `16510:31457`) : « carte « PAR ROUTINE » en lecture seule. Une ligne par routine : nom, « réalisées / planifiées » sur tout le programme
+ * (ex. « 1 / 6 »), barre 4 pt : réalisées bleu, manquées orange, à venir gris. Pas de taux, pas de chevron, pas d'action. Routines dont tous
+ * les créneaux sont passés et réalisés : ligne repliée « N routines terminées ⌄ ». Mention « Séances réalisées, manquées et à venir, sur
+ * tout le programme ». »
+ */
+function RoutineProgressCard({ routines }: { readonly routines: readonly RoutineProgress[] }) {
+  const running = routines.filter((routine) => !routine.finished);
+  const finished = routines.filter((routine) => routine.finished);
+  const [open, setOpen] = useState(false);
+  if (routines.length === 0) return null;
   return (
-    <Card testID="program-dashboard-missed">
-      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.cardHeader} testID="program-dashboard-missed-toggle">
-        <Text style={styles.cardTitle}>{plural(missed.length, t.missedTitleOne, t.missedTitleMany)}</Text>
-        <KodjoIcon name={open ? "control-chevron-up" : "control-chevron-down"} tintColor={TEXT_SECONDARY} />
-      </Pressable>
-      {/* Ligne ignorée : sortie en fondu (règle des mouvements) ; repli de la carte inchangé — sorties sautées quand toute la liste est
-          retirée (`LayoutAnimationConfig skipExiting`, un seul enfant, patron de `FadeOnKeyChange`). */}
-      {open ? (
-        <LayoutAnimationConfig skipExiting>
-          <View style={styles.missedRows} collapsable={false}>
-            {missed.map((item, index) => (
-            // D-721 : une ligne par séance, sans cadre, séparées par un filet.
-            <Animated.View
-              key={missedSlotKey(item)}
-              exiting={FADE_EXITING}
-              style={[styles.missedRow, index > 0 ? styles.missedSeparator : null]}
-              testID={`program-dashboard-missed-${item.routineId}-${item.occurrenceKey}-${item.sessionId}`}
-            >
-              <MissedPhoto projection={projections.get(item.sessionId)} testID={`program-dashboard-missed-photo-${item.sessionId}`} />
-              <View style={styles.missedTexts}>
-                <Text style={styles.missedName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.missedNote} numberOfLines={1}>
-                  {/* Hermann, 01/01/2027 (D-721) : créneau replanifié, séance pas encore réalisée — « Replanifiée · jeu. 7 janv. » à la
-                      place de « N jours de retard » ; séance replanifiée à son tour manquée : de nouveau en retard. */}
-                  <Text style={styles.missedText}>
-                    {finished
-                      ? formatDayMonth(item.date)
-                      : pendingReplan(item)
-                        ? fillTemplate(t.replanned, { date: formatWeekdayDayMonth(item.replacement!.date) })
-                        : plural(item.lateDays, t.lateOne, t.lateMany)}
-                  </Text>
-                  {item.durationSeconds === null ? "" : ` · ${formatDashboardDuration(item.durationSeconds)}`}
-                </Text>
-              </View>
-              {finished ? null : (
-                <View style={styles.missedActions}>
-                  {/* Hermann, 01/01/2027 (D-721) : créneau replanifié non réalisé — « Ignorer » retiré, « Replanifier » devient
-                      « Modifier ». */}
-                  {pendingReplan(item) ? null : (
-                    <Pressable onPress={() => onIgnore(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-ignore-${item.sessionId}`}>
-                      <Text style={styles.ignore}>{t.ignore}</Text>
-                    </Pressable>
-                  )}
-                  <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
-                    <Text style={styles.replan}>{pendingReplan(item) ? t.modifyReplan : t.replan}</Text>
-                  </Pressable>
-                </View>
-              )}
-            </Animated.View>
-            ))}
-          </View>
-        </LayoutAnimationConfig>
-      ) : null}
+    <Card testID="program-dashboard-routines">
+      <Text style={styles.cardTitle}>{t.routineProgressTitle}</Text>
+      {running.map((routine) => (
+        <RoutineProgressRow key={routine.routineId} routine={routine} />
+      ))}
+      {finished.length === 0 ? null : (
+        <View style={running.length > 0 ? styles.progressSeparator : null}>
+          <Pressable
+            onPress={() => setOpen(!open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            style={styles.adherenceFullToggle}
+            testID="program-dashboard-routines-finished-toggle"
+          >
+            <Text style={styles.adherenceFullText}>{plural(finished.length, t.routineFinishedOne, t.routineFinishedMany)}</Text>
+            <KodjoIcon name={open ? "control-chevron-up" : "control-chevron-down"} tintColor={TEXT_SECONDARY} />
+          </Pressable>
+          {open ? (
+            <Fade style={styles.adherenceFullRows} testID="program-dashboard-routines-finished-rows">
+              {finished.map((routine) => (
+                <RoutineProgressRow key={routine.routineId} routine={routine} />
+              ))}
+            </Fade>
+          ) : null}
+        </View>
+      )}
+      <Text style={styles.adherenceNote}>{t.routineProgressNote}</Text>
     </Card>
+  );
+}
+
+function RoutineProgressRow({ routine }: { readonly routine: RoutineProgress }) {
+  const share = (value: number) => `${routine.planned === 0 ? 0 : (value / routine.planned) * 100}%` as const;
+  return (
+    <View style={styles.progressRow} testID={`program-dashboard-routines-${routine.routineId}`}>
+      <View style={styles.adherenceRoutineLine}>
+        <Text style={styles.adherenceRoutineName} numberOfLines={1}>
+          {routine.name}
+        </Text>
+        <Text style={styles.progressRatio} testID={`program-dashboard-routines-${routine.routineId}-ratio`}>
+          {fillTemplate(t.ratio, { done: String(routine.done), planned: String(routine.planned) })}
+        </Text>
+      </View>
+      <View style={styles.progressBar}>
+        <View style={[styles.progressDone, { width: share(routine.done) }]} testID={`program-dashboard-routines-${routine.routineId}-done`} />
+        <View style={[styles.progressMissed, { width: share(routine.missed) }]} testID={`program-dashboard-routines-${routine.routineId}-missed`} />
+      </View>
+    </View>
   );
 }
 
 /** Hermann, 01/01/2027 (D-721) : séance replanifiée pas encore réalisée ni à son tour manquée. */
 function pendingReplan(item: MissedSession): boolean {
   return item.replacement !== null && !item.replacement.missed;
-}
-
-function MissedPhoto({ projection, testID }: { readonly projection: SessionCatalogueProjection | undefined; readonly testID: string }) {
-  const resolveUri = useMediaUriResolver();
-  const box = { width: 40, height: 40 };
-  const photo = projection?.mosaic[0];
-  return (
-    <View style={[box, styles.photo]}>
-      {photo === undefined ? null : (
-        <MediaPreview uri={resolveUri(photo.uri)} isVideo={photo.isVideo} imageStyle={box} fallbackStyle={box} crop={{ box, view: photo.view }} imageTestID={testID} fallbackTestID={`${testID}-fallback`} />
-      )}
-    </View>
-  );
 }
 
 /** Colonnes communes de l'Évolution et de la Répartition (DSF § 7 : colonnes alignées). */
@@ -1337,11 +1339,15 @@ export function AdherenceAction({ text, links, testID }: { readonly text: string
   );
 }
 
-/** Ligne d'une routine : nom, puis « r / p séances » à côté du taux (Hermann, 30/12/2026) [sous le nom — remplacé], barre réalisées (bleu) / manquées (orange), chevron ; toute la ligne ouvre sa planification. */
-function AdherenceRoutineRow({ routine, onPress }: { readonly routine: AdherenceRoutine; readonly onPress: () => void }) {
+/**
+ * Ligne d'une routine : nom, puis « r / p séances » à côté du taux (Hermann, 30/12/2026) [sous le nom — remplacé], barre réalisées (bleu) /
+ * manquées (orange). Revue du 01/01/2027 (Hermann, DSF § 10) : « ligne de lecture, sans chevron ni navigation : seuls les liens des
+ * recommandations mènent à la planification ou à la séance ». [Chevron ; toute la ligne ouvrait sa planification — remplacé.]
+ */
+function AdherenceRoutineRow({ routine }: { readonly routine: AdherenceRoutine }) {
   const planned = routine.done + routine.missed;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.adherenceRoutineRow} testID={`program-dashboard-adherence-routine-${routine.routineId}`}>
+    <View style={styles.adherenceRoutineRow} testID={`program-dashboard-adherence-routine-${routine.routineId}`}>
       <View style={styles.adherenceRoutineTexts}>
         <View style={styles.adherenceRoutineLine}>
           <Text style={styles.adherenceRoutineName} numberOfLines={1}>
@@ -1360,8 +1366,164 @@ function AdherenceRoutineRow({ routine, onPress }: { readonly routine: Adherence
           <View style={[styles.adherenceRoutineBarDone, { width: `${routine.percent}%` }]} />
         </View>
       </View>
-      <KodjoIcon name="chevron-aller" />
-    </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Créneau manqué sous la ligne de sa routine (Hermann, 01/01/2027, DSF § 5 ; Figma `16188:30842`) : « en retrait de 12, séparée par un
+ * filet. À gauche : date prévue (12), dessous « N jours de retard » (11, orange texte). À droite : « Ignorer » (gris), « Replanifier »,
+ * « Faire maintenant » (12 Semi Bold, bleu). […] Un créneau replanifié non réalisé : « Replanifiée · <date> » (gris) et « Modifier » seul ».
+ * Programme terminé (Hermann, 28/12/2026) : en lecture, date seule, sans action (aucun créneau rattrapable).
+ */
+function AdherenceMissedRow({
+  item,
+  first,
+  finished,
+  onReplan,
+  onIgnore,
+  onDoNow,
+}: {
+  readonly item: MissedSession;
+  readonly first: boolean;
+  readonly finished: boolean;
+  readonly onReplan: (item: MissedSession) => void;
+  readonly onIgnore: (item: MissedSession) => void;
+  readonly onDoNow: (item: MissedSession) => void;
+}) {
+  const replanned = pendingReplan(item);
+  return (
+    <Animated.View
+      exiting={FADE_EXITING}
+      style={[styles.slotRow, first ? null : styles.slotSeparator]}
+      testID={`program-dashboard-missed-${item.routineId}-${item.occurrenceKey}-${item.sessionId}`}
+    >
+      <View style={styles.slotTexts}>
+        <Text style={styles.slotDate} numberOfLines={1}>
+          {formatWeekdayDayMonth(item.date)}
+        </Text>
+        {finished ? null : (
+          <Text style={[styles.slotNote, replanned ? null : styles.missedText]} numberOfLines={1} testID={`program-dashboard-missed-note-${item.sessionId}`}>
+            {replanned ? fillTemplate(t.replanned, { date: formatWeekdayDayMonth(item.replacement!.date) }) : plural(item.lateDays, t.lateOne, t.lateMany)}
+          </Text>
+        )}
+      </View>
+      {finished ? null : (
+        <View style={styles.slotActions}>
+          {replanned ? null : (
+            <Pressable onPress={() => onIgnore(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-ignore-${item.sessionId}`}>
+              <Text style={styles.slotIgnore}>{t.ignore}</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
+            <Text style={styles.slotAction}>{replanned ? t.modifyReplan : t.replan}</Text>
+          </Pressable>
+          {replanned ? null : (
+            <Pressable onPress={() => onDoNow(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-do-now-${item.sessionId}`}>
+              <Text style={styles.slotAction}>{t.doNow}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
+/** Routine et ses créneaux manqués, dans le même cadre (Hermann, 01/01/2027). */
+function AdherenceRoutineBlock({
+  routine,
+  missed,
+  finished,
+  onReplan,
+  onIgnore,
+  onDoNow,
+}: {
+  readonly routine: AdherenceRoutine;
+  readonly missed: readonly MissedSession[];
+  readonly finished: boolean;
+  readonly onReplan: (item: MissedSession) => void;
+  readonly onIgnore: (item: MissedSession) => void;
+  readonly onDoNow: (item: MissedSession) => void;
+}) {
+  return (
+    <View style={styles.adherenceRoutineBlock}>
+      <AdherenceRoutineRow routine={routine} />
+      {missed.length === 0 ? null : (
+        <View style={styles.slots} testID={`program-dashboard-adherence-slots-${routine.routineId}`}>
+          {missed.map((item, index) => (
+            <AdherenceMissedRow key={missedSlotKey(item)} item={item} first={index === 0} finished={finished} onReplan={onReplan} onIgnore={onIgnore} onDoNow={onDoNow} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Texte du verdict (Hermann, 01/01/2027, DSF § 10). [interprétation] Formulations des cas non illustrés par la DSF et Figma. */
+export function verdictText(verdict: AdherenceVerdict): string {
+  const sentenceDay = (weekday: Weekday) => strings.planning.weekdayNamesInSentence[weekday - 1] ?? "";
+  if (verdict.kind === "FIX") {
+    const sentences: string[] = [];
+    const cards = new Set<"WEEKS" | "WEEKDAYS" | "ROUTINES">();
+    const { routine, weekday } = verdict;
+    if (routine !== null && weekday !== null && weekday.routineName === routine.name) {
+      sentences.push(fillTemplate(t.verdictRoutineDay, { routine: routine.name, percent: String(routine.percent), day: sentenceDay(weekday.weekday) }));
+      cards.add("WEEKDAYS").add("ROUTINES");
+    } else {
+      if (routine !== null) {
+        sentences.push(fillTemplate(t.verdictRoutine, { routine: routine.name, percent: String(routine.percent) }));
+        cards.add("ROUTINES");
+      }
+      if (weekday !== null) {
+        sentences.push(fillTemplate(t.adherenceWeekdayAction, { day: strings.planning.weekdayNames[weekday.weekday - 1] ?? "", percent: String(weekday.percent), routine: weekday.routineName }));
+        cards.add("WEEKDAYS");
+      }
+    }
+    if (verdict.decline) {
+      sentences.push(fillTemplate(t.adherenceWeekAction, { count: String(ADHERENCE_DECLINE_WEEKS) }));
+      cards.add("WEEKS");
+    }
+    // Cartes dans l'ordre de l'écran.
+    const names = (["WEEKS", "WEEKDAYS", "ROUTINES"] as const).filter((card) => cards.has(card)).map((card) => t.verdictCards[card]);
+    const list = names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")}${t.verdictAnd}${names[names.length - 1]}`;
+    return fillTemplate(t.verdictFix, { text: `${sentences.join(" ")} ${fillTemplate(t.verdictSee, { cards: list })}` });
+  }
+  if (verdict.kind === "NONE_YET") return fillTemplate(t.verdictNothing, { text: t.verdictNoneYet });
+  if (verdict.kind === "ALL_FOLLOWED") return fillTemplate(t.verdictNothing, { text: t.verdictAllFollowed });
+  const { routine, weekday } = verdict;
+  const text =
+    routine !== null && weekday !== null
+      ? routine.percent === weekday.percent
+        ? fillTemplate(t.verdictSingleBoth, { routine: routine.name, day: sentenceDay(weekday.weekday), percent: String(routine.percent) })
+        : fillTemplate(t.verdictSingleBothApart, { routine: routine.name, percent: String(routine.percent), day: sentenceDay(weekday.weekday), dayPercent: String(weekday.percent) })
+      : routine !== null
+        ? fillTemplate(t.verdictSingleRoutine, { routine: routine.name, percent: String(routine.percent) })
+        : fillTemplate(t.verdictSingleDay, { day: sentenceDay(weekday!.weekday), percent: String(weekday!.percent) });
+  return fillTemplate(t.verdictNothing, { text });
+}
+
+/**
+ * Verdict en tête de l'écran Adhérence (Hermann, 01/01/2027, DSF § 10 ; Figma « 00 · Verdict », `16509:31448`) : icône de suggestion,
+ * verdict, puis « s'il existe des séances manquées non traitées (ni ignorées, ni replanifiées) : lien « N séances manquées à traiter → »,
+ * qui fait défiler l'écran jusqu'à la carte Par routine ».
+ */
+function AdherenceVerdictCard({ adherence, toTreat, onShowMissed }: { readonly adherence: ProgramAdherence; readonly toTreat: number; readonly onShowMissed: () => void }) {
+  return (
+    <Card testID="program-dashboard-adherence-verdict">
+      <View style={styles.verdictRow}>
+        <KodjoIcon name="dashboard-suggestion" />
+        <View style={styles.verdictTexts}>
+          <Text style={styles.verdictText} testID="program-dashboard-adherence-verdict-text">
+            {verdictText(adherenceVerdict(adherence))}
+          </Text>
+          {toTreat === 0 ? null : (
+            <Pressable onPress={onShowMissed} accessibilityRole="link" hitSlop={8} testID="program-dashboard-adherence-verdict-link">
+              <Text style={styles.adherenceActionLink}>{plural(toTreat, t.toTreatOne, t.toTreatMany)}</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    </Card>
   );
 }
 
@@ -1371,24 +1533,45 @@ function AdherenceRoutineRow({ routine, onPress }: { readonly routine: Adherence
  */
 function AdherenceRoutines({
   adherence,
-  onOpenRoutine,
+  missed,
+  finished,
+  onLayoutY,
   onEditSession,
   onSpaceRoutine,
+  onReplan,
+  onIgnore,
+  onDoNow,
 }: {
   readonly adherence: ProgramAdherence;
-  readonly onOpenRoutine: (routineId: string) => void;
+  /** Séances manquées non ignorées, la plus en retard en premier (Hermann, 01/01/2027). */
+  readonly missed: readonly MissedSession[];
+  readonly finished: boolean;
+  readonly onLayoutY: (y: number) => void;
   readonly onEditSession: (sessionId: string) => void;
   readonly onSpaceRoutine: (routineId: string) => void;
+  readonly onReplan: (item: MissedSession) => void;
+  readonly onIgnore: (item: MissedSession) => void;
+  readonly onDoNow: (item: MissedSession) => void;
 }) {
   const withMissed = adherence.routines.filter((routine) => routine.missed > 0);
   const full = adherence.routines.filter((routine) => routine.missed === 0);
   const [open, setOpen] = useState(withMissed.length === 0);
   const action = adherence.actions.routine;
+  const missedByRoutine = new Map<string, MissedSession[]>();
+  for (const item of missed) missedByRoutine.set(item.routineId, [...(missedByRoutine.get(item.routineId) ?? []), item]);
   return (
-    <Card testID="program-dashboard-adherence-routines">
+    <Card testID="program-dashboard-adherence-routines" onLayout={(event) => onLayoutY(event.nativeEvent.layout.y)}>
       <Text style={styles.cardTitle}>{t.adherenceRoutineTitle}</Text>
       {withMissed.map((routine) => (
-        <AdherenceRoutineRow key={routine.routineId} routine={routine} onPress={() => onOpenRoutine(routine.routineId)} />
+        <AdherenceRoutineBlock
+          key={routine.routineId}
+          routine={routine}
+          missed={missedByRoutine.get(routine.routineId) ?? []}
+          finished={finished}
+          onReplan={onReplan}
+          onIgnore={onIgnore}
+          onDoNow={onDoNow}
+        />
       ))}
       {full.length === 0 ? null : (
         <View style={withMissed.length > 0 ? styles.adherenceSeparator : null}>
@@ -1405,7 +1588,7 @@ function AdherenceRoutines({
           {open ? (
             <Fade style={styles.adherenceFullRows} testID="program-dashboard-adherence-full-rows">
               {full.map((routine) => (
-                <AdherenceRoutineRow key={routine.routineId} routine={routine} onPress={() => onOpenRoutine(routine.routineId)} />
+                <AdherenceRoutineRow key={routine.routineId} routine={routine} />
               ))}
             </Fade>
           ) : null}
@@ -1603,17 +1786,6 @@ export const dashboardStyles = StyleSheet.create({
   ringLegendText: { ...medium, fontSize: 12, color: TEXT, flex: 1 },
   ringLegendValue: { ...medium, fontSize: 12, color: TEXT_SECONDARY, textAlign: "right" },
   ringMissed: { ...medium, color: MISSED_TEXT },
-  missedRows: { gap: 10 },
-  missedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  missedSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GRID, paddingTop: 10 },
-  photo: { borderRadius: 8, overflow: "hidden", backgroundColor: PLANNED },
-  missedTexts: { flex: 1, gap: 2 },
-  missedName: { ...semiBold, fontSize: 13, color: TEXT },
-  missedNote: { ...medium, fontSize: 11, color: TEXT_SECONDARY },
-  replan: { ...semiBold, fontSize: 13, color: BLUE },
-  // Hermann, 29/12/2026 : « Ignorer » (gris, 13) à gauche de « Replanifier ».
-  missedActions: { flexDirection: "row", alignItems: "center", gap: 16 },
-  ignore: { ...medium, fontSize: 13, color: TEXT_SECONDARY },
   evolutionTitle: { ...semiBold, fontSize: 13, color: TEXT },
   axis: { flexDirection: "row" },
   axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY, textAlign: "center" },
@@ -1668,6 +1840,28 @@ export const dashboardStyles = StyleSheet.create({
   adherenceFullToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 24 },
   adherenceFullText: { fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT_SECONDARY },
   adherenceFullRows: { gap: 10 },
+  // Séances manquées sous leur routine (Figma `16188:30842` : retrait 12, filet #EEF0F4, date 12, retard 11, actions 12).
+  adherenceRoutineBlock: { gap: 8 },
+  slots: { marginLeft: 12 },
+  slotRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  slotSeparator: { borderTopWidth: 1, borderTopColor: FILET, paddingTop: 8 },
+  slotTexts: { flex: 1, gap: 2 },
+  slotDate: { fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT },
+  slotNote: { fontFamily: "Inter_400Regular", fontSize: 11, color: TEXT_SECONDARY },
+  slotActions: { flexDirection: "row", alignItems: "center", gap: 14 },
+  slotIgnore: { fontFamily: "Inter_400Regular", fontSize: 12, color: NOTE_TEXT },
+  slotAction: { ...semiBold, fontSize: 12, color: BLUE },
+  // Verdict (Figma `16509:31448`).
+  verdictRow: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  verdictTexts: { flex: 1, gap: 8 },
+  verdictText: { ...medium, fontSize: 12, color: TEXT },
+  // Par routine de l'écran Programme (Figma `16510:31457`).
+  progressRow: { gap: 6 },
+  progressRatio: { ...medium, fontSize: 12, color: TEXT_SECONDARY, flexShrink: 0 },
+  progressBar: { flexDirection: "row", height: 4, backgroundColor: GRID, overflow: "hidden" },
+  progressDone: { height: 4, backgroundColor: BLUE },
+  progressMissed: { height: 4, backgroundColor: MISSED },
+  progressSeparator: { borderTopWidth: 1, borderTopColor: FILET, paddingTop: 10, gap: 10 },
   adherenceDays: { flexDirection: "row", gap: 6 },
   adherenceDay: { flex: 1, height: 96, borderRadius: 8, backgroundColor: DAY_CELL, alignItems: "center", paddingTop: 8, gap: 4 },
   adherenceDayLetter: { ...medium, fontSize: 11, color: TEXT_SECONDARY },

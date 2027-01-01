@@ -95,6 +95,21 @@ export type MissedSession = {
   readonly replacement: { readonly routineId: string; readonly date: LocalDate; readonly missed: boolean } | null;
 };
 
+/**
+ * Ligne de la carte Par routine de l'écran Programme — demande de Hermann du 01/01/2027 : « Une ligne par routine : nom, « réalisées /
+ * planifiées » sur tout le programme (ex. « 1 / 6 »), barre 4 pt : réalisées bleu, manquées orange, à venir gris. » `pending` : à venir ou
+ * encore rattrapables. `finished` : « tous les créneaux sont passés et réalisés » (ligne repliée « N routines terminées »).
+ */
+export type RoutineProgress = {
+  readonly routineId: string;
+  readonly name: string;
+  readonly planned: number;
+  readonly done: number;
+  readonly missed: number;
+  readonly pending: number;
+  readonly finished: boolean;
+};
+
 /** Bande de phase, en semaines du programme (positions fractionnaires : 0 = début de S1). */
 /** `color` : couleur de la phase dans le programme (absente : bande neutre). */
 export type DashboardBand = { readonly name: string; readonly from: number; readonly to: number; readonly current: boolean; readonly color?: string };
@@ -128,6 +143,8 @@ export type ProgramDashboard = {
   readonly distance: SynthesisTile | null;
   readonly cumul: { readonly categories: readonly CumulLine[]; readonly zones: readonly CumulLine[] };
   readonly missed: readonly MissedSession[];
+  /** Carte Par routine de l'écran Programme (Hermann, 01/01/2027, DSF § 5), en lecture seule. */
+  readonly routineProgress: readonly RoutineProgress[];
   readonly evolution: {
     /** Réalisé cumulé en % de N, de S1 à la semaine en cours. */
     readonly donePercent: readonly number[];
@@ -438,6 +455,7 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
     distance: measuredDistance ? synthesisTile(distanceByDay, program.startDate, currentWeek, today, finished) : null,
     cumul: { categories: cumulOf("CATEGORY"), zones: cumulOf("ZONE") },
     missed,
+    routineProgress: routineProgressOf(items, own, sessions, now),
     evolution: {
       donePercent: cumulative(doneByWeek, currentWeek).map((value) => percentOf(value, total)),
       plannedPercent: cumulative(plannedByWeek, totalWeeks).map((value) => percentOf(value, total)),
@@ -448,6 +466,81 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
     bands,
     adherence: programAdherence({ items, routines: own, sessions, now, today, start: program.startDate, totalWeeks, finished }),
   };
+}
+
+/**
+ * Carte Par routine de l'écran Programme (Hermann, 01/01/2027, DSF § 5) : séances prévues de chaque routine sur tout le programme (N,
+ * `periodItemsOf` : une séance replanifiée compte à la place du créneau qu'elle remplace), réalisées, manquées (« Ignorer » comprise :
+ * toujours comptée comme manquée) et à venir. [interprétation] Ordre : le plus de séances prévues d'abord, puis le nom (Figma :
+ * 14, 12, 6).
+ */
+function routineProgressOf(items: readonly PlannedItem[], routines: readonly Routine[], sessions: ReadonlyMap<string, DashboardSession>, now: Date): RoutineProgress[] {
+  const counts = new Map<string, { planned: number; done: number; missed: number }>();
+  for (const item of items) {
+    const count = counts.get(item.routineId) ?? { planned: 0, done: 0, missed: 0 };
+    count.planned += 1;
+    if (item.execution !== undefined) count.done += 1;
+    else if (isMissed(item, now)) count.missed += 1;
+    counts.set(item.routineId, count);
+  }
+  const byId = new Map(routines.map((routine) => [routine.id, routine] as const));
+  return [...counts]
+    .map(([routineId, count]) => {
+      const routine = byId.get(routineId);
+      const name = routine === undefined ? "" : routineDisplayName(routine, (id) => sessions.get(id)?.name);
+      const pending = count.planned - count.done - count.missed;
+      return { routineId, name, ...count, pending, finished: count.done === count.planned };
+    })
+    .sort((a, b) => b.planned - a.planned || a.name.localeCompare(b.name, "fr"));
+}
+
+/**
+ * Verdict en tête de l'écran Adhérence (Hermann, 01/01/2027, DSF § 10) : « carte toujours présente au-dessus des autres […] ; sans règle
+ * déclenchée : « Rien à corriger : » suivi de la raison ; avec règle déclenchée : « À corriger : » suivi du constat et des cartes
+ * concernées ». Règles : celles des pieds d'action des trois cartes (D-728). `lows` : routine et jour les plus bas sous 80 % qui n'ont
+ * qu'une seule manquée (raison « mais pour une seule séance manquée »).
+ */
+export type AdherenceVerdict =
+  | {
+      readonly kind: "FIX";
+      readonly routine: { readonly name: string; readonly percent: number } | null;
+      readonly weekday: { readonly weekday: Weekday; readonly percent: number; readonly routineName: string } | null;
+      readonly decline: boolean;
+    }
+  | { readonly kind: "NONE_YET" }
+  | { readonly kind: "ALL_FOLLOWED" }
+  | {
+      readonly kind: "SINGLE_MISSED";
+      readonly routine: { readonly name: string; readonly percent: number } | null;
+      readonly weekday: { readonly weekday: Weekday; readonly percent: number } | null;
+    };
+
+export function adherenceVerdict(adherence: ProgramAdherence): AdherenceVerdict {
+  const { routine, weekday, decline } = adherence.actions;
+  if (routine !== null || weekday !== null || decline)
+    return {
+      kind: "FIX",
+      routine: routine === null ? null : { name: routine.name, percent: routine.percent },
+      weekday: weekday === null ? null : { weekday: weekday.weekday, percent: weekday.percent, routineName: weekday.routineName },
+      decline,
+    };
+  if (adherence.routines.length === 0) return { kind: "NONE_YET" };
+  const lowRoutine = adherence.routines.filter((item) => item.percent < ADHERENCE_LOW_PERCENT).sort((a, b) => a.percent - b.percent)[0];
+  const lowDay = adherence.weekdays.filter((day) => day.percent !== null && day.percent < ADHERENCE_LOW_PERCENT).sort((a, b) => a.percent! - b.percent! || a.weekday - b.weekday)[0];
+  if (lowRoutine === undefined && lowDay === undefined) return { kind: "ALL_FOLLOWED" };
+  return {
+    kind: "SINGLE_MISSED",
+    routine: lowRoutine === undefined ? null : { name: lowRoutine.name, percent: lowRoutine.percent },
+    weekday: lowDay === undefined ? null : { weekday: lowDay.weekday, percent: lowDay.percent! },
+  };
+}
+
+/**
+ * Lien du verdict « N séances manquées à traiter → » (Hermann, 01/01/2027) : séances manquées ni ignorées (absentes de `missed`) ni
+ * replanifiées. [interprétation] Une séance replanifiée à son tour manquée revient « en retard » (D-721) : elle compte de nouveau.
+ */
+export function untreatedMissedCount(missed: readonly MissedSession[]): number {
+  return missed.filter((item) => item.replacement === null || item.replacement.missed).length;
 }
 
 /** Clé d'une séance manquée (routine, créneau d'origine, séance) — celle de « Replanifier » (D-721) et de « Ignorer ». */
