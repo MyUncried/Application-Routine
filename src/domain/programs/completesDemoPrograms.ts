@@ -14,7 +14,7 @@ import type { DemoExercise, DemoSession } from "./demoPrograms";
  * jeux, portent leurs familles gestuelles (carte Nature).
  */
 
-export type CompletesDemoKey = "THRESHOLD" | "PAIN" | "PROGRESSION" | "DURATION" | "FATIGUE" | "OBSERVATION" | "NATURE";
+export type CompletesDemoKey = "THRESHOLD" | "PAIN" | "PROGRESSION" | "DURATION" | "FATIGUE" | "OBSERVATION" | "NATURE" | "MIXED";
 
 export const COMPLETES_DEMO_PREFIX = "Test Complètes — ";
 /** Durée des programmes et semaines écoulées : semaines 1 à 6 réalisées, semaine 7 en cours. */
@@ -239,6 +239,42 @@ export const COMPLETES_DEMO_PROGRAMS: readonly CompletesDemoProgram[] = [
         },
       },
       { session: "run30", weekdays: [7], time: "10:00", outcomes: { 2: { stop: { atSeconds: 800 }, reason: "OTHER" } } },
+    ],
+  },
+  {
+    // Plusieurs problèmes à la fois (Hermann, 01/01/2027 : « Oui pour le programme de test avec plusieurs problèmes »). Lundi et samedi
+    // reposés, course de 20 min sans arrêt ; mardi course de 45 min, mercredi « Force », jeudi course de 30 min, chacun au lendemain
+    // d'une séance. Arrêts seulement ces jours-là : courses arrêtées vers 25 min (Durée), « Force » arrêtée pour douleur 7 (Douleur),
+    // aucun arrêt les jours reposés (Fatigue) → plusieurs cartes en alerte, une seule « Priorité ».
+    key: "MIXED",
+    name: `${COMPLETES_DEMO_PREFIX}h) plusieurs problèmes`,
+    objective: "Jeu de test : plusieurs cartes en alerte",
+    pain: true,
+    painDefault: { before: 2, after: 2 },
+    routines: [
+      { session: "run20", weekdays: [1, 6], time: "07:00", outcomes: {} },
+      {
+        session: "run45",
+        weekdays: [2],
+        time: "07:00",
+        outcomes: { 0: { stop: { atSeconds: 1500 }, reason: FATIGUE }, 2: { stop: { atSeconds: 1480 }, reason: FATIGUE }, 4: { stop: { atSeconds: 1520 }, reason: "OTHER" } },
+      },
+      {
+        session: "force",
+        weekdays: [3],
+        time: "18:30",
+        outcomes: {
+          1: { stop: { exercise: 1, series: 2 }, reason: "PAIN", painBefore: 3, painAfter: 7, painExercise: 1 },
+          3: { stop: { exercise: 0, series: 2 }, reason: "PAIN", painBefore: 2, painAfter: 7 },
+          5: { stop: { exercise: 2, series: 2 }, reason: "PAIN", painBefore: 3, painAfter: 6 },
+        },
+      },
+      {
+        session: "run30",
+        weekdays: [4],
+        time: "07:00",
+        outcomes: { 1: { stop: { atSeconds: 1490 }, reason: FATIGUE }, 3: { stop: { atSeconds: 1510 }, reason: "OTHER" }, 5: { stop: { atSeconds: 1500 }, reason: FATIGUE } },
+      },
     ],
   },
 ];

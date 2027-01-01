@@ -101,7 +101,7 @@ describe.each(DATES.map((now) => [formatLocalDate(now), now] as const))("jeux de
   let world: Generated;
   const today = formatLocalDate(now);
 
-  it("sept programmes « Test Complètes — », en cours, commencés le lundi d'il y a 6 semaines ; séances des semaines écoulées seulement", async () => {
+  it("huit programmes « Test Complètes — », en cours, commencés le lundi d'il y a 6 semaines ; séances des semaines écoulées seulement", async () => {
     world = await generate(now);
     expect(world.report.programs.map((program) => program.name)).toEqual(COMPLETES_DEMO_PROGRAMS.map((program) => program.name));
     for (const program of world.report.programs) {
@@ -170,6 +170,15 @@ describe.each(DATES.map((now) => [formatLocalDate(now), now] as const))("jeux de
     expect(completions.families.length).toBeGreaterThanOrEqual(4);
     expect(completions.list).toHaveLength(6);
     expect(completions.unfinished).toBe(6);
+  });
+
+  it("h) plusieurs problèmes : Douleur, Durée et Fatigue en alerte, une seule priorité (Douleur)", async () => {
+    const completions = await completionsOf(world, "MIXED");
+    expect(completions.thresholdReached).toBe(true);
+    expect(completions.priority).toBe("PAIN");
+    expect(completions.pain!.alert).toBe(true);
+    expect(completions.duration!.alert).toBe(true);
+    expect(completions.fatigue!.alert).toBe(true);
   });
 });
 

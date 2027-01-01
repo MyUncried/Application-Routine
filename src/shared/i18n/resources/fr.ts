@@ -1937,7 +1937,7 @@ export const fr = {
         // Jeux de test de l’écran Complètes (31/12/2026).
         completes: {
           create: "Créer les programmes de test Complètes",
-          hint: "Ajoute sept programmes « Test Complètes — », un par état de l’écran Complètes ; vos données ne sont pas modifiées",
+          hint: "Ajoute huit programmes « Test Complètes — », un par état de l’écran Complètes et un avec plusieurs problèmes ; vos données ne sont pas modifiées",
           done: "Programmes de test Complètes créés",
           failed: "Les programmes de test Complètes n’ont pas pu être créés",
         },
