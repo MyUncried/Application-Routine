@@ -167,3 +167,12 @@ Application :
 - Une seule pile par niveau, centrée sur sa colonne. [Deux colonnes au-delà de 6 séances — remplacé.] — B.
 - Pile limitée à 6 rangs : au-delà, 5 points puis « +N » (N = séances non dessinées). Séances interrompues puis « douleur +2 » en bas de pile, jamais résumées dans « +N » (choix de présentation) — B.
 - Légende : « douleur +2 sur la séance ». [« douleur +2 pendant la séance » (§ 2 b) — remplacé.] — B.
+
+### Légende et couleurs (Hermann, 01/01/2027)
+
+> « Mets à jour le graphique. Pour la légende, sur deux lignes : Séances terminées (bleu) Dont l'écart de douleur est >=2 sur la séance / Séances interrompues à cause le douleur (orange foncé) Pour une autre raison (orange clair) »
+
+- Points interrompus colorés selon la raison de l'arrêt : douleur → orange foncé `#E58C26`, autre raison ou raison inconnue → orange clair `#F3C08A` (couleurs de la frise Nature). — B.
+- Anneau « écart de douleur ≥ 2 » réservé aux séances terminées (« Dont » se rapporte aux séances terminées). [Anneau sur toute séance, interrompues comprises — remplacé.] — B.
+- Légende sur deux lignes : « ● Séances terminées  ○ Dont l’écart de douleur est ≥ 2 sur la séance » / « ● Séances interrompues à cause de la douleur  ● Pour une autre raison ». [Légende « Séances · terminées · interrompues · douleur +2 sur la séance » — remplacée.] — B.
+- Bas de pile : interrompues pour douleur, autres interrompues, terminées avec anneau, puis terminées.

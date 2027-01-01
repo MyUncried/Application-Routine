@@ -362,8 +362,9 @@ function ZoneCloud({
   readonly ticks: boolean;
   readonly testID: string;
 }) {
-  // Par niveau : séances interrompues puis « douleur +2 » en bas de pile, pour qu'elles ne soient jamais résumées dans « +N ».
-  const weight = (point: ZoneStats["points"][number]) => (point.interrupted ? 0 : point.rise ? 1 : 2);
+  // Par niveau : séances interrompues puis terminées avec écart ≥ 2 en bas de pile, pour qu'elles ne soient jamais résumées dans « +N ».
+  const ringed = (point: ZoneStats["points"][number]) => point.rise && !point.interrupted;
+  const weight = (point: ZoneStats["points"][number]) => (point.painStop ? 0 : point.interrupted ? 1 : ringed(point) ? 2 : 3);
   const byLevel = new Map<number, ZoneStats["points"][number][]>();
   for (const point of zone.points) byLevel.set(point.value, [...(byLevel.get(point.value) ?? []), point]);
   const placed: (ZoneStats["points"][number] & { readonly row: number })[] = [];
@@ -393,10 +394,11 @@ function ZoneCloud({
         </>
       ) : null}
       {placed.map((point, index) => (
-        <Circle key={index} cx={x(point.value)} cy={y(point.row)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} />
+        <Circle key={index} cx={x(point.value)} cy={y(point.row)} r={DOT / 2} fill={point.painStop ? STOPPED : point.interrupted ? PARTIAL : BLUE} />
       ))}
       {placed
-        .filter((point) => point.rise)
+        // Anneau : séances terminées dont l'écart de douleur est ≥ 2 sur la séance (Hermann, 01/01/2027). [Toute séance, interrompues comprises — remplacé.]
+        .filter(ringed)
         .map((point, index) => (
           <Circle key={`rise-${index}`} cx={x(point.value)} cy={y(point.row)} r={DOT / 2 + 1.5} fill="none" stroke={STOPPED} strokeWidth={1} />
         ))}
@@ -487,11 +489,16 @@ function PainTrackCard({
             {zone(pain.low, false)}
             {zone(pain.high, true)}
           </View>
-          <View style={local.legendRow}>
-            <Text style={local.legendText}>{t.durationLegend}</Text>
-            <Legend color={BLUE} text={t.durationLegendDone} />
-            <Legend color={STOPPED} text={t.durationLegendStopped} />
-            {feeling ? null : <Legend color={STOPPED} outline text={t.painRise} />}
+          {/* Légende sur deux lignes (Hermann, 01/01/2027). [« Séances · terminées · interrompues · douleur +2 sur la séance » — remplacé.] */}
+          <View style={local.legendRows}>
+            <View style={local.legendRow}>
+              <Legend color={BLUE} text={t.painLegendDone} />
+              {feeling ? null : <Legend color={STOPPED} outline text={t.painLegendRise} />}
+            </View>
+            <View style={local.legendRow}>
+              <Legend color={STOPPED} text={t.painLegendPainStop} />
+              <Legend color={PARTIAL} text={t.painLegendOtherStop} />
+            </View>
           </View>
         </>
       )}
@@ -847,6 +854,7 @@ const local = StyleSheet.create({
   headline: { ...semiBold, fontSize: 14, color: TEXT },
   strip: { flexDirection: "row", gap: 2, height: 10 },
   stripCell: { flex: 1, borderRadius: 2 },
+  legendRows: { gap: 4 },
   legendRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },

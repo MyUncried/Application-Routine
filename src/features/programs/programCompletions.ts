@@ -125,8 +125,8 @@ export type ZoneStats = {
   readonly interrupted: number;
   readonly total: number;
   readonly percent: number;
-  /** Un point = une séance : abscisse (douleur 0–10, ou rang du ressenti 0–4), interrompue, hausse de la douleur. */
-  readonly points: readonly { readonly value: number; readonly interrupted: boolean; readonly rise: boolean }[];
+  /** Un point = une séance : abscisse (douleur 0–10, ou rang du ressenti 0–4), interrompue, interrompue pour douleur, hausse de la douleur. */
+  readonly points: readonly { readonly value: number; readonly interrupted: boolean; readonly painStop: boolean; readonly rise: boolean }[];
 };
 
 export type PainExerciseEntry = {
@@ -336,6 +336,7 @@ function painCard(sessions: readonly CompletionSession[], painTracked: boolean, 
       points: members.map((session) => ({
         value: valueOf(session),
         interrupted: isUnfinished(session),
+        painStop: isUnfinished(session) && sessionReason(session) === "PAIN",
         rise: painTracked && session.painAfter !== null && session.painBefore !== null && session.painAfter >= session.painBefore + PAIN_RISE_POINTS,
       })),
     };
