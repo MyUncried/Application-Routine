@@ -328,19 +328,19 @@ function Legend({ color, text, outline = false }: { readonly color: string; read
 
 /** Pas d'empilement : l'anneau « douleur +2 » (rayon DOT/2 + 1,5, trait 1) tient sans chevaucher son voisin. */
 const CLOUD_STEP = DOT + 4;
-/** Au-delà de ce nombre de séances sur une même valeur, la pile passe sur deux colonnes (hauteur divisée par deux). */
-const CLOUD_SINGLE_COLUMN_MAX = 6;
+/** Hauteur maximale d'une pile : au-delà, 5 points puis « +N » (proposition de Hermann du 01/01/2027). */
+const CLOUD_MAX_ROWS = 6;
 
 /** Plus haute pile des deux zones : les deux nuages partagent la même hauteur et la même ligne de base. */
-function cloudLayout(zones: readonly ZoneStats[]): { readonly columns: number; readonly rows: number } {
+function cloudLayout(zones: readonly ZoneStats[]): { readonly rows: number } {
   let highest = 1;
   for (const zone of zones) {
     const counts = new Map<number, number>();
     for (const point of zone.points) counts.set(point.value, (counts.get(point.value) ?? 0) + 1);
     highest = Math.max(highest, ...counts.values());
   }
-  const columns = highest > CLOUD_SINGLE_COLUMN_MAX ? 2 : 1;
-  return { columns, rows: Math.ceil(highest / columns) };
+  // Une seule pile par niveau, centrée sur sa colonne (retour de Hermann du 01/01/2027). [Deux colonnes au-delà de 6 séances — remplacé.]
+  return { rows: Math.min(highest, CLOUD_MAX_ROWS) };
 }
 
 /** Nuage de points d'une zone : un point par séance, empilés par niveau. */
@@ -357,35 +357,45 @@ function ZoneCloud({
   readonly from: number;
   readonly to: number;
   readonly width: number;
-  readonly layout: { readonly columns: number; readonly rows: number };
+  readonly layout: { readonly rows: number };
   /** Graduations sous le nuage : un niveau de douleur par colonne. */
   readonly ticks: boolean;
   readonly testID: string;
 }) {
-  const stacks = new Map<number, number>();
-  const placed = zone.points.map((point) => {
-    const index = stacks.get(point.value) ?? 0;
-    stacks.set(point.value, index + 1);
-    return { ...point, column: index % layout.columns, row: Math.floor(index / layout.columns) };
-  });
+  // Par niveau : séances interrompues puis « douleur +2 » en bas de pile, pour qu'elles ne soient jamais résumées dans « +N ».
+  const weight = (point: ZoneStats["points"][number]) => (point.interrupted ? 0 : point.rise ? 1 : 2);
+  const byLevel = new Map<number, ZoneStats["points"][number][]>();
+  for (const point of zone.points) byLevel.set(point.value, [...(byLevel.get(point.value) ?? []), point]);
+  const placed: (ZoneStats["points"][number] & { readonly row: number })[] = [];
+  const more: { readonly value: number; readonly count: number }[] = [];
+  for (const [value, points] of byLevel) {
+    const sorted = [...points].sort((a, b) => weight(a) - weight(b));
+    const shown = sorted.length > CLOUD_MAX_ROWS ? CLOUD_MAX_ROWS - 1 : sorted.length;
+    sorted.slice(0, shown).forEach((point, row) => placed.push({ ...point, row }));
+    if (shown < sorted.length) more.push({ value, count: sorted.length - shown });
+  }
   const height = layout.rows * CLOUD_STEP + 4;
   // Échelle régulière : chaque niveau occupe une colonne de même largeur, son point centré dessus (retour de Hermann du 01/01/2027).
   const levels = Array.from({ length: to - from + 1 }, (_, index) => from + index);
   const slot = width / levels.length;
-  const columnGap = Math.min(CLOUD_STEP, slot / 2);
-  const x = (value: number, column: number) => (value - from + 0.5) * slot + (column - (layout.columns - 1) / 2) * columnGap;
+  const x = (value: number) => (value - from + 0.5) * slot;
   const y = (row: number) => height - 2 - row * CLOUD_STEP - CLOUD_STEP / 2;
   return (
     <View>
     <Svg width={width} height={height} testID={testID}>
       {placed.map((point, index) => (
-        <Circle key={index} cx={x(point.value, point.column)} cy={y(point.row)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} />
+        <Circle key={index} cx={x(point.value)} cy={y(point.row)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} />
       ))}
       {placed
         .filter((point) => point.rise)
         .map((point, index) => (
-          <Circle key={`rise-${index}`} cx={x(point.value, point.column)} cy={y(point.row)} r={DOT / 2 + 1.5} fill="none" stroke={STOPPED} strokeWidth={1} />
+          <Circle key={`rise-${index}`} cx={x(point.value)} cy={y(point.row)} r={DOT / 2 + 1.5} fill="none" stroke={STOPPED} strokeWidth={1} />
         ))}
+      {more.map((entry) => (
+        <SvgText key={`more-${entry.value}`} x={x(entry.value)} y={y(CLOUD_MAX_ROWS - 1) + 3.5} fontSize={10} fontFamily="Inter_600SemiBold" fill={TEXT_SECONDARY} textAnchor="middle">
+          {`+${entry.count}`}
+        </SvgText>
+      ))}
     </Svg>
     {ticks ? (
       <View style={local.ticks} testID={`${testID}-ticks`}>

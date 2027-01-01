@@ -159,3 +159,11 @@ Application :
 - Échelle régulière : 11 niveaux (0 à 10) de même largeur sur toute la carte, 6 dans la zone ≤ 5, 5 dans la zone > 5 (zones de largeurs proportionnelles) ; chaque point centré sur la colonne de son niveau — B.
 - Graduation 0 à 10 sous chaque colonne, nom de la zone (« Douleur ≤ 5 », « Douleur > 5 ») dessous. [Axe « 0 · Douleur ≤ 5 · 5 · Douleur > 5 · 10 » sous les zones (§ 2 b) — remplacé le 01/01/2027.] — B.
 - Ressenti (douleur non suivie) : inchangé, deux moitiés sans graduation.
+
+### Deuxième retour (Hermann, 01/01/2027)
+
+> « les deux points de la colonne 4, ne doivent ils pas être empilés sur une colonne ? » ; « Pour éviter les colonnes trop hautes ne faut il pas écrire +N au bout d'un certain nombre » ; « Remplacer pendant par sur dans la légende »
+
+- Une seule pile par niveau, centrée sur sa colonne. [Deux colonnes au-delà de 6 séances — remplacé.] — B.
+- Pile limitée à 6 rangs : au-delà, 5 points puis « +N » (N = séances non dessinées). Séances interrompues puis « douleur +2 » en bas de pile, jamais résumées dans « +N » (choix de présentation) — B.
+- Légende : « douleur +2 sur la séance ». [« douleur +2 pendant la séance » (§ 2 b) — remplacé.] — B.

@@ -270,7 +270,7 @@ export const programs = {
       zoneRate: "{percent} % d’arrêts",
       zoneCount: "{count} séances interrompues sur {total}",
       zoneCountOne: "{count} séance interrompue sur {total}",
-      painRise: "douleur +2 pendant la séance",
+      painRise: "douleur +2 sur la séance", // Hermann, 01/01/2027 : « Remplacer pendant par sur dans la légende ». [« pendant la séance » — remplacé.]
       painRatio: "{ratio} fois plus d’arrêts quand la douleur dépasse 5.",
       feelingRatio: "{ratio} fois plus d’arrêts quand le ressenti est Mal ou Très mal.",
       painNoGap: "Les arrêts ne sont pas plus fréquents quand la douleur dépasse 5.",
