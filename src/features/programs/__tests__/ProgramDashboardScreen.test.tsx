@@ -1,7 +1,7 @@
 import { Section } from "@expo/ui/swift-ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -95,12 +95,14 @@ const SUMMARIES: readonly ProgramSummary[] = [
 ];
 
 const mockIgnoreMissed = jest.fn(async (_slot: unknown) => undefined);
+const mockReplanNow = jest.fn(async (_input: unknown) => ({ routineId: "rNow", occurrenceKey: "2030-08-14T12:00", date: "2030-08-14" }));
 
 function fakeService(reads: ProgramDashboardReads, summaries: readonly ProgramSummary[] = SUMMARIES): ProgramService {
   return {
     dashboardReads: async () => reads,
     listSummaries: async () => summaries,
     ignoreMissedSession: mockIgnoreMissed,
+    replanMissedNow: mockReplanNow,
     // D-729 : données de l'écran Complètes, lues en arrière-plan.
     completionReads: async () => ({ data: NO_COMPLETION_DATA, actions: [] }),
   } as unknown as ProgramService;
@@ -127,6 +129,9 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
 });
+
+/** Écran Adhérence (Hermann, 01/01/2027 : les séances manquées se traitent dans sa carte Par routine). */
+const openAdherence = () => fireEvent.press(screen.getByTestId("program-dashboard-tile-adherence"));
 
 async function mount(reads: ProgramDashboardReads = readsOf([r1, r2], DONE, new Map([["x3", 2_000_000_000]])), summaries: readonly ProgramSummary[] = SUMMARIES) {
   const display = recordDisplay();
@@ -179,7 +184,7 @@ describe("Tableau de bord — écran", () => {
     const { display } = await mount();
     expectDisplayedInOneStep(display, {
       within: "program-dashboard-content",
-      final: ["Rééducation genou droit", "S2 / 3 · Phase 2/2", "Programme", "30 %", "3 / 10", "2 h 15", "CUMUL À CE JOUR", "1 SÉANCE MANQUÉE", "ÉVOLUTION GLOBALE", "100%", "RÉPARTITION DANS LE TEMPS"],
+      final: ["Rééducation genou droit", "S2 / 3 · Phase 2/2", "Programme", "30 %", "3 / 10", "2 h 15", "CUMUL À CE JOUR", "PAR ROUTINE", "3 / 9", "ÉVOLUTION GLOBALE", "100%", "RÉPARTITION DANS LE TEMPS"],
     });
     expect(screen.getByText("Tableau de bord")).toBeTruthy();
   });
@@ -376,17 +381,19 @@ describe("Tableau de bord — écran", () => {
 
   it("Replanifier ouvre Planifier pré-rempli : séance, programme, créneau manqué lié", async () => {
     await mount();
-    fireEvent.press(screen.getByTestId("program-dashboard-missed-toggle"));
+    openAdherence();
     const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
     expect(within(row).getByText("5 jours de retard")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-dashboard-replan-sA"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { sessionId: "sA", programId: "p1", replaces: "r1|2030-08-09T08:00|sA" } });
   });
 
-  it("séance replanifiée réalisée : la carte des manquées disparaît, 4 réalisées sur 10", async () => {
+  it("séance replanifiée réalisée : la ligne du créneau manqué disparaît, 4 réalisées sur 10", async () => {
     await mount(readsOf([r1, r2, r3], [...DONE, { id: "x4", routineId: "r3", key: "2030-08-13T18:00", sessionId: "sA", start: at(13, 18), minutes: 40 }]));
-    expect(screen.queryByTestId("program-dashboard-missed")).toBeNull();
     expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("4 réalisées · 10 en fin de programme");
+    openAdherence();
+    expect(screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-adherence-verdict-link")).toBeNull();
   });
 
   it("bascule d'unité Séances / Durée commune aux trois cartes (Cumul, Évolution, Répartition)", async () => {
@@ -455,7 +462,7 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     const { display } = await mount();
     expectDisplayedInOneStep(display, {
       within: "program-dashboard-content",
-      final: ["Rééducation genou droit", "Terminé", "2 h 15", "CUMUL À CE JOUR", "7 SÉANCES MANQUÉES", "ÉVOLUTION GLOBALE", "RÉPARTITION DANS LE TEMPS"],
+      final: ["Rééducation genou droit", "Terminé", "2 h 15", "CUMUL À CE JOUR", "PAR ROUTINE", "3 / 9", "ÉVOLUTION GLOBALE", "RÉPARTITION DANS LE TEMPS"],
     });
     expect(screen.getByTestId("program-dashboard-week")).toHaveTextContent("Terminé");
     // Tuile Programme sur toute la durée du programme : 3 réalisées sur 10.
@@ -480,13 +487,13 @@ describe("Tableau de bord — programme terminé (Hermann, 28/12/2026)", () => {
     expect(colorsOf(screen.getByTestId("program-dashboard-distribution-chart"))).not.toContain(MISSED);
   });
 
-  it("séances manquées en lecture : date du créneau, sans « Replanifier »", async () => {
+  it("séances manquées en lecture (carte Par routine de l'Adhérence) : date du créneau, sans action", async () => {
     await mount();
-    const toggle = screen.getByTestId("program-dashboard-missed-toggle");
-    if (toggle.props.accessibilityState?.expanded !== true) fireEvent.press(toggle);
+    openAdherence();
     const row = screen.getByTestId("program-dashboard-missed-r2-2030-08-06T18:00-sB");
-    expect(within(row).getByText("6 août")).toBeTruthy();
-    expect(within(screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA")).getByText("9 août")).toBeTruthy();
+    expect(within(row).getByText("mar. 6 août")).toBeTruthy();
+    expect(within(row).queryAllByRole("button")).toHaveLength(0);
+    expect(within(screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA")).getByText("ven. 9 août")).toBeTruthy();
     expect(screen.queryAllByText(/jours? de retard/)).toHaveLength(0);
     expect(screen.queryByText("Replanifier")).toBeNull();
     expect(screen.queryByTestId("program-dashboard-replan-sA")).toBeNull();
@@ -580,9 +587,12 @@ describe("Tableau de bord — écran Adhérence (Hermann, 29/12/2026)", () => {
     expect(screen.getByTestId("program-dashboard-adherence-week-action")).toHaveTextContent("L’adhérence baisse depuis 2 semaines.Alléger le programme →");
     fireEvent.press(screen.getByTestId("program-dashboard-adherence-week-action-link"));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/program-sheet", params: { programId: "p1" } });
-    // Toute la ligne d'une routine ouvre sa planification.
-    fireEvent.press(screen.getByTestId("program-dashboard-adherence-routine-r2"));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: "r2" } });
+    // Revue du 01/01/2027 (Hermann, DSF § 10) : ligne de routine de lecture, sans chevron ni navigation. [Toute la ligne ouvrait sa
+    // planification — remplacé.]
+    const routineRow = screen.getByTestId("program-dashboard-adherence-routine-r1");
+    expect(routineRow.props.accessibilityRole).toBeUndefined();
+    expect(routineRow.props.onPress).toBeUndefined();
+    expect(within(routineRow).queryAllByRole("button")).toHaveLength(0);
   });
 
   it("routines à 100 % regroupées sur une ligne repliable, dépliée d'office si toutes le sont", async () => {
@@ -602,15 +612,20 @@ describe("Tableau de bord — écran Programme, compléments du 29/12/2026", () 
   it("« Ignorer » à gauche de « Replanifier » : la séance quitte la liste, reste comptée comme manquée, et l'ignorance est enregistrée", async () => {
     mockIgnoreMissed.mockClear();
     await mount();
-    if (screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA") === null) fireEvent.press(screen.getByTestId("program-dashboard-missed-toggle"));
+    openAdherence();
     const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
+    // Hermann, 01/01/2027 : « Ignorer » (gris), « Replanifier », « Faire maintenant » (12 Semi Bold, bleu).
     const actions = within(row).getAllByRole("button").map((button) => button.props.testID);
-    expect(actions).toEqual(["program-dashboard-ignore-sA", "program-dashboard-replan-sA"]);
-    expect(StyleSheet.flatten(within(row).getByText("Ignorer").props.style)).toMatchObject({ fontSize: 13, color: "#566173" });
+    expect(actions).toEqual(["program-dashboard-ignore-sA", "program-dashboard-replan-sA", "program-dashboard-do-now-sA"]);
+    expect(StyleSheet.flatten(within(row).getByText("Ignorer").props.style)).toMatchObject({ fontSize: 12, color: "#949EAD" });
+    expect(StyleSheet.flatten(within(row).getByText("Faire maintenant").props.style)).toMatchObject({ fontSize: 12, fontWeight: "600", color: "#0508E5" });
     expect(colorsOf(within(row).getByText("5 jours de retard"))).toEqual([MISSED_TEXT]);
     fireEvent.press(screen.getByTestId("program-dashboard-ignore-sA"));
     expect(mockIgnoreMissed).toHaveBeenCalledWith({ routineId: "r1", occurrenceKey: "2030-08-09T08:00", sessionId: "sA" });
-    expect(screen.queryByTestId("program-dashboard-missed")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA")).toBeNull();
+    // « Ignorer » = toujours comptée comme manquée : la ligne de la routine garde son taux.
+    expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toHaveTextContent("Mobilité(3/4)75 %");
+    fireEvent.press(screen.getByTestId("program-dashboard-tile-program"));
     // Toujours manquée : Synthèse et tuile Adhérence inchangées.
     expect(screen.getByTestId("program-dashboard-counts")).toHaveTextContent("3 réalisées · 1 manquée · 10 en fin de programme");
     expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("75 %");
@@ -619,7 +634,9 @@ describe("Tableau de bord — écran Programme, compléments du 29/12/2026", () 
 
   it("séance déjà ignorée (lue avec le reste) : absente de la liste à la réouverture", async () => {
     await mount({ ...readsOf([r1, r2], DONE), ignoredMissed: new Set(["r1|2030-08-09T08:00|sA"]) });
-    expect(screen.queryByTestId("program-dashboard-missed")).toBeNull();
+    openAdherence();
+    expect(screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA")).toBeNull();
+    expect(screen.getByTestId("program-dashboard-adherence-routine-r1")).toBeTruthy();
     expect(screen.getByTestId("program-dashboard-tile-adherence-value")).toHaveTextContent("75 %");
     expect(screen.getByTestId("program-dashboard-tile-adherence-note")).toHaveTextContent("3 / 4");
   });
@@ -643,7 +660,7 @@ describe("Tableau de bord — séances manquées replanifiées (01/01/2027)", ()
   it("créneau replanifié, séance à venir : « Replanifiée · ven. 16 août », sans « Ignorer », « Modifier » ouvre la routine d'origine", async () => {
     mockPush.mockClear();
     await mount(readsOf([r1, r2, { ...r3, startDate: "2030-08-16" }], DONE));
-    if (screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA") === null) fireEvent.press(screen.getByTestId("program-dashboard-missed-toggle"));
+    openAdherence();
     const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
     expect(within(row).getByText("Replanifiée · ven. 16 août")).toBeTruthy();
     expect(within(row).queryByText("5 jours de retard")).toBeNull();
@@ -656,11 +673,118 @@ describe("Tableau de bord — séances manquées replanifiées (01/01/2027)", ()
   it("séance replanifiée à son tour manquée : la ligne revient en retard, « Replanifier » modifie cette même séance (routine d'origine)", async () => {
     mockPush.mockClear();
     await mount(readsOf([r1, r2, { ...r3, startDate: "2030-08-02" }], DONE));
-    if (screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA") === null) fireEvent.press(screen.getByTestId("program-dashboard-missed-toggle"));
+    openAdherence();
     const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
     expect(within(row).getByText("5 jours de retard")).toBeTruthy();
     expect(within(row).getByText("Replanifier")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-dashboard-replan-sA"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: "r1" } });
+    // « Faire maintenant » déplace cette même séance replanifiée à maintenant (aucune autre créée).
+    mockReplanNow.mockClear();
+    fireEvent.press(screen.getByTestId("program-dashboard-do-now-sA"));
+    expect(mockReplanNow).toHaveBeenCalledWith(expect.objectContaining({ replacementRoutineId: "r3" }));
+  });
+});
+
+/**
+ * Séances manquées déplacées dans l'écran Adhérence — demande de Hermann du 01/01/2027 (D-721, D-728, DSF § 5 et § 10 ; Figma
+ * « Programme · Suivi — Adhérence (proposition) » et « — Programme (proposition) »).
+ */
+describe("Séances manquées dans l'écran Adhérence ; Par routine en lecture seule dans l'écran Programme (01/01/2027)", () => {
+  it("écran Programme : plus de carte des manquées ; Par routine sous Cumul, « réalisées / planifiées », barre, aucune action ; routines terminées repliées", async () => {
+    // r2 : sa seule séance (mardi 6) réalisée.
+    await mount(readsOf([r1, r2], [...DONE, { id: "x9", routineId: "r2", key: "2030-08-06T18:00", sessionId: "sB", start: at(6, 18), minutes: 30 }]));
+    expect(screen.queryByTestId("program-dashboard-missed")).toBeNull();
+    expect(screen.queryByText("Replanifier")).toBeNull();
+    expect(screen.queryByText("Faire maintenant")).toBeNull();
+    const ids = screen.getAllByTestId(/^program-dashboard-(cumul|routines|evolution)$/).map((node) => node.props.testID);
+    expect(ids).toEqual(["program-dashboard-cumul", "program-dashboard-routines", "program-dashboard-evolution"]);
+    const card = screen.getByTestId("program-dashboard-routines");
+    expect(within(card).getByText("PAR ROUTINE")).toBeTruthy();
+    // r1 : 9 prévues, 3 réalisées, 1 manquée, 5 à venir (le 14, rattrapable, compris).
+    expect(screen.getByTestId("program-dashboard-routines-r1-ratio")).toHaveTextContent("3 / 9");
+    expect(StyleSheet.flatten(screen.getByTestId("program-dashboard-routines-r1-done").props.style)).toMatchObject({ width: `${(3 / 9) * 100}%`, backgroundColor: "#0508E5" });
+    expect(StyleSheet.flatten(screen.getByTestId("program-dashboard-routines-r1-missed").props.style)).toMatchObject({ width: `${(1 / 9) * 100}%`, backgroundColor: MISSED });
+    expect(within(card).getAllByRole("button").map((button) => button.props.testID)).toEqual(["program-dashboard-routines-finished-toggle"]);
+    expect(within(card).queryByText(/%/)).toBeNull();
+    // r2 : sa seule séance est passée et réalisée — « 1 routine terminée ⌄ », repliée, dépliée sur place.
+    expect(screen.getByTestId("program-dashboard-routines-finished-toggle")).toHaveTextContent("1 routine terminée");
+    expect(screen.queryByTestId("program-dashboard-routines-r2")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-dashboard-routines-finished-toggle"));
+    expect(screen.getByTestId("program-dashboard-routines-r2-ratio")).toHaveTextContent("1 / 1");
+    expect(within(card).getByText("Séances réalisées, manquées et à venir, sur tout le programme")).toBeTruthy();
+  });
+
+  it("Adhérence : verdict en tête ; lien « 1 séance manquée à traiter → » ; créneau sous sa routine, en retrait de 12", async () => {
+    await mount();
+    openAdherence();
+    const ids = screen.getAllByTestId(/^program-dashboard-adherence-(verdict|routines|weekdays|weeks)$/).map((node) => node.props.testID);
+    expect(ids).toEqual(["program-dashboard-adherence-verdict", "program-dashboard-adherence-weeks", "program-dashboard-adherence-weekdays", "program-dashboard-adherence-routines"]);
+    // r1 75 % et vendredi 0 %, une seule manquée : aucune règle déclenchée.
+    expect(screen.getByTestId("program-dashboard-adherence-verdict-text")).toHaveTextContent("Rien à corriger : Mobilité est à 75 % et le vendredi à 0 %, mais pour une seule séance manquée.");
+    expect(screen.getByTestId("program-dashboard-adherence-verdict-link")).toHaveTextContent("1 séance manquée à traiter →");
+    const routines = screen.getByTestId("program-dashboard-adherence-routines");
+    const row = within(routines).getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
+    expect(within(row).getByText("ven. 9 août")).toBeTruthy();
+    expect(StyleSheet.flatten(within(row).getByText("ven. 9 août").props.style)).toMatchObject({ fontSize: 12 });
+    expect(StyleSheet.flatten(within(row).getByText("5 jours de retard").props.style)).toMatchObject({ fontSize: 11, color: MISSED_TEXT });
+    expect(StyleSheet.flatten(within(routines).getByTestId("program-dashboard-adherence-slots-r1").props.style)).toMatchObject({ marginLeft: 12 });
+  });
+
+  it("verdict « À corriger » : constat et cartes concernées ; lien du nombre de manquées ni ignorées ni replanifiées", async () => {
+    jest.setSystemTime(new Date(2030, 7, 21, 12, 0));
+    await mount(readsOf([r1, r2, { ...r3, startDate: "2030-08-23" }], DONE));
+    openAdherence();
+    expect(screen.getByTestId("program-dashboard-adherence-verdict-text")).toHaveTextContent(
+      "À corriger : Mobilité n’est suivie qu’à 43 %, surtout le vendredi. L’adhérence baisse depuis 2 semaines. Voir Adhérence par semaine, Par jour de la semaine et Par routine.",
+    );
+    // 5 manquées (Renfo le 6 ; Mobilité les 9, 14, 16, 19), dont celle du 9 replanifiée (à venir) : 4 à traiter.
+    expect(screen.getByTestId("program-dashboard-adherence-verdict-link")).toHaveTextContent("4 séances manquées à traiter →");
+    // La plus en retard en premier, sous sa routine.
+    const routines = screen.getByTestId("program-dashboard-adherence-routines");
+    expect(within(routines).getAllByTestId(/^program-dashboard-missed-r1-/).map((node) => node.props.testID)).toEqual([
+      "program-dashboard-missed-r1-2030-08-09T08:00-sA",
+      "program-dashboard-missed-r1-2030-08-14T08:00-sA",
+      "program-dashboard-missed-r1-2030-08-16T08:00-sA",
+      "program-dashboard-missed-r1-2030-08-19T08:00-sA",
+    ]);
+    expect(within(routines).getByTestId("program-dashboard-missed-r2-2030-08-06T18:00-sB")).toBeTruthy();
+  });
+
+  it("le lien du verdict fait défiler l'écran jusqu'à la carte Par routine", async () => {
+    await mount();
+    openAdherence();
+    const scroll = screen.UNSAFE_getByType(ScrollView);
+    const scrollTo = jest.fn();
+    (scroll.instance as { scrollTo: unknown }).scrollTo = scrollTo;
+    fireEvent(screen.getByTestId("program-dashboard-adherence"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 378, height: 1200 } } });
+    fireEvent(screen.getByTestId("program-dashboard-adherence-routines"), "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 378, height: 300 } } });
+    fireEvent.press(screen.getByTestId("program-dashboard-adherence-verdict-link"));
+    expect(scrollTo).toHaveBeenCalledWith({ y: 640, animated: true });
+  });
+
+  it("« Faire maintenant » : séance enregistrée comme replanifiée aujourd'hui, liée au créneau, puis lancée rattachée à ce créneau", async () => {
+    mockReplanNow.mockClear();
+    mockPush.mockClear();
+    await mount();
+    openAdherence();
+    fireEvent.press(screen.getByTestId("program-dashboard-do-now-sA"));
+    await tick();
+    expect(mockReplanNow).toHaveBeenCalledWith({
+      slot: { routineId: "r1", occurrenceKey: "2030-08-09T08:00", sessionId: "sA" },
+      programId: "p1",
+      name: "Mobilité genou",
+      replacementRoutineId: null,
+    });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/execution", params: { sessionId: "sA", routineId: "rNow", occurrence: "2030-08-14T12:00", occurrenceDate: "2030-08-14" } });
+  });
+
+  it("créneau replanifié non réalisé : « Replanifiée · <date> » gris et « Modifier » seul", async () => {
+    await mount(readsOf([r1, r2, { ...r3, startDate: "2030-08-16" }], DONE));
+    openAdherence();
+    const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
+    expect(StyleSheet.flatten(within(row).getByText("Replanifiée · ven. 16 août").props.style)).toMatchObject({ fontSize: 11, color: "#566173" });
+    expect(within(row).getAllByRole("button").map((button) => button.props.testID)).toEqual(["program-dashboard-replan-sA"]);
+    expect(screen.queryByTestId("program-dashboard-adherence-verdict-link")).toBeNull();
   });
 });

@@ -487,6 +487,44 @@ export class ProgramService {
   async ignoreMissedSession(slot: ReplacedSlot): Promise<void> {
     await this.deps.repository.ignoreMissedSlot?.(slot, this.stamp());
   }
+
+  /**
+   * « Faire maintenant » sur une séance manquée (Hermann, 01/01/2027, DSF § 5) : « lance la séance. Elle est enregistrée comme séance
+   * replanifiée aujourd'hui, liée au créneau (replacesSlot) ; une fois réalisée, elle compte à la place du créneau manqué. » Séance
+   * ponctuelle créée aujourd'hui, à la minute en cours (même séance, même programme, sans répétition) ; créneau dont la séance
+   * replanifiée est à son tour manquée (`replacementRoutineId`) : cette même séance est déplacée à maintenant, aucune autre n'est créée
+   * (D-721). Rend l'occurrence à lancer ; `null` : rien n'a pu être enregistré.
+   */
+  async replanMissedNow(input: {
+    readonly slot: ReplacedSlot;
+    readonly programId: string;
+    readonly name: string;
+    readonly replacementRoutineId: string | null;
+  }): Promise<{ readonly routineId: string; readonly occurrenceKey: string; readonly date: LocalDate } | null> {
+    const now = this.deps.now();
+    const date = formatLocalDate(now);
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` as LocalTime;
+    let routine: Routine | null = null;
+    if (input.replacementRoutineId !== null) {
+      const moved = await this.deps.planning.moveReplacement(input.replacementRoutineId, date, time);
+      routine = moved ? await this.deps.planning.getRoutine(input.replacementRoutineId) : null;
+    } else {
+      const created = await this.deps.planning.createRoutine({
+        name: input.name,
+        nameGenerated: true,
+        startDate: date,
+        time,
+        repetition: null,
+        entries: [{ id: this.deps.newId(), sessionId: input.slot.sessionId, frequency: { x: 1, n: 1, positions: [1] } }],
+        reminderMinutes: null,
+        programId: input.programId,
+        replacesSlot: input.slot,
+      });
+      routine = created.status === "SAVED" ? created.routine : null;
+    }
+    const first = routine === null ? undefined : routineOccurrences(routine)[0];
+    return routine === null || first === undefined ? null : { routineId: routine.id, occurrenceKey: first.key, date: first.date };
+  }
   private readonly calendarReads = new Map<string, ReadUntilWrite<readonly CalendarVersion[]>>();
 
   /**

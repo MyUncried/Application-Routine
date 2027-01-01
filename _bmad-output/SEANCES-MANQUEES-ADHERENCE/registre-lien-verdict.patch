@@ -1,0 +1,13 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
+index 322b472..aa30603 100644
+--- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
++++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
+@@ -4424,7 +4424,7 @@ Décision de Hermann du 29/12/2026 : l'écran Adhérence sert à décider (dépl
+ 
+ Classe B.
+ 
+-- Revue du 01/01/2027 (Hermann) : verdict toujours présent en tête (« Rien à corriger : … » ou « À corriger : … », lien « N séances manquées à traiter → » vers la carte Séances manquées de l'écran Programme) ; lignes Par routine sans chevron ni navigation, seuls les liens des recommandations ouvrent la planification ou la séance.
++- Revue du 01/01/2027 (Hermann) : verdict toujours présent en tête (« Rien à corriger : … » ou « À corriger : … », lien « N séances manquées à traiter → » qui fait défiler l'écran jusqu'à la carte Par routine [01/01/2027, Hermann ; remplace : « vers la carte Séances manquées de l'écran Programme », carte retirée]) ; lignes Par routine sans chevron ni navigation, seuls les liens des recommandations ouvrent la planification ou la séance.
+ 
+ ### D-729 — Écran Complètes du tableau de bord
+ 

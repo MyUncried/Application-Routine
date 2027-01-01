@@ -5,12 +5,13 @@ import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackReposit
 import type { ProgramExecutionFeedback } from "@/domain/programs/ProgramRepository";
 import { periodDoneOf } from "@/features/planning/PlanningService";
 import { dashboardTracking } from "@/features/programs/programCarousel";
-import { timelineRuns } from "@/features/programs/ProgramDashboardScreen";
+import { timelineRuns, verdictText } from "@/features/programs/ProgramDashboardScreen";
 import {
   ADHERENCE_ACTION_MIN_MISSED,
   ADHERENCE_DECLINE_WEEKS,
   ADHERENCE_LOW_PERCENT,
   adherenceTile,
+  adherenceVerdict,
   byDurationOrder,
   bySessionsOrder,
   completeTile,
@@ -24,6 +25,8 @@ import {
   PERCENT_AXIS_STEPS,
   programTile,
   programWeekOf,
+  untreatedMissedCount,
+  type ProgramAdherence,
 } from "@/features/programs/programDashboard";
 import { at, DONE, NOW, r1, r2, r3, readsOf, SESSIONS, type Done } from "@/test-utils/programDashboardFixtures";
 
@@ -509,5 +512,100 @@ describe("Séances manquées — « Ignorer » (Hermann, 29/12/2026, D-721)", ()
     expect(result.counts.missed).toBe(1);
     expect(result.timeline.filter((status) => status === "MISSED")).toHaveLength(1);
     expect(result.adherence.routines[0]).toMatchObject({ missed: 1 });
+  });
+});
+
+/**
+ * Séances manquées déplacées dans l'écran Adhérence — demande de Hermann du 01/01/2027 (D-721, D-728, DSF § 5 et § 10) : carte Par routine
+ * de l'écran Programme (réalisées / planifiées sur tout le programme, manquées, à venir, routines terminées), verdict en tête de l'écran
+ * Adhérence et nombre de séances manquées à traiter.
+ */
+describe("Par routine de l'écran Programme (Hermann, 01/01/2027)", () => {
+  it("réalisées / planifiées sur tout le programme ; manquées (ignorées comprises) et à venir ; le plus de séances prévues d'abord", () => {
+    const result = computeProgramDashboard({
+      program: { startDate: "2030-08-05", endDate: "2030-08-25" },
+      phases: [],
+      reads: { ...readsOf([r2, r1], DONE), ignoredMissed: new Set(["r1|2030-08-09T08:00|sA"]) },
+      programId: "p1",
+      sessions: SESSIONS,
+      now: NOW,
+    });
+    expect(result.routineProgress).toEqual([
+      { routineId: "r1", name: "Mobilité", planned: 9, done: 3, missed: 1, pending: 5, finished: false },
+      { routineId: "r2", name: "Renfo", planned: 1, done: 0, missed: 0, pending: 1, finished: false },
+    ]);
+  });
+
+  it("routine terminée : tous ses créneaux passés et réalisés ; la séance replanifiée ne s'ajoute pas, elle compte à la place du créneau", () => {
+    const replanned = [...DONE, { id: "x4", routineId: "r3", key: "2030-08-13T18:00", sessionId: "sA", start: at(13, 18), minutes: 40 }, { id: "x5", routineId: "r2", key: "2030-08-06T18:00", sessionId: "sB", start: at(6, 18), minutes: 30 }];
+    const result = dashboard([r1, r2, r3], replanned);
+    expect(result.routineProgress.map((line) => [line.routineId, line.done, line.planned, line.missed, line.finished])).toEqual([
+      ["r1", 4, 9, 0, false],
+      ["r2", 1, 1, 0, true],
+    ]);
+  });
+});
+
+describe("Verdict de l'écran Adhérence et séances manquées à traiter (Hermann, 01/01/2027)", () => {
+  const LATER = new Date(2030, 7, 21, 12, 0);
+
+  it("règle déclenchée : « À corriger : » constat puis cartes concernées, dans l'ordre de l'écran", () => {
+    const verdict = adherenceVerdict(dashboard([r1, r2], DONE, new Map(), LATER).adherence);
+    expect(verdict).toMatchObject({ kind: "FIX", routine: { name: "Mobilité", percent: 43 }, decline: true });
+    expect(verdictText(verdict)).toBe(
+      "À corriger : Mobilité n’est suivie qu’à 43 %, surtout le vendredi. L’adhérence baisse depuis 2 semaines. Voir Adhérence par semaine, Par jour de la semaine et Par routine.",
+    );
+  });
+
+  it("exemple de Figma : routine et jour de la même routine → « Voir Par jour de la semaine et Par routine. »", () => {
+    const adherence = {
+      routines: [{ routineId: "a", name: "Étirements du soir", done: 1, missed: 2, percent: 33 }],
+      weekdays: [],
+      weeks: [],
+      actions: {
+        routine: { routineId: "a", name: "Étirements du soir", done: 1, missed: 2, percent: 33, sessionId: "s" },
+        weekday: { weekday: 7, percent: 33, routineName: "Étirements du soir", target: { kind: "ROUTINE", routineId: "a" } },
+        decline: false,
+      },
+    } as ProgramAdherence;
+    expect(verdictText(adherenceVerdict(adherence))).toBe("À corriger : Étirements du soir n’est suivie qu’à 33 %, surtout le dimanche. Voir Par jour de la semaine et Par routine.");
+  });
+
+  it("sans règle : « Rien à corriger : » et la raison — tout au-dessus de 80 %, une seule manquée, ou aucune séance échue", () => {
+    const single = adherenceVerdict(dashboard([r1, r2]).adherence);
+    expect(single).toEqual({ kind: "SINGLE_MISSED", routine: { name: "Mobilité", percent: 75 }, weekday: { weekday: 5, percent: 0 } });
+    expect(verdictText(single)).toBe("Rien à corriger : Mobilité est à 75 % et le vendredi à 0 %, mais pour une seule séance manquée.");
+    expect(verdictText({ kind: "SINGLE_MISSED", routine: { name: "Mobilité douce", percent: 75 }, weekday: { weekday: 7, percent: 75 } })).toBe(
+      "Rien à corriger : Mobilité douce et le dimanche sont à 75 %, mais pour une seule séance manquée.",
+    );
+    const all = [5, 7, 9, 12].map((day) => ({ id: `d${day}`, routineId: "r1", key: `2030-08-${String(day).padStart(2, "0")}T08:00`, sessionId: "sA", start: at(day), minutes: 30 }));
+    expect(verdictText(adherenceVerdict(dashboard([r1], all).adherence))).toBe("Rien à corriger : chaque routine et chaque jour sont suivis à plus de 80 %.");
+    expect(verdictText(adherenceVerdict(dashboard([r1], [], new Map(), new Date(2030, 7, 5, 7, 0)).adherence))).toBe("Rien à corriger : aucune séance prévue n’est encore passée.");
+  });
+
+  it("à traiter : manquées ni ignorées ni replanifiées ; une replanifiée à son tour manquée compte de nouveau", () => {
+    expect(untreatedMissedCount(dashboard([r1, r2], DONE, new Map(), LATER).missed)).toBe(5);
+    expect(untreatedMissedCount(dashboard([r1, r2, { ...r3, startDate: "2030-08-23" }], DONE, new Map(), LATER).missed)).toBe(4);
+    expect(untreatedMissedCount(dashboard([r1, r2, { ...r3, startDate: "2030-08-02" }], DONE, new Map(), LATER).missed)).toBe(5);
+    // Ignorée : absente de la liste, donc pas à traiter.
+    const ignored = computeProgramDashboard({
+      program: { startDate: "2030-08-05", endDate: "2030-08-25" },
+      phases: [],
+      reads: { ...readsOf([r1, r2], DONE), ignoredMissed: new Set(["r1|2030-08-09T08:00|sA"]) },
+      programId: "p1",
+      sessions: SESSIONS,
+      now: LATER,
+    });
+    expect(untreatedMissedCount(ignored.missed)).toBe(4);
+  });
+
+  it("créneaux manqués : la plus en retard en premier", () => {
+    expect(dashboard([r1, r2], DONE, new Map(), LATER).missed.map((item) => item.occurrenceKey)).toEqual([
+      "2030-08-06T18:00",
+      "2030-08-09T08:00",
+      "2030-08-14T08:00",
+      "2030-08-16T08:00",
+      "2030-08-19T08:00",
+    ]);
   });
 });
