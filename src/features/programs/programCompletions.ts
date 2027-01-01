@@ -245,7 +245,7 @@ export type ProgramCompletions = {
   readonly fatigue: FatigueCard | null;
   /** Cartes de piste affichées (alerte, ou piste en observation), dans l'ordre douleur, progression, durée, rythme. */
   readonly shown: readonly CompletionTrack[];
-  /** Pistes évaluées sans signal (« Rien de marquant côté … ») ; vide sous le seuil. */
+  /** Pistes évaluées sans signal (cartes repliées, D-729 du 01/01/2027) ; vide sous le seuil. [« Rien de marquant côté … » — remplacé.] */
   readonly quiet: readonly CompletionTrack[];
   /** Sous le seuil : encart neutre « Peu d'interruptions (N sur R) ». */
   readonly neutral: { readonly unfinished: number; readonly realized: number } | null;

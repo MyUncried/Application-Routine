@@ -125,34 +125,46 @@ export function ProgramCompletesView({
   readonly onAction: (request: CompletesActionRequest) => void;
 }) {
   const shown = (track: CompletionTrack) => completions.shown.includes(track);
-  // DSF § 11 : « les pistes sans signal sont regroupées sur une seule ligne grise (« Rien de marquant côté durée et rythme. ») ».
-  const quietNames = completions.quiet.map((track) => t.trackNames[track]);
-  const quietText =
-    quietNames.length === 0 ? null : fillTemplate(t.quietLine, { track: quietNames.length === 1 ? quietNames[0]! : `${quietNames.slice(0, -1).join(", ")}${t.quietAnd}${quietNames[quietNames.length - 1]!}` });
+  /*
+   * Hermann, 01/01/2027 (D-729, DSF § 11) : les quatre analyses sont toujours présentes, à leur place. Dépliées d'office si elles
+   * signalent un écart net ou si une action est en observation sur leur piste ; sinon repliées, verdict sur une ligne grise.
+   * Sous le seuil : repliées avec « Pas encore assez de séances pour comparer ». [Pistes sans signal masquées et regroupées dans
+   * « Rien de marquant côté … » — remplacé.]
+   */
+  const neutral = completions.neutral;
+  const many = neutral !== null && neutral.unfinished >= NEUTRAL_MANY_MIN && neutral.unfinished * 3 >= neutral.realized;
+  const painQuiet = completions.pain === null ? null : completions.pain.axis === "FEELING" ? t.feelingQuiet : t.painQuiet;
   return (
     <View style={dashboardStyles.column} testID="program-dashboard-completes">
-      <NatureCard completions={completions} />
-      {completions.pain !== null && shown("PAIN") ? (
-        <PainTrackCard pain={completions.pain} completions={completions} navigation={navigation} onAction={onAction} width={width} />
-      ) : null}
-      {completions.neutral === null ? null : (
+      {neutral === null ? null : (
         <View style={local.neutral} testID="program-dashboard-completes-neutral">
-          <Text style={local.neutralText}>{fillTemplate(t.neutral, { count: String(completions.neutral.unfinished), total: String(completions.neutral.realized) })}</Text>
+          <Text style={local.neutralText}>
+            {`${fillTemplate(neutral.unfinished <= 1 ? t.neutralHeadOne : t.neutralHead, { count: String(neutral.unfinished), total: String(neutral.realized) })} ${many ? t.neutralMany : t.neutralFew}`}
+          </Text>
         </View>
       )}
-      {completions.duration !== null && shown("DURATION") ? (
-        <DurationTrackCard duration={completions.duration} completions={completions} navigation={navigation} onAction={onAction} width={width} />
-      ) : null}
-      {completions.progression !== null && shown("PROGRESSION") ? (
-        <ProgressionTrackCard progression={completions.progression} completions={completions} navigation={navigation} onAction={onAction} width={width} />
-      ) : null}
-      {completions.fatigue !== null && shown("RHYTHM") ? (
-        <FatigueTrackCard fatigue={completions.fatigue} completions={completions} navigation={navigation} onAction={onAction} />
-      ) : null}
-      {quietText === null ? null : (
-        <Text style={local.quiet} testID="program-dashboard-completes-quiet">
-          {quietText}
-        </Text>
+      <NatureCard completions={completions} />
+      {completions.pain === null ? (
+        <NotEnoughTrack title={t.painTitle} testID="program-dashboard-completes-pain-quiet" />
+      ) : shown("PAIN") ? (
+        <PainTrackCard pain={completions.pain} completions={completions} navigation={navigation} onAction={onAction} width={width} />
+      ) : (
+        <PainTrackCard pain={completions.pain} completions={completions} navigation={navigation} onAction={onAction} width={width} quiet={painQuiet ?? t.painQuiet} />
+      )}
+      {completions.duration === null ? (
+        <NotEnoughTrack title={t.durationTitle} testID="program-dashboard-completes-duration-quiet" />
+      ) : (
+        <DurationTrackCard duration={completions.duration} completions={completions} navigation={navigation} onAction={onAction} width={width} {...(shown("DURATION") ? {} : { quiet: t.durationQuiet })} />
+      )}
+      {completions.progression === null ? (
+        <NotEnoughTrack title={t.progressionTitle} testID="program-dashboard-completes-progression-quiet" />
+      ) : (
+        <ProgressionTrackCard progression={completions.progression} completions={completions} navigation={navigation} onAction={onAction} width={width} {...(shown("PROGRESSION") ? {} : { quiet: t.progressionQuiet })} />
+      )}
+      {completions.fatigue === null ? (
+        <NotEnoughTrack title={t.fatigueTitle} testID="program-dashboard-completes-fatigue-quiet" />
+      ) : (
+        <FatigueTrackCard fatigue={completions.fatigue} completions={completions} navigation={navigation} onAction={onAction} {...(shown("RHYTHM") ? {} : { quiet: t.fatigueQuiet })} />
       )}
       {completions.suggestPainTracking ? (
         <Pressable onPress={navigation.openProgramOptions} accessibilityRole="link" hitSlop={8} testID="program-dashboard-completes-track-pain">
@@ -161,6 +173,54 @@ export function ProgramCompletesView({
       ) : null}
       <UnfinishedList list={completions.list} onOpen={navigation.openSession} />
     </View>
+  );
+}
+
+/** Sous le seuil : « C'est beaucoup, … » si N/M ≥ 1/3 et N ≥ 2 (Hermann, 01/01/2027). */
+const NEUTRAL_MANY_MIN = 2;
+
+/**
+ * Carte d'analyse repliable (Hermann, 01/01/2027, D-729) : titre et chevron à droite ; repliée, verdict sur une ligne grise ;
+ * dépliée, graphique et constat, sans pied d'action ni pastille. Un toucher déplie ou replie ; état non mémorisé (repliée à
+ * chaque ouverture de l'écran). Contenu en fondu (règle générale des mouvements).
+ */
+function CollapsibleTrack({ title, verdict, testID, children }: { readonly title: string; readonly verdict: string; readonly testID: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card testID={testID}>
+      <Pressable
+        onPress={() => setOpen((value) => !value)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={title}
+        hitSlop={8}
+        style={local.titleRow}
+        testID={`${testID}-toggle`}
+      >
+        <Text style={dashboardStyles.cardTitle}>{title}</Text>
+        <KodjoIcon name={open ? "control-chevron-up" : "control-chevron-down"} tintColor={TEXT_SECONDARY} />
+      </Pressable>
+      {open ? (
+        <Fade style={local.collapsibleBody} testID={`${testID}-body`}>
+          {children}
+        </Fade>
+      ) : (
+        <Fade>
+          <Text style={local.verdict} testID={`${testID}-verdict`}>
+            {verdict}
+          </Text>
+        </Fade>
+      )}
+    </Card>
+  );
+}
+
+/** Analyse sans données (sous le seuil) : repliée, « Pas encore assez de séances pour comparer », dépliable, sans action. */
+function NotEnoughTrack({ title, testID }: { readonly title: string; readonly testID: string }) {
+  return (
+    <CollapsibleTrack title={title} verdict={t.notEnough} testID={testID}>
+      <Text style={local.constat}>{t.notEnough}</Text>
+    </CollapsibleTrack>
   );
 }
 
@@ -430,12 +490,15 @@ function PainTrackCard({
   navigation,
   onAction,
   width,
+  quiet,
 }: {
   readonly pain: PainCard;
   readonly completions: ProgramCompletions;
   readonly navigation: CompletesNavigation;
   readonly onAction: (request: CompletesActionRequest) => void;
   readonly width: number;
+  /** Carte sans signal : repliable, verdict gris (D-729, Hermann 01/01/2027). */
+  readonly quiet?: string;
 }) {
   const state = cardState(completions, "PAIN");
   const feeling = pain.axis === "FEELING";
@@ -472,11 +535,10 @@ function PainTrackCard({
   // Pied : « N séances arrêtées, dont M pour douleur. » après la phrase (Hermann, 01/01/2027, DSF § 11).
   const stops = pain.low.interrupted + pain.high.interrupted;
   const painStops = [...pain.low.points, ...pain.high.points].filter((point) => point.painStop).length;
-  const footer = stops === 0 ? finding : `${finding} ${fillTemplate(stops === 1 ? t.painStopsOne : t.painStops, { count: String(stops), pain: String(painStops) })}`;
-  return (
-    <Card testID="program-dashboard-completes-pain">
-      <TrackTitle title={t.painTitle} state={state} testID="program-dashboard-completes-pain" />
-      {pain.mode === "EXCEPTION" && pain.exception !== null ? (
+  const stopsText = stops === 0 ? null : fillTemplate(stops === 1 ? t.painStopsOne : t.painStops, { count: String(stops), pain: String(painStops) });
+  const footer = stopsText === null ? finding : `${finding} ${stopsText}`;
+  const body =
+      pain.mode === "EXCEPTION" && pain.exception !== null ? (
         <View style={local.exception} testID="program-dashboard-completes-pain-exception">
           <View style={local.familyLine}>
             <Text style={local.exceptionTitle}>{fillTemplate(t.painExceptionTitle, { exercise: pain.exception.exerciseName })}</Text>
@@ -509,7 +571,18 @@ function PainTrackCard({
             </View>
           </View>
         </>
-      )}
+      );
+  if (quiet !== undefined)
+    return (
+      <CollapsibleTrack title={t.painTitle} verdict={quiet} testID="program-dashboard-completes-pain-quiet">
+        {body}
+        <Text style={local.constat}>{stopsText === null ? quiet : `${quiet} ${stopsText}`}</Text>
+      </CollapsibleTrack>
+    );
+  return (
+    <Card testID="program-dashboard-completes-pain">
+      <TrackTitle title={t.painTitle} state={state} testID="program-dashboard-completes-pain" />
+      {body}
       <TrackFooter completions={completions} state={state} text={footer} links={[]} testID="program-dashboard-completes-pain">
         {pain.exercises.length === 0 ? undefined : (
         <View style={local.exerciseEntries}>
@@ -565,12 +638,15 @@ function DurationTrackCard({
   navigation,
   onAction,
   width,
+  quiet,
 }: {
   readonly duration: DurationCard;
   readonly completions: ProgramCompletions;
   readonly navigation: CompletesNavigation;
   readonly onAction: (request: CompletesActionRequest) => void;
   readonly width: number;
+  /** Carte sans signal : repliable, verdict gris (D-729, Hermann 01/01/2027). */
+  readonly quiet?: string;
 }) {
   const state = cardState(completions, "DURATION");
   const quarter = 15 * 60;
@@ -601,9 +677,8 @@ function DurationTrackCard({
               testID: "program-dashboard-completes-duration-end",
             },
           ];
-  return (
-    <Card testID="program-dashboard-completes-duration">
-      <TrackTitle title={t.durationTitle} state={state} testID="program-dashboard-completes-duration" />
+  const body = (
+    <>
       <Text style={local.note}>{t.durationY}</Text>
       <Svg width={width} height={DURATION_HEIGHT} testID="program-dashboard-completes-duration-chart">
         {ticks.map((tick) => (
@@ -642,6 +717,19 @@ function DurationTrackCard({
         <Legend color={BLUE} text={t.durationLegendDone} />
         <Legend color={STOPPED} text={`${t.durationLegendStopped} ${t.durationLegendNote}`} />
       </View>
+    </>
+  );
+  if (quiet !== undefined)
+    return (
+      <CollapsibleTrack title={t.durationTitle} verdict={quiet} testID="program-dashboard-completes-duration-quiet">
+        {body}
+        <Text style={local.constat}>{quiet}</Text>
+      </CollapsibleTrack>
+    );
+  return (
+    <Card testID="program-dashboard-completes-duration">
+      <TrackTitle title={t.durationTitle} state={state} testID="program-dashboard-completes-duration" />
+      {body}
       <TrackFooter completions={completions} state={state} text={finding} links={links} testID="program-dashboard-completes-duration" />
     </Card>
   );
@@ -653,12 +741,15 @@ function ProgressionTrackCard({
   navigation,
   onAction,
   width,
+  quiet,
 }: {
   readonly progression: ProgressionCard;
   readonly completions: ProgramCompletions;
   readonly navigation: CompletesNavigation;
   readonly onAction: (request: CompletesActionRequest) => void;
   readonly width: number;
+  /** Carte sans signal : repliable, verdict gris (D-729, Hermann 01/01/2027). */
+  readonly quiet?: string;
 }) {
   const state = cardState(completions, "PROGRESSION");
   const action = progression.action;
@@ -694,9 +785,8 @@ function ProgressionTrackCard({
           ];
   const label = { TARGET: t.factorTarget, LOAD: t.factorLoad, LEVEL: t.factorLevel } as const;
   const barWidth = width - 8;
-  return (
-    <Card testID="program-dashboard-completes-progression">
-      <TrackTitle title={t.progressionTitle} state={state} testID="program-dashboard-completes-progression" />
+  const body = (
+    <>
       <Text style={local.note}>{t.progressionNote}</Text>
       {progression.factors.map((factor) => {
         const base = factor.factor === "LEVEL" ? fillTemplate(t.factorLevelValue, { rank: String(factor.base.rank ?? ""), percent: String(factor.base.percent) }) : fillTemplate(t.factorUnchanged, { percent: String(factor.base.percent) });
@@ -724,6 +814,19 @@ function ProgressionTrackCard({
       })}
       <Text style={local.note}>{t.progressionTogether}</Text>
       <Text style={local.note}>{t.excludedNoTime}</Text>
+    </>
+  );
+  if (quiet !== undefined)
+    return (
+      <CollapsibleTrack title={t.progressionTitle} verdict={quiet} testID="program-dashboard-completes-progression-quiet">
+        {body}
+        <Text style={local.constat}>{quiet}</Text>
+      </CollapsibleTrack>
+    );
+  return (
+    <Card testID="program-dashboard-completes-progression">
+      <TrackTitle title={t.progressionTitle} state={state} testID="program-dashboard-completes-progression" />
+      {body}
       <TrackFooter completions={completions} state={state} text={finding} links={links} testID="program-dashboard-completes-progression" />
     </Card>
   );
@@ -734,11 +837,14 @@ function FatigueTrackCard({
   completions,
   navigation,
   onAction,
+  quiet,
 }: {
   readonly fatigue: FatigueCard;
   readonly completions: ProgramCompletions;
   readonly navigation: CompletesNavigation;
   readonly onAction: (request: CompletesActionRequest) => void;
+  /** Carte sans signal : repliable, verdict gris (D-729, Hermann 01/01/2027). */
+  readonly quiet?: string;
 }) {
   const state = cardState(completions, "RHYTHM");
   const routineId = fatigue.routineId;
@@ -748,9 +854,8 @@ function FatigueTrackCard({
       : [{ label: t.fatigueLink, onPress: () => onAction({ track: "RHYTHM", action: "SPACE", subject: "", open: () => navigation.openRepetition(routineId) }), testID: "program-dashboard-completes-fatigue-space" }];
   const cell = (day: FatigueDay) =>
     day === "DONE" ? { backgroundColor: BLUE } : day === "INTERRUPTED" ? { backgroundColor: STOPPED } : day === "NO_TIME" ? { borderWidth: 1.5, borderColor: STOPPED } : { backgroundColor: EMPTY_CELL };
-  return (
-    <Card testID="program-dashboard-completes-fatigue">
-      <TrackTitle title={t.fatigueTitle} state={state} testID="program-dashboard-completes-fatigue" />
+  const body = (
+    <>
       <View style={local.grid} testID="program-dashboard-completes-fatigue-grid">
         {fatigue.weeks.map((week) => (
           <View key={week.week} style={local.gridRow}>
@@ -780,6 +885,19 @@ function FatigueTrackCard({
           </Text>
         </View>
       </View>
+    </>
+  );
+  if (quiet !== undefined)
+    return (
+      <CollapsibleTrack title={t.fatigueTitle} verdict={quiet} testID="program-dashboard-completes-fatigue-quiet">
+        {body}
+        <Text style={local.constat}>{quiet}</Text>
+      </CollapsibleTrack>
+    );
+  return (
+    <Card testID="program-dashboard-completes-fatigue">
+      <TrackTitle title={t.fatigueTitle} state={state} testID="program-dashboard-completes-fatigue" />
+      {body}
       <TrackFooter completions={completions} state={state} text={t.fatigueText} links={links} testID="program-dashboard-completes-fatigue" />
     </Card>
   );
@@ -901,7 +1019,9 @@ const local = StyleSheet.create({
   secondary: { gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GRID, paddingTop: 10 },
   secondaryNote: { ...medium, fontSize: 11, color: NOTE_TEXT },
   remaining: { ...semiBold, fontSize: 12, color: OBSERVING_TEXT },
-  quiet: { ...medium, fontSize: 12, color: NOTE_TEXT, paddingHorizontal: 4 },
+  verdict: { ...medium, fontSize: 12, color: NOTE_TEXT },
+  constat: { ...medium, fontSize: 12, color: TEXT_SECONDARY },
+  collapsibleBody: { gap: 10 },
   trackPain: { paddingHorizontal: 4 },
   neutral: { borderRadius: 9, backgroundColor: "#F4F5F8", padding: 12 },
   neutralText: { ...medium, fontSize: 12, color: TEXT_SECONDARY },

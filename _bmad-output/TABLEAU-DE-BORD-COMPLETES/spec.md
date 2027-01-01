@@ -185,3 +185,28 @@ Application :
 - Libellés de légende repris mot pour mot ; chaque ligne tenue sur une ligne (texte réduit jusqu'à 75 % si la place manque) — B.
 - Pied : « N séances arrêtées, dont M pour douleur. » ajouté après la phrase, singulier pour 1, absent s'il n'y a aucun arrêt dans les zones — B.
 - DSF § 11 : mise à jour par l'autre session sur `docs/programmes-paliers-reconciliation-20261210` (commit 02ae8a5ba), non reprise ici.
+
+## Cartes d'analyse repliables (Hermann, 01/01/2027, D-729, DSF § 11)
+
+> Écran Complètes — cartes d'analyse repliables (Hermann, 01/01/2027, D-729, DSF § 11). Classe B.
+> 1. Les cartes Tolérance et douleur, Durée de la séance, Progression et Fatigue accumulée sont toujours présentes, à leur place. Elles sont dépliées d'office si elles signalent un écart net ou si une action est en observation sur leur piste. Sinon elles sont repliées : titre, chevron vers le bas à droite, verdict sur une ligne grise (ex. « Rien de marquant : les arrêts ne dépendent pas du repos avant la séance. »). Un toucher déplie ou replie la carte ; dépliée, elle montre son graphique et son constat, sans pied d'action ni pastille. L'état n'est pas mémorisé. Supprimer la ligne « Rien de marquant côté … ».
+>
+> 2. Sous le seuil (moins de 5 séances non terminées) : en tête, l'encart neutre « N séances sur M non terminées. » suivi de « C'est beaucoup, mais trop peu pour en identifier la cause : la comparaison commence à 5. » si N/M ≥ 1/3 et N ≥ 2, sinon de « Trop peu pour en identifier la cause : la comparaison commence à 5. ». Nature et Séances non terminées dépliées ; les quatre analyses repliées avec « Pas encore assez de séances pour comparer », dépliables, sans action. Exception douleur inchangée.
+> PRESERVE : contenu des cartes, ordre des cartes, règle de priorité et fenêtre d'observation.
+> Recette iPhone : une carte sans signal est repliée et se déplie ; sous le seuil, le constat s'affiche en tête.
+> Pas de test de migration, pas de contrôle du rendu.
+
+| Comportement | Classe | Documents |
+| --- | --- | --- |
+| Quatre analyses toujours présentes, à leur place ; dépliées d'office si alerte ou observation, sinon repliées (titre, chevron, verdict gris) ; toucher = déplier / replier ; dépliée sans signal : graphique + constat, sans pastille ni pied d'action ; état non mémorisé. Ligne « Rien de marquant côté … » supprimée | B | DSF § 11 et registre D-729 déjà mis à jour par l'autre session sur `docs/programmes-paliers-reconciliation-20261210` (commits 7d05396da, 9ee06431c) : rien à préparer ici |
+| Sous le seuil : encart en tête « N séances sur M non terminées. » + « C’est beaucoup, … » (N/M ≥ 1/3 et N ≥ 2) ou « Trop peu … » ; quatre analyses repliées « Pas encore assez de séances pour comparer », dépliables, sans action ; exception douleur inchangée | B | idem |
+
+- Verdicts des cartes repliées (au-delà du seuil, sans signal) :
+  - Tolérance et douleur : « Rien de marquant : les arrêts ne sont pas plus fréquents quand la douleur dépasse 5. » (reprise du constat existant « Les arrêts ne sont pas plus fréquents quand la douleur dépasse 5. ») ; sans suivi de la douleur : « … quand le ressenti est Mal ou Très mal. » (reprise du constat du ressenti).
+  - Durée de la séance : « Rien de marquant : les arrêts ne dépendent pas de la durée de la séance. » (aucun constat « sans écart » existant ; formulation sur le modèle de l'exemple).
+  - Progression : « Rien de marquant : les arrêts ne suivent pas une hausse de la cible, de la charge ou du palier. » (idem, modèle des constats « Les arrêts suivent … »).
+  - Fatigue accumulée : exemple de Hermann, mot pour mot.
+- Dépliée sans signal, le constat est le verdict (douleur : suivi de « N séances arrêtées, dont M pour douleur. »).
+- Sous le seuil, les calculs des analyses ne sont pas faits (inchangé) : dépliée, la carte affiche seulement « Pas encore assez de séances pour comparer ». [La DSF du 01/01 écrit « dépliables pour voir les points » : non réalisé, signalé à Hermann.]
+- Cartes en alerte ou en observation : inchangées (pastille, pied d'action, « Priorité : régler d'abord … »), non repliables.
+- L'encart compte toutes les séances non terminées (manque de temps compris), comme l'ancien encart ; le seuil de 5 compte hors manque de temps (inchangé).

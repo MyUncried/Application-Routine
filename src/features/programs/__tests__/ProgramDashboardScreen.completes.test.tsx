@@ -171,15 +171,53 @@ describe("écran Complètes (D-729)", () => {
     });
   });
 
-  it("moins de 5 arrêts sans douleur forte : encart neutre, aucune carte de piste, liste des séances non terminées", async () => {
+  // Hermann, 01/01/2027 (D-729) : sous le seuil, constat en tête ; les quatre analyses repliées « Pas encore assez de séances pour comparer », dépliables.
+  it("moins de 5 arrêts sans douleur forte : constat en tête (« C'est beaucoup… » si N/M ≥ 1/3 et N ≥ 2), quatre analyses repliées et dépliables, liste", async () => {
     mockSessions = [session(), stopped({ painAfter: 3 }), session(), stopped({ status: "PARTIAL", painAfter: 4 })];
     await mount();
     fireEvent.press(screen.getByTestId("program-dashboard-tile-complete"));
     await tick();
-    expect(screen.getByTestId("program-dashboard-completes-neutral")).toHaveTextContent("Peu d’interruptions (2 sur 4). Les tendances apparaîtront si les arrêts se répètent.");
+    expect(screen.getByTestId("program-dashboard-completes-neutral")).toHaveTextContent(
+      "2 séances sur 4 non terminées. C’est beaucoup, mais trop peu pour en identifier la cause : la comparaison commence à 5.",
+    );
     expect(screen.queryByTestId("program-dashboard-completes-pain")).toBeNull();
     expect(screen.queryByTestId("program-dashboard-completes-duration")).toBeNull();
+    for (const track of ["pain", "duration", "progression", "fatigue"])
+      expect(screen.getByTestId(`program-dashboard-completes-${track}-quiet-verdict`)).toHaveTextContent("Pas encore assez de séances pour comparer");
+    fireEvent.press(screen.getByTestId("program-dashboard-completes-duration-quiet-toggle"));
+    expect(screen.getByTestId("program-dashboard-completes-duration-quiet-body")).toHaveTextContent("Pas encore assez de séances pour comparer");
+    expect(screen.queryByTestId("program-dashboard-completes-duration-quiet-verdict")).toBeNull();
+    expect(screen.queryByText("Réduire la cible →")).toBeNull();
     expect(screen.getByTestId("program-dashboard-completes-list")).toBeTruthy();
+  });
+
+  it("sous le seuil, peu d'arrêts : « Trop peu pour en identifier la cause : la comparaison commence à 5. »", async () => {
+    mockSessions = [session(), stopped({ painAfter: 3 }), session(), session()];
+    await mount();
+    fireEvent.press(screen.getByTestId("program-dashboard-tile-complete"));
+    await tick();
+    expect(screen.getByTestId("program-dashboard-completes-neutral")).toHaveTextContent("1 séance sur 4 non terminée. Trop peu pour en identifier la cause : la comparaison commence à 5.");
+  });
+
+  it("au-delà du seuil, carte sans signal : repliée (verdict gris), un toucher la déplie (graphique et constat, sans pastille ni action) puis la replie", async () => {
+    mockSessions = [stopped(), session(), stopped(), session(), stopped(), session(), stopped(), session(), stopped(), session()];
+    await mount();
+    fireEvent.press(screen.getByTestId("program-dashboard-tile-complete"));
+    await tick();
+    expect(screen.queryByTestId("program-dashboard-completes-neutral")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-completes-quiet")).toBeNull();
+    expect(screen.queryByText(/Rien de marquant côté/)).toBeNull();
+    const verdict = "Rien de marquant : les arrêts ne sont pas plus fréquents quand la douleur dépasse 5.";
+    expect(screen.getByTestId("program-dashboard-completes-pain-quiet-verdict")).toHaveTextContent(verdict);
+    expect(screen.queryByTestId("program-dashboard-completes-pain-low")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-dashboard-completes-pain-quiet-toggle"));
+    expect(screen.getByTestId("program-dashboard-completes-pain-low")).toBeTruthy();
+    expect(screen.getByTestId("program-dashboard-completes-pain-quiet-body")).toHaveTextContent(/Rien de marquant : les arrêts ne sont pas plus fréquents quand la douleur dépasse 5\. 5 séances arrêtées, dont 0 pour douleur\./);
+    expect(screen.queryByTestId("program-dashboard-completes-pain-priority")).toBeNull();
+    expect(screen.queryByTestId("program-dashboard-completes-pain-secondary")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-dashboard-completes-pain-quiet-toggle"));
+    expect(screen.queryByTestId("program-dashboard-completes-pain-low")).toBeNull();
+    expect(screen.getByTestId("program-dashboard-completes-pain-quiet-verdict")).toHaveTextContent(verdict);
   });
 
   it("un arrêt douleur 7 sur un exercice désigné : carte Douleur avec Priorité ; « Réduire la cible » enregistré puis composition ouverte", async () => {
