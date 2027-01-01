@@ -189,6 +189,7 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
     fireEvent(inputs[0]!, "focus");
     fireEvent.changeText(inputs[0]!, "5");
     await press("end-session-feeling-GOOD");
+    await press("end-session-stop-reason-tiles-OTHER"); // Cause obligatoire sur la synthèse d'abandon (Hermann, 01/01/2027 : « La cause est obligatoire. »).
     await press("end-session-save");
     expect(screen.queryByTestId("end-session-save-error")).toBeNull();
     const scope = await ctx.scope();
@@ -221,6 +222,7 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
     fireEvent(typed, "focus");
     fireEvent.changeText(typed, "5");
     await press("end-session-feeling-GOOD");
+    await press("end-session-stop-reason-tiles-OTHER"); // Cause obligatoire sur la synthèse d'abandon (Hermann, 01/01/2027 : « La cause est obligatoire. »).
     await press("end-session-save");
     expect(screen.queryByTestId("end-session-save-error")).toBeNull();
     expect((await ctx.scope())?.partialRepetitions).toBe(5);

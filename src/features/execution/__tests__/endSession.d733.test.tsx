@@ -41,7 +41,7 @@ function renderEnd(props: Partial<Parameters<typeof EndSessionScreen>[0]> = {}) 
 // Hermann, 01/01/2027 : « les options de cause d'arrêt doivent être présentées dans l'écran de synthèse d'abandon… il suffit y remettre les
 // quatre blocs et leur logo à la place » ; « Cinq causes ».
 describe("cause de l'arrêt sur la synthèse d'abandon", () => {
-  it("séance arrêtée : cinq blocs à symbole, à la place des questions par exercice ; facultatif ; le choix est enregistré", async () => {
+  it("séance arrêtée : cinq blocs à symbole, à la place des questions par exercice ; le choix est enregistré", async () => {
     const onSave = renderEnd({ shortenedExercises: [{ key: "ex-sprint", name: "Accélérations" }] });
     expect(screen.getByText("Pourquoi as-tu arrêté la séance ?")).toBeTruthy();
     const reasons = ["NO_TIME", "PAIN", "FATIGUE", "TOO_HARD", "OTHER"];
@@ -60,15 +60,19 @@ describe("cause de l'arrêt sur la synthèse d'abandon", () => {
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty("exerciseReasons");
   });
 
-  it("sans choix (ou choix retiré par un nouvel appui) : rien n'est enregistré ; séance terminée : aucun bloc", async () => {
+  // Hermann, 01/01/2027 : « La cause est obligatoire. »
+  it("cause obligatoire : Enregistrer attend un choix, un nouvel appui garde le choix ; séance terminée : aucun bloc", async () => {
     const onSave = renderEnd();
-    fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-OTHER"));
-    fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-OTHER"));
     fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
+    expect(screen.getByTestId("end-session-save").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByLabelText("Enregistrer. Choisissez d’abord pourquoi vous avez arrêté la séance")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-OTHER"));
+    fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-OTHER"));
+    expect(screen.getByTestId("end-session-stop-reason-tiles-OTHER").props.accessibilityState).toMatchObject({ selected: true });
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave.mock.calls[0]![0]).not.toHaveProperty("stopReason");
+    expect(onSave.mock.calls[0]![0].stopReason).toBe("OTHER");
     screen.unmount();
     renderEnd({ state: "COMPLETED" });
     expect(screen.queryByTestId("end-session-stop-reason")).toBeNull();
@@ -129,6 +133,7 @@ describe("Effort de la séance (D-733)", () => {
     expect(screen.getByText("Effort de la séance")).toBeTruthy();
     expect(screen.getByTestId("end-session-effort-field")).toHaveTextContent("—");
     fireEvent.press(screen.getByTestId("end-session-feeling-NEUTRAL"));
+    fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-FATIGUE"));
     // Effort facultatif : non renseigné, enregistré comme tel.
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));

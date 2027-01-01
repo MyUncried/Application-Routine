@@ -11,8 +11,8 @@ import { EXEC_FONT } from "./executionFonts";
 /**
  * Cause de l'arrêt d'une séance abandonnée, sur l'écran de synthèse (Hermann, 01/01/2027 : « les options de cause d'arrêt doivent être
  * présentées dans l'écran de synthèse d'abandon… il suffit y remettre les quatre blocs et leur logo à la place » ; « Cinq causes »).
- * Un bloc par cause, avec son symbole (validés le 01/01/2027 : « les icônes sont ok ») ; facultatif : un nouvel appui sur le bloc choisi le
- * retire. [Fenêtre « Arrêter la séance ? » à l'arrêt (31/12/2026) — remplacée.]
+ * Un bloc par cause, avec son symbole (validés le 01/01/2027 : « les icônes sont ok ») ; obligatoire (« La cause est obligatoire. ») : un
+ * nouvel appui sur le bloc choisi le garde. [Facultatif, nouvel appui qui retire le choix — remplacé.] [Fenêtre « Arrêter la séance ? » à l'arrêt (31/12/2026) — remplacée.]
  */
 
 /** `tint` : teinte propre du symbole, quel que soit l'état du bloc. */
@@ -34,7 +34,6 @@ export const STOP_REASON_ICONS: Readonly<Record<StopReason, StopReasonIcon>> = {
 
 const ICON_SIZE = 28;
 const ICON_FRAME = 48;
-const TILE_MIN_HEIGHT = 88;
 const t = strings.execution.endSession;
 
 export function StopReasonTiles({
@@ -58,7 +57,7 @@ export function StopReasonTiles({
         return (
           <Pressable
             key={reason}
-            onPress={() => onChange(selected ? null : reason)}
+            onPress={() => onChange(reason)}
             accessibilityRole="radio"
             accessibilityLabel={t.reasons[reason]}
             accessibilityState={{ selected, checked: selected }}
@@ -89,18 +88,20 @@ const styles = StyleSheet.create({
   tile: {
     flexBasis: "45%",
     flexGrow: 1,
-    minHeight: TILE_MIN_HEIGHT,
+    // Hermann, 01/01/2027 : « Mettre le texte à droite du symbole, réduire la hauteur d'autant » — cadre du symbole puis texte sur une
+    // ligne ; hauteur = cadre + marges. [Symbole au-dessus du texte, 88 de haut au moins — remplacé.]
+    flexDirection: "row",
     borderRadius: 16,
     borderWidth: 1,
     borderColor: "#FFFFFF",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    justifyContent: "flex-start",
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
   tileSelected: { backgroundColor: "#FFFFFF" },
   iconFrame: { width: ICON_FRAME, height: ICON_FRAME, borderRadius: 12, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   icon: { width: ICON_SIZE, height: ICON_SIZE },
-  label: { ...EXEC_FONT.regular, fontSize: 16 },
+  label: { ...EXEC_FONT.regular, fontSize: 16, flexShrink: 1 },
 });

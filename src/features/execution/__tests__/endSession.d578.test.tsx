@@ -267,10 +267,12 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     fireEvent.press(screen.getByTestId("end-session-feeling-NEUTRAL"));
     expect(screen.getByTestId("end-session-save").props.accessibilityState).toEqual({ disabled: true });
     fireEvent.press(screen.getByTestId("end-session-pain-0"));
+    // Cause obligatoire sur la synthèse d'abandon (Hermann, 01/01/2027 : « La cause est obligatoire. »).
+    fireEvent.press(screen.getByTestId("end-session-stop-reason-tiles-PAIN"));
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave).toHaveBeenCalledWith({ feeling: "NEUTRAL", comment: null, painAfter: 0, photoUri: null, repetitions: {}, distances: {} });
+    expect(onSave).toHaveBeenCalledWith({ feeling: "NEUTRAL", comment: null, painAfter: 0, photoUri: null, repetitions: {}, distances: {}, stopReason: "PAIN" });
   });
 
   // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : la saisie s'arrête à 200 caractères

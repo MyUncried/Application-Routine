@@ -188,6 +188,7 @@ export const execution: Widen<typeof frExecution> = {
     photoSharedWith: (names: string) => `Will be shared with ${names}`,
     save: "Save",
     saveDisabledHint: "First choose how the workout went",
+    saveDisabledStopReasonHint: "First choose why you stopped the workout",
     delete: "Delete this workout",
     deleteTitle: "Delete this workout? Nothing will be saved.",
     deleteCancel: "Cancel",

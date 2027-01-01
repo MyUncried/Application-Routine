@@ -257,7 +257,9 @@ export function EndSessionScreen({
   const togglePainAll = () => setPainChecked(allPainChecked ? new Set() : new Set(painExercises.map((exercise) => exercise.key)));
   const tooLong = comment.length > COMMENT_MAX;
   // D-723 (Hermann, 28/12/2026 : « si on suit la douleur c'est dans un but ») : de 6 à 10, au moins un exercice coché.
-  const ready = feeling !== null && (!painOption || pain !== null) && (!painLinked || painChecked.size > 0) && !tooLong && !saving;
+  // Hermann, 01/01/2027 : « La cause est obligatoire. » — séance arrêtée : Enregistrer attend le choix d'une cause. [Facultative — remplacé.]
+  const stopReasonMissing = state === "STOPPED" && stopReason === null;
+  const ready = feeling !== null && (!painOption || pain !== null) && (!painLinked || painChecked.size > 0) && !stopReasonMissing && !tooLong && !saving;
   const buttonBottom = Math.max(insets.bottom - 10, 16);
   const sameDay = startedAt.toDateString() === now.toDateString();
   const day = sameDay ? t.today : startedAt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -827,7 +829,7 @@ export function EndSessionScreen({
         onPress={save}
         style={[styles.button, { bottom: buttonBottom }]}
         testID="end-session-save"
-        {...(ready ? {} : { accessibilityLabel: `${t.save}. ${t.saveDisabledHint}` })}
+        {...(ready ? {} : { accessibilityLabel: `${t.save}. ${stopReasonMissing && feeling !== null ? t.saveDisabledStopReasonHint : t.saveDisabledHint}` })}
       />
     </View>
   );

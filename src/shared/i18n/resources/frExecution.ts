@@ -191,6 +191,7 @@ export const execution = {
     photoSharedWith: (names: string) => `Sera partagée avec ${names}`,
     save: "Enregistrer",
     saveDisabledHint: "Choisissez d’abord comment s’est passée la séance",
+    saveDisabledStopReasonHint: "Choisissez d’abord pourquoi vous avez arrêté la séance",
     // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : corbeille et alerte native de confirmation.
     delete: "Supprimer l’exécution",
     deleteTitle: "Supprimer cette exécution ? Rien ne sera enregistré.",

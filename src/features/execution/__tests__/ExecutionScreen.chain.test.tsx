@@ -306,6 +306,7 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");]
     expect(screen.getByTestId("end-session-title").props.children).toBe("Séance arrêtée");
     await press("end-session-feeling-GOOD");
+    await press("end-session-stop-reason-tiles-NO_TIME"); // Cause obligatoire (Hermann, 01/01/2027).
     await press("end-session-save");
     expect(calls).toEqual(["release", "back"]);
     expect(mockReplace).not.toHaveBeenCalled();
