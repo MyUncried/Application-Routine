@@ -279,3 +279,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-31 : Complètes, proposition 3 (visuels adaptés à chaque donnée) — DSF § 11.
 
 - 2027-01-01 : écran Complètes — cartes d'analyse toujours présentes, repliées avec verdict si rien n'est signalé, dépliables ; sous le seuil, constat d'ensemble + analyses repliées (D-729, DSF § 11). Figma : Fatigue repliée dans les deux écrans proposition 3. Classe B.
+- 2027-01-01 : carte Fatigue accumulée — semaine type à la place de la grille des semaines (DSF § 11). Classe B.
