@@ -454,8 +454,8 @@ function PainTrackCard({
         testID={`program-dashboard-completes-pain-${high ? "high" : "low"}-cloud`}
       />
       {/* Graduations 0 à 10 sous chaque colonne, nom de la zone dessous (retour de Hermann du 01/01/2027). [Axe « 0 · Douleur ≤ 5 · 5 · Douleur > 5 · 10 » sous les zones — remplacé.] */}
-      {/* « Douleur > 5 » en noir (Hermann, 01/01/2027). */}
-      <Text style={[local.zoneLabel, high ? { color: feeling ? MISSED_TEXT : TEXT } : null]}>{feeling ? (high ? t.feelingHigh : t.feelingLow) : high ? t.painHigh : t.painLow}</Text>
+      {/* « Douleur > 5 » de la couleur de « Douleur ≤ 5 » (Hermann, 01/01/2027). [En noir — remplacé.] */}
+      <Text style={[local.zoneLabel, high && feeling ? { color: MISSED_TEXT } : null]}>{feeling ? (high ? t.feelingHigh : t.feelingLow) : high ? t.painHigh : t.painLow}</Text>
     </View>
   );
   const finding =
