@@ -281,3 +281,4 @@ Communiqués dans le compte rendu de livraison.
 - 2027-01-01 : écran Complètes — cartes d'analyse toujours présentes, repliées avec verdict si rien n'est signalé, dépliables ; sous le seuil, constat d'ensemble + analyses repliées (D-729, DSF § 11). Figma : Fatigue repliée dans les deux écrans proposition 3. Classe B.
 - 2027-01-01 : carte Fatigue accumulée — semaine type à la place de la grille des semaines (DSF § 11). Classe B.
 - 2027-01-01 : séance manquée replanifiée — ouverture à aujourd'hui avec date prévue en rouge ; statut « Replanifiée », « Modifier » sans doublon (D-721, DSF § 5). Classe B (écart de code constaté : ligne conservée, doublons possibles).
+- 2027-01-01 : séances replanifiées gérées dans la fenêtre Planifier de la routine d'origine, sans carte dans la vue Routines (D-721, DSF § 5). Figma : « P-Planifier une séance — Séances replanifiées (proposition) ». Classe B.
