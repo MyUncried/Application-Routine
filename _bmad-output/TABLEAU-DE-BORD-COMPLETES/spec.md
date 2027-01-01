@@ -138,3 +138,4 @@ Application :
 - Enregistrer (séance arrêtée) : absent tant que la cause (et la douleur si suivie, et les exercices de « Quand as-tu eu mal ? » au-dessus de 5) manque ; apparaît en fondu dès que c'est complet.
 - PRESERVE vérifié par les tests : synthèse terminée et partielle inchangées (ressenti, questions par exercice, commentaire, Enregistrer grisé avec son libellé).
 - À CLARIFIER : écran Complètes, carte Tolérance et douleur sans douleur suivie — la comparaison de repli sur le ressenti Mal/Très mal ne voit plus les séances arrêtées (sans ressenti). Question posée à Hermann.
+  [Résolu le 01/01/2027 — Hermann : « Oui je l'accepte ». Sans douleur suivie, les séances arrêtées restent hors de la comparaison Mal / Très mal de la carte Tolérance et douleur. Aucun changement de code.]
