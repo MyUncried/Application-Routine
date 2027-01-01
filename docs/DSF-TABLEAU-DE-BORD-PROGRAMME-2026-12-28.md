@@ -49,6 +49,8 @@ Principe : le tableau de bord ne montre que des mesures de séances exécutées,
 
 - Carte « N SÉANCES MANQUÉES », chevron à droite ; un appui sur le titre la replie (titre seul) ou la déplie. Repliée à la première ouverture, puis dans le dernier état choisi. Masquée s'il n'y a aucune séance manquée.
 - Une ligne par séance, sans cadre, séparées par un filet : photo 40 (coins 8) alignée à gauche, nom (13 Semi Bold), « N jours de retard » (orange texte) · durée, puis deux actions en toutes lettres (13) : **« Ignorer »** (gris) et **« Replanifier »** (Semi Bold, bleu), qui ouvre Planifier pré-rempli (la séance, le programme, sans répétition). « Ignorer » retire la séance de la liste ; elle reste comptée comme manquée (Hermann, 29/12/2026). Tri : la plus en retard en premier.
+- Planifier ouvert par « Replanifier » (Hermann, 01/01/2027) : date proposée = aujourd'hui (une séance manquée ne se planifie pas dans le passé) ; le calendrier de la ligne Début s'ouvre sur le mois de la date prévue du créneau manqué, cette date marquée en rouge.
+- Séance replanifiée, pas encore réalisée (Hermann, 01/01/2027) : la ligne reste, « N jours de retard » remplacé par « Replanifiée · jeu. 7 janv. » (date de la séance replanifiée), « Ignorer » retiré, « Replanifier » remplacé par « Modifier », qui ouvre cette séance replanifiée pour en changer la date (aucune nouvelle séance créée). Réalisée : la ligne disparaît. Si la séance replanifiée est elle-même manquée, la ligne revient en retard et « Replanifier » modifie cette même séance. [Remplace : rien ne changeait après replanification, chaque « Replanifier » créait une nouvelle séance.]
 
 ## 6. Évolution globale
 
