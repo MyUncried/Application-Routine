@@ -3485,6 +3485,16 @@ describe("recette du 25/12/2026 — écran du programme", () => {
     expect(form().props.bounces).toBe(false);
     act(() => fireEvent(screen.getByTestId("program-form-end", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 1200, width: 370, height: 0 } } }));
     expect(form().props.scrollEnabled).toBe(true);
+    // Régression du 01/01/2027 : « Enregistrer » masqué, contenu qui finit sous la zone basse (dégradé toujours posé) — pas visible,
+    // donc défilement jusqu'au plan figé (hauteur minimale), puis sous la frise.
+    expect(screen.queryByTestId("program-save")?.props.accessibilityState?.disabled ?? true).toBe(true);
+    act(() => fireEvent(screen.getByTestId("program-form-end", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 690, width: 370, height: 0 } } }));
+    expect(form().props.scrollEnabled).toBe(true);
+    const layer = screen.queryByTestId("program-plan-layer");
+    if (layer !== null) {
+      act(() => fireEvent(layer, "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 370, height: 300 } } }));
+      expect(StyleSheet.flatten(form().props.contentContainerStyle).minHeight).toBeGreaterThan(700);
+    }
   });
 
   // L (classe D) : sous une feuille (Planifier, Paliers), le clavier de la feuille ne fait plus défiler la page du programme.

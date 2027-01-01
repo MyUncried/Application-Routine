@@ -2158,8 +2158,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // superposés, plus l'espacement standard — remplacé sur cet écran.]
   const saveShown = cardOpen || structureOpen ? canSaveAtOpen : canSave;
   const bottomReserve = saveShown ? actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top : 0;
-  // Recette du 25/12/2026, L : tout le contenu tient dans la hauteur visible de la page.
-  const contentFits = contentBottom !== null && pageViewport > 0 && contentBottom + bottomReserve <= pageViewport + 0.5;
+  // Recette du 25/12/2026, L : tout le contenu tient dans la hauteur visible de la page. Régression du 01/01/2027 (Hermann : « si le
+  // contenu n'est pas visible sur tout l'écran il doit normalement glisser vers le haut jusqu'au contrôle segmenté, puis se figer et
+  // continuer de glisser vers le haut sous la frise ») : la zone basse (dégradé d'« Enregistrer ») reste posée même quand le bouton est
+  // masqué ; un contenu qui finit sous elle n'est pas visible et ne « tient » donc pas. [Réserve nulle sans « Enregistrer » — remplacé.]
+  const visibleBottomReserve = actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top;
+  const contentFits = contentBottom !== null && pageViewport > 0 && contentBottom + visibleBottomReserve <= pageViewport + 0.5;
 
   const summary = (label: string, value: string, row: PeriodRow, testID: string, trailing?: ReactNode, ref?: RefObject<View | null>) => (
     <Pressable
