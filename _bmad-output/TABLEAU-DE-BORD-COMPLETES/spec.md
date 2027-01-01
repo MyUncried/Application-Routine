@@ -151,3 +151,11 @@ Application :
 - « Douleur ≤ 5 / > 5 » écrit deux fois (zone et axe) : retiré des zones quand l'axe est affiché, conformément au § 2 b (« axe 0 · Douleur ≤ 5 · 5 · Douleur > 5 · 10 ») — A. Conservé pour le ressenti (pas d'axe).
 - Couleurs des points non expliquées : légende « Séances · terminées · interrompues » ajoutée, comme la carte Durée — B (demande de correction de Hermann ci-dessus).
 - Double point « 24 déc.. » dans la phrase d'observation : un seul point (A).
+
+### Retour après correction (Hermann, 01/01/2027)
+
+> « la position des points sur l'abscisse ne sont pas être alignée avec une échelle équitablement répartie » ; « on ne comprends pas à quel niveau de douleur est de que chaque colonne appartient »
+
+- Échelle régulière : 11 niveaux (0 à 10) de même largeur sur toute la carte, 6 dans la zone ≤ 5, 5 dans la zone > 5 (zones de largeurs proportionnelles) ; chaque point centré sur la colonne de son niveau — B.
+- Graduation 0 à 10 sous chaque colonne, nom de la zone (« Douleur ≤ 5 », « Douleur > 5 ») dessous. [Axe « 0 · Douleur ≤ 5 · 5 · Douleur > 5 · 10 » sous les zones (§ 2 b) — remplacé le 01/01/2027.] — B.
+- Ressenti (douleur non suivie) : inchangé, deux moitiés sans graduation.

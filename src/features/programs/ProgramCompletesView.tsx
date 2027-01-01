@@ -350,6 +350,7 @@ function ZoneCloud({
   to,
   width,
   layout,
+  ticks,
   testID,
 }: {
   readonly zone: ZoneStats;
@@ -357,6 +358,8 @@ function ZoneCloud({
   readonly to: number;
   readonly width: number;
   readonly layout: { readonly columns: number; readonly rows: number };
+  /** Graduations sous le nuage : un niveau de douleur par colonne. */
+  readonly ticks: boolean;
   readonly testID: string;
 }) {
   const stacks = new Map<number, number>();
@@ -366,11 +369,14 @@ function ZoneCloud({
     return { ...point, column: index % layout.columns, row: Math.floor(index / layout.columns) };
   });
   const height = layout.rows * CLOUD_STEP + 4;
-  const span = Math.max(1, to - from);
-  const pad = (layout.columns * CLOUD_STEP) / 2;
-  const x = (value: number, column: number) => pad + ((value - from) / span) * (width - 2 * pad) + (column - (layout.columns - 1) / 2) * CLOUD_STEP;
+  // Échelle régulière : chaque niveau occupe une colonne de même largeur, son point centré dessus (retour de Hermann du 01/01/2027).
+  const levels = Array.from({ length: to - from + 1 }, (_, index) => from + index);
+  const slot = width / levels.length;
+  const columnGap = Math.min(CLOUD_STEP, slot / 2);
+  const x = (value: number, column: number) => (value - from + 0.5) * slot + (column - (layout.columns - 1) / 2) * columnGap;
   const y = (row: number) => height - 2 - row * CLOUD_STEP - CLOUD_STEP / 2;
   return (
+    <View>
     <Svg width={width} height={height} testID={testID}>
       {placed.map((point, index) => (
         <Circle key={index} cx={x(point.value, point.column)} cy={y(point.row)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} />
@@ -381,6 +387,16 @@ function ZoneCloud({
           <Circle key={`rise-${index}`} cx={x(point.value, point.column)} cy={y(point.row)} r={DOT / 2 + 1.5} fill="none" stroke={STOPPED} strokeWidth={1} />
         ))}
     </Svg>
+    {ticks ? (
+      <View style={local.ticks} testID={`${testID}-ticks`}>
+        {levels.map((level) => (
+          <Text key={level} style={[local.tickText, { width: slot }]}>
+            {level}
+          </Text>
+        ))}
+      </View>
+    ) : null}
+    </View>
   );
 }
 
@@ -399,25 +415,27 @@ function PainTrackCard({
 }) {
   const state = cardState(completions, "PAIN");
   const feeling = pain.axis === "FEELING";
-  const zoneWidth = (width - 8) / 2;
+  // Douleur : 11 niveaux (0 à 10) de même largeur, 6 dans la zone ≤ 5, 5 dans la zone > 5 ; ressenti : deux moitiés.
+  const slot = (width - 8 - 2 * 16) / 11;
+  const zoneWidth = (high: boolean) => (feeling ? (width - 8) / 2 : (high ? 5 : 6) * slot + 16);
   const layout = cloudLayout([pain.low, pain.high]);
   const zone = (stats: ZoneStats, high: boolean) => (
-    <View style={[local.zone, { backgroundColor: high ? ZONE_HIGH : ZONE_LOW, width: zoneWidth }]} testID={`program-dashboard-completes-pain-${high ? "high" : "low"}`}>
+    <View style={[local.zone, { backgroundColor: high ? ZONE_HIGH : ZONE_LOW, width: zoneWidth(high) }]} testID={`program-dashboard-completes-pain-${high ? "high" : "low"}`}>
       <Text style={[local.zoneRate, high ? { color: MISSED_TEXT } : null]}>{fillTemplate(t.zoneRate, { percent: String(stats.percent) })}</Text>
       <Text style={[local.zoneCount, high ? { color: MISSED_TEXT } : null]}>
         {fillTemplate(stats.interrupted === 1 ? t.zoneCountOne : t.zoneCount, { count: String(stats.interrupted), total: String(stats.total) })}
       </Text>
-      {/* Zone > 5 tracée de 5 à 10 : la limite commune des deux zones tombe sur le « 5 » de l'axe. [6 à 10 — remplacé le 01/01/2027.] */}
       <ZoneCloud
         zone={stats}
-        from={high ? (feeling ? 3 : 5) : 0}
+        from={high ? (feeling ? 3 : 6) : 0}
         to={high ? (feeling ? 4 : 10) : feeling ? 2 : 5}
-        width={zoneWidth - 16}
+        width={zoneWidth(high) - 16}
         layout={layout}
+        ticks={!feeling}
         testID={`program-dashboard-completes-pain-${high ? "high" : "low"}-cloud`}
       />
-      {/* L'axe porte déjà « Douleur ≤ 5 / > 5 » : libellé de zone seulement pour le ressenti (pas d'axe). */}
-      {feeling ? <Text style={[local.zoneLabel, high ? { color: MISSED_TEXT } : null]}>{high ? t.feelingHigh : t.feelingLow}</Text> : null}
+      {/* Graduations 0 à 10 sous chaque colonne, nom de la zone dessous (retour de Hermann du 01/01/2027). [Axe « 0 · Douleur ≤ 5 · 5 · Douleur > 5 · 10 » sous les zones — remplacé.] */}
+      <Text style={[local.zoneLabel, high ? { color: MISSED_TEXT } : null]}>{feeling ? (high ? t.feelingHigh : t.feelingLow) : high ? t.painHigh : t.painLow}</Text>
     </View>
   );
   const finding =
@@ -449,15 +467,6 @@ function PainTrackCard({
             {zone(pain.low, false)}
             {zone(pain.high, true)}
           </View>
-          {feeling ? null : (
-            <View style={[local.axis, { paddingHorizontal: 8 + (layout.columns * CLOUD_STEP) / 2 - 3 }]}>
-              {[t.axisZero, t.painLow, t.axisMid, t.painHigh, t.axisTen].map((label, index) => (
-                <Text key={index} style={local.axisText}>
-                  {label}
-                </Text>
-              ))}
-            </View>
-          )}
           <View style={local.legendRow}>
             <Text style={local.legendText}>{t.durationLegend}</Text>
             <Legend color={BLUE} text={t.durationLegendDone} />
@@ -840,6 +849,8 @@ const local = StyleSheet.create({
   zoneCount: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY, textAlign: "center" },
   zoneLabel: { ...medium, fontSize: 10, color: TEXT_SECONDARY, textAlign: "center" },
   axis: { flexDirection: "row", justifyContent: "space-between" },
+  ticks: { flexDirection: "row" },
+  tickText: { ...medium, fontSize: 9, color: TEXT_SECONDARY, textAlign: "center" },
   axisText: { ...medium, fontSize: 9, color: TEXT_SECONDARY },
   exception: { gap: 4 },
   exceptionTitle: { ...semiBold, fontSize: 13, color: TEXT, flexShrink: 1 },
