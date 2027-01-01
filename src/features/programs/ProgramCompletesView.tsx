@@ -1014,7 +1014,8 @@ const local = StyleSheet.create({
   zones: { flexDirection: "row", gap: 8 },
   zone: { borderRadius: 8, padding: 8, gap: 2 },
   zoneRate: { ...semiBold, fontSize: 18, color: TEXT, textAlign: "center" },
-  zoneCount: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY, textAlign: "center" },
+  // 8 sous la phrase « N séances interrompues sur M », avant la grille (Hermann, 01/01/2027).
+  zoneCount: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY, textAlign: "center", marginBottom: 8 },
   zoneLabel: { ...medium, fontSize: 10, color: TEXT_SECONDARY, textAlign: "center" },
   axis: { flexDirection: "row", justifyContent: "space-between" },
   ticks: { flexDirection: "row" },
