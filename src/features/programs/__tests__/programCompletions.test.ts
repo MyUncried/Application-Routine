@@ -215,6 +215,17 @@ describe("Complètes — pistes, priorité et observation", () => {
     expect(result.quiet).toContain("PAIN");
   });
 
+  it("semaine type : le lundi est le lendemain du dimanche (Hermann, 01/01/2027)", () => {
+    const list: CompletionSession[] = [];
+    for (let week = 0; week < 6; week += 1) {
+      list.push(session({ day: week * 7 + 6 }));
+      list.push(stopped({ day: week * 7 + 7 }));
+    }
+    const days = computeCompletions(input(list)).fatigue!.days;
+    expect(days[6]).toMatchObject({ usual: true, afterSession: false });
+    expect(days[0]).toMatchObject({ usual: true, afterSession: true });
+  });
+
   it("semaine type : 7 dernières semaines seulement, hors manque de temps ; aucun jour en alerte sans alerte de la carte", () => {
     const sessions = [
       ...rhythmSessions(),

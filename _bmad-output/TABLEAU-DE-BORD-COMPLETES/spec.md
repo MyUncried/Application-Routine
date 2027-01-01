@@ -252,3 +252,10 @@ Classe B. Réalisation :
 - PRESERVE : paire « Au moins un jour de repos » / « Séance la veille » (× ratio), action « Espacer les séances → », règle d'alerte, priorité, observation.
 - Supprimé : grille S1… et légende terminées / interrompues / manque de temps de cette carte. [Remplacé le 01/01/2027.]
 - DSF § 11 : déjà intégrée par l'autre session sur `docs/programmes-paliers-reconciliation-20261210` (commit 136c08945) ; aucun patch préparé ici.
+
+### Semaine type — réponses (Hermann, 01/01/2027)
+
+> « lendemain de séance sur deux ligne c'est ok » ; « lundi à connecter au dimanche »
+
+- « lendemain de séance » sur deux lignes : conservé.
+- Le lundi est le lendemain de séance du dimanche : bande coupée aux deux bords de la rangée (après le dimanche, avant le lundi), conclusion « … le lundi, lendemain de la séance du dimanche. ». [Pas de lien dimanche → lundi — remplacé.] — B.

@@ -872,7 +872,7 @@ function FatigueTrackCard({
   const footerText =
     alertDay === null || alertDay.index === 0
       ? t.fatigueText
-      : fillTemplate(t.fatigueDayText, { day: weekdayNames[alertDay.index]!, previous: weekdayNames[alertDay.index - 1]! });
+      : fillTemplate(t.fatigueDayText, { day: weekdayNames[alertDay.index]!, previous: weekdayNames[(alertDay.index + 6) % 7]! });
   const pastille = (day: FatigueWeekday) =>
     day.usual ? (
       <View style={[local.dayPastille, day.alert ? local.dayPastilleAlert : null]} testID={`program-dashboard-completes-fatigue-day-${day.index + 1}${day.alert ? "-alert" : ""}`}>
@@ -895,13 +895,21 @@ function FatigueTrackCard({
         <View style={local.weekRow}>
           {fatigue.days
             .filter((day) => day.afterSession)
-            .map((day) => (
-              <View
-                key={`band-${day.index}`}
-                style={[local.weekBand, { left: (day.index - 0.5) * slot - DAY_PASTILLE / 2, width: slot + DAY_PASTILLE }]}
-                testID={`program-dashboard-completes-fatigue-band-${day.index + 1}`}
-              />
-            ))}
+            .map((day) =>
+              day.index === 0 ? (
+                // Dimanche → lundi : la bande part du bord droit après le dimanche et reprend au bord gauche avant le lundi (bords droits).
+                <View key="band-1" style={StyleSheet.absoluteFill} pointerEvents="none" testID="program-dashboard-completes-fatigue-band-1">
+                  <View style={[local.weekBand, local.weekBandFromEdge, { left: 0, width: slot / 2 + DAY_PASTILLE / 2 }]} />
+                  <View style={[local.weekBand, local.weekBandToEdge, { left: 6.5 * slot - DAY_PASTILLE / 2, width: slot / 2 + DAY_PASTILLE / 2 }]} />
+                </View>
+              ) : (
+                <View
+                  key={`band-${day.index}`}
+                  style={[local.weekBand, { left: (day.index - 0.5) * slot - DAY_PASTILLE / 2, width: slot + DAY_PASTILLE }]}
+                  testID={`program-dashboard-completes-fatigue-band-${day.index + 1}`}
+                />
+              ),
+            )}
           {fatigue.days.map((day) => (
             <View key={day.index} style={[local.weekSlot, { width: slot }]}>
               {pastille(day)}
@@ -1079,6 +1087,8 @@ const local = StyleSheet.create({
   weekLetter: { ...medium, fontSize: 10, color: TEXT_SECONDARY, textAlign: "center", marginBottom: 4 },
   weekRow: { flexDirection: "row", height: DAY_PASTILLE, alignItems: "center" },
   weekSlot: { alignItems: "center", justifyContent: "center" },
+  weekBandFromEdge: { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
+  weekBandToEdge: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
   weekBand: { position: "absolute", top: 0, height: DAY_PASTILLE, borderRadius: DAY_PASTILLE / 2, backgroundColor: "#FDF1E4" },
   weekAfter: { ...medium, fontSize: 9, color: MISSED_TEXT, textAlign: "center", marginTop: 3 },
   dayPastille: { width: DAY_PASTILLE, height: DAY_PASTILLE, borderRadius: DAY_PASTILLE / 2, backgroundColor: "#EDF0FF", alignItems: "center", justifyContent: "center" },

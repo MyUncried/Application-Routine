@@ -194,7 +194,7 @@ export type FatigueWeekday = {
   readonly interrupted: number;
   /** Jour de séance habituel : au moins une séance réalisée (hors manque de temps) ce jour de la semaine sur la fenêtre. */
   readonly usual: boolean;
-  /** Jour de séance dont la veille (dans la rangée L…D) est aussi un jour de séance : bande et « lendemain de séance ». */
+  /** Jour de séance dont la veille est aussi un jour de séance, le lundi suivant le dimanche : bande et « lendemain de séance ». */
   readonly afterSession: boolean;
   /** Jour en alerte : lendemain de séance au taux d'arrêt le plus élevé, seulement quand la carte est en alerte. */
   readonly alert: boolean;
@@ -529,7 +529,8 @@ function fatigueWeekdays(counted: readonly CompletionSession[], programStart: Lo
     if (isUnfinished(session)) interrupted[index]! += 1;
   }
   const usual = sessions.map((count) => count > 0);
-  const afterSession = usual.map((value, index) => value && index > 0 && usual[index - 1]!);
+  // Le lundi est le lendemain du dimanche (Hermann, 01/01/2027 : « lundi à connecter au dimanche »). [Pas de lien dimanche → lundi — remplacé.]
+  const afterSession = usual.map((value, index) => value && usual[(index + 6) % 7]!);
   // Taux le plus élevé parmi les lendemains de séance ; à égalité, le plus d'arrêts, puis le premier jour de la semaine.
   let alertIndex = -1;
   if (alert)
