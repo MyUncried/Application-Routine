@@ -114,3 +114,5 @@ Interprétations :
 
 - « à la place » : sur la synthèse d'abandon, les cinq blocs remplacent les questions par exercice « Pourquoi as-tu écourté <exercice> ? » (un arrêt = une raison) ; ces questions restent sur les synthèses terminée et partielle. Intitulé : « Pourquoi as-tu arrêté la séance ? ».
 - La feuille des répétitions partielles du For time et de l'EMOM (décisions des 16 et 18/11/2026 : « le chrono continue derrière la modale ») n'est pas la fenêtre des raisons : inchangée.
+
+- Symboles des causes d'arrêt (Hermann, 01/01/2027) : question « on garde la jauge rouge, ou en blanc avec le rouge une fois choisie ? » — réponse : « Il faudrait que chaque symbole soit dans un cadre blanc ce qui résous le problème ». Chaque symbole, de la couleur de la carte (jauge Fatigue : rouge du projet), dans un cadre blanc arrondi, quel que soit l'état du bloc. Présentation (classe D), aucune ligne de cahier.

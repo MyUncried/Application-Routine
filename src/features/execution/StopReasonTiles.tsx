@@ -32,7 +32,8 @@ export const STOP_REASON_ICONS: Readonly<Record<StopReason, StopReasonIcon>> = {
   OTHER: { symbol: "ellipsis.circle" },
 };
 
-const ICON_SIZE = 32;
+const ICON_SIZE = 28;
+const ICON_FRAME = 48;
 const TILE_MIN_HEIGHT = 88;
 const t = strings.execution.endSession;
 
@@ -64,11 +65,15 @@ export function StopReasonTiles({
             style={[styles.tile, selected ? styles.tileSelected : null]}
             testID={`${testID}-${reason}`}
           >
-            {"asset" in icon ? (
-              <Image source={icon.asset} style={styles.icon} tintColor={color} contentFit="contain" accessible={false} />
-            ) : (
-              <SymbolView name={icon.symbol} size={ICON_SIZE} tintColor={icon.tint ?? color} style={styles.icon} />
-            )}
+            {/* Hermann, 01/01/2027 : « Il faudrait que chaque symbole soit dans un cadre blanc ce qui résous le problème » — symbole
+                de la couleur de la carte dans un cadre blanc, quel que soit l'état du bloc. [Symbole blanc sur le fond — remplacé.] */}
+            <View style={styles.iconFrame} testID={`${testID}-${reason}-icon-frame`}>
+              {"asset" in icon ? (
+                <Image source={icon.asset} style={styles.icon} tintColor={selectedColor} contentFit="contain" accessible={false} />
+              ) : (
+                <SymbolView name={icon.symbol} size={ICON_SIZE} tintColor={icon.tint ?? selectedColor} style={styles.icon} />
+              )}
+            </View>
             <Text style={[styles.label, { color }]} numberOfLines={1}>
               {t.reasons[reason]}
             </Text>
@@ -95,6 +100,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   tileSelected: { backgroundColor: "#FFFFFF" },
+  iconFrame: { width: ICON_FRAME, height: ICON_FRAME, borderRadius: 12, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   icon: { width: ICON_SIZE, height: ICON_SIZE },
   label: { ...EXEC_FONT.regular, fontSize: 16 },
 });
