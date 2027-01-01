@@ -139,3 +139,15 @@ Application :
 - PRESERVE vérifié par les tests : synthèse terminée et partielle inchangées (ressenti, questions par exercice, commentaire, Enregistrer grisé avec son libellé).
 - À CLARIFIER : écran Complètes, carte Tolérance et douleur sans douleur suivie — la comparaison de repli sur le ressenti Mal/Très mal ne voit plus les séances arrêtées (sans ressenti). Question posée à Hermann.
   [Résolu le 01/01/2027 — Hermann : « Oui je l'accepte ». Sans douleur suivie, les séances arrêtées restent hors de la comparaison Mal / Très mal de la carte Tolérance et douleur. Aucun changement de code.]
+
+## Carte Tolérance et douleur : défauts du graphique (Hermann, 01/01/2027)
+
+> « Tolérance et douleur : liste les problèmes du graphique et corrige les »
+
+- Anneaux « douleur +2 » qui se chevauchaient d'un niveau à l'autre, avec un double contour : pas d'empilement porté à 11, un seul anneau fin (D).
+- Les deux nuages n'avaient ni la même hauteur ni la même ligne de base (points collés au titre dans la zone > 5) : hauteur commune aux deux zones (D).
+- Pile très haute quand beaucoup de séances ont la même douleur : au-delà de 6, la pile passe sur deux colonnes (D, empilement par niveau conservé).
+- Zone > 5 tracée de 6 à 10 alors que l'axe met la limite à 5 : tracée de 5 à 10 (D).
+- « Douleur ≤ 5 / > 5 » écrit deux fois (zone et axe) : retiré des zones quand l'axe est affiché, conformément au § 2 b (« axe 0 · Douleur ≤ 5 · 5 · Douleur > 5 · 10 ») — A. Conservé pour le ressenti (pas d'axe).
+- Couleurs des points non expliquées : légende « Séances · terminées · interrompues » ajoutée, comme la carte Durée — B (demande de correction de Hermann ci-dessus).
+- Double point « 24 déc.. » dans la phrase d'observation : un seul point (A).

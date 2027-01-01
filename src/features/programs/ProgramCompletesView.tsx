@@ -226,7 +226,8 @@ function TrackFooter({
               action: fillTemplate(label, { subject: observation.subject, ofSubject: ofSubject(observation.subject) }),
               date: formatDayMonth(observation.appliedAt.slice(0, 10) as LocalDate),
               count: String(OBSERVATION_SESSIONS),
-            })}
+              // « 24 déc. » finit déjà par un point : pas de second point avant « On observe ».
+            }).replace(/\.\.(?=\s)/, ".")}
           </Text>
           <Text style={local.remaining} testID={`${testID}-remaining`}>
             {countText(observation.remaining, t.remainingOne, t.remainingMany)}
@@ -325,34 +326,59 @@ function Legend({ color, text, outline = false }: { readonly color: string; read
   );
 }
 
+/** Pas d'empilement : l'anneau « douleur +2 » (rayon DOT/2 + 1,5, trait 1) tient sans chevaucher son voisin. */
+const CLOUD_STEP = DOT + 4;
+/** Au-delà de ce nombre de séances sur une même valeur, la pile passe sur deux colonnes (hauteur divisée par deux). */
+const CLOUD_SINGLE_COLUMN_MAX = 6;
+
+/** Plus haute pile des deux zones : les deux nuages partagent la même hauteur et la même ligne de base. */
+function cloudLayout(zones: readonly ZoneStats[]): { readonly columns: number; readonly rows: number } {
+  let highest = 1;
+  for (const zone of zones) {
+    const counts = new Map<number, number>();
+    for (const point of zone.points) counts.set(point.value, (counts.get(point.value) ?? 0) + 1);
+    highest = Math.max(highest, ...counts.values());
+  }
+  const columns = highest > CLOUD_SINGLE_COLUMN_MAX ? 2 : 1;
+  return { columns, rows: Math.ceil(highest / columns) };
+}
+
 /** Nuage de points d'une zone : un point par séance, empilés par niveau. */
-function ZoneCloud({ zone, from, to, width, testID }: { readonly zone: ZoneStats; readonly from: number; readonly to: number; readonly width: number; readonly testID: string }) {
+function ZoneCloud({
+  zone,
+  from,
+  to,
+  width,
+  layout,
+  testID,
+}: {
+  readonly zone: ZoneStats;
+  readonly from: number;
+  readonly to: number;
+  readonly width: number;
+  readonly layout: { readonly columns: number; readonly rows: number };
+  readonly testID: string;
+}) {
   const stacks = new Map<number, number>();
   const placed = zone.points.map((point) => {
-    const level = stacks.get(point.value) ?? 0;
-    stacks.set(point.value, level + 1);
-    return { ...point, level };
+    const index = stacks.get(point.value) ?? 0;
+    stacks.set(point.value, index + 1);
+    return { ...point, column: index % layout.columns, row: Math.floor(index / layout.columns) };
   });
-  const highest = Math.max(1, ...stacks.values());
-  const height = highest * (DOT + 2) + 6;
+  const height = layout.rows * CLOUD_STEP + 4;
   const span = Math.max(1, to - from);
-  const x = (value: number) => 6 + ((value - from) / span) * (width - 12);
+  const pad = (layout.columns * CLOUD_STEP) / 2;
+  const x = (value: number, column: number) => pad + ((value - from) / span) * (width - 2 * pad) + (column - (layout.columns - 1) / 2) * CLOUD_STEP;
+  const y = (row: number) => height - 2 - row * CLOUD_STEP - CLOUD_STEP / 2;
   return (
     <Svg width={width} height={height} testID={testID}>
       {placed.map((point, index) => (
-        <Circle
-          key={index}
-          cx={x(point.value)}
-          cy={height - 4 - point.level * (DOT + 2) - DOT / 2}
-          r={DOT / 2}
-          fill={point.interrupted ? STOPPED : BLUE}
-          {...(point.rise ? { stroke: STOPPED, strokeWidth: 1.5, fillOpacity: point.interrupted ? 1 : 0.9 } : {})}
-        />
+        <Circle key={index} cx={x(point.value, point.column)} cy={y(point.row)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} />
       ))}
       {placed
         .filter((point) => point.rise)
         .map((point, index) => (
-          <Circle key={`rise-${index}`} cx={x(point.value)} cy={height - 4 - point.level * (DOT + 2) - DOT / 2} r={DOT / 2 + 2} fill="none" stroke={STOPPED} strokeWidth={1.2} />
+          <Circle key={`rise-${index}`} cx={x(point.value, point.column)} cy={y(point.row)} r={DOT / 2 + 1.5} fill="none" stroke={STOPPED} strokeWidth={1} />
         ))}
     </Svg>
   );
@@ -374,14 +400,24 @@ function PainTrackCard({
   const state = cardState(completions, "PAIN");
   const feeling = pain.axis === "FEELING";
   const zoneWidth = (width - 8) / 2;
+  const layout = cloudLayout([pain.low, pain.high]);
   const zone = (stats: ZoneStats, high: boolean) => (
     <View style={[local.zone, { backgroundColor: high ? ZONE_HIGH : ZONE_LOW, width: zoneWidth }]} testID={`program-dashboard-completes-pain-${high ? "high" : "low"}`}>
       <Text style={[local.zoneRate, high ? { color: MISSED_TEXT } : null]}>{fillTemplate(t.zoneRate, { percent: String(stats.percent) })}</Text>
       <Text style={[local.zoneCount, high ? { color: MISSED_TEXT } : null]}>
         {fillTemplate(stats.interrupted === 1 ? t.zoneCountOne : t.zoneCount, { count: String(stats.interrupted), total: String(stats.total) })}
       </Text>
-      <ZoneCloud zone={stats} from={high ? (feeling ? 3 : 6) : 0} to={high ? (feeling ? 4 : 10) : feeling ? 2 : 5} width={zoneWidth - 16} testID={`program-dashboard-completes-pain-${high ? "high" : "low"}-cloud`} />
-      <Text style={[local.zoneLabel, high ? { color: MISSED_TEXT } : null]}>{feeling ? (high ? t.feelingHigh : t.feelingLow) : high ? t.painHigh : t.painLow}</Text>
+      {/* Zone > 5 tracée de 5 à 10 : la limite commune des deux zones tombe sur le « 5 » de l'axe. [6 à 10 — remplacé le 01/01/2027.] */}
+      <ZoneCloud
+        zone={stats}
+        from={high ? (feeling ? 3 : 5) : 0}
+        to={high ? (feeling ? 4 : 10) : feeling ? 2 : 5}
+        width={zoneWidth - 16}
+        layout={layout}
+        testID={`program-dashboard-completes-pain-${high ? "high" : "low"}-cloud`}
+      />
+      {/* L'axe porte déjà « Douleur ≤ 5 / > 5 » : libellé de zone seulement pour le ressenti (pas d'axe). */}
+      {feeling ? <Text style={[local.zoneLabel, high ? { color: MISSED_TEXT } : null]}>{high ? t.feelingHigh : t.feelingLow}</Text> : null}
     </View>
   );
   const finding =
@@ -414,7 +450,7 @@ function PainTrackCard({
             {zone(pain.high, true)}
           </View>
           {feeling ? null : (
-            <View style={local.axis}>
+            <View style={[local.axis, { paddingHorizontal: 8 + (layout.columns * CLOUD_STEP) / 2 - 3 }]}>
               {[t.axisZero, t.painLow, t.axisMid, t.painHigh, t.axisTen].map((label, index) => (
                 <Text key={index} style={local.axisText}>
                   {label}
@@ -422,11 +458,12 @@ function PainTrackCard({
               ))}
             </View>
           )}
-          {feeling ? null : (
-            <View style={local.legendRow}>
-              <Legend color={STOPPED} outline text={t.painRise} />
-            </View>
-          )}
+          <View style={local.legendRow}>
+            <Text style={local.legendText}>{t.durationLegend}</Text>
+            <Legend color={BLUE} text={t.durationLegendDone} />
+            <Legend color={STOPPED} text={t.durationLegendStopped} />
+            {feeling ? null : <Legend color={STOPPED} outline text={t.painRise} />}
+          </View>
         </>
       )}
       <TrackFooter completions={completions} state={state} text={finding} links={[]} testID="program-dashboard-completes-pain">
