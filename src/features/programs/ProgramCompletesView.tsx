@@ -64,6 +64,9 @@ const GRID = "#E2E5EC";
 const EMPTY_CELL = "#E9EBF1";
 /** DSF § 11 : anneau « Raison déclarée » de 64 pt, style du Cumul. */
 const REASON_RING_SIZE = 64;
+/** Pourcentages de l'anneau des raisons en plus petit, trou central réduit (Hermann, 01/01/2027). */
+const REASON_LABEL_SIZE = 8;
+const REASON_RING_HOLE = 0.2;
 const DOT = 7;
 
 const ratioText = (value: number) => value.toFixed(1).replace(".", decimalSeparator).replace(`${decimalSeparator}0`, "");
@@ -325,7 +328,7 @@ function NatureCard({ completions }: { readonly completions: ProgramCompletions 
       </View>
       <View style={local.legendRow}>
         <Legend color={BLUE} text={countText(completions.completed, t.legendCompletedOne, t.legendCompleted)} />
-        <Legend color={PARTIAL} text={countText(completions.partial, t.legendPartialOne, t.legendPartial)} />
+        <Legend color={PARTIAL} text={fillTemplate(completions.partial <= 1 ? t.legendPartialOne : t.legendPartial, { count: String(completions.partial) })} />
         <Legend color={ABANDONED} text={countText(completions.abandoned, t.legendAbandonedOne, t.legendAbandoned)} />
       </View>
       <View style={[local.natureBlocks, local.natureBlocksAfterLegend]}>
@@ -335,16 +338,19 @@ function NatureCard({ completions }: { readonly completions: ProgramCompletions 
             <Text style={local.note}>{t.reasonNone}</Text>
           ) : (
             <View style={dashboardStyles.ringRow}>
-              <CumulRing items={reasons} size={REASON_RING_SIZE} label={(value) => fillTemplate(strings.programs.dashboard.tilePercent, { value: String(percentOf(value)) })} testID="program-dashboard-completes-reason-ring" />
+              <CumulRing items={reasons} size={REASON_RING_SIZE} label={(value) => `${percentOf(value)}\u202F%`}
+                labelSize={REASON_LABEL_SIZE}
+                hole={REASON_RING_HOLE}
+                testID="program-dashboard-completes-reason-ring"
+              />
               <View style={dashboardStyles.ringLegend}>
                 {reasons.map((item) => (
                   <View key={item.key} style={dashboardStyles.ringLegendItem} testID={`program-dashboard-completes-reason-${item.key}`}>
                     <View style={[dashboardStyles.ringDot, { backgroundColor: item.color }]} />
-                    {/* Légende au style des familles gestuelles (nom 11 régulier, pourcentage 11 Semi Bold) — Hermann, 01/01/2027. */}
+                    {/* Légende au style des familles gestuelles (nom 11 régulier), sans pourcentage (Hermann, 01/01/2027). */}
                     <Text style={[local.familyName, { flex: 1 }]} numberOfLines={1}>
                       {item.name}
                     </Text>
-                    <Text style={local.familyRate}>{fillTemplate(strings.programs.dashboard.tilePercent, { value: String(percentOf(item.value)) })}</Text>
                   </View>
                 ))}
               </View>

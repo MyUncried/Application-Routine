@@ -876,12 +876,30 @@ function ringPoint(center: number, radius: number, angle: number): string {
 }
 
 /** Anneau : trou central de 30 % du diamètre, sans texte au centre ; valeur blanche 11 Semi Bold dans le secteur, omise si elle ne tient pas. */
-export function CumulRing({ items, size, label, testID }: { readonly items: readonly RingItem[]; readonly size: number; readonly label: (value: number) => string; readonly testID: string }) {
+export function CumulRing({
+  items,
+  size,
+  label,
+  testID,
+  labelSize = RING_LABEL_SIZE,
+  hole = RING_HOLE,
+}: {
+  readonly items: readonly RingItem[];
+  readonly size: number;
+  readonly label: (value: number) => string;
+  readonly testID: string;
+  /** Taille des libellés (par défaut 11). */
+  readonly labelSize?: number;
+  /** Diamètre du trou central, en part du diamètre (par défaut 0,3). */
+  readonly hole?: number;
+}) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const center = size / 2;
   const outer = size / 2;
-  const inner = (size * RING_HOLE) / 2;
+  const inner = (size * hole) / 2;
   const middle = (outer + inner) / 2;
+  // Libellé centré dans l'épaisseur de son secteur (Hermann, 01/01/2027 : « Le % n'est pas centré dans son segment »).
+  const labelRadius = middle;
   const thickness = outer - inner;
   const sectors = items
     .filter((item) => item.value > 0)
@@ -910,15 +928,17 @@ export function CumulRing({ items, size, label, testID }: { readonly items: read
       {sectors.map(({ item, from, sweep }) => {
         const text = label(item.value);
         // Tient si la largeur estimée (11 Semi Bold ≈ 6,6 pt par caractère) entre dans l'arc médian et l'épaisseur de l'anneau.
-        const fits = thickness >= RING_LABEL_SIZE + 2 && (sectors.length === 1 || sweep * middle >= text.length * RING_LABEL_SIZE * 0.6 + 4);
+        // Espace fine insécable (« 17 % ») comptée pour un tiers de caractère.
+        const chars = [...text].reduce((sum, char) => sum + (char === "\u202F" ? 0.35 : 1), 0);
+        const fits = thickness >= labelSize + 2 && (sectors.length === 1 || sweep * labelRadius >= chars * labelSize * 0.6 + 4);
         if (!fits) return null;
         const mid = sectors.length === 1 ? 0 : from + sweep / 2;
         return (
           <SvgText
             key={`label-${item.key}`}
-            x={center + middle * Math.sin(mid)}
-            y={center - middle * Math.cos(mid) + RING_LABEL_SIZE * 0.35}
-            fontSize={RING_LABEL_SIZE}
+            x={center + labelRadius * Math.sin(mid)}
+            y={center - labelRadius * Math.cos(mid) + labelSize * 0.35}
+            fontSize={labelSize}
             fontWeight="600"
             fontFamily="Inter_600SemiBold"
             fill="#FFFFFF"

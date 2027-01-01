@@ -261,10 +261,10 @@ export const programs = {
       natureCount: "{count} séances non terminées sur {total}",
       natureCountOne: "1 séance non terminée sur {total}",
       legendCompleted: "{count} terminées",
-      legendPartial: "{count} partielles",
+      legendPartial: "{count} partiellement terminées", // Hermann, 01/01/2027 : « Remplacer "0 partielles" par "0 partiellement terminée" ». [« {count} partielles » — remplacé.]
       legendAbandoned: "{count} abandonnées",
       legendCompletedOne: "1 terminée",
-      legendPartialOne: "1 partielle",
+      legendPartialOne: "{count} partiellement terminée",
       legendAbandonedOne: "1 abandonnée",
       reasonTitle: "Raison déclarée",
       reasonNone: "Aucune raison déclarée",

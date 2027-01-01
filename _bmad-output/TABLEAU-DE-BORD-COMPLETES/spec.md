@@ -220,3 +220,11 @@ Application :
 - Titre du bloc : « Famille gestuelle ». [« Famille gestuelle · taux d'échec » — remplacé.] — B.
 - 8 points de plus entre la légende de la frise et les deux blocs (D).
 - Titres de cartes : style commun `cardTitle` (11 Semi Bold, gris, capitales) sur tous les indicateurs — aucun changement.
+
+### Suite (Hermann, 01/01/2027)
+
+> « Retirer le % de la légende. Écrire le % dans l'anneau en plus petit. Réduire le cercle blanc dans l'anneau si besoin » ; « Remplacer "0 partielles" par "0 partiellement terminée" » ; « Le % n'est pas centré dans son segment »
+
+- Légende des raisons : nom seul. [Pourcentage à droite — remplacé.] — B.
+- Pourcentages de l'anneau en 8 pt (au lieu de 11), centrés dans l'épaisseur du secteur ; trou central réduit à 20 % du diamètre (au lieu de 30 %) ; un pourcentage qui ne tient pas dans son secteur n'est pas écrit (règle existante de l'anneau). Options propres à cet anneau, anneau du Cumul inchangé (D).
+- Légende de la frise : « N partiellement terminée » pour 0 et 1, « N partiellement terminées » au-delà. [« N partielles » — remplacé.] — B.
