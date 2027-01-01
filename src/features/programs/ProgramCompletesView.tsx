@@ -317,11 +317,14 @@ function NatureCard({ completions }: { readonly completions: ProgramCompletions 
   );
 }
 
-function Legend({ color, text, outline = false }: { readonly color: string; readonly text: string; readonly outline?: boolean }) {
+function Legend({ color, text, outline = false, fit = false }: { readonly color: string; readonly text: string; readonly outline?: boolean; readonly fit?: boolean }) {
   return (
-    <View style={local.legendItem}>
+    <View style={[local.legendItem, fit ? local.legendItemFit : null]}>
       <View style={[local.legendDot, outline ? { borderWidth: 1.5, borderColor: color } : { backgroundColor: color }]} />
-      <Text style={local.legendText}>{text}</Text>
+      {/* fit : texte sur une ligne, réduit si la place manque (légende Tolérance et douleur tenue sur deux lignes). */}
+      <Text style={[local.legendText, fit ? local.legendTextFit : null]} {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {})}>
+        {text}
+      </Text>
     </View>
   );
 }
@@ -466,6 +469,10 @@ function PainTrackCard({
       : pain.ratio !== null && pain.alert
         ? fillTemplate(feeling ? t.feelingRatio : t.painRatio, { ratio: ratioText(pain.ratio) })
         : t.painNoGap;
+  // Pied : « N séances arrêtées, dont M pour douleur. » après la phrase (Hermann, 01/01/2027, DSF § 11).
+  const stops = pain.low.interrupted + pain.high.interrupted;
+  const painStops = [...pain.low.points, ...pain.high.points].filter((point) => point.painStop).length;
+  const footer = stops === 0 ? finding : `${finding} ${fillTemplate(stops === 1 ? t.painStopsOne : t.painStops, { count: String(stops), pain: String(painStops) })}`;
   return (
     <Card testID="program-dashboard-completes-pain">
       <TrackTitle title={t.painTitle} state={state} testID="program-dashboard-completes-pain" />
@@ -491,18 +498,19 @@ function PainTrackCard({
           </View>
           {/* Légende sur deux lignes (Hermann, 01/01/2027). [« Séances · terminées · interrompues · douleur +2 sur la séance » — remplacé.] */}
           <View style={local.legendRows}>
-            <View style={local.legendRow}>
-              <Legend color={BLUE} text={t.painLegendDone} />
-              {feeling ? null : <Legend color={STOPPED} outline text={t.painLegendRise} />}
+            {/* Deux lignes exactement (Hermann, 01/01/2027 : « Mettre la troisième ligne sur la deuxième ligne »). */}
+            <View style={local.legendLine}>
+              <Legend fit color={BLUE} text={t.painLegendDone} />
+              {feeling ? null : <Legend fit color={STOPPED} outline text={t.painLegendRise} />}
             </View>
-            <View style={local.legendRow}>
-              <Legend color={STOPPED} text={t.painLegendPainStop} />
-              <Legend color={PARTIAL} text={t.painLegendOtherStop} />
+            <View style={local.legendLine}>
+              <Legend fit color={STOPPED} text={t.painLegendPainStop} />
+              <Legend fit color={PARTIAL} text={t.painLegendOtherStop} />
             </View>
           </View>
         </>
       )}
-      <TrackFooter completions={completions} state={state} text={finding} links={[]} testID="program-dashboard-completes-pain">
+      <TrackFooter completions={completions} state={state} text={footer} links={[]} testID="program-dashboard-completes-pain">
         {pain.exercises.length === 0 ? undefined : (
         <View style={local.exerciseEntries}>
           {pain.exercises.map((entry) => (
@@ -857,6 +865,9 @@ const local = StyleSheet.create({
   legendRows: { gap: 4 },
   legendRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+  legendLine: { flexDirection: "row", alignItems: "center", columnGap: 10 },
+  legendItemFit: { flexShrink: 1 },
+  legendTextFit: { flexShrink: 1 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { ...medium, fontSize: 10, color: TEXT_SECONDARY },
   natureBlocks: { flexDirection: "row", gap: 10 },

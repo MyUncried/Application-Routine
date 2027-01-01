@@ -271,9 +271,11 @@ export const programs = {
       zoneCount: "{count} séances interrompues sur {total}",
       zoneCountOne: "{count} séance interrompue sur {total}",
       painLegendDone: "Séances terminées",
-      painLegendRise: "Dont l’écart de douleur est ≥ 2 sur la séance",
+      painLegendRise: "dont écart de douleur ≥ 2 sur la séance",
       painLegendPainStop: "Séances interrompues à cause de la douleur",
-      painLegendOtherStop: "Pour une autre raison",
+      painLegendOtherStop: "pour une autre raison",
+      painStopsOne: "{count} séance arrêtée, dont {pain} pour douleur.",
+      painStops: "{count} séances arrêtées, dont {pain} pour douleur.",
       painRise: "douleur +2 sur la séance", // Hermann, 01/01/2027 : « Remplacer pendant par sur dans la légende ». [« pendant la séance » — remplacé.]
       painRatio: "{ratio} fois plus d’arrêts quand la douleur dépasse 5.",
       feelingRatio: "{ratio} fois plus d’arrêts quand le ressenti est Mal ou Très mal.",

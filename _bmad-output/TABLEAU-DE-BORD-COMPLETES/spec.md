@@ -176,3 +176,12 @@ Application :
 - Anneau « écart de douleur ≥ 2 » réservé aux séances terminées (« Dont » se rapporte aux séances terminées). [Anneau sur toute séance, interrompues comprises — remplacé.] — B.
 - Légende sur deux lignes : « ● Séances terminées  ○ Dont l’écart de douleur est ≥ 2 sur la séance » / « ● Séances interrompues à cause de la douleur  ● Pour une autre raison ». [Légende « Séances · terminées · interrompues · douleur +2 sur la séance » — remplacée.] — B.
 - Bas de pile : interrompues pour douleur, autres interrompues, terminées avec anneau, puis terminées.
+
+### Légende et pied (Hermann, 01/01/2027, DSF § 11)
+
+> « Carte Tolérance et douleur — légende (Hermann, 01/01/2027, DSF § 11). Sur deux lignes, 10 pt : 1. « ● Séances terminées » (bleu) puis « ◎ dont écart de douleur ≥ 2 sur la séance » (cercle orange) ; 2. « ● Séances interrompues à cause de la douleur » (orange foncé #E58C26) puis « ● pour une autre raison » (orange clair #F3C08A). Points des séances interrompues : orange foncé si la raison déclarée est « Douleur », orange clair sinon. Phrase du pied : ajouter « N séances arrêtées, dont M pour douleur. » Tracé par zone et « +N » inchangés. Pas de test de migration, pas de contrôle du rendu. »
+> « Mettre la troisième ligne sur la deuxième ligne »
+
+- Libellés de légende repris mot pour mot ; chaque ligne tenue sur une ligne (texte réduit jusqu'à 75 % si la place manque) — B.
+- Pied : « N séances arrêtées, dont M pour douleur. » ajouté après la phrase, singulier pour 1, absent s'il n'y a aucun arrêt dans les zones — B.
+- DSF § 11 : mise à jour par l'autre session sur `docs/programmes-paliers-reconciliation-20261210` (commit 02ae8a5ba), non reprise ici.
