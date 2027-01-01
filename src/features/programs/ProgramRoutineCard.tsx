@@ -46,7 +46,7 @@ export function ProgramRoutineCard({
         </Text>
       )}
       <View style={styles.separator} />
-      <Pressable onPress={onPlanning} accessibilityRole="button" accessibilityLabel={planningAccessibilityLabel} style={styles.row} testID="program-routine-card-planning">
+      <Pressable onPress={onPlanning} accessibilityRole="button" accessibilityLabel={planningAccessibilityLabel} style={[styles.row, styles.planningRow]} testID="program-routine-card-planning">
         <KodjoIcon name="routine-planning" />
         <View style={styles.rowText}>
           <Text style={styles.primary} numberOfLines={1} testID="program-routine-card-planning-rhythm">
@@ -98,6 +98,8 @@ const styles = StyleSheet.create({
   sessions: { ...type.supporting, color: SECONDARY, marginTop: 4 },
   separator: { height: 1, backgroundColor: "#E0E3E8", marginTop: spacing[8] },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: spacing[8] },
+  // Hermann, 01/01/2027 : « La hauteur de ligne de la planification est trop grande » — marges verticales 4 au lieu de 8 (ligne Paliers inchangée).
+  planningRow: { paddingVertical: spacing[4] },
   rowText: { flex: 1 },
   primary: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
   levelsPrimary: { fontFamily: "Inter_500Medium" },
