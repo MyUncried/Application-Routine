@@ -647,8 +647,6 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     await ctx.advance(4);
     await press("execution-pause");
     await press("execution-stop");
-    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(screen.getByTestId("end-session-STOPPED")).toBeTruthy();
     expect(screen.getByTestId("end-session-title").props.children).toBe("Séance arrêtée");
     expect(screen.queryByTestId("end-session-pain-scale")).toBeNull();

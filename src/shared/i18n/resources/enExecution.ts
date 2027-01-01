@@ -103,14 +103,6 @@ export const execution: Widen<typeof frExecution> = {
   },
   /** D-635 : libellé du bouton « Passer » (rond de 72). */
   skip: "Skip",
-  /**
-   * D-733, réponse de Hermann du 31/12/2026 (« une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec
-   * un symbole pour chacun ») : fenêtre de « Arrêter la séance » ; chaque tuile arrête la séance et enregistre la raison.
-   */
-  stopDialog: {
-    title: "Stop the workout?",
-    continue: "Continue the workout",
-  },
   resetDialog: {
     title: "Reset exercise?",
     message: "The current exercise will restart from the beginning. Workout progress will be kept.",
@@ -176,6 +168,7 @@ export const execution: Widen<typeof frExecution> = {
     painAllExercises: "All exercises",
     painBeforeMarker: (value: number) => `Pain before the workout: ${value} out of 10`,
     shortenedQuestion: (name: string) => `Why did you cut ${name} short?`,
+    stopQuestion: "Why did you stop the workout?",
     reasons: { NO_TIME: "No time", PAIN: "Pain", FATIGUE: "Fatigue", TOO_HARD: "Too hard", OTHER: "Other" },
     effortLabel: "Workout effort",
     effortValue: (value: number) => `${value} / 10`,

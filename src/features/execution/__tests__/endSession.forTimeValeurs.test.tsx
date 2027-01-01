@@ -154,8 +154,6 @@ async function stoppedForTime(ctx: Awaited<ReturnType<typeof setup>>) {
   await press("execution-plus-tour");
   await ctx.at(18);
   await press("execution-stop");
-  // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-  if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
   await press("execution-partial-value-7");
   await press("execution-partial-validate");
   expect(screen.getByTestId("end-session-STOPPED")).toBeTruthy();
@@ -212,8 +210,6 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
       await ctx.service.dispatch({ type: "PAUSE", reason: "USER" });
     });
     await press("execution-stop");
-    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     await press("execution-partial-value-7");
     await press("execution-partial-validate");
     // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : squats validés par « Suivant » sans saisie — pas de ligne. [Avant : `end-session-fixed-…/ex:squat#1` « 10 » —

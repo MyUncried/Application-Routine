@@ -52,6 +52,9 @@ Classe B (évolution validée). Branche de travail `wt/complètes-20261231`, iss
 Texte transmis, recopié textuellement :
 
 > - une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec un symbole pour chacun
+
+[Remplacé le 01/01/2027 par la correction de Hermann ci-dessous : plus de fenêtre, choix sur la synthèse d'abandon.]
+
 > - OK pour la version simplifiée, avec deux ajustements :
 > 1. « Réduire la cible » : la matrice des paliers s'ouvre sur la colonne du palier en cours (pas besoin d'aller à la ligne de l'exercice).
 > 2. « Variante plus facile » est renommé « Changer de mouvement → » : il ouvre la composition de la séance, défilée jusqu'à l'exercice concerné et mis en évidence brièvement. La proposition de mouvements de la même famille est reportée.
@@ -77,3 +80,37 @@ Interprétations techniques :
 - « Changer de mouvement → » enregistre l'action « VARIANT » existante ; le libellé de l'action appliquée devient « Mouvement changé pour … ».
 - Mise en évidence : 600 ms d'attente (apparition de l'écran), défilement seulement si l'élément est hors de la zone visible (sous la zone de contexte en Composition), voile bleu léger affiché 1,2 s entre ses fondus (`MOTION_FADE_MS`).
 - Données de test : sept programmes de 8 semaines commencés le lundi d'il y a 6 semaines ; séances des semaines écoulées seulement ; mouvements propres aux jeux (« Squat (test) »…, famille gestuelle saisie) ; chaque appui crée de nouveaux exemplaires.
+
+## Correction et réponses de Hermann (01/01/2027) — elles font foi (classe B)
+
+Textes transmis, recopiés textuellement :
+
+> Attention, le nouvel écran de choix est superflu, les options de cause d'arrêt doivent être présentées dans l'écran de synthèse d'abandon… il suffit y remettre les quatre blocs et leur logo à la place.
+
+Remplace la réponse du 31/12/2026 « une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec un symbole pour chacun ».
+
+Réponses aux trois questions du 31/12 :
+
+> les icônes sont ok
+
+> oui c'est ok
+
+(titre « Arrêter la séance ? » — sans objet : la fenêtre disparaît.)
+
+> Pour le troisième n'y point, non le chrono ne doit pas continuer car l'écran ne doit pas exister, les choix doivent être proposés sur l'écran de synthèse d'abandon.
+
+[Réponse « oui » du même jour sur le chrono qui continue — remplacée par cette précision.]
+
+> Cinq causes
+
+> Pour les icônes, mettre une flamme pour "trop difficile" et une jauge remplie au rouge pour la fatigue
+
+| Comportement | Classe | Documents |
+|---|---|---|
+| « Arrêter la séance » arrête aussitôt (comportement d'avant le 31/12), sans fenêtre ; la synthèse d'abandon propose cinq blocs à symbole, facultatifs, enregistrés avec la séance | B | CE-UI-08 **appliqué** (puce « Raison de l'arrêt de la séance », texte du 31/12 annoté remplacé) ; DSF § 11 et D-733 : annotations **préparées, non appliquées** (patch régénéré sur `origin/docs/programmes-paliers-reconciliation-20261210` @ `03890e96a`, qui contient une précision du 01/01 sur la fenêtre : marquée remplacée dans l'annotation) |
+| Symboles : chronomètre et suivi de la douleur (icônes du projet), flamme (Trop difficile) et jauge au maximum teintée du rouge du projet (Fatigue), points de suspension (Autre) — symboles système iOS, aucune icône du projet ne les représentant | B | idem |
+
+Interprétations :
+
+- « à la place » : sur la synthèse d'abandon, les cinq blocs remplacent les questions par exercice « Pourquoi as-tu écourté <exercice> ? » (un arrêt = une raison) ; ces questions restent sur les synthèses terminée et partielle. Intitulé : « Pourquoi as-tu arrêté la séance ? ».
+- La feuille des répétitions partielles du For time et de l'EMOM (décisions des 16 et 18/11/2026 : « le chrono continue derrière la modale ») n'est pas la fenêtre des raisons : inchangée.

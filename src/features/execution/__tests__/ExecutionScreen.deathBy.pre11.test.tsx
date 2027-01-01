@@ -164,8 +164,6 @@ describe("PRE-11 T4 — Death by à l'écran", () => {
     const { at, repository, service } = await started();
     await at(15);
     await press("execution-stop");
-    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(screen.getByTestId("execution-partial-title")).toHaveTextContent("Arrêt du Death by");
     await press("execution-partial-value-2");
     await press("execution-partial-validate");

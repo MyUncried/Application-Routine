@@ -55,8 +55,7 @@ import { useProfileService } from "@/features/preferences/ProfileServiceContext"
 import { reclaimExecutionAudio, releaseExecutionAudio } from "@/infrastructure/audio/ExecutionSounds";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { ExecutionDialog, type ExecutionDialogChoice } from "./ExecutionDialog";
-import { STOP_REASONS, type StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { ExecutionDialog } from "./ExecutionDialog";
 import {
   ExecutionBlockedError,
   launchContextKey,
@@ -117,9 +116,6 @@ const RELEASE_AUDIO_AFTER_END_MS = 4000;
 type Dialog =
   | { readonly kind: "RESET"; readonly target: string }
   | { readonly kind: "NEXT"; readonly target: string }
-  // D-733, réponse de Hermann du 31/12/2026 : fenêtre de « Arrêter la séance » (raisons en tuiles). `resume` : l'Exécution a été mise en
-  // pause par l'ouverture de la fenêtre, « Continuer la séance » la reprend.
-  | { readonly kind: "STOP"; readonly target: string; readonly resume: boolean }
   | null;
 type DialogView = Omit<ComponentProps<typeof ExecutionDialog>, "visible">;
 
@@ -160,8 +156,6 @@ export function ExecutionScreen({
   // Recette iPhone n° 2 du 09/11/2026 (« appuyer sur suivant fait apparaître une fenêtre « séance interrompue » qui
   // s'efface immédiatement ») : dernier dialogue affiché, conservé pendant le fondu de fermeture du Modal.
   const [lastShown, setLastShown] = useState<NonNullable<Dialog>>({ kind: "RESET", target: "" });
-  /** D-733 : raison choisie dans la fenêtre d'arrêt, en attente de l'arrêt effectif (feuille des répétitions partielles comprise). */
-  const pendingStopReason = useRef<StopReason | null>(null);
   // Étape affichée et provenance du dernier changement d'étape (fondus du départ, recette du 13/11/2026).
   // Largeur de la zone du cercle, pour les cadres en coin (recette du 13/11/2026).
   const [ringAreaWidth, setRingAreaWidth] = useState<number | null>(null);
@@ -951,7 +945,7 @@ export function ExecutionScreen({
           shortenedExercises={shortenedExercisesOf(mediaSnapshot, occurrences)}
           effortOption={effortOption}
           painBefore={painBeforeRecorded !== null && painBeforeRecorded.executionId === executionId ? painBeforeRecorded.value : null}
-          onSave={async ({ photoUri, repetitions, distances, passLevel, ...input }) => {
+          onSave={async ({ photoUri, repetitions, distances, passLevel, stopReason, ...input }) => {
             // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,
             // ou valeur corrigée), écrites dans le résultat de chaque série, avec le reste ; statut, durées et exercices terminés inchangés.
             const seriesRepetitions = seriesRepetitionWrites(values, repetitions);
@@ -960,6 +954,8 @@ export function ExecutionScreen({
             // Photo (point 4) : copie privée compressée, rattachée à l'enregistrement de la séance ; le fichier pris est ensuite effacé.
             const photoPath = photoUri === null ? null : await storeSessionPhoto(photoUri, executionId);
             if (programService !== null) await programService.finalizeExecution({ executionId, ...input, photoPath, seriesRepetitions, seriesDistances });
+            // Hermann, 01/01/2027 : cause de l'arrêt choisie sur la synthèse d'abandon, enregistrée avec la séance.
+            if (stopReason !== undefined && programService !== null && typeof programService.recordStopReason === "function") await programService.recordStopReason(executionId, stopReason);
             // D-710 : passage au palier suivant appliqué à l'enregistrement ; il vaut dès la séance suivante.
             if (passLevel === true && levelPassOffer !== null && programService?.routineLevels != null)
               await programService.routineLevels.passManually(levelPassOffer.routineId, programService.currentStamp());
@@ -1004,38 +1000,7 @@ export function ExecutionScreen({
           t.phases[projection.phase === "SIDE_RECOVERY" ? "SIDE_RECOVERY" : "SERIES_PAUSE"]
         : phaseLabel;
   const viewOf = (dialog: NonNullable<Dialog>): DialogView =>
-    dialog.kind === "STOP"
-      ? {
-          title: t.stopDialog.title,
-          message: "",
-          testID: "execution-stop-dialog",
-          choices: STOP_REASONS.map(
-            (reason): ExecutionDialogChoice => ({
-              label: t.endSession.reasons[reason],
-              icon: STOP_REASON_ICONS[reason],
-              testID: `execution-stop-reason-${reason}`,
-              onPress: () => {
-                if (dialogBusy) return;
-                pendingStopReason.current = reason;
-                setDialog(null);
-                proceedStop();
-              },
-            }),
-          ),
-          actions: [
-            {
-              label: t.stopDialog.continue,
-              tone: "primary",
-              testID: "execution-stop-continue",
-              onPress: () => {
-                pendingStopReason.current = null;
-                if (dialog.resume) runDialogAction(() => service.dispatch({ type: "RESUME" }));
-                else setDialog(null);
-              },
-            },
-          ],
-        }
-      : dialog.kind === "RESET"
+    dialog.kind === "RESET"
         ? {
             title: t.resetDialog.title,
             // Recette du 13/11/2026 (Hermann : « supprimer le texte sous le titre de la modale » ; « doubler la hauteur des
@@ -1298,13 +1263,7 @@ export function ExecutionScreen({
     if (projection.status === "RUNNING" && typeof projection.target === "string" && !forTimeRunning && !emomRunning && !dated)
       await service.dispatch({ type: "PAUSE", reason: "DIALOG" }, projection.target);
     const at = (forTimeRunning || emomRunning || dated) && typeof stopAtMs === "number" ? { atMs: stopAtMs } : {};
-    const stoppedId = service.current()?.executionId ?? null;
     await service.dispatch(payload === undefined ? { type: "STOP", ...at } : { type: "STOP", payload, ...at });
-    // D-733 : raison choisie dans la fenêtre d'arrêt, enregistrée avec l'Exécution arrêtée.
-    const reason = pendingStopReason.current;
-    pendingStopReason.current = null;
-    if (reason !== null && stoppedId !== null && programService !== null && typeof programService.recordStopReason === "function")
-      await programService.recordStopReason(stoppedId, reason).catch(() => undefined);
   };
   // PRE-11, corrections 3 et 4 de Hermann du 14/11/2026 : barre propre au For time — en cours, Réinitialiser inactif (48),
   // Pause orange (56), ✓ bleu (72) qui valide l'étape sans saisie ; en Pause, Arrêt rouge (48), Redémarrer bleu (72), ✓ grisé
@@ -1346,20 +1305,7 @@ export function ExecutionScreen({
   const emomPulse =
     emomRunning && !still && emomView !== null && emomView.remainingMs > 0 && emomView.remainingMs <= 3000 ? Math.ceil(emomView.remainingMs / 1000) : null;
   const inSeries = projection.phase === "ACTIVITY" && projection.mode === "REPETITIONS";
-  // D-733, réponse de Hermann du 31/12/2026 (« une fenêtre de confirmation avec les choix proposés chacun dans une tuile ») : « Arrêter la
-  // séance » ouvre d'abord la fenêtre des raisons ; une tuile poursuit l'arrêt habituel (`proceedStop`), « Continuer la séance » revient à
-  // la séance. Pendant le compte à rebours initial, l'arrêt efface l'Exécution (recette du 01/12/2026) : aucune raison à enregistrer, pas
-  // de fenêtre. For time et EMOM en cours : le chrono continue derrière la fenêtre, comme derrière la feuille d'arrêt (18/11/2026).
   const onStop = () => {
-    if (projection.phase === "INITIAL_COUNTDOWN" || typeof projection.target !== "string") {
-      proceedStop();
-      return;
-    }
-    const pause = projection.status === "RUNNING" && !forTimeRunning && !emomRunning;
-    setDialog({ kind: "STOP", target: projection.target, resume: pause });
-    if (pause) void service.dispatch({ type: "PAUSE", reason: "DIALOG" }, projection.target);
-  };
-  const proceedStop = () => {
     // Recette du 14/11/2026 (Hermann, arrêt entre deux séries : « Supprimer cette modale, l’arrêt pendant la pause amène
     // directement à l’écran de fin de séance ») : la modale des répétitions partielles ne s'ouvre que pendant une série en
     // Répétitions. [Modale « Aucune série en cours » — remplacée.]
@@ -2455,18 +2401,6 @@ function phaseDuration(ms: number): string {
 
 /** Icônes exportées du Figma `1992:8132` (« Mettre en pause », « Activité suivante », « Réinitialiser la séance —
  * confirmation ») et des composants « DSF / Controls / Son » (`5544:4770`) et « DSF / Controls / Voix » (`5544:4790`). */
-/**
- * D-733 (réponse de Hermann du 31/12/2026) : symbole de chaque raison d'arrêt. Icônes du projet quand elles existent (chronomètre de la
- * carte de séance, suivi de la douleur, niveau plus difficile du catalogue) ; sinon SF Symbols du système (Fatigue, Autre).
- */
-const STOP_REASON_ICONS: Readonly<Record<StopReason, ExecutionDialogChoice["icon"]>> = {
-  NO_TIME: { asset: require("../../../assets/icons/icon-carte-seance-chronometre.svg") },
-  PAIN: { asset: require("../../../assets/icons/icon-suivi-douleur.svg") },
-  FATIGUE: { symbol: "battery.25percent" },
-  TOO_HARD: { asset: require("../../../assets/icons/catalogue-niveau-plus-difficile.svg") },
-  OTHER: { symbol: "ellipsis.circle" },
-};
-
 const ICONS = {
   pause: require("../../../assets/icons/execution-pause.svg"),
   next: require("../../../assets/icons/execution-suivant.svg"),

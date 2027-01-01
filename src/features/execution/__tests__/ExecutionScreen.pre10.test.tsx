@@ -256,8 +256,6 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     await at(10);
     await press("execution-pause");
     await press("execution-stop");
-    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");]
     expect(screen.getByTestId("end-session-title").props.children).toBe("Séance arrêtée");
     expect(await database.getFirstAsync("SELECT business_status FROM executions")).toEqual({ business_status: "INTERRUPTED" });
@@ -304,8 +302,6 @@ describe("fin de PRE-10 — écran maintenu actif", () => {
     await press("execution-pause");
     expect(awake).toEqual([true]);
     await press("execution-stop");
-    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
     expect(screen.getByTestId("end-session-title")).toBeTruthy();
     expect(awake).toEqual([true, false]);

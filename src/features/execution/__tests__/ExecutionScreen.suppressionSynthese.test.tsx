@@ -221,8 +221,6 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
       else {
         await press("execution-pause");
         await press("execution-stop");
-        // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-        if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
       }
     }
     await settle();
@@ -323,11 +321,11 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
 });
 
 /**
- * D-733, réponse de Hermann du 31/12/2026 (« une fenêtre de confirmation avec les choix proposés chacun dans une tuile, en gros, et avec un
- * symbole pour chacun ») : « Arrêter la séance » ouvre la fenêtre des raisons ; chaque tuile arrête la séance et enregistre la raison ;
- * « Continuer la séance » revient à la séance sans rien enregistrer.
+ * Hermann, 01/01/2027 : « le nouvel écran de choix est superflu, les options de cause d'arrêt doivent être présentées dans l'écran de synthèse
+ * d'abandon » ; « non le chrono ne doit pas continuer car l'écran ne doit pas exister ». « Arrêter la séance » arrête aussitôt et mène à la
+ * synthèse d'abandon ; la cause choisie y est enregistrée avec la séance.
  */
-describe("D-733 — fenêtre d'arrêt : raisons en tuiles", () => {
+describe("cause de l'arrêt : synthèse d'abandon, sans fenêtre intermédiaire", () => {
   beforeEach(() => {
     const files = new Map<string, string>();
     setStartScreenBackendForTests({ read: () => files.get("f") ?? null, write: (content) => void files.set("f", content) });
@@ -337,43 +335,24 @@ describe("D-733 — fenêtre d'arrêt : raisons en tuiles", () => {
     jest.restoreAllMocks();
   });
 
-  async function pausedAfterStart(ctx: Awaited<ReturnType<typeof setup>>) {
+  it("« Arrêter la séance » : synthèse d'abandon aussitôt, séance terminée ; la cause choisie est enregistrée à l'enregistrement", async () => {
+    const ctx = await setup();
+    const view = ctx.show(ctx.first, null, origin);
     await screen.findByTestId("before-session-FULL");
     await press("execution-start");
     await ctx.advance(12);
     await press("execution-pause");
-  }
-
-  it("cinq tuiles dans l'ordre, chacune avec un symbole ; « Continuer la séance » : la séance n'est pas arrêtée, aucune raison", async () => {
-    const ctx = await setup();
-    const view = ctx.show(ctx.first, null, origin);
-    await pausedAfterStart(ctx);
     await press("execution-stop");
-    expect(screen.getByTestId("execution-stop-dialog")).toBeTruthy();
-    expect(screen.getAllByTestId(/^execution-stop-reason-/).map((node) => node.props.testID)).toEqual([
-      "execution-stop-reason-NO_TIME",
-      "execution-stop-reason-PAIN",
-      "execution-stop-reason-FATIGUE",
-      "execution-stop-reason-TOO_HARD",
-      "execution-stop-reason-OTHER",
-    ]);
-    expect(screen.getByTestId("execution-stop-reason-NO_TIME")).toHaveTextContent("Pas le temps");
-    await press("execution-stop-continue");
-    expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
-    expect(ctx.service.current()?.state.status).not.toBe("FINISHED");
-    expect(ctx.recordStopReason).not.toHaveBeenCalled();
-    view.unmount();
-  });
-
-  it("une tuile arrête la séance et enregistre la raison avec l'Exécution arrêtée", async () => {
-    const ctx = await setup();
-    const view = ctx.show(ctx.first, null, origin);
-    await pausedAfterStart(ctx);
-    await press("execution-stop");
-    await press("execution-stop-reason-FATIGUE");
     await settle();
+    expect(screen.queryByTestId("execution-stop-dialog")).toBeNull();
     expect(screen.getByTestId("end-session-STOPPED")).toBeTruthy();
-    expect(ctx.recordStopReason).toHaveBeenCalledWith("exec-1", "FATIGUE");
+    expect(ctx.service.current()?.state.status).toBe("FINISHED");
+    expect(ctx.recordStopReason).not.toHaveBeenCalled();
+    await press("end-session-stop-reason-tiles-TOO_HARD");
+    await press("end-session-feeling-BAD");
+    await press("end-session-save");
+    await settle();
+    expect(ctx.recordStopReason).toHaveBeenCalledWith("exec-1", "TOO_HARD");
     view.unmount();
   });
 });

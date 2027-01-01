@@ -250,8 +250,6 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     const { at, repository, service } = await started();
     await at(15);
     await press("execution-stop");
-    // D-733 (31/12/2026) : fenêtre des raisons d'arrêt ; une tuile poursuit l'arrêt.
-    if (screen.queryByTestId("execution-stop-reason-OTHER") !== null) await press("execution-stop-reason-OTHER");
     expect(screen.getByTestId("execution-partial-title")).toHaveTextContent("Arrêt de l’EMOM");
     await press("execution-partial-value-6");
     await press("execution-partial-validate");

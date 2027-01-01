@@ -41,6 +41,7 @@ import {
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
+import { StopReasonTiles } from "./StopReasonTiles";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { HeaderGlassButton } from "@/shared/ui/HeaderCircleAction";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
@@ -117,6 +118,8 @@ export type EndSessionInput = {
   readonly exerciseReasons?: readonly { readonly exerciseKey: string; readonly reason: StopReason }[];
   /** D-733 : effort de la séance (0–10), présent seulement avec l'option « Effort de la séance » du programme ; `null` : non renseigné. */
   readonly effort?: number | null;
+  /** Hermann, 01/01/2027 : cause de l'arrêt choisie sur la synthèse d'abandon (facultative) ; présente seulement si elle est choisie. */
+  readonly stopReason?: StopReason;
 };
 
 /** D-733 : valeurs de la roulette « Effort de la séance » (CR-10 de Foster, 0–10). */
@@ -221,6 +224,7 @@ export function EndSessionScreen({
   const [painChecked, setPainChecked] = useState<ReadonlySet<string>>(() => new Set());
   // D-733 : raisons choisies (facultatives ; un nouvel appui sur la puce choisie la retire) et effort de la séance.
   const [reasons, setReasons] = useState<Readonly<Record<string, StopReason>>>({});
+  const [stopReason, setStopReason] = useState<StopReason | null>(null);
   const [effort, setEffort] = useState<number | null>(null);
   const [effortWheel, setEffortWheel] = useState<{ readonly anchor: PopoverAnchor; readonly value: number } | null>(null);
   const effortField = useRef<View | null>(null);
@@ -462,7 +466,8 @@ export function EndSessionScreen({
       ...(levelPass !== null ? { passLevel } : {}),
       // D-723 : mouvements (identifiant de définition, pas l'exercice de la séance) des exercices cochés, de 6 à 10 seulement.
       ...(effortOption ? { effort } : {}),
-      ...(Object.keys(reasons).length > 0 ? { exerciseReasons: shortenedExercises.flatMap((exercise) => (reasons[exercise.key] === undefined ? [] : [{ exerciseKey: exercise.key, reason: reasons[exercise.key]! }])) } : {}),
+      ...(state === "STOPPED" && stopReason !== null ? { stopReason } : {}),
+      ...(state !== "STOPPED" && Object.keys(reasons).length > 0 ? { exerciseReasons: shortenedExercises.flatMap((exercise) => (reasons[exercise.key] === undefined ? [] : [{ exerciseKey: exercise.key, reason: reasons[exercise.key]! }])) } : {}),
       ...(painLinked
         ? { painMovementIds: [...new Set(painExercises.flatMap((exercise) => (painChecked.has(exercise.key) && exercise.movementId !== null ? [exercise.movementId] : [])))] }
         : {}),
@@ -667,7 +672,17 @@ export function EndSessionScreen({
                 </DrawerReveal>
               </>
             ) : null}
-            {shortenedExercises.map((exercise) => (
+            {/* Hermann, 01/01/2027 : « les options de cause d'arrêt doivent être présentées dans l'écran de synthèse d'abandon… il suffit y
+                remettre les quatre blocs et leur logo à la place » ; « Cinq causes ». Séance arrêtée : un choix pour la séance, en blocs à
+                symbole, à la place des questions par exercice. [Fenêtre « Arrêter la séance ? » ; question « Pourquoi as-tu écourté <exercice> ? »
+                sur la synthèse d'abandon — remplacées.] */}
+            {state === "STOPPED" ? (
+              <View testID="end-session-stop-reason">
+                <Text style={styles.heading}>{t.stopQuestion}</Text>
+                <StopReasonTiles value={stopReason} onChange={setStopReason} selectedColor={style.card} testID="end-session-stop-reason-tiles" />
+              </View>
+            ) : null}
+            {(state === "STOPPED" ? [] : shortenedExercises).map((exercise) => (
               // D-733 : question facultative par exercice écourté ou passé, mêmes choix que la raison d'arrêt, en puces.
               <View key={exercise.key} testID={`end-session-reason-${exercise.key}`}>
                 <Text style={styles.heading}>{t.shortenedQuestion(exercise.name)}</Text>
