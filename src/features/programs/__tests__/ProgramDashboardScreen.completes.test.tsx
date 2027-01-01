@@ -6,7 +6,9 @@ import { NO_COMPLETION_DATA } from "@/domain/execution/completionData";
 import type { Program } from "@/domain/programs/Program";
 import type { ProgramCompletionAction } from "@/domain/programs/ProgramRepository";
 import { DEFAULT_PHASE_THEME } from "@/domain/programs/phaseThemes";
-import type { CompletionSession } from "@/features/programs/programCompletions";
+import { addDays, mondayOf } from "@/domain/planning/Routine";
+import { computeCompletions, type CompletionSession } from "@/features/programs/programCompletions";
+import { ProgramCompletesView } from "@/features/programs/ProgramCompletesView";
 import { ProgramDashboardScreen } from "@/features/programs/ProgramDashboardScreen";
 import type { ProgramService, ProgramSummary } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
@@ -277,5 +279,33 @@ describe("écran Complètes (D-729)", () => {
     const stoppedEntry = mockSessions[1]!;
     fireEvent.press(screen.getByTestId(`program-dashboard-completes-list-${stoppedEntry.executionId}`));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/calendar", params: expect.objectContaining({ day: stoppedEntry.date, execution: stoppedEntry.executionId }) });
+  });
+
+  it("Fatigue, semaine type : rangée L…D, « 0/6 » et « 6/6 », lendemain de séance, mardi en alerte et conclusion nommant les jours", () => {
+    const monday = mondayOf("2030-08-07");
+    const at = (offset: number, patch: Partial<CompletionSession> = {}) => {
+      const date = addDays(monday, offset);
+      return { date, startedAt: `${date}T06:00:00.000Z`, ...patch };
+    };
+    const sessions: CompletionSession[] = [];
+    for (let week = 0; week < 6; week += 1) sessions.push(session(at(week * 7)), stopped(at(week * 7 + 1)), session(at(week * 7 + 4)));
+    const completions = computeCompletions({ sessions, painTracked: false, actions: [], programStart: monday, currentWeek: 7, now: new Date(`${addDays(monday, 45)}T12:00:00.000Z`) });
+    const noop = () => undefined;
+    render(
+      <ProgramCompletesView
+        completions={completions}
+        width={308}
+        navigation={{ openLevels: noop, openComposition: noop, openRepetition: noop, openSession: noop, openProgramOptions: noop }}
+        onAction={noop}
+      />,
+    );
+    expect(screen.getByText("Arrêts sur séances, par jour · 7 dernières semaines")).toBeTruthy();
+    expect(screen.getByTestId("program-dashboard-completes-fatigue-day-1")).toHaveTextContent("0/6");
+    expect(screen.getByTestId("program-dashboard-completes-fatigue-day-2-alert")).toHaveTextContent("6/6");
+    expect(screen.getByTestId("program-dashboard-completes-fatigue-day-3-none")).toBeTruthy();
+    expect(screen.getByTestId("program-dashboard-completes-fatigue-band-2")).toBeTruthy();
+    expect(screen.getAllByText("lendemain de séance")).toHaveLength(1);
+    expect(screen.getByText("Les arrêts tombent le mardi, lendemain de la séance du lundi.")).toBeTruthy();
+    expect(screen.queryByText("manque de temps")).toBeNull();
   });
 });

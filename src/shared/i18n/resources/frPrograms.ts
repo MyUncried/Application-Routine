@@ -342,6 +342,11 @@ export const programs = {
       fatiguePercent: "{percent} %",
       fatigueText: "Les arrêts suivent une séance la veille.",
       fatigueLink: "Espacer les séances →",
+      // Semaine type (Hermann, 01/01/2027, DSF § 11).
+      fatigueWeekMention: "Arrêts sur séances, par jour · 7 dernières semaines",
+      fatigueDayCount: "{stops}/{sessions}",
+      fatigueAfterSession: "lendemain de séance",
+      fatigueDayText: "Les arrêts tombent le {day}, lendemain de la séance du {previous}.",
       weekShort: "S{n}",
       listTitle: "SÉANCES NON TERMINÉES",
       listRecent: "Les 2 plus récentes",

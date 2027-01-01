@@ -229,3 +229,26 @@ Application :
 - Pourcentages de l'anneau en 8 pt (au lieu de 11), centrés dans l'épaisseur du secteur ; trou central réduit à 20 % du diamètre (au lieu de 30 %) ; un pourcentage qui ne tient pas dans son secteur n'est pas écrit (règle existante de l'anneau). Options propres à cet anneau, anneau du Cumul inchangé (D).
 - Légende de la frise : « N partiellement terminée » pour 0 et 1, « N partiellement terminées » au-delà. [« N partielles » — remplacé.] — B.
 - Légende de la frise (Hermann, 01/01/2027 : « Écrire "0 partiellement exécutées" ») : « 1 partiellement exécutée », sinon « N partiellement exécutées » (0 au pluriel, comme « 0 abandonnées »). [« partiellement terminée(s) » — remplacé.] — B.
+
+## Carte Fatigue accumulée — semaine type (Hermann, 01/01/2027, DSF § 11)
+
+> Carte Fatigue accumulée — semaine type (Hermann, 01/01/2027, DSF § 11). Classe B.
+> Remplacer la grille des semaines (S1…, une ligne par semaine) par une seule rangée L…D :
+> - mention « Arrêts sur séances, par jour · 7 dernières semaines » ;
+> - jour de séance habituel : pastille ronde 34 pt avec arrêts/séances de ce jour, hors manque de temps (ex. « 3/6 »), fond #EDF0FF et texte #0508E5 ; jour en alerte (lendemain de séance, taux le plus élevé) : fond #FCE3C8, contour #E58C26, texte #B45309 ;
+> - jour sans séance : point gris #DCDFE6 de 6 pt ;
+> - deux jours de séance consécutifs reliés par une bande #FDF1E4 derrière leurs pastilles, « lendemain de séance » en #B45309 sous le second ;
+> - conclusion nommant le jour : « Les arrêts tombent le <jour>, lendemain de la séance du <jour>. »
+> Supprimer la légende terminées / interrompues / manque de temps de cette carte. Paire 11 % / 50 % et action inchangées.
+> Pas de test de migration, pas de contrôle du rendu.
+
+Classe B. Réalisation :
+
+- Fenêtre : les 7 dernières semaines du programme (semaines max(1, S−6) à S, S = semaine en cours), comptées depuis le lundi de la semaine de début. Séances « Pas le temps » exclues (D-733), comme la paire de taux.
+- **Jour de séance habituel** : jour de la semaine où au moins une séance réalisée (hors manque de temps) tombe dans la fenêtre. Pastille « arrêts/séances » de ce jour.
+- **Lendemain de séance** : jour habituel dont la veille, dans la rangée L…D, est aussi un jour habituel (pas de lien dimanche → lundi, la rangée commence le lundi). Bande derrière les deux pastilles, « lendemain de séance » sous le second.
+- **Jour en alerte** : parmi les lendemains de séance ayant au moins un arrêt, le taux arrêts/séances le plus élevé (à égalité : le plus d'arrêts, puis le premier de la semaine) ; un seul, et seulement quand la carte est en alerte.
+- Conclusion (pied, carte en alerte avec un jour en alerte) : « Les arrêts tombent le <jour>, lendemain de la séance du <jour>. » Sinon la phrase existante « Les arrêts suivent une séance la veille. » reste ; verdict de la carte repliée inchangé.
+- PRESERVE : paire « Au moins un jour de repos » / « Séance la veille » (× ratio), action « Espacer les séances → », règle d'alerte, priorité, observation.
+- Supprimé : grille S1… et légende terminées / interrompues / manque de temps de cette carte. [Remplacé le 01/01/2027.]
+- DSF § 11 : déjà intégrée par l'autre session sur `docs/programmes-paliers-reconciliation-20261210` (commit 136c08945) ; aucun patch préparé ici.

@@ -1,6 +1,6 @@
 import type { FeedbackFeeling, StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { STOP_REASONS } from "@/domain/feedback/ExecutionFeedbackRepository";
-import { addDays, mondayOf, type LocalDate } from "@/domain/planning/Routine";
+import { addDays, mondayOf, weekdayOf, type LocalDate } from "@/domain/planning/Routine";
 
 /**
  * Écran Complètes du tableau de bord d'un programme — calculs purs (D-729 ; DSF « Tableau de bord d'un programme » § 11 ; D-733 pour les
@@ -184,10 +184,25 @@ export type ProgressionCard = {
     | null;
 };
 
-export type FatigueDay = "DONE" | "INTERRUPTED" | "NO_TIME" | "NONE";
+/** Semaine type de la carte Fatigue (Hermann, 01/01/2027, DSF § 11) : fenêtre des 7 dernières semaines du programme. */
+export const FATIGUE_WINDOW_WEEKS = 7;
+
+/** Un jour de la semaine type (lundi = index 0) : séances et arrêts de ce jour sur la fenêtre, hors manque de temps. */
+export type FatigueWeekday = {
+  readonly index: number;
+  readonly sessions: number;
+  readonly interrupted: number;
+  /** Jour de séance habituel : au moins une séance réalisée (hors manque de temps) ce jour de la semaine sur la fenêtre. */
+  readonly usual: boolean;
+  /** Jour de séance dont la veille (dans la rangée L…D) est aussi un jour de séance : bande et « lendemain de séance ». */
+  readonly afterSession: boolean;
+  /** Jour en alerte : lendemain de séance au taux d'arrêt le plus élevé, seulement quand la carte est en alerte. */
+  readonly alert: boolean;
+};
 
 export type FatigueCard = {
-  readonly weeks: readonly { readonly week: number; readonly days: readonly FatigueDay[] }[];
+  /** Rangée L…D. [Grille des semaines S1… — remplacée le 01/01/2027.] */
+  readonly days: readonly FatigueWeekday[];
   readonly rested: { readonly interrupted: number; readonly total: number; readonly percent: number };
   readonly previousDay: { readonly interrupted: number; readonly total: number; readonly percent: number };
   readonly ratio: number | null;
@@ -500,19 +515,34 @@ function progressionCard(sessions: readonly CompletionSession[]): ProgressionCar
   return { factors, alert, action };
 }
 
-function fatigueCard(all: readonly CompletionSession[], counted: readonly CompletionSession[], programStart: LocalDate, currentWeek: number): FatigueCard {
+/** Semaine type : séances et arrêts par jour de la semaine sur les 7 dernières semaines du programme, hors manque de temps. */
+function fatigueWeekdays(counted: readonly CompletionSession[], programStart: LocalDate, currentWeek: number, alert: boolean): FatigueWeekday[] {
   const firstMonday = mondayOf(programStart);
-  const byDay = new Map<LocalDate, FatigueDay>();
-  const weight: Readonly<Record<FatigueDay, number>> = { NONE: 0, DONE: 1, NO_TIME: 2, INTERRUPTED: 3 };
-  for (const session of all) {
-    const day: FatigueDay = !isUnfinished(session) ? "DONE" : isNoTime(session) ? "NO_TIME" : "INTERRUPTED";
-    const before = byDay.get(session.date) ?? "NONE";
-    if (weight[day] > weight[before]) byDay.set(session.date, day);
+  const from = addDays(firstMonday, 7 * Math.max(0, currentWeek - FATIGUE_WINDOW_WEEKS));
+  const to = addDays(firstMonday, 7 * Math.max(0, currentWeek));
+  const sessions = Array.from({ length: 7 }, () => 0);
+  const interrupted = Array.from({ length: 7 }, () => 0);
+  for (const session of counted) {
+    if (session.date < from || session.date >= to) continue;
+    const index = weekdayOf(session.date) - 1;
+    sessions[index]! += 1;
+    if (isUnfinished(session)) interrupted[index]! += 1;
   }
-  const weeks = Array.from({ length: Math.max(0, currentWeek) }, (_, index) => ({
-    week: index + 1,
-    days: Array.from({ length: 7 }, (_, day) => byDay.get(addDays(firstMonday, index * 7 + day)) ?? "NONE"),
-  }));
+  const usual = sessions.map((count) => count > 0);
+  const afterSession = usual.map((value, index) => value && index > 0 && usual[index - 1]!);
+  // Taux le plus élevé parmi les lendemains de séance ; à égalité, le plus d'arrêts, puis le premier jour de la semaine.
+  let alertIndex = -1;
+  if (alert)
+    for (let index = 0; index < 7; index += 1) {
+      if (!afterSession[index] || interrupted[index] === 0) continue;
+      const best = alertIndex < 0 ? null : { rate: interrupted[alertIndex]! / sessions[alertIndex]!, count: interrupted[alertIndex]! };
+      const rateHere = interrupted[index]! / sessions[index]!;
+      if (best === null || rateHere > best.rate || (rateHere === best.rate && interrupted[index]! > best.count)) alertIndex = index;
+    }
+  return sessions.map((count, index) => ({ index, sessions: count, interrupted: interrupted[index]!, usual: usual[index]!, afterSession: afterSession[index]!, alert: index === alertIndex }));
+}
+
+function fatigueCard(all: readonly CompletionSession[], counted: readonly CompletionSession[], programStart: LocalDate, currentWeek: number): FatigueCard {
   const realizedDays = new Set(all.map((session) => session.date));
   const rested = { interrupted: 0, total: 0 };
   const previousDay = { interrupted: 0, total: 0 };
@@ -526,12 +556,13 @@ function fatigueCard(all: readonly CompletionSession[], counted: readonly Comple
       if (veille) afterVeille.set(session.routineId, (afterVeille.get(session.routineId) ?? 0) + 1);
     }
   }
+  const alert = netGap(previousDay, rested);
   return {
-    weeks,
+    days: fatigueWeekdays(counted, programStart, currentWeek, alert),
     rested: { ...rested, percent: rate(rested.interrupted, rested.total) },
     previousDay: { ...previousDay, percent: rate(previousDay.interrupted, previousDay.total) },
     ratio: ratioOf(previousDay, rested),
-    alert: netGap(previousDay, rested),
+    alert,
     routineId: [...afterVeille.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
   };
 }

@@ -147,13 +147,14 @@ describe.each(DATES.map((now) => [formatLocalDate(now), now] as const))("jeux de
     expect(completions.duration).toMatchObject({ pattern: "CAP", capSeconds: 25 * 60, alert: true });
   });
 
-  it("e) fatigue : carte Fatigue prioritaire ; grille des semaines et paire de taux (veille contre jours reposés)", async () => {
+  it("e) fatigue : carte Fatigue prioritaire ; semaine type (mardi en alerte, lendemain du lundi) et paire de taux (veille contre jours reposés)", async () => {
     const completions = await completionsOf(world, "FATIGUE");
     expect(completions.priority).toBe("RHYTHM");
     const fatigue = completions.fatigue!;
     expect(fatigue.previousDay).toMatchObject({ interrupted: 5, total: 6 });
     expect(fatigue.rested.interrupted).toBe(0);
-    expect(fatigue.weeks.length).toBeGreaterThanOrEqual(6);
+    expect(fatigue.days[1]).toMatchObject({ sessions: 6, interrupted: 5, afterSession: true, alert: true });
+    expect(fatigue.days.filter((entry) => entry.usual).map((entry) => entry.index)).toEqual([0, 1, 4]);
   });
 
   it("f) en observation : piste Douleur « En observation », « Encore 4 séances », sans priorité", async () => {

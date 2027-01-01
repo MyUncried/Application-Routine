@@ -204,10 +204,33 @@ describe("Complètes — pistes, priorité et observation", () => {
     expect(result.fatigue?.previousDay).toMatchObject({ interrupted: 6, total: 6, percent: 100 });
     expect(result.fatigue?.rested).toMatchObject({ interrupted: 0, total: 12 });
     expect(result.fatigue?.alert).toBe(true);
-    expect(result.fatigue?.weeks).toHaveLength(7);
-    expect(result.fatigue?.weeks[0]?.days.slice(0, 2)).toEqual(["DONE", "INTERRUPTED"]);
+    // Semaine type L…D (Hermann, 01/01/2027) : lundi et vendredi jours de séance, mardi lendemain de séance en alerte.
+    const days = result.fatigue!.days;
+    expect(days).toHaveLength(7);
+    expect(days[0]).toMatchObject({ sessions: 6, interrupted: 0, usual: true, afterSession: false, alert: false });
+    expect(days[1]).toMatchObject({ sessions: 6, interrupted: 6, usual: true, afterSession: true, alert: true });
+    expect(days[4]).toMatchObject({ sessions: 6, interrupted: 0, usual: true, afterSession: false, alert: false });
+    expect(days.filter((day) => day.usual)).toHaveLength(3);
     expect(result.shown).toContain("RHYTHM");
     expect(result.quiet).toContain("PAIN");
+  });
+
+  it("semaine type : 7 dernières semaines seulement, hors manque de temps ; aucun jour en alerte sans alerte de la carte", () => {
+    const sessions = [
+      ...rhythmSessions(),
+      // Semaine 1 hors fenêtre quand la semaine en cours est la 9e (fenêtre : semaines 3 à 9).
+      stopped({ day: 2 }),
+      stopped({ day: 17, stopReason: "NO_TIME" }),
+    ];
+    const windowed = computeCompletions(input(sessions, { currentWeek: 9 })).fatigue!.days;
+    expect(windowed[2]).toMatchObject({ sessions: 0, usual: false });
+    expect(windowed[1]).toMatchObject({ sessions: 4, interrupted: 4 });
+    // Arrêts aussi fréquents après un jour de repos : pas d'alerte, donc aucune pastille en alerte.
+    const even: CompletionSession[] = [];
+    for (let week = 0; week < 6; week += 1) even.push(stopped({ day: week * 7 }), stopped({ day: week * 7 + 1 }), stopped({ day: week * 7 + 4 }));
+    const calm = computeCompletions(input(even)).fatigue!;
+    expect(calm.alert).toBe(false);
+    expect(calm.days.some((day) => day.alert)).toBe(false);
   });
 
   it("une seule action à la fois : douleur avant rythme", () => {

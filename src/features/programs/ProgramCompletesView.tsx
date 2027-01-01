@@ -20,7 +20,7 @@ import {
   type CompletionTrack,
   type DurationCard,
   type FatigueCard,
-  type FatigueDay,
+  type FatigueWeekday,
   type PainCard,
   type ProgramCompletions,
   type ProgressionCard,
@@ -39,6 +39,10 @@ import { formatDayMonth } from "./programPresentation";
  */
 
 const t = strings.programs.dashboard.completes;
+const weekdayLetters = strings.planning.weekdayLetters;
+const weekdayNames = strings.planning.weekdayNamesInSentence;
+/** Pastille d'un jour de séance de la semaine type (34 pt). */
+const DAY_PASTILLE = 34;
 
 const BLUE = colors.primary;
 /** Frise : « bleu = terminée, #F3C08A = partielle, #E58C26 = abandonnée ». */
@@ -167,7 +171,7 @@ export function ProgramCompletesView({
       {completions.fatigue === null ? (
         <NotEnoughTrack title={t.fatigueTitle} testID="program-dashboard-completes-fatigue-quiet" />
       ) : (
-        <FatigueTrackCard fatigue={completions.fatigue} completions={completions} navigation={navigation} onAction={onAction} {...(shown("RHYTHM") ? {} : { quiet: t.fatigueQuiet })} />
+        <FatigueTrackCard fatigue={completions.fatigue} completions={completions} navigation={navigation} onAction={onAction} width={width} {...(shown("RHYTHM") ? {} : { quiet: t.fatigueQuiet })} />
       )}
       {completions.suggestPainTracking ? (
         <Pressable onPress={navigation.openProgramOptions} accessibilityRole="link" hitSlop={8} testID="program-dashboard-completes-track-pain">
@@ -845,12 +849,14 @@ function FatigueTrackCard({
   completions,
   navigation,
   onAction,
+  width,
   quiet,
 }: {
   readonly fatigue: FatigueCard;
   readonly completions: ProgramCompletions;
   readonly navigation: CompletesNavigation;
   readonly onAction: (request: CompletesActionRequest) => void;
+  readonly width: number;
   /** Carte sans signal : repliable, verdict gris (D-729, Hermann 01/01/2027). */
   readonly quiet?: string;
 }) {
@@ -860,24 +866,55 @@ function FatigueTrackCard({
     routineId === null
       ? []
       : [{ label: t.fatigueLink, onPress: () => onAction({ track: "RHYTHM", action: "SPACE", subject: "", open: () => navigation.openRepetition(routineId) }), testID: "program-dashboard-completes-fatigue-space" }];
-  const cell = (day: FatigueDay) =>
-    day === "DONE" ? { backgroundColor: BLUE } : day === "INTERRUPTED" ? { backgroundColor: STOPPED } : day === "NO_TIME" ? { borderWidth: 1.5, borderColor: STOPPED } : { backgroundColor: EMPTY_CELL };
+  // Semaine type L…D (Hermann, 01/01/2027, DSF § 11). [Grille des semaines S1… et légende terminées / interrompues / manque de temps — remplacées.]
+  const slot = width / 7;
+  const alertDay = fatigue.days.find((day) => day.alert) ?? null;
+  const footerText =
+    alertDay === null || alertDay.index === 0
+      ? t.fatigueText
+      : fillTemplate(t.fatigueDayText, { day: weekdayNames[alertDay.index]!, previous: weekdayNames[alertDay.index - 1]! });
+  const pastille = (day: FatigueWeekday) =>
+    day.usual ? (
+      <View style={[local.dayPastille, day.alert ? local.dayPastilleAlert : null]} testID={`program-dashboard-completes-fatigue-day-${day.index + 1}${day.alert ? "-alert" : ""}`}>
+        <Text style={[local.dayPastilleText, day.alert ? { color: MISSED_TEXT } : null]}>{fillTemplate(t.fatigueDayCount, { stops: String(day.interrupted), sessions: String(day.sessions) })}</Text>
+      </View>
+    ) : (
+      <View style={local.dayDot} testID={`program-dashboard-completes-fatigue-day-${day.index + 1}-none`} />
+    );
   const body = (
     <>
-      <View style={local.grid} testID="program-dashboard-completes-fatigue-grid">
-        {fatigue.weeks.map((week) => (
-          <View key={week.week} style={local.gridRow}>
-            <Text style={local.gridWeek}>{fillTemplate(t.weekShort, { n: String(week.week) })}</Text>
-            {week.days.map((day, index) => (
-              <View key={index} style={[local.gridCell, cell(day)]} testID={`program-dashboard-completes-fatigue-${week.week}-${index + 1}-${day}`} />
+      <Text style={local.note}>{t.fatigueWeekMention}</Text>
+      <View testID="program-dashboard-completes-fatigue-week">
+        <View style={local.weekLetters}>
+          {fatigue.days.map((day) => (
+            <Text key={day.index} style={[local.weekLetter, { width: slot }]}>
+              {weekdayLetters[day.index]}
+            </Text>
+          ))}
+        </View>
+        <View style={local.weekRow}>
+          {fatigue.days
+            .filter((day) => day.afterSession)
+            .map((day) => (
+              <View
+                key={`band-${day.index}`}
+                style={[local.weekBand, { left: (day.index - 0.5) * slot - DAY_PASTILLE / 2, width: slot + DAY_PASTILLE }]}
+                testID={`program-dashboard-completes-fatigue-band-${day.index + 1}`}
+              />
             ))}
-          </View>
-        ))}
-      </View>
-      <View style={local.legendRow}>
-        <Legend color={BLUE} text={t.fatigueDone} />
-        <Legend color={STOPPED} text={t.fatigueStopped} />
-        <Legend color={STOPPED} outline text={t.fatigueNoTime} />
+          {fatigue.days.map((day) => (
+            <View key={day.index} style={[local.weekSlot, { width: slot }]}>
+              {pastille(day)}
+            </View>
+          ))}
+        </View>
+        <View style={local.weekLetters}>
+          {fatigue.days.map((day) => (
+            <Text key={day.index} style={[local.weekAfter, { width: slot }]} numberOfLines={2}>
+              {day.afterSession ? t.fatigueAfterSession : ""}
+            </Text>
+          ))}
+        </View>
       </View>
       <Text style={local.note}>{t.fatigueNote}</Text>
       <View style={local.pair}>
@@ -906,7 +943,7 @@ function FatigueTrackCard({
     <Card testID="program-dashboard-completes-fatigue">
       <TrackTitle title={t.fatigueTitle} state={state} testID="program-dashboard-completes-fatigue" />
       {body}
-      <TrackFooter completions={completions} state={state} text={t.fatigueText} links={links} testID="program-dashboard-completes-fatigue" />
+      <TrackFooter completions={completions} state={state} text={footerText} links={links} testID="program-dashboard-completes-fatigue" />
     </Card>
   );
 }
@@ -1038,10 +1075,16 @@ const local = StyleSheet.create({
   neutral: { borderRadius: 9, backgroundColor: "#F4F5F8", padding: 12 },
   neutralText: { ...medium, fontSize: 12, color: TEXT_SECONDARY },
   factor: { gap: 2 },
-  grid: { gap: 3 },
-  gridRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  gridWeek: { ...medium, fontSize: 9, color: TEXT_SECONDARY, width: 24 },
-  gridCell: { flex: 1, height: 14, borderRadius: 3 },
+  weekLetters: { flexDirection: "row" },
+  weekLetter: { ...medium, fontSize: 10, color: TEXT_SECONDARY, textAlign: "center", marginBottom: 4 },
+  weekRow: { flexDirection: "row", height: DAY_PASTILLE, alignItems: "center" },
+  weekSlot: { alignItems: "center", justifyContent: "center" },
+  weekBand: { position: "absolute", top: 0, height: DAY_PASTILLE, borderRadius: DAY_PASTILLE / 2, backgroundColor: "#FDF1E4" },
+  weekAfter: { ...medium, fontSize: 9, color: MISSED_TEXT, textAlign: "center", marginTop: 3 },
+  dayPastille: { width: DAY_PASTILLE, height: DAY_PASTILLE, borderRadius: DAY_PASTILLE / 2, backgroundColor: "#EDF0FF", alignItems: "center", justifyContent: "center" },
+  dayPastilleAlert: { backgroundColor: "#FCE3C8", borderWidth: 1.5, borderColor: STOPPED },
+  dayPastilleText: { ...semiBold, fontSize: 11, color: PRIORITY_PILL },
+  dayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#DCDFE6" },
   pair: { flexDirection: "row", gap: 12 },
   pairItem: { flex: 1, gap: 2 },
   pairValue: { ...semiBold, fontSize: 16, color: TEXT },
