@@ -366,11 +366,12 @@ function NatureCard({ completions }: { readonly completions: ProgramCompletions 
             completions.families.map((family) => (
               <View key={family.key} style={local.familyRow} testID={`program-dashboard-completes-family-${family.key}`}>
                 <View style={local.familyLine}>
-                  <Text style={local.familyName} numberOfLines={1}>
+                  {/* Compte des séances interrompues aligné à droite, contre le pourcentage (Hermann, 01/01/2027). */}
+                  <Text style={[local.familyName, { flex: 1 }]} numberOfLines={1}>
                     {family.label}
                   </Text>
                   <Text style={local.familyRatio}>{fillTemplate(t.familyRatio, { failed: String(family.failed), total: String(family.total) })}</Text>
-                  <Text style={local.familyRate}>{fillTemplate(strings.programs.dashboard.tilePercent, { value: String(family.percent) })}</Text>
+                  <Text style={[local.familyRate, local.familyRateColumn]}>{fillTemplate(strings.programs.dashboard.tilePercent, { value: String(family.percent) })}</Text>
                 </View>
                 <View style={local.familyBar}>
                   <View style={[local.familyBarFill, { width: `${family.percent}%` }]} />
@@ -1006,6 +1007,8 @@ const local = StyleSheet.create({
   familyName: { fontFamily: "Inter_400Regular", fontSize: 11, color: TEXT, flexShrink: 1 },
   familyRatio: { fontFamily: "Inter_400Regular", fontSize: 10, color: TEXT_SECONDARY },
   familyRate: { ...semiBold, fontSize: 11, color: TEXT },
+  /** Colonne du pourcentage de largeur fixe : les comptes « 1 / 9 » s'alignent d'une ligne à l'autre. */
+  familyRateColumn: { minWidth: 34, textAlign: "right" },
   familyBar: { height: 4, borderRadius: 2, backgroundColor: EMPTY_CELL, overflow: "hidden" },
   familyBarFill: { height: 4, borderRadius: 2, backgroundColor: FAMILY_BAR },
   zones: { flexDirection: "row", gap: 8 },
