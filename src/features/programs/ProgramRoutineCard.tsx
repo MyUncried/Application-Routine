@@ -46,7 +46,7 @@ export function ProgramRoutineCard({
         </Text>
       )}
       <View style={styles.separator} />
-      <Pressable onPress={onPlanning} accessibilityRole="button" accessibilityLabel={planningAccessibilityLabel} style={[styles.row, styles.planningRow]} testID="program-routine-card-planning">
+      <Pressable onPress={onPlanning} accessibilityRole="button" accessibilityLabel={planningAccessibilityLabel} style={styles.row} testID="program-routine-card-planning">
         <KodjoIcon name="routine-planning" />
         <View style={styles.rowText}>
           <Text style={styles.primary} numberOfLines={1} testID="program-routine-card-planning-rhythm">
@@ -60,7 +60,7 @@ export function ProgramRoutineCard({
       </Pressable>
       {levels === null ? null : (
         <>
-          <View style={styles.separator} />
+          <View style={styles.rowSeparator} />
           <Pressable onPress={onLevels} accessibilityRole="button" accessibilityLabel={levelsAccessibilityLabel} style={styles.row} testID="program-routine-card-levels">
             <KodjoIcon name="routine-levels" />
             <View style={styles.rowText}>
@@ -92,14 +92,18 @@ export function ProgramRoutineCard({
 // Figma PROG 18e : carte blanche de rayon 12, marges 12 ; nom Inter demi-gras 15 ; séances 12 gris #566173 ; séparateurs #E0E3E8 ;
 // lignes en 13 (Planification régulier, Paliers moyen), seconde ligne grise ; icône 18 à gauche (texte à 28 de l'icône).
 const SECONDARY = "#566173";
+const ROW_HEIGHT = 44;
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.background, borderRadius: 12, paddingHorizontal: spacing[12], paddingTop: spacing[12], paddingBottom: spacing[4] },
+  card: { backgroundColor: colors.background, borderRadius: 12, paddingHorizontal: spacing[12], paddingTop: spacing[12] },
   title: { ...type.listCardTitle, color: colors.textPrimary },
   sessions: { ...type.supporting, color: SECONDARY, marginTop: 4 },
-  separator: { height: 1, backgroundColor: "#E0E3E8", marginTop: spacing[8] },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: spacing[8] },
-  // Hermann, 01/01/2027 : « La hauteur de ligne de la planification est trop grande » — marges verticales 4 au lieu de 8 (ligne Paliers inchangée).
-  planningRow: { paddingVertical: spacing[4] },
+  // Hermann, 01/01/2027 : « Et la première ligne ? » — nom et séances avec la même marge en haut et en bas (12). [8 sous les séances — remplacé.]
+  separator: { height: 1, backgroundColor: "#E0E3E8", marginTop: spacing[12] },
+  // Hermann, 01/01/2027 : « La hauteur de ligne de la planification est trop grande » ; « La marge doit être identique en haut et en bas,
+  // et la hauteur identique à la dernière ligne ». Lignes Planification et Paliers de même hauteur (44), contenu centré, filet entre
+  // elles sans marge, pas de marge sous la dernière. [paddingVertical 8, filet à 8 sous la Planification, 4 sous la carte — remplacés.]
+  row: { flexDirection: "row", alignItems: "center", gap: 10, height: ROW_HEIGHT },
+  rowSeparator: { height: 1, backgroundColor: "#E0E3E8" },
   rowText: { flex: 1 },
   primary: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
   levelsPrimary: { fontFamily: "Inter_500Medium" },
