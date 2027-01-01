@@ -14,7 +14,7 @@ import {
   toggledUnit,
   type DistanceUnit,
 } from "@/domain/activities/distance";
-import { painLinksMovements, STOP_REASONS, type StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { painLinksMovements, type StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { KeyboardAccessoryBar, KeyboardAccessoryContext } from "@/features/activities/KeyboardAccessoryBar";
 import { KeyboardField } from "@/features/activities/KeyboardField";
 import { MediaPreview, useMediaPreviewsReady, useMediaUriResolver } from "@/features/activities/MediaPreview";
@@ -150,8 +150,9 @@ export function EndSessionScreen({
   effortOption = false,
 }: {
   /**
-   * D-733 (Hermann, 31/12/2026) : exercices écourtés ou passés (`shortenedExercisesOf`) — question facultative « Pourquoi as-tu écourté
-   * <exercice> ? », choix en puces. Vide : aucune question.
+   * D-733 (Hermann, 31/12/2026) : exercices écourtés ou passés (`shortenedExercisesOf`). [01/01/2027, D-733 : une seule question facultative
+   * « Pourquoi as-tu écourté la séance ? », sans liste des exercices, choix unique en blocs sur deux lignes (symbole et texte) ; la raison
+   * choisie est enregistrée sur chacun d'eux — remplace une question « Pourquoi as-tu écourté <exercice> ? » par exercice, en puces.] Vide : aucune question.
    */
   readonly shortenedExercises?: readonly { readonly key: string; readonly name: string }[];
   /** D-733 : option « Effort de la séance » du programme (désactivée par défaut) — ligne roulette 0–10, à côté du ressenti. */
@@ -226,19 +227,13 @@ export function EndSessionScreen({
   // D-723 : exercices cochés (clé de l'exercice de la séance) ; effacés quand la douleur revient à 5 ou moins.
   const [painChecked, setPainChecked] = useState<ReadonlySet<string>>(() => new Set());
   // D-733 : raisons choisies (facultatives ; un nouvel appui sur la puce choisie la retire) et effort de la séance.
-  const [reasons, setReasons] = useState<Readonly<Record<string, StopReason>>>({});
+  // [01/01/2027, D-733 : une seule raison pour la séance, enregistrée sur chaque exercice écourté ou passé.]
+  const [sessionReason, setSessionReason] = useState<StopReason | null>(null);
   const [stopReason, setStopReason] = useState<StopReason | null>(null);
   const [effort, setEffort] = useState<number | null>(null);
   const [effortWheel, setEffortWheel] = useState<{ readonly anchor: PopoverAnchor; readonly value: number } | null>(null);
   const effortField = useRef<View | null>(null);
   const openEffort = () => effortField.current?.measureInWindow((x, y, width, height) => setEffortWheel({ anchor: { x, y, width, height }, value: effort ?? 0 }));
-  const toggleReason = (key: string, reason: StopReason) =>
-    setReasons((current) => {
-      const next = { ...current };
-      if (next[key] === reason) delete next[key];
-      else next[key] = reason;
-      return next;
-    });
   const resolveMediaUri = useMediaUriResolver();
   const painPhotos = painExercises.flatMap((exercise) => (exercise.photo === null ? [] : [{ uri: resolveMediaUri(exercise.photo.uri), isVideo: exercise.photo.isVideo }]));
   // Vignettes préparées dès l'ouverture (même cache que `MediaPreview`) : le carrousel apparaît avec ses photos ; rien n'attend ce résultat.
@@ -477,7 +472,9 @@ export function EndSessionScreen({
       // D-723 : mouvements (identifiant de définition, pas l'exercice de la séance) des exercices cochés, de 6 à 10 seulement.
       ...(effortOption ? { effort } : {}),
       ...(state === "STOPPED" && stopReason !== null ? { stopReason } : {}),
-      ...(state !== "STOPPED" && Object.keys(reasons).length > 0 ? { exerciseReasons: shortenedExercises.flatMap((exercise) => (reasons[exercise.key] === undefined ? [] : [{ exerciseKey: exercise.key, reason: reasons[exercise.key]! }])) } : {}),
+      ...(state !== "STOPPED" && sessionReason !== null && shortenedExercises.length > 0
+        ? { exerciseReasons: shortenedExercises.map((exercise) => ({ exerciseKey: exercise.key, reason: sessionReason })) }
+        : {}),
       ...(painLinked
         ? { painMovementIds: [...new Set(painExercises.flatMap((exercise) => (painChecked.has(exercise.key) && exercise.movementId !== null ? [exercise.movementId] : [])))] }
         : {}),
@@ -696,29 +693,23 @@ export function EndSessionScreen({
                 </DrawerReveal>
               </>
             ) : null}
-            {(state === "STOPPED" ? [] : shortenedExercises).map((exercise) => (
-              // D-733 : question facultative par exercice écourté ou passé, mêmes choix que la raison d'arrêt, en puces.
-              <View key={exercise.key} testID={`end-session-reason-${exercise.key}`}>
-                <Text style={styles.heading}>{t.shortenedQuestion(exercise.name)}</Text>
-                <View style={styles.reasonChips} accessibilityRole="radiogroup" accessibilityLabel={t.shortenedQuestion(exercise.name)}>
-                  {STOP_REASONS.map((reason) => {
-                    const selected = reasons[exercise.key] === reason;
-                    return (
-                      <Pressable
-                        key={reason}
-                        onPress={() => toggleReason(exercise.key, reason)}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected, checked: selected }}
-                        style={[styles.reasonChip, selected ? styles.reasonChipSelected : null]}
-                        testID={`end-session-reason-${exercise.key}-${reason}`}
-                      >
-                        <Text style={[styles.reasonChipText, selected ? { color: style.card } : null]}>{t.reasons[reason]}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+            {state !== "STOPPED" && shortenedExercises.length > 0 ? (
+              // D-733 (Hermann, 01/01/2027) : une seule question facultative pour la séance, sans liste des exercices, quel que soit leur
+              // nombre ; choix unique en blocs rectangulaires sur deux lignes, symbole à gauche et texte à droite (composant de la cause
+              // d'arrêt). [Une question par exercice écourté ou passé, en puces — remplacé.]
+              <View testID="end-session-reason">
+                <Text style={styles.heading}>{t.shortenedQuestion}</Text>
+                <StopReasonTiles
+                  value={sessionReason}
+                  onChange={setSessionReason}
+                  selectedColor={style.card}
+                  variant="blocks"
+                  optional
+                  accessibilityLabel={t.shortenedQuestion}
+                  testID="end-session-reason-tiles"
+                />
               </View>
-            ))}
+            ) : null}
             {stopped && !commentOpen ? (
               // Point 4 (01/01/2027) : lien « Ajouter un commentaire » ; l'appareil photo reste à sa droite (photo conservée).
               <View style={styles.commentLinkRow} testID="end-session-comment-link-row">
@@ -1036,14 +1027,10 @@ const styles = StyleSheet.create({
   painNameChecked: { color: "#FFFFFF" },
   passRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   passTexts: { flex: 1, gap: 2 },
-  // D-733 : ligne « Effort de la séance » (titre et valeur 0–10) et puces des raisons.
+  // D-733 : ligne « Effort de la séance » (titre et valeur 0–10). [Puces des raisons — remplacées le 01/01/2027 par les blocs de StopReasonTiles.]
   effortRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 8, marginBottom: 6 },
   effortField: { minWidth: 72, minHeight: 36, borderRadius: 10, backgroundColor: "rgba(255, 255, 255, 0.94)", alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   effortValue: { ...EXEC_FONT.bold, fontSize: 16, color: "#1C1C1E" },
-  reasonChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 6 },
-  reasonChip: { borderRadius: 999, borderWidth: 1, borderColor: "#FFFFFF", paddingHorizontal: 12, paddingVertical: 6 },
-  reasonChipSelected: { backgroundColor: "#FFFFFF" },
-  reasonChipText: { ...EXEC_FONT.regular, fontSize: 14, color: "#FFFFFF" },
   passTitle: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF" },
   passDetail: { ...EXEC_FONT.regular, fontSize: 14, color: "rgba(255,255,255,0.8)" },
   button: { position: "absolute", left: 24, right: 24 },

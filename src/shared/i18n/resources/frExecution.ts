@@ -168,7 +168,9 @@ export const execution = {
     painAllExercises: "À tous les exercices",
     painBeforeMarker: (value: number) => `Douleur avant la séance : ${value} sur 10`,
     // D-733 (Hermann, 31/12/2026) : raison d'un exercice écourté ou passé (facultative) et effort de la séance (option du programme).
-    shortenedQuestion: (name: string) => `Pourquoi as-tu écourté ${name} ?`,
+    // [01/01/2027, D-733 : une seule question pour la séance, quel que soit le nombre d'exercices écourtés ou passés — remplace
+    // « Pourquoi as-tu écourté <exercice> ? » par exercice.]
+    shortenedQuestion: "Pourquoi as-tu écourté la séance ?",
     // Hermann, 01/01/2027 : cause de l'arrêt sur la synthèse d'abandon.
     stopQuestion: "Pourquoi as-tu arrêté la séance ?",
     reasons: { NO_TIME: "Pas le temps", PAIN: "Douleur", FATIGUE: "Fatigue", TOO_HARD: "Trop difficile", OTHER: "Autre" },

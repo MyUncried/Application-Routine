@@ -11,7 +11,7 @@ import { EndSessionScreen, type EndSessionInput } from "../EndSessionScreen";
 
 /**
  * D-733 (Hermann, 31/12/2026) — écran de synthèse : « pour chaque exercice écourté ou passé, question facultative « Pourquoi as-tu écourté
- * <exercice> ? », mêmes choix en puces » ; option du programme « Effort de la séance » (désactivée par défaut) : roulette 0–10 à côté du
+ * <exercice> ? », mêmes choix en puces » [01/01/2027 : une seule question pour la séance — remplacé] ; option du programme « Effort de la séance » (désactivée par défaut) : roulette 0–10 à côté du
  * ressenti. Aucun rendu iPhone n'est prouvé ici.
  */
 
@@ -80,37 +80,59 @@ describe("cause de l'arrêt sur la synthèse d'abandon", () => {
   });
 });
 
-describe("raison d'un exercice écourté (D-733)", () => {
-  it("une question par exercice écourté, cinq puces ; facultative ; le choix est enregistré, un nouvel appui le retire", async () => {
-    const onSave = renderEnd({ state: "PARTIAL", shortenedExercises: [{ key: "ex-sprint", name: "Accélérations" }] });
-    expect(screen.getByText("Pourquoi as-tu écourté Accélérations ?")).toBeTruthy();
-    for (const reason of ["NO_TIME", "PAIN", "FATIGUE", "TOO_HARD", "OTHER"]) expect(screen.getByTestId(`end-session-reason-ex-sprint-${reason}`)).toBeTruthy();
-    expect(screen.getByText("Pas le temps")).toBeTruthy();
+// D-733 (Hermann, 01/01/2027) : « une seule question : « Pourquoi as-tu écourté la séance ? », sans liste des exercices, quel que soit leur
+// nombre. Mêmes pastilles […], choix unique, facultatif. La raison choisie est enregistrée sur chacun des exercices écourtés ou passés. »
+// Puis : « remplace les pastille par des blocs rectangulaires, le logo et le texte associé » (présentation, non testée ici).
+describe("raison unique d'une séance écourtée (D-733)", () => {
+  const three = [
+    { key: "ex-sprint", name: "Accélérations" },
+    { key: "ex-pont", name: "Pont" },
+    { key: "ex-gainage", name: "Gainage" },
+  ];
+
+  it("une seule question quel que soit le nombre d'exercices écourtés, sans liste des exercices ; cinq choix", () => {
+    renderEnd({ state: "PARTIAL", shortenedExercises: three });
+    expect(screen.getAllByText("Pourquoi as-tu écourté la séance ?")).toHaveLength(1);
+    expect(screen.queryByText(/Accélérations|Pont|Gainage/)).toBeNull();
+    for (const reason of ["NO_TIME", "PAIN", "FATIGUE", "TOO_HARD", "OTHER"]) expect(screen.getByTestId(`end-session-reason-tiles-${reason}`)).toBeTruthy();
+    expect(screen.getAllByTestId(/^end-session-reason-tiles-[A-Z_]+$/)).toHaveLength(5);
+    screen.unmount();
+    renderEnd({ state: "PARTIAL", shortenedExercises: three.slice(0, 1) });
+    expect(screen.getAllByText("Pourquoi as-tu écourté la séance ?")).toHaveLength(1);
+  });
+
+  it("choix unique ; la raison choisie est enregistrée sur chacun des exercices écourtés ou passés", async () => {
+    const onSave = renderEnd({ state: "PARTIAL", shortenedExercises: three });
     fireEvent.press(screen.getByTestId("end-session-feeling-BAD"));
-    // Facultative : Enregistrer reste possible sans raison.
-    expect(screen.getByTestId("end-session-save").props.accessibilityState?.disabled).not.toBe(true);
-    fireEvent.press(screen.getByTestId("end-session-reason-ex-sprint-FATIGUE"));
-    expect(screen.getByTestId("end-session-reason-ex-sprint-FATIGUE").props.accessibilityState).toMatchObject({ selected: true });
-    fireEvent.press(screen.getByTestId("end-session-reason-ex-sprint-PAIN"));
-    expect(screen.getByTestId("end-session-reason-ex-sprint-FATIGUE").props.accessibilityState).toMatchObject({ selected: false });
+    fireEvent.press(screen.getByTestId("end-session-reason-tiles-FATIGUE"));
+    expect(screen.getByTestId("end-session-reason-tiles-FATIGUE").props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(screen.getByTestId("end-session-reason-tiles-PAIN"));
+    expect(screen.getByTestId("end-session-reason-tiles-FATIGUE").props.accessibilityState).toMatchObject({ selected: false });
+    expect(screen.getByTestId("end-session-reason-tiles-PAIN").props.accessibilityState).toMatchObject({ selected: true });
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave.mock.calls[0]![0].exerciseReasons).toEqual([{ exerciseKey: "ex-sprint", reason: "PAIN" }]);
+    expect(onSave.mock.calls[0]![0].exerciseReasons).toEqual([
+      { exerciseKey: "ex-sprint", reason: "PAIN" },
+      { exerciseKey: "ex-pont", reason: "PAIN" },
+      { exerciseKey: "ex-gainage", reason: "PAIN" },
+    ]);
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty("effort");
   });
 
-  it("sans raison choisie : rien n'est enregistré ; sans exercice écourté : aucune question", async () => {
-    const onSave = renderEnd({ state: "COMPLETED", shortenedExercises: [{ key: "ex-sprint", name: "Accélérations" }] });
-    fireEvent.press(screen.getByTestId("end-session-reason-ex-sprint-OTHER"));
-    fireEvent.press(screen.getByTestId("end-session-reason-ex-sprint-OTHER"));
+  it("facultative : Enregistrer possible sans raison, un nouvel appui retire le choix, rien n'est enregistré ; sans exercice écourté : aucune question", async () => {
+    const onSave = renderEnd({ state: "COMPLETED", shortenedExercises: three });
     fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
+    expect(screen.getByTestId("end-session-save").props.accessibilityState?.disabled).not.toBe(true);
+    fireEvent.press(screen.getByTestId("end-session-reason-tiles-OTHER"));
+    fireEvent.press(screen.getByTestId("end-session-reason-tiles-OTHER"));
+    expect(screen.getByTestId("end-session-reason-tiles-OTHER").props.accessibilityState).toMatchObject({ selected: false });
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty("exerciseReasons");
     screen.unmount();
-    renderEnd();
+    renderEnd({ state: "PARTIAL" });
     expect(screen.queryByText(/Pourquoi as-tu écourté/)).toBeNull();
   });
 

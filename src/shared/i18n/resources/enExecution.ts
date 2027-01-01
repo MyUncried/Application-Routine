@@ -167,7 +167,7 @@ export const execution: Widen<typeof frExecution> = {
     painWhen: "When did it hurt?",
     painAllExercises: "All exercises",
     painBeforeMarker: (value: number) => `Pain before the workout: ${value} out of 10`,
-    shortenedQuestion: (name: string) => `Why did you cut ${name} short?`,
+    shortenedQuestion: "Why did you cut the session short?",
     stopQuestion: "Why did you stop the workout?",
     reasons: { NO_TIME: "No time", PAIN: "Pain", FATIGUE: "Fatigue", TOO_HARD: "Too hard", OTHER: "Other" },
     effortLabel: "Workout effort",
