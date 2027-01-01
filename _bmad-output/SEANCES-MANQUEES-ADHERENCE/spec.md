@@ -31,3 +31,8 @@ Le lien du point 4 n'avait pas d'emplacement dans le code : le verdict en tête 
 - « Faire maintenant » sur un créneau dont la séance replanifiée est à son tour manquée : cette même séance est déplacée à maintenant (aucune autre créée, règle « pas de doublon » de D-721).
 - Programme terminé : créneaux manqués en lecture, date seule, sans action (règle du 28/12/2026 reprise de l'ancienne carte).
 - Lignes de la carte Par routine de l'Adhérence : ratio « (r/p) » à côté du taux conservé (décision du 30/12/2026) ; Figma le montre encore sous le nom.
+
+## Réponses de Hermann (01/01/2027)
+
+- Formulations du verdict hors des exemples de la DSF : « oui pour l'instant » (validées provisoirement).
+- Séance replanifiée à son tour manquée comptée de nouveau parmi « à traiter » : « oui ».
