@@ -30,3 +30,9 @@ PRESERVE vérifié : `replacesSlot` et `periodItemsOf` inchangés (la séance d�
 ## Synchronisation code / documentation
 
 Classe **B** (évolution validée). Sources normatives déjà mises à jour par l'autre session sur `docs/programmes-paliers-reconciliation-20261210` (commits `5b46c2111`, `c914c666d` : DSF tableau de bord § 5, registre ch. 07 D-721) ; branche non fusionnée dans l'intégration — aucun patch à préparer ici, rien d'appliqué.
+
+## Réponses de Hermann (01/01/2027)
+
+- Enregistrement immédiat d'une date, d'une heure ou d'une suppression dans le cadre « Séances replanifiées » (la croix ne l'annule pas) : « replanification, changement de date / heure : ok ».
+- Séance replanifiée à son tour manquée : garder « Ignorer » à côté de « Replanifier » : « oui ».
+- Aucun changement de code : les deux réponses confirment le comportement livré.
