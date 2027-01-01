@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Line, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, Line, Rect, Text as SvgText } from "react-native-svg";
 
 import type { StopReason } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
@@ -374,7 +374,7 @@ function ZoneCloud({
     sorted.slice(0, shown).forEach((point, row) => placed.push({ ...point, row }));
     if (shown < sorted.length) more.push({ value, count: sorted.length - shown });
   }
-  const height = layout.rows * CLOUD_STEP + 4;
+  const height = layout.rows * CLOUD_STEP + 8;
   // Échelle régulière : chaque niveau occupe une colonne de même largeur, son point centré dessus (retour de Hermann du 01/01/2027).
   const levels = Array.from({ length: to - from + 1 }, (_, index) => from + index);
   const slot = width / levels.length;
@@ -383,6 +383,15 @@ function ZoneCloud({
   return (
     <View>
     <Svg width={width} height={height} testID={testID}>
+      {/* Grille légère : cadre du graphique et séparation des colonnes (Hermann, 01/01/2027). Trait noir translucide, lisible sur les deux fonds de zone. */}
+      {ticks ? (
+        <>
+          <Rect x={0.5} y={0.5} width={width - 1} height={height - 1} fill="none" stroke="#000000" strokeOpacity={0.1} strokeWidth={1} />
+          {levels.slice(1).map((_, index) => (
+            <Line key={`col-${index}`} x1={(index + 1) * slot} x2={(index + 1) * slot} y1={0.5} y2={height - 0.5} stroke="#000000" strokeOpacity={0.07} strokeWidth={1} />
+          ))}
+        </>
+      ) : null}
       {placed.map((point, index) => (
         <Circle key={index} cx={x(point.value)} cy={y(point.row)} r={DOT / 2} fill={point.interrupted ? STOPPED : BLUE} />
       ))}
