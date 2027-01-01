@@ -163,6 +163,8 @@ export const programs: Widen<typeof frPrograms> = {
     feelingUp: "↑ improving",
     feelingDown: "↓ declining",
     ignore: "Ignore",
+    replanned: "Rescheduled · {date}",
+    modifyReplan: "Edit",
     plannedEnd: "planned",
     adherenceRoutineTitle: "BY ROUTINE",
     adherenceRoutineSessions: "({done}/{planned})",

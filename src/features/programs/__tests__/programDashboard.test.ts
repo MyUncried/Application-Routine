@@ -56,7 +56,7 @@ describe("Tableau de bord — séances réalisées, manquées, fin de programme 
     expect([result.currentWeek, result.totalWeeks]).toEqual([2, 3]);
     expect(result.phase).toEqual({ index: 2, total: 2 });
     // Mercredi 14 à 8 h : délai jusqu'au vendredi 16 — pas encore manquée ; mardi 6 (dernier créneau de r2) : 10 jours de délai.
-    expect(result.missed).toEqual([{ routineId: "r1", occurrenceKey: "2030-08-09T08:00", sessionId: "sA", date: "2030-08-09", name: "Mobilité genou", lateDays: 5, durationSeconds: 2700 }]);
+    expect(result.missed).toEqual([{ routineId: "r1", occurrenceKey: "2030-08-09T08:00", sessionId: "sA", date: "2030-08-09", name: "Mobilité genou", lateDays: 5, durationSeconds: 2700, replacement: null }]);
   });
 
   it("semaines du lundi au dimanche, S1 = semaine du début", () => {

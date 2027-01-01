@@ -632,3 +632,35 @@ describe("Tableau de bord — écran Programme, compléments du 29/12/2026", () 
     expect(colorsOf(screen.getByTestId("program-dashboard-counts"))).not.toContain(MISSED);
   });
 });
+
+/**
+ * Hermann, 01/01/2027 (D-721, DSF § 5) : « Carte Séances manquées, créneau déjà replanifié mais pas encore réalisé : « N jours de retard »
+ * est remplacé par « Replanifiée · jeu. 7 janv. » ; « Ignorer » est retiré ; « Replanifier » devient « Modifier ». On ne peut plus créer
+ * de doublon. […] Si la séance replanifiée est à son tour manquée, la ligne revient en retard et « Replanifier » modifie cette même
+ * séance. » « « Modifier » ouvre la fenêtre Planifier de la routine d'origine. »
+ */
+describe("Tableau de bord — séances manquées replanifiées (01/01/2027)", () => {
+  it("créneau replanifié, séance à venir : « Replanifiée · ven. 16 août », sans « Ignorer », « Modifier » ouvre la routine d'origine", async () => {
+    mockPush.mockClear();
+    await mount(readsOf([r1, r2, { ...r3, startDate: "2030-08-16" }], DONE));
+    if (screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA") === null) fireEvent.press(screen.getByTestId("program-dashboard-missed-toggle"));
+    const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
+    expect(within(row).getByText("Replanifiée · ven. 16 août")).toBeTruthy();
+    expect(within(row).queryByText("5 jours de retard")).toBeNull();
+    expect(within(row).getAllByRole("button").map((button) => button.props.testID)).toEqual(["program-dashboard-replan-sA"]);
+    expect(within(row).getByText("Modifier")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-dashboard-replan-sA"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: "r1" } });
+  });
+
+  it("séance replanifiée à son tour manquée : la ligne revient en retard, « Replanifier » modifie cette même séance (routine d'origine)", async () => {
+    mockPush.mockClear();
+    await mount(readsOf([r1, r2, { ...r3, startDate: "2030-08-02" }], DONE));
+    if (screen.queryByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA") === null) fireEvent.press(screen.getByTestId("program-dashboard-missed-toggle"));
+    const row = screen.getByTestId("program-dashboard-missed-r1-2030-08-09T08:00-sA");
+    expect(within(row).getByText("5 jours de retard")).toBeTruthy();
+    expect(within(row).getByText("Replanifier")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-dashboard-replan-sA"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: "r1" } });
+  });
+});

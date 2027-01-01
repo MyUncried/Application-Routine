@@ -1,7 +1,7 @@
 import type { FeedbackFeeling } from "@/domain/feedback/ExecutionFeedbackRepository";
 import { addDays, daysBetween, formatLocalDate, mondayOf, occurrenceInstant, routineDisplayName, weekdayOf, type LocalDate, type Routine, type Weekday } from "@/domain/planning/Routine";
 import { programStatus, type Program } from "@/domain/programs/Program";
-import { periodItemsOf, type PlannedItem } from "@/features/planning/PlanningService";
+import { pendingReplacementsOf, periodItemsOf, type PlannedItem } from "@/features/planning/PlanningService";
 import type { ProgramDashboardReads } from "@/features/programs/ProgramService";
 import { averageFeeling, feelingTrend, halvesDelta, lastAverage } from "@/features/programs/trackingAverages";
 
@@ -88,6 +88,11 @@ export type MissedSession = {
   readonly name: string;
   readonly lateDays: number;
   readonly durationSeconds: number | null;
+  /**
+   * Hermann, 01/01/2027 (D-721) : séance replanifiée pas encore réalisée — « Replanifiée · jeu. 7 janv. » et « Modifier » ; `missed` :
+   * à son tour manquée, la ligne revient en retard. `null` : créneau non replanifié.
+   */
+  readonly replacement: { readonly routineId: string; readonly date: LocalDate; readonly missed: boolean } | null;
 };
 
 /** Bande de phase, en semaines du programme (positions fractionnaires : 0 = début de S1). */
@@ -316,6 +321,8 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
   // « Ignorer » (Hermann, 29/12/2026, D-721) : « retire la séance de la liste, elle reste comptée comme manquée » — seule la liste de la
   // carte Séances manquées l'omet ; compteurs, tuiles, frise et Adhérence la gardent.
   const ignored = reads.ignoredMissed ?? new Set<string>();
+  // Hermann, 01/01/2027 (D-721) : séance replanifiée non réalisée de chaque créneau manqué.
+  const pending = new Map(pendingReplacementsOf(own, reads.executions, now).map((item) => [missedSlotKey(item.slot), item] as const));
   const missed: MissedSession[] = missedItems
     .filter((item) => !ignored.has(missedSlotKey(item)))
     .map((item) => {
@@ -328,6 +335,9 @@ export function computeProgramDashboard(input: DashboardInput): ProgramDashboard
         name: session?.name ?? "",
         lateDays: Math.max(0, daysBetween(item.date, today)),
         durationSeconds: session?.durationSeconds ?? null,
+        replacement: ((replacement) => (replacement === undefined ? null : { routineId: replacement.routineId, date: replacement.date, missed: replacement.missed }))(
+          pending.get(missedSlotKey(item)),
+        ),
       };
     })
     // DSF § 5 : la plus en retard en premier.

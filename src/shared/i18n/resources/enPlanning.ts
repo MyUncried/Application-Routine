@@ -252,6 +252,11 @@ export const planning: Widen<typeof frPlanning> = {
     slotsTitle: "Workout per slot",
     // 14/12/2026 acceptance test (j): plural title for a track (several workouts).
     slotsTitlePlural: "Workouts per slot",
+    replannedTitle: "Rescheduled workouts",
+    replannedReplaces: "Replaces {date}",
+    replannedDelete: "Delete",
+    replannedDateAccessibility: "Rescheduled workout date, {value}",
+    replannedTimeAccessibility: "Rescheduled workout time, {value}",
     column: "#{n}",
     columnAccessibility: "Cycle of {n} slots",
     addSlot: "+ Add a slot",

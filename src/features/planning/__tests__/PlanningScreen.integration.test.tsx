@@ -30,6 +30,7 @@ import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { swipeRevealSteps } from "@/shared/gestures/testing/fireSwipeReveal";
 import { colors } from "@/shared/ui/tokens";
 
 /**
@@ -2140,5 +2141,83 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
     await flush();
     expect(routineLevelsDraft(routineId)).toBeNull();
     expect(levelsSaved).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * D-721, demande de Hermann du 01/01/2027 (Figma « P-Planifier une séance — Séances replanifiées (proposition) ») : « « Modifier » ouvre
+ * la fenêtre Planifier de la routine d'origine. Cadre « Séances replanifiées » entre « Séance par créneau » et « Paliers », affiché s'il
+ * existe au moins une séance replanifiée non réalisée. Une ligne par séance : « Remplace le <date prévue> » à gauche, date et heure à
+ * droite en bleu, touchables séparément comme la ligne Début (calendrier déplié dans la ligne, roulette, pas de modale). Balayer la
+ * ligne vers la gauche (geste iOS) la supprime : le créneau redevient manqué. »
+ */
+describe("Planifier — séances replanifiées de la routine d'origine (01/01/2027)", () => {
+  it("cadre entre « Séance par créneau » et le Rappel ; date changée dans le calendrier de la ligne ; « Supprimer » retire la séance replanifiée", async () => {
+    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => "prog-1", now: () => new Date(2030, 0, 1) });
+    const program = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-05", endDate: "2030-08-31", painTracking: false });
+    if (program.status !== "SAVED") throw new Error(program.status);
+    const created = await sessions.createStructured(input("Gainage"));
+    const origin = await planning.createRoutine({
+      name: "Gainage",
+      startDate: START,
+      time: "08:00",
+      repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-08-20" } },
+      entries: [{ id: "e-origine", sessionId: created.id, frequency: EVERY_TIME }],
+      programId: "prog-1",
+    });
+    if (origin.status !== "SAVED") throw new Error(origin.status);
+    const slot = { routineId: origin.routine.id, occurrenceKey: "2030-08-06T08:00", sessionId: created.id };
+    const replaced = await planning.createRoutine({
+      name: "Gainage",
+      startDate: "2030-08-13",
+      time: "18:00",
+      repetition: null,
+      entries: [{ id: "e-rep", sessionId: created.id, frequency: EVERY_TIME }],
+      programId: "prog-1",
+      replacesSlot: slot,
+    });
+    if (replaced.status !== "SAVED") throw new Error(replaced.status);
+    const replacementId = replaced.routine.id;
+
+    await renderPlanning({ routineId: origin.routine.id });
+    const section = screen.getByTestId("planning-replanned");
+    expect(within(section).getByText("Séances replanifiées")).toBeTruthy();
+    expect(within(section).getByText("Remplace le 6 août")).toBeTruthy();
+    expect(within(screen.getByTestId(`planning-replanned-date-${replacementId}`)).getByText("mar. 13 août")).toBeTruthy();
+    expect(within(screen.getByTestId(`planning-replanned-time-${replacementId}`)).getByText("18:00")).toBeTruthy();
+    // Ordre : Séance par créneau, Séances replanifiées, puis Paliers / Rappel.
+    const order = screen.UNSAFE_root.findAll((node) => ["planning-grid", "planning-replanned", "planning-reminder"].includes(node.props.testID as string) && typeof node.type === "string").map((node) => node.props.testID as string);
+    expect([...new Set(order)]).toEqual(["planning-grid", "planning-replanned", "planning-reminder"]);
+
+    // Date : calendrier déplié dans la ligne (pas de modale) ; le jour touché est enregistré aussitôt, liaison gardée.
+    fireEvent.press(screen.getByTestId(`planning-replanned-date-${replacementId}`));
+    expect(screen.getByTestId(`planning-replanned-date-${replacementId}`).props.accessibilityState).toMatchObject({ expanded: true });
+    const picker = screen.getByTestId(`planning-replanned-calendar-${replacementId}`).findAll((node) => typeof node.props.onDateChange === "function")[0]!;
+    act(() => picker.props.onDateChange(new Date(2030, 7, 15, 12, 0)));
+    await flush();
+    expect(await planning.getRoutine(replacementId)).toMatchObject({ startDate: "2030-08-15", time: "18:00", replacesSlot: slot });
+    expect(within(screen.getByTestId(`planning-replanned-date-${replacementId}`)).getByText("jeu. 15 août")).toBeTruthy();
+
+    // Heure : roulette de la ligne Début.
+    fireEvent.press(screen.getByTestId(`planning-replanned-time-${replacementId}`));
+    expect(screen.getByTestId(`planning-replanned-time-${replacementId}`).props.accessibilityState).toMatchObject({ expanded: true });
+
+    // Balayage vers la gauche : action « Supprimer » — la séance replanifiée est supprimée, le cadre disparaît.
+    const swipe = swipeRevealSteps(`planning-replanned-row-${replacementId}-pan`);
+    swipe.begin();
+    swipe.update(-40);
+    swipe.end(-40);
+    fireEvent.press(screen.getByTestId(`planning-replanned-row-${replacementId}-action-delete`));
+    await flush();
+    expect(await planning.getRoutine(replacementId)).toBeNull();
+    expect(screen.queryByTestId("planning-replanned")).toBeNull();
+  });
+
+  it("aucune séance replanifiée non réalisée : pas de cadre", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    const origin = await planning.createRoutine({ name: "Gainage", startDate: START, time: "08:00", repetition: null, entries: [{ id: "e1", sessionId: created.id, frequency: EVERY_TIME }] });
+    if (origin.status !== "SAVED") throw new Error(origin.status);
+    await renderPlanning({ routineId: origin.routine.id });
+    expect(screen.queryByTestId("planning-replanned")).toBeNull();
   });
 });

@@ -708,3 +708,35 @@ describe("D-710 (18/12/2026) — palier retiré de la carte du Journal", () => {
     expect(screen.queryByText("Passer au palier suivant")).toBeNull();
   });
 });
+
+/** Hermann, 01/01/2027 (D-721) : « Vue Routines : les routines ponctuelles créées par « Replanifier » (replacesSlot) n'ont plus de carte. » */
+describe("Vue Routines — séances replanifiées (01/01/2027)", () => {
+  it("la routine ponctuelle d'une séance replanifiée n'a pas de carte ; la routine d'origine garde la sienne", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    await new SqliteProgramRepository(database).save({
+      id: "p-1",
+      name: "Genou",
+      objective: null,
+      startDate: "2030-08-01",
+      endDate: "2030-09-30",
+      endFixed: false,
+      painTracking: false,
+      phaseTheme: "OCEAN",
+      durationUnit: null,
+      terminatedAt: null,
+      createdAt: "2026-10-01T08:00:00.000Z",
+      updatedAt: "2026-10-01T08:00:00.000Z",
+    } as Program);
+    const origin = await plan({ name: "Genou", programId: "p-1", entries: [entry(a.id, "o1")] });
+    const replacement = await plan({
+      name: "Genou",
+      startDate: "2030-08-12",
+      programId: "p-1",
+      entries: [entry(a.id, "o2")],
+      replacesSlot: { routineId: origin.id, occurrenceKey: "2030-08-05T08:00", sessionId: a.id },
+    });
+    await renderJournal();
+    expect(cards()).toContain(`journal-card-${origin.id}`);
+    expect(cards()).not.toContain(`journal-card-${replacement.id}`);
+  });
+});

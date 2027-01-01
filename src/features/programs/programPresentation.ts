@@ -45,6 +45,11 @@ export function formatWeekdayDayMonthYear(date: LocalDate): string {
   return `${parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short" })} ${formatDayMonthYear(date)}`;
 }
 
+/** Hermann, 01/01/2027 (D-721) : date d'une séance replanifiée, « jeu. 7 janv. ». */
+export function formatWeekdayDayMonth(date: LocalDate): string {
+  return `${parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short" })} ${formatDayMonth(date)}`;
+}
+
 /** Période de la carte : « 15 sept. – 15 déc. ». */
 export function formatPeriod(program: Pick<Program, "startDate" | "endDate">): string {
   return fillTemplate(d.period, { start: formatDayMonth(program.startDate), end: formatDayMonth(program.endDate) });

@@ -55,7 +55,7 @@ import { rememberProgramDashboard } from "./lastProgramDashboard";
 import { ProgramCompletesView, type CompletesActionRequest } from "./ProgramCompletesView";
 import { computeCompletions } from "./programCompletions";
 import { completionSessionsOf, programRealizedExecutions } from "./programCompletionsData";
-import { formatDayMonth, visiblePrograms } from "./programPresentation";
+import { formatDayMonth, formatWeekdayDayMonth, visiblePrograms } from "./programPresentation";
 import type { ProgramCompletionReads, ProgramDashboardReads, ProgramSummary } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
 
@@ -379,10 +379,15 @@ export function ProgramDashboardScreen({ programId }: { readonly programId: stri
                       finished={dashboard.finished}
                       onReplan={(item) =>
                         // D-721 / DSF § 5 : Planifier pré-rempli (séance, programme, sans répétition), séance liée au créneau manqué.
-                        router.push({
-                          pathname: "/planning",
-                          params: { sessionId: item.sessionId, programId, replaces: missedSlotKey(item) },
-                        })
+                        // Hermann, 01/01/2027 : créneau déjà replanifié (séance non réalisée, même à son tour manquée) — « Modifier » /
+                        // « Replanifier » ouvre la fenêtre Planifier de la routine d'origine (cadre « Séances replanifiées ») ; plus de
+                        // doublon.
+                        item.replacement !== null
+                          ? router.push({ pathname: "/planning", params: { routineId: item.routineId } })
+                          : router.push({
+                              pathname: "/planning",
+                              params: { sessionId: item.sessionId, programId, replaces: missedSlotKey(item) },
+                            })
                       }
                       onIgnore={(item) => {
                         setIgnoredNow((current) => new Set([...current, missedSlotKey(item)]));
@@ -1001,17 +1006,29 @@ function Missed({
                   {item.name}
                 </Text>
                 <Text style={styles.missedNote} numberOfLines={1}>
-                  <Text style={styles.missedText}>{finished ? formatDayMonth(item.date) : plural(item.lateDays, t.lateOne, t.lateMany)}</Text>
+                  {/* Hermann, 01/01/2027 (D-721) : créneau replanifié, séance pas encore réalisée — « Replanifiée · jeu. 7 janv. » à la
+                      place de « N jours de retard » ; séance replanifiée à son tour manquée : de nouveau en retard. */}
+                  <Text style={styles.missedText}>
+                    {finished
+                      ? formatDayMonth(item.date)
+                      : pendingReplan(item)
+                        ? fillTemplate(t.replanned, { date: formatWeekdayDayMonth(item.replacement!.date) })
+                        : plural(item.lateDays, t.lateOne, t.lateMany)}
+                  </Text>
                   {item.durationSeconds === null ? "" : ` · ${formatDashboardDuration(item.durationSeconds)}`}
                 </Text>
               </View>
               {finished ? null : (
                 <View style={styles.missedActions}>
-                  <Pressable onPress={() => onIgnore(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-ignore-${item.sessionId}`}>
-                    <Text style={styles.ignore}>{t.ignore}</Text>
-                  </Pressable>
+                  {/* Hermann, 01/01/2027 (D-721) : créneau replanifié non réalisé — « Ignorer » retiré, « Replanifier » devient
+                      « Modifier ». */}
+                  {pendingReplan(item) ? null : (
+                    <Pressable onPress={() => onIgnore(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-ignore-${item.sessionId}`}>
+                      <Text style={styles.ignore}>{t.ignore}</Text>
+                    </Pressable>
+                  )}
                   <Pressable onPress={() => onReplan(item)} accessibilityRole="button" hitSlop={8} testID={`program-dashboard-replan-${item.sessionId}`}>
-                    <Text style={styles.replan}>{t.replan}</Text>
+                    <Text style={styles.replan}>{pendingReplan(item) ? t.modifyReplan : t.replan}</Text>
                   </Pressable>
                 </View>
               )}
@@ -1022,6 +1039,11 @@ function Missed({
       ) : null}
     </Card>
   );
+}
+
+/** Hermann, 01/01/2027 (D-721) : séance replanifiée pas encore réalisée ni à son tour manquée. */
+function pendingReplan(item: MissedSession): boolean {
+  return item.replacement !== null && !item.replacement.missed;
 }
 
 function MissedPhoto({ projection, testID }: { readonly projection: SessionCatalogueProjection | undefined; readonly testID: string }) {

@@ -49,6 +49,18 @@ public final class KodjoCalendarModule: Module {
       Prop("textSize") { (view: KodjoCalendarView, value: String?) in
         view.setTextSize(value)
       }
+      // D-721, demande de Hermann du 01/01/2027 (« le calendrier de la ligne Début s'ouvre sur le mois de la date prévue du créneau
+      // manqué, cette date marquée en rouge ») : date marquée d'une décoration native de sa propre couleur, distincte de la teinte
+      // de la sélection ; borne basse des dates touchables.
+      Prop("markedDate") { (view: KodjoCalendarView, value: String?) in
+        view.setMarked(date: value, color: view.markedColorValue)
+      }
+      Prop("markedColor") { (view: KodjoCalendarView, value: UIColor?) in
+        view.setMarked(date: view.markedDateValue, color: value)
+      }
+      Prop("minimumDate") { (view: KodjoCalendarView, value: String?) in
+        view.setMinimumDate(value)
+      }
     }
   }
 }
@@ -76,6 +88,9 @@ final class KodjoCalendarView: ExpoView, UICalendarViewDelegate, UICalendarSelec
   private var periodDays: [DateComponents] = []
   private var periodSet: Set<DateComponents> = []
   private var visibleSet = false
+  private(set) var markedDateValue: String?
+  private(set) var markedColorValue: UIColor?
+  private var marked: DateComponents?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -193,6 +208,26 @@ final class KodjoCalendarView: ExpoView, UICalendarViewDelegate, UICalendarSelec
     }
   }
 
+  func setMarked(date: String?, color: UIColor?) {
+    let previous = marked
+    markedDateValue = date
+    markedColorValue = color
+    marked = date.flatMap(components(from:))
+    let changed = [previous, marked].compactMap { $0 }.map(withCalendar)
+    if !changed.isEmpty {
+      calendarView.reloadDecorations(forDateComponents: changed, animated: false)
+    }
+  }
+
+  /// Dates antérieures non touchables (`availableDateRange` natif) ; absente : aucune borne.
+  func setMinimumDate(_ value: String?) {
+    guard let value = value, let start = components(from: value).flatMap({ gregorian.date(from: $0) }) else {
+      calendarView.availableDateRange = DateInterval(start: .distantPast, end: .distantFuture)
+      return
+    }
+    calendarView.availableDateRange = DateInterval(start: start, end: .distantFuture)
+  }
+
   // MARK: Sélection
 
   private func applySelection() {
@@ -245,6 +280,9 @@ final class KodjoCalendarView: ExpoView, UICalendarViewDelegate, UICalendarSelec
 
   func calendarView(_ calendarView: UICalendarView, decorationFor dateComponents: DateComponents) -> UICalendarView.Decoration? {
     let day = normalized(dateComponents)
+    if let marked = marked, marked == day {
+      return .default(color: markedColorValue ?? .systemRed, size: .small)
+    }
     return periodSet.contains(day) ? .default(color: decorationColor, size: .small) : nil
   }
 

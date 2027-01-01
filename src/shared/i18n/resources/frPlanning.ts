@@ -352,6 +352,12 @@ export const planning = {
     // Recette du 14/12/2026 (Hermann, constat j) : « Écran Planifier un parcours : mettre « Séances par créneau » et non pas « Séance
     // par créneau » » — titre au pluriel pour un parcours (plusieurs séances) ; une séance seule garde le singulier.
     slotsTitlePlural: "Séances par créneau",
+    // Hermann, 01/01/2027 (D-721) : cadre « Séances replanifiées » de la routine d'origine.
+    replannedTitle: "Séances replanifiées",
+    replannedReplaces: "Remplace le {date}",
+    replannedDelete: "Supprimer",
+    replannedDateAccessibility: "Date de la séance replanifiée, {value}",
+    replannedTimeAccessibility: "Heure de la séance replanifiée, {value}",
     column: "#{n}",
     columnAccessibility: "Cycle de {n} créneaux",
     // Recette du 27/12/2026 (Hermann : « Ajouter un texte d'action "+ Ajouter un créneau" aligné à droite de "Séances par créneau",

@@ -15,6 +15,7 @@ import {
   type LocalTime,
   type OccurrenceOverride,
   type OccurrenceSession,
+  type ReplacedSlot,
   type Routine,
   type RoutineDraft,
   type RoutineValidationIssue,
@@ -200,7 +201,8 @@ type AgendaReads = { readonly routines: readonly Routine[]; readonly executions:
 type LinkedReads = { readonly routines: readonly Routine[]; readonly executions: readonly OccurrenceExecution[] };
 
 /** Lectures de l'état actif / terminé (`activityRead`, 27/12/2026). */
-type ActivityReads = { readonly routines: readonly Routine[]; readonly isStarted: IsOccurrenceStarted };
+/** `executions` : Exécutions liées de la même lecture (séances replanifiées non réalisées, 01/01/2027 — choix technique). */
+type ActivityReads = { readonly routines: readonly Routine[]; readonly isStarted: IsOccurrenceStarted; readonly executions: readonly OccurrenceExecution[] };
 
 /** D-540, point 2 : état actif / terminé de chaque routine à `now` (calculé, jamais enregistré). */
 function activityAt(reads: ActivityReads, now: Date): ReadonlyMap<string, boolean> {
@@ -584,7 +586,7 @@ export class PlanningService {
   private activityRead(): Promise<ActivityReads> {
     const current = this.deps.writeVersion?.() ?? null;
     const read = (): Promise<ActivityReads> =>
-      Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]).then(([routines, executions]) => ({ routines, isStarted: startedTestOf(executions) }));
+      Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]).then(([routines, executions]) => ({ routines, isStarted: startedTestOf(executions), executions }));
     if (current === null) return read();
     const cached = this.activityReads;
     if (cached !== null && cached.version === current) return cached.reads;
@@ -632,7 +634,7 @@ export class PlanningService {
     // Décision de Hermann du 27/12/2026 (« quand les données sont en mémoire, l'écran s'affiche aussitôt, complet ») : mêmes lectures
     // que l'état actif / terminé (`activityRead`) — gardées pour la planification ouverte ensuite si aucune écriture n'a eu lieu
     // pendant la lecture. Lectures du Journal inchangées (choix technique).
-    if (before !== null && before === (this.deps.writeVersion?.() ?? null) && this.activityReads?.version !== before) this.keepActivityReads(before, Promise.resolve({ routines, isStarted }));
+    if (before !== null && before === (this.deps.writeVersion?.() ?? null) && this.activityReads?.version !== before) this.keepActivityReads(before, Promise.resolve({ routines, isStarted, executions }));
     const now = this.deps.now();
     return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted, executions };
   }
@@ -929,6 +931,41 @@ export class PlanningService {
 
   getRoutine(routineId: string): Promise<Routine | null> {
     return this.deps.repository.get(routineId);
+  }
+
+  /**
+   * Séances replanifiées non réalisées des créneaux manqués d'une routine (Hermann, 01/01/2027, D-721 : cadre « Séances replanifiées »
+   * de la fenêtre Planifier de la routine d'origine).
+   */
+  async pendingReplacements(originRoutineId: string): Promise<readonly PendingReplacement[]> {
+    // Règle de performance (27/12/2026) : lectures de l'état actif / terminé, gardées jusqu'à la prochaine écriture.
+    const { routines, executions } = await this.activityRead();
+    return pendingReplacementsOf(routines, executions, this.deps.now()).filter((item) => item.slot.routineId === originRoutineId);
+  }
+
+  /**
+   * Hermann, 01/01/2027 (D-721) : date et heure d'une séance replanifiée changées depuis la fenêtre de la routine d'origine. La séance
+   * reste liée au même créneau manqué (`replacesSlot` inchangé) ; placée à la main, comme à sa création. Instant passé : rien n'est
+   * écrit (`false`).
+   */
+  async moveReplacement(routineId: string, date: LocalDate, time: LocalTime): Promise<boolean> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null || stored.replacesSlot === undefined || !isLocalDate(date) || !isLocalTime(time)) return false;
+    if (occurrenceInstant(date, time).getTime() < this.deps.now().getTime()) return false;
+    const { overrides: _previous, ...rest } = stored;
+    const moved: Routine = { ...rest, startDate: date, time, exclusions: [], updatedAt: this.deps.now().toISOString() };
+    const first = routineOccurrences(moved)[0];
+    const routine: Routine =
+      first === undefined
+        ? moved
+        : {
+            ...moved,
+            overrides: [
+              { key: first.key, index: first.index, date: null, time: null, sessions: null, reminderOverridden: false, reminderMinutes: null, startedAt: null, manualDateTime: true },
+            ],
+          };
+    await this.deps.repository.save(routine);
+    return this.written(true);
   }
 
   /**
@@ -1528,6 +1565,33 @@ function keepsTrace(routine: Routine, occurrence: Occurrence): boolean {
 }
 
 /** Occurrences commencées connues par leurs Exécutions liées (D-536, point 1). */
+/**
+ * D-721, demande de Hermann du 01/01/2027 : séance replanifiée (`replacesSlot`) pas encore réalisée. `missed` : la séance replanifiée est
+ * à son tour manquée (créneau passé, délai de rattrapage écoulé) — « la ligne revient en retard ».
+ */
+export type PendingReplacement = {
+  readonly routineId: string;
+  readonly slot: ReplacedSlot;
+  readonly date: LocalDate;
+  readonly time: LocalTime;
+  readonly missed: boolean;
+};
+
+/** Séances replanifiées non réalisées, par date du créneau remplacé (puis date de la séance). */
+export function pendingReplacementsOf(routines: readonly Routine[], executions: readonly OccurrenceExecution[], now: Date): PendingReplacement[] {
+  const realized = new Set<string>();
+  for (const execution of executions) if (execution.businessStatus !== null) realized.add(execution.routineId);
+  const result: PendingReplacement[] = [];
+  for (const routine of routines) {
+    const slot = routine.replacesSlot;
+    if (slot === undefined || realized.has(routine.id)) continue;
+    const occurrence = withExpiry(routineOccurrences(routine), now)[0];
+    if (occurrence === undefined) continue;
+    result.push({ routineId: routine.id, slot, date: occurrence.date, time: occurrence.time, missed: occurrence.expired === true });
+  }
+  return result.sort((a, b) => a.slot.occurrenceKey.localeCompare(b.slot.occurrenceKey) || `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
+}
+
 export function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrenceStarted {
   const keys = new Set(executions.map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
   return (routineId, occurrenceKey) => keys.has(occurrenceExecutionKey(routineId, occurrenceKey));

@@ -38,6 +38,8 @@ import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameM
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
+import { MarkedDateCalendar } from "@/features/planning/MarkedDateCalendar";
+import { ReplannedSessionsSection } from "@/features/planning/ReplannedSessionsSection";
 import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import {
@@ -89,7 +91,7 @@ import type { CollisionPair } from "@/domain/planning/collisions";
 import { CollisionDialog, overlapNotice } from "@/features/planning/CollisionDialog";
 import { postPlanningNotice } from "@/features/planning/planningNotice";
 import { DRAFT_ROUTINE_ID } from "@/features/planning/PlanningService";
-import type { CollisionView } from "@/features/planning/PlanningService";
+import type { CollisionView, PendingReplacement } from "@/features/planning/PlanningService";
 
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
 import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit, releaseRoutineLevelsDraft, routineLevelsDraft, shareRoutineLevelsDraft, takeProgramRoutineEdit } from "@/features/programs/programSheetRelay";
@@ -342,6 +344,31 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-697 : une seule ligne dépliée à la fois.
   const [openRow, setOpenRow] = useState<OpenRow | null>(params.openRepetition === true ? "REPETITION" : null);
   const calendarWidth = usePeriodCalendarWidth();
+  /**
+   * Hermann, 01/01/2027 (D-721) : séances replanifiées non réalisées des créneaux manqués de la routine ouverte (cadre « Séances
+   * replanifiées »). Lues pour une routine enregistrée ouverte entière ; chaque changement est enregistré aussitôt, puis relu.
+   */
+  const replannedRoutineId = params.routineId !== undefined && params.occurrenceKey === undefined && params.addTo === undefined ? params.routineId : null;
+  const [replacements, setReplacements] = useState<readonly PendingReplacement[]>([]);
+  const reloadReplacements = useCallback(() => {
+    if (replannedRoutineId === null) return;
+    planning.pendingReplacements(replannedRoutineId).then(setReplacements, (error: unknown) => console.error("Les séances replanifiées n'ont pas pu être lues.", error));
+  }, [planning, replannedRoutineId]);
+  useEffect(reloadReplacements, [reloadReplacements]);
+  const moveReplacement = (routineId: string, date: LocalDate, time: LocalTime) => {
+    setReplacements((current) => current.map((item) => (item.routineId === routineId ? { ...item, date, time } : item)));
+    planning.moveReplacement(routineId, date, time).then(reloadReplacements, (error: unknown) => {
+      console.error("La séance replanifiée n'a pas pu être déplacée.", error);
+      reloadReplacements();
+    });
+  };
+  const deleteReplacement = (routineId: string) => {
+    setReplacements((current) => current.filter((item) => item.routineId !== routineId));
+    planning.deleteRoutine(routineId).then(reloadReplacements, (error: unknown) => {
+      console.error("La séance replanifiée n'a pas pu être supprimée.", error);
+      reloadReplacements();
+    });
+  };
   // Une ligne du tableau est portée (réordonnancement) : le formulaire fige son défilement.
   const [reordering, setReordering] = useState(false);
   // Recette du 22/11/2026 (constat d) : message « nom du parcours changé ».
@@ -1670,6 +1697,30 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     </View>
   );
   // Heure (recette du 19/11/2026, k19 ; J1.8) : roulette native heures / minutes, ou 1-12 et AM / PM.
+  // Hermann, 01/01/2027 (D-721) : roulette de l'heure d'une séance replanifiée — celle de la ligne Début.
+  const timeColumnsFor = (time: LocalTime, onChange: (time: LocalTime) => void, testID: string): WheelColumn[] =>
+    appUses24HourClock
+      ? [
+          {
+            values: TIME_HOURS,
+            selected: Math.floor(timeToDuration(time) / 60),
+            onChange: (hours) => onChange(durationToTime(hours * 60 + (timeToDuration(time) % 60))),
+            format: twoDigits,
+            unit: tReminder.hours,
+            accessibilityLabel: tReminder.hours,
+            testID: `${testID}-hours`,
+          },
+          {
+            values: TIME_MINUTES,
+            selected: timeToDuration(time) % 60,
+            onChange: (minutes) => onChange(durationToTime(Math.floor(timeToDuration(time) / 60) * 60 + minutes)),
+            format: twoDigits,
+            unit: tReminder.minutes,
+            accessibilityLabel: tReminder.minutes,
+            testID: `${testID}-minutes`,
+          },
+        ]
+      : twelveHourColumns(timeToDuration(time), (minutes) => onChange(durationToTime(minutes)));
   const timeColumns: WheelColumn[] = appUses24HourClock
     ? [
         {
@@ -1991,6 +2042,22 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </View>
                 ) : cycleMode && shownCycle !== null && cycleStartDate !== null ? (
                   calendar(cycleStartDate, shownCycle.start, shownCycle.loadEnd, chooseCycleStart, "planning-start-calendar")
+                ) : params.replaces !== undefined ? (
+                  // Hermann, 01/01/2027 (D-721) : « Replanifier » — aujourd'hui sélectionné ; le calendrier s'ouvre sur le mois de la
+                  // date prévue du créneau manqué, cette date marquée en rouge.
+                  <View style={styles.calendar}>
+                    <MarkedDateCalendar
+                      value={form.startDate}
+                      minimum={startMinimum}
+                      {...(boundWindow?.end === undefined ? {} : { maximum: boundWindow.end })}
+                      visibleDate={params.replaces.occurrenceKey.slice(0, 10) as LocalDate}
+                      markedDate={params.replaces.occurrenceKey.slice(0, 10) as LocalDate}
+                      width={calendarWidth}
+                      height={CALENDAR_HEIGHT}
+                      onChange={changeStartDate}
+                      testID="planning-start-calendar"
+                    />
+                  </View>
                 ) : (
                   calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
                 )}
@@ -2243,6 +2310,28 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 </FadeText>
               ) : null}
             </View>
+
+            {/* Hermann, 01/01/2027 (D-721) : cadre « Séances replanifiées » entre « Séance par créneau » et « Paliers », affiché s'il
+                existe au moins une séance replanifiée non réalisée. */}
+            {editing === null ? (
+              <ReplannedSessionsSection
+                replacements={replacements}
+                minimum={todayLocal()}
+                rowStyles={{ section: styles.section, row: styles.row, rowLabel: styles.rowLabel, rowValues: styles.rowValues, title: styles.label }}
+                separator={separator}
+                rowValue={(text, open) => (
+                  <View style={[styles.rowValue, open ? styles.rowValueSelected : null]}>
+                    <Text style={styles.rowValueText} numberOfLines={1}>
+                      {text}
+                    </Text>
+                  </View>
+                )}
+                calendar={(value, minimum, onPick, testID) => calendar(value, minimum, undefined, onPick, testID)}
+                timeColumnsFor={timeColumnsFor}
+                onMove={moveReplacement}
+                onDelete={deleteReplacement}
+              />
+            ) : null}
 
             {/* Section 4 (D-697) : Rappel — valeur « 15 min », « Sans »… ; dépliée, une roulette. Recette du 14/12/2026 (KO
                 « Rappel ») : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h, sans « Autre… » ni roulette heures / minutes ; un

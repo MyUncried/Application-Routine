@@ -197,6 +197,9 @@ export const programs = {
     feelingDown: "↓ en baisse",
     // Hermann, 29/12/2026 (D-721) : « Ignorer » à gauche de « Replanifier » ; mot « prévu » au bout de la ligne pointillée de l'Évolution.
     ignore: "Ignorer",
+    // Hermann, 01/01/2027 (D-721) : créneau manqué déjà replanifié, pas encore réalisé.
+    replanned: "Replanifiée · {date}",
+    modifyReplan: "Modifier",
     plannedEnd: "prévu",
     // Écran Adhérence (D-728, DSF § 10 ; Hermann, 29/12/2026 ; Figma « Programme · Suivi — Adhérence (proposition) »).
     adherenceRoutineTitle: "PAR ROUTINE",

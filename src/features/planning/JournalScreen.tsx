@@ -364,7 +364,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   }, [catalogue]);
 
   const today = formatLocalDate(new Date());
-  const all = useMemo(() => sortJournal(routines ?? []), [routines]);
+  // Hermann, 01/01/2027 (D-721) : « les routines ponctuelles créées par « Replanifier » (replacesSlot) n'ont plus de carte » — elles se
+  // modifient depuis la fenêtre Planifier de la routine d'origine (cadre « Séances replanifiées »).
+  const all = useMemo(() => sortJournal((routines ?? []).filter((routine) => routine.replacesSlot === undefined)), [routines]);
   // Décision de Hermann du 27/12/2026 (« on montre l'écran complet une fois tout prêt ») : cartes et compteurs montrés une fois les
   // routines et le catalogue lus (noms et exercices des cartes viennent du catalogue). [Cartes montrées avant la lecture du catalogue,
   // noms et exercices ajoutés ensuite — remplacé.]
