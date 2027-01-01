@@ -90,3 +90,37 @@ Voir `git show --stat 78b343d1f` (40 fichiers : code, i18n, tests, contrat CE-UI
 
 ## Commit final / état Git
 Code : `78b343d1f` ; rapport : commit suivant sur `wt/complètes-2-20261231`, fusionné ff-only dans `integration/fortime-programmes-20261211` et poussé. Cahier : version `1798755693-be33`. Suites `src/features/sessions` et `src/features/preferences` : 2446 réussis ; échecs préexistants CatalogueLifecycle.e7 et CatalogueScreen.cat1.
+
+---
+
+# Complément du 01/01/2027 — cause de l'arrêt sur la synthèse d'abandon
+
+## Identifiant et objectif
+Correction de Hermann : « Attention, le nouvel écran de choix est superflu, les options de cause d'arrêt doivent être présentées dans l'écran de synthèse d'abandon… il suffit y remettre les quatre blocs et leur logo à la place. » ; « Cinq causes » ; chrono : « non le chrono ne doit pas continuer car l'écran ne doit pas exister » ; icônes : « une flamme pour "trop difficile" et une jauge remplie au rouge pour la fatigue ». Textes recopiés dans la spec du lot.
+
+## Branche et commit de départ
+`wt/complètes-3-20270101`, worktree `C:\Dev\KODJO-WT-COMPLETES3`, depuis `3f6354f10`.
+
+## Périmètre traité
+- Fenêtre « Arrêter la séance ? » supprimée : l'écran d'Exécution, `ExecutionDialog`, les textes `stopDialog` et les 12 fichiers de tests retrouvent exactement leur état de `598b11109` (« Arrêter la séance » arrête aussitôt).
+- Synthèse d'abandon : « Pourquoi as-tu arrêté la séance ? » et cinq blocs à symbole (`StopReasonTiles`), facultatifs (un nouvel appui retire le choix), modifiables tant que la synthèse est ouverte ; la cause est enregistrée avec la séance à l'enregistrement (`recordStopReason`) et prime sur celle d'un exercice.
+- « À la place » : sur la synthèse d'abandon, les blocs remplacent les questions par exercice ; celles-ci restent sur les synthèses terminée et partielle (un arrêt = une raison). Aucune version antérieure à quatre blocs dans l'historique Git (recherche `git log -S "Pas le temps"` : seules les livraisons du 31/12) ; Hermann a tranché « Cinq causes ».
+- Symboles : chronomètre, suivi de la douleur (icônes du projet) ; Trop difficile : symbole iOS `flame` ; Fatigue : `gauge.with.dots.needle.100percent` teinté du rouge du projet (`colors.danger`) ; Autre : `ellipsis.circle`. Le projet n'a aucune icône de flamme ni de jauge.
+- Texte « chrono qui continue » : aucun texte ni test ne le garde pour la fenêtre des raisons. Les mentions restantes concernent la feuille des répétitions partielles du For time et de l'EMOM (décisions des 16 et 18/11/2026), distincte et inchangée.
+
+## Hypothèses non démontrées
+- Rendu des blocs sur la synthèse (fond rouge foncé de la séance arrêtée) : non vérifié sur iPhone ; la jauge rouge sur ce fond peut manquer de contraste tant que le bloc n'est pas choisi.
+
+## Preuves et tests
+- `src/features/execution` : 299/299 (dont : blocs sur la synthèse d'abandon, choix facultatif et retiré, aucun bloc sur une séance terminée, questions par exercice sur la synthèse partielle ; Exécution : arrêt immédiat sans fenêtre, séance terminée, cause enregistrée à l'enregistrement).
+- `src/shared/i18n` : seul l'échec préexistant `hardcodedUserText` (programPerfWorld.ts).
+- `tsc --noEmit` propre.
+
+## Doc-sync
+Classe B. CE-UI-08 appliqué (texte du 31/12 annoté remplacé). DSF § 11 et D-733 : annotations **préparées, non appliquées** ; patch régénéré sur `origin/docs/programmes-paliers-reconciliation-20261210` @ `03890e96a` (cette branche porte depuis le 01/01 une précision de D-733 décrivant une fenêtre sans « Continuer » : l'annotation la marque remplacée), `git apply --cached --check` OK.
+
+## Vérifications sur iPhone
+Cahier « Recette Programmes » : n° 951 v3.
+
+## Commit final / état Git
+Code : `efae54e0d` ; rapport : commit suivant sur `wt/complètes-3-20270101` ; cahier : version `1798765252-3749` ; fusion ff-only dans `integration/fortime-programmes-20261211`, poussée.
