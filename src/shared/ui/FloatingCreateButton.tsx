@@ -438,9 +438,7 @@ export function FloatingCreateButton({
               style={StyleSheet.absoluteFill}
               testID={testID}
             >
-              {/* Cahier 914 (Hermann, 02/01/2027 : « il ne fait pas que le bouton + disparaisse ») : le verre natif ignore l'opacité
-                  animée du calque de fondu ; effacé, il passe à « none » par son animation native, comme à l'apparition différée. */}
-              <FloatingCreateFace variant={variant} tone={tone} {...(faded ? { revealed: false } : revealed !== undefined ? { revealed } : {})} testID={`${testID}-face`} />
+              <FloatingCreateFace variant={variant} tone={tone} {...(revealed !== undefined ? { revealed } : {})} testID={`${testID}-face`} />
               </Pressable>
             </Reanimated.View>
           </Reanimated.View>

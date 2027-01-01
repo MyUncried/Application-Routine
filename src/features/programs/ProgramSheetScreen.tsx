@@ -3136,10 +3136,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
         onPress={() => setMenuOpen(true)}
         bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
-        // D-727 (Hermann, 29/12/2026) : « Le bouton + flottant est masqué tant qu'une routine est sélectionnée, et revient à la
-        // désélection. » Effacé et rendu en fondu (règle des mouvements), sans toucher ni VoiceOver.
+        // Hermann, 02/01/2027 (cahier 914) : « Il ne faut pas que le bouton disparaisse » ; « je ne veux pas qu'elle disparaisse. Il
+        // n'y a pas de raison pour cela ». [D-727, 29/12/2026 : « Le bouton + flottant est masqué tant qu'une routine est
+        // sélectionnée, et revient à la désélection » — remplacé.]
         hidden={menuOpen}
-        faded={selectedRoutine !== null}
         revealed={screenShown}
         onAnchorChange={setFloatingAnchor}
         testID="program-floating-create"

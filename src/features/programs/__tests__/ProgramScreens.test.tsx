@@ -951,7 +951,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     openRoutineCard(own.routine.id);
     fireEvent.press(screen.getByTestId("program-routine-card-planning")); // D-727 : la ligne Planification ouvre la planification.
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: own.routine.id } });
-    // D-727 : bouton « + » masqué tant qu'une routine est sélectionnée ; il revient à la désélection.
+    // Le bouton « + » reste utilisable avec une routine sélectionnée (Hermann, 02/01/2027, cahier 914).
     fireEvent.press(screen.getByTestId(`program-plan-routine-${own.routine.id}`));
     openMenu();
     fireEvent.press(screen.getByTestId("program-attach"));
@@ -3011,8 +3011,8 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(screen.queryByTestId("program-routine-card-summary")).toBeNull();
     expect(within(screen.getByTestId("program-routine-card")).queryByText(/Modifier/)).toBeNull();
     expect(within(screen.getByTestId("program-routine-card")).queryByText(/sur la phase/)).toBeNull();
-    // D-727 : bouton « + » effacé tant qu'une routine est sélectionnée (fondu, sans toucher ni VoiceOver).
-    expect(screen.getByTestId("program-floating-create-fade", { includeHiddenElements: true }).props.pointerEvents).toBe("none");
+    // Hermann, 02/01/2027 (cahier 914) : le bouton « + » reste affiché et actif quand une routine est sélectionnée. [D-727 — remplacé.]
+    expect(screen.getByTestId("program-floating-create-fade").props.pointerEvents).toBe("auto");
     // D-727 : sans palier, la ligne Paliers ouvre « Choisir les paramètres » (fenêtre Paliers en création).
     fireEvent.press(screen.getByTestId("program-routine-card-levels"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId: id, create: "1" } });
