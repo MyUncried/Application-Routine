@@ -289,3 +289,4 @@ Communiqués dans le compte rendu de livraison.
 - 2027-01-02 : action « Retirer » supprimée ; balayage d'une routine de programme = Supprimer (jamais commencée) ou Terminer (commencée) (D-549 remplacé, contrat d'écran). Classe B.
 - 2027-01-02 : D-734 fenêtres de filtre des catalogues (question, bandes illustrées, Effacer, bouton de résultat). Figma « … Menu Matériel en bandes illustrées (proposition) ». Classe B.
 - 2027-01-02 : D-734 compléments — spécialités en 5 familles, Natation et Glisse séparées, titres Famille gestuelle et Format, grande fenêtre Filtres alignée. Classe B.
+- 2027-01-02 : D-734 — fenêtres Catégories, Formats, Programmes alignées. Classe B.
