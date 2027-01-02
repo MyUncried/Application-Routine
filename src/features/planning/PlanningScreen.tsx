@@ -38,7 +38,6 @@ import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameM
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { CalendarVersion, PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { MarkedDateCalendar } from "@/features/planning/MarkedDateCalendar";
 import { ReplannedSessionsSection } from "@/features/planning/ReplannedSessionsSection";
 import { WeekdayPills } from "@/features/planning/WeekdayPills";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
@@ -2053,22 +2052,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </View>
                 ) : cycleMode && shownCycle !== null && cycleStartDate !== null ? (
                   calendar(cycleStartDate, shownCycle.start, shownCycle.loadEnd, chooseCycleStart, "planning-start-calendar")
-                ) : params.replaces !== undefined ? (
-                  // Hermann, 01/01/2027 (D-721) : « Replanifier » — aujourd'hui sélectionné ; le calendrier s'ouvre sur le mois de la
-                  // date prévue du créneau manqué, cette date marquée en rouge.
-                  <View style={styles.calendar}>
-                    <MarkedDateCalendar
-                      value={form.startDate}
-                      minimum={startMinimum}
-                      {...(boundWindow?.end === undefined ? {} : { maximum: boundWindow.end })}
-                      visibleDate={params.replaces.occurrenceKey.slice(0, 10) as LocalDate}
-                      markedDate={params.replaces.occurrenceKey.slice(0, 10) as LocalDate}
-                      width={calendarWidth}
-                      height={CALENDAR_HEIGHT}
-                      onChange={changeStartDate}
-                      testID="planning-start-calendar"
-                    />
-                  </View>
+                  // Test 964 (Hermann, 02/01/2027 : « Remets le format précédent, et débrouille-toi pour que les lignes soient resserré telles
+                  // qu'elles étaient avant ») : « Replanifier » reprend le calendrier de la ligne Début. [D-721 : calendrier ouvert sur le mois du
+                  // créneau manqué, date marquée en rouge (UICalendarView, module kodjo-calendar) — remplacé : ce calendrier ne tient pas le format.]
                 ) : (
                   calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
                 )}

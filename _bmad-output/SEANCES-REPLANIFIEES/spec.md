@@ -50,3 +50,10 @@ Mise en œuvre (frise de « Modifier le programme » seulement) :
 - comptes, paliers, sélection, vues liste, tableau et calendrier : inchangés (les vues liste et tableau agrègent par exercice, le calendrier par jour : aucune n'affiche de ligne par routine).
 
 Documentation **préparée, non appliquée** (DSF « Tableau de bord d'un programme » / frise, registre ch. 07 D-721, branche `docs/programmes-paliers-reconciliation-20261210`) — phrase à ajouter à D-721 : « Frise du programme (Hermann, 02/01/2027) : une séance replanifiée s'affiche par un point bleu sur la ligne de sa routine d'origine, au jour replanifié, à la place du point gris ; elle n'a pas de ligne à part. »
+
+## Calendrier de « Replanifier » — retour au format de la ligne Début (Hermann, 02/01/2027, test 964)
+
+Classe B. Texte de Hermann : « C'est la première fois que je vois ce format, je n'en veux pas. Remets le format précédent, et débrouille-toi pour que les lignes soient resserré telles qu'elles elles étaient avant, et si possible afficher le bouton rouge. » ; « Dans ce format, aucune des proportions n'est respectée, tu ne peux pas me proposer ce genre de format sans prévenir à l'avance. »
+
+- Le calendrier de la ligne Début de « Replanifier » est celui de Planifier (même format, mêmes dimensions, lignes resserrées).
+- [Remplacé : « le calendrier de la ligne Début s'ouvre sur le mois de la date prévue du créneau manqué, cette date marquée en rouge » (01/01/2027). Le calendrier de Planifier s'ouvre sur le mois de la date sélectionnée (aujourd'hui) et ne marque aucune autre date ; le point rouge n'est pas possible dans ce format.]
