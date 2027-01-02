@@ -4502,3 +4502,8 @@ Décision de Hermann du 02/01/2027, sur l'écran Figma « Mouvement — Catalogu
 
 Classe B.
 
+- **Compléments du 02/01/2027 (Hermann)** :
+  - Spécialités en **cinq familles** : Disciplines de force & poids de corps ; Conditionnement & cardio ; Corps, santé & rééducation ; **Sports d'endurance & plein air** (Course à pied / Trail, Cyclisme, Natation, Glisse — ski, snowboard, surf) ; **Sports d'opposition** (Sports collectifs, Sports de combat, Sports de raquette). « Natation / Glisse » est séparée en « Natation » et « Glisse ». [Remplace la famille « Sports spécifiques ».] Couleurs (D-732) : Sports d'endurance & plein air reprend celle de « Sports » (`#F6EEDC` / `#7A5A1E`) ; Sports d'opposition `#EFE8F6` / `#5B3C86`.
+  - Titres des autres fenêtres : Famille gestuelle « Quels mouvements veux-tu faire ? » ; Format « Quel format te tente ? ».
+  - Bouton au singulier et à zéro : « Voir 1 séance », « Voir 0 mouvement ».
+  - **Grande fenêtre Filtres** (bouton rond) alignée : titre « Que cherches-tu ? » ; croix à gauche ; « Effacer tout » à droite à la place de la coche (efface tous les filtres) ; dimensions sans familles en pastilles sous leur titre ; Zones corporelles, Spécialité et Matériel en bandes illustrées (mêmes bandes que leurs fenêtres), toutes repliées à l'ouverture, une seule dépliée à la fois, la bande qui contient un choix l'affiche en bleu sur sa deuxième ligne ; en pied, bouton « Voir les N mouvements / séances » à la place de « N … correspondants » et de « Réinitialiser ». Figma : « Mouvement — Catalogue — Filtres — Fenêtre alignée, bandes illustrées (proposition) ».
