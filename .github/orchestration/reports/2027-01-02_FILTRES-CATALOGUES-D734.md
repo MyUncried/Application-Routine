@@ -52,3 +52,45 @@ assets/icons/manifest.json, assets/icons/filtre-bande-chevron-deplier.svg, asset
 
 ## Commit final et état Git
 Commit de ce rapport sur `integration/fortime-programmes-20261211` (hash communiqué dans le compte rendu) ; worktree temporaire retiré après push.
+
+---
+
+# Supplément du 02/01/2027 — Compléments D-734 (classe B)
+
+## Objectif
+Appliquer les « Compléments D-734 (Hermann, 02/01/2027) » (texte verbatim dans `_bmad-output/FILTRES-CATALOGUES-D734/spec.md`, section datée) : spécialités en 5 familles, rattachement « Natation / Glisse » → « Natation », titres Famille gestuelle et Format, grande fenêtre Filtres du catalogue (« Que cherches-tu ? », « Effacer tout », bandes illustrées, « Voir les N »).
+
+## Branche et départ
+Worktree temporaire `C:\Dev\KODJO-TMP-D734B`, branche `tmp/filtres-d734b` créée depuis `6cf940afe` (tête à jour de `integration/fortime-programmes-20261211`), puis fusion sur la ligne d'intégration et push.
+
+## Périmètre traité
+- Référentiel des spécialités (5 familles, 19 valeurs), couleurs D-732 (endurance, opposition).
+- Rattachement « Natation / Glisse » → « Natation » **à la lecture** (pas de migration) : liens des mouvements, spécialités figées des séances, libellé importé, couleur, rang, libellé.
+- Titres des fenêtres Famille gestuelle et Format.
+- Grande fenêtre Filtres des catalogues Mouvements et Séances (`aligned`) ; feuilles de l'onglet Routines, de l'Agenda et de l'Historique inchangées.
+- Bandes : Spécialité illustrée pour les 5 familles (images Figma), Zones en bandes (fenêtre de pastille et grande fenêtre), Matériel inchangé.
+
+## Constats / écarts à la maquette
+Voir spec.md, « Interprétations et écarts » : images des 3 anciennes familles de Spécialité ; Zones en bandes aussi dans la fenêtre de pastille (registre D-734) ; noms de familles du référentiel ; « Effacer tout » sans application immédiate ; image Bas du corps recadrée depuis l'image source (export Figma vide, nœud hors cadre).
+
+## Preuves et tests
+- `npx tsc --noEmit` : propre ; ESLint des fichiers touchés : propre.
+- Nouveau test `FiltersWindow.d734complements` (4) : 5 familles, rattachement Natation, couleurs ; titre, « Effacer tout », bouton « Voir les N » ; bandes repliées à l'ouverture, une seule dépliée dans toute la fenêtre, choix bleu en 2e ligne ; Effacer tout / Voir les N / ✕.
+- Tests mis à jour (formulations remplacées annotées) : `sessionSpecialties.d722`, `specialtyFamilyColors`, `RoutineFilterSheet.filtres2612`, `DimensionMenu.d734`, `CatalogueScreen.e6`, `CatalogueScreen.cat1`.
+- Suite large (`--maxWorkers=2`, sessions, activities, catalogue, planning, shared, domain, reference-data, infrastructure, programs) : 590 fichiers sur 702 avant l'arrêt par la limite de 50 min ; les fichiers du catalogue non passés ont été relancés (`--maxWorkers=1`, mémoire basse) : 203/203, 116/116, 32/34 verts. Échecs hors de ce lot : tokens / PRE-4 / manifeste des icônes, `hardcodedUserText`, `movementCatalogueView.d722` (ordre des pastilles), `ExecutionParametersSheet` (délais sous charge), `CatalogueLifecycle.e7`, `CompositionScreen.recette1`, `legacyModeConfinement` (sessionCatalogueProjection.ts, RevealScrollView.tsx, non touchés), `migration041` (version de base 86 attendue 76, migrations de l'autre session), `ProgramCreationAbandon` (création de programme). `MovementScreen.b2` (18 → 19 spécialités) : corrigé, vert.
+- Aucun test de migration ni de rendu (consigne).
+
+## Écart de méthode
+La conversion en CRLF du nouveau fichier `FiltersWindowBands.tsx` a été faite avec `sed -i` (contraire à la consigne ; fichier créé par cette mission, résultat vérifié CRLF).
+
+## Doc-sync (classe B)
+Patch `_bmad-output/FILTRES-CATALOGUES-D734/integration-documentaire-registre-complements.patch` — **préparé, non appliqué** sur la branche `docs/programmes-paliers-reconciliation-20261210` (non fusionnée) : D-732 (5 familles), liste des images de D-734, rattachement Natation. `git apply --cached --check` sur index temporaire : OK.
+
+## Vérifications sur appareil réel
+Fenêtre Spécialité (5 familles illustrées) ; fenêtre Zones en bandes ; grande fenêtre : titre, « Effacer tout », bandes repliées, une seule dépliée, choix en bleu, « Voir les N » qui ferme ; séances ou mouvements anciennement « Natation / Glisse » trouvés sous « Natation ».
+
+## Fichiers modifiés
+assets/images/specialites/*.png (5), assets/images/zones/*.png (3), src/domain/catalogue/dimensionReferentials.ts, src/domain/catalogue/specialtyFamilyColors.ts, src/infrastructure/database/repositories/SqliteMovementRepository.ts, src/infrastructure/database/repositories/SqliteSessionRepository.ts, src/features/catalogue/catalogueDimensionBands.ts, src/features/catalogue/FiltersWindowBands.tsx (nouveau), src/features/activities/FilterSheetPrimitives.tsx, src/features/activities/FilterSheetRoute.tsx, src/features/activities/filterSheetRelay.ts, src/features/activities/MovementFilterSheet.tsx, src/features/sessions/SessionFilterSheet.tsx, src/features/sessions/CatalogueScreen.tsx, src/shared/ui/CatalogueDimensionFilters.tsx, src/shared/i18n/resources/fr.ts, src/shared/i18n/resources/enCore.ts, tests listés ci-dessus, spec.md, patch du registre, ce rapport.
+
+## Commit final et état Git
+Commit de livraison sur `tmp/filtres-d734b`, fusionné et poussé sur `integration/fortime-programmes-20261211` (hash communiqué dans le compte rendu) ; worktree temporaire retiré.

@@ -6,12 +6,14 @@ import type { Category } from "@/domain/categories/Category";
 import type { Label } from "@/domain/labels/Label";
 import type { ClassificationValue } from "@/domain/catalogue/catalogueFilters";
 import { FORMAT_MODEL_KEYS } from "@/domain/sessions/formatModels";
-import { EQUIPMENT_SLOTS, SPECIALTIES, SPECIALTY_GROUPS, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { EQUIPMENT_GROUPS, EQUIPMENT_SLOTS, groupBodyZones, SPECIALTIES, SPECIALTY_GROUPS, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { BODY_ZONE_BANDS, EQUIPMENT_FAMILY_BANDS, SPECIALTY_FAMILY_BANDS } from "@/features/catalogue/catalogueDimensionBands";
+import { filtersWindowGroups, FiltersWindowBandSection, type FiltersWindowExpandedBand } from "@/features/catalogue/FiltersWindowBands";
 import { specialtyFamilyColorsOfGroup } from "@/domain/catalogue/specialtyFamilyColors";
 import { CATALOGUE_FORMATS } from "@/features/catalogue/catalogueDimensionMenus";
 import { catalogueFormatColor } from "@/features/sessions/catalogueFormatColors";
 import { countLabel } from "@/shared/ui/catalogueContext";
-import { formatPillLabel, GroupTitle, OnlyFormatsSwitchRow } from "@/shared/ui/CatalogueDimensionFilters";
+import { FilterResultButton, formatPillLabel, GroupTitle, OnlyFormatsSwitchRow, type DimensionBandVisual } from "@/shared/ui/CatalogueDimensionFilters";
 import {
   FilterChip,
   FilterSectionToggle,
@@ -211,6 +213,12 @@ export function SessionFilterSheet({
     readonly userEquipment?: readonly DimensionValue[];
     /** D-725 (29/12/2026, onglet Routines) : pied « N routines correspondantes » ; absent : « N séances correspondantes ». */
     readonly countTexts?: { readonly one: string; readonly many: string };
+    /**
+     * D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres du catalogue des Séances — titre « Que cherches-tu ? »,
+     * « Effacer tout » à la place du ✓, Spécialité / Zones / Matériel en bandes illustrées, bouton « Voir les N séances » qui applique
+     * et ferme, à la place de « N … correspondantes » et « Réinitialiser ». Absent (onglet Routines, Journal) : feuille d'avant.
+     */
+    readonly aligned?: boolean;
   };
   /** Hermann, 26/12/2026 : « ajoute le critère du Programme (actifs) dans la liste des filtre du catalogue des routines de l'agenda et de l'historique » : programmes non terminés, section « Programmes » de la feuille du filtre par routine ; vide : section absente. */
   readonly programs?: readonly { readonly id: string; readonly name: string }[];
@@ -270,6 +278,34 @@ export function SessionFilterSheet({
       return { ...current, movementFormats, onlyMovementFormats: current.onlyMovementFormats && movementFormats.size > 0 };
     });
   const toggleSection = (section: SessionFilterSection) => setOpen((current) => toggled(current, section));
+  // D-734, compléments § 4 : grande fenêtre du catalogue des Séances ; une seule bande dépliée dans toute la fenêtre, aucune à l'ouverture.
+  const aligned = catalogue?.aligned === true;
+  const [expandedBand, setExpandedBand] = useState<FiltersWindowExpandedBand>(null);
+  const bandSection = (
+    section: SessionFilterSection,
+    title: string,
+    groups: Parameters<typeof filtersWindowGroups>[0],
+    bands: Readonly<Record<string, DimensionBandVisual>>,
+    key: "specialtyIds" | "bodyZoneIds" | "equipmentIds",
+  ) => (
+    <FiltersWindowBandSection
+      section={section}
+      title={title}
+      groups={filtersWindowGroups(groups)}
+      bands={bands}
+      selected={draft[key]}
+      onToggle={(id) => toggle(key, id)}
+      expanded={expandedBand}
+      onExpand={setExpandedBand}
+      testIDPrefix="session-filter"
+    />
+  );
+  const apply = () =>
+    onApply(
+      draft,
+      routines ? selectedRoutineFilterLabels(draft, categories, bodyZones, routineOptions, programs) : selectedSessionFilterLabels(draft, categories, bodyZones, labels, statusLabels),
+    );
+  const reset = () => setDraft(draftOf(EMPTY_SESSION_FILTERS));
   // Spécialité : les 18 du référentiel, même section dans le catalogue (`specialtyIds`) et dans le filtre par routine (`specialties`).
   const specialtySection = (key: "specialtyIds" | "specialties") => (
     <Section section="SPECIALTIES" title={t.specialties} open={open.has("SPECIALTIES")} onToggle={toggleSection}>
@@ -344,28 +380,34 @@ export function SessionFilterSheet({
 
   return (
     <FilterSheetFrame
-      title={t.title}
+      title={aligned ? tDimensions.filtersWindowTitle : t.title}
       closeLabel={t.close}
       applyLabel={t.apply}
       onClose={onClose}
-      onApply={() =>
-        onApply(
-          draft,
-          routines ? selectedRoutineFilterLabels(draft, categories, bodyZones, routineOptions, programs) : selectedSessionFilterLabels(draft, categories, bodyZones, labels, statusLabels),
-        )
-      }
+      onApply={apply}
+      {...(aligned ? { headerAction: { label: tDimensions.filtersWindowClearAll, onPress: reset } } : {})}
       testIDPrefix="session-filter"
       {...(native === undefined ? {} : { native })}
       footer={
+        aligned && catalogue !== undefined ? (
+          <View style={styles.resultFooter}>
+            <FilterResultButton
+              label={countLabel(catalogue.countOf(draft), { one: tDimensions.showSessionsOne, many: tDimensions.showSessionsMany })}
+              onPress={apply}
+              testID="session-filter-results"
+            />
+          </View>
+        ) : (
         <FilterSheetCountFooter
           countLabel={
             catalogue === undefined
               ? null
               : countLabel(catalogue.countOf(draft), catalogue.countTexts ?? { one: tDimensions.sessionsMatchingOne, many: tDimensions.sessionsMatchingMany })
           }
-          reset={<ResetFiltersButton label={t.reset} onPress={() => setDraft(draftOf(EMPTY_SESSION_FILTERS))} testID="session-filter-reset" />}
+          reset={<ResetFiltersButton label={t.reset} onPress={reset} testID="session-filter-reset" />}
           testID="session-filter-count-footer"
         />
+        )
       }
     >
       {/* Statut : format compact, pastilles à droite du titre, sur la même ligne (4549:6533, 4549:6534). Filtre par routine : retiré. */}
@@ -396,7 +438,7 @@ export function SessionFilterSheet({
           ))}
         </Section>
       ) : null}
-      {inCatalogue ? specialtySection("specialtyIds") : null}
+      {inCatalogue ? (aligned ? bandSection("SPECIALTIES", t.specialties, SPECIALTY_GROUPS, SPECIALTY_FAMILY_BANDS, "specialtyIds") : specialtySection("specialtyIds")) : null}
       <Section section="CATEGORIES" title={t.categories} open={open.has("CATEGORIES")} onToggle={toggleSection}>
         {categories.map((category) => (
           <FilterChip
@@ -409,6 +451,7 @@ export function SessionFilterSheet({
           />
         ))}
       </Section>
+      {aligned ? bandSection("BODY_ZONES", t.bodyZones, groupBodyZones(bodyZones), BODY_ZONE_BANDS, "bodyZoneIds") : (
       <Section section="BODY_ZONES" title={t.bodyZones} open={open.has("BODY_ZONES")} onToggle={toggleSection}>
         {bodyZones.map((zone) => (
           <FilterChip
@@ -420,6 +463,7 @@ export function SessionFilterSheet({
           />
         ))}
       </Section>
+      )}
       {routines || inCatalogue ? null : (
       <Section section="LABELS" title={t.labels} open={open.has("LABELS")} onToggle={toggleSection}>
         {labels.map((label) => (
@@ -490,6 +534,13 @@ export function SessionFilterSheet({
       ) : inCatalogue ? (
         <>
           {movementFormatSection}
+          {aligned ? bandSection(
+            "EQUIPMENT",
+            t.equipment,
+            (catalogue?.userEquipment ?? []).length > 0 ? [...EQUIPMENT_GROUPS, { id: "autres", label: "", values: catalogue?.userEquipment ?? [] }] : EQUIPMENT_GROUPS,
+            EQUIPMENT_FAMILY_BANDS,
+            "equipmentIds",
+          ) : (
           <Section section="EQUIPMENT" title={t.equipment} open={open.has("EQUIPMENT")} onToggle={toggleSection}>
             {[...EQUIPMENT_SLOTS, ...(catalogue?.userEquipment ?? [])].map((value) => (
               <FilterChip
@@ -501,6 +552,7 @@ export function SessionFilterSheet({
               />
             ))}
           </Section>
+          )}
         </>
       ) : (
         movementFormatSection
@@ -540,6 +592,8 @@ const tDimensions = strings.screens.catalogueContext.dimensions;
 const styles = StyleSheet.create({
   // D-732 étendue : famille de spécialités sur toute la largeur de la section, puces comme les autres sections.
   specialtyGroup: { width: "100%" },
+  // D-734, compléments § 4 : bouton « Voir les N séances » à 16 des bords de la fenêtre (Figma `16544:32760`).
+  resultFooter: { alignSelf: "stretch", paddingHorizontal: spacing[16] },
   specialtyChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing[8] },
   compactSection: {
     flexDirection: "row",

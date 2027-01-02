@@ -1,3 +1,4 @@
+import { canonicalSpecialtyIds } from "@/domain/catalogue/dimensionReferentials";
 import * as Crypto from "expo-crypto";
 import { guidanceColumn, guidanceFromColumn } from "@/domain/sessions/sessionGuidance";
 
@@ -659,7 +660,7 @@ export class SqliteSessionRepository implements SessionRepository, StructuredSes
     for (const row of rows) {
       try {
         const value: unknown = JSON.parse(row.specialty_ids_json);
-        if (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string")) result.set(row.id, value as string[]);
+        if (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string")) result.set(row.id, canonicalSpecialtyIds(value as string[]));
       } catch {
         // Valeur illisible : spécialités calculées.
       }

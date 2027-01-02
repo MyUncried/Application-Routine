@@ -1576,7 +1576,8 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
   // Hermann, 27/12/2026 : « Mouvements personnels […] ce sera renseigné manuellement », puis « Tu peux lancer la saisie manuelle des
   // spécialités des mouvements personnels dans la fiche mouvement. » DSF filtres § 5 : « La fiche de mouvement garde sa ligne
   // « Spécialité » (choix multiple, facultatif) avec le même regroupement ».
-  it("Spécialité (27/12/2026) : feuille du Matériel, 18 spécialités sous les titres des 4 familles, sans création ; enregistrées avec le mouvement", async () => {
+  // D-734, compléments (02/01/2027) : 19 spécialités en 5 familles. [18 en 4 familles — remplacé.]
+  it("Spécialité (27/12/2026) : feuille du Matériel, 19 spécialités sous les titres des 5 familles, sans création ; enregistrées avec le mouvement", async () => {
     await movements().create(movement("m1", "Pompes"));
     await renderSheet({ movementId: "m1", mode: "edit" });
     expect(within(screen.getByTestId("movement-row-specialty", anyNode)).getByText(t.sheet.define)).toBeTruthy();
@@ -1590,7 +1591,7 @@ describe("Nouvelle fiche Mouvement (Hermann, 23/12/2026)", () => {
       for (const value of group.values) expect(block.getByTestId(`specialty-selector-tag-${value.id}`, anyNode)).toBeTruthy();
     }
     // Puces du filtre (27/12/2026) : chaque puce porte aussi l'identifiant de son libellé (`-label`).
-    expect(screen.getAllByTestId(/^specialty-selector-tag-(?!.*-label$)/, anyNode)).toHaveLength(18);
+    expect(screen.getAllByTestId(/^specialty-selector-tag-(?!.*-label$)/, anyNode)).toHaveLength(19);
     // Référentiel fixe : ni « Créer », ni appui long.
     expect(screen.queryByTestId("specialty-picker-create-action", anyNode)).toBeNull();
     expect(screen.getByTestId("specialty-selector-tag-yoga", anyNode).props.onLongPress).toBeUndefined();

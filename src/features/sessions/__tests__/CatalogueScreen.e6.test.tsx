@@ -128,6 +128,8 @@ async function openSheet() {
   await flush();
 }
 
+// D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres — « Voir les N séances » applique et ferme (plus de ✓) ;
+// Zones et Spécialité en bandes (toucher la bande, puis la pastille).
 describe("PRE-8 E.6 — filtres dans l'écran", () => {
   it("Filtrer actif sur le segment Séances : ouvre le panneau ; ✕ ferme sans appliquer", async () => {
     renderScreen();
@@ -145,7 +147,7 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     await focus();
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-status-archived"));
-    fireEvent.press(screen.getByTestId("session-filter-apply"));
+    fireEvent.press(screen.getByTestId("session-filter-results"));
     expect(shown()).toEqual(["archivee"]);
     // D-722 / D-723 (27/12/2026) : bouton rond plein dès qu'un filtre est actif (le Statut reste dans la feuille, sans pastille).
     // [Résumé « Archivées » dans la commande étendue — remplacé.]
@@ -160,9 +162,9 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-section-CATEGORIES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-category-mobilite"));
-    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-toggle"));
-    fireEvent.press(screen.getByTestId("session-filter-zone-genoux"));
-    fireEvent.press(screen.getByTestId("session-filter-apply"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-band-bas-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-option-genoux"));
+    fireEvent.press(screen.getByTestId("session-filter-results"));
     expect(shown()).toEqual(["genou"]);
     // Pastilles actives : « Mobilité », « Genoux ».
     expect(screen.getByTestId("session-dimension-filters-pill-categories-label")).toHaveTextContent("Mobilité");
@@ -180,12 +182,13 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     await openSheet();
     fireEvent.press(screen.getByTestId("session-filter-section-CATEGORIES-toggle"));
     fireEvent.press(screen.getByTestId("session-filter-category-mobilite"));
-    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-toggle"));
-    fireEvent.press(screen.getByTestId("session-filter-zone-dos"));
-    fireEvent.press(screen.getByTestId("session-filter-zone-genoux"));
-    fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-toggle"));
-    fireEvent.press(screen.getByTestId("session-filter-specialty-yoga"));
-    fireEvent.press(screen.getByTestId("session-filter-apply"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-band-tronc-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-option-dos"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-band-bas-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-option-genoux"));
+    fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-band-sante-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-option-yoga"));
+    fireEvent.press(screen.getByTestId("session-filter-results"));
     expect(shown()).toEqual([]);
     expect(screen.getByTestId("catalogue-session-no-match")).toHaveTextContent("Aucune séance ne correspond aux filtres.");
   });
@@ -196,9 +199,9 @@ describe("PRE-8 E.6 — filtres dans l'écran", () => {
     renderScreen();
     await focus();
     await openSheet();
-    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-toggle"));
-    fireEvent.press(screen.getByTestId("session-filter-zone-dos"));
-    fireEvent.press(screen.getByTestId("session-filter-apply"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-band-tronc-toggle"));
+    fireEvent.press(screen.getByTestId("session-filter-section-BODY_ZONES-option-dos"));
+    fireEvent.press(screen.getByTestId("session-filter-results"));
     await flush();
     expect(shown()).toEqual(["genou", "seul"]);
     fireEvent.press(screen.getByTestId("catalogue-filter-action"));

@@ -418,11 +418,15 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(mockPush).toHaveBeenLastCalledWith("/catalogue-filters");
     const sections = screen.queryAllByTestId(/^session-filter-section-[A-Z_]+$/).map((node) => (node.props.testID as string).replace("session-filter-section-", ""));
     expect(sections).toEqual(["STATUS", "SPECIALTIES", "CATEGORIES", "BODY_ZONES", "FORMAT", "EQUIPMENT"]);
-    expect(text("session-filter-count-footer-count")).toBe("3 séances correspondantes");
+    // D-734, compléments § 4 (Hermann, 02/01/2027) : « Voir les N séances » à la place de « N … correspondantes » et « Réinitialiser » ;
+    // il applique et ferme. [Pied « N séances correspondantes » et ✓ — remplacés.]
+    expect(screen.getByTestId("session-filter-results")).toHaveTextContent("Voir les 3 séances");
+    expect(screen.queryByTestId("session-filter-reset")).toBeNull();
+    expect(screen.queryByTestId("session-filter-apply")).toBeNull();
     fireEvent.press(screen.getByTestId("session-filter-section-FORMAT-toggle"));
     await press("session-filter-format-TABATA");
-    expect(text("session-filter-count-footer-count")).toBe("1 séance correspondante");
-    await press("session-filter-apply");
+    expect(screen.getByTestId("session-filter-results")).toHaveTextContent("Voir 1 séance");
+    await press("session-filter-results");
     expect(sessionsShown()).toEqual(["t1"]);
     expect(pillLabel("formats")).toBe("Tabata");
   });
@@ -458,10 +462,15 @@ describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)",
   it("Zones : chiffres par option, choix → Famille gestuelle proposée ; croix : zone et familles retirées ; pied « N mouvements correspondants »", async () => {
     await openMovements();
     await press("movement-dimension-filters-pill-bodyZones-open");
+    // D-734 (registre : Zones en bandes) : sans choix, la première bande (Haut du corps) est dépliée ; Cuisses et Dos sont dans les bandes
+    // Bas du corps et Tronc, dépliées l'une après l'autre.
+    await press("movement-dimension-menu-band-bas-toggle");
     expect(text("movement-dimension-menu-option-cuisses-label")).toBe("Cuisses · 5");
+    await press("movement-dimension-menu-band-tronc-toggle");
     expect(text("movement-dimension-menu-option-dos-label")).toBe("Dos · 0");
     expect(screen.getByTestId("movement-dimension-menu-option-dos").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId("movement-dimension-menu-results")).toHaveTextContent("Voir les 5 mouvements");
+    await press("movement-dimension-menu-band-bas-toggle");
     await press("movement-dimension-menu-option-cuisses");
     expect(pills()).toEqual(["specialties", "categories", "bodyZones", "gesturalFamilies", "equipment"]);
     expect(text("movement-dimension-filters-pill-bodyZones-label")).toBe("Cuisses");
@@ -476,9 +485,10 @@ describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)",
     await press("catalogue-filter-action");
     const sections = screen.queryAllByTestId(/^movement-filter-section-[A-Z_]+$/).map((node) => (node.props.testID as string).replace("movement-filter-section-", ""));
     expect(sections).toEqual(["STATUS", "LEVELS", "USAGE", "CATEGORIES", "BODY_ZONES", "SPECIALTIES", "EQUIPMENT"]);
-    expect(text("movement-filter-count-footer-count")).toBe("5 mouvements correspondants");
+    // D-734, compléments § 4 : bouton « Voir les N mouvements », au singulier à zéro. [Pied « N mouvements correspondants » — remplacé.]
+    expect(screen.getByTestId("movement-filter-results")).toHaveTextContent("Voir les 5 mouvements");
     await press("movement-filter-status-archived");
-    expect(text("movement-filter-count-footer-count")).toBe("0 mouvement correspondant");
+    expect(screen.getByTestId("movement-filter-results")).toHaveTextContent("Voir 0 mouvement");
   });
 });
 
@@ -580,7 +590,7 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     // part vers 0). Le simulacre de Reanimated recrée les valeurs partagées à chaque rendu : l'appel vers 1 du voile n'y est pas probant.
     expect(timing.mock.calls.filter((call) => call[0] === 0)).toHaveLength(1);
     expect(timing.mock.calls.filter((call) => call[0] === 1).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("session-dimension-menu-title").map((node) => node.props.children)).toEqual(["Formats", "Avec quoi t'entraînes-tu ?"]);
+    expect(screen.getAllByTestId("session-dimension-menu-title").map((node) => node.props.children)).toEqual(["Quel format te tente ?", "Avec quoi t'entraînes-tu ?"]);
     timing.mockRestore();
   });
 
@@ -621,7 +631,8 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     expect(title).toHaveTextContent("Vers quoi veux-tu progresser ?");
     expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold", fontSize: 17 });
     expect(StyleSheet.flatten(title.props.style).textAlign).toBeUndefined();
-    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-band-force-color").props.style)).toMatchObject({ width: 48, height: 48, borderRadius: 10, backgroundColor: "#E6ECF5" });
+    // Compléments du 02/01/2027 : familles illustrées (images Figma). [Carré de la couleur de la famille (D-732) — remplacé.]
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-band-force-image").props.style)).toMatchObject({ width: 48, height: 48, borderRadius: 10 });
     expect(screen.getByTestId("session-dimension-menu-band-force-options")).toBeTruthy();
     expect(screen.queryByTestId("session-dimension-menu-band-conditionnement-options")).toBeNull();
     expect(screen.getByTestId("session-dimension-menu-results")).toHaveTextContent("Voir 1 séance");
@@ -642,6 +653,7 @@ describe("Rangée : pastilles avec filtre en tête (27/12/2026)", () => {
     await press("catalogue-content-type-row-movements");
     expect(order()).toEqual(["specialties", "categories", "bodyZones", "equipment"]);
     await press("movement-dimension-filters-pill-bodyZones-open");
+    await press("movement-dimension-menu-band-bas-toggle");
     await press("movement-dimension-menu-option-cuisses");
     // Panneau ouvert : la pastille ouverte reste sous sa pointe ; Famille gestuelle apparaît à sa place, après Zones.
     expect(order()).toEqual(["specialties", "categories", "bodyZones", "gesturalFamilies", "equipment"]);

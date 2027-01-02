@@ -38,7 +38,7 @@ export function PendingFilterSheet({
       <MovementFilterSheet
         native={native}
         filters={request.filters}
-        {...(request.countOf !== undefined ? { catalogue: { countOf: request.countOf, userEquipment: request.userEquipment ?? [] } } : {})}
+        {...(request.countOf !== undefined ? { catalogue: { countOf: request.countOf, userEquipment: request.userEquipment ?? [], ...(request.aligned === true ? { aligned: true } : {}) } } : {})}
         onApply={(filters, labels, otherLabels) => leave(() => request.onApply(filters, labels, otherLabels))}
         onClose={() => leave()}
       />
@@ -52,7 +52,7 @@ export function PendingFilterSheet({
       {...(request.routines === true ? { routines: true } : {})}
       {...(request.programs !== undefined ? { programs: request.programs } : {})}
       {...(request.countOf !== undefined
-        ? { catalogue: { countOf: request.countOf, userEquipment: request.userEquipment ?? [], ...(request.countTexts !== undefined ? { countTexts: request.countTexts } : {}) } }
+        ? { catalogue: { countOf: request.countOf, userEquipment: request.userEquipment ?? [], ...(request.countTexts !== undefined ? { countTexts: request.countTexts } : {}), ...(request.aligned === true ? { aligned: true } : {}) } }
         : {})}
       onApply={(filters, labels) => leave(() => request.onApply(filters, labels))}
       onClose={() => leave()}

@@ -711,15 +711,26 @@ export function DimensionBandGroups({
   onToggle,
   bands,
   testID,
+  expanded: controlledExpanded,
+  onExpandedChange,
 }: {
   readonly groups: readonly DimensionMenuGroup[];
   readonly selected: ReadonlySet<string>;
   readonly onToggle: (id: string) => void;
   readonly bands: Readonly<Record<string, DimensionBandVisual>>;
   readonly testID: string;
+  /**
+   * D-734, compléments § 4 (Hermann, 02/01/2027 : grande fenêtre Filtres, bandes « toutes repliées à l'ouverture, une seule dépliée à la
+   * fois dans toute la fenêtre ») : bande dépliée tenue par la fenêtre (`null` : aucune) et son changement. Absents : état propre,
+   * bande initiale selon `initialExpandedBand` (fenêtres de pastille, inchangées).
+   */
+  readonly expanded?: string | null;
+  readonly onExpandedChange?: (id: string | null) => void;
 }) {
   // Fixée à l'ouverture de la fenêtre ; ensuite, seul l'appui sur une bande la change.
-  const [expanded, setExpanded] = useState<string | null>(() => initialExpandedBand(groups, selected, bands));
+  const [ownExpanded, setOwnExpanded] = useState<string | null>(() => (controlledExpanded !== undefined ? null : initialExpandedBand(groups, selected, bands)));
+  const expanded = controlledExpanded !== undefined ? controlledExpanded : ownExpanded;
+  const setExpanded = onExpandedChange ?? setOwnExpanded;
   const banded = groups.filter((group) => bands[group.id] !== undefined);
   const others = groups.filter((group) => bands[group.id] === undefined);
   return (
@@ -775,6 +786,21 @@ export function DimensionBandGroups({
       </View>
       {others.length > 0 ? <DimensionOptionGroups groups={others} selected={selected} onToggle={onToggle} testID={testID} /> : null}
     </>
+  );
+}
+
+/**
+ * D-734 § 5 : bouton pleine largeur « Voir les N mouvements / séances » (44, rayon 22, fond bleu, libellé blanc 15 Semi Bold). Partagé
+ * par les fenêtres de pastille et, depuis les compléments du 02/01/2027 (§ 4 : « même style que les fenêtres de pastille »), par la
+ * grande fenêtre Filtres.
+ */
+export function FilterResultButton({ label, onPress, testID }: { readonly label: string; readonly onPress: () => void; readonly testID: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.resultButton} testID={testID}>
+      <Text style={styles.resultLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -954,17 +980,7 @@ export function DimensionMenu({
           </ScrollView>
           {hasButton ? (
             <View style={styles.resultZone} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>
-              <Pressable
-                onPress={resultButton.onPress}
-                accessibilityRole="button"
-                accessibilityLabel={resultButton.label}
-                style={styles.resultButton}
-                testID={`${testID}-results`}
-              >
-                <Text style={styles.resultLabel} numberOfLines={1}>
-                  {resultButton.label}
-                </Text>
-              </Pressable>
+              <FilterResultButton label={resultButton.label} onPress={resultButton.onPress} testID={`${testID}-results`} />
             </View>
           ) : hasFooter ? (
             <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>

@@ -42,3 +42,48 @@ Règle complémentaire de Hermann (02/01/2027, transmise par la session de coord
 2. Libellé du bouton pour 0 ou 1 résultat : « Voir 1 séance », « Voir 0 mouvement » (la décision ne donne que la forme plurielle).
 3. Noms des familles : ceux du référentiel (« Poids libres & Charges ») et non ceux de la maquette (« Poids libres »), selon PRESERVE valeurs.
 4. Matériels créés par l'utilisateur (famille sans titre) : puces sans bande, sous les bandes, comme avant.
+
+## Compléments du 02/01/2027 (Hermann) — classe B
+
+Décision de Hermann, verbatim :
+
+« Compléments D-734 (Hermann, 02/01/2027). Classe B.
+1. Spécialités en 5 familles (SPECIALTY_GROUPS) :
+   - « Sports d'endurance & plein air » : Course à pied / Trail, Cyclisme, Natation, Glisse.
+   - « Sports d'opposition » : Sports collectifs, Sports de combat, Sports de raquette.
+   - Remplace « Sports spécifiques ». « Natation / Glisse » est séparée en « Natation » et « Glisse » (ski, snowboard, surf). Séances portant « Natation / Glisse » : les rattacher à « Natation ».
+   - Couleurs (D-732) : Endurance & plein air reprend celle de Sports (#F6EEDC / #7A5A1E) ; Opposition #EFE8F6 / #5B3C86. Images des bandes (Figma) : 16543:31827 (Endurance & plein air), 16543:31833 (Opposition).
+2. Titres : Famille gestuelle « Quels mouvements veux-tu faire ? » ; Format « Quel format te tente ? ».
+3. Bouton au singulier et à zéro : « Voir 1 séance », « Voir 0 mouvement » (ok).
+4. Grande fenêtre Filtres (bouton rond), Figma « Mouvement — Catalogue — Filtres — Fenêtre alignée, bandes illustrées (proposition) » :
+   - titre « Que cherches-tu ? » ; croix à gauche inchangée ; la coche est remplacée par « Effacer tout » (14 Medium, bleu), qui efface tous les filtres ;
+   - Statut, Niveaux, Utilisation, Catégories : inchangés (pastilles sous leur titre) ;
+   - Zones corporelles, Spécialité, Matériel : bandes illustrées comme dans leurs fenêtres, toutes repliées à l'ouverture, une seule dépliée à la fois dans toute la fenêtre ; une bande qui contient un choix l'affiche en bleu sur sa 2e ligne ;
+   - pied : bouton « Voir les N mouvements / séances » (même style que les fenêtres de pastille), qui remplace « N … correspondants » et « Réinitialiser » et ferme la fenêtre.
+Pas de test de migration, pas de contrôle du rendu. »
+
+### Réalisation
+
+- Référentiel (`dimensionReferentials.ts`) : 19 spécialités en 5 familles (`endurance`, `opposition` à la place de `sports`) ; `natation` et `glisse` à la place de `natation-glisse`. Couleurs D-732 (`specialtyFamilyColors.ts`) : `endurance` #F6EEDC / #7A5A1E, `opposition` #EFE8F6 / #5B3C86. Ces familles valent partout où `SPECIALTY_GROUPS` sert (fenêtre et feuille des catalogues, fiche Mouvement, filtre par routine de l'Agenda) : le référentiel est unique.
+- Rattachement « Natation / Glisse » → « Natation » (choix technique) : **à la lecture**, sans migration ni réécriture (`canonicalSpecialtyId`) — liens `movement_specialties`, spécialités figées des séances (`sessions.specialty_ids_json`), libellé importé « Natation / Glisse », couleur, rang et libellé d'un identifiant ancien. Un nouvel enregistrement écrit `natation`. Raison : pas de version de schéma à réserver alors qu'une autre session pousse sur la ligne d'intégration ; aucune donnée perdue.
+- Titres (§ 2) : `questions.gesturalFamilies`, `questions.formats` (fr/en).
+- Bouton au singulier (§ 3) : déjà conforme (`countLabel`, « Voir {count} … » pour 0 et 1).
+- Grande fenêtre (§ 4) : feuille du bouton rond des catalogues Mouvements et Séances seulement (`aligned`, posé par `CatalogueScreen`) ; onglet Routines, Journal, Format et sélection de la Planification : feuille d'avant. « Effacer tout » vide le brouillon (comme l'ancien « Réinitialiser », Statut compris) ; la fenêtre reste ouverte et le bouton se met à jour ; « Voir les N » applique et ferme ; ✕ ferme sans appliquer. Bandes : composant des fenêtres de pastille (`DimensionBandGroups`), bande dépliée tenue par la fenêtre (une seule pour toutes les sections, aucune à l'ouverture), en fondu (règle des mouvements). Titres des sections à bandes : ceux d'avant, sans chevron (maquette). Format (Séances) : non cité, inchangé.
+- Images : Spécialité — les 5 familles prennent l'image de leur bande (`16538:31830`, `16538:31845`, `16538:31851`, `16543:31827`, `16543:31833`, maquette « Menu Spécialité en bandes illustrées »). Zones — `16544:32626`, `16544:32634`, `16544:32642` (grande fenêtre ; Bas du corps hors du cadre visible de la maquette : image source recadrée en 144 × 144).
+
+### Interprétations et écarts (à confirmer par Hermann)
+
+1. Spécialité : la décision ne cite que les images des deux nouvelles familles ; les trois autres passent aussi du carré de couleur à leur image Figma, pour que la fenêtre Spécialité et la grande fenêtre (« comme dans leurs fenêtres ») soient identiques. [Carré de couleur D-732 — remplacé le 02/01/2027.]
+2. Zones : la fenêtre de la pastille Zones n'avait pas de bandes, alors que D-734 au registre les prévoit (« Valeurs regroupées en familles (Matériel, Spécialité, Zones corporelles) ») : mise en conformité (classe A), avec les images de la grande fenêtre.
+3. Noms des familles : ceux du référentiel (« Poids libres & Charges », « Chaise / Banc / Mur ») et non ceux de la maquette (« Poids libres », « Mur / Banc »).
+4. « Effacer tout » n'applique rien tant que « Voir les N » n'est pas touché (✕ garde les filtres d'avant).
+
+### PRESERVE / CHANGE / FORBIDDEN
+
+- PRESERVE : règles de filtrage, comptes, composant des pastilles et des bandes, Statut / Niveaux / Utilisation / Catégories de la grande fenêtre (sections repliables d'avant), section Format des Séances, feuilles de l'onglet Routines, de l'Agenda, de l'Historique, du Format et de la sélection de la Planification.
+- CHANGE : référentiel des spécialités, couleurs D-732, titres Famille gestuelle et Format, grande fenêtre des catalogues, bandes Zones et images Spécialité.
+- FORBIDDEN : schéma de base, autres écrans.
+
+### Doc-sync (classe B)
+
+- Registre (chapitre 07, branche `docs/programmes-paliers-reconciliation-20261210`) : compléments déjà inscrits sous D-734 par l'autre session. Patch `integration-documentaire-registre-complements.patch` — **préparé, non appliqué** (`git apply --check` sur index temporaire : OK) : table D-732 (5 familles, « Sports spécifiques » annotée remplacée), liste des images de D-734 (« Sports spécifiques » annotée), rattachement « Natation / Glisse » → « Natation » ajouté aux compléments.

@@ -312,6 +312,8 @@ export function CatalogueScreen() {
       // D-722 § 5 : pied de la feuille — même total que la liste.
       countOf: (filters) => movementResultCount(movementEntries, listedMovementQuery, prunedGesturalFamilies(movementEntries, filters, movementDimensions), movementDimensions),
       userEquipment,
+      // D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres, bandes illustrées et bouton « Voir les N mouvements ».
+      aligned: true,
     });
     router.push("/catalogue-filters");
   };
@@ -322,6 +324,8 @@ export function CatalogueScreen() {
       onApply: (filters) => setSessionFilters(filters),
       countOf: (filters) => sessionResultCount(sessionProjections, listedSessionQuery, filters),
       userEquipment,
+      // D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres, bandes illustrées et bouton « Voir les N séances ».
+      aligned: true,
     });
     router.push("/catalogue-filters");
   };

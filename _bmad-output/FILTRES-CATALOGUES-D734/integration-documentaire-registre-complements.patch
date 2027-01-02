@@ -1,0 +1,40 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4464,7 +4464,7 @@ Classe B.
+ 
+ ### D-732 — Couleur des familles de spécialités
+ 
+-Décision de Hermann du 31/12/2026. Chacune des 4 familles de spécialités (`SPECIALTY_GROUPS`) reçoit une couleur, sous forme d'un fond pâle et d'un texte foncé de même teinte — langage distinct du format, écrit en texte coloré sans fond :
++Décision de Hermann du 31/12/2026. Chacune des 4 familles de spécialités (`SPECIALTY_GROUPS`) reçoit une couleur [5 familles depuis le 02/01/2027, D-734 compléments], sous forme d'un fond pâle et d'un texte foncé de même teinte — langage distinct du format, écrit en texte coloré sans fond :
+ 
+ | Famille | Fond | Texte |
+ |---|---|---|
+@@ -4472,6 +4472,10 @@ Décision de Hermann du 31/12/2026. Chacune des 4 familles de spécialités (`SP
+ | Conditionnement & cardio | `#FCE8E6` | `#9B2C2C` |
+ | Corps, santé & rééducation | `#E3F2EA` | `#2E6B4A` |
+ | Sports spécifiques | `#F6EEDC` | `#7A5A1E` |
++| Sports d'endurance & plein air (02/01/2027) | `#F6EEDC` | `#7A5A1E` |
++| Sports d'opposition (02/01/2027) | `#EFE8F6` | `#5B3C86` |
++
++[« Sports spécifiques » remplacée le 02/01/2027 (D-734, compléments) par « Sports d'endurance & plein air », qui reprend sa couleur, et « Sports d'opposition ».]
+ 
+ - Figma : variantes « État=Spécialité — Force / Conditionnement / Santé / Sports » du composant « DSF / Status & Tags / Catégorie sélectionnable ».
+ - **Pastille de spécialité de la carte de séance** (catalogue, Figma « Catalogue des séances — Carrousel structuré (proposition) ») : fond et texte de la famille, sans contour ; « +N » : couleur de la spécialité affichée.
+@@ -4496,14 +4500,14 @@ Décision de Hermann du 02/01/2027, sur l'écran Figma « Mouvement — Catalogu
+ 
+ - **Titre en question**, 17 Semi Bold, tutoiement : Matériel « Avec quoi t'entraînes-tu ? », Zones « Que veux-tu travailler ? », Catégorie « Quel type de séance ? » (Mouvements : « Quel type de mouvement ? »), Spécialité « Vers quoi veux-tu progresser ? ». Remplace le titre répétant le nom de la pastille.
+ - **« Effacer »** (14 Medium, bleu), aligné à droite sur le titre, affiché seulement si un choix est fait dans ce filtre ; efface les choix de ce seul filtre. Pas de croix de fermeture : toucher en dehors ferme la fenêtre.
+-- **Valeurs regroupées en familles** (Matériel, Spécialité, Zones corporelles) : une bande par famille, cadre arrondi 12, fond `#F4F5F8`, 8 entre deux bandes ; image carrée 48 (coins 10) à gauche, une par famille — Matériel : Sans matériel & Supports, Poids libres & Charges, Élastiques & Suspension, Petit matériel & Cardio ; Spécialité : Disciplines de force & poids de corps, Conditionnement & cardio, Corps, santé & rééducation, Sports spécifiques ; Zones : Haut du corps, Tronc, Bas du corps (Figma : « … Menu Spécialité en bandes illustrées (proposition) », « … Menu Zones corporelles en bandes illustrées (proposition) ») ; nom de la famille 15 Semi Bold ; deuxième ligne 12 : sans choix, les valeurs de la famille en gris, tronquées ; avec choix, les valeurs choisies en bleu ; chevron à droite. Toucher la bande la déplie (fond `#EEF0FF`, chevron vers le haut) et montre ses pastilles, composant standard inchangé ; une seule bande dépliée à la fois. À l'ouverture : la bande qui contient un choix est dépliée ; sans choix, la première. Pas d'image en tête de fenêtre, pas de carrousel.
++- **Valeurs regroupées en familles** (Matériel, Spécialité, Zones corporelles) : une bande par famille, cadre arrondi 12, fond `#F4F5F8`, 8 entre deux bandes ; image carrée 48 (coins 10) à gauche, une par famille — Matériel : Sans matériel & Supports, Poids libres & Charges, Élastiques & Suspension, Petit matériel & Cardio ; Spécialité : Disciplines de force & poids de corps, Conditionnement & cardio, Corps, santé & rééducation, Sports spécifiques [remplacée le 02/01/2027 par Sports d'endurance & plein air et Sports d'opposition, compléments ci-dessous] ; Zones : Haut du corps, Tronc, Bas du corps (Figma : « … Menu Spécialité en bandes illustrées (proposition) », « … Menu Zones corporelles en bandes illustrées (proposition) ») ; nom de la famille 15 Semi Bold ; deuxième ligne 12 : sans choix, les valeurs de la famille en gris, tronquées ; avec choix, les valeurs choisies en bleu ; chevron à droite. Toucher la bande la déplie (fond `#EEF0FF`, chevron vers le haut) et montre ses pastilles, composant standard inchangé ; une seule bande dépliée à la fois. À l'ouverture : la bande qui contient un choix est dépliée ; sans choix, la première. Pas d'image en tête de fenêtre, pas de carrousel.
+ - **Filtres sans familles** : mêmes titre, « Effacer » et bouton ; pastilles sans bande.
+ - **Bouton de résultat** pleine largeur, bleu `#0508E5`, 15 Semi Bold blanc : « Voir les N mouvements » / « Voir les N séances », mis à jour à chaque choix ; il ferme la fenêtre. Remplace la phrase « N … correspondants ».
+ 
+ Classe B.
+ 
+ - **Compléments du 02/01/2027 (Hermann)** :
+-  - Spécialités en **cinq familles** : Disciplines de force & poids de corps ; Conditionnement & cardio ; Corps, santé & rééducation ; **Sports d'endurance & plein air** (Course à pied / Trail, Cyclisme, Natation, Glisse — ski, snowboard, surf) ; **Sports d'opposition** (Sports collectifs, Sports de combat, Sports de raquette). « Natation / Glisse » est séparée en « Natation » et « Glisse ». [Remplace la famille « Sports spécifiques ».] Couleurs (D-732) : Sports d'endurance & plein air reprend celle de « Sports » (`#F6EEDC` / `#7A5A1E`) ; Sports d'opposition `#EFE8F6` / `#5B3C86`.
++  - Spécialités en **cinq familles** : Disciplines de force & poids de corps ; Conditionnement & cardio ; Corps, santé & rééducation ; **Sports d'endurance & plein air** (Course à pied / Trail, Cyclisme, Natation, Glisse — ski, snowboard, surf) ; **Sports d'opposition** (Sports collectifs, Sports de combat, Sports de raquette). « Natation / Glisse » est séparée en « Natation » et « Glisse » ; séances et mouvements portant « Natation / Glisse » : rattachés à « Natation ». [Remplace la famille « Sports spécifiques ».] Couleurs (D-732) : Sports d'endurance & plein air reprend celle de « Sports » (`#F6EEDC` / `#7A5A1E`) ; Sports d'opposition `#EFE8F6` / `#5B3C86`.
+   - Titres des autres fenêtres : Famille gestuelle « Quels mouvements veux-tu faire ? » ; Format « Quel format te tente ? ».
+   - Bouton au singulier et à zéro : « Voir 1 séance », « Voir 0 mouvement ».
+   - **Grande fenêtre Filtres** (bouton rond) alignée : titre « Que cherches-tu ? » ; croix à gauche ; « Effacer tout » à droite à la place de la coche (efface tous les filtres) ; dimensions sans familles en pastilles sous leur titre ; Zones corporelles, Spécialité et Matériel en bandes illustrées (mêmes bandes que leurs fenêtres), toutes repliées à l'ouverture, une seule dépliée à la fois, la bande qui contient un choix l'affiche en bleu sur sa deuxième ligne ; en pied, bouton « Voir les N mouvements / séances » à la place de « N … correspondants » et de « Réinitialiser ». Figma : « Mouvement — Catalogue — Filtres — Fenêtre alignée, bandes illustrées (proposition) ».

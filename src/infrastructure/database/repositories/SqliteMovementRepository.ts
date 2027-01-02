@@ -32,7 +32,7 @@ import {
   fillEmptyPhaseDurations,
   mergePhasesToVerify,
 } from "@/domain/activities/parametersToVerify";
-import { specialtyRank } from "@/domain/catalogue/dimensionReferentials";
+import { canonicalSpecialtyIds, specialtyRank } from "@/domain/catalogue/dimensionReferentials";
 import type { DraftMediaItem, MediaLinkInput } from "@/domain/media/ActivityMedia";
 import type { MediaAsset } from "@/domain/media/MediaAsset";
 import type { Database } from "@/infrastructure/database/Database";
@@ -494,7 +494,7 @@ async function assembleRecords(
       categoryId: row.category_id,
       bodyZoneIds: (zonesById.get(row.id) ?? []).map((zone) => zone.body_zone_id),
       ...(equipmentById.has(row.id) ? { equipmentIds: equipmentById.get(row.id)!.map((item) => item.equipment_id) } : {}),
-      ...(specialtiesById.has(row.id) ? { specialtyIds: specialtiesById.get(row.id)!.map((item) => item.specialty_id).sort((a, b) => specialtyRank(a) - specialtyRank(b)) } : {}),
+      ...(specialtiesById.has(row.id) ? { specialtyIds: [...canonicalSpecialtyIds(specialtiesById.get(row.id)!.map((item) => item.specialty_id))].sort((a, b) => specialtyRank(a) - specialtyRank(b)) } : {}),
       ...(familiesById.has(row.id) ? { gesturalFamilies: [...familiesById.get(row.id)!].sort((a, b) => a.position - b.position).map((item) => item.family) } : {}),
       // PRE-9 A.2b : durée par défaut portée seulement si elle est renseignée (absente sinon).
       phases: (phasesById.get(row.id) ?? []).map((phase) =>
@@ -608,6 +608,7 @@ export class SqliteMovementRepository implements MovementRepository {
     const rows = await this.database.getAllAsync<MovementSpecialtyRow>("SELECT movement_id, specialty_id FROM movement_specialties");
     const byMovement = new Map<string, string[]>();
     for (const row of rows) byMovement.set(row.movement_id, [...(byMovement.get(row.movement_id) ?? []), row.specialty_id]);
+    for (const [id, values] of byMovement) byMovement.set(id, [...canonicalSpecialtyIds(values)]);
     for (const values of byMovement.values()) values.sort((a, b) => specialtyRank(a) - specialtyRank(b));
     return byMovement;
   }

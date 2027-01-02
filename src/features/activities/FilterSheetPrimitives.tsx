@@ -71,7 +71,14 @@ export function FilterSheetFrame({
   docked,
   native,
   contentInset,
+  headerAction,
 }: {
+  /**
+   * D-734, compléments § 4 (Hermann, 02/01/2027 : grande fenêtre Filtres des catalogues — « croix à gauche inchangée ; la coche est
+   * remplacée par « Effacer tout » (14 Medium, bleu), qui efface tous les filtres ») : texte d'action à droite de l'en-tête, à la place
+   * du ✓ (`onApply` n'est alors plus porté par l'en-tête). Absent : ✓ d'avant.
+   */
+  readonly headerAction?: { readonly label: string; readonly onPress: () => void };
   /**
    * Marges du contenu défilant (ajout additif, 11/11/2026 : modale Guidage sonore, Figma `12132:27436` — 16 sur les
    * côtés, 8 sous l'en-tête). Absent : 24 sur les côtés, 16 en haut, comme avant.
@@ -134,9 +141,21 @@ export function FilterSheetFrame({
       <View style={styles.header} testID={`${testIDPrefix}-header`}>
         {/* D-593 (Hermann, 24/11/2026 : « Ces boutons doivent utiliser le même composant que les autres ») : cercle blanc standard. [Croix grise sur fond gris — remplacée.] */}
         <CloseCircleAction onPress={close} accessibilityLabel={closeLabel} testID={`${testIDPrefix}-close`} />
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, headerAction !== undefined ? styles.titleCentered : null]} accessibilityRole="header" testID={`${testIDPrefix}-title`}>
           {title}
         </Text>
+        {headerAction !== undefined ? (
+          <Pressable
+            onPress={headerAction.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={headerAction.label}
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            testID={`${testIDPrefix}-clear-all`}
+          >
+            <Text style={styles.headerActionLabel}>{headerAction.label}</Text>
+          </Pressable>
+        ) : (
+        <>
         {/* Verre natif à l'appui (Hermann, 28/12/2026 : « Reproduit cette animation pour le bouton de la croix, du retour et de la coche
             en haut des différents écrans, des modales et des fenêtres ») : bouton rond d'en-tête partagé ; rond et action inchangés. */}
         <HeaderGlassButton
@@ -152,6 +171,8 @@ export function FilterSheetFrame({
         >
           <KodjoIcon name="wheel-action-validate" />
         </HeaderGlassButton>
+        </>
+        )}
       </View>
   );
   const headerDivider = <View style={styles.headerDivider} testID={`${testIDPrefix}-header-divider`} />;
@@ -458,6 +479,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: "center",
   },
+  // D-734, compléments § 4 : titre centré sur la largeur de l'en-tête (texte d'action plus large que la croix), derrière les actions.
+  titleCentered: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: -1,
+  },
+  headerActionLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.primary },
   headerDivider: {
     height: 1,
     marginHorizontal: spacing[12],

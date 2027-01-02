@@ -199,7 +199,13 @@ export const fr = {
           categoriesSessions: "Quel type de séance ?",
           categoriesMovements: "Quel type de mouvement ?",
           specialties: "Vers quoi veux-tu progresser ?",
+          // D-734, compléments § 2 (Hermann, 02/01/2027).
+          gesturalFamilies: "Quels mouvements veux-tu faire ?",
+          formats: "Quel format te tente ?",
         },
+        // D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres (bouton rond) des catalogues Mouvements et Séances.
+        filtersWindowTitle: "Que cherches-tu ?",
+        filtersWindowClearAll: "Effacer tout",
         clearFilter: "Effacer",
         showMovementsOne: "Voir {count} mouvement",
         showMovementsMany: "Voir les {count} mouvements",

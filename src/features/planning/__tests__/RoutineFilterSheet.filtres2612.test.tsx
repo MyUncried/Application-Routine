@@ -130,13 +130,14 @@ describe("Recette du 26/12/2026 — filtres du filtre par routine de l'Agenda", 
 
 // Hermann, 27/12/2026 (« Faut-il afficher les 18 spécialités […] dans le filtre par routine de l'Agenda ? » — « Oui »).
 describe("Hermann, 27/12/2026 — Spécialité du filtre par routine : les 18, par la correspondance des catalogues", () => {
-  it("section Spécialité : les 18 spécialités, dans l'ordre des 4 familles, comme dans les catalogues ; plus de libellé importé brut", async () => {
+  // D-734, compléments (02/01/2027) : 19 spécialités en 5 familles. [18 en 4 familles — remplacé.]
+  it("section Spécialité : les 19 spécialités, dans l'ordre des 5 familles, comme dans les catalogues ; plus de libellé importé brut", async () => {
     renderSheet();
     await flush();
     fireEvent.press(screen.getByTestId("session-filter-section-SPECIALTIES-toggle"));
     const chips = screen.getAllByTestId(/^session-filter-specialty-/).map((node) => node.props.testID as string).filter((id) => !id.endsWith("-label") && !id.startsWith("session-filter-specialty-group-")); // titres de famille (D-732, 31/12/2026)
     expect(chips).toEqual(SPECIALTIES.map((value) => `session-filter-specialty-${value.id}`));
-    expect(chips).toHaveLength(18);
+    expect(chips).toHaveLength(19);
     expect(screen.getByText("Cross-training")).toBeTruthy();
     expect(screen.queryByText("CrossFit")).toBeNull();
   });

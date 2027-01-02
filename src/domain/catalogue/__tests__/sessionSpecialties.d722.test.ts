@@ -55,9 +55,14 @@ describe("spécialités d'une séance", () => {
 
 describe("référentiels (arbitrages A, B, C)", () => {
   // Liste du matériel de Hermann du 27/12/2026 : 16 valeurs en 4 familles, libellés exacts. [« 14 matériels en 4 familles » — remplacé.]
-  it("18 spécialités en 4 familles ; 16 matériels en 4 familles, libellés exacts de la liste de Hermann", () => {
-    expect(SPECIALTY_GROUPS).toHaveLength(4);
-    expect(SPECIALTY_GROUPS.flatMap((group) => group.values)).toHaveLength(18);
+  // D-734, compléments (Hermann, 02/01/2027) : 19 spécialités en 5 familles. [« 18 spécialités en 4 familles » — remplacé.]
+  it("19 spécialités en 5 familles ; 16 matériels en 4 familles, libellés exacts de la liste de Hermann", () => {
+    expect(SPECIALTY_GROUPS).toHaveLength(5);
+    expect(SPECIALTY_GROUPS.flatMap((group) => group.values)).toHaveLength(19);
+    expect(SPECIALTY_GROUPS.slice(3).map((group) => [group.label, group.values.map((value) => value.label)])).toEqual([
+      ["Sports d'endurance & plein air", ["Course à pied / Trail", "Cyclisme", "Natation", "Glisse"]],
+      ["Sports d'opposition", ["Sports collectifs", "Sports de combat", "Sports de raquette"]],
+    ]);
     expect(EQUIPMENT_GROUPS.map((group) => [group.label, group.values.map((value) => value.label)])).toEqual([
       ["Sans matériel & Supports", ["Poids du corps", "Tapis / Sol", "Chaise / Banc / Mur"]],
       ["Poids libres & Charges", ["Haltères", "Kettlebell", "Barre & Disques", "Medecine ball / Sandbag", "Traîneau (Sled)"]],

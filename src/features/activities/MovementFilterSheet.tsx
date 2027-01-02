@@ -6,8 +6,12 @@ import type { Category } from "@/domain/categories/Category";
 import { useReferentialService } from "@/features/reference-data/ReferentialServiceContext";
 import { strings } from "@/shared/i18n";
 
-import { EQUIPMENT_SLOTS, SPECIALTIES, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { EQUIPMENT_GROUPS, EQUIPMENT_SLOTS, groupBodyZones, SPECIALTIES, SPECIALTY_GROUPS, type DimensionValue } from "@/domain/catalogue/dimensionReferentials";
+import { BODY_ZONE_BANDS, EQUIPMENT_FAMILY_BANDS, SPECIALTY_FAMILY_BANDS } from "@/features/catalogue/catalogueDimensionBands";
+import { filtersWindowGroups, FiltersWindowBandSection, type FiltersWindowExpandedBand } from "@/features/catalogue/FiltersWindowBands";
 import { countLabel } from "@/shared/ui/catalogueContext";
+import { FilterResultButton } from "@/shared/ui/CatalogueDimensionFilters";
+import { spacing } from "@/shared/ui/tokens";
 
 import { FilterChip, FilterSectionToggle, FilterSectionValues, FilterSheetCountFooter, FilterSheetFrame, ResetFiltersButton, filterSheetStyles } from "./FilterSheetPrimitives";
 
@@ -101,6 +105,12 @@ export function MovementFilterSheet({
     readonly countOf: (filters: MovementCatalogueFilters) => number;
     /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements, hors famille. */
     readonly userEquipment?: readonly DimensionValue[];
+    /**
+     * D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres du catalogue — titre « Que cherches-tu ? », « Effacer tout »
+     * à la place du ✓, Zones / Spécialité / Matériel en bandes illustrées, bouton « Voir les N mouvements » qui applique et ferme, à la
+     * place de « N … correspondants » et « Réinitialiser ». Absent : feuille d'avant.
+     */
+    readonly aligned?: boolean;
   };
   /** Mode catalogue d'un Format (recette du 04/11/2026) : feuille arrêtée sous la zone de contexte, montée et descente lentes. */
   readonly docked?: { readonly top: number };
@@ -144,6 +154,85 @@ export function MovementFilterSheet({
 
   const toggle = <K extends keyof Draft>(key: K, value: Draft[K] extends Set<infer V> ? V : never) =>
     setDraft((current) => ({ ...current, [key]: toggled(current[key] as Set<unknown>, value) }));
+  const apply = () => onApply(draft, selectedLabels(draft, categories, bodyZones), selectedLabels(draft, [], bodyZones));
+  const reset = () => setDraft(draftOf(EMPTY_MOVEMENT_FILTERS));
+  // D-734, compléments § 4 : une seule bande dépliée dans toute la fenêtre, aucune à l'ouverture.
+  const aligned = catalogue?.aligned === true;
+  const [expandedBand, setExpandedBand] = useState<FiltersWindowExpandedBand>(null);
+  const bandSection = (section: MovementFilterSection, title: string, groups: Parameters<typeof filtersWindowGroups>[0], bands: typeof BODY_ZONE_BANDS, selected: ReadonlySet<string>, key: "bodyZoneIds" | "specialtyIds" | "equipmentIds") => (
+    <FiltersWindowBandSection
+      section={section}
+      title={title}
+      groups={filtersWindowGroups(groups)}
+      bands={bands}
+      selected={selected}
+      onToggle={(id) => toggle(key, id)}
+      expanded={expandedBand}
+      onExpand={setExpandedBand}
+      testIDPrefix="movement-filter"
+    />
+  );
+
+  if (aligned && catalogue !== undefined) {
+    const userEquipment = catalogue.userEquipment ?? [];
+    return (
+      <FilterSheetFrame
+        title={tDimensions.filtersWindowTitle}
+        closeLabel={t.close}
+        applyLabel={t.apply}
+        onClose={onClose}
+        onApply={apply}
+        headerAction={{ label: tDimensions.filtersWindowClearAll, onPress: reset }}
+        testIDPrefix="movement-filter"
+        {...(docked === undefined ? {} : { docked })}
+        {...(native === undefined ? {} : { native })}
+        footer={
+          <View style={{ alignSelf: "stretch", paddingHorizontal: spacing[16] }}>
+            <FilterResultButton
+              label={countLabel(catalogue.countOf(draft), { one: tDimensions.showMovementsOne, many: tDimensions.showMovementsMany })}
+              onPress={apply}
+              testID="movement-filter-results"
+            />
+          </View>
+        }
+      >
+        <FilterGroup {...group("STATUS", t.status)}>
+          <Chip label={t.active} selected={draft.statuses.has("ACTIVE")} onPress={() => toggle("statuses", "ACTIVE")} testID="movement-filter-status-active" />
+          <Chip label={t.archivedValue} selected={draft.statuses.has("ARCHIVED")} onPress={() => toggle("statuses", "ARCHIVED")} testID="movement-filter-status-archived" />
+        </FilterGroup>
+        <FilterGroup {...group("LEVELS", t.levels)}>
+          <Chip label={t.withLevels} selected={draft.levels.has("WITH")} onPress={() => toggle("levels", "WITH")} testID="movement-filter-levels-with" />
+          <Chip label={t.withoutLevel} selected={draft.levels.has("WITHOUT")} onPress={() => toggle("levels", "WITHOUT")} testID="movement-filter-levels-without" />
+        </FilterGroup>
+        <FilterGroup {...group("USAGE", t.usage)}>
+          <Chip label={t.withExercise} selected={draft.usage.has("WITH")} onPress={() => toggle("usage", "WITH")} testID="movement-filter-usage-with" />
+          <Chip label={t.withoutExercise} selected={draft.usage.has("WITHOUT")} onPress={() => toggle("usage", "WITHOUT")} testID="movement-filter-usage-without" />
+        </FilterGroup>
+        <FilterGroup {...group("CATEGORIES", t.categories)}>
+          {categories.map((category) => (
+            <Chip
+              key={category.id}
+              label={category.name}
+              dotColor={category.color}
+              selected={draft.categoryIds.has(category.id)}
+              onPress={() => toggle("categoryIds", category.id)}
+              testID={`movement-filter-category-${category.id}`}
+            />
+          ))}
+        </FilterGroup>
+        {bandSection("BODY_ZONES", t.bodyZones, groupBodyZones(bodyZones), BODY_ZONE_BANDS, draft.bodyZoneIds, "bodyZoneIds")}
+        {bandSection("SPECIALTIES", tDimensions.specialties, SPECIALTY_GROUPS, SPECIALTY_FAMILY_BANDS, draft.specialtyIds, "specialtyIds")}
+        {bandSection(
+          "EQUIPMENT",
+          tDimensions.equipment,
+          userEquipment.length > 0 ? [...EQUIPMENT_GROUPS, { id: "autres", label: "", values: userEquipment }] : EQUIPMENT_GROUPS,
+          EQUIPMENT_FAMILY_BANDS,
+          draft.equipmentIds,
+          "equipmentIds",
+        )}
+      </FilterSheetFrame>
+    );
+  }
 
   return (
     <FilterSheetFrame
@@ -151,7 +240,7 @@ export function MovementFilterSheet({
       closeLabel={t.close}
       applyLabel={t.apply}
       onClose={onClose}
-      onApply={() => onApply(draft, selectedLabels(draft, categories, bodyZones), selectedLabels(draft, [], bodyZones))}
+      onApply={apply}
       testIDPrefix="movement-filter"
       {...(docked === undefined ? {} : { docked })}
       {...(native === undefined ? {} : { native })}
@@ -160,7 +249,7 @@ export function MovementFilterSheet({
           countLabel={
             catalogue === undefined ? null : countLabel(catalogue.countOf(draft), { one: tDimensions.movementsMatchingOne, many: tDimensions.movementsMatchingMany })
           }
-          reset={<ResetFiltersButton label={t.reset} onPress={() => setDraft(draftOf(EMPTY_MOVEMENT_FILTERS))} testID="movement-filter-reset" />}
+          reset={<ResetFiltersButton label={t.reset} onPress={reset} testID="movement-filter-reset" />}
           testID="movement-filter-count-footer"
         />
       }

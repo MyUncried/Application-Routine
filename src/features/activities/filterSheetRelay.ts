@@ -20,6 +20,8 @@ export type FilterSheetRequest = (
       readonly countOf?: (filters: MovementCatalogueFilters) => number;
       /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements (feuille du catalogue). */
       readonly userEquipment?: readonly DimensionValue[];
+      /** D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres du catalogue (bouton rond) ; absent : feuille d'avant. */
+      readonly aligned?: boolean;
     }
   | {
       readonly kind: "sessions";
@@ -40,6 +42,8 @@ export type FilterSheetRequest = (
       readonly countTexts?: { readonly one: string; readonly many: string };
       /** Liste de Hermann du 27/12/2026 : matériels créés par l'utilisateur, après les 16 emplacements (feuille du catalogue). */
       readonly userEquipment?: readonly DimensionValue[];
+      /** D-734, compléments § 4 (Hermann, 02/01/2027) : grande fenêtre Filtres du catalogue (bouton rond) ; absent : feuille d'avant. */
+      readonly aligned?: boolean;
     }
 ) & {
   /**

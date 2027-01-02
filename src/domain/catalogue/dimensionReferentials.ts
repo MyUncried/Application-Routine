@@ -30,7 +30,7 @@ export function dimensionNameKey(raw: string): string {
     .trim();
 }
 
-/** DSF § 5 : 18 spécialités en 4 familles, dans l'ordre de la classification. */
+/** DSF § 5 : 19 spécialités en 5 familles, dans l'ordre de la classification. [« 18 spécialités en 4 familles » — remplacé le 02/01/2027, D-734.] */
 export const SPECIALTY_GROUPS: readonly DimensionGroup[] = [
   {
     id: "force",
@@ -62,19 +62,48 @@ export const SPECIALTY_GROUPS: readonly DimensionGroup[] = [
       { id: "sport-sante-senior", label: "Sport Santé / Senior" },
     ],
   },
+  // D-734, compléments (Hermann, 02/01/2027) : « Spécialités en 5 familles (SPECIALTY_GROUPS) : « Sports d'endurance & plein air » :
+  // Course à pied / Trail, Cyclisme, Natation, Glisse. « Sports d'opposition » : Sports collectifs, Sports de combat, Sports de
+  // raquette. Remplace « Sports spécifiques ». « Natation / Glisse » est séparée en « Natation » et « Glisse » (ski, snowboard, surf). »
+  // [« Sports spécifiques » : Course à pied / Trail, Cyclisme, Sports de raquette, Sports collectifs, Sports de combat, Natation /
+  // Glisse — remplacé le 02/01/2027.]
   {
-    id: "sports",
-    label: "Sports spécifiques",
+    id: "endurance",
+    label: "Sports d'endurance & plein air",
     values: [
       { id: "course-trail", label: "Course à pied / Trail" },
       { id: "cyclisme", label: "Cyclisme" },
-      { id: "sports-raquette", label: "Sports de raquette" },
+      { id: "natation", label: "Natation" },
+      { id: "glisse", label: "Glisse" },
+    ],
+  },
+  {
+    id: "opposition",
+    label: "Sports d'opposition",
+    values: [
       { id: "sports-collectifs", label: "Sports collectifs" },
       { id: "sports-combat", label: "Sports de combat" },
-      { id: "natation-glisse", label: "Natation / Glisse" },
+      { id: "sports-raquette", label: "Sports de raquette" },
     ],
   },
 ];
+
+/**
+ * D-734, compléments (Hermann, 02/01/2027) : « Séances portant « Natation / Glisse » : les rattacher à « Natation ». » Identifiants
+ * retirés du référentiel, rattachés à la lecture (liens `movement_specialties`, spécialités figées des séances) : aucune donnée
+ * réécrite ; un nouvel enregistrement écrit l'identifiant rattaché.
+ */
+const SPECIALTY_ID_RENAMES: Readonly<Record<string, string>> = { "natation-glisse": "natation" };
+
+/** Identifiant de spécialité à jour (ancien identifiant retiré : son rattachement). */
+export function canonicalSpecialtyId(id: string): string {
+  return SPECIALTY_ID_RENAMES[id] ?? id;
+}
+
+/** Liste d'identifiants de spécialité à jour, sans doublon, dans l'ordre d'origine. */
+export function canonicalSpecialtyIds(ids: readonly string[]): readonly string[] {
+  return [...new Set(ids.map(canonicalSpecialtyId))];
+}
 
 /**
  * Matériel : 16 valeurs en 4 familles, liste de Hermann du 27/12/2026 (recette), libellés exacts :
@@ -149,12 +178,14 @@ export const EQUIPMENT_SLOTS: readonly DimensionValue[] = flat(EQUIPMENT_GROUPS)
 
 /** Ordre de la classification (rang d'une spécialité ; inconnue : après toutes). */
 export function specialtyRank(id: string): number {
-  const index = SPECIALTIES.findIndex((value) => value.id === id);
+  const canonical = canonicalSpecialtyId(id);
+  const index = SPECIALTIES.findIndex((value) => value.id === canonical);
   return index < 0 ? Number.MAX_SAFE_INTEGER : index;
 }
 
 export function specialtyLabel(id: string): string {
-  return SPECIALTIES.find((value) => value.id === id)?.label ?? id;
+  const canonical = canonicalSpecialtyId(id);
+  return SPECIALTIES.find((value) => value.id === canonical)?.label ?? id;
 }
 
 /** Arbitrage A : noms des spécialités importées rattachées à une spécialité dont le nom diffère. */
@@ -165,6 +196,9 @@ const SPECIALTY_ALIASES: Readonly<Record<string, string>> = {
   crossfit: "cross-training",
   // Hermann, 27/12/2026 : Stretching « n'est pas une spécialité » → « Postural & Dos » (« Ok »).
   stretching: "postural-dos",
+  // D-734, compléments (02/01/2027) : « Natation / Glisse » → « Natation ».
+  "natation / glisse": "natation",
+  "natation/glisse": "natation",
 };
 
 /** Spécialité des 18 d'une spécialité importée (son libellé) ; `null` : non rattachée (valeur inconnue). [« (Stretching, valeur inconnue) » — remplacé le 27/12/2026.] */
@@ -187,7 +221,7 @@ export function specialtyIdsOfImported(labels: readonly string[]): readonly stri
  * mouvements personnels restent sans spécialité ») » — remplacé le 27/12/2026.]
  */
 export function movementSpecialtyIds(importedLabels: readonly string[], own: readonly string[] | undefined): readonly string[] {
-  if (own !== undefined && own.length > 0) return [...new Set(own)].sort((a, b) => specialtyRank(a) - specialtyRank(b));
+  if (own !== undefined && own.length > 0) return [...canonicalSpecialtyIds(own)].sort((a, b) => specialtyRank(a) - specialtyRank(b));
   return specialtyIdsOfImported(importedLabels);
 }
 

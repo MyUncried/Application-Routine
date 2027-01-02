@@ -56,15 +56,17 @@ const press = (testID: string) =>
   });
 
 describe("Fenêtres de filtre des catalogues (D-734)", () => {
-  it("titres en question ; Familles gestuelles et Format, non cités, gardent leur titre", () => {
+  // Compléments du 02/01/2027 : Famille gestuelle et Format ont leur question ; Zones en bandes (registre D-734).
+  it("titres en question, Familles gestuelles et Format compris ; bandes de Matériel, Spécialité et Zones", () => {
     expect(dimensionQuestion("equipment", "sessions", tDimensions)).toBe("Avec quoi t'entraînes-tu ?");
     expect(dimensionQuestion("bodyZones", "movements", tDimensions)).toBe("Que veux-tu travailler ?");
     expect(dimensionQuestion("categories", "sessions", tDimensions)).toBe("Quel type de séance ?");
     expect(dimensionQuestion("categories", "movements", tDimensions)).toBe("Quel type de mouvement ?");
     expect(dimensionQuestion("specialties", "movements", tDimensions)).toBe("Vers quoi veux-tu progresser ?");
-    expect(dimensionQuestion("gesturalFamilies", "movements", tDimensions)).toBe("Familles gestuelles");
-    expect(dimensionQuestion("formats", "sessions", tDimensions)).toBe("Formats");
-    expect(dimensionBands("bodyZones")).toBeUndefined();
+    expect(dimensionQuestion("gesturalFamilies", "movements", tDimensions)).toBe("Quels mouvements veux-tu faire ?");
+    expect(dimensionQuestion("formats", "sessions", tDimensions)).toBe("Quel format te tente ?");
+    expect(Object.keys(dimensionBands("bodyZones")!)).toEqual(["haut", "tronc", "bas"]);
+    expect(Object.keys(dimensionBands("specialties")!)).toEqual(["force", "conditionnement", "sante", "endurance", "opposition"]);
     expect(dimensionBands("categories")).toBeUndefined();
   });
 
