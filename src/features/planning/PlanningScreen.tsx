@@ -30,6 +30,7 @@ import {
   type RoutineEntry,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { formatWeekdayDayMonth } from "@/features/programs/programPresentation";
 import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { dayNumber } from "@/domain/planning/dayNumber";
@@ -142,6 +143,8 @@ const OVERLAP_NOTICE_MS = 2000;
  * code : ligne non ajoutée (pas d'emplacement vide), à reprendre quand la matrice existera.
  */
 
+/** Ligne « Séance manquée le … » au-dessus du calendrier de Début (Replanifier). */
+const MISSED_LINE_HEIGHT = 24;
 const t = strings.planning.form;
 /** D-719 : position par défaut dans le cycle — « Par défaut : début et fin du cycle ». */
 const DEFAULT_CYCLE_WINDOW: CycleWindow = { start: 0, end: "CYCLE_END" };
@@ -837,6 +840,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    */
   // D-721 / DSF du tableau de bord § 5 (« Planifier pré-rempli (séance, programme, sans répétition) ») : séance replanifiée — séance
   // seule, sans les préréglages des cycles (répétition, semaines allégées).
+  // Hermann, 02/01/2027 (test 964, option 1) : « Replanifier » — date du créneau manqué, en rouge au-dessus du calendrier de Début.
+  const missedDate = params.replaces !== undefined ? (params.replaces.occurrenceKey.slice(0, 10) as LocalDate) : null;
   const cycleProgram = selectedProgram !== null && milestoneContext !== null && isCycleSetting({ phases: milestoneContext.phases }) && params.replaces === undefined;
   const [cycleDefaultFor, setCycleDefaultFor] = useState<string | null>(null);
   const [deloadSize, setDeloadSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
@@ -2028,7 +2033,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               ) : null}
               <PeriodDrawer
                 open={openRow === "START_DATE" && !startLocked}
-                height={(milestonesShown && !cycleMode ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
+                height={(milestonesShown && !cycleMode ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT + (missedDate !== null ? MISSED_LINE_HEIGHT : 0))}
                 heightDurationMs={fadeMs}
                 separator={separator}
                 testID="planning-start-date-drawer"
@@ -2055,8 +2060,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   // Test 964 (Hermann, 02/01/2027 : « Remets le format précédent, et débrouille-toi pour que les lignes soient resserré telles
                   // qu'elles étaient avant ») : « Replanifier » reprend le calendrier de la ligne Début. [D-721 : calendrier ouvert sur le mois du
                   // créneau manqué, date marquée en rouge (UICalendarView, module kodjo-calendar) — remplacé : ce calendrier ne tient pas le format.]
+                  // Hermann, 02/01/2027 (option 1) : date du créneau manqué écrite en rouge juste au-dessus du calendrier.
                 ) : (
-                  calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
+                  <>
+                    {missedDate !== null ? (
+                      <Text style={styles.missedLine} numberOfLines={1} testID="planning-start-missed-date">
+                        {fillTemplate(t.missedOn, { date: formatWeekdayDayMonth(missedDate) })}
+                      </Text>
+                    ) : null}
+                    {calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")}
+                  </>
                 )}
               </PeriodDrawer>
               <PeriodDrawer open={openRow === "START_TIME"} height={WHEEL_HEIGHT} separator={separator} testID="planning-start-time-drawer">
@@ -2728,6 +2741,7 @@ const styles = StyleSheet.create({
   segmentZone: { height: SEGMENT_ZONE },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   calendar: { flex: 1, alignItems: "center" },
+  missedLine: { ...type.supporting, color: colors.danger, height: MISSED_LINE_HEIGHT, lineHeight: MISSED_LINE_HEIGHT, textAlign: "center" },
   wheel: { height: WHEEL_HEIGHT, alignItems: "center", justifyContent: "center" },
   // Figma `12650:27854` : libellés 16 regular (titre « Séance par créneau »).
   label: { ...type.body, fontSize: 16, lineHeight: 20, color: colors.textPrimary },

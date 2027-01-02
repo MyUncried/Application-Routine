@@ -57,3 +57,5 @@ Classe B. Texte de Hermann : « C'est la première fois que je vois ce format, j
 
 - Le calendrier de la ligne Début de « Replanifier » est celui de Planifier (même format, mêmes dimensions, lignes resserrées).
 - [Remplacé : « le calendrier de la ligne Début s'ouvre sur le mois de la date prévue du créneau manqué, cette date marquée en rouge » (01/01/2027). Le calendrier de Planifier s'ouvre sur le mois de la date sélectionnée (aujourd'hui) et ne marque aucune autre date ; le point rouge n'est pas possible dans ce format.]
+
+- Hermann, 02/01/2027, réponse « Option 1. » à la proposition : « la date manquée écrite en rouge, juste au-dessus du calendrier. Une petite ligne « Séance manquée le ven. 20 nov. » s'afficherait dans le tiroir de la ligne Début, entre « À une date / À une échéance » et le calendrier. » — ligne rouge « Séance manquée le <jour abrégé> <jour> <mois abrégé> » au-dessus du calendrier de Début ; calendrier inchangé, ouvert sur le mois d'aujourd'hui.

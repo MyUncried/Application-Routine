@@ -219,6 +219,7 @@ export const planning: Widen<typeof frPlanning> = {
     start: "Start",
     boundDate: "On a date",
     boundMilestone: "At a milestone",
+    missedOn: "Missed session on {date}",
     milestone: "Milestone",
     milestoneWheel: "Program milestone",
     milestoneProgramStart: "Program start",
