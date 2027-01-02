@@ -87,6 +87,7 @@ import { applyMigration084 } from "./migrations/migration084";
 import { applyMigration085 } from "./migrations/migration085";
 import { applyMigration086 } from "./migrations/migration086";
 import { backupDatabase } from "./backupDatabase";
+import { mergeAliasBodyZones } from "./mergeAliasBodyZones";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
 type UserVersionRow = { user_version: number };
@@ -145,7 +146,10 @@ export async function migrateDatabase(
   await repairMissingTables(database, currentVersion);
 
   if (currentVersion >= targetVersion) {
-    if (targetVersion === DATABASE_VERSION) await repairOrphanRows(database, SESSION_TREE_TABLES);
+    if (targetVersion === DATABASE_VERSION) {
+      await repairOrphanRows(database, SESSION_TREE_TABLES);
+      await mergeAliasBodyZones(database);
+    }
     return;
   }
 
@@ -786,7 +790,11 @@ export async function migrateDatabase(
   // Recette iPhone du 20/11/2026 : Exercices, Circuits, Cycles et Points d'arrêt restés après la suppression de leur
   // Séance quand les clés étrangères étaient inactives dans les transactions de l'appareil (`repairOrphanRows`). Base courante seulement : les preuves des migrations
   // historiques (`targetVersion` antérieure) lisent la base telle quelle.
-  if (targetVersion === DATABASE_VERSION) await repairOrphanRows(database, SESSION_TREE_TABLES);
+  if (targetVersion === DATABASE_VERSION) {
+    await repairOrphanRows(database, SESSION_TREE_TABLES);
+    // Recette du 02/01/2027 (D-734) : zones hors famille remplacées par une zone des familles (`mergeAliasBodyZones`).
+    await mergeAliasBodyZones(database);
+  }
 }
 
 /**

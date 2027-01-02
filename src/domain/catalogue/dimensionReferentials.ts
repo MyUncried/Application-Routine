@@ -165,6 +165,25 @@ export const BODY_ZONE_GROUPS: readonly { readonly id: string; readonly label: s
   { id: "bas", label: "Bas du corps", names: ["Hanches et bassin", "Fessier", "Cuisses", "Genoux", "Jambes", "Chevilles et pieds"] },
 ];
 
+/**
+ * Recette du 02/01/2027 (Hermann, D-734) : « des pastilles de zone se retrouvent en dehors des familles, les remplacer par l'une des
+ * zones existantes ». Zones créées sous un autre nom (clé `dimensionNameKey`) → nom de la zone des familles qui les remplace
+ * (`mergeAliasBodyZones`, au démarrage).
+ */
+export const BODY_ZONE_ALIASES: Readonly<Record<string, string>> = {
+  main: "Poignets et mains",
+  mains: "Poignets et mains",
+  mollet: "Jambes",
+  mollets: "Jambes",
+  fessiers: "Fessier",
+  quadriceps: "Cuisses",
+  quadricep: "Cuisses",
+  aducteur: "Cuisses",
+  aducteurs: "Cuisses",
+  adducteur: "Cuisses",
+  adducteurs: "Cuisses",
+};
+
 /** Arbitrage C (Hermann, 27/12/2026) : zones ajoutées par la migration 078 (identifiants stables). */
 export const ADDED_BODY_ZONES: readonly DimensionValue[] = [
   { id: "pectoraux", label: "Pectoraux" },
