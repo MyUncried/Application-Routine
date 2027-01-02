@@ -31,3 +31,13 @@
 
 ## Commit final / état Git
 Voir le commit qui contient ce rapport sur `integration/fortime-programmes-20261211`.
+
+## Complément du 02/01/2027 — réponses de Hermann (« Retirer », début et fin de la ligne)
+
+- Départ : `02b51a697` ; worktree temporaire.
+- « Retirer » : routine avec une séance faite (initiale ou replanifiée) — terminée à la date du retrait, gardée dans le programme (comme « Terminer ») ; sans séance faite — détachée, séances replanifiées non faites supprimées (`PlanningService.hasStartedSlot`, `deleteReplacements` ; `ProgramService.commitEdit`, `detachRoutine`).
+- Fin de ligne : « Supprimer / Terminer / Retirer » terminent à la date du retrait (date du jour) — retour de la règle du 26/12/2026 ; la fin « à la dernière séance exécutée » de `02b51a697` est remplacée.
+- Début de ligne : date de début de la routine, non modifié par `02b51a697` ni par ce complément (vérifié : `barStart` inchangé).
+- Tests : `routineRetiree.replanifiees.test.ts` (6 cas, dont 3 « Retirer »), `programLot1.persistence.test.ts` (fin à la date du jour) : 22/22 ; `programActiveCarousel.d721.test.tsx` mis à jour (routine commencée retirée : sa séance faite reste) ; suites programmes + planification : 1 202 passés, 3 échecs — `ProgramCreationAbandon.integration` (connu), `CalendarWeekScreen.integration` recette 1/3 (échouent aussi sur `02b51a697`, sans lien), `programActiveCarousel.d721` (attendu, corrigé : 21/21) ; `tsc` propre ; eslint 0 erreur.
+- Registre : patch `registre-replanifiees.patch` complété (réponses), toujours préparé non appliqué ; `git apply --cached --check` OK.
+- À vérifier sur iPhone : « Retirer » d'une routine avec et sans séance faite (ligne, points, Agenda).

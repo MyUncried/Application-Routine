@@ -1103,6 +1103,26 @@ export class PlanningService {
   }
 
   /**
+   * Hermann, 02/01/2027 (classe B, D-721 ; réponse 1 : « « Retirer » : même traitement que « Supprimer / Terminer » — supprimer les séances
+   * replanifiées non faites de la routine ; les séances faites (initiales ou replanifiées) restent ») : la routine a-t-elle au moins une
+   * séance faite (commencée), elle ou une routine ponctuelle qui remplace un de ses créneaux ?
+   */
+  async hasStartedSlot(routineId: string): Promise<boolean> {
+    const isStarted = await this.startedTest();
+    for (const routine of await this.deps.repository.list()) {
+      if (routine.id !== routineId && routine.replacesSlot?.routineId !== routineId) continue;
+      if (routineOccurrences(await this.frozen(routine), isStarted).some((occurrence) => occurrence.started)) return true;
+    }
+    return false;
+  }
+
+  /** Hermann, 02/01/2027 (réponse 1) : séances replanifiées non faites de la routine supprimées (D-540, règle du Journal). */
+  async deleteReplacements(routineId: string, endOn: LocalDate): Promise<void> {
+    const replacing = (await this.deps.repository.list()).filter((item) => item.id !== routineId && item.replacesSlot?.routineId === routineId);
+    for (const item of replacing) await this.deleteRoutine(item.id, { endOn });
+  }
+
+  /**
    * D-537 (Journal) : sans occurrence commencée, la Routine est supprimée avec ses occurrences ; sinon ses occurrences non
    * commencées sont supprimées et elle est archivée, ses occurrences commencées restant dans l'historique.
    */
@@ -1117,7 +1137,8 @@ export class PlanningService {
      * (initiales ou replanifiées) ; toutes les séances à venir disparaissent, séances replanifiées non faites comprises. Frise : la ligne
      * de la routine reste s'il y a au moins une séance exécutée, sur la période de ces séances […] ; sinon la ligne et tous ses points
      * disparaissent. » Routines ponctuelles qui remplacent un de ses créneaux (D-721) : même règle ; une séance replanifiée exécutée
-     * garde la routine d'origine (terminée, pas supprimée) ; la routine se termine à sa dernière séance exécutée.
+     * garde la routine d'origine (terminée, pas supprimée). Hermann, 02/01/2027 (réponse 2) : « Routine retirée : elle s'arrête à la date
+     * du retrait » — terminée à la date du jour (`endOn`). [Terminée à sa dernière séance exécutée (même jour, commit 02b51a697) — remplacé.]
      */
     let lastStarted: LocalDate | null = null;
     for (const occurrence of occurrences) if (occurrence.started && (lastStarted === null || occurrence.date > lastStarted)) lastStarted = occurrence.date;
@@ -1137,9 +1158,7 @@ export class PlanningService {
     const at = this.deps.now().toISOString();
     // Hermann, 26/12/2026 (routine commencée supprimée depuis un programme, `endOn`) : terminée à la date du jour, sans détacher —
     // répétition arrêtée à cette date, échéance de fin oubliée (elle ne la recalcule plus).
-    // Hermann, 02/01/2027 : retirée du programme — terminée à sa dernière séance exécutée (« sur la période de ces séances »).
-    // [Terminée à la date du jour (Hermann, 26/12/2026) — remplacé pour le retrait d'un programme.]
-    const endOn = options?.withReplacements === true && options.endOn !== undefined ? lastStarted : options?.endOn;
+    const endOn = options?.endOn;
     const ended =
       endOn !== undefined && routine.repetition !== null && (routine.repetition.end.kind !== "UNTIL" || routine.repetition.end.date > endOn)
         ? { repetition: { ...routine.repetition, end: { kind: "UNTIL" as const, date: endOn } }, endMilestone: null }

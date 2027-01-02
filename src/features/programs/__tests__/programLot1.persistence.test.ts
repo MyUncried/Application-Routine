@@ -414,9 +414,9 @@ describe("concurrence sur deux connexions (T3)", () => {
  * qui quitte le programme — remplacé le 26/12/2026.]
  */
 describe("suppression d'une routine commencée depuis le programme (Hermann, 26/12/2026)", () => {
-  // [« Terminée à la date du jour » — remplacé le 02/01/2027 (Hermann : la ligne reste « sur la période de ces séances ») : terminée à sa
-  // dernière séance exécutée.]
-  it("routine terminée à sa dernière séance réalisée, toujours rattachée, seule sa séance réalisée reste", async () => {
+  // Hermann, 02/01/2027 (réponse 2) : « Routine retirée : elle s'arrête à la date du retrait ». [Terminée à sa dernière séance exécutée
+  // (commit 02b51a697) — remplacé le même jour.]
+  it("routine terminée à la date du jour, toujours rattachée, seule sa séance réalisée reste", async () => {
     const created = await programs.createProgram(programDraft());
     if (created.status !== "SAVED") throw new Error(created.status);
     const routine = await createRoutineBeforeStart(planning, routineDraft({ programId: created.program.id }));
@@ -426,7 +426,7 @@ describe("suppression d'une routine commencée depuis le programme (Hermann, 26/
     const kept = await planning.getRoutine(routine.routine.id);
     expect(kept?.programId).toBe(created.program.id);
     expect((await programs.routinesOf(created.program.id)).map((item) => item.id)).toEqual([routine.routine.id]);
-    expect(kept?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-06" });
+    expect(kept?.repetition?.end).toEqual({ kind: "UNTIL", date: programs.today() });
     const started = new Set(["2030-08-06T08:00"]);
     const left = routineOccurrences(kept!, (_routineId, key) => started.has(key));
     expect(left.map((occurrence) => occurrence.key)).toEqual(["2030-08-06T08:00"]);
